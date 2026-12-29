@@ -1,5 +1,5 @@
 import { Chevron } from '../components/Chevron';
-import { WinMinimiseIcon, WinRail, Window, creditNote } from '../components/Window';
+import { WinCloseIcon, WinMinimiseIcon, WinRail, Window, creditNote } from '../components/Window';
 import { SourceRegionPicker, SourceTextPicker } from './SourceRegionPicker';
 import './import-window.css';
 import { teacherPanel } from '../ai/teacherPanel';
@@ -17,9 +17,11 @@ import { AiLive, AiLiveLine } from '../ai/live/AiLive';
 import { liveCallable, useLiveAi, wasStopped } from '../ai/live/run';
 import { suiteWork, type Work } from '../ai/live/words';
 import { UiIcon } from '../components/UiIcon';
-import { ACCEPT,readMaterialSafely,type MaterialSource } from './readSource';
+import { ACCEPT,HOW_WE_READ,isAboutReading,readMaterialSafely,type MaterialSource } from './readSource';
 import { combineMaterialSources } from './combineSource';
 import { ScreenGrabButton } from './ScreenGrab';
+import { PhonePanel, usePhonePictures } from './PhonePictures';
+import { PictureCamera, type CameraNote } from '../camera/PictureCamera';
 import './materials.css';
 import { ask } from '../lib/ask';
 type Value=string|number|boolean|null|Value[]|{[key:string]:Value};
@@ -27,6 +29,7 @@ export type Rebuilt={title:string;rationale:string;differentiation:string;recycl
 type SourceCheck={stageId:string;status:'passed'|'repaired'|'needsReview';summary:string;issues:{problem:string;sourceEvidence:string;improvement:string}[]};
 const VERSION='materials-2026-11-01';
 const PICTURES='Screenshots and pictures';
+const WHAT_HAPPENS=<><p>We don’t claim ownership of your materials. Other people’s rights in them still apply, and AI-made content may not be protected by copyright everywhere.</p><p>When you make the task, the text and page pictures go to our AI service. The file isn’t added to your class. We keep a private copy for 24 hours to check the AI’s work, then delete it. The task you add has the same sharing settings as your lesson.</p></>;
 export function ImportMaterialsButton({onClick,disabled=false}:{onClick:()=>void;disabled?:boolean}){return <button type="button" className="btn" disabled={disabled} onClick={onClick}><UiIcon name="task" size={17}/> Import a task</button>;}
 function Editable({value,name,onChange,training=false}:{value:Value;name:string;onChange:(value:Value)=>void;training?:boolean}){
  if(typeof value==='boolean')return <label className="mi-check"><input type="checkbox" checked={value} onChange={e=>onChange(e.target.checked)}/>{name}</label>;
@@ -43,8 +46,9 @@ function typeSummary(task:Rebuilt['tasks'][number]):string {
 }
 function normalizeReview(value:Rebuilt):Rebuilt{return {...value,tasks:value.tasks.map(t=>({...t,inlineElements:t.inlineElements??[],subTasks:Array.isArray(t.subTasks)?t.subTasks.map(st=>typeof st==='object'&&st!==null&&!Array.isArray(st)?{...st,inlineElements:st.inlineElements??[]}:st):[]}))};}
 const importCall=liveCallable<Record<string,unknown>,{sourcePreviews?:string[];rebuilt?:Rebuilt;checks?:SourceCheck[];pictureId?:string;preview?:string;qualityPassed?:boolean;summary?:string;issues?:string[];needsReview?:boolean;status?:string;phase?:string;createdItemId?:string;taskId?:string}>('lessonAssistant',{timeout:420000});
+// `phone`: a phone on its own, which starts with the camera and has one page in place of the steps. `lesson`: the lesson's name.
 // `fileId`: a lesson file in My Files. Its pictures are its owner's (`classId` is their space), and it has no learners to hide a task from.
-function MaterialImportPanel({classId,fileId,itemId,creationType='lesson',onClose,onDone}:{classId:string;fileId?:string;itemId?:string;creationType?:string;onClose:()=>void;onDone:(itemId:string,taskId:string)=>void}){
+function MaterialImportPanel({classId,fileId,itemId,creationType='lesson',lesson='',phone=false,onClose,onDone}:{lesson?:string;phone?:boolean;classId:string;fileId?:string;itemId?:string;creationType?:string;onClose:()=>void;onDone:(itemId:string,taskId:string)=>void}){
  const training=useTrainingClass(classId),place=fileId?{fileId}:{classId};
  const [sourcePreviews,setSourcePreviews]=useState<string[]>([]),[prepared,setPrepared]=useState<Record<string,PreparedPicture>>({});
  const [checks,setChecks]=useState<SourceCheck[]>([]),[editedTasks,setEditedTasks]=useState<Set<string>>(new Set());
@@ -57,6 +61,9 @@ function MaterialImportPanel({classId,fileId,itemId,creationType='lesson',onClos
  const watchWork=(next:Partial<Work>={})=>{making.current=!Object.keys(next).length;setWork(next);live.begin();live.setStage(next.expected?.[0]??'read');};
  const [sourceStep,setSourceStep]=useState(0);
  const [wholeSource,setWholeSource]=useState<MaterialSource|null>(null);
+ // The phone's camera: here on a phone, or beside a computer (PhonePictures.tsx).
+ const [camera,setCamera]=useState(phone),[taken,setTaken]=useState<CameraNote|null>(null),[part,setPart]=useState(false),[fromPhone,setFromPhone]=useState(false);
+ useEffect(()=>{if(!taken)return;const t=setTimeout(()=>setTaken(null),2500);return()=>clearTimeout(t);},[taken]);
  const file=useRef<HTMLInputElement>(null),keyFile=useRef<HTMLInputElement>(null),mounted=useRef(true),reading=useRef<AbortController|null>(null);
  const activity=useAiActivity({inWindow:true,active:!!busy&&!busy.endsWith(' locally'),title:'Import materials',detail:busy,error});
  const storageKey=`material-import:${fileId?'file':classId}:${itemId||'new'}`;
@@ -91,6 +98,22 @@ function MaterialImportPanel({classId,fileId,itemId,creationType='lesson',onClos
  async function upload(f:File){if(reading.current)return;const controller=new AbortController();reading.current=controller;setBusy('Reading your file locally');setError('');try{const s=await readMaterialSafely(f,pages,controller.signal);if(mounted.current&&reading.current===controller){reset();setRights(false);setSource(s);setWholeSource(null);setAnswerKey(null);setSourcePreviews(s.images);setPaste('');}}catch(e){if(mounted.current&&reading.current===controller)setError((e as Error).message);}finally{if(reading.current===controller){reading.current=null;if(mounted.current)setBusy('');if(file.current)file.current.value='';}}}
  async function uploadAnswerKey(f:File){if(!source||reading.current)return;const controller=new AbortController();reading.current=controller;setBusy('Reading your answer key locally');setError('');try{const key=await readMaterialSafely(f,keyPages,controller.signal);const joined=combineMaterialSources(source,key);if(mounted.current&&reading.current===controller){reset();setAnswerKey(key);setSourcePreviews(joined.images);}}catch(e){if(mounted.current&&reading.current===controller)setError((e as Error).message);}finally{if(reading.current===controller){reading.current=null;if(mounted.current)setBusy('');if(keyFile.current)keyFile.current.value='';}}}
 
+ // What is chosen now, also for pictures that arrive one after another from a phone.
+ const chosen=useRef({source,wholeSource,answerKey});chosen.current={source,wholeSource,answerKey};
+ const picturesNow=()=>{const {source:s,wholeSource:w}=chosen.current,base=w??s;return base&&!base.text.trim()&&base.name===PICTURES?base:null;};
+ const room=Math.max(0,6-(picturesNow()?.images.length??0)-(answerKey?.images.length??0));
+ // A picture from the phone is small already and joins the others at once.
+ function addPhonePicture(picture:string){
+  const now=picturesNow(),key=now?chosen.current.answerKey:null;
+  if((now?.images.length??0)+(key?.images.length??0)>=6)return;
+  const images=[...(now?.images??[]),picture],next:MaterialSource={name:PICTURES,text:'',images,imageLabels:images.map((_,i)=>`Screenshot or picture ${i+1}`),warnings:now?.warnings.length?now.warnings:[HOW_WE_READ.picture]};
+  let joined:MaterialSource;try{joined=combineMaterialSources(next,key);}catch(e){setError((e as Error).message);return;}
+  chosen.current={source:next,wholeSource:null,answerKey:key};
+  reset();setRights(false);setSource(next);setWholeSource(null);setPart(false);setAnswerKey(key);setSourcePreviews(joined.images);setPaste('');setFromPhone(true);setTaken({kind:'good',text:'Picture taken'});
+ }
+ const phonePictures=usePhonePictures({lesson,room,onPicture:addPhonePicture});
+ useEffect(()=>{if(sourceStep!==0||rebuilt)phonePictures.stop();},[sourceStep,rebuilt]); // eslint-disable-line react-hooks/exhaustive-deps
+
  // Screenshots and pictures: pasted, dropped or chosen, up to six, read together as one source.
  // Anything else (a PDF, a Word file…) is read on its own, as before.
  async function addFiles(list:File[]){
@@ -103,12 +126,14 @@ function MaterialImportPanel({classId,fileId,itemId,creationType='lesson',onClos
   try{
    const out:MaterialSource={name:PICTURES,text:'',images:[...(keep?.images??[])],imageLabels:[...(keep?.imageLabels??[])],warnings:[]};
    for(const f of pics){const one=await readMaterialSafely(new File([f],f.name||'Screenshot.png',{type:f.type||'image/png'}),'',controller.signal);out.images.push(...one.images);out.imageLabels!.push(`Screenshot or picture ${out.images.length}`);if(!out.warnings.length)out.warnings.push(...one.warnings);}
+   // Pictures the phone sent meanwhile come first.
+   const now=picturesNow();if(now&&now!==keep&&chosen.current.source===now){const mine=out.images.slice(keep?.images.length??0);if(now.images.length+mine.length+(keep?answerKey?.images.length??0:0)>6)throw Error('You can add up to six pictures. Remove one, or import the rest separately.');out.images=[...now.images,...mine];out.imageLabels=out.images.map((_,i)=>`Screenshot or picture ${i+1}`);}
    const joined=combineMaterialSources(out,keep?answerKey:null);
    if(mounted.current&&reading.current===controller){reset();setRights(false);setSource(out);setWholeSource(null);setAnswerKey(keep?answerKey:null);setSourcePreviews(joined.images);setPaste('');}
   }catch(e){if(mounted.current&&reading.current===controller)setError((e as Error).message);}
   finally{if(reading.current===controller){reading.current=null;if(mounted.current)setBusy('');if(file.current)file.current.value='';}}
  }
- function removePicture(i:number){if(!source)return;const images=source.images.filter((_,k)=>k!==i);reset();if(!images.length){setSource(null);setAnswerKey(null);return;}const next={...source,images,imageLabels:(source.imageLabels??[]).filter((_,k)=>k!==i)};setSource(next);setSourcePreviews(combineMaterialSources(next,answerKey).images);}
+ function removePicture(i:number){const base=picturesNow()??source;if(!base)return;const images=base.images.filter((_,k)=>k!==i);reset();setWholeSource(null);setPart(false);if(!images.length){setSource(null);setAnswerKey(null);setFromPhone(false);return;}const next={...base,images,imageLabels:(base.imageLabels??[]).filter((_,k)=>k!==i)};setSource(next);setSourcePreviews(combineMaterialSources(next,answerKey).images);}
  // A screenshot pasted anywhere in the dialog. Text pasted into a text box stays text.
  function onPaste(e:React.ClipboardEvent){
   if(rebuilt||busy)return;
@@ -125,32 +150,51 @@ function MaterialImportPanel({classId,fileId,itemId,creationType='lesson',onClos
  const requirement=!rights?'Confirm that you have permission to upload and adapt the materials.':!source&&!paste.trim()?'Add a file or a screenshot.':'';
  const step=rebuilt&&!(live.showing&&making.current)?2:sourceStep;
  const canGo=(next:number)=>!rebuilt&&!busy&&next<2&&(next===0||!!source||!!paste.trim());
- const reviewNote=reviewed?(fileId?'The task is added to your lesson. Read it through in the editor before you teach it.':itemId?'The task is added, but learners can’t see it. Check it in the editor, then show it when you’re ready.':'Saved. Learners can’t see the task yet, so you can keep editing before you share it.'):sourceCheckUpdated?'Check the changes, then tick the box above to add them.':'Check the materials, then tick the box above to add them.';
- return <Window kicker={<span className="ai-action-kicker"><AiMark size={14}/>With AI</span>} title="Import a task" label="Import a task" sub="Make a task from a worksheet, a screenshot or a page. AI chooses the question types. You check them before you add the task." size="xl" steady hidden={activity.minimised} onClose={()=>void close()} closeDisabled={!!busy} onPaste={onPaste} className="mi-win" bodyClassName="wn-split"
-  headActions={<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" data-tip="Minimise and carry on working"><WinMinimiseIcon/></button>}
-  note={<span id={step===2?'mi-review-requirement':'mi-requirement'}>{step===0?'You can select just the task you need next.':step===1?(requirement||creditNote(1,'you check the task before you add it')):reviewNote}</span>}
-  actions={step===0?<button type="button" className="btn primary" disabled={!!busy||!source&&!paste.trim()} onClick={()=>setSourceStep(1)}>Next: mark the part</button>
+ const reviewNote=reviewed?(fileId?'The task is added to your lesson. Read it through in the editor before you teach it.':itemId?'The task is added, but learners can’t see it. Check it in the editor, then show it when you’re ready.':'Saved. Learners can’t see the task yet, so you can keep editing before you share it.'):sourceCheckUpdated?'Check the changes, then tick the box above to add them.':'Check the task, then tick the box above to add it.';
+ if(phone&&camera)return <PictureCamera auto lesson={lesson} left={room} shots={picturesNow()?.images??[]} note={taken} onPicture={addPhonePicture} onDone={()=>setCamera(false)} onClose={()=>source?setCamera(false):onClose()}/>;
+ // What the teacher reads first: only what is about this import. How files of each kind are read is in “What to check”.
+ const many=(rebuilt?.tasks.length??0)>1,notes=[...(source?.warnings??[]).filter(w=>!isAboutReading(w)),...(answerKey?.warnings??[]).filter(w=>!isAboutReading(w)).map(w=>`Answer key: ${w}`),...(rebuilt?.warnings??[]),...(rebuilt?.rationale?[rebuilt.rationale]:[])],about=(source?.warnings??[]).filter(isAboutReading);
+ // The check against the source is before the task when there is something to look at, and after it when all is well.
+ const checkOf=(task:Rebuilt['tasks'][number])=>checks.find(c=>c.stageId===task.stageId),fine=(task:Rebuilt['tasks'][number])=>!editedTasks.has(String(task.stageId))&&checkOf(task)?.status==='passed'&&!checkOf(task)?.issues.length;
+ const sourceCheck=(task:Rebuilt['tasks'][number])=><aside className="mi-source-check" role="status"><strong>{editedTasks.has(String(task.stageId))?'Compare with the source again after your changes':checkOf(task)?.status==='repaired'?'Corrected and compared with the source':checkOf(task)?.status==='passed'?'Source check completed':fileId?'Check this task':'Check this task · learners can’t see it'}</strong><p>{checkOf(task)?.summary||'We couldn’t check this task against the source.'}</p>{checkOf(task)?.issues.map((issue,j)=><div key={j}><p>{issue.problem} {issue.improvement}</p>{issue.sourceEvidence&&<blockquote>{issue.sourceEvidence}</blockquote>}</div>)}</aside>;
+ const permit=(what:string)=><label className="mi-permit"><input type="checkbox" checked={rights} onChange={e=>setRights(e.target.checked)}/> {what}</label>;
+ const onePage=phone&&step!==2,shots=picturesNow()?.images??[];
+ return <Window kicker={phone?undefined:<span className="ai-action-kicker"><AiMark size={14}/>With AI</span>} title="Import a task" label="Import a task" sub={phone?undefined:'Make a task from a worksheet, a screenshot or a page. AI chooses the question types. You check them before you add the task.'} size="xl" steady hidden={activity.minimised} onClose={()=>void close()} closeDisabled={!!busy} onPaste={onPaste} className={'mi-win'+(phone?' on-phone':'')} bodyClassName="wn-split"
+  headActions={(!phone||!!busy)&&<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" data-tip="Minimise and carry on working"><WinMinimiseIcon/></button>}
+  note={onePage?permit('I have permission to upload and adapt this page.'):<span id={step===2?'mi-review-requirement':'mi-requirement'}>{step===0?'You can select just the task you need next.':step===1?(requirement||creditNote(1,'you check the task before you add it')):reviewNote}</span>}
+  actions={onePage?<AiButton className="btn primary" type="button" disabled={!!busy||!!requirement||recover} credits={1} onClick={()=>void rebuild()}>Make the task</AiButton>:step===0?<button type="button" className="btn primary" disabled={!!busy||!source&&!paste.trim()} onClick={()=>setSourceStep(1)}>Next: mark the part</button>
    :step===1?<><button type="button" className="btn" disabled={!!busy} onClick={()=>setSourceStep(0)}>Back</button><AiButton className="btn primary" type="button" aria-describedby={requirement?'mi-requirement':undefined} disabled={!!busy||!!requirement||recover} credits={1} onClick={()=>void rebuild()}>Make the task</AiButton></>
-   :<><button type="button" className="btn" disabled={!!busy} onClick={()=>{setRebuilt(null);setReviewed(false);setSourceCheckUpdated(false);setRecover(true);setSourceStep(1);}}>Back to source</button><button type="button" className="btn primary" disabled={!!busy||!reviewed} aria-describedby={!reviewed?'mi-review-requirement':undefined} onClick={()=>void save()}><UiIcon name="plus"/> {sourceCheckUpdated?'Confirm and add':itemId?'Add reviewed task':`Add reviewed ${type}`}</button></>}>
- <WinRail numbered label="Steps" value={String(step)} onChange={next=>{if(canGo(Number(next)))setSourceStep(Number(next));}} items={[{k:'0',label:'Choose source',about:'A file, a screenshot or pasted text'},{k:'1',label:'Mark the part',about:'The task you need, and its key'},{k:'2',label:'Check the task and key',about:'Check it before you add it'}].map((item,index)=>({...item,disabled:index!==step&&!canGo(index)}))}/>
+   :<><button type="button" className="btn" disabled={!!busy} onClick={()=>{setRebuilt(null);setReviewed(false);setSourceCheckUpdated(false);setRecover(true);setSourceStep(1);}}>Back to source</button><button type="button" className="btn primary" disabled={!!busy||!reviewed} aria-describedby={!reviewed?'mi-review-requirement':undefined} onClick={()=>void save()}><UiIcon name="plus"/> {sourceCheckUpdated?'Confirm and add':itemId?'Add to the lesson':'Add to the class'}</button></>}>
+ {!phone&&<WinRail numbered label="Steps" value={String(step)} onChange={next=>{if(canGo(Number(next)))setSourceStep(Number(next));}} items={[{k:'0',label:'Choose source',about:'A file, a screenshot or pasted text'},{k:'1',label:'Mark the part',about:'The task you need, and its key'},{k:'2',label:'Check the task and key',about:'Check it before you add it'}].map((item,index)=>({...item,disabled:index!==step&&!canGo(index)}))}/>}
  <div className="wn-pages"><div className="wn-page on mi-page" ref={pageBox}>
  {live.showing?<AiLive live={live} {...suiteWork.importing} {...work} classId={classId}/>:busy&&<div className="mi-reading"><AiLiveLine>{busy.replace(/ locally$/,'')+'…'}</AiLiveLine>{busy.endsWith(' locally')&&<button type="button" className="btn small-btn" onClick={()=>reading.current?.abort()}>Stop reading</button>}</div>}
  {error&&<AiNotice kind="error">{error}</AiNotice>}
  {sourceCheckUpdated&&rebuilt&&<AiNotice kind="info">We compared your tasks with the source and changed them. Check the changes and notes below, then confirm again. Nothing is in the class yet.</AiNotice>}
- {!rebuilt?<fieldset disabled={!!busy} className="mi-main" hidden={live.showing}><legend>{sourceStep===0?'Choose your source':'Choose the part you need'}</legend>
+ {!rebuilt&&phone?<fieldset disabled={!!busy} className="mi-main" hidden={live.showing}><legend>Your pictures</legend>
+ <div className="mi-shots" role="group" aria-label="Pictures to import">{shots.map((src,i)=><figure key={i} className="mi-shot"><img src={src} alt={`Picture ${i+1}`}/><button type="button" className="mi-shot-x" aria-label={`Remove picture ${i+1}`} onClick={()=>removePicture(i)}><WinCloseIcon/></button></figure>)}
+  {room>0&&<button type="button" className="mi-shot mi-another" onClick={()=>setCamera(true)}><UiIcon name="camera" size={26}/>{shots.length?'Take another':'Take a picture'}</button>}</div>
+ {!!shots.length&&<><h3 className="mi-what" id="mi-what">What to import</h3>
+ <div className="seg mi-what-seg" role="radiogroup" aria-labelledby="mi-what">
+  <button type="button" role="radio" aria-checked={!part} className={part?'':'on'} onClick={()=>{setPart(false);if(wholeSource){reset();setSource(wholeSource);setSourcePreviews(wholeSource.images);setWholeSource(null);}}}>{shots.length>1?'All the pages':'The whole page'}</button>
+  <button type="button" role="radio" aria-checked={part} className={part?'on':''} onClick={()=>setPart(true)}>Mark one part</button></div>
+ {part&&<div className="mi-phone-part"><SourceRegionPicker images={shots} onUse={(image,page)=>{const whole=picturesNow();if(!whole)return;reset();setWholeSource(whole);setSource({...whole,name:whole.name+' · selected part',images:[image],imageLabels:[`Selected part of page ${page+1}`]});setSourcePreviews([image]);}}/>
+  <p className="hint" role="status">{wholeSource?'We’ll import only the part you marked.':'Drag over the part you need, then press Use selected part.'}</p></div>}</>}
+ {recover&&<aside><p>You may have already saved this import. Check before you start another one.</p><button className="btn" type="button" onClick={()=>void check()}>Check saved import</button> <button className="btn" type="button" onClick={reset}>Start again</button></aside>}
+ <details className="mi-rights"><summary className="has-chevron"><Chevron side />What happens to your pictures</summary>{WHAT_HAPPENS}</details>
+ </fieldset>:!rebuilt?<fieldset disabled={!!busy} className="mi-main" hidden={live.showing}><legend>{sourceStep===0?'Choose your source':'Choose the part you need'}</legend>
  <section className="mi-source-step" hidden={sourceStep!==0}>
  
- <div className={'mi-drop'+(over?' over':'')+(source?' has-source':'')} onDragOver={e=>{e.preventDefault();setOver(true);}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setOver(false);}} onDrop={e=>{e.preventDefault();setOver(false);void addFiles(Array.from(e.dataTransfer.files));}}>
+ {phonePictures.phase?<PhonePanel phone={phonePictures} pictures={shots.length} full={room<1}/>:<div className={'mi-drop'+(over?' over':'')+(source?' has-source':'')} onDragOver={e=>{e.preventDefault();setOver(true);}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setOver(false);}} onDrop={e=>{e.preventDefault();setOver(false);void addFiles(Array.from(e.dataTransfer.files));}}>
   <span className="mi-drop-icon" aria-hidden="true"><UiIcon name="upload" size={22}/></span>
   <span className="mi-drop-text"><strong>{source?.name===PICTURES?'Add another screenshot or picture':'Drop a file or a screenshot here'}</strong><span>Or paste a screenshot with {/Mac|iPhone|iPad/.test(navigator.platform)?'⌘V':'Ctrl+V'}. You can add up to six.</span></span>
-  <span className="mi-drop-acts"><button type="button" className="btn" onClick={()=>file.current?.click()}>Choose a file</button><ScreenGrabButton disabled={!!busy} onGrab={f=>void addFiles([f])}/></span>
+  <span className="mi-drop-acts"><button type="button" className="btn" onClick={()=>file.current?.click()}>Choose a file</button><ScreenGrabButton disabled={!!busy} onGrab={f=>void addFiles([f])}/><button type="button" className="btn" disabled={!!busy||room<1} data-tip={room<1?'You have six pictures, which is the most':undefined} onClick={phonePictures.start}><UiIcon name="camera" size={17}/> Take a picture with your phone</button></span>
   <input ref={file} hidden multiple aria-label="Upload existing materials" type="file" accept={ACCEPT} onChange={e=>void addFiles(Array.from(e.target.files??[]))}/>
   <span className="mi-drop-hint">PDF (including scans), Word, PowerPoint, Excel, text and pictures (JPG, PNG, WebP). Up to 20 MB. For audio or video, paste a transcript.</span>
- </div>
- {source?.name===PICTURES&&<div className="mi-shots" aria-label="Screenshots and pictures to import">{source.images.map((src,i)=><figure key={i} className="mi-shot"><img src={src} alt={`Screenshot or picture ${i+1}`}/><button type="button" className="mi-shot-x" aria-label={`Remove screenshot or picture ${i+1}`} onClick={()=>removePicture(i)}>×</button></figure>)}</div>}
- <details className="mi-pages-pick" open={!!pages}><summary className="has-chevron"><Chevron side />Only some pages of a PDF or slides of a PowerPoint?</summary><label className="mi-field">Pages or slides<input placeholder="All, up to six · e.g. 1-3 or 2, 4" value={pages} onChange={e=>setPages(e.target.value)}/></label><p className="hint">Choose the pages before you choose the file. You can import up to six pages or pictures and 30,000 characters.</p></details>
+ </div>}
+ {source?.name===PICTURES&&<div className={'mi-shots'+(fromPhone?' is-phone':'')} aria-label="Screenshots and pictures to import">{source.images.map((src,i)=><figure key={i} className="mi-shot"><img src={src} alt={`Screenshot or picture ${i+1}`}/><button type="button" className="mi-shot-x" aria-label={`Remove screenshot or picture ${i+1}`} onClick={()=>removePicture(i)}>×</button></figure>)}</div>}
+ {phonePictures.phase!=='open'&&<details className="mi-pages-pick" open={!!pages}><summary className="has-chevron"><Chevron side />Only some pages of a PDF or slides of a PowerPoint?</summary><label className="mi-field">Pages or slides<input placeholder="All, up to six · e.g. 1-3 or 2, 4" value={pages} onChange={e=>setPages(e.target.value)}/></label><p className="hint">Choose the pages before you choose the file. You can import up to six pages or pictures and 30,000 characters.</p></details>}
  {source&&source.name!==PICTURES&&<section aria-label="Selected source" className="mi-selected"><strong>{source.name}</strong><p>{source.text.length.toLocaleString()} characters · {source.images.length} page or picture previews</p><ul>{source.warnings.map((x,i)=><li key={i}>{x}</li>)}</ul><details><summary className="has-chevron"><Chevron side />Check the text and page previews</summary><pre className="mi-source">{source.text||'The text will be read from the page pictures.'}</pre><div className="mi-pages">{source.images.map((src,i)=><img src={src} key={i} alt={`Source preview ${i+1}`}/>)}</div></details><button type="button" className="btn" onClick={()=>{reset();setSource(null);setAnswerKey(null);}}>Remove source</button></section>}
- {!source&&<label className="mi-field">Or paste text<textarea rows={7} maxLength={30000} value={paste} onChange={event=>{reset();setPaste(event.target.value);setRights(false);}} placeholder="Paste the task or a recording transcript here."/></label>}
+ {!source&&phonePictures.phase!=='open'&&<label className="mi-field">Or paste text<textarea rows={7} maxLength={30000} value={paste} onChange={event=>{reset();setPaste(event.target.value);setRights(false);}} placeholder="Paste the task or a recording transcript here."/></label>}
  {recover&&<aside><p>You may have already saved this import.</p><button className="btn" type="button" onClick={()=>void check()}>Check saved import</button></aside>}
  </section><section className="mi-source-step" hidden={sourceStep!==1}>
  {source?.images.length ? <SourceRegionPicker images={source.images} disabled={!!busy} onUse={(image,page)=>{if(!wholeSource)setWholeSource(source);reset();const marked={...source,name:source.name+' · selected part',text:'',images:[image],imageLabels:[`Selected part of page ${page+1}`],warnings:source.warnings};setSource(marked);setSourcePreviews(combineMaterialSources(marked,answerKey).images);setRights(false);}}/>:null}
@@ -166,14 +210,16 @@ function MaterialImportPanel({classId,fileId,itemId,creationType='lesson',onClos
 
 
  <label className="mi-field">Changes or focus (optional)<textarea rows={2} maxLength={2000} value={instructions} onChange={e=>{reset();setInstructions(e.target.value);}} placeholder="Leave this empty to keep the content and the order of the tasks. For example: only make task 3, or adapt the instructions for A2."/></label>
- <aside className="mi-rights"><strong>Your materials</strong><p>Only import materials that you own or have permission to adapt. Remove personal or confidential details first.</p><details><summary className="has-chevron"><Chevron side />What happens to your materials</summary><p>We don’t claim ownership of your materials. Other people’s rights in them still apply, and AI-made content may not be protected by copyright everywhere.</p><p>When you make the task, the text and page pictures go to our AI service. The file isn’t added to your class. We keep a private copy for 24 hours to check the AI’s work, then delete it. The task you add has the same sharing settings as your lesson.</p></details></aside>
+ <aside className="mi-rights"><strong>Your materials</strong><p>Only import materials that you own or have permission to adapt. Remove personal or confidential details first.</p><details><summary className="has-chevron"><Chevron side />What happens to your materials</summary>{WHAT_HAPPENS}</details></aside>
  {recover&&<aside><p>You may have already saved this import. Check before you start another one.</p><button className="btn" type="button" onClick={()=>void check()}>Check saved import</button> <button className="btn" type="button" onClick={reset}>Start again</button></aside>}
- <label className="mi-permit"><input type="checkbox" checked={rights} onChange={e=>setRights(e.target.checked)}/> I have permission to use and adapt these materials.</label>
+ {permit('I have permission to use and adapt these materials.')}
  </section></fieldset>:
- <fieldset disabled={!!busy} className="mi-main" hidden={live.showing}><legend>Check your task and answer key</legend><p>{rebuilt.rationale}</p><aside className="mi-rights"><strong>Check before teaching</strong><p>Compare the task with your source. Check every question, answer, table and instruction. A listening task with no recording, transcript or key has no answers yet. For other questions, check any answers AI suggested. The pictures below are drawn again from your pages. Add any missing pictures and recordings yourself. AI also compares each task with the source and corrects mistakes where it can. {fileId?'Finish any task with missing parts in the editor before you teach it.':'Learners can’t see a new task until you show it.'} Your changes are checked again before they’re saved.</p>{!!source?.warnings.length&&<ul>{source.warnings.map((x,i)=><li key={i}>{x}</li>)}</ul>}{rebuilt.warnings.length>0&&<ul>{rebuilt.warnings.map((x,i)=><li key={i}>{x}</li>)}</ul>}</aside>
+ <fieldset disabled={!!busy} className="mi-main" hidden={live.showing}><legend>Check your task and answer key</legend><p className="mi-compare">{many?'Compare the tasks with your page.':'Compare the task with your page.'} {fileId?'Finish any missing parts in the editor before you teach.':many?'Learners can’t see the tasks until you show them.':'Learners can’t see the task until you show it.'}</p>
+ {notes.length>0&&<ul className="mi-notes" aria-label={many?'Notes about these tasks':'Notes about this task'}>{notes.map((x,i)=><li key={i}>{x}</li>)}</ul>}
+ {rebuilt.tasks.map((task,i)=><details key={i} open={rebuilt.tasks.length===1} className="mi-task"><summary className="has-chevron"><Chevron side />{i+1}. {task.title}</summary><p className="mi-type-summary">{typeSummary(task)&&'In this task: '+typeSummary(task).replace('Source illustration','Picture').replaceAll(' · ',', ')}</p>{!fine(task)&&sourceCheck(task)}<ImportTaskPreview task={task} index={i} classId={classId} pictures={importPicturePlans(rebuilt)} assetUrls={Object.fromEntries(Object.entries(prepared).map(([id,p])=>[id,p.preview]))}/>{fine(task)&&sourceCheck(task)}<Editable training={training} name={`Task ${i+1}`} value={task} onChange={v=>{setEditedTasks(old=>new Set([...old,String(task.stageId)]));setRebuilt({...rebuilt,tasks:rebuilt.tasks.map((x,j)=>j===i?v as Rebuilt['tasks'][number]:x)});setReviewed(false);}}/></details>)}
  <ImportPictures plans={importPicturePlans(rebuilt)} sourceImages={sourcePreviews} prepared={prepared} onPrepare={()=>void prepareAgain()} busy={!!busy} hides={!fileId}/>
  <label className="mi-field">Item title<input value={rebuilt.title} onChange={e=>{setRebuilt({...rebuilt,title:e.target.value});setReviewed(false);}}/></label>
- {rebuilt.tasks.map((task,i)=><details key={i} open={rebuilt.tasks.length===1} className="mi-task"><summary className="has-chevron"><Chevron side />{i+1}. {task.title}</summary><p className="mi-type-summary">{typeSummary(task)&&'Inline tasks: '+typeSummary(task)}</p><aside className="mi-source-check" role="status"><strong>{editedTasks.has(String(task.stageId))?'Compare with the source again after your changes':checks.find(c=>c.stageId===task.stageId)?.status==='repaired'?'Corrected and compared with the source':checks.find(c=>c.stageId===task.stageId)?.status==='passed'?'Source check completed':fileId?'Check this task':'Check this task · learners can’t see it'}</strong><p>{checks.find(c=>c.stageId===task.stageId)?.summary||'We couldn’t check this task against the source.'}</p>{checks.find(c=>c.stageId===task.stageId)?.issues.map((issue,j)=><div key={j}><p>{issue.problem} {issue.improvement}</p>{issue.sourceEvidence&&<blockquote>{issue.sourceEvidence}</blockquote>}</div>)}</aside><ImportTaskPreview task={task} index={i} classId={classId} pictures={importPicturePlans(rebuilt)} assetUrls={Object.fromEntries(Object.entries(prepared).map(([id,p])=>[id,p.preview]))}/><Editable training={training} name={`Task ${i+1}`} value={task} onChange={v=>{setEditedTasks(old=>new Set([...old,String(task.stageId)]));setRebuilt({...rebuilt,tasks:rebuilt.tasks.map((x,j)=>j===i?v as Rebuilt['tasks'][number]:x)});setReviewed(false);}}/></details>)}
+ <details className="mi-rights"><summary className="has-chevron"><Chevron side />What to check</summary><p>Check every question, answer, table and instruction. A listening task with no recording, transcript or key has no answers yet. For other questions, check any answers AI suggested. Pictures are drawn again from your pages. Add any missing pictures and recordings yourself. AI also compares each task with the source and corrects mistakes where it can. Your changes are checked again before they’re saved.</p>{about.map((x,i)=><p key={i}>{x}</p>)}</details>
  <label className="mi-check"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> I’ve checked the content, answer keys and notes.</label></fieldset>}
  </div></div>
  </Window>;

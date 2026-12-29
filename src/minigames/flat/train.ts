@@ -1,4 +1,4 @@
-import { complete, couple, endOf, layOut, lineIn, looseOf, sentenceOf, textOf, trainAt, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
+import { complete, couple, endOf, layOut, lineIn, looseOf, rowsFor, sentenceOf, textOf, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
 import { wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { bloom, clockAt, grass, house, WALLS } from './parts';
@@ -13,15 +13,12 @@ const ENGINE = 1.95, UNIT = 0.9, DYES: [string, string][] = [[C.red, C.rust], [C
 type At = { x: number; y: number; size: number };
 type Car = { id: number; word: string; w: number; n: number; home: At; at: At; from: At; hit: Hit; shake: number; held: [number, number] | null; q: number; inTrain: number };
 export function train(s: Sheet): World {
-  const { api } = s, { calm } = api, words = wordsOf(api.game), RUSH = api.game.settings.rush !== false;
-  let sentence: Line = { cars: [], ways: [] }, cars: Car[] = [], place = 0, index = 0, from = 0, now = 0, over: '' | 'right' | 'missed' | 'late' = '', since = 0, mark: MiniMark = {}, fit = 1, on = 0, type = 40, warned = false, ready = false, nextPuff = 0;
+  const { api } = s, { calm } = api, words = wordsOf(api.game), RUSH = api.game.settings.rush !== false, rows = rowsFor(words.map((w) => sentenceOf(w.w)));
+  let sentence: Line = { cars: [], ways: [] }, cars: Car[] = [], place = 0, index = 0, from = 0, now = 0, over: '' | 'right' | 'missed' | 'late' = '', since = 0, mark: MiniMark = {}, type = 40, warned = false, ready = false, nextPuff = 0;
   let puffs: { t: number; x: number; y: number }[] = [], joined: { q: number; x: number; y: number }[] = [];
-  const plan = () => trainPlan(s.tall, RUSH), high = () => plan().high * s.h * UNIT, inOrder = () => cars.filter((c) => c.inTrain >= 0).sort((a, b) => a.inTrain - b.inTrain);
+  const plan = () => trainPlan(api.zones(), RUSH, rows), high = () => plan().high * s.h * UNIT, inOrder = () => cars.filter((c) => c.inTrain >= 0).sort((a, b) => a.inTrain - b.inTrain);
   const say = () => api.hits(over ? [] : cars.filter((c) => c.inTrain < 0).sort((a, b) => b.home.y - a.home.y || a.hit.x - b.hit.x).map((c) => c.hit));
   const bits = (): [Bit[], string] => { const whole = sentence.ways[0]?.words.join(' ') ?? '', done = textOf(sentence, place), n = trainOf(sentence, place).length; return [over ? (over === 'right' ? done || whole : whole).split(' ').map((text, i) => ({ text, ink: over === 'right' || i < n ? undefined : GIVEN })) : [...done.split(' ').filter(Boolean).map((text) => ({ text })), { text: '', gap: true }, { text: endOf(sentence) }], whole]; };
-  const goal = () => trainAt(ENGINE, inOrder().map((c) => c.w / high()), (s.w * 0.96) / high(), over === 'right' ? 0.9 : over ? 0.1 : undefined);
-  /** Where each carriage of the train is: behind the engine. */
-  const spots = () => { const one = high() * fit; let x = s.w * 0.02 - on * high() + ENGINE * one; const out = inOrder().map((c) => { const w = c.w * fit, v = x + w / 2; x += w; return v; }); return { out, tail: x }; };
   const puff = (x: number, y: number, n = 1) => { for (let i = 0; i < n; i++) puffs.push({ t: now + i * 0.14, x, y }); if (puffs.length > 14) puffs = puffs.slice(-14); };
   const load = (i: number, began: number, m: MiniMark) => {
     ready = true; index = i; from = began; mark = m; warned = false; puffs = []; joined = [];
@@ -29,10 +26,10 @@ export function train(s: Sheet): World {
     const P = plan(), loose = looseOf(sentence, `${api.seed}:${i}`), laid = layOut(loose.map((k) => sentence.cars[k]), P.room, P.pad, P.type), inIt = trainOf(sentence, place), H = P.high * s.h; cars = [];
     // Fewer rows stand at the front, close to the learner.
     laid.rows.forEach((row, r) => {
-      const at0 = laid.rows.length - 1 - r, total = row.reduce((n, k) => n + laid.wide[k], 0), gap = Math.min(0.02, (P.room.w - total) / Math.max(1, row.length)); let x = 0.5 - (total + gap * (row.length - 1)) / 2;
+      const at0 = P.foot.length - 1 - r, total = row.reduce((n, k) => n + laid.wide[k], 0), gap = Math.min(0.02, (P.room.w - total) / Math.max(1, row.length)); let x = 0.5 - (total + gap * (row.length - 1)) / 2;
       for (const k of row) { const id = loose[k], w = laid.wide[k], cx = x + w / 2, foot = P.foot[at0]; x += w + gap; const home = { x: cx * s.w, y: foot * s.h, size: 1 }; cars.push({ id, word: sentence.cars[id], w: w * s.w, n: k * 5 + i, home, at: { ...home }, from: { ...home }, q: 9, shake: 9, held: null, inTrain: inIt.indexOf(id), hit: { id: 'c' + id, label: sentence.cars[id], x: cx, y: foot - H / s.h / 2, w, h: P.high, drag: true } }); }
     });
-    type = alike(s, laid.size * s.w, cars.map((c) => ({ text: c.word, room: c.w - 36 }))); const g = goal(); fit = g.size; on = g.on; say();
+    type = alike(s, laid.size * s.w, cars.map((c) => ({ text: c.word, room: c.w - 36 }))); say();
   };
   const press = (id: string) => { const c = cars.find((q) => q.hit.id === id); if (!c || over || c.inTrain >= 0) return; const p = couple(sentence, place, c.id); if (p === null) { api.wrong(tried(sentence, place, c.id)); return; } api.sound('place'); api.placed(p); if (complete(sentence, p) && !over) api.right(); };
 
@@ -49,15 +46,15 @@ export function train(s: Sheet): World {
       for (let k = 0, x = l + scatter(i + 9) * 90; x < r; k++, x += 70 + scatter(k + i * 9) * 120) { const Y = before + 62 + scatter(k * 3 + i) * 40; if (k % 3 === 0) grass(c, x, Y, 0.7, C.deep); else if (k % 3 === 1) bloom(c, x, Y, 0.8, [C.red, C.cream, C.yellow, C.lilac][(k + i) % 4]); else c.bush(x, Y, 0.55, C.deep); } rails(y);
     });
     if (b > s.h) { c.land(C.deep, (x) => s.h + 22 + Math.sin(x / 110) * 6); for (let i = 0; i < 16; i++) { const x = l + scatter(i + 70) * (r - l), y = s.h + 70 + scatter(i * 3) * Math.max(30, b - s.h - 60); if (i % 2) bloom(c, x, y, 1, [C.red, C.yellow, C.cream, C.lilac][i % 4]); else grass(c, x, y, 0.9, C.wood); } }
-    // The posts of the strip and of the clock.
-    const post = (x: number, y: number) => c.rect(x - 6, y, 12, line - high() * 0.3 - y, C.brick, 3, 1); post((P.board.x - P.board.w * 0.38) * W, P.board.y * s.h); post((P.board.x + P.board.w * 0.38) * W, P.board.y * s.h); if (RUSH) post(P.clock.x * W, P.clock.y * s.h);
+    // The post of the clock.
+    if (RUSH) c.rect(P.clock.x * W - 6, P.clock.y * s.h, 12, line - high() * 0.3 - P.clock.y * s.h, C.brick, 3, 1);
   };
   const wheel = (r: number) => s.piece('wheel' + r, [-r, -r, r, r], (c) => { c.disc(0, 0, r, C.slate, 1).disc(0, 0, r * 0.62, C.off, 0); for (let i = 0; i < 3; i++) c.at(0, 0, () => c.rect(-r * 0.62, -r * 0.09, r * 1.24, r * 0.18, C.slate, 0, 0), { turn: i * 1.047 }); c.disc(0, 0, r * 0.22, C.slate, 0); });
-  const carriage = (word: string, w: number, n: number, x: number, y: number, size: number, turn: number, roll: number, bold = false) => {
+  const carriage = (word: string, w: number, n: number, x: number, y: number, size: number, turn: number, roll: number) => {
     const H = high(), [a, b] = DYES[n % DYES.length], r = Math.round(H * 0.115);
-    s.put(s.piece(['car', word, Math.round(w), n % DYES.length, bold].join('|'), [-w / 2, -H, w / 2, 0], (c) => {
-      const L = -w / 2 + 5, R = w - 10; c.rect(-w / 2, -H * 0.25, w, H * 0.055, C.slate, 2, 0).rect(L, -H * 0.88, R, H * 0.7, a, 9, 2).rect(L, -H * 0.3, R, H * 0.12, b, 5, 0).rect(L - 3, -H * 0.97, R + 6, H * 0.14, b, 9, 1).rect(L + 8, -H * 0.78, R - 16, H * 0.46, C.cream, 6, 1);
-      c.words(word, 0, -H * 0.55, w - 34, H * 0.44, { most: bold ? 60 : type, lines: 1 });
+    s.put(s.piece(['car', word, Math.round(w), n % DYES.length].join('|'), [-w / 2, -H, w / 2, 0], (c) => {
+      const L = -w / 2 + 5, R = w - 10; c.rect(-w / 2, -H * 0.25, w, H * 0.055, C.slate, 2, 0).rect(L, -H * 0.88, R, H * 0.7, a, 9, 2).rect(L, -H * 0.3, R, H * 0.12, b, 5, 0).rect(L - 3, -H * 0.97, R + 6, H * 0.14, b, 9, 1).rect(L + 8, -H * 0.83, R - 16, H * 0.58, C.cream, 6, 1);
+      c.words(word, 0, -H * 0.54, w - 28, H * 0.66, { most: type, lines: 1 });
     }), x, y, { size, turn });
     for (const k of [-1, 1]) s.put(wheel(r), x + k * (w / 2 - r * 1.7) * size, y - r * size, { size, turn: roll / (r * size || 1) });
   };
@@ -71,8 +68,10 @@ export function train(s: Sheet): World {
     for (const [wx, r] of [[62, 21], [14, 21], [-30, 15], [-62, 15]] as const) s.put(wheel(r), x + wx * k, y - r * k, { size: k, turn: roll / (r * k || 1) });
     if (!calm) s.put(s.piece('rod', [-30, -4, 30, 4], (c) => c.rect(-29, -3.5, 58, 7, C.off, 3, 1)), x + (38 + Math.cos(roll / (21 * k)) * 9) * k, y + (-21 + Math.sin(roll / (21 * k)) * 9) * k, { size: k });
   };
+  let stood = JSON.stringify(api.zones());
   return {
     load, press,
+    resize: () => { if (stood === (stood = JSON.stringify(api.zones()))) return; if (ready) load(index, from, mark); },
     shape: () => { if (ready) load(index, from, mark); },
     change: (m, before) => {
       mark = m; if ((m.p ?? 0) > place) { place = m.p!; trainOf(sentence, place).forEach((id, n) => { const c = cars.find((q) => q.id === id)!; if (c.inTrain < 0) { c.q = 0; c.from = { ...c.at }; c.held = null; } c.inTrain = n; }); }
@@ -88,20 +87,23 @@ export function train(s: Sheet): World {
     tick: (dt, g) => {
       now = g; if (!ready) return; const waits = trainLeaves(sentence.cars.length), left = 1 - (g - from) / waits, H = high(), line = plan().track * s.h;
       if (RUSH && !over && left < 0.2 && !warned && left > 0) { warned = true; api.sound('go'); api.say('The train leaves soon.'); }
-      s.scene('hills:' + s.tall, hills);
+      s.scene('hills:' + s.tall + [plan().track, ...plan().foot].map((n) => Math.round(n * 100)).join(), hills);
       // The engine comes in from the right, and leaves to the left: with the sentence when it is right, without it when it is late.
-      const comes = calm ? 0 : (1 - ease((g - from) / 1.4)) * s.w * 1.2, t = Math.max(0, g - since - (over === 'right' ? 0.55 : 0.25)), goes = over === 'right' || over === 'late' ? (calm ? (t > 0.6 && over === 'late' ? s.w * 2 : 0) : t * t * 2.1 * H) : 0, to = goal(), soon = 1 - Math.exp(-dt * 5); fit += (to.size - fit) * soon; on += (to.on - on) * soon;
-      const { out, tail } = spots(), one = H * fit, x = s.w * 0.02 - on * H + (ENGINE / 2) * one + comes - goes, roll = over === 'right' ? goes : 0;
+      const comes = calm ? 0 : (1 - ease((g - from) / 1.4)) * s.w * 1.2, t = Math.max(0, g - since - (over === 'right' ? 1.5 : 0.25)), goes = over === 'right' || over === 'late' ? (calm ? (t > 0.6 && over === 'late' ? s.w * 2 : 0) : t * t * 2.1 * H) : 0;
+      const [b, whole] = bits(), P = plan(), size = (P.engine * s.w * 0.98) / (ENGINE * H), one = H * size, x = P.rail * s.w + (P.engine * s.w) / 2 + comes - goes;
+      // The sentence is on the long wagon behind it.
+      const L = P.board.x * s.w + comes - (over === 'right' ? goes : 0), W = P.board.w * s.w, r = Math.max(8, (line - (P.board.y + P.board.h / 2) * s.h) * 0.5);
       // Steam goes up behind the strip.
       if (!calm && g > nextPuff) { nextPuff = g + (over === 'right' || over === 'late' ? 0.2 : left < 0.2 && RUSH ? 0.55 : 1.3); puff(x - 0.56 * one, line - 1.32 * one); }
       puffs = puffs.filter((p) => g - p.t < 1.9); for (const p of puffs) { const q = (g - p.t) / 1.9; if (q > 0) s.put(s.piece('puff', [-44, -36, 44, 36], (c) => c.disc(-20, 6, 21, C.cream, 1).disc(18, 8, 23, C.cream, 1).disc(0, -8, 26, C.cream, 0).disc(2, 10, 20, C.cream, 0)), p.x + q * 46, p.y - q * 130, { size: (0.3 + q * 0.85) * (H / 124), alpha: clamp((1 - q) * 2.6, 0, 1) }); }
-      const [b, whole] = bits(); strip(s, plan().board, b, whole); if (RUSH) { const q = plan().clock; clockAt(s, q.x * s.w, q.y * s.h, (q.h * s.h) / 2 - 4, over ? (over === 'late' ? 0 : 1 - (since - from) / waits) : left, !!over, g); }
-      engine(x, line, fit, x);
-      inOrder().forEach((c, i) => {
-        const was = c.q; c.q += dt / (calm ? 0.2 : 0.6); const k = ease(c.q), up = Math.sin(k * Math.PI), X = out[i] - roll; c.at = { x: c.from.x + (X - c.from.x) * k, y: c.from.y + (line - c.from.y) * k - (calm ? 0 : up * 60), size: c.from.size + (fit - c.from.size) * k }; if (was < 1 && c.q >= 1 && !calm) joined.push({ q: 0, x: X, y: line - H * 0.4 });
-        carriage(c.word, c.w, c.n, c.at.x, c.at.y, c.at.size * (1 + up * 0.08), calm ? 0 : up * -0.1, k < 1 ? 0 : X);
+      s.put(s.piece('frame' + Math.round(W), [-W / 2 - 40, -40, W / 2 + 10, 10], (c) => { c.rect(-W / 2 - 4, -r * 2 - 6, W + 8, r * 1.1, C.brick, 4, 1).rect(-W / 2 - 34, -r * 1.6, 34, r * 0.5, C.slate, 2, 0); }), L, line); for (const k of [-0.43, -0.36, 0.36, 0.43]) s.put(wheel(Math.round(r)), L + k * W, line - r, { turn: (L + k * W) / r });
+      strip(s, { ...P.board, x: L / s.w }, b, whole); if (RUSH) clockAt(s, P.clock.x * s.w, P.clock.y * s.h, (P.clock.h * s.h) / 2 - 4, over ? (over === 'late' ? 0 : 1 - (since - from) / waits) : left, !!over, g);
+      engine(x, line, size, x);
+      inOrder().forEach((c) => {
+        const was = c.q; c.q += dt / (calm ? 0.2 : 0.6); const k = ease(c.q), up = Math.sin(k * Math.PI); if (was < 1 && c.q >= 1 && !calm) joined.push({ q: 0, x: L, y: line - H * 0.4 });
+        c.at = { x: c.from.x + (L - c.from.x) * k, y: c.from.y + (line - c.from.y) * k - (calm ? 0 : up * 40), size: 1 - 0.6 * k }; if (k > 0.96) return;
+        carriage(c.word, c.w, c.n, c.at.x, c.at.y, c.at.size * (1 + up * 0.08), calm ? 0 : up * -0.1, 0);
       });
-      if (over === 'right') { const q = ease(calm ? 1 : (g - since) * 4); carriage(endOf(sentence), H * 0.86, 1, tail + 0.43 * one - roll, line, fit * q, 0, tail - roll, true); }
       cars.filter((c) => c.inTrain < 0).sort((a, b2) => Number(!!a.held) - Number(!!b2.held) || a.home.y - b2.home.y).forEach((c, i) => {
         c.shake += dt; const v = c.held ?? [c.home.x, c.home.y], k = 1 - Math.exp(-dt * (c.held ? 26 : 12)); c.at.x += (v[0] - c.at.x) * k; c.at.y += (v[1] - c.at.y) * k; const sh = shake(c.shake, calm);
         carriage(c.word, c.w, c.n, c.at.x + sh * 14, c.at.y, c.held ? 1.05 : 1, sh * 0.04 + (calm ? 0 : Math.sin(g * 1.4 + i * 1.9) * 0.004), c.at.x);

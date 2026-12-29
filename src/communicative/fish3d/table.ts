@@ -42,7 +42,7 @@ export const TABLES: Record<'young' | 'adult', Light & { look: 'young' | 'adult'
 };
 
 function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
-  const { scene, kit, api, cam } = stage, shape = cardShape(kit, set.bend), faces = new Faces(kit, api.face, api.accent, set.lit);
+  const { scene, kit, api, cam } = stage, shape = cardShape(kit, set.bend), faces = new Faces(kit, api.face, set.lit);
   const back = kit.keep(new T.MeshStandardMaterial({ map: backTexture(kit, kit.look, api.accent), roughness: 0.5, envMapIntensity: 0.6 })), edge = kit.mat('#fff8ea', { rough: 0.8, coat: 0 }), blank = edge;
   const zones = new Map<string, Card[]>(), players = new Map<string, { s: Sitter; tag: Tag; at: T.Vector3; turn: number; angle: number }>(), sitters: Sitter[] = [];
   let l: TableLayout | null = null, v: TableView | null = null, mood = '', order = '', tw = 1.7;
@@ -65,9 +65,7 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
     if (!l || !v) return [];
     if (zone === 'me') { const chosen = v.hand.indexOf(v.chosen); return handPlaces(l, n, chosen).map((p, i) => held(p.x, p.y, p.w, i === chosen ? 1.7 : 1.9 - i * 0.006, i === chosen ? 0 : -(i - (n - 1) / 2) * 0.012)); }
     if (zone === 'family') {
-      if (l.how !== 'tall') return handPlaces(l, n, -1).map((p, i) => { const s = held(p.x, p.y, p.w, 1.9 - i * 0.004); s.q.multiply(turnOn(X, -0.1)); return s; });
-      const w = Math.min(130, (l.w - 40) / 4.24, (l.talk.y + l.talk.h - l.plate.y - l.plate.h) / 1.75), y = l.talk.y + l.talk.h - w * 0.72;
-      return Array.from({ length: n }, (_, i) => { const s = held(l!.w / 2 + (i - (n - 1) / 2) * w * 1.07, y, w, 2.6 - i * 0.004); s.q.multiply(turnOn(X, -0.16)); return s; });
+      return handPlaces(l, n, -1).map((p, i) => { const s = held(p.x, p.y, p.w, 1.9 - i * 0.004); s.q.multiply(turnOn(X, -0.1)); return s; });
     }
     const who = players.get(zone); if (!who) return [];
     const { fan } = set, step = Math.min(0.2, 0.86 / Math.max(1, n)), seat = turnOn(Y, who.turn), reach = 1.5 * fan.size * CARD_H, gap = 0.012 + set.bend * 0.25 * fan.size; // far enough apart for the bend, so no card cuts through the next
@@ -90,7 +88,7 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
     v.seats.forEach((x, i) => {
       const a = n > 1 ? -half + (2 * half * i) / (n - 1) : 0; let p = players.get(x.id);
       if (!p) { const s = sitters.find((y) => ![...players.values()].some((z) => z.s === y)) ?? (() => { const y = set.sitter(sitters.length); sitters.push(y); return y; })(); p = { s, tag: makeTag(kit, set), at: new T.Vector3(), turn: 0, angle: 0 }; players.set(x.id, p); scene.add(s.g, p.tag.o); }
-      p.angle = a; p.at.set(Math.sin(a) * R, 0, -Math.cos(a) * R); p.turn = -a * 0.72; p.s.g.position.copy(p.at); p.s.g.rotation.y = p.turn;
+      p.angle = a; p.at.set(Math.sin(a) * R * (l!.how === 'tall' ? 1 : 1.45), 0, -Math.cos(a) * R); p.turn = -a * 0.72; p.s.g.position.copy(p.at); p.s.g.rotation.y = p.turn;
     });
     for (const [id, p] of players) if (!v.seats.some((x) => x.id === id)) { scene.remove(p.s.g, p.tag.o); sitters.splice(sitters.indexOf(p.s), 1); players.delete(id); }
   };
@@ -98,7 +96,7 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
   const look = () => {
     if (!v || !l) return;
     cam.fov = l.how === 'tall' ? 44 : 40; cam.aspect = l.w / l.h; cam.updateProjectionMatrix();
-    const b = l.seats, box = { left: 0.03, right: 0.97, top: b.y / l.h, bottom: (b.y + b.h) / l.h }, dir: [number, number, number] = [0, l.how === 'tall' ? 0.42 : 0.33, 1];
+    const b = l.seats, box = { left: b.x / l.w + 0.03, right: (b.x + b.w) / l.w - 0.03, top: b.y / l.h, bottom: (b.y + b.h) / l.h }, dir: [number, number, number] = [0, l.how === 'tall' ? 0.42 : 0.33, 1];
     tw = l.how === 'tall' ? 1.9 : 1.7;
     // The names are read at any size: the boards grow as the picture gets smaller.
     for (let i = 0; i < 2; i++) {
@@ -108,7 +106,7 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
       stage.frame(pts, dir, box);
       const unit = Math.min(...[...players.values()].map((p) => { const t = tagAt(p); return Math.abs(stage.place(new T.Vector3(t.x + 0.5, t.y, t.z)).x - stage.place(new T.Vector3(t.x - 0.5, t.y, t.z)).x) * l!.w; }));
       const gap = players.size > 1 ? Math.min(...[...players.values()].map((p, k, all) => (k ? Math.abs(tagAt(p).x - tagAt(all[k - 1]).x) : 99))) : 9;
-      tw = clamp(132 / Math.max(1, unit), 1.5, Math.min(2.6, gap * 0.96));
+      tw = clamp(Math.max(132, 28 * l.u) / Math.max(1, unit), 1.5, Math.min(3.2, gap * 0.96));
     }
     const out: Record<string, Box & { fx: number; fy: number }> = {}, px = (x: number, y: number, z: number) => { const s = stage.place(new T.Vector3(x, y, z)); return { x: s.x * l!.w, y: s.y * l!.h }; };
     for (const [id, p] of players) {
@@ -127,7 +125,7 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
 
   return {
     lay: (next) => { l = next; seatAll(); look(); settle(new Set(), false); watch(); },
-    repaint: () => { faces.again(); if (v) for (const x of v.seats) players.get(x.id)?.tag.set(x, api.accent, l?.how === 'tall'); },
+    repaint: () => { faces.again(); if (v) for (const x of v.seats) players.get(x.id)?.tag.set(x, api.accent); },
     show: (next) => {
       const first = !v, dealt = !v || v.round !== next.round, ids = next.seats.map((x) => x.id).join('|') + (l?.how ?? ''); v = next;
       if (order !== ids) { order = ids; seatAll(); look(); }
@@ -140,7 +138,7 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
       }
       pool.forEach((c) => scene.remove(c.o)); faces.again();
       settle(moved, dealt && next.fresh); if (first && !next.fresh) for (const cards of zones.values()) for (const c of cards) { c.k = c.long; c.wait = 0; place(c, 1); }
-      for (const x of next.seats) players.get(x.id)?.tag.set(x, api.accent, l?.how === 'tall');
+      for (const x of next.seats) players.get(x.id)?.tag.set(x, api.accent);
       watch();
       if (next.mood && next.mood.key !== mood) { mood = next.mood.key; if (!first) players.get(next.mood.seat)?.s.mood?.(next.mood.is); if (next.mood.is === 'win') { for (const [id, p] of players) if (id !== next.mood.seat) p.s.mood?.('still'); if (!first && !api.calm) set.cheer(new T.Vector3(0, 1.6, 0)); } }
     },
@@ -160,27 +158,23 @@ function cardTable(stage: Stage<TableApi>, set: Setting): TableWorld {
 }
 
 // The names --------------------------------------------------------------------------------
-type Tag = { o: T.Group; set: (x: SeatView, accent: string, small: boolean) => void };
+type Tag = { o: T.Group; set: (x: SeatView, accent: string) => void };
 const TW = 720, TH = 230;
-/** A board with a name on it, one unit wide: a disc with their picture or first letter, their name, and rounds won. */
+/** A board with a name on it, one unit wide. */
 function makeTag(kit: Kit, set: Setting): Tag {
   const c = document.createElement('canvas'), t = kit.keep(new T.CanvasTexture(c)), adult = kit.look === 'adult'; c.width = TW; c.height = TH; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
   const m = kit.keep(new T.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: adult ? 0.12 : 0.06 })), front = mesh(kit.keep(new T.PlaneGeometry(1, TH / TW)), m, 0, 0, 0.034); front.castShadow = false;
   const o = group(set.tag.board(1, TH / TW), front); let had = '';
-  return { o, set: (x, accent, small) => {
-    const key = [x.name, x.note, x.wins, x.now, x.asked, !!x.face, accent, small].join('|'); if (key === had) return; had = key;
+  return { o, set: (x, accent) => {
+    const key = [x.name, x.note, x.wins, x.now, x.asked, accent].join('|'); if (key === had) return; had = key;
     const p = c.getContext('2d')!, dark = x.asked, ground = dark ? accent : x.now ? (adult ? '#f3d9a4' : '#ffe08a') : adult ? '#fbf6ea' : '#fff4da', ink = dark ? '#ffffff' : adult ? '#2a2320' : '#43264a';
     p.fillStyle = ground; p.fillRect(0, 0, TW, TH);
     if (adult) { p.strokeStyle = dark ? '#ecc47a' : '#b98a3c'; p.lineWidth = 5; p.strokeRect(14, 14, TW - 28, TH - 28); }
-    const r = 76, cx = 34 + r, cy = TH / 2, sub = [x.note, x.wins ? `★ ${x.wins}` : ''].filter(Boolean).join('  '), font = (k: number) => (adult ? `600 ${k}px Fraunces, serif` : `${k}px "Lilita One", Karla, sans-serif`);
-    /** The name as large as fits, and the line under it. */
-    const write = (left: number, room: number, most: number, under: number) => { let n = most, name = x.name; do { p.font = font(n); n -= 3; } while (n > 44 && p.measureText(name).width > room); while (name.length > 3 && p.measureText(name).width > room) name = name.slice(0, -2).trimEnd() + '…'; p.fillStyle = ink; p.textBaseline = 'middle'; p.fillText(name, left, sub ? cy - under * 0.62 : cy + 5); if (sub) { p.font = `700 ${under}px Karla, sans-serif`; p.fillText(sub, left, cy + under * 1.12); } };
-    // On a phone held upright the boards are small: the name has all of it, and the person's colour is a line along the foot.
-    if (small) { p.fillStyle = dark ? '#ffffff' : x.colour; p.fillRect(adult ? 26 : 0, TH - (adult ? 40 : 24), adult ? TW - 52 : TW, adult ? 14 : 24); p.textAlign = 'center'; write(TW / 2, TW - 70, sub ? 118 : 150, 62); t.needsUpdate = true; return; }
-    p.save(); p.beginPath(); p.arc(cx, cy, r, 0, 7); p.fillStyle = x.colour; p.fill(); p.clip(); p.textAlign = 'center'; p.textBaseline = 'middle';
-    if (x.face) p.drawImage(x.face, cx - r, cy - r, 2 * r, 2 * r); else { p.fillStyle = '#fff'; p.font = adult ? '600 88px Fraunces, serif' : '92px "Lilita One", Karla, sans-serif'; p.fillText((x.name[0] ?? '?').toUpperCase(), cx, cy + 5); }
-    p.restore(); p.beginPath(); p.arc(cx, cy, r, 0, 7); p.strokeStyle = adult ? (dark ? '#ecc47a' : '#b98a3c') : '#ffffff'; p.lineWidth = adult ? 5 : 9; p.stroke();
-    p.textAlign = 'left'; write(cx + r + 26, TW - cx - r - 54, sub ? 92 : 108, 50);
+    p.fillStyle = dark ? '#ffffff' : x.colour; p.fillRect(adult ? 26 : 0, TH - (adult ? 40 : 24), adult ? TW - 52 : TW, adult ? 14 : 24);
+    // The name as large as the board, with the rounds they have won; how many learners play together is a line under it.
+    const font = (k: number) => (adult ? `600 ${k}px Fraunces, serif` : `${k}px "Lilita One", Karla, sans-serif`), star = x.wins ? ` ★${x.wins}` : '', room = TW - 70, under = 62; let n = x.note ? 118 : 150, name = x.name;
+    do { p.font = font(n); n -= 3; } while (n > 72 && p.measureText(name + star).width > room); while (name.length > 3 && p.measureText(name + star).width > room) name = name.replace(/…$/, '').slice(0, -1).trimEnd() + '…';
+    p.fillStyle = ink; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText(name + star, TW / 2, x.note ? TH / 2 - under * 0.62 : TH / 2 + 2); if (x.note) { p.font = `700 ${under}px Karla, sans-serif`; p.fillText(x.note, TW / 2, TH / 2 + under * 0.95); }
     t.needsUpdate = true;
   } };
 }

@@ -57,6 +57,7 @@ import { ShareFiles } from './people/ShareFiles';
 import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { Loader } from '../components/Loader';
+import { PhoneBack, PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import { UiIcon } from '../components/UiIcon';
 import { SharedWindow } from './SharedPage';
 import { PersonFace } from '../components/avatars';
@@ -181,9 +182,6 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
   );
 }
 
-// On a phone the picture and the name open what else there is about the person or the group, so the name has the room.
-const Who = ({ about, name, children }: { about?: ChatPage['about']; name: string; children: ReactNode }) => about
-  ? <button type="button" className="chat-who chat-about" aria-expanded={about.open} aria-label={`${name}. ${about.label}`} onClick={about.toggle}>{children}</button> : <>{children}</>;
 // In the People app the chat has the whole of its bar: a line about the person (page.sub), the button
 // for the person beside it (page.about) and what else you can do with the chat (page.more).
 export type ChatPage = { /** Under the name: what else there is of this person. */ tabs?: ReactNode; /** Another tab's page, in place of the messages. */ instead?: ReactNode; face?: ReactNode; sub: ReactNode; more: MenuItem[]; about?: { label: string; open: boolean; toggle: () => void }; /** The pane beside the chat is there, so its menu needn’t repeat it. */ pane?: boolean };
@@ -251,7 +249,6 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     timer = window.setTimeout(focus, 0);
     return () => window.clearTimeout(timer);
   }, [edKey]);
-  const phone = usePhone();
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
@@ -363,6 +360,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     const reply = isEmptyContent(content) ? quote() : null, was = askDraft.read() ?? (asked && JSON.stringify(asked));
     try {
       nearBottom.current = true;
+      await voice.flush(); // a voice note let go of a moment ago comes before it
       chime('out');
       await sendMsg(c, me, { ...messageOf(question, share), replyTo: reply }, (e) => {
         // Written without a connection and refused once it was back: the question waits in its window again.
@@ -394,7 +392,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
       else reset();
       try {
         if (was.editing) await editMsg(c, was.editing, m);
-        else chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
+        else await voice.flush(), chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
           // Written without a connection and refused once it was back: the words return, above anything written since.
           console.error(e);
           const joined = (now: JSONContent | null): JSONContent => (!now || isEmptyContent(now) ? was.content : { type: 'doc', content: [...(was.content.content ?? []), ...(now.content ?? [])] });
@@ -463,19 +461,19 @@ export function ChatView({ c, me, dir, teacher, onBack, page }: { c: Chat; me: P
     'sep',
     { label: 'Show formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), write()) },
   ];
+  // On a phone the name at the top opens About, so nothing else there has to.
+  const phone = usePhone(), byName = phone && !!page?.about, Head = byName ? 'button' : 'span';
   return (
     <div className={'chat' + (c.kind === 'dm' ? ' is-dm' : '')}>
       <header className="chat-head">
-        <button type="button" className="icon-btn chat-back" onClick={onBack} aria-label="All chats" data-tip="All chats">
+        {phone ? <PhoneBack label="all chats" onClick={onBack} /> : <button type="button" className="icon-btn chat-back" onClick={onBack} aria-label="All chats" data-tip="All chats">
           <UiIcon name="prev" size={18} />
-        </button>
-        <Who about={phone ? page?.about : undefined} name={title}>
+        </button>}
         {page?.face ?? <span className={'msg-av' + (c.kind === 'group' ? ' group' : '') + (isSelf(c) ? ' self' : '')}>{c.kind === 'group' ? <UiIcon name="groups" size={16} /> : isSelf(c) ? <UiIcon name="pen" size={15} /> : <PersonFace id={c.members.find((k) => k !== me.key)} name={title} size={36} status />}</span>}
-        <span className="chat-head-t">
+        <Head className="chat-head-t" {...(byName ? { type: 'button', onClick: page!.about!.toggle, 'aria-expanded': page!.about!.open, 'aria-label': `${title}. ${page!.about!.label}` } : {})}>
           <b data-tip={c.kind === 'dm' && !isSelf(c) ? whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner') : undefined}>{title}</b>
           <span className="hint">{page?.sub ? page.sub : isSelf(c) ? (teacher ? 'Only you can see this' : 'Notes for yourself. Your teacher can see class chats') : c.kind === 'group' ? `${c.members.length} people: ${c.members.map((k) => (k === me.key ? 'you' : (c.names[k] ?? '').split(' ')[0])).join(', ')}` : whoLine(dir, c.members.find((k) => k !== me.key), c.roles[c.members.find((k) => k !== me.key) ?? ''] === 'teacher' ? 'teacher' : 'learner')}</span>
-        </span>
-        </Who>
+        </Head>
         {page ? (
           <span className="chat-acts">
             {!isSelf(c) && <CallButtons c={c} me={me} />}
@@ -741,6 +739,8 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
     ...(mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
     ...(mine ? ['sep', ...(m.fwd || m.voice ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
+  // On a phone all of it is in a sheet from below, by holding the message or tapping it.
+  const phone = usePhone(), [acting, setActing] = useState(false), done = (f: () => void) => () => (setActing(false), f());
   return (
     <div
       data-mid={m.id}
@@ -753,7 +753,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
       onTouchEnd={swipeEnd}
       onTouchCancel={() => setSwipe({ dx: 0 })}
       onMouseLeave={() => setFacing(false)}
-      onContextMenu={(e) => { if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
+      onContextMenu={(e) => { if (phone && !m.deleted && !(e.target as HTMLElement).closest('a, input, textarea')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); buzz('tick'); return setActing(true); } if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; openMenu(e, [{ label: 'Reply', icon: 'reply', onClick: onReply }, ...rows]); }}
     >
       {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
       {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}
@@ -766,7 +766,7 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             {m.role === 'teacher' && Object.values(c.roles).includes('learner') && <span className="ld-tag">Teacher</span>}
           </span>
         )}
-        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && setSel((v) => !v)}>
+        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && (phone ? !document.documentElement.hasAttribute('data-keyboard') && setActing(true) : setSel((v) => !v))}>
           {m.replyTo && !m.deleted && (
             <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}
@@ -839,7 +839,8 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
             ))}
           </span>
         )}
-        {!m.deleted && (
+        {phone && !m.deleted && <button type="button" className="sr-only" aria-haspopup="dialog" onClick={() => setActing(true)}>More for this message</button>}
+        {!phone && !m.deleted && (
           <span className={'bub-tools is-few' + (facing ? ' is-open' : '')}>
             {facing ? (
               <span className="bub-emo" role="group" aria-label="React">
@@ -860,6 +861,16 @@ function Bubble({ m, c, me, first, last, teacher, onReply, onEdit, onCopy, onOpe
           </span>
         )}
       </div>
+      {acting && (
+        <PhoneSheet title={mine ? 'Your message' : `Message from ${who.split(' ')[0]}`} sub={(m.text ?? '').slice(0, 80) || undefined} onClose={() => setActing(false)} className="bub-sheet">
+          <span className="bub-emo" role="group" aria-label="React">
+            {QUICK_REACTS.map((k) => <button key={k} type="button" className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} aria-pressed={(m.reactions?.[k] ?? []).includes(me.key)} onClick={done(() => react(c, m, k, me.key))} aria-label={oldIcon(k)?.[1]}><Icon name={k} size="26" /></button>)}
+            <MoreReacts onPick={(k) => done(() => react(c, m, k, me.key))()} />
+          </span>
+          <SheetRow icon="reply" label="Reply" onClick={done(onReply)} />
+          {rows.map((r) => r !== 'sep' && <SheetRow key={r.label} icon={r.drawn ?? r.icon} label={r.label} danger={r.danger} disabled={r.disabled} onClick={done(r.onClick)} />)}
+        </PhoneSheet>
+      )}
     </div>
   );
 }

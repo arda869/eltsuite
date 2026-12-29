@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { buzz } from '../lib/buzz';
 import { useBackCloses, usePullDown } from '../lib/touch';
 import { closeUnlessTyped } from '../lib/ask';
 import { lineAt, wordsBox } from './FixSpot';
 import { showDone } from './UndoToast';
 import './fix-words.css';
 
-// On a phone a teacher sees a lesson as learners see it. A tap on plain words opens them at the foot of the screen, above
-// the keyboard, to put a typing mistake right. What holds answers, tables, activities and pictures stays for a computer.
+// On a phone a teacher sees a lesson as learners see it, and tries its answers with a tap. Holding a finger on plain words, or
+// “Correct words” in the task's •••, opens them at the foot of the screen, above the keyboard, to put a typing mistake right. What holds answers, tables, activities and pictures stays for a computer.
 
 const REACH = 22; // half of the 44 px a finger needs
-const CONTROLS = 'button, a, input, textarea, select, label, summary, video, audio, [role="button"], [role="slider"], [contenteditable="true"]';
 
 /** Whether there are words, or a picture, right under the finger. */
 function onSomething(el: Element, x: number, y: number) {
@@ -21,15 +21,17 @@ function whyNot(el: Element) {
   const why = el.closest('table') ? 'This line is in a table.' : el.closest('img, svg, canvas, picture, figure') ? 'This is a picture.' : el.closest('[data-qid]') || el.closest('p, h3, li')?.querySelector('[data-qid], .example-q') ? 'This line has answers in it.' : 'This line has more than plain text.';
   return `${why} Use a computer to make this change.`;
 }
-/** A tap in the task: the plain line under the finger, or the nearest one a finger's width away. */
-export function tapWords(e: MouseEvent<HTMLElement>, open: (at: string) => void) {
+/** The words under a finger: the plain line there, or the nearest one a finger's width away. Opened by holding a finger on
+    them, or by one tap once “Correct words” was chosen in the task's ••• (`asked`). Any other tap is the task's own: a tap
+    on an option chooses it. */
+export function wordsAt(e: MouseEvent<HTMLElement>, open: (at: string) => void, asked = false) {
   const t = e.target as Element, { clientX: x, clientY: y } = e;
-  if (t.closest('.fix-spot') || (e.detail === 0 && t.closest(CONTROLS)) || !(getSelection()?.isCollapsed ?? true)) return;
-  const go = (spot: Element) => { e.preventDefault(); e.stopPropagation(); open(spot.getAttribute('data-fix')!); };
-  // The letter or circle of a choice chooses it, as for a learner. Its words are words.
-  const choice = t.closest('label.opt'), own = choice?.nextElementSibling;
-  if (choice && own?.matches('.fix-spot') && !t.closest('input, .letter, .radio')) return go(own);
-  if (t.closest(CONTROLS)) return;
+  // A button's own press, from the keyboard. Holding a field or a link is the phone's, or the page's.
+  if (t.closest('.fix-spot') || (asked ? e.detail === 0 : t.closest('a, button, input:not([type=radio], [type=checkbox]), textarea, select, video, audio, [contenteditable="true"], img, svg, canvas, picture'))) return;
+  e.preventDefault(); e.stopPropagation();
+  const go = (spot: Element) => { if (!asked) buzz('tick'); open(spot.getAttribute('data-fix')!); };
+  const own = t.closest('label.opt')?.nextElementSibling;
+  if (own?.matches('.fix-spot')) return go(own);
   let near: Element | null = null, by = Infinity;
   for (const spot of e.currentTarget.querySelectorAll('.fix-spot')) {
     if (lineAt(spot).contains(t) && onSomething(t, x, y)) return go(spot);
@@ -38,6 +40,12 @@ export function tapWords(e: MouseEvent<HTMLElement>, open: (at: string) => void)
   }
   if (onSomething(t, x, y)) return void showDone(whyNot(t), 'Got it', () => {});
   if (near) go(near);
+}
+
+/** “Correct words” was chosen: the next tap on words opens them. */
+export function FixPick({ onClose }: { onClose: () => void }) {
+  useBackCloses(true, onClose);
+  return <div className="fix-pick" role="status"><span>Tap the words to correct</span><button type="button" className="btn" onClick={onClose}>Cancel</button></div>;
 }
 
 export function FixSheet({ at, was, text, gone, onText, onSave, onClose }: { at: string; was: string; text: string; /** The line has changed or gone since it was opened. */ gone: boolean; onText: (t: string) => void; onSave: () => void; onClose: () => void }) {
@@ -79,10 +87,11 @@ export function FixSheet({ at, was, text, gone, onText, onSave, onClose }: { at:
     <>
       {/* A tap beside it closes it only while nothing is typed. */}
       <div className="fix-back" onClick={() => (text === was ? onClose() : field.current?.focus())} />
-      <form ref={box} className="fix-sheet" role="dialog" aria-modal="true" aria-label="Correct these words" onKeyDown={key} onSubmit={(e) => { e.preventDefault(); if (ready) onSave(); }}>
+      <form ref={box} className="fix-sheet" role="dialog" aria-modal="true" aria-labelledby="fix-title" onKeyDown={key} onSubmit={(e) => { e.preventDefault(); if (ready) onSave(); }}>
+        <h2 id="fix-title">Correct these words</h2>
         <textarea ref={field} className="fix-field" rows={1} value={text} autoFocus autoCapitalize="none" enterKeyHint="done" spellCheck aria-label="Words" aria-describedby={gone ? 'fix-gone' : undefined} onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (ready) onSave(); } }} />
-        {gone && <p id="fix-gone" className="fix-gone" role="alert">Someone else has just changed this line. Close the window, look at the line and tap it again.</p>}
+        {gone && <p id="fix-gone" className="fix-gone" role="alert">Someone else has just changed this line. Close the window, look at the line and correct it again.</p>}
         <div className="fix-acts">
           <button type="button" className="btn" onClick={onClose}>{gone ? 'Close' : 'Cancel'}</button>
           {!gone && <button type="submit" className="btn primary" disabled={!ready}>Save</button>}

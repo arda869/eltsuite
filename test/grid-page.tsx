@@ -13,6 +13,7 @@ import { MiniStyle } from '../src/minigames/together';
 
 // One game on a grid on a page of its own, for pictures and quick checks: what one of two people sees. Both people's
 // moves are made here (window.gridDo).
+// at=end: the last board, with both seen. said=1: what the partner said last is shown.
 // ?kind=ships|secretPicture &look=young|adult &me=Mia (or teacher) &at=place|middle &turn=Leo &squares=6 &people=1 &set=times
 const q = new URLSearchParams(location.search), kind = q.get('kind') === 'secretPicture' ? 'secretPicture' : 'ships', node = newCommunicativeActivity(kind);
 let n = 0; const random = () => chance(`${q.get('seed') ?? 'sea'}:${n++}`);
@@ -31,6 +32,7 @@ function start(): ActivityState {
     }
     g.n = 14;
   } else if (g.secret) for (const side of ['a', 'b'] as const) g.secret.marks[side] = g.secret.pictures[side]!.cells.slice(0, side === 'a' ? 6 : 8);
+  if (q.get('at') === 'end') { g.step = 'won'; g.winner = 'a'; return { ...s, phase: 'revealed' }; }
   return s;
 }
 function Page() {

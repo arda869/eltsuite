@@ -24,7 +24,7 @@ await db.doc('sharedDocs/mine').set({owner:'teacher',docKey:'owned.doc'});
 await db.doc('sharedDocs/theirs').set({owner:'other',docKey:'their-words'});
 // A second record with the key of somebody else's document: its words stay when this one goes.
 await db.doc('sharedDocs/second').set({owner:'teacher',docKey:'their-words'});
-await db.doc('users/teacher/media/m').set({data:'bytes'});
+await db.doc('users/teacher/media/m').set({data:'bytes'});await db.doc('users/teacher/learning/elsewhere').set({learnerId:'l',learnerUid:'u'}); // a class they were a learner in
 await db.doc('teachingCoach/teacher/conversations/c/turns/t').set({text:'private'});
 // Lessons taught live: a hidden class with its code, and a run from before there was one.
 await db.doc('classes/live').set({teacherId:'teacher',status:'session',classCode:'session-x',session:{fileId:'mine',code:'111111'}});
@@ -66,7 +66,7 @@ assert.equal((await db.doc('classes/owned/items/i/tasks/t/versions/v').get()).ex
 await processDeletion(db,identities,realtime,'teacher');
 assert.equal((await db.doc('accountDeletions/teacher').get()).get('status'),'complete');
 assert.deepEqual(deleted.sort(),['guest','learner','teacher']);
-for(const path of ['classes/live','classes/live/learners/g','users/guest','resourceLessonCodes/111111','resourceLessonRuns/old','resourceLessonRuns/old/participants/p','resourceLessonCodes/222222','resourceLessonRuns/reused','users/teacher','users/teacher/media/m','classes/owned','classes/owned/items/i/tasks/t/versions/v','classCodes/OWN','sharedDocs/mine','teachingCoach/teacher/conversations/c/turns/t'])assert.equal((await db.doc(path).get()).exists,false,path);
+for(const path of ['classes/live','classes/live/learners/g','users/guest','resourceLessonCodes/111111','resourceLessonRuns/old','resourceLessonRuns/old/participants/p','resourceLessonCodes/222222','resourceLessonRuns/reused','users/teacher','users/teacher/media/m','users/teacher/learning/elsewhere','classes/owned','classes/owned/items/i/tasks/t/versions/v','classCodes/OWN','sharedDocs/mine','teachingCoach/teacher/conversations/c/turns/t'])assert.equal((await db.doc(path).get()).exists,false,path);
 for(const path of ['resourceLessonCodes/333333','resourceLessonRuns/theirs','users/trainee','users/other','classes/elsewhere','sharedDocs/theirs'])assert.equal((await db.doc(path).get()).exists,true,path);
 assert.equal((await db.doc('classes/elsewhere').get()).get('coTeachers.teacher'),undefined);
 assert.deepEqual((await db.doc('orgs/o').get()).get('adminEmails'),['other@example.com']);

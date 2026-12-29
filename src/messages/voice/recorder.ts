@@ -120,6 +120,18 @@ export function useRecording(chatId: string, me: string, name: string) {
   const failed = () => { setSound(done.current); setSecs(length()); setState('paused'); setError('We couldn’t send your voice note. Check your connection and try again. It’s still here.'); };
   const sent = (take: string) => { void drop(take); if (id.current === take) clear(); refresh(); };
 
+  /** Made, and about to be sent: the microphone is free for the next one. Until `gone` it stays kept, `back` opens it here again
+   *  and `stay` leaves it above the writing box. */
+  const setAside = () => {
+    const take = id.current, x = done.current, release = free.current;
+    free.current = () => {}; clear();
+    return {
+      gone: () => { void drop(take); release(); },
+      stay: (why: string) => { release(); if (alive.current) { setError(why); refresh(); } },
+      back: () => { release(); return open({ id: take, uid: me, where, at: Date.now(), name, blob: new Blob([wavOf(x, RATE)], { type: 'audio/wav' }), duration: x.length / RATE }); },
+    };
+  };
+
   /** Thrown away. What comes back brings it back. */
   const cancel = async () => {
     const take = id.current, waiting = !live.current && state === 'asking';
@@ -156,5 +168,5 @@ export function useRecording(chatId: string, me: string, name: string) {
   }, [state, pause]);
 
   const left = Math.ceil(VOICE_LONGEST - secs);
-  return { state, error, setError, note, secs, left: state === 'on' && left <= SOON ? left : 0, full: left <= 1, sound, rate: RATE, kept, ears: ears.current, start, pause, make, sent, failed, cancel, open, discard };
+  return { state, error, setError, note, secs, left: state === 'on' && left <= SOON ? left : 0, full: left <= 1, sound, rate: RATE, kept, ears: ears.current, start, pause, make, setAside, sent, failed, cancel, open, discard };
 }

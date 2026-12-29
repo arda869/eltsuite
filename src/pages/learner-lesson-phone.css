@@ -8,6 +8,9 @@ html[data-phone] .lesson-layout.learner > .mobile-task-toggle { gap: 12px; min-h
 .lp-line > .past { background: var(--accent); }
 .lp-line > .now { background: color-mix(in srgb, var(--accent) 55%, var(--page)); }
 html[data-phone] .lesson-layout.learner > .task-list.mobile-open .task-pick { min-height: 44px; }
+.lp-again { flex: none; display: grid; margin-left: auto; color: var(--accent-text); }
+html[data-phone] .lesson-layout.learner > .task-list.mobile-open > .pho-row { flex: none; padding-inline: 12px; }
+html[data-phone] .lesson-layout.learner .q-num.flag-btn { cursor: default; }
 
 @media (orientation: portrait) {
   html[data-phone] .lesson-layout.learner .frame-foot { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
@@ -58,3 +61,4 @@ html[data-phone] .lesson-layout.learner .gap-result[data-qid] > .tick, html[data
 html[data-phone] .lesson-layout.learner .gap-result[data-qid]:has(> .wrong)::after { content: ''; background: var(--mk-no) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / 10px no-repeat; }
 html[data-phone] .lesson-layout.learner .match-item > .gap-result > .tick { box-sizing: border-box; width: 22px; height: 22px; margin: 0 8px 0 0; padding: 4px; border-radius: 50%; background: var(--mk-ok); color: #fff; }
 html[data-phone] .lesson-layout.learner .match-item > .gap-result:has(> .tick) { display: inline-flex; flex-direction: row-reverse; align-items: center; }
+html:root[data-phone] .task-list .pho-row > span { font-size: 16px; } html:root[data-phone] .task-list .pho-row small { font-size: 14px; }

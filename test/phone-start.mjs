@@ -26,7 +26,8 @@ async function starts(s, BASE, axe) {
     await swipe('Term plan'); await act('Share').tap(); await d.locator('.wn').first().waitFor(); await d.goBack(); await d.locator('.wn').first().waitFor({ state: 'detached' });
     await swipe('Term plan'); await act('Delete').tap(); await row('Term plan').waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Undo' }).tap(); await row('Term plan').waitFor();
     // Hold one, tap another: what to do is at the foot, each with its name. Back clears.
-    const b = await row('Term plan').boundingBox(); await hold(d, 140, b.y + b.height / 2); const bar = d.locator('.pho-picks'); await bar.waitFor(); await row('Book list').locator('.af-open').tap(); await bar.getByText('2 selected').waitFor();
+    // Holding opens the file's menu, as in every list; “Choose several” is in it.
+    const b = await row('Term plan').boundingBox(); await hold(d, 140, b.y + b.height / 2); const several = d.getByRole('menuitem', { name: 'Choose several' }); await several.waitFor(); assert.match(d.url(), /\/collab$/, `holding opens the file ${at}`); await axe(d, `A file held ${at}`); await pic(d, `held-${w}`); await several.tap(); const bar = d.locator('.pho-picks'); await bar.waitFor(); await row('Book list').locator('.af-open').tap(); await bar.getByText('2 selected').waitFor();
     assert.deepEqual(await bar.locator('.pho-picks-acts button').allInnerTexts(), ['Star', 'Delete']); await fingers(d, '.pho-picks', `the bar ${at}`); assert.equal(await make.isVisible(), false); await axe(d, `Files chosen ${at}`); await pic(d, `chosen-${w}`);
     await d.goBack(); await bar.waitFor({ state: 'detached' }); assert.match(d.url(), /\/collab$/);
     // The star is in the menu, and marks the row.

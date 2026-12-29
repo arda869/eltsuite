@@ -205,7 +205,7 @@ await check('simple look, Go fish: a card that isn’t there is not given, and o
   for (const [who, seat, there] of [['Ken', 3, false], ['Sara', 2, true]]) {
     const paper = await table(page, '/test/fish.html?look=simple'), fish = () => page.evaluate(() => { const f = window.fishState.fish; return { step: f.step, turn: f.seats[f.turn].id, hand: f.hands.Mia.length }; }), does = (type, as) => page.evaluate(([t, w]) => { window.fishDo({ type: t }, w); }, [type, as]);
     await page.locator('.gft-hand li').first().waitFor(); assert.equal(await page.locator('.gft-hand li').count(), 5); assert.equal(await page.locator('.gft-seats li').count(), 3);
-    await page.locator('.gft-hand li:nth-child(3) button').click(); await page.locator('.gft-minis button:nth-child(2)').click(); await page.locator(`.gft-seats li:nth-child(${seat}) button`).click(); await page.locator('.gft .mini-go', { hasText: `Ask ${who}` }).click();
+    await page.locator('.gft-hand li:nth-child(3) button').click(); await page.locator('.gft-choices button:nth-child(2)').click(); await page.locator(`.gft-seats li:nth-child(${seat}) button`).click(); await page.locator('.gft .mini-go', { hasText: `Ask ${who}` }).click();
     await until(page, 'the question', async () => (await fish()).step === 'answer'); await does('fishAnswer', who);
     if (!there) { await until(page, 'the next turn', async () => (await fish()).turn === 'Leo'); assert.equal((await fish()).hand, 5); }
     else { await until(page, 'please', async () => (await fish()).step === 'please'); await does('fishPlease', 'Mia'); await until(page, 'the lemon', async () => (await fish()).hand === 6); await until(page, 'the lemon in the hand', async () => (await page.locator('.gft-hand li').count()) === 6); }

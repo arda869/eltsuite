@@ -70,7 +70,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
       <PhoneSheet title="Your notes" sub={`${taskName}${/[.!?…]$/.test(taskName) ? '' : '.'} Only you see your notes.`} onClose={close} style={look} className="pt-sheet">
         <div className="pt-notes">
           {writing ? notes.edit : notes.view}
-          {writing ? <button type="button" className="btn" onClick={() => (notes.first ? setWriting(false) : close())}>Done</button> : <button type="button" className="btn" onClick={() => setWriting(true)}>Edit the notes</button>}
+          {writing ? <button type="button" className="btn primary" onClick={() => (notes.first ? setWriting(false) : close())}>Done</button> : <button type="button" className="btn" onClick={() => setWriting(true)}>Edit the notes</button>}
         </div>
       </PhoneSheet>
     )}

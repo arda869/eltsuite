@@ -316,7 +316,7 @@ export function ResourceHubPage() {
           </div>
           <div className="hb-actions">
             <button type="button" className="hb-btn primary" onClick={() => add(pickActivity)}>Add to a class</button>
-            <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}>{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>
+            {!phone && <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}>{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>}
             <button type="button" className="hb-btn is-more" aria-label={`More for ${pickActivity.title}`} aria-haspopup="menu" onClick={event => openMenuAt(event.currentTarget, [{ label: 'Preview', icon: 'eye', onClick: () => openActivity(pickActivity.id) }, { label: hub.savedIds.includes(pickActivity.id) ? 'Remove from Saved' : 'Save', icon: 'bookmark', onClick: () => toggleSaved(pickActivity) }])}><UiIcon name="more" size={20} /></button>
           </div>
           {live.error?.id === pickActivity.id && <p role="alert" className="rll-error">{live.error.text}</p>}
@@ -333,7 +333,7 @@ export function ResourceHubPage() {
             <HubFacts activity={pickActivity} />
             <div className="hb-actions">
               <button type="button" className="hb-btn primary" onClick={() => add(pickActivity)}><UiIcon name="plus" size={16} />Add to a class</button>
-              <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}><UiIcon name="sync" size={16} />{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>
+              {!phone && <button type="button" className="hb-btn" disabled={!!live.busyId} onClick={() => void live.start(pickActivity)}><UiIcon name="sync" size={16} />{live.busyId === pickActivity.id ? 'Copying…' : 'Teach live'}</button>}
               <button type="button" className="hb-btn" onClick={() => openActivity(pickActivity.id)}><UiIcon name="eye" size={16} />Preview</button>
               <SaveMark saved={hub.savedIds.includes(pickActivity.id)} title={pickActivity.title} onSave={() => toggleSaved(pickActivity)} />
             </div>

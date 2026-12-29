@@ -40,9 +40,34 @@
 @media (max-width: 820px) {
   .pp .chat-head { gap: 8px; padding: 0 12px 0 8px; }
   .pp .chat-acts { gap: 4px; }
-  .pp .chat-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .pp .chat-who .chat-head-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }
-  .pp .chat-who:active { background: var(--menu-hover); }
   .pp .chat-body { padding: 16px; }
   .pp .chat-compose { padding-inline: 12px; }
 }
+
+/* On a phone every button of a chat has 44 px to press, and what can be done with a message is in a sheet. */
+html[data-phone] .chat-head .icon-btn, html[data-phone] .pp .chat-acts .icon-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+/* A long name has two lines. */
+html[data-phone] .pp .chat-head-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }
+html[data-phone] .chat-head > button.chat-head-t { min-height: 44px; justify-content: center; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; } html[data-phone] .chat-head > button.chat-head-t:active { background: var(--menu-hover); }
+html[data-phone] .pp .chat-acts { gap: 0; }
+html[data-phone] .pp .chat-acts .icon-btn { border-color: transparent; background: none; }
+html[data-phone] .pp .chat-in { right: 2px; gap: 0; }
+html[data-phone] .pp .chat-in > .icon-btn, html[data-phone] .pp .chat-in > .chat-send, html[data-phone] .pp .chat-box .chat-plus, html[data-phone] .pp .vn-bar > :is(.icon-btn, .chat-send) { width: 44px; height: 44px; margin: 0; padding: 0; }
+html[data-phone] .pp .chat-box .chat-plus { left: 2px; }
+html[data-phone] .pp .chat-in > .chat-send, html[data-phone] .pp .vn-bar > .chat-send { background-clip: content-box; padding: 4px; border-radius: 14px; }
+html[data-phone]:root .pp .chat-box:not(.tall) .chat-editor .ProseMirror { padding-left: 46px !important; padding-right: 136px !important; }
+html[data-phone] .pp .chat-editor .ProseMirror p.is-editor-empty:first-child::before { color: var(--muted); opacity: 1; }
+html[data-phone] :is(.bub-react, .vn-play, .vn-rate) { position: relative; }
+html[data-phone] .bub-react::after { content: ''; position: absolute; inset: -10px -2px; }
+html[data-phone] .vn-play::after { content: ''; position: absolute; inset: -4px; }
+html[data-phone] .vn-rate::after { content: ''; position: absolute; inset: -10px -1px; }
+.bub-sheet > .bub-emo.bub-emo { display: flex; border: 0; justify-content: space-between; gap: 0; margin: 0 -12px; padding: 4px 0 12px; } .bub-sheet .pho-row > svg, .bub-sheet .pho-row > .ui-icon { width: 22px; height: 22px; }
+.bub-sheet > .bub-emo > * { flex: 1 1 0; min-width: 0; }
+.bub-sheet > .bub-emo button { display: grid; place-items: center; width: 100%; height: 48px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; }
+.bub-sheet > .bub-emo button.on { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
+
+/* The list of people: the same 44 px. */
+html[data-phone] .pp :is(.pp-search, .pp-plus, .pp-chips button, .pp-tabs button, .pp-back, .pp-pan-x, .pp-sm .btn.primary, .pp-inv-link input, .pp-invite .btn:not(.link), .pp-reach .icon-btn) { height: 44px; min-height: 44px; }
+html[data-phone] .pp :is(.pp-plus, .pp-pan-x, .pp-reach .icon-btn) { width: 44px; }
+html[data-phone] .pp .pp-chips button { min-width: 44px; border-radius: 22px; }
+html[data-phone] .pp-bar .msg-set > button:first-child { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }

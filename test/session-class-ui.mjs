@@ -181,6 +181,9 @@ export async function teachFromHub(s, base) {
   if (await again() !== session.fileId || await copies() !== 1) throw Error('Teach live made another copy of a lesson nobody had changed.');
   await T.evaluate(async (file) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), task = Object.keys(JSON.parse(localStorage.mockfs)).find((k) => k.startsWith(`sharedDocs/${file}/tasks/`) && k.split('/').length === 4); await updateDoc(doc({}, task), { instructions: 'Ask three people.' }); }, session.fileId);
   if (await again() === session.fileId || await copies() !== 2) throw Error('Teach live should leave a copy the teacher has changed as it is, and make a new one.');
+  // A phone starts nothing from the Hub.
+  await T.setViewportSize({ width: 390, height: 844 }); await T.goto(`${base}/resource-hub?activity=otg-062`); await T.getByRole('button', { name: /^Save/ }).first().waitFor();
+  if (await T.getByRole('button', { name: 'Teach live', exact: true }).count()) throw Error('The Hub offers to teach live on a phone.');
 }
 
 /** The hidden class is in none of the places that list classes. */

@@ -42,6 +42,9 @@ export type LiveState = {
 // Two answers the class compares. A name is written here only once the teacher shows it.
 export type Compare = { taskId: string; title: string; answers: { group: string; text: string; who: { sheet: number | null; name: string | null }[] }[]; at: number };
 
+// Whether learners join with their microphones off: as the teacher chose, or off in a class of more than three.
+export const micsStartOff = (live: LiveState | null | undefined, learners = 0) => (live?.mics ?? (learners > 3 ? 'off' : 'on')) === 'off';
+
 export const liveRef = (classId: string) => doc(db, 'classes', classId, 'live', 'state');
 
 // What the last lesson left on the class's screens. Starting to teach clears it, so no answers it showed, poll or
