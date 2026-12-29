@@ -10,14 +10,17 @@ export function rightSay(got: number, total: number): string {
   return total === 1 && got <= 0 ? 'Not right' : `${Math.round(got * 10) / 10} of ${total} right`;
 }
 
-/** “Look at number 2.” or “Look at numbers 2 and 3.”: the numbers the task shows of what isn't right. '' when there are
- *  more than two, when one of them shows no number, or when two questions show the same one. `drawn`: the cards drawn. */
-export function lookAt(content: JSONContent | null | undefined, key: AnswerKey, responses: Responses, drawn: Responses = responses): string {
+/** Where a number is: its question, and its row in a matching set. */
+export type LookAt = { n: string; id: string; row?: number };
+
+/** The numbers the task shows of what isn't right, two at most. None when there are more, when one of them shows no
+ *  number, or when two questions show the same one. `drawn`: the cards drawn. */
+export function lookAt(content: JSONContent | null | undefined, key: AnswerKey, responses: Responses, drawn: Responses = responses): LookAt[] {
   const doc = content ?? null, q = numberQuestions(doc, { cards: (node) => drawnCards(drawn[node.attrs?.id]) });
   const rows: Record<string, number> = {};
   const walk = (n: JSONContent) => { if (n.attrs?.id) rows[n.attrs.id] = rowsOf(n); n.content?.forEach(walk); };
   if (doc) walk(doc);
-  const owners = new Map<string, Set<string>>(), wrong = new Set<string>();
+  const owners = new Map<string, Set<string>>(), wrong = new Map<string, LookAt>();
   for (const { id } of questionIds(doc, drawn)) {
     const entry = key[id], s = scoreQuestion(entry, responses[id]);
     const line = q.lines[id], label = line ? line.label : q.listed.has(id) ? '' : String(q.numbers[id] ?? '');
@@ -28,14 +31,14 @@ export function lookAt(content: JSONContent | null | undefined, key: AnswerKey, 
       const want = e?.kind === 'match' ? matchWant(e, given) : e?.kind === 'pack' && e.t === 'matching' ? packWant(e, given) : null;
       for (let i = 0; i < rows[id]; i++) own(String(first + i), id);
       if (s.got >= s.max) continue;
-      if (!want) return '';
-      want.forEach((w, i) => { if (w >= 0 && (Array.isArray(given) ? given[i] : undefined) !== w) wrong.add(String(first + i)); });
+      if (!want) return [];
+      want.forEach((w, i) => { if (w >= 0 && (Array.isArray(given) ? given[i] : undefined) !== w) wrong.set(String(first + i), { n: String(first + i), id, row: i }); });
       continue;
     }
     own(label, line ? `line${line.key}` : id);
-    if (s.max > 0 && s.got < s.max) wrong.add(label);
+    if (s.max > 0 && s.got < s.max && !wrong.has(label)) wrong.set(label, { n: label, id });
   }
-  const list = [...wrong];
-  if (!list.length || list.length > 2 || list.some((l) => !/^\d+$/.test(l) || owners.get(l)!.size > 1)) return '';
-  return list.length === 1 ? `Look at number ${list[0]}.` : `Look at numbers ${list[0]} and ${list[1]}.`;
+  const list = [...wrong.values()];
+  if (!list.length || list.length > 2 || list.some(({ n }) => !/^\d+$/.test(n) || owners.get(n)!.size > 1)) return [];
+  return list;
 }

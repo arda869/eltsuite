@@ -26,7 +26,7 @@ import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
-import { planAndUsage, teacherPanel } from './plans-ui.mjs';
+import { groupVideoUsed, planAndUsage, teacherPanel } from './plans-ui.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
 import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
@@ -5298,7 +5298,7 @@ const J = {
     same(await plans.locator('.pr-state').allTextContents(),['Open today','Not open yet','Not open yet','Coming soon'],'What is open');
     same(await plans.getByText('a month, VAT included').count(),3,'Prices with VAT');
     same(await p.locator('.pr-table thead th').evaluateAll(l=>l.map(h=>h.firstChild.textContent)),['Free','Teacher','Teacher with AI','Teacher with video','Schools'],'The comparison');
-    for(const words of ['Only the free plan is open today.','AI every week: enough for about 7 tasks, 4 lesson plans or 22 pictures','One-to-one lessons are unlimited','Group lessons: 5 hours every week','A group lesson of an hour uses one hour, whatever the size of the class.','What happens when I’ve used my group hours?','for up to 5 hours a week','After 12 paid months, your 13th month is free. We add it automatically.'])await p.getByText(words).first().waitFor();
+    for(const words of ['Only the free plan is open today.','Until the other plans open, teachers can go on using everything they have now, including AI and video.','AI every week: enough for about 7 tasks, 4 lesson plans or 22 pictures','One-to-one lessons are unlimited','Group lessons: 5 hours every week','A group lesson of an hour uses one hour, whatever the size of the class.','What happens when I’ve used my group hours?','for up to 5 hours a week','After 12 paid months, your 13th month is free. We add it automatically.'])await p.getByText(words).first().waitFor();
     if(/£10|\$|credit|learner hour/i.test(await p.locator('main').innerText()))throw Error('Pricing still has an old price or credits');
     // The plans line up: names, prices, buttons and lists start at the same height.
     for(const part of ['h2','.pr-price','a, .pub-main-button','.pr-gives'])same(new Set(await plans.evaluateAll((l,q)=>l.map(x=>Math.round(x.querySelector(q).getBoundingClientRect().top)),part)).size,1,'Rows across the plans, '+part);
@@ -10636,6 +10636,7 @@ const J = {
   },
   'Super Admin, one teacher: the plans, space, apps, an older plan, an organisation’s teacher, the note, pausing and deleting': async (b) => teacherPanel(await session(b), BASE, axe, A11Y_FOUND),
   'Plan and usage: the week’s bars in the account menu and Settings, what uses space, and an organisation’s teacher': async (b) => planAndUsage(await session(b), BASE, axe, A11Y_FOUND),
+  'Group video used up: the next group lesson runs without video and says when it starts again, and one-to-one has it': async (b) => groupVideoUsed(await session(b), BASE, axe, A11Y_FOUND),
   'Super Admin Use of video: each teacher’s group and one-to-one hours and costs, the last week against 5, no learners’ names, and the CSV': async (b) => {
     const s = await session(b), p = s.p;
     // In the first hours of a month its calls are at midday on the 1st, so this month always has some.
@@ -11473,7 +11474,7 @@ const J = {
     await p.getByRole('button', { name: 'Hand in the exam' }).click(); await p.locator('.ask button').filter({ hasNotText: 'Cancel' }).last().click();
     await until(async () => (await record()).tasks?.['open-t']?.score === 1, 'the new answers marked');
     if ((await answer()).checked || !(await run()).held) throw Error('Her result waits until it is released once more.');
-    await p.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor({ timeout: 15000 }); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
+    await p.getByRole('heading', { level: 1, name: /^Your exam is handed in, / }).waitFor({ timeout: 15000 }); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
     await p.getByText('Handed in. Your teacher will share the results soon.').waitFor({ timeout: 15000 });
     // Released once more, with the mark given before.
     await back(); await p.goto(`${BASE}/class/${classId}/lesson/open`); await p.getByRole('button', { name: 'Release 1 more result' }).click({ timeout: 30000 });

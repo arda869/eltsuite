@@ -4,7 +4,7 @@ import { ask } from './ownCall';
 
 // Which tool each kind of call uses (admin/calls), set by a super admin. The server reads it when a call
 // starts (functions/calls/own-core.js), so a call that is on keeps the tool it started with. Not set: Daily.
-export type CallTools = { oneToOne?: 'own' | 'daily'; together?: 'own' | 'daily' };
+export type CallTools = { oneToOne?: 'own' | 'daily'; together?: 'own' | 'daily'; weekLimit?: boolean };
 export const watchCallTools = (on: (t: CallTools) => void, bad: () => void) => onSnapshot(doc(db, 'admin', 'calls'), (s) => on((s.data() ?? {}) as CallTools), bad);
 export const saveCallTools = (t: CallTools) => setDoc(doc(db, 'admin', 'calls'), { ...t, at: serverTimestamp() }, { merge: true });
 

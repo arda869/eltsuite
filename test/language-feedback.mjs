@@ -35,14 +35,41 @@ export const seedFeedback = (p, { classId, itemId }) => p.evaluate(async ({ clas
 const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const cards = (p) => p.locator('.fbs > section');
 
+/** Every place each part of the page has stood in since it opened, and what the row about checking has said. */
+const watchPlaces = (p) => p.addInitScript(() => {
+  window.__stood = { said: [] };
+  const look = () => {
+    for (const s of ['.fbs', '.fbs-show', '.fbs-show .af-show', '.mk-make']) { const e = document.querySelector(s), r = e?.getBoundingClientRect(); if (r) { const at = `${Math.round(r.x)},${Math.round(r.y)}`, all = (window.__stood[s] ??= []); if (!all.includes(at)) all.push(at); } }
+    const words = document.querySelector('.fbs-due p')?.textContent; if (words && window.__stood.said.at(-1) !== words) window.__stood.said.push(words);
+    requestAnimationFrame(look);
+  };
+  look();
+});
+const stood = async (p, when) => {
+  const { said, ...places } = await p.evaluate(() => window.__stood);
+  for (const [part, all] of Object.entries(places)) assert.equal(all.length, 1, `${when}: ${part} moved, ${all.join(' then ')}`);
+  assert.equal(Object.keys(places).length, 4, when); return said;
+};
+const WAITS = '3 texts, 2 conversations and 1 recording';
+/** Opens the page when nothing waited at the last visit, then again: the count beside the choice, then the row. Nothing moves. */
+async function twoVisits(p, BASE, at = '') {
+  // From another page, as this one would remember again what it has just counted.
+  await p.goto(`${BASE}/my-files`); await p.locator('h1').first().waitFor({ state: 'attached' });
+  await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ll.toCheck.')).forEach((k) => localStorage.removeItem(k)));
+  await p.goto(`${BASE}/language-feedback`); const late = p.getByRole('link', { name: '6 to check', exact: true }); await late.waitFor(); assert.match(await late.getAttribute('href'), /^\/language-feedback\/(texts|conversations|recordings)\//); assert.equal(await p.locator('.fbs-due').count(), 0);
+  await p.waitForTimeout(300); await stood(p, `first visit${at}`); await pic(p, `late${at}`);
+  await p.reload(); const due = p.getByRole('region', { name: 'To check' }); await due.getByText(WAITS, { exact: true }).waitFor(); assert.equal(await late.count(), 0);
+  await p.waitForTimeout(300); assert.deepEqual(await stood(p, `second visit${at}`), ['One moment…', WAITS]);
+  return due;
+}
+
 async function startPage({ p, demo, errors }, BASE, axe) {
   // Nothing made yet: the two ways to start, and no row about checking.
   await p.goto(`${BASE}/language-feedback`); await cards(p).first().waitFor();
   assert.deepEqual(await cards(p).locator('h2').allInnerTexts(), ['Writing', 'Speaking']);
   assert.equal(await p.getByText('Pronunciation', { exact: true }).count(), 0, 'pronunciation is part of Speaking, not a third choice');
   assert.equal(await p.locator('.fbs-due').count(), 0, 'nothing waits, so nothing says so');
-  await seedFeedback(p, demo); await p.reload();
-  const due = p.getByRole('region', { name: 'To check' }); await due.getByText('3 texts, 2 conversations and 1 recording', { exact: true }).waitFor();
+  await seedFeedback(p, demo); await watchPlaces(p); const due = await twoVisits(p, BASE);
   assert.ok((await due.boundingBox()).y < (await cards(p).first().boundingBox()).y, 'what waits comes first');
   const row = (name) => p.locator('.af-row').filter({ has: p.locator('.fbs-n') }).filter({ hasText: name });
   assert.equal(await p.locator('.af-row').count(), 6); assert.equal(await p.locator('.af-row .fbs-n').count(), 3);
@@ -56,6 +83,10 @@ async function startPage({ p, demo, errors }, BASE, axe) {
   assert.ok(writing.length >= 4 && speaking.length >= 8 && writing.length + speaking.length === all.length && !speaking.some((x) => writing.includes(x)), `${writing} / ${speaking}`);
   // One press opens what waits first.
   await due.getByRole('link').click(); await p.waitForURL(/\/language-feedback\/(texts|conversations|recordings)\//); await p.locator('.chq-row, .chw').first().waitFor();
+  // Everything checked since: the row keeps its place and says so, and the visit after has none.
+  await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); for (const k of Object.keys(fs)) if (/\/answers\/lf|\/feedbackChecks\/talk_lf/.test(k)) delete fs[k]; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+  await p.goto(`${BASE}/language-feedback`); await due.getByText('Nothing to check now.', { exact: true }).waitFor(); assert.equal(await due.getByRole('link').count(), 0); assert.deepEqual(await stood(p, 'all checked'), ['One moment…', 'Nothing to check now.']);
+  await p.reload(); await p.locator('.af-row').first().waitFor(); await p.waitForTimeout(500); assert.equal(await p.locator('.fbs-due, .fbs-late').count(), 0); await stood(p, 'the visit after');
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
@@ -99,9 +130,9 @@ async function oldAddresses({ p, demo, errors }, BASE) {
 }
 
 async function onAPhone(s, BASE, axe) {
-  const { p, demo, errors } = s; await seedFeedback(p, demo);
+  const { p, demo, errors } = s; await seedFeedback(p, demo); await watchPlaces(p);
   for (const width of [390, 360]) {
-    await p.setViewportSize({ width, height: 844 }); await p.goto(`${BASE}/language-feedback`); await p.locator('.fbs-n').first().waitFor();
+    await p.setViewportSize({ width, height: 844 }); await twoVisits(p, BASE, ` at ${width} px`); await p.locator('.fbs-n').first().waitFor();
     const [a, b] = [await cards(p).nth(0).boundingBox(), await cards(p).nth(1).boundingBox()]; assert.ok(b.y >= a.y + a.height && a.x >= 0 && a.x + a.width <= width, 'the cards are one under the other, inside the screen');
     assert.ok(await wide(p) <= 1, `wider than ${width}`); await axe(p, `AI Language Feedback at ${width} px`); await pic(p, `phone-${width}`);
     await p.getByRole('button', { name: 'Make a speaking task' }).click(); const w = p.getByRole('dialog', { name: 'How will learners speak?' }), r = await w.boundingBox(); assert.ok(r.x >= 0 && r.x + r.width <= width + 1 && r.y >= 0 && r.y + r.height <= 845, 'the window is inside the screen');

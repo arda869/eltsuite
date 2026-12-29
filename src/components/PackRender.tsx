@@ -391,6 +391,7 @@ function Odd({ id, data, value, onChange, result, locked, num, hideAnswers, attr
           );
         })}
       </span>
+      {!locked && <span className="hint pq-odd-hint">Tap the one that is different.</span>}
       {data.reason && (
         <input className="pq-reason" value={v.reason ?? ''} disabled={locked} placeholder="Why? (your teacher reads this)" onChange={(e) => onChange?.({ ...v, reason: e.target.value })} />
       )}

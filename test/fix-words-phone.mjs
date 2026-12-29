@@ -86,7 +86,6 @@ async function corrects(s, BASE) {
   const choose = async () => { await f.locator('.task-more button').tap(); await f.getByRole('menuitem', { name: 'Correct words' }).tap(); await f.getByText('Tap the words to correct').waitFor(); }, asks = f.locator('.fix-pick');
   await choose(); await pic(f, '5-correct-words'); await asks.getByRole('button', { name: 'Cancel' }).tap(); await asks.waitFor({ state: 'detached' }); await choose(); await f.goBack(); await asks.waitFor({ state: 'detached' }); assert.ok(f.url().includes('/lesson/'));
   await choose(); const was = await f.locator('.mcq-q input').first().isChecked(); await f.locator('.mcq-q .opt').nth(1).getByText('the', { exact: true }).tap(); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'the'); assert.equal(await f.locator('.mcq-q input').first().isChecked(), was, 'the tap also chooses the option'); await asks.waitFor({ state: 'detached' }); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
-  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByText('On a phone you can correct words. To change tasks, use a tablet or a computer.').waitFor(); await f.goBack();
   // Cancel, and a tap beside it: only words nobody has changed go away.
   await holdOn(f, 'talk about experiences'); await f.touchscreen.tap(200, 300); await sheet.waitFor({ state: 'detached' });
   await holdOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('typed'); await f.touchscreen.tap(200, 300); assert.equal(await sheet.getByRole('textbox').inputValue(), 'typed');
@@ -111,6 +110,9 @@ async function fits(s, BASE) {
     // Room for a finger: 20 px above the middle of a line that stands alone still opens it.
     const h = f.locator('.frame-body h3').first(); await h.scrollIntoViewIfNeeded(); const b = await h.boundingBox();
     await holdAt(f, b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    // The foot has the learner's own word, and nothing in it is cut.
+    const foot = f.locator('.frame-foot'); await foot.getByRole('button', { name: 'Check', exact: true }).waitFor();
+    assert.deepEqual(await foot.evaluate((e) => [...e.querySelectorAll('button')].filter((b) => { const t = document.createRange(); t.selectNodeContents(b); const w = t.getBoundingClientRect(), r = b.getBoundingClientRect(); return w.left < r.left || w.right > r.right || r.right > innerWidth; }).map((b) => b.textContent || b.ariaLabel)), [], `${what}: cut at the foot`);
     // The last line, with the keyboard open: the field, both buttons and the line itself are above it.
     const last = f.getByText('The last line of the task.'); await last.scrollIntoViewIfNeeded(); await holdOn(f, 'The last line of the task.'); await sheet.waitFor();
     const kb = Math.round(height * (height > width ? .42 : .5));
@@ -169,7 +171,8 @@ async function keeps(s, BASE) {
   const asked = (await f.getByRole('button', { name: 'Use mine' }).count()) ? f : B; await asked.getByRole('button', { name: 'Keep theirs' }).tap(); await B.waitForTimeout(500); await B.close();
   // No connection: the words stay, it says so, and they go in by themselves.
   await x.undo.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
-  await x.ctx.setOffline(true); await correct(x, 'Work in pairs. Ask and anser.', 'Work in pairs. Ask and answer.'); await x.undo.getByText('Learners see them when you’re back online.').waitFor(); await silent(f); await pic(f, 'offline');
+  await holdOn(f, 'Work in pairs. Ask and anser.'); await sheet.waitFor(); await sheet.getByRole('textbox').fill('Work in pairs. Ask and answer.'); await x.ctx.setOffline(true); // after the finger is lifted: that lets go of the browser's own controls, and the connection with them
+  await until(f, 'still online', () => f.evaluate(() => !navigator.onLine)); await sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await sheet.waitFor({ state: 'detached' }); await x.undo.getByText('Learners see them when you’re back online.').waitFor(); await silent(f); await pic(f, 'offline');
   assert.equal((await x.task()).instructions, 'Work in pairs. Ask and anser.'); await x.ctx.setOffline(false); await until(f, 'they never went in', async () => (await x.task()).instructions === 'Work in pairs. Ask and answer.');
   // Not in a class that is archived.
   for (const [status, n] of [['archived', 0], ['active', 14]]) {

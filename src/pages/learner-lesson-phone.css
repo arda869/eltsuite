@@ -17,6 +17,7 @@ html[data-phone] .lesson-layout.learner .q-num.flag-btn { cursor: default; }
 @media (orientation: portrait) {
   html[data-phone] .lesson-layout.learner .frame-foot { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 8px calc(10px + env(safe-area-inset-bottom)); }
   html[data-phone] .lesson-layout.learner .frame-foot > :is(.hint, .score, .foot-status) { flex: none; max-width: none; white-space: normal; text-align: center; font: 500 15px/1.35 var(--sans); }
+  html[data-phone] .lesson-layout.learner .frame-foot > .score { font-size: 17px; color: var(--ink); }
   html[data-phone] .lesson-layout.learner .frame-foot > .score .big { margin: 0; font: inherit; font-weight: 700; color: var(--ink); }
   html[data-phone] .lesson-layout.learner .frame-foot > .hint > b { color: var(--ink); font-weight: 700; }
   html[data-phone] .lesson-layout.learner .frame-foot > :is(.hint, .foot-status):empty { display: none; }
@@ -63,6 +64,14 @@ html[data-phone] .lesson-layout.learner .gap-result[data-qid] > .fix::before { d
 /* Its mark is on the corner. */
 html[data-phone] .lesson-layout.learner .gap-result[data-qid] > .tick, html[data-phone] .lesson-layout.learner .gap-result[data-qid]:has(> .wrong)::after { grid-area: 1 / 2 / 3; place-self: start end; box-sizing: border-box; width: 18px; height: 18px; margin: -7px -3px 0 0; padding: 3px; border-radius: 50%; background: var(--mk-ok); color: #fff; animation: none; }
 html[data-phone] .lesson-layout.learner .gap-result[data-qid]:has(> .wrong)::after { content: ''; background: var(--mk-no) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E") center / 10px no-repeat; }
-html[data-phone] .lesson-layout.learner .match-item > .gap-result > .tick { box-sizing: border-box; width: 22px; height: 22px; margin: 0 8px 0 0; padding: 4px; border-radius: 50%; background: var(--mk-ok); color: #fff; }
-html[data-phone] .lesson-layout.learner .match-item > .gap-result:has(> .tick) { display: inline-flex; flex-direction: row-reverse; align-items: center; }
 html:root[data-phone] .task-list .pho-row > span { font-size: 16px; } html:root[data-phone] .task-list .pho-row small { font-size: 14px; }
+/* The result in the foot: a tick when everything is right, and the numbers to look at again go to their questions. */
+.foot-tick { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--right); color: #fff; vertical-align: -3px; }
+.foot-tick > .tick.tick.tick { width: 12px; height: 12px; margin: 0; padding: 0; background: none; color: inherit; animation: none; }
+.yl-score:has(.yl-medal) .foot-tick { display: none; } html[data-phone] .yl-score .foot-tick { display: inline-grid; }
+.foot-num { position: relative; border: 0; padding: 0 2px; background: none; color: var(--accent-text); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (pointer: coarse) { .foot-num::after { content: ''; position: absolute; inset: -12px -14px; } }
+
+/* The question a learner went to from the result: it draws the eye once. */
+.look-here { animation: look-here 1.6s ease-in; }
+@keyframes look-here { from { background-color: color-mix(in srgb, var(--accent) 24%, transparent); } }
