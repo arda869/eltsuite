@@ -82,7 +82,8 @@ async function group(s, BASE, axe) {
     if (f.step === 'ask') {
       const need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => (hold(b.match) - hold(a.match)) * (swaps ? 1 : -1))[0], has = f.seats.find(x => f.hands[x.id].includes(need.id)).id, to = noes ? has : f.seats.find(x => x.id !== me && x.id !== has).id;
       const mine = of(hand.find(id => fam(id) === need.match)).title, box = p.locator(flat ? '.gf-hand' : '.gft-hand');
-      await press(p, 'button', mine, box); const small = p.locator(flat ? '.gf-choices' : '.gft-choices').getByRole('button', { name: need.title, exact: true }); await small.waitFor(); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
+      const small = p.locator(flat ? '.gf-choices' : '.gft-choices').getByRole('button', { name: need.title, exact: true }), pick = async (timeout) => { if (await box.getByRole('button', { name: mine, exact: true }).first().getAttribute('aria-pressed') !== 'true') await press(p, 'button', mine, box); await small.waitFor({ timeout }); if (await small.getAttribute('aria-pressed', { timeout }) !== 'true') await small.click({ timeout }); };
+      await pick(15000).catch(() => pick(60000)); /* a page that was behind the others may deal its new turn after the first press, and the card is chosen again */
       await press(p, 'button', `Ask ${nameOf[to]}`); await p.locator(flat ? '.gf-go' : '.gft-acts .mini-go').first().click(); if (to !== has) noes++;
     } else if (f.step === 'answer') {
       // The wrong answer is not taken: the learner is told to look again.
