@@ -5,6 +5,7 @@ import { UiIcon } from '../components/UiIcon';
 import { FeedbackChoice } from '../feedback/FeedbackChoice';
 import { useAuth } from '../lib/auth';
 import { areaByName, areasFor, cardsFor, FIRST_LANGUAGES, LEVELS, SEVERAL, wordsOf } from '../../functions/pronunciation/areas.js';
+import { useSuggestions } from './checks';
 import { keepOwn, makeExample, missingSounds, wanted } from './examples';
 import { newSay, sayMissing, soundFor, voiceLine, type SayAttrs, type SaySound } from './model';
 import { POOR, takeOf, useRecorder } from './record';
@@ -17,13 +18,15 @@ export const MARKING = { about: 'The mark counts clear words, never the learner�
 const parts = (w: string) => (w.toLowerCase().replace(/e$/, '').match(/[aeiouy]+/g) ?? []).length;
 const ORDER = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'];
 
-export function SayForm({ value: a, space, onChange, name, disabled }: { value: SayAttrs; /** Where its sounds are kept: a class, or a file. */ space: string; onChange: (p: Partial<SayAttrs>) => void; /** The Name or Title field. */ name?: ReactNode; disabled?: boolean }) {
+type FormProps = { value: SayAttrs; /** Where its sounds are kept: a class, or a file. */ space: string; onChange: (p: Partial<SayAttrs>) => void; /** The Name or Title field. */ name?: ReactNode; disabled?: boolean };
+/** All of it, in the lesson editor's pane. A file's own page has the two parts under its steps (ToolPage). */
+export const SayForm = (p: FormProps) => <div className="sy-form"><SayTask {...p} /><SayFeedback value={p.value} onChange={p.onChange} disabled={p.disabled} /></div>;
+
+export function SayTask({ value: a, space, onChange, name, disabled }: FormProps) {
   const id = useId(), list = useRef<HTMLUListElement>(null), cards = cardsFor(a.language), empty = !a.text.trim() && !a.pairs.length;
-  const areas = areasFor(a.language).map((x) => x.name), words = [...new Set(wordsOf(a.text).map((w) => w.word))];
+  const words = [...new Set(wordsOf(a.text).map((w) => w.word))];
   const wantsStress = Object.keys(a.stress).length > 0 || (a.feedback.kind === 'areas' && a.feedback.areas.some((x) => areaByName(x)?.id === 'stress')), long = words.filter((w) => parts(w) > 2);
   const pair = (i: number, p: Partial<{ a: string; b: string }>) => onChange({ pairs: a.pairs.map((x, j) => (j === i ? { ...x, ...p } : x)) });
-  const own = a.feedback.kind === 'areas' && a.feedback.areas.filter((x) => !areaByName(x));
-  const lack = sayMissing(a);
   return (
     <div className="sy-form">
       {name}
@@ -45,9 +48,19 @@ export function SayForm({ value: a, space, onChange, name, disabled }: { value: 
       <Examples a={a} space={space} disabled={disabled} onSounds={(sounds) => onChange({ sounds })} />
       <label className="field"><span>Topic to discuss next</span><input value={a.talk} maxLength={200} disabled={disabled} placeholder="Tell your partner about your week" onChange={(e) => onChange({ talk: e.target.value })} /></label>
       <Questions value={a.questions} disabled={disabled} onChange={(questions) => onChange({ questions })} />
-      <FeedbackChoice kind="pronunciation" areas={areas} value={a.feedback} disabled={disabled} marking={MARKING} onChange={(feedback) => onChange({ feedback })} />
-      {own && own.length > 0 && <p className="sy-hint">You listen for {own.map((x) => `“${x}”`).join(' and ')} yourself. We can only suggest feedback on the areas above.</p>}
-      {lack ? <p className="sy-hint is-ask">{lack}</p> : <p className="sy-hint">You check the feedback before learners see it.</p>}
+    </div>
+  );
+}
+
+export function SayFeedback({ value: a, onChange, disabled, headed }: Pick<FormProps, 'value' | 'onChange' | 'disabled'> & { /** Under a heading of its own. */ headed?: boolean }) {
+  const lack = sayMissing(a), own = a.feedback.kind === 'areas' ? a.feedback.areas.filter((x) => !areaByName(x)) : [];
+  // Only while a speech service is connected do recordings come with suggestions. Until then nothing here says that they do.
+  const suggests = !!useSuggestions()?.ready;
+  return (
+    <div className="sy-form">
+      <FeedbackChoice kind="pronunciation" headed={headed} areas={areasFor(a.language).map((x) => x.name)} value={a.feedback} disabled={disabled} marking={MARKING} onChange={(feedback) => onChange({ feedback })} />
+      {suggests && own.length > 0 && <p className="sy-hint">You listen for {own.map((x) => `“${x}”`).join(' and ')} yourself. We can only suggest feedback on the areas above.</p>}
+      {lack ? <p className="sy-hint is-ask">{lack}</p> : <p className="sy-hint">{suggests ? 'AI suggests the feedback. You check each recording before learners see anything.' : 'You listen to each recording and write the feedback.'}</p>}
     </div>
   );
 }

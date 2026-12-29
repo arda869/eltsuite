@@ -94,7 +94,7 @@ export function SayCheck() {
   const gone = c === null || task === null || (task && !node), missing = (learners ?? []).filter((l) => l.authUid && !all.some((o) => o.uids.includes(l.authUid!))).sort((x, y) => x.displayName.localeCompare(y.displayName));
   return (
     <div className="shell k-check">
-      <TopBar app="pronunciation" title={task?.title || 'Recordings to check'} path={[...(c ? [{ label: c.name, to: `/class/${classId}` }] : [{ label: 'Pronunciation', to: '/pronunciation' }]), ...(lesson && lesson !== task?.title ? [{ label: lesson, to: `/class/${classId}/lesson/${itemId}` }] : [])]}><MainNav on="" /></TopBar>
+      <TopBar app="feedback" title={task?.title || 'Recordings to check'} path={[...(c ? [{ label: c.name, to: `/class/${classId}` }] : [{ label: 'AI Language Feedback', to: '/language-feedback' }]), ...(lesson && lesson !== task?.title ? [{ label: lesson, to: `/class/${classId}/lesson/${itemId}` }] : [])]}><MainNav on="" /></TopBar>
       <PageFrame kind="plain" label="Recordings to check">
         {gone ? <div className="empty"><strong>We can’t open this</strong><p>The practice may have been deleted, or it may belong to another class.</p><button type="button" className="btn" onClick={() => navigate(`/class/${classId}`)}>Go to the class</button></div>
           : failed || noChecks ? <p role="alert">We couldn’t load the recordings. Check your connection and open this page again.</p>

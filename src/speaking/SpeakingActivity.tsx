@@ -143,7 +143,7 @@ export function SpeakingActivity({ config: initialConfig, classId, itemId = '', 
   const active=['connecting','listening','speaking','wrapping-up'].includes(status);
   useAiActivity({active:status==='feedback',title:'Speaking feedback',detail:'Preparing your feedback…'});
   const latestByUser=[...new Map(sessions.filter(s=>!s.preview).reverse().map(s=>[s.uid,s])).values()];
-  const selectedSession=sessions.find(s=>s.id===selected),toCheck=sessions.filter(s=>s.feedbackState==='waiting'&&!s.feedback&&!s.preview).length,checkAt=`/ai-conversation/check/${classId}/${config.id}`;
+  const selectedSession=sessions.find(s=>s.id===selected),toCheck=sessions.filter(s=>s.feedbackState==='waiting'&&!s.feedback&&!s.preview).length,checkAt=`/language-feedback/conversations/${classId}/${config.id}`;
   const last=sessions[0],lastHeld=!active&&!feedback&&!!last&&!last.feedback&&(last.feedbackState==='waiting'||last.feedbackState==='silent'),quiet=saidNothing(held?turns:last?.turns);
   // Nothing to check and nothing finished: the learner said nothing.
   const talked=latestByUser.filter(s=>s.status==='complete'&&s.feedbackState!=='silent');

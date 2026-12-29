@@ -10,7 +10,7 @@ import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.
 // name and one place wherever you meet it. Element keys never change: a card only gathers the keys
 // of the commands that exist (TaskEditor's COMMANDS, Collab's docCommands).
 
-export type AddGroupId = 'questions' | 'texts' | 'reading' | 'speaking' | 'communicative' | 'games' | 'minigames' | 'words' | 'pictures' | 'boxes' | 'teacher';
+export type AddGroupId = 'questions' | 'texts' | 'reading' | 'speaking' | 'feedback' | 'communicative' | 'games' | 'minigames' | 'words' | 'pictures' | 'boxes' | 'teacher';
 export type PaperWord = '' | 'Screen only' | 'Paper only' | 'Paper: QR code' | 'Paper: cut-out cards' | 'Paper: a note';
 /** Who takes part, for a card that isn’t an activity (AI conversation). An activity’s come from its own rules: leave it empty. */
 export type Who = '' | 'On their own' | 'In groups' | 'Whole class';

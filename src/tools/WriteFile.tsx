@@ -49,14 +49,14 @@ export default function WriteFile({ d, title, tool, canEdit, onChange, onTitle, 
       {w.figure ? <><button type="button" className="btn" onClick={() => setDrawing(true)}>Edit the {w.figure.kind}</button><button type="button" className="btn" onClick={() => onChange({ ...tool, write: { ...w, figure: undefined } })}>Remove the {w.figure.kind}</button></> : <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => addFigure(e.currentTarget)}>Add a chart or a map</button>}
     </div>
     <label className="field xt-short"><span>Minimum number of words</span><input type="number" min={0} max={2000} value={w.minWords ?? ''} placeholder="No limit" onChange={(e) => { const n = Math.round(Number(e.target.value)); set({ minWords: n > 0 ? Math.min(2000, n) : null }); }} /></label>
-    <FeedbackChoice kind="write" areas={AREAS.write} value={f} onChange={(feedback) => { set({ feedback }); setBack(true); }} />
   </>;
+  const feedback = <><FeedbackChoice headed kind="write" areas={AREAS.write} value={f} onChange={(next) => { set({ feedback: next }); setBack(true); }} /><p className="xt-say">AI suggests the feedback. You check each text before learners see anything.</p></>;
   const crit = Object.fromEntries((f.guide?.criteria ?? []).map((c) => [c.name, Math.round(c.max * 0.6)]));
   const eg = exampleFor(w), one = f.kind === 'areas' ? eg.areas[f.areas[0]] ?? eg.areas[''] : null, [good, best] = eg.good, slips = [note(eg.text, eg.slips[0], 'Agr'), note(eg.text, eg.slips[1], 'Gr')];
   const anns = one ? one.good.map((q) => note(eg.text, q, '✓')) : f.kind === 'mark' ? [...slips, note(eg.text, best, '✓')] : [note(eg.text, good, '✓'), note(eg.text, best, '✓'), ...slips];
   return (
     <>
-      <ToolPage app="write" label="Task settings" title="The task" form={form} modes={['They write', 'They get back']} back={back} setBack={setBack}>
+      <ToolPage app="write" d={d} task={form} feedback={feedback} back={back} setBack={setBack}>
         <article className="xt-task"><h3>{title}</h3>
           {back ? <><TaskRenderer content={read} responses={{}} disabled classId={space} />
             <div className="gfb"><p className="xt-eg">An example, not a real learner’s text.</p>
