@@ -52,7 +52,6 @@ export const AI_JOBS={
  songShort:{feature:'song',kind:'Songs',label:'A song of 30 seconds',sure:'good',why:'Sold by the song.',calls:[['lyria-3-clip-preview',{songs:1}]]},
  videoPlan:{feature:'videoPlan',kind:'Videos',label:'A plan for a video',sure:'fair',why:'One call.',calls:[text(3500,3000)]},
  videoScene:{feature:'videoScene',kind:'Videos',label:'A video scene',sure:'good',why:'Sold by the second.',calls:[],per:{unit:'second',calls:[['gen4.5',{videoSeconds:1}]]}},
- schwa:{feature:'schwa',kind:'Questions to Schwa',label:'An answer from Schwa',sure:'good',why:'It chooses one of our answers.',calls:[text(2500,250,TERRA)]},
 };
 // The job a feature stands for when its caller doesn't say which.
 export const FEATURE_JOB={...Object.fromEntries(Object.entries(AI_JOBS).map(([id,job])=>[job.feature,id])),

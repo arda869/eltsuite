@@ -1,6 +1,6 @@
 // Schwa, when no written answer matched a question on the teacher's device. A model looks through our own answers
-// and chooses one, or says that none fits: it returns an id and never words of its own. A question takes well under
-// 1% of a teacher's week of AI. Its daily count is `schwa` in functions/ai/features.js (used until the week is on), and
+// and chooses one, or says that none fits: it returns an id and never words of its own. Free for teachers, and
+// outside their weekly AI. How many a teacher has each day is `schwa` in functions/ai/features.js, and
 // each month has a cap.
 import { createHash } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';

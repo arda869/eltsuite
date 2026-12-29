@@ -32,6 +32,7 @@ export function AiButton({ children, working = false, credits, uses, className =
   return <>
     <button {...props} disabled={props.disabled || stopped} aria-describedby={described} className={'ai-button '+className}><AiMark active={working}/>{children}
       {old ? <CreditCost credits={credits} id={id} />
+        : week.percent !== null && week.said ? <span id={id} hidden>{stopped ? week.words : usesWords(week.percent)}</span>
         : week.percent !== null ? <span className="ai-credit is-week" title={stopped ? week.words : usesWords(week.percent)}><span aria-hidden="true">{week.percent > 100 ? 'Over a week' : week.percent < 1 ? '<1%' : pct(week.percent)}</span><span id={id} hidden>{stopped ? week.words : usesWords(week.percent)}</span></span>
         : stopped ? <span id={id} hidden>{week.words}</span> : null}
     </button>

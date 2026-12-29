@@ -1,6 +1,6 @@
 // A teacher's week of AI, as they see it: percentages only. The server holds it as money and never sends any
 // (functions/ai/weekly.js). Until a super admin turns the weekly allowance on, nothing here shows.
-import { createContext, useContext, useEffect, useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { app, db } from '../lib/firebase';
@@ -101,7 +101,7 @@ export function thatFit(week: AiWeek | null, jobs: AiUse[][]): number {
 export const usesWords = (n: number) => (n < 1 ? 'Uses less than 1% of this week’s AI' : `Uses about ${pct(n)} of this week’s AI`);
 /** The day the week starts again, where the teacher is: Monday 00:00 UTC is still Sunday in the Americas. */
 export const startsDay = (timeZone?: string, now = Date.now()) => { const d = Math.floor(now / 864e5); return new Date((d - ((d + 3) % 7) + 7) * 864e5).toLocaleDateString('en-GB', { weekday: 'long', timeZone }); };
-const again = () => `It starts again on ${startsDay()}.`;
+const again = () => `Starts again on ${startsDay()}.`;
 export function stopWords(week: AiWeek, uses: AiUse[], why = stopFor(week, uses)): string {
   const whose = week.shared ? 'this class’s AI for the week' : 'this week’s AI';
   if (why === 'none') return week.shared ? 'The class owner’s plan doesn’t include making things with AI. Everything else in ELT Suite works.' : 'Your plan doesn’t include making things with AI. Everything else in ELT Suite works, and what you’ve made is still here.';
@@ -137,20 +137,21 @@ export function AiWeekLine({ uses = [] }: { uses?: AiUse[] }) {
 
 // An AI button in a window's foot tells the foot what it uses, so every AI window says it in the same place.
 type Tell = (id: string, uses: AiUse[] | null) => void;
-const FootUses = createContext<Tell | null>(null);
+// `said`: the line gives this button's figure, so the button doesn't.
+const FootUses = createContext<{ tell: Tell; said: boolean } | null>(null);
 export function AiFoot({ children }: { children: (line: ReactNode) => ReactNode }) {
   const [asked, setAsked] = useState<Record<string, AiUse[]>>({});
   const tell = useMemo<Tell>(() => (id, uses) => setAsked((was) => { const next = { ...was }; if (uses) next[id] = uses; else delete next[id]; return next; }), []);
-  const all = Object.values(asked);
+  const all = Object.values(asked), said = all.length === 1, foot = useMemo(() => ({ tell, said }), [tell, said]);
   // Two AI actions side by side: each button has its own figure, so the line says only how the week stands.
-  return <FootUses.Provider value={tell}>{children(all.length ? <AiWeekLine uses={all.length === 1 ? all[0] : []} /> : null)}</FootUses.Provider>;
+  return <FootUses.Provider value={foot}>{children(all.length ? <AiWeekLine uses={all.length === 1 ? all[0] : []} /> : null)}</FootUses.Provider>;
 }
-/** What an AI button shows and says of the week. `inFoot`: the foot says the rest. */
+/** What an AI button shows and says of the week. `inFoot`: the foot says the rest. `said`: the foot gives its figure. */
 export function useAiUses(uses: AiUse[]) {
-  const id = useId(), tell = useContext(FootUses), week = useAiWeek(), key = JSON.stringify(uses);
-  useEffect(() => { if (!tell || !uses.length) return; tell(id, JSON.parse(key) as AiUse[]); return () => tell(id, null); }, [tell, id, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const id = useId(), foot = useContext(FootUses), tell = foot?.tell, week = useAiWeek(), key = JSON.stringify(uses);
+  useLayoutEffect(() => { if (!tell || !uses.length) return; tell(id, JSON.parse(key) as AiUse[]); return () => tell(id, null); }, [tell, id, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const on = week ? week.on : lastOn(), stop = uses.length ? stopFor(week, uses) : '';
-  return { on, percent: percentFor(week, uses), stop, words: week && stop ? stopWords(week, uses, stop) : '', inFoot: !!tell };
+  return { on, percent: percentFor(week, uses), stop, words: week && stop ? stopWords(week, uses, stop) : '', inFoot: !!foot, said: !!foot?.said };
 }
 
 // ---------------------------------------------------------------- for the teacher's own pages
