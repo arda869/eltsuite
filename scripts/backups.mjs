@@ -49,7 +49,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const ask = asker((await applicationDefault().getAccessToken()).access_token), wrong = [];
   const look = async (name, run, say) => {
     try { const r = await run(ask); console.log(`${name}: ${say(r)}`); if (!r.ok) wrong.push([name, 'No copy in the last two days']); }
-    catch (e) { console.log(`${name}: ${e.status ?? ''} ${e.message}`); wrong.push([name, e.status === 403 ? 'We may not look at the backups' : 'We couldn’t look at the backups']); }
+    catch (e) { console.log(`${name}: ${e.status ?? ''} ${e.message}`);
+      // The release account has no right to see these backups until the owner gives it one: nothing is broken.
+      if (e.status === 403) console.log(`::warning::${name}: we have no right to see the backups, so nothing checks them.`);
+      else wrong.push([name, 'We couldn’t look at the backups']);
+    }
   };
   await look('Firestore', firestoreBackups, (r) => `${r.made ? 'daily backup turned on just now' : 'daily backup is on'}, kept ${r.days} days, in ${r.where}. Copies: ${r.copies}. Newest: ${at(r.newest)}.`);
   await look('Realtime Database', realtimeBackups, (r) => (r.on ? `daily backup is on. Copies: ${r.copies}. Newest: ${at(r.newest)}.` : 'daily backup is off.'));

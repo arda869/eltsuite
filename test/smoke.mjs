@@ -67,6 +67,7 @@ import { makeSoundJourneys } from './make-sound-journeys.mjs';
 import { phoneCameraJourneys } from './phone-camera-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
+import { errorsPage } from './errors-ui.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
 import { teamsJourneys } from './teams-journeys.mjs';
 import { gridJourneys } from './grid-journeys.mjs';
@@ -10705,6 +10706,7 @@ const J = {
     await p.screenshot({ path: 'outputs/ai-routing-lab/phone.png', fullPage: true });
     return s;
   },
+  'Super Admin, Errors: what broke arrives without anybody’s words, and is answered': async (b) => errorsPage(await session(b), BASE, axe, A11Y_FOUND),
   'Super Admin, one teacher: the plans, space, apps, an older plan, an organisation’s teacher, the note, pausing and deleting': async (b) => teacherPanel(await session(b), BASE, axe, A11Y_FOUND),
   'Plan and usage: the week’s bars in the account menu and Settings, what uses space, and an organisation’s teacher': async (b) => planAndUsage(await session(b), BASE, axe, A11Y_FOUND),
   'Group video used up: the next group lesson runs without video and says when it starts again, and one-to-one has it': async (b) => groupVideoUsed(await session(b), BASE, axe, A11Y_FOUND),

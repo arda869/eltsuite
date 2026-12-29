@@ -3,12 +3,13 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { app, db } from '../../lib/firebase';
 import { PLACES, titleOf, type FaultRecord } from '../../../functions/errors/clean.js';
+import { Chevron } from '../../components/Chevron';
 import { ago, dateStr, Empty, PageHead, Panel, Pills, plural, Setting } from './ui';
 import './errors.css';
 
 type Row = FaultRecord & { id: string };
 type Show = 'open' | 'quiet' | 'fixed';
-const WHO: Record<string, string> = { teacher: 'teachers', learner: 'learners', visitor: 'people not signed in' };
+const WHO: Record<string, string> = { teacher: 'Teachers', learner: 'Learners', visitor: 'People not signed in' };
 const list = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 
 // What broke for teachers and learners. Our server keeps it, with nothing about who (functions/errors).
@@ -21,9 +22,9 @@ export function Errors() {
   };
   const of = (s: Show) => (rows ?? []).filter((r) => r.state === s), seen = of(show);
   return (
-    <div className="hq-page">
+    <div className="hq-page er-page">
       <PageHead title="Errors" lede="When something breaks for a teacher or a learner, the error appears here. We email super admins about new errors, once an hour at most. We don’t record who had the error or anything they wrote, and we delete each error 90 days after it last happened." />
-      <Panel action={rows && <Pills label="Which errors to show" value={show} onChange={(v) => setShow(v as Show)} options={[{ v: 'open', label: 'To fix', n: of('open').length }, { v: 'quiet', label: 'No emails', n: of('quiet').length }, { v: 'fixed', label: 'Fixed', n: of('fixed').length }]} />}>
+      <Panel title="What broke" action={rows && <Pills label="Which errors to show" value={show} onChange={(v) => setShow(v as Show)} options={[{ v: 'open', label: 'To fix', n: of('open').length }, { v: 'quiet', label: 'No emails', n: of('quiet').length }, { v: 'fixed', label: 'Fixed', n: of('fixed').length }]} />}>
         {note && <p className="error" role="alert">{note}</p>}
         {failed ? <p className="error" role="alert">We couldn’t open the errors. Check your connection and try again.</p>
           : !rows ? <p role="status">One moment…</p>
@@ -31,11 +32,11 @@ export function Errors() {
           : seen.map((r) => (
             <Setting key={r.id} title={titleOf(r)} about={<>
               <span className="er-n">{plural(r.count, 'time')}{r.people ? `, ${plural(r.people, 'person', 'people')}` : ''}. Last {ago(r.last)}, first on {dateStr(r.first)}.{r.back && ' You marked this error as fixed, and the error is back.'}</span>
-              <details className="er-more"><summary>Details for the person who fixes this error</summary>
+              <details className="er-more"><summary>Details <Chevron /></summary>
                 <dl>
                   <dt>Error</dt><dd><code>{[r.name, r.words].filter(Boolean).join(': ')}</code></dd>
                   {r.kind !== 'job' && <><dt>Where</dt><dd>{list([...new Set(r.places.map((p) => PLACES[p] ?? PLACES.other))])}</dd>
-                    <dt>Who had it</dt><dd>{list(r.who.map((w) => WHO[w] ?? w))}</dd>
+                    <dt>People</dt><dd>{r.who.map((w) => WHO[w] ?? w).join(', ')}</dd>
                     <dt>Browsers</dt><dd>{r.browsers.join(', ') || 'Not known'}</dd></>}
                   {!!r.build && <><dt>Version</dt><dd>Made on {new Date(r.build).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</dd></>}
                   {!!r.lines.length && <><dt>In the code</dt><dd><code>{r.lines.join('\n')}</code></dd></>}
