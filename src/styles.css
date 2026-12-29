@@ -2307,7 +2307,7 @@ button.pq-col-head { border: 0; background: none; padding: 0; line-height: 1.7; 
 .pq-pin.wrong .pq-pin-label { color: var(--wrong); text-decoration: line-through; }
 .pq-pin-fix { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--ink); }
 .pq-odd-row { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8px * var(--dn-space, 1)) 8px; }
-.pq-odd-hint { display: block; margin-top: 6px; }
+.pq-odd-hint { display: block; margin-top: calc(6px * var(--dn-space, 1)); }
 /* Several in a row say it once. */
 .pq-q.k-odd + .pq-q.k-odd .pq-odd-hint { display: none; }
 .pq-odd-chip { padding: calc(6px * var(--dn-space, 1)) 16px; border: 1.5px solid var(--hair-strong); border-radius: 999px; background: var(--paper); font: inherit; cursor: pointer; }

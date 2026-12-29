@@ -72,7 +72,8 @@ export function keepPlace(el: HTMLElement): () => void {
     doc.removeEventListener('pointerup', moved);
     size.disconnect();
     news.disconnect();
-    if (held) el.style.height = '';
+    // One that has closed keeps it: its picture, made after this, fades at the size it had (lib/leaving.ts).
+    if (held && el.isConnected) el.style.height = '';
     const at = windows.indexOf(el);
     if (at >= 0) windows.splice(at, 1);
     placeMessages();

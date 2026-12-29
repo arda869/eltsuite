@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLeaving } from '../../lib/leaving';
+import { Chevron } from '../Chevron';
 import { UiIcon } from '../UiIcon';
 import { useWindowKeys, WinCloseIcon } from '../Window';
 import './phone.css';
@@ -14,6 +15,17 @@ export function SheetHead({ id, title, sub, onClose }: { id?: string; title: Rea
       <button type="button" className="pho-x" aria-label="Close" onClick={onClose}><WinCloseIcon /></button>
     </header>
   );
+}
+
+/** The end of every sheet. While there is more under the screen's edge, the last of it fades and an arrow points down. */
+export function SheetMore() {
+  const end = useRef<HTMLElement>(null), mark = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const eye = new IntersectionObserver((seen) => mark.current?.toggleAttribute('data-more', !seen.at(-1)!.isIntersecting), { root: end.current!.closest('.pho-sheet'), rootMargin: '0px 0px 4px' });
+    eye.observe(end.current!);
+    return () => eye.disconnect();
+  }, []);
+  return <><i ref={end} className="pho-end" aria-hidden="true" /><i ref={mark} className="pho-more" aria-hidden="true"><Chevron size={18} /></i></>;
 }
 
 // A sheet from the bottom of a phone. Close, a press outside it, a pull down, Escape and the phone's Back all close it
@@ -36,6 +48,7 @@ export function PhoneSheet({ title, sub, onClose, back, children, className = ''
       <section ref={box} className={'pho-sheet ' + className} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={keys}>
         <SheetHead id={id} title={title} sub={sub} onClose={onClose} />
         {children}
+        <SheetMore />
       </section>
     </div>,
     document.body,

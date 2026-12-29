@@ -46,6 +46,7 @@ import { keptCode } from './lib/codes';
 import { PausedGate } from './components/PausedGate';
 import { StatusBeat } from './lib/status';
 import { Loader } from './components/Loader';
+import { LettersFirst } from './components/LettersFirst';
 import { WaitingHost } from './components/Waiting';
 import { Opening } from './components/Opening';
 import { looksOf } from './lib/sharedDocs';
@@ -481,7 +482,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/lessons" element={<TeacherOnly><AppGate app="lessons"><AppFiles app="lessons" /></AppGate></TeacherOnly>} />
           <Route path="/language-feedback/texts/:classId/:itemId/:taskId/:qid" element={<TeacherOnly><ReadWriting /></TeacherOnly>} />
           <Route path="/flashcards" element={<TeacherOnly><AppGate app="files"><AppFiles key="flashcards" app="flashcards" /></AppGate></TeacherOnly>} />
-          <Route path="/language-feedback" element={<TeacherOnly><AppGate app="files"><AppFiles key="feedback" app="feedback" /></AppGate></TeacherOnly>} />
+          <Route path="/language-feedback" element={<TeacherOnly><AppGate app="files"><LettersFirst><AppFiles key="feedback" app="feedback" /></LettersFirst></AppGate></TeacherOnly>} />
           {FEEDBACK_MOVED.map(([from, to]) => <Route key={from} path={from} element={<FeedbackMoved from={from} to={to} />} />)}
           <Route path="/map-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="maps" app="maps" /></AppGate></TeacherOnly>} />
           <Route path="/chart-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="charts" app="charts" /></AppGate></TeacherOnly>} />

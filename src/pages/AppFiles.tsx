@@ -350,7 +350,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharingMedia(m.item!) }] : []),
-        ...(m.item && withClasses ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacingMedia(m.item!) }] : []),
+        ...(m.item && withClasses ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: () => setPlacingMedia(m.item!) }] : []),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => (m.item!.link ? void downloadItem(m.item!) : download(m.item!.name, () => downloadItem(m.item!))) }] : []),
         'sep' as const,
@@ -363,7 +363,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || d?.kind === 'minigame') ? [{ label: 'Add to a lesson…', icon: 'import', onClick: () => setPlacing(d) }] : []),
+      ...(own && withClasses && (extra || d?.kind === 'minigame') ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: () => setPlacing(d) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },

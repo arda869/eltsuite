@@ -112,6 +112,8 @@ async function fits(s, BASE) {
     // Room for a finger: 20 px above the middle of a line that stands alone still opens it.
     const h = f.locator('.frame-body h3').first(); await h.scrollIntoViewIfNeeded(); const b = await h.boundingBox();
     await holdAt(f, b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    // The phone is busy while the finger rests, and hears it down and up together: it rested long enough all the same.
+    if (style === 'exam') { const c = await cdp(f), at = [{ x: b.x + 20, y: b.y + b.height / 2, id: 0 }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); const busy = f.evaluate(() => { const till = performance.now() + 1200; while (performance.now() < till); }); await f.waitForTimeout(800); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await busy; await sheet.waitFor(); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' }); }
     // The foot has the learner's own word, and nothing in it is cut.
     const foot = f.locator('.frame-foot'); await foot.getByRole('button', { name: 'Check', exact: true }).waitFor();
     assert.deepEqual(await foot.evaluate((e) => [...e.querySelectorAll('button')].filter((b) => { const t = document.createRange(); t.selectNodeContents(b); const w = t.getBoundingClientRect(), r = b.getBoundingClientRect(); return w.left < r.left || w.right > r.right || r.right > innerWidth; }).map((b) => b.textContent || b.ariaLabel)), [], `${what}: cut at the foot`);
@@ -169,27 +171,11 @@ async function keeps(s, BASE) {
   // Almost at the same moment: the teacher chooses, as in the editor.
   // On a slow computer the first can already be on the second's screen: then the second says so, keeps the words typed, and it is tried again.
   const askedNow = async () => (await f.getByRole('button', { name: 'Use mine' }).count()) + (await B.getByRole('button', { name: 'Use mine' }).count()) > 0, told = B.getByText('Someone else has just changed this line.');
-  // DIAGNOSIS ONLY, never merged: everything each page and this test did, in one order (Date.now is the same clock for all).
-  const T0 = Date.now(), mine0 = [], did = (what, more) => mine0.push([Date.now(), 'TEST', what, more]);
-  for (const z of [x, y]) await z.f.evaluate(() => {
-    const ev = (window.__ev ??= []), add = (what, more) => ev.push([Date.now(), what, more]); ev.length = 0;
-    for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'touchend', 'touchcancel', 'contextmenu', 'click', 'submit', 'popstate', 'visibilitychange', 'focus', 'blur']) window.addEventListener(k, (e) => add('dom ' + k, { on: `${e.target?.tagName ?? 'window'}.${typeof e.target?.className === 'string' ? e.target.className : ''} ${(e.target?.innerText ?? '').slice(0, 30)}`, trusted: e.isTrusted, visible: document.visibilityState }), true);
-    let was = ''; setInterval(() => {
-      const fs = JSON.parse(localStorage.mockfs), key = Object.keys(fs).find((k) => /\/tasks\/one$/.test(k)), one = (q) => q.text ?? (q.content ?? []).map(one).join(''); let li; const find = (q) => { if (li) return; if (q.type === 'listItem') { li = q; return; } q.content?.forEach(find); }; find(fs[key].content);
-      const now = JSON.stringify({ box: document.querySelector('.fix-field')?.value, gone: !!document.querySelector('.fix-gone'), line: document.querySelector('.frame-body li')?.innerText, asked: [...document.querySelectorAll('button')].some((b) => b.innerText === 'Use mine'), store: one(li), save: fs[key].save });
-      if (now !== was) { was = now; add('SEEN', now); }
-    }, 25);
-  });
-  const dump = async (n) => {
-    const all = [...mine0.splice(0)]; for (const [who, q] of [['A', f], ['B', B]]) all.push(...(await q.evaluate(() => window.__ev.splice(0))).map(([at, what, more]) => [at, who, what, more]));
-    console.log(`--- try ${n}`); for (const [at, who, what, more] of all.sort((a, b) => a[0] - b[0])) console.log(`${at - T0} ${who} ${what} ${typeof more === 'string' ? more : JSON.stringify(more) ?? ''}`);
-  };
   for (let n = 1, line = 'talk about good experiences'; ; n++) {
-    for (const z of [x, y]) { did('hold', z === x ? 'A' : 'B'); await holdOn(z.f, line); await z.sheet.getByRole('textbox').fill(`${z === x ? 'mine' : 'theirs'} ${n}`); did('filled', z === x ? 'A' : 'B'); }
-    for (const z of [x, y]) { did('press', z === x ? 'A' : 'B'); await z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => { window.__ev.push([Date.now(), 'button found', { connected: b.isConnected, disabled: b.disabled }]); b.click(); }); did('pressed', z === x ? 'A' : 'B'); await f.waitForTimeout(n === 1 ? 200 : 60); } // the second before the first is on its screen
-    await until(f, 'nobody was asked, and nobody was told', async () => (await askedNow()) || (await told.count()) > 0).catch(async (e) => { await dump(n); throw e; });
-    did('until over', { asked: await askedNow(), told: await told.count() }); await f.waitForTimeout(1500); did('1.5 s later', { asked: await askedNow(), told: await told.count() }); await dump(n);
-    if (await askedNow()) { console.log(`ASKED on try ${n}`); break; } console.log(`NOBODY ASKED on try ${n}`);
+    for (const z of [x, y]) { await holdOn(z.f, line); await z.sheet.getByRole('textbox').fill(`${z === x ? 'mine' : 'theirs'} ${n}`); }
+    for (const z of [x, y]) { await z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click()); await f.waitForTimeout(n === 1 ? 200 : 60); } // the second before the first is on its screen
+    await until(f, 'nobody was asked, and nobody was told', async () => (await askedNow()) || (await told.count()) > 0);
+    if (await askedNow()) break;
     assert.ok(n < 5, 'nobody was asked in five tries'); assert.equal(await y.sheet.getByRole('textbox').inputValue(), `theirs ${n}`); line = `mine ${n}`;
     await y.sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await B.getByText(line, { exact: true }).waitFor(); await f.getByText(line, { exact: true }).waitFor();
   }

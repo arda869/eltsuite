@@ -50,9 +50,10 @@ async function run<T>(msg: () => Promise<[Record<string, unknown>, Transferable[
     try { const made = { h: new Helper(() => { broken = navigator.onLine !== false; helpers = []; }), busy: true }; helpers.push(made); mine = made; }
     catch { broken = true; throw new Error('no-worker'); }
   }
-  mine.busy = true;
-  try { const [m, t] = await msg(); return await mine.h.run<T>(m, t, progress); }
-  finally { mine.busy = false; (queue.shift() ?? lateQueue.shift())?.(); }
+  mine.busy = true; let op = ''; const t0 = performance.now(), note = (...x: unknown[]) => ((window as any).__j ??= []).push([...x, Math.round(performance.now())]);
+  try { const [m, t] = await msg(); op = String(m.op); note('go', op, later, Math.round(t0), helpers.indexOf(mine)); return await mine.h.run<T>(m, t, progress); }
+  catch (e) { note('failed', op, String(e)); throw e; }
+  finally { note('end', op); mine.busy = false; (queue.shift() ?? lateQueue.shift())?.(); }
 }
 
 // A copy made in pieces, so a long sound doesn’t hold the page up.

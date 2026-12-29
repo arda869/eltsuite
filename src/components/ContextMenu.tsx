@@ -13,7 +13,7 @@ import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
-import { SheetHead } from './phone/PhoneSheet';
+import { SheetHead, SheetMore } from './phone/PhoneSheet';
 import { sheetName } from './sheetName';
 import { menuSize, placeAtPointer } from './placeMenu';
 
@@ -272,6 +272,7 @@ export function MenuHost() {
       <div ref={ref} className="ctx-menu ctx-sheet pho-sheet" onContextMenu={(e) => e.preventDefault()}>
         <SheetHead title={name} onClose={() => setOpen(null)} />
         <div role="menu" aria-label={name} className="ctx-rows">{rows}</div>
+        <SheetMore />
       </div>
     </>,
     open.page?.body ?? document.body,
