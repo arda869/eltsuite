@@ -152,7 +152,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
     return (
       <Frame inv={inv}>
         <h1>This invitation is for {inv.email}</h1>
-        <p className="hint">You’re signed in as {me.email || 'a learner'}. Sign out, then sign in with {inv.email}.</p>
+        <p className="hint">You’re signed in as {(me.learner ? me.name : me.email) || 'a learner'}. Sign out, then sign in with {inv.email}.</p>
         <button type="button" className="btn primary" onClick={() => void signOutNow()}>
           Sign out
         </button>

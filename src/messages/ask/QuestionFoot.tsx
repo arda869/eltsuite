@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { rightSay } from '../../lib/rightSay';
 import './question.css';
 
 /** Under the questions in a message: one button, then the result in its place. The same in “As a learner”. */
@@ -20,7 +21,7 @@ export function QuestionFoot({ score, ready, busy = false, handIn = false, sentT
       {score ? (
         <>
           <span className={'aq-result' + (!score.total ? '' : all ? ' is-right' : ' is-wrong')} role="status">
-            {!score.total ? `${sentTo} has your answer.` : score.total === 1 ? (all ? 'Right. Well done.' : 'Not right.') : `${Math.round(score.score * 10) / 10} of ${score.total} correct`}
+            {!score.total ? `${sentTo} has your answer.` : score.total === 1 ? (all ? 'Right. Well done.' : 'Not right.') : rightSay(score.score, score.total)}
           </span>
           {onAgain && <button type="button" className="btn link small" onClick={() => { pressed.current = true; onAgain(); }}>Try again</button>}
         </>
