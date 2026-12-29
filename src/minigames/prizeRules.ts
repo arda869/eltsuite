@@ -85,7 +85,7 @@ export function heldBack(game: MiniGame, play: MiniPlay, g: number): { play: Min
   if (game.game !== 'ladder') return null;
   const last = Object.entries(play.a).filter(([, m]) => m.r || m.x).sort(([, a], [, b]) => (b.t ?? 0) - (a.t ?? 0))[0]; if (!last) return null;
   const [k, m] = last, i = Number(k); if (g - (m.t ?? 0) >= breathOf(game, play, i)) return null;
-  const { r, x: _x, t: _t, n: _n, w, y: _y, ...rest } = m, { d: _d, ...open } = play; return { play: { ...open, a: { ...play.a, [i]: rest } }, said: r ? rightOf(linesOf(game, play)[i]) : w?.at(-1) ?? '' };
+  const { r, x: _x, t: _t, n: _n, w, y: _y, ...rest } = m, { d: _d, ...open } = play; return { play: { ...open, a: { ...play.a, [i]: rest }, /* What the computer did waits too. */ ...(play.vs ? { vs: play.vs.slice(0, Object.values(play.a).filter((q) => q.t !== undefined).length - 1) } : {}) }, said: r ? rightOf(linesOf(game, play)[i]) : w?.at(-1) ?? '' };
 }
 /** The step this moment's question stands on. */
 export const stepOf = (c: Ctx) => Math.max(0, orderOf(c.game, c.play).indexOf(c.i));

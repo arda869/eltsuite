@@ -16,8 +16,8 @@ export const PLAY_WAYS: readonly PlayWay[] = ['own', 'groups', 'computer'];
 const WHO: readonly WhoPlays[] = ['own', 'groups', 'class', 'computer'];
 export const PLAY_WAY_NAME: Record<WhoPlays, string> = { own: WAY_NAME.own, groups: WAY_NAME.groups, class: WAY_NAME.class, computer: 'Against the computer' };
 
-/** Nearly every minigame: a learner alone, or several who share one game. */
-const USUAL: readonly PlayWay[] = ['own', 'groups'];
+/** Nearly every minigame: a learner alone, several who share one game, or a learner against the computer (rival.ts). */
+const USUAL = PLAY_WAYS;
 export const waysOfMini = (k: string): readonly PlayWay[] => MINI_GAMES.find((g) => g.k === k)?.ways ?? USUAL;
 /** An activity (`goFish`): every way its task can be done. */
 export const waysOfActivity = (kind: string): readonly WhoPlays[] => WHO.filter((w) => (w === 'computer' ? kind in TABLE_GAMES : (KIND_INTERACTION[kind] ?? ANY_INTERACTION).allowed.includes(w)));

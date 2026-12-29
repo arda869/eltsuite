@@ -109,3 +109,7 @@ export function steer3(v: Steer3 | null, at: number, t: number, to: 'left' | 'ri
 /** Whether it runs into this. */
 export const hitsIt = (what: Thing3, p: Pose) => (what === 'block' || (what === 'low' && p.y < 0.62) || (what === 'high' && (p.low < 0.55 || p.y > 0.3)));
 export const takes = (c: Coin, p: Pose) => c.lane === p.lane && Math.abs(p.y + 0.75 - c.up) < 0.85;
+
+/** Where the computer flies beside the way, when the learner plays against it (rival.ts): how far to the side, how far in front when both have the same, and how much a point moves it. */
+export const BESIDE = { x: 4.05, z: -3.6, each: 0.055, far: -8.5, near: -0.9, high: 0.8 };
+export const besideAt = (lead: number) => Math.max(BESIDE.far, Math.min(BESIDE.near, BESIDE.z - lead * BESIDE.each));

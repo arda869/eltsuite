@@ -4,7 +4,7 @@ import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { changeGame, changeSays, meant, unmeant } from './change';
-import { ClassicOptions, OddMarks, PictureOf, ReadySets } from './ClassicFields';
+import { ClassicOptions, ComputerFields, OddMarks, PictureOf, ReadySets } from './ClassicFields';
 import { docWords, keptDoc, partsIn, pictureIn, shortDoc, UNFAIR, unfair, withWords, type Side } from './dress';
 import { QuizFields } from './QuizFields';
 import { kindOf } from './kinds';
@@ -206,6 +206,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       {!talk && !hide?.includes('lives') && <label className="field"><span>Lives</span>
         <NSelect aria-label="Lives" value={s.lives} onChange={(e) => set({ lives: Number(e.target.value) })}>{listed(LIVES, s.lives, String).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>}
+      <ComputerFields game={game} onChange={onChange} />
       <MiniSentenceFields game={game} onChange={onChange} />
       {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' || kindOf(game.game).card ? 'Shuffle the questions' : `Shuffle the ${long ? 'sentences' : 'words'}`}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>

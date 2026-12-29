@@ -1,8 +1,10 @@
 import * as T from 'three';
-import { gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
+import { BESIDE, besideAt, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
 import { momentOf, type MiniMark, type MiniSteer } from '../rules';
+import type { Mood } from '../rival';
 import type { World } from '../world';
 import { ease } from './kit';
+import type { Bot } from './rivalBot';
 import type { Stage } from './stage';
 
 // Track dash. A runner seen from behind, on three tracks. Things to jump, slide under or go round come first; then the
@@ -21,7 +23,7 @@ export type Dress = {
   thing: (kind: Exclude<Thing3, ''>, n: number) => T.Object3D; coin: () => T.Object3D;
   /** A stretch of the way, `long` metres of it from 0 towards -z, and how many there are before they come round again. */
   long: number; stretches: T.Object3D[];
-  puff: T.Material; /** What passes more slowly, further away. far: metres run. */ tick?: (dt: number, far: number, now: number) => void;
+  /** The computer they run against, made when there is one. */ bot: () => Bot; puff: T.Material; /** What passes more slowly, further away. far: metres run. */ tick?: (dt: number, far: number, now: number) => void;
 };
 export const WIDE = 2.15;
 const KEYS: Record<string, 'left' | 'right' | 'up' | 'down' | undefined> = { a: 'left', d: 'right', w: 'up', s: 'down' };
@@ -49,6 +51,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
   let now = 0, seen = 0, now3: Steer3 | null = null, steered = 0, key3 = '', course: Course | null = null, ahead: Course | null = null, old: Course | null = null;
   let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, told = false, asked = false;
   let far = 0, speed = 0, stride = 0, stars = 0, hurt = 9, joy = 9, camX = 0, lean = 0, bodyY = 0, through: Lane = 1, step = 0, here = -1;
+  let bot: Bot | null = null, botZ = besideAt(0), botMood: Mood = 'ready', botAt = 0, botCame = 0;
 
   const play = () => api.now()?.play ?? null;
   const build = (i: number, from: number): Course | null => {
@@ -140,6 +143,14 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       camX += (X * 0.62 - camX) * Math.min(1, dt * 7);
       const bob = calm ? 0 : Math.sin(stride * Math.PI * 4) * 0.025 * Math.min(1, speed / 9);
       cam.position.set(camX, 3.75 + bob + bodyY * 0.12, 7.3); cam.lookAt(camX * 0.86, 2.0, -6); cam.rotateZ(calm ? 0 : -lean * 0.035); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      // The computer flies beside the way, as far in front as its score is.
+      const foe = api.rival();
+      if (foe && !bot) { bot = dress.bot(); scene.add(bot.g); botZ = besideAt(foe.lead); botCame = g; }
+      if (bot) {
+        bot.g.visible = !!foe; if (foe) { if (foe.mood !== botMood) { botMood = foe.mood; botAt = g; } const goes = besideAt(foe.lead); botZ = calm ? goes : botZ + (goes - botZ) * Math.min(1, dt * 1.6); }
+        const glad = botMood === 'right' && !calm && g - botAt < 1.1 ? Math.sin(((g - botAt) / 1.1) * Math.PI) * 0.5 : 0, drop = botMood === 'missed' && !calm && g - botAt < 1.2 ? Math.sin(((g - botAt) / 1.2) * Math.PI) * 0.45 : 0;
+        bot.g.position.set(BESIDE.x, BESIDE.high + (calm ? 0 : Math.sin(g * 2.6) * 0.1) + glad - drop, botZ + (calm ? 0 : (1 - ease((g - botCame) / 0.9)) * 9)); bot.pose({ mood: botMood, since: g - botAt, now: g, pace: Math.min(1, speed / 9), calm });
+      }
       // What lies on the tracks.
       for (const q of [old, c, ahead]) {
         if (!q) continue;

@@ -7,6 +7,7 @@ import { blocksOf, paceOf } from './dashRules';
 import { aboutAt, markOdd, partsIn, pictureAt, pictureIn, withPicture, type About, type Side } from './dress';
 import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
 import { ROUNDS } from './prizeRules';
+import { hasRival } from './rival';
 import { MINI_SETS, setGame } from './sets';
 import { loadFrom } from './voice';
 
@@ -85,6 +86,23 @@ const EACH: [number, string][] = [[0, 'No time limit'], [10, '10 seconds'], [15,
 /** Sentences to start from. The … is the thing; a second one is what stood next to it. */
 export const FRAMES = ['There was/were … on the table.', 'There was/were … next to the …', 'There isn’t/aren’t … now.', 'Somebody has taken the …', 'Where is/are my …?', 'I can’t see the …'];
 
+type Whole = { game: MiniGame; onChange: (g: MiniGame) => void };
+/** How good the computer is, the same in every game. */
+function ComputerLevel({ game, onChange, hint }: Whole & { hint?: string }) {
+  return <div><label className="field"><span>The computer</span>
+    <NSelect aria-label="The computer" value={levelOf(game.settings)} onChange={(e) => onChange({ ...game, settings: { ...game.settings, level: Number(e.target.value) } })}><option value={0}>Easy</option><option value={1}>Fair</option><option value={2}>Hard</option></NSelect>
+  </label>{hint && <p className="hint">{hint}</p>}</div>;
+}
+/** The computer a learner plays against (rival.ts), one switch for every game that has it. */
+export function ComputerFields({ game, onChange }: Whole) {
+  const id = useId(); if (!hasRival(game.game)) return null;
+  return <>
+    <div><label className="switch-row"><span>Play against the computer</span><input type="checkbox" role="switch" checked={!!game.settings.computer} aria-describedby={id} onChange={(e) => onChange({ ...game, settings: { ...game.settings, computer: e.target.checked } })} /></label>
+      <p className="hint" id={id}>For a learner on their own. It answers the same questions. Its points never count as the learner’s.</p></div>
+    {game.settings.computer && <ComputerLevel game={game} onChange={onChange} />}
+  </>;
+}
+
 /** How one of the classroom games goes. */
 export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (g: MiniGame) => void }) {
   const s = game.settings, id = useId(), set = (patch: Partial<MiniSettings>) => onChange({ ...game, settings: { ...s, ...patch } });
@@ -93,13 +111,12 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
       <NSelect aria-label={label} value={value} onChange={(e) => put(Number(e.target.value))}>{(all.some(([n]) => n === value) ? all : [...all, [value, String(value)] as [number, string]]).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
     </label>{hint && <p className="hint">{hint}</p>}</div>
   );
-  const level = (hint: string) => pick('The computer', levelOf(s), [[0, 'Easy'], [1, 'Fair'], [2, 'Hard']], (n) => set({ level: n }), hint);
   if (game.game === 'noughts') return <>
     {pick('Board', s.size === 4 ? (s.row === 4 ? 44 : 43) : 33, [[33, '3 by 3, three in a row'], [43, '4 by 4, three in a row'], [44, '4 by 4, four in a row']], (n) => set({ size: Math.floor(n / 10), row: n % 10 }))}
     {pick('Games', s.best ?? 1, [[1, 'One game'], [3, 'Best of three'], [5, 'Best of five']], (n) => set({ best: n }))}
     <label className="switch-row"><span>A wrong answer loses the square</span><input type="checkbox" role="switch" checked={!!s.give} aria-describedby={id + 'g'} onChange={(e) => set({ give: e.target.checked })} /></label>
     <p className="hint" id={id + 'g'}>{s.give ? 'The other side gets the square.' : 'The square stays open, and it is the other side’s turn.'}</p>
-    {level('The computer plays when a learner is alone.')}
+    <ComputerLevel game={game} onChange={onChange} hint="The computer plays when a learner is alone." />
   </>;
   if (game.game === 'track') return <>
     {pick('Speed', paceOf(s), [[0, 'Calm'], [1, 'Normal'], [2, 'Fast']], (n) => set({ pace: n }), 'There’s always time to read. The game gets a little faster after right answers.')}
@@ -115,9 +132,6 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
   if (game.game === 'odd') return <>
     {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'Learners get a little less time with each set.' : '')}
     {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say the reason'], [WHY.none, 'Don’t ask for a reason']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'Wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if the reason is good.' : '')}
-    <label className="switch-row"><span>Play against the computer</span><input type="checkbox" role="switch" checked={!!s.computer} aria-describedby={id + 'c'} onChange={(e) => set({ computer: e.target.checked })} /></label>
-    <p className="hint" id={id + 'c'}>For a learner on their own.</p>
-    {s.computer && level('')}
   </>;
   const by = s.by ?? BY.choose, frame = s.frame ?? '';
   return <>
