@@ -303,6 +303,7 @@ export const DATA = {
     ["lesson",["Teach"],"Open the video room","call, video",1],
     ["lesson",["Teach"],"Groups…","groupings"],
     ["lesson",["Teach"],"Who sees this…","audience, only some learners, groups, hide from"],
+    ["lesson",["Tools"],"Check this lesson…",""],
     ["lesson",["Tools"],"Check accessibility…","alternative text, alt text, contrast, headings, screen reader"],
     ["lesson",["Tools"],"Word count",""],
     ["lesson",["Tools"],"How learners are doing…","learner answers, insights"],
