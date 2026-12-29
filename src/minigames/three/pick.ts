@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { FIELD, pickField, pickPace, PICKS, type PickField, type Place, within } from '../more';
+import { across, FIELD, pickField, pickPace, PICKS, type PickField, type Place, within } from '../more';
 import { choicesFor, orderOf, wordsOf, type MiniMark } from '../rules';
 import { kindOf } from '../kinds';
 import type { Hit, World } from '../world';
@@ -11,10 +11,10 @@ import type { Stage } from './stage';
 
 export const stand = (stage: Stage) => stage.aim(new T.Vector3(), [0, 0, 1], FIELD.h / 2 / Math.tan((stage.cam.fov * Math.PI) / 360));
 /** Where a board of this size is, as a hit. null unless all of its word is in the game's part of the picture: behind the clue, or past the
- * edge, it can't be chosen. */
+ * edge, it can't be chosen. What can be pressed of it stops where the picture does. */
 export function hitOf(stage: Stage, c: T.Vector3, w: number, h: number): Pick<Hit, 'x' | 'y' | 'w' | 'h'> | null {
   const { field: f } = stage.api.zones(), a = stage.place(new T.Vector3(c.x - w / 2, c.y + h / 2, c.z)), b = stage.place(new T.Vector3(c.x + w / 2, c.y - h / 2, c.z)), W = b.x - a.x, H = b.y - a.y;
-  return a.x < f.x - W * 0.04 || b.x > f.x + f.w + W * 0.04 || a.y < f.y - H * 0.12 || b.y > f.y + f.h + H * 0.12 ? null : { x: (a.x + b.x) / 2, w: W, ...within(a.y, b.y, f) };
+  return a.x < f.x - W * 0.04 || b.x > f.x + f.w + W * 0.04 || a.y < f.y - H * 0.12 || b.y > f.y + f.h + H * 0.12 ? null : { ...across(a.x, b.x, f), ...within(a.y, b.y, f) };
 }
 /** Says the hits again only when they have moved enough to see. */
 export function teller(stage: Stage) {
