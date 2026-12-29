@@ -26,7 +26,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
   const [lost, setLost] = useState('');
   const phone = usePhone(), [low, setLow] = useState(false); // on a phone the line is at the foot of the screen, or at the top when the button is there
   const layer = useRef<HTMLDivElement>(null), ring = useRef<HTMLDivElement>(null), me = useRef<Moving>();
-  const at = useRef({ legs: [] as Leg[], i: 0, lost: false, over: false, moved: Date.now(), missing: 0, opening: 0, rect: '', el: null as HTMLElement | null, keys: false, place: null as null | { name: string; ready: boolean } });
+  const at = useRef({ legs: [] as Leg[], i: 0, lost: false, over: false, moved: Date.now(), missing: 0, back: 0, opening: 0, rect: '', el: null as HTMLElement | null, keys: false, seen: null as HTMLElement | null, place: null as null | { name: string; ready: boolean } });
 
   // Home, and back to sleep: unless Schwa was asked something else on the way.
   const mine = useRef(schwa().now), sleep = () => { if (schwa().now === mine.current) rest(); };
@@ -82,7 +82,9 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       const leg = a.legs[a.i], after = a.legs[a.i + 1];
       if (done(leg)) return next(a.i + 1);
       // Already open further on (the menu, the panel): carry on from there.
-      if (after && !leg.there && !after.there && leg.done === 'press' && look(after)) return next(a.i + 1);
+      if (after && !leg.there && !after.there && (leg.done === 'press' || leg.done === 'type') && look(after)) return next(a.i + 1);
+      // Schwa had gone back a step, and what it waited for came after all: a window can take a moment to open.
+      if (a.back > a.i && look(a.legs[a.back])) return next(a.back);
       const target = look(leg);
       if (!target) {
         if (ring.current) ring.current.hidden = true;
@@ -93,7 +95,7 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
         if (!schwa().spot && Date.now() - (a.opening ||= Date.now()) < OPENING) { a.moved = Date.now(); a.missing = 0; return; }
         const gone = Date.now() - a.missing;
         // The menu was closed: back to where it is opened.
-        if (gone > 900) for (let j = a.i - 1; j >= 0; j--) if (!a.legs[j].there && look(a.legs[j])) return next(j);
+        if (gone > 900) for (let j = a.i - 1; j >= 0; j--) if (!a.legs[j].there && look(a.legs[j])) { a.back = Math.max(a.back, a.i); return next(j); }
         if (gone > (Date.now() - a.moved < 20_000 && a.i <= 1 ? 15_000 : 6000)) { a.lost = true; setLost(LOST); s.to('think'); }
         return;
       }
@@ -102,9 +104,10 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       if (a.lost) { a.lost = false; setLost(''); }
       a.el = target;
       const r = target.getBoundingClientRect();
-      // The row along the bottom of a phone covers the end of a page; a sheet or a window is over it.
-      const foot = target.closest('.pho-bar, .pho-over, .ctx-sheet, .wn-back') ? innerHeight : document.querySelector('.pho-bar')?.getBoundingClientRect().top || innerHeight;
-      if (r.top < 0 || r.bottom > foot) { if (r.height < innerHeight) target.scrollIntoView({ block: 'center' }); }
+      // Off the screen, or under a phone's bar at the foot (looked at once for each thing: some are in that bar).
+      const over = a.seen === target ? null : document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      a.seen = target;
+      if (r.top < 0 || r.bottom > innerHeight || (over && !target.contains(over) && !over.contains(target) && !layer.current?.contains(over))) { if (r.height < innerHeight) target.scrollIntoView({ block: 'center' }); }
       const b = target.getBoundingClientRect(), key = [b.left, b.top, b.width, b.height].map(Math.round).join();
       if (key === a.rect) return;
       const first = !a.rect;

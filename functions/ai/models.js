@@ -116,7 +116,7 @@ export const JOB_MODEL = {
   writing_feedback: 'gpt-6.1-sol', // test both; a draft the teacher reads, changes and gives
   pronunciation_wording: 'gpt-6.1-sol', // candidate: Terra; says points the rules chose in simpler words, and is checked
   linguistics_analysis: 'gpt-6.1-sol', // test both
-  schwa_answer: 'gpt-6.1-terra', // chooses one of our written answers by its id and writes nothing, so the smaller model does it
+  schwa_answer: 'gpt-6.1-terra', // chooses one of our answers, or writes three short sentences from the facts it is sent, so the smaller model does it
 };
 
 export const AI_ACTION_GROUPS = [
@@ -164,7 +164,7 @@ const actions = [
   ['writing_feedback', 'Writing feedback', 'Draft feedback on a learner’s writing for the teacher to check.', 'suite'],
   ['pronunciation_wording', 'Pronunciation feedback wording', 'Say the points our rules chose in simple words. It can’t add a point.', 'suite'],
   ['linguistics_analysis', 'Linguistics analysis', 'Analyse language for teaching and learning.', 'suite'],
-  ['schwa_answer', 'Schwa’s answers', 'Match a teacher’s question about ELT Suite to one of our written answers. It can’t write one.', 'suite'],
+  ['schwa_answer', 'Schwa’s answers', 'Answer a teacher’s question about ELT Suite: choose one of our written answers, or write a short one from our own help facts.', 'suite'],
 ];
 const imageActions = new Set(['rebuild', 'importRepair', 'importSenseCheck', 'importKinds', 'importPictureCheck', 'image_review']);
 const reviewActions = new Set(['review', 'editorial_repair', 'lesson_revision', 'research_review', 'importSenseCheck', 'importPictureCheck']);

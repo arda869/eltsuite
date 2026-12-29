@@ -19,7 +19,7 @@ export type AddHost = 'lesson' | 'document' | 'message';
 
 /** `startAs`: the kind is a way to start another kind of the card (the same element, filled in
  * differently). It is no entry of its own: the element's bar offers it as “Start as”, and search finds it. */
-export type AddKindData = { key: string; name: string; line: string; partOf?: string; coming?: string; paper?: string; words?: string[]; startAs?: string };
+export type AddKindData = { key: string; name: string; line: string; partOf?: string; coming?: string; paper?: string; /** What it is like on paper, when it isn’t like the rest of its card. */ onPaper?: string; words?: string[]; startAs?: string };
 export type AddCardData = { id: string; group: string; name: string; line: string; who: string; paper: string; onPaper: string; words: string[]; old: string[]; kinds: AddKindData[] };
 export type AddGroupData = { id: string; name: string; rail: string; line: string; see: string; seeGroup: string; icon: string; only: string };
 export type AddGoToData = { id: string; host: string; name: string; line: string; words: string[]; tile: boolean };

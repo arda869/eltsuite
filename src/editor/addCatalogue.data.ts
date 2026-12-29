@@ -191,7 +191,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners choose the answer, from a list or in the sentence.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "Each question with all its options.",
   "words": [
    "MCQ",
    "options",
@@ -241,7 +241,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners match the items in two lists.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "Two lists, with a short line for each answer.",
   "words": [
    "match",
    "pairs",
@@ -259,6 +259,7 @@ export const CARD_DATA: AddCardData[] = [
    },
    {
     "key": "pq-matching",
+    "onPaper": "The options, then each statement with a short line for its answer.",
     "name": "Statements to texts",
     "line": "Learners match statements to texts or people A, B, C and D.",
     "words": [
@@ -274,7 +275,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners put jumbled words or sentences in the right order.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "The words mixed up, and a line to write the sentence on.",
   "words": [
    "word order",
    "jumbled",
@@ -295,6 +296,7 @@ export const CARD_DATA: AddCardData[] = [
    },
    {
     "key": "pq-sentences",
+    "onPaper": "The sentences mixed up, with a letter each and a line for the order.",
     "name": "Sentences or paragraphs",
     "line": "Learners drag sentences or paragraphs into order."
    }
@@ -307,7 +309,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners sort words into the groups you name.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "The words in a box, and a table to write them in.",
   "words": [
    "sort",
    "groups",
@@ -331,7 +333,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners choose the odd one out and say why.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "The words in a box. Learners circle one.",
   "words": [
    "doesn’t belong",
    "different",
@@ -376,7 +378,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners rewrite a sentence using the word you give.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "A line for the answer, and the key word in capitals.",
   "words": [
    "rewrite",
    "transformation",
@@ -423,7 +425,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners put the missing sentences back into a text.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "The text with numbered gaps, and the sentences under it.",
   "words": [
    "missing sentences",
    "sentence insertion",
@@ -445,7 +447,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners drag labels onto the right points of a picture.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "The picture with numbers, the labels in a box, and a short line for each number.",
   "words": [
    "label",
    "labels",
@@ -1078,7 +1080,7 @@ export const CARD_DATA: AddCardData[] = [
   "name": "AI conversation",
   "line": "Each learner talks with an AI partner.",
   "who": "On their own",
-  "paper": "Screen only",
+  "paper": "Paper: a note",
   "onPaper": "The scenario and the roles.",
   "words": [
    "chatbot",
@@ -1333,7 +1335,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners find a classmate for each line.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "The prompts, with space for the names.",
   "words": [
    "mingle",
    "icebreaker",
@@ -1358,7 +1360,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "A speaking card with a role, facts or a goal.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "One card in the lesson. Two or more are cut-out cards.",
   "words": [
    "role cards",
    "role play",
@@ -1390,6 +1392,7 @@ export const CARD_DATA: AddCardData[] = [
    },
    {
     "key": "activity-compareAccounts",
+    "onPaper": "A sheet for each partner, with the questions and lines to write on.",
     "name": "Compare two accounts",
     "line": "Pairs agree on a story, then answer questions about it separately."
    }
@@ -1431,7 +1434,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners choose a place on a line and say why.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "Each statement, with a scale to mark.",
   "words": [
    "agree or disagree",
    "debate",
@@ -1456,7 +1459,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners agree on a ranking, or put a story in order.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "A mixed-up list, with a box for each place.",
   "words": [
    "ranking",
    "Diamond 9",
@@ -1478,6 +1481,8 @@ export const CARD_DATA: AddCardData[] = [
    },
    {
     "key": "activity-strips",
+    "paper": "Paper: cut-out cards",
+    "onPaper": "Cut-out strips.",
     "name": "Put a story in order",
     "line": "Learners put the strips of a story in order."
    }
@@ -1490,7 +1495,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Partners describe their pictures to find the differences.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "One picture for each partner, kept apart.",
   "words": [
    "information gap",
    "pictures",
@@ -1515,7 +1520,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Partners guess what each short answer means.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "A list of things to write, and shapes to write them in.",
   "words": [
    "personal chart",
    "about me",
@@ -1539,7 +1544,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners fill in a real form, such as a booking.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "A form to write on.",
   "words": [
    "form",
    "booking",
@@ -1566,8 +1571,8 @@ export const CARD_DATA: AddCardData[] = [
   "name": "Find your partner",
   "line": "Everyone gets a card and finds the matching classmate.",
   "who": "",
-  "paper": "",
-  "onPaper": "As on screen.",
+  "paper": "Paper: cut-out cards",
+  "onPaper": "Cut-out cards.",
   "words": [
    "mingle",
    "matching cards",
@@ -1591,7 +1596,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "A text passes from learner to learner. Each adds a line.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "Numbered lines to write on.",
   "words": [
    "chain story",
    "consequences",
@@ -1860,6 +1865,8 @@ export const CARD_DATA: AddCardData[] = [
    },
    {
     "key": "activity-backToBoard",
+    "paper": "Paper: a note",
+    "onPaper": "A word list with a points table, for you only.",
     "name": "Back to the board",
     "line": "The guesser can’t see the word. Everyone else explains it."
    }
@@ -1936,6 +1943,7 @@ export const CARD_DATA: AddCardData[] = [
    },
    {
     "key": "activity-pairedCrossword",
+    "onPaper": "Two grids. Each partner has half of the words.",
     "name": "Paired",
     "line": "Learner A has the across words, learner B the down words.",
     "words": [
@@ -2023,7 +2031,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "A timer or stopwatch for the task, large or in the line.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "One small line that says how long the timer runs.",
   "words": [
    "countdown",
    "stopwatch",
@@ -2049,7 +2057,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Teams bid in secret, then you show every bid.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "The sentences, with space for each bid and price.",
   "words": [
    "grammar auction",
    "auction",
@@ -2237,8 +2245,8 @@ export const CARD_DATA: AddCardData[] = [
   "name": "Sounds",
   "line": "Learners see and hear the sounds of English.",
   "who": "",
-  "paper": "Paper: a note",
-  "onPaper": "A short note that it’s on screen.",
+  "paper": "",
+  "onPaper": "As on screen.",
   "words": [
    "phoneme",
    "chart",
@@ -2736,7 +2744,7 @@ export const CARD_DATA: AddCardData[] = [
   "line": "Learners see which words fit the same place in a sentence.",
   "who": "",
   "paper": "",
-  "onPaper": "As on screen.",
+  "onPaper": "All its words, showing.",
   "words": [
    "substitution table",
    "pattern",

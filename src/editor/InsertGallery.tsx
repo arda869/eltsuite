@@ -1267,7 +1267,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       <p>{pkinds.length > 1 && pk && pkinds[0].key !== shownKey ? pk.line : pc.line}</p>
       <dl>
         <dt>On screen</dt><dd>{paperWord(pc, shownKey) === 'Paper only' ? 'Not on screen.' : 'As in the picture.'}</dd>
-        <dt>On paper</dt><dd>{paperWord(pc, shownKey) === 'Screen only' ? 'Doesn’t print.' : pc.onPaper}</dd>
+        <dt>On paper</dt><dd>{paperWord(pc, shownKey) === 'Screen only' ? 'Doesn’t print.' : pk?.onPaper ?? pc.onPaper}</dd>
         {pc.words.length > 0 && <><dt>Also called</dt><dd>{[...pc.old, ...pc.words].slice(0, 3).join(', ')}</dd></>}
         {pkinds.length > 1 && <><dt>Kinds</dt><dd>{pkinds.map((k) => k.name).join(', ')}</dd></>}
       </dl>
