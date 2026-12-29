@@ -13,6 +13,8 @@ import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
+import { SheetHead, SheetMore } from './phone/PhoneSheet';
+import { sheetName } from './sheetName';
 import { menuSize, placeAtPointer } from './placeMenu';
 
 import { ClipRow } from './ClipRow';
@@ -26,8 +28,8 @@ import './lessonMode.css';
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
 export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; /** At the end of its row, and heard after its name. */ about?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** The hint is why it can’t be chosen now, or where it can be used: a phone shows it too, under the name. */ why?: boolean; group?: string; next?: boolean; letter?: string; /** One of the buttons a row shows when a finger moves it to the left (components/phone/RowSwipe): its short word. */ swipe?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
-type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string; /** The page it opens in: the lesson pane can be in a window of its own (LivePopout.ts). */ page?: Document; /** A second list on a phone: what Back opens again. */ back?: () => void } | null;
-// On phones a menu is an action sheet: it rises from the bottom, with big rows and Cancel.
+type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string; /** What the sheet is about: its name on a phone. */ of?: string; /** The page it opens in: the lesson pane can be in a window of its own (LivePopout.ts). */ page?: Document; /** A second list on a phone: what Back opens again. */ back?: () => void } | null;
+// On phones a menu is a sheet like every other (phone/PhoneSheet.tsx): its name and Close at the top, and big rows.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
 
 let setter: ((o: Open) => void) | null = null;
@@ -70,7 +72,10 @@ export function openLetters(title: string, items: Exclude<MenuItem, 'sep'>[]) {
 
 // The second list of a menu (“New ›”): it comes where the first one was.
 let last: NonNullable<Open> = { x: 0, y: 0, items: [] };
-export const openNext = (items: MenuItem[]) => { const { x, y, anchorTop, page } = last, before = last; setter?.({ x, y, anchorTop, page, items, sheet: phoneSheet(), back: () => setter?.(before) }); };
+// The row just chosen, while it does its work: a list it opens in this one's place has its name.
+let chose = '';
+const nameOf = (el: Element | null) => (phoneSheet() ? chose || sheetName(el) : undefined);
+export const openNext = (items: MenuItem[]) => { const { x, y, anchorTop, page } = last, before = last; setter?.({ x, y, anchorTop, page, items, sheet: phoneSheet(), of: chose, back: () => setter?.(before) }); };
 
 // spelling: the words offered for a word underlined in red (spellingAt), above the rest.
 const pageOf = (t: EventTarget | null) => (t as Node | null)?.ownerDocument ?? undefined;
@@ -81,24 +86,23 @@ export function openMenu(e: React.MouseEvent | MouseEvent, items: MenuItem[], sp
   e.stopPropagation();
   pointed = null;
   if (e.type === 'contextmenu') buzz('tick'); // held with a finger: a computer has nothing that vibrates
-  setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet(), page: pageOf(e.target) });
+  setter({ x: e.clientX, y: e.clientY, items: list, spelling, sheet: phoneSheet(), of: nameOf(e.target as Element), page: pageOf(e.target) });
 }
 
 // For a button that opens the same menu (the "…" on a card): opens under the button. onClose runs
 // when it closes, so the button can turn its chevron back. back: this is a second list, and a phone's Back goes to the first.
 export function openMenuAt(el: HTMLElement, items: MenuItem[], onClose?: () => void, back?: () => void) {
-  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), onClose, back }); }
+  if (pointed?.button === el) { const { x, y } = pointed; return void setter?.({ x, y, items, sheet: phoneSheet(), of: nameOf(el), onClose, back }); }
   const r = el.getBoundingClientRect();
   // Opened from the keyboard (the button has focus): the first item gets it.
-  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: el.ownerDocument.activeElement === el && !phoneSheet(), sheet: phoneSheet(), onClose, back, page: el.ownerDocument });
+  setter?.({ x: r.left, y: r.bottom + 4, anchorTop: r.top, items, kbd: el.ownerDocument.activeElement === el && !phoneSheet(), sheet: phoneSheet(), of: nameOf(el), onClose, back, page: el.ownerDocument });
 }
 
-// A long menu on a phone ends inside a row, above Cancel: a row that is cut says that there is more.
+// A long menu on a phone ends inside a row: a row that is cut says that there is more.
 function cutARow(menu: HTMLElement) {
   menu.style.maxHeight = '';
-  const over = menu.scrollHeight - menu.clientHeight, foot = menu.querySelector<HTMLElement>('.ctx-cancel');
-  if (over < 1 || !foot) return;
-  const end = foot.offsetTop, row = [...menu.querySelectorAll<HTMLElement>('.ctx-item:not(.ctx-cancel)')].filter((r) => r.offsetTop + r.offsetHeight * .7 <= end).at(-1);
+  if (menu.scrollHeight - menu.clientHeight < 1) return;
+  const end = menu.clientHeight, row = [...menu.querySelectorAll<HTMLElement>('.ctx-item')].filter((r) => r.offsetTop + r.offsetHeight * .7 <= end).at(-1);
   if (row) menu.style.maxHeight = `${menu.offsetHeight - (end - row.offsetTop - row.offsetHeight * .7)}px`;
 }
 
@@ -158,7 +162,7 @@ export function MenuHost() {
         );
       e.preventDefault();
       buzz('tick');
-      setOpen({ x: e.clientX, y: e.clientY, items, spelling, sheet: phoneSheet() });
+      setOpen({ x: e.clientX, y: e.clientY, items, spelling, sheet: phoneSheet(), of: nameOf(row?.button ?? t) });
     };
     document.addEventListener('contextmenu', fallback);
     return () => (document.removeEventListener('contextmenu', fallback), void (setter = null));
@@ -219,13 +223,10 @@ export function MenuHost() {
   // A right-click menu, not the list of a button.
   const byPointer = open.anchorTop === undefined;
   const { clip, rest } = byPointer ? splitClip(open.items) : { clip: [], rest: open.items };
-  return createPortal(
-    <>
-    {open.sheet && <div className="ctx-scrim" aria-hidden="true" />}
-    <div ref={ref} className={'ctx-menu' + (open.sheet ? ' ctx-sheet' : '') + (open.title ? ' ctx-letters' : '')} role="menu" aria-label={open.title} style={open.sheet ? undefined : pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>
+  const rows = <>
       {clip.length > 0 && <ClipRow cells={clip.map((c) => ({ label: c.label, hint: c.hint, disabled: c.disabled, run: () => { setOpen(null); c.onClick(); } }))} />}
       {open.spelling && <SpellingRows offer={open.spelling} close={() => setOpen(null)} />}
-      {open.title && <span className="ctx-group" role="presentation">{open.title}</span>}
+      {open.title && !open.sheet && <span className="ctx-group" role="presentation">{open.title}</span>}
       {rest.map((it, i) =>
         it === 'sep' ? (
           <span key={i} className="ctx-sep" role="separator" />
@@ -247,10 +248,11 @@ export function MenuHost() {
               last = open;
               setOpen(null);
               if (byPointer && CLIP_ORDER.includes(it.label)) clipUsed();
-              it.onClick();
+              chose = it.label.replace(/…$/, '');
+              try { it.onClick(); } finally { chose = ''; }
             }}
           >
-            <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={it.tone ? 18 : 15} /> : null)}</span>
+            <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={open.sheet ? 22 : it.tone ? 18 : 15} /> : null)}</span>
             <span className="ctx-l">{it.label}</span>
             {it.about && <span className="ctx-about" id={`ctx-about-${i}`}>{it.about}</span>}
             {it.hint && <span className={'ctx-hint' + (it.why ? ' is-why' : '')}>{it.hint}</span>}
@@ -261,12 +263,17 @@ export function MenuHost() {
           </Fragment>
         ),
       )}
-      {open.sheet && (
-        <button type="button" role="menuitem" className="ctx-item ctx-cancel" onClick={() => setOpen(null)}>
-          <span className="ctx-l">Cancel</span>
-        </button>
-      )}
-    </div>
+  </>;
+  if (!open.sheet) return createPortal(<div ref={ref} className={'ctx-menu' + (open.title ? ' ctx-letters' : '')} role="menu" aria-label={open.title} style={pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>{rows}</div>, open.page?.body ?? document.body);
+  const name = open.title || open.of || 'More';
+  return createPortal(
+    <>
+      <div className="ctx-scrim" aria-hidden="true" />
+      <div ref={ref} className="ctx-menu ctx-sheet pho-sheet" onContextMenu={(e) => e.preventDefault()}>
+        <SheetHead title={name} onClose={() => setOpen(null)} />
+        <div role="menu" aria-label={name} className="ctx-rows">{rows}</div>
+        <SheetMore />
+      </div>
     </>,
     open.page?.body ?? document.body,
   );

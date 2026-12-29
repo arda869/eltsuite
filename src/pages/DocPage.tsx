@@ -234,7 +234,11 @@ export function DocPage() {
       ) : (
       <header className="dp-bar">
         {/* The top left, built as in every bar: the app's icon goes up one step, the path is above the title. */}
-        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} look={kind === 'flash' ? FILE_LOOK.flash : undefined} menus={ownMenus ? <span ref={setMenuSlot} className="suite-slot" /> : undefined} beside={ownMenus ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
+        <AppMark file app={home.k} path={[{ label: home.name, to: home.to }]} note={note} look={kind === 'flash' ? FILE_LOOK.flash : undefined} menus={ownMenus ? <span ref={setMenuSlot} className="suite-slot" /> : phone && kind === 'minigame' && adds ? (
+            <button type="button" className="btn document-menu-one" aria-label="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [
+              { label: 'Add to a lesson…', icon: 'plus', onClick: () => setAdding(true) }, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) },
+            ])}><UiIcon name="more" size={24} /></button>
+          ) : undefined} beside={ownMenus ? <span ref={setBesideSlot} className="suite-slot" /> : undefined} title={canRename ? (
             <FileName label="Title" next={'.editor-host .ProseMirror[contenteditable="true"]'} value={title} suggest={kind === 'doc' && /^Untitled (collab )?document\b/.test(title) ? firstHeading : isTool(kind) && noName(title) ? () => ownName(kind, d?.tool) : undefined} onType={setTitle} onSave={rename} />
           ) : (
             <span className="dp-title ro">{title || (KIND_LABEL[kind] ?? 'File')}</span>
@@ -249,7 +253,7 @@ export function DocPage() {
             <button type="button" className={'btn dp-share' + (adds ? '' : ' primary')} disabled={d.uploadStatus === 'uploading'} data-tip={d.uploadStatus === 'uploading' ? 'You can share the file once the upload has finished' : undefined} data-shared={others > 0 || !!d.link} aria-haspopup={['flash', 'minigame'].includes(kind) && role === 'edit' ? 'menu' : undefined} onClick={(e) => (['flash', 'minigame'].includes(kind) && role === 'edit' ? openMenuAt(e.currentTarget, [
               kind === 'flash' ? { label: 'Share with a class…', icon: 'classes', onClick: () => setClassShare(true) } : { label: 'Share a link to play…', icon: 'link', onClick: () => setLinkAsked((n) => n + 1) },
               { label: kind === 'minigame' ? 'Share with colleagues or learners…' : 'Share with colleagues…', icon: 'groups', onClick: () => setSharing(true) },
-              ...(kind === 'minigame' ? ['sep' as const, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) }] : []),
+              ...(kind === 'minigame' && !phone ? ['sep' as const, { label: 'Download offline game', icon: 'import', onClick: () => setOfflineAsked((n) => n + 1) }] : []),
             ]) : setSharing(true))}>
               <UiIcon name={others || d.link ? 'groups' : 'lock'} size={15} /> Share
             </button>

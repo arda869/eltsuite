@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { NSelect } from '../components/Select';
@@ -38,7 +39,7 @@ export function CardPane({ set, cfg, cards, card, tab, canEdit, onConfig, put, p
           : <>
             <div className="fl-live">
               <FlashCard cfg={cfg} card={card} flipped={turned} onFlip={() => setTurned((t) => !t)} />
-              <span className="fl-live-n">As a learner. Click to turn it over.</span>
+              <span className="fl-live-n">{tapWords('As a learner. Click to turn it over.')}</span>
             </div>
             {canEdit && <ThisCard key={card.id} {...{ set, cfg, card, put, putField, onPicture, onDelete, focusIpa }} />}
           </>}

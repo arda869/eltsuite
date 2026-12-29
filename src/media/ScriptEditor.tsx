@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { WinActions, Window } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { useEffect, useRef, useState } from 'react';
@@ -217,7 +218,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
                 </span>
               )}
             </div>
-            <span className="hint">{tap !== null ? 'Press Space (or the button) as each line begins. Press Escape to stop.' : 'Click a time to set it to now. Click a line number to play from there.'}</span>
+            <span className="hint">{tap !== null ? 'Press Space (or the button) as each line begins. Press Escape to stop.' : tapWords('Click a time to set it to now. Click a line number to play from there.')}</span>
             <div className="se-rows" ref={rows}>
               {L.map((l, i) => (
                 <div key={i} className={'se-row' + (tap === i ? ' tapping' : '')}>

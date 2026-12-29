@@ -1,6 +1,7 @@
 // A game's big screen: the lobby with the join code, then each question with a countdown, a
 // timer and answers coming in, the reveal, the leaderboard and, at the end, the podium. The host runs
 // it with one button (or the space bar); everything else happens on its own.
+import { tapWords } from '../lib/tapWords';
 import { PictureCredits } from '../components/PictureCredits';
 import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, useShortcutPlace } from '../lib/shortcuts';
@@ -194,7 +195,7 @@ function Host({ runId, live }: { runId: string; live: LiveState }) {
           )}
         </span>
       </header>
-      {!unlocked && phase !== 'ended' && <p className="qz-unlock">Click anywhere to turn on the music.</p>}
+      {!unlocked && phase !== 'ended' && <p className="qz-unlock">{tapWords('Click anywhere to turn on the music.')}</p>}
       <main className="qz-main">
         {live.mode === 'self' && <SelfHost live={live} count={count} act={async (action, extra) => { await act(action, extra); }} />}
         {phase === 'lobby' && <Lobby live={live} count={count} act={async (action, extra) => { await act(action, extra); }} />}

@@ -19,7 +19,9 @@ if (!process.env.BASE_URL) {
   server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
   for (let i = 0; ; i++) { try { if ((await fetch(`${BASE}/test/minigames.html`)).ok) break; } catch { /* not up yet */ } if (i > 120) { server.kill(); throw new Error('The test server did not start'); } await wait(500); }
 }
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// WebGL in software, for the 3D looks. The 2D canvas of the simple look is drawn by the processor, as Chrome does on a computer with no graphics card:
+// on the software card its pictures stop for up to a minute at a time, while the game's clock and the keys go on.
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-rasterization', '--disable-accelerated-2d-canvas'] });
 const checks = [], check = (group, name, run) => checks.push({ name: `${group}: ${name}`, run });
 
 // ---------------------------------------------------------------- what every check needs
@@ -286,7 +288,7 @@ for (const play of ['solo', 'hands']) check('lesson', `dominoes ${play}`, async 
     if (!(await left())) return true; const before = await left(), move = await game(p, (g) => { const ids = g.c.items.map((i) => i.id), line = g.s.lines?.[g.who] ?? g.s.line, hand = g.s.hands[g.who]; for (let k = 0; k < hand.length; k++) { const at = ids.indexOf(hand[k]); if (!line.length || at === (ids.indexOf(line.at(-1)) + 1) % ids.length) return [k, 'end']; if ((at + 1) % ids.length === ids.indexOf(line[0])) return [k, 'start']; } return null; });
     if (!move) { await tabTo(p, 'No tile fits'); await press(p, 'Enter'); await p.waitForTimeout(200); return false; }
     if (!n++) { await press(p, '1'); await until(p, async () => (await onName(p)).includes('of the line'), 'an end of the line to have the keyboard', 4000); await held(p, 'an end'); await press(p, 'Escape'); assert.equal(await p.locator('.dm-in-hand.picked').count(), 0, 'Escape puts the tile back'); await held(p, 'a tile put back'); }
-    await press(p, n % 2 ? String(move[0] + 1) : 'abcdefgh'[move[0]]); await until(p, async () => (await p.locator('.dm-in-hand.picked').count()) > 0, 'a tile to be picked', 4000);
+    await press(p, n % 2 ? String(move[0] + 1) : 'abcdefgh'[move[0]]); await until(p, async () => (await p.locator('.dm-in-hand.picked').count()) > 0, 'a tile to be picked', 4000); assert.match(await onName(p), /of the line/, 'a tile is picked and the keyboard is not on the line yet');
     if (n % 2) await press(p, move[1] === 'start' ? '1' : '2'); else { for (let i = 0; i < 6 && !(await onName(p)).includes(move[1] === 'start' ? 'at the start' : 'at the end'); i++) await press(p, 'ArrowRight'); await held(p, 'an end'); await press(p, 'Enter'); }
     await until(p, async () => (await left()) < before, 'the tile to be on the table', 6000); await held(p, 'a tile placed'); return false;
   }, 'every tile to be on the table', 90000); await said(p, /line is complete|finished their line/); return p;

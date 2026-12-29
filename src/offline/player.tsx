@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { PictureCredits } from '../components/PictureCredits';
 import { creditedIn } from '../lib/pictureCredits';
 import { isMac } from '../lib/keys';
@@ -254,7 +255,7 @@ function Player({ data }: { data: OfflinePackage }) {
                   {!canGo(1) && <PictureCredits contents={creditedIn(steps)} />}
                 </div>
                 <div className="frame-foot">
-                  <span className="hint">{count > 0 ? 'Teaching · click a question to show its answer to the class' : ''}</span>
+                  <span className="hint">{count > 0 ? tapWords('Teaching · click a question to show its answer to the class') : ''}</span>
                   <span className="foot-acts">
                     {count > 0 && (
                       <span className="reveal-ctl foot-reveal" role="group" aria-label="Answers">

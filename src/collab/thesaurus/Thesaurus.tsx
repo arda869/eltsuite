@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
@@ -82,7 +83,7 @@ function ThesaurusPane({ editor, first, canWrite, onClose }: { editor: Editor; f
     <section ref={box} className="document-find th-pane" role="dialog" aria-label="Synonyms" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
       <div className="document-find-heading"><strong>Synonyms</strong><button type="button" className="win-x" aria-label="Close synonyms" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
       <form className="th-find" onSubmit={(e) => { e.preventDefault(); look(typed.trim()); }}><input aria-label="Word" value={typed} maxLength={60} placeholder="Type a word" onChange={(e) => setTyped(e.target.value)} /><button type="submit" className="btn">Find</button></form>
-      <p className="th-note" role="status">{found === null ? 'One moment…' : found === 'failed' ? 'We couldn’t get the synonyms. Check your connection and try again.' : !word.trim() ? 'Type a word, or click one in the document and open this again.' : !found.length ? `We have no synonyms for “${word}”.` : at ? `Choose a word to replace “${at.word}”.` : ''}</p>
+      <p className="th-note" role="status">{found === null ? 'One moment…' : found === 'failed' ? 'We couldn’t get the synonyms. Check your connection and try again.' : !word.trim() ? tapWords('Type a word, or click one in the document and open this again.') : !found.length ? `We have no synonyms for “${word}”.` : at ? `Choose a word to replace “${at.word}”.` : ''}</p>
       {found === 'failed' && <button type="button" className="btn" onClick={() => setAgain((n) => n + 1)}>Try again</button>}
       <div className="th-list" ref={list}>
         {Array.isArray(found) && found.map((m, i) => (

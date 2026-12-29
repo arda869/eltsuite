@@ -1,0 +1,189 @@
+# Written after the matcher and the words of the answers, to see how Schwa does on questions it hasn't met. Nothing was
+# added to the answers for them. One rule became stricter afterwards: a sure answer covers most of its own question.
+# question | right answers, none or off, as in questions.txt
+pls how do I put gaps in a text | add:gap-fill; add:gap-fill/drop
+i want matching words and pictures | add:matching; add:matching/pq-matching; add:pelmanism; add:dominoes
+can i do a cloze with first letter given | add:gap-fill/lettergap; add:gap-fill
+where to find drag and drop | add:gap-fill/drop; add:gap-fill; add:categorise
+how do you add a pie graph | add:chart; chart
+i need a street map | add:map; map
+make a comic | add:picture-panels; add:picture-panels/panels-bubbles
+a class poll with results | poll; add:class-survey; add:questionnaire
+something for present continuous vs simple diagram | add:timeline
+listening gap fill | add:gap-fill; add:dictation; sound
+how to add numbers list | add:list/numbered; menu:Format/Bullets and numbering/Numbered list
+sorting activity countable uncountable | add:categorise; add:mini-sort
+word snake | add:word-search/pq-snake; add:word-search
+can my learners do a peer review | add:reflection/peer; add:reflection
+flip cards | add:flashcards/flash-flip; add:flashcards; add:pelmanism; cards-make; add:random-pick
+is there a pronounciation tool | pronunciation; add:pronunciation; app:feedback; add:sounds
+where are the phonemes | add:sounds; ipa; add:ipa-transcription
+lesson aims box | add:information-box/b-aims; add:information-box
+how can I add a family tree | add:mind-map/dg-tree; add:mind-map
+photo description task | add:speaking-prompt; add:picture
+what is go fish | add:go-fish
+explain secret picture game | add:secret-picture
+how do you play echo cave | add:mini-echo
+hot potato game rules | add:mini-potato
+what is bug hunt | add:mini-bugs
+sentence building game | add:mini-train; add:put-in-order
+how to do snap | add:pelmanism/activity-snap
+make learners write an email | add:writing; writing-task; add:reading-text/read-email
+i want to write a formula | menu:Insert/Equation
+put a border line between tasks | add:divider; menu:Insert/Horizontal line; task-section
+my learner lost his pin number | learner-pin; new-pin
+learners say the pin is wrong | learner-cant-in; learner-pin; new-pin
+pupil not able to enter the class | learner-cant-in
+how do I get my students in the class | learners-join; learners-add
+new student joined today how to add | learners-add
+put the same student in another group class | two-classes; learner-move
+i want to see one student's screen | as-one-learner; teach-answers
+student left the school | learner-remove
+send home a report | learner-report; parents; recap
+can the mother of a student see results | parents; learner-report
+change how the class name appears | class-rename
+finished with this class what do I do with it | class-archive; archive-or-delete
+bring back an archived class | class-archived
+get back a class deleted last week | class-restore
+colleague should teach my class with me | co-teacher
+make kids lessons more colourful | class-style; class-look; style:Young learner
+where do I write to all my students | announcement; message-class
+remind students about homework | announcement; due-date; announcement-later; message-class
+turn off chat in class | learner-messages; class-chat
+start with empty lesson | lesson-make
+take a lesson from last year | lesson-copy; task-other-lesson; lesson-gone
+put lessons in units | topic
+stop students from opening next lesson | lesson-lock; lesson-hide
+when is homework due | due-date
+lesson for tomorrow set date | lesson-date
+i pressed delete on lesson by accident | lesson-back; bin
+scan a book page to make exercise | lesson-import; pdf-task
+upload my old worksheets | lesson-import; upload
+turn word doc into tasks | lesson-import; doc-import
+split lesson in parts | task-section; add:sub-task-a-b-c
+duplicate this task | menu:Edit/Duplicate task; task-copy
+get rid of a task | task-delete
+one task only for strong students | who-sees; easier
+show task to one group only | who-sees
+harder version for advanced ones | easier
+where to put solutions | task-answers-key
+accept different answers | task-optional
+learners should not see answers after check | after-checking
+restore yesterday's version of my task | versions
+does it save automatically | lesson-saved
+i closed the laptop is my work saved | lesson-saved; not-saved
+printer friendly | print; print-bw; paper-view
+print without answers | print; answer-key-print
+printout is too long | density
+print cards to cut | print-games; cards-print
+bigger font on paper | print-large
+printing window blocked | print-not
+bring all learners to my page | teach-follow
+see who is stuck | hand-up; teach-answers
+i want to see what they write live | teach-answers
+start the class now | teach
+finish class | teach-end
+how long do we have left clock | timer; add:timer; add:clock
+pair them up randomly | groups; group-lessons
+students joined but see nothing | none; teach-join; slow; lesson-hide
+teach with only a projector | teach; teach-second-screen; full-screen; lesson-types
+one off workshop no accounts | teach-no-class
+put them in separate video rooms | breakout
+i can't hear my students | no-mic; no-sound
+echo in the call | none; no-mic; no-sound
+show my slides in call | share-screen
+switch off their microphones | mute-learners
+webcam doesn't start | no-mic
+invite a guest speaker | guest-link
+is my lesson recorded | record-lesson
+ring a colleague | call
+use my own teams link | meeting-link; use-zoom
+give feedback on essay | mark-writing; mark-ai; writing-task
+symbols like SP and WW when marking | mark-codes
+auto grading | mark-auto
+let ai give feedback | mark-ai
+mock exam 60 minutes | exam-make
+student had internet problem during exam | exam-reopen
+hide marks until friday | exam-results
+one learner was absent wrongly marked | attendance-edit
+print marks list | results-export; report-download; results
+what does my class get wrong | mistakes
+practice their errors at home | mistakes-learner
+email a lesson to a friend | share-outside
+remove access of colleague | share-stop; colleague-remove
+write a letter | doc-make; add:writing
+two people editing document same time | doc-share; doc-make
+who changed my document | doc-history; menu:Tools/Who wrote what
+go back to older version of document | doc-history
+apa references | doc-cite
+number the pages | doc-header; menu:Insert/Header and footer/Page numbers
+make page horizontal | menu:Insert/Break/Landscape section from here; doc-page
+speak instead of typing | doc-dictate
+letters for each student with their name | doc-merge; certificate
+save as pdf | doc-word; pdf-send; print; menu:File/Download/PDF
+recording is too quiet or noisy | noise
+join two recordings | cut-sound; record; menu:Add/Sounds from this device…
+native speaker voice for my text | speech; accent
+put questions during listening | pause-points
+lyrics song generator | song
+add voice over to video | menu:Add/Record a voice-over; video
+cut the start of my video | video; cut-sound; menu:Edit/Split at the playhead
+draw on a pdf | pdf
+fill pdf online by students | pdf-gaps
+combine two pdfs | pdf-join
+highlight in pdf | pdf
+vocabulary list from my lesson to cards | lesson-cards
+paste words list to make cards | cards-import
+learners' progress with words | cards-results
+let them compete with flashcards | cards-race
+playable game for parents evening | game-share; minigame
+spelling game | add:mini-bridge; add:flashcards/flash-spell
+change the time of a class | none; session; repeat; session-delete
+lesson every tuesday and thursday | repeat
+put my lessons in outlook | calendar-sync
+start chat with 3 colleagues | chat
+send photo to learner | message-file; message-learner
+wrote message to wrong person | message-delete
+where is downloaded file | files-lost; files-download; none
+make folder for b2 | folder
+too many files no space left | space-more
+join my language centre account | org-join
+free version what do I get | price
+cancel my subscription | none; price; account-delete
+switch language of buttons | languages
+new phone how do I log in | none; account; home-screen
+stop sounds when message comes | notifications; set:Sounds; set:Message sounds
+make letters bigger on my screen | text-size
+eyes hurt at night screen | dark
+something is broken | contact; slow
+video tutorials for teachers | none; contact
+who made this app | none; contact
+does it have ielts lessons | hub; hub-level
+filter by grammar point | hub-level
+is there api | none; contact
+export everything to another platform | files-download; moodle
+how tall is the eiffel tower | off
+correct my grammar in this sentence | off
+suggest a warm up for teenagers | off; games; hub; game-young
+what is the third conditional | off
+order pizza | off
+is there one chat for everyone in 6b | class-chat; message-class
+I want kids only read messages not answer | class-chat-write; learner-messages
+can they write in chat when we have zoom lesson here | chat-lesson; class-chat
+parents angry learners write after 9pm | learner-times
+a boy sends silly pictures all the time | learner-send; report
+moderate forum | discussion-rules
+class is for grown ups change it | ages
+I cannot answer in old conversation why | past-classes
+someone wrote something horrible to my student | report; report-where
+colleague keeps ringing me make it stop | block
+I am teacher but want to study in other class | learn-class
+let the inspector into the video | visitor-class; guest-link; observe
+email invite for one lesson | invite-email
+hang up for everybody | teach-end
+snap a page of the coursebook | phone-camera; lesson-import
+does anyone need to play with partner in this game or alone ok | game-ways
+what is in my subscription | usage; price; set:Plan and usage
+I dont agree with ai sending data | ai-off; ai-agree; ai-data
+kitchen background | background
+can visitors come in without waiting | visitor-class; guest-link

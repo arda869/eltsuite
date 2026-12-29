@@ -106,7 +106,7 @@ html:root :is(.ui-chevron, .inv-details .ui-chevron, .set-chev), html:root :is(.
 
 /* Something about the page has changed where it stands: it couldn't be saved, or the answers are marked. */
 .save-state.problem { animation: suite-fade-in var(--t-show) var(--e-out); }
-[data-marking] :is(.gap-result, .order-q .ans, .slash-choice .tick, .foot-status, .frame-foot .big) { animation: suite-fade-in var(--t-show) var(--e-out); }
+[data-marking] :is(.gap-result, .order-q .ans, .slash-choice .tick, .foot-status, .frame-foot .score:not(.all)) { animation: suite-fade-in var(--t-show) var(--e-out); }
 [data-marking] .opt :is(.letter, .radio, span) { transition: background-color var(--t-show) var(--e-move), border-color var(--t-show) var(--e-move), color var(--t-show) var(--e-move); }
 
 /* Nothing moves in an exam, or on the screen the class is looking at. */

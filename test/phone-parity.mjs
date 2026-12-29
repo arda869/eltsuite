@@ -34,7 +34,7 @@ function same(what, wide, narrow, onlyWide = []) {
   assert.deepEqual(onlyWide.filter((x) => narrow.includes(x)), [], `${what}: named as only on a computer, and the phone has them`);
 }
 
-// Writing a lesson, laying it out and starting to teach it are for a computer or a tablet: the phone shows the lesson, and says so.
+// Writing a lesson and laying it out are for a computer or a tablet. So is starting to teach it: the phone has the row, and it says so (test/rooms-journeys.mjs).
 const WRITING = ['New task', 'Lesson type', 'Rename lesson', 'Delete lesson', 'Earlier versions of this task…', 'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Paste without formatting', 'Select all', 'Find…', 'Copy as text', 'Editing', 'Paper view', 'Density',
   'Task list', 'Task settings', 'Teacher’s notes', 'Full screen', 'Make Version B', 'After checking', 'Make a task with AI…', 'Edit with AI…', 'Fill in the answer key…', 'Suggest next task…', 'Use your own AI…', 'Check accessibility…', 'Word count',
   'Search the menus', 'Keyboard shortcuts', 'Make flashcards from this lesson…', 'Make a copy of this lesson'];
@@ -70,7 +70,7 @@ async function menus(s, BASE) {
   await d.goto(BASE + open); const task = d.locator('.task-more button'); await task.waitFor({ timeout: 60000 }); await d.locator('.wait-cover').waitFor({ state: 'detached' });
   await task.tap(); const narrow = await rows(d); await shutMenu(d); await d.locator('.menu-anchor [aria-haspopup=menu]').first().tap();
   await d.locator('.pho-sheet [role=menuitem]').first().waitFor(); assert.ok(await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.every((b) => !b.offsetWidth || b.offsetHeight >= 48)), 'the lesson’s ••• has rows too small for a finger');
-  narrow.push(...await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => b.childNodes[0].textContent.trim()))); narrow.push('As a learner');
+  narrow.push(...await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => [...b.childNodes].map((n) => n.textContent.trim()).find(Boolean)))); narrow.push('As a learner');
   same('An open lesson', [...wide].filter((x) => !(NAMED[x] && narrow.includes(NAMED[x]))).filter((x) => !/^Video room|^Slides/.test(x)), narrow, WRITING);
   await d.context().close();
 }

@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import type { ReactNode } from 'react';
 import { DensityControl } from '../components/DensityControl';
 import type { Density, PaperBreak } from '../lib/worksheet';
@@ -39,7 +40,7 @@ export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank,
           </span>
           {density && onDensity && <DensityControl value={density} onChange={onDensity} />}
         </span>
-        {end ?? <span className="hint">Click a task to edit it</span>}
+        {end ?? <span className="hint">{tapWords('Click a task to edit it')}</span>}
       </div>
       <SheetView parts={parts} zoom={zoom} focus={focus} onBlank={onBlank} onMove={onMove} onBreak={onBreak} onPlace={onPlace} onPrint={onPrint} blocks={blocks} after={after} />
     </section>

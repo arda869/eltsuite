@@ -36,6 +36,7 @@ export async function learner(s, BASE, { width = 390, height = 844, style = 'adu
   const f = await ctx.newPage();
   f.on('pageerror', (e) => s.errors.push('Phone: ' + e.message)); f.setDefaultTimeout(Number(process.env.PHONE_WAIT) || 30000); // PHONE_WAIT: longer, on a busy computer
   await f.goto(`${BASE}/dev.html?as=Mia`); await f.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+  if (Number(process.env.PHONE_SLOW) > 1) await (await ctx.newCDPSession(f)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.PHONE_SLOW) }); // PHONE_SLOW: a slower phone
   const cdp = await ctx.newCDPSession(f), send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   /** Fingers, each from one place to another; `mid` before they are lifted. */
   const touch = async (paths, { ms = 160, n = 8, hold = 0, mid } = {}) => {

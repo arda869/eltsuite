@@ -49,7 +49,7 @@ export function SchwaSpot({ start }: { start?: boolean }) {
   const open = now.mode === 'open', away = now.mode !== 'doze';
   return (
     <span className={'sw-spot is-' + now.mode} ref={place}>
-      <button type="button" className="sw-btn" aria-label="Ask Schwa about ELT Suite" aria-haspopup="dialog" aria-expanded={open} data-tip={away ? undefined : 'Ask about ELT Suite'} onClick={() => (open ? rest() : openSchwa())}
+      <button type="button" className="sw-btn" aria-label="Ask Schwa about ELT Suite" aria-haspopup="dialog" aria-expanded={open} data-tip={away ? undefined : 'Ask about ELT Suite'} onClick={() => (open ? rest() : openSchwa())} onKeyDown={(e) => { if (open && e.key === 'Escape') rest(); /* its window is still loading: once it is there, Escape is the window's */ }}
         onPointerEnter={(e) => { if (e.pointerType !== 'touch') come('over'); }} onPointerLeave={() => leave('over')} onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) come('key'); }} onBlur={() => leave('key')}>
         <svg className="sw-still" width="32" height="35" viewBox="-138 -258 250 274" aria-hidden="true">
           <ellipse className="sw-shade" cx="-6" cy="1" rx="74" ry="11" />

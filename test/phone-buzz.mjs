@@ -76,7 +76,7 @@ async function answers(s, BASE) {
     await x.open('words'); await f.locator('.task-frame .task-title').tap(); await felt(f);
     await putWords(x, swap); assert.deepEqual(await felt(f), ['pick', 'tick', 'tick', 'pick', 'tick', 'tick'], 'picked up, over the gap, put down');
     const w = f.locator('.bank-word').filter({ hasText: 'cliff' }).first(), from = await middle(w); await finger(f, [from, [from[0], from[1] + 14]]); assert.deepEqual(await felt(f), ['pick'], 'let go on no place, it goes back');
-    await f.locator('.foot-acts .btn.primary').tap(); await f.locator('.frame-foot .big').waitFor(); await f.waitForTimeout(500); assert.deepEqual(await felt(f), [last]);
+    await f.locator('.foot-acts .btn.primary').tap(); await f.locator('.frame-foot .score', { hasText: swap ? '0 of 2 right' : 'Both right' }).waitFor(); await f.waitForTimeout(500); assert.deepEqual(await felt(f), [last]);
     // Opened again, a task that was checked says nothing.
     await x.open('words'); await f.locator('.task-frame .task-title').tap(); await f.waitForTimeout(400); assert.deepEqual(await felt(f), []);
     await x.ctx.close();

@@ -1,4 +1,5 @@
 import type { Answer } from '../../functions/schwa/answers.js';
+import type { Known } from './match';
 
 // On a phone Schwa is on the start pages only and never speaks first. “Show me” is there for an answer whose
 // buttons a phone has too; test/schwa-journeys.mjs walks these on a phone. Lessons and documents are written on a
@@ -18,6 +19,6 @@ const OTHER: Record<string, Pick<Answer, 'a' | 'show'>> = {
   'report-download': { a: 'Open the class, then Reports. Press Download the report, under the learners.', show: ['@class', 'button:Reports', 'button:Download the report'] },
   session: { a: 'Open Calendar and press Add.', show: ['@calendar', 'button:Add'] },
 };
-export const onPhone = (a: Answer): Answer => ({ ...a, ...OTHER[a.id] });
+export const onPhone = (a: Known): Known => ({ ...a, ...OTHER[a.id] });
 /** Its place is a menu above a lesson or a file, which only a computer or a tablet has. */
-export const needsWide = (a: Answer) => a.show.some((s) => /^(menu:|@(lesson|doc|cards)\b)/.test(s));
+export const needsWide = (a: Known) => a.show.some((s) => /^(menu:|@(lesson|doc|cards|pdffile)\b)/.test(s));

@@ -112,6 +112,8 @@ async function fits(s, BASE) {
     // Room for a finger: 20 px above the middle of a line that stands alone still opens it.
     const h = f.locator('.frame-body h3').first(); await h.scrollIntoViewIfNeeded(); const b = await h.boundingBox();
     await holdAt(f, b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    // The phone is busy while the finger rests, and hears it down and up together: it rested long enough all the same.
+    if (style === 'exam') { const c = await cdp(f), at = [{ x: b.x + 20, y: b.y + b.height / 2, id: 0 }]; await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at }); const busy = f.evaluate(() => { const till = performance.now() + 1200; while (performance.now() < till); }); await f.waitForTimeout(800); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await busy; await sheet.waitFor(); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' }); }
     // The foot has the learner's own word, and nothing in it is cut.
     const foot = f.locator('.frame-foot'); await foot.getByRole('button', { name: 'Check', exact: true }).waitFor();
     assert.deepEqual(await foot.evaluate((e) => [...e.querySelectorAll('button')].filter((b) => { const t = document.createRange(); t.selectNodeContents(b); const w = t.getBoundingClientRect(), r = b.getBoundingClientRect(); return w.left < r.left || w.right > r.right || r.right > innerWidth; }).map((b) => b.textContent || b.ariaLabel)), [], `${what}: cut at the foot`);
@@ -137,6 +139,13 @@ async function fits(s, BASE) {
 }
 
 async function keeps(s, BASE) {
+  // Here the finger rests until the words are open, however slow the computer is: lifted too soon it would be a tap.
+  const holdOn = async (q, text) => {
+    const at = q.locator('.frame-inner').getByText(text).first(), c = await cdp(q); await at.evaluate((e) => { const r = e.getBoundingClientRect(); if (r.top < 100 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); }); await q.waitForTimeout(100);
+    const b = await at.boundingBox(); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 12, y: b.y + Math.min(12, b.height / 2), id: 0 }] });
+    await q.getByRole('dialog', { name: 'Correct these words' }).waitFor(); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await q.waitForTimeout(150);
+  };
+  const correct = async (z, line, now) => { await holdOn(z.f, line); await z.sheet.getByRole('textbox').fill(now); await z.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await z.sheet.waitFor({ state: 'detached' }); };
   const { demo: d } = s, x = await phone(s, BASE), { f, sheet } = x;
   await f.evaluate((d) => {
     const fs = JSON.parse(localStorage.mockfs), all = JSON.parse(localStorage.mockauth);
@@ -151,14 +160,14 @@ async function keeps(s, BASE) {
   await tapOn(L, 'talk about experiences').catch(() => L.getByText('talk about experiences').tap()); await holdAt(L, 60, 300); await L.keyboard.press('Escape'); assert.equal(await L.locator('.fix-sheet').count(), 0);
   const answer = async () => Object.entries(await x.store()).find(([k]) => k.startsWith(`classes/${d.classId}/answers/one_`))?.[1].responses?.q1;
   await until(L, 'her answer is not kept', async () => (await answer()) === 1);
-  await f.reload(); await f.getByText('talk about experiences').waitFor();
+  await f.reload(); await f.getByText('talk about experiences').waitFor(); await f.locator('.fix-spot').first().waitFor();
   await correct(x, 'teh', 'the'); await until(f, 'not saved', async () => (await x.task()).content.content[3].attrs.options[1] === 'the');
   await L.locator('.mcq-q .opt', { hasText: /the$/ }).waitFor(); assert.ok(await L.locator('.mcq-q input').nth(1).isChecked()); assert.equal(await answer(), 1); assert.equal((await x.key()).q1.correct, 1); assert.equal((await x.task()).content.content[3].attrs.kept, undefined);
   await L.close();
   // Somebody who only looks can't.
   const V = await x.open('teacher3', x.url, 'Vi'); await V.getByText('talk about experiences').waitFor(); await V.waitForTimeout(800); assert.equal(await V.locator('.fix-spot').count(), 0, 'a viewer can correct'); await V.close();
   // A colleague changes another line while this one is open: both are there.
-  const B = await x.open('teacher2', x.url, 'Beth'); await B.getByText('talk about experiences').waitFor(); const y = { ...x, f: B, sheet: B.getByRole('dialog', { name: 'Correct these words' }) };
+  const B = await x.open('teacher2', x.url, 'Beth'); await B.getByText('talk about experiences').waitFor(); await B.locator('.fix-spot').first().waitFor(); const y = { ...x, f: B, sheet: B.getByRole('dialog', { name: 'Correct these words' }) };
   await holdOn(f, 'Before you raed'); await sheet.waitFor(); await correct(y, 'Wich word is right?', 'Which word is right?');
   await f.getByText('Which word is right?').waitFor(); await sheet.getByRole('textbox').fill('Before you read'); await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
   await until(f, 'one of the two is lost', async () => { const c = (await x.task()).content.content; return words(c[1]) === 'Before you read' && c[3].attrs.prompt === 'Which word is right?'; });
@@ -166,11 +175,38 @@ async function keeps(s, BASE) {
   await B.getByText('Before you read', { exact: true }).waitFor(); await holdOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('talk about my experiences'); await correct(y, 'talk about experiences', 'talk about good experiences');
   await sheet.getByText('Someone else has just changed this line.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.ok(await sheet.evaluate((e) => [...e.querySelectorAll('textarea, p, button')].every((n) => { const b = n.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })), 'something lies over the words'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); assert.ok(words((await x.task()).content).includes('talk about good experiences'));
-  // Almost at the same moment: the teacher chooses, as in the editor.
-  for (const z of [x, y]) { await holdOn(z.f, 'talk about good experiences'); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }
-  for (const z of [x, y]) { await z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click()); await f.waitForTimeout(200); } // the second before the first is on its screen
-  await until(f, 'nobody was asked', async () => (await f.getByRole('button', { name: 'Use mine' }).count()) + (await B.getByRole('button', { name: 'Use mine' }).count()) > 0);
-  const asked = (await f.getByRole('button', { name: 'Use mine' }).count()) ? f : B; await asked.getByRole('button', { name: 'Keep theirs' }).tap(); await B.waitForTimeout(500); await B.close();
+  // At the same moment: both have pressed Save before either has the other's words. The first save is held at the database until the
+  // second is in, whatever the speed of the computer. Then the held one asks, the store has the other's until the teacher has chosen, and the words not chosen are kept.
+  const hold = (z, op, path) => z.f.evaluate(([op, path]) => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op, path, count: 1, hold: true }])), [op, path]);
+  const held = (z) => until(z.f, 'nothing is held at the database', () => z.f.evaluate(() => !!sessionStorage.getItem('mockfs-held'))), letGo = (z) => z.f.evaluate(() => sessionStorage.removeItem('mockfs-held'));
+  const type = async (z, line, now) => { await z.f.getByText(line, { exact: true }).waitFor(); await holdOn(z.f, line); await z.sheet.waitFor(); await z.sheet.getByRole('textbox').fill(now); };
+  // With a finger, as a teacher does: a click without one, in the 400 ms after a finger that held was lifted, is taken for that finger's own (longPress.ts) and nothing is saved.
+  const press = async (z) => { await z.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await z.sheet.waitFor({ state: 'detached' }); };
+  const line = async () => words((await x.task()).content.content[0].content[0].content[0]), versions = async () => Object.entries(await x.store()).filter(([k]) => k.startsWith(`${x.at}/one/`) && k !== `${x.at}/one/private/key`).map(([, v]) => JSON.stringify(v)).join();
+  let now = 'talk about good experiences';
+  for (const [late, first, pick] of [[x, y, 'Keep theirs'], [y, x, 'Use mine']]) {
+    const [mine, theirs] = [`words held back ${pick.length}`, `words in first ${pick.length}`], ask = late.f.getByRole('button', { name: pick, exact: true });
+    await type(late, now, mine); await type(first, now, theirs);
+    await hold(late, 'batch', `${x.at}/one`); await press(late); await held(late); await press(first);
+    await until(f, 'the first is not in', async () => (await line()) === theirs); await letGo(late);
+    await ask.waitFor().catch(() => assert.fail(`both saved the same line, and nobody was asked (${pick}). There now: ${now}`)); await late.f.getByText(`Theirs: “${theirs}”`).waitFor(); await late.f.getByText(`Yours: “${mine}”`).waitFor();
+    assert.equal(await line(), theirs, 'it was changed before anybody chose'); assert.equal(await first.f.getByRole('button', { name: pick, exact: true }).count(), 0, 'the one who was in first is asked');
+    await until(late.f, 'a notice says that the words are corrected, over the question', async () => (await late.f.getByText('Your words are corrected.').count()) === 0, 4000);
+    await ask.tap(); now = pick === 'Use mine' ? mine : theirs; const other = pick === 'Use mine' ? theirs : mine;
+    await until(f, `“${pick}” is not what is there`, async () => (await line()) === now); await until(f, 'the words not chosen are lost', async () => (await versions()).includes(other));
+    for (const z of [late, first]) await z.f.getByText(now, { exact: true }).waitFor();
+  }
+  // Save pressed in the very moment a colleague's words come in, before the page has drawn them: the window stays, says so, and keeps what was typed.
+  await type(y, now, 'typed by the second'); await hold(y, 'get', `${x.at}/one`); await type(x, now, 'from the first'); await press(x); await held(y);
+  await B.evaluate(() => {
+    // React draws through a message to itself. The first one after the words are read is that drawing: Save is pressed just before it.
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (...a) { MessagePort.prototype.postMessage = post; document.addEventListener('submit', () => { window.__pressedIn = document.querySelector('.fix-gone') ? 'late' : 'time'; }, { capture: true, once: true }); document.querySelector('.fix-sheet button[type=submit]').click(); return post.apply(this, a); };
+    sessionStorage.removeItem('mockfs-held');
+  });
+  await until(B, 'Save was not pressed before the words were drawn', () => B.evaluate(() => window.__pressedIn === 'time'));
+  await B.getByText('Someone else has just changed this line.').waitFor().catch(() => assert.fail('the words typed are lost, and nobody was told')); assert.equal(await y.sheet.getByRole('textbox').inputValue(), 'typed by the second'); assert.equal(await line(), 'from the first');
+  await y.sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await B.close();
   // No connection: the words stay, it says so, and they go in by themselves.
   await x.undo.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
   await holdOn(f, 'Work in pairs. Ask and anser.'); await sheet.waitFor(); await sheet.getByRole('textbox').fill('Work in pairs. Ask and answer.'); await x.ctx.setOffline(true); // after the finger is lifted: that lets go of the browser's own controls, and the connection with them

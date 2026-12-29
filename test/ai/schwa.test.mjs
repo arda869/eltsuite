@@ -1,8 +1,9 @@
-// Schwa's server: it can only choose one of our written answers, and keeps a question without who asked it.
+// Schwa's server: it chooses an answer or writes a short one from the facts it sends, checks what comes back, and keeps a question without who asked it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { answerSchwa, checkMatch, keepQuestion, KEEP_DAYS, keptQuestion, schwaSchema } from '../../functions/schwa/index.js';
-import { ANSWERS } from '../../functions/schwa/answers.js';
+import { answerSchwa, keepQuestion, KEEP_DAYS, keptQuestion } from '../../functions/schwa/index.js';
+import { checkReply, factsFor, MOST_FACTS } from '../../functions/schwa/reply.js';
+import { entryOf } from '../../functions/schwa/known.js';
 import { AI_FEATURES } from '../../functions/ai/features.js';
 import { GATED_ACTIONS, JOB_MODEL, TEXT_ACTIONS } from '../../functions/ai/models.js';
 
@@ -22,24 +23,42 @@ const auth = { uid: 't1', token: { email: 'teacher@example.org', email_verified:
 const says = (value) => async () => ({ value, usage: { inputTokens: 10, outputTokens: 5 } });
 const ask = (question, db, value, more = {}) => answerSchwa({ auth, data: { question, uid: 'x', classId: 'c1' } }, { db, generateImpl: says(value), keep: async () => {}, ...more });
 
-test('the job is listed, is not a task-making job, and its answers are ours', () => {
+test('the job is listed and is not a task-making job', () => {
   assert.ok(JOB_MODEL.schwa_answer && TEXT_ACTIONS.some((a) => a.id === 'schwa_answer'));
   assert.equal(GATED_ACTIONS.has('schwa_answer'), false);
-  assert.deepEqual(schwaSchema.properties.id.enum, [...ANSWERS.map((a) => a.id), '']);
 });
-test('only the question and our written answers are sent, and only an id comes back', async () => {
+test('only the question, the one before and our own facts are sent, forty at most', async () => {
   let sent;
-  const db = fakeDb();
-  const out = await answerSchwa({ auth, data: { question: 'Where do I tick who came?', classId: 'c1', learners: ['Mia'] } }, { db, generateImpl: async (x) => { sent = x; return { value: { kind: 'answer', id: 'attendance', text: 'Words of its own' }, usage: { inputTokens: 1, outputTokens: 1 } }; } });
+  const db = fakeDb(), run = (data, value) => answerSchwa({ auth, data }, { db, keep: async () => {}, generateImpl: async (x) => { sent = x; return { value, usage: { inputTokens: 1, outputTokens: 1 } }; } });
+  const out = await run({ question: 'Where do I tick who came?', classId: 'c1', learners: ['Mia'] }, { kind: 'answer', id: 'attendance', text: 'Words of its own', uses: [], near: [] });
   assert.deepEqual(out, { kind: 'answer', id: 'attendance' });
-  assert.deepEqual(Object.keys(sent.input).sort(), ['answers', 'question']);
+  assert.deepEqual(Object.keys(sent.input).sort(), ['facts', 'question']);
+  assert.ok(sent.input.facts.length <= MOST_FACTS && sent.input.facts.every(([id]) => entryOf(id)));
   assert.doesNotMatch(JSON.stringify(sent.input), /Mia|teacher@example|"c1"|"t1"/);
   assert.equal(db.store[`aiFeatureUsage/t1/days/${DAY}`].counts.schwa, 1);
+  await run({ question: 'and on paper?', last: { question: 'how do I add a timeline', ids: ['add:timeline', 'made-up', { a: 1 }], answer: 'Mia' } }, { kind: 'write', text: 'The timeline prints as it is.', uses: ['add:timeline'], id: '', near: [] });
+  assert.deepEqual(sent.input.before, { question: 'how do I add a timeline', facts: ['add:timeline'] });
+  assert.equal(sent.input.facts[0][0], 'add:timeline');
+  assert.doesNotMatch(JSON.stringify(sent.input), /Mia|made-up/);
 });
-test('an id that isn’t ours, or anything else, is no answer', () => {
-  assert.deepEqual(checkMatch({ kind: 'answer', id: 'made-up' }), { kind: 'none' });
-  assert.deepEqual(checkMatch({ kind: 'off', id: 'print' }), { kind: 'off' });
-  assert.deepEqual(checkMatch(null), { kind: 'none' });
+test('the weekly amount of AI is a fact only while it is on', async () => {
+  const facts = async (docs) => { let sent; await answerSchwa({ auth, data: { question: 'how much ai do I have left this week' } }, { db: fakeDb(docs), keep: async () => {}, generateImpl: async (x) => { sent = x.input.facts; return { value: null, usage: { inputTokens: 1, outputTokens: 1 } }; } }); return sent; };
+  assert.ok(!(await facts({})).some(([id, , a]) => id === 'ai-week' || /amount of AI/.test(a)));
+  const on = await facts({ 'aiWeeklySettings/control': { on: true } });
+  assert.ok(on.some(([id]) => id === 'ai-week') && on.length <= MOST_FACTS);
+});
+test('what comes back is checked: ids only from the facts sent, and written words only with a fact behind them', () => {
+  const sent = factsFor('how do I print a lesson', null), write = (more) => checkReply({ kind: 'write', text: 'Open the lesson, then File, and choose Print.', uses: ['print'], id: 'print', near: [], ...more }, sent);
+  assert.deepEqual(write({}), { kind: 'write', text: 'Open the lesson, then File, and choose Print.', uses: ['print'], id: 'print' });
+  assert.equal(write({ id: 'made-up' }).id, '');
+  for (const [what, bad] of Object.entries({
+    'no id': { uses: [] }, 'one made-up id': { uses: ['print', 'made-up'] }, 'an id that was not sent': { uses: ['calendar-google'] }, 'no words': { text: '' }, 'four sentences': { text: 'One. Two. Three. Four.' },
+    'too long': { text: 'word '.repeat(90) }, 'a link': { text: 'Go to https://x.org now.' }, 'a tag': { text: 'Press <b>Print</b>.' }, 'an address': { text: 'Write to a@b.org.' }, 'not text': { text: { a: 1 } },
+  })) assert.equal(write(bad).kind, 'unsure', what);
+  assert.equal(write({ text: 'Press Print!' }).text, 'Press Print.');
+  assert.equal(checkReply({ kind: 'answer', id: 'made-up' }, sent).kind, 'unsure');
+  assert.equal(checkReply(null, sent).near.length, 3);
+  assert.deepEqual(checkReply({ kind: 'off', near: ['print', 'made-up', 'print'] }, sent), { kind: 'off', near: ['print'] });
 });
 test('teachers only, and calmly when the day’s number, the switch or the model says no', async () => {
   await assert.rejects(answerSchwa({ data: { question: 'x' } }, { db: fakeDb() }), /Sign in/);
@@ -54,10 +73,10 @@ test('teachers only, and calmly when the day’s number, the switch or the model
   assert.deepEqual(await ask('Where is it?', fakeDb({ 'aiFeatureReleases/settings': { states: { schwa: 'off' } } }), {}, { generateImpl: never }), { kind: 'none' });
   assert.deepEqual(await ask('Where is it?', fakeDb(), {}, { generateImpl: async () => { throw Error('down'); } }), { kind: 'none' });
 });
-test('only a question with no answer is kept', async () => {
+test('only a question our facts don’t answer is kept', async () => {
   const kept = [];
   const keep = async (_, q) => kept.push(q);
-  await ask('Can I export to Moodle?', fakeDb(), { kind: 'none', id: '' }, { keep });
+  await ask('Can I export to Moodle?', fakeDb(), { kind: 'unsure', near: [] }, { keep });
   await ask('When do I use since?', fakeDb(), { kind: 'off', id: '' }, { keep });
   await ask('Take the register', fakeDb(), { kind: 'answer', id: 'attendance' }, { keep });
   assert.deepEqual(kept, ['Can I export to Moodle?']);

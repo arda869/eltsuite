@@ -21,6 +21,7 @@ import { Chevron } from '../components/Chevron';
 import { NSelect } from '../components/Select';
 import { showUndo } from '../components/UndoToast';
 import { UiIcon } from '../components/UiIcon';
+import { PhoneFoot, usePhone } from '../components/phone';
 import { PictureDialog } from '../editor/Picture';
 import { ProsodyTool } from '../editor/Prosody';
 import { setRowOwner, ToolRowContext, useRowField } from '../editor/toolRow';
@@ -110,7 +111,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const [open, setOpen] = useState<'' | 'practise' | 'wall' | 'race' | Mode>('');
   useSchwaCards(d.id, cards ? cards.length : -1, open);
   const aiOn = useAiPilot();
-  const small = useSmall();
+  const small = useSmall(), phone = usePhone();
   const [row, setRow] = useState<HTMLElement | null>(null);
   const field = useRowField();
   const [, redraw] = useReducer((x: number) => x + 1, 0);
@@ -331,6 +332,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const searchBox = useRef<HTMLInputElement>(null);
   const find = () => { setFinding(true); window.setTimeout(() => searchBox.current?.focus(), 0); };
   const showPane = (t: Tab) => { setTab(t); if (!panels.right) panels.toggleRight(); };
+  // On a phone the settings cover the list, so they open on a card: the first, if none is chosen.
+  const togglePane = () => { if (phone && canEdit && !panels.right && !sel && shown[0]) choose(shown[0].id); panels.toggleRight(); };
   const setWordClass = (label: string) => card && put(card, 'class', label);
 
   useShortcutPlace(['flashset']);
@@ -366,7 +369,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       { label: 'Bring a Quizlet set…', icon: 'import', run: () => setImporting('quizlet') },
       'sep',
       { label: 'Share', icon: 'groups', items: [{ label: 'With a class…', icon: 'classes', run: () => setSharing(true) }, ...(onSharePeople ? [{ label: 'With colleagues…', icon: 'groups', run: onSharePeople }] : [])] },
-      ...(canAdd ? [{ label: 'Add to a lesson…', icon: 'task', run: () => setPlacing(true) }] : []),
+      ...(canAdd ? [{ label: 'Add to a lesson…', icon: 'plus', run: () => setPlacing(true) }] : []),
       { label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards'), keys: ['print'] }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list'), keys: ['print'] }] },
     ] },
     { label: 'Edit', items: [
@@ -383,7 +386,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       ...(empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, run: () => void deleteSet(empty.length).then((ok) => { if (ok) void Promise.all(empty.map((c) => removeCard(d.id, c.id))); }) }] : []),
     ] },
     { label: 'View', items: [
-      { label: 'Card settings', checked: panels.right, run: panels.toggleRight, keys: ['pane', 'right side'] },
+      { label: 'Card settings', checked: panels.right, run: togglePane, keys: ['pane', 'right side'] },
       { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') },
       ...(tagFields.length ? ['sep' as const, { label: 'Keep the list in order', checked: !group, run: () => groupBy('') }, ...tagFields.map((f) => ({ label: `Group by ${f.name.toLowerCase()}`, checked: group?.id === f.id, run: () => groupBy(f.id) }))] : []),
     ] },
@@ -406,7 +409,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     { label: 'Practise', items: practiseMenu },
   ] : [
     { label: 'File', items: [{ label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards') }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list') }] }] },
-    { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find }, { label: 'Card settings', checked: panels.right, run: panels.toggleRight }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
+    { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find }, { label: 'Card settings', checked: panels.right, run: togglePane }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
     { label: 'Practise', items: practiseMenu },
   ];
   const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, onClick: 'run' in i ? i.run : () => {} }));
@@ -415,7 +418,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     <ToolRowContext.Provider value={row}>
     <div className="fl side-pane-shell">
       {menuSlot && createPortal(<DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} oneButton={small} />, menuSlot)}
-      {toolSlot && cards.length > 0 && createPortal(<span className="fl-bar-a">
+      {toolSlot && !phone && cards.length > 0 && createPortal(<span className="fl-bar-a">
         <button type="button" className="btn fl-show" aria-label="Show in class" data-tip="Show in class" onClick={() => setOpen('wall')}><UiIcon name="present" size={17} /></button>
         <span className="fl-split"><button type="button" className="btn" onClick={practise}><UiIcon name="cards" size={16} /> Practise</button><button type="button" className="btn" aria-label="More ways to practise" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget.parentElement!, toMenu(practiseMenu.slice(1)))}><Chevron /></button></span>
       </span>, toolSlot)}
@@ -470,6 +473,12 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
             </>}
         </main>
       </SidePaneLayout>
+      {phone && cards.length > 0 && (
+        <PhoneFoot label="These cards">
+          <button type="button" className="btn" aria-haspopup="dialog" onClick={togglePane}><UiIcon name="settings" size={20} /> Card settings</button>
+          <button type="button" className="btn primary" onClick={practise}><UiIcon name="cards" size={20} /> Practise</button>
+        </PhoneFoot>
+      )}
       {picFor && (() => {
         const c = list.find((x) => x.id === picFor);
         if (!c) return null;

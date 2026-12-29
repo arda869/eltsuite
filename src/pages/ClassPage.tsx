@@ -9,7 +9,7 @@ import { messageRules } from '../lib/classRules';
 import { useMyClassChats } from '../messages/classChat/useClassChats';
 import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -28,6 +28,7 @@ import { joinClassVideo } from '../components/VideoCall';
 import { noVideoUntil, startsAgain, VIDEO_USED } from '../lib/videoStop';
 import { useOpenCall } from '../lib/calls';
 import { usePhone } from '../lib/useMedia';
+import { glide } from '../lib/touch';
 import { useBackCloses } from '../lib/backStep';
 import type { Inside } from '../components/PhoneClass';
 import { UiIcon } from '../components/UiIcon';
@@ -63,6 +64,17 @@ function useCollection<T>(path: string[], ready: boolean) {
     );
   }, [key, ready]);
   return state.key === key ? state : { key, rows: [] as T[], loaded: false, error: false };
+}
+
+// On a phone the part a tab opens fades in where it stands.
+function TabArrives({ tab }: { tab: string }) {
+  const here = useRef<HTMLSpanElement>(null), was = useRef(tab);
+  useLayoutEffect(() => {
+    if (was.current === tab) return;
+    was.current = tab;
+    for (let el = here.current?.nextElementSibling; el; el = el.nextElementSibling) glide(el as HTMLElement, { from: { opacity: 0 }, to: { opacity: 1 } });
+  }, [tab]);
+  return <span ref={here} hidden />;
 }
 
 export function ClassPage() {
@@ -251,6 +263,7 @@ export function ClassPage() {
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 
+          {phone && <TabArrives tab={tab} />}
           {tab === 'lessons' ? (
             <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (t === 'learners' ? goLearners(add) : setTab(t))} onResults={(i) => { setResultsItem(i); setTab('reports'); window.scrollTo(0, 0); }} />
           ) : tab === 'learners' ? (

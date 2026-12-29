@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
@@ -111,7 +112,7 @@ export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copie
   const many = new Set(mine.map((e) => e.page)).size > 1, here = gaps.words[cur], scan = here?.kind === 'scan';
   return (
     <Panel icon="gap" title="Make gaps" onClose={onClose} foot={mine.length > 0 && <button type="button" className="btn primary pds-big" onClick={copies}><Ic n="copies" /> Make the two copies</button>}>
-      <p className="pds-lead">{scan ? 'This page is a picture, so you can’t make gaps in its words. You can still add a gap box.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click a gap to change or remove it.'}</p>
+      <p className="pds-lead">{scan ? 'This page is a picture, so you can’t make gaps in its words. You can still add a gap box.' : here && !here.blocks.length ? 'There are no words on this page.' : tapWords('Click a word to make a gap. Click a gap to change or remove it.')}</p>
       {gaps.notes.map((n) => <p key={n.id} className="pte-warn" role="status">{n.text} Remove a gap, or shorten it with Edit text.</p>)}
       {scan && addGap && <button type="button" className="btn pds-big" onClick={addGap}><Ic n="gap" /> Add a gap box</button>}
       {(!scan || mine.length > 0) && <><Switch label="Show the answers" hint="Turn this setting off to see the page as a learner" on={show} set={setShow} />

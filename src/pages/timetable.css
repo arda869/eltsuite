@@ -391,7 +391,7 @@ html:root .wn .ttb-rep-row input[type='date'] { width: auto; height: 36px; }
   .ttb-views button { min-height: 36px; }
 }
 /* The timetable takes its app's colour, as its bar does. */
-.ttb { --accent: var(--app-c, #b98a24); --accent-text: var(--app-deep, #7d5c12); --accent-strong: var(--app-deep, #7d5c12); --tint: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
+.ttb, .ttb-sheet { --accent: var(--app-c, #b98a24); --accent-text: var(--app-deep, #7d5c12); --accent-strong: var(--app-deep, #7d5c12); --tint: color-mix(in srgb, var(--accent) 8%, var(--paper)); }
 
 /* A phone: the places are along the bottom and Add floats above them (src/components/phone). */
 html[data-phone] .ttb-shell { height: calc(100dvh - var(--proxy-h, 0px) - var(--phone-bar)); padding-bottom: 0; }
@@ -402,13 +402,22 @@ html[data-phone] .ttb-bar .ttb-today { height: 44px; padding: 0 12px; font-size:
 html[data-phone] .ttb-bar :is(.ttb-arrow, .ttb-sidebtn.icon-tool) { width: 44px; height: 44px; }
 html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.1vw, 17px); white-space: pre; text-align: right; padding-right: 4px; }
 html[data-phone] .ttb-views button { height: 44px; min-height: 44px; }
+/* The days, the rooms and what is shown, in a sheet: room for a finger. */
+.ttb-sheet > :not(header) { margin-inline: -8px; } .ttb-sheet > :not(header) + * { margin-top: 24px; }
+html:root .ttb-sheet .ttb-side-h { padding-bottom: 8px; font: 600 14px/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
+.ttb-sheet .ttb-mini-h b { font-size: 16px; } .ttb-sheet .ttb-mini-a { width: 44px; height: 44px; } .ttb-sheet .ttb-mini-w { font-size: 12px; } .ttb-sheet .ttb-mini-d { height: 44px; font-size: 14px; } .ttb-sheet .ttb-mini-d > span { width: 36px; height: 36px; } .ttb-sheet .ttb-mini-d.in-a { border-radius: 22px 0 0 22px; } .ttb-sheet .ttb-mini-d.in-b { border-radius: 0 22px 22px 0; } .ttb-sheet .ttb-mini-d.in-a.in-b { border-radius: 22px; }
+.ttb-sheet .ttb-room { min-height: 56px; } .ttb-sheet .ttb-room-t { font-size: 14px; } .ttb-sheet .ttb-room-t b { font-size: 16px; } .ttb-sheet .ttb-rooms-none { font-size: 14px; } .ttb-sheet .ttb-side-more { height: 44px; font-size: 14px; } .ttb-sheet .btn.small-btn { min-height: 44px; font-size: 14px; }
+.ttb-sheet .ttb-callbox { height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal { min-height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal i { width: 20px; height: 20px; } .ttb-sheet .ttb-cal input:checked + i::after { left: 7px; top: 3px; height: 10px; }
 html[data-phone] .ttb-nothing { bottom: 88px; }
 html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
 /* A session's card: the page behind is dimmed, and the whole of its top is pulled down. */
 .ttb-pop-shade { position: fixed; inset: 0; z-index: 71; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
 @media (prefers-reduced-motion: reduce) { .ttb-pop-shade { animation: none; } }
 html[data-phone] .ttb-card-top { touch-action: none; margin-top: -14px; padding-top: 14px; }
-@media (max-width: 379px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
+@media (max-width: 400px) { html[data-phone] .ttb-bar { column-gap: 0; } html[data-phone] .ttb-bar .ttb-title { margin-left: 0; padding-right: 2px; } }
+@media (max-width: 380px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
+/* No room for “28 Sept – 25 Oct” on one line: the second date goes under the first, beside buttons of the same height. */
+@media (max-width: 358px) { html[data-phone] .ttb-bar .ttb-title { line-height: 1.25; white-space: pre-line; } }
 html[data-phone]:has(.ttb-shell) { --pho-main: color-mix(in srgb, var(--app-deep, #7d5c12) 86%, #000); }
 @media (orientation: landscape) and (max-height: 500px) {
   html[data-phone] .ttb-bar { flex-wrap: nowrap; padding: 4px 8px; }

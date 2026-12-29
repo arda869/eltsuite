@@ -64,7 +64,11 @@ async function lists(s, BASE) {
   const f = await device(s, 390, 844); await f.goto(`${BASE}/class/${d.classId}`);
   const row = lesson(f); await row.waitFor(); const id = (await row.getAttribute('id')).slice(5), hidden = async () => !!(await store(f, `classes/${d.classId}/items/${id}`)).hidden, was = await hidden();
   const [x, y] = await middle(row);
-  const act = (name) => f.locator('.row-swipe').getByRole('button', { name, exact: true }), shut = () => f.locator('.row-swipe:visible').waitFor({ state: 'detached' }) /* each topic has its own */;
+  const act = (name) => f.locator('.row-swipe').getByRole('button', { name, exact: true }), shut = async () => {
+    await f.locator('.row-swipe:visible').waitFor({ state: 'detached' }); // each topic has its own
+    // With less motion a row is back one frame after its buttons go: no finger is that quick, but this one is.
+    await until(f, 'the row isn’t back', () => f.evaluate(() => [...document.querySelectorAll('[data-swipes] :is([data-sel], [data-row], [data-menu-row])')].every((r) => getComputedStyle(r).translate === 'none')));
+  };
   // A little to the left and back again: nothing. Further: its buttons show and wait, and a touch elsewhere puts the row back.
   await touch(f, [...line(x + 80, y, -120, 0, 8), ...line(x - 40, y, 110, 0, 6)]); assert.equal(await hidden(), was, 'taken back, it changes nothing');
   await swipe(f, x + 80, y, -170, 0); await act('Share').waitFor(); await f.waitForTimeout(400); await pic(f, 'lesson-swiped'); assert.equal(await hidden(), was, 'a look at the buttons does nothing');
@@ -150,7 +154,38 @@ async function work(s, BASE) {
   await f.context().close();
 }
 
+// Opening something slides it in, going back slides it out, a tab fades and the next task comes from its side.
+async function slides(s, BASE) {
+  const { demo: d } = s, cls = `/class/${d.classId}`;
+  const phone = async (reducedMotion) => {
+    const f = await device(s, 390, 844); await f.emulateMedia({ reducedMotion });
+    await f.addInitScript(() => {
+      const start = document.startViewTransition.bind(document), animate = Element.prototype.animate; window.moved = [];
+      document.startViewTransition = (turn) => { const v = start(turn), note = { page: '' }; window.moved.push(note); v.ready.then(() => { note.page = document.documentElement.dataset.slide; }, () => {}); return v; };
+      Element.prototype.animate = function (k, how) { window.moved.push({ part: this.className, ms: how.duration }); return animate.call(this, k, how); };
+    });
+    return { f, moves: async () => { await f.waitForTimeout(1500); return f.evaluate(() => window.moved.splice(0)); }, into: () => f.locator(`a[href="${cls}"]`).first().tap() };
+  };
+  const { f, moves, into } = await phone('no-preference'); await f.goto(`${BASE}/classes`); await f.locator(`a[href="${cls}"]`).first().waitFor(); await moves();
+  await into(); await lesson(f).waitFor(); assert.deepEqual((await moves()).filter((m) => 'page' in m), [{ page: 'in' }]);
+  assert.equal(await f.evaluate(() => document.documentElement.dataset.slide), undefined, 'nothing of it stays');
+  await f.getByRole('button', { name: 'Learners', exact: true }).tap(); assert.deepEqual((await moves()).map((m) => m.ms), [180], 'the tab');
+  await back(f); await until(f, 'Back isn’t the first tab', async () => (await where(f)) === cls); assert.deepEqual((await moves()).filter((m) => 'page' in m), [], 'back to the first tab, the page stays');
+  await back(f); await until(f, 'Back isn’t the classes', async () => (await where(f)) === '/classes'); assert.deepEqual((await moves()).filter((m) => 'page' in m), [{ page: 'back' }]);
+  await f.getByRole('link', { name: 'People' }).tap(); await until(f, 'People doesn’t open', async () => (await where(f)) === '/people'); assert.deepEqual((await moves()).filter((m) => 'page' in m), [], 'a place along the bottom changes at once');
+  await f.goto(`${BASE}${cls}/lesson/${d.itemId}`); await settled(f); await moves(); const next = f.getByRole('button', { name: /^Next task/ });
+  await next.tap(); await settled(f); assert.deepEqual((await moves()).map((m) => [m.part.split(' ')[0], m.ms]), [['frame-head', 180], ['frame-body', 180]]);
+  // Never while something is still: an exam, or the screen the class looks at.
+  await f.goto(`${BASE}/classes`); await f.locator(`a[href="${cls}"]`).first().waitFor(); await f.evaluate(() => document.body.setAttribute('data-still', '')); await moves(); await into(); await lesson(f).waitFor(); assert.deepEqual(await moves(), [], 'it moves in an exam');
+  await f.context().close();
+  // And never for someone who has asked for less movement.
+  const calm = await phone('reduce'); await calm.f.goto(`${BASE}/classes`); await calm.f.locator(`a[href="${cls}"]`).first().waitFor(); await calm.moves();
+  await calm.into(); await lesson(calm.f).waitFor(); await calm.f.getByRole('button', { name: 'Learners', exact: true }).tap(); assert.deepEqual(await calm.moves(), [], 'it moves for someone who asked for less');
+  await calm.f.context().close();
+}
+
 export const phoneTeacherTouchJourneys = {
+  'Moving on a phone: opening slides in and Back slides out, a tab fades, the next task comes from its side, and nothing moves in an exam or with less movement asked for': slides,
   'A phone’s Back closes what is open first: a menu, a list over a window, the apps, a tool; and never leaves a live lesson at once': goesBack,
   'Fingers on a teacher’s lists: a row to the left shows its buttons and waits, all the way across does the first one, held it opens its menu, a sheet pulled down closes': lists,
   'Fingers on the calendar: sideways is the next day, two fingers make the hours taller, a card is pulled down': calendar,

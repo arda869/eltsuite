@@ -160,7 +160,7 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   if (shots) { await L.screenshot({ path: `${shots}/shared-${game}-phone.png` }); await M.screenshot({ path: `${shots}/shared-${game}-desktop.png` }); }
   // The teacher looks in at their copy.
   tabs([T, M, L]); await T.bringToFront();
-  await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').first().click(); await T.locator('.mini-plate').waitFor({ timeout: 90000 });
+  await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').first().click(); await T.locator('.mini-plate').waitFor({ timeout: 180000 }); // the third page of 3D on one processor
   // Leo's wrong answer counts for both.
   await L.bringToFront();
   await until(L, 'the wrong answer is not taken', async () => { if ((await lives(L)) === '2 of 3 tries left') return true; await press(L, g.wrong, finger); await L.waitForTimeout(400); return (await lives(L)) === '2 of 3 tries left'; });
