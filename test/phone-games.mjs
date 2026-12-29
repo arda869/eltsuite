@@ -2,6 +2,7 @@
 // and found on the learner's shelf. Real touches, by CDP. Journeys of test/smoke.mjs. PHONE_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
 import { learner } from './phone-learner.mjs';
+import { seedPeople } from './people-seed.mjs';
 
 const until = async (p, what, f, ms = Number(process.env.PHONE_WAIT) || 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(120)) { last = await f().catch((e) => String(e)); if (last === true) return; } throw Error(`${what}: ${JSON.stringify(last)}`); };
 const pic = async (p, name) => { if (process.env.PHONE_SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.PHONE_SHOTS}/${name}.png` }); } };
@@ -40,10 +41,10 @@ async function phone(s, BASE, { full = false, reduce = false, shown = [], width,
   return { ...x, game, end, open, whole, awake, answer, pictureTap, turn };
 }
 /** Everything that can be pressed is large enough for a thumb, on the screen, and not under anything. */
-const thumbs = (f, what) => f.evaluate(() => [...document.querySelectorAll('.mini.is-app button, .mini.is-app input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true]'); }).flatMap((e) => {
+const thumbs = (f, what) => f.evaluate(async () => { await Promise.all(document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))); return [...document.querySelectorAll('.mini.is-app button, .mini.is-app input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 2 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true]'); }).flatMap((e) => {
   const r = e.getBoundingClientRect(), n = (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30);
   return [...(r.width < 43.5 || r.height < 43.5 ? [`${n} is ${Math.round(r.width)} by ${Math.round(r.height)}`] : []), ...(r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 ? [`${n} is off the screen`] : [])];
-})).then((l) => assert.deepEqual(l, [], what));
+}); }).then((l) => assert.deepEqual(l, [], what));
 
 async function openPlayLeave(s, BASE, axe) {
   const x = await phone(s, BASE), { f } = x;
@@ -132,10 +133,31 @@ async function shelf(s, BASE, axe) {
   await x.ctx.close();
 }
 
+/** The same from a message, from a link without an account, and from the teacher's own page of the game. */
+async function everywhere(s, BASE, axe) {
+  const demo = await seedPeople(s.p, BASE), code = await s.p.evaluate(async (chat) => {
+    const fs = JSON.parse(localStorage.mockfs), mini = { game: 'ladder', title: 'Holiday questions', look: 'simple', items: ['I … late.', 'I … here.', 'I … at home.'].map((c) => ({ w: 'am | is | are | be', c })), settings: { time: 0, lives: 3, shuffle: false, sound: true, rush: false } };
+    const old = Object.entries(fs).find(([k]) => k.startsWith(`chats/${chat}/msgs/`) && k.split('/').length === 4);
+    fs[`chats/${chat}/msgs/game1`] = { ...old[1], by: 'teacher1', name: 'Arda', role: 'teacher', text: 'Play this', content: { type: 'doc', content: [{ type: 'miniGame', attrs: { id: 'mg-chat', mini } }] }, blocks: 1 };
+    fs['sharedDocs/mg-phone'] = { kind: 'minigame', title: 'Holiday questions', owner: 'teacher1', ownerName: 'Arda', docKey: 'k', members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now(), mini };
+    localStorage.mockfs = JSON.stringify(fs);
+    const { httpsCallable } = await import('/test/mock/functions.ts'); return (await httpsCallable({}, 'minigameLink')({ action: 'on', docId: 'mg-phone' })).data;
+  }, demo.miaChat);
+  const x = await phone({ ...s, demo }, BASE, { shown: ['ladder'] }), { f } = x, card = f.locator('.gamecard', { hasText: 'Holiday questions' }).last();
+  // In a message the picture opens it, and the score goes to whoever sent it.
+  await f.goto(`${BASE}/people?c=${demo.miaChat}`); await card.waitFor(); const pic1 = await card.locator('img').first().boundingBox(); await f.touchscreen.tap(pic1.x + pic1.width / 2, pic1.y + pic1.height / 2); await f.locator('.mini.is-app .mini-go').waitFor(); await until(f, 'From a chat it has the whole screen', x.whole); await axe(f, 'A minigame opened from a message on a phone'); await pic(f, 'game-from-chat');
+  await f.locator('.mini.is-app .mini-go').tap(); for (let i = 0; i < 3; i++) { await x.answer('am').and(f.locator(':enabled:not([aria-disabled=true])')).tap(); await f.locator('.mini-quiz-answers .is-right').waitFor({ timeout: 5000 }).catch(() => {}); } await x.end.waitFor(); await x.end.getByText('Arda can see your best score.').waitFor(); await thumbs(f, 'The end of a game from a chat'); await pic(f, 'game-from-chat-end');
+  await x.end.getByRole('button', { name: 'Leave', exact: true }).tap(); await f.locator('.mini.is-app').waitFor({ state: 'detached' }); assert.match(f.url(), /people\?c=/); await card.locator('.gamecard-score').waitFor();
+  // From a link, for somebody with no account.
+  await f.addInitScript(() => sessionStorage.setItem('mockuid', '')); await f.goto(`${BASE}/g/${code.code}`); await f.getByLabel('Nickname', { exact: true }).fill('Mia'); await f.getByRole('button', { name: 'Go to the game', exact: true }).tap();
+  await f.locator('.mini.is-app .mini-go').waitFor(); await until(f, 'From a link it has the whole screen', x.whole); await f.locator('.mini.is-app .mini-go').tap(); await x.answer('am').waitFor(); await f.goBack(); await f.getByRole('dialog', { name: 'Paused' }).waitFor(); await f.goBack(); await f.getByLabel('Nickname', { exact: true }).waitFor(); await x.ctx.close();
+}
+
 export const phoneGamesJourneys = {
   'A minigame on a phone: it opens from its picture like an app, Back pauses it and then leaves, and turning keeps the place': openPlayLeave,
   'A minigame on a phone: the end counts the score, keeps the best on the phone and goes on to the next game': endAndNext,
   'A minigame on a phone: the keyboard never covers the question or the field, and turning keeps what was typed': typing,
   'A minigame on a phone: real full screen where there is one, and leaving it is a Back': fullScreen,
+  'A minigame on a phone: a message and a link open it in the same way': everywhere,
   'A learner’s phone: the shelf of games has what they may play, and what they began comes first': shelf,
 };
