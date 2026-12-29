@@ -95,8 +95,46 @@ async function printing(s, BASE, axe) {
   const m = await s.ctx.newPage(); await m.goto(`${BASE}/dev.html?as=Mia`); await m.waitForFunction(() => window.__mockDone); await m.goto(`${BASE}/learn/${d.itemId}`); await m.locator('.task-body, .ls-task, main').first().waitFor(); await m.waitForTimeout(1500); assert.equal(await m.getByRole('button', { name: /^Print/ }).count(), 0); await m.close();
 }
 
+// Two learners' writing under a long task: the first piece of work each window should open at.
+const LONG = 'Think of a journey you remember well. Say where you went, who was with you and what surprised you. '.repeat(24);
+const STORY = 'Last summer I have gone to Japan with my cousin. We wanted to visit Kyoto, but we took the wrong train.';
+async function handedIn(s, BASE, id = 'journey', who = ['Mia', 'Leo'], more = {}) {
+  const { p: T, ctx, demo: d } = s, C = `classes/${d.classId}`;
+  await T.evaluate(({ C, of, id, LONG, more }) => {
+    const fs = JSON.parse(localStorage.mockfs), at = `${C}/items/${id}`;
+    fs[at] = { ...fs[`${C}/items/${of}`], title: 'A journey', type: 'lesson', order: 97, hidden: false, locked: false, topicId: null, schedule: null, taskCount: 1, work: null, ...more };
+    fs[`${at}/tasks/${id}-t`] = { kind: 'task', title: 'A journey', instructions: LONG, order: 0, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'writing', attrs: { id: 'w', minWords: 0, points: 10, rubric: 'none', criteria: [] } }] } }; fs[`${at}/tasks/${id}-t/private/key`] = {};
+    localStorage.mockfs = JSON.stringify(fs);
+  }, { C, of: d.itemId, id, LONG, more });
+  for (const as of who) {
+    const M = await ctx.newPage(); await M.goto(`${BASE}/dev.html?as=${as}`); await M.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await M.goto(`${BASE}/learn/${id}`); await M.locator('.writing-q textarea').fill(`${STORY} ${as}`); await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await until(M, `${as}’s work is handed in`, () => M.evaluate(({ id, as }) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, a]) => k.includes('/answers/') && a.taskId === `${id}-t` && a.checked && JSON.stringify(a.responses).includes(as)), { id, as })); await M.close();
+  }
+}
+const toMark = async (p, BASE, d) => { await p.goto(`${BASE}/class/${d.classId}?tab=reports`); await p.getByRole('tab', { name: /^To mark/ }).click({ timeout: 60000 }); await p.locator('.rp-marks button').filter({ hasText: 'A journey' }).first().click(); await p.locator('.wn .am-text').first().waitFor(); };
+
+async function markingOpens(s, BASE, axe) {
+  const { p, demo: d } = s; await handedIn(s, BASE);
+  const at = (q) => q.evaluate(() => { const e = document.querySelector('.wn [data-mark-first]'), b = e.closest('.wn-body'); return { from: Math.round(e.getBoundingClientRect().top - b.getBoundingClientRect().top), down: Math.round(b.scrollTop), end: b.scrollHeight - b.clientHeight - b.scrollTop < 2, focus: document.activeElement === e, says: e.getAttribute('aria-label'), text: e.innerText }; });
+  const opens = async (q, what) => { await until(q, what, async () => { const a = await at(q); return (a.from >= 0 && (a.from <= 40 || a.end) && a.down > 100 && a.focus) || a; }); return at(q); };
+  await p.setViewportSize({ width: 1280, height: 720 }); await toMark(p, BASE, d);
+  const one = await opens(p, 'it opens at the writing'); assert.match(one.says, /^(Mia|Leo)’s writing$/); await p.waitForTimeout(400); await pic(p, 'new-marking-opens'); await axe(p, 'Marking, opened at the writing');
+  // The next Tab is the writing and what is beside it, not the top of the window.
+  await p.keyboard.press('Tab'); assert.equal(await p.evaluate(() => !!document.activeElement.closest('.mark-box')), true);
+  // The next learner's too.
+  await p.getByRole('dialog').getByRole('button', { name: 'Next', exact: true }).click(); await until(p, 'the next learner', async () => (await at(p)).says !== one.says); const two = await opens(p, 'the next one opens at the writing'); assert.notEqual(two.text, one.text);
+  // The page is the teacher's as soon as they move it: something that loads late above the writing moves nothing they chose.
+  await p.locator('.wn-body').hover(); await p.mouse.wheel(0, -200); await p.waitForTimeout(400); const mine = (await at(p)).down; assert.ok(mine < two.down, 'the wheel scrolls up');
+  await p.locator('.wn .mark-task').evaluate((e) => { e.style.paddingBottom = '40px'; }); await p.waitForTimeout(400); assert.ok(Math.abs((await at(p)).down - mine) <= 41, 'it jumped after the teacher scrolled');
+  assert.ok((await at(p)).from > 60, 'it went back to the writing');
+  await p.keyboard.press('Escape');
+  // On a phone, and with less movement, the same.
+  const f = await phoneTab(s, BASE); await f.emulateMedia({ reducedMotion: 'reduce' }); await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 60000 }); await f.locator('.rp-marks button').filter({ hasText: 'A journey' }).first().tap(); await f.locator('.wn .am-text').first().waitFor(); await opens(f, 'on a phone it opens at the writing'); await f.waitForTimeout(400); await pic(f, 'new-marking-opens-phone'); await f.context().close();
+}
+
 export const smallThings = {
   'Small things: dates are in words, typed or chosen from a calendar, with the next lesson one tap away': dates,
   'Small things: names in one line become one learner each, after asking': names,
   'Small things: an online lesson prints from the class, Home and the lesson, and learners’ printing is unchanged': printing,
+  'Small things: marking opens at the learner’s writing, and leaves the page alone once the teacher has scrolled': markingOpens,
 };

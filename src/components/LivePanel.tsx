@@ -495,6 +495,23 @@ const isTimer = (n: JSONContent) => n.type === 'communicativeActivity' && n.attr
 /** Nothing in the task but writing or files to mark (a timer beside them has nothing to show), so its page would only show them a second time. */
 const writingOnly = (content: JSONContent | null) => !!content?.content?.every((n) => isMarkedByHand({ type: n.type ?? '' }) || (n.type === 'paragraph' && !n.content?.length) || isTimer(n));
 
+/** The window opens with the piece to mark at its top. Pictures and forms above it may still be loading, so it is held
+ * there until the teacher does anything: from then on the page is theirs and nothing moves it. */
+function useOpensAt(find: () => HTMLElement | null | undefined, on: boolean) {
+  useLayoutEffect(() => {
+    const first = on ? find() : null, body = first?.closest<HTMLElement>('.wn-body');
+    if (!first || !body) return;
+    const put = () => { const by = Math.round(first.getBoundingClientRect().top - body.getBoundingClientRect().top - 16); if (Math.abs(by) > 1) body.scrollTop += by; };
+    put();
+    const size = new ResizeObserver(put), theirs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const, doc = body.ownerDocument;
+    for (const el of body.children) size.observe(el);
+    const stop = () => { size.disconnect(); window.clearTimeout(later); for (const what of theirs) doc.removeEventListener(what, stop, true); };
+    const later = window.setTimeout(stop, 5000);
+    for (const what of theirs) doc.addEventListener(what, stop, { capture: true, passive: true });
+    return stop;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 // The mark keeps the words being typed, so “3.” can become 3.5.
 function MarkInput({ out, score, readOnly, onChange }: { out: number; score: number | null; readOnly: boolean; onChange: (score: number | null) => void }) {
   const [typed, setTyped] = useState('');
@@ -534,9 +551,10 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
     void keepDrafts({ classId, taskId, learnerUid: lead, learnerId: answer.learnerId, itemId: answer.itemId }, now).catch((e) => { console.error(e); void tell('We couldn’t save the mark you were writing. Check your connection, then open the work and write it again.'); });
   };
   useEffect(() => () => { if (timer.current) keepNow.current(); }, []);
-  // On a phone what the task asked can fill the screen, so marking starts at what the learner wrote. The task is above it.
-  const markBox = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (about && byTouch()) markBox.current?.querySelector('.mark-paper')?.scrollIntoView({ block: 'start' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the task asked can fill the screen, so marking starts at the first piece to mark. The task is above it.
+  const markBox = useRef<HTMLDivElement>(null), formBox = useRef<HTMLDivElement>(null);
+  const [startAt] = useState(() => (writing.find((q) => !isMarked(answer?.marks?.[q.id])) ?? writing[0])?.id);
+  useOpensAt(() => markBox.current?.querySelector('[data-mark-first]') ?? formBox.current?.querySelector(`[data-form="${forms[0]}"]`), !!about);
   useEffect(() => {
     if (!lead) return;
     let on = true;
@@ -576,12 +594,12 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   const toMark = [...writing.map((q) => q.id), ...forms];
   const unmarked = !!answer && toMark.length > 0 && !toMark.some((id) => { const m = draft[id] ?? answer.marks?.[id]; return isMarked(m) || !!m?.comment.trim(); }) && !annotations.some((n) => n.target === 'answer' && uids.includes(n.learnerUid ?? '') && toMark.includes(n.qid ?? ''));
   return (
-    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={byTouch() ? 'window' : undefined} onClose={onClose} contained note={note?.(unmarked)} actions={actions?.(send, unmarked)}
+    <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={startAt && answer ? '[data-mark-first]' : byTouch() ? 'window' : undefined} onClose={onClose} contained note={note?.(unmarked)} actions={actions?.(send, unmarked)}
       sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {pages && <PageSwipe within=".wn-body" id="" {...pages} />}
       {task && <p className="mark-task">{task}</p>}
-      {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
+      {!(about && writingOnly(content)) && <div ref={formBox} className={'detail-body' + (about ? ' is-marking' : '')}>
           <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
             versions={forms.length && answer ? Object.fromEntries(forms.map((id) => [id, versionsOf({ ...answer, handedIn: undefined }, id, [])])) : undefined}
             trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} />
@@ -607,11 +625,11 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
               const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
               const count = countWords(textOf(handedIn(q.id))), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
-              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/language-feedback/recordings/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
+              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say" {...(q.id === startAt ? { 'data-mark-first': '', tabIndex: -1, role: 'group', 'aria-label': `${who}’s recording` } : {})}>{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/language-feedback/recordings/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';
               return (
                 <MarkBlock key={q.id} on={!phone} short={!!criteriaOf(nodes[q.id]?.attrs)}>
-                <div className="mark-paper">
+                <div className="mark-paper" {...(q.id === startAt ? { 'data-mark-first': '', tabIndex: -1, role: 'group', 'aria-label': `${who}’s ${files ? 'files' : 'writing'}` } : {})}>
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
                   {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={handedIn(q.id) as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(handedIn(q.id))}</div></div> : <WritingReview who={who} classId={classId} itemId={answer.itemId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(handedIn(q.id))} corr={answer.corrections?.[q.id]} codes={codes} all={notesNow(annotations, answer, q.id)} />}
                   {(changing || answer.changing) && <p className="hint">{who} is changing their answers. You can see the version they handed in.</p>}

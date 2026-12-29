@@ -1627,7 +1627,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         if (!training) return null;
         const id = node.attrs?.id as string, questions = trainerQuestions(node.attrs ?? {});
         return (
-          <div key={key} className="tt-wrap">
+          <div key={key} className="tt-wrap" data-form={id}>
             <TTBlock kind={(node.attrs?.kind ?? 'analysis') as TTKind} title={String(node.attrs?.title ?? '')} mode={node.attrs?.mode === 'complete' ? 'complete' : 'model'} data={(node.attrs?.data ?? {}) as Record<string, string>} value={responses[id] as unknown as Fields | undefined} onChange={onChange && node.attrs?.mode === 'complete' ? (v) => onChange(id, v as unknown as Response) : undefined} disabled={lockedId(id)}  def={node.attrs?.def ?? undefined} attrs={node.attrs}
               trainer={questions.length ? { questions, fields: teacherMarks?.[id]?.fields, ...(trainerSet ? { set: (fields) => trainerSet(id, fields) } : {}) } : undefined} />
             {questions.length > 0 && <>{changing(id) && stillThere(id)}{formBefore(node)}</>}
