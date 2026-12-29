@@ -412,7 +412,11 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     await ask.click(); await look.locator('video').waitFor(); await l.goBack(); await gone('Back');
     // What is chosen is what she joins with: microphone on, camera off.
     await ask.click(); await look.locator('video').waitFor(); await look.getByRole('button', { name: 'Turn on your microphone' }).click(); await look.getByRole('button', { name: 'Turn off your camera' }).click(); await look.getByText('Your camera is off').waitFor();
+    // What fades as it closes is as tall as the window was, though the note about microphones has gone.
+    await look.getByText('Microphones are off now.').waitFor({ state: 'detached' });
+    const tall = await l.evaluate(() => { new MutationObserver(() => { const w = document.querySelector('[data-leaving] .kp-window'); if (w) window.__faded ??= w.offsetHeight; }).observe(document.body, { childList: true, subtree: true }); return document.querySelector('.kp-window').offsetHeight; });
     await look.getByRole('button', { name: 'Join', exact: true }).click(); await l.locator('.rm-strip').waitFor();
+    const faded = await l.evaluate(() => window.__faded); need(faded === tall, `The window changes its height as it closes: ${tall}, then ${faded}`);
     await until(async () => { const x = await seatOf(l, 'Mia'); return x?.mic && !x.cam; }, 'She didn’t join with her microphone on and her camera off');
     const st = await stats(l); need(st.made - st.destroyed === 1 && st.joins.length === 1, 'The preview and the call are two call objects: ' + JSON.stringify(st));
     // “Hand up” is at the foot with its word, and only there; Leave has the place in the strip.
