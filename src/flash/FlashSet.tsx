@@ -38,6 +38,7 @@ import { MODES, StudyHub, studyOptions, type ClassRecord, type Mode } from './Mo
 import { placeOf, withPlace, type Part } from './places';
 import { PictureCredits, ShareDialog, useNoteShared, useSharedIn, type SharedIn } from './SetPage';
 import { RaceWhere } from './RaceWhere';
+import { teachNeedsRoom } from '../lib/lessonRoom';
 import { PractiseSession, sessionReady } from './Session';
 import { AddToLesson } from '../tools/AddToLesson';
 
@@ -355,7 +356,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     'sep',
     modeItem('flashcards', 'Flashcards'), modeItem('learn', 'Learn'), modeItem('write', 'Write'), modeItem('spell', 'Spell'), modeItem('review', 'Review'),
     'sep',
-    modeItem('match', 'Match'), modeItem('test', 'Test'), { label: 'Race in class', icon: 'timer', disabled: !cards.length, run: () => setOpen('race'), keys: ['game', 'compete'] },
+    modeItem('match', 'Match'), modeItem('test', 'Test'), { label: 'Race in class', icon: 'timer', disabled: !cards.length, run: () => { if (!teachNeedsRoom()) setOpen('race'); }, keys: ['game', 'compete'] },
   ];
   const menus: { label: string; items: DocumentMenuItem[] }[] = canEdit ? [
     { label: 'File', items: [

@@ -6,6 +6,7 @@ import { LessonStylePicker } from './LessonStylePicker';
 import { UiIcon } from './UiIcon';
 import { Window } from './Window';
 import { closeUnlessTyped } from '../lib/ask';
+import { AgesField, type Ages } from './ClassAges';
 import { useAuth } from '../lib/auth';
 import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
@@ -29,6 +30,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
   const [learningProfile,setLearningProfile]=useState(defaultProfile);
   const [name, setName] = useState('');
   const [level, setLevel] = useState('B1');
+  const [ages, setAges] = useState<Ages>();
   const [lessonStyle, setLessonStyle] = useState<LessonStyle>('adult');
   const [themeColor, setThemeColor] = useState<ThemeKey>('flame');
   // In an organisation where admins make the classes, a teacher trainer still makes training classes.
@@ -42,7 +44,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
 
 
   async function submit() {
-    if (!name.trim()) return;
+    if (!name.trim() || !(ages || kind === 'training')) return;
     if (start && end && end < start) {setMore(true);setError('The finish date must be on or after the start date.');return;}
     if (kind === 'training' && trainingBlock(teacherId, account)) { setError(trainingBlock(teacherId, account)); return; }
     setBusy(true);
@@ -51,7 +53,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       const org = currentOrg();
       const pol = org?.policy;
       let opened = false;
-      await makeThing({ kind: 'class', line: 'Making your class…', thing: 'class', where: 'Classes', opens: fetchClassPage, failed: (e) => { throw e; } }, async () => `/class/${await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } })}`, (to) => { opened = true; onCreated(to.slice('/class/'.length)); });
+      await makeThing({ kind: 'class', line: 'Making your class…', thing: 'class', where: 'Classes', opens: fetchClassPage, failed: (e) => { throw e; } }, async () => `/class/${await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), ages: kind === 'training' ? 'adults' : ages!, policy: pol, level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } })}`, (to) => { opened = true; onCreated(to.slice('/class/'.length)); });
       if (!opened) onClose(); // left before it was made
     } catch (err) {
       console.error(err);
@@ -61,17 +63,18 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
   }
 
   // Closing by mistake never throws away what was filled in.
-  const filled = JSON.stringify([name.trim(), start, end, course, trainingProfile, learningProfile]);
+  const filled = JSON.stringify([name.trim(), ages, start, end, course, trainingProfile, learningProfile]);
   const [opened] = useState(filled);
   const close = () => void closeUnlessTyped(filled !== opened, onClose);
+  const missing = [!name.trim() && 'a class name', kind !== 'training' && !ages && 'how old your learners are'].filter(Boolean);
   const training = kind === 'training', trainer = !trainingBlock(teacherId, account), colour = theme(themeColor);
   const pick = <ClassKindPicker kind={kind} onChange={setKind} uid={teacherId} />;
   return (
     <Window title="Make a class" size="md" steady className="new-class" onClose={close} closeDisabled={busy} onSubmit={() => void submit()}
-      note={error ? <span className="error" role="alert">{error}</span> : undefined}
+      note={error ? <span className="error" role="alert">{error}</span> : missing.length ? `Still needed: ${missing.join(' and ')}` : undefined}
       actions={<>
         <button type="button" className="btn" onClick={close} disabled={busy}>Cancel</button>
-        <button type="submit" className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Making the class…' : 'Make the class'}</button>
+        <button type="submit" className="btn primary" disabled={busy || !!missing.length}>{busy ? 'Making the class…' : 'Make the class'}</button>
       </>}>
       {/* The class as it will look on the Classes page, as the teacher types. */}
       <div className="nc-look" style={{ ['--accent' as string]: colour.accent, ['--accent-text' as string]: colour.text }} aria-hidden="true">
@@ -87,6 +90,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
           <SuggestionInput value={course} onChange={(next) => { setCourse(next); setTrainingProfile(profileForCourse(trainingProfile, course, next)); }} suggestions={COURSES} />
         </label>
       )}
+      {!training && <AgesField value={ages} org={currentOrg()} onChange={setAges} />}
       <div className="field"><span>Colour</span>
         <div className="nc-colours" role="radiogroup" aria-label="Colour">
           {THEMES.map((c) => <button type="button" key={c.key} role="radio" aria-checked={themeColor === c.key} aria-label={c.name} title={c.name} style={{ background: c.accent }} onClick={() => setThemeColor(c.key)} />)}

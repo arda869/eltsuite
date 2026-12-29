@@ -1,6 +1,6 @@
 import { balloonAt, balloonGone, dropAt, dropped } from '../more';
 import type { World } from '../world';
-import { CARD, inView, onSheet, picking } from './pick';
+import { inView, onSheet, picking } from './pick';
 import { C, clamp, DYES, ease, type Sheet } from './sheet';
 
 // Balloon pop, simple: four paper balloons rise over the hills, each with its word on a strip. The right one bursts into bits of paper,
@@ -14,15 +14,14 @@ export function balloon(s: Sheet): World {
       c.strip('M0 146Q-16 176 2 204T0 262', C.cream, 5, 1).cut(BAL, light, 2).inside(BAL, () => { c.g.globalAlpha = 0.5; c.rect(0, -140, 130, 290, dark, 0, 0); c.g.globalAlpha = 1; }).cut('M-16 150 0 128 16 150Z', dark, 1);
     }, { size: SIZE });
   });
-  const word = (w: string, how: 'plain' | 'right' | 'wrong' | 'faint') => s.label(w, CARD.w - 6, 92, { how, most: 54, snug: true });
   return picking(s, {
-    at: balloonAt, gone: balloonGone, got: 'burst', near: [140, 170, 170],
-    draw: (i, w, p, how, shown) => { const [x, y] = onSheet(p), turn = -p.lean * 1.6 + [-0.05, 0.045, -0.03, 0.05][i % 4], size = calm ? 0.8 : 1, alpha = shown * inView(y); s.put(bag(i), x, y - UP, { turn, alpha, size }); s.put(word(w, how), x, y, { turn, alpha }); },
-    won: (i, w, from, q, right) => {
-      const d = dropAt(from, q, calm), [x, y] = onSheet(d), [bx, by] = onSheet(from), sway = calm ? 0 : Math.sin(q * 4.4) * 0.22 * (1 - dropped(q));
+    at: balloonAt, gone: (from, q, _i, _wrong, f) => balloonGone(from, q, f), got: 'burst', near: [140, 170, 170],
+    draw: (i, word, p, how, shown, f) => { const [x, y] = onSheet(p), turn = -p.lean * 1.6 + [-0.025, 0.022, -0.015, 0.025][i % 4], size = calm ? 0.8 : 1, alpha = shown * inView(y, f); s.put(bag(i), x, y - UP, { turn, alpha, size }); s.put(word(how), x, y, { turn, alpha }); },
+    won: (i, word, from, q, right, f) => {
+      const d = dropAt(from, q, calm, f.top), [x, y] = onSheet(d), [bx, by] = onSheet(from), sway = calm ? 0 : Math.sin(q * 4.4) * 0.22 * (1 - dropped(q));
       if (!calm && q < 0.09) s.put(bag(i), bx, by - UP, { size: 1 + q * 1.6 }); else s.bits(bx, by - UP, q - 0.08, { n: 30, r: 300, size: 30, colours: [...dye(i), dye(i)[0], C.cream], seed: i + 1 });
-      s.put(word(w, 'right'), x, y, { turn: sway - d.lean, size: 1 + 0.35 * ease(dropped(q)) });
-      if (right) s.bits(x, y, clamp(dropped(q) - 0.99, 0, 1) ? q - 1.35 : 0, { seed: 9 });
+      s.put(word('right'), x, y, { turn: sway - d.lean, size: 1 + 0.12 * ease(dropped(q)) });
+      if (right) s.bits(x, y - 110, clamp(dropped(q) - 0.99, 0, 1) ? q - 1.35 : 0, { seed: 9 });
     },
     back: (_, now) => {
       s.scene('sky:' + s.tall, (c) => { c.fill(C.sky).sun(120, 150); if (c.all.b > 1000) c.land(C.dusk, (x) => 1020 + Math.sin(x / 160) * 30); });

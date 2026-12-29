@@ -34,14 +34,15 @@ function tram(kit: Kit, coat: string, trim: string): Beast {
 
 export function street(stage: Stage): SafariSet {
   const { scene, kit } = stage; stage.cam.layers.enable(1);
-  scene.add(kit.sky('#0b1230', '#2c3a72', '#c9785c', { dir: [0.2, 0.02, -1], color: '#ff9a62', power: 0.35 })); scene.fog = new T.Fog('#2a3360', 26, 90);
-  stage.light('#b4c4ff', 1.15, [-5, 9, 9], '#8c9ae6', '#2a2440', 1, 14);
-  wet(stage, 90, 26, F, 4, '#141a2c', 0.66);
-  const far = new T.Group(), pave = kit.mat('#3b4260', { rough: 0.85, coat: 0 }), frame = kit.mat('#20223a', { rough: 0.7 }), rail = kit.mat('#a9b6d8', { rough: 0.25 });
+  // Just after sunset, with a pale sky and warm brick, not a blue and purple night.
+  scene.add(kit.sky('#5f8fb0', '#a9c4cc', '#ffd2a0', { dir: [0.2, 0.02, -1], color: '#ffc68a', power: 0.5 })); scene.fog = new T.Fog('#d9c3a8', 26, 90);
+  stage.light('#ffe9cf', 2.1, [-5, 9, 9], '#dfe9ee', '#7a6a58', 1.25, 14);
+  wet(stage, 90, 26, F, 4, '#4a4f55', 0.35);
+  const far = new T.Group(), pave = kit.mat('#9a9286', { rough: 0.85, coat: 0 }), frame = kit.mat('#20223a', { rough: 0.7 }), rail = kit.mat('#a9b6d8', { rough: 0.25 });
   far.add(mesh(kit.box(90, 0.3, 5, 0.05), pave, 0, F + 0.1, -6.8));
   for (const z of [-0.6, 0.6]) far.add(mesh(kit.box(90, 0.02, 0.08, 0.005), rail, 0, F + 0.03, z));
   // Houses with shops under them, some windows lit.
-  const walls = ['#4a3f5e', '#39496b', '#5b4152', '#2f4a5c', '#544a68', '#3c3f63'], lit = ['#ffc98a', '#ffdca8', '#ffb06a'].map((c) => glowing(kit, c, 0.4)), off = kit.mat('#1c2340', { rough: 0.2, coat: 0.8 }), win = kit.box(0.62, 0.95, 0.06, 0.01), sill = kit.box(0.78, 0.07, 0.16, 0.01);
+  const walls = ['#a8684e', '#c9a27a', '#8f5a48', '#b98a64', '#d3b48c', '#9c7a62'], lit = ['#ffc98a', '#ffdca8', '#ffb06a'].map((c) => glowing(kit, c, 0.4)), off = kit.mat('#1c2340', { rough: 0.2, coat: 0.8 }), win = kit.box(0.62, 0.95, 0.06, 0.01), sill = kit.box(0.78, 0.07, 0.16, 0.01);
   for (let i = 0, x = -24; x < 24; i++) {
     const w = kit.rr(3.4, 4.8), h = kit.rr(9, 14.5), z = -10.4 + kit.rr(-0.4, 0.4), cx = x + w / 2, front = z + 1.52, n = Math.floor((w - 0.5) / 1.02);
     far.add(mesh(kit.box(w - 0.06, h, 3, 0.04), kit.mat(walls[i % walls.length], { rough: 0.95, coat: 0 }), cx, F + h / 2, z), mesh(kit.box(w + 0.1, 0.22, 3.3, 0.03), frame, cx, F + h, z));
@@ -70,10 +71,10 @@ export function street(stage: Stage): SafariSet {
   return {
     beasts: COATS.map(([a, b]) => tram(kit, a, b)), size: (_i, tall) => (tall ? 0.98 : 1.12),
     // The board on the roof: a lit face in a dark frame. The wet street doesn't show it: a word upside down would be in the way.
-    sign: () => { const word = kit.words('', SAFARI.sign.w / SAFARI.sign.h, '#1d1a26'), sign = group(mesh(wood, kit.mat('#2a2433', { rough: 0.5 })), mesh(face, glowing(kit, '#fff0d2', 0.32), 0, 0, 0.06), word) as Sign; word.scale.setScalar(SAFARI.sign.w); word.position.z = 0.1; word.renderOrder = 2; sign.say = (s, i) => word.set(s, i); sign.size = [SAFARI.sign.w, SAFARI.sign.h]; sign.traverse((o) => o.layers.set(1)); return group(sign, mesh(post, grey, -0.95, -0.9, -0.12), mesh(post, grey, 0.95, -0.9, -0.12)); },
+    sign: () => { const word = kit.words('', SAFARI.sign.w / SAFARI.sign.h, '#1d1a26'), sign = group(mesh(wood, kit.mat('#2a2433', { rough: 0.5 })), mesh(face, glowing(kit, '#fff0d2', 0.32), 0, 0, 0.06), word) as Sign; word.scale.setScalar(SAFARI.sign.w); word.position.z = 0.1; word.renderOrder = 2; sign.say = (s, i, most) => word.set(s, i, undefined, most); sign.size = [SAFARI.sign.w, SAFARI.sign.h]; sign.traverse((o) => o.layers.set(1)); return group(sign, mesh(post, grey, -0.95, -0.9, -0.12), mesh(post, grey, 0.95, -0.9, -0.12)); },
     faded: '#a99e8f', yaw: -0.5, confetti: ['#f0c27c', '#f3e2c4', '#d98f63', '#6fb0b8'],
     photo: { paper: '#faf7f0', back: '#2c3a72', ground: '#3b4260', light: '#ffd9a0', ink: '#241f1c' },
-    stand: () => { const { tall } = stage, f = stage.point(tall ? 0.15 : 0.115, 0.95, { z: 3.4 }); arches.visible = tall; guide.position.copy(f); guide.scale.setScalar(tall ? 0.95 : 1.3); },
+    stand: () => { const { tall } = stage, f = stage.point(tall ? 0.15 : 0.075, 0.95, { z: 3.4 }); arches.visible = tall; guide.position.copy(f); guide.scale.setScalar(tall ? 0.95 : 0.95); },
     face: (to) => { way = to; },
     tick: (now, calm) => { turn += ((-way * 0.32) - turn) * (calm ? 1 : 0.06); cam.rotation.y = turn + (calm ? 0 : Math.sin(now * 0.7) * 0.03); },
   };

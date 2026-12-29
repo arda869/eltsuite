@@ -26,3 +26,5 @@
   .ch-next-text { max-width: none; padding: 16px; } .ch-next h2 { font-size: 26px; } .ch-next-acts { width: 100%; margin-top: 16px; } .ch-next-acts .btn.btn { flex: 1 1 auto; height: 44px; justify-content: center; }
   .ch-later a { padding: 0 8px; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; }
 }
+/* Both buttons stay the same height on a phone, whatever another page's style says about its main button. */
+html:root[data-phone] .ch-next .ch-next-acts .btn.btn.btn { height: 44px; min-height: 44px; }

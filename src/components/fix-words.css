@@ -5,6 +5,13 @@
 .fix-spot.on { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .fix-spot:focus-visible { outline: 2px solid var(--accent-text); }
 .fix-spot.quiet:focus-visible { outline: 0; }
+/* Words are held to correct them, so holding doesn't choose them. Nothing fades: the task is not one thing. */
+.can-fix { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .can-fix :is(input, textarea, [contenteditable='true']) { -webkit-user-select: text; user-select: text; }
+:root:root .can-fix[data-held] { opacity: 1; }
+/* “Correct words”: the lines that can be corrected are marked until one is tapped. */
+.is-picking :is(.fix-spot:not(.for-choice), label.opt:has(+ .fix-spot) > span:last-child) { border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.fix-pick { position: fixed; z-index: 1299; left: 0; right: 0; bottom: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 -16px 40px -16px rgba(40, 30, 20, .4); font: 600 16px/1.4 var(--sans); animation: fix-rise var(--t-move) var(--e-out); }
+.fix-pick .btn { flex: none; height: 44px; padding: 0 16px; }
 .fix-back { position: fixed; z-index: 1299; inset: 0; }
 /* Notices don’t lie over the words: an Undo waits behind, and a message is at the top. */
 body:has(.fix-sheet) .undo-toast-wrap { visibility: hidden; }
@@ -18,6 +25,7 @@ html:root body:has(.fix-sheet) .wn-toast-wrap { top: calc(64px + env(safe-area-i
 }
 html[data-keyboard] .fix-sheet { padding-bottom: 16px; }
 @keyframes fix-rise { from { transform: translateY(100%); } }
+html:root .fix-sheet > h2 { margin: 0; font: 600 20px/28px var(--serif); }
 .fix-field { box-sizing: border-box; width: 100%; min-height: 44px; max-height: 40dvh; flex: none; padding: 10px 12px; border: 1px solid var(--accent-text); border-radius: 12px; background: var(--paper); color: var(--ink); font: 16px/1.4 var(--sans); resize: none; }
 .fix-field:focus { outline: 0; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
 .fix-gone { margin: 0; font-size: 14px; line-height: 1.4; color: var(--wrong); }
@@ -27,7 +35,8 @@ html[data-keyboard] .fix-sheet { padding-bottom: 16px; }
 @media (max-height: 460px) and (orientation: landscape) {
   .fix-sheet { flex-flow: row wrap; align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
   .fix-field { flex: 1; width: 0; max-height: 72px; }
+  html:root .fix-sheet > h2 { flex: 1 0 100%; font-size: 16px; line-height: 20px; }
   .fix-gone { order: 3; flex: 1 0 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .fix-sheet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fix-sheet, .fix-pick { animation: none; } }
 @media print { .fix-spot { display: none; } }

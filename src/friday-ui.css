@@ -177,9 +177,9 @@
 @media (max-width: 640px) {
   .shell:has(> .msg) > .msg.has-chat {
     flex: none;
-    height: var(--vv-h, 100dvh);
+    height: calc(var(--vv-h, 100dvh) - max(0px, var(--proxy-h, 0px) - var(--vv-top, 0px)));
     min-height: 0;
-    top: var(--vv-top, 0px);
+    top: max(var(--vv-top, 0px), var(--proxy-h, 0px));
     bottom: auto;
     box-sizing: border-box;
   }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLeaving } from '../lib/leaving';
 import { rowsWillMove } from '../lib/rowMotion';
+import { usePhone } from '../lib/useMedia';
 import './undo-toast.css';
 
 // One Undo notice for the whole app: after something is deleted, say what went and offer it back.
@@ -45,6 +46,25 @@ export function UndoHost() {
     const t = window.setTimeout(() => setU(null), failed ? 8000 : 10000);
     return () => window.clearTimeout(t);
   }, [u, hold, busy, failed]);
+  // On a phone the row it is about comes out from under it (undo-toast.css gives the end of the page the room).
+  const phone = usePhone(), row = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!phone) return;
+    const down = (e: Event) => { const at = e.target as Element, el = at.closest<HTMLElement>('[data-sel], [data-row], .cw-row, li'); if (el || !at.closest('.ctx-sheet, .ctx-scrim, .pho-over, .undo-toast-wrap, .row-swipe')) row.current = el; };
+    window.addEventListener('pointerdown', down, true);
+    return () => window.removeEventListener('pointerdown', down, true);
+  }, [phone]);
+  useEffect(() => {
+    if (!u || !phone) return;
+    document.documentElement.setAttribute('data-said', '');
+    const t = window.setTimeout(() => {
+      const r = row.current?.isConnected && row.current.getBoundingClientRect(), top = box.current?.getBoundingClientRect().top;
+      if (!r || top === undefined || r.bottom <= top - 8 || r.top > innerHeight) return;
+      let page = row.current!.parentElement; while (page && !(page.scrollHeight > page.clientHeight && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement;
+      (page ?? document.scrollingElement)?.scrollBy({ top: r.bottom - top + 8, behavior: 'smooth' });
+    }, 350);
+    return () => { window.clearTimeout(t); document.documentElement.removeAttribute('data-said'); };
+  }, [u, phone]);
   const run = async () => {
     if (!u || busy) return;
     setBusy(true);

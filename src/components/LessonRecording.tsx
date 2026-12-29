@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { ask, tell } from '../lib/ask';
 import { useAuth } from '../lib/auth';
-import { callElsewhere, openCallNow, type OpenCall } from '../lib/calls';
+import { callElsewhere, moveToSpareRoom, openCallNow, type OpenCall } from '../lib/calls';
+import { isOwnClass } from '../lib/callEngine';
 import { db } from '../lib/firebase';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -77,12 +78,13 @@ function Button({ call, classId, compact, className }: { call: OpenCall; classId
   if (!may || !online || compact || inGroupRoom(call)) return null;
   async function start() {
     const yes = await ask(
-      `Record this lesson? Everyone in the call sees “This lesson is being recorded”, including anyone who joins later. We record the sound, cameras and shared screens in the main room. Group rooms are never recorded. We keep the recording for ${RECORDING_DAYS} days, then delete it. Only the class’s teachers can watch it, until you share it.`,
+      `Record this lesson? Everyone in the call sees “This lesson is being recorded”, including anyone who joins later. We record the sound, cameras and shared screens in the main room. Group rooms are never recorded. We keep the recording for ${RECORDING_DAYS} days, then delete it. Only the class’s teachers can watch it, until you share it.${isOwnClass(call.url) ? ' The class goes to its other video room first. The call stops for a moment and starts again by itself.' : ''}`,
       { ok: 'Start recording' },
     );
     if (!yes) return;
     setBusy(true);
     try {
+      await moveToSpareRoom(); // only from our own tool, where nothing can be recorded
       await askRecording({ action: 'start', classId, id: crypto.randomUUID() });
     } catch (e) {
       void tell(recordingError(e, 'We couldn’t start the recording. Check your connection and try again.'));
@@ -107,10 +109,10 @@ function Button({ call, classId, compact, className }: { call: OpenCall; classId
 }
 
 // What everyone in the call sees while the main room is being recorded, late arrivals too.
-export function RecordingNotice({ call }: { call: OpenCall }) {
+export function RecordingNotice({ call, recorded }: { call: OpenCall; recorded?: boolean }) {
   const now = useRecordingNow(call.classId);
   useAutoStop(call, now);
-  if (!now) return null;
+  if (!now && !recorded) return null;
   return (
     <p className="lrec-notice" role="status">
       <i className="lrec-dot on" aria-hidden="true" />

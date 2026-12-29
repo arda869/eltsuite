@@ -5,6 +5,8 @@ import { moreRef, openMore } from '../../components/ContextMenu';
 import { doubleTap, pinch } from '../../lib/touch';
 import { READ, SPACE } from '../given/closeUp';
 import { SizeButton } from '../SizeButton';
+import { useAway } from '../useAway';
+import { UiIcon } from '../../components/UiIcon';
 import { TWO_FINGERS } from '../PdfNodes';
 import { PdfThumb } from '../PdfStack';
 import type { PagesProps } from './SidePanel';
@@ -102,9 +104,10 @@ export function useCloseWriting(on: boolean, stage: HTMLElement | null, zoom: Zo
 
 /** Where you are, on the page. Pressed, it opens all the pages; the round button beside it is the same as two taps. */
 export function PageChip({ cur, count, pages, stage, zoom }: { cur: number; count: number; pages: () => void; stage: HTMLElement | null; zoom: Zoom }) {
+  const away = useAway(stage);
   if (!count) return null;
   return (
-    <div className="ppdf-top">
+    <div className="ppdf-top" data-away={away || undefined}>
       <SizeButton larger={!zoom.words && zoom.width > (stage?.clientWidth ?? 0) + 1} onClick={() => { if (stage) { const r = stage.getBoundingClientRect(); closer(stage, zoom, r.left + r.width / 2, r.top + r.height / 3); } }} />
       <button type="button" className="ppdf-chip" aria-haspopup="dialog" aria-label={`Page ${cur + 1} of ${count}. See all the pages`} onClick={pages}><span><Ic n="pages" size={16} />{cur + 1} of {count}</span></button>
     </div>
@@ -125,7 +128,7 @@ export function PagesSheet({ pages: p, find, onClose }: { pages: PagesProps; fin
             (u || (was && !p.units.some((x) => i + 1 >= x.from && i + 1 <= x.to))) && <h3 key={'u' + i}>{u ? u.name : 'Other pages'}</h3>,
             <div key={i} className={'ppdf-page' + (here ? ' on' : '')} data-menu-row>
               <button type="button" className="ppdf-go" aria-current={here ? 'page' : undefined} aria-label={`Page ${i + 1}`} onClick={() => p.go(i)}><PdfThumb src={p.src} n={i + p.first} size={size} rev={p.rev} wide={112} over={i} /></button>
-              <span><b>{i + 1}</b>{p.menu && <button type="button" ref={moreRef(() => p.menu!(i))} className="ppdf-more" aria-label={`Page ${i + 1}: more`} disabled={!!p.busy} onClick={(e) => openMore(e.currentTarget, p.menu!(i))}><Ic n="more" size={18} /></button>}</span>
+              <span><b>{i + 1}</b>{p.menu && <button type="button" ref={moreRef(() => p.menu!(i))} className="ppdf-more" aria-label={`Page ${i + 1}: more`} disabled={!!p.busy} onClick={(e) => openMore(e.currentTarget, p.menu!(i))}><UiIcon name="more" size={18} /></button>}</span>
             </div>,
           ];
         })}

@@ -5,6 +5,7 @@ const aiJob=(p,name)=>p.getByRole('menu',{name:'Tools',exact:true}).getByRole('m
 // The rows for text as code sit together in the task’s right-click menu, under More.
 async function moreRow(p,name){await p.getByRole('menuitem',{name:'More',exact:true}).last().click();await p.getByRole('menuitem',{name,exact:true}).last().click();}
 async function blankTask(p){const gap=p.locator('.task-insert').last();await gap.locator('summary').click();await p.getByRole('dialog',{name:'Add a task'}).getByRole('button',{name:'New task',exact:true}).click();}
+import { fillNewClass } from './make-class.mjs';
 import { chatGames } from './chat-games.mjs';
 import { gameShare } from './game-share.mjs';
 import { peoplePanes } from './people-panes.mjs';
@@ -14,10 +15,13 @@ import {documentSharing} from './document-sharing.mjs';
 import {shareSends} from './share-sends.mjs';
 import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
+import { visitorJourneys } from './visitor-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
+import {learningClassJourneys} from './learning-class-journeys.mjs';
 import {chatJourneys} from './chat-journeys.mjs';
+import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
@@ -56,6 +60,7 @@ import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
 import { makeSoundJourneys } from './make-sound-journeys.mjs';
+import { phoneCameraJourneys } from './phone-camera-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
 import { schwaJourneys } from './schwa-journeys.mjs';
 import { goFishJourneys } from './go-fish-journeys.mjs';
@@ -101,7 +106,9 @@ import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
 import { phoneBuzzJourneys } from './phone-buzz.mjs';
 import { phoneStillJourneys } from './phone-still.mjs';
+import { phoneThumbJourneys } from './phone-thumb.mjs';
 import { endingJourneys } from './endings.mjs';
+import { learnerTruthJourneys } from './learner-truth.mjs';
 import { fullScreenJourneys } from './full-screen-live.mjs';
 import { markingCodeJourneys } from './marking-codes.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
@@ -328,6 +335,7 @@ const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...phoneCameraJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...pasteThingsJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...readingLooksJourneys((...a) => session(...a), BASE, slash),
@@ -1307,7 +1315,7 @@ const J = {
     const phoneApps=s.p.getByRole('navigation',{name:'Main',exact:true}).getByRole('button',{name:'Apps',exact:true}),appsSheet=s.p.getByRole('dialog',{name:'Apps',exact:true});
     for (const width of [320,390]) {
       await s.p.setViewportSize({width,height:720});
-      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-anchor > .menu'],[phoneApps,'.pho-sheet']]){
+      for(const [open,where] of [[s.p.locator('.suite-topbar .avatar'),'.account-sheet'],[phoneApps,'.pho-sheet']]){
         await open.click();
         const menu=s.p.locator(where);
         await menu.waitFor();
@@ -1644,7 +1652,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...phoneLearnerJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...phoneLearnerJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -2533,7 +2541,7 @@ const J = {
     await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
     if(await dialog.getByText(/hidden/i).count())throw Error('A lesson file has no learners, so nothing in it is hidden: '+await dialog.getByText(/hidden/i).first().innerText());
     await dialog.getByText('The task is added to your lesson.').waitFor();
-    await dialog.getByRole('button',{name:'Add reviewed task'}).click();
+    await dialog.getByRole('button',{name:'Add to the lesson'}).click();
     await s.p.locator('.task-row.on').filter({hasText:'Read the invitation'}).waitFor({timeout:30000});
     // It took the empty task's place, with its answers and notes in the file.
     await s.p.waitForFunction(()=>{const fs=JSON.parse(localStorage.getItem('mockfs')),own=Object.keys(fs).filter(k=>/^sharedDocs\/import-file\/tasks\/[^/]+$/.test(k));return own.length===1&&JSON.stringify(fs[own[0]].content).includes('Saturday')&&Object.keys(fs).some(k=>k.startsWith('sharedDocs/import-file/taskNotes/import-task'));},null,{timeout:15000});
@@ -3103,11 +3111,11 @@ const J = {
     f.on('pageerror', (e) => s.errors.push('phone: ' + e.message));
     await f.addInitScript((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, await p.evaluate(() => ({ ...sessionStorage })));
     const cdp = await c.newCDPSession(f), sheet = f.locator('.ctx-menu.ctx-sheet');
-    const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await f.waitForTimeout(900); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
+    const hold = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sheet.waitFor({ timeout: 10000 }); await f.waitForTimeout(300); /* the finger stays until the menu is there: a busy computer is slow to open it */ await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400); return sheet.locator('.ctx-l').allInnerTexts(); };
     // A phone starts on the schedule: the hours are one press away.
     await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
-    same(await hold(r.x + 40, r.y + 16), ['Start teaching', 'Edit', 'Remove', 'Cancel'], 'A long press on a session');
+    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove', 'Cancel'], 'A long press on a session');
     await sheet.getByRole('menuitem', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     same(await hold(r.x + 40, r.y + r.height + 40), ['New session here', 'Cancel'], 'A long press on an empty time');
     if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');
@@ -6570,7 +6578,7 @@ const J = {
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
     if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share…', 'Delete'];
+    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'PDF to send…', 'Copy…', 'Share…', 'Copy link for learners', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -8872,7 +8880,8 @@ const J = {
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
     // A reaction sits clear of the message's time.
     const sent = s.p.locator('.bub.mine').last();
-    await sent.getByRole('button', { name: 'React', exact: true, includeHidden: true }).dispatchEvent('click'); await sent.locator('.bub-emo button').first().dispatchEvent('click');
+    // On a phone the reactions are in the message's sheet.
+    await sent.getByRole('button', { name: 'More for this message', exact: true }).dispatchEvent('click'); await s.p.getByRole('dialog', { name: 'Your message' }).locator('.bub-emo button').first().click();
     await sent.locator('.bub-reacts').waitFor();
     if (await sent.evaluate(el => el.querySelector('.bub-reacts').getBoundingClientRect().top < el.querySelector('.bub-meta').getBoundingClientRect().bottom)) throw Error('A reaction covers the time of the message.');
     return s;
@@ -9050,7 +9059,7 @@ const J = {
     await s.p.goto(`${BASE}/dev.html?as=teacher`); await s.p.waitForFunction(() => window.__mockDone);
     await s.p.evaluate(({ classId }) => { const fs = JSON.parse(localStorage.mockfs); fs['classes/' + classId].status = 'archived'; localStorage.mockfs = JSON.stringify(fs); }, demo);
     await s.p.goto(BASE + '/'); await s.p.locator('.hm-acts').getByRole('button', { name: 'Make a class' }).click();
-    const make = s.p.getByRole('dialog'); await make.locator('input').first().fill('Morning group'); await make.getByRole('button', { name: 'Make the class' }).or(make.getByRole('button', { name: 'Make a class' })).first().click();
+    const make = s.p.getByRole('dialog'); await fillNewClass(make, 'Morning group'); await make.getByRole('button', { name: 'Make the class' }).or(make.getByRole('button', { name: 'Make a class' })).first().click();
     await s.p.waitForURL('**/class/**');
     const named = await s.p.evaluate(() => Object.values(JSON.parse(localStorage.mockfs)).find((x) => x?.name === 'Morning group' && x.classCode)?.teacherName);
     if (named !== 'Arda') throw Error('A class made from Home should have its teacher’s name: ' + named);
@@ -9088,10 +9097,10 @@ const J = {
     await s.p.waitForTimeout(400);
     await axe(s.p, 'Class card in the timetable', A11Y_FOUND);
     await card.getByRole('button', { name: 'Start teaching' }).click();
-    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
+    await s.p.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start teaching', exact: true }).click();
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}`); await s.p.locator('.live-panel').waitFor();
     if (!(await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow()))) throw Error('An online lesson should open its video.');
-    // Face to face: teaching, no video. The online lesson is over first: while it is on, going live in
-    // this lesson opens its video, as it should.
+    // Face to face: teaching, no video. The online lesson is over first.
     const onNow = await s.p.evaluate(async () => { const { doc, getDoc, deleteDoc } = await import('/test/mock/firestore.ts'); const d = doc({}, 'sessions', 'on-now'); const was = (await getDoc(d)).data(); await deleteDoc(d); return was; });
     await s.p.goto(`${BASE}/timetable`);
     await s.p.locator('.ttb-room').first().waitFor();
@@ -9100,8 +9109,9 @@ const J = {
     await card.getByText('Face to face, so there’s no video').waitFor();
     if (await card.getByText(/waiting/).count()) throw Error('A face-to-face lesson should say nothing about a video room.');
     await card.getByRole('button', { name: 'Start teaching' }).click();
-    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}?teach=1`);
-    await s.p.waitForTimeout(500);
+    await s.p.waitForURL(`**/class/${demo.classId}/lesson/${demo.itemId}**`);
+    await s.p.waitForTimeout(1500);
+    if (await s.p.getByRole('dialog', { name: 'Start teaching' }).count()) throw Error('A face-to-face lesson should not ask about video.');
     if (await s.p.evaluate(async () => !!(await import('/src/lib/calls.ts')).openCallNow())) throw Error('A face-to-face lesson should open no video.');
     await s.p.evaluate(async (was) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'sessions', 'on-now'), was); }, onNow);
     // 32 px at the sides, 16 px from 1024 px down, and no widest size: the week and Call history alike.
@@ -9151,6 +9161,7 @@ const J = {
     await put('publicSettings/rooms', { lessonScreen: false });
     const teach = `${BASE}/class/${demo.classId}/lesson/${demo.itemId}?teach=1`;
     await T.goto(teach);
+    await T.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start without video' }).click();
     await T.waitForFunction((c) => JSON.parse(localStorage.mockfs)[`classes/${c}/live/state`]?.teaching === true, demo.classId);
     await openRoom(T);
     await T.locator('.ks .ks-leave').waitFor();
@@ -9562,7 +9573,7 @@ const J = {
     const wait = s.p.getByRole('group', { name: 'Waiting for you' });
     await wait.getByRole('option', { name: /Lena Park.*2 new/ }).waitFor();
     if (await wait.getByRole('option').count() !== 2) throw Error('Only unread chats belong under Waiting for you');
-    await s.p.getByRole('group', { name: 'Recent' }).getByRole('option', { name: /Demo class/ }).waitFor();
+    await s.p.getByRole('group', { name: 'Recent' }).getByRole('option', { name: /Demo class.*Six o’clock/ }).waitFor();
     await axe(s.p, 'People: home', A11Y_FOUND);
     await s.p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await axe(s.p, 'People: home, dark', A11Y_FOUND);
@@ -9720,7 +9731,7 @@ const J = {
     await p.evaluate(async () => {
       const { saveAnswer } = await import('/src/lib/chat.ts'), { questionIds, scoreTask } = await import('/src/lib/questions.ts');
       const fs = JSON.parse(localStorage.mockfs), [path, m] = Object.entries(fs).find(([k, v]) => k.startsWith('chats/g-class/msgs/') && k.split('/').length === 4 && v.blocks), c = fs['chats/g-class'], qs = questionIds(m.content);
-      for (const [i, k] of c.members.filter((x) => c.roles[x] === 'learner').slice(1, 4).entries()) { const responses = { [qs[0].id]: [1, 1, 0][i] }, sc = scoreTask(qs, m.key, responses); await saveAnswer('g-class', path.split('/')[3], { by: k, name: c.names[k], at: Date.now(), responses, score: sc.score, total: sc.total }); }
+      for (const [i, k] of c.members.filter((x) => c.roles[x] === 'learner' && !/^Leo/.test(c.names[x])).slice(0, 3).entries()) { const responses = { [qs[0].id]: [1, 1, 0][i] }, sc = scoreTask(qs, m.key, responses); await saveAnswer('g-class', path.split('/')[3], { by: k, name: c.names[k], at: Date.now(), responses, score: sc.score, total: sc.total }); }
     });
     await mine.getByText('3 of 5 answered · 2 right', { exact: true }).waitFor();
     const counts = await mine.locator('.opt .opt-n').evaluateAll((l) => l.map((x) => x.firstChild.textContent)); if (counts.join() !== '1,2,0') throw Error(`Counts beside the options: ${counts}`);
@@ -9807,7 +9818,7 @@ const J = {
     const win = s.p.getByRole('dialog', { name: 'Change how I sign in' });
     const change = async (now) => { await win.getByLabel('Your current PIN or password').fill(now); await win.getByLabel('New PIN (4 numbers)').fill('4321'); await win.getByLabel('Type it again').fill('4321'); await win.getByRole('button', { name: 'Save', exact: true }).click(); };
     await change('0000'); await win.getByText('That’s not your current PIN or password.', { exact: true }).waitFor();
-    await drop('set', 'classes/'); await change(l.pin); await win.getByText('We couldn’t save your new PIN or password. Check your internet and try again. Your old one still works.', { exact: true }).waitFor();
+    await drop('set', `classes/${s.demo.classId}/secrets/`); await change(l.pin); await win.getByText('We couldn’t save your new PIN or password. Check your internet and try again. Your old one still works.', { exact: true }).waitFor();
     await change(l.pin); await win.getByText('Done. Next time, sign in with your new PIN.', { exact: false }).waitFor();
     return s;
   },
@@ -9875,7 +9886,7 @@ const J = {
     await s.p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 });
     await s.p.goto(`${BASE}/messages`);
     await s.p.getByRole('heading', { level: 1, name: 'Messages' }).waitFor();
-    await s.p.getByRole('option', { name: /Arda/ }).click();
+    await s.p.getByRole('option', { name: /^Arda/ }).click();
     await s.p.waitForURL((u) => u.pathname === '/people' && u.searchParams.get('c') === d.miaChat);
     await see(s.p, '.bub-doc:has-text("Your survey questions are clear")', 'the teacher’s message');
     if (await s.p.locator('.pp-chips, .pp-pan, .chat-about, .pp-home').count()) throw Error('A learner sees the teacher’s parts');
@@ -10128,7 +10139,7 @@ const J = {
     await axe(s.p, 'Organisation admin: invitations', A11Y_FOUND);
     await s.p.click('.hq-nav-i:has-text("Classes")');
     await s.p.click('.hq-head button:has-text("Make a class")');
-    await s.p.fill('.hq-sheet input[placeholder^="For example"]', 'Saturday FCE');
+    await fillNewClass(s.p.locator('.hq-sheet'), 'Saturday FCE');
     await s.p.click('.hq-sheet .field:has-text("Teacher") .sel');
     await s.p.click('.sel-list .sel-o:has-text("Sofia Rossi")');
     await s.p.click('.hq-sheet button:has-text("Make the class")');
@@ -10942,7 +10953,7 @@ const J = {
     await s.p.getByRole('button',{name:'Check answers',exact:true}).click();
     await s.p.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(d=>d.taskId==='submit-check'&&d.checked&&d.attempts===2&&d.score===1));
     await s.p.reload();
-    await see(s.p,'text=1 of 1 correct','saved second attempt score');
+    await see(s.p,'.frame-foot .score:has-text("Right")','saved second attempt score');
     return s;
   },
   'Mobile task list collapses and each sub-task checks separately': async b => {
@@ -12346,10 +12357,13 @@ const J = {
     return s;
   },
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...learnerChangeJourneys({ session, BASE }),
+  ...learningClassJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...chatJourneys({ session, BASE }),
+  ...classChatJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),
   ...teamsJourneys({ session, axe, BASE, found: A11Y_FOUND }),

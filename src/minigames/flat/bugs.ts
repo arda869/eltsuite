@@ -1,4 +1,4 @@
-import { allMended, bare, bugOn, bugsPlan, chose, crawl, crawlers, huntOf, layOut, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
+import { allMended, bare, bugOn, bugRowsFor, bugsPlan, chose, crawl, crawlers, huntOf, layOut, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
 import { mix, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { bloom, grass } from './parts';
@@ -17,7 +17,7 @@ const leafy = (w: number, h: number) => (g: CanvasRenderingContext2D) => { g.mov
 export function bugs(s: Sheet): World {
   const { api } = s, { calm } = api, words = wordsOf(api.game), PAINTS = mix(PAINT, api.seed), PICK_H = 0.9;
   let hunt: Hunt = { words: [], bugs: [] }, leaves: Leaf[] = [], insects: Insect[] = [], picks: Pick[] = [], paint = new Map<string, string>(), index = 0, mended = 0, said: string[] = [], over: '' | 'right' | 'missed' = '', opened = -1, now = 0, size = 0.05, type = 40, since = 0, sad = 9, mark: MiniMark = {}, ready = false, face = 0;
-  const plan = () => bugsPlan(s.tall), say = () => api.hits(over ? [] : [...leaves.map((q) => q.hit), ...picks.filter((p) => !p.off).map((p) => p.hit)]);
+  const rows = bugRowsFor(words.map((w) => sentenceOf(w.w))), plan = () => bugsPlan(api.zones(), rows), say = () => api.hits(over ? [] : [...leaves.map((q) => q.hit), ...picks.filter((p) => !p.off).map((p) => p.hit)]);
   /** Every word where it stands now. A word that stays moves there; a new one is laid on. */
   const lay = (first = false) => {
     const P = plan(), list = wordsNow(hunt, over ? (1 << hunt.bugs.length) - 1 : mended), l = layOut(list.map((w) => w.text), P.room, P.pad, [size]), old = new Map(leaves.map((q) => [q.id, q]));
@@ -69,9 +69,11 @@ export function bugs(s: Sheet): World {
     for (const k of [-1, 1]) c.disc(48, k * 12, 8.5, C.cream, 0).disc(51, k * 12, 4, C.ink, 0);
   });
   const wings = () => s.piece('wings', [-70, -60, 30, 60], (c) => { for (const k of [-1, 1]) c.at(6, k * 8, () => c.disc(-32, k * 24, 34, C.cream, 1, 17), { turn: k * -0.4 }); });
+  /** Everything stood anew: a phone was turned, or its places have changed. */
+  let stood = JSON.stringify(api.zones()); const again = () => { if (!ready) return; const k = opened; load(index, 0, mark); if (k >= 0) open(k); };
   return {
     load, press,
-    shape: () => { if (!ready) return; const k = opened; load(index, 0, mark); if (k >= 0) open(k); },
+    resize: () => { if (stood === (stood = JSON.stringify(api.zones()))) return; again(); }, shape: () => again(),
     steer: (m) => { const k = (m?.v as { open?: number } | null)?.open ?? -1; if (!over && !(k >= 0 && (mended & (1 << k) || !hunt.bugs[k]))) open(k); },
     change: (m, before) => {
       mark = m; mended = m.d ?? 0; said = m.w ?? [];
@@ -81,7 +83,7 @@ export function bugs(s: Sheet): World {
       crowd(over ? [] : crawlers(hunt, mended, said, `${api.seed}:${index}`)); say();
     },
     tick: (dt, g) => {
-      now = g; if (!ready) return; sad += dt; const P = plan(), H = P.high * s.h, k = s.w * (s.tall ? 0.092 : 0.066) / 116; s.scene('garden:' + s.tall, garden);
+      now = g; if (!ready) return; sad += dt; const P = plan(), H = P.high * s.h, k = Math.min(s.w * (s.tall ? 0.092 : 0.066), H * 0.42) / 116; s.scene('garden:' + s.tall + [P.page.top, P.page.h].map((n) => Math.round(n * 100)).join(), garden);
       // Whoever looks for the bugs, with a net, until there is something to choose.
       face += ((picks.length ? 1 : 0) - face) * (1 - Math.exp(-dt * 8));
       if (face < 0.98) { const R = s.tall ? 84 : 74, X = s.w / 2 - 20, Y = s.h * (s.tall ? 0.78 : 0.79) + face * 420 - (over === 'right' && !calm ? Math.abs(Math.sin(g * 6)) * 22 : 0); s.put(s.piece('net', [-60, -190, 80, 130], (c) => { c.at(0, 0, () => { c.rect(-6, -60, 12, 190, C.brick, 5, 1).cut('M-46-116Q-40-20 10-8 50-40 46-116Z', C.cream, 1); for (let i = -2; i < 3; i++) c.strip((q) => { q.moveTo(i * 18, -112); q.lineTo(i * 9 + 4, -24); }, C.off, 2.4, 0); for (let i = 0; i < 3; i++) c.strip((q) => { q.moveTo(-42 + i * 6, -92 + i * 24); q.lineTo(43 - i * 5, -92 + i * 24); }, C.off, 2.4, 0); c.strip((q) => q.ellipse(0, -116, 47, 17, 0, 0, 6.2832), C.yellow, 9, 1); }); }), X + R + 34, Y + 14, { turn: 0.3 + (calm ? 0 : Math.sin(g * 1.7) * 0.06), size: R / 74 }); s.put(s.face(api.me, 78), X, Y, { size: R / 78, turn: shake(sad, calm) * 0.08 }); }

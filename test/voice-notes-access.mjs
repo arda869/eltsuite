@@ -56,7 +56,7 @@ try {
   await assertSucceeds(send('ben', 'ben', 'b2')); // in no organisation
   assert.equal((await assertSucceeds(getDoc(shown('u-mia')))).data().voiceNotes, false);
   await assertFails(getDoc(doc(as('u-mia'), 'orgs/school')));
-  await assertFails(setDoc(shown('u-mia'), { voiceNotes: true })); await assertFails(setDoc(shown('ben'), { voiceNotes: true })); await assertFails(setDoc(shown('ana'), { voiceNotes: true, name: 'x' }));
+  await assertFails(setDoc(shown('u-mia'), { voiceNotes: true })); await assertFails(setDoc(shown('ben'), { voiceNotes: true })); await assertFails(setDoc(shown('ana'), { voiceNotes: true, secret: 'x' }));
   await db.doc('orgs/school').update({ 'policy.voiceNotes': true });
 
   // ---- heard: each person for themselves

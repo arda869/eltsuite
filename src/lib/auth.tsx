@@ -1,5 +1,6 @@
 import { emojiForTeacher } from '../emoji/book';
 import { isGuestTab, isProxyTab } from './proxy';
+import { isLearningTab } from './learningTab';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -41,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const uid = auth.currentUser?.uid;
     await Promise.all([
       import('./status').then((status) => status.clearStatusBeforeSignOut()).catch(() => {}),
-      uid && !isProxyTab() ? import('./push').then((push) => push.forgetThisDevice(uid)).catch(() => {}) : null,
+      uid && !isProxyTab() && !isLearningTab() ? import('./push').then((push) => push.forgetThisDevice(uid)).catch(() => {}) : null,
     ]);
     leftFrom = window.location.pathname;
     try { await signOut(auth); } catch (e) { leftFrom = ''; throw e; }

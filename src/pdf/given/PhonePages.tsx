@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePhone } from '../../lib/useMedia';
 import { doubleTap, glide, pinch } from '../../lib/touch';
 import { BOX_W, closeUp, MOST, READ, SPACE } from './closeUp';
@@ -6,6 +6,7 @@ import { within } from '../../lib/buzz';
 import { useTrim, WHOLE, type Sides } from '../trim';
 import { keepPhonePlace, phonePlace } from '../phonePlace';
 import { SizeButton } from '../SizeButton';
+import { useAway } from '../useAway';
 import './phone-pages.css';
 
 // The pages of a PDF that is written on, on a phone: a learner's PDF, a learner's copy the teacher reads, and a PDF in a
@@ -23,7 +24,21 @@ export function PhonePages({ drawing = false, label, lesson = false, name = '', 
   const phone = usePhone(), still = useContext(NoGestures), inside = useContext(Inside), on = phone && !(lesson && inside);
   const [view, setView] = useState<HTMLDivElement | null>(null), inner = useRef<HTMLDivElement>(null), pen = useRef(drawing), [screen, setScreen] = useState(0), [larger, setLarger] = useState(false);
   pen.current = drawing;
-  const trim = useTrim(view, on, screen, name), shown = useRef<Sides>(WHOLE), fitted = useRef(() => {}), press = useRef(() => {});
+  const trim = useTrim(view, on, screen, name), shown = useRef<Sides>(WHOLE), fitted = useRef(() => {}), press = useRef(() => {}), away = useAway(view, on && !lesson);
+  // In a lesson the white at the sides of the card is left out too: the page goes from one side of the card to the other.
+  useLayoutEffect(() => {
+    const hold = view?.parentElement;
+    if (!on || !lesson || !hold) return;
+    const wide = () => {
+      hold.style.marginInline = '';
+      const body = hold.closest<HTMLElement>('.task-body'), card = body && parseFloat(getComputedStyle(body).borderTopLeftRadius) ? body : hold.closest<HTMLElement>('.frame-body') ?? body;
+      if (!card) return;
+      const c = card.getBoundingClientRect(), h = hold.getBoundingClientRect(), left = h.left - c.left - card.clientLeft, right = c.left + card.clientLeft + card.clientWidth - h.right;
+      if (left >= 0 && right >= 0 && left <= 48 && right <= 48) hold.style.marginInline = `${-left}px ${-right}px`; // not in a column of its own
+    };
+    wide(); window.addEventListener('resize', wide);
+    return () => { window.removeEventListener('resize', wide); hold.style.marginInline = ''; };
+  }, [view, on, lesson]);
   useEffect(() => {
     const v = view, page = inner.current;
     if (!on || !v || !page) return;
@@ -60,7 +75,7 @@ export function PhonePages({ drawing = false, label, lesson = false, name = '', 
       // The box takes the new size a moment after the page: how large it will be comes from its own layout.
       const w = (b.offsetWidth / BOX_W) * p.width, h = (b.offsetHeight / BOX_W) * p.width;
       v.scrollLeft = Math.max(0, Math.min(x - SPACE, x + w + 2 * SPACE - v.clientWidth));
-      up().scrollTop += h > room - 2 * SPACE ? at.top - s.top - SPACE : at.top + h / 2 - (s.top + room / 2);
+      up().scrollTop += h > room - 2 * SPACE ? at.top - s.top - Math.max(0, (room - h) / 2) /* little room: less air, before any of it is under the keyboard */ : at.top + h / 2 - (s.top + room / 2);
       if (smooth) smoothly(was);
     };
     const writing = (is: boolean) => v.parentElement?.toggleAttribute('data-writing', is);
@@ -150,12 +165,12 @@ export function PhonePages({ drawing = false, label, lesson = false, name = '', 
       page.style.width = ''; v.style.marginBottom = ''; v.removeAttribute('data-larger');
     };
   }, [on, view, still, lesson, name]);
-  useEffect(() => { if (!trim) return; shown.current = trim; fitted.current(); }, [trim, on, view, still]);
+  useEffect(() => { if (!trim) return; shown.current = trim; if (lesson) view?.style.setProperty('--pdf-cut', `${-(trim.t ?? 0) * 100}%`); fitted.current(); }, [trim, on, view, still, lesson]);
   if (lesson && !on) return <>{children}</>;
   return (
     <Inside.Provider value={true}>
       <div className={'gv-hold' + (lesson ? ' in-lesson' : '')}>
-        {on && <div className="gv-size"><SizeButton larger={larger} onClick={() => press.current()} /></div>}
+        {on && <div className="gv-size" data-away={away || undefined}><SizeButton larger={larger} onClick={() => press.current()} /></div>}
         <div ref={setView} className={lesson ? 'gv-inline' : 'gv-page'} {...(label ? { tabIndex: 0, role: 'region', 'aria-label': label } : {})}><div ref={inner} className="gv-zoom">{children}</div></div>
       </div>
     </Inside.Provider>

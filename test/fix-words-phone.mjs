@@ -1,6 +1,7 @@
-// A teacher on a phone corrects a typing mistake (src/components/FixWords.tsx): tap the words, correct them, done.
+// A teacher on a phone corrects a typing mistake (src/components/FixWords.tsx): hold the words, correct them, done.
 // Journeys of test/smoke.mjs. FIX_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
+import { teachOnPhone } from './phone-teacher.mjs';
 
 const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
 const pic = async (p, name) => { if (process.env.FIX_SHOTS) { await p.waitForTimeout(350); await p.screenshot({ path: `${process.env.FIX_SHOTS}/${name}.png` }); } };
@@ -39,14 +40,19 @@ async function phone(s, BASE, { width = 390, height = 844, style = 'adult', dark
 const words = (n) => (n.text ?? (n.content ?? []).map(words).join(''));
 // On the first word: a line's own box goes on to the edge of the task.
 const tapOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(), h = (await line.boundingBox()).height; await line.tap({ position: { x: 12, y: Math.min(12, h / 2) } }); };
-const correct = async (x, line, now) => { await tapOn(x.f, line); await x.sheet.waitFor(); await x.sheet.getByRole('textbox').fill(now); await x.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await x.sheet.waitFor({ state: 'detached' }); };
+/** A finger that rests there. */
+const holdAt = async (f, x, y) => { const c = await f.context().newCDPSession(f); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] }); await f.waitForTimeout(750); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await f.waitForTimeout(150); };
+const holdOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(); await line.evaluate((e) => { const r = e.getBoundingClientRect(); if (r.top < 100 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); }); await f.waitForTimeout(100); const b = await line.boundingBox(); await holdAt(f, b.x + 12, b.y + Math.min(12, b.height / 2)); };
+const correct = async (x, line, now) => { await holdOn(x.f, line); await x.sheet.waitFor(); await x.sheet.getByRole('textbox').fill(now); await x.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await x.sheet.waitFor({ state: 'detached' }); };
 const silent = async (f) => { const said = await f.evaluate(() => document.body.innerText); assert.ok(!/\bSav(ing|ed)\b/.test(said), 'it says Saving or Saved'); };
 
 async function corrects(s, BASE) {
   const x = await phone(s, BASE), { f, sheet } = x, line = 'ask follow-up questions';
   await pic(f, '1-before');
-  // Tap, correct, done. A list line keeps its bold words.
-  await f.getByText('questoins').tap(); await sheet.waitFor();
+  // A tap is the task's own, wherever it is: on plain words nothing opens, and on an option it chooses it, by its words too.
+  await f.getByText('questoins').tap(); await f.locator('.mcq-q .opt').nth(2).getByText('on', { exact: true }).tap(); assert.ok(await f.locator('.mcq-q input').nth(2).isChecked(), 'a tap on the words of an option doesn’t choose it'); assert.equal(await sheet.count(), 0, 'a tap opens the words');
+  // Hold, correct, done. A list line keeps its bold words.
+  await holdOn(f, 'questoins'); await sheet.waitFor(); await sheet.getByRole('heading', { name: 'Correct these words' }).waitFor();
   assert.equal(await sheet.getByRole('textbox').inputValue(), 'ask follow-up questoins');
   assert.ok(await sheet.getByRole('textbox').evaluate((e) => e === document.activeElement), 'the keyboard is not open');
   await sheet.getByRole('textbox').fill(line);
@@ -72,11 +78,16 @@ async function corrects(s, BASE) {
   await f.locator('.mcq-q .opt .letter').first().tap(); assert.ok(await f.locator('.mcq-q input').first().isChecked()); assert.equal(await sheet.count(), 0);
   // What a phone leaves alone says so, and opens nothing.
   for (const [text, why, name] of [['been to Japan.', 'This line has answers in it. Use a computer to make this change.', '4-on-a-computer'], ['gone', 'This line is in a table. Use a computer to make this change.']]) {
-    await f.locator('.frame-body').getByText(text).tap(); await x.undo.getByText(why).waitFor(); assert.equal(await sheet.count(), 0); if (name) await pic(f, name); await x.undo.getByRole('button', { name: 'Got it' }).tap(); await x.undo.waitFor({ state: 'detached' });
+    await holdOn(f, text); await x.undo.getByText(why).waitFor(); assert.equal(await sheet.count(), 0); if (name) await pic(f, name); await x.undo.getByRole('button', { name: 'Got it' }).tap(); await x.undo.waitFor({ state: 'detached' });
   }
+  // The other way in: “Correct words” in the task's •••, then one tap. Cancel and Back leave it, and a tap is the task's again.
+  const choose = async () => { await f.locator('.task-more button').tap(); await f.getByRole('menuitem', { name: 'Correct words' }).tap(); await f.getByText('Tap the words to correct').waitFor(); }, asks = f.locator('.fix-pick');
+  await choose(); await pic(f, '5-correct-words'); await asks.getByRole('button', { name: 'Cancel' }).tap(); await asks.waitFor({ state: 'detached' }); await choose(); await f.goBack(); await asks.waitFor({ state: 'detached' }); assert.ok(f.url().includes('/lesson/'));
+  await choose(); const was = await f.locator('.mcq-q input').first().isChecked(); await f.locator('.mcq-q .opt').nth(1).getByText('the', { exact: true }).tap(); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'the'); assert.equal(await f.locator('.mcq-q input').first().isChecked(), was, 'the tap also chooses the option'); await asks.waitFor({ state: 'detached' }); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByText('On a phone you can correct words. To change tasks, use a tablet or a computer.').waitFor(); await f.goBack();
   // Cancel, and a tap beside it: only words nobody has changed go away.
-  await tapOn(f, 'talk about experiences'); await f.touchscreen.tap(200, 300); await sheet.waitFor({ state: 'detached' });
-  await tapOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('typed'); await f.touchscreen.tap(200, 300); assert.equal(await sheet.getByRole('textbox').inputValue(), 'typed');
+  await holdOn(f, 'talk about experiences'); await f.touchscreen.tap(200, 300); await sheet.waitFor({ state: 'detached' });
+  await holdOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('typed'); await f.touchscreen.tap(200, 300); assert.equal(await sheet.getByRole('textbox').inputValue(), 'typed');
   await sheet.getByRole('textbox').fill('  '); assert.ok(await sheet.getByRole('button', { name: 'Save', exact: true }).isDisabled());
   await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await f.getByText('talk about experiences', { exact: true }).waitFor(); await sheet.waitFor({ state: 'detached' });
   // With the keyboard only.
@@ -97,9 +108,9 @@ async function fits(s, BASE) {
     await f.locator(`.task-frame[data-lesson-style=${style}]`).waitFor();
     // Room for a finger: 20 px above the middle of a line that stands alone still opens it.
     const h = f.locator('.frame-body h3').first(); await h.scrollIntoViewIfNeeded(); const b = await h.boundingBox();
-    await f.touchscreen.tap(b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+    await holdAt(f, b.x + 20, b.y + b.height / 2 - 20); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you raed', what); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     // The last line, with the keyboard open: the field, both buttons and the line itself are above it.
-    const last = f.getByText('The last line of the task.'); await last.scrollIntoViewIfNeeded(); await tapOn(f, 'The last line of the task.'); await sheet.waitFor();
+    const last = f.getByText('The last line of the task.'); await last.scrollIntoViewIfNeeded(); await holdOn(f, 'The last line of the task.'); await sheet.waitFor();
     const kb = Math.round(height * (height > width ? .42 : .5));
     await f.evaluate((kb) => { document.documentElement.style.setProperty('--kb', `${kb}px`); document.documentElement.style.setProperty('--vv-h', `${innerHeight - kb}px`); document.documentElement.toggleAttribute('data-keyboard', true); dispatchEvent(new Event('resize')); }, kb); await f.waitForTimeout(500);
     const seen = await f.evaluate((kb) => { const r = (q) => document.querySelector(q).getBoundingClientRect(), box = r('.fix-sheet'), on = r('.fix-spot.on'); return { left: box.left, right: innerWidth - box.right, bottom: innerHeight - kb - box.bottom, top: box.top, over: [...document.querySelectorAll('.fix-sheet :is(textarea, button)')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || b.bottom > innerHeight - kb || b.top < 0 || !e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).length, line: Math.min(box.top, r('.frame-body').bottom) - on.bottom, lineTop: on.top - r('.frame-body').top, wide: document.documentElement.scrollWidth - innerWidth }; }, kb);
@@ -110,7 +121,7 @@ async function fits(s, BASE) {
   }
   // Turned on its side with words half written: they are still there, and go in.
   const x = await phone(s, BASE), { f, sheet } = x;
-  await tapOn(f, 'Before you raed'); await sheet.getByRole('textbox').fill('Before you read'); await f.setViewportSize({ width: 844, height: 390 }); await f.waitForTimeout(400);
+  await holdOn(f, 'Before you raed'); await sheet.getByRole('textbox').fill('Before you read'); await f.setViewportSize({ width: 844, height: 390 }); await f.waitForTimeout(400);
   assert.equal(await sheet.getByRole('textbox').inputValue(), 'Before you read'); await pic(f, 'on-its-side'); await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
   await until(f, 'the words are lost', async () => words((await x.task()).content.content[1]) === 'Before you read');
   // On its side it is still a phone: the task shows the new words, and Undo changes them back there too.
@@ -131,7 +142,7 @@ async function keeps(s, BASE) {
   // A learner has answered. The words of the right answer are corrected: their answer and the right one stay.
   const mia = Object.entries(await x.store()).find(([k, v]) => k.startsWith(`classes/${d.classId}/learners/`) && String(v.displayName).startsWith('Mia'))[1].authUid;
   const L = await x.open(mia, `${BASE}/learn/${d.itemId}?task=one`, 'Mia'); await L.locator('.mcq-q .opt').nth(1).tap(); assert.equal(await L.locator('.fix-spot').count(), 0, 'a learner can correct');
-  await tapOn(L, 'talk about experiences').catch(() => L.getByText('talk about experiences').tap()); assert.equal(await L.locator('.fix-sheet').count(), 0);
+  await tapOn(L, 'talk about experiences').catch(() => L.getByText('talk about experiences').tap()); await holdAt(L, 60, 300); await L.keyboard.press('Escape'); assert.equal(await L.locator('.fix-sheet').count(), 0);
   const answer = async () => Object.entries(await x.store()).find(([k]) => k.startsWith(`classes/${d.classId}/answers/one_`))?.[1].responses?.q1;
   await until(L, 'her answer is not kept', async () => (await answer()) === 1);
   await f.reload(); await f.getByText('talk about experiences').waitFor();
@@ -142,15 +153,15 @@ async function keeps(s, BASE) {
   const V = await x.open('teacher3', x.url, 'Vi'); await V.getByText('talk about experiences').waitFor(); await V.waitForTimeout(800); assert.equal(await V.locator('.fix-spot').count(), 0, 'a viewer can correct'); await V.close();
   // A colleague changes another line while this one is open: both are there.
   const B = await x.open('teacher2', x.url, 'Beth'); await B.getByText('talk about experiences').waitFor(); const y = { ...x, f: B, sheet: B.getByRole('dialog', { name: 'Correct these words' }) };
-  await tapOn(f, 'Before you raed'); await sheet.waitFor(); await correct(y, 'Wich word is right?', 'Which word is right?');
+  await holdOn(f, 'Before you raed'); await sheet.waitFor(); await correct(y, 'Wich word is right?', 'Which word is right?');
   await f.getByText('Which word is right?').waitFor(); await sheet.getByRole('textbox').fill('Before you read'); await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
   await until(f, 'one of the two is lost', async () => { const c = (await x.task()).content.content; return words(c[1]) === 'Before you read' && c[3].attrs.prompt === 'Which word is right?'; });
   // The same line: it says so, nothing is replaced, and the words typed stay to be read.
-  await B.getByText('Before you read', { exact: true }).waitFor(); await tapOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('talk about my experiences'); await correct(y, 'talk about experiences', 'talk about good experiences');
+  await B.getByText('Before you read', { exact: true }).waitFor(); await holdOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('talk about my experiences'); await correct(y, 'talk about experiences', 'talk about good experiences');
   await sheet.getByText('Someone else has just changed this line.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.ok(await sheet.evaluate((e) => [...e.querySelectorAll('textarea, p, button')].every((n) => { const b = n.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })), 'something lies over the words'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); assert.ok(words((await x.task()).content).includes('talk about good experiences'));
   // Almost at the same moment: the teacher chooses, as in the editor.
-  for (const z of [x, y]) { await tapOn(z.f, 'talk about good experiences'); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }
+  for (const z of [x, y]) { await holdOn(z.f, 'talk about good experiences'); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }
   for (const z of [x, y]) { await z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click()); await f.waitForTimeout(200); } // the second before the first is on its screen
   await until(f, 'nobody was asked', async () => (await f.getByRole('button', { name: 'Use mine' }).count()) + (await B.getByRole('button', { name: 'Use mine' }).count()) > 0);
   const asked = (await f.getByRole('button', { name: 'Use mine' }).count()) ? f : B; await asked.getByRole('button', { name: 'Keep theirs' }).tap(); await B.waitForTimeout(500); await B.close();
@@ -164,7 +175,7 @@ async function keeps(s, BASE) {
     await f.goto(x.url); await f.locator('.frame-body').getByText('Which word is right?').waitFor(); await f.waitForTimeout(800); assert.equal(await f.locator('.fix-spot').count(), n, `in a class that is ${status}`);
   }
   // Nor while it is taught.
-  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); assert.equal(await f.locator('.fix-spot').count(), 0, 'while teaching live');
+  await teachOnPhone(f, f.url()); await f.locator('.lesson-layout.teaching').waitFor(); assert.equal(await f.locator('.fix-spot').count(), 0, 'while teaching live');
   await x.ctx.close();
 }
 
@@ -188,7 +199,7 @@ async function files(s, BASE) {
 }
 
 export const fixWordsJourneys = {
-  'A teacher corrects a typing mistake on a phone: a tap on the words, then Undo; what isn’t plain waits for a computer': corrects,
+  'A teacher corrects a typing mistake on a phone: hold the words, or Correct words in the •••, then Undo; what isn’t plain waits for a computer': corrects,
   'Correcting words on a phone: over the keyboard at every size, both ways up, in every lesson style and in dark': fits,
   'Correcting words on a phone keeps learners’ answers and a colleague’s changes, and waits for a connection': keeps,
   'Correcting words on a phone in a lesson file: its owner and its editors, not somebody who only looks': files,

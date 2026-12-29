@@ -4,6 +4,7 @@ import { chasers, choicesFor, DOORS, MAZE, mix, runFrom, runner, runTo, runWay, 
 import type { World } from '../world';
 import { car, streets } from './grown';
 import { at, group, mesh, type Sign } from './kit';
+import { bothFrames } from './sentence';
 import type { Stage } from './stage';
 
 // Maze run: a garden maze at night with a word at each corner. Our fox runs to the one that fits the clue, and two
@@ -12,6 +13,8 @@ import type { Stage } from './stage';
 const BRIGHT = ['#ff6f91', '#36c5ff', '#ffab2e', '#8ee04e'], DUSK = ['#d8627c', '#4f9fc9', '#d39336', '#7fae58'], P = (c: { x: number; y: number }): [number, number] => [c.x - 5, c.y - 3];
 /** The way round to this heading, a little at a time. */
 const turn = (o: T.Object3D, to: number, dt: number) => { const d = Math.atan2(Math.sin(to - o.rotation.y), Math.cos(to - o.rotation.y)); return o.rotation.y + d * Math.min(1, dt * 14); };
+/** They stop at the gate, before the board with the answer: it can still be read. */
+const atGate = (c: Cell): Cell => ({ x: c.x, y: Math.min(6.55, Math.max(-0.3, c.y)) });
 const LATE = 1.6; // seconds before another screen says what the steering one should have said
 
 /** The garden, its hedges and the sky round it. The doors go into what comes back before it is drawn. */
@@ -42,11 +45,16 @@ function garden(stage: Stage) {
   return still;
 }
 
-export function mazeWorld(stage: Stage): World {
+/** Wide signs, and the maze seen from lower where its place is low. */
+const SIGNS = { wide: { w: 8.3, h: 1.6, up: 1.12 }, side: { w: 6.3, h: 1.75, up: 1.6 }, tall: { w: 5.6, h: 1.9, up: 3.4 } };
+const planOf = (stage: Stage) => { const { how } = stage.api.zones(), SIGN = SIGNS[how]; return { how, SIGN, SX: SIGN.w / 2 + 0.16, SZ: SIGN.h * 0.33 + 0.44 }; };
+export const mazeWorld = (stage: Stage) => bothFrames(stage, () => {
+  const { how, SIGN, SX, SZ } = planOf(stage), x = SX + SIGN.w / 2 + 0.06, z = 4 + SZ + SIGN.h * 0.46, up = SIGN.h * 0.3; stage.cam.fov = 11;
+  stage.frame([[-x, 0.75 + up, -z], [x, 0.75 + up, -z], [-x, 0.35 - up, z], [x, 0.35 - up, z]], [0, SIGN.up, 1], how === 'wide' ? { left: 0.02, right: 0.98, top: 0.36, bottom: 0.98 } : how === 'side' ? { left: 0.01, right: 0.99, top: 0.03, bottom: 0.97 } : { left: 0.015, right: 0.985, top: -0.8, bottom: 1.8 });
+}, running);
+function running(stage: Stage): World {
   const { scene, kit, api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), grown = kit.look === 'adult', EDGES = grown ? DUSK : BRIGHT, INK = grown ? '#241f1c' : '#3f2a22';
-  stage.cam.fov = 11;
-  stage.frame([[-5.8, 0.75, -5.55], [5.8, 0.75, -5.55], [-5.8, 0.35, 5.55], [5.8, 0.35, 5.55]], [0, 1.55, 1], { left: 0.015, right: 0.985, top: 0.03, bottom: 0.96 });
-
+  const { SIGN, SX, SZ } = planOf(stage);
   const still = grown ? new T.Group() : garden(stage), tile = kit.box(0.94, 0.1, 0.94, 0.08);
   if (grown) { const cells = MAZE.flatMap((row, y) => [...row].map((c, x) => ({ wall: c === '#', at: P({ x, y }) }))); streets(stage, cells.filter((c) => c.wall).map((c) => c.at), cells.filter((c) => !c.wall).map((c) => c.at)); }
   // The doors: a lit step and two posts, and a board with the word.
@@ -54,13 +62,13 @@ export function mazeWorld(stage: Stage): World {
   DOORS.forEach((d, i) => {
     const [X, Z] = P(d), up = d.y < 0, c = EDGES[i], step = mesh(tile, kit.mat('#fff2c8', { glow: c, glowBy: 0.9 }), X, -0.01, Z); step.castShadow = false; still.add(step);
     for (const k of [-1, 1]) still.add(mesh(kit.cyl(0.1, 0.13, 0.75, 16), kit.toy(c), X + k * 0.58, 0.3, Z), mesh(kit.ball, kit.mat('#ffffff', { glow: c, glowBy: 2 }), X + k * 0.58, 0.76, Z, 0.13));
-    const b = kit.sign({ w: 4.7, h: 1.42, wood: '#fffaf0', edge: c, ink: INK }); b.position.set(X < 0 ? -3.35 : 3.35, up ? 0.75 : 0.35, Z + (up ? -0.86 : 0.86)); b.rotation.x = -1; scene.add(b); boards.push(b);
+    const b = kit.sign({ ...SIGN, wood: '#fffaf0', edge: c, ink: INK }); b.position.set(X < 0 ? -SX : SX, up ? 0.75 : 0.35, Z + (up ? -SZ : SZ)); b.rotation.x = -1; scene.add(b); boards.push(b);
     const bar = kit.bake(group(...[-0.3, 0, 0.3].map((q) => mesh(kit.box(0.1, 0.8, 0.1, 0.04), kit.mat('#5b3d28'), q, 0.38, 0)), mesh(kit.box(1, 0.1, 0.12, 0.04), kit.mat('#5b3d28'), 0, 0.55, 0))); bar.position.set(X, 0, Z - (up ? -0.45 : 0.45)); bar.visible = false; scene.add(bar); bars.push(bar);
   });
   scene.add(kit.bake(still));
   if (kit.fine) DOORS.forEach((d, i) => { const g = new T.PointLight(EDGES[i], 1.6, 4, 1.8), [X, Z] = P(d); g.position.set(X, 1.3, Z); scene.add(g); });
 
-  const fox = grown ? car(kit) : kit.pal({ body: '#ff9350', belly: '#fff2e0', ears: 'cat', scarf: '#36c5ff' }), lamp = new T.PointLight('#ffb65c', 5, 5.5, 1.6); fox.scale.setScalar(grown ? 0.86 : 0.94); scene.add(fox, lamp);
+  const fox = grown ? car(kit) : kit.pal({ body: '#ff9350', belly: '#fff2e0', ears: 'cat', scarf: '#36c5ff' }), lamp = new T.PointLight('#ffb65c', 5, 5.5, 1.6); fox.scale.setScalar((grown ? 0.86 : 0.94) * 1.15); scene.add(fox, lamp);
   const grumps = [0, 1].map(() => { const g = grown ? car(kit, true) : kit.pal({ body: '#ff3f62', belly: '#ff9aa9', ears: 'horn', mood: 'grump', glow: 0.12 }); g.scale.setScalar(0.88); scene.add(g); return g; });
   // The way the fox is going, in small lights.
   const spark = kit.mat('#fff4c4', { glow: '#ffc93a', glowBy: 1.7 }), trail = Array.from({ length: 30 }, () => { const o = mesh(kit.ball, spark, 0, 0.16, 0, 0.1); o.castShadow = false; o.visible = false; scene.add(o); return o; });
@@ -71,7 +79,7 @@ export function mazeWorld(stage: Stage): World {
   const doorAt = (c: Cell) => DOORS.findIndex((d) => d.x === c.x && d.y === c.y);
   const hits = () => api.hits(over ? [] : signs.flatMap((w, i) => {
     if (!w || shut.includes(i)) return [];
-    const X = boards[i].position.x, Z = P(DOORS[i])[1], up = Z < 0, a = stage.place(new T.Vector3(X - 2.35, 0.4, Z + (up ? -1.6 : -0.85))), b = stage.place(new T.Vector3(X + 2.35, 0.4, Z + (up ? 0.85 : 1.6)));
+    const X = boards[i].position.x, Z = P(DOORS[i])[1], up = Z < 0, a = stage.place(new T.Vector3(X - SIGN.w / 2, 0.4, Z + (up ? -1.6 : -0.85) * (SIGN.h / 1.42))), b = stage.place(new T.Vector3(X + SIGN.w / 2, 0.4, Z + (up ? 0.85 : 1.6) * (SIGN.h / 1.42)));
     return [{ id: 'd' + (i + 1), label: w, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: b.x - a.x, h: b.y - a.y, key: String(i + 1), body: boards[i] }];
   }));
   const dress = (w: string[]) => {
@@ -91,7 +99,7 @@ export function mazeWorld(stage: Stage): World {
       from = start; now = seen = start; over = !!(mark.r || mark.x); joy = !!mark.r; done = false; owed = null; dizzy = 9; sentKey = '';
       answer = kind.answer(words[i]); signs = ['', '', '', '']; choicesFor(api.game, i, 4, api.seed).forEach((w, k) => { signs[k] = w; });
       flip = mix([0, 1], `${api.seed}:${i}:way`)[0] === 1; run = runFrom([START]); sent = home = start;
-      boards.forEach((b, k) => { if (signs[k]) b.say(signs[k], INK); }); dress(mark.w ?? []); fox.arms('down'); hits();
+      { const one = kit.oneSize(signs, SIGN.w / SIGN.h); boards.forEach((b, k) => { if (signs[k]) b.say(signs[k], INK, one); }); } dress(mark.w ?? []); fox.arms('down'); hits();
     },
     change: (mark: MiniMark, before: MiniMark) => {
       if ((mark.n ?? 0) > (before.n ?? 0)) { api.sound('wrong'); api.say(`Not ${mark.w?.[mark.w.length - 1] ?? ''}.`); dress(mark.w ?? []); dizzy = 0; }
@@ -124,14 +132,14 @@ export function mazeWorld(stage: Stage): World {
       }
       seen = g;
       if (owed && !over && (api.mine() || g - owed.at > LATE)) settle(owed.what);
-      const held = owed ? owed.at : g, r = runner(run, held - sent), [X, Z] = P(r), going = !r.there && !over;
+      const at0 = owed ? owed.at : g, r = runner(run, at0 - sent), [X, Z] = P(atGate(r)), going = !r.there && !over;
       fox.position.set(X, 0.04 + (api.calm ? 0 : Math.abs(Math.sin(now * (going ? 11 : joy ? 7 : 3))) * (going ? 0.13 : joy ? 0.3 : 0.05)), Z);
       fox.rotation.x = -0.55; fox.rotation.y = going ? Math.max(-0.9, Math.min(0.9, (r.next.x - r.at.x) * 0.9)) : 0; fox.rotation.z = dizzy < 0.8 && !api.calm ? Math.sin(dizzy * 26) * 0.25 * (1 - dizzy / 0.8) : 0;
       if (grown) { fox.position.y = 0.04; fox.rotation.set(0, turn(fox, going ? Math.atan2(r.next.x - r.at.x, r.next.y - r.at.y) : run.c.length > 1 ? fox.rotation.y : 0, dt), fox.rotation.z); }
       // At peace for a moment: it shows by coming and going.
       fox.visible = over || api.calm || !(run.c.length > 1 ? g - home <= SAFE && home !== from : chasers(g - from, flip).some((c) => Math.hypot(c.x - r.x, c.y - r.y) < 1.4)) || Math.floor(g * 6) % 3 > 0; fox.blink(!api.calm && now % 3.7 > 3.58 ? 0.1 : 1);
       lamp.position.set(X, 1.9, Z + 0.7);
-      chasers(held - from, flip).forEach((c, i) => {
+      chasers(at0 - from, flip).forEach((c, i) => {
         const o = grumps[i], [x, z] = P(c), side = x - o.position.x, deep = z - o.position.z, was = o.rotation.y; at(o, x, 0.04 + (api.calm ? 0 : Math.abs(Math.sin(now * 7 + i)) * 0.07), z, Math.max(-0.8, Math.min(0.8, side * 14))); o.rotation.x = -0.55; o.rotation.z = api.calm ? 0 : Math.sin(now * 6 + i * 2) * 0.08;
         if (grown) { o.position.y = 0.04; o.rotation.set(0, was, 0); if (Math.abs(side) + Math.abs(deep) > 0.0005) o.rotation.y = turn(o, Math.atan2(side, deep), dt); }
         o.visible = !over;

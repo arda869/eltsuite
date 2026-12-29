@@ -83,6 +83,9 @@ async function links(s, BASE) {
   await d.goto(BASE + cls); await d.getByRole('button', { name: 'Class actions' }).tap(); await d.getByRole('menuitem', { name: 'Copy link' }).tap(); await said('Link copied'); assert.equal(await copied(), BASE + cls);
   await d.getByRole('button', { name: 'Class actions' }).tap(); await d.getByRole('menuitem', { name: 'Invite learners' }).tap();
   await d.getByRole('button', { name: 'Share in another app…' }).tap(); assert.match((await d.evaluate(() => window.shared)).url, /\/join\?code=/); await d.goBack();
+  // A call's link: before joining, and in the call's More.
+  const call = await d.evaluate(async () => (await import('/src/lib/calls.ts')).makeCallLink({ url: 'mock:/guest', title: 'Speaking club', kind: 'video', byName: 'Arda' })), sent = async (where) => { await d.evaluate(() => { window.shared = null; }); await d.getByText('Share in another app…', { exact: true }).tap(); assert.ok((await d.evaluate(() => window.shared))?.url.endsWith('/call/' + call), where); };
+  await d.goto(`${BASE}/call/${call}`); await d.getByRole('button', { name: 'Join', exact: true }).waitFor(); await sent('The join screen'); await d.getByRole('button', { name: 'Join', exact: true }).tap(); await d.locator('.ks').waitFor(); await d.getByRole('button', { name: 'More', exact: true }).last().tap(); await sent('The call’s More');
   await d.goto(`${BASE}/people?invite`); await d.getByRole('button', { name: 'Make an invitation link' }).tap(); await d.getByRole('button', { name: 'Share in another app…' }).waitFor(); await d.goto(BASE + cls);
   // The lesson’s link for learners, only while they can open the lesson.
   const row = d.locator('.cw-row').filter({ has: d.locator(`a[href$="${itemId}"]`) }).first().locator('[data-more]'), link = d.getByRole('menuitem', { name: 'Copy link for learners' });
@@ -110,7 +113,12 @@ async function tasks(s, BASE) {
 // The ••• of a message has the rows of a computer’s, for the teacher’s own messages and for the others’.
 async function messages(s, BASE) {
   const { lenaChat } = await seedPeople(s.p, BASE), d = await phone(s, 390, 844), words = 'Can you look at the second task', own = 'The question loop worked';
-  const read = async (x, text, how) => { const b = x.locator('.bub', { hasText: text }).last(); await b.waitFor({ timeout: 60000 }); if (how === 'tap') await b.locator('.bub-box').tap(); else await b.hover(); await b.getByRole('button', { name: 'More', exact: true })[how](); const got = await rows(x); await shutMenu(x); return got; };
+  const read = async (x, text, how) => {
+    const b = x.locator('.bub', { hasText: text }).last(); await b.waitFor({ timeout: 60000 });
+    // A tap on a message opens a sheet from below with all of it; a computer has Reply and React beside the message, and the rest under More.
+    if (how === 'tap') { await b.locator('.bub-box').tap(); const sheet = x.locator('.bub-sheet'); await sheet.waitFor(); await x.waitForTimeout(300); const got = (await sheet.locator('.pho-row').allInnerTexts()).map((t) => t.trim()); assert.ok(got.includes('Reply') && await sheet.getByRole('group', { name: 'React' }).count(), `${text}: Reply or React is missing: ${got}`); await x.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); return got; }
+    await b.hover(); await b.getByRole('button', { name: 'More', exact: true })[how](); const got = await rows(x); await shutMenu(x); return got;
+  };
   await s.p.goto(`${BASE}/people?c=${lenaChat}`); await d.goto(`${BASE}/people?c=${lenaChat}`);
   for (const text of [words, own]) same(`A message (${text})`, await read(s.p, text, 'click'), await read(d, text, 'tap'));
   await d.context().close();

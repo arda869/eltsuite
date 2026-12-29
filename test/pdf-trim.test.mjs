@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 const built = await build({ entryPoints: ['src/pdf/trimMarks.ts'], bundle: true, write: false, format: 'esm' });
-const { marksOn, shownFor, both, WHOLE } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString('base64')}`);
+const { emptyTop, marksOn, shownFor, both, WHOLE } = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString('base64')}`);
 
 const W = 400, H = 560;
 /** A white page with boxes of colour on it: [x, y, width, height, grey or [r, g, b]]. */
@@ -40,4 +40,9 @@ test('What is shown has air round the words, shows the whole page when little wo
 });
 test('The widest of the pages decides for the whole PDF', () => {
   assert.deepEqual(both({ l: .1, r: .8 }, { l: .2, r: .95 }), { l: .1, r: .95 }); assert.deepEqual(both(null, { l: .2, r: .9 }), { l: .2, r: .9 }); assert.equal(both(null, null), null);
+});
+test('The empty top of a page goes down to its first mark, and a page that begins with a colour has none', () => {
+  assert.equal(emptyTop(page(words)), 80 / W); assert.equal(emptyTop(page([200, 12, 1, 1, 180], words)), 12 / W); assert.equal(emptyTop(page([0, 0, W, 50, 236], words)), 0); assert.equal(emptyTop(page()), 0);
+  assert.ok(Math.abs(shownFor({ l: .15, r: .85, t: .2 }, 390).t - (.2 - (12 / 390) * (.7 + 24 / 390))) < .001, 'with a little air above it'); assert.equal(shownFor({ l: .15, r: .85, t: .01 }, 390).t, 0);
+  assert.equal(both({ l: 0, r: 1, t: .2 }, { l: 0, r: 1, t: .1 }).t, .1); assert.equal(both({ l: 0, r: 1 }, { l: 0, r: 1, t: .1 }).t, .1); assert.equal('t' in both({ l: 0, r: 1 }, { l: 0, r: 1 }), false);
 });

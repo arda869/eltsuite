@@ -23,7 +23,7 @@ test('it opens one eye, then both, and waves its tail two or three times, then i
   const one = run(130).at(-1); assert.ok(one.lid < 0.6 && one.lidR > 0.9, 'one eye first');
   const wave = run(1100); assert.ok(turns(wave, 'tip', 20) >= 3 && turns(wave, 'tip', 20) <= 5, `${turns(wave, 'tip', 20)} turns`);
   assert.ok(jump(wave, 'tip') < 24 && jump(wave, 'lean') < 4, 'smooth');
-  run(700); const still = run(1000); assert.ok(turns(still, 'tip', 4) === 0 && still.at(-1).lid < 0.3, 'quiet, and awake');
+  run(700); const still = run(1000); assert.ok(turns(still, 'tip', 4) === 0 && still.filter((f) => f.lid < 0.3).length > still.length * 0.6, 'quiet, and awake (a blink may fall anywhere)');
 });
 test('it falls asleep from any moment of the wave, with no jump, and says when it has', () => {
   for (let left = 0; left <= 1500; left += 100) for (const how of ['nod', 'yawn']) {

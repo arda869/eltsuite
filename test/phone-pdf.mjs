@@ -34,6 +34,12 @@ async function opens(s, BASE, axe) {
     await said(0); await wide(d, at); await fingers(d, '.ppdf-top', `the buttons over the page ${at}`); await axe(d, `A PDF as it opens ${at}`); await pic(d, `pdf-open-${w}`);
     // A finger that slips sideways doesn’t move the words off the screen.
     const x = (await place(d)).x; await drag(d, [w * .7, w * .4], h * .7, h * .6); await d.waitForTimeout(300); assert.ok(Math.abs((await place(d)).x - x) < .005, `the page went sideways ${at}`);
+    // On the way down nothing is over the words; on the way up, and with a tap, the buttons are back.
+    const seen = () => d.locator('.ppdf-top').evaluate((e) => getComputedStyle(e).opacity); assert.equal(await seen(), '1');
+    await drag(d, [w * .5, w * .5], h * .8, h * .35); await until(d, `the buttons stay over the words ${at}`, async () => (await seen()) === '0'); await pic(d, `pdf-down-${w}`);
+    await drag(d, [w * .5, w * .5], h * .5, h * .6); await until(d, `the buttons don’t come back on the way up ${at}`, async () => (await seen()) === '1');
+    await drag(d, [w * .5, w * .5], h * .8, h * .5); await until(d, `the buttons stay ${at}`, async () => (await seen()) === '0'); await d.touchscreen.tap(w / 2, h * .6); await until(d, `the buttons don’t come back with a tap ${at}`, async () => (await seen()) === '1');
+    await d.evaluate(() => { document.querySelector('.pdff-page').scrollTop = 0; }); await d.waitForTimeout(500);
     // The button does what two taps do: closer, and back to how it was.
     const open = await place(d); await larger.tap(); await smaller.waitFor(); assert.ok((await place(d)).wide > open.wide * 2, `the button doesn’t go close ${at}`); await smaller.tap(); await larger.waitFor(); await until(d, `the button doesn’t go back ${at}`, async () => Math.abs((await place(d)).wide - open.wide) < 3); await said(0);
     const y = h > 500 ? 400 : 250; await twoTaps(d, w / 2, y); await smaller.waitFor(); await twoTaps(d, w / 2, y); await larger.waitFor(); await said(0);
@@ -46,7 +52,8 @@ async function opens(s, BASE, axe) {
   const d = await phone(s, 390, 844); await d.goto(`${BASE}/doc/${id}`); await drawn(d); await d.waitForTimeout(500);
   const go = (to) => d.evaluate((to) => { const v = document.querySelector('.pdff-page'), s = document.querySelector('.pdf-stack'); v.scrollTop = s.offsetHeight * to; }, to);
   for (const close of [false, true]) {
-    await go(.6); await d.waitForTimeout(500); if (close) { await pinch(d, 195, 400, 90, 180); await d.getByRole('button', { name: 'Make the page smaller' }).waitFor(); await d.waitForTimeout(600); }
+    // The third page has a number at its edge: measured once that page is there, and all of it is on the screen.
+    await go(.6); await until(d, 'the third page isn’t there', async () => { const a = await across(d, 2); return a && a.right <= 390; }); await d.waitForTimeout(500); if (close) { await pinch(d, 195, 400, 90, 180); await d.getByRole('button', { name: 'Make the page smaller' }).waitFor(); await d.waitForTimeout(600); }
     const was = await place(d); await d.setViewportSize({ width: 844, height: 390 }); await until(d, `turned, the place is lost (${close})`, async () => Math.abs((await place(d)).y - was.y) < .02); await d.waitForTimeout(600); await pic(d, `pdf-turned-${close}`);
     await d.setViewportSize({ width: 390, height: 844 }); let is; await until(d, `turned back, it is not as it was (${close})`, async () => { is = await place(d); return Math.abs(is.y - was.y) < .02 && Math.abs(is.wide - was.wide) < 4 && Math.abs(is.x - was.x) < .02; }).catch((e) => { throw Error(`${e.message}: ${JSON.stringify([was, is])}`); });
     // Away and back again.
@@ -66,6 +73,9 @@ async function lesson(s, BASE, axe) {
     const boxes = () => d.evaluate(() => [...document.querySelectorAll('.pdf-box.is-answer')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; })), off = async () => { const l = await boxes(); assert.equal(l.length, 6, `boxes on the page ${at}: ${JSON.stringify(l)}`); return l.filter(([left, right]) => left < 0 || right > w).length; };
     await until(d, `the boxes aren’t there ${at}`, async () => (await boxes()).length === 6);
     assert.equal(await off(), 0, `boxes are past the edge ${at}: ${JSON.stringify(await boxes())}`); await wide(d, at); assert.ok(await stack.evaluate((e) => { const v = e.closest('.gv-inline'), r = v.getBoundingClientRect(); return e.getBoundingClientRect().width >= r.width - 1 && getComputedStyle(v).overflowX === 'hidden'; }), `the page can be pulled sideways ${at}`);
+    // The white round the words is left out: what is on the page goes from side to side of the card, near its top, and the button is above the page.
+    const lay = await d.evaluate(() => { const v = document.querySelector('.gv-inline'), r = v.getBoundingClientRect(), c = v.closest('.frame-body').getBoundingClientRect(), put = [...v.querySelectorAll('.pdf-box, .textLayer span')].filter((x) => x.matches('.pdf-box') || x.textContent.trim()).map((x) => x.getBoundingClientRect()), b = document.querySelector('.in-lesson .pdf-size-b').getBoundingClientRect(); return { card: c.width, view: r.width, words: Math.max(...put.map((x) => x.right)) - Math.min(...put.map((x) => x.left)), top: Math.min(...put.map((x) => x.top)) - r.top, over: b.bottom - r.top }; });
+    assert.ok(lay.view > lay.card - 3 && lay.words > lay.view - 32 && lay.top >= 0 && lay.top < 28 && lay.over <= 1, `white is left round the words, or the button is over them ${at}: ${JSON.stringify(lay)}`);
     await box('pg0').evaluate((e) => e.scrollIntoView({ block: 'center' })); await d.waitForTimeout(300); await axe(d, `A PDF in a lesson ${at}`); await pic(d, `lesson-pdf-${who}-${w}`);
     const open = (await stack.boundingBox()).width, kb = h > 500 ? 300 : 170;
     // In sight: on the screen, above the keyboard, its words 16 px or more, and nothing over it.
@@ -103,6 +113,7 @@ async function sheet(s, BASE, axe) {
     await chip.tap(); await pages.waitFor(); await pages.locator('canvas').nth(1).waitFor(); await d.waitForTimeout(600);
     // The open page is marked, the columns are even, and nothing is over a small page.
     assert.deepEqual(await pages.locator('[aria-current="page"]').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), ['Page 1']);
+    assert.ok(await pages.locator('.ppdf-more').evaluateAll((l) => l.every((b) => { const y = [...b.querySelectorAll('circle')].map((c) => c.getAttribute('cy')); return y.length === 3 && new Set(y).size === 1; })), 'the dots of a page aren’t •••');
     const over = await pages.locator('.ppdf-go').evaluateAll((l) => l.filter((b) => { const r = b.getBoundingClientRect(); return [[.9, .1], [.5, .5], [.1, .9]].some(([x, y]) => { const px = r.left + r.width * x, py = r.top + r.height * y; return py < innerHeight - 2 && py > 0 && !b.contains(document.elementFromPoint(px, py)) && !document.elementFromPoint(px, py)?.closest('header'); }); }).length); assert.equal(over, 0, `something is over a page ${at}`);
     const lefts = await pages.locator('.ppdf-page').evaluateAll((l) => { const x = l.map((e) => e.getBoundingClientRect()).filter((r, i, all) => Math.abs(r.top - all[0].top) < 2); return x.slice(1).map((r, i) => Math.round(r.left - x[i].right)); }); assert.ok(new Set(lefts).size <= 1 && lefts[0] <= 24, `the columns aren’t even ${at}: ${lefts}`);
     await axe(d, `All the pages ${at}`); await pic(d, `pdf-pages-${w}`);

@@ -2,8 +2,8 @@ import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import './fix-words.css';
 
-// On a phone, a teacher looking at a lesson taps words to correct them (FixWords.tsx). This is the button of one such
-// line, for the keyboard and a screen reader; it shows nothing until it is reached. A finger taps the words themselves.
+// On a phone, a teacher looking at a lesson holds a finger on words to correct them (FixWords.tsx). This is the button of one such
+// line, for the keyboard and a screen reader; it shows nothing until it is reached. A finger is on the words themselves.
 // Nobody else has the context, so nobody else has the buttons.
 export type Fixing = { open: string; words: Map<string, string>; press: (at: string) => void };
 export const FixContext = createContext<Fixing | null>(null);
