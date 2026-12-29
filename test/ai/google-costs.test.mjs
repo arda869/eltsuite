@@ -237,12 +237,13 @@ test('standard realtime speech retains multimodal usage at its own verified pric
 });
 
 test('realtime watchdog bills persisted ASR selection separately and deduplicates server events',async()=>{
- for(const [transcriptionModel,expectedModel,asrCost] of [[undefined,'gpt-4o-mini-transcribe',225],['gpt-4o-mini-transcribe','gpt-4o-mini-transcribe',225],['gpt-4o-transcribe','gpt-4o-transcribe',450],['invalid-model','unknown-transcription',null]]) {
+ // Sound at $3 and $6 a million, the older models; the newer one by the minute: 40 seconds at $0.0045.
+ for(const [transcriptionModel,expectedModel,asrCost,said] of [[undefined,'gpt-4o-mini-transcribe',400],['gpt-4o-mini-transcribe','gpt-4o-mini-transcribe',400],['gpt-4o-transcribe','gpt-4o-transcribe',800],['gpt-transcribe','gpt-transcribe',3000,{type:'duration',seconds:40}],['invalid-model','unknown-transcription',null]]) {
   const db=memoryDb(),context=newContext({uid:'learner',feature:'speakingPractice',db});
   const attempt=await costContext.run(context,()=>beginAttempt({provider:'openai',model:'gpt-realtime-2.1',ceilingMicroUsd:20000000}));
   const ref=db.doc('speakingCalls/test');await ref.set({status:'closed'});
   const response={type:'response.done',response:{id:'response-1',usage:{input_token_details:{text_tokens:100,audio_tokens:200,cached_tokens:100,cached_tokens_details:{audio_tokens:100}},output_token_details:{text_tokens:50,audio_tokens:300}}}};
-  const transcription={type:'conversation.item.input_audio_transcription.completed',item_id:'transcript-1',content_index:0,transcript:'private words',usage:{type:'tokens',input_tokens:100,input_token_details:{audio_tokens:100,text_tokens:0},output_tokens:20}};
+  const transcription={type:'conversation.item.input_audio_transcription.completed',item_id:'transcript-1',content_index:0,transcript:'private words',usage:said??{type:'tokens',input_tokens:100,input_token_details:{audio_tokens:100,text_tokens:0},output_tokens:20}};
   class Socket extends EventEmitter {
    constructor(){super();queueMicrotask(()=>{this.emit('open');for(const event of [response,response,transcription,transcription])this.emit('message',Buffer.from(JSON.stringify(event)));this.emit('close');});}
    close(){}

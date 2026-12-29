@@ -1,6 +1,6 @@
 // Added model prices reviewed 2026-12-06; existing prices unchanged from 2026-11-12.
 // Calculations are NEVER invoice confirmation.
-export const PRICING_VERSION = '2026-12-22.1';
+export const PRICING_VERSION = '2026-12-29.1';
 export const SOURCES = {
  openai: 'https://developers.openai.com/api/docs/pricing',
  google: 'https://ai.google.dev/gemini-api/docs/pricing',
@@ -29,9 +29,13 @@ export const RATE_CARD = {
  'gpt-realtime-2.1-mini': {provider:'openai',textInput:0.6,textCached:0.06,textOutput:2.4,audioInput:10,audioCached:0.3,audioOutput:20,imageInput:0.8,imageCached:0.08},
  'gpt-realtime-2.1': {provider:'openai',textInput:4,textCached:0.4,textOutput:24,audioInput:32,audioCached:0.4,audioOutput:64,imageInput:5,imageCached:0.5},
  'gpt-audio-1.5': {provider:'openai',textInput:2.5,textOutput:10,audioInput:32,audioOutput:64},
- 'gpt-4o-transcribe-diarize': {provider:'openai',audioInput:2.5,textInput:2.5,textOutput:10,estimatedMinute:0.006},
- 'gpt-4o-transcribe': {provider:'openai',audioInput:2.5,textInput:2.5,textOutput:10,estimatedMinute:0.006},
- 'gpt-4o-mini-transcribe': {provider:'openai',audioInput:1.25,textInput:1.25,textOutput:5,estimatedMinute:0.003},
+ // Sound is billed at a higher rate than text: OpenAI's model pages, 29 December 2026. All three close on 26 February 2027.
+ 'gpt-4o-transcribe-diarize': {provider:'openai',audioInput:6,textInput:2.5,textOutput:10,estimatedMinute:0.006},
+ 'gpt-4o-transcribe': {provider:'openai',audioInput:6,textInput:2.5,textOutput:10,estimatedMinute:0.006},
+ 'gpt-4o-mini-transcribe': {provider:'openai',audioInput:3,textInput:1.25,textOutput:5,estimatedMinute:0.003},
+ // Sold by the minute of sound: OpenAI's pricing and model pages, 29 December 2026.
+ 'gpt-transcribe': {provider:'openai',estimatedMinute:0.0045},
+ 'gpt-live-transcribe': {provider:'openai',estimatedMinute:0.017},
  'gemini-3-flash-preview': {provider:'google',textInput:0.5,textCached:0.05,textOutput:3,source:SOURCES.googleCloud},
  'gemini-3.1-pro-preview': {provider:'google',textInput:2,textCached:0.2,textOutput:12,source:SOURCES.googleCloud},
  'gemini-3.1-flash-image': {provider:'google',textInput:0.5,textCached:0.05,textOutput:3,imageOutput:60,source:SOURCES.googleCloud},
