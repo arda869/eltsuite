@@ -19,8 +19,9 @@ import { startAutogrow } from './lib/autogrow';
 import { startEmoji } from './emoji/fields';
 import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN, canGoBackTo, forLearnersOnly, keepAddress, keptAddress } from './lib/afterSignIn';
-import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
+import { StrictMode, Suspense, createContext, lazy, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
+import { useSlidingPage } from './lib/pageSlide';
 import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -192,12 +193,16 @@ function ClassAssistantRedirect() {
   return <Navigate to={`/class/${classId}`} replace />;
 }
 
+// On a phone, opening something and going back slide: the page before stays a moment (lib/pageSlide.ts).
+const Held = createContext<ReturnType<typeof useSlidingPage>>(undefined);
+const Pages = ({ children }: { children: React.ReactNode }) => <Routes location={useContext(Held)}>{children}</Routes>;
+
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const { pathname } = useLocation();
+  const here = useLocation(), held = useSlidingPage(), { pathname } = held ?? here;
   // A video takes an address of its own at its first Save, and nothing in it may start again: VideoEditor sees to that.
   const place = pathname.replace(/^\/media\/video\/.*/, '/media/video');
-  return <AppError key={`${user?.uid ?? 'guest'}:${place}`}>{children}</AppError>;
+  return <Held.Provider value={held}><AppError key={`${user?.uid ?? 'guest'}:${place}`}>{children}</AppError></Held.Provider>;
 }
 
 function NoAccess() {
@@ -398,7 +403,7 @@ createRoot(document.getElementById('root')!).render(
         <RouteErrorBoundary>
         <RouteTitle />
         <Suspense fallback={<PageComing />}>
-        <Routes>
+        <Pages>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
           <Route path="/observations" element={<Gone says="Observations aren’t part of ELT Suite any more." />} />
@@ -496,7 +501,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/trust" element={<TrustHub />} />
           {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/safeguarding', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
           <Route path="*" element={<NotFound />} />
-        </Routes>
+        </Pages>
         </Suspense>
         </RouteErrorBoundary>
         {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}
