@@ -12,12 +12,12 @@ export const classRoomUrl = (c: Pick<ClassDoc, 'video'>) => c.video?.own || c.vi
 
 // The class's own video room (made by scripts/video.mjs). Teachers join as hosts: mute, remove,
 // share the screen. It opens in the Rooms call window, beside the lesson or the whole screen.
-export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}) {
+export async function joinClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video' | 'themeColor'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}) {
   if (room || c.video?.url) openCall(await classCall(c, teacher, room, start));
 }
-async function classCall(c: Pick<ClassDoc, 'id' | 'name' | 'video'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}): Promise<OpenCall> {
+async function classCall(c: Pick<ClassDoc, 'id' | 'name' | 'video' | 'themeColor'>, teacher?: boolean, room?: { url: string; title: string; group?: string }, start: { micOff?: boolean; camOff?: boolean } = {}): Promise<OpenCall> {
   const token = teacher && !room ? ((await getDoc(doc(db, 'classes', c.id, 'video', 'host')).catch(() => null))?.data()?.token as string | undefined) : undefined;
-  return { url: room?.url ?? classRoomUrl(c), title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', token, classId: c.id, ...(room?.group ? { group: room.group } : {}), ...start };
+  return { url: room?.url ?? classRoomUrl(c), title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', token, classId: c.id, theme: c.themeColor, ...(room?.group ? { group: room.group } : {}), ...start };
 }
 
 // People see and set their camera and microphone first (JoinVideo, shown by CallHost over any page), and start
@@ -29,16 +29,16 @@ let asking: JoinAsk | null = null;
 const askSubs = new Set<() => void>();
 export const askToJoin = (a: JoinAsk | null) => { asking = a; askSubs.forEach((f) => f()); };
 export const useJoinAsk = () => useSyncExternalStore((f) => (askSubs.add(f), () => void askSubs.delete(f)), () => asking);
-export async function previewClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video' | 'learnerCount'>, room?: { url: string; title: string }, start?: { quiet: boolean }, more?: Pick<JoinAsk, 'title' | 'without' | 'done'>) {
+export async function previewClassVideo(c: Pick<ClassDoc, 'id' | 'name' | 'video' | 'themeColor' | 'learnerCount'>, room?: { url: string; title: string }, start?: { quiet: boolean }, more?: Pick<JoinAsk, 'title' | 'without' | 'done'>) {
   if (!room && !c.video?.url) return;
   const live = start ? null : ((await getDoc(liveRef(c.id)).catch(() => null))?.data() as LiveState | undefined);
   const quiet = start?.quiet ?? (isLive(live) && micsStartOff(live, c.learnerCount));
-  askToJoin({ ...more, quiet, call: { url: room?.url ?? classRoomUrl(c), title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', classId: c.id, micOff: quiet } });
+  askToJoin({ ...more, quiet, call: { url: room?.url ?? classRoomUrl(c), title: room?.title ?? c.name, sub: room ? c.name : 'Class video room', kind: 'video', classId: c.id, theme: c.themeColor, micOff: quiet } });
 }
 
 // Online, a lesson and its video start and end together (LessonEditor's startTeaching and toggleTeaching).
 // The teacher: themselves first, then one press for both. The lesson itself is started by whoever asked.
-export const previewTeaching = (c: Pick<ClassDoc, 'id' | 'name' | 'video'>) =>
+export const previewTeaching = (c: Pick<ClassDoc, 'id' | 'name' | 'video' | 'themeColor'>) =>
   classCall(c, true).then((call) => new Promise<JoinHow>((done) => askToJoin({ call, title: 'Start teaching', go: 'Start teaching', without: 'Start without video', done })));
 // A learner, from anywhere: the lesson, and its video with it while the teacher is in it. `online`: the lesson can have video.
 export function joinLiveLesson(c: ClassDoc | null | undefined, live: LiveState, online: boolean, go: (to: string) => void) {
