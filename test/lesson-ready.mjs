@@ -82,6 +82,49 @@ async function checks(s, BASE) {
 }
 
 const edit = async (p, row) => { await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Edit', exact: true }).click(); await p.getByRole('menu', { name: 'Edit', exact: true }).getByRole('menuitem', { name: row }).click(); };
+async function finds(s, BASE) {
+  const d = s.demo, at = await lesson(s, [
+    { id: 'one', title: 'Anna’s trip', instructions: 'Read about Anna.', content: docOf(para(t('Anna '), { type: 'text', text: 'loves', marks: [{ type: 'bold' }] }, t(' Japan.'))) },
+    { id: 'two', title: 'Check', instructions: 'Complete the sentences.', content: docOf(para(t('Her name is '), { type: 'gap', attrs: { id: 'g1', answers: [] } }, t('.')), { type: 'mcq', attrs: { id: 'q1', prompt: 'Who loves Japan?', options: ['Ben', 'Anna'], correct: -1, multi: false } }), key: { g1: { kind: 'gap', answers: ['Anna'] }, q1: { kind: 'mcq', correct: 1 } } },
+    { id: 'three', title: 'Talk', instructions: '', content: docOf(para(t('Would you like to go?'))) },
+  ], { more: { [`classes/${d.classId}/answers/two_x`]: { learnerUid: 'x', learnerId: 'x', itemId: d.itemId, taskId: 'two', responses: { g1: 'Anna' }, checked: true, score: 1, total: 2 } } });
+  const { p, ctx } = await view(s, BASE, urlOf(s));
+  await p.locator('.task-frame .frame-body .ProseMirror').click();
+  await p.keyboard.press('Control+f');
+  const win = p.getByRole('dialog', { name: 'Find and replace' }), status = win.locator('.document-find-navigation [role=status]');
+  await win.getByRole('textbox', { name: 'Find', exact: true }).fill('Anna'); await status.filter({ hasText: '1 of 5 matches' }).waitFor();
+  await win.getByText('Task 1, title:').waitFor();
+  // Enter goes on through the tasks, and the words typed stay in the window.
+  for (const [n, where] of [[2, 'Task 1, instruction:'], [3, 'Task 1:'], [4, 'Task 2:']]) { await p.keyboard.press('Enter'); await status.filter({ hasText: `${n} of 5 matches` }).waitFor(); await win.getByText(where).waitFor(); }
+  await until(p, 'the task the match is in is open', async () => (await p.locator('.task-frame input.task-title').inputValue()) === 'Check');
+  assert.equal(await win.getByRole('textbox', { name: 'Find', exact: true }).inputValue(), 'Anna');
+  await win.getByRole('textbox', { name: 'Replace with', exact: true }).fill('Maria');
+  await win.getByText('Replace all changes 5 matches in 2 tasks. You can undo this.').waitFor();
+  await win.getByText('Learners have already answered 1 of these tasks. Where a right answer changes, their work is marked again.').waitFor();
+  await p.waitForTimeout(300); await pic(p, '2-find-in-lesson');
+  const before = await store(p);
+  await win.getByRole('button', { name: 'Replace all', exact: true }).click();
+  await win.getByText('5 matches replaced in 2 tasks. You can undo this. Learners have already answered 1 task whose right answers changed. Their work is marked again.').waitFor();
+  const after = await store(p), one = after[at + '/tasks/one'], two = after[at + '/tasks/two'], key = after[at + '/tasks/two/private/key'];
+  assert.deepEqual([one.title, one.instructions, one.content.content[0].content[1].marks[0].type], ['Maria’s trip', 'Read about Maria.', 'bold']);
+  assert.ok(!JSON.stringify([one, two, key]).includes('Anna')); assert.deepEqual(key.g1.answers, ['Maria']);
+  assert.equal(two.content.content[1].attrs.options[key.q1.correct], 'Maria', 'the same option is right');
+  assert.ok(!JSON.stringify(two.content).includes('"answers":["Maria"]'), 'the answer is not in what learners read');
+  // One Undo puts the whole lesson back.
+  await win.getByRole('button', { name: 'Close find and replace' }).click(); await p.locator('.task-frame .frame-body .ProseMirror').getByText('Her name is').click(); await p.keyboard.press('Control+z');
+  await until(p, 'Undo puts it all back', async () => { const fs = await store(p); return ['one', 'two'].every((id) => JSON.stringify(fs[`${at}/tasks/${id}`].content) === JSON.stringify(before[`${at}/tasks/${id}`].content) && fs[`${at}/tasks/${id}`].title === before[`${at}/tasks/${id}`].title) && fs[at + '/tasks/two/private/key'].g1.answers[0] === 'Anna'; });
+  await p.locator('.task-frame').getByText('Anna').first().waitFor();
+  // One at a time in the open task is a step of its own text; a change that would lose an answer isn't made.
+  await edit(p, /^Find/); await win.getByRole('textbox', { name: 'Find', exact: true }).fill('name'); await status.filter({ hasText: '1 of 1 matches' }).waitFor();
+  await win.getByRole('textbox', { name: 'Replace with', exact: true }).fill('surname'); await win.getByRole('button', { name: 'Replace', exact: true }).click();
+  await p.locator('.task-frame .frame-body').getByText('Her surname is').waitFor();
+  await win.getByRole('textbox', { name: 'Find', exact: true }).fill('Anna'); await win.getByRole('textbox', { name: 'Replace with', exact: true }).fill(''); await status.filter({ hasText: 'of 5 matches' }).waitFor();
+  await win.getByRole('button', { name: 'Replace all', exact: true }).click(); await win.getByText(/left as (it was|they were): a question would have lost its answer/).waitFor();
+  assert.deepEqual((await store(p))[at + '/tasks/two/private/key'].g1.answers, ['Anna']);
+  await ctx.close();
+}
+
 export const readyJourneys = {
+  'Find and replace in a lesson: every task’s title, instruction, text and questions, answers with them, and one Undo': finds,
   'Check this lesson: what isn’t ready is listed in the pane, opens where it is, goes as it is put right, and can be dismissed': checks,
 };

@@ -9,6 +9,7 @@ import { WinCloseIcon } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { PAGE_FONTS } from './pageFonts';
 import { findInDoc, FindError, hasFilter, replaceRange, replacementFor, type DocMatch, type FormatFilter } from './findText';
+import { findInLesson, type Find, type FindTask, type Spot } from '../lib/lessonFind';
 import { placeNow, pressed } from '../lib/shortcuts';
 import './document-windows.css';
 
@@ -28,12 +29,22 @@ export function findDocumentText(doc: ProseMirrorNode, query: string, matchCase:
   return findInDoc(doc as never, query, { matchCase, format: { font }, defaultFont }).map(({ from, to }) => ({ from, to }));
 }
 
-export function useDocumentTools(editor: Editor | null, canFormat: boolean, canReplace: boolean, canFind: boolean, defaultFont = 'Georgia') {
+/** A lesson is searched whole: every task, with the words in its questions (lib/lessonFind.ts). */
+export type LessonFind = {
+  /** A new value when any of its words changed. */ version: unknown; /** The task that is open. */ open: string;
+  read: () => Promise<{ list: FindTask[]; missed: boolean }>;
+  /** Where a match is, in words: “Task 2, instruction”. */ place: (s: Spot) => string;
+  show: (s: Spot | null) => void;
+  /** Says what was done. */ replace: (f: Find, to: string, spots: Spot[], all: boolean) => Promise<string>;
+  /** How many of these tasks learners have answered. */ answered: (ids: string[]) => Promise<number>;
+};
+export function useDocumentTools(editor: Editor | null, canFormat: boolean, canReplace: boolean, canFind: boolean, defaultFont = 'Georgia', lesson?: LessonFind) {
   const [findOpen, setFindOpen] = useState<false | 'find' | 'replace'>(false);
   const isOpen = useRef(false);
   isOpen.current = !!findOpen;
   const [format, setFormat] = useState<SavedMark[] | null>(null);
   const [notice, setNotice] = useState('');
+  const whole = !!lesson;
   useEffect(() => {
     if (!editor || !canFind) return;
     const key = (e: KeyboardEvent) => {
@@ -42,13 +53,13 @@ export function useDocumentTools(editor: Editor | null, canFormat: boolean, canR
       e.preventDefault();
       setFindOpen('find');
     };
-    const doc = editor.view.dom.closest('.cd'), root = doc ?? editor.view.dom.closest('.task-editor');
+    const doc = editor.view.dom.closest('.cd'), root = doc ?? editor.view.dom.closest(whole ? '.lesson-editor-shell' : '.task-editor');
     // In a document's own page it works with the cursor nowhere, too.
     const anywhere = (e: KeyboardEvent) => { if (doc && e.target === document.body && placeNow().includes('collab')) key(e); };
     root?.addEventListener('keydown', key as EventListener);
     window.addEventListener('keydown', anywhere);
     return () => { root?.removeEventListener('keydown', key as EventListener); window.removeEventListener('keydown', anywhere); };
-  }, [editor, canFind]);
+  }, [editor, canFind, whole]);
   const copyFormatting = () => {
     tellSchwa(['look-copied']);
     if (!editor || !canFormat) return;
@@ -67,8 +78,8 @@ export function useDocumentTools(editor: Editor | null, canFormat: boolean, canR
   };
   return {
     openFind: () => setFindOpen('find'), openReplace: () => setFindOpen('replace'), copyFormatting, applyFormatting, hasFormatting: format !== null,
-    panel: editor && <>
-      {findOpen && canFind && <FindReplace key={findOpen} start={findOpen} editor={editor} defaultFont={defaultFont} canReplace={canReplace} onClose={() => { setFindOpen(false); editor.commands.focus(); }} />}
+    panel: (editor || lesson) && <>
+      {findOpen && canFind && <FindReplace key={findOpen} start={findOpen} editor={editor} defaultFont={defaultFont} canReplace={canReplace} lesson={lesson} onClose={() => { setFindOpen(false); lesson?.show(null); editor?.commands.focus(); }} />}
       {notice && canFormat && <div className="document-tool-notice" role="status"><UiIcon name="design" size={16} /><span>{notice}</span><button type="button" aria-label="Dismiss formatting message" onClick={() => setNotice('')}>×</button></div>}
     </>,
   };
@@ -84,15 +95,31 @@ const CODES: { code: string; label: string; where: 'both' | 'find' | 'replace' |
   { code: '@', label: 'One or more of the previous character', where: 'wild' }, { code: '( )', label: 'A group', where: 'wild' }, { code: '\\1', label: 'Group 1 again (Replace with)', where: 'wild' },
 ];
 
-function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { editor: Editor; canReplace: boolean; onClose: () => void; defaultFont: string; start: 'find' | 'replace' }) {
-  const [query, setQuery] = useState(() => editor.state.selection.empty ? '' : editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ').slice(0, 200));
+const NONE: Spot[] = [];
+/** The matches in the whole lesson, a moment after the last change. */
+function useLessonMatches(lesson: LessonFind | null, f: Find) {
+  const [got, setGot] = useState<{ spots: Spot[]; error: string; missed: boolean; busy: boolean }>({ spots: NONE, error: '', missed: false, busy: false });
+  const on = !!lesson;
+  useEffect(() => {
+    if (!lesson || !f.query) { setGot((g) => (g.spots.length || g.error || g.busy ? { spots: NONE, error: '', missed: false, busy: false } : g)); return; }
+    let gone = false;
+    setGot((g) => ({ ...g, busy: true }));
+    const t = window.setTimeout(() => void lesson.read().then(({ list, missed }) => { if (!gone) setGot({ spots: findInLesson(list, f), error: '', missed, busy: false }); })
+      .catch((e) => { if (!gone) setGot({ spots: NONE, error: e instanceof FindError ? e.message : 'We couldn’t search the lesson. Check your connection and try again.', missed: false, busy: false }); }), 200);
+    return () => { gone = true; window.clearTimeout(t); };
+  }, [on, lesson?.version, f.query, f.options.matchCase, f.options.wholeWord, f.options.wildcards]); // eslint-disable-line react-hooks/exhaustive-deps
+  return got;
+}
+
+function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }: { editor: Editor | null; canReplace: boolean; onClose: () => void; defaultFont: string; start: 'find' | 'replace'; lesson?: LessonFind }) {
+  const [query, setQuery] = useState(() => !editor || editor.state.selection.empty ? '' : editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ').slice(0, 200));
   const [replacement, setReplacement] = useState('');
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
   const [wildcards, setWildcards] = useState(false);
   // Only in the selection: the part chosen when the window opened, kept in step with edits.
   const [scope, setScope] = useState<{ from: number; to: number } | null>(null);
-  const opened = useRef(editor.state.selection.empty ? null : { from: editor.state.selection.from, to: editor.state.selection.to });
+  const opened = useRef(!editor || editor.state.selection.empty ? null : { from: editor.state.selection.from, to: editor.state.selection.to });
   const [revision, setRevision] = useState(0);
   const [active, setActive] = useState(0);
   const [message, setMessage] = useState('');
@@ -111,11 +138,18 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
       setScope((sc) => (sc ? { from: m.map(sc.from, 1), to: m.map(sc.to, -1) } : sc));
       setRevision((n) => n + 1);
     };
+    if (!editor) return;
     editor.on('transaction', update);
     return () => { editor.off('transaction', update); };
   }, [editor]);
   const filters: FormatFilter = { ...filter, font };
+  // A lesson is searched whole, except where only the open task can say: its selection, its formatting and its paragraphs.
+  const whole = !!lesson && !scope && !hasFilter(filters) && !/\^p/i.test(query + replacement);
+  const inLesson = useLessonMatches(whole ? lesson! : null, { query, options: { matchCase, wholeWord, wildcards } });
+  const [busy, setBusy] = useState(false), [answered, setAnswered] = useState(0);
+  const went = useRef(false); // Enter goes to the first match before it goes on to the next
   const result = useMemo<{ matches: DocMatch[]; error: string }>(() => {
+    if (!editor || whole) return { matches: [], error: '' };
     try {
       if (!query && font) return { matches: findDocumentText(editor.state.doc, '', matchCase, font, defaultFont).map((m) => ({ ...m, groups: [], text: '' })), error: '' };
       return { matches: findInDoc(editor.state.doc as never, query, { matchCase, wholeWord, wildcards, scope, format: filters, defaultFont }), error: '' };
@@ -123,20 +157,30 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
       return { matches: [], error: e instanceof FindError ? e.message : 'We couldn’t search for that. Try different words.' };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, query, matchCase, wholeWord, wildcards, scope, revision, font, filter.bold, filter.italic, filter.underline, filter.highlight, defaultFont]);
-  const { matches, error } = result;
+  }, [editor, whole, query, matchCase, wholeWord, wildcards, scope, revision, font, filter.bold, filter.italic, filter.underline, filter.highlight, defaultFont]);
+  const spots = inLesson.spots, matches: { from: number; to: number }[] = whole ? spots : result.matches, error = whole ? inLesson.error : result.error;
   const current = Math.min(active, Math.max(0, matches.length - 1));
   const select = (i: number) => {
     const match = matches[i];
-    if (match) editor.chain().setTextSelection(match).scrollIntoView().run();
+    if (match) editor?.chain().setTextSelection(match).scrollIntoView().run();
   };
-  useEffect(() => { select(current); }, [matches, current]); // Selection changes do not update the document revision.
-  const move = (step: number) => { if (matches.length) setActive((current + step + matches.length) % matches.length); };
+  // The first one is in the open task when it has any. A match in another task is opened when the teacher goes to it.
+  useEffect(() => { if (whole && !went.current && spots.length) setActive(Math.max(0, spots.findIndex((s) => s.taskId === lesson!.open))); }, [spots]); // eslint-disable-line react-hooks/exhaustive-deps
+  const spot = whole ? spots[current] : undefined;
+  useEffect(() => { if (whole) { if (spot && (went.current || spot.taskId === lesson!.open)) lesson!.show(spot); else lesson!.show(null); } else select(current); }, [matches, current]); // eslint-disable-line react-hooks/exhaustive-deps -- Selection changes do not update the document revision.
+  const move = (step: number) => { if (spot && !went.current) { went.current = true; if (spot.taskId !== lesson!.open) return lesson!.show(spot); } if (matches.length) setActive((current + step + matches.length) % matches.length); };
   const replace = (all: boolean) => {
     // Checked again now: someone may have changed who can edit since the window opened.
-    if (!canReplace || !editor.isEditable || !matches.length || !query) return;
+    if (whole) {
+      if (!canReplace || !spots.length || busy || !lesson) return;
+      setBusy(true); setMessage('');
+      went.current = !all;
+      void lesson.replace({ query, options: { matchCase, wholeWord, wildcards } }, replacement, all ? spots : [spots[current]], all).then(setMessage, () => setMessage('We couldn’t replace that just now. Check your connection and try again. Your lesson is still as it was.')).finally(() => setBusy(false));
+      return;
+    }
+    if (!canReplace || !editor?.isEditable || !result.matches.length || !query) return;
     // One transaction makes Replace all one undo step and preserves surrounding nodes/marks.
-    const selected = all ? matches : [matches[current]];
+    const selected = all ? result.matches : [result.matches[current]];
     const undoManager = yUndoPluginKey.getState(editor.state)?.undoManager;
     undoManager?.stopCapturing();
     const tr = editor.state.tr;
@@ -146,7 +190,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     setMessage(`${selected.length} ${selected.length === 1 ? 'match' : 'matches'} replaced.${all && selected.length > 1 ? ' You can undo this.' : ''}`);
   };
   const replaceFont = () => {
-    if (!canReplace || !editor.isEditable || !newFont || !matches.length) return;
+    if (!canReplace || !editor?.isEditable || !newFont || !matches.length) return;
     const tr = editor.state.tr;
     for (const match of matches) {
       editor.state.doc.nodesBetween(match.from, match.to, (n, pos) => {
@@ -159,7 +203,14 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     undo?.stopCapturing(); editor.view.dispatch(tr); undo?.stopCapturing();
     setMessage('Font changed for all matches.');
   };
-  const reset = () => { setActive(0); setMessage(''); };
+  const reset = () => { setActive(0); setMessage(''); went.current = false; };
+  const inTasks = useMemo(() => [...new Set(spots.map((s) => s.taskId))], [spots]);
+  useEffect(() => {
+    if (!whole || !canReplace || !inTasks.length) return setAnswered(0);
+    let gone = false;
+    void lesson!.answered(inTasks).then((n) => { if (!gone) setAnswered(n); }, () => {});
+    return () => { gone = true; };
+  }, [inTasks, whole, canReplace]); // eslint-disable-line react-hooks/exhaustive-deps
   const putCode = (code: string) => {
     const field = lastField.current === 'replace' && canReplace ? replaceInput.current : input.current;
     const set = lastField.current === 'replace' && canReplace ? setReplacement : setQuery;
@@ -173,13 +224,13 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
   const formatOn = hasFilter(filter);
   // The window keeps its size: a part that opens comes up into it, and the rest scrolls.
   const showPart = (e: { currentTarget: HTMLDetailsElement }) => { if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'start' }); };
-  const status = error ? error : query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Type the words to find';
+  const status = error ? error : whole && query && !spots.length && inLesson.busy ? 'Searching…' : query || font ? matches.length ? `${current + 1} of ${matches.length} matches` : 'No matches' : 'Type the words to find';
   // One small switch in the find row: a real checkbox under a 30 px tile, named by its label.
   const toggle = (label: string, mark: ReactNode, on: boolean, set: (v: boolean) => void, off = false) => <label className="document-find-toggle" data-tip={label}>
     <input type="checkbox" aria-label={label} checked={on} disabled={off} onChange={(e) => { set(e.target.checked); reset(); }} />
     <span aria-hidden="true">{mark}</span>
   </label>;
-  return <section className="document-find document-find-bar" role="dialog" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
+  return <section className={'document-find document-find-bar' + (lesson ? ' is-lesson' : '')} role="dialog" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
     <div className="document-find-row">
       <input ref={input} aria-label="Find" placeholder="Find" value={query} aria-invalid={!!error || undefined} onFocus={() => (lastField.current = 'find')} onChange={(e) => { setQuery(e.target.value); reset(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); } }} />
       <div className="document-find-options" role="group" aria-label="Search options">
@@ -196,12 +247,15 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start }: { edit
     </div>
     <div className="document-find-row">
       <input ref={replaceInput} aria-label="Replace with" placeholder="Replace with" value={replacement} disabled={!canReplace} onFocus={() => (lastField.current = 'replace')} onChange={(e) => setReplacement(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); replace(false); } }} />
-      <div className="document-find-actions"><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!canReplace || !matches.length || !query} onClick={() => replace(true)}>Replace all</button></div>
+      <div className="document-find-actions"><button type="button" disabled={!canReplace || !matches.length || !query || busy} onClick={() => replace(false)}>Replace</button><button type="button" disabled={!canReplace || !matches.length || !query || busy} onClick={() => replace(true)}>Replace all</button></div>
     </div>
     <div className="document-find-navigation">
       <span role={error ? 'alert' : 'status'} className={error ? 'document-find-error' : undefined}>{status}</span>
       {!canReplace && <span className="document-find-preview">Switch to Editing to replace text.</span>}
-      {canReplace && query && matches.length > 1 && <span className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : ''}. You can undo this.</span>}
+      {spot && <span className="document-find-preview document-find-where">{lesson!.place(spot)}: <q>{spot.before}<b>{spot.text}</b>{spot.after}</q></span>}
+      {canReplace && query && matches.length > 1 && <span className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : whole && inTasks.length > 1 ? ` in ${inTasks.length} tasks` : lesson && !whole ? ' in this task' : ''}. You can undo this.</span>}
+      {answered > 0 && <span className="document-find-preview">{answered === 1 ? 'Learners have already answered 1 of these tasks' : `Learners have already answered ${answered} of these tasks`}. Where a right answer changes, their work is marked again.</span>}
+      {inLesson.missed && <span className="document-find-preview">We couldn’t read every task. Check your connection and search again.</span>}
     </div>
     <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Formatting options{(formatOn || font) && <span className="document-find-on">On</span>}</summary>
     <div className="document-find-format" role="group" aria-label="Only text that is">

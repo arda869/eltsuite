@@ -4,21 +4,20 @@ import type { JSONContent } from '@tiptap/react';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import { db } from '../lib/firebase';
-import { mergeKey } from '../lib/questions';
-import { cachedKey, lessonBase, loadKey } from '../lib/tasks';
+import { lessonBase } from '../lib/tasks';
+import { wholeContent } from '../lib/wholeLesson';
 import { audioUrl, mediaDoc } from '../lib/media';
 import { youTubeId } from '../lib/archive';
 import { WinCloseIcon, showToast } from '../components/Window';
 import { tapWords } from '../lib/tapWords';
 import { brokenSource, checkTasks, inLessonOrder, sourceKey, sourcesIn, type CheckTask, type Found, type Place, type Source } from '../lib/lessonCheck';
+import type { Spot } from '../lib/lessonFind';
 import '../collab/document-windows.css';
 
 // Tools → Check this lesson (lib/lessonCheck.ts): everything in the lesson that isn't ready, in the pane at the right,
 // over the settings of the element it goes to. Nothing runs until it is opened, and it never stands in the way of teaching.
 
 type Row = { id: string; title: string; instructions?: string; content?: JSONContent | null; kind?: string; exam?: { minutes: number | null } | null; afterCheck?: string };
-/** A task's content with its answers. */
-const wholeContent = async (classId: string, itemId: string, t: { id: string; content: JSONContent }): Promise<JSONContent> => mergeKey(t.content, cachedKey(classId, itemId, t.id) ?? await loadKey(classId, itemId, t.id));
 export type CheckedLesson = {
   classId: string; itemId: string; /** Where its sounds and pictures are kept. */ home: string;
   tasks: Row[]; /** The task being written, as it is now. */ open: { id: string; title: string; instructions: string; content: JSONContent | null } | null;
@@ -133,4 +132,38 @@ export function selectPlace(editor: Editor, at?: Place) {
   editor.view.focus();
   const dom = editor.view.nodeDOM(pos);
   middle(dom instanceof Element ? dom : dom?.parentElement);
+}
+/** Where a match in a line is in its editor: a letter is one place, a gap or a picture as many as it takes. */
+export function spanInDoc(d: Editor['state']['doc'], spot: Pick<Spot, 'path' | 'from' | 'to'>): { from: number; to: number } | null {
+  const pos = placeInDoc(d, { path: spot.path }), line = pos < 0 ? null : d.nodeAt(pos);
+  if (!line?.isTextblock) return null;
+  const at: number[] = [];
+  line.forEach((n, o) => { for (let i = 0; i < (n.isText ? n.nodeSize : 1); i++) at.push(pos + 1 + o + i); });
+  return spot.from < at.length && spot.to - 1 < at.length ? { from: at[spot.from], to: at[spot.to - 1] + 1 } : null;
+}
+/** Marks a match on the page. The keyboard stays in the Find window. */
+export function showSpot(editor: Editor | null, frame: HTMLElement | null, spot: Spot | null) {
+  const marks = (globalThis.CSS as { highlights?: Map<string, unknown> } | undefined)?.highlights;
+  marks?.delete('lesson-find');
+  document.querySelector('.task-title.is-found')?.classList.remove('is-found');
+  if (!spot) return;
+  const mark = (range: Range | null, el: Element | null | undefined) => { if (range && marks && typeof Highlight !== 'undefined') marks.set('lesson-find', new Highlight(range)); middle(el); };
+  if (spot.where === 'title') { const input = frame?.querySelector('.task-title'); input?.classList.add('is-found'); return middle(input); }
+  const own = spot.where === 'instruction' ? (frame?.querySelector('.instr-editor') as (Element & { editor?: Editor }) | null)?.editor ?? null : editor;
+  if (!own || own.isDestroyed) return;
+  const d = own.state.doc;
+  if (spot.where === 'field') {
+    const pos = placeInDoc(d, { path: spot.path }), dom = pos < 0 ? null : own.view.nodeDOM(pos), el = dom instanceof Element ? dom : null;
+    if (!el) return;
+    const range = document.createRange(), words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    range.selectNodeContents(el);
+    for (let n = words.nextNode(); n; n = words.nextNode()) { const i = (n.nodeValue ?? '').indexOf(spot.text); if (i >= 0) { range.setStart(n, i); range.setEnd(n, i + spot.text.length); break; } }
+    return mark(range, el);
+  }
+  const span = spanInDoc(d, spot.path.length ? spot : { ...spot, path: [0] });
+  if (!span) return;
+  if (spot.where === 'text') own.view.dispatch(own.state.tr.setSelection(TextSelection.create(d, span.from, span.to)));
+  const a = own.view.domAtPos(span.from, 1), b = own.view.domAtPos(span.to, -1), range = document.createRange();
+  range.setStart(a.node, a.offset); range.setEnd(b.node, b.offset);
+  mark(range, a.node instanceof Element ? a.node : a.node.parentElement);
 }

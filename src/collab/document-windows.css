@@ -10,6 +10,7 @@ html:root :is(.mention-head, .document-find) .win-x { width: 30px; height: 30px;
 /* Each of these side windows keeps one height, whatever it finds or opens: its page scrolls. */
 .document-find.document-find { height: min(420px, calc(100vh - 180px)); align-content: start; scrollbar-gutter: stable; }
 .document-find.document-find-bar { height: min(228px, calc(100vh - 180px)); }
+.document-find.document-find-bar.is-lesson { height: min(272px, calc(100vh - 180px)); }
 .document-find-bar > * { flex: none; }
 .document-find > .document-find-heading { grid-column: 1 / -1; }
 /* Board 08, row 39: the pinned ruler of Pages view (z-index 55) never runs over the top of Find and
@@ -152,3 +153,8 @@ html:root .document-find.mm-pane .btn:not(.primary):hover:not(:disabled) { backg
 .lesson-check .document-check-item > small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .lesson-check .document-check-item q { overflow-wrap: anywhere; }
 html:root .lesson-editor-shell .task-side > .document-find.document-find.document-check.lesson-check.lesson-check { flex: 0 1 auto; height: auto; max-height: 55%; border-width: 0 0 1px; border-style: solid; border-color: var(--hair); }
+/* Find in a whole lesson: which task a match is in, and the match on the page, without moving the keyboard from the window. */
+.document-find-where { overflow-wrap: anywhere; }
+.document-find-where b { color: var(--ink); font-weight: 700; }
+::highlight(lesson-find) { background-color: #ffd54a; color: #262420; }
+.task-title.is-found { outline: 2px solid var(--accent-text, var(--ink)); outline-offset: 2px; }

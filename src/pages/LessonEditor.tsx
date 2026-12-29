@@ -77,7 +77,11 @@ import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
-import { selectPlace, useLessonCheck } from '../editor/LessonCheck';
+import { placeInDoc, selectPlace, showSpot, spanInDoc, useLessonCheck } from '../editor/LessonCheck';
+import type { LessonFind } from '../collab/DocumentEditingTools';
+import { replacementFor, replaceRange } from '../collab/findText';
+import { replaceInTask, type Spot } from '../lib/lessonFind';
+import { answeredTasks, replacedSaid, replaceInLesson, wholeLesson } from '../lib/wholeLesson';
 import type { Place } from '../lib/lessonCheck';
 import { useCommandsHere, type HereCommand } from '../search/here';
 import { askToJoin, joinClassVideo, previewTeaching } from '../components/VideoCall';
@@ -901,17 +905,45 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // A lesson file's AI jobs and its own rows (going live, its look), shown in the lesson's menus.
   const [fileAiTiles, setFileAiTiles] = useState<ActionTile[]>([]);
   const [fileRows, setFileRows] = useState<FileMenuRows>({ teach: [], format: [] });
-  const lessonTools = useDocumentTools(taskApi?.editor ?? null, canEdit && !viewer, canEdit && !viewer, true);
   const [charsOpen, setCharsOpen] = useState(false);
   const hereCommands = useRef<HereCommand[]>([]);
   useCommandsHere(() => hereCommands.current);
   const a11yOthers = useMemo(() => tasks.filter((t) => t.kind !== 'section' && t.id !== selected && t.content).map((t) => ({ id: t.id, title: t.title, content: t.content })), [tasks, selected]);
   const lessonA11y = useAccessibilityCheck(taskApi?.editor ?? null, () => canEdit && !viewer, {}, { list: a11yOthers, open: (id) => void select(id) });
   // An element of a task to select, once that task is open to write in.
-  const goPlace = useRef<{ task: string; place?: Place } | null>(null);
-  const goTo = (id: string, place?: Place) => { goPlace.current = { task: id, place }; if (mode === 'preview') void changeMode('edit'); if (planOpen) setPlanOpen(false); if (id !== selected) void select(id); else arrive(); };
-  const arrive = () => { const to = goPlace.current; if (!to || !taskApi || !editorKey.startsWith(to.task + ':')) return; goPlace.current = null; window.setTimeout(() => { if (taskApi.editor.isDestroyed) return; selectPlace(taskApi.editor, to.place); }, 60); };
+  const goPlace = useRef<{ task: string; place?: Place; spot?: Spot } | null>(null);
+  const goTo = (id: string, place?: Place, spot?: Spot) => { goPlace.current = { task: id, place, spot }; if (mode === 'preview') void changeMode('edit'); if (planOpen) setPlanOpen(false); if (id !== selected) void select(id); else arrive(); };
+  const arrive = () => { const to = goPlace.current; if (!to || !taskApi || !editorKey.startsWith(to.task + ':')) return; goPlace.current = null; window.setTimeout(() => { if (taskApi.editor.isDestroyed) return; if (to.spot) showSpot(taskApi.editor, frameInner.current, to.spot); else selectPlace(taskApi.editor, to.place); }, 60); };
   useEffect(arrive, [taskApi, editorKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Find and replace looks in every task, with its questions and their answers.
+  const answeredHere = useRef<Promise<Set<string>> | null>(null);
+  const findAt = `${editorKey} ${draft?.title} ${draft?.instructions}`, findVersion = useMemo(() => ({}), [tasks, draft?.content, draft?.instrDoc, findAt]);
+  const lessonFind: LessonFind = {
+    version: findVersion, open: task?.id ?? '',
+    read: () => wholeLesson(classId, itemId, tasks, task && draft && task.kind !== 'section' ? { id: task.id, words: { title: draft.title, instructions: draft.instructions, instrDoc: draft.instrDoc ?? null, content: draft.content } } : null),
+    place: (s) => { const t = tasks.find((x) => x.id === s.taskId), n = numberInList(s.taskId); return `${t?.kind === 'section' ? 'A heading' : `Task ${n}${t && isVariant(t) ? `, ${vLabel(t)}` : ''}`}${s.where === 'title' ? t?.kind === 'section' ? '' : ', title' : s.where === 'instruction' ? ', instruction' : ''}`; },
+    show: (s) => { goPlace.current = null; if (s) goTo(s.taskId, undefined, s); else showSpot(null, null, null); },
+    answered: async (ids) => { const done = await (answeredHere.current ??= answeredTasks(classId, itemId).catch((e) => { answeredHere.current = null; throw e; })); return ids.filter((id) => done.has(id)).length; },
+    replace: async (f, to, spots, all) => {
+      const one = all ? undefined : spots[0], open = one && one.taskId === task?.id && (one.where === 'text' || one.where === 'field') ? openEditor() : null;
+      // One match in the text that is open: a step of its editor, like any other typing.
+      if (one && open && draft) {
+        const span = one.where === 'text' ? spanInDoc(open.state.doc, one) : null, next = replaceInTask({ id: one.taskId, words: { ...draft, instrDoc: draft.instrDoc ?? null } }, f, to, [one]);
+        if (next.kept) return 'That one was left as it was: the question would have lost its answer.';
+        if (span) { const tr = open.state.tr; replaceRange(tr as never, open.schema as never, span.from, span.to, replacementFor(to, one, !!f.options.wildcards)); open.view.dispatch(tr); return '1 match replaced.'; }
+        const at = one.where === 'field' ? placeInDoc(open.state.doc, { path: one.path }) : -1, node = one.path.reduce<JSONContent | undefined>((n, i) => n?.content?.[i], next.words.content);
+        if (at >= 0 && node && open.state.doc.nodeAt(at)?.type.name === node.type) { open.view.dispatch(open.state.tr.setNodeMarkup(at, undefined, { ...open.state.doc.nodeAt(at)!.attrs, ...node.attrs })); return '1 match replaced.'; }
+      }
+      if (!(await flush())) throw new Error('unsaved');
+      const done = await replaceInLesson({ classId, itemId, by: user?.uid ?? '', norm: asWritten(), before: () => saveFirst.current(), after: () => setTaskTry((n) => n + 1) }, f, to, spots, all);
+      if (done.tasks.includes(openId.current ?? '')) setTaskTry((n) => n + 1);
+      const { back } = done;
+      if (back) showUndo(`${done.done === 1 ? '1 match' : `${done.done} matches`} replaced${done.tasks.length > 1 ? ` in ${done.tasks.length} tasks` : ''}.`, back);
+      const answered = done.keys.length ? await lessonFind.answered(done.keys).catch(() => 0) : 0;
+      return replacedSaid(done, answered);
+    },
+  };
+  const lessonTools = useDocumentTools(taskApi?.editor ?? null, canEdit && !viewer, canEdit && !viewer, true, undefined, lessonFind);
   const lessonCheck = useLessonCheck({ classId, itemId, home: media, tasks, open: task && draft ? { id: task.id, title: draft.title, instructions: draft.instructions, content: draft.content } : null, marks: checksAnswers(item ? modeOfItem(item) : null), exam: item?.type === 'exam' ? { minutes: item.exam?.minutes ?? null } : null, number: (id) => numberInList(id), canEdit: canEdit && !viewer, goTo });
   const [copyingLesson, setCopyingLesson] = useState(false);
   const [sharingLesson, setSharingLesson] = useState(false);
