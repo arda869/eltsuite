@@ -7,6 +7,7 @@ import {HttpsError} from 'firebase-functions/v2/https';
 import {costContext} from '../costs/context.js';
 import {MONTHLY_LIMIT_MICRO_USD} from './budget.js';
 import {SHARED_BUDGET,holdMonth,monthDetails,monthIsOut,monthOutWords,monthUse,nextMonth,realCost} from './month-budget.js';
+import {hasTeacher} from '../orgs/no-teacher.js';
 import {AI_JOBS,FEATURE_JOB,JOB_RATES,estimateMicroUsd} from './weekly-estimates.js';
 
 // Where every plan starts: about US$5 a month (5 × 12 ÷ 52). The one place this figure is written.
@@ -55,6 +56,11 @@ const LEARNERS_JOBS=new Set(['speakingPractice','speakingFeedback']);
 export async function payerOf(db,{uid,classId='',feature}){
  if(typeof classId!=='string'||!/^[\w-]{1,128}$/.test(classId))return {uid,own:true};
  const cls=await db.doc(`classes/${classId}`).get(),owner=cls.exists?cls.get('teacherId'):null;
+ // Nobody has the class now, so there is no week a learner's speaking could come from. A co-teacher uses their own.
+ if(cls.exists&&!hasTeacher(cls.data())){
+  if(LEARNERS_JOBS.has(feature)&&(await db.doc(`classes/${classId}/members/${uid}`).get()).exists)throw new HttpsError('failed-precondition','Your class has no teacher now, so AI help is off. Your work is safe. It starts again when you have a new teacher.');
+  return {uid,own:true};
+ }
  if(!owner||owner===uid)return {uid,own:true};
  if(cls.get(`coTeachers.${uid}.role`)==='co')return {uid:owner,own:false};
  if(LEARNERS_JOBS.has(feature)&&(await db.doc(`classes/${classId}/members/${uid}`).get()).exists)return {uid:owner,own:false,learner:true};

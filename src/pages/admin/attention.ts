@@ -2,6 +2,7 @@ import type { AiMonth } from './AiWeek';
 import { localDay } from '../../lib/days';
 import { spaceOf } from '../../lib/plans';
 import { type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
+import { hasTeacher } from '../../../functions/orgs/no-teacher.js';
 import { GB, daysSince, millis, plural } from './ui';
 
 // What needs an admin's attention, worked out from what is already there: nothing extra is stored.
@@ -13,6 +14,9 @@ const names = (l: string[]) => (l.length <= 2 ? l.join(' and ') : `${l.slice(0, 
 
 // A teacher's classes: the ones they own and the ones they co-teach.
 export const teachesIn = (c: OrgClass, uid: string) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
+/** Its teacher left, and nobody else could take it. The admins choose one (OrgClasses.tsx). */
+export const noTeacher = (c: OrgClass) => !hasTeacher(c);
+export const teacherOf = (org: Org, c: OrgClass) => (noTeacher(c) ? 'No teacher' : org.teachers[c.teacherId]?.name || org.teachers[c.teacherId]?.email || 'A teacher');
 export const orgGbOf = (org: Org, uid: string) => org.teachers[uid]?.gb ?? org.perTeacherGb ?? 1;
 export const givenGb = (org: Org) => Object.keys(org.teachers).reduce((n, uid) => n + orgGbOf(org, uid), 0) + Object.values(org.drives ?? {}).reduce((n, d) => n + (d.quotaGb ?? 0), 0);
 export const classEnded = (c: OrgClass) => c.status === 'active' && !!c.dates?.end && c.dates.end < localDay();
@@ -21,6 +25,8 @@ export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<str
   const out: Attention[] = [];
   const active = classes.filter((c) => c.status === 'active');
   const nameOf = (uid: string) => org.teachers[uid]?.name || org.teachers[uid]?.email || 'A teacher';
+  const waiting = classes.filter(noTeacher);
+  if (waiting.length) out.push({ k: 'noteacher', n: waiting.length, title: waiting.length === 1 ? 'class without a teacher' : 'classes without a teacher', text: `${names(waiting.map((c) => c.name))}. Choose who takes over.`, go: { tab: 'classes', f: 'noteacher' }, act: 'See classes' });
   const old = invites.filter((i) => i.status === 'pending' && daysSince(i.at) >= WAIT_DAYS);
   if (old.length) out.push({ k: 'invites', n: old.length, title: old.length === 1 ? 'invitation waiting more than a week' : 'invitations waiting more than a week', text: names(old.map((i) => i.name || i.email)), go: { tab: 'invites', f: 'old' }, act: 'See invitations' });
   const full = Object.keys(org.teachers).filter((uid) => accounts[uid]?.over || (accounts[uid]?.usedBytes ?? 0) >= orgGbOf(org, uid) * GB * 0.9);

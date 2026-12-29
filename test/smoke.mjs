@@ -75,7 +75,7 @@ import { gridJourneys } from './grid-journeys.mjs';
 // Each journey fails on a crash in the page, a missing screen, or something that does not stay.
 // With --a11y, each main screen is also checked for accessibility problems (axe-core).
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync as fsWrite } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { videoUseSeed } from './video-use-seed.mjs';
@@ -10094,12 +10094,16 @@ const J = {
     // Taking a teacher out says what goes with them.
     await s.p.goto(`${BASE}/admin?org=o1&tab=teachers&t=teacher2`);
     await s.p.getByRole('button', { name: 'Remove from Harbour School' }).click();
-    await s.p.getByText('Remove Sofia Rossi from Harbour School?').waitFor();
-    const said = await s.p.getByText(/They keep their account, their files and their 1 class with 6 learners\./).innerText();
-    for (const words of ['free plan, with 1 GB', 'They use 4.0 GB, so they can’t add files until they delete some', 'They can’t open Harbour School Files.']) if (!said.includes(words)) throw Error(`The question doesn’t say “${words}”: ${said}`);
-    await s.p.getByRole('button', { name: 'Remove', exact: true }).click();
-    await s.p.waitForFunction(() => !JSON.parse(localStorage.getItem('mockfs'))['orgs/o1'].teachers.teacher2);
-    if ((await db())['classes/sofias'].teacherId !== 'teacher2') throw Error('Taking a teacher out changed their class');
+    const out = s.p.getByRole('dialog', { name: 'Remove Sofia Rossi from Harbour School?' });
+    const said = await out.locator('.lv').innerText();
+    for (const words of ['Sofia Rossi leaves 1 class of Harbour School', 'You can’t undo this.', 'free plan, with 1 GB', 'Sofia Rossi uses 4.0 GB, so Sofia Rossi can’t add files until there’s room', 'Sofia Rossi can’t open Harbour School Files any more, except the folder Sofia Rossi made there.', 'stays in Sofia Rossi’s own files too: Sofia’s papers.']) if (!said.includes(words)) throw Error(`The window doesn’t say “${words}”: ${said}`);
+    // Nobody else teaches B2 Evening, so somebody takes it over first.
+    if (await out.getByRole('button', { name: 'Remove', exact: true }).isEnabled()) throw Error('Sofia can be removed before her class has a new teacher');
+    await out.getByRole('button', { name: 'New teacher for B2 Evening' }).click(); await s.p.getByRole('option', { name: 'Arda' }).click();
+    await out.getByRole('button', { name: 'Remove', exact: true }).click();
+    await s.p.getByText('Sofia Rossi has left Harbour School.').waitFor();
+    const left = await db();
+    if (left['orgs/o1'].teachers.teacher2 || left['classes/sofias'].teacherId !== 'teacher1' || left['accounts/teacher2'].plan !== 'free') throw Error(`Sofia didn’t leave, or her class didn’t go to Arda: ${JSON.stringify(left['classes/sofias'])}`);
     return s;
   },
   'Organisation admin: teachers, invitations and classes': async (b) => {
@@ -10139,9 +10143,7 @@ const J = {
     await s.p.click('.hq-table tbody tr:has-text("Sofia Rossi") .hq-row-open');
     await see(s.p, '.hq-drawer:has-text("Senior teacher"), .hq-drawer input[value="Senior teacher"]', 'Sofia in the side panel');
     await axe(s.p, 'Organisation admin: a teacher', A11Y_FOUND);
-    // Only ELT Suite can take a teacher out: the button that asks starts the email, with the names in it.
-    const asks = decodeURIComponent(await s.p.locator('.hq-drawer').getByRole('link', { name: 'Ask ELT Suite', exact: true }).getAttribute('href') ?? '');
-    if (!asks.startsWith('mailto:') || !asks.includes('Sofia Rossi (sofia@school.org)') || !asks.includes('Harbour School')) throw Error(`The email that asks to take Sofia out doesn’t name her and the organisation: ${asks}`);
+    if (!(await s.p.getByRole('button', { name: 'Remove from Harbour School' }).isEnabled())) throw Error('An admin can’t remove a teacher');
     const tags = s.p.getByRole('button', { name: 'Tags for Sofia Rossi' });
     await tags.focus();
     await s.p.keyboard.press('ArrowDown');
@@ -10194,6 +10196,72 @@ const J = {
     await s.p.goto(`${BASE}/org-admin?org=o9&tab=teachers`);
     await s.p.getByText('You’re not an admin of this organisation').waitFor({ timeout: 30000 });
     if (await s.p.locator('.hq-nav').count()) throw Error('An organisation that isn’t yours opens an admin’s pages');
+    return s;
+  },
+  'A teacher leaves an organisation: who takes over each class, and what they can open after': async (b) => {
+    const s = await session(b);
+    const shots = process.env.ELT_LEAVER_SHOTS, shot = async (name) => { if (!shots) return; for (const theme of ['light', 'dark']) { await s.p.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await s.p.waitForTimeout(400); const cdp = await s.ctx.newCDPSession(s.p), v = s.p.viewportSize(), k = v.width < 500 ? 3 : 2; await cdp.send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: k, mobile: false }); const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' }); fsWrite(`${shots}/${name}-${theme}.png`, Buffer.from(data, 'base64')); await cdp.send('Emulation.setDeviceMetricsOverride', { width: v.width, height: v.height, deviceScaleFactor: 1, mobile: false }); await cdp.detach(); } await s.p.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); };
+    const change = (fn) => s.p.evaluate(`(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); (${fn})(fs); localStorage.setItem('mockfs', JSON.stringify(fs)); })()`);
+    const db = () => s.p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')));
+    await change((fs) => {
+      const t = (name, title) => ({ name, email: `${name.split(' ')[0].toLowerCase()}@hill.example`, title });
+      for (const [uid, name] of [['sam', 'Sam Lee'], ['ana', 'Ana Ruiz'], ['ben', 'Ben Cole']]) { fs['users/' + uid] = { role: 'teacher', displayName: name, email: t(name).email }; fs['accounts/' + uid] = { org: 'hill', usedBytes: 2e8 }; }
+      fs['accounts/teacher1'] = { ...(fs['accounts/teacher1'] ?? {}), org: 'hill' };
+      fs['orgs/hill'] = { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' }, sam: t('Sam Lee', 'Teacher'), ana: t('Ana Ruiz', 'Senior teacher'), ben: t('Ben Cole', 'Teacher') } };
+      const c = (id, name, level, learnerCount, more = {}) => { fs['classes/' + id] = { name, level, teacherId: 'sam', teacherName: 'Sam Lee', org: 'hill', status: 'active', learnerCount, classCode: id.toUpperCase(), coTeachers: {}, teacherIds: [], ...more }; };
+      c('mon', 'Monday evening', 'B1', 9); c('fce', 'Exam group', 'B2', 7); c('kid', 'Young learners', 'A1', 12, { coTeachers: { ana: { role: 'co', email: 'ana@hill.example', name: 'Ana Ruiz' } }, teacherIds: ['ana'] });
+      c('sat', 'Saturday group', 'A2', 5, { teacherId: 'ana', teacherName: 'Ana Ruiz', coTeachers: { sam: { role: 'co', email: 'sam@hill.example', name: 'Sam Lee' } }, teacherIds: ['sam'] });
+      c('own', 'Sam’s own class', 'B1', 3, { org: null });
+      fs['classes/mon/items/one'] = { title: 'Past simple', type: 'lesson', order: 1 };
+      for (const [id, name] of [['sf1', 'Exam practice'], ['sf2', 'Starters']]) fs['sharedFolders/' + id] = { owner: 'sam', ownerName: 'Sam Lee', name, org: 'hill', members: {}, memberIds: [] };
+    });
+    await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=sam`);
+    await s.p.getByRole('button', { name: 'Remove from Hill School' }).click();
+    const w = s.p.getByRole('dialog', { name: 'Remove Sam Lee from Hill School?' }), remove = w.getByRole('button', { name: 'Remove', exact: true });
+    await w.getByText('Sam Lee leaves 4 classes of Hill School and can’t open those classes any more.').waitFor();
+    if (await remove.isEnabled()) throw Error('Sam can be removed before every class has a teacher');
+    if (!(await w.getByRole('button', { name: 'New teacher for Young learners' }).innerText()).includes('Ana Ruiz')) throw Error('The co-teacher isn’t there already');
+    if (await w.getByRole('button', { name: 'New teacher for Saturday group' }).count()) throw Error('A class with a teacher asks for a new one');
+    await w.getByText('Sam Lee can’t open Hill School Files any more, except the folders Sam Lee made there. Files added there stay.').waitFor(); await w.getByText('The 2 folders Sam Lee made in Hill School Files stay in Sam Lee’s own files too: Exam practice and Starters.').waitFor();
+    await axe(s.p, 'Removing a teacher from an organisation', A11Y_FOUND); await shot('remove-choose');
+    // No answer from the server: nothing has changed, and the choices are still there.
+    await w.getByRole('button', { name: 'New teacher for Monday evening' }).click(); await s.p.getByRole('option', { name: /^Ben Cole/ }).waitFor();
+    if (await s.p.getByRole('option', { name: /^Sam Lee/ }).count()) throw Error('Sam can take over Sam’s class');
+    await s.p.getByRole('option', { name: /^Ben Cole/ }).click();
+    await w.getByRole('button', { name: 'New teacher for Exam group' }).click(); await s.p.getByRole('option', { name: /^Ana Ruiz/ }).click();
+    await shot('remove-ready');
+    await s.p.evaluate(() => sessionStorage.setItem('mockLeaverDown', '1')); await remove.click(); await w.getByText(/^We couldn’t check the classes/).waitFor();
+    if (!(await db())['orgs/hill'].teachers.sam) throw Error('Sam left although the server didn’t answer');
+    refusedOnly(s, /internal/); await s.p.evaluate(() => sessionStorage.removeItem('mockLeaverDown')); await w.getByRole('button', { name: 'Try again' }).click();
+    await remove.click(); await s.p.getByText('Sam Lee has left Hill School.').waitFor();
+    const now = await db(), of = (id) => now['classes/' + id];
+    if (of('mon').teacherId !== 'ben' || of('fce').teacherId !== 'ana' || of('kid').teacherId !== 'ana' || of('kid').coTeachers.ana || of('sat').coTeachers.sam || of('own').teacherId !== 'sam' || !now['classes/mon/items/one']) throw Error('A class didn’t go where it should: ' + JSON.stringify(['mon', 'fce', 'kid', 'sat', 'own'].map((id) => [id, of(id).teacherId, of(id).coTeachers])));
+    // Nobody else is a teacher there: the window says so, and the classes wait for one.
+    await change((fs) => { fs['orgs/hill'].teachers = { ben: fs['orgs/hill'].teachers.ben }; fs['classes/kid'].teacherId = 'ben'; });
+    // On a phone too.
+    await s.p.setViewportSize({ width: 390, height: 780 }); await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=ben`); await s.p.getByRole('button', { name: 'Open it anyway' }).click();
+    await s.p.getByRole('button', { name: 'Remove from Hill School' }).click();
+    const last = s.p.getByRole('dialog', { name: 'Remove Ben Cole from Hill School?' });
+    await last.getByText('These classes will have no teacher').waitFor(); await axe(s.p, 'Removing an organisation’s last teacher', A11Y_FOUND); await shot('remove-nobody');
+    await last.getByRole('button', { name: 'Remove', exact: true }).click(); await s.p.getByText('Ben Cole has left Hill School. 2 classes have no teacher now.').waitFor(); await s.p.setViewportSize({ width: 1300, height: 900 });
+    // The admins see them, and give one a teacher.
+    await change((fs) => { fs['orgs/hill'].teachers = { cem: { name: 'Cem Aydin', email: 'cem@hill.example', title: 'Teacher' } }; });
+    await s.p.goto(`${BASE}/org-admin?org=hill`); await see(s.p, '.hq-ledger:has-text("classes without a teacher")', 'the classes that need a teacher');
+    await s.p.goto(`${BASE}/org-admin?org=hill&tab=classes&f=noteacher`); await s.p.getByRole('button', { name: /^Monday evening/ }).waitFor(); await shot('classes-without'); await s.p.getByRole('button', { name: /^Monday evening/ }).click();
+    await s.p.getByRole('heading', { name: 'This class has no teacher' }).waitFor(); await axe(s.p, 'A class without a teacher', A11Y_FOUND); await shot('class-without');
+    await s.p.getByRole('button', { name: 'Teacher for Monday evening' }).click(); await s.p.getByRole('option', { name: /^Cem Aydin/ }).click(); await s.p.getByRole('button', { name: 'Save', exact: true }).click();
+    await s.p.getByRole('heading', { name: 'This class has no teacher' }).waitFor({ state: 'detached' });
+    if ((await db())['classes/mon'].teacherId !== 'cem') throw Error('The class didn’t get the teacher chosen for it');
+    // Going by themselves, with another organisation's invitation: what they leave is on the page first.
+    await change((fs) => {
+      fs['orgs/hill'].teachers.teacher1 = { name: 'Arda', email: 'teacher@example.com' }; fs['orgs/hill'].adminEmails = ['cem@hill.example']; fs['classes/mon'].teacherId = 'teacher1'; fs['classes/mon'].coTeachers = {}; fs['accounts/teacher1'].org = 'hill';
+      fs['orgs/dale'] = { name: 'Dale School', plan: 'school', limitGb: 50, adminEmails: [], teachers: {} };
+      fs['orgInvites/go'] = { org: 'dale', orgName: 'Dale School', email: 'teacher@example.com', name: 'Arda', by: 'x', byName: 'Deniz', status: 'pending', at: Date.now() };
+    });
+    await s.p.goto(`${BASE}/invite/go`); await s.p.getByText(/One class of Hill School: Monday evening\. You can’t open that class any more\..*the admins choose a new teacher for Monday evening\./).waitFor(); await axe(s.p, 'Leaving one organisation for another', A11Y_FOUND); await shot('invitation'); await s.p.setViewportSize({ width: 390, height: 780 }); await shot('invitation-phone');
+    await s.p.getByRole('button', { name: 'Leave and join Dale School' }).click();
+    await s.p.waitForFunction(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); return fs['orgLeavers/hill_teacher1']?.state === 'done' && fs['orgs/dale'].teachers.teacher1; });
+    const gone = await db(); if (gone['classes/mon'].teacherId !== 'no-teacher' || gone['orgLeavers/hill_teacher1'].tell !== 'waiting' || gone['accounts/teacher1'].org !== 'dale') throw Error('Leaving for another organisation: ' + JSON.stringify([gone['classes/mon'].teacherId, gone['orgLeavers/hill_teacher1'], gone['accounts/teacher1']]));
     return s;
   },
   'Organisation library: a lesson copied to a class': async (b) => {

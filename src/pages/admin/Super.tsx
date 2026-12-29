@@ -16,7 +16,7 @@ import { SfxSettings } from '../../components/SfxSettings';
 import { SoundRecordings } from '../../components/SoundRecordings';
 import { ask, tell } from '../../lib/ask';
 import { openAsUser } from '../../lib/proxy';
-import { APP_LIST, appDefault, appSwitch, PLANS, TEACHER_PLANS, planOf, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, useAccountNote, savePlan, saveSpace, setFeature, setTeacherApp, setTeacherOrg, staysAdmin, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
+import { APP_LIST, appDefault, appSwitch, PLANS, TEACHER_PLANS, planOf, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, useAccountNote, savePlan, saveSpace, setFeature, setTeacherApp, setTeacherOrg, orgWith, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
@@ -24,7 +24,7 @@ import { CallTools } from './CallTools';
 import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
 import { WAIT_DAYS, beingDeleted, givenGb, isPaused, limitGbOf, teachesIn, usedOf } from './attention';
 import { askAppOff } from './askAppOff';
-import { askTakeOut, takeOutFacts } from './askTakeOut';
+import { LeaveWindow, type Leaver } from './LeaveWindow';
 import { saveSuperWorkbook } from './sheets';
 import type { Go, SuperData } from './types';
 import { TeacherUse } from './TeacherUse';
@@ -237,22 +237,29 @@ function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[];
 function BulkOrg({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; onClose: () => void; onDone: (m: string) => void }) {
   const [to, setTo] = useState('');
   const org = d.orgs.find((o) => o.id === to) ?? null;
-  const leaving = list.filter((t) => d.accounts[t.uid]?.org);
-  const admins = org ? list.filter((t) => staysAdmin(t, d.orgs.find((o) => o.id === d.accounts[t.uid]?.org), org)) : [];
+  const { profile } = useAuth();
+  const [moving, setMoving] = useState(false);
+  const inOne = (t: Teacher) => orgWith(t.uid, d.accounts[t.uid]?.org, d.orgs);
+  // Those in another organisation leave its classes too, in a window of their own (LeaveWindow.tsx). The rest just join.
+  const who: Leaver[] = list.flatMap((t) => { const from = inOne(t); return from && from.id !== to ? [{ uid: t.uid, name: t.name || t.email, from }] : []; });
+  const [leavers, setLeavers] = useState<Leaver[]>([]);
   const save = async () => {
-    for (const t of org ? list : leaving) await setTeacherOrg(t, org, d.orgs.find((o) => o.id === d.accounts[t.uid]?.org) ?? null);
-    onDone(org ? `${plural(list.length, 'teacher')} in ${org.name} now.` : `${plural(leaving.length, 'teacher')} on their own now.`);
+    for (const t of list) if (!inOne(t) && (org || d.accounts[t.uid]?.org)) await setTeacherOrg(t, org);
+    if (!who.length) return onDone(org ? `${plural(list.length, 'teacher')} in ${org.name} now.` : 'Done.');
+    setLeavers(who);
+    setMoving(true);
   };
+  if (moving) return <LeaveWindow who={leavers} to={org} byName={profile?.displayName ?? ''} onClose={onClose} onDone={onDone} />;
   return (
     <Sheet title={`Organisation for ${plural(list.length, 'teacher')}`} onClose={onClose}>
-      <p className="hint">{org ? 'They join straight away, with the organisation’s plan and space. To ask them first, send an invitation from the organisation instead.' + (admins.length ? ` ${admins.map((t) => t.name || t.email).join(', ')} ${admins.length === 1 ? 'is an admin' : 'are admins'} of their current organisation, and ${admins.length === 1 ? 'becomes an admin' : 'become admins'} of ${org.name}.` : '') : leaving.length ? `${leaving.length < list.length ? `${leaving.length} of them ${leaving.length === 1 ? 'is' : 'are'} in an organisation. ` : ''}${takeOutFacts(null, leaving, d.classes, d.accounts)}` : 'None of them is in an organisation. Choose one for them.'}</p>
+      <p className="hint">{org ? `They join straight away, with the organisation’s plan and space. To ask them first, send an invitation from the organisation instead.${who.length ? ` ${who.length === 1 ? `${who[0].name} leaves` : `${who.length} of them leave`} another organisation and its classes: next, you choose who takes over those classes.` : ''}` : who.length ? `${who.length < list.length ? `${who.length} of them ${who.length === 1 ? 'is' : 'are'} in an organisation. ` : ''}Next, you choose who takes over their classes there.` : 'None of them is in an organisation. Choose one for them.'}</p>
       <Select value={to} options={[{ v: '', label: 'None: on their own' }, ...d.orgs.map((o) => ({ v: o.id, label: o.name }))]} onChange={setTo} label="Organisation" search />
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="btn primary" disabled={!org && !leaving.length} onClick={() => void save()}>
-          {org ? `Move to ${org.name}` : 'Remove from the organisation'}
+        <button type="button" className="btn primary" disabled={!org && !who.length} onClick={() => void save()}>
+          {who.length ? 'Next' : org ? `Move to ${org.name}` : 'Remove from the organisation'}
         </button>
       </WinActions>
     </Sheet>
@@ -396,12 +403,14 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
     await saveSpace(t, null);
   };
   const name = t.name || t.email;
+  const { profile } = useAuth();
+  const [moving, setMoving] = useState<{ from: Org; to: Org | null } | null>(null);
   const moveTo = async (id: string) => {
-    const next = d.orgs.find((o) => o.id === id) ?? null;
-    const runs = !!next && staysAdmin(t, org, next);
-    if (!next && !org) return;
-    if (!(await (next ? ask(`Move ${name} to ${next.name}? They get its plan and space straight away.${runs ? ` They’re an admin of ${org!.name}, so they’ll become an admin of ${next.name} instead.` : ''}`, { ok: 'Move' }) : askTakeOut(org!, [{ uid: t.uid, name, email: t.email }], d.classes, d.accounts)))) return;
-    await setTeacherOrg(t, next, org);
+    const next = d.orgs.find((o) => o.id === id) ?? null, from = orgWith(t.uid, a.org, d.orgs);
+    if (next ? next.id === from?.id : !a.org) return;
+    if (from) return setMoving({ from, to: next });
+    if (next && !(await ask(`Move ${name} to ${next.name}? They get its plan and space straight away.`, { ok: 'Move' }))) return;
+    await setTeacherOrg(t, next);
   };
   return (
     <Drawer
@@ -422,6 +431,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
       )}
     >
       {deleting && <DeleteAccountDialog target={{ uid: t.uid, email: t.email }} onClose={() => setDeleting(false)} />}
+      {moving && <LeaveWindow who={[{ uid: t.uid, name, from: moving.from }]} to={moving.to} byName={profile?.displayName ?? ''} onClose={() => setMoving(null)} onDone={() => setMoving(null)} />}
       <div className="hq-dsum">
         {going && <span className="hq-chip late">Being deleted</span>}
         {isPaused(a) && <span className="hq-chip">Paused</span>}

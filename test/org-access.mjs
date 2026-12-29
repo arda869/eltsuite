@@ -117,21 +117,26 @@ try {
   await yes('code: a teacher whose account has a plan joins', () => batch(as('gus'), useCode('gus', 'GOOD-AAAA'), entry('gus', { code: 'GOOD-AAAA' }), ['update', 'accounts/gus', { org: 'school', code: 'GOOD-AAAA' }]));
   await no('code: used up now', () => batch(as('hal'), useCode('hal', 'GOOD-AAAA'), entry('hal', { code: 'GOOD-AAAA' }), account('hal', { code: 'GOOD-AAAA' })));
 
-  // ---- Moving to another organisation with its invitation: out of the first, in the same write.
+  // ---- Out of an organisation: only the server takes a teacher out, with their classes (test/org-leaver.mjs).
   const invite = (uid, more = {}) => ({ org: 'college', orgName: 'College', email: mail(uid), name: uid, status: 'pending', by: 'ivy', ...more });
-  await seed({ 'orgInvites/i-fay': invite('fay'), 'orgInvites/i-head': invite('head'), ...teacher('jo'), 'orgInvites/i-jo': invite('jo') });
+  await seed({ 'orgInvites/i-fay': invite('fay'), ...teacher('jo'), 'orgInvites/i-jo': invite('jo'), 'accounts/fay': { org: 'school' } });
   const accept = (uid) => [['update', 'orgs/college', { [`teachers.${uid}`]: { name: uid, email: mail(uid), title: 'Teacher', invite: `i-${uid}` } }], ['update', `accounts/${uid}`, { org: 'college', invite: `i-${uid}` }], ['update', `orgInvites/i-${uid}`, { status: 'accepted', uid, answeredAt: 1 }]];
   const leave = (uid, more = {}) => ['update', 'orgs/school', { [`teachers.${uid}`]: deleteField(), ...more }];
   await no('invitation: the account changes without a place in the organisation', () => batch(fay, accept('fay')[1]));
-  await no('moving: leaving without moving', () => batch(fay, leave('fay')));
-  await no('moving: taking a colleague out too', () => batch(fay, ...accept('fay'), leave('fay', { 'teachers.gus': deleteField() })));
-  await no('moving: changing who the admins are', () => batch(fay, ...accept('fay'), leave('fay', { adminEmails: arrayUnion(mail('fay')) })));
-  await yes('moving: accepting takes them out of the first', () => batch(fay, ...accept('fay'), leave('fay')));
-  const head = as('head');
-  await seed({ 'accounts/head': { org: 'school' } });
-  await no('moving: the only admin can’t leave it without one', () => batch(head, ...accept('head'), leave('head', { adminEmails: arrayRemove(mail('head')) })));
-  await seed({ 'orgs/school': { name: 'School', adminEmails: [mail('head'), mail('kay')], teachers: { head: { name: 'Head', email: mail('head') } }, limits: { teachers: 6 } } });
-  await yes('moving: an admin leaves when there is another', () => batch(head, ...accept('head'), leave('head', { adminEmails: arrayRemove(mail('head')) })));
+  await no('leaving: a teacher takes themselves out', () => batch(fay, leave('fay')));
+  await no('leaving: also with another invitation', () => batch(fay, ...accept('fay'), leave('fay')));
+  await no('leaving: into another organisation without leaving the first', () => batch(fay, ...accept('fay')));
+  await no('leaving: an admin takes a teacher out', () => batch(as('head'), leave('fay')));
+  await yes('an admin still changes a job title', () => batch(as('head'), ['update', 'orgs/school', { 'teachers.fay.title': 'Lead teacher' }]));
+  await seed({ 'superAdmins/sue@x.com': { by: 'owner' } });
+  const sue = env.authenticatedContext('sue', { email: 'sue@x.com', email_verified: true }).firestore();
+  await no('leaving: a super admin takes a teacher out', () => batch(sue, leave('fay')));
+  await yes('a super admin still puts one in', () => batch(sue, ['update', 'orgs/school', { 'teachers.zoe': { name: 'Zoe', email: mail('zoe') } }]));
+  const made = (org, more = {}) => ({ name: 'New class', level: 'B1', teacherId: 'jo', classCode: 'NEW-111', status: 'active', learnerCount: 0, ...(org ? { org } : {}), ...more });
+  await no('a class of an organisation, by a teacher who isn’t in it', () => setDoc(doc(as('jo'), 'classes/n1'), made('school')));
+  await yes('a class of their own', () => setDoc(doc(as('jo'), 'classes/n2'), made(null)));
+  await seed({ 'orgLeavers/school_fay': { org: 'school', uid: 'fay' } });
+  await no('what is still to do for somebody who left', () => getDoc(doc(as('head'), 'orgLeavers/school_fay')));
   await seed({ 'accounts/jo': { plan: 'free' } });
   await yes('invitation: a teacher with no organisation accepts', () => batch(as('jo'), ...accept('jo')));
 

@@ -9,7 +9,7 @@ export const DAY = 864e5;
 export const MAX_RECORDING_SECONDS = 3 * 3600;
 // …and when nobody has a microphone or camera on for this long.
 export const IDLE_SECONDS = 300;
-const LIVE_MS = 10 * 60000; // a lesson with no check-in for this long has ended (src/lib/live.ts)
+export const LIVE_MS = 10 * 60000; // a lesson with no check-in for this long has ended (src/lib/live.ts)
 
 export class RecordingError extends Error {
   constructor(code, message) {

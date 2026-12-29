@@ -1,6 +1,6 @@
 import { saveXlsx, type Report } from '../../lib/reportFiles';
 import { PLANS, type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
-import { givenGb, isPaused, limitGbOf, orgGbOf, teachesIn, usedOf } from './attention';
+import { givenGb, isPaused, noTeacher, limitGbOf, orgGbOf, teachesIn, usedOf } from './attention';
 import { GB, dateStr, millis } from './ui';
 
 // Spreadsheets for the people who run a school: one workbook, a sheet for each list.
@@ -23,7 +23,7 @@ export function orgClassesSheet(org: Org, classes: OrgClass[], only?: string[]):
   const nm = (uid: string) => org.teachers[uid]?.name || org.teachers[uid]?.email || '';
   const rows = classes
     .filter((c) => !only || only.includes(c.id))
-    .map((c) => [c.name, nm(c.teacherId), Object.values(c.coTeachers ?? {}).filter((x) => x.role === 'co').map((x) => x.name).join(', '), c.level, c.kind === 'training' ? 'Teacher training' : 'Language class', c.classCode, c.learnerCount ?? 0, c.status === 'archived' ? 'Archived' : 'Active', c.dates?.start ?? '', c.dates?.end ?? '', dateStr(millis(c.createdAt))]);
+    .map((c) => [c.name, noTeacher(c) ? 'No teacher' : nm(c.teacherId), Object.values(c.coTeachers ?? {}).filter((x) => x.role === 'co').map((x) => x.name).join(', '), c.level, c.kind === 'training' ? 'Teacher training' : 'Language class', c.classCode, c.learnerCount ?? 0, c.status === 'archived' ? 'Archived' : 'Active', c.dates?.start ?? '', c.dates?.end ?? '', dateStr(millis(c.createdAt))]);
   return { title: 'Classes', context: org.name, summary: [['Classes', String(rows.length)], ['Learners', String(rows.reduce((n, r) => n + Number(r[6]), 0))]], columns: ['Class', 'Teacher', 'Co-teachers', 'Level', 'Kind', 'Class code', 'Learners', 'Status', 'Starts', 'Finishes', 'Created'], rows };
 }
 
