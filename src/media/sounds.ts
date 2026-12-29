@@ -38,11 +38,15 @@ export function setVolume(v: number) {
   volumeTold.forEach((f) => f());
 }
 
+/** Slower and faster at the same pitch, so a voice stays a voice. */
+export const keepPitch = (a: HTMLMediaElement) => { a.preservesPitch = true; (a as { webkitPreservesPitch?: boolean }).webkitPreservesPitch = true; };
+
 function deck() {
   if (el) return el;
   const a = (el = new Audio());
   a.preload = 'auto';
   a.volume = volume;
+  keepPitch(a);
   const tick = () => { frame = requestAnimationFrame(tick); current?.heard(a.currentTime); };
   // What an event says may be about the sound before this one, so each looks at how the element is now.
   a.onplay = () => { if (real() && !a.paused) current!.begins(); };

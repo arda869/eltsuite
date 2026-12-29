@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Msg } from '../../lib/chat';
 import { endPlaying, showPaused, showPlaying } from '../../lib/nowPlaying';
+import { keepPitch } from '../../media/sounds';
 import { claimSound, releaseSound } from '../../lib/oneSound';
 import { heardIt, markHeard, voiceUrl } from './voice';
 
@@ -23,6 +24,7 @@ let real = false; // the note is in the element, not the silence
 function sound() {
   if (el) return el;
   el = new Audio();
+  keepPitch(el);
   const mark = () => { if (el && real && now) { places.set(keyOf(now), el.currentTime); set({ time: el.currentTime }); } };
   const tick = () => { mark(); frame = requestAnimationFrame(tick); };
   el.onplay = () => { if (!real) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); set({ on: true }); claimSound(told, pause); showPlaying(told, { title: 'Voice note', play: () => { if (now) void play(now); }, pause, back: () => { if (now) seek(now, Math.max(0, state.time - 5)); } }); };

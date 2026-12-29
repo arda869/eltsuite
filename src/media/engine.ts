@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { soundUrl, useManifest, youTubeId, type Manifest } from '../lib/archive';
 import { claimSound, releaseSound } from '../lib/oneSound';
 import { Rules } from './rules';
-import { onVolume, setVolume, Sound, soundFor, volumeNow } from './sounds';
+import { keepPitch, onVolume, setVolume, Sound, soundFor, volumeNow } from './sounds';
 
 // One way to play a sound (sounds.ts), a video file or YouTube, so the player, the script window and the captions can
 // follow any of them.
@@ -140,6 +140,7 @@ function useFilm(classId: string, mediaId: string, m: Manifest | null): Omit<Eng
     media.defaultPlaybackRate = media.playbackRate = rateRef.current;
     media.playsInline = true;
     media.className = 'mp-video';
+    keepPitch(media);
     hostEl.appendChild(media);
     el.current = media;
     let raf = 0;
