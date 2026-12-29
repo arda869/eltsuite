@@ -1,5 +1,6 @@
 import { serverNow } from '../lib/serverTime';
 import { DateTimeField } from './DateTimeField';
+import { useNextLesson } from '../lib/sessions';
 import { useEffect, useState } from 'react';
 import { closeUnlessTyped, tell } from '../lib/ask';
 import { Window } from './Window';
@@ -36,7 +37,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
   const [withChime, setWithChime] = useState(true);
   const [pinned, setPinned] = useState(false);
   const [later, setLater] = useState('');
-  const [scheduled, setScheduled] = useState(false);
+  const [scheduled, setScheduled] = useState(false), next = useNextLesson(scheduled ? classId : undefined);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [more, setMore] = useState(false);
@@ -126,7 +127,7 @@ export function AnnounceDialog({ classId, roster, live, onClose }: { classId: st
           <button type="button" role="radio" aria-checked={!scheduled} className={!scheduled ? 'on' : ''} onClick={() => setScheduled(false)}>Now</button>
           <button type="button" role="radio" aria-checked={scheduled} className={scheduled ? 'on' : ''} onClick={() => setScheduled(true)}>Later</button>
         </span>
-        {scheduled && <DateTimeField label="Send at" value={later} onChange={setLater} />}
+        {scheduled && <DateTimeField label="Send at" value={later} onChange={setLater} next={next} />}
       </div>
       <button type="button" className="nc-more" aria-expanded={more} onClick={() => setMore(!more)}>
         <UiIcon name="next" size={16} />

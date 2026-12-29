@@ -1,3 +1,4 @@
+import { DateField } from '../../components/DateField';
 import { ClassSelect } from '../../components/ClassPick';
 import { notice } from '../../schwa/store';
 import { Window } from '../../components/Window';
@@ -232,7 +233,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
         <div className="ttb-when">
           <label className="field">
             <span>Day</span>
-            <input type="date" value={date} onChange={(e) => (setTimed(true), pickDate(e.target.value))} required />
+            <DateField label="Day" value={date} onChange={(d) => (setTimed(true), pickDate(d))} required />
           </label>
           <label className="field">
             <span>Starts</span>
@@ -402,7 +403,7 @@ function RepeatField({ rep, onChange, date, time, tz }: { rep: Repeat | null; on
                 <input type="number" min={2} max={730} value={rep.count ?? 10} onChange={(e) => set({ count: Math.max(2, Math.min(730, Number(e.target.value) || 2)) })} aria-label="How many times" /> times
               </>
             )}
-            {rep.end === 'until' && <input type="date" value={rep.until ?? ''} min={date} onChange={(e) => set({ until: e.target.value })} aria-label="The last day" />}
+            {rep.end === 'until' && <DateField label="The last day" quick="none" value={rep.until ?? ''} min={date} onChange={(d) => set({ until: d })} />}
           </span>
           {Number.isFinite(at) && <span className="hint">{repeatText({ start: at, repeat: rep }, tz)}.{rep.end === 'never' ? ' Sessions show for the next two years.' : ''}</span>}
         </div>

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
+import { useNextLesson } from '../lib/sessions';
 import { lessonNeedsRoom, roomLast } from '../lib/lessonRoom';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { PHONE, usePhone } from '../lib/useMedia';
@@ -38,7 +39,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
   const { what } = adding;
   const [name, setName] = useState('');
   const [topicId, setTopicId] = useState(adding.topicId ?? '');
-  const [at, setAt] = useState('');
+  const [at, setAt] = useState(''), next = useNextLesson(adding.what === 'topic' ? undefined : c.id);
   const phone = usePhone(), [asCards, setCards] = useState(false), cards = asCards || (phone && what === 'self'); // tasks are written on a bigger screen
   const [deck, setDeck] = useState<Deck | null>(null);
   const [deckUse, setDeckUse] = useState<DeckUse>(NEW_USE);
@@ -103,7 +104,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       {!topic && (
         <div className="atc-two">
           <TopicChoice topics={topics} value={topicId} onChange={setTopicId} />
-          <DateTimeField label={self ? 'Due (optional)' : 'Date (optional)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} />
+          <DateTimeField label={self ? 'Due (optional)' : 'Date (optional)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} next={next} />
         </div>
       )}
     </Window>

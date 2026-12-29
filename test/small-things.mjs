@@ -1,0 +1,64 @@
+// Five small things: dates in words, names in one line, Print in an online lesson, marking that opens at the
+// writing, and notes that wait for Done. Journeys of test/smoke.mjs. SMALL_SHOTS=<folder> keeps pictures.
+import assert from 'node:assert/strict';
+import { world } from './next-lesson-journeys.mjs';
+
+const pic = async (p, name) => { if (process.env.SMALL_SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SMALL_SHOTS}/${name}.png` }); } };
+const read = (p, path) => p.evaluate((path) => JSON.parse(localStorage.mockfs)[path], path);
+const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(100)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
+/** A phone in the same browser, signed in as the teacher or a learner. */
+export async function phoneTab(s, BASE, as = 'teacher', width = 360) {
+  const ctx = await s.p.context().browser().newContext({ viewport: { width, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: process.env.SMALL_SHOTS ? 3 : 1, storageState: await s.ctx.storageState() });
+  const f = await ctx.newPage(); f.on('pageerror', (e) => s.errors.push('Crash: ' + e.message));
+  await f.goto(`${BASE}/dev.html?as=${as}`); await f.waitForFunction(() => window.__mockDone);
+  return f;
+}
+const whole = (el) => el.evaluate((x) => { const r = x.getBoundingClientRect(); return (r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight) || [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight]; });
+
+async function dates(s, BASE, axe) {
+  const { p } = s, d = await world(s); // Wednesday 10 March 2027; the class meets today at 18:00
+  const setDate = async () => { await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'More for Sleep', exact: true }).click(); await p.getByRole('menuitem', { name: 'Set a date' }).click(); const w = p.getByRole('dialog', { name: 'Date and time' }); await w.getByRole('radio', { name: 'Another time…' }).check(); return w; };
+  let win = await setDate();
+  const box = win.getByRole('combobox', { name: 'Date and time: day' }), time = win.getByLabel('Date and time: time'), cal = p.getByRole('dialog', { name: /^Calendar: / }), on = () => p.evaluate(() => document.activeElement.dataset.d);
+  // Pressed, the calendar is there, whole, with its choices; the cursor stays in the box for typing.
+  await box.click(); await cal.waitFor(); assert.equal(await whole(cal), true); assert.equal(await box.evaluate((x) => x === document.activeElement), true);
+  assert.deepEqual((await cal.locator('.df-quick button').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()), ['Today', 'Tomorrow', 'Fri 12 March', 'Next lesson Wed 10 March']);
+  await pic(p, 'new-date-computer'); await axe(p, 'The calendar of a date box');
+  // The next lesson brings its own time; another choice keeps the time that is there.
+  await cal.getByRole('button', { name: /^Next lesson/ }).click(); await cal.waitFor({ state: 'detached' });
+  assert.deepEqual([await box.inputValue(), await time.inputValue()], ['Wed 10 March', '18:00']);
+  await time.fill('12:15'); await box.click(); await cal.getByRole('button', { name: 'Tomorrow' }).click(); assert.deepEqual([await box.inputValue(), await time.inputValue()], ['Thu 11 March', '12:15']);
+  // Typed: the words settle as the teacher leaves the box or presses Enter, which doesn't save yet.
+  await box.fill('2 april'); await p.keyboard.press('Enter'); assert.equal(await box.inputValue(), 'Fri 2 April'); assert.ok(await win.isVisible());
+  await box.fill('2 mango'); await p.keyboard.press('Tab'); await win.getByText('We couldn’t read “2 mango” as a date.').waitFor(); assert.equal(await box.getAttribute('aria-invalid'), 'true');
+  await box.fill('02 April 2027'); await p.keyboard.press('Tab'); assert.equal(await win.getByText('We couldn’t read').count(), 0);
+  // The keyboard alone: down into the days, along them, a month on, and Enter chooses. Escape closes only the calendar.
+  await box.focus(); await p.keyboard.press('ArrowDown'); await cal.waitFor(); await until(p, 'on the day', async () => (await on()) === '2027-04-02' || on());
+  for (const [key, day] of [['ArrowRight', '2027-04-03'], ['ArrowDown', '2027-04-10'], ['Home', '2027-04-05'], ['End', '2027-04-11'], ['PageDown', '2027-05-11'], ['Shift+PageDown', '2028-05-11'], ['Shift+PageUp', '2027-05-11']]) { await p.keyboard.press(key); await until(p, key, async () => (await on()) === day || on()); }
+  await p.keyboard.press('Escape'); await cal.waitFor({ state: 'detached' }); assert.ok(await win.isVisible()); assert.equal(await box.inputValue(), 'Fri 2 April'); assert.equal(await box.evaluate((x) => x === document.activeElement), true);
+  await p.keyboard.press('ArrowDown'); await until(p, 'on the day again', async () => (await on()) === '2027-04-02' || on()); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Enter'); await cal.waitFor({ state: 'detached' }); assert.equal(await box.inputValue(), 'Thu 1 April');
+  // A year is chosen from its list, and a low window still shows all of the calendar.
+  await p.setViewportSize({ width: 1000, height: 480 }); await box.click(); await cal.waitFor(); assert.equal(await whole(cal), true);
+  await cal.getByRole('button', { name: 'Year' }).click(); await p.getByRole('option', { name: '2028', exact: true }).click(); await cal.locator('[data-d="2028-04-01"]').waitFor(); assert.ok(await cal.isVisible());
+  await p.keyboard.press('Escape'); await cal.waitFor({ state: 'detached' }); await p.setViewportSize({ width: 1300, height: 900 });
+  await win.getByLabel('Date and time: time').fill('09:30'); await win.getByRole('button', { name: 'Save' }).click(); await win.waitFor({ state: 'detached' });
+  assert.equal((await read(p, `${d.C}/items/sleep`)).schedule.at, +new Date('2027-04-01T09:30'), 'the same moment is saved as before');
+
+  // Course dates: the last day can't be before the first, and no date is still a choice.
+  await p.goto(`${BASE}/timetable`); await p.locator('.ttb-new').click(); const form = p.locator('.ttb-dialog'), day = form.getByRole('combobox', { name: 'Day' }); await day.waitFor();
+  await day.click(); await cal.getByRole('button', { name: 'Friday 19 March 2027' }).click(); assert.equal(await day.getAttribute('data-day'), '2027-03-19'); await pic(p, 'new-date-session');
+
+  // On a phone it is a sheet: the whole width, everything within reach, nothing off the screen.
+  const f = await phoneTab(s, BASE); await f.context().clock.setSystemTime(new Date('2027-03-10T09:40:00')); await f.goto(`${BASE}/class/${d.classId}`);
+  await f.getByRole('button', { name: 'More for A job interview', exact: true }).tap(); await f.getByRole('menuitem', { name: 'Set a date' }).tap(); await f.getByRole('radio', { name: 'Another time…' }).check();
+  const there = f.getByRole('combobox', { name: 'Date and time: day' }); await there.tap(); const sheet = f.locator('.df-sheet'); await sheet.waitFor(); await f.waitForTimeout(500);
+  const r = await sheet.boundingBox(); assert.ok(r.x === 0 && r.width === 360 && Math.abs(r.y + r.height - 740) < 1, `the sheet is at ${JSON.stringify(r)}`);
+  assert.equal(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const small = await sheet.locator('td button, .df-quick button, .df-step').evaluateAll((l) => l.filter((b) => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 40).map((b) => b.textContent)); assert.deepEqual(small, []);
+  await pic(f, 'new-date-phone'); await axe(f, 'The calendar on a phone');
+  await sheet.getByRole('button', { name: 'Tomorrow' }).tap(); await sheet.waitFor({ state: 'detached' }); assert.equal(await there.inputValue(), 'Thu 11 March'); await f.context().close();
+}
+
+export const smallThings = {
+  'Small things: dates are in words, typed or chosen from a calendar, with the next lesson one tap away': dates,
+};

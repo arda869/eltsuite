@@ -7454,7 +7454,7 @@ input.dg-cell-label:focus { outline: none; }
 .sel-q { width: calc(100% - 8px); margin: 2px 4px 6px; height: 34px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 14px var(--sans); background: var(--paper); color: var(--ink); box-sizing: border-box; }
 .sel-none { display: block; padding: 8px 12px; font-size: 13px; color: var(--muted); }
 .oc-form { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
-.oc-form input[type=date] { height: 40px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font: 14px var(--sans); }
+.oc-form .df input { height: 40px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font: 14px var(--sans); }
 .adm-row > .adm-who, .adm-table .adm-who { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 10px; }
 .adm-row > .adm-who > span:last-child, .adm-table .adm-who > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
 

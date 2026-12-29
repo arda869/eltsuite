@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const at = (s) => +new Date(s);
 const read = (p, path) => p.evaluate((path) => JSON.parse(localStorage.mockfs)[path], path);
 /** A class every Wednesday at 18:00, a lesson dated to the first of them, and two more with no date. It is Wednesday morning. */
-async function world(s, more = '') {
+export async function world(s, more = '') {
   const { p } = s;
   await s.ctx.clock.setSystemTime(new Date('2027-03-10T09:40:00'));
   return p.evaluate(([start, more]) => {

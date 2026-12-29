@@ -369,9 +369,9 @@ body.ttb-moving, body.ttb-moving * { cursor: grabbing !important; user-select: n
 .ttb-rep-box { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, var(--paper)); }
 .ttb-rep-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 13.5px; }
 html:root .wn .ttb-rep-row input[type='number'] { width: 64px; height: 36px; }
-html:root .wn .ttb-rep-row input[type='date'] { width: auto; height: 36px; }
+html:root .wn .ttb-rep-row .df input { width: 168px; height: 36px; }
 .ttb-rep-row input[type='number'] { padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
-.ttb-rep-row input[type='date'] { padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
+.ttb-rep-row .df input { padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 .ttb-days { display: flex; gap: 6px; }
 .ttb-days button { width: 34px; height: 34px; border: 1px solid var(--hair-strong); border-radius: 50%; background: var(--paper); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
 .ttb-days button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }

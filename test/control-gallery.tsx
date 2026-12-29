@@ -1,3 +1,4 @@
+import { DateField } from '../src/components/DateField';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MultiSelect, NSelect } from '../src/components/Select';
@@ -37,7 +38,7 @@ function Gallery() {
         <label className="cg-check"><input type="checkbox" role="switch" defaultChecked />Show spelling suggestions</label>
       </section>
       <section className="cg-card"><h2>Dates, numbers and colour</h2>
-        <label className="field">Date<input type="date" defaultValue="2026-11-06" /></label>
+        <label className="field">Date<DateField label="Date" value="2026-11-06" onChange={() => {}} /></label>
         <label className="field">Time<input type="time" defaultValue="09:30" /></label>
         <label className="field">Number<input type="number" min="0" max="100" step="5" defaultValue="25" /></label>
         <label className="field">Colour<input type="color" defaultValue="#d98f63" /></label>

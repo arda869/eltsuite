@@ -122,6 +122,7 @@ import { markingCodeJourneys } from './marking-codes.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
 import { examTeacherJourneys } from './exam-teacher-ui.mjs';
+import { smallThings } from './small-things.mjs';
 import { AI_FEATURES } from '../functions/ai/features.js';
 import { AI_ACTIONS, ALL_MODELS } from '../functions/ai/models.js';
 
@@ -190,7 +191,7 @@ async function lessonTypeNow(p) {
   return now;
 }
 async function session(browser, { as = 'teacher', owner = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: Number(process.env.SMOKE_SCALE) || 1 });
   const errors = [];
   const watch = (pg) => {
     pg.on('pageerror', (e) => errors.push('Crash: ' + e.message));
@@ -9013,7 +9014,7 @@ const J = {
     const day = (n) => s.p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); }, n);
     const offers = async (date, time, why) => {
       const form = s.p.locator('.ttb-dialog'); await s.p.locator('.ttb-new').click(); await form.waitFor();
-      const got = [await form.locator('input[type=date]').inputValue(), await form.locator('input[type=time]').inputValue()].join(' ');
+      const got = [await form.getByRole('combobox', { name: 'Day' }).getAttribute('data-day'), await form.locator('input[type=time]').inputValue()].join(' ');
       if (got !== `${date} ${time}`) throw Error(`New should offer ${why}: ${got}, not ${date} ${time}`);
       return form;
     };
@@ -12517,6 +12518,7 @@ const J = {
     return s;
   },
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...Object.fromEntries(Object.entries(smallThings).map(([name, run]) => [name, async (b) => { const s = await session(b); await run(s, BASE, (p, what) => axe(p, what, A11Y_FOUND)); return s; }])),
   ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
