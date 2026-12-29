@@ -555,8 +555,11 @@ function ChoiceView(p: NodeViewProps) {
     if (!open) return;
     // The options are editors of their own and can take a moment to be there: wait for them, for a second at most.
     let t = 0, tries = 0;
+    const words = () => { const { $from } = p.editor.state.selection; return `${$from.pos} ${$from.parent.textContent}`; }, began = words();
     const go = () => {
       if (!fresh && !clicked.current) return;
+      // A teacher who has gone on writing somewhere else keeps the cursor: empty options that have just loaded never take it.
+      if (!clicked.current && p.editor.view.hasFocus() && words() !== began) { setFresh(false); return; }
       const el = field(opening.current) ?? field(0);
       if (!el) { if (++tries < 30) t = window.setTimeout(go, 30); return; }
       clicked.current = false;
