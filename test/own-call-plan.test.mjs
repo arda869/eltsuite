@@ -63,6 +63,12 @@ for (const [id, token] of [['false', 'false'], ['true', 'false'], ['true', 'true
     const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import {ownCall} from './functions/calls/index.js'; console.log(JSON.stringify(ownCall.__endpoint.secretEnvironmentVariables))"], { env: { ...process.env, ELT_CALLS_TURN_ID: id, ELT_CALLS_TURN_TOKEN: token }, encoding: 'utf8' }));
     assert.deepEqual(out.map((x) => x.key), id === 'true' && token === 'true' ? ['CLOUDFLARE_TURN_KEY_ID', 'CLOUDFLARE_TURN_KEY_TOKEN'] : []);
   });
+test('class calls can be chosen only with both of their keys, and the function has those only then', () => {
+  const env = (...on) => Object.fromEntries(['TURN_ID', 'TURN_TOKEN', 'SFU_ID', 'SFU_TOKEN'].map((k) => ['ELT_CALLS_' + k, String(on.includes(k))]));
+  for (const on of [[], ['SFU_ID'], ['SFU_TOKEN'], ['TURN_ID', 'TURN_TOKEN']]) assert.equal(callKeys(env(...on)).classes, false);
+  const bound = (e) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import {ownCall} from './functions/calls/index.js'; console.log(JSON.stringify(ownCall.__endpoint.secretEnvironmentVariables.map((x) => x.key)))"], { env: { ...process.env, ...e }, encoding: 'utf8' }));
+  assert.deepEqual(bound(env('SFU_ID')), []); assert.deepEqual(bound(env('SFU_ID', 'SFU_TOKEN')), CLASS_CALLS_PROVEN ? ['CLOUDFLARE_SFU_APP_ID', 'CLOUDFLARE_SFU_APP_TOKEN'] : []);
+});
 test('class calls stay shut until they are proven, whatever keys there are', () => {
   const all = Object.fromEntries(['TURN_ID', 'TURN_TOKEN', 'SFU_ID', 'SFU_TOKEN'].map((k) => ['ELT_CALLS_' + k, 'true'])), k = callKeys(all);
   assert.equal(k.connected, true); assert.equal(k.classes, CLASS_CALLS_PROVEN); assert.equal(callKeys({}).classes, false);

@@ -64,7 +64,7 @@ steps:
     run: |
       npx playwright install --with-deps chromium
       node test/sfu-check.mjs
-  # Its long parts, with seven and with thirteen people, are in pr-checks.yml (“calls”) until they have passed on GitHub.
+  # Its long parts are the last two checks here. 9, 11 and 13 whole pages are started by hand (pr-checks.yml, “calls”).
   - name: Class calls on our own tool, two to five real pages through a stand-in SFU
     run: |
       npx playwright install --with-deps chromium
@@ -245,3 +245,15 @@ steps:
   - name: Scored questionnaires, from the editor to a phone, the results and paper (Firebase simulated)
     timeout-minutes: 10
     run: node --test test/survey-score.mjs && node test/survey-score-ui.mjs
+
+  # At the end, so that every other check stays in the part it is in. Class calls stand on these two (functions/calls/keys.js).
+  - name: A class call on our own tool with seven people, each a whole page
+    timeout-minutes: 10
+    run: |
+      npx playwright install --with-deps chromium
+      node test/own-rooms-ui.mjs --only='seven people'
+  - name: A class call of 13 on our own tool, three whole pages and ten who only send
+    timeout-minutes: 15
+    run: |
+      npx playwright install --with-deps chromium
+      node test/own-rooms-ui.mjs --only='a class of 13'

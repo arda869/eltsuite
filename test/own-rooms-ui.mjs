@@ -22,7 +22,9 @@ const relay = await startRelay(), net = relay.net, calm = () => Object.assign(ne
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const OWNER = 'ardanurioglu@gmail.com';
 let browser, other, sfu, failed = 0, ran = 0; const errors = [], again = [];
-const shot = (p, name) => shots && p.screenshot({ path: join(shots, name + '.png') });
+// GitHub keeps no file with a colon in its name.
+const file = (name) => join(shots, name.replace(/[\\/:*?"<>|\r\n]+/g, '') + '.png');
+const shot = (p, name) => shots && p.screenshot({ path: file(name) });
 const state = (p) => p.evaluate(async () => { const { engineState } = await import('/src/lib/callEngine.ts'), s = engineState(); return { status: s.status, error: s.error, lost: !!s.lost, mic: s.mic, cam: s.cam, note: s.note, url: s.call?.url, speaker: s.speaker, hands: Object.keys(s.hands).length, tiles: s.tiles.map((t) => ({ id: t.id, name: t.name, local: t.local, owner: t.owner, audio: t.audio && (t.local || !!t.audioTrack), video: t.video && !!t.videoTrack, screen: t.screen && !!t.screenTrack, role: t.role, net: t.network })) }; });
 const till = async (p, what, f, ms = 60000) => { const end = Date.now() + ms; let s; do { s = await state(p); if (f(s)) return s; await wait(250); } while (Date.now() < end); assert.fail(`${what}: ${JSON.stringify(s)}`); };
 // What has come from each person so far: packets of sound, pictures and their height.
@@ -81,7 +83,7 @@ const part = async (name, f) => {
   try { await f(); console.log('PASS', name, `(${Math.round((Date.now() - t) / 1000)} s)`); } catch (e) {
     failed++; console.log('FAIL', name, String(e.stack ?? e).slice(0, 1500), '\n', JSON.stringify(sfu.asked.filter((x) => x.error).slice(0, 6)));
     await report(name, browser.contexts().flatMap((c) => c.pages()), { asked: sfu.asked, notes: [...again, ...errors] });
-    if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: join(shots, `failed ${name.slice(0, 20)} ${i}.png`) }).catch(() => {});
+    if (shots) for (const [i, p] of (browser.contexts()[0]?.pages() ?? []).entries()) await p.screenshot({ path: file(`failed ${name.slice(0, 20)} ${i}`) }).catch(() => {});
   } finally { for (const c of browser.contexts()) await c.close(); }
 };
 try {
