@@ -3383,16 +3383,16 @@ const J = {
     // A lesson taught live, Screen view: Teach live, with Interaction then Checking.
     await open('pane-gap');
     await pane.locator('.tp-title:has-text("Teach live")').waitFor();
-    if(await sections()!=='who,check,paper')throw Error('A gap task in a live lesson should show Interaction, Checking, then On paper, not '+await sections());
+    if(await sections()!=='who,check,time,paper')throw Error('A gap task in a live lesson should show Interaction, Checking, Time, then On paper, not '+await sections());
     if(await pane.getByRole('tab').count())throw Error('The task pane still has tabs');
     for(const gone of ['Hide this task','Who sees this','History','Groupings'])if(await pane.getByText(gone,{exact:true}).count())throw Error(`“${gone}” is still in the task pane`);
     await open('pane-board');
-    if(await sections()!=='who,paper')throw Error('A board game has nothing to check, so only Interaction: '+await sections());
+    if(await sections()!=='who,time,paper')throw Error('A board game has nothing to check, so only Interaction and Time: '+await sections());
     await pane.getByRole('heading',{name:'Interaction',exact:true}).waitFor();
     // A task with nothing to check keeps its pane, with how it prints.
     await open('pane-text');
     await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();
-    if(await sections()!=='paper')throw Error('A task with only words has nothing to set but how it prints: '+await sections());
+    if(await sections()!=='time,paper')throw Error('A task with only words has nothing to set but its time and how it prints: '+await sections());
     // What left the pane is in the Teach menu.
     await s.p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Teach',exact:true}).click();
     const teach=s.p.getByRole('menu',{name:'Teach',exact:true});
