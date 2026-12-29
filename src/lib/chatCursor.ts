@@ -1,3 +1,4 @@
+import { EditorState } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import { autoFocusOk, typingIn } from './keys';
 
@@ -14,6 +15,16 @@ export function writeAtEnd(el: HTMLElement | null): boolean {
   box.editor?.commands.setTextSelection(box.editor.state.doc.content.size);
   box.focus();
   return document.activeElement === box;
+}
+
+/** Empties the box after a message is sent. It is the same box, so the next letter typed goes in it, and a phone's keyboard
+ *  stays up. Undo can't bring the message back into it. */
+export function emptyBox(el: HTMLElement | null): boolean {
+  const ed = (el as (HTMLElement & { editor?: Editor }) | null)?.editor;
+  if (!ed || ed.isDestroyed) return false;
+  ed.view.updateState(EditorState.create({ schema: ed.schema, plugins: ed.state.plugins }));
+  ed.view.dispatch(ed.state.tr); // whoever follows what is in it hears of it
+  return true;
 }
 
 /** The same as soon as the box is there, for up to five seconds. It stops once `go` says no, or when they have started
