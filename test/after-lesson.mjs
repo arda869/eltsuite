@@ -85,6 +85,31 @@ function closedNow() {
   return { from, to: from + 30, tz: 'UTC', y: { [y]: line, [y + 1]: line } };
 }
 
+async function lastLesson(s, BASE, axe) {
+  const { p, demo: d } = s, at = Date.now() - 6 * DAY, task = (title) => ({ title, content: [{ type: 'writing', attrs: { id: 'w', points: 10, rubric: 'none', criteria: [], prompt: 'Write.' } }] });
+  await only(p, d, { market: { title: 'At the market', type: 'lesson', mode: 'online', tasks: [task('Warm up'), task('Reading: the market'), task('Writing')], taskCount: 3 }, next: { title: 'Shops and prices', type: 'lesson', mode: 'online' } });
+  const open = async () => { await p.goto(`${BASE}/class/${d.classId}`); await p.locator('.ch-next').waitFor(); }, card = p.getByRole('region', { name: 'Last time' });
+  await open(); await p.waitForTimeout(600); assert.equal(await card.count(), 0, 'a class never taught has a last time');
+  const mia = (await learnersOf(p, d)).find((l) => l.name.startsWith('Mia'));
+  await change(p, d, (fs, C, { at, mia }) => {
+    fs[C + '/live/state'] = { teaching: false, itemId: 'market', taskId: 'market-1', teacherUid: 'teacher1', teacherName: 'Teacher', startedAt: { __ts: at }, updatedAt: { __ts: at + 36e5 } };
+    const note = (id, uid, text, when, itemId = 'market') => { fs[`${C}/privateNotes/${id}`] = { uid, itemId, text, at: when }; };
+    note('n1', 'teacher1', 'Go over “much” and “many” again.', at + 1e6); note('n2', 'teacher1', 'Tom needs more time to write.', at + 2e6); note('n3', 'someone', 'Not mine', at + 2e6); note('n4', 'teacher1', 'An older note', at - 1e6);
+    fs[`${C}/answers/market-1_${mia.uid}`] = { learnerUid: mia.uid, learnerId: mia.id, itemId: 'market', taskId: 'market-1', responses: { w: 'I went to the market.' }, checked: true, toMark: ['w'], waiting: true, submittedAt: at + 2e6 };
+  }, { at, mia });
+  await open(); await card.waitFor(); const said = await card.innerText();
+  assert.match(said, /Last time · [\s\S]*At the market[\s\S]*You stopped at “Reading: the market”[\s\S]*Go over “much” and “many” again\.[\s\S]*Tom needs more time[\s\S]*1\s*answer to mark in “At the market”/);
+  assert.ok(!/Not mine|older note/.test(said)); assert.equal(await p.locator('.cw-needs').count(), 1, 'what waits is said twice');
+  await axe(p, 'Last time on a class'); await pic(p, 'last-1-class'); await dark(p, true); await pic(p, 'last-1-class-dark'); await dark(p, false);
+  await p.setViewportSize(SMALL); await open(); await card.waitFor(); await fits(p, 'Last time'); await card.scrollIntoViewIfNeeded(); await pic(p, 'last-2-class-phone'); await p.setViewportSize(WIDE);
+  await open(); await card.locator('.cw-needs').click(); await p.locator('.mark-box').waitFor(); await p.keyboard.press('Escape');
+  await open(); await card.getByRole('link', { name: 'You stopped at “Reading: the market”' }).press('Enter'); await p.waitForURL(/\/lesson\/market\?task=market-1/);
+  // While a lesson is on there is only that lesson. A deleted one is no last time.
+  await change(p, d, (fs, C) => { Object.assign(fs[C + '/live/state'], { teaching: true, startedAt: { __ts: Date.now() }, updatedAt: { __ts: Date.now() } }); }); await open(); await p.getByText('Teaching now').waitFor(); await p.waitForTimeout(400); assert.equal(await card.count(), 0);
+  await change(p, d, (fs, C, { at }) => { Object.assign(fs[C + '/live/state'], { teaching: false, itemId: 'gone', startedAt: { __ts: at }, updatedAt: { __ts: at + 36e5 } }); }, { at }); await open(); await p.locator('.cw-needs').waitFor(); assert.equal(await card.count(), 0);
+}
+
 export const afterLessonJourneys = {
   'After a lesson: a reminder goes only to those who haven’t started, once a day, in the class’s times': reminding,
+  'After a lesson: Last time on a class says where it stopped, the teacher’s notes and what is to mark': lastLesson,
 };

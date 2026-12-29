@@ -37,6 +37,8 @@ import { canEdit } from '../lib/coteach';
 import { useWaitingChecks, type Waiting } from '../feedback/checks';
 import { CopyDialog } from './CopyDialog';
 import { ItemDateWindow } from './ItemDate';
+import { LastTime } from './LastTime';
+import { lastTime } from '../lib/lastTime';
 import { ItemTile, kindChoices } from './LessonModeSwitch';
 import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
@@ -233,6 +235,9 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     const other = sortedTopics[sortedTopics.findIndex((x) => x.id === t.id) + d];
     if (other) rowsWillMove(LIST), void Promise.all([updateTopic(c.id, t.id, { order: other.order }), updateTopic(c.id, other.id, { order: t.order === other.order ? t.order + d : t.order })]).catch(() => failed('move the topic'));
   };
+  // The lesson being taught, and once it is over, the last one that was.
+  const [live, setLive] = useState<LiveState | null>(null);
+  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   // Learners' answers and who is here now, for each row and the line that says what waits.
   const { user } = useAuth();
   const answers = useClassAnswers(c.id);
@@ -286,12 +291,14 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   };
   const rows = (list: Item[]) => list.map((i) => <ItemRow key={i.id} c={c} item={i} list={list} items={items} topics={sortedTopics} onResults={onResults} data={data} />);
   const nothing = !items.length && !topics.length;
+  // What waits to be marked is said once: under the last lesson when there is one.
+  const last = lastTime(live, isLive(live), items, user?.uid), needs = teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />;
   return (
     <div className="lessons">
       {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
-      <NextLesson c={c} items={items} topics={topics} sessions={sessions} edits={teaches} />
-      {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />}
+      <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
+      {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last}>{needs}</LastTime> : needs}
       {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
@@ -352,10 +359,8 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
 
 // The next lesson on the class's cover: what it is and the way straight into it. A time without a lesson, or a list with no
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
-function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
+function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
-  const [live, setLive] = useState<LiveState | null>(null);
-  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;
