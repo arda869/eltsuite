@@ -2202,6 +2202,10 @@ service cloud.firestore {
     match /aiCostSettingsAudit/{id} { allow read, write: if false; }
     // Questions Schwa had no answer for: our server writes them, with no name or account, and super admins read them.
     match /schwaQuestions/{id} { allow read: if isOwner(); allow write: if false; }
+    // What broke for somebody: our server writes it, with nothing about who (functions/errors), and super admins read it.
+    match /appErrors/{id} { allow read: if isOwner(); allow write: if false; }
+    match /appErrorPeople/{id} { allow read, write: if false; }
+    match /appErrorDays/{day} { allow read, write: if false; }
     match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }
     match /aiAllowances/{uid} { allow read: if aiAdmin(); }
     match /aiFeatureUsage/{uid}/days/{day} { allow read: if aiAdmin(); }

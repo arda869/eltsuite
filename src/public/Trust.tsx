@@ -116,9 +116,11 @@ export const TRUST: TrustDoc[] = [
         <li>The name a visitor types to join a lesson’s video: we delete it from the list at the door one to two days after the lesson. If they joined, the record of who was in the call keeps it, as for everyone in a call.</li>
         <li>AI test copies: 14 days, and only during an agreed testing window.</li>
         <li>Questions Schwa had no answer for: up to 90 days, with nothing to say who asked.</li>
+        <li>Errors: 90 days after the error last happened. When something breaks on ELT Suite, our own server keeps which page it was, the browser, and the error’s own words. We take out names, email addresses, links, numbers and anything in quotation marks first. We count how many people had the error with a mark that doesn’t show who it was.</li>
         <li>The record of your visits: each visit is deleted after 90 days. The date you last came and how many times you’ve come stay longer. A teacher’s record is deleted with their account.</li>
         <li>How much AI a teacher has used, and what for: as long as we need it to run the AI limits and check our costs. The record of each week is deleted with the teacher’s account.</li>
         <li>The credit of a stock or Wikimedia Commons picture or video: as long as the lesson, file or video that uses it.</li>
+        <li>Backups: we copy our databases every day, so we can bring work back if something goes wrong. We keep each copy for up to 30 days. Something you delete can stay in these copies until then, and we don’t open the copies for any other reason.</li>
         <li>Technical and security records: only as long as we need them to keep the service safe.</li>
       </ul> },
       { id: 'rights', h: 'Your rights', body: <>

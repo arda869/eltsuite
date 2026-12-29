@@ -1,0 +1,8 @@
+.er-n { display: block; }
+.er-more { margin-top: 8px; }
+.er-more summary { cursor: pointer; width: fit-content; }
+.er-more dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 8px 0 0; }
+.er-more dt { font-weight: 700; }
+.er-more dd { margin: 0; min-width: 0; }
+.er-more code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 640px) { .er-more dl { grid-template-columns: minmax(0, 1fr); gap: 4px; } .er-more dd { margin-bottom: 8px; } }

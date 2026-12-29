@@ -1,3 +1,4 @@
+import { tellSaid } from './faults';
 import { useEffect, useRef, useState } from 'react';
 import { installImeGuard } from './keys';
 import { ShortcutsHost } from '../components/Shortcuts';
@@ -61,6 +62,7 @@ export async function askChoice(message: string, o: Opts & More & { ok: string }
   return v === 'alt' ? 'alt' : v ? 'ok' : 'cancel';
 }
 export function tell(message: string, o: Pick<More, 'list' | 'after'> = {}) {
+  tellSaid(message);
   return open({ kind: 'tell', message, ok: 'Got it', cancel: '', danger: false, value: '', ...o }) as Promise<void>;
 }
 // Closing a window by a click outside it or Escape: if something was typed, ask first.

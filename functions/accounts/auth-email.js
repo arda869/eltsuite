@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import nodemailer from 'nodemailer';
@@ -63,7 +63,7 @@ export const deliverAccountEmail = onDocumentCreated({
 // The creation event is fast, while this sweep picks up transient SMTP/Auth
 // preparation failures and jobs stranded before SMTP starts. Once sending
 // begins, the job is non-retryable even if SMTP acknowledgement is ambiguous.
-export const retryAccountEmails = onSchedule({
+export const retryAccountEmails = onSchedule('Email: sign-in links', {
   schedule: '* * * * *',
   region: 'us-central1',
   maxInstances: 1,
@@ -113,7 +113,7 @@ export const retryAccountEmails = onSchedule({
 
 // Firestore expiry fields need an active TTL policy or an explicit cleanup.
 // This small daily sweep bounds stored rate counters and undelivered jobs.
-export const cleanAccountEmailJobs = onSchedule({
+export const cleanAccountEmailJobs = onSchedule('Tidying: sign-in emails', {
   schedule: '0 3 * * *',
   timeZone: 'Etc/UTC',
   region: 'us-central1',

@@ -1,5 +1,6 @@
 import { AiFoot, useWeekOn } from '../ai/week';
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { tellSaid } from '../lib/faults';
 import { useBackCloses, usePullDown } from '../lib/touch';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
@@ -645,6 +646,7 @@ const toastTime = (text: string) => Math.max(2500, text.length * 65);
 export const canToast = () => !!pushToast;
 /** note: nothing was done, and this says why, so there is no tick. */
 export function showToast(text: string, note = false) {
+  tellSaid(text);
   if (pushToast) pushToast({ id: toastId++, text, note });
   else console.info(text);
 }

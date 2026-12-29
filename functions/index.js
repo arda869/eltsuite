@@ -65,6 +65,7 @@ initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
 export { paperInstruction } from './ai/paper-instruction.js';
 export { askSchwa } from './schwa/index.js';
+export { answerError, reportError } from './errors/index.js';
 export { flashcardDrafts } from './ai/flashcards.js';
 export { lessonPlanDraft } from './ai/lesson-plan.js';
 export { teachingDefinition } from './definitions/index.js';

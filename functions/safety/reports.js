@@ -277,7 +277,7 @@ export async function clearSafety(db, key) {
 }
 
 // ---- every five minutes, with the invitations (functions/notifications/invitations.js)
-const superEmails = async (db) => [...new Set([OWNER, ...(await db.collection('superAdmins').get()).docs.map((d) => lower(d.id))])];
+export const superEmails = async (db) => [...new Set([OWNER, ...(await db.collection('superAdmins').get()).docs.map((d) => lower(d.id))])];
 
 /** Reports nobody answered in a day go to the ELT Suite team too; closed ones are deleted after REPORT_DAYS. */
 export async function reportsRound(db, now = Date.now()) {

@@ -1,14 +1,15 @@
-import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
 import { keepNamesApart } from './code-uses.js';
 import { deliverPendingInvitations } from './invitation-delivery-logic.js';
-import { mailReports, reportsRound } from '../safety/reports.js';
+import { mailReports, reportsRound, superEmails } from '../safety/reports.js';
+import { mailFaults } from '../errors/keep.js';
 import { button, esc, frame, h1, p, pad } from './email-layout.js';
 
 // GitHub's scheduled workflow can arrive late, so invitations use Cloud Scheduler.
-export const sendPendingInvitations = onSchedule({
+export const sendPendingInvitations = onSchedule('Email: invitations and reports', {
   schedule: 'every 5 minutes',
   region: 'us-central1',
   maxInstances: 1,
@@ -29,6 +30,11 @@ export const sendPendingInvitations = onSchedule({
     from, to, subject: m.subject, text: [...m.said, m.link].join('\n\n'),
     html: frame({ title: m.title, preview: m.said[0], body: pad(h1(m.title) + m.said.map((x) => p(esc(x))).join('') + button(m.link, 'Open the report')) }),
   })).catch((e) => console.error('Could not send the report emails.', e?.code ?? 'unknown'));
+  // What broke on ELT Suite, to the super admins: an hour apart at least.
+  await superEmails(getFirestore()).then((to) => mailFaults(getFirestore(), to, (email, m) => mail.sendMail({
+    from, to: email, subject: m.subject, text: [...m.said, m.link].join('\n\n'),
+    html: frame({ title: m.title, preview: m.said[0], body: pad(h1(m.title) + m.said.map((x) => p(esc(x))).join('') + button(m.link, m.act)) }),
+  }))).catch((e) => console.error('Could not send the email about errors.', e?.code ?? 'unknown'));
   const result = await deliverPendingInvitations({
     db: getFirestore(),
     auth: getAuth(),

@@ -1,0 +1,35 @@
+name: Daily backups of both databases
+on:
+  schedule:
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, ccr-2ff1fbfd-get150]
+    paths: [scripts/backups.mjs, .github/workflows/backups.yml]
+permissions:
+  contents: read
+concurrency:
+  group: backups
+  cancel-in-progress: false
+jobs:
+  backups:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - name: Turn the backups on if they are off, and check that yesterday’s copies are there
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: |
+          test -n "$SA"
+          printf '%s' "$SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          cp scripts/backups.mjs functions/backups-run.mjs
+          sed -i "s#'../functions/errors/keep.js'#'./errors/keep.js'#" functions/backups-run.mjs
+          node functions/backups-run.mjs
+      - name: Remove local credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

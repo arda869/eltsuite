@@ -13,7 +13,7 @@ import { OrgOverview, SuperOverview } from './AdminOverview';
 import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
 import { useInvitationRequests } from '../lib/invitationRequests';
 import { WAIT_DAYS } from './admin/attention';
-import { useOpenReports } from './admin/openReports';
+import { useOpenErrors, useOpenReports } from './admin/openReports';
 import { daysSince, HqKicker, NotYours, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
 import './admin.css';
@@ -33,6 +33,7 @@ const OrgSpace = lazy(() => import('./admin/OrgSettings').then((m) => ({ default
 const OrgDrives = lazy(() => import('./admin/OrgLibrary').then((m) => ({ default: m.OrgDrives })));
 const OrgForms = lazy(() => import('./admin/OrgLibrary').then((m) => ({ default: m.OrgForms })));
 const OrgActivity = lazy(() => import('./admin/OrgActivity').then((m) => ({ default: m.OrgActivity })));
+const Errors = lazy(() => import('./admin/Errors').then((m) => ({ default: m.Errors })));
 const SchwaQuestions = lazy(() => import('./admin/SchwaQuestions').then((m) => ({ default: m.SchwaQuestions })));
 const SuperApps = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperApps })));
 const SuperDefaults = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperDefaults })));
@@ -192,7 +193,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
   const classes = useAllClasses(true);
   const invites = useAllInvites(true);
   const asking = (useInvitationRequests(true) ?? []).filter((r) => !r.invited);
-  const reports = useOpenReports();
+  const reports = useOpenReports(), errors = useOpenErrors();
   const d: SuperData = { asking, teachers: teachers ?? [], accounts, orgs: orgs ?? [], classes: classes ?? [], invites, loading: orgs === null || teachers === null || classes === null };
   const items: NavItem[] = [
     { k: 'overview', label: 'Overview', icon: 'home', keys: 'home start dashboard worth a look' },
@@ -201,6 +202,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'orgs', label: 'Organisations', icon: 'groups', n: orgs?.length, keys: 'schools org institutions' },
     { k: 'codes', label: 'Invitations', icon: 'link', n: asking.length || undefined, keys: 'invite join sign up' },
     { k: 'reports', label: 'Reports', icon: 'flag', n: reports || undefined, keys: 'report message block rude words filter safety safeguarding' },
+    { k: 'errors', label: 'Errors', icon: 'info', n: errors || undefined, keys: 'broken faults bugs crash alerts something went wrong' },
     { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance weekly percent credits who can use ai' },
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
@@ -212,7 +214,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','reports','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','video-use','schwa','defaults','keys','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','reports','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['errors','apps','video-use','schwa','defaults','keys','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   // ?tab=stock is Keys with its stock part open.
   const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
@@ -247,6 +249,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
           {known === 'ai' && <SuperAi key={params.get('t') ?? ''} who={params.get('t') ?? ''} teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
+          {known === 'errors' && <Errors />}
           {known === 'schwa' && <SchwaQuestions />}
           {known === 'defaults' && <SuperDefaults />}
           {known === 'activity' && <SuperUsage teachers={teachers ?? []} />}

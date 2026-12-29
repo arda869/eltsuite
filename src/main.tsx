@@ -2,6 +2,7 @@ import './communicative/activities.css';
 import './communicative/pieces.css';
 import { SpellingAssistant } from './spelling/SpellingAssistant';
 import { AppError, OverPage, watchChunkErrors } from './components/AppError';
+import { watchFaults } from './lib/faults';
 import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
@@ -399,6 +400,7 @@ stopPinchZoom();
 startAutogrow();
 startEmoji();
 startOutsideClose();
+watchFaults();
 watchChunkErrors();
 watchFirestoreCacheFailures();
 

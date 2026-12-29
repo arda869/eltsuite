@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You don’t have access to this script here.');
@@ -113,7 +113,7 @@ export const issueMediaScriptQr = onCall({region:'us-central1',maxInstances:10},
 
 // Firestore does not delete an expiresAt field by itself. Keep this bounded and
 // independent of the optional project TTL policy.
-export const clearMediaScriptSessions = onSchedule({schedule:'every 15 minutes',region:'us-central1',maxInstances:1},async()=>{
+export const clearMediaScriptSessions = onSchedule('Tidying: script links', {schedule:'every 15 minutes',region:'us-central1',maxInstances:1},async()=>{
   const db=getFirestore();
   const expired=await db.collection('mediaScriptSessions').where('expiresAt','<=',new Date()).limit(400).get();
   if(expired.empty)return;

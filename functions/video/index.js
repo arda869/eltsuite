@@ -4,7 +4,7 @@ import {clearOldConversions,convertAsset,ENCODER,TIME_LIMIT} from './convert.js'
 import { usageContext, chargeFeature } from '../ai/feature-usage.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { planVideo } from "./planner.js";
-import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onSchedule } from '../errors/schedule.js';
 import { styleOf } from "./styles.js";
 import {HttpsError } from 'firebase-functions/v2/https';
 import {onCall} from '../costs/callable.js';
@@ -409,7 +409,7 @@ export const convertVideo = onCall(
 );
 
 // Persist finished outputs even when the teacher closes the editor.
-export const refreshVideoJobs = onSchedule(
+export const refreshVideoJobs = onSchedule('Videos being made', 
   {
     secrets: [],
     schedule: "every 5 minutes",

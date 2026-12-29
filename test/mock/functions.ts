@@ -448,6 +448,16 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return { data: { requested: true } };
   }
   if (name === 'requestAccountEmail') return { data: { accepted: true } };
+  if (name === 'reportError' || name === 'answerError') {
+    // The real check and the real record (functions/errors), on this database.
+    const { faultOf, keyOf, nextRecord } = await import('../../functions/errors/clean.js');
+    if (name === 'answerError') { await updateDoc(doc(db, 'appErrors', d.id), { state: d.state, back: false, ...(d.state === 'fixed' ? { fixedAt: Date.now(), fixedBuild: 1e13 } : {}) }); return { data: { done: true } }; }
+    const f = faultOf(d);
+    if (!f) return { data: { kept: false } };
+    const at = doc(db, 'appErrors', keyOf(f).replace(/[^a-z0-9]+/g, '-').slice(0, 100)), was = (await getDoc(at)).data();
+    await setDoc(at, nextRecord((was as never) ?? null, f, Date.now(), !was));
+    return { data: { kept: true } };
+  }
   if (name === 'askSchwa') {
     // A stand-in for the model, with the real choice of facts and the real check of its reply (functions/schwa/reply.js).
     const { checkReply, factsFor, lastOf } = await import('../../functions/schwa/reply.js');

@@ -2,7 +2,7 @@ import { monthCap } from '../ai/month-budget.js';
 import {withCosts} from '../costs/callable.js';
 import {markCostFailure} from '../costs/context.js';
 import {onDocumentCreated,onDocumentWritten} from 'firebase-functions/v2/firestore';
-import {onSchedule} from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 import {defineString} from 'firebase-functions/params';
 import {getFirestore,Timestamp} from 'firebase-admin/firestore';
 import {getDatabaseWithUrl} from 'firebase-admin/database';
@@ -96,7 +96,7 @@ export const reportEndedLesson=onDocumentWritten({document:'classes/{classId}/li
  const restarted=before?.startedAt?.toMillis?.()!==after?.startedAt?.toMillis?.();
  if(before?.teaching&&(!after?.teaching||before.itemId!==after.itemId||restarted))await lessonOver(db,classId,before,()=>Math.min(Date.now(),(before.updatedAt?.toMillis?.()??Date.now())+10*60000));
 });
-export const reportInactiveLessons=onSchedule({schedule:'every 15 minutes',region:'us-central1',maxInstances:1},async()=>{
+export const reportInactiveLessons=onSchedule('Lesson reports', {schedule:'every 15 minutes',region:'us-central1',maxInstances:1},async()=>{
  const db=getFirestore(),sessions=await db.collection('learningLiveSessions').where('teaching','==',true).get();
  for(const s of sessions.docs){const last=s.get('updatedAt')?.toMillis?.();if(last&&Date.now()-last>10*60000){try{await lessonOver(db,s.id,s.data(),Date.now);await s.ref.delete();}catch(e){console.error('Could not close a lesson that stopped',e);}}}
  const stale=await db.collection('learningReportJobs').where('status','==','running').get();
