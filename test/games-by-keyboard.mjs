@@ -22,7 +22,11 @@ if (!process.env.BASE_URL) {
 // WebGL in software, for the 3D looks. The 2D canvas of the simple look is drawn by the processor, as Chrome does on a computer with no graphics card:
 // on the software card its pictures stop for up to a minute at a time, while the game's clock and the keys go on.
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-rasterization', '--disable-accelerated-2d-canvas'] });
-const checks = [], check = (group, name, run) => checks.push({ name: `${group}: ${name}`, run });
+/** Whether the learner plays against the computer in the check that runs. Every minigame that has it is played both ways, with the same keys:
+ * to its end in the simple look, and in the other looks and in words the two that show it most. */
+let versus = false;
+const RIVALS = /^(bridge|popup|maze|balloon|fruit|sort|track|ladder|double|safari|drums|train|bugs|echo|odd|missing)$/;
+const checks = [], check = (group, name, run) => { checks.push({ name: `${group}: ${name}`, run }); if (RIVALS.test(name) && (!['young', 'adult', 'plain'].includes(group) || ['track', 'ladder'].includes(name))) checks.push({ name: `${group}: ${name} against the computer`, run: () => { versus = true; return run(); } }); };
 
 // ---------------------------------------------------------------- what every check needs
 /** Everything a live region has said, in order. */
@@ -61,6 +65,7 @@ const open = async (path, { look, calm = false, plain = false, size = [1000, 760
     const look = () => document.querySelectorAll('[aria-live]:not([aria-live=off]), [role=status], [role=alert]').forEach((e) => { const t = e.textContent.replace(/\s+/g, ' ').trim(); if (t && last.get(e) !== t) { said.push(t); note(`“${t}”`); } last.set(e, t); });
     new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true });
   }, [plain]);
+  if (versus) { const [page, q] = path.split('?'), all = new URLSearchParams(q); all.set('keep', JSON.stringify({ ...JSON.parse(all.get('keep') ?? '{}'), computer: true, level: 2 })); path = `${page}?${all}`; }
   await p.goto(`${BASE}/test/${path}${look ? `&look=${look}` : ''}`); return p;
 };
 const press = async (p, ...keys) => { for (const k of keys) await p.keyboard.press(k); };
@@ -77,9 +82,11 @@ const done = (p) => p.getByRole('dialog', { name: 'Your result' }), isOver = asy
 const begin = async (p) => { await p.locator('.mini-go').first().waitFor({ timeout: 90000 }); await tabTo(p, 'Play'); await held(p, 'the start'); await press(p, 'Enter'); await p.locator('.mini.is-on').waitFor(); };
 /** The end: said, and the keyboard is on Play again, which begins it again. */
 const finish = async (p, end = /^(Finished|The end)\./) => {
+  // Against the computer: who has won, both scores, and the computer is there again when the game begins again.
+  if (versus) end = /^(You win|The computer wins|A draw)\. You [\d,]+, the computer [\d,]+( coins)?\. \d+ of \d+ right\.$/; const rival = p.locator('.riv-card');
   await until(p, () => isOver(p), 'the result', 60000); const f = await held(p, 'the result'); assert.match(f.what, /Play again/, 'the keyboard is not on Play again');
-  await says(p, end); await axe(p, 'the result');
-  await press(p, 'Space'); await until(p, async () => !(await isOver(p)) && (await p.locator('.mini.is-on').count()) > 0, 'the game to begin again'); await held(p, 'Play again');
+  await says(p, end); await axe(p, 'the result'); if (versus) assert.match(await p.locator('.riv-end').getAttribute('aria-label'), /^You [\d,]+, the computer [\d,]+/);
+  await press(p, 'Space'); await until(p, async () => !(await isOver(p)) && (await p.locator('.mini.is-on').count()) > 0, 'the game to begin again'); await held(p, 'Play again'); assert.equal(await rival.count(), versus ? 1 : 0, 'the computer'); if (versus) assert.match(await rival.getAttribute('aria-label'), /^The computer has \d+$/);
 };
 /** Esc stops the game and Enter goes on, with the keyboard still in it. */
 const paused = (p) => p.getByRole('dialog', { name: 'Paused' });
@@ -427,9 +434,9 @@ let failed = 0, ran = 0; const began = Date.now();
 { const p = await open(url('popup', W), { look: 'simple' }); await p.getByRole('button', { name: 'Play', exact: true }).waitFor({ timeout: 240000 }); await p.context().close(); }
 for (const c of checks) {
   if (ONLY.length && !ONLY.some((o) => c.name.toLowerCase().includes(o))) continue;
-  ran++;
+  ran++; versus = false;
   // TRIES=2 (the workflows): a check that fails is run once more, and the log says so. A busy machine draws slowly.
-  for (let left = Number(process.env.TRIES ?? 1); left > 0; left--) { const at = Date.now(); let ok = true;
+  for (let left = Number(process.env.TRIES ?? 1); left > 0; left--) { const at = Date.now(); let ok = true; versus = false;
   try { const p = await c.run(); assert.deepEqual(p.errors, [], 'errors in the page'); console.log(`✓ ${c.name} (${Math.round((Date.now() - at) / 1000)} s)`); }
   catch (e) { ok = false; if (left === 1) failed++; console.log(`${left > 1 ? 'Once more:' : '✗'} ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 80).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
   for (const x of browser.contexts()) await x.close().catch(() => {});

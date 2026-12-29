@@ -4,6 +4,7 @@ import { glowing } from './adult';
 import { face, metal, turned } from './classic';
 import { group, mesh, type Kit } from './kit';
 import type { Stage } from './stage';
+import { rivalBot } from './rivalBot';
 import { trackWorld, WIDE, type Dress } from './track';
 
 // Track dash for adults: somebody out for a run beside a river at dusk, as the lamps come on. Three lanes are set into the
@@ -110,7 +111,7 @@ export function riverTrack(stage: Stage): World {
   const lamps = [0, 1].map(() => { const l = new T.PointLight('#ffc27a', 16, 11, 1.7); scene.add(l); return l; });
 
   const dress: Dress = {
-    runner: personRunner(kit), long: LONG, stretches: [0, 1, 2, 3, 4].map(stretch), size: [2, 0.92], top: 3.0, puff: kit.mat('#b9a7a0', { rough: 1, coat: 0, opacity: 0.12 }),
+    runner: personRunner(kit), long: LONG, stretches: [0, 1, 2, 3, 4].map(stretch), size: [2, 0.92], top: 3.0, bot: () => rivalBot(kit, 'adult'), puff: kit.mat('#b9a7a0', { rough: 1, coat: 0, opacity: 0.12 }),
     thing: (k, n) => (k === 'low' ? barrier() : k === 'high' ? heightBar() : planter(n)),
     coin: () => { const g = group(mesh(kit.cyl(0.25, 0.25, 0.05, 32), brass), mesh(kit.keep(new T.TorusGeometry(0.25, 0.028, 8, 32)), brass)), s = kit.star(0.15, '#ffd98a', 0.5); g.children[0].rotation.x = Math.PI / 2; for (const z of [0.03, -0.03]) { const o = s.clone(); o.scale.z = 0.3; o.position.z = z; g.add(o); } return group(kit.bake(g)); },
     // A finish line's arch: two steel posts, a lit beam, and a tape that parts.

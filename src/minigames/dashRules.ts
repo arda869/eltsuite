@@ -109,3 +109,10 @@ export function steer3(v: Steer3 | null, at: number, t: number, to: 'left' | 'ri
 /** Whether it runs into this. */
 export const hitsIt = (what: Thing3, p: Pose) => (what === 'block' || (what === 'low' && p.y < 0.62) || (what === 'high' && (p.low < 0.55 || p.y > 0.3)));
 export const takes = (c: Coin, p: Pose) => c.lane === p.lane && Math.abs(p.y + 0.75 - c.up) < 0.85;
+
+/** Where the computer flies when the learner plays against it (rival.ts): beside the way, clear of the trees and under the answers. lead: how
+ *  many points it has more. tall: on a phone held upright, where the answers hang higher, it is further off so that it stays in the picture.
+ *  camX: how far the picture has moved to the side with the runner. */
+export const besideAt = (lead: number, tall = false) => (tall ? -5.6 : -2.9) - Math.max(-1.2, Math.min(1.7, lead * 0.028));
+export const besideX = (camX: number) => 3.6 + Math.max(-0.4, Math.min(0, camX * 0.3));
+export const BESIDE_SIZE = 0.78;

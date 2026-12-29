@@ -6,7 +6,7 @@ import type { Feel } from './feel';
 export const STAR = 'M12 2l3 6.5 7 .9-5.1 4.9 1.3 7L12 17.900l-6.2 3.4 1.3-7L2 9.400l7-.9z', HEART = 'M12 21C5 16 2 12.5 2 8.5 2 5.5 4.3 3.5 7 3.500c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.7 0 5 2 5 5 0 4-3 7.5-10 12.500z';
 
 /** Counts from the number that was there to this one. `after`: what it waits for. */
-export function Rolling({ value, long = 300, after, still, start = value, show = String }: { value: number; show?: (n: number) => string; long?: number; start?: number; after?: (go: () => void) => void; still?: boolean }) {
+export function Rolling({ value, long = 300, after, still, start = value, by = String }: { value: number; /** How a number is written. */ by?: (n: number) => string; long?: number; start?: number; after?: (go: () => void) => void; still?: boolean }) {
   const [shown, setShown] = useState(start), had = useRef(start), raf = useRef(0);
   useEffect(() => {
     const from = had.current; let off = false;
@@ -21,7 +21,7 @@ export function Rolling({ value, long = 300, after, still, start = value, show =
     if (after) after(go); else go();
     return () => { off = true; window.clearTimeout(late); cancelAnimationFrame(raf.current); had.current = value; };
   }, [value, still, long]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <>{show(still ? value : shown)}</>;
+  return <>{by(still ? value : shown)}</>;
 }
 
 export const Score = ({ value, feel, still }: { value: number; feel: Feel; still: boolean }) => <span className="mini-pill mini-score"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d={STAR} fill="#ffd23e" /></svg><b className="mini-said">Score </b><Rolling value={value} after={(f) => feel.after(f)} still={still} /></span>;

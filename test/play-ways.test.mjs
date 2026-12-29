@@ -3,7 +3,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 // What each game's card says about how it can be played, against what the game itself does with one person and with two.
 const b = await build({ stdin: { contents: `
-  export * from './src/lib/playWays.ts'; export { MINI_GAMES, newMini } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts';
+  export * from './src/lib/playWays.ts'; export { MINI_GAMES, newMini } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { rivalNow, versusOf } from './src/minigames/rival.ts';
   export * as r from './src/minigames/rules.ts'; export { sampleSet } from './src/startPages/wordSets.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts';
   export { ADD_CARDS } from './src/editor/addCatalogue.ts'; export { CARD_DATA } from './src/editor/addCatalogue.data.ts'; export { KIND_INTERACTION, TIMER_KIND } from './src/communicative/interactionRules.ts'; export { interactionRule } from './src/lib/interaction.ts'; export { TABLE_GAMES } from './src/offline/tableGames.ts';
   export { newCommunicativeActivity } from './src/communicative/newActivity.ts'; export { configFromNode } from './src/communicative/model.ts'; export { initialActivity, transition } from './src/communicative/state.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty' }, logLevel: 'silent' });
@@ -17,7 +17,8 @@ const computerPlays = (k, people) => [{}, { computer: true }].some((s) => {
   const g = gameOf(k, s); let p = r.newPlay('seed', 0, null, g);
   for (let at = 0; at < 60; at++) p = r.tidy(g, p, at, 'mia', people);
   const c = r.ctxOf(g, p, 60, 'mia', people), said = c ? (m.kindOf(k).facts?.(c) ?? []).map((f) => f.text).join(' ') : '';
-  return /computer/i.test(said);
+  // Either it has a side of the game, or it answers the same questions and has a score of its own at the end.
+  return /computer/i.test(said) || (!!m.versusOf(g, p, people) && m.rivalNow(g, p, { i: 0, from: 0, ended: false }, 90, people)?.mood === 'ready');
 });
 
 test('minigames: the ways on the card are the ways the game can be played', () => {

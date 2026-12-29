@@ -18,7 +18,7 @@ export const Hand = () => <svg viewBox="0 0 48 60" aria-hidden="true"><path d="M
 /** How long it stays when nobody touches anything, in ms, and how often it looks whether something has come where it is. */
 const STAYS = 5200, LOOKS = 220;
 /** What it keeps clear of: all that is read, and all that can be pressed. */
-const TAKEN = '.mini-tools button, .mini-hit, .mini-plate, .mini-facts .mini-pill, .mini-dots, .mini-time, .mini-over button, .mini-over input, .mini-over p, .mini-note, .mini-steer button, .mini-quiz button, .mini-quiz-ask > div, .mini-quiz-line, .tp-pips, .pp-go, .pp-wait, .mini-plain button, .mini-plain p, .mini-plain i';
+const TAKEN = '.riv-card, .mini-tools button, .mini-hit, .mini-plate, .mini-facts .mini-pill, .mini-dots, .mini-time, .mini-over button, .mini-over input, .mini-over p, .mini-note, .mini-steer button, .mini-quiz button, .mini-quiz-ask > div, .mini-quiz-line, .tp-pips, .pp-go, .pp-wait, .mini-plain button, .mini-plain p, .mini-plain i';
 
 export function Finger({ game, root, on, plain }: { game: MiniKind; root: RefObject<HTMLElement | null>; /** It is being played: the count is over and there is something to answer. */ on: boolean; plain: boolean }) {
   const [first] = useState(() => firstTime(game)), [spot, setSpot] = useState<Rect | null>(null), [told, setTold] = useState(''), over = useRef(!first), way = wayOf(game);
