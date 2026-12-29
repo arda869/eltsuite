@@ -105,7 +105,7 @@ function LessonCheckPanel({ lesson, onClose }: { lesson: CheckedLesson; onClose:
         </li>
       ))}
     </ul>}
-    {hidden > 0 && <p className="document-check-note">{hidden} dismissed. {canEdit && <button type="button" onClick={() => save([])}>Show {hidden === 1 ? 'it' : 'them'} again</button>}</p>}
+    {hidden > 0 && <p className="document-check-note">{hidden === 1 ? '1 message' : `${hidden} messages`} dismissed. {canEdit && <button type="button" onClick={() => save([])}>Show the {hidden === 1 ? 'message' : 'messages'} again</button>}</p>}
   </section>;
 }
 

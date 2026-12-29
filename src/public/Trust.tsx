@@ -59,7 +59,7 @@ export const TRUST: TrustDoc[] = [
         <li>Everyone in a class can see its class notebook. While they have it open, they also see who else is there and where they’re writing. Teachers can hide pages and sections from learners.</li>
         <li>Your organisation’s admins can see its teachers, its classes with their class lists, and usage, as set in Organisation admin. They can add learners to those classes, and see, change and print their PINs.</li>
         <li>A small number of the ELT Suite team can see account information to give support or keep the service safe. We look only when we need to. To help with a problem, a super admin can open ELT Suite as a teacher or learner sees it. We keep a record each time.</li>
-        <li>Only you can see your quick notes to yourself. Your learners, your colleagues, your organisation’s admins and super admins can’t open them in ELT Suite. When you delete your account or the class, we delete them.</li>
+        <li>Only you can see your quick notes to yourself. Your learners, your colleagues, your organisation’s admins and super admins can’t open them in ELT Suite. When you delete your account, the class or the lesson, we delete them.</li>
         <li>Only ELT Suite’s super admins can see the record of your visits. Your organisation’s admins and your colleagues can’t.</li>
         <li>From the records of calls, we work out how many hours each teacher taught by video each month, how many people were in the calls and what the calls cost us. Only ELT Suite’s super admins can see this. Learners are counted, never named.</li>
         <li>The services we use to run ELT Suite process information for us. They’re listed on <Link to="/services-we-use">Services we use</Link>.</li>

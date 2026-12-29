@@ -31,8 +31,8 @@ const wordsWithGaps = (n: JSONContent): string => GAPS.includes(n.type ?? '') ? 
 
 const filled = (v: unknown) => typeof v === 'string' && !!v.trim();
 const NO_ANSWER: Record<string, [string, string]> = {
-  gap: ['A gap has no answer', 'Click the gap and type its answer.'],
-  dropgap: ['A gap has no answer', 'Click the gap and type its answer.'],
+  gap: ['A gap has no answer', 'Click the gap and type the answer.'],
+  dropgap: ['A gap has no answer', 'Click the gap and type the answer.'],
   mcq: ['A question has no right answer', 'Mark the right option.'],
   choice: ['A question has no right answer', 'Mark the right option.'],
   order: ['A word order question has no sentence', 'Type the sentence in the right order.'],
@@ -49,17 +49,17 @@ function lacks(node: JSONContent, key: KeyEntry | undefined): [string, string] |
   if (kind === 'calendar' && a.pair) return null;
   let max = 0;
   try { max = scoreQuestion(key, undefined).max; } catch { return null; }
-  if (max === 0) return NO_ANSWER[kind] ?? ['A question has no answer', 'Click it and add the right answer.'];
+  if (max === 0) return NO_ANSWER[kind] ?? ['A question has no answer', 'Click the question and add the right answer.'];
   if (kind === 'match') {
     const pairs = (a.pairs ?? []) as { left?: string; right?: string }[];
-    return pairs.some((p) => filled(p.left) !== filled(p.right)) ? ['A pair has only one side', 'Type the other side, or take the pair out.'] : null;
+    return pairs.some((p) => filled(p.left) !== filled(p.right)) ? ['A pair has only one side', 'Type the missing side, or delete the pair.'] : null;
   }
   if (kind !== 'pq' || key?.kind !== 'pack') return null;
   const k = key.k as { map?: number[]; range?: number[]; fixes?: string[]; unnamed?: unknown[] };
-  if (a.kind === 'fix') return !k.range?.length ? ['The mistake to find isn’t in the sentence', 'Choose the wrong words again, just as they are in the sentence.'] : !k.fixes?.length ? ['A mistake has no correction', 'Type the right words.'] : null;
-  if (a.kind === 'label' && k.unnamed?.length) return ['A point on a picture has no label', 'Type its label, or take the point out.'];
-  if (a.kind === 'gapped' && k.map?.some((m) => m < 0)) return ['A gap in a text has no answer', 'Type what goes in it.'];
-  if (a.kind === 'matching' && k.map?.some((m) => !(m >= 0))) return ['A line has no right answer', 'Choose what it goes with.'];
+  if (a.kind === 'fix') return !k.range?.length ? ['The mistake to find isn’t in the sentence', 'Choose the wrong words in the sentence again.'] : !k.fixes?.length ? ['A mistake has no correction', 'Type the right words.'] : null;
+  if (a.kind === 'label' && k.unnamed?.length) return ['A point on a picture has no label', 'Type the label, or delete the point.'];
+  if (a.kind === 'gapped' && k.map?.some((m) => m < 0)) return ['A gap in a text has no answer', 'Type the answer for the gap.'];
+  if (a.kind === 'matching' && k.map?.some((m) => !(m >= 0))) return ['A line has no right answer', 'Choose the right match for the line.'];
   if (a.kind === 'pairs' && k.map?.some((m) => m < 0)) return ['A pair has no right answer', 'One of the choices must be the word that is said.'];
   return null;
 }
@@ -68,10 +68,10 @@ function lacks(node: JSONContent, key: KeyEntry | undefined): [string, string] |
 export function checkTasks(tasks: CheckTask[], exam?: { minutes: number | null } | null): Found[] {
   const out: Found[] = [];
   const real = tasks.filter((t) => !t.section);
-  if (exam && !exam.minutes && real.length) out.push({ key: 'exam', taskId: real[0].id, title: 'This exam has no time limit', fix: 'Set it under Exam, in the settings on the right.' });
+  if (exam && !exam.minutes && real.length) out.push({ key: 'exam', taskId: real[0].id, title: 'This exam has no time limit', fix: 'Set the time limit under Exam, in the settings on the right.' });
   for (const t of real) {
     const add = (key: string, title: string, fix: string, at?: Place, text?: string) => out.push({ key: `${t.id}:${key}`, taskId: t.id, title, fix, ...(text ? { text: cut(text) } : {}), ...(at ? { at } : {}) });
-    if (!exam && t.exam && !t.exam.minutes) add('exam', 'This exam has no time limit', 'Set it under Exam, in the settings on the right.');
+    if (!exam && t.exam && !t.exam.minutes) add('exam', 'This exam has no time limit', 'Set the time limit under Exam, in the settings on the right.');
     if (!t.content) continue; // still on its way
     if (nothingIn(t.content)) { if (!t.instructions.trim()) add('empty', 'This task is empty', 'Add something for learners to do, or delete the task.'); continue; }
     const questions = new Set(t.marked ? questionIds(t.content).map((q) => q.id) : []), key = t.marked ? splitKey(t.content, true).key : {};
@@ -86,7 +86,7 @@ export function checkTasks(tasks: CheckTask[], exam?: { minutes: number | null }
         if (needs.length) add(own + ':ready', 'An activity isn’t ready to play', needs[0].message, at);
       }
       if (node.type === 'miniGame' && node.attrs?.mini) { const needs = miniNeeds(node.attrs.mini); if (needs) add(own + ':ready', 'A minigame isn’t ready to play', needs, at); }
-      if (node.type === 'flashDeck' && !(node.attrs?.deck?.cards ?? []).length) add(own + ':ready', 'A flashcard set has no cards', 'Choose a set, or add its cards.', at);
+      if (node.type === 'flashDeck' && !(node.attrs?.deck?.cards ?? []).length) add(own + ':ready', 'A flashcard set has no cards', 'Choose a set, or add cards.', at);
     });
   }
   return out;
@@ -102,9 +102,9 @@ export function sourcesIn(tasks: CheckTask[], home: string): { empty: Found[]; t
     if (node.type === 'media' || node.type === 'inlineMedia') {
       const what = a.kind === 'video' ? 'video' : 'sound';
       if (a.media) out.push({ taskId: t.id, what, space: a.space || home, ref: a.media, at, ...(filled(a.title) ? { text: a.title } : {}) });
-      else empty.push({ key: `${t.id}:${own}:source`, taskId: t.id, title: what === 'video' ? 'No video has been chosen' : 'No sound has been chosen', fix: 'Choose one, or delete the empty player.', at });
+      else empty.push({ key: `${t.id}:${own}:source`, taskId: t.id, title: what === 'video' ? 'No video has been chosen' : 'No sound has been chosen', fix: `Choose a ${what}, or delete the empty player.`, at });
     }
-    if (['picture', 'image'].includes(node.type ?? '')) { if (a.src) picture(a.src, a.alt); else if (!a.generatedBrief) empty.push({ key: `${t.id}:${own}:source`, taskId: t.id, title: 'No picture has been chosen', fix: 'Choose one, or delete the empty picture.', at }); }
+    if (['picture', 'image'].includes(node.type ?? '')) { if (a.src) picture(a.src, a.alt); else if (!a.generatedBrief) empty.push({ key: `${t.id}:${own}:source`, taskId: t.id, title: 'No picture has been chosen', fix: 'Choose a picture, or delete the empty picture box.', at }); }
     if (node.type === 'textBox' || node.type === 'textBoxPart') picture(a.src);
     if (node.type === 'pq' && a.kind === 'label') picture(a.data?.image);
     for (const p of [a.picture, a.matchPicture]) if (p && typeof p === 'object') picture(p.src, p.alt);
@@ -113,7 +113,12 @@ export function sourcesIn(tasks: CheckTask[], home: string): { empty: Found[]; t
   return { empty, try: out };
 }
 export const sourceKey = (s: Pick<Source, 'space' | 'ref'>) => `${s.space}/${s.ref}`;
-export const brokenSource = (s: Source): Found => ({ key: `${s.taskId}:${s.at.id ?? s.at.path.join('.')}:${s.ref.slice(-40)}`, taskId: s.taskId, title: s.what === 'sound' ? 'A sound won’t open' : s.what === 'video' ? 'A video won’t open' : 'A picture won’t open', fix: 'It may have been deleted, or its address may have changed. Replace it, or take it out.', at: s.at, ...(s.text ? { text: cut(s.text) } : {}) });
+const GONE: Record<Source['what'], string> = {
+  sound: 'The recording may have been deleted. Add the recording again, or delete the player from the task.',
+  video: 'The video may have been deleted. Add the video again, or delete the player from the task.',
+  picture: 'The picture may have been deleted. Add the picture again, or delete the picture from the task.',
+};
+export const brokenSource = (s: Source): Found => ({ key: `${s.taskId}:${s.at.id ?? s.at.path.join('.')}:${s.ref.slice(-40)}`, taskId: s.taskId, title: s.what === 'sound' ? 'A sound won’t open' : s.what === 'video' ? 'A video won’t open' : 'A picture won’t open', fix: GONE[s.what], at: s.at, ...(s.text ? { text: cut(s.text) } : {}) });
 
 /** In the lesson's order, each thing once. */
 export function inLessonOrder(found: Found[], tasks: CheckTask[]): Found[] {

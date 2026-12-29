@@ -175,7 +175,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }
       if (!canReplace || !spots.length || busy || !lesson) return;
       setBusy(true); setMessage('');
       went.current = !all;
-      void lesson.replace({ query, options: { matchCase, wholeWord, wildcards } }, replacement, all ? spots : [spots[current]], all).then(setMessage, () => setMessage('We couldn’t replace that just now. Check your connection and try again. Your lesson is still as it was.')).finally(() => setBusy(false));
+      void lesson.replace({ query, options: { matchCase, wholeWord, wildcards } }, replacement, all ? spots : [spots[current]], all).then(setMessage, () => setMessage('We couldn’t replace the words just now. Check your connection and try again. Your lesson hasn’t changed.')).finally(() => setBusy(false));
       return;
     }
     if (!canReplace || !editor?.isEditable || !result.matches.length || !query) return;
@@ -254,7 +254,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }
       {!canReplace && <span className="document-find-preview">Switch to Editing to replace text.</span>}
       {spot && <span className="document-find-preview document-find-where">{lesson!.place(spot)}: <q>{spot.before}<b>{spot.text}</b>{spot.after}</q></span>}
       {canReplace && query && matches.length > 1 && <span className="document-find-preview">Replace all changes {matches.length} matches{scope ? ' in the selection' : whole && inTasks.length > 1 ? ` in ${inTasks.length} tasks` : lesson && !whole ? ' in this task' : ''}. You can undo this.</span>}
-      {answered > 0 && <span className="document-find-preview">{answered === 1 ? 'Learners have already answered 1 of these tasks' : `Learners have already answered ${answered} of these tasks`}. Where a right answer changes, their work is marked again.</span>}
+      {answered > 0 && <span className="document-find-preview">{answered === 1 ? 'Learners have already answered 1 of these tasks' : `Learners have already answered ${answered} of these tasks`}. Where a right answer changes, the learners’ work is marked again.</span>}
       {inLesson.missed && <span className="document-find-preview">We couldn’t read every task. Check your connection and search again.</span>}
     </div>
     <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Formatting options{(formatOn || font) && <span className="document-find-on">On</span>}</summary>

@@ -25,7 +25,7 @@ export function QuickNote({ classId, itemId, uid, draft, doc: page = document }:
   return <section className="quick-note" aria-label="Note to yourself">
     <label>Note to yourself<textarea ref={field} rows={3} maxLength={NOTE_MAX} value={text} placeholder="Go over “since” and “for” next time" onChange={(e) => type(e.target.value)} onKeyDown={keys} /></label>
     <span className="quick-note-foot">
-      <small role={state === 'error' ? 'alert' : 'status'}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved. It’s with this lesson, for you.' : state === 'error' ? 'We couldn’t save that just now. Check your connection and try again. Your note is still here.' : 'Only you can read it.'}</small>
+      <small role={state === 'error' ? 'alert' : 'status'}>{state === 'saving' ? 'Saving…' : state === 'saved' ? 'Your note is saved with this lesson.' : state === 'error' ? 'We couldn’t save your note just now. Check your connection and try again. Your words are still here.' : 'Only you can read this note.'}</small>
       <button type="button" className="btn primary" disabled={!text.trim()} onClick={save}>Save note</button>
     </span>
   </section>;
@@ -52,11 +52,11 @@ function NoteList({ classId, notes, onClose }: { classId: string; notes: Private
   const remove = async (n: PrivateNote) => {
     if (!await ask('Delete this note? You can’t undo this.', { ok: 'Delete note', danger: true })) return;
     x.current?.focus();
-    deleteNote(classId, n.id).catch(() => showToast('We couldn’t delete that note just now. Check your connection and try again.'));
+    deleteNote(classId, n.id).catch(() => showToast('We couldn’t delete the note just now. Check your connection and try again.'));
   };
   return <section className="document-find document-check lesson-check" role="dialog" aria-label="Notes to yourself" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
     <div className="document-find-heading"><strong>Notes to yourself</strong><button ref={x} type="button" className="win-x" aria-label="Close your notes" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
-    <p className="document-check-summary">{notes.length ? 'From teaching this lesson. Only you can read them.' : 'No notes yet. While you teach this lesson, open Note to yourself in the class tools and it will appear here.'}</p>
+    <p className="document-check-summary">{notes.length ? 'From teaching this lesson. Only you can read these notes.' : 'No notes yet. While you teach this lesson, open Note to yourself in the class tools. Your note will appear here.'}</p>
     {notes.length > 0 && <ul className="document-check-list">
       {notes.map((n) => <li key={n.id} className="document-check-item"><small>{when(n.at)}</small><span className="quick-note-text">{n.text}</span><span className="document-check-actions"><button type="button" onClick={() => void remove(n)}>Delete</button></span></li>)}
     </ul>}

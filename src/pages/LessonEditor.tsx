@@ -44,6 +44,7 @@ import { setActivity } from '../lib/status';
 import { tr, useClassTerms } from '../lib/terms';
 import { LIVE_BEAT } from '../lib/live';
 import { ask, askChoice, tell } from '../lib/ask';
+import { askDelete } from '../lib/askDelete';
 import { mayCloseTasks } from '../lib/closingExam';
 import { lessonSessionApi } from '../lib/lessonSession';
 import { onPhone, useMedia, usePhone } from '../lib/useMedia';
@@ -932,7 +933,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       // One match in the text that is open: a step of its editor, like any other typing.
       if (one && open && draft) {
         const span = one.where === 'text' ? spanInDoc(open.state.doc, one) : null, next = replaceInTask({ id: one.taskId, words: { ...draft, instrDoc: draft.instrDoc ?? null } }, f, to, [one]);
-        if (next.kept) return 'That one was left as it was: the question would have lost its answer.';
+        if (next.kept) return 'That match wasn’t changed, because the question would have no answer.';
         if (span) { const tr = open.state.tr; replaceRange(tr as never, open.schema as never, span.from, span.to, replacementFor(to, one, !!f.options.wildcards)); open.view.dispatch(tr); return '1 match replaced.'; }
         const at = one.where === 'field' ? placeInDoc(open.state.doc, { path: one.path }) : -1, node = one.path.reduce<JSONContent | undefined>((n, i) => n?.content?.[i], next.words.content);
         if (at >= 0 && node && open.state.doc.nodeAt(at)?.type.name === node.type) { open.view.dispatch(open.state.tr.setNodeMarkup(at, undefined, { ...open.state.doc.nodeAt(at)!.attrs, ...node.attrs })); return '1 match replaced.'; }
@@ -2710,7 +2711,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     copyToClass={!isFile && !session ? () => void whenSaved(() => setCopyingLesson(true)) : undefined}
     share={!isFile && !session ? () => void whenSaved(() => setSharingLesson(true)) : undefined}
     versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
-    deleteLesson={!isFile && !session ? () => void ask(`Delete “${item.title}”? The tasks and your learners’ answers will be deleted too. You can’t undo this.`, { ok: 'Delete lesson' }).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); }) : undefined}
+    deleteLesson={!isFile && !session ? () => void askDelete(classId, item, user?.uid).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); }) : undefined}
     taskUndo={taskUndo}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
     versions={task && task.kind !== 'section' ? halvesIn(task) ? (['A', 'B'] as const).map(l => ({ id: `${task.id}~half-${l}`, label: `Learner ${l}`, on: half === l })) : fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
@@ -3023,7 +3024,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             </aside>
           )}
 {task && draft && settingsOpen && (
-            <SettingsPane label={nbShown ? 'Page settings' : 'Task settings'} first={nbShown ? 'Page' : item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} front={a11yInPane ? lessonA11y.panel || undefined : undefined} above={<>{callEditing && <div className="cv-over" ref={setCallPane} />}{a11yInPane && (lessonCheck.panel || quickNotes.panel)}</>}>
+            <SettingsPane label={nbShown ? 'Page settings' : 'Task settings'} first={nbShown ? 'Page' : item?.type === 'lesson' ? 'Teach live' : 'Task'} quiet={teachingHere} off={!panels.right || panels.compact} front={a11yInPane ? lessonA11y.panel || lessonCheck.panel || quickNotes.panel || undefined : undefined} above={callEditing && <div className="cv-over" ref={setCallPane} />}>
               {nbShown ? <>{panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close the page settings</button>}<div ref={setNbPane} /></> : <TaskPane
                 liveGrouping={live?.groupSetId ?? null}
                 parts={pane}

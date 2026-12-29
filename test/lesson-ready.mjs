@@ -26,7 +26,7 @@ async function view(s, BASE, address, { width = 1300, height = 900, dark = false
   const p = await ctx.newPage(); p.on('pageerror', (e) => s.errors.push(`Crash: ${e.message}`)); p.setDefaultTimeout(30000);
   if (as !== 'teacher') { await p.goto(`${BASE}/dev.html?as=${as}`); await p.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 90000 }); }
   await p.goto(BASE + address);
-  await p.locator('.task-frame:visible, .ll:visible, main:visible').first().waitFor({ timeout: 180000 }); await p.getByText('Opening…').waitFor({ state: 'detached', timeout: 180000 });
+  await p.locator('.task-frame:visible, .ll:visible, main:visible').first().waitFor({ timeout: 180000 }); await p.locator('b').filter({ hasText: 'Opening…' }).waitFor({ state: 'detached', timeout: 180000 });
   return { p, ctx };
 }
 const pic = async (p, name) => { if (SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
@@ -57,6 +57,8 @@ async function checks(s, BASE) {
   await rows.first().getByRole('button', { name: 'Go to' }).click();
   await until(p, 'the gap is selected', async () => p.evaluate(() => document.activeElement?.matches('.gap-in') && document.activeElement.value === ''));
   assert.equal(await p.locator('.task-frame input.task-title').inputValue(), 'Your travels');
+  assert.equal(await p.locator('.task-side .el-tabbed:visible, .task-side .task-pane:visible').count(), 0, 'the list has the pane to itself');
+  await until(p, 'all three in view', () => box.evaluate((e) => e.scrollHeight <= e.clientHeight + 1));
   await pic(p, '1-check-this-lesson');
   await p.keyboard.type('have'); await p.keyboard.press('Tab');
   await until(p, 'a gap with its answer is off the list', async () => (await rows.count()) === 2);
@@ -67,7 +69,7 @@ async function checks(s, BASE) {
   await rows.first().getByRole('button', { name: 'Go to' }).click();
   await until(p, 'the empty task is open', async () => (await p.locator('.task-frame input.task-title').inputValue()) === 'Talk about it');
   await p.locator('.task-frame .frame-body .ProseMirror').click(); await p.keyboard.type('Tell your partner about a trip.');
-  await box.getByText('Nothing to fix.').waitFor(); assert.match(await box.innerText(), /1 dismissed/);
+  await box.getByText('Nothing to fix.').waitFor(); assert.match(await box.innerText(), /1 message dismissed/);
   await p.keyboard.press('Control+s').catch(() => {});
   await box.getByRole('button', { name: 'Close the lesson check' }).click(); await box.waitFor({ state: 'detached' });
   // From the keyboard, by name, in Search.
@@ -75,7 +77,7 @@ async function checks(s, BASE) {
   await p.getByRole('dialog', { name: 'Search ELT Suite' }).getByRole('combobox').fill('check this');
   const hit = p.getByRole('option', { name: /Check this lesson/ }); await hit.waitFor(); await p.keyboard.press('Enter');
   await box.getByText('Nothing to fix.').waitFor();
-  await box.getByRole('button', { name: 'Show it again' }).click(); await until(p, 'brought back', async () => (await rows.count()) === 1);
+  await box.getByRole('button', { name: 'Show the message again' }).click(); await until(p, 'brought back', async () => (await rows.count()) === 1);
   await ctx.close();
   // Narrow, where there is no pane: a window that stays on the screen.
   const small = await view(s, BASE, urlOf(s), { width: 800, height: 900, dark: true });
@@ -105,11 +107,11 @@ async function finds(s, BASE) {
   assert.equal(await win.getByRole('textbox', { name: 'Find', exact: true }).inputValue(), 'Anna');
   await win.getByRole('textbox', { name: 'Replace with', exact: true }).fill('Maria');
   await win.getByText('Replace all changes 5 matches in 2 tasks. You can undo this.').waitFor();
-  await win.getByText('Learners have already answered 1 of these tasks. Where a right answer changes, their work is marked again.').waitFor();
+  await win.getByText('Learners have already answered 1 of these tasks. Where a right answer changes, the learners’ work is marked again.').waitFor();
   await p.waitForTimeout(300); await pic(p, '2-find-in-lesson');
   const before = await store(p);
   await win.getByRole('button', { name: 'Replace all', exact: true }).click();
-  await win.getByText('5 matches replaced in 2 tasks. You can undo this. Learners have already answered 1 task whose right answers changed. Their work is marked again.').waitFor();
+  await win.getByText('5 matches replaced in 2 tasks. You can undo this. Learners have already answered 1 task whose right answers changed. The learners’ work is marked again.').waitFor();
   const after = await store(p), one = after[at + '/tasks/one'], two = after[at + '/tasks/two'], key = after[at + '/tasks/two/private/key'];
   assert.deepEqual([one.title, one.instructions, one.content.content[0].content[1].marks[0].type], ['Maria’s trip', 'Read about Maria.', 'bold']);
   assert.ok(!JSON.stringify([one, two, key]).includes('Anna')); assert.deepEqual(key.g1.answers, ['Maria']);
@@ -124,7 +126,7 @@ async function finds(s, BASE) {
   await win.getByRole('textbox', { name: 'Replace with', exact: true }).fill('surname'); await win.getByRole('button', { name: 'Replace', exact: true }).click();
   await p.locator('.task-frame .frame-body').getByText('Her surname is').waitFor();
   await win.getByRole('textbox', { name: 'Find', exact: true }).fill('Anna'); await win.getByRole('textbox', { name: 'Replace with', exact: true }).fill(''); await status.filter({ hasText: 'of 5 matches' }).waitFor();
-  await win.getByRole('button', { name: 'Replace all', exact: true }).click(); await win.getByText(/left as (it was|they were): a question would have lost its answer/).waitFor();
+  await win.getByRole('button', { name: 'Replace all', exact: true }).click(); await win.getByText(/(1 match wasn’t|matches weren’t) changed, because the questions? would have no answers?/).waitFor();
   assert.deepEqual((await store(p))[at + '/tasks/two/private/key'].g1.answers, ['Anna']);
   await ctx.close();
 }
@@ -205,7 +207,7 @@ async function notes(s, BASE) {
   await box.fill('Go over “since” and “for” with Mia'); await pic(p, '6-note-to-yourself');
   // Put away half-written, it is still there. Enter saves it, and it leaves the screen.
   await tile.click(); await box.waitFor({ state: 'detached' }); await tile.click(); assert.equal(await box.inputValue(), 'Go over “since” and “for” with Mia');
-  await box.press('Enter'); await p.getByText('Saved. It’s with this lesson, for you.').waitFor(); assert.equal(await box.inputValue(), '');
+  await box.press('Enter'); await p.getByText('Your note is saved with this lesson.').waitFor(); assert.equal(await box.inputValue(), '');
   const [one] = await saved(); assert.deepEqual([one.uid, one.itemId, one.text, !!one.at, Object.keys(one).length], ['teacher1', s.demo.itemId, 'Go over “since” and “for” with Mia', true, 4]);
   assert.ok(!(await p.locator('body').innerText()).includes('Go over'), 'a saved note is not on the screen while teaching');
   // The page the class sees has no such tool.
@@ -220,6 +222,14 @@ async function notes(s, BASE) {
   await q.keyboard.press('Escape'); await list.waitFor({ state: 'detached' }); await open.click();
   await list.getByRole('button', { name: 'Delete' }).click(); await q.getByRole('button', { name: 'Delete note' }).click(); await list.getByText(/^No notes yet/).waitFor(); await open.waitFor({ state: 'detached' });
   await after.ctx.close();
+  // Deleting the lesson names the notes, from the lesson and from the class. Without any, the question is as before.
+  await s.p.evaluate((fs) => { localStorage.mockfs = JSON.stringify(fs); }, kept);
+  const gone = await view(s, BASE, urlOf(s)), g = gone.p, sure = g.getByRole('dialog').filter({ hasText: 'You can’t undo this.' });
+  await g.getByRole('button', { name: '1 note to yourself' }).waitFor(); await g.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); await g.getByRole('menuitem', { name: 'Delete lesson' }).click();
+  await sure.getByText('The tasks, your learners’ answers and your notes to yourself will be deleted too. You can’t undo this.').waitFor(); await sure.getByRole('button', { name: 'Cancel' }).click();
+  await g.goto(`${BASE}/class/${s.demo.classId}`); await g.getByRole('button', { name: 'More for Present perfect: experiences', exact: true }).click(); await g.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await sure.getByText('The tasks, your learners’ answers and your notes to yourself will be deleted too. You can’t undo this.').waitFor();
+  await gone.ctx.close();
 }
 
 export const readyJourneys = {

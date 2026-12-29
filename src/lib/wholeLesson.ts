@@ -69,8 +69,8 @@ export function replacedSaid(r: Replaced, answered: number): string {
   const n = (k: number) => (k === 1 ? '1 match' : `${k} matches`);
   return [
     r.done ? `${n(r.done)} replaced${r.tasks.length > 1 ? ` in ${r.tasks.length} tasks` : ''}. You can undo this.` : r.stopped ? '' : 'Nothing was replaced.',
-    r.kept ? `${n(r.kept)} left as ${r.kept === 1 ? 'it was' : 'they were'}: a question would have lost its answer.` : '',
-    answered ? `Learners have already answered ${answered === 1 ? '1 task' : `${answered} tasks`} whose right answers changed. Their work is marked again.` : '',
+    r.kept ? r.kept === 1 ? '1 match wasn’t changed, because the question would have no answer.' : `${r.kept} matches weren’t changed, because the questions would have no answers.` : '',
+    answered ? `Learners have already answered ${answered === 1 ? '1 task' : `${answered} tasks`} whose right answers changed. The learners’ work is marked again.` : '',
     r.stopped ? `We couldn’t change ${r.done ? 'the rest' : 'the lesson'}. Check your connection and try again. Nothing was lost.` : '',
   ].filter(Boolean).join(' ');
 }

@@ -1,6 +1,7 @@
 // Tools → Check this lesson (src/lib/lessonCheck.ts): only what a teacher would agree is wrong.
 // Run: node --test test/lesson-check.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { build } from 'esbuild';
 const noFirebase = { name: 'no-firebase', setup(b) {
@@ -63,4 +64,8 @@ test('sounds and pictures: which to try, which were never chosen, and the order 
   assert.deepEqual(s.try.map((x) => [x.what, x.space, x.ref]), [['video', 'user:x', 'm1'], ['picture', 'class1', 'https://x.y/z.png']]);
   const all = C.inLessonOrder([...s.try.map(C.brokenSource).reverse(), ...s.empty, ...s.empty], list);
   assert.deepEqual(all.map((f) => f.title), ['No sound has been chosen', 'A video won’t open', 'A picture won’t open']);
+});
+test('what to do names the thing, and never says “address” or “it”', () => {
+  const fixes = [...readFileSync('src/lib/lessonCheck.ts', 'utf8').matchAll(/'([A-Z][^'\n]*\.)'/g)].map((m) => m[1]);
+  assert.ok(fixes.length > 15); assert.deepEqual(fixes.filter((x) => /\b(address|it|its|them)\b/i.test(x)), []);
 });

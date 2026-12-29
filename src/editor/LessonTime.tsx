@@ -16,7 +16,7 @@ export function useLessonTime(classId: string, itemId: string, tasks: PlanTask[]
     setting: (id: string) => (ready ? <section className="lesson-setting" data-setting="time">
       <h3>Time</h3>
       <label className="task-minutes"><span>About</span><input key={id} inputMode="numeric" maxLength={3} aria-label="Minutes for this task" placeholder="–" value={plan.stages[id]?.minutes ?? ''} onChange={(e) => change({ stages: { [id]: { minutes: minutesOf(e.target.value.replace(/\D/g, '')) } } })} /><span>minutes</span></label>
-      <p className="tp-note" role={saving === 'error' ? 'alert' : undefined}>{saving === 'error' ? 'We couldn’t save the minutes just now. Check your connection. They’ll be saved with the next change.' : 'A rough guide for you, also in the lesson plan. Learners never see it.'}</p>
+      <p className="tp-note" role={saving === 'error' ? 'alert' : undefined}>{saving === 'error' ? 'We couldn’t save the minutes just now. Check your connection. The minutes will be saved with your next change.' : 'A rough guide for you. The lesson plan shows the same minutes. Learners never see them.'}</p>
     </section> : null),
   };
 }
