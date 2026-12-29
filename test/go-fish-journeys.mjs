@@ -3,6 +3,7 @@
 // the teacher's own changes, and the cards on paper. Speech is a stand-in: what the learner "says" is `window.__say`.
 import { HEARD } from './heard.mjs';
 import assert from 'node:assert/strict';
+import { tabs } from './tabs.mjs';
 
 const NAMES = ['Mia', 'Leo', 'Sara'];
 /** A browser with a stand-in for listening, which notes what is said aloud. `hears`: 'yes', 'refused' or 'no'. */
@@ -54,11 +55,12 @@ async function fits(p, name) {
 }
 
 async function group(s, BASE, axe) {
-  const d = await lesson(s, 'groups'); await openLesson(s, BASE, d);
+  const d = await lesson(s, 'groups'); await s.p.addInitScript(() => { window.__miniQuality = 0; }); await openLesson(s, BASE, d);
   const P = { Mia: await learner(s, BASE, d, 'Mia', [speech('no')]), Leo: await learner(s, BASE, d, 'Leo', [speech('no'), FLAT]), Sara: await learner(s, BASE, d, 'Sara', [speech('no'), FLAT], { width: 390, height: 844 }) };
-  await s.p.bringToFront(); await teach(s.p);
+  // One page is in front at a time, and only that one draws its 3D table.
+  tabs([s.p, ...Object.values(P)]); await s.p.bringToFront(); await teach(s.p);
   await until(s.p, 'the cards are dealt', f => f.step === 'ask');
-  await P.Mia.locator('.gft[data-ready]').waitFor({ timeout: 120000 }); await P.Leo.locator('.gf-hand').waitFor();
+  await P.Mia.bringToFront(); await P.Mia.locator('.gft[data-ready]').waitFor({ timeout: 120000 }); await P.Leo.locator('.gf-hand').waitFor();
   assert.equal(await P.Leo.locator('.gft').count(), 0, 'a device with no 3D has the plain table');
   assert.equal(await P.Mia.locator('.talk-btn').count(), 0, 'people asking each other need no microphone');
   const nameOf = Object.fromEntries(Object.entries(d.uids).map(([n, uid]) => [uid, n]));
