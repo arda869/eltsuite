@@ -943,26 +943,29 @@ export function LearnerLesson() {
   const checkFirst = () => { if (phone && counted && answered < numbered) setAsked({ task: current, answered, open: true, finish: false }); else void check(); };
   const answerThem = () => { setAsked({ ...asked!, open: false }); toMissing(); };
   const [sides, setSides] = useState<Sides | null>(null);
-  // A tab that has just opened needs a moment before anything in it can be found.
-  const soon = (then: () => void) => window.setTimeout(then, 80);
+  // A tab that has just opened needs a moment before anything in it can be found, longer on a slow phone.
+  const whenThere = (find: string, then: (el: HTMLElement) => void, tries = 30) => {
+    const el = bodyRef.current?.querySelector<HTMLElement>(find);
+    if (el) then(el); else if (tries > 0) window.setTimeout(() => whenThere(find, then, tries - 1), 50);
+  };
   function toQuestion({ id, row }: LookAt) {
     sides?.show(id);
-    soon(() => {
-      const box = bodyRef.current?.querySelector<HTMLElement>(`[data-qid="${CSS.escape(id)}"]`), el = (row === undefined ? null : box?.querySelectorAll<HTMLElement>('.match-left > li, .pq-mm-row')[row]) ?? box;
-      if (!el) return;
+    whenThere(`[data-qid="${CSS.escape(id)}"]`, (box) => {
+      const el = (row === undefined ? null : box.querySelectorAll<HTMLElement>('.match-left > li, .pq-mm-row')[row]) ?? box;
       el.scrollIntoView({ block: 'center' }); el.tabIndex = -1; el.focus({ preventScroll: true });
       el.animate?.([{ backgroundColor: 'color-mix(in srgb, var(--accent) 24%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 1600, easing: 'ease-in' });
     });
   }
   function toQuestions() {
     sides?.questions();
-    soon(() => bodyRef.current?.querySelector('.task-tabs')?.scrollIntoView({ block: 'nearest' }));
+    whenThere('.task-tabs', (el) => el.scrollIntoView({ block: 'nearest' }));
   }
-  function toMissing(again = true) {
-    if (again && sides && !bodyRef.current?.querySelector('[data-missing]')) { sides.questions(); soon(() => toMissing(false)); return; }
-    const first = bodyRef.current?.querySelector<HTMLElement>('[data-missing]'), box = first?.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]');
-    first?.scrollIntoView({ block: 'center' });
-    box?.focus({ preventScroll: true });
+  function toMissing() {
+    if (sides && !bodyRef.current?.querySelector('[data-missing]')) sides.questions();
+    whenThere('[data-missing]', (first) => {
+      first.scrollIntoView({ block: 'center' });
+      first.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]')?.focus({ preventScroll: true });
+    });
   }
   const showEmpty = looking || (answerRest && examState === 'running');
   useEffect(() => {
