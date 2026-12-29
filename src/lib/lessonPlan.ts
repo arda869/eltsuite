@@ -154,6 +154,10 @@ export const stageMinutes = (plan: LessonPlan, stage: PlanStage) => stage.rows.r
 
 export const totalMinutes = (plan: LessonPlan, stages: PlanStage[]) => stages.reduce((n, s) => n + stageMinutes(plan, s), 0);
 const unit = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
+/** What the tasks' minutes come to, and how many tasks have none. */
+export const lessonTime = (plan: LessonPlan, stages: PlanStage[]) => ({ total: totalMinutes(plan, stages), without: stages.flatMap((s) => s.rows).filter((r) => !rowMinutes(plan, r)).length });
+/** The same in words, for the list of tasks: “About 55 minutes”. */
+export const timeSaid = ({ total, without }: { total: number; without: number }): string[] => (total ? [`About ${unit(total)}`, ...(without ? [`${without === 1 ? '1 task has' : `${without} tasks have`} no time yet`] : [])] : []);
 /** What the plan's time comes to, beside the lesson's length. `off` when they don't match. */
 export function timeLine(total: number, length: number | null, missing = 0): { text: string; off: boolean } {
   if (!total) return { text: '', off: false };

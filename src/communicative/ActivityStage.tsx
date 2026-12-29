@@ -25,6 +25,8 @@ import { BoardIcon, Die3D } from './BoardPieces';
 import { BoardDrawing } from './BoardDrawing';
 import { zoomOf } from '../lib/zoom';
 import { serverNow } from '../lib/serverTime';
+import { chime } from '../lib/announce';
+import { useLastMinute } from '../lib/liveTimer';
 import { useClassTimer, type TimerRun } from './classTimer';
 import { cardWonBy } from './sameCard';
 import { GuessChart } from './GuessChart';
@@ -128,6 +130,8 @@ export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
     gain.gain.setValueAtTime(0, context.currentTime); gain.gain.linearRampToValueAtTime(0.12, context.currentTime + 0.03); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.65);
     tone.connect(gain); gain.connect(context.destination); tone.start(); tone.stop(context.currentTime + 0.7);
   }, [finished, total]);
+  // Its last minute: a calm change and, where the timer has its sound, one soft note.
+  const minute = useLastMinute(total, down && startedAt !== null ? shown * 1000 : null, () => { if (audio.current?.state === 'running') chime(true); });
   useEffect(() => () => { void audio.current?.close(); }, []);
   // The shared timer, on this device's clock: a learner's screen follows it, and the teacher's picks it up again after a reload.
   useEffect(() => {
@@ -142,16 +146,18 @@ export function SimpleTimer({ config: c, teacher, run, onRun }: TimerProps) {
   const progress = down ? 100 * shown / Math.max(1, total) : 100 * ((elapsed % 60) / 60);
   const ending = down && shown <= 10 && !finished && startedAt !== null;
   // One line: sits in the flow of a lesson like a sentence. The teacher chooses it in the timer settings.
-  if (c.settings.timerSize === 'inline') return <div className={`ca-timer-line ${finished ? 'done' : ''} ${ending ? 'soon' : ''} ${startedAt !== null ? 'live' : ''}`}>
+  if (c.settings.timerSize === 'inline') return <div className={`ca-timer-line ${finished ? 'done' : ''} ${ending ? 'soon' : minute.on ? 'minute' : ''} ${startedAt !== null ? 'live' : ''}`}>
+    <span className="sr-only" role="status">{minute.said ? 'One minute left' : ''}</span>
     <span className="ca-tl-who">{who}</span>
     <b className="ca-tl-time" role="timer" aria-live="off">{fmt(shown)}</b>
     <span className="ca-tl-track" aria-hidden="true"><span style={vars({ '--p': `${progress}%` })} /></span>
-    {finished ? <span role="status" className="ca-tl-end">Time’s up</span> : <small className="ca-tl-from">{down ? `from ${fmt(total)}` : 'counting up'}</small>}
+    {finished ? <span role="status" className="ca-tl-end">Time’s up</span> : <small className="ca-tl-from">{minute.on ? 'last minute' : down ? `from ${fmt(total)}` : 'counting up'}</small>}
     {!follows && <span className="ca-tl-actions">{startedAt === null ? <button type="button" className="ca-tl-btn primary" onClick={start} aria-label={finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></button> : <button type="button" className="ca-tl-btn primary" onClick={pause} aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg></button>}<button type="button" className="ca-tl-btn" disabled={elapsed === 0} onClick={reset} aria-label="Back to the start" data-tip="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /><path d="M18 6.5v11L10 12z" /></svg></button></span>}
   </div>;
-  return <div className={`ca-timer ${finished ? 'done' : ''} ${ending ? 'soon' : ''}`}>
+  return <div className={`ca-timer ${finished ? 'done' : ''} ${ending ? 'soon' : minute.on ? 'minute' : ''}`}>
+    <span className="sr-only" role="status">{minute.said ? 'One minute left' : ''}</span>
     <span className="eyebrow">{who}</span>
-    <div className="ca-ring-timer ca-timer-face" style={vars({ '--p': progress })}><svg viewBox="0 0 36 36" aria-hidden="true"><circle className="t" cx="18" cy="18" r="15.9155" /><circle className="f" cx="18" cy="18" r="15.9155" /></svg><b role="timer" aria-live="off">{fmt(shown)}</b><small>{down ? `from ${fmt(total)}` : 'counting up'}</small></div>
+    <div className="ca-ring-timer ca-timer-face" style={vars({ '--p': progress })}><svg viewBox="0 0 36 36" aria-hidden="true"><circle className="t" cx="18" cy="18" r="15.9155" /><circle className="f" cx="18" cy="18" r="15.9155" /></svg><b role="timer" aria-live="off">{fmt(shown)}</b><small>{minute.on ? 'last minute' : down ? `from ${fmt(total)}` : 'counting up'}</small></div>
     {finished && <p role="status" className="ca-timer-end">Time’s up.</p>}
     {!follows && <div className="ca-timer-actions">{startedAt === null ? <button type="button" className="btn primary" onClick={start}>{finished ? 'Start again' : elapsed > 0 ? 'Carry on' : 'Start'}</button> : <button type="button" className="btn primary" onClick={pause}>Pause</button>}<button type="button" className="btn" disabled={elapsed === 0} onClick={reset}>Reset</button></div>}
   </div>;

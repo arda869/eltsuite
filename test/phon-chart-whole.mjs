@@ -15,9 +15,17 @@ const look = () => [...document.querySelectorAll('.page .ph-chart')].map((c) => 
     tight: tiles.filter((t) => t.querySelector('.ph-ex').scrollWidth > t.clientWidth + 1 || [...t.querySelector('.ph-ex').children].some((x) => x.getBoundingClientRect().right > t.getBoundingClientRect().right + 0.5)).map((t) => t.textContent) };
 });
 let bad = 0;
+/** What a page that never opened is doing: the line it is busy on (asked twice), or what stands on it. */
+async function stuck(p, cdp) {
+  const at = async () => { const hit = new Promise((r) => cdp.once('Debugger.paused', (e) => r(e.callFrames.slice(0, 12).map((f) => `${f.functionName || '(no name)'} ${f.url.split('/').slice(-2).join('/')}:${f.location.lineNumber + 1}`).join(' < ')))); await cdp.send('Debugger.pause').catch(() => {}); const got = await Promise.race([hit, new Promise((r) => setTimeout(() => r(''), 4000))]); await cdp.send('Debugger.resume').catch(() => {}); return got; };
+  const one = await at(); await new Promise((r) => setTimeout(r, 1500)); const two = await at();
+  const shown = await Promise.race([p.evaluate(() => `${document.readyState}, ${performance.getEntriesByType('resource').length} files, “${document.body?.innerText.slice(0, 300) ?? 'no page'}”`).catch((e) => e.message.slice(0, 200)), new Promise((r) => setTimeout(() => r('the page doesn’t answer'), 5000))]);
+  return `Busy on: ${one || 'nothing'} || then: ${two || 'nothing'}. On the page: ${shown}`;
+}
 const say = (ok, name, why) => { if (!ok) bad++; if (!ok || process.env.ALL) console.log(ok ? '✓' : '✗', name, ok ? '' : why); };
 function watch(p) { const l = []; p.on('pageerror', (e) => l.push(e.message)); p.on('response', (r) => r.status() >= 400 && l.push(`${r.status()} ${r.url()}`)); return l; }
 const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1500, height: 1000 } }), t = await c.newPage(), wrong = watch(t), demo = await demoReady(t, B + '/dev.html?seed&as=teacher');
+const cdp = await c.newCDPSession(t); await cdp.send('Debugger.enable');
 const sheet = (content, opts) => t.evaluate(async ({ content, opts }) => {
   const { flattenTask } = await import('/src/lib/worksheet.ts'), { worksheetHtml } = await import('/src/lib/worksheetHtml.ts');
   const task = (id, content) => ({ kind: 'task', task: flattenTask({ id, title: '', instructions: 'Say the sounds.', content: { type: 'doc', content } }, opts.lessonStyle) });
@@ -60,7 +68,7 @@ for (const style of ['adult', 'young', 'exam']) for (const density of ['cozy', '
   // A busy test server now and then fails to hand over the app's first file; then nothing starts, and the page is asked for again.
   await Promise.race([t.locator('.task-list').first().waitFor({ timeout: 120000 }).catch(() => {}), t.waitForTimeout(15000)]);
   if (wrong.slice(before).some((w) => /Failed to fetch dynamically imported module: \S+\/src\/main\.tsx/.test(w))) await t.goto(at);
-  await t.locator('.task-list').first().waitFor({ timeout: 120000 }).catch(async (e) => { throw Error(`${style}, ${density}, ${lines} lines, ${t.url()} never opened. ${wrong.slice(-5).join(' | ')} On the page: ${(await t.locator('body').innerText()).slice(0, 400)}`, { cause: e }); }); // the first lesson is slow to open on a busy machine
+  await t.locator('.task-list').first().waitFor({ timeout: 120000 }).catch(async (e) => { throw Error(`${style}, ${density}, ${lines} lines, ${t.url()} never opened. ${wrong.slice(-5).join(' | ')} ${await stuck(t, cdp)}`, { cause: e }); }); // the first lesson is slow to open on a busy machine
   await t.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
   await t.locator('.sh-block .ph-chart').first().waitFor({ state: 'attached' }); await t.waitForTimeout(1200);
   const got = await t.evaluate(() => {

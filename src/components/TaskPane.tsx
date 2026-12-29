@@ -157,6 +157,8 @@ export type TaskPaneProps = {
   /** Saves the task's content with a question's spelling setting changed. */
   onContent: (content: JSONContent) => void;
   exam?: ReactNode;
+  /** About how long the task takes (editor/LessonTime.tsx). */
+  time?: ReactNode;
   /** How the task prints (PaperSettings.tsx). */
   paper?: ReactNode;
   before?: ReactNode;
@@ -164,7 +166,7 @@ export type TaskPaneProps = {
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, paper, before, instruction }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, time, paper, before, instruction }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -408,6 +410,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
           </section>
         )}
         {parts.exam && exam && <section className="lesson-setting" data-setting="exam">{exam}</section>}
+        {time}
         {paper}
       </div>
     </div>

@@ -47,7 +47,7 @@ export function validatePairActivity(c: ActivityConfig, issue: (field: string, m
   }
   if (c.kind === 'findPartner') {
     if (c.items.length < 2 || c.items.length > 50) issue('items', 'Add between 2 and 50 pairs.');
-    c.items.forEach((item, n) => { if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs its other half. Add the partner’s card under “Pairs”.`); });
+    c.items.forEach((item, n) => { if (!item.match?.trim() && !item.matchPicture?.src) issue(`items.${n}.match`, `Pair ${n + 1} needs a second half. Add the partner’s card under “Pairs”.`); });
     // A half is its words and its picture, so picture-only pairs count as different too.
     if (new Set(c.items.map(item => [textOf(item).toLowerCase(), item.picture?.src ?? '', (item.match ?? '').trim().toLowerCase(), item.matchPicture?.src ?? ''].join('\u0000'))).size !== c.items.length) issue('items', 'Make each pair different, so every card has one right partner.');
   }

@@ -39,6 +39,8 @@ async function read(classId: string, itemId: string, taskId: string, get: (ref: 
   return { task: t, body, key: (key?.data() ?? {}) as AnswerKey, nodes: nodes?.data()?.nodes ?? {} };
 }
 
+/** A task as it is saved now, to change it from outside its editor. */
+export const readKnown = async (classId: string, itemId: string, taskId: string): Promise<Known | null> => { const s = await read(classId, itemId, taskId, getDoc); return s && knownOf(s); };
 /** Whether what is there was saved by a page from before pages did this: it had the whole task as it opened it. */
 const olderPage = (s: Stored, known: Known) => s.task.save === known.save;
 

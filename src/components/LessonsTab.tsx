@@ -5,7 +5,7 @@ import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
-import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
 import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
@@ -14,6 +14,7 @@ import { useAppOn } from '../lib/admin';
 import { comingUp, FROM_LIST, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
 import { NextBanner } from './NextBanner';
 import { ask, tell } from '../lib/ask';
+import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
@@ -63,6 +64,7 @@ const failed = (what: string) => void tell(`We couldn’t ${what}. Check your co
 const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
 
 function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDoc; item: Item; list: Item[]; items: Item[]; topics: Topic[]; onResults?: (item: Item) => void; data: RowData }) {
+  const { user } = useAuth();
   const [win, setWin] = useState<'' | 'date' | 'copy' | 'share' | 'recap' | 'print'>('');
   const [msg, setMsg] = useState('');
   const busy = useRef(false);
@@ -105,7 +107,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     if (!made) say(''); // the panel says why, with Try again
     busy.current = false;
   };
-  const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards will be deleted too.' : 'The tasks and your learners’ answers will be deleted too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
+  const remove = () => void askDelete(c.id, item, user?.uid)
     .then((ok) => { if (ok) rowsWillMove(LIST), void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
