@@ -1,7 +1,7 @@
 // Schwa: every written “Show me” walked in the practice app, asking, a tip, Not now, and when it is quiet.
 import { fillNewClass } from './make-class.mjs';
 import { ANSWERS } from '../functions/schwa/answers.js';
-import { device } from './phone-teacher.mjs';
+import { device, teachOnPhone } from './phone-teacher.mjs';
 
 const say = (p) => p.locator('.sw-line .sw-says').innerText({ timeout: 5000 }).catch(() => '');
 const state = (p) => p.evaluate(async () => (await import('/src/schwa/store.ts')).schwa().now.mode);
@@ -199,7 +199,7 @@ async function onPhone(s, BASE, { axe }) {
   must(!wrong.length, `Show me went wrong on a phone:\n${wrong.join('\n')}`);
   // Not in a lesson, not while teaching; and away when it is put away in Settings.
   const lesson = `${cls}/lesson/${demo.itemId}`; await f.goto(lesson); await f.locator('.pho-back').waitFor(); await f.waitForTimeout(1500); must(!(await btn(f).count()), 'Schwa was in a lesson on a phone');
-  await f.goto(`${lesson}?teach=1`); await f.getByRole('button', { name: 'End the lesson' }).waitFor(); must(!(await btn(f).count()), 'Schwa was there while teaching on a phone');
+  await teachOnPhone(f, lesson); must(!(await btn(f).count()), 'Schwa was there while teaching on a phone');
   await f.goto(`${BASE}/settings#set-schwa`); await btn(f).waitFor(); await f.getByRole('switch', { name: 'Schwa in the bar' }).tap(); await btn(f).waitFor({ state: 'detached', timeout: 5000 });
   await f.context().close();
 }

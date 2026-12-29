@@ -102,7 +102,9 @@ export function Tour({ steps, about, title, onEnd }: { steps: string[]; about: A
       if (a.lost) { a.lost = false; setLost(''); }
       a.el = target;
       const r = target.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > innerHeight) { if (r.height < innerHeight) target.scrollIntoView({ block: 'center' }); }
+      // The row along the bottom of a phone covers the end of a page; a sheet or a window is over it.
+      const foot = target.closest('.pho-bar, .pho-over, .ctx-sheet, .wn-back') ? innerHeight : document.querySelector('.pho-bar')?.getBoundingClientRect().top || innerHeight;
+      if (r.top < 0 || r.bottom > foot) { if (r.height < innerHeight) target.scrollIntoView({ block: 'center' }); }
       const b = target.getBoundingClientRect(), key = [b.left, b.top, b.width, b.height].map(Math.round).join();
       if (key === a.rect) return;
       const first = !a.rect;

@@ -9974,8 +9974,10 @@ const J = {
     await s.p.evaluate(() => document.body.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 380, clientY: 160 })));
     const menu = s.p.getByRole('menu');
     await menu.waitFor();
-    const bounds = await menu.evaluate(el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: innerWidth, height: innerHeight, scrollY }; });
-    if (bounds.left < 8 || bounds.right > bounds.width - 8 || bounds.top < 8 || bounds.bottom > bounds.height - 8) throw new Error('Shared menu leaves a short phone viewport: ' + JSON.stringify(bounds));
+    // On a phone the menu is a sheet from the foot of the screen, its rows moving inside it: all of the sheet is on the screen, with Close.
+    const sheet = s.p.locator('.ctx-sheet'); await s.p.waitForTimeout(400);
+    const bounds = await sheet.evaluate(el => { const r = el.getBoundingClientRect(), x = el.querySelector('.pho-x').getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, close: x.top >= r.top && x.bottom <= r.bottom, width: innerWidth, height: innerHeight, scrollY }; });
+    if (bounds.left < 0 || bounds.right > bounds.width || bounds.top < 8 || bounds.bottom > bounds.height || !bounds.close) throw new Error('Shared menu leaves a short phone viewport: ' + JSON.stringify(bounds));
     const last = menu.getByRole('menuitem').last();
     await last.scrollIntoViewIfNeeded();
     const lastFits = await last.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 8 && r.bottom <= innerHeight - 8; });
