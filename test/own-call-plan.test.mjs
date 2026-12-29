@@ -116,3 +116,10 @@ test('the words the call journeys wait for are the words in the app', () => {
   const app = execFileSync('git', ['grep', '-h', '-e', '[A-Za-z]', '--', 'src/components/rooms', 'src/components/CallScreen.tsx', 'src/components/VideoCall.tsx', 'src/components/CallDock.tsx', 'src/pages/admin', 'src/lib/callEngine.ts', 'src/lib/ownCall.ts', 'src/lib/calls.ts', 'src/lib/callTools.ts', 'functions/calls'], { encoding: 'utf8', maxBuffer: 1e8 });
   assert.ok(words.length > 5); assert.deepEqual(words.filter((w) => !app.includes(w)), []);
 });
+test('a connection still being made is not thrown away because something about the network changed', () => {
+  // A busy computer needs 6 seconds to make one, and the browser says every second that its guess of the speed changed.
+  for (let t = 0; t <= 6000; t += 1000) assert.equal(P.giveUp({ up: false, ever: false, downFor: t }), false);
+  assert.equal(P.giveUp({ up: false, ever: false, downFor: 9000 }), true); // it won't come
+  assert.deepEqual([500, 3000].map((downFor) => P.giveUp({ up: false, ever: true, downFor })), [false, true]); // it was up, and broke
+  assert.equal(P.giveUp({ up: true, ever: true, downFor: 60000 }), false);
+});
