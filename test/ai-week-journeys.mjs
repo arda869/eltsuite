@@ -105,7 +105,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const sw = panel.getByRole('switch'); await sw.click(); await p.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click(); must((await saved()).on === false, 'It turned on without a yes');
     const cap = panel.getByRole('textbox', { name: 'Limit for all teachers together, dollars a month', exact: true });
     must(!(await cap.count()), 'The limit can be changed while the week is off'); await panel.getByText('$20 a month', { exact: true }).waitFor();
-    const says = async (words, name) => { const box = p.getByRole('dialog'); await box.getByText(words, { exact: false }).waitFor(); if (name) await pic(p, name); };
+    const says = async (words, name) => { const box = p.getByRole('dialog'); await box.waitFor(); const said = (await box.innerText()).replace(/\s+/g, ' '); must(said.includes(words), said); if (name) await pic(p, name); };
     await sw.click(); await says('Turn on the weekly allowance? Each teacher gets $1.15 to $2 a week, by plan. The daily limits stop, and teachers see it straight away. The limit for all teachers together goes from $20 to $100 a month.', '8b-super-admin-turn-on');
     await p.getByRole('dialog').getByRole('button', { name: 'Turn it on', exact: true }).click(); await panel.getByText('Teachers use their week.', { exact: false }).waitFor();
     must((await saved()).on === true && (await saved()).monthCapMicroUsd === 100000000, 'It didn’t turn on with its limit'); must(await cap.inputValue() === '100.00', await cap.inputValue());
