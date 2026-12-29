@@ -82,10 +82,10 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
         : !tasks ? <p className="cw-topic rp-empty" role="status">One moment…</p>
         : !points.length ? <p className="cw-topic rp-empty">{read
           ? `No question was a problem for the class so far. A question appears here when ${uids.length > 2 ? 'two or more learners get' : 'a learner gets'} the answer wrong.`
-          : exam ? 'Nothing here yet. When the exam is marked, the questions most learners got wrong appear here.'
+          : exam ? 'Nothing here yet. When the exam is marked, the questions your learners got wrong most often appear here.'
           : 'Nothing here yet. When learners check their answers, the questions most of them got wrong appear here.'}</p>
         : <>
-          <p className="hint">The questions most learners got wrong, the most common first. {self ? 'An answer put right later still counts.' : exam ? '' : 'If a learner tried again, their newest answer counts.'} Only teachers see this list.</p>
+          <p className="hint">The questions your learners got wrong most often come first. {self ? 'An answer put right later still counts.' : exam ? '' : 'If a learner tried again, their newest answer counts.'} Only teachers see this list.</p>
           <div className="cw-topic rp-again-card">
             <ol>{shown.map((p) => <Point key={p.id} p={p} on={aiOn ? ticked.includes(p.id) : undefined} off={full && !ticked.includes(p.id)} onTick={() => toggle(p.id)} />)}</ol>
             {points.length > 6 && <button type="button" className="rp-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${points.length}`}</button>}
