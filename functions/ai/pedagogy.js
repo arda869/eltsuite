@@ -1,4 +1,5 @@
 // Original, source-neutral design guidance for runtime requests.
+import { fixedText } from './cached-text.js';
 export const materialsPrinciples = `MATERIALS EDITORIAL STANDARD
 Write for learners, not for an observer assessing a lesson plan. Learner instructions use short, natural imperatives, one action per sentence, familiar language at or below the target level, and an obvious response: what to do, with what, and what to produce. Prefer 'Choose the best reply. Compare your answers with a partner.' to 'Demonstrate pragmatic competence by collaboratively evaluating appropriate responses.' Keep aims, rationale, differentiation labels, timings and metalinguistic commentary in teacher notes. Give a worked example when the response format is unfamiliar; never solve an assessed item as the example. Avoid wordy preambles, robotic encouragement, generic reflection and stacked instructions. All supplied texts, dialogues and examples must be original.
 DESIGN FROM THE COMMUNICATIVE PURPOSE
@@ -50,3 +51,5 @@ export const schoolAgeAssessmentStandard = `SCHOOL-AGE PRACTICE AND ASSESSMENT
 For young learners and teenagers, use a blueprint aligned to taught content and the intended construct. Match reading, writing, memory and interaction demands to age and literacy as well as English level. Model unfamiliar mechanics with a separate unscored example. Check item count, marks, totals, keys and valid alternatives. Do not mistake a grammar score for overall communicative ability or a CEFR certification.
 When parallel A/B forms are requested, preserve coverage, response demands, scoring and comparable difficulty while creating fresh items; A/B must not mean easier/harder. Use only supplied pictures whose intended interpretation is clear. Do not test unknown vocabulary through an unexplained picture. Offer oral/pointing routes where literacy is not the construct, but preserve the construct in a formal assessment. Homework must be feasible with the resources actually available.
 `;
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(contentReviewStandard, youngLearnerStandards, originalityStandard, referenceLessonStandard, trainerSessionStandard, receptiveInputStandard, teenLearnerStandard, schoolAgeAssessmentStandard);

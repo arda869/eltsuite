@@ -1,3 +1,4 @@
+import { fixedText } from './cached-text.js';
 import { GenerationError } from './errors.js';
 
 export const editorialStandard = `Act as a demanding materials editor, not a supportive commentator. Judge the actual learner experience, not promises in the rationale.
@@ -43,3 +44,5 @@ export async function editUntilReady({value,review,repair,check,reserve,deadline
   }
  }
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(editorialStandard);

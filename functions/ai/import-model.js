@@ -1,5 +1,6 @@
 // A compact, shallow generation schema. Saved/recovered imports use the compatible
 // editor-facing shape; the model never needs the unrelated lesson/version schema.
+import { fixedSchema } from './cached-text.js';
 import { activitySchema } from './activities.js';
 import { IMPORT_TYPES } from './import-types.js';
 import { compactSchema } from './compact-schema.js';
@@ -42,3 +43,5 @@ export function fromImportModel(value){
  const body=b=>({...b,inlineElements:b.inlineElements.map(element),questions:[]});
  return {...value,tasks:value.tasks.map(t=>({...body(t),subTasks:t.subTasks.map(body),format:'reading',imageLayout:'row',mediaPlan:[],roles:[],versions:[]}))};
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedSchema(importModelSchema(false), importModelSchema(true), importKindSchema(true));

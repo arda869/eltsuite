@@ -7,6 +7,7 @@
 // Keep it short. A long checklist made tasks longer and worse (6 December);
 // these lines inform choices inside the teacher's request, they do not add work.
 
+import { fixedText } from './cached-text.js';
 export const creationGuidanceVersion = '2026-12-09';
 
 export const taskCreationGuidance = `TASK DESIGN PRINCIPLES
@@ -28,3 +29,5 @@ export const creationGuidanceJobs = new Set(['activities', 'task_ideas', 'task_e
 export function creationGuidanceFor(name, input) {
   return creationGuidanceJobs.has(name) && !input?.trainingProfile ? taskCreationGuidance : '';
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(taskCreationGuidance);

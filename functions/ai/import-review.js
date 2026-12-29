@@ -1,3 +1,4 @@
+import { fixedSchema, fixedText } from './cached-text.js';
 import {importPicturePlans,taskPictureIds} from './import-pictures.js';
 import {createHash} from 'node:crypto';
 import {importModelSchema,fromImportModel} from './import-model.js';
@@ -63,3 +64,6 @@ export async function senseCheckImport({rebuilt,source,training,run,deadline=Dat
  }
  return {rebuilt:checkRebuild(value,source.scope,{training}),checks:value.tasks.map(t=>checks.get(t.stageId))};
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(importReviewInstructions);
+fixedSchema(importReviewSchema);
