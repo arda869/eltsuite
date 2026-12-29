@@ -5,6 +5,8 @@ import { AppError, OverPage, watchChunkErrors } from './components/AppError';
 import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
+import { ReportHost } from './components/ReportWindow';
+import { AiYesHost } from './components/AiYes';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
@@ -23,6 +25,7 @@ import { StrictMode, Suspense, lazy, useEffect, useLayoutEffect, useState } from
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
 import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
+import { KeptScroll } from './lib/phoneWay';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppGate } from './components/AppGate';
@@ -381,6 +384,7 @@ createRoot(document.getElementById('root')!).render(
     <FirestoreRecovery />
     <AuthProvider>
       <BrowserRouter>
+        <KeptScroll />
         <SpellingAssistant />
         <SiteGate />
         <PageAhead />
@@ -425,8 +429,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/auth/link" element={<EmailLinkFinish />} />
           <Route path="/join" element={<Join />} />
           <Route path="/invite/:id" element={<InvitePage />} />
-          <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
-          <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
+          <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin" also="reports"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
+          <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin" also="reports"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
           <Route path="/class/:classId/assistant" element={<TeacherOnly><ClassAssistantRedirect /></TeacherOnly>} />
           <Route path="/class/:classId" element={<TeacherOnly><AppGate app="classes"><ClassPage /></AppGate></TeacherOnly>} />
           <Route path="/class/:classId/lesson/:itemId" element={<TeacherOnly><AppGate app="classes"><LessonEditor /></AppGate></TeacherOnly>} />
@@ -511,6 +515,8 @@ createRoot(document.getElementById('root')!).render(
         <MenuHost />
         </PausedGate>
         <AskHost />
+        <AiYesHost />
+        <ReportHost />
         <ToastHost />
         <WaitingHost />
         </ProxyGate>

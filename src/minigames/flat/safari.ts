@@ -1,4 +1,4 @@
-import { beastAt, beastHit, SAFARI, safariPlan, seenAt, signAt, signSize, signUp, strollAt } from '../places';
+import { beastAt, beastHit, inSight, pastEdge, SAFARI, safariPlan, seenAt, signAt, signSize, signUp, strollAt } from '../places';
 import { wordsOf, type MiniMark } from '../rules';
 import { herd, walkTime, WALK } from '../soundRules';
 import type { Hit, World } from '../world';
@@ -36,8 +36,10 @@ export function safari(s: Sheet): World {
   type Walker = { word: string; kind: number; hit: Hit; x: number; out: number; shy: number };
   const walkers: Walker[] = Array.from({ length: WALK.most }, (_, i) => ({ word: '', kind: i, x: -1, out: 0, shy: 9, hit: { id: 'a' + i, label: '', x: -1, y: 0.6, w: 0.3, h: 0.5, key: String(i + 1) } }));
   let index = 0, from = 0, walk = 0, start = 0, long = 1, to: 1 | -1 = 1, over: '' | 'right' | 'missed' = '', done = 9, now = 0, tried: string[] = [], mark: MiniMark = {}, aim: { w: Walker; q: number } | null = null, again = 0, ready = false;
-  const plan = () => safariPlan(s.tall), say = () => api.hits(over ? [] : walkers.filter((w) => w.word && !tried.includes(w.word) && w.x > plan().from && w.x < 1 - plan().from).map((w) => w.hit));
-  const place = () => walkers.forEach((w, i) => { if (!w.word) return; w.x = strollAt(i, now - start, to, s.tall); Object.assign(w.hit, beastHit(i, w.x, s.tall)); });
+  const plan = () => safariPlan(s.tall), past = () => pastEdge(api.zones()), say = () => api.hits(over ? [] : walkers.filter((w, i) => w.word && !tried.includes(w.word) && inSight(i, w.x, s.tall, past())).map((w) => w.hit));
+  const place = () => walkers.forEach((w, i) => { if (!w.word) return; w.x = strollAt(i, now - start, to, s.tall, walkers.filter((q) => q.word).length); Object.assign(w.hit, beastHit(i, w.x, s.tall, past())); });
+  /** Every word on the walk in one size: as large as the longest can be. */
+  const oneFor = (w: number, h: number) => Math.min(96, ...walkers.filter((x) => x.word).map((x) => s.fit(x.word, w - Math.min(26, w * 0.09) * 2, h * 0.82, { most: 96, lines: 2 }).size));
   const setWalk = (k: number) => {
     walk = k; start = from + 0.9; for (let j = 0; j < k; j++) start += walkTime(herd(words, index, j, api.seed).signs.length) + REST;
     const h = herd(words, index, k, api.seed); to = h.to; long = walkTime(h.signs.length);
@@ -87,14 +89,14 @@ export function safari(s: Sheet): World {
       walkers.map((w, i) => ({ w, i })).sort((a, b) => (b.i % p.lanes.length) - (a.i % p.lanes.length)).forEach(({ w, i }) => {
         if (!w.word || (over && w.word === words[index].w) || w.x < -0.5 || w.x > 1.5) return;
         w.shy += dt; w.out += ((tried.includes(w.word) ? 1 : 0) - w.out) * Math.min(1, dt * 5);
-        const { at } = beastAt(i, w.x, s.tall), feet = seenAt(p.cam, at), X = feet.x * s.w, Y = feet.y * s.h, b = signAt(i, w.x, s.tall), up = signUp(i, w.x, s.tall), size = signSize(up), sw = (b.r - b.l) * s.w, sh = (b.b - b.t) * s.h, sy = ((b.t + b.b) / 2) * s.h + (1 - up) * 90 + w.out * 24, k = (Y - b.b * s.h) / 262 * 0.98, turn = (calm ? 0 : Math.sin(now * 3.1 + i) * 0.014) + w.out * 0.07 + shake(w.shy, calm) * 0.05;
+        const { at } = beastAt(i, w.x, s.tall), feet = seenAt(p.cam, at), X = feet.x * s.w, Y = feet.y * s.h, b = signAt(i, w.x, s.tall), up = signUp(i, w.x, s.tall, past()), size = signSize(up), sw = (b.r - b.l) * s.w, sh = (b.b - b.t) * s.h, sy = ((b.t + b.b) / 2) * s.h + (1 - up) * 90 + w.out * 24, k = (Y - b.b * s.h) / 262 * 0.98, turn = (calm ? 0 : Math.sin(now * 3.1 + i) * 0.014) + w.out * 0.07 + shake(w.shy, calm) * 0.05;
         if (up > 0.02) for (const q of [-1, 1]) s.put(s.piece('pole', [-6, 0, 6, 150], (c) => c.rect(-5, 0, 10, 150, C.brick, 4, 1)), X + q * sw * 0.2 * size, sy + sh * 0.3 * size, { size: size * Math.min(1, k) });
         animal(w.kind, X, Y, k, to, calm ? 0.4 : now * 5.2 + i, shake(w.shy, calm) * 0.05);
-        if (up > 0.02) s.put(s.label(w.word, sw - 6, sh - 6, { how: tried.includes(w.word) ? 'wrong' : 'plain', most: 60, sh: 2, lines: 2 }), X, sy, { size, turn, alpha: clamp(up * 3, 0, 1) });
+        if (up > 0.02) s.put(s.label(w.word, sw - 6, sh - 6, { how: tried.includes(w.word) ? 'wrong' : 'plain', most: oneFor(sw - 6, sh - 6), sh: 2, lines: 2 }), X, sy, { size, turn, alpha: clamp(up * 3, 0, 1) });
       });
       if (again > 0 && (again -= dt) <= 0) api.listen();
       // The learner, with the camera.
-      const R = s.tall ? 50 : 56, fx = R + 26, fy = s.h - R - (s.tall ? 14 : 8) - (over === 'right' && !calm ? Math.abs(Math.sin(done * 7)) * 18 * clamp(2 - done, 0, 1) : 0);
+      const R = s.tall ? 50 : 40, fx = R + 26, fy = s.h - R - (s.tall ? 14 : 8) - (over === 'right' && !calm ? Math.abs(Math.sin(done * 7)) * 18 * clamp(2 - done, 0, 1) : 0);
       s.put(s.face(api.me, R), fx, fy); s.put(s.piece('camera', [-46, -34, 46, 34], (c) => { c.rect(-14, -32, 28, 14, C.hot, 4, 1).rect(-42, -24, 84, 54, C.slate, 9, 2).disc(0, 3, 20, C.cream, 1).disc(0, 3, 14, C.sea, 0).disc(-4, -2, 4, C.cream, 0); }), fx + R * 0.55, fy + R * 0.62, { size: R / 56, turn: -0.06 });
       if (aim) {
         aim.q += dt; const h = aim.w.hit, w = Math.min(h.w, 0.4) * s.w, high = h.h * s.h, k = 1 + (1 - ease(aim.q / 0.16)) * 0.3;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { collection, deleteField, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
+import type { Plan } from './plans';
 
 // Invitation codes: ELT Suite is open by invitation for now. A super admin makes a code (for
 // anyone, or for an organisation), and an organisation's admins make codes for their organisation.
@@ -8,7 +9,7 @@ import { db } from './firebase';
 // account; a code for an organisation also makes them one of its teachers. A code can be used a
 // set number of times, until a date, and only by one email if it names one. See firestore.rules.
 
-export type InviteAccess = { plan?: 'free' | 'teacher'; aiAccess?: boolean; teacherTrainer?: boolean };
+export type InviteAccess = { plan?: Exclude<Plan, 'school'>; aiAccess?: boolean; teacherTrainer?: boolean };
 
 export type InviteCode = InviteAccess & {
   code: string;
@@ -49,7 +50,7 @@ export async function makeCode(o: InviteAccess & { org?: { id: string; name: str
     ...(o.org ? { org: o.org.id, orgName: o.org.name } : {}),
     ...(email ? { email } : {}),
     ...((o.name ?? '').trim() ? { name: o.name!.trim().slice(0, 80) } : {}),
-    ...(!o.org && o.plan === 'teacher' ? { plan: o.plan } : {}),
+    ...(!o.org && o.plan && o.plan !== 'free' ? { plan: o.plan } : {}),
     ...(o.aiAccess ? { aiAccess: true } : {}),
     ...(o.teacherTrainer && !o.org ? { teacherTrainer: true } : {}),
     maxUses: Math.max(1, Math.min(500, Math.round(o.maxUses) || 1)),
@@ -79,7 +80,7 @@ export function useCodes(on: boolean, orgId?: string | null) {
 }
 
 export const updateCodeAccess = (code: InviteCode, access: InviteAccess) => updateDoc(doc(db, 'inviteCodes', code.code), {
-  plan: !code.org && access.plan === 'teacher' ? 'teacher' : deleteField(),
+  plan: !code.org && access.plan && access.plan !== 'free' ? access.plan : deleteField(),
   aiAccess: access.aiAccess ? true : deleteField(),
   teacherTrainer: !code.org && access.teacherTrainer ? true : deleteField(),
 });
@@ -191,10 +192,10 @@ export const keptName = () => {
 export function spendCode(b: Writes, c: InviteCode, me: { uid: string; name: string; email: string }) {
   takeOne(b, c, me);
   if (c.aiAccess) b.set(doc(db, 'aiPilot', me.uid), { enabled: true, updatedBy: c.by, updatedAt: serverTimestamp() });
-  if (!c.org && (c.teacherTrainer || c.plan === 'teacher')) {
+  if (!c.org && (c.teacherTrainer || (c.plan && c.plan !== 'free'))) {
     b.set(doc(db, 'accounts', me.uid), {
       code: c.code,
-      ...(c.plan === 'teacher' ? { plan: c.plan } : {}),
+      ...(c.plan && c.plan !== 'free' ? { plan: c.plan } : {}),
       ...(c.teacherTrainer ? { teacherTrainer: true } : {}),
     });
   }

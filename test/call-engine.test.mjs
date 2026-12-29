@@ -29,10 +29,11 @@ test('every event and method the engine uses is in the installed daily-js', () =
 // A stand-in for the package: it joins, leaves, and fails as its documentation says. join() rejects and
 // “error” is sent when a room can't be joined; “left-meeting” follows leave(); one object at a time.
 globalThis.window = globalThis;
-globalThis.localStorage = { m: { 'll.callNoise': '1', 'll.callBg': 'sage' }, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } };
+globalThis.localStorage = { m: { 'll.callNoise': '1', 'll.callBg': 'none' }, getItem(k) { return this.m[k] ?? null; }, setItem(k, v) { this.m[k] = v; } };
 globalThis.location = { origin: 'https://example.test' };
 class Fake {
   static live = null; static made = 0; static log = []; static sizes = []; static others = {}; static bad = {};
+  static supportedBrowser() { return { supportsVideoProcessing: Fake.can }; } static can = true; static inputs = null; static seen = [];
   static getCallInstance() { return Fake.live ?? undefined; }
   static createCallObject() { if (Fake.live) throw Error('Duplicate DailyIframe instances are not allowed'); Fake.made++; return (Fake.live = new Fake()); }
   h = {}; room = ''; mic = false; cam = false;
@@ -43,15 +44,16 @@ class Fake {
     const bad = Fake.bad[o.url]; Fake.log.push('join ' + o.url);
     if (bad === 'hang') return new Promise(() => {});
     if (bad && (bad !== 'once' || delete Fake.bad[o.url])) { this.emit('error', { errorMsg: 'The room was deleted', error: { type: 'no-room' } }); throw Error('no-room'); }
-    this.room = o.url; this.mic = !o.startAudioOff; this.cam = !o.startVideoOff; this.token = o.token; this.emit('joined-meeting');
+    this.room = o.url; this.mic = !o.startAudioOff; this.setLocalVideo(!o.startVideoOff); this.token = o.token; this.emit('joined-meeting');
   }
   async leave() { if (!this.room) return; Fake.log.push('leave ' + this.room); this.room = ''; this.emit('left-meeting'); }
   async destroy() { Fake.live = null; Fake.log.push('destroy'); }
   participants() { return this.room ? { local: { session_id: 'me', user_name: 'Mia', local: true, owner: false, tracks: { audio: { state: this.mic ? 'playable' : 'off' }, video: { state: this.cam ? 'playable' : 'off' } } }, ...Fake.others } : {}; }
   localAudio() { return this.mic; } localVideo() { return this.cam; }
-  setLocalAudio(v) { this.mic = v; } setLocalVideo(v) { this.cam = v; }
+  setLocalAudio(v) { this.mic = v; } setLocalVideo(v) { this.cam = v; if (v && this.room) Fake.seen.push(this.behind ?? 'room'); }
+  async startCamera(o) { this.mic = !o.startAudioOff; this.cam = !o.startVideoOff; this.emit('started-camera'); } async setInputDevicesAsync() {}
   async updateReceiveSettings(w) { Fake.sizes.push(w); }
-  async updateInputSettings() { throw Error('unsupported'); }
+  async updateInputSettings(s) { if (!Fake.inputs) throw Error('unsupported'); if (s.video) { await Fake.inputs(s.video.processor); this.behind = s.video.processor.type; } }
   async enumerateDevices() { throw Error('unsupported'); }
 }
 globalThis.__FakeDaily = Fake;
@@ -60,25 +62,94 @@ await build({
   entryPoints: ['src/lib/callEngine.ts'], bundle: true, format: 'esm', platform: 'node', outfile: join(out, 'engine.mjs'), define: { __BUILD__: '"test"' },
   plugins: [{ name: 'stubs', setup(b) {
     b.onResolve({ filter: /^(@daily-co\/daily-js|react|firebase\/firestore|\.\/firebase|\.\/admin|\.\/ownCall|\.\/ownRoom)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
-    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === './ownCall' ? 'export class OwnCall{}' : a.path === './ownRoom' ? 'export class OwnRoom{}' : a.path === '@daily-co/daily-js' ? 'export default globalThis.__FakeDaily' : a.path === 'react' ? 'export const useState=()=>[],useEffect=()=>{}' : a.path === './firebase' ? 'export const auth={currentUser:null},db={}' : a.path === './admin' ? 'export const currentOrg=()=>null' : 'export const doc=()=>({}),getDoc=async()=>({data(){},exists(){return false}}),setDoc=async()=>{}' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === './ownCall' ? 'export class OwnCall{}' : a.path === './ownRoom' ? 'export class OwnRoom extends globalThis.__FakeDaily{constructor(){super();globalThis.__own=this}}' : a.path === '@daily-co/daily-js' ? 'export default globalThis.__FakeDaily' : a.path === 'react' ? 'export const useState=()=>[],useEffect=()=>{}' : a.path === './firebase' ? 'export const auth={currentUser:null},db={}' : a.path === './admin' ? 'export const currentOrg=()=>null' : 'export const collection=()=>({}),getDocs=async()=>({docs:[]}),doc=()=>({}),getDoc=async()=>({data(){},exists(){return false}}),setDoc=async()=>{}' }));
   } }],
 });
 const real = setTimeout;
 const quick = async (f) => { globalThis.setTimeout = (g, ms, ...a) => real(g, Math.min(ms, 20), ...a); try { return await f(); } finally { globalThis.setTimeout = real; } };
 const warn = console.warn, err = console.error;
 let n = 0;
-const fresh = async () => { Fake.live = null; Fake.made = 0; Fake.log = []; Fake.bad = {}; console.warn = console.error = () => {}; return import(pathToFileURL(join(out, 'engine.mjs')) + '?' + n++); };
+const fresh = async () => { Fake.live = null; Fake.made = 0; Fake.log = []; Fake.bad = {}; Fake.can = true; Fake.inputs = null; Fake.seen = []; localStorage.m = { 'll.callNoise': '1', 'll.callBg': 'none' }; console.warn = console.error = () => {}; return import(pathToFileURL(join(out, 'engine.mjs')) + '?' + n++); };
 test.afterEach(() => { console.warn = warn; console.error = err; });
 const main = { url: 'https://d/class', title: 'Class', kind: 'video', classId: 'c1' };
 const group = (x = 'g1') => ({ url: 'https://d/' + x, title: x, kind: 'video', classId: 'c1', group: x, camOff: true });
 
 test('a background, the noise reduction and the device list can all fail, and the call goes on', async () => {
-  const e = await fresh();
+  const e = await fresh(); localStorage.m['ll.callBg'] = 'sage';
   await e.startEngine(main); await new Promise((r) => real(r, 5));
   assert.equal(e.engineState().status, 'joined');
   assert.match(e.engineState().error, /don.t work|doesn.t work/);
   e.setMic(false); assert.equal(Fake.live.mic, false);
-  e.toggleCam(); assert.equal(Fake.live.cam, false);
+  // The room was hidden before, so the camera waits for them, and then does as they say.
+  assert.equal(Fake.live.cam, false); assert.match(e.engineState().error, /Your camera is off/); assert.deepEqual(Fake.seen, []);
+  e.toggleCam(); assert.equal(Fake.live.cam, true); e.toggleCam(); assert.equal(Fake.live.cam, false);
+});
+const soon = (ms = 10) => new Promise((r) => real(r, ms));
+const picture = () => { const put = []; Fake.inputs = async (p) => void put.push(p); globalThis.fetch = async (u) => ({ ok: true, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new TextEncoder().encode(u).buffer }); return put; };
+const from = (p) => new TextDecoder().decode(p.config.source);
+test('a background chosen under an old name is on, as the nearest new one, before the camera is', async () => {
+  for (const [old, now] of [['study', 'reading-corner'], ['classroom', 'classroom'], ['evening', 'evening-in'], ['hills-and-sun', 'hills-and-sun'], ['rooms/study-books', 'rooms/study-books']]) {
+    const e = await fresh(), put = picture(); localStorage.m['ll.callBg'] = old;
+    await e.startEngine(main); assert.equal(Fake.live.cam, false); await soon();
+    assert.equal(from(put[0]), `/backgrounds/${now}.jpg`); assert.equal(e.engineState().bg, now); assert.equal(Fake.live.cam, true); assert.deepEqual([...new Set(Fake.seen)], ['background-image']); assert.equal(e.engineState().error, undefined);
+  }
+  // One that no longer exists, a picture of their own from another day, and one that can't be fetched: blurred.
+  for (const k of ['a-name-from-long-ago', 'own', 'study']) {
+    const e = await fresh(), put = picture(); localStorage.m['ll.callBg'] = k; if (k === 'study') globalThis.fetch = async () => { throw Error('offline'); };
+    await e.startEngine(main); await soon(); assert.equal(put[0].type, 'background-blur', k); assert.equal(Fake.live.cam, true); assert.deepEqual([...new Set(Fake.seen)], ['background-blur']);
+  }
+});
+test('every old background has a new one', async () => {
+  const at = join(out, 'backgrounds.mjs'); await build({ entryPoints: ['src/lib/backgrounds.ts'], bundle: true, format: 'esm', outfile: at });
+  const { backgroundNow, BACKGROUNDS, drawnIn, drawnUnasked } = await import(pathToFileURL(at)), all = BACKGROUNDS.map((b) => b.k);
+  assert.equal(new Set(all).size, 15); assert.equal(new Set(BACKGROUNDS.map((b) => b.label)).size, 15);
+  for (const k of ['study', 'classroom', 'sage', 'paper', 'harbour', 'evening']) assert.ok(all.includes(backgroundNow(k)), k);
+  assert.equal(backgroundNow('none'), 'none'); assert.equal(backgroundNow('blur'), 'blur'); assert.equal(backgroundNow('toString'), 'blur');
+  for (const b of BACKGROUNDS) if (b.drawn) { assert.equal(drawnUnasked(b.k, 'plum'), 'plum'); for (const t of ['flame', 'clay', undefined]) assert.ok(!['flame', 'clay', undefined].includes(drawnUnasked(b.k, t)), 'Never near skin unless somebody chose it'); assert.equal(drawnIn(b.k, 'flame'), 'flame'); }
+  else for (const f of ['', 'small/']) assert.ok((await readFile(`public/backgrounds/${f}${b.k}.jpg`)).length > 1000);
+});
+test('joining before the preview has put the background on: the camera waits for it', async () => {
+  const e = await fresh(), put = picture(); let go; Fake.inputs = (p) => new Promise((r) => { put.push(p); go = r; }); localStorage.m['ll.callBg'] = 'blur';
+  e.startPreview(main); await soon(); assert.equal(put.length, 1);
+  await e.startEngine(main); await soon(); assert.equal(e.engineState().status, 'joined'); assert.equal(Fake.live.cam, false); assert.deepEqual(Fake.seen, []);
+  go(); await soon(); assert.equal(Fake.live.cam, true); assert.equal(e.engineState().bg, 'blur'); assert.deepEqual(Fake.seen, ['background-blur']); assert.equal(Fake.made, 1);
+  // Turned off while it waits: it stays off.
+  const f = await fresh(); Fake.inputs = () => new Promise((r) => (go = r)); localStorage.m['ll.callBg'] = 'blur';
+  await f.startEngine(main); f.toggleCam(); go(); await soon(); assert.equal(Fake.live.cam, false);
+});
+test('a background that can’t be put on is said in the preview, and then the camera is as they left it', async () => {
+  const e = await fresh(); localStorage.m['ll.callBg'] = 'blur';
+  e.startPreview(main); await soon(); assert.match(e.engineState().error, /doesn’t work on this device\. People will see your room/); assert.equal(e.engineState().bg, 'none');
+  await e.startEngine(main); await soon(); assert.equal(Fake.live.cam, true); assert.equal(localStorage.m['ll.callBg'], 'blur', 'The next call tries again');
+  // Failing only after Join: never seen before they know.
+  const f = await fresh(); let no; Fake.inputs = () => new Promise((_, r) => (no = r)); localStorage.m['ll.callBg'] = 'blur';
+  f.startPreview(main); await soon(); const joined = f.startEngine(main); no(Error('x')); await joined; await soon(); no(Error('x')); await soon();
+  assert.equal(Fake.live.cam, false); assert.deepEqual(Fake.seen, []); assert.match(f.engineState().error, /Your camera is off/);
+  // A browser where the call’s maker leaves backgrounds out without a word.
+  const g = await fresh(); picture(); Fake.can = false; localStorage.m['ll.callBg'] = 'blur';
+  await g.startEngine(main); await soon(); assert.equal(Fake.live.cam, false); assert.match(g.engineState().error, /in this browser/);
+});
+test('a background that stops during a call turns the camera off at once', async () => {
+  const e = await fresh(); picture(); localStorage.m['ll.callBg'] = 'blur';
+  await e.startEngine(main); await soon(); assert.equal(Fake.live.cam, true);
+  Fake.live.emit('nonfatal-error', { type: 'audio-processor-error', errorMsg: 'x' }); assert.equal(Fake.live.cam, true);
+  Fake.live.emit('nonfatal-error', { type: 'video-processor-error', errorMsg: 'x' }); assert.equal(Fake.live.cam, false); assert.match(e.engineState().error, /Your camera is off/); assert.equal(e.engineState().bg, 'none');
+  e.turnOn('cam'); assert.equal(Fake.live.cam, true);
+});
+test('a background goes with the person to a group and back, and one that can’t be fetched leaves the one before', async () => {
+  const e = await fresh(), put = picture(); localStorage.m['ll.callBg'] = 'blur';
+  await e.startEngine(main); await soon(); await e.startEngine(group()); await soon(); await e.startEngine(main); await soon();
+  assert.equal(put.length, 1, 'One call object keeps it'); assert.equal(Fake.live.cam, true); assert.equal(e.engineState().bg, 'blur');
+  globalThis.fetch = async () => { throw Error('offline'); }; await e.setBackground('garden-window');
+  assert.equal(e.engineState().bg, 'blur'); assert.equal(localStorage.m['ll.callBg'], 'blur'); assert.equal(Fake.live.cam, true); assert.match(e.engineState().error, /We couldn’t get that background/);
+  await e.setBackground('none'); assert.equal(put.at(-1).type, 'none'); assert.equal(e.engineState().error, undefined); assert.equal(localStorage.m['ll.callBg'], 'none');
+});
+test('our own tool has no backgrounds: said before joining, and without a preview the camera waits', async () => {
+  const own = { url: 'own:class-1', title: 'Class', kind: 'video', classId: 'c9' }, e = await fresh(); localStorage.m['ll.callBg'] = 'sage';
+  e.startPreview(own); await soon(); assert.match(e.engineState().error, /Backgrounds don’t work in this call\. People will see your room/);
+  await e.startEngine(own); await soon(); assert.equal(e.engineState().status, 'joined'); assert.equal(e.engineState().error, undefined); assert.equal(globalThis.__own.cam, true);
+  const f = await fresh(); localStorage.m['ll.callBg'] = 'sage';
+  await f.startEngine(own); await soon(); assert.equal(globalThis.__own.cam, false); assert.match(f.engineState().error, /Your camera is off/); f.toggleCam(); assert.equal(globalThis.__own.cam, true);
 });
 test('to a group and back is one call object, in one room at a time, with the camera as it was', async () => {
   const e = await fresh();
@@ -136,4 +207,33 @@ test('the call asks for each picture at the size it is drawn: small in a row, fu
   el.clientHeight = 700; sized(); await new Promise((r) => real(r, 450)); assert.deepEqual(Fake.sizes[1], { a: { video: { layer: 2 } } });
   sized(); await new Promise((r) => real(r, 450)); assert.equal(Fake.sizes.length, 2);
   stop(); Fake.others = {};
+});
+test('our own tool before joining: only this browser is asked, and the call goes on with what is open there', async () => {
+  const has = { document: Object.getOwnPropertyDescriptor(globalThis, 'document'), navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  const asked = globalThis.__asked = [], opened = [], bad = {};
+  const getUserMedia = async (c) => {
+    const kind = c.audio ? 'audio' : 'video';
+    if (bad[kind]) throw Object.assign(Error('no'), { name: 'NotAllowedError' });
+    const t = { kind, readyState: 'live', enabled: true, addEventListener() {}, getSettings: () => ({}), stop() { this.readyState = 'ended'; }, applyConstraints: async () => {} };
+    opened.push(t); return { getTracks: () => [t] };
+  };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: Object.assign(new EventTarget(), { getUserMedia }) } });
+  globalThis.document = new EventTarget(); globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () => {};
+  const stub = "const no=()=>()=>{};export const getFunctions=()=>({}),httpsCallable=()=>async(d)=>(globalThis.__asked.push(d.do),{data:{uid:'u',name:'Mia',role:'learner',key:'k',host:false,relay:true,ice:[],seconds:9000}}),ref=()=>({}),onValue=no,onChildAdded=no,onDisconnect=()=>({remove(){},cancel(){}}),push=async()=>{},remove=async()=>{},set=async()=>{},update=async()=>{},serverTimestamp=()=>1,app={},rtdb={}";
+  try {
+    await build({ entryPoints: ['src/lib/ownCall.ts'], bundle: true, format: 'esm', platform: 'node', outfile: join(out, 'own.mjs'), plugins: [{ name: 'stubs', setup(b) { b.onResolve({ filter: /^(firebase\/.*|\.\/firebase)$/ }, (a) => ({ path: a.path, namespace: 'stub' })); b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: stub })); } }] });
+    const { OwnCall } = await import(pathToFileURL(join(out, 'own.mjs'))), make = () => { const c = new OwnCall(), said = []; for (const e of ['camera-error', 'started-camera', 'joined-meeting', 'left-meeting']) c.on(e, (x) => said.push([e, x.error?.blockedMedia?.[0]].filter(Boolean).join(' '))); return { c, said }; };
+    const { c, said } = make();
+    assert.deepEqual(c.participants(), {}); await c.startCamera({});
+    let me = c.participants().local; assert.equal(me.local, true); assert.equal(me.tracks.video.persistentTrack, opened.find((t) => t.kind === 'video')); assert.deepEqual(asked, [], 'Nobody else knows yet');
+    c.setLocalVideo(false); assert.equal(opened.find((t) => t.kind === 'video').readyState, 'ended', 'The camera’s light goes out'); assert.equal(c.participants().local.tracks.video.state, 'off');
+    await c.join({ url: 'own:o-1', startVideoOff: true }); await new Promise((r) => real(r, 5));
+    assert.deepEqual(asked, ['join']); assert.equal(opened.length, 2, 'The microphone isn’t asked for again'); assert.equal(c.localAudio(), true); assert.equal(c.localVideo(), false); assert.equal(c.participants().local.user_name, 'Mia');
+    await c.leave(); assert.ok(opened.every((t) => t.readyState === 'ended')); assert.deepEqual(said, ['started-camera', 'joined-meeting', 'left-meeting']);
+    // On in the preview and off when joining: both are let go of.
+    const o = make(); await o.c.startCamera({}); await o.c.join({ url: 'own:o-1', startVideoOff: true, startAudioOff: true }); const [mic, cam] = opened.slice(-2); assert.equal(mic.enabled, false); assert.equal(cam.readyState, 'ended'); await o.c.leave(); asked.pop();
+    // Blocked: said as it is, and closing without joining lets go of the rest without a word to the server.
+    bad.video = true; const b = make(); await b.c.startCamera({}); assert.deepEqual(b.said, ['camera-error video', 'started-camera']); assert.equal(b.c.localVideo(), false); assert.equal(b.c.localAudio(), true);
+    await b.c.leave(); await b.c.destroy(); assert.ok(opened.every((t) => t.readyState === 'ended')); assert.deepEqual(asked.filter((x) => x !== 'left'), ['join']); assert.ok(!b.said.includes('left-meeting'));
+  } finally { for (const [k, d] of Object.entries(has)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
 });

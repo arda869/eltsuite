@@ -45,6 +45,14 @@ html:root .mini[data-play] .mini-plate img { height: var(--pic); max-height: non
 
 /* The number to press, on the sign, growing with the screen. */
 .mini[data-play] .mini-hit[data-key]::before { width: calc(var(--u) * 5) !important; height: calc(var(--u) * 5) !important; min-width: 24px; min-height: 24px; font-size: max(14px, calc(var(--u) * 3)) !important; transform: translate(-62%, -55%); }
+/* On a phone held upright the frame is high and narrow, so a number goes by the width of the screen: beside its word, never on it. */
+.mini[data-play].is-tall .mini-hit[data-key]::before { width: 28px !important; height: 28px !important; font-size: 15px !important; }
+/* The game needs sound, which is off: the words and the button stand under each other where they don’t fit side by side. */
+.mini[data-play] .mini-plate:has(.mini-read) { flex-wrap: nowrap; gap: 10px; font-size: min(var(--text), max(24px, calc(var(--u) * 4))); }
+.mini[data-play] .mini-plate:has(.mini-read) .mini-hear { width: max(40px, calc(var(--u) * 7)); height: max(40px, calc(var(--u) * 7)); }
+html:root .mini[data-play].is-wide .mini-plate .mini-read { height: max(44px, calc(var(--u) * 6)); padding: 0 max(14px, calc(var(--u) * 2)); border-radius: calc(var(--u) * 3); font-size: max(16px, calc(var(--u) * 2.4)); }
+.mini[data-play].is-tall .mini-plate:has(.mini-read) { font-size: min(var(--text), 18px); overflow-wrap: normal; }
+.mini[data-play].is-tall .mini-plate:has(.mini-read) .mini-hear { width: 40px; height: 40px; }
 /* Balloon pop and Fruit catch: the number is over the corner of its word, never on a letter, and as large as the word’s sign asks for. */
 .mini:is([data-play='balloon'], [data-play='fruit']) .mini-hit[data-key] { container-type: size; }
 .mini:is([data-play='balloon'], [data-play='fruit']) .mini-hit[data-key]::before { width: max(24px, 38cqh) !important; height: max(24px, 38cqh) !important; font-size: max(14px, 23cqh) !important; transform: translate(-30%, -68%); }
@@ -64,21 +72,21 @@ html:root .mini[data-play] .mini-plate img { height: var(--pic); max-height: non
 .mini[data-play='track'].is-side .pp-right { justify-content: flex-start; }
 @media (hover: hover) and (pointer: fine) { .mini[data-play='track'] .mini-hit[data-key]::before { transform: translate(-35%, -40%); } }
 
-/* Noughts and crosses: the answers under each other, a letter before each, starting in one line. */
+/* Noughts and crosses, and the reasons in Odd one out: the answers under each other, a letter before each, starting in one line. */
 .mini[data-play='noughts'] { --ans: calc(var(--u) * 6); --row: calc(var(--u) * 16.5); }
 .mini[data-play='noughts'].is-tall { --ans: 24px; --row: 72px; }
 .mini[data-play='noughts'].is-side { --ans: 26px; --row: 76px; }
 .mini[data-play='noughts']:not(.is-side) .pp-mid { justify-content: flex-end; }
 .mini[data-play='noughts'] .mini-hit[data-key]::before { transform: translate(18%, 18%); }
-.mini[data-play='noughts'] .mini-over { padding: 0; align-items: flex-start; }
-.mini[data-play='noughts'] .mini-ask.is-choose { width: 100%; max-width: none; height: 100%; padding: 0; background: none; border: 0; box-shadow: none; display: flex; flex-direction: column; }
-.mini[data-play='noughts'] .mini-ask .mini-choices { flex: 1; min-height: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: calc(var(--row) * 0.15); counter-reset: ans; }
-.mini[data-play='noughts'] .mini-ask .mini-choices button { flex: 0 1 var(--row); width: 100%; min-height: 48px; padding: 0 calc(var(--row) * 0.25) 0 calc(var(--row) * 0.95); text-align: left; font-size: var(--ans); line-height: 1.15; border-radius: calc(var(--row) * 0.24); counter-increment: ans; }
-.mini[data-play='noughts'] .mini-ask .mini-choices button::before { content: counter(ans, lower-alpha) / ''; position: absolute; top: 50%; left: calc(var(--row) * 0.2); transform: translateY(-50%); display: grid; place-items: center; width: calc(var(--row) * 0.52); height: calc(var(--row) * 0.52); border: 0; border-radius: 50%; color: #3f2a22; background: #ffd98a; font: 700 calc(var(--ans) * 0.72)/1 Karla, sans-serif; }
-.mini[data-play='noughts'][data-look='adult'] .mini-ask .mini-choices button:not(.is-right) { color: #241f1c; background: #f7f0e2; box-shadow: inset 0 0 0 1px #fff, 0 4px 14px #0006; font-family: Fraunces, serif; font-weight: 600; }
-.mini[data-play='noughts'][data-look='adult'] .mini-ask .mini-choices button::before { color: #fff; background: #5a3a26; }
-.mini[data-play='noughts'][data-look='simple'] .mini-ask .mini-choices button:not(.is-right) { background: #fffdf8; }
-.mini[data-play='noughts'][data-look='simple'] .mini-ask .mini-choices button::before { color: #262420; background: #f3dcae; }
+.mini:is([data-play='noughts'], [data-play='odd']) .mini-over { padding: 0; align-items: flex-start; }
+.mini:is([data-play='noughts'], [data-play='odd']) .mini-ask.is-choose { width: 100%; max-width: none; height: 100%; padding: 0; background: none; border: 0; box-shadow: none; display: flex; flex-direction: column; }
+.mini:is([data-play='noughts'], [data-play='odd']) .mini-ask .mini-choices { flex: 1; min-height: 0; flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; gap: calc(var(--row) * 0.15); counter-reset: ans; }
+.mini:is([data-play='noughts'], [data-play='odd']) .mini-ask .mini-choices button { flex: 0 1 var(--row); width: 100%; min-height: 48px; padding: 0 calc(var(--row) * 0.25) 0 calc(var(--row) * 0.95); text-align: left; font-size: var(--ans); line-height: 1.15; border-radius: calc(var(--row) * 0.24); counter-increment: ans; }
+.mini:is([data-play='noughts'], [data-play='odd']) .mini-ask .mini-choices button::before { content: counter(ans, lower-alpha) / ''; position: absolute; top: 50%; left: calc(var(--row) * 0.2); transform: translateY(-50%); display: grid; place-items: center; width: calc(var(--row) * 0.52); height: calc(var(--row) * 0.52); border: 0; border-radius: 50%; color: #3f2a22; background: #ffd98a; font: 700 calc(var(--ans) * 0.72)/1 Karla, sans-serif; }
+.mini:is([data-play='noughts'], [data-play='odd'])[data-look='adult'] .mini-ask .mini-choices button:not(.is-right) { color: #241f1c; background: #f7f0e2; box-shadow: inset 0 0 0 1px #fff, 0 4px 14px #0006; font-family: Fraunces, serif; font-weight: 600; }
+.mini:is([data-play='noughts'], [data-play='odd'])[data-look='adult'] .mini-ask .mini-choices button::before { color: #fff; background: #5a3a26; }
+.mini:is([data-play='noughts'], [data-play='odd'])[data-look='simple'] .mini-ask .mini-choices button:not(.is-right) { background: #fffdf8; }
+.mini:is([data-play='noughts'], [data-play='odd'])[data-look='simple'] .mini-ask .mini-choices button::before { color: #262420; background: #f3dcae; }
 
 /* Where nothing is drawn, the same parts are as large as they would be in the scene. */
 .mini[data-play] .mini-plain .mini-slots { width: 100%; }
@@ -88,3 +96,44 @@ html:root .mini[data-play] .mini-plate img { height: var(--pic); max-height: non
 .mini[data-play] .mini-plain .mini-choices button { min-height: max(52px, calc(var(--u) * 13)); font-size: clamp(20px, calc(var(--u) * 5), 64px); }
 .mini[data-play]:not(.is-wide) .mini-plain .mini-choices button { font-size: 20px; }
 .mini[data-play] .mini-plain .is-letters button { width: min(calc(var(--u) * 12), 17%); font-size: clamp(24px, calc(var(--u) * 5), 64px) !important; min-width: 41px; height: auto; min-height: 44px; aspect-ratio: 1; }
+
+/* The numbers stand on their cards, not over the corner of the next one. */
+/* On the corner of its sign, clear of the first letter of a long word. */
+html:root .mini[data-play='safari'] .mini-hit[data-key]::before { top: 0; left: 0; transform: translate(-30%, -50%); }
+html:root .mini[data-play='safari'].is-tall .mini-hit[data-key]::before { width: 24px !important; height: 24px !important; font-size: 14px !important; }
+.mini[data-play='odd'] .mini-hit[data-key]::before { transform: translate(-8%, 22%); }
+.mini[data-play='drums'] .mini-hit[data-key]::before { top: auto; bottom: 6%; left: 12%; transform: none; }
+
+/* A sound to hear again: a large button in the clue. */
+.mini[data-play] .mini-plate:has(.mini-hear) { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 3); flex-wrap: nowrap; }
+.mini[data-play] .mini-hear { flex: none; width: max(44px, calc(var(--u) * 10.5)); height: max(44px, calc(var(--u) * 10.5)); margin: 0; border-radius: 50%; background: #1f7a45; color: #fff; }
+.mini[data-play][data-look='adult'] .mini-hear { background: #1f5a4b; color: #fff; }
+.mini[data-play] .mini-hear svg { width: 52%; height: 52%; }
+.mini[data-play='safari'].is-side .pp-right { justify-content: flex-start; }
+
+/* Hot potato: one large button to pass it on. On a phone on its side there is no room for who has it: they are in the middle, with the potato. */
+.mini[data-play='potato']:not(.is-wide) .pp-has { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.mini[data-play='potato'].is-side .mini-pill { padding: 0 7px; font-size: 14px; }
+.mini[data-play] :is(.pp-go, .pp-wait) { position: absolute; z-index: 2; display: grid; place-items: center; margin: 0; padding: 0 12px; border: 0; border-radius: calc(var(--u) * 3); font: 800 min(max(20px, calc(var(--u) * 5)), 7vw)/1 Karla, sans-serif; white-space: nowrap; color: #fff; background: #1f7a45; box-shadow: inset 0 -4px 0 #0003, 0 4px 14px #0004; cursor: pointer; }
+.mini[data-play] .pp-wait { color: #262420; background: #fffdf8; box-shadow: 0 2px 8px #0003; font-size: max(17px, calc(var(--u) * 3.6)); cursor: default; }
+.mini[data-play][data-look='adult'] .pp-go { background: #1f5a4b; }
+.mini[data-play]:not([data-look='adult'], [data-look='simple']) .pp-go { font-family: 'Lilita One', Karla, sans-serif; font-weight: 400; }
+.mini[data-play] .pp-go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px #17334a; }
+
+/* Odd one out: how large the reasons are. */
+.mini[data-play='odd'] { --ans: calc(var(--u) * 5.4); --row: calc(var(--u) * 15); }
+.mini[data-play='odd'].is-tall { --ans: 23px; --row: 84px; }
+.mini[data-play='odd'].is-side { --ans: 23px; --row: 76px; }
+
+/* What’s missing: four answers, two and two, one size; on a phone on its side one under the other. */
+.mini[data-play='missing'] { --ans: calc(var(--u) * 5); --brief: calc(var(--u) * 6); }
+.mini[data-play='missing'].is-tall { --ans: 20px; --brief: 29px; }
+.mini[data-play='missing'].is-side { --ans: 25px; --brief: 29px; }
+.mini[data-play='missing'] .mini-over { padding: 0; align-items: stretch; }
+.mini[data-play='missing'] .mini-ask { width: 100%; max-width: none; padding: 0; background: none; border: 0; box-shadow: none; display: flex; }
+.mini[data-play='missing'] .mini-ask .mini-choices { flex: 1; display: grid; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: calc(var(--u) * 1.8); }
+.mini[data-play='missing'].is-side .mini-ask .mini-choices { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.mini[data-play='missing'] .mini-ask .mini-choices button { min-height: 0; padding: 2px calc(var(--u) * 2); border-radius: calc(var(--u) * 2.6); font-size: var(--ans); line-height: 1.06; text-wrap: balance; overflow-wrap: normal; }
+.mini[data-play='missing'] .mini-ask .mini-choices.is-brief button { font-size: var(--brief); }
+.mini[data-play='missing'][data-look='adult'] .mini-ask .mini-choices button:not(.is-right) { color: #241f1c; background: #f7f0e2; box-shadow: inset 0 0 0 1px #fff, 0 4px 14px #0006; font-family: Fraunces, serif; font-weight: 600; }
+.mini[data-play='missing'][data-look='simple'] .mini-ask .mini-choices button:not(.is-right) { background: #fffdf8; }

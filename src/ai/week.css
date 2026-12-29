@@ -11,11 +11,6 @@ html[data-theme='dark'] .aw-bar:is(.is-near, .is-out) i { background: #e6a45c; }
 .wn-foot > .aw-line { flex: 1 0 100%; }
 .aw-why { display: block; font: 13px/1.45 var(--sans); color: var(--ink); }
 .ai-credit.is-week { padding: 0 8px; }
-.aw-use { display: grid; gap: 8px; padding: 16px; }
-.aw-use p { margin: 0; }
-.aw-use > .aw-bar { width: 100%; }
-.aw-top { display: flex; justify-content: space-between; gap: 16px; font: 14px/1.4 var(--sans); }
-.aw-top span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .week-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
 .week-plan > b { flex: 0 0 152px; }
 .week-plan label { display: inline-flex; align-items: center; gap: 8px; }

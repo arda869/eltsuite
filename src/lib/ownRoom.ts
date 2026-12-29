@@ -1,6 +1,6 @@
 import { onValue } from 'firebase/database';
 import { ask, line, OwnCall, type Here, type Sig } from './ownCall';
-import { classSizes, heldOff, isDead, isTalking, LOST_AFTER, quality, quietWhenSilent, retryAfter, SCREEN_BITS, signOfLife, VOICE_BITS } from './ownCallPlan';
+import { classSizes, closedByServer, giveUp, heldOff, isDead, isTalking, LOST_AFTER, quality, quietWhenSilent, retryAfter, SCREEN_BITS, signOfLife, VOICE_BITS } from './ownCallPlan';
 
 // A class's call on our own tool: many people, with Cloudflare's SFU in the middle (functions/calls/classCall.js).
 // Being in it, the microphone, the camera and every word to the others are as in a call between two people
@@ -26,6 +26,8 @@ class Wire {
   next = 0; // not tried again before this
   bytes = 0;
   answers = 0; // to the browser's own checks, which go on also when nobody speaks
+  asked = false; // the server hasn't said yet what to connect to: its step has a limit of its own, so our clock hasn't started
+  made = Date.now();
   moved = Date.now(); // when the last sign of life came
   looks = 0; // how often we have looked since, and found none
   count = 0; // lines so far: they are never used twice
@@ -43,7 +45,8 @@ class Wire {
     this.pc = pc;
     this.bytes = this.count = this.answers = this.looks = 0;
     this.came = false;
-    this.moved = Date.now();
+    this.asked = true;
+    this.moved = this.made = Date.now();
     pc.onconnectionstatechange = () => {
       if (pc !== this.pc) return;
       const s = pc.connectionState;
@@ -52,6 +55,8 @@ class Wire {
     };
     return pc;
   }
+  /** Now there is something to connect to. */
+  told() { if (!this.asked) return; this.asked = false; this.looks = 0; this.moved = this.made = Date.now(); }
   private set(up: boolean) {
     if (up) { this.ever = this.came = true; this.tries = 0; this.looks = 0; this.moved = Date.now(); }
     if (!up && this.up) this.downSince = Date.now();
@@ -82,7 +87,7 @@ const shortSide = (t: MediaStreamTrack) => { const s = t.getSettings(); return M
 export class OwnRoom extends OwnCall {
   private send = new Wire(this);
   private take = new Wire(this);
-  private out = new Map<Kind, { tr: RTCRtpTransceiver; v: string; seen?: boolean }>();
+  private out = new Map<Kind, { tr: RTCRtpTransceiver; v: string }>();
   private lines = new Map<string, Line>();
   private sends: On = {};
   private people = new Map<string, Person>();
@@ -99,14 +104,14 @@ export class OwnRoom extends OwnCall {
 
   protected follow() {
     super.follow();
-    this.stops.push(onValue(this.path('on'), (s) => { this.sends = (s.val() ?? {}) as On; this.cutOff(); this.fetch(); this.changed(); }, () => {}));
+    this.stops.push(onValue(this.path('on'), (s) => { this.sends = (s.val() ?? {}) as On; for (const v of Object.values(this.sends[this.pass!.uid] ?? {})) if (v) this.had.add(v); this.cutOff(); this.fetch(); this.changed(); }, () => {}));
   }
+  private had = new Set<string>(); // every line of ours that has been on the record
   // The server closed one of our lines: it is made again when it is wanted again.
   private cutOff() {
     if (!this.send.up) return;
     const on = this.sends[this.pass!.uid] ?? {};
-    // The record can still be the one from before our line was in it, so only a line that has been there can be gone from it.
-    for (const [kind, x] of this.out) if (on[kind] === x.v) x.seen = true; else if (x.v && x.seen && !(kind in on)) { this.out.delete(kind); rest(x.tr); }
+    for (const [kind, x] of this.out) if (closedByServer(x.v, on[kind], this.had)) { this.out.delete(kind); rest(x.tr); }
   }
 
   // ---- what we send
@@ -135,7 +140,9 @@ export class OwnRoom extends OwnCall {
     if (pc !== w.pc) return;
     const mic = add.find((x) => x.kind === 'audio')?.tr ?? this.out.get('audio')?.tr;
     await pc.setRemoteDescription({ type: 'answer', sdp: mic?.mid ? quietWhenSilent(got.answer, mic.mid) : got.answer });
+    w.told();
     for (const x of add) if (got.on[x.kind]) this.out.set(x.kind, { tr: x.tr, v: got.on[x.kind] });
+    this.cutOff(); // the record can have come, and gone again, before this answer did
     await this.fit(); // the browser turns every size on again at each answer
   }
 
@@ -184,6 +191,7 @@ export class OwnRoom extends OwnCall {
     await pc.setRemoteDescription({ type: 'offer', sdp: got.offer });
     await pc.setLocalDescription(await pc.createAnswer());
     if (fresh) await gathered(pc);
+    w.told();
     await ask({ do: 'answer', call: this.id, sid: this.sid, answer: pc.localDescription!.sdp });
     if (pc !== w.pc) return;
     for (const g of got.got) this.lines.set(`${g.uid}/${g.kind}`, g);
@@ -247,9 +255,10 @@ export class OwnRoom extends OwnCall {
   protected look() {
     const now = Date.now();
     if (!this.online) return;
+    this.cutOff();
     for (const w of [this.send, this.take]) {
       // Cloudflare answers every few seconds on a connection that works, also when nobody speaks.
-      if (w.pc && isDead({ up: w.up, ever: w.came, quietFor: now - w.moved, quietLooks: w.looks, downFor: now - Math.max(w.downSince, w.moved) })) w.drop(`nothing comes to the one we ${w === this.send ? 'send' : 'are sent'} with (${w.pc.connectionState}, ${w.pc.iceConnectionState})`);
+      if (w.pc && !w.asked && isDead({ up: w.up, ever: w.came, quietFor: now - w.moved, quietLooks: w.looks, downFor: now - Math.max(w.downSince, w.moved, w.made) })) w.drop(`nothing comes to the one we ${w === this.send ? 'send' : 'are sent'} with (${w.pc.connectionState}, ${w.pc.iceConnectionState})`);
       if (!w.pc && now >= w.next && w.tries > 2 && w.tries % 3 === 0) void this.renew().catch(() => {});
     }
     if (!this.send.pc && now >= this.send.next) void this.dress();
@@ -258,7 +267,12 @@ export class OwnRoom extends OwnCall {
   protected poke() {
     if (this.over) return;
     // Another network, or back from none: what no longer works is not waited for.
-    for (const w of [this.send, this.take]) { w.next = 0; if (w.pc && !w.up) w.drop('another network'); else { w.moved = Math.min(w.moved, Date.now() - 4000); w.looks += 2; } w.next = 0; }
+    const now = Date.now();
+    for (const w of [this.send, this.take]) {
+      if (w.pc && !w.asked && giveUp({ up: w.up, ever: w.came, downFor: now - Math.max(w.downSince, w.made) })) w.drop('another network');
+      else if (w.up) { w.moved = Math.min(w.moved, now - 4000); w.looks += 2; }
+      w.next = 0;
+    }
     this.look();
   }
   protected wake() { if ((this.send.pc && !this.send.up) || (this.take.pc && !this.take.up)) this.poke(); }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
 
-const bundle = await build({ stdin: { contents: "export * from './src/minigames/sentences.ts'; export { mixUps } from './src/minigames/english.ts'; export { lookOf } from './src/minigames/model.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
+const bundle = await build({ stdin: { contents: "export * from './src/minigames/sentences.ts'; export { mixUps } from './src/minigames/english.ts'; export { playShape } from './src/minigames/playPlan.ts'; export { lookOf } from './src/minigames/model.ts'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'esm', platform: 'node' });
 const S = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const line = (w, names, caps) => S.lineOf({ w, c: '' }, names, caps);
 const hunt = (c, w) => S.huntOf({ w, c });
@@ -140,22 +140,27 @@ test('on the smallest phone every word is a full target in three rows, large eno
   assert.ok(S.layOut(['internationalisation', ...Array(11).fill('extraordinarily')], { w: 0.96, rows: 3 }).rows.length <= 3);
 });
 
-test('a phone held upright has four rows, larger words and nothing past the edges', () => {
-  const inside = (b, what) => assert.ok(b.x - b.w / 2 >= 0 && b.x + b.w / 2 <= 1 && b.y - b.h / 2 >= 0 && b.y + b.h / 2 <= 1, what);
-  for (const tall of [true, false]) {
-    const train = S.trainPlan(tall, true), echo = S.echoPlan(tall), bugs = S.bugsPlan(tall), least = tall ? S.LEAST_TALL : S.LEAST;
-    for (const [name, p, over] of [['train', train, train.track], ['echo', echo, echo.hear.y + echo.hear.h / 2]]) {
-      inside(p.board, `${name}: the board`); assert.equal(p.foot.length, p.room.rows); assert.ok(p.high >= least.h && p.foot[0] <= 1, name);
-      p.foot.slice(1).forEach((y, i) => assert.ok(p.foot[i] - y >= p.high - 0.001, `${name}: the rows lie on each other`));
-      assert.ok(p.foot.at(-1) - p.high >= over - 0.001, `${name}: the top row lies on what is over it`);
+const NONE = { top: 0, right: 0, bottom: 0, left: 0 }, SCREENS = [[1060, 620], [720, 540], [1920, 1080], [1400, 620], [390, 844], [360, 640], [844, 390], [667, 375]];
+const shapeAt = (kind, [w, h]) => S.playShape(kind, w, h, NONE, { pic: false }), zonesAt = (kind, size) => shapeAt(kind, size).zones;
+test('on every screen the rows of words stand under the scene, apart, and nothing passes the edges', () => {
+  // A place is a part of the picture; the picture can stand lower than the screen's top, so what counts is where it is on the screen.
+  const on = (kind, [w, h], b, what) => { const f = shapeAt(kind, [w, h]).frame, x = f.x + (b.x - b.w / 2) * f.w, y = f.y + (b.y - b.h / 2) * f.h; assert.ok(x >= -1 && y >= -1 && x + b.w * f.w <= w + 1 && y + b.h * f.h <= h + 1, `${what}: ${[x, y, b.w * f.w, b.h * f.h].map(Math.round)}`); };
+  for (const size of SCREENS) for (const most of [2, 3]) {
+    const at = `${size}, ${most} rows`, train = S.trainPlan(zonesAt('train', size), true, most), echo = S.echoPlan(zonesAt('echo', size), most), bugs = S.bugsPlan(zonesAt('bugs', size), most);
+    for (const [name, p] of [['train', train], ['echo', echo]]) {
+      on(name, size, p.board, `${at}: the board of ${name}`); assert.equal(p.foot.length, p.room.rows, at); assert.ok(p.foot[0] <= 1.001 && p.high > 0, `${at}, ${name}`);
+      p.foot.slice(1).forEach((y, i) => assert.ok(p.foot[i] - y >= p.high - 0.001, `${at}, ${name}: the rows lie on each other`));
     }
-    inside(train.clock, 'the clock'); inside(echo.hear, 'Listen'); assert.ok(train.board.x + train.board.w / 2 <= train.clock.x - train.clock.w / 2, 'the board covers the clock');
-    assert.ok(bugs.room.rows * bugs.high <= bugs.page.h && bugs.room.w < bugs.page.w && bugs.page.w < 1); assert.ok(bugs.pick.y[0] - bugs.pick.h / 2 >= bugs.page.top + bugs.page.h && bugs.pick.y[1] + bugs.pick.h / 2 <= 1); assert.ok(bugs.pick.y[1] - bugs.pick.y[0] >= bugs.pick.h - 0.001 && bugs.pick.dx + bugs.pick.w / 2 <= 0.5);
+    on('train', size, train.clock, `${at}: the clock`); assert.ok(train.board.x + train.board.w / 2 <= train.clock.x - train.clock.w / 2, `${at}: the board covers the clock`); on('echo', size, echo.hear, `${at}: Listen`);
+    assert.ok(bugs.room.rows * bugs.high <= bugs.page.h + 0.001 && bugs.room.w < bugs.page.w && bugs.page.w <= 1, `${at}: the page`); assert.ok(bugs.pick.y[0] - bugs.pick.h / 2 >= bugs.page.top + bugs.page.h - 0.001 && bugs.pick.y[1] + bugs.pick.h / 2 <= 1.001, `${at}: the answers are under the page`); assert.ok(bugs.pick.y[1] - bugs.pick.y[0] >= bugs.pick.h - 0.001 && bugs.pick.dx + bugs.pick.w / 2 <= 0.51, at);
   }
-  // The smallest upright frame is 240 by 320.
-  assert.ok(S.LEAST_TALL.w * 240 >= 43.9 && S.LEAST_TALL.h * 320 >= 43.9);
-  const p = S.trainPlan(true, true), size = (s) => { const l = S.layOut(line(s).cars, p.room, p.pad, p.type); assert.ok(l.rows.length <= 4, s); assert.ok(l.wide.every((w) => w >= S.LEAST_TALL.w), s); return l.size; };
-  assert.ok(size('She lives in Rome.') * 390 >= 36); assert.ok(size('My younger sister often gets up late at the weekend.') * 390 >= 26); assert.ok(size('My grandparents usually go swimming together before an early Saturday morning breakfast.') * 287 >= 13);
+});
+test('a short sentence is written larger, and a long one still fits in its rows', () => {
+  for (const [size, short, long] of [[[720, 540], 24, 14], [[390, 844], 24, 14], [[1920, 1080], 48, 24]]) {
+    const z = zonesAt('train', size), p = S.trainPlan(z, true), type = (s) => { const l = S.layOut(line(s).cars, p.room, p.pad, p.type); assert.ok(l.rows.length <= p.room.rows, `${size}: ${s}`); return l.size * z.px; };
+    const a = type('She lives in Rome.'), b = type('My grandparents usually go swimming together before an early Saturday morning breakfast.');
+    assert.ok(a >= short && b >= long && (a > b || a > 39), `${size}: ${a} and ${b} px`);
+  }
 });
 
 test('the teacher reads in plain words what to change', () => {
@@ -223,14 +228,6 @@ test('a sentence that is heard can be built in another right order too', () => {
   assert.equal(go(l, ['at', 'home', 'she', 'often', 'reads']) === null, false); assert.equal(go(l, ['she', 'often', 'reads', 'at', 'home']) === null, false); assert.equal(go(l, ['at', 'she']), null);
 });
 
-test('a long train stays large enough to read, with its newest carriages and room for the next word in view', () => {
-  for (const track of [6.2, 9.5]) for (let n = 0; n <= 12; n++) {
-    const cars = Array(n).fill(1.7), t = S.trainAt(1.95, cars, track), long = (1.95 + 1.7 * n) * t.size - t.on;
-    assert.ok(t.size >= 0.7 && t.size <= 1); assert.ok(long + S.NEXT_CAR * t.size <= track + 1e-9, `${n}: the next word has no room`); if (!t.on) continue;
-    assert.equal(t.size, S.LEAST_TRAIN); assert.ok(track - S.NEXT_CAR * t.size >= 1.7 * 2 * t.size, 'fewer than two carriages show');
-  }
-});
-
 test('Echo cave keeps a sentence’s clue, so it can be read when the sentence is asked for', () => {
   assert.deepEqual(S.playableLines('echo', [{ w: 'I’m in a hurry.', c: ' You have no time. ' }]), [{ w: 'I’m in a hurry.', c: 'You have no time.' }]);
   assert.deepEqual(S.playableLines('train', [{ w: 'He is late.', c: '' }]), [{ w: 'He is late.', c: '' }]);
@@ -248,4 +245,27 @@ test('words in the wrong order are one mistake, put right by an order', () => {
     const m = S.mends(h, 0, 's'); assert.deepEqual(m.filter((x) => x.ok).map((x) => x.text), [put]); assert.ok(m.length > 1); assert.ok(!m.some((x) => x.text === wrong.split(' ').slice(h.bugs[0].from, h.bugs[0].to).join(' ').replace(/[?.]$/, '')), 'the mistake itself is offered');
   }
   assert.equal(hunt('She go to school and he like it.', 'She goes to school and he likes it.').bugs.length, 2, 'two mistakes stay two');
+});
+/** The most words a sentence can have, short, long and mixed. */
+const FULL = [Array(S.MOST_WORDS).fill('I'), Array(S.MOST_WORDS).fill('grandmothers'), Array.from({ length: S.MOST_WORDS }, (_, i) => (i % 3 ? 'a' : 'photographers')), Array(8).fill('go'), ['Go', 'on']];
+test('on a phone, either way up, every word to tap in Sentence train and Echo cave is at least 44 px, and no two meet', () => {
+  for (const size of [[360, 640], [360, 800], [375, 667], [375, 812], [640, 360], [800, 360], [667, 375], [812, 375]]) for (const kind of ['train', 'echo']) for (const words of FULL) {
+    const most = S.rowsFor([words.join(' ')]), { frame: f, zones: z } = shapeAt(kind, size), p = kind === 'train' ? S.trainPlan(z, true, most) : S.echoPlan(z, most), l = S.layOut(words, p.room, p.pad, p.type), at = `${kind}, ${size}, ${most} rows, ${words.join(' ')}`;
+    assert.ok(l.rows.length <= p.room.rows, `${at}: a word has no row`); assert.equal(l.rows.flat().length, words.length, at);
+    assert.ok(p.high * f.h >= 44, `${at}: ${p.high * f.h} px high`); assert.ok(l.wide.every((w) => w * f.w >= 44), `${at}: ${Math.min(...l.wide) * f.w} px wide`);
+    // Beside each other in a row, and the rows apart: in the train a row stands on its rails, in the cave it is in the middle of its place.
+    for (const row of l.rows) assert.ok(row.reduce((n, k) => n + l.wide[k], 0) <= p.room.w + 1e-6, `${at}: a row is too long`);
+    const mids = l.rows.map((_, r) => (kind === 'train' ? p.foot[p.foot.length - 1 - r] - p.high / 2 : p.rowY(r, l.rows.length))).sort((a, b) => a - b);
+    mids.slice(1).forEach((y, i) => assert.ok(y - mids[i] >= p.high - 1e-6, `${at}: two rows meet`));
+    for (const y of mids) assert.ok(f.y + (y - p.high / 2) * f.h >= -1 && f.y + (y + p.high / 2) * f.h <= size[1] + 1, `${at}: off the screen`);
+  }
+});
+test('the whole sentence stands on the wagon, its newest word too, however long it grows', () => {
+  for (const size of SCREENS) for (const words of [...FULL, 'My grandparents usually go swimming together before an early Saturday morning breakfast.'.split(' ')]) {
+    const { frame: f, zones: z } = shapeAt('train', size), p = S.trainPlan(z, true), b = p.board, small = size[0] < 700 || size[1] < 400, px = words.every((w) => w.length > 9) ? 10 : small ? 12 : 14, rows = Math.floor((b.h * f.h * 0.94) / (px * 1.16));
+    for (let n = 1; n <= words.length; n++) {
+      const l = S.layOut(words.slice(0, n), { w: b.w * 0.92, rows, least: 0 }, 0.25 * px / f.w, [px / f.w]); assert.ok(l.rows.length <= rows && l.size * f.w >= px - 0.01, `${size}: ${n} words of ${words.join(' ')} in ${rows} rows`);
+    }
+    assert.ok(f.x + (b.x - b.w / 2) * f.w >= -1 && f.x + (b.x + b.w / 2) * f.w <= size[0] + 1, `${size}: the wagon passes the edge`);
+  }
 });

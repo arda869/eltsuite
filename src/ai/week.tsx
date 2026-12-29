@@ -13,7 +13,7 @@ export type AiUse = string | [job: string, size: number];
 export type AiWeek = { on: boolean; noLimit?: boolean; none?: boolean; monthOut?: boolean; monthStartsAgainAt?: number; shared?: boolean; startsAgainAt?: number; usedPercent?: number; jobs?: Record<string, [base: number, unit: number]> };
 
 /** Where a teacher sees their week. The AI windows' foot links to it. */
-export const AI_WEEK_HREF = '/settings#set-group-ai';
+export const AI_WEEK_HREF = '/settings#set-group-plan';
 
 // ---------------------------------------------------------------- one copy for the page
 
@@ -102,7 +102,8 @@ export function thatFit(week: AiWeek | null, jobs: AiUse[][]): number {
 }
 export const usesWords = (n: number) => (n < 1 ? 'Uses less than 1% of this week’s AI' : `Uses about ${pct(n)} of this week’s AI`);
 /** The day the week starts again, where the teacher is: Monday 00:00 UTC is still Sunday in the Americas. */
-export const startsDay = (timeZone?: string, now = Date.now()) => { const d = Math.floor(now / 864e5); return new Date((d - ((d + 3) % 7) + 7) * 864e5).toLocaleDateString('en-GB', { weekday: 'long', timeZone }); };
+export const startsAt = (now = Date.now()) => { const d = Math.floor(now / 864e5); return (d - ((d + 3) % 7) + 7) * 864e5; };
+export const startsDay = (timeZone?: string, now = Date.now()) => new Date(startsAt(now)).toLocaleDateString('en-GB', { weekday: 'long', timeZone });
 const again = () => `Starts again on ${startsDay()}.`;
 /** The limit for all teachers together is used up: nobody’s doing, and it says when it is back, by the reader’s own clock. */
 export const monthOutWords = (week: AiWeek) => `The AI that all teachers share has been used up for this month. It starts again on ${new Date(week.monthStartsAgainAt ?? Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}. All your work is safe, and everything that doesn’t use AI still works.`;
@@ -171,9 +172,8 @@ export function useAiUsed(): number | null {
   useEffect(() => { setUse(null); return uid && on ? onSnapshot(doc(db, 'aiWeekUse', uid), (s) => setUse(s.data() ?? {}), () => setUse(null)) : undefined; }, [uid, on]);
   return on && use ? (use.week === weekNow() ? use.percent ?? 0 : 0) : null;
 }
-/** The slim bar and its words, until Plan and usage has its own row for AI. */
-export function AiWeekUse() {
-  const used = useAiUsed(), week = useAiWeek();
-  if (used === null) return null;
-  return <div className="aw-use"><p className="aw-top"><b>AI</b><span>{used}% used</span></p><WeekBar percent={used} /><p className="hint">{used >= 100 ? 'This week’s AI is used.' : used >= 80 ? 'Most of this week’s AI is used.' : 'This week.'} Starts again on {startsDay()}.</p>{week?.monthOut && <p className="hint" role="status">{monthOutWords(week)}</p>}</div>;
+/** Under a teacher’s week in Settings, only while the AI that all teachers share is used up for the month. */
+export function AiMonthOut() {
+  const week = useAiWeek();
+  return week?.monthOut ? <p className="hint" role="status">{monthOutWords(week)}</p> : null;
 }

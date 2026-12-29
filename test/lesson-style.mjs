@@ -1,5 +1,6 @@
 // Run against the Firebase stand-ins: start Vite with test/vite.config.ts first.
 // Optional SMOKE_BROWSER_PATH selects an existing Chromium installation.
+import { fillNewClass } from './make-class.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -47,14 +48,14 @@ try {
   await settings('adult'); assert.deepEqual(await protectedData(),before);ok('Settings save and reload Teenagers → Adult; all lesson and progress documents unchanged');
   await p.goto(`${BASE}/classes`);
   await p.getByRole('button',{name:/New class|Make a class/}).first().click();
-  await p.getByLabel('Class name',{exact:true}).fill('Young learner persistence fixture');
+  await fillNewClass(p,'Young learner persistence fixture');
   await p.getByRole('radio',{name:'Young learner',exact:true}).check();
   await p.getByRole('button',{name:'Make class',exact:true}).click();
   await p.waitForFunction(()=>Object.values(JSON.parse(localStorage.mockfs)).some(v=>v.name==='Young learner persistence fixture'&&v.lessonStyle==='young'));
   ok('New class stores Young learner preference');
   await p.goto(`${BASE}/classes`);
   await p.getByRole('button',{name:/New class|Make a class/}).first().click();
-  await p.getByLabel('Class name',{exact:true}).fill('Exam Prep persistence fixture');
+  await fillNewClass(p,'Exam Prep persistence fixture');
   await p.getByRole('radio',{name:'Exam Prep',exact:true}).check();
   await p.getByRole('button',{name:'Make class',exact:true}).click();
   await p.waitForFunction(()=>Object.values(JSON.parse(localStorage.mockfs)).some(v=>v.name==='Exam Prep persistence fixture'&&v.lessonStyle==='exam'));

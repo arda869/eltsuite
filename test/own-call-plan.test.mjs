@@ -43,8 +43,8 @@ test('Daily is what every call uses until a super admin chooses otherwise, and a
 });
 test('what a call used: its length, everyone’s minutes and the data, never more than is possible', () => {
   const s = 1e12, m = 60000;
-  assert.deepEqual(usedBy({ a: { x: { from: s, to: s + 10 * m, got: 5e6 } }, b: { y: { from: s + 2 * m, to: s + 10 * m, got: 6e6 } } }, s, s + 11 * m), { length: 10, minutes: 18, bytes: 11e6 });
-  assert.deepEqual(usedBy(null, s, s), { length: 0, minutes: 0, bytes: 0 });
+  assert.deepEqual(usedBy({ a: { x: { from: s, to: s + 10 * m, got: 5e6 } }, b: { y: { from: s + 2 * m, to: s + 10 * m, got: 6e6 } } }, s, s + 11 * m), { from: s, length: 10, minutes: 18, bytes: 11e6 });
+  assert.deepEqual(usedBy(null, s, s), { from: 0, length: 0, minutes: 0, bytes: 0 });
   const wild = usedBy({ a: { x: { from: 1, to: s * 9, got: 1e15 } } }, s, s + m);
   assert.equal(wild.length, 1); assert.ok(wild.bytes < 6e7);
   assert.equal(usedBy({ a: { x: { from: 'a', to: NaN, got: -1 } } }, s, s + CALL_MS).minutes, 0);
@@ -63,6 +63,12 @@ for (const [id, token] of [['false', 'false'], ['true', 'false'], ['true', 'true
     const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import {ownCall} from './functions/calls/index.js'; console.log(JSON.stringify(ownCall.__endpoint.secretEnvironmentVariables))"], { env: { ...process.env, ELT_CALLS_TURN_ID: id, ELT_CALLS_TURN_TOKEN: token }, encoding: 'utf8' }));
     assert.deepEqual(out.map((x) => x.key), id === 'true' && token === 'true' ? ['CLOUDFLARE_TURN_KEY_ID', 'CLOUDFLARE_TURN_KEY_TOKEN'] : []);
   });
+test('class calls can be chosen only with both of their keys, and the function has those only then', () => {
+  const env = (...on) => Object.fromEntries(['TURN_ID', 'TURN_TOKEN', 'SFU_ID', 'SFU_TOKEN'].map((k) => ['ELT_CALLS_' + k, String(on.includes(k))]));
+  for (const on of [[], ['SFU_ID'], ['SFU_TOKEN'], ['TURN_ID', 'TURN_TOKEN']]) assert.equal(callKeys(env(...on)).classes, false);
+  const bound = (e) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', "import {ownCall} from './functions/calls/index.js'; console.log(JSON.stringify(ownCall.__endpoint.secretEnvironmentVariables.map((x) => x.key)))"], { env: { ...process.env, ...e }, encoding: 'utf8' }));
+  assert.deepEqual(bound(env('SFU_ID')), []); assert.deepEqual(bound(env('SFU_ID', 'SFU_TOKEN')), CLASS_CALLS_PROVEN ? ['CLOUDFLARE_SFU_APP_ID', 'CLOUDFLARE_SFU_APP_TOKEN'] : []);
+});
 test('class calls stay shut until they are proven, whatever keys there are', () => {
   const all = Object.fromEntries(['TURN_ID', 'TURN_TOKEN', 'SFU_ID', 'SFU_TOKEN'].map((k) => ['ELT_CALLS_' + k, 'true'])), k = callKeys(all);
   assert.equal(k.connected, true); assert.equal(k.classes, CLASS_CALLS_PROVEN); assert.equal(callKeys({}).classes, false);
@@ -102,4 +108,24 @@ test('a connection of a class call: silence is not a fault, and a dead one is no
   const busy = { up: true, ever: true, downFor: 0 }; assert.equal(P.isDead({ ...busy, quietFor: 30000, quietLooks: 1 }), false); assert.equal(P.isDead({ ...busy, quietFor: 30000, quietLooks: 4 }), true);
   // The browser itself says it is down.
   const down = { up: false, quietFor: 0, quietLooks: 2 }; assert.equal(P.isDead({ ...down, quietLooks: 1, ever: true, downFor: 9000 }), false); assert.deepEqual([3000, 5000].map((downFor) => P.isDead({ ...down, ever: true, downFor })), [false, true]); assert.deepEqual([5000, 13000].map((downFor) => P.isDead({ ...down, ever: false, downFor })), [false, true]);
+});
+test('a line the server closed is noticed, whichever comes first: the record or our own answer', () => {
+  const had = new Set(), record = (v) => { if (v) had.add(v); return v; };
+  assert.equal(P.closedByServer('a1', record(undefined), had), false); // our line isn't on the record yet
+  // The record comes first, and only then do we know the line's name; later the teacher turns the microphone off.
+  record('a1'); assert.equal(P.closedByServer('a1', 'a1', had), false); assert.equal(P.closedByServer('a1', record(undefined), had), true);
+  // Turned on again: a new line, not taken for the closed one.
+  assert.equal(P.closedByServer('a2', record(undefined), had), false); record('a2'); assert.equal(P.closedByServer('a2', 'a2', had), false); assert.equal(P.closedByServer('a2', undefined, had), true);
+});
+test('the words the call journeys wait for are the words in the app', () => {
+  const words = ['test/own-calls-ui.mjs', 'test/own-rooms-ui.mjs'].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/getByText\('([^']+)'/g)].map((m) => m[1].replace(/^Mia /, ''))); // the app puts the name in
+  const app = execFileSync('git', ['grep', '-h', '-e', '[A-Za-z]', '--', 'src/components/rooms', 'src/components/CallScreen.tsx', 'src/components/VideoCall.tsx', 'src/components/CallDock.tsx', 'src/pages/admin', 'src/lib/callEngine.ts', 'src/lib/ownCall.ts', 'src/lib/calls.ts', 'src/lib/callTools.ts', 'functions/calls'], { encoding: 'utf8', maxBuffer: 1e8 });
+  assert.ok(words.length > 5); assert.deepEqual(words.filter((w) => !app.includes(w)), []);
+});
+test('a connection still being made is not thrown away because something about the network changed', () => {
+  // A busy computer needs 6 seconds to make one, and the browser says every second that its guess of the speed changed.
+  for (let t = 0; t <= 6000; t += 1000) assert.equal(P.giveUp({ up: false, ever: false, downFor: t }), false);
+  assert.equal(P.giveUp({ up: false, ever: false, downFor: 9000 }), true); // it won't come
+  assert.deepEqual([500, 3000].map((downFor) => P.giveUp({ up: false, ever: true, downFor })), [false, true]); // it was up, and broke
+  assert.equal(P.giveUp({ up: true, ever: true, downFor: 60000 }), false);
 });

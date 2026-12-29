@@ -132,3 +132,21 @@ test('Balloon pop and Fruit catch give up to four words, the right one always, n
     }
   }
 });
+test('Balloon pop and Fruit catch: on every screen a word can be pressed at the same moments, and stands at the same place of its own part', () => {
+  const usual = FIELDS.find((f) => f.name === 'laptop'), way = (p, f, game, i) => { const { foot, clue } = m.wayOf(f), top = game === 'fruit' ? m.topOf(f) - (i < 2 ? 0 : 0.8) : clue; return [p.x / f.lane, (p.y - foot) / (top - foot), p.y >= foot && p.y <= clue]; };
+  for (const [game, at, round] of [['balloon', m.balloonAt, m.RISE], ['fruit', m.fruitAt, (m.FLIGHT + 0.35) * 2]]) for (const f of FIELDS) for (let i = 0; i < 4; i++) {
+    let open = 0; for (let n = 0; n < round * 100; n++) {
+      const t = 30 + n / 100, a = at(t, i, false, usual), b = at(t, i, false, f), where = `${game}, ${f.name}, word ${i}, ${t} s`; assert.equal(!a, !b, where); if (!a) continue;
+      const [x, y, can] = way(a, usual, game, i), [X, Y, could] = way(b, f, game, i); assert.ok(Math.abs(x - X) < 1e-6 && Math.abs(y - Y) < 1e-6, `${where}: ${[x, y, X, Y]}`); if (could) open += 0.01; if (can !== could) assert.ok(Math.min(Math.abs(y), Math.abs(y - 1)) < 1e-6, where);
+    }
+    // As long as it always was: its speed on a laptop hasn't changed.
+    assert.ok(Math.abs(open - (game === 'balloon' ? 6.09 : i < 2 ? 3.79 : 3.71)) < 0.03, `${game}, ${f.name}, word ${i}: ${open} s`);
+  }
+});
+
+test('Balloon pop and Fruit catch: nothing to press reaches past the screen, on a phone upright or on its side', () => {
+  for (const [w, h] of [[390, 844], [360, 640], [844, 390], [667, 375], [1000, 750]]) for (const [game, at] of [['balloon', m.balloonAt], ['fruit', m.fruitAt]]) {
+    const s = m.playShape(game, w, h, { top: 0, right: 0, bottom: 0, left: 0 }, { pic: false }), f = m.pickField(s.zones), H = f.sign.h / m.FIELD.h, z = s.zones.field;
+    for (let i = 0; i < 4; i++) for (let t = 20; t < 45; t += 0.05) { const p = at(t, i, false, f); if (!p) continue; const y = 0.5 - p.y / m.FIELD.h; if (y - H / 2 < z.y - H * 0.12 || y + H / 2 > z.y + z.h + H * 0.12) continue; const b = m.within(y - H / 2, y + H / 2, z), top = s.frame.y + (b.y - b.h / 2) * s.frame.h, foot = s.frame.y + (b.y + b.h / 2) * s.frame.h; assert.ok(top >= -0.5 && foot <= h + 0.5, `${game} at ${w} by ${h}: ${top} to ${foot}`); }
+  }
+});

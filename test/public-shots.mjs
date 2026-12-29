@@ -229,7 +229,7 @@ const shots = {
   // D3: teaching live, and the same task on paper.
   async 'd3-screen'() {
     await editor(); await task(0);
-    await p.getByRole('button', { name: 'Teach live', exact: true }).click(); await p.locator('.live-panel').first().waitFor({ timeout: 40000 }); await p.waitForTimeout(2500);
+    await p.getByRole('button', { name: 'Teach live', exact: true }).click(); await p.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start teaching', exact: true }).click(); await p.locator('.live-panel').first().waitFor({ timeout: 40000 }); await p.waitForTimeout(2500);
     await p.mouse.move(720, 899); await p.waitForTimeout(800); await quiet();
     const png = await p.screenshot();
     await p.getByRole('button', { name: 'End the lesson' }).click().catch(() => {});

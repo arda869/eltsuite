@@ -1,3 +1,4 @@
+import { hasTabs } from '../lib/useMedia';
 import { fileLinkRows } from '../lib/shareLink';
 import { openMaker } from '../media/make/maker';
 import { rowsWillMove } from '../lib/rowMotion';
@@ -60,6 +61,8 @@ import { setStartPrefs, useStartPrefs } from '../startPages/prefs';
 import { readyIn } from '../minigames/kinds';
 import { sureOfSamples } from '../minigames/samples';
 import { miniGroup, miniGroups, miniName, type MiniGroup } from '../minigames/model';
+import { PlayWays } from '../components/PlayWays';
+import { waysOfMini } from '../lib/playWays';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { MakingApp, StartTemplate, ToolApp } from '../startPages/types';
@@ -253,7 +256,7 @@ export function AppFiles({ app }: { app: AppKey }) {
           : app === 'pdf'
           ? [{ label: 'New PDF', menu: true, run: (el) => openMenuAt(el, pdfs.menu) }]
           : app === 'minigames'
-          ? [{ label: 'New minigame', menu: true, run: (el) => openMenuAt(el, miniGroups().flatMap((s, _, all) => s.games.map((g, i): MenuItem => ({ label: g.name, drawn: <span className="mk-gamepic"><GameWorld game={g.k} /></span>, group: i || all.length < 2 ? undefined : s.name, onClick: () => starter.blankMini(g.k) })))) }]
+          ? [{ label: 'New minigame', menu: true, run: (el) => openMenuAt(el, miniGroups().flatMap((s, _, all) => s.games.map((g, i): MenuItem => ({ label: g.name, drawn: <span className="mk-gamepic"><GameWorld game={g.k} /></span>, about: <PlayWays ways={waysOfMini(g.k)} />, group: i || all.length < 2 ? undefined : s.name, onClick: () => starter.blankMini(g.k) })))) }]
           : [
               // With the ways to start on the page, the button is the same list as a menu. Hidden, it asks what to make.
               folded.media ? { label: 'New', run: () => setMaking('ask') } : { label: 'New', menu: true, run: (el) => openMenuAt(el, cards.map((c): MenuItem => ({ label: c.name, icon: WAY_ICON[c.id], onClick: () => c.onPick(el) }))) },
@@ -281,7 +284,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     { id: 'new', name: tool.blank[0], about: tool.blank[1], art: <BlankPage />, onPick: () => blankOf(tool.kind) },
     ...(TEMPLATES[starts] as StartTemplate[]).map((t) => ({ ...starter.card(t), ...(tool.things ? { keep: true } : {}) })),
   ] : starts === 'pdf' ? pdfs.cards : starts === 'minigames' ? [
-    ...(miniGroups().find((g) => g.k === gameGroup)?.games ?? []).map((g): MakeCard => ({ id: g.k, name: g.name, about: g.line, keep: true, art: <GameWorld game={g.k} />, onPick: () => starter.blankMini(g.k) })),
+    ...(miniGroups().find((g) => g.k === gameGroup)?.games ?? []).map((g): MakeCard => ({ id: g.k, name: g.name, about: g.line, keep: true, under: <PlayWays ways={waysOfMini(g.k)} />, art: <GameWorld game={g.k} />, onPick: () => starter.blankMini(g.k) })),
     ...TEMPLATES.minigames.filter((t) => miniGroup(t.game) === gameGroup).map((t) => starter.card(t)),
   ] : [
     starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
@@ -330,7 +333,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     const m = e.media, d = m ? undefined : e.doc, own = !!d && d.owner === uid, inLibrary = !!d?.folder && inLib.has(d.folder);
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => open(e.to) },
-      { label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(e.to, '_blank', 'noopener') },
+      ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(e.to, '_blank', 'noopener') }] : []),
       { label: stars[e.star] ? 'Remove star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
       ...(e.inClass ? [
         { label: 'Go to the class', icon: 'classes', onClick: () => open(`/class/${e.inClass!.classId}`) },

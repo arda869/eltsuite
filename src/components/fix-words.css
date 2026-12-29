@@ -31,6 +31,11 @@ html:root .fix-sheet > h2 { margin: 0; font: 600 20px/28px var(--serif); }
 .fix-gone { margin: 0; font-size: 14px; line-height: 1.4; color: var(--wrong); }
 .fix-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .fix-acts .btn { height: 44px; padding: 0 16px; }
+/* A small phone: less room around the title, so the line being corrected is still in sight above the sheet. */
+@media (max-height: 640px) and (orientation: portrait) {
+  .fix-sheet { gap: 8px; padding-top: 8px; }
+  html:root .fix-sheet > h2 { font-size: 16px; line-height: 20px; }
+}
 /* A phone on its side has little left above the keyboard: one row. */
 @media (max-height: 460px) and (orientation: landscape) {
   .fix-sheet { flex-flow: row wrap; align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }

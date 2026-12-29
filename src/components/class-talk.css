@@ -1,0 +1,26 @@
+/* Messages and Discussion in a class's settings (ClassTalk.tsx). */
+.talk-row { min-height: 36px; font: 500 14.5px/1.4 var(--sans); }
+.talk-row > span:first-child { min-width: 0; }
+.talk-row .hint { font-size: 13px; }
+.talk-row > .sel, .talk-hours { flex: none; width: 230px; }
+.talk-hours { display: flex; flex-direction: column; gap: 8px; }
+.talk-hours .sel { width: 100%; }
+.talk-own { display: flex; align-items: center; justify-content: space-between; gap: 6px; font: 13px var(--sans); color: var(--muted); }
+.talk-own input { width: 88px; height: 36px; box-sizing: border-box; padding: 0 6px; }
+.talk-sec { margin: 24px 0 0; font: 700 12px/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.talk-kinds { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--hair); font: 14.5px/1.4 var(--sans); }
+.talk-kinds > b { font-weight: 500; }
+.talk-kinds .hint { font-size: 13px; }
+.talk-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.talk-chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--hair-strong); border-radius: 999px; background: var(--paper); color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
+.talk-chip:hover { background: var(--menu-hover); }
+.talk-chip[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); }
+.talk-chip[aria-pressed='true'] svg { color: var(--accent-text); }
+.talk-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 600px) {
+  :is(.cs-dialog, .wn) .talk-row:not(.switch-row) { flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 0; }
+  .talk-row > .sel, .talk-hours { width: 100%; }
+  .cs-dialog .talk-row > .sel { max-width: none; }
+  .talk-chip { height: 44px; }
+}
+.talk-limits { margin: 0 0 8px; }

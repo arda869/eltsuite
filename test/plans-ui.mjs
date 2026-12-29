@@ -1,0 +1,98 @@
+// A teacher's plan and use: the super admin's panel for one teacher, and the teacher's own Plan and usage. Run through smoke.mjs.
+import { videoUseSeed } from './video-use-seed.mjs';
+const need = (ok, words) => { if (!ok) throw Error(words); };
+const GB = 1024 ** 3, BOSS = { 'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: 1 } };
+const put = (p, more) => p.evaluate((more) => localStorage.setItem('mockfs', JSON.stringify({ ...JSON.parse(localStorage.getItem('mockfs')), ...more })), more);
+const at = (p, path) => p.evaluate((path) => JSON.parse(localStorage.mockfs)[path] ?? {}, path);
+const until = async (p, path, test, words) => { for (let i = 0; i < 60; i++) { if (test(await at(p, path))) return; await p.waitForTimeout(100); } throw Error(`${words}: ${JSON.stringify(await at(p, path))}`); };
+
+export async function teacherPanel(s, BASE, axe, found) {
+  const { p } = s, now = Date.now(), fs = videoUseSeed({ ...BOSS }, now);
+  Object.assign(fs, {
+    'accounts/video-t0': { plan: 'teacher', usedBytes: 3 * GB, note: 'An older note' }, 'accounts/video-t1': { plan: 'school', usedBytes: 12 * GB }, 'accounts/video-t2': { org: 'hill' },
+    'orgs/hill': { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: [], teachers: { 'video-t2': { name: 'Priya Raman', email: 'priya@example.com' } }, policy: { recordLessons: true } },
+  });
+  await put(p, fs);
+  const panel = p.locator('.hq-drawer'), open = async (id, name) => { await p.goto(`${BASE}/admin?tab=teachers&t=${id}`); await panel.getByRole('heading', { name }).waitFor(); };
+  const choose = async (word) => { await panel.locator('.field', { has: p.getByText('Plan', { exact: true }) }).locator('button, [role=combobox]').first().click(); await p.getByRole('option', { name: word }).click(); };
+  await open('video-t0', 'Maya Lindqvist');
+  await panel.getByText('What the plan gives').click();
+  await panel.getByText(/^3(\.0)? GB of 10 GB$/).first().waitFor();
+  need(!/of 5 hours/.test(await panel.innerText()), 'A plan with no video shows an amount of video.');
+  await choose(/^Teacher with video/);
+  await until(p, 'accounts/video-t0', (a) => a.plan === 'video', 'The plan wasn’t saved');
+  await panel.getByText(/of 5 hours/).waitFor();
+  // More space than the plan, and back.
+  const gb = panel.getByLabel('Space for Maya Lindqvist in GB'); await gb.fill('25'); await gb.press('Enter'); await gb.blur();
+  await until(p, 'accounts/video-t0', (a) => a.limitGb === 25, 'The space wasn’t saved');
+  await panel.getByRole('button', { name: 'Use the plan’s amount' }).click();
+  await until(p, 'accounts/video-t0', (a) => a.limitGb == null || a.limitGb === 10, 'The plan’s amount didn’t come back');
+  // Their week of AI in dollars, and an amount of their own.
+  const ai = panel.locator('.week-own'); await ai.getByText('This week:').waitFor(); await ai.getByRole('checkbox', { name: 'An amount of their own' }).check();
+  const dollars = ai.getByRole('textbox', { name: 'This teacher’s amount, dollars a week' }); await dollars.fill('lots'); need(await panel.getByRole('button', { name: 'Save the amount' }).isDisabled(), 'Words can be saved as money.');
+  await dollars.fill('2.50'); await panel.getByRole('button', { name: 'Save the amount' }).click(); await until(p, 'aiAllowances/video-t0', (a) => a.weeklyMicroUsd === 2500000, 'Their own amount of AI wasn’t saved'); await panel.getByText('Saved. It applies from the next thing they make.').waitFor();
+  await panel.locator('summary', { hasText: 'Apps' }).click();
+  await panel.getByText('A switch here overrides the setting for everyone.').waitFor();
+  for (const app of ['Collab', 'PDF', 'Media Editor', 'Resource Hub', 'Minigames']) await panel.getByRole('switch', { name: `${app} for Maya Lindqvist` }).waitFor();
+  await axe(p, 'Super Admin: a teacher', found);
+  // The older note shows. An edited one goes only where super admins can read it, and the older one is left alone.
+  const note = panel.getByLabel('Note on Maya Lindqvist'); await p.waitForFunction((el) => el.value === 'An older note' && !el.disabled, await note.elementHandle());
+  await note.fill('Met in Leeds'); await note.blur();
+  await until(p, 'teacherNotes/video-t0', (a) => a.note === 'Met in Leeds', 'The note wasn’t saved');
+  need((await at(p, 'accounts/video-t0')).note === 'An older note', 'The older note was changed.');
+  // An emptied note stays empty: the older one doesn’t come back.
+  await note.fill(''); await note.blur(); await until(p, 'teacherNotes/video-t0', (a) => a.note === '', 'The note wasn’t emptied');
+  await open('video-t0', 'Maya Lindqvist'); await p.waitForFunction((el) => !el.disabled, await note.elementHandle()); need(await note.inputValue() === '', 'The older note came back.');
+  // Pausing, and deleting asks first.
+  await panel.getByRole('button', { name: 'Pause the account' }).click(); await p.getByRole('button', { name: 'Pause', exact: true }).click();
+  await until(p, 'accounts/video-t0', (a) => a.suspended === true, 'The account wasn’t paused');
+  await panel.getByRole('button', { name: 'Turn the account back on' }).click(); await p.getByRole('button', { name: 'Turn back on', exact: true }).last().click();
+  await until(p, 'accounts/video-t0', (a) => !a.suspended, 'The account wasn’t turned back on');
+  await panel.getByRole('button', { name: 'Sign in as Maya' }).waitFor();
+  await panel.getByRole('button', { name: 'More for Maya Lindqvist' }).click(); await p.getByRole('menuitem', { name: 'Delete the account…' }).click();
+  await p.getByRole('dialog').filter({ hasText: 'maya@example.com' }).last().waitFor();
+  // An older School plan is kept, and moving to a smaller plan takes no space away.
+  await open('video-t1', 'Oliver Brandt');
+  await panel.getByText('School, from before').first().waitFor();
+  await choose(/^Teacher(?! with)/);
+  await until(p, 'accounts/video-t1', (a) => a.plan === 'teacher' && a.limitGb === 50, 'Changing the plan took space away');
+  // In an organisation: no plan here, and its decisions are only shown.
+  await open('video-t2', 'Priya Raman');
+  await panel.getByText('Plan and space come from Hill School.').waitFor(); await panel.getByRole('button', { name: 'Open their role' }).waitFor();
+  await panel.getByText('Decided by Hill School').click(); await panel.getByRole('button', { name: 'Open Rules for Hill School' }).waitFor();
+  need(!await panel.locator('.hq-dl [role=switch]').count(), 'The organisation’s decisions can be changed in the panel.');
+  // On a phone each line of the list says what it is.
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/admin?tab=teachers`); const anyway = p.getByRole('button', { name: 'Open it anyway' }), rows = p.locator('.hq-table tbody tr');
+  await anyway.or(rows.first()).first().waitFor(); if (await anyway.count()) await anyway.click(); await rows.first().waitFor();
+  const label = (name) => rows.filter({ hasText: name }).locator('td').nth(2).getAttribute('data-label');
+  need(await label('Maya Lindqvist') === 'Plan' && await label('Priya Raman') === 'Organisation', 'The list calls a plan an organisation.');
+  return s;
+}
+
+export async function planAndUsage(s, BASE, axe, found) {
+  const { p } = s, now = Date.now(), d = new Date(now), monday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  const menu = async () => { await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Account', exact: true }).click(); await p.getByRole('menuitem', { name: 'Settings', exact: true }).waitFor(); };
+  // Group lessons this week, in rooms of their own at the same time, so there are enough hours early on a Monday too.
+  const use = (hours, learners = 3) => { const start = Math.max(monday, now - 36e5), long = (now - start) / 36e5, out = {}; for (let n = 0, left = hours; left > 1e-9; n++, left -= long) { const span = [{ in: start, out: start + Math.min(left, long) * 36e5 }]; out[`callLogs/mine${n}`] = { kind: 'class', title: 'B1', room: 'mine' + n, startedAt: start, endedAt: span[0].out, savedAt: now, readers: ['teacher1'], people: { teacher1: { name: 'x', role: 'teacher', spans: span }, ...Object.fromEntries(Array.from({ length: learners }, (_, i) => ['l' + i, { name: 'x', role: 'learner', spans: span }])) } }; } return out; };
+  await put(p, { 'accounts/teacher1': { plan: 'free' } });
+  await menu(); need(!await p.locator('.menu-week').count(), 'A plan with no week’s amounts has something new in the menu.');
+  await put(p, { 'accounts/teacher1': { plan: 'video' }, ...use(2) });
+  await menu();
+  const bars = p.locator('.menu-week'); await bars.getByText('This week. Starts again on').waitFor(); need(/Group video\s+40% used\s+3 of 5 hours left this week/.test(await bars.innerText()), 'The menu’s figure is wrong: ' + await bars.innerText());
+  await axe(p, 'Account menu: the week', found);
+  await bars.click();
+  const part = p.locator('.set-sec[data-group=plan]'); await part.getByText('Teacher with video').waitFor(); await part.getByText('of 10 GB used').waitFor(); await part.getByText('40% used').waitFor();
+  const words = await part.innerText(); need(/One-to-one lessons are unlimited\. Group lessons: 5 hours every week\./.test(words) && !/learner hour|\$|£/.test(words), 'Plan and usage says something it shouldn’t: ' + words);
+  need(!await part.getByText('Recycle bin').isVisible(), 'What uses space is open before anyone asks.');
+  await axe(p, 'Settings: Plan and usage', found);
+  await p.goto(BASE + '/settings#set-what-uses-space'); await p.reload(); await part.getByText('Recycle bin').waitFor();
+  for (const [hours, line] of [[4.5, /Most of this week’s group video is used\./], [5.2, /This week’s group video is used\./]]) { await put(p, use(hours)); await p.reload(); await part.getByText(line).waitFor(); need(!/stop|can’t|paused/i.test(await part.innerText()), 'It says something is stopped.'); }
+  // The weekly allowance of AI is on: its bar comes first, as a percentage alone.
+  await put(p, { ...use(2), 'publicSettings/aiWeek': { on: true }, 'aiWeekUse/teacher1': { week: new Date((Math.floor(Date.now() / 864e5) - ((Math.floor(Date.now() / 864e5) + 3) % 7)) * 864e5).toISOString().slice(0, 10), percent: 29 } });
+  await p.reload(); await part.getByText('29% used').waitFor(); await part.getByText('40% used').waitFor(); const both = (await part.locator('.wk').innerText()).replace(/\s+/g, ' '); need(/^AI 29% used Group video 40% used 3 of 5 hours left this week This week\. Starts again on \w+day\.$/.test(both), 'The week’s bars are wrong: ' + both);
+  await put(p, { 'publicSettings/aiWeek': { on: false } });
+  // In an organisation: its own words, no plan to choose, no bar.
+  await put(p, { 'accounts/teacher1': { org: 'hill' }, 'orgs/hill': { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } } });
+  await p.reload(); await part.getByText('Your organisation decides these amounts.').waitFor(); need(!await part.getByRole('link', { name: 'Compare the plans' }).count() && !await part.locator('.wk-when').count(), 'An organisation’s teacher is shown plans to choose.');
+  return s;
+}

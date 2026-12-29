@@ -114,7 +114,7 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
   </>;
   if (game.game === 'odd') return <>
     {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'Learners get a little less time with each set.' : '')}
-    {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say it'], [WHY.none, 'Don’t ask for a reason']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'Wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if the reason is good.' : '')}
+    {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say the reason'], [WHY.none, 'Don’t ask for a reason']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'Wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if the reason is good.' : '')}
     <label className="switch-row"><span>Play against the computer</span><input type="checkbox" role="switch" checked={!!s.computer} aria-describedby={id + 'c'} onChange={(e) => set({ computer: e.target.checked })} /></label>
     <p className="hint" id={id + 'c'}>For a learner on their own.</p>
     {s.computer && level('')}

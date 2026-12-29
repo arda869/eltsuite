@@ -8,7 +8,7 @@ const {initializeApp}=require('firebase-admin/app'),{getFirestore}=require('fire
 initializeApp({projectId:process.env.GCLOUD_PROJECT||'demo-teaching-help'});const db=getFirestore();
 process.env.OPENAI_API_KEY='test-only';
 const {teachingDefinition}=await import('../../functions/definitions/index.js');
-for(const [uid,role]of [['def-teacher','teacher'],['def-learner','learner'],['def-viewer','teacher']])await db.doc('users/'+uid).set({role});
+for(const [uid,role]of [['def-teacher','teacher'],['def-learner','learner'],['def-viewer','teacher']]){await db.doc('users/'+uid).set({role});await db.doc('aiAgreements/'+uid).set({answer:'yes'});}
 await db.doc('classes/def-class').set({teacherId:'def-teacher',level:'A1',learningProfile:{ageGroup:'Young learners'},langs:['Turkish'],coTeachers:{'def-viewer':{role:'viewer'}}});
 await db.doc('classes/def-class/items/river').set({title:'A walk by the river'});
 await db.doc('classes/def-class/items/river/tasks/read').set({order:0,title:'Read',instructions:'Read the story.',content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'We sat on the bank of the river.'}]}]}});

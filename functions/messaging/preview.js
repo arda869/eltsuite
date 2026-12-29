@@ -7,6 +7,7 @@ export const voiceLine = (secs) => { const s = Math.max(1, Math.round(Number(sec
 /** The words, or what the message carries when it has none of its own. */
 export const saidIn = (m) => {
   if (m?.voice) return voiceLine(m.voice.secs);
+  if (m?.att) return m.att.name;
   const words = withoutAddress(m?.text);
   if (/[\p{L}\p{N}\p{Emoji}]/u.test(words)) return words;
   const thing = m?.file?.title || m?.place?.title;

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { wordsOf, type MiniMark } from '../rules';
 import { herd, walkTime, WALK } from '../soundRules';
-import { beastAt, beastHit, SAFARI, safariPlan, signSize, signUp, strollAt } from '../places';
+import { beastAt, beastHit, inSight, pastEdge, SAFARI, safariPlan, signSize, signUp, strollAt } from '../places';
 import type { Hit, World } from '../world';
 import { at, ease, group, mesh, type Kit, type Sign, type V3 } from './kit';
 import type { Stage } from './stage';
@@ -126,7 +126,7 @@ function plain(stage: Stage): SafariSet {
   const pole = kit.cyl(0.07, 0.07, 1.5, 10), wood = kit.mat('#a8703f');
   const stand = () => {
     bank.visible = stage.tall;
-    const f = stage.point(stage.tall ? 0.15 : 0.115, 0.965, { z: 3.4 }), e = stage.point(0.5, 1, { z: 4.3 }); foxAt = f.y; fox.position.copy(f); fox.scale.setScalar(stage.tall ? 0.8 : 1.15); tall.position.set(0, e.y - 0.55, 4.3);
+    const f = stage.point(stage.tall ? 0.15 : 0.075, 0.975, { z: 3.4 }), e = stage.point(0.5, 1, { z: 4.3 }); foxAt = f.y; fox.position.copy(f); fox.scale.setScalar(stage.tall ? 0.8 : 0.82); tall.position.set(0, e.y - 0.55, 4.3);
   };
   return {
     beasts: COATS.map((c) => beast(kit, c)), size: (i, high) => (COATS[i].size ?? 1) * safariPlan(high).size,
@@ -166,29 +166,30 @@ export function safariWorld(stage: Stage): World {
   photo.add(sheet, pane, hill, sun, caption, hero); photo.visible = false; scene.add(photo);
   const confetti = kit.confetti(api.calm ? 0 : 40, set.confetti); scene.add(confetti);
 
-  let index = 0, from = 0, walk = 0, start = 0, long = 1, to: 1 | -1 = 1, over: '' | 'right' | 'missed' = '', done = 9, now = 0, tried: string[] = [], mark: MiniMark = {}, aim: { w: Walker; q: number } | null = null, again = 0;
-  const REST = 1.1;
-  const say = () => api.hits(over ? [] : walkers.filter((w) => w.word && !tried.includes(w.word) && w.x > plan.from && w.x < 1 - plan.from).map((w) => w.hit));
+  let count = 3, index = 0, from = 0, walk = 0, start = 0, long = 1, to: 1 | -1 = 1, over: '' | 'right' | 'missed' = '', done = 9, now = 0, tried: string[] = [], mark: MiniMark = {}, aim: { w: Walker; q: number } | null = null, again = 0;
+  const REST = 1.1; let same: number | undefined;
+  const past = () => pastEdge(api.zones());
+  const say = () => api.hits(over ? [] : walkers.filter((w, i) => w.word && !tried.includes(w.word) && inSight(i, w.x, stage.tall, past())).map((w) => w.hit));
   /** The animals of the walk that is on now. */
   const setWalk = (k: number) => {
     walk = k; start = from + 0.9;
     for (let j = 0; j < k; j++) start += walkTime(herd(words, index, j, api.seed).signs.length) + REST;
-    const h = herd(words, index, k, api.seed); to = h.to; long = walkTime(h.signs.length);
+    const h = herd(words, index, k, api.seed); to = h.to; long = walkTime(h.signs.length); count = h.signs.length; same = kit.oneSize(h.signs, SIGN.w / SIGN.h);
     walkers.forEach((w, i) => {
       w.g.remove(w.beast); w.beast = beasts[(i * 1 + index * 2 + k * 3) % beasts.length]; w.word = h.signs[i] ?? ''; w.out = 0; w.shy = 9;
       if (!w.word) { w.g.visible = false; return; }
       w.g.add(w.beast); w.beast.position.set(0, 0, 0); w.beast.scale.setScalar(set.size(beasts.indexOf(w.beast), stage.tall)); w.beast.turn(to); w.beast.nod(0);
-      w.sign.say(w.word); w.hit.label = w.word; w.board.position.set(0, plan.board, 0.3);
+      w.sign.say(w.word, undefined, same); w.hit.label = w.word; w.board.position.set(0, plan.board, 0.3);
     });
     place();
   };
   const place = () => {
     walkers.forEach((w, i) => {
       if (!w.word) return;
-      const x = strollAt(i, now - start, to, stage.tall), b = beastAt(i, x, stage.tall);
-      w.x = x; Object.assign(w.hit, beastHit(i, x, stage.tall)); w.g.position.set(...b.at); w.g.scale.setScalar(b.by); w.g.visible = x > -1.4 && x < 2.4;
+      const x = strollAt(i, now - start, to, stage.tall, count), b = beastAt(i, x, stage.tall);
+      w.x = x; Object.assign(w.hit, beastHit(i, x, stage.tall, past())); w.g.position.set(...b.at); w.g.scale.setScalar(b.by); w.g.visible = x > -1.4 && x < 2.4;
       // The sign goes up as its animal comes in, and down as it leaves: outside the frame there is nothing to read.
-      const up = signUp(i, x, stage.tall); w.board.visible = up > 0.02; w.board.scale.setScalar(signSize(up)); w.rise = up;
+      const up = signUp(i, x, stage.tall, past()); w.board.visible = up > 0.02; w.board.scale.setScalar(signSize(up)); w.rise = up;
     });
   };
   const showPhoto = (kind: 'right' | 'missed') => {
@@ -209,7 +210,7 @@ export function safariWorld(stage: Stage): World {
     load,
     change: (m, before) => {
       mark = m; tried = m.w ?? [];
-      if ((m.n ?? 0) > (before.n ?? 0)) { const w = walkers.find((x) => x.word === tried[tried.length - 1]); if (w) { w.shy = 0; w.sign.say(w.word, set.faded); aim = { w, q: 0 }; } api.sound('wrong'); if (!m.x) again = 0.9; }
+      if ((m.n ?? 0) > (before.n ?? 0)) { const w = walkers.find((x) => x.word === tried[tried.length - 1]); if (w) { w.shy = 0; w.sign.say(w.word, set.faded, same); aim = { w, q: 0 }; } api.sound('wrong'); if (!m.x) again = 0.9; }
       if (m.r && !before.r) { over = 'right'; done = 0; const w = walkers.find((x) => x.word === words[index].w); if (w) aim = { w, q: 0 }; showPhoto('right'); api.sound('word'); again = 0.7; }
       else if (m.x && !before.x) { over = 'missed'; done = 0; showPhoto('missed'); api.sound('lost'); again = 0.7; }
       else if ((m.h ?? 0) > (before.h ?? 0)) { api.sound('caught'); setWalk(m.h ?? 0); again = 0.5; }

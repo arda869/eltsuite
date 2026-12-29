@@ -87,8 +87,8 @@ async function exam(s, BASE) {
   for (const swap of [false, true]) {
     const x = await learner(s, BASE, { exam: true }), { f } = x; await recorder(x.ctx);
     await f.goto(`${BASE}/learn/${x.it}`); await f.getByRole('button', { name: 'Start the exam' }).tap(); await f.locator('.task-frame .task-title').waitFor();
-    for (let i = 0; i < 2; i++) { await f.locator('.foot-next').tap(); await f.waitForTimeout(300); } await until(f, 'the words', async () => (await x.title()) === 'Words to put in');
-    await felt(f); await putWords(x, swap); const put = await felt(f);
+    const part = f.getByRole('button', { name: 'Next part' }); for (let i = 0; i < 2; i++) { await part.tap(); await f.waitForTimeout(300); } await until(f, 'the words', async () => (await x.title()) === 'Words to put in');
+    await felt(f); await putWords(x, swap); const put = await felt(f); for (let i = 0; i < 3; i++) { await part.tap(); await f.waitForTimeout(300); } await felt(f);
     await f.getByRole('button', { name: 'Hand in the exam' }).tap(); await f.getByRole('alertdialog').or(f.getByRole('dialog')).getByRole('button', { name: /hand in|^ok|yes|continue/i }).first().tap();
     await until(f, 'handed in', async () => await f.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.includes('/examRuns/i_phone-exam') && v.submittedMs))); await f.waitForTimeout(700);
     const sent = await felt(f);

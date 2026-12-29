@@ -5,6 +5,8 @@ import { tr, useClassTerms } from '../lib/terms';
 import { ask } from '../lib/ask';
 import { useAppOn } from '../lib/admin';
 import { messageClass } from '../lib/messageClass';
+import { messageRules } from '../lib/classRules';
+import { useMyClassChats } from '../messages/classChat/useClassChats';
 import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -35,6 +37,7 @@ import { ClassSettingsDialog } from '../components/ClassSettingsDialog';
 import { DiscussionBoard } from '../components/Discussion';
 import { Reports } from '../components/Reports';
 import { ClassRecordings } from '../components/Recordings';
+import { rememberPlace } from '../lib/phoneWay';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
 import { JoinProjector } from '../components/JoinProjector';
@@ -90,10 +93,17 @@ export function ClassPage() {
   // On a phone a learner, one lesson's results and the like open over the tabs, with the arrow (and the phone's Back) to close them.
   const [inside, setInside] = useState<Inside | null>(null), over = phone ? inside : null;
   const [cameFrom, setCameFrom] = useState<'learners' | 'reports'>('learners');
+  // Classes, along the bottom, opens this tab again on this visit.
+  const uid = useAuth().user?.uid ?? '', { search } = useLocation();
+  useEffect(() => { if (phone) rememberPlace(uid, 'classes', `/class/${classId}${tab === 'lessons' ? '' : `?tab=${tab}`}`); }, [phone, uid, classId, tab, search]);
+  // A phone's Back: a discussion to the list, another tab to the first one, then out of the class.
+  useBackCloses(phone && tab !== 'lessons', () => setTab('lessons'));
+  useBackCloses(phone && tab === 'discussion' && !!thread, () => setThread(null));
   useBackCloses(!!over, () => over?.close());
   useEffect(() => { if (over) document.querySelector('.page-frame')?.scrollTo(0, 0), window.scrollTo(0, 0); }, [over?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const call = useOpenCall();
   const [settings, setSettings] = useState(false);
+  useMyClassChats(user?.uid, c && c.status === 'active' && !c.session && messageRules(c).chat ? c.id : undefined);
   const [deleting, setDeleting] = useState(false);
   const [announcing, setAnnouncing] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
@@ -148,7 +158,7 @@ export function ClassPage() {
 
   async function archive() {
     if (!c) return;
-    if (!(await ask(`Archive ${c.name}? Nothing is deleted, and you can restore it later.`))) return;
+    if (!(await ask(`Archive ${c.name}? Nothing is deleted, and you can restore the class later. Until then, the class’s chats are under Past classes in People, and people can only read them.`))) return;
     await updateClass(c, { status: 'archived' });
     navigate('/classes');
   }
@@ -161,7 +171,7 @@ export function ClassPage() {
   const actions = (k: ClassDoc): MenuItem[] => [
     ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, ...linkRows(`${window.location.origin}/class/${k.id}`), 'sep' as const] : []),
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
-    ...(appOn('messages') && learners.length ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k, learners).then((to) => to && navigate(to))) }] : []),
+    ...(appOn('messages') && k.status === 'active' && learners.length && messageRules(k).chat ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k).then((to) => to && navigate(to))) }] : []),
     k.video?.url
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },

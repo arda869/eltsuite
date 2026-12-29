@@ -1,8 +1,9 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { clearLeftClasses } from './delete.js';
+import { eraseClassChats } from '../messaging/class-shut.js';
 
 // Removes a class for good. It runs here, not in the browser, because some of what a class holds is
 // private to its learners (their notes, their survey receipts) or written only by the server, so the
@@ -21,6 +22,8 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
   if ((await db.doc(`accounts/${auth.uid}`).get()).get('suspended') === true) throw new HttpsError('permission-denied', 'This account is suspended.');
   if (c.status !== 'deleted') throw new HttpsError('failed-precondition', 'Move the class to Recently deleted first.');
 
+  // Its chats first, while everybody in them is still known: messages, voice notes, pictures and files go with the class.
+  await eraseClassChats(db, classId, FieldValue.delete());
   for (const learner of (await ref.collection('learners').get()).docs) {
     const uid = learner.get('authUid');
     if (typeof uid !== 'string' || !uid || uid.includes('/') || uid === auth.uid) continue;
@@ -38,6 +41,8 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
     const code = await db.doc(`classCodes/${c.classCode}`).get();
     if (code.exists && code.get('classId') === classId) await code.ref.delete();
   }
+  // Who was invited to its lessons, and who came to the video with a link.
+  for (const kind of ['sessionInvites', 'visitorPasses']) for (const d of (await db.collection(kind).where('classId', '==', classId).get()).docs) await d.ref.delete();
   await ref.delete();
   return { deleted: true };
 }

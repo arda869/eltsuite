@@ -6,7 +6,7 @@ import { askReady } from '../../pronunciation/checks';
 import { saveRecordingSwitches, watchRecordingSwitches, type RecordingSwitches } from '../../lib/recordings';
 import { DEFAULT_STUDIO_MINUTES, setStudioLimit, watchStudioLimit } from '../../lib/studio';
 import { VoicePreviews } from './VoicePreviews';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Select } from '../../components/Select';
 import { MoreButton } from '../../components/MoreButton';
 import { UiIcon } from '../../components/UiIcon';
@@ -16,7 +16,7 @@ import { SfxSettings } from '../../components/SfxSettings';
 import { SoundRecordings } from '../../components/SoundRecordings';
 import { ask, tell } from '../../lib/ask';
 import { openAsUser } from '../../lib/proxy';
-import { APP_LIST, appDefault, appSwitch, PLANS, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, setFeature, setTeacherApp, setTeacherOrg, staysAdmin, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
+import { APP_LIST, appDefault, appSwitch, PLANS, TEACHER_PLANS, planOf, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, useAccountNote, savePlan, saveSpace, setFeature, setTeacherApp, setTeacherOrg, staysAdmin, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
@@ -27,12 +27,16 @@ import { askAppOff } from './askAppOff';
 import { askTakeOut, takeOutFacts } from './askTakeOut';
 import { saveSuperWorkbook } from './sheets';
 import type { Go, SuperData } from './types';
+import { TeacherUse } from './TeacherUse';
+import { TeacherAiAmount } from './TeacherAiAmount';
+import { AiAccess } from './SuperAi';
+import { EMAIL_CHOICES, NAME_CHOICES, emailChoicesOf, nameChoicesOf, type Org } from '../../lib/admin';
 
 // ------------------------------------------------------------------ every teacher
 export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params: URLSearchParams }) {
   const { teachers, accounts, orgs, classes } = d;
   const [q, setQ] = useState(params.get('q') || '');
-  const [sort, setSort] = useState('new');
+  const [sort, setSort] = useState('new'), [plan, setPlan] = useState('');
   const [sheet, setSheet] = useState<'' | 'plan' | 'org'>('');
   const [toast, say] = useNote();
   const f = params.get('f') || 'all';
@@ -72,7 +76,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
     space: (a, b) => stats(b).used - stats(a).used,
   };
   const s = q.trim().toLowerCase();
-  const shown = teachers.filter((t) => (FILTERS[f] ?? FILTERS.all)(t) && (!s || `${t.name} ${t.email}`.toLowerCase().includes(s))).sort(SORTS[sort]);
+  const shown = teachers.filter((t) => (FILTERS[f] ?? FILTERS.all)(t) && (!plan || (!accounts[t.uid]?.org && planOf(accounts[t.uid]?.plan).k === plan)) && (!s || `${t.name} ${t.email}`.toLowerCase().includes(s))).sort(SORTS[sort]);
   const sel = useSelection(shown.map((t) => t.uid));
   const chosen = teachers.filter((t) => sel.has(t.uid));
   const orgOf = (t: Teacher) => orgs.find((o) => o.id === accounts[t.uid]?.org) ?? null;
@@ -103,6 +107,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
       <div className="hq-tools">
         <Search value={q} onChange={setQ} placeholder="Search by name or email" label="Search teachers" />
         <div className="hq-tools-r">
+          <Select value={plan} options={[{ v: '', label: 'Any plan' }, ...PLANS.map((p) => ({ p, n: teachers.filter((t) => !accounts[t.uid]?.org && planOf(accounts[t.uid]?.plan).k === p.k).length })).filter(({ p, n }) => p.k !== 'school' || n).map(({ p, n }) => ({ v: p.k as string, label: p.label, hint: plural(n, 'teacher') }))]} onChange={setPlan} label="Plan" />
           <Select value={sort} options={[{ v: 'new', label: 'Newest first' }, { v: 'name', label: 'By name' }, { v: 'learners', label: 'Most learners' }, { v: 'space', label: 'Most space' }]} onChange={setSort} label="Order" />
         </div>
         <Pills value={f} options={pills} onChange={(v) => go({ tab: 'teachers', f: v === 'all' ? '' : v, replace: true })} label="Show" />
@@ -110,7 +115,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
       {d.loading ? (
         <p className="hint">Opening the teachers…</p>
       ) : !shown.length ? (
-        <Empty title={teachers.length ? 'Nobody here' : 'No teachers yet'} text={teachers.length ? 'No teacher matches. Try another filter or search.' : 'Teachers will be here when they sign up.'} action={teachers.length ? <button type="button" className="btn" onClick={() => (setQ(''), go({ tab: 'teachers', replace: true }))}>Show everyone</button> : undefined} />
+        <Empty title={teachers.length ? 'Nobody here' : 'No teachers yet'} text={teachers.length ? 'No teacher matches. Try another filter or search.' : 'Teachers will be here when they sign up.'} action={teachers.length ? <button type="button" className="btn" onClick={() => (setQ(''), setPlan(''), go({ tab: 'teachers', replace: true }))}>Show everyone</button> : undefined} />
       ) : (
         <div className="hq-table-wrap">
           <table className="hq-table">
@@ -151,13 +156,13 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
                         {t.createdAt && daysSince(t.createdAt) < 7 && <span className="hq-chip">New</span>}
                       </span>
                     </td>
-                    <td data-label="Organisation">
+                    <td data-label={o ? 'Organisation' : 'Plan'}>
                       {o ? (
                         <span className="hq-orgcell">
                           {o.name}
                         </span>
                       ) : (
-                        <span>{PLANS.find((p) => p.k === (a.plan ?? 'free'))?.label ?? 'Free'} plan</span>
+                        <span>{planOf(a.plan).label}</span>
                       )}
                     </td>
                     <td className="hq-n" data-label="Classes">
@@ -215,12 +220,13 @@ function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[];
   return (
     <Sheet title={alone.length < list.length ? `Plan for ${alone.length} of the ${list.length} teachers` : `Plan for ${plural(alone.length, 'teacher')}`} onClose={onClose}>
       {alone.length < list.length && <p className="hint">{list.length - alone.length === 1 ? '1 teacher is in an organisation and uses its plan.' : `${list.length - alone.length} teachers are in an organisation and use its plan.`}</p>}
-      <Select value={plan} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={setPlan} label="Plan" />
+      <Select value={plan} options={TEACHER_PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={setPlan} label="Plan" />
+      <p className="hint">Nobody loses space. A teacher who has more than the plan gives keeps it.</p>
       <WinActions>
         <button type="button" className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="btn primary" disabled={!alone.length} onClick={() => void Promise.all(alone.map((t) => saveAccount(t, { plan, limitGb: PLANS.find((p) => p.k === plan)?.gb }))).then(() => onDone(`${plural(alone.length, 'teacher')} on the ${PLANS.find((p) => p.k === plan)?.label} plan.`))}>
+        <button type="button" className="btn primary" disabled={!alone.length} onClick={() => void Promise.all(alone.map((t) => savePlan(t, d.accounts[t.uid], plan))).then(() => onDone(`${plural(alone.length, 'teacher')} on the ${planOf(plan).label} plan.`))}>
           Save
         </button>
       </WinActions>
@@ -290,9 +296,86 @@ function TrainerAccess({ t, account, org, go }: { t: Teacher; account: import('.
   return (
     <>
       <Setting title="Can make teacher training classes" about={account.org ? `${org?.name || 'Their organisation'} decides this.` : account.teacherTrainer ? 'If you turn this setting off, the teacher keeps their training classes.' : undefined}>
-        {account.org ? org && <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open</button> : <Switch on={!!account.teacherTrainer} disabled={busy} onChange={() => void change()} label={`${t.name || t.email} can make teacher training classes`} />}
+        {account.org ? org && <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open their role</button> : <Switch on={!!account.teacherTrainer} disabled={busy} onChange={() => void change()} label={`${t.name || t.email} can make teacher training classes`} />}
       </Setting>
       {error && <p role="alert" className="hint">{error}</p>}
+    </>
+  );
+}
+
+// The super admins' note on a teacher. It can be written once the saved one has loaded, so nothing is written over.
+function TeacherNote({ t, older }: { t: Teacher; older?: string }) {
+  const saved = useAccountNote(t.uid, older), [note, setNote] = useState(saved ?? ''), [failed, setFailed] = useState(false);
+  useEffect(() => { if (saved != null) setNote(saved); }, [saved]);
+  const save = () => { if (saved != null && note.trim() !== saved) saveAccountNote(t, note).then(() => setFailed(false), () => setFailed(true)); };
+  return (
+    <DrawerPart title="Note">
+      {saved === null ? <p role="alert" className="hint">We couldn’t load the note. Close this panel and open it again.</p> : (
+        <textarea className="hq-in hq-note" rows={3} maxLength={5000} disabled={saved === undefined} value={note} placeholder="For example: met at the IATEFL stand" aria-label={`Note on ${t.name || t.email}`} onChange={(e) => setNote(e.target.value)} onBlur={save} />
+      )}
+      {failed ? <p role="alert" className="hint">We couldn’t save the note. Check your connection, then change the note to try again. Your words are still here.</p> : <p className="hint">Only super admins see this note.</p>}
+    </DrawerPart>
+  );
+}
+
+// A part that folds, with what is in it in a line beside its name. What is inside is only asked for once it is open.
+function Fold({ title, line, children }: { title: string; line: string; children: () => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="hq-dfold" onToggle={(e) => e.target === e.currentTarget && setOpen(e.currentTarget.open)}>
+      <summary><span>{title}</span><span>{line}</span><Chevron /></summary>
+      {open && <div>{children()}</div>}
+    </details>
+  );
+}
+
+// The lesson assistant for one teacher, with the same switch as AI usage and access.
+function TeacherAi({ t, go }: { t: Teacher; go: Go }) {
+  const [on, setOn] = useState<boolean | null>(null), [said, setSaid] = useState<{ m: string; bad?: boolean }>({ m: '' });
+  useEffect(() => onSnapshot(doc(db, 'aiPilot', t.uid), (s) => setOn(s.data()?.enabled === true), () => setSaid({ m: 'We couldn’t load the access settings. Refresh the page to try again.', bad: true })), [t.uid]);
+  return (
+    <DrawerPart title="AI">
+      <Setting title="Lesson assistant" about="Makes lesson plans and tasks with AI.">
+        {on !== null && <AiAccess t={t} on={on} onSaid={(m, bad) => setSaid({ m, bad })} />}
+      </Setting>
+      {said.m && <p className="hint" role={said.bad ? 'alert' : 'status'}>{said.m}</p>}
+      <TeacherAiAmount uid={t.uid} />
+      <Setting title="Allowances and testing access">
+        <button type="button" className="btn small-btn" onClick={() => go({ tab: 'ai', t: t.uid })}>Open AI usage</button>
+      </Setting>
+    </DrawerPart>
+  );
+}
+
+// Recording online lessons is one switch for every teacher with no organisation, so it is shown here, not set here.
+function MayRecord({ go }: { go: Go }) {
+  const [s, setS] = useState<RecordingSwitches | null>(null);
+  useEffect(() => watchRecordingSwitches(setS), []);
+  return (
+    <Setting title="Recording online lessons" about={!s ? 'One moment…' : !s.on ? 'Off for every teacher.' : `${s.solo ? 'On' : 'Off'} for every teacher with no organisation.`}>
+      <button type="button" className="btn small-btn" aria-label="Open Apps, where recording is turned on" onClick={() => go({ tab: 'apps' })}>Open Apps</button>
+    </Setting>
+  );
+}
+
+// What the teacher's organisation decided. It is changed in the organisation's Rules, nowhere else.
+function OrgDecides({ org, go }: { org: Org; go: Go }) {
+  const [rec, setRec] = useState<RecordingSwitches | null>(null);
+  useEffect(() => watchRecordingSwitches(setRec), []);
+  const p = org.policy, word = (v: boolean) => (v ? 'On' : 'Off'), names = <T extends string>(all: { v: T; label: string }[], l: T[]) => (l.length === all.length ? 'Each teacher decides' : all.filter((c) => l.includes(c.v)).map((c) => c.label).join(', '));
+  const rows: [string, string][] = [
+    ['Recording online lessons', !rec ? 'One moment…' : rec.on ? word(p?.recordLessons === true) : 'Off for every teacher'],
+    ['Voice notes in Messages', word(p?.voiceNotes !== false)],
+    ['Voice notes written down', word(p?.voiceNotes !== false && p?.voiceWords !== false)],
+    ['Stock pictures and videos', word(p?.stock !== false)],
+    ['Document links', (p?.docLinks ?? (org.outside === 'org' ? 'org' : 'anyone')) === 'org' ? `Only teachers in ${org.name}` : 'Anyone with the link'],
+    ['Learner email addresses', names(EMAIL_CHOICES, emailChoicesOf(p))],
+    ['Names teachers can show learners', names(NAME_CHOICES, nameChoicesOf(p))],
+  ];
+  return (
+    <>
+      <dl className="hq-dl">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'rules' })}>Open Rules for {org.name}</button>
     </>
   );
 }
@@ -305,11 +388,13 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
   const org = d.orgs.find((o) => o.id === a.org) ?? null;
   const everyone = useFeatures();
   const mine = d.classes.filter((c) => teachesIn(c, t.uid));
-  const learners = mine.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
-  const used = usedOf(a, t);
+  const used = a.usedBytes === undefined && t.usedBytes === undefined ? undefined : usedOf(a, t);
   const of = limitGbOf(a, d.orgs, t.uid);
-  const [note, setNote] = useState(a.note ?? '');
-  useEffect(() => setNote(a.note ?? ''), [a.note]);
+  const planSpace = async () => {
+    const gb = planOf(a.plan).gb;
+    if ((used ?? 0) > gb * GB && !(await ask(`Give ${name} ${fmtGb(gb)} of space? They use ${fmtBytes(used ?? 0)}, so they can’t save anything new until they delete some files. Nothing is deleted.`, { ok: `Give ${fmtGb(gb)}` }))) return;
+    await saveSpace(t, null);
+  };
   const name = t.name || t.email;
   const moveTo = async (id: string) => {
     const next = d.orgs.find((o) => o.id === id) ?? null;
@@ -340,11 +425,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
       <div className="hq-dsum">
         {going && <span className="hq-chip late">Being deleted</span>}
         {isPaused(a) && <span className="hq-chip">Paused</span>}
-        <p>{[t.createdAt ? `Joined ${dateStr(t.createdAt)}` : '', mine.length ? plural(mine.length, 'class', 'classes') : 'No classes yet', learners ? plural(learners, 'learner') : ''].filter(Boolean).join(' · ')}</p>
-        <div className="hq-dspace">
-          <Meter used={used} of={of * GB} />
-          <span>{a.usedBytes === undefined && t.usedBytes === undefined ? `Space not measured yet, of ${fmtGb(of)}` : <><b>{fmtBytes(used)}</b> of {fmtGb(of)} used{a.over ? '. Nothing new can be saved.' : ''}</>}</span>
-        </div>
+        <p>{[t.createdAt ? `Joined ${dateStr(t.createdAt)}` : '', org ? org.name : 'On their own'].filter(Boolean).join(' · ')}</p>
       </div>
       <DrawerPart title="Plan">
         {d.orgs
@@ -372,20 +453,42 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
           <>
             <div className="field">
               <span>Plan</span>
-              <Select value={a.plan ?? 'free'} options={PLANS.map((p) => ({ v: p.k, label: p.label, hint: p.about }))} onChange={(v) => void saveAccount(t, { plan: v as Plan, limitGb: PLANS.find((p) => p.k === v)?.gb })} label="Plan" />
+              <Select value={planOf(a.plan).k} options={[...TEACHER_PLANS, ...(a.plan === 'school' ? [planOf('school')] : [])].map((p) => ({ v: p.k, label: p.k === 'school' ? 'School, from before' : p.label, hint: p.k === 'school' ? 'An older plan with 50 GB of space' : p.about }))} onChange={(v) => void savePlan(t, a, v)} label="Plan" />
             </div>
-            <Setting title="Space">
-              <GbInput value={of} onSave={(v) => void saveAccount(t, { limitGb: v })} label={`Space for ${name} in GB`} />
-            </Setting>
+            <p className="hint">{a.plan === 'school' ? 'An older plan with 50 GB of space. A teacher who changes plan keeps the space they have.' : `${planOf(a.plan).about}.`}</p>
           </>
         )}
       </DrawerPart>
+      <Fold title={org ? 'Space and use' : 'What the plan gives'} line={(used === undefined ? `${fmtGb(of)} of space` : `${fmtBytes(used)} of ${fmtGb(of)}`) + (a.over ? ', full' : '')}>
+        {() => (
+          <>
+            <TeacherUse uid={t.uid} account={a} org={org} gb={of} used={used} classes={mine} space={
+              org ? (
+                <span className="pu-give">
+                  <span>{org.name} decides this amount.</span>
+                  <button type="button" className="btn small-btn" onClick={() => go({ org: org.id, tab: 'teachers', t: t.uid })}>Open their space</button>
+                </span>
+              ) : (
+                <span className="pu-give">
+                  <span>{of === planOf(a.plan).gb ? 'The plan’s amount' : `The plan gives ${fmtGb(planOf(a.plan).gb)}.`}</span>
+                  {of !== planOf(a.plan).gb && <button type="button" className="btn link small" onClick={() => void planSpace()}>Use the plan’s amount</button>}
+                  <GbInput value={of} onSave={(v) => void saveSpace(t, v === planOf(a.plan).gb ? null : v)} label={`Space for ${name} in GB`} />
+                </span>
+              )
+            } />
+            <p className="hint">Space is the only limit today. Nothing stops a teacher at a number of classes, learners or video hours.</p>
+          </>
+        )}
+      </Fold>
+      <TeacherAi key={'ai' + t.uid} t={t} go={go} />
       <DrawerPart title="What they can do">
         <TrainerAccess key={t.uid} t={t} account={a} org={org} go={go} />
         <SuperSwitch t={t} />
+        {!org && <MayRecord go={go} />}
       </DrawerPart>
+      {org && <Fold title={`Decided by ${org.name}`} line="Rules for its teachers">{() => <OrgDecides org={org} go={go} />}</Fold>}
       <details className="hq-dfold"><summary><span>Apps</span><span>{(() => { const off = APP_LIST.filter((k) => !appSwitch(k.k, { features: a.features, org, everyone }).on); return !off.length ? 'All on' : off.length < 3 ? `${new Intl.ListFormat('en-GB').format(off.map((k) => k.name))} off` : `${off.length} off`; })()}</span><Chevron /></summary><div>
-        <p className="hint">This setting overrides the organisation’s setting and the one for everyone.</p>
+        <p className="hint">{org ? 'A switch here overrides the organisation’s setting and the one for everyone.' : 'A switch here overrides the setting for everyone.'}</p>
         {APP_LIST.map((k) => {
           const { on, from } = appSwitch(k.k, { features: a.features, org, everyone });
           const why = from === 'teacher' ? 'Set for this teacher' : from === 'org' ? `${on ? 'On' : 'Off'} in ${org?.name}` : on ? '' : 'Off for everyone';
@@ -401,7 +504,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
           );
         })}
       </div></details>
-      {mine.length > 0 && <DrawerPart title={`Classes (${mine.length})`}>
+      {mine.length > 0 && <Fold title="Classes" line={String(mine.length)}>{() => (
           <ul className="hq-dlist">
             {mine.map((c) => (
               <li key={c.id}>
@@ -415,10 +518,8 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
               </li>
             ))}
           </ul>
-      </DrawerPart>}
-      <DrawerPart title="Your note">
-        <textarea className="hq-in hq-note" rows={3} value={note} placeholder="Only you see this. For example: met at the IATEFL stand" aria-label={`Your note on ${name}`} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== (a.note ?? '') && void saveAccountNote(t, note)} />
-      </DrawerPart>
+      )}</Fold>}
+      <TeacherNote key={'note' + t.uid} t={t} older={a.note} />
     </Drawer>
   );
 }
@@ -484,7 +585,7 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
                 const wait = invites.filter((i) => i.org === o.id && i.status === 'pending');
                 return (
                   <tr key={o.id} onClick={() => go({ org: o.id, tab: 'overview' })}>
-                    <td data-label="Organisation">
+                    <td data-label={o ? 'Organisation' : 'Plan'}>
                       <button type="button" className="hq-row-open hq-orgname" onClick={(e) => (e.stopPropagation(), go({ org: o.id, tab: 'overview' }))}>
                         {o.brand?.logo ? <img src={o.brand.logo} alt="" /> : <span className="hq-side-mark org" aria-hidden="true">{o.name.slice(0, 1)}</span>}
                         <span>

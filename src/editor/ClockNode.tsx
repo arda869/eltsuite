@@ -124,7 +124,7 @@ export function ClockQuestion({ attrs, value, onChange, disabled, result, reveal
       </div>
       {/* Hands nobody has moved are not an answer yet, so twelve o’clock needs a way to say it. */}
       {canMove && !given && <p className="ck-how">Move the hands to set the time. <button type="button" className="btn link small" onClick={() => onChange!(formatTime(shown))}>Keep it at {timeWords(shown)}</button></p>}
-      {(answer || state === 'wrong' && !hideAnswers) && result && <p className="ck-key">Answer: {clockKeyText(result)}</p>}
+      {(answer || state === 'wrong' && !hideAnswers) && result && <p className="ck-key">The answer: {clockKeyText(result)}</p>}
       {state === 'right' && <p className="ck-right">That’s right: {timeWords(shown)}.</p>}
     </div>
   );

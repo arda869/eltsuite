@@ -4,7 +4,7 @@
 .cal-title { display: flex; align-items: baseline; gap: calc(8px * var(--dn-space, 1)) 8px; }
 .cal-title strong { font: 600 17px/1.3 var(--serif); color: var(--ink); }
 .cal-how { margin: 0; color: var(--muted); font: 500 13px var(--sans); }
-.cal-keyline { margin: 0; color: var(--right, #3f8a5c); font: 600 13px var(--sans); }
+.cal-keyline { margin: 0; color: var(--ink); font: 600 13px var(--sans); }
 .cal-grid { display: grid; grid-template-columns: 74px repeat(var(--cal-cols, 5), minmax(96px, 1fr)); border: 1px solid var(--hair); border-radius: 12px; background: var(--card, #fff); overflow: auto; }
 .cal-grid.cal-day { grid-template-columns: 74px minmax(0, 1fr); }
 .cal-row { display: contents; }
@@ -25,7 +25,7 @@
 .cal-blank input:focus, .cal-new input:focus { outline: none; border-bottom-color: var(--accent); background: var(--tint); }
 .cal-blank.right input, .cal-blank.right select { border-bottom-color: var(--right); }
 .cal-blank.wrong input, .cal-blank.wrong select { border-bottom-color: var(--wrong); }
-.cal-key { color: var(--right, #3f8a5c); font: 600 12px var(--sans); }
+.cal-key { color: var(--ink); font: 600 12px var(--sans); }
 .cal-add { align-self: flex-start; display: grid; place-items: center; width: 24px; height: 24px; margin-top: auto; padding: 0; border: 1px dashed transparent; border-radius: 6px; background: none; color: transparent; font: 700 15px/1 var(--sans); cursor: pointer; transition: color var(--t-show) var(--e-move), border-color var(--t-show) var(--e-move); }
 .cal-cell:hover .cal-add, .cal-add:focus-visible { border-color: var(--hair-strong); color: var(--accent-text); }
 .cal-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

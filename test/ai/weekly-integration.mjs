@@ -14,7 +14,7 @@ const {withCosts}=await import('../../functions/costs/callable.js');
 const {beginAttempt,settleAttempt}=await import('../../functions/costs/ledger.js');
 const {markCostFailure}=await import('../../functions/costs/context.js');
 const day=new Date().toISOString().slice(0,10);
-const make=async(uid,role='teacher',account)=>{const email=uid+'@example.test';try{await auth.deleteUser(uid);}catch{}await auth.createUser({uid,email,emailVerified:true});await db.doc('users/'+uid).set({role});if(account)await db.doc('accounts/'+uid).set(account);return {uid,token:{email,email_verified:true}};};
+const make=async(uid,role='teacher',account)=>{const email=uid+'@example.test';try{await auth.deleteUser(uid);}catch{}await auth.createUser({uid,email,emailVerified:true});await db.doc('users/'+uid).set({role});await db.doc('aiAgreements/'+uid).set({answer:role==='learner'?'told':'yes'});if(account)await db.doc('accounts/'+uid).set(account);return {uid,token:{email,email_verified:true}};};
 const boss=await make('wk_boss');await db.doc('superAdmins/wk_boss@example.test').set({name:'Boss'});
 const call=(who,data)=>adminAiUsage.run({auth:who,data});
 const week=async uid=>(await db.doc(`aiWeeks/${uid}/weeks/${weekId()}`).get()).data()??{};
@@ -169,7 +169,7 @@ w=await week('wk_cem');assert.equal(w.heldMicroUsd,0);assert.equal(w.jobs.coach,
 
 // ---- whose week: learners' speaking and a co-teacher's work are the class owner's
 const deniz=await make('wk_deniz','teacher',{plan:'teacher'}),ece=await make('wk_ece','teacher',{plan:'teacher'}),kid=await make('wk_kid','learner'),stranger=await make('wk_stranger','teacher',{plan:'teacher'});
-await db.doc('classes/wk_class').set({teacherId:'wk_deniz',coTeachers:{wk_ece:{role:'co'}}});await db.doc('classes/wk_class/members/wk_kid').set({name:'Kid'});
+await db.doc('classes/wk_class').set({teacherId:'wk_deniz',coTeachers:{wk_ece:{role:'co'}}});await db.doc('classes/wk_class/members/wk_kid').set({name:'Kid'});await db.doc('users/wk_kid').update({classId:'wk_class'});
 const inClass={classId:'wk_class'};
 await job(kid,'speakingPractice',()=>spend(200),{size:60},inClass);
 await job(ece,'lyrics',()=>spend(100),{},inClass);
@@ -182,6 +182,21 @@ await job(kid,'speakingFeedback',()=>spend(100),{finish:true},inClass);
 await job(kid,'speakingPractice',()=>spend(100),{size:60,finish:true},inClass);
 await db.doc(`aiFeatureUsage/wk_kid/days/${day}`).set({counts:{speakingPractice:10}});
 await assert.rejects(job(kid,'speakingPractice',undefined,{size:60,finish:true},inClass),/tomorrow/);
+
+// ---- nobody who hasn't said yes to AI has anything held, counted or sent, whatever starts it
+const fatma=await make('wk_fatma','teacher',{plan:'teacher'}),yes=(uid,answer)=>answer?db.doc('aiAgreements/'+uid).set({answer}):db.doc('aiAgreements/'+uid).delete();
+const tried=async uid=>(await db.collection('aiCostAttempts').where('actorUid','==',uid).get()).size,traces=async uid=>[await week(uid),await holds(uid),(await db.doc('aiWeekUse/'+uid).get()).exists,(await db.doc(`aiFeatureUsage/${uid}/days/${day}`).get()).exists,await tried(uid)];
+const monthNow=await spent('aiBudgets');
+for(const answer of ['','later'])for(const start of [()=>job(fatma,'song',()=>spend(5)),()=>job(fatma,'lessonActivities',()=>spend(5)),()=>job(fatma,'lessonImage',()=>spend(5),{job:'taskPicture',finish:true}),()=>withCosts({uid:fatma.uid},()=>draftFlashcards({auth:fatma,data:CARDS},{db,generateImpl:slow}))]){await yes('wk_fatma',answer);made=0;await assert.rejects(start(),e=>e.details?.reason==='ai-permission');assert.equal(made,0);}
+assert.deepEqual(await traces('wk_fatma'),[{},[],false,false,0]);
+// A learner whose teacher hasn't, and one who turned AI off: nothing is held from the teacher's week either.
+await db.doc(`aiFeatureUsage/wk_kid/days/${day}`).delete();const ofDeniz=[await week('wk_deniz'),(await holds('wk_deniz')).length],byKid=await tried('wk_kid');
+for(const [teacherSays,kidSays] of [['','told'],['later','told'],['yes','later'],['yes','']]){await yes('wk_deniz',teacherSays);await yes('wk_kid',kidSays);for(const feature of ['speakingPractice','speakingFeedback'])await assert.rejects(job(kid,feature,()=>spend(5),{size:60,finish:true},inClass),e=>e.details?.reason==='ai-permission');}
+assert.deepEqual([await week('wk_deniz'),(await holds('wk_deniz')).length],ofDeniz);assert.equal(await tried('wk_kid'),byKid);await yes('wk_deniz','yes');await yes('wk_kid','told');
+// The yes taken back while something runs: nothing more is sent, and all of it goes back, to the week and to the month.
+await yes('wk_fatma','yes');
+await assert.rejects(job(fatma,'song',async()=>{assert.equal((await week('wk_fatma')).heldMicroUsd,estimateMicroUsd('song'));await yes('wk_fatma','later');await spend(5);}),e=>e.details?.reason==='ai-permission');
+w=await week('wk_fatma');assert.equal(w.heldMicroUsd,0);assert.equal(w.usedMicroUsd,0);assert.equal(await spent('aiBudgets'),monthNow);assert.equal(await tried('wk_fatma'),0);
 
 // ---- what each person is told: percentages, never money; and no field a browser sends moves the week
 const view=await teacherWeek(db,ayla,{uid:'wk_boss',timeZone:'Pacific/Kiritimati',week:'2020-01-06',weekStart:0});

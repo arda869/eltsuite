@@ -8,9 +8,8 @@ import { Window } from '../components/Window';
 import { RowRemove } from './rowKeys';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { aiCallable } from '../lib/aiYes';
 import { useEffect, useRef, useState } from 'react';
-import { app } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { archiveAdd, resourceFolderForClass, saveSound, type ScriptLine } from '../lib/archive';
 import { uploadPicture } from '../lib/uploadPicture';
@@ -41,7 +40,7 @@ export type Made = { kind: 'image'; blob: Blob; url: string; alt: string; ai: bo
 // ---- Making the asset ----------------------------------------------------------------------------
 
 async function makeImage(b: Extract<MediaBrief, { kind: 'image' }>): Promise<Made> {
-  const res = await httpsCallable<{ brief: MediaBrief }, { data: string; alt: string }>(getFunctions(app, 'us-central1'), 'briefImage', { timeout: 250000 })({ brief: b });
+  const res = await aiCallable<{ brief: MediaBrief }, { data: string; alt: string }>('briefImage', { timeout: 250000 })({ brief: b });
   const blob = await (await fetch(res.data.data)).blob();
   return { kind: 'image', blob, url: URL.createObjectURL(blob), alt: res.data.alt, ai: true };
 }

@@ -5,6 +5,7 @@ import {costContext,safeCostMetadata,safeUsageFlags,safeModelId} from './context
 import {AI_FEATURES} from '../ai/features.js';
 import {calculateCost} from './pricing.js';
 import {settleContext,settleGeneration} from '../ai/weekly.js';
+import {needAiYes,needsAsking} from '../ai/permission.js';
 const validId=v=>typeof v==='string'&&/^[\w-]{1,128}$/.test(v);
 const hash=s=>createHash('sha256').update(s).digest('hex');
 export async function resolveOwner(db,uid,classId) {
@@ -23,6 +24,8 @@ export async function beginAttempt({provider,model,ceilingMicroUsd=5000000,metad
  // Pure provider unit tests run without a request context. Production entrypoints all supply one.
  if(!c){if(process.env.K_SERVICE)throw new HttpsError('internal','AI cost context is missing.');return null;}
  if(!AI_FEATURES.some(f=>f.id===c.feature))throw new HttpsError('internal','AI cost tracking could not identify this feature. Your work is kept.');
+ // Every request to an AI company passes here, so nobody's words go to one before they have agreed.
+ if(needsAsking(c.feature))await needAiYes(c.db??getFirestore(),c.uid);
  // One word or a few sentences. The usual reservation is for a whole lesson: a set of words being made together
  // would hold hundreds of times what it costs, and stop the teacher's other work for the day.
  if(c.feature==='spokenWords')ceilingMicroUsd=Math.min(ceilingMicroUsd,60000);

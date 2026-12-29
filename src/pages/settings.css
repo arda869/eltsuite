@@ -43,8 +43,7 @@
 :root .stg .set-row:hover { background: none; }
 :root .stg .set-row-t b { font: 600 14.5px/1.4 var(--sans); }
 :root .stg .set-row-t .hint { max-width: 56ch; font-size: 13px; line-height: 1.45; }
-:root .stg .set-card > :not(.set-row):not(hr):not(button):not(.btn):not(.st-card) { padding: 12px 0; }
-.stg .set-card > .st-card { margin: 12px 0; }
+:root .stg .set-card > :not(.set-row):not(hr):not(button):not(.btn) { padding: 12px 0; }
 :root .stg .set-card > .teacher-password { padding: 0; }
 :root .stg .set-card > .set-me { gap: 20px; padding: 4px 0 20px; background: none; }
 :root .stg .set-me .set-av { width: 80px; height: 80px; box-shadow: none; }
@@ -79,6 +78,8 @@
   .stg-me-t b { font-size: 17px; }
   .stg-back { display: inline-flex; align-items: center; gap: 4px; height: 44px; margin: 0 0 4px -8px; padding: 0 12px 0 4px; border: 0; border-radius: 10px; background: none; color: var(--accent-text); font: 600 15px var(--sans); cursor: pointer; }
   .stg-title { margin-bottom: 12px; font-size: 28px; }
+  html[data-phone] .stg-back { display: none; } /* in the bar */
+  html[data-phone] .stg:not(.is-finding) .stg-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   :root .stg .set-card { padding: 0 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--paper); }
   .stg-k { margin: 0 16px 8px; }
   :root .stg .set-card > .set-me { padding: 16px 0; }

@@ -24,7 +24,7 @@ export const finishReservedRoom = (url: string) => {
 };
 
 // What to tell someone when a call cannot start: no free room, or the organisation's call minutes used up.
-export const callStartError = (e: unknown, fallback: string) => (e instanceof NoRoomError || e instanceof LimitError ? e.message : fallback);
+export const callStartError = (e: unknown, fallback: string) => (e instanceof NoRoomError || e instanceof LimitError ? e.message : (e as { code?: string })?.code === 'permission-denied' ? 'You can’t call them just now.' : fallback);
 
 export class NoRoomError extends Error {
   constructor() {
@@ -87,8 +87,9 @@ export const ringing = (c: Chat, me: string) => {
 
 // The call this person has open, anywhere in the app: one at a time, in one tab at a time.
 // group: a group's room in a lesson; its teacher closes it by bringing everyone back.
+// theme: the class's colour, for the backgrounds that follow it.
 // code: the call's own link, eltsuite.com/call/<code>, when it can be shared.
-export type OpenCall = { url: string; title: string; kind: CallKind; chatId?: string; classId?: string; sessionId?: string; token?: string; sub?: string; code?: string; camOff?: boolean; micOff?: boolean; group?: string };
+export type OpenCall = { url: string; title: string; kind: CallKind; chatId?: string; classId?: string; sessionId?: string; token?: string; sub?: string; code?: string; camOff?: boolean; micOff?: boolean; group?: string; theme?: string };
 let current: OpenCall | null = null;
 const subs = new Set<(c: OpenCall | null) => void>();
 const tab = Math.random().toString(36).slice(2);
@@ -104,6 +105,7 @@ export function openCall(c: OpenCall | null) {
   if (!c) return void leaveCall();
   if (current?.url === c.url && current.token === c.token) return;
   set(c);
+  if (c.classId && !c.group) keepLast(c.classId);
   // Any other tab with a call open lets this one have it.
   say({ t: 'claim', url: c.url });
   void startEngine(c);
@@ -113,6 +115,7 @@ export function leaveCall() {
   const c = current;
   if (!c) return;
   set(null);
+  keepLast();
   const others = stopEngine();
   say({ t: 'gone' });
   if (others > 0) return;
@@ -123,6 +126,7 @@ export function leaveCall() {
 onEngineEnded(() => {
   if (current && !current.group) finishReservedRoom(current.url);
   set(null);
+  keepLast();
   say({ t: 'gone' });
 });
 // The same call, in another room: nobody has to do anything.
@@ -143,6 +147,24 @@ export async function moveToSpareRoom() {
   if (engineState().status !== 'joined') throw Error('The other room did not open');
 }
 export const openCallNow = () => current;
+// The class video this person was in, kept on the device until they leave it: after a reload or a closed tab,
+// the lesson offers the way back.
+const keepLast = (classId?: string) => {
+  try {
+    if (classId) localStorage.setItem('ll.lastVideo', JSON.stringify({ classId, at: Date.now() }));
+    else localStorage.removeItem('ll.lastVideo');
+  } catch {
+    /* kept on this page only */
+  }
+};
+export function wasInVideo(classId: string) {
+  try {
+    const x = JSON.parse(localStorage.getItem('ll.lastVideo') || 'null') as { classId: string; at: number } | null;
+    return x?.classId === classId && Date.now() - x.at < CALL_MAX_MS;
+  } catch {
+    return false;
+  }
+}
 declare const __BUILD__: string;
 if (__BUILD__ === 'dev') (window as unknown as { __openCall: typeof openCall }).__openCall = openCall;
 export function useOpenCall() {

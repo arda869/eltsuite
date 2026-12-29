@@ -21,7 +21,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const listening = async (page) => { await page.goto(`${BASE}/media/recording/new`); await openComposer(page, 'Make a listening'); return page.getByRole('dialog', { name: 'Make a listening', exact: true }); };
     let d = await listening(p); await d.locator('.ai-credit[title="Uses 1 AI credit"]').first().waitFor();
     must(!(await d.locator('.aw-line').count()), 'The week shows while it is off');
-    await p.goto(`${BASE}/settings`); must(!(await p.getByRole('link', { name: 'AI this week', exact: true }).count()), 'Settings has the week while it is off');
+    await p.goto(`${BASE}/settings`); await p.locator('.set-sec[data-group=plan]').waitFor(); must(!(await p.locator('.set-sec[data-group=plan] .wk-when').count()), 'Settings has the week while it is off');
 
     // A third used.
     await set(p, { used: 0.38 * START });
@@ -33,10 +33,10 @@ export const aiWeekJourneys = (session, openComposer) => ({
     must(!/credit|\$/i.test(await d.innerText()), 'Credits or money show with the week on');
     await d.getByRole('textbox').first().fill('Two friends plan a trip to Bath'); must(await write.isEnabled(), 'There is room, but the button is off');
     await axe(p, 'An AI window with the week of AI'); await pic(p, '1-window-38');
-    await p.goto(`${BASE}/settings#set-group-ai`);
-    const use = p.locator('.aw-use'); await use.getByText('38% used', { exact: true }).waitFor(); await use.getByText('This week. Starts again on Monday.', { exact: true }).waitFor();
+    await p.goto(`${BASE}/settings#set-group-plan`);
+    const use = p.locator('.set-sec[data-group=plan] .wk'); await use.getByText('38% used', { exact: true }).waitFor(); await use.getByText('This week. Starts again on Monday.', { exact: true }).waitFor();
     must((await use.innerText()).replace(/\s+/g, ' ').trim() === 'AI 38% used This week. Starts again on Monday.', 'Settings says more than the bar: ' + await use.innerText());
-    await axe(p, 'Settings, AI this week'); await pic(p, '2-settings');
+    await axe(p, 'Settings, the week of AI'); await pic(p, '2-settings');
 
     // Near the end: a gentle note, and only what fits can start.
     await set(p, { used: 0.84 * START });
@@ -64,6 +64,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     await d.locator('.aw-line.is-stop').getByText(/^The AI that all teachers share has been used up for this month\. It starts again on \d+ \w+\. All your work is safe, and everything that doesn’t use AI still works\.$/).waitFor();
     must(await d.getByRole('button', { name: 'Write the script', exact: true }).isDisabled(), 'The button works with nothing left for the month');
     await axe(p, 'An AI window with the month used up'); await pic(p, '4b-window-month');
+    await p.goto(`${BASE}/settings#set-group-plan`); await p.locator('.set-sec[data-group=plan]').getByText('The AI that all teachers share has been used up for this month.', { exact: false }).waitFor(); await axe(p, 'Settings, the month used up'); await pic(p, '4c-settings-month');
     await set(p, { used: START });
     // Everything else goes on: the lesson opens and is written in.
     await p.goto(lesson); const box = p.locator('.ProseMirror').first(); await box.waitFor(); await box.click(); await p.keyboard.type('Still writing. '); await p.locator('.save-state.saved').waitFor({ state: 'attached' });
@@ -72,9 +73,9 @@ export const aiWeekJourneys = (session, openComposer) => ({
     const phone = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
     const kept = await p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
     await phone.addInitScript(([l, x]) => { for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); localStorage.setItem('ll.theme', 'dark'); }, kept);
-    const q = await phone.newPage(); await q.goto(`${BASE}/settings#set-group-ai`); await q.locator('.aw-use').getByText('100% used', { exact: true }).waitFor();
+    const q = await phone.newPage(); await q.goto(`${BASE}/settings#set-group-plan`); await q.locator('.set-sec[data-group=plan] .wk').getByText('100% used', { exact: true }).waitFor();
     must(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The phone page scrolls sideways');
-    await axe(q, 'Settings, AI this week, on a phone in dark'); await pic(q, '5-phone-dark-settings');
+    await axe(q, 'Settings, the week of AI, on a phone in dark'); await pic(q, '5-phone-dark-settings');
     // On a phone Media Editor starts with Record; the window is opened as its own card opens it.
     await q.goto(`${BASE}/media?all`); await q.locator('main').first().waitFor();
     await q.evaluate(async () => (await import('/src/media/make/maker.ts')).openMaker('listening', { into: 'files', classId: 'user:teacher1' }));
@@ -87,7 +88,7 @@ export const aiWeekJourneys = (session, openComposer) => ({
     await p.goto(`${BASE}/test/speech/fixture.html?as=Mia&mode=learner&focus=choice&fakeRtc`);
     await p.getByRole('radio', { name: 'Giving reasons', exact: true }).check(); await p.getByRole('button', { name: 'Start speaking', exact: true }).click();
     await p.getByText('Your teacher’s AI help has run out for this week. Your work is safe. Your teacher can tell you what to do next.').waitFor();
-    must(!/%|\$|credit/i.test(await p.locator('#root').innerText()), 'A learner sees a figure'); must(!(await p.locator('.aw-line, .aw-use').count()), 'A learner sees the teacher’s week');
+    must(!/%|\$|credit/i.test(await p.locator('#root').innerText()), 'A learner sees a figure'); must(!(await p.locator('.aw-line, .wk').count()), 'A learner sees the teacher’s week');
     await axe(p, 'A learner whose teacher’s week is used up'); await pic(p, '7-learner');
     await p.evaluate(() => localStorage.removeItem('mockTeachersAiUsed'));
     return s;

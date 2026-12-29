@@ -7,6 +7,7 @@ import { isGenerationAdmin } from './allowance.js';
 import { AI_FEATURES as ALL_AI_FEATURES, RETIRED_AI_FEATURES } from './features.js';
 import { checkFeatureRelease } from './feature-release.js';
 import { DAILY_JOBS, holdWeek, readWeek, readWeeklySettings } from './weekly.js';
+import { needAiYes } from './permission.js';
 setMonthRefusal(words=>costContext.getStore()?.weekly?new HttpsError('resource-exhausted',monthOutWords(),monthDetails()):Error(words));
 // Administrative checks have their own cap and never become teacher allowances.
 export const AI_FEATURES = ALL_AI_FEATURES.filter(feature => !feature.internal);
@@ -27,6 +28,8 @@ export function effectiveLimit(feature,limits,isAdmin=false) {
 }
 export async function usageContext(db,auth) {
  if(!auth||auth.token?.proxyBy)throw new HttpsError('unauthenticated','Sign in with your own account.');
+ // Before anything is counted, reserved or sent.
+ await needAiYes(db,auth.uid);
  const [isAdmin,weekly]=await Promise.all([isGenerationAdmin(db,auth),readWeeklySettings(db)]),c=costContext.getStore();
  if(c&&weekly.on)c.weekly=true;
  return {uid:auth.uid,isAdmin,day:new Date().toISOString().slice(0,10),...(weekly.on?{weekly,monthCapMicroUsd:weekly.monthCapMicroUsd,paidByAdmin:uid=>isAdminAccount(db,uid)}:{})};

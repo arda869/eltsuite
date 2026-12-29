@@ -1,6 +1,7 @@
 import { getFunctions, httpsCallable, type HttpsCallable } from 'firebase/functions';
 import { useMemo, useRef, useSyncExternalStore } from 'react';
 import '../../lib/firebase';
+import { withAiYes } from '../../lib/aiYes';
 import type { JSONContent } from '@tiptap/react';
 import type { AnswerKey } from '../../lib/questions';
 import { applyChanges, type LiveEdit } from '../../../functions/ai/live-delta.js';
@@ -46,7 +47,8 @@ export function liveCallable<D = Record<string, unknown>, R = unknown>(job: stri
   // Made at the first use, not when the page's code loads.
   let made: HttpsCallable<D, R, LiveEvent> | undefined;
   const call = () => (made ??= httpsCallable<D, R, LiveEvent>(getFunctions(undefined, region), job, { timeout }));
-  const plain = Object.assign((data: D) => call()(data), { job, timeout });
+  // Asks when our server says this person hasn’t agreed to use AI (lib/aiYes.ts). `run` asks before its card opens.
+  const plain = Object.assign((data: D) => withAiYes(() => call()(data)), { job, timeout });
   return Object.defineProperty(plain, 'stream', { enumerable: true, get: () => { const c = call(); return c.stream ? c.stream.bind(c) : undefined; } }) as LiveCallable<D, R>;
 }
 
@@ -98,7 +100,11 @@ export class LiveRun {
   /** Shows the result now: the card is finished, or the teacher asked for it. */
   settle = () => { if (this.snapshot.showing) this.set({ showing: false, state: 'idle', changes: [] }); };
 
-  async run<D, R>(call: LiveCallable<D, R>, data: D, { keep = false, timeout = call.timeout }: { keep?: boolean; timeout?: number } = {}): Promise<{ data: R }> {
+  /** Asks first, before anything is sent, when this person hasn’t agreed to use AI. The card waits for the answer. */
+  run<D, R>(call: LiveCallable<D, R>, data: D, how: { keep?: boolean; timeout?: number } = {}): Promise<{ data: R }> {
+    return withAiYes(() => this.work(call, data, how), { first: true });
+  }
+  private async work<D, R>(call: LiveCallable<D, R>, data: D, { keep = false, timeout = call.timeout }: { keep?: boolean; timeout?: number }): Promise<{ data: R }> {
     const turn = keep && this.snapshot.showing ? this.turn : this.begin();
     this.stopped = false;
     const request = (data as { requestId?: unknown } | null)?.requestId;

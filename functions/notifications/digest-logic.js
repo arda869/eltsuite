@@ -28,7 +28,7 @@ export const DIGEST_MAX_PAGES = 5;
 
 // Read at most 500 documents per chat per run. A page position is saved when
 // more may remain, while the marker advances only through processed messages.
-export async function collectSummaryBatch(source, cursor, cutoff, uid, pageSize = DIGEST_PAGE_SIZE, maxPages = DIGEST_MAX_PAGES) {
+export async function collectSummaryBatch(source, cursor, cutoff, uid, { pageSize = DIGEST_PAGE_SIZE, maxPages = DIGEST_MAX_PAGES, skip = new Set() } = {}) {
   let lastDocument = null;
   let marker = { at: cursor.at, ids: cursor.ids ?? [] };
   let processed = false;
@@ -47,7 +47,7 @@ export async function collectSummaryBatch(source, cursor, cutoff, uid, pageSize 
       const ids = eligible.filter((message) => message.at === at).map((message) => message.id);
       marker = { at, ids: at === marker.at ? [...new Set([...marker.ids, ...ids])] : ids };
       for (const message of eligible) {
-        if (message.by === uid || message.deleted) continue;
+        if (message.by === uid || message.deleted || skip.has(message.by)) continue;
         count += 1;
         preview.push(message);
         if (preview.length > 5) preview.shift();

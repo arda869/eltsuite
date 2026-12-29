@@ -1,0 +1,10 @@
+/* How a game can be played (PlayWays.tsx): on its card and where a game is changed. */
+.play-ways { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 500 12px/16px var(--sans); color: var(--ink); }
+/* Its hidden comma stays inside it: in a row that is swiped it would make the page wider. */
+.play-ways > span { position: relative; display: inline-flex; align-items: flex-start; gap: 4px; }
+.play-ways svg { flex: none; margin-top: 1px; color: var(--muted); }
+.mk-card .play-ways { margin: 4px 0; }
+.add-grid .gallery-card .play-ways { padding: 0 4px; }
+.add-grid.is-list .gallery-card .play-ways { padding: 0; }
+/* The end of the row says it already. */
+.add-grid.is-list .gallery-card:has(.play-ways) .add-tags { display: none; }

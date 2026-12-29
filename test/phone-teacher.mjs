@@ -12,6 +12,12 @@ export async function device(s, width, height) {
   const p = await ctx.newPage(); p.on('pageerror', (e) => s.errors.push(`Crash at ${width}: ${e.message}`));
   return p;
 }
+// A lesson starts on a computer or a tablet (the owner's rule), and carries on here: the same device made large for the start.
+export async function teachOnPhone(p, url) {
+  const small = p.viewportSize();
+  await p.setViewportSize({ width: 1180, height: 820 }); await p.goto(url + (url.includes('?') ? '&' : '?') + 'teach=1'); await p.locator('.lesson-layout.teaching').waitFor();
+  await p.setViewportSize(small); await p.goto(url); await p.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
+}
 const words = 'Last summer I have gone to Japan with my cousin. It surprised me because the trains was very quiet.';
 
 // Something at the foot of the screen, all of it in sight, on top of everything, with room for a finger.
@@ -57,7 +63,7 @@ async function marking(s, BASE) {
     if (await f.getByRole('link', { name: 'Read this text' }).count()) { await f.getByRole('dialog').getByRole('button', { name: /^(Next|Skip)$/ }).tap(); await f.getByText('Select words to add a code or a comment.').waitFor(); }
     await code('have', 'Tense', 'To mark'); await until(f, 'the code is not kept', async () => (await notes()).some((a) => a.code === 'T' && a.quote === 'have'));
     // Teach live
-    await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=old`); await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap();
+    await teachOnPhone(f, `${BASE}/class/${d.classId}/lesson/${d.itemId}?task=old`);
     await f.getByRole('button', { name: 'Your class', exact: true }).tap();
     await f.locator('.lgrid .lg-name.clickable').filter({ hasText: 'Mia' }).tap(); await f.locator('.wn .am-text').first().waitFor();
     await code('was', 'Agreement (he goes, they go)', 'Teach live');
@@ -105,7 +111,8 @@ async function teaching(s, BASE) {
     const more = f.getByRole('button', { name: 'Other ways to use this lesson' }), arrows = f.locator('.frame-foot .nav-arrow').or(f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: /^(Previous|Next)$/ }));
     const seen = async (what) => { await f.waitForTimeout(400); const out = await arrows.evaluateAll((l) => l.map((b) => b.getBoundingClientRect()).filter((r) => r.top < 0 || r.bottom > innerHeight || r.right > innerWidth).map((r) => Math.round(r.bottom))); assert.ok(await arrows.count() >= 2, 'no arrows'); assert.deepEqual(out, [], `${what} at ${width}×${height}: an arrow is off the screen`); };
     if (width < 640) await seen('Looking through a lesson');
-    await more.tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor();
+    if (width < 640) await teachOnPhone(f, `${BASE}/class/${d.classId}/lesson/${d.itemId}`); else { await more.tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); }
+    await f.locator('.lesson-layout.teaching').waitFor();
     // Every task, long or short: the arrows stay, and the end of the task can be reached.
     for (let i = 0; i < 6; i++) {
       await seen(`Teaching, task ${i + 1}`);

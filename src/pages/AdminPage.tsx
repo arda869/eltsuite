@@ -13,6 +13,7 @@ import { OrgOverview, SuperOverview } from './AdminOverview';
 import { useSuper, logOrg, useAccounts, useAllClasses, useAllInvites, useDrive, useOrgAccounts, useOrgClasses, useOrgInvites, useOrgLog, useOrgPictures, useOrgs, useTeachers, type Org } from '../lib/admin';
 import { useInvitationRequests } from '../lib/invitationRequests';
 import { WAIT_DAYS } from './admin/attention';
+import { useOpenReports } from './admin/openReports';
 import { daysSince, HqKicker, NotYours, plural } from './admin/ui';
 import type { OrgData, Go, SuperData } from './admin/types';
 import './admin.css';
@@ -37,12 +38,15 @@ const SuperApps = lazy(() => import('./admin/Super').then((m) => ({ default: m.S
 const SuperDefaults = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperDefaults })));
 const SuperOrgs = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperOrgs })));
 const SuperTeachers = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperTeachers })));
+const VideoUse = lazy(() => import('./admin/VideoUse').then((m) => ({ default: m.VideoUse })));
 const AiCosts = lazy(() => import('./admin/AiCosts').then((m) => ({ default: m.AiCosts })));
 const AiRoutingLab = lazy(() => import('./admin/AiRoutingLab').then((m) => ({ default: m.AiRoutingLab })));
 const StockKeys = lazy(() => import('./admin/StockKeys').then((m) => ({ default: m.StockKeys })));
 const SuperAi = lazy(() => import('./admin/SuperAi').then((m) => ({ default: m.SuperAi })));
 const SuperAdmins = lazy(() => import('./admin/SuperAdmins').then((m) => ({ default: m.SuperAdmins })));
 const InviteCodes = lazy(() => import('./admin/InviteCodes').then((m) => ({ default: m.InviteCodes })));
+const Reports = lazy(() => import('./admin/Reports').then((m) => ({ default: m.Reports })));
+const WordList = lazy(() => import('./admin/WordList').then((m) => ({ default: m.WordList })));
 const BrandKit = lazy(() => import('./admin/BrandKit').then((m) => ({ default: m.BrandKit })));
 
 // Super Admin (/admin) is for super admins (the owner, and whoever they make one): every teacher,
@@ -188,6 +192,7 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
   const classes = useAllClasses(true);
   const invites = useAllInvites(true);
   const asking = (useInvitationRequests(true) ?? []).filter((r) => !r.invited);
+  const reports = useOpenReports();
   const d: SuperData = { asking, teachers: teachers ?? [], accounts, orgs: orgs ?? [], classes: classes ?? [], invites, loading: orgs === null || teachers === null || classes === null };
   const items: NavItem[] = [
     { k: 'overview', label: 'Overview', icon: 'home', keys: 'home start dashboard worth a look' },
@@ -195,17 +200,19 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'teachers', label: 'Teachers', icon: 'person', n: teachers?.length, keys: 'accounts people plans pause space trainers' },
     { k: 'orgs', label: 'Organisations', icon: 'groups', n: orgs?.length, keys: 'schools org institutions' },
     { k: 'codes', label: 'Invitations', icon: 'link', n: asking.length || undefined, keys: 'invite join sign up' },
+    { k: 'reports', label: 'Reports', icon: 'flag', n: reports || undefined, keys: 'report message block rude words filter safety safeguarding' },
     { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance weekly percent credits who can use ai' },
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI models', icon: 'sync', keys: 'routing lab models providers keys compare' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
+    { k: 'video-use', label: 'Use of video', icon: 'video', keys: 'calls daily cost minutes group one-to-one hours lessons money' },
     { k: 'schwa', label: 'Questions for Schwa', icon: 'help', keys: 'help answers tips no answer asked' },
     { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'voices samples sound effects studio minutes' },
     { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','schwa','defaults','keys','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','reports','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','video-use','schwa','defaults','keys','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   // ?tab=stock is Keys with its stock part open.
   const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
@@ -232,11 +239,13 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {orgs !== null && <>
           {known === 'teachers' && <SuperTeachers d={d} go={go} params={params} />}
           {known === 'codes' && <InviteCodes orgs={orgs} />}
+          {known === 'reports' && <Reports wordsToo={(count) => <WordList count={count} />} />}
           {known === 'orgs' && <SuperOrgs d={d} go={go} params={params} />}
           {known === 'ai-costs' && <AiCosts />}
+          {known === 'video-use' && <VideoUse teachers={teachers ?? []} />}
           {known === 'ai-routing' && <AiRoutingLab />}
           {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
-          {known === 'ai' && <SuperAi teachers={teachers ?? []} loading={teachers === null} />}
+          {known === 'ai' && <SuperAi key={params.get('t') ?? ''} who={params.get('t') ?? ''} teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
           {known === 'schwa' && <SchwaQuestions />}
           {known === 'defaults' && <SuperDefaults />}
@@ -270,6 +279,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
   const active = (classes ?? []).filter((c) => c.status === 'active');
   const waiting = invites.filter((i) => i.status === 'pending');
   const old = waiting.filter((i) => daysSince(i.at) >= WAIT_DAYS).length;
+  const reports = useOpenReports(org.id);
   const groups: [string, NavItem[]][] = [
     [
       '',
@@ -283,6 +293,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
       [
         { k: 'teachers', label: 'Teachers', icon: 'person', n: Object.keys(org.teachers).length, keys: 'people staff space trainers tags' },
         { k: 'invites', label: 'Invitations', icon: 'message', n: waiting.length, badge: old, keys: 'invite codes join email' },
+        { k: 'reports', label: 'Reports', icon: 'flag', n: reports || undefined, keys: 'report message block rude safety safeguarding' },
         { k: 'admins', label: 'Admins', icon: 'lock', n: org.adminEmails.length, keys: 'access run manage' },
       ],
     ],
@@ -342,6 +353,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
           {known === 'activity' && <OrgActivity d={d} params={params} go={go} />}
           {known === 'teachers' && <OrgTeachers d={d} params={params} go={go} />}
           {known === 'invites' && <OrgInvites d={d} params={params} go={go} />}
+          {known === 'reports' && <Reports org={{ id: org.id, name: org.name }} />}
           {known === 'admins' && <OrgAdmins d={d} />}
           {known === 'classes' && <OrgClasses d={d} params={params} go={go} />}
           {known === 'library' && <OrgDrives d={d} />}

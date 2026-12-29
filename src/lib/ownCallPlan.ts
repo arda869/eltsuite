@@ -52,6 +52,10 @@ export const signOfLife = (was: { answers: number; bytes: number }, now: { answe
 /** `ever`: this connection has been up. A new one gets longer, or a slow computer would never finish making one.
  *  `quietLooks`: times in a row we looked and there was no sign; a page that was too busy to look proves nothing. */
 export const isDead = (o: { up: boolean; ever: boolean; quietFor: number; quietLooks: number; downFor: number }) => (o.up ? o.quietFor > 9000 && o.quietLooks >= 4 : o.quietLooks >= 2 && o.downFor > (o.ever ? 4000 : 12000));
+/** Something about the network changed: is a connection that isn't up given up at once? Browsers also say so when only their guess
+ *  of the speed changed, many times a minute on a busy computer. So one still being made gets time first, or none would ever be
+ *  finished, and one that broke gets a moment to come back. After that no time is lost. */
+export const giveUp = (o: { up: boolean; ever: boolean; downFor: number }) => !o.up && o.downFor > (o.ever ? 2000 : 8000);
 /** Whose connection is gone. The other's page tells us it is there every few seconds: when that stops too, it is theirs. */
 export const whoseFault = (o: { online: boolean; heardAgo: number }): 'mine' | 'theirs' => (o.online && o.heardAgo > 16_000 ? 'theirs' : 'mine');
 
@@ -59,5 +63,9 @@ export const quality = (lossShare: number, roundTripMs: number): 'good' | 'warni
 
 /** Turned off by the teacher, and not turned on again by its owner since. */
 export const heldOff = (offAt: number | undefined, onAt: number | undefined) => !!offAt && offAt >= (onAt ?? 0);
+/** Whether the server closed this line of ours (`v`), as when a teacher turns a microphone off. `now`: what the record has for that
+ *  kind. `had`: every line of ours it has ever had. The record can come before we know the line's name, or still be the one from
+ *  before it, so a line that isn't there is closed only if it once was. */
+export const closedByServer = (v: string, now: string | undefined, had: ReadonlySet<string>) => !!v && now === undefined && had.has(v);
 /** Which of the two makes the connection: the same answer on both sides. */
 export const leads = (mine: string, theirs: string) => mine < theirs;

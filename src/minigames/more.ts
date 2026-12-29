@@ -75,12 +75,16 @@ export function pickField(z?: Zones): PickField {
   if (!z) return { sign: { w: 5.32, h: 1.96 }, lane: 3.38, top: 5 };
   const w = z.field.w * FIELD.w; return { sign: { w: Math.min(w * 0.4, 7.4), h: z.how === 'tall' ? 2.3 : 1.96 }, lane: Math.min(w * 0.2535, 5.2), top: 5 - z.field.y * FIELD.h };
 }
-/** The part of a word that can be pressed: none of it past the foot of the picture, where a word comes in or goes out. */
-export const within = (top: number, foot: number, f: { y: number; h: number }) => { const b = Math.min(foot, f.y + f.h); return { y: (top + b) / 2, h: b - top }; };
+/** The part of a word that can be pressed: none of it past the foot or the top of the picture, where a word comes in or goes out. */
+export const within = (top: number, foot: number, f: { y: number; h: number }) => { const t = Math.max(top, f.y), b = Math.min(foot, f.y + f.h); return { y: (t + b) / 2, h: b - t }; };
 const USUAL = pickField();
 /** Where a sign is: its middle, how near the viewer, how it leans, and its size. */
 export type Place = { x: number; y: number; z: number; lean: number; size: number };
 const column = (i: number, f: PickField) => (i % 2 ? 1 : -1) * f.lane;
+/** Between these heights all of a word is in the picture, so it can be pressed: from the foot up to the clue. Everything that flies is there at the
+ * same moments on every screen, so nobody has longer to answer: a higher picture only has a longer way. */
+export const wayOf = (f: PickField) => { const edge = (f.sign.h + 0.12) * 0.38; return { foot: edge - 5, clue: f.top - edge }; };
+const AS_DRAWN = wayOf(USUAL);
 const part = (v: number) => Math.min(1, Math.max(0, v)), smooth = (v: number) => { const k = part(v); return k * k * (3 - 2 * k); };
 
 /** Seconds for a balloon to rise from below the picture to above it. */
@@ -94,7 +98,8 @@ export function riseAt(t: number, i: number): number | null {
 export function balloonAt(t: number, i: number, calm = false, f = USUAL): Place | null {
   if (calm) return { x: column(i, f), y: i < 2 ? f.top * 0.75 - 2.7 : f.top * 0.15 - 4.3, z: 0, lean: 0, size: 1 };
   const k = riseAt(t, i); if (k === null) return null;
-  return { x: column(i, f) + Math.sin(t * 0.7 + i * 1.9) * 0.12, y: -10.4 + k * (f.top + 11.6), z: 0, lean: Math.sin(t * 0.9 + i * 2.3) * 0.028, size: 1 };
+  const { foot, clue } = wayOf(f), up = (k * 16.6 - 10.4 - AS_DRAWN.foot) / (AS_DRAWN.clue - AS_DRAWN.foot);
+  return { x: column(i, f) + Math.sin(t * 0.7 + i * 1.9) * f.lane * 0.036, y: foot + up * (clue - foot), z: 0, lean: Math.sin(t * 0.9 + i * 2.3) * 0.028, size: 1 };
 }
 /** A balloon that is let go, q seconds later: up from the upper half, down into the clouds from the lower one, so it
  * never meets the other one of its column. */
@@ -124,13 +129,15 @@ export function arcAt(k: number): { x: number; h: number } {
   const s = part(k) * 2 - 1, slow = Math.sign(s) * Math.pow(Math.abs(s), 1.6);
   return { x: (slow + 1) / 2, h: 1 - slow * slow };
 }
+/** How high the first fruit of a column flies: the fruit itself still has room under the clue. */
+export const topOf = (f: PickField) => Math.min(6.4, f.top - 3.6);
 /** The sign of fruit i. The fruit itself stands above it. */
 export function fruitAt(t: number, i: number, calm = false, f = USUAL): Place | null {
   if (calm) return { x: column(i, f), y: i < 2 ? f.top * 0.6 - 1.65 : -3.3, z: 0, lean: 0, size: 1 };
   const k = flightAt(t, i);
   if (k === null) return null;
-  const a = arcAt(k), side = i % 2 ? 1 : -1, high = Math.min(6.4, f.top - 3.6);
-  return { x: column(i, f) + side * (0.05 - a.x * 0.1), y: -9 + a.h * (9 + (i < 2 ? high : high - 0.8)), z: 0, lean: (0.5 - a.x) * side * 0.12, size: 1 };
+  const a = arcAt(k), side = i % 2 ? 1 : -1, { foot } = wayOf(f), least = i < 2 ? 0 : 0.8, high = topOf(f) - least, was = 1.4 - least, up = (-9 + a.h * (9 + was) - AS_DRAWN.foot) / (was - AS_DRAWN.foot);
+  return { x: column(i, f) + side * (0.05 - a.x * 0.1) * (f.lane / USUAL.lane), y: foot + up * (high - foot), z: 0, lean: (0.5 - a.x) * side * 0.12, size: 1 };
 }
 /** A fruit nobody wants drops into the grass. */
 export const fruitGone = (p: Place, q: number): Place => ({ ...p, x: p.x + Math.sign(p.x) * q * 6, y: p.y + 0.6 * q - 24 * q * q, lean: p.lean + (p.x > 0 ? -1 : 1) * Math.min(0.5, q * q * 3) });

@@ -47,7 +47,7 @@ export async function joinClassCall({ db, rtdb, sfu, turn, uid, data, now = Date
   if (!uid) refuse('unauthenticated', 'Sign in first.');
   const me = await caller(db, uid), host = teaches(cls, uid), co = cls.coTeachers?.[uid]?.role;
   if (!host && !(co === 'viewer') && !(me.user.role === 'learner' && (await read(db, `classes/${classId}/members/${uid}`)))) refuse('permission-denied', 'This video room is only for its class.');
-  if (cls.status === 'archived') refuse('failed-precondition', 'This class is archived, so its video room is closed.');
+  if (['archived', 'deleted'].includes(cls.status)) refuse('failed-precondition', `This class is ${cls.status}, so its video room is closed.`);
   if (cls.video?.paused) refuse('resource-exhausted', 'This class’s video room is paused until next month.');
   const room = await read(db, `ownRooms/${classId}`);
   if (cls.video?.own && now - num(room?.out?.[me.key]) < OUT) refuse('permission-denied', NOT_AGAIN);
