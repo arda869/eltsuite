@@ -5,7 +5,7 @@ import { closeAllOf } from '../media/public-media.js';
 import { clearTeacherMinigames } from '../minigames/link.js';
 import { clearLeftClasses } from '../learners/delete.js';
 import { clearBlocks } from '../safety/block.js';
-import { clearLater } from '../messaging/later-clear.js';
+import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
 const OWNER = 'ardanurioglu@gmail.com';
 const lower = value => String(value || '').trim().toLowerCase();
@@ -82,7 +82,7 @@ export async function processDeletion(db, identities, realtime, uid) {
             await ignoreMissing(() => identities.deleteUser(learnerUid));
             await clearLeftClasses(db, p, learnerUid);
             await clearBlocks(db, learner.id);
-            await clearLater(db, 'by', learner.id);
+            await clearOwnChats(db, learner.id);
             await clearSafety(db, learner.id);
             await db.doc(`aiAgreements/${learnerUid}`).delete();
             await purge(p.ref);
@@ -121,7 +121,7 @@ export async function processDeletion(db, identities, realtime, uid) {
       await realtime.ref(`classTeachers/${c.id}/${uid}`).remove();
     }
     await clearBlocks(db, uid);
-    await clearLater(db, 'by', uid);
+    await clearOwnChats(db, uid);
     await clearSafety(db, uid);
     for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes']) await purge(db.doc(`${root}/${uid}`));
     for (const hold of (await db.collection('aiWeekHolds').where('uid', '==', uid).get()).docs) await hold.ref.delete();

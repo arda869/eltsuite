@@ -2134,6 +2134,13 @@ service cloud.firestore {
       allow update: if working() && resource.data.by == chatKey() && request.resource.data.chat == resource.data.chat && mayWait(request.resource.data);
       allow delete: if signedIn() && resource.data.by == chatKey();
     }
+    // The chats a person keeps at the top of their list (src/messages/pins.ts): theirs alone.
+    match /chatPins/{key} {
+      allow read: if signedIn() && key == chatKey();
+      allow create, update: if working() && key == chatKey() && request.resource.data.keys().hasOnly(['chats'])
+        && request.resource.data.chats is list && request.resource.data.chats.size() <= 5;
+      allow delete: if signedIn() && key == chatKey();
+    }
     // How much of a person's voice notes was written down today: the server's count.
     match /voiceNoteUse/{key} { allow read, write: if false; }
 
