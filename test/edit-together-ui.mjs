@@ -90,7 +90,7 @@ try {
   const asked = async () => { const end = Date.now() + 20000; while (Date.now() < end) { for (const [p, other] of [[ada, beth], [beth, ada]]) if (await p.getByRole('button', { name: 'Use mine' }).count()) return { p, other }; await new Promise((r) => setTimeout(r, 100)); } throw new Error('nobody was asked'); };
   let q = await asked();
   const [mine, theirs] = q.p === ada ? ['ran', 'drove'] : ['drove', 'ran'], said = await q.p.getByRole('alertdialog').or(q.p.getByRole('dialog')).last().innerText();
-  assert.match(said, new RegExp(`(Ada|Beth) changed the same part of this task\\.\\s+Which should stay\\?[\\s\\S]*Theirs: “OLD He ${theirs} there\\.”[\\s\\S]*Yours: “OLD He ${mine} there\\.”[\\s\\S]*Version history`));
+  assert.match(said, new RegExp(`(Ada|Beth) changed the same part of this task\\.\\s+Which version should stay\\?[\\s\\S]*Theirs: “OLD He ${theirs} there\\.”[\\s\\S]*Yours: “OLD He ${mine} there\\.”[\\s\\S]*Version history`));
   if (process.env.EDIT_SHOTS) await q.p.screenshot({ path: process.env.EDIT_SHOTS + '/which-stays.png' });
   assert.ok((await saved()).includes(`[${theirs}]`), 'theirs is still there while it is asked');
   await q.p.getByRole('button', { name: 'Use mine' }).click();
