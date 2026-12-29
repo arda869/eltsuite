@@ -23,7 +23,7 @@ export function thing(k, name) {
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 // Where paper differs from the screen (src/lib/worksheet.ts, src/communicative/print.ts). Anything not here prints as it looks.
-const PAPER = {
+export const PAPER = {
   'multiple-choice': 'A multiple-choice question prints with all its options.', matching: 'A matching task prints as two lists, with a short line for each answer.', 'matching/pq-matching': 'A “Statements to texts” task prints the options, then each statement with a short line for its answer.',
   'put-in-order': 'A “Put in order” task prints the words mixed up, with a line to write the sentence on.', 'put-in-order/pq-sentences': 'Sentences to put in order print mixed up, with a letter each and a line for the order.', categorise: 'A categorising task prints the words in a box, with a table to write them in.', 'odd-one-out': 'An “Odd one out” task prints the words in a box, and learners circle one.',
   'key-word-transformation': 'A key word transformation prints with a line for the answer and the key word in capitals.', 'gapped-text': 'A gapped text prints with numbered gaps, and the sentences under it with a letter each.', 'label-the-picture': 'A “Label the picture” task prints the picture with numbers, the labels in a box, and a short line for each number.', 'substitution-slot': 'A substitution slot prints with all its words showing.',
@@ -35,12 +35,12 @@ const PAPER = {
   dictation: 'A dictation prints as a line that says you read the sentence, with lines to write on.', 'web-link': 'A web link prints as its title and its address.', 'ai-conversation': 'An AI conversation prints as the scenario and the roles.', writing: 'A writing task prints as ruled lines.',
   'shared-document': 'A shared document prints as a short note and six lines.', 'drawing-board': 'A drawing board prints as a box to draw in.', 'message-board': 'A message board prints as the question and three lines.', 'file-upload': 'A file upload prints as a short note.', questionnaire: 'A questionnaire prints as a form.', reflection: 'A reflection prints as a form.',
   citation: 'A citation prints with the reference list, in the style you chose.', 'class-survey': 'A class survey prints as a form: learners ask five people and tick their answers.', 'board-game': 'A board game prints as a board.', ships: 'A “Battleships” activity prints as two grids for each learner.', 'secret-picture': 'A “Secret picture” activity prints as one half for each learner.',
-  dominoes: 'A “Dominoes” activity prints as tiles to cut out.', 'word-stress': 'Word stress prints with the stressed syllable in bold.', sounds: 'Sounds don’t print. A short note says they are on the screen.', pronunciation: 'A pronunciation task prints as the words, the sentence and the questions.', 'minimal-pairs': 'Minimal pairs print as a list: learners circle the word you say.',
+  dominoes: 'A “Dominoes” activity prints as tiles to cut out.', 'word-stress': 'Word stress prints with the stressed syllable in bold.', pronunciation: 'A pronunciation task prints as the words, the sentence and the questions.', 'minimal-pairs': 'Minimal pairs print as a list: learners circle the word you say.',
   'reveal-box': 'A reveal box prints with the answers, not on the learners’ page.', breaks: 'A next-column break works on paper as on the screen. A page break starts a new page.',
 };
 /** What a thing is like on paper, as a sentence of its own. `said` is the app's note beside the thing; null when this file has no sentence for it. */
 export function onPaper(k, name, said, where) {
-  const main = k.split('/')[0], what = NOUN[k] ?? thing(main, name.split(' · ')[0]), many = !!PLURAL[main];
+  const main = k.split('/')[0], what = NOUN[k] ?? thing(main, name.split(' · ')[0]), many = !!PLURAL[main] && !/^an? /.test(what);
   if (PAPER[k] ?? PAPER[main]) return PAPER[k] ?? PAPER[main];
   if (k.startsWith('mini-')) return `${cap(what)} doesn’t print. The worksheet says “Game” and a number, and the lesson’s QR code opens the game.`;
   if (said === 'Cut-out cards.') return `${cap(what)} print${many ? '' : 's'} as cards to cut out.`;

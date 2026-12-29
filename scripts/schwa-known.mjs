@@ -20,44 +20,50 @@ const valueOf = (p, name, needs = {}) => {
 const any = new Proxy({}, { get: () => '' });
 
 // ------------------------------------------------------------------ menus, from the code that draws them
+// What a row says only in passing: while it runs, or when a document has several tabs.
+const PASSING = /^Stop |^Preparing|\((all tabs|this tab)\)$/;
 const DEFS = 'src/lib/editorCommands.ts';
+// What the code asks before it shows a row, when the answer is yes for a teacher's own work on a computer. A row behind any
+// other question, or with another name at other times, is there only sometimes: Schwa says where it is and doesn't offer to show it.
+const USUAL = /^(c\.(?!videoRoom)\w+( \|\| c\.[\w?.]+)*|eff === 'edit' && !past|viewing|teacher|phone|docked|!writing|pageEdit|setPlacing|canEdit( \|\| canComment)?|canComment( && !inRunning)?|profileTeacher|canMerge|languageRows\.length && !inRunning|gate\('\w+'\) !== 'hide'|pages\.length > 0 && asTeacher|onSharePeople|canAdd|onSaved)$/;
 function menusOf(p, start) {
-  const out = [], seen = new Set();
+  const out = [], seen = new Map();
   const commands = constOf(DEFS, 'EDITOR_COMMANDS');
   const commandOf = (id) => commands.properties.find((x) => x.name?.getText().replace(/['"]/g, '') === id)?.initializer;
   const prop = (o, k) => o?.properties?.find((x) => x.name?.getText().replace(/['"]/g, '') === k)?.initializer;
   const said = (n) => !n ? [] : ts.isStringLiteralLike(n) ? [n.text] : ts.isConditionalExpression(n) ? [...said(n.whenTrue), ...said(n.whenFalse)] : ts.isParenthesizedExpression(n) ? said(n.expression) : ts.isCallExpression(n) && n.expression.getText() === 'tr' ? said(n.arguments[0]) : [];
   const words = (n) => (n && ts.isArrayLiteralExpression(n) ? n.elements.filter(ts.isStringLiteralLike).map((x) => x.text) : []);
   const local = (name) => { let hit = null; each(parse(p), (n) => { if (!hit && ts.isVariableDeclaration(n) && n.name.getText() === name) hit = n.initializer; }); return hit; };
-  const row = (o, at, def) => {
-    const label = prop(o, 'label') ?? prop(def, 'label'), items = prop(o, 'items'), keys = [...words(prop(o, 'keys')), ...words(prop(def, 'keys')), ...said(prop(o, 'note'))];
-    for (const text of said(label)) {
-      const id = [...at, text].join('/');
-      if (!items && at.length && !seen.has(id)) { seen.add(id); out.push({ at, name: text, keys }); }
-      if (items) walk(items, [...at, text]);
-    }
+  const none = (n) => ts.isArrayLiteralExpression(n) ? !n.elements.length : ts.isParenthesizedExpression(n) ? none(n.expression) : n.getText() === 'undefined' || n.getText() === 'null';
+  const put = (at, name, keys, may) => {
+    const id = [...at, name].join('/'), had = seen.get(id);
+    if (!had) { const r = { at, name, keys, may }; seen.set(id, r); out.push(r); } else if (!may) had.may = false;
   };
-  const walk = (n, at, deep = 0) => {
+  const row = (o, at, may, def) => {
+    const label = prop(o, 'label') ?? prop(def, 'label'), items = prop(o, 'items'), keys = [...words(prop(o, 'keys')), ...words(prop(def, 'keys')), ...said(prop(o, 'note'))];
+    const names = said(label), some = may || names.filter((t) => !PASSING.test(t)).length > 1;
+    for (const text of names) { if (items) walk(items, [...at, text], some); else if (at.length) put(at, text, keys, some); }
+  };
+  const walk = (n, at, may = false, deep = 0) => {
     if (!n || deep > 12) return;
-    const on = (x) => walk(x, at, deep + 1);
-    if (ts.isArrayLiteralExpression(n)) n.elements.forEach(on);
+    const on = (x, some = may) => walk(x, at, some, deep + 1);
+    if (ts.isArrayLiteralExpression(n)) n.elements.forEach((x) => on(x));
     else if (ts.isSpreadElement(n) || ts.isParenthesizedExpression(n) || ts.isAsExpression(n)) on(n.expression);
-    else if (ts.isConditionalExpression(n)) { on(n.whenTrue); on(n.whenFalse); }
-    else if (ts.isBinaryExpression(n)) { on(n.left); on(n.right); }
-    else if (ts.isObjectLiteralExpression(n)) { const from = n.properties.find(ts.isSpreadAssignment)?.expression; row(n, at, from && ts.isCallExpression(from) && from.arguments[0] && ts.isStringLiteralLike(from.arguments[0]) ? commandOf(from.arguments[0].text) : undefined); }
+    else if (ts.isConditionalExpression(n)) { const some = may || ((none(n.whenTrue) || none(n.whenFalse)) && !USUAL.test(n.condition.getText())); on(n.whenTrue, some); on(n.whenFalse, some || n.condition.getText() === 'canEdit'); }
+    else if (ts.isBinaryExpression(n)) { on(n.left); on(n.right, may || (n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && !USUAL.test(n.left.getText()))); }
+    else if (ts.isObjectLiteralExpression(n)) { const from = n.properties.find(ts.isSpreadAssignment)?.expression; row(n, at, may, from && ts.isCallExpression(from) && from.arguments[0] && ts.isStringLiteralLike(from.arguments[0]) ? commandOf(from.arguments[0].text) : undefined); }
     else if (ts.isIdentifier(n)) { if (n.text !== 'undefined') on(local(n.text)); }
     else if (ts.isArrowFunction(n)) { if (!ts.isBlock(n.body)) on(n.body); else each(n.body, (x) => { if (ts.isReturnStatement(x)) on(x.expression); }); }
     else if (ts.isCallExpression(n)) {
       const f = n.expression.getText(), a = n.arguments[0];
-      if (a && ts.isStringLiteralLike(a) && commandOf(a.text)) { const more = n.arguments[2]; row(more && ts.isObjectLiteralExpression(more) ? more : ts.factory.createObjectLiteralExpression(), at, commandOf(a.text)); }
-      else if (f === 'fromList' && a && ts.isStringLiteralLike(a)) each(parse(p), (x) => { if (ts.isCallExpression(x) && x.expression.getText() === 'T' && x.arguments[0]?.text === a.text) for (const text of said(x.arguments[1])) if (!seen.has([...at, text].join('/'))) { seen.add([...at, text].join('/')); out.push({ at, name: text, keys: [] }); } });
+      if (a && ts.isStringLiteralLike(a) && commandOf(a.text)) { const more = n.arguments[2]; row(more && ts.isObjectLiteralExpression(more) ? more : ts.factory.createObjectLiteralExpression(), at, may, commandOf(a.text)); }
+      else if (f === 'fromList' && a && ts.isStringLiteralLike(a)) each(parse(p), (x) => { if (ts.isCallExpression(x) && x.expression.getText() === 'T' && x.arguments[0]?.text === a.text) for (const text of said(x.arguments[1])) put(at, text, [], may); });
       else if (f === 'menuList') on(a);
       else if (ts.isParenthesizedExpression(n.expression)) on(n.expression.expression);
     }
   };
   walk(start(p), []);
-  // What a row says only in passing: while it runs, or when a document has several tabs.
-  return out.filter((r) => !/^Stop |^Preparing|\((all tabs|this tab)\)$/.test(r.name));
+  return out.filter((r) => !PASSING.test(r.name));
 }
 const inJsx = (p) => { let hit = null; each(parse(p), (n) => { if (!hit && ts.isJsxAttribute(n) && n.name.getText() === 'menus' && n.initializer && ts.isJsxExpression(n.initializer) && ts.isArrayLiteralExpression(n.initializer.expression)) hit = n.initializer.expression; }); return hit; };
 const MENUS = { lesson: ['src/editor/LessonMenus.tsx'], doc: ['src/collab/CollabDoc.tsx', inJsx], pdf: ['src/pdf/PdfFile.tsx'], cards: ['src/flash/FlashSet.tsx'], recording: ['src/media/SoundEditor.tsx'], video: ['src/video/VideoEditor.tsx'] };
@@ -80,6 +86,23 @@ function settings() {
   each(parse(p), (n) => { if (tag(n) === 'Section' && TEACHER(attr(n, 'title')) && attr(n, 'title')) each(n, (x) => { if (tag(x) === 'Row' && attr(x, 'title')) put(attr(x, 'title'), groupOf(attr(n, 'title')), attr(x, 'hint')); }); });
   return out;
 }
+/** Messages and Discussion have rows of their own kind (ClassTalk.tsx): each with its line and what can be chosen there. */
+function talkRows(list) {
+  const p = 'src/components/ClassTalk.tsx', rows = [], names = Object.fromEntries(['WHO_NAMES', 'CALL_NAMES', 'KIND_NAMES', 'LESSON_NAMES', 'POST_NAMES'].map((k) => [k, Object.values(valueOf(p, k))]));
+  const words = (n) => { let t = ''; if (n) each(n, (x) => { if (!t && ts.isStringLiteralLike(x)) t = x.text; }); return t; };
+  let fields = null;
+  each(parse(p), (n) => { if (ts.isFunctionDeclaration(n) && n.name?.text === list) fields = n; });
+  if (!fields) throw new Error(`${list} isn’t in ${p}`);
+  each(fields, (n) => {
+    if (!['Row', 'OnOff', 'Chips'].includes(tag(n))) return;
+    const get = (k) => (n.openingElement ?? n).attributes.properties.find((x) => x.name?.getText() === k)?.initializer, name = words(get('title')), src = n.getText(), known = Object.keys(names).find((k) => src.includes(k));
+    // One that is there only when it has something to say.
+    if (!name || /can’t post$/.test(name)) return;
+    const about = words(get('about')), given = [...src.matchAll(/\{ v: '\w+', label: (?:tr\()?'([^']+)'/g)].map((m) => m[1]);
+    rows.push([name, about, known ? names[known] : given]);
+  });
+  return rows;
+}
 function classSettings() {
   const p = 'src/components/ClassSettingsDialog.tsx', out = [];
   const names = Object.fromEntries(valueOf(p, 'sections').map((s) => [s.id, s.label]));
@@ -92,7 +115,8 @@ function classSettings() {
       if (tag(x) === 'TermRow' && attr(x, 'label')) rows.add(attr(x, 'label'));
       if (/\bcs-row\b|\bswitch-row\b/.test(cls)) { let first = ''; each(x, (y) => { if (!first && ['b', 'strong', 'span'].includes(tag(y)) && !/hint/.test(attr(y, 'className'))) { const own = y.children.map((c) => (ts.isJsxText(c) || ts.isJsxExpression(c) ? jsxText(c) : '')).join(' ').trim(); if (own) first = own; } }); if (first) rows.add(first); }
     });
-    out.push([names[id], [...rows], jsxText(n).slice(0, 600)]);
+    const talk = id === 'messages' ? [["Learners’ ages", 'Only teachers see this. If the ages are mixed, choose the youngest.', Object.values(valueOf('src/components/ClassAges.tsx', 'AGE_NAMES'))], ...talkRows('MessageFields')] : id === 'discussion' ? talkRows('DiscussionFields') : [];
+    out.push([names[id], [...rows, ...talk.map(([r]) => r)], jsxText(n).slice(0, 600), ...(talk.length ? [talk.map(([, about, given]) => [about, given])] : [])]);
   });
   return out;
 }
@@ -112,14 +136,14 @@ export async function known() {
     all.forEach((k, i) => {
       const doc = DOC.test(k.key), usual = i === 0, name = usual ? card.name : k.name.toLowerCase().startsWith(card.name.toLowerCase()) ? k.name : `${card.name} · ${low(k.name)}`;
       const type = typed(k.key, [usual ? card.name : k.name, `${card.name} ${k.name}`, ...(k.words ?? []), ...(usual ? card.words : [])], !doc);
-      add.push([usual ? card.id : `${card.id}/${k.key}`, name, usual ? card.line : k.line, [...new Set([...(usual ? [...card.words, ...card.old] : []), ...(k.words ?? []), ...(usual ? [k.name] : [])])].join(', '), c.groupOf(card.group).name, type ?? (usual ? card.name : k.name), doc ? 'doc' : card.group === 'teacher' ? 'training' : 'lesson', usual ? card.name : `${card.name} · ${low(k.name)}`, usual ? card.onPaper : '']);
+      add.push([usual ? card.id : `${card.id}/${k.key}`, name, usual ? card.line : k.line, [...new Set([...(usual ? [...card.words, ...card.old] : []), ...(k.words ?? []), ...(usual ? [k.name] : [])])].join(', '), c.groupOf(card.group).name, type ?? (usual ? card.name : k.name), doc ? 'doc' : card.group === 'teacher' ? 'training' : 'lesson', usual ? card.name : `${card.name} · ${low(k.name)}`, usual ? card.onPaper : k.onPaper ?? '', ((usual ? card : k).ways ?? []).join()]);
     });
   }
   const apps = valueOf('src/components/AppGrid.tsx', 'APPS', { APP_COLOURS: any, TOOL_COLOURS: any, HOME_COLOR: '' }).filter((a) => !a.only && a.to).map((a) => [a.k, a.name, a.about, valueOf('src/search/sources.ts', 'OLD_NAMES')[a.k] ?? '', a.to]);
   const kinds = valueOf('src/lib/sharedDocs.ts', 'KIND_LABEL');
   // In these menus only while a document is read, not written; the same rows are in Tools and Insert for the rest.
   const READING = ['doc/File/Word count', 'doc/View/Read aloud', 'doc/Edit/Comment'];
-  const menus = Object.entries(MENUS).flatMap(([place, [p, start]]) => menusOf(p, start ?? ((f) => constOf(f, 'menus'))).map((r) => [place, r.at, r.name, r.keys.join(', ')])).filter(([place, at, name]) => !READING.includes([place, ...at, name].join('/')));
+  const menus = Object.entries(MENUS).flatMap(([place, [p, start]]) => menusOf(p, start ?? ((f) => constOf(f, 'menus'))).map((r) => [place, r.at, r.name, r.keys.join(', '), ...(r.may ? [1] : [])])).filter(([place, at, name]) => !READING.includes([place, ...at, name].join('/')));
   const shortcuts = Object.entries(keys.SHORTCUTS).map(([k, s]) => [k, s.label, s.keys, (s.mac ?? []), s.places.map((x) => keys.PLACES[x].title)]);
   const data = {
     add, apps, kinds: Object.entries(kinds), menus, settings: settings(), classSettings: classSettings(), shortcuts,

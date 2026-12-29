@@ -41,6 +41,12 @@ test('only the question, the one before and our own facts are sent, forty at mos
   assert.equal(sent.input.facts[0][0], 'add:timeline');
   assert.doesNotMatch(JSON.stringify(sent.input), /Mia|made-up/);
 });
+test('the weekly amount of AI is a fact only while it is on', async () => {
+  const facts = async (docs) => { let sent; await answerSchwa({ auth, data: { question: 'how much ai do I have left this week' } }, { db: fakeDb(docs), keep: async () => {}, generateImpl: async (x) => { sent = x.input.facts; return { value: null, usage: { inputTokens: 1, outputTokens: 1 } }; } }); return sent; };
+  assert.ok(!(await facts({})).some(([id, , a]) => id === 'ai-week' || /amount of AI/.test(a)));
+  const on = await facts({ 'aiWeeklySettings/control': { on: true } });
+  assert.ok(on.some(([id]) => id === 'ai-week') && on.length <= MOST_FACTS);
+});
 test('what comes back is checked: ids only from the facts sent, and written words only with a fact behind them', () => {
   const sent = factsFor('how do I print a lesson', null), write = (more) => checkReply({ kind: 'write', text: 'Open the lesson, then File, and choose Print.', uses: ['print'], id: 'print', near: [], ...more }, sent);
   assert.deepEqual(write({}), { kind: 'write', text: 'Open the lesson, then File, and choose Print.', uses: ['print'], id: 'print' });

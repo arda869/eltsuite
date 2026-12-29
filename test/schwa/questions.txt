@@ -226,7 +226,7 @@ copy lesson to another class | lesson-copy
 use same lesson with 2 classes | lesson-copy
 import word document to lesson | lesson-import
 turn worksheet into interactive | lesson-import
-take photo of exercise and make task | lesson-import
+take photo of exercise and make task | lesson-import; phone-camera
 use old task again | task-other-lesson; task-copy
 copy task to different lesson | task-copy
 new task | task-new; add-task; menu:File/New task
@@ -557,13 +557,13 @@ what is media editor | app:media
 where is map maker | app:maps; map
 what is resource hub | app:resourcehub; hub
 what's collab | app:collab
-writing feedback app | app:writing; writing-task
-ai conversation | ai-talk; app:talks; add:ai-conversation
+writing feedback app | app:feedback; writing-task; mark-ai
+ai conversation | ai-talk; app:feedback; add:ai-conversation
 students speak with robot | ai-talk
 record students reading aloud | pronunciation; add:pronunciation
 what can I import | import:kinds; lesson-import
 how many learners per class max | none; learners-many; org-limits
-can I block a student | none; learner-messages; learner-remove
+can I block a student | block
 does it work with canvas | moodle
 scan students paper answers | none
 capital of france | off
@@ -575,3 +575,28 @@ write me a text about london | off; ai-task
 translate this to spanish | off; languages
 how do I teach pronunciation to beginners | off; pronunciation
 what's the difference between since and for | off
+class chat | class-chat
+turn off class chat | class-chat; learner-messages
+only teacher can write in chat | class-chat-write
+students text me at night | learner-times
+stop gifs | learner-send
+can students call me | learner-call; call
+check posts before others see | discussion-rules
+why age of students | ages
+where is chat from last year class | past-classes
+report bad message | report
+student is bullying in chat | report; learner-messages
+unblock someone | block
+student blocked me | block-learner; block
+join class of my colleague as student | learn-class
+visitor in online lesson | visitor-class; guest-link
+send calendar invitation by email | invite-email
+start video and lesson together | video-alone; video-class; teach
+end lesson end video | teach-end; video-alone
+use phone camera to import worksheet | phone-camera; lesson-import
+play against computer | game-computer; game-ways
+my plan | usage; set:Plan and usage
+how much ai left | usage; set:Plan and usage
+turn off ai | ai-off; set:AI and my work
+picture behind me in video | background
+who reads the report | report; report-where

@@ -2,7 +2,7 @@
 // or write up to three short sentences from the facts it is sent, and says which facts it used. Anything else becomes
 // “I’m not sure about that yet”, with the nearest topics. No Firebase here, so the practice app and the tests use it too.
 import { facts } from './match.js';
-import { entryOf } from './known.js';
+import { AI_WEEK, entryOf } from './known.js';
 
 export const MOST_FACTS = 40, LONGEST = 360;
 
@@ -14,9 +14,9 @@ export function lastOf(d, clean) {
 }
 // What may help with a question about English or teaching itself: always sent, for “explain the present perfect”.
 const HELPS = ['definition', 'ai-task', 'minigame', 'games', 'hub', 'contact'];
-/** The facts a question may be answered from: those of the last answer first, then the nearest, and those that help with English. */
-export function factsFor(question, last) {
-  const ids = [...new Set([...(last?.ids ?? []), ...facts(question, last?.question, MOST_FACTS).map((e) => e.id)])], also = HELPS.filter((i) => !ids.slice(0, MOST_FACTS - HELPS.length).includes(i));
+/** The facts a question may be answered from: those of the last answer first, then the nearest, and those that help with English. `week`: the weekly amount of AI is on. */
+export function factsFor(question, last, { week = false } = {}) {
+  const ids = [...new Set([...(last?.ids ?? []), ...facts(question, last?.question, MOST_FACTS).map((e) => e.id)])], also = [...HELPS, ...(week ? [AI_WEEK.id] : [])].filter((i) => !ids.slice(0, MOST_FACTS - HELPS.length).includes(i));
   return [...ids.filter((i) => !also.includes(i)).slice(0, MOST_FACTS - also.length), ...also].map(entryOf).filter(Boolean);
 }
 export const schwaInput = (question, last, sent) => ({

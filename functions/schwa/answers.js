@@ -27,13 +27,13 @@ const A = [
   ['schwa', 'How do I turn Schwa off?', 'hide put away stop tips assistant helper schwa speak first quiet', 'Open Settings, then Notifications and tips. You can put me away there, or only stop me speaking first.', ['@settings', 'button:Notifications and tips']],
 
   // Classes
-  ['class-make', 'How do I make a class?', 'new class add create group set up course', 'Open Classes and press Make a class. Give it a name and a level.', ['@classes', 'button:Make a class']],
+  ['class-make', 'How do I make a class?', 'new class add create group set up course', 'Open Classes and press Make a class. Give the class a name and a level, and say how old your learners are.', ['@classes', 'button:Make a class']],
   ['learners-add', 'How do I add learners?', 'students pupils names list new learner put in class enrol', 'Open the class, then Learners, and press Add learners. Write one name on each line. Each learner gets a PIN.', ['@class', 'button:Learners*', 'button:Add learners']],
   ['learners-join', 'How do learners join my class?', 'students sign in code log in get in enter access class code register', 'Each learner needs the class code and their own PIN. The class code is at the top of the class.', ['@class', 'button:Class code*']],
   ['learner-pin', 'A learner forgot their PIN. Where is it?', 'student password lost forgotten sign in number see pin', 'Open the class, then Learners. The button beside each name shows that learner’s PIN.', ['@class', 'button:Learners*', 'button:Show *PIN']],
   ['pin-cards', 'How do I print PIN cards?', 'cards sign in slips passwords hand out students codes', 'Open the class, then Learners, and press Print PIN cards. There is a card for each learner.', ['@class', 'button:Learners*', 'button:Print PIN cards']],
   ['announcement', 'How do I send an announcement?', 'tell everyone notice news message whole class post', 'Open the class, then Class actions, and choose Send an announcement.', ['@class', 'button:Class actions', 'item:Send an announcement']],
-  ['message-class', 'How do I message the whole class?', 'chat write to students learners group everyone whole class', 'Open the class, then Class actions, and choose Message the class.', ['@class', 'button:Class actions', 'item:Message the class']],
+  ['message-class', 'How do I message the whole class?', 'chat write to students learners group everyone whole class class chat', 'Open the class, then Class actions, and choose Message the class. The class chat opens, and everyone in the class is in it.', ['@class', 'button:Class actions', 'item:Message the class']],
   ['message-learner', 'How do I message one learner?', 'chat write to a student private', 'Open the class, then Learners. The message button is beside each name.', ['@class', 'button:Learners*', 'button:Message *']],
   ['class-look', 'How do I change my class’s colour?', 'picture cover theme look young learner exam prep style', 'Open the class, then Class actions, Class settings and Looks.', ['@class', 'button:Class actions', 'item:Class settings', 'button:Looks']],
   ['meeting-link', 'How do I add a Zoom or Teams link to a class?', 'meeting google meet video call url online', 'Open the class, then Class actions, Class settings and Meeting link.', ['@class', 'button:Class actions', 'item:Class settings', 'button:Meeting link']],
@@ -97,7 +97,7 @@ const A = [
   ['upload', 'How do I upload a file?', 'add import from computer device put drag', 'Open My Files, press New and choose Upload files. You can also drop files on the page.', ['@files', 'button:+ New', 'item:Upload files…']],
   ['file-move', 'How do I move a file to a folder?', 'put files in folder drag organise tidy another place', 'Open My Files. The menu on each file has Move to…. You can also drag a file to a folder.', ['@files', 'css:.ftile-file .ftile-acts button[aria-haspopup] | Open the menu on a file and choose Move to….']],
   ['folder', 'How do I make a folder?', 'organise files tidy sort new folder', 'Open My Files and press New folder.', ['@files', 'button:New folder']],
-  ['space', 'How much space have I used?', 'storage full limit gigabytes files size', 'Open My Files and press See what uses space.', ['@files', 'button:See what uses space']],
+  ['space', 'How much space have I used?', 'storage full limit gigabytes files size', 'Open Settings, then Plan and usage. In My Files, See what uses space shows which files are the largest.', ['@settings', 'button:Plan and usage']],
   ['shared', 'Where are files colleagues shared with me?', 'shared documents sent given access with me', 'Open My Files, then Shared.', ['@files', 'button:Shared']],
 
   // Collab documents

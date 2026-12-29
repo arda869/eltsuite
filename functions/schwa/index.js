@@ -12,6 +12,7 @@ import { chargeFeature, usageContext } from '../ai/feature-usage.js';
 import { showJob } from '../ai/live-jobs.js';
 import { JOB_MODEL } from '../ai/models.js';
 import { generate } from '../ai/provider.js';
+import { readWeeklySettings } from '../ai/weekly.js';
 import { ANSWERS } from './answers.js';
 import { KNOWN } from './known.js';
 import { checkReply, factsFor, lastOf, schwaInput, schwaSchema, schwaText } from './reply.js';
@@ -79,7 +80,7 @@ export async function answerSchwa(req, { db = getFirestore(), generateImpl = gen
   }
   try {
     showJob('schwa_answer', null);
-    const sent = factsFor(question, last);
+    const week = await readWeeklySettings(db).then((w) => w.on, () => false), sent = factsFor(question, last, { week });
     const r = await generateImpl({ apiKey: undefined, model, schema: schwaSchema, name: 'schwa_answer', instructions: schwaText, input: schwaInput(question, last, sent), maxOutputTokens: 600 });
     const found = checkReply(r.value, sent);
     await db.runTransaction(async (tx) => { const b = await tx.get(budget); tx.set(budget, { committedMicroUsd: settleBudget(b.get('committedMicroUsd'), reservation.reserved, [r.usage]).balance }, { merge: true }); });

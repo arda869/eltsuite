@@ -60,6 +60,18 @@ test('each thing has its own words in a question, and its own sentence about pap
   assert.match(entryOf('add:timeline').more, /A timeline prints the way learners see it on the screen\./);
   assert.ok(!related('add:timeline').some((x) => x.id === 'add:clock'));
 });
+test('a menu row that is there only sometimes has no Show me, and every other row has one', () => {
+  const some = DATA.menus.filter((m) => m[4]).map(([, at, name]) => [...at, name].join('/')), rows = KNOWN.filter((e) => e.id.startsWith('menu:'));
+  for (const k of ['Teach/Open the video room', 'Format/Line and paragraph spacing/Remove space before paragraph', 'Format/Line and paragraph spacing/Add space after paragraph', 'View/Keep the list in order', 'Insert/Fill what’s missing with AI…', 'View/Find a word']) { assert.ok(some.includes(k), k); assert.deepEqual(entryOf(`menu:${k}`)?.show, [], k); }
+  assert.ok(some.length < DATA.menus.length * 0.1, 'nearly all rows are always there');
+  for (const e of rows) if (!some.includes(e.id.slice(5))) assert.ok(e.show.length, e.id);
+});
+test('the games played against the computer are the ones the app has', () => {
+  const said = entryOf('game-computer').a, games = DATA.add.filter((r) => /computer/.test(r[9]) && !r[0].includes('/')).map((r) => r[1]);
+  assert.ok(games.length > 3);
+  for (const g of games) assert.ok(said.includes(g), g);
+  assert.equal(said.split('.')[0].split(/, | and /).filter(Boolean).filter((g) => g !== 'and').length, games.length + (games.some((g) => / and /.test(g)) ? 1 : 0));
+});
 test('a question that goes on from the last one is left to the server, and an answer has related questions', () => {
   for (const q of ['and on paper?', 'how do I delete it?', 'what about learners?']) { assert.equal(match(q, { after: true }).kind, 'near', q); }
   for (const a of ANSWERS) for (const x of related(a.id)) assert.ok(entryOf(x.id) && x.id !== a.id, a.id);

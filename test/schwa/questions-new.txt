@@ -16,7 +16,7 @@ sorting activity countable uncountable | add:categorise; add:mini-sort
 word snake | add:word-search/pq-snake; add:word-search
 can my learners do a peer review | add:reflection/peer; add:reflection
 flip cards | add:flashcards/flash-flip; add:flashcards; add:pelmanism; cards-make; add:random-pick
-is there a pronounciation tool | pronunciation; add:pronunciation; app:pronunciation; add:sounds
+is there a pronounciation tool | pronunciation; add:pronunciation; app:feedback; add:sounds
 where are the phonemes | add:sounds; ipa; add:ipa-transcription
 lesson aims box | add:information-box/b-aims; add:information-box
 how can I add a family tree | add:mind-map/dg-tree; add:mind-map
@@ -49,7 +49,7 @@ colleague should teach my class with me | co-teacher
 make kids lessons more colourful | class-style; class-look; style:Young learner
 where do I write to all my students | announcement; message-class
 remind students about homework | announcement; due-date; announcement-later; message-class
-turn off chat in class | learner-messages
+turn off chat in class | learner-messages; class-chat
 start with empty lesson | lesson-make
 take a lesson from last year | lesson-copy; task-other-lesson; lesson-gone
 put lessons in units | topic
@@ -167,3 +167,23 @@ correct my grammar in this sentence | off
 suggest a warm up for teenagers | off; games; hub; game-young
 what is the third conditional | off
 order pizza | off
+is there one chat for everyone in 6b | class-chat; message-class
+I want kids only read messages not answer | class-chat-write; learner-messages
+can they write in chat when we have zoom lesson here | chat-lesson; class-chat
+parents angry learners write after 9pm | learner-times
+a boy sends silly pictures all the time | learner-send; report
+moderate forum | discussion-rules
+class is for grown ups change it | ages
+I cannot answer in old conversation why | past-classes
+someone wrote something horrible to my student | report; report-where
+colleague keeps ringing me make it stop | block
+I am teacher but want to study in other class | learn-class
+let the inspector into the video | visitor-class; guest-link; observe
+email invite for one lesson | invite-email
+hang up for everybody | teach-end
+snap a page of the coursebook | phone-camera; lesson-import
+does anyone need to play with partner in this game or alone ok | game-ways
+what is in my subscription | usage; price; set:Plan and usage
+I dont agree with ai sending data | ai-off; ai-agree; ai-data
+kitchen background | background
+can visitors come in without waiting | visitor-class; guest-link
