@@ -62,7 +62,6 @@ const ALLOWED = [
   [/^src\/communicative\/gridgame\/GridStage\.tsx$/, /^mini-/, 'drawn over the table, which comes with minigames.css'],
   [/^src\/minigames\/MiniTask\.tsx$/, /^mf-/, 'round the final scores, which bring final-scores.css'],
   [/^src\/media\/Player\.tsx$/, /^mp-for$/, 'the rule hides it in the Make a listening window'],
-  [/^src\/media\/ListeningTools\.tsx$/, /^sx-/, 'the panel is only in the Recording editor, which brings editor-pane.css; heardOf.ts uses a word from the same file'],
   [/^src\/pdf\/screen\/(ui|CleanScan)\.tsx$/, /^(pds|scan)-/, 'the panels are only in an open PDF, whose screens bring screen.css after the others; the PDF app uses other parts of these files'],
   [/^src\/notebook\/PageCanvas\.tsx$/, /^is-pointing$/, 'the pointer comes with pointing.css'],
   [/^src\/pages\/ClassPage\.tsx$/, /^is-notebook$/, 'the Notebook tab brings notebook.css'],
