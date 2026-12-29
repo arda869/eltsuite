@@ -145,7 +145,7 @@ export function SlimRow({ e, name, tools, locked, started, wave, plays, left, ex
       </span>
       {plays && <span className="mp-plays">{plays}</span>}
       {left}
-      <span className="mp-time">{started ? <><TimeNow e={e} from={e.from} /><span className="mp-long"> / {fmtTime(long)}</span></> : long ? fmtTime(long) : ''}</span>
+      <span className="mp-time">{started ? <><TimeNow e={e} from={e.from} /><span className="mp-long"> / {fmtTime(long)}</span></> : <>{e.now() - e.from > 0.5 && e.now() < e.from + long - 0.5 && `${fmtTime(e.now() - e.from)} / `}{long ? fmtTime(long) : ''}</>}</span>
       {started && !fixed && <Back e={e} />}
       {started && again && <Again go={again} />}
       {extra}

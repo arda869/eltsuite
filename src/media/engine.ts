@@ -74,7 +74,7 @@ export type Engine = {
   media?: () => HTMLMediaElement | null;
 };
 
-type Asked = { /** Only its parts that move are drawn while it plays (e.on), not whoever asked for the engine. */ still?: boolean; itemId?: string; taskId?: string; name?: string; follows?: boolean; fixed?: boolean; part?: { a: number; b: number } };
+type Asked = { /** Only its parts that move are drawn while it plays (e.on), not whoever asked for the engine. */ still?: boolean; itemId?: string; taskId?: string; /** null: the lesson doesn’t show it. */ name?: string | null; follows?: boolean; fixed?: boolean; part?: { a: number; b: number } };
 
 /** Plays a stored recording, a sound or video on the web, or YouTube, all in the same way. */
 export function useEngine(classId: string, mediaId: string, given?: Manifest | null, asked: Asked = {}): Engine {
@@ -85,13 +85,14 @@ export function useEngine(classId: string, mediaId: string, given?: Manifest | n
 }
 
 const NOTHING: Manifest = { kind: 'audio', size: 0 };
-function useSound(classId: string, mediaId: string, m: Manifest | null | undefined, { still, itemId = '', taskId = '', name = '', follows = false, fixed = false, part }: Asked): Omit<Engine, 'm' | 'coming'> {
+function useSound(classId: string, mediaId: string, m: Manifest | null | undefined, { still, itemId = '', taskId = '', name, follows = false, fixed = false, part }: Asked): Omit<Engine, 'm' | 'coming'> {
   const has = !!m, key = [classId, mediaId, itemId, taskId, part ? `${part.a}-${part.b}` : ''].join('/');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const s = useMemo(() => (has ? soundFor(key, classId, mediaId, m!) : new Sound('', '', '', NOTHING)), [has, key]);
   const st = useSyncExternalStore(s.subscribe, s.state), volume = useSyncExternalStore(onVolume, volumeNow);
   useLayoutEffect(() => { if (m) s.is(m); }, [s, m]);
-  useLayoutEffect(() => { Object.assign(s, { itemId, taskId, follows, fixed, name, part }); if (part && s.at < part.a) s.at = part.a; });
+  useLayoutEffect(() => { Object.assign(s, { itemId, taskId, follows, fixed, name: name === null ? '' : name || m?.title || '', part }); if (part && s.at < part.a) s.at = part.a; });
+  useEffect(() => { if (has) s.recall(); });
   useEffect(() => { if (!has) return; s.owners++; return () => { s.owners--; window.setTimeout(() => s.left()); }; }, [s, has]);
   const [time, setTime] = useState(0);
   useEffect(() => (still ? undefined : s.on(setTime)), [s, still]);

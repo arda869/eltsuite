@@ -93,6 +93,22 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await patch(p, `${root}/tasks/one`, { locked: false }); await s.open('one'); await row(p, 'At the harbour').locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.evaluate(() => { history.pushState({}, '', '/'); dispatchEvent(new PopStateEvent('popstate')); }); await p.waitForFunction(() => !document.querySelector('.task-frame') && window.__on() === 0);
       return s;
     },
+    'The player: a longer recording goes on from its place, a slower voice keeps its pitch, and the headphones’ buttons work': async (b) => {
+      const s = await as(b, { width: 1000, height: 800 }, { seconds: 90 }), { p } = s; const mp = row(p, 'At the harbour'), slider = mp.getByRole('slider', { name: 'Place in the recording' });
+      await s.ctx.addInitScript(() => { window.__keys = {}; const set = MediaSession.prototype.setActionHandler; MediaSession.prototype.setActionHandler = function (n, f) { if (f) window.__keys[n] = f; else delete window.__keys[n]; return set.call(this, n, f); }; });
+      await s.open('one'); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await mp.locator('.mp-play').focus(); for (let i = 0; i < 6; i++) await p.keyboard.press('ArrowRight');
+      assert.deepEqual(await p.evaluate(() => [navigator.mediaSession.metadata.title, navigator.mediaSession.playbackState, Object.keys(window.__keys).sort().join()]), ['At the harbour', 'playing', 'pause,play,seekbackward']);
+      const was = await at(mp); await p.evaluate(() => window.__keys.seekbackward()); assert.ok((await at(mp)) < was - 2); await p.evaluate(() => window.__keys.pause()); await plays(p, 'At the harbour', false); await p.evaluate(() => window.__keys.play()); await plays(p, 'At the harbour');
+      await mp.getByRole('button', { name: 'More' }).click(); await p.getByRole('button', { name: 'A little slower' }).click(); assert.deepEqual(await p.evaluate(() => window.__sounds.filter((x) => !x.paused).map((x) => [x.playbackRate, x.preservesPitch])), [[0.85, true]]); await p.getByRole('button', { name: 'Normal', exact: true }).click(); await p.keyboard.press('Escape');
+      await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); const left = await at(mp); assert.ok(left >= 20);
+      // The page is opened again: it says where it is, and goes on from there.
+      await s.open('one'); await mp.locator('.mp-time', { hasText: `0:${left} / 1:30` }).waitFor(); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.ok((await at(mp)) >= left);
+      // Nearly at its end: the next time it begins again.
+      await slider.focus(); while ((await at(mp)) < 87) await p.keyboard.press('ArrowRight'); await plays(p, 'At the harbour', false); assert.equal(await p.evaluate(() => navigator.mediaSession.metadata), null); await s.open('one'); await mp.locator('.mp-time', { hasText: /^1:30$/ }).waitFor();
+      // In a line of text its name isn’t shown, so the lock screen doesn’t say it either.
+      await s.open('two'); await p.locator('.mp-inline .mp-play').click(); await p.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Recording');
+      return s;
+    },
     'The player: in an exam and with a number of plays, everyone hears the same': async (b) => {
       const s = await as(b, { width: 1000, height: 800 }, { plays: 2 }), { p, demo } = s; await s.open('one');
       const mp = row(p, 'At the harbour'), slider = mp.getByRole('slider', { name: 'Place in the recording' });

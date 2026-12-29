@@ -1,5 +1,6 @@
 import { loadManifest, soundUrl, type Manifest } from '../lib/archive';
 import { claimSound, releaseSound } from '../lib/oneSound';
+import { keepPlace, placeOf } from './places';
 import { Rules } from './rules';
 
 // Every recording in the app is played by one sound element, which lasts as long as the page. A phone lets a page start
@@ -69,6 +70,8 @@ export class Sound {
   /** What the lesson calls it, where the lesson shows that. */ name = '';
   /** All hear the same: no going back or moving. */ fixed = false;
   /** No plays left. */ spent = false;
+  /** Its place is kept for the next time: not in an exam, with a number of plays, or on the teaching screen. */ private recalled = false;
+  private marked = 0;
   /** When it was last paused. */ stoppedAt = 0;
   /** Counts its changes. */ version = 0;
   private views = new Set<object>();
@@ -97,6 +100,16 @@ export class Sound {
   /** A player that shows it is in sight, or no longer. */
   view(who: object, seen: boolean) { if (seen) this.views.add(who); else this.views.delete(who); if (this.st.seen !== this.views.size > 0) this.set({ seen: this.views.size > 0 }); }
   private tell(t: number) { this.at = t; this.ears.forEach((f) => f(t)); }
+
+  private get placed() { return this.classId && !this.fixed && !this.part && !this.rules.tells ? `${this.classId}/${this.mediaId}/${this.m.v ?? 0}/${this.taskId}` : ''; }
+  private mark() { this.marked = this.at; if (this.placed) keepPlace(this.placed, this.at, this.end); }
+  /** Where this person left it, before it is played. */
+  recall() {
+    if (this.recalled || !this.end) return;
+    this.recalled = true;
+    const t = this.placed && !this.st.begun && this.at === this.from ? placeOf(this.placed, this.end) : 0;
+    if (t) { this.tell(t); this.set({}); }
+  }
 
   /** What is saved about it may be newer: a replaced recording begins anew, and what was said about the old one no longer counts. */
   is(m: Manifest) {
@@ -192,10 +205,12 @@ export class Sound {
   duck(quiet: boolean) { this.quiet = quiet; if (current === this && el && el.muted !== quiet) el.muted = quiet; }
 
   // ---- told by the element
-  begins() { this.wants = true; this.set({ playing: true, starting: el!.readyState < 3 }); this.rules.started(); }
+  begins() { this.wants = true; this.set({ playing: true, starting: el!.readyState < 3 }); this.rules.started();
+  }
   heard(t: number) {
     if (this.part && t >= this.part.b) { this.over(); return; }
     this.tell(t);
+    if (Math.abs(t - this.marked) > 5) this.mark();
     this.rules.tick(t);
   }
   settle(t: number) {
@@ -205,7 +220,7 @@ export class Sound {
     this.stoppedAt = Date.now();
     this.tell(t);
     if (was || this.st.starting) this.set({ playing: false, starting: false });
-    if (was) this.rules.stopped();
+    if (was) { this.rules.stopped(); this.mark(); }
     if (!soundIsHeld()) releaseSound(this);
   }
   over() {
@@ -224,6 +239,7 @@ export class Sound {
   /** It begins anew the next time. */
   forget() {
     this.stoppedAt = 0;
+    this.recalled = false;
     this.rules.fresh();
     this.tell(this.from);
     if (this.st.begun) this.set({ begun: false });
