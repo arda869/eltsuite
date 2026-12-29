@@ -18,10 +18,10 @@ export async function teacherPanel(s, BASE, axe, found) {
   await open('video-t0', 'Maya Lindqvist');
   await panel.getByText('What the plan gives').click();
   await panel.getByText(/^3(\.0)? GB of 10 GB$/).first().waitFor();
-  need(!/of 30 learner hours/.test(await panel.innerText()), 'A plan with no video shows an amount of video.');
+  need(!/of 5 hours/.test(await panel.innerText()), 'A plan with no video shows an amount of video.');
   await choose(/^Teacher with video/);
   await until(p, 'accounts/video-t0', (a) => a.plan === 'video', 'The plan wasn’t saved');
-  await panel.getByText(/of 30 learner hours/).waitFor();
+  await panel.getByText(/of 5 hours/).waitFor();
   // More space than the plan, and back.
   const gb = panel.getByLabel('Space for Maya Lindqvist in GB'); await gb.fill('25'); await gb.press('Enter'); await gb.blur();
   await until(p, 'accounts/video-t0', (a) => a.limitGb === 25, 'The space wasn’t saved');
@@ -68,21 +68,21 @@ export async function teacherPanel(s, BASE, axe, found) {
 export async function planAndUsage(s, BASE, axe, found) {
   const { p } = s, now = Date.now(), d = new Date(now), monday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   const menu = async () => { await p.goto(BASE + '/'); await p.getByRole('button', { name: 'Account', exact: true }).click(); await p.getByRole('menuitem', { name: 'Settings', exact: true }).waitFor(); };
-  // One call this week with enough learners for so many learner hours; early on a Monday it is as long as the week so far.
-  const use = (hours) => { const start = Math.max(monday, now - 36e5), span = [{ in: start, out: now }], n = Math.round(hours / ((now - start) / 36e5)); return { 'callLogs/mine': { kind: 'class', title: 'B1', room: 'mine', startedAt: start, endedAt: now, savedAt: now, readers: ['teacher1'], people: { teacher1: { name: 'x', role: 'teacher', spans: span }, ...Object.fromEntries(Array.from({ length: n }, (_, i) => ['l' + i, { name: 'x', role: 'learner', spans: span }])) } } }; };
+  // Group lessons this week, in rooms of their own at the same time, so there are enough hours early on a Monday too.
+  const use = (hours, learners = 3) => { const start = Math.max(monday, now - 36e5), long = (now - start) / 36e5, out = {}; for (let n = 0, left = hours; left > 1e-9; n++, left -= long) { const span = [{ in: start, out: start + Math.min(left, long) * 36e5 }]; out[`callLogs/mine${n}`] = { kind: 'class', title: 'B1', room: 'mine' + n, startedAt: start, endedAt: span[0].out, savedAt: now, readers: ['teacher1'], people: { teacher1: { name: 'x', role: 'teacher', spans: span }, ...Object.fromEntries(Array.from({ length: learners }, (_, i) => ['l' + i, { name: 'x', role: 'learner', spans: span }])) } }; } return out; };
   await put(p, { 'accounts/teacher1': { plan: 'free' } });
   await menu(); need(!await p.locator('.menu-week').count(), 'A plan with no week’s amounts has something new in the menu.');
-  await put(p, { 'accounts/teacher1': { plan: 'video' }, ...use(12) });
+  await put(p, { 'accounts/teacher1': { plan: 'video' }, ...use(2) });
   await menu();
-  const bars = p.locator('.menu-week'); await bars.getByText('This week. Starts again on').waitFor(); need(/Video\s+40% used/.test(await bars.innerText()), 'The menu’s figure is wrong: ' + await bars.innerText());
+  const bars = p.locator('.menu-week'); await bars.getByText('This week. Starts again on').waitFor(); need(/Group video\s+40% used\s+3 of 5 hours left this week/.test(await bars.innerText()), 'The menu’s figure is wrong: ' + await bars.innerText());
   await axe(p, 'Account menu: the week', found);
   await bars.click();
   const part = p.locator('.set-sec[data-group=plan]'); await part.getByText('Teacher with video').waitFor(); await part.getByText('of 10 GB used').waitFor(); await part.getByText('40% used').waitFor();
-  const words = await part.innerText(); need(!/learner hours|\$|£/.test(words), 'Plan and usage says something it shouldn’t: ' + words);
+  const words = await part.innerText(); need(/One-to-one lessons are unlimited\. Group lessons: 5 hours every week\./.test(words) && !/learner hour|\$|£/.test(words), 'Plan and usage says something it shouldn’t: ' + words);
   need(!await part.getByText('Recycle bin').isVisible(), 'What uses space is open before anyone asks.');
   await axe(p, 'Settings: Plan and usage', found);
   await p.goto(BASE + '/settings#set-what-uses-space'); await p.reload(); await part.getByText('Recycle bin').waitFor();
-  for (const [hours, line] of [[26, /Most of this week’s video is used\./], [31, /This week’s video is used\./]]) { await put(p, use(hours)); await p.reload(); await part.getByText(line).waitFor(); need(!/stop|can’t|paused/i.test(await part.innerText()), 'It says something is stopped.'); }
+  for (const [hours, line] of [[4.5, /Most of this week’s group video is used\./], [5.2, /This week’s group video is used\./]]) { await put(p, use(hours)); await p.reload(); await part.getByText(line).waitFor(); need(!/stop|can’t|paused/i.test(await part.innerText()), 'It says something is stopped.'); }
   // In an organisation: its own words, no plan to choose, no bar.
   await put(p, { 'accounts/teacher1': { org: 'hill' }, 'orgs/hill': { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } } });
   await p.reload(); await part.getByText('Your organisation decides these amounts.').waitFor(); need(!await part.getByRole('link', { name: 'Compare the plans' }).count() && !await part.locator('.wk-when').count(), 'An organisation’s teacher is shown plans to choose.');

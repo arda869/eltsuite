@@ -10588,13 +10588,13 @@ const J = {
   },
   'Super Admin, one teacher: the plans, space, apps, an older plan, an organisation’s teacher, the note, pausing and deleting': async (b) => teacherPanel(await session(b), BASE, axe, A11Y_FOUND),
   'Plan and usage: the week’s bars in the account menu and Settings, what uses space, and an organisation’s teacher': async (b) => planAndUsage(await session(b), BASE, axe, A11Y_FOUND),
-  'Super Admin Use of video: each teacher’s hours, learner hours and costs, the last week against 30, no learners’ names, and the CSV': async (b) => {
+  'Super Admin Use of video: each teacher’s group and one-to-one hours and costs, the last week against 5, no learners’ names, and the CSV': async (b) => {
     const s = await session(b), p = s.p;
     // In the first hours of a month its calls are at midday on the 1st, so this month always has some.
     const seeded = videoUseSeed({ 'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() } }, Math.max(Date.now(), Date.parse(new Date().toISOString().slice(0, 7) + '-01T12:00:00Z')));
     await p.evaluate((more) => localStorage.setItem('mockfs', JSON.stringify({ ...JSON.parse(localStorage.getItem('mockfs')), ...more })), seeded);
     await p.goto(`${BASE}/admin`);
-    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('learner hours');
+    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('one-to-one hours');
     await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
     await see(p, 'h1:has-text("Use of video")', 'the Use of video page');
     const rows = p.locator('.vu-table tbody tr');
@@ -10602,15 +10602,16 @@ const J = {
     const maya = rows.filter({ hasText: 'Maya Lindqvist' });
     const month = new Date().toISOString().slice(0, 7), mine = Object.entries(seeded).filter(([k, v]) => /^callLogs\/video-0-/.test(k) && new Date(v.startedAt).toISOString().startsWith(month)).length;
     const cells = async (row) => (await row.locator('td').allInnerTexts()).map((x) => x.trim());
-    const [, taught, calls, people] = await cells(maya);
-    if (taught !== String(mine) || calls !== String(mine) || people !== '7') throw Error(`Maya’s row is wrong: ${[taught, calls, people]}, for ${mine} calls`);
+    const [, taught, alone, calls, people] = await cells(maya);
+    // Learners come in one after the other, so the first seconds of a lesson are with one of them.
+    if (Math.abs(Number(taught) - mine) > mine * 0.02 || Number(alone.replace('Under ', '')) > mine * 0.02 || calls !== String(mine) || people !== '7') throw Error(`Maya’s row is wrong: ${[taught, alone, calls, people]}, for ${mine} calls`);
     const text = await p.locator('.vu').innerText();
     if (/Secret/.test(text)) throw Error('A learner’s name is on the page');
     for (const t of ['All teachers', 'Average teacher', 'Middle teacher', 'Cost on Daily', 'Cost on our own tool']) if (!text.includes(t)) throw Error('The page has no ' + t);
     // Marked with words, not only the bar.
     if (new Date().getUTCDate() > 7) {
-      if (!/Past 30/.test((await cells(maya))[5])) throw Error('A teacher past 30 learner hours isn’t marked');
-      if (/Past/.test((await cells(rows.filter({ hasText: 'Hannah Whitlock' })))[5])) throw Error('A teacher under 30 learner hours is marked');
+      if (!/Past 5/.test((await cells(maya))[5])) throw Error('A teacher past 5 group hours isn’t marked');
+      if (/Past/.test((await cells(rows.filter({ hasText: 'Hannah Whitlock' })))[5])) throw Error('A teacher under 5 group hours is marked');
     }
     await p.locator('.vu summary').click();
     await p.getByText('1 other call had no teacher or no learner.').waitFor();

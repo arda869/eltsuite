@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAccount, useMyOrg } from '../lib/admin';
-import { planOf } from '../lib/plans';
+import { planOf, VIDEO_WORDS } from '../lib/plans';
 import { StorageCard } from './StorageCard';
 import { WeekBars, useWeekAmounts } from './WeekBars';
 
@@ -13,7 +13,7 @@ export function MyPlan({ uid }: { uid: string }) {
       <div className="set-row">
         <span className="set-row-t">
           <b>{waiting ? 'Your plan' : org ? org.name : 'Your plan'}</b>
-          <span className="hint">{waiting ? 'One moment…' : org ? 'Your organisation decides these amounts.' : planOf(a.plan).label}</span>
+          <span className="hint">{waiting ? 'One moment…' : org ? 'Your organisation decides these amounts.' : planOf(a.plan).videoHours ? `${planOf(a.plan).label}. ${VIDEO_WORDS.one}. ${VIDEO_WORDS.group}.` : planOf(a.plan).label}</span>
         </span>
         {!waiting && !org && <span className="set-row-c"><Link className="btn small-btn" to="/pricing">Compare the plans</Link></span>}
       </div>

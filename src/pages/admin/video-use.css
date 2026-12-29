@@ -8,7 +8,7 @@
 .vu .vu-table .hq-table th { width: auto; white-space: normal; vertical-align: bottom; }
 .vu .vu-table .hq-table th.hq-n { text-align: right; }
 .vu .vu-table .hq-table th:first-child { width: 24%; }
-.vu .vu-table .hq-table th:nth-child(6) { width: 17%; }
+.vu .vu-table .hq-table th:nth-child(6) { width: 16%; }
 .vu .vu-table .hq-table .hq-who b { font-weight: 600; }
 .vu-w .hq-meter { display: block; margin-bottom: 6px; }
 .vu-over { font-weight: 700; }

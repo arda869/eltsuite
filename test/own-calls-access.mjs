@@ -123,7 +123,7 @@ try {
   await db.doc('callLogs/v1').set({ kind: 'class', room: 'c-v', startedAt: day, endedAt: day + hour, savedAt: day + hour, readers: ['tea'], people: { tea: { name: 'Tea', role: 'teacher', spans: [{ in: day, out: day + hour }] }, mia: { name: 'Mia', role: 'learner', spans: [{ in: day, out: day + hour }] } } });
   await keepGroupCounts(db, [{ room: 'r-g', by: 'tom', at: day, to: day + hour, minutes: 120 }]); await keepGroupCounts(db, [{ room: 'r-h', by: 'tom', at: day, to: day + hour, minutes: 60 }]);
   const seen = await videoUseFor(db, boss, { month: '2027-03' }, day + 2 * hour);
-  assert.deepEqual(Object.fromEntries(seen.teachers.map((t) => [t.uid, t.learnerHours])), { tea: 1, tom: 3 }); assert.equal(seen.week.tea, 1); assert.ok(!/mia/i.test(JSON.stringify(seen)));
+  assert.deepEqual(Object.fromEntries(seen.teachers.map((t) => [t.uid, t.oneToOne])), { tea: 1, tom: 0 }); assert.equal(seen.week.tea, 0); assert.equal(seen.weekHours, 5); assert.ok(!/mia/i.test(JSON.stringify(seen)));
   await no(videoUseFor(db, { uid: 'tea', token: { email: 'tea@example.com', email_verified: true } }, { month: '2027-03' }), 'permission-denied');
   await no(videoUseFor(db, { ...boss, token: { ...boss.token, email_verified: false } }, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, null, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, boss, { month: 'x' }), 'invalid-argument');
   const bossFs = env.authenticatedContext('boss', { email: 'boss@example.com', email_verified: true }).firestore();
@@ -132,9 +132,9 @@ try {
   // Settings → Plan and usage: a teacher gets their own week, never anyone else's, and never a list or a name.
   const { teacherVideoUseFor } = await import('../functions/calls/use.js'), me = (uid) => ({ uid, token: { email: `${uid}@example.com`, email_verified: true } });
   for (const [uid, role] of [['tea', 'teacher'], ['tom', 'teacher'], ['mia', 'learner']]) await db.doc('users/' + uid).set({ role }, { merge: true });
-  assert.deepEqual(await teacherVideoUseFor(db, me('tea'), {}, day + 2 * hour), { learnerHours: 1, calls: 1, next: Date.parse('2027-03-15T00:00:00Z') });
-  assert.equal((await teacherVideoUseFor(db, me('tom'), { uid: 'tom' }, day + 2 * hour)).learnerHours, 3); assert.equal((await teacherVideoUseFor(db, boss, { uid: 'tea' }, day + 2 * hour)).learnerHours, 1);
-  assert.equal((await teacherVideoUseFor(db, me('tea'), null, Date.parse('2027-03-15T00:00:00Z'))).learnerHours, 0); // Monday: a new week
+  assert.deepEqual(await teacherVideoUseFor(db, me('tea'), {}, day + 2 * hour), { used: 0, oneToOne: 1, calls: 1, next: Date.parse('2027-03-15T00:00:00Z') });
+  assert.equal((await teacherVideoUseFor(db, me('tom'), { uid: 'tom' }, day + 2 * hour)).oneToOne, 0); assert.equal((await teacherVideoUseFor(db, boss, { uid: 'tea' }, day + 2 * hour)).oneToOne, 1);
+  assert.equal((await teacherVideoUseFor(db, me('tea'), null, Date.parse('2027-03-15T00:00:00Z'))).oneToOne, 0); // Monday: a new week
   await no(teacherVideoUseFor(db, me('tom'), { uid: 'tea' }), 'permission-denied'); await no(teacherVideoUseFor(db, me('mia'), {}), 'permission-denied'); await no(teacherVideoUseFor(db, null, {}), 'unauthenticated'); await no(teacherVideoUseFor(db, me('tea'), { uid: 'a/b' }), 'invalid-argument');
   ok('plan and usage: a teacher gets only their own week, and a learner none');
 

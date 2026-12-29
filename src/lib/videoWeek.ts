@@ -3,7 +3,8 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from './firebase';
 
 // A teacher's week of ELT Suite video, counted on our server (functions/calls/use-core.js). Nothing is enforced.
-export type VideoWeek = { learnerHours: number; calls: number; next: number };
+/** Hours of teaching: `used` counts against the week (group lessons), `oneToOne` has no limit. */
+export type VideoWeek = { used: number; oneToOne: number; calls: number; next: number };
 export const askVideoWeek = async (uid?: string) => (await httpsCallable<{ uid?: string }, VideoWeek>(getFunctions(app, 'us-central1'), 'teacherVideoUse')(uid ? { uid } : {})).data;
 
 // The signed-in teacher's own, kept for five minutes, so the account menu opens with the last figure in it.

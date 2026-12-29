@@ -4,8 +4,11 @@
 export type Plan = 'free' | 'teacher' | 'ai' | 'video' | 'school';
 export type PlanInfo = { k: Plan; label: string; price: string; gb: number; about: string; videoHours?: number };
 
-/** A week of video in the plan with video, in learner hours. */
-export const VIDEO_WEEK = 30;
+/** Hours of group lessons on video a week, in the plan with video. The server counts them, and leaves out one-to-one
+ *  lessons (VIDEO_WEEK in functions/calls/use-core.js): change both together. */
+export const VIDEO_WEEK = 5;
+/** The same words wherever the plan says what video it has. */
+export const VIDEO_WORDS = { one: 'One-to-one lessons are unlimited', group: `Group lessons: ${VIDEO_WEEK} hours every week` };
 /** AI in words. They promise no allowance by the week while the weekly allowance is off (functions/ai/weekly.js), and
  * no amount before the owner chooses one: when that changes, change them here. */
 export const AI_WORDS = {
@@ -20,7 +23,7 @@ export const TEACHER_PLANS: PlanInfo[] = [
   { k: 'free', label: 'Free', price: '£0', gb: 1, about: '1 GB of space' },
   { k: 'teacher', label: 'Teacher', price: '£5', gb: 10, about: '10 GB of space, with unlimited classes, learners and lessons' },
   { k: 'ai', label: 'Teacher with AI', price: '£8', gb: 10, about: 'Everything in Teacher, and AI every week' },
-  { k: 'video', label: 'Teacher with video', price: '£12', gb: 10, videoHours: VIDEO_WEEK, about: `Everything in Teacher with AI, and ${VIDEO_WEEK} learner hours of video every week` },
+  { k: 'video', label: 'Teacher with video', price: '£12', gb: 10, videoHours: VIDEO_WEEK, about: `Everything in Teacher with AI, and video. ${VIDEO_WORDS.one}. ${VIDEO_WORDS.group}` },
 ];
 const SCHOOL: PlanInfo = { k: 'school', label: 'School', price: '', gb: 50, about: '50 GB for the organisation, shared by its teachers' };
 /** What an organisation can have, as it was. */

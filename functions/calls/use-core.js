@@ -8,8 +8,10 @@ export const VIDEO_PRICES = {
   ownGb: 0.05,
   // Our own tool: what a call sends in an hour with this many people in it. An estimate; in between, a straight line.
   ownGbAnHour: [[1, 0], [2, 1.2], [7, 3.3], [13, 8]],
-  weekLearnerHours: 30, // in the plan with video
 };
+/** A week in the plan with video: hours with two or more learners. One-to-one lessons use none of them: `oneToOne: true`
+ *  would count them too. */
+export const VIDEO_WEEK = { hours: 5, oneToOne: false };
 const HOUR = 3600e3, WEEK = 7 * 24 * HOUR, LIVE = 3 * 60000, LONGEST = 8 * HOUR;
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
@@ -37,11 +39,11 @@ const long = (list) => joined(list).reduce((t, [a, b]) => t + b - a, 0);
 export function readCall(log, now = Date.now()) {
   const start = num(log.startedAt), saved = num(log.savedAt);
   const end = Math.min(num(log.endedAt) || (now - saved < LIVE ? now : saved), start + LONGEST);
-  const teachers = {}, learners = [], marks = [];
+  const teachers = {}, learners = new Map(), marks = [];
   for (const [key, p] of Object.entries(log.people ?? {})) {
     const spans = joined((Array.isArray(p?.spans) ? p.spans : []).map((s) => [Math.max(num(s?.in), start), Math.min(s?.out == null ? end : num(s.out), end)]));
     if (!spans.length) continue;
-    if (p.role === 'teacher') teachers[key] = spans; else learners.push(...spans);
+    if (p.role === 'teacher') teachers[key] = spans; else learners.set(key, spans);
     for (const [a, b] of spans) marks.push([a, 1], [b, -1]);
   }
   marks.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -51,8 +53,8 @@ export function readCall(log, now = Date.now()) {
     here += by; from = at; most = Math.max(most, here);
   }
   // The call is one teacher's: whoever taught in it longest.
-  const teacher = Object.keys(teachers).sort((a, b) => both(teachers[b], learners) - both(teachers[a], learners) || long(teachers[b]) - long(teachers[a]) || (a < b ? -1 : 1))[0] ?? null;
-  return { room: String(log.room ?? ''), start, end, teacher, taught: teachers[teacher] ?? [], teacherMs: Object.values(teachers).reduce((t, s) => t + long(s), 0), learners, learnerMs: learners.reduce((t, [a, b]) => t + b - a, 0), most, ms, gb };
+  const anyone = [...learners.values()].flat(), teacher = Object.keys(teachers).sort((a, b) => both(teachers[b], anyone) - both(teachers[a], anyone) || long(teachers[b]) - long(teachers[a]) || (a < b ? -1 : 1))[0] ?? null;
+  return { room: String(log.room ?? ''), start, end, teacher, taught: teachers[teacher] ?? [], learners, most, ms, gb };
 }
 
 /** What a group room came to, from the meeting Daily had in it: when, and everyone's minutes together. No names. */
@@ -61,33 +63,57 @@ export function groupCount(meeting, by) {
   return by && at && minutes ? { room: String(meeting.room), by, at, to: at + num(meeting.duration) * 1000, minutes: Math.round(minutes * 100) / 100 } : null;
 }
 
-const none = () => ({ taughtMs: 0, calls: 0, peopleInCalls: 0, learnerMs: 0, ms: 0, gb: 0 });
-/** Each teacher's use, and what calls with no teacher or no learner came to. `groups` are group rooms' counts. */
-export function videoUse(logs, groups, now = Date.now()) {
+// The time in a lesson with one learner, and with two or more. Someone's time in two records is theirs once; a group's
+// room is part of a group lesson, whoever is in it.
+function taughtIn({ here, learners, groups }) {
+  const marks = [];
+  const add = (spans, k, n = 1) => { for (const [a, b] of joined(spans)) marks.push([a, k, n], [b, k, -n]); };
+  add(here, 0); add(groups, 1, 2); for (const spans of learners.values()) add(spans, 1);
+  marks.sort((a, b) => a[0] - b[0]);
+  const now = [0, 0], out = { group: 0, oneToOne: 0 };
+  let from = 0;
+  for (const [at, k, n] of marks) {
+    if (now[0] && now[1]) out[now[1] > 1 ? 'group' : 'oneToOne'] += at - from;
+    now[k] += n; from = at;
+  }
+  return out;
+}
+/** Each teacher's use, and what calls with no teacher or no learner came to. `groups` are group rooms' counts.
+ *  Hours are the time the teacher and a learner were in a lesson together: `group` with two or more learners, `oneToOne`
+ *  with one. A lesson with its groups counts once, and two lessons at once count once each. `used` is what counts
+ *  against the week. Everyone's time is in the cost. */
+export function videoUse(logs, groups, now = Date.now(), week = VIDEO_WEEK) {
   const rows = new Map(), other = { calls: 0, daily: 0, own: 0 };
-  const of = (uid) => rows.get(uid) ?? rows.set(uid, { ...none(), here: [], learners: [] }).get(uid);
-  const calls = logs.map((l) => readCall(l, now)).filter((c) => c.ms > 0);
+  const of = (uid) => rows.get(uid) ?? rows.set(uid, { calls: 0, peopleInCalls: 0, ms: 0, gb: 0, lessons: new Map() }).get(uid);
+  // A class's room has one lesson at a time, so a call that broke and started again is the same one.
+  const lesson = (uid, room) => { const all = of(uid).lessons; return all.get(room) ?? all.set(room, { here: [], learners: new Map(), groups: [] }).get(room); };
+  const calls = logs.map((l) => readCall(l, now)).filter((c) => c.ms > 0), visits = [];
   const counted = groups.filter((g) => g?.by && g.to > g.at && g.minutes > 0);
   for (const c of calls) {
     // A teacher who looked in on a group has a record of that room as well. The room's own count is the whole of it.
     const group = counted.find((g) => g.room === c.room && g.at < c.end + 60000 && g.to > c.start - 60000);
-    if (group) {
-      if (c.teacher) of(c.teacher).here.push(...c.taught);
-      group.teacherMs = (group.teacherMs ?? 0) + c.teacherMs;
-      continue;
-    }
-    if (!c.teacher || !c.learnerMs) { other.calls++; other.daily += DAILY(c.ms); other.own += OWN(c.gb); continue; }
-    const r = of(c.teacher);
-    r.here.push(...c.taught); r.learners.push(...c.learners);
-    r.calls++; r.peopleInCalls += c.most; r.learnerMs += c.learnerMs; r.ms += c.ms; r.gb += c.gb;
+    if (group) { if (c.teacher) visits.push([group, c]); continue; }
+    if (!c.teacher || !c.learners.size) { other.calls++; other.daily += DAILY(c.ms); other.own += OWN(c.gb); continue; }
+    const r = of(c.teacher), l = lesson(c.teacher, c.room);
+    l.here.push(...c.taught);
+    for (const [key, spans] of c.learners) l.learners.set(key, [...(l.learners.get(key) ?? []), ...spans]);
+    r.calls++; r.peopleInCalls += c.most; r.ms += c.ms; r.gb += c.gb;
   }
+  const mains = new Map([...rows].map(([uid, r]) => [uid, [...r.lessons.values()].map((l) => ({ l, spans: [...l.here, ...[...l.learners.values()].flat()] }))]));
   for (const g of counted) {
     const r = of(g.by), ms = g.minutes * 60000, hours = (g.to - g.at) / HOUR;
-    r.learners.push([g.at, g.to]);
-    r.learnerMs += Math.max(0, ms - (g.teacherMs ?? 0)); r.ms += ms; r.gb += gbAnHour(ms / 60000 / 60 / hours) * hours;
+    r.ms += ms; r.gb += gbAnHour(ms / 60000 / 60 / hours) * hours;
+    // Its lesson is the one it was open beside longest, with a minute either way as everyone moves.
+    const [near] = (mains.get(g.by) ?? []).map(({ l, spans }) => ({ l, beside: both(spans, [[g.at - 60000, g.to + 60000]]) })).filter((m) => m.beside > 0).sort((a, b) => b.beside - a.beside);
+    const l = near?.l ?? lesson(g.by, 'groups');
+    l.groups.push([g.at, g.to]);
+    for (const [at, c] of visits) if (at === g && c.teacher === g.by) l.here.push(...c.taught);
   }
-  const list = [...rows].map(([uid, r]) => ({ uid, hours: both(r.here, r.learners) / HOUR, calls: r.calls, people: r.calls ? r.peopleInCalls / r.calls : 0, learnerHours: r.learnerMs / HOUR, daily: DAILY(r.ms), own: OWN(r.gb) }));
-  return { teachers: list.filter((r) => r.learnerHours > 0), other };
+  const list = [...rows].map(([uid, r]) => {
+    const taught = [...r.lessons.values()].map(taughtIn), [group, oneToOne] = ['group', 'oneToOne'].map((k) => taught.reduce((t, x) => t + x[k], 0) / HOUR);
+    return { uid, used: group + (week.oneToOne ? oneToOne : 0), group, oneToOne, calls: r.calls, people: r.calls ? r.peopleInCalls / r.calls : 0, daily: DAILY(r.ms), own: OWN(r.gb) };
+  });
+  return { teachers: list.filter((r) => r.daily > 0), other };
 }
 
 const MONTH = /^20\d\d-(0[1-9]|1[0-2])$/;
@@ -102,8 +128,8 @@ export async function videoUseReport(db, month, now = Date.now()) {
   const days = new Set([month, new Date(weekFrom).toISOString().slice(0, 7), new Date(now).toISOString().slice(0, 7)]);
   const [m, w, ...counts] = await Promise.all([callsBetween(db, from, to), callsBetween(db, weekFrom, now + 1), ...[...days].map(async (d) => Object.values((await db.doc(`videoRoomUse/${d}`).get()).data()?.rooms ?? {}))]);
   const rooms = counts.flat(), within = (a, b) => rooms.filter((g) => g.at >= a && g.at < b).map((g) => ({ ...g }));
-  const week = Object.fromEntries(videoUse(w.logs, within(weekFrom, now + 1), now).teachers.map((r) => [r.uid, r.learnerHours]));
-  return { month, ...videoUse(m.logs, within(from, to), now), week, more: m.more || w.more, prices: VIDEO_PRICES };
+  const week = Object.fromEntries(videoUse(w.logs, within(weekFrom, now + 1), now).teachers.map((r) => [r.uid, r.used]));
+  return { month, ...videoUse(m.logs, within(from, to), now), week, more: m.more || w.more, prices: VIDEO_PRICES, weekHours: VIDEO_WEEK.hours };
 }
 /** Keeps group rooms' counts, a month together. Counting a room again gives the same entry. */
 export async function keepGroupCounts(db, counts) {
@@ -127,5 +153,5 @@ export async function videoUseOf(db, uid, now = Date.now()) {
     ...[...months].map(async (m) => Object.values((await db.doc(`videoRoomUse/${m}`).get()).data()?.rooms ?? {})),
   ]);
   const mine = videoUse(calls.docs.map((d) => d.data()), counts.flat().filter((g) => g.by === uid && g.at >= from).map((g) => ({ ...g })), now).teachers.find((r) => r.uid === uid);
-  return { learnerHours: mine?.learnerHours ?? 0, calls: mine?.calls ?? 0, next: from + WEEK };
+  return { used: mine?.used ?? 0, oneToOne: mine?.oneToOne ?? 0, calls: mine?.calls ?? 0, next: from + WEEK };
 }

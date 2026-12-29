@@ -7,6 +7,7 @@
 .wk-bar { display: block; height: 6px; overflow: hidden; border-radius: 6px; background: var(--track); }
 .wk-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent-text); }
 .wk-bar.is-full i { background: var(--ink); }
+.wk-left { color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .wk-when { font-size: 13.5px; }
 html:root .account-menu .menu-you ~ .menu-link.menu-week { padding: 8px 8px 16px; }
 .st-uses > summary { display: flex; align-items: center; justify-content: space-between; min-height: 36px; font-weight: 600; list-style: none; cursor: pointer; }
