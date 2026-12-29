@@ -13,6 +13,7 @@ const { blockFor, clearBlocks } = await import('../functions/safety/block.js');
 const { whoBlocked } = await import('../functions/safety/pairs.js');
 const { hasWords, patternNow } = await import('../functions/safety/words.js');
 const { changeWords } = await import('../functions/safety/word-list.js');
+const { reserveCallRooms } = await import('../functions/learning/call-rooms.js');
 const { answerReportFor, clearSafety, mailReports, reportsAfterChange, reportsRound, sendReportFor, whyNotSentFor } = await import('../functions/safety/reports.js');
 const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 await env.clearFirestore();
@@ -68,6 +69,17 @@ try {
   // Everyone else, and the group they are both in, stay as they were.
   await assertSucceeds(send('u-leo', 'all', 'g1')); await assertSucceeds(send('u-mia', 'dm_ana_mia', 'a1')); await assertSucceeds(send('u-mia', 'self', 's1'));
   assert.deepEqual([...await whoBlocked(db, ['ana', 'mia', 'kai'], 'leo')], ['mia']);
+  // The class chat, with every limit a class and its organisation can set, stays one conversation. The two can't ring each other.
+  const club = { kind: 'group', title: 'B1 Evening', createdBy: 'class', classId: 'c1', members: ['ana', 'ben', 'mia', 'leo', 'kai'], names: {}, roles: { ana: 'teacher', ben: 'teacher', mia: 'learner', leo: 'learner', kai: 'learner' }, lastAt: 1 };
+  const year = String(new Date().getUTCFullYear()), allDay = { from: 0, to: 1440, y: { [year]: [0, 1, 0, 2, 0] } }, free = (await db.doc('classes/c1').get()).get('messaging');
+  await put({ 'chats/club': club, 'chats/past': dm('leo', 'mia', { leo: 'learner', mia: 'learner' }, { shut: { why: 'archived', name: 'A2' } }) });
+  await db.doc('classes/c1').update({ messaging: { mode: 'free', no: ['links'], hours: allDay } }); await db.doc('orgs/school').update({ 'policy.messages': { no: ['gifs'], hours: allDay } });
+  await assertSucceeds(send('u-leo', 'club', 'c1')); await assertSucceeds(send('u-mia', 'club', 'c2')); await assertFails(send('u-mia', 'club', 'c3', 'See www.example.com'));
+  await assertSucceeds(updateDoc(msg('u-mia', 'club', 'c1'), { 'reactions.love': arrayUnion('mia') }));
+  await assert.rejects(reserveCallRooms(db, 'u-leo', ['chat:dm_leo_mia']), code('permission-denied')); await assert.rejects(reserveCallRooms(db, 'u-mia', ['chat:past']), code('failed-precondition'));
+  // Only the server says that a chat is closed or off, and then nobody writes there.
+  await assertFails(send('u-mia', 'past', 'p1')); await assertFails(updateDoc(doc(as('ana'), 'chats/club'), { off: true })); await assertFails(updateDoc(doc(as('ana'), 'chats/club'), { shut: { why: 'gone', name: '' } }));
+  await db.doc('chats/club').update({ off: true }); await assertFails(send('u-mia', 'club', 'c4')); await assertFails(send('ana', 'club', 'c4')); await db.doc('chats/club').set(club);
   // Only the person who blocked can see that they did.
   assert.equal((await assertSucceeds(getDocs(collection(as('u-mia'), 'blocks/mia/people')))).docs[0].id, 'leo');
   await assertFails(getDocs(collection(as('u-leo'), 'blocks/mia/people'))); await assertFails(getDoc(doc(as('u-leo'), 'blockedPairs/leo_mia'))); await assertFails(getDoc(doc(as('u-mia'), 'blockedPairs/leo_mia')));
@@ -112,6 +124,11 @@ try {
   await assertSucceeds(send('ana', 'dm_ana_ben', 'tt', 'How do I teach the word zorblat?')); // but not between teachers
   await assertSucceeds(send('u-mia', 'self', 's2', 'zorblat = rude')); // nor in notes to yourself
   assert.equal((await whyNotSentFor(db, auth('u-mia'), { text: 'zorblat' }, { hasWords, patternNow })).why, 'words');
+  // The class chat, for learners and teachers; a voice note there, in an organisation, during a lesson, looks at the most documents of all.
+  await db.doc('classes/c1/live/state').set({ teaching: true, chat: 'all', updatedAt: new Date() });
+  await assertFails(send('u-mia', 'club', 'bad', 'zorblat')); await assertFails(send('ana', 'club', 'bad', 'zorblat'));
+  await assertSucceeds(send('u-mia', 'club', 'c5', 'Voice note · 0:12', { voice: { media: 's5', parts: 1, secs: 12, levels: [1, 2] } })); await assertFails(updateDoc(msg('u-mia', 'club', 'c5'), { text: 'zorblat', edited: 1 }));
+  await db.doc('classes/c1/live/state').delete(); await db.doc('classes/c1').update({ messaging: free }); await db.doc('orgs/school').update({ 'policy.messages': {} });
   // A voice note from a learner in an organisation looks at the most documents of any message.
   await assertSucceeds(send('u-mia', 'all', 'v1', 'Voice note · 0:12', { voice: { media: 's1', parts: 1, secs: 12, levels: [1, 2] } }));
   const thread = (uid, id, title, more = {}) => setDoc(doc(as(uid), `classes/c1/threads/${id}`), { title, body: 'What do you think?', by: uid, byName: keyOf(uid), ...(role(uid) === 'learner' ? { learnerId: keyOf(uid) } : {}), teacher: role(uid) === 'teacher', at: (t += 10), lastAt: t, replyCount: 0, pinned: false, locked: false, hidden: false, approved: true, ...more });
@@ -136,6 +153,9 @@ try {
   await assert.rejects(report('u-kai', { kind: 'message', chatId: 'dm_leo_mia', msgId: 'r3' }), code('permission-denied'));
   await assert.rejects(report('u-leo', { kind: 'message', chatId: 'dm_leo_mia', msgId: 'r3' }), code('invalid-argument'));
   await assert.rejects(sendReportFor(db, { uid: 'u-mia', token: { proxyBy: 'boss' } }, { kind: 'message', reason: 'rude', chatId: 'dm_leo_mia', msgId: 'r2' }), code('unauthenticated'));
+  // A chat of a past class can still be reported from.
+  await db.doc('chats/past/msgs/o1').set({ by: 'leo', name: 'Leo', role: 'learner', at: 3, text: 'You are slow' });
+  assert.equal((await report('u-mia', { kind: 'message', chatId: 'past', msgId: 'o1', who: true })).to, 'your teacher and Harbour School');
   // The copy outlives the message.
   await takeBack('u-leo', 'dm_leo_mia', 'r3');
   assert.equal((await reports())[0].copy.at(-1).text, 'You are stupid');
@@ -200,12 +220,14 @@ try {
   // Stopped from writing: chats, class discussions and boards. Lessons stay open.
   await assert.rejects(answerReportFor(db, auth('eve'), { id: r.id, action: 'stop', days: 3 }), code('invalid-argument'));
   await answerReportFor(db, auth('eve'), { id: r.id, action: 'stop', days: 7 });
-  await assertFails(send('u-leo', 'all', 'd2')); await assertFails(send('u-leo', 'dm_leo_mia', 'd3')); await assertFails(post('u-leo', 'p4', 'Hello')); await assertFails(pin('u-leo', 'n3', 'Hello'));
+  await assertFails(send('u-leo', 'all', 'd2')); await assertFails(send('u-leo', 'club', 'd2')); await assertSucceeds(takeBack('u-leo', 'club', 'c1')); await assertFails(send('u-leo', 'dm_leo_mia', 'd3')); await assertFails(post('u-leo', 'p4', 'Hello')); await assertFails(pin('u-leo', 'n3', 'Hello'));
   await assertSucceeds(getDoc(doc(as('u-leo'), 'writingStops/leo'))); await assertFails(getDoc(doc(as('u-mia'), 'writingStops/leo'))); await assertFails(deleteDoc(doc(as('u-leo'), 'writingStops/leo')));
   await assertSucceeds(getDoc(doc(as('u-leo'), 'classes/c1/items/i1')));
   assert.equal((await whyNotSentFor(db, auth('u-leo'), { text: 'Hi' }, { hasWords, patternNow })).why, 'stopped');
   await db.doc('writingStops/leo').update({ until: Date.now() - 1 });
   await assertSucceeds(send('u-leo', 'all', 'd4'));
+  await assertSucceeds(post('u-leo', 'p5', 'Hello again')); await assertSucceeds(thread('u-leo', 't5', 'Food')); await assertSucceeds(send('u-leo', 'club', 'd5'));
+  await assertSucceeds(updateDoc(doc(as('u-leo'), 'classes/c1/threads/t1/posts/p5'), { body: 'Hello', edited: 3 }));
 
   // ---- the emails, a day without an answer, and ninety days
   const out = []; await mailReports(db, async (to, m) => out.push({ to, ...m }));

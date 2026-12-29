@@ -3,6 +3,7 @@
 // with Escape (a list inside it closes first), gives focus back to what opened it, keeps one height
 // in a steady dialog, and fits a phone.
 // Run: node test/windows-ui.mjs (WINDOWS_PORT to change the port, SHOTS=<folder> for pictures).
+import { fillNewClass } from './make-class.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -177,7 +178,7 @@ try {
   await setup.getByRole('radio', { name: 'Pageless', exact: true }).check();
   // Every part opens on a pageless document too, and says that pages turn on when something in it changes.
   await parts.nth(1).click();
-  await setup.getByText(/pages turn on/i).first().waitFor();
+  await setup.getByText(/turn pages on/i).first().waitFor();
   await parts.nth(0).click();
   await setup.getByRole('radio', { name: 'Pages', exact: true }).check();
   await tabStaysInside(p, 12);
@@ -193,7 +194,7 @@ try {
   await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Find a name');
   await shot(p, '5.03-add-a-person');
   await p.keyboard.type('zz');
-  await person.getByText(/No one found for “zz”/).waitFor();
+  await person.getByText(/We couldn’t find “zz”/).waitFor();
   await p.keyboard.press('Escape');
   assert.equal(await person.isVisible(), true, 'Escape clears the search first');
   await p.keyboard.press('Escape');
@@ -282,7 +283,8 @@ try {
   const classHeights = [];
   const classHeight = async () => classHeights.push(Math.round((await newClass.boundingBox()).height));
   await classHeight();
-  await className.fill('B1 Evening');
+  await fillNewClass(newClass, 'B1 Evening', '13 to 17');
+  await classHeight(); // The same size, whatever is chosen.
   assert.equal(await makeClass.isEnabled(), true);
   await newClass.locator('.nc-look').getByText('B1 Evening', { exact: true }).waitFor(); // The class as it will look.
   const colours = newClass.getByRole('radiogroup', { name: 'Colour', exact: true }).getByRole('radio');
@@ -577,7 +579,7 @@ try {
   await q.goto(base + '/classes');
   await q.getByRole('button', { name: /New class|Make a class/ }).first().click();
   const phoneClass = q.getByRole('dialog', { name: 'Make a class', exact: true });
-  await phoneClass.getByLabel('Class name', { exact: true }).fill('B1 Evening');
+  await fillNewClass(phoneClass, 'B1 Evening', 'Under 13');
   assert.equal(await fits(phoneClass), true, 'New class fits a phone');
   await shot(q, '5.03-new-class-phone');
   await phoneClass.getByRole('button', { name: /^More details/ }).click();

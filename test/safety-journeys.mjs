@@ -13,7 +13,7 @@ export async function seedSafety(p, base) {
     const say = (id, by, text, at) => setDoc(doc({}, 'chats', 'g-class', 'msgs', id), { by, name: chat.names[by], role: chat.roles[by], at, text, content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] }, blocks: 0, mentions: [], key: {} });
     await say('s1', sara, 'Can I work with Tom?', now - 9 * M);
     await say('s2', leo, 'Don’t work with Tom. His English is bad.', now - 6 * M);
-    await updateDoc(doc({}, 'chats', 'g-class'), { lastAt: now - 6 * M, last: { id: 's2', by: leo, name: chat.names[leo], text: 'Don’t work with Tom. His English is bad.', mentions: [] } });
+    await updateDoc(doc({}, 'chats', 'g-class'), { createdBy: 'class', lastAt: now - 6 * M, last: { id: 's2', by: leo, name: chat.names[leo], text: 'Don’t work with Tom. His English is bad.', mentions: [] } });
     const dm = 'dm_' + [leo, sara].sort().join('_');
     await setDoc(doc({}, 'chats', dm), { kind: 'dm', title: '', members: [leo, sara], names: { [leo]: chat.names[leo], [sara]: chat.names[sara] }, roles: { [leo]: 'learner', [sara]: 'learner' }, classId, createdBy: leo, at: now - 1e7, lastAt: now - 1e7, seen: {} });
     await updateDoc(doc({}, 'orgs', 'o1'), { adminEmails: ['lena@harbour.example', 'teacher@example.com'] });

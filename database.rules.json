@@ -354,6 +354,120 @@
           }
         }
       }
+    },
+    "ownCalls": {
+      "$call": {
+        ".read": false,
+        ".write": false,
+        "who": {
+          ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now"
+        },
+        "on": {
+          ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now"
+        },
+        "off": {
+          ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now"
+        },
+        "moved": {
+          ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now"
+        },
+        "gone": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid"
+          }
+        },
+        "here": {
+          ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now",
+          "$uid": {
+            ".write": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['sid', 'at', 'beat', 'mic', 'cam', 'screen'])",
+            "sid": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "beat": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "mic": {
+              ".validate": "newData.isBoolean()"
+            },
+            "cam": {
+              ".validate": "newData.isBoolean()"
+            },
+            "screen": {
+              ".validate": "newData.isBoolean()"
+            },
+            "micAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "camAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "avatar": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            },
+            "photo": {
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "sig": {
+          "$uid": {
+            ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now && auth.uid === $uid",
+            "$m": {
+              ".write": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now && ((!data.exists() && newData.child('from').val() === auth.uid && $uid !== auth.uid && root.child('ownCalls').child($call).child('who').child($uid).exists()) || (auth.uid === $uid && !newData.exists()))",
+              ".validate": "newData.hasChildren(['from', 's', 'to', 'n', 'k', 'd'])",
+              "from": {
+                ".validate": "newData.isString() && newData.val().length <= 128"
+              },
+              "s": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "to": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "n": {
+                ".validate": "newData.isNumber()"
+              },
+              "k": {
+                ".validate": "newData.isString() && newData.val().length <= 10"
+              },
+              "d": {
+                ".validate": "newData.isString() && newData.val().length <= 60000"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "use": {
+          "$uid": {
+            "$sid": {
+              ".write": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now && auth.uid === $uid",
+              ".read": "auth != null && root.child('ownCalls').child($call).child('who').child(auth.uid).child('until').val() > now && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['from', 'to', 'got'])",
+              "from": {
+                ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() === now)"
+              },
+              "to": {
+                ".validate": "newData.val() === now"
+              },
+              "got": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

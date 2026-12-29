@@ -1,3 +1,4 @@
+import { teachNeedsRoom } from '../lib/lessonRoom';
 import { makeThing, makingFile } from '../lib/useMaking';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -63,7 +64,7 @@ export function useTeachLive() {
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
   const start = async (activity: HubActivity) => {
-    if (!user || busyId) return;
+    if (!user || busyId || teachNeedsRoom()) return;
     setBusyId(activity.id); setError(null);
     await makeThing({ ...makingFile('lesson', 'online'), line: 'Making your copy…', thing: 'copy', failed: (cause) => {
       console.error('Resource Hub Teach live copy failed', cause);

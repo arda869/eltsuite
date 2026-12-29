@@ -3,7 +3,7 @@ export const learnerChangeJourneys = ({ session, BASE }) => {
   const want = (ok, say) => { if (!ok) throw Error(say); };
   const seed = (s, extra = '') => s.p.evaluate(async ({ classId, itemId, extra }) => {
     const { createClass } = await import('/src/lib/classes.ts');
-    const made = await createClass('teacher1', { name: 'B1 Evening', level: 'B1', themeColor: 'sage' });
+    const made = await createClass('teacher1', { name: 'B1 Evening', level: 'B1', ages: 'adults', themeColor: 'sage' });
     const id = typeof made === 'string' ? made : made.id;
     const fs = JSON.parse(localStorage.mockfs), [lid, leo] = Object.entries(fs).filter(([k]) => k.startsWith(`classes/${classId}/learners/`)).map(([k, v]) => [k.split('/')[3], v]).find(([, v]) => v.displayName === 'Leo Wong');
     fs['chats/leo'] = { kind: 'dm', classId, members: ['teacher1', lid], names: { teacher1: 'Arda', [lid]: 'Leo Wong' }, roles: { teacher1: 'teacher', [lid]: 'learner' }, createdBy: 'teacher1', at: 1, lastAt: 2, last: { by: lid, name: 'Leo Wong', text: 'Thank you' } };

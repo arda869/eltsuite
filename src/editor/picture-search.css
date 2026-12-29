@@ -12,3 +12,12 @@
 .pic-search .pic-more{align-self:center}
 /* A phone: the label above the field, with Search beside it. */
 @media (max-width:640px){.pic-search .commons-form{align-items:flex-end}.pic-search .commons-form .commons-find{flex-basis:200px;flex-direction:column;align-items:stretch;gap:4px}}
+/* Searching: a turning ring beside the words, and tiles where the pictures will be. */
+.ps-now{display:flex;align-items:center;gap:8px}
+.ps-spin{flex:none;box-sizing:border-box;width:16px;height:16px;border:2px solid var(--hair-strong);border-top-color:var(--accent);border-radius:50%;animation:ps-turn .8s linear infinite}
+.ps-blank{display:block;padding:8px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--hair)}
+.ps-blank>:is(i,b){display:block;border-radius:4px;background:linear-gradient(100deg,var(--surface) 40%,var(--hair) 50%,var(--surface) 60%) 0 0/200% 100%;animation:ps-shine 1.4s linear infinite}
+.ps-blank>i{height:120px}.ps-blank>b{height:12px;margin-top:8px}.ps-blank>b+b{width:60%}
+@keyframes ps-turn{to{transform:rotate(1turn)}}
+@keyframes ps-shine{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.ps-blank>:is(i,b){animation:none}.ps-spin{animation:ps-turn 2.4s linear infinite}}

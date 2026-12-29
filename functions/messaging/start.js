@@ -1,17 +1,18 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { shutState } from './class-rules.js';
 import { usualGroupName } from './group-name.js';
+import { OWNER } from './owner.js';
 
 // Who a teacher may write to: the learners of any class they teach or look in on, and their colleagues: the teachers
 // in their list, in their organisation, or in one of their classes. firestore.rules lets a page start a chat with one
 // such person by itself; groups, adding people to one, and two teachers who only share a class come here.
-const OWNER = 'ardanurioglu@gmail.com';
 const MOST = 60;
 const isKey = (k) => typeof k === 'string' && k.length > 0 && k.length <= 128 && !k.includes('/') && !/^\.\.?$/.test(k) && !k.startsWith('__');
 const words = (v, most) => (typeof v === 'string' ? v.trim().slice(0, most) : '');
 const refuse = (code, message) => { throw new HttpsError(code, message); };
 
-async function superAdmin(db, token) {
+export async function superAdmin(db, token) {
   const email = String(token?.email ?? '').toLowerCase();
   if (!email) return false;
   return email === OWNER || (token.email_verified === true && (await db.doc(`superAdmins/${email}`).get()).exists);
@@ -32,10 +33,10 @@ export async function mayReach(db, uid, token, people) {
   // An organisation's admins look after its teachers, and the learners of its classes.
   const inOrg = Object.assign({}, org?.teachers?.[uid] ? org.teachers : null, ...runs.docs.map((o) => o.get('teachers'))), running = new Set(runs.docs.map((o) => o.id));
   const mine = new Map();
-  for (const c of [...own.docs, ...joined.docs]) if (c.get('status') !== 'deleted') mine.set(c.id, c.data());
+  for (const c of [...own.docs, ...joined.docs]) if (!shutState(c.data())) mine.set(c.id, c.data());
   const named = [...new Set(people.map((p) => p.classId).filter((id) => isKey(id) && !mine.has(id)))].slice(0, 10);
   for (const c of named.length ? await db.getAll(...named.map((id) => db.doc(`classes/${id}`))) : [])
-    if (c.exists && c.get('status') !== 'deleted' && (everyone || running.has(c.get('org')))) mine.set(c.id, c.data());
+    if (c.exists && !shutState(c.data()) && (everyone || running.has(c.get('org')))) mine.set(c.id, c.data());
   const teaches = (k) => [...mine.values()].some((c) => c.teacherId === k || c.coTeachers?.[k]);
   const left = [];
   for (const k of keys) (inOrg[k] || teaches(k) ? found.set(k, { role: 'teacher' }) : left.push(k));
@@ -69,6 +70,7 @@ function refuseMissing(people, found, uid) {
   throw new HttpsError('permission-denied', `${who} ${missing.length > 1 ? 'aren’t' : 'isn’t'} one of your learners or colleagues. ${NOT_YOURS}`, { reason: 'not-yours' });
 }
 
+const CLOSED = 'You can only read this chat now.';
 export async function startChatFor(db, auth, data, now = Date.now()) {
   if (!auth?.uid) refuse('unauthenticated', 'Sign in to write to someone.');
   const uid = auth.uid, people = (Array.isArray(data?.people) ? data.people : []).map((p) => ({ key: p?.key, name: words(p?.name, 120), classId: isKey(p?.classId) ? p.classId : null }));
@@ -88,6 +90,7 @@ export async function startChatFor(db, auth, data, now = Date.now()) {
   if (data.chatId !== undefined) {
     if (!isKey(data.chatId)) refuse('invalid-argument', 'Choose a group.');
     const ref = chats.doc(data.chatId), was = await ref.get();
+    if (was.get('shut')) refuse('failed-precondition', CLOSED);
     if (!was.exists || was.get('kind') !== 'group' || was.get('createdBy') !== uid || was.get('roles')?.[uid] !== 'teacher') refuse('permission-denied', 'Only the teacher who started a group can add people to it.');
     const found = await mayReach(db, uid, auth.token, others.map((p) => ({ ...p, classId: p.classId ?? was.get('classId') ?? null })));
     refuseMissing(others, found, uid);
@@ -111,8 +114,14 @@ export async function startChatFor(db, auth, data, now = Date.now()) {
   const ref = dm ? chats.doc('dm_' + [...members].sort().join('_')) : chats.doc();
   // A chat they already have stays theirs, whoever they teach now.
   if (dm) {
-    const was = await ref.get();
-    if (was.exists && was.get('members')?.includes(uid)) return { id: ref.id };
+    const was = await ref.get(), mine = was.get('members')?.includes(uid);
+    if (mine && !was.get('shut')) return { id: ref.id };
+    // One they could only read, or had lost: open again when they teach this learner in a class of today.
+    if (was.exists && (mine || was.get('was')?.includes(uid))) {
+      const now = (await mayReach(db, uid, auth.token, others)).get(others[0].key);
+      if (now?.role === 'learner') { await ref.update({ members, classId: now.classId, was: FieldValue.delete(), shut: FieldValue.delete() }); return { id: ref.id }; }
+      if (mine) refuse('failed-precondition', CLOSED);
+    }
   }
   const found = await mayReach(db, uid, auth.token, others);
   refuseMissing(others, found, uid);

@@ -37,6 +37,7 @@ for (const u of users.docs) {
   const blocked = await blockedBy(db, uid);
   const waiting = chats.docs.filter((c) => {
     const d = c.data();
+    if (d.shut) return false; // its class is archived or deleted
     if (learner && d.emailThread) return false; // the mail job sends these right away
     return d.last && d.last.by !== uid && !blocked.has(d.last.by) && (d.seen?.[uid] ?? 0) < d.lastAt && now - d.lastAt >= after && (d.digested?.[uid] ?? 0) < d.lastAt;
   });

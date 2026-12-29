@@ -101,7 +101,7 @@ export async function postEmailReply(db, thread, text, messageId, at = Date.now(
       tx.get(db.collection('classes').doc(thread.classId).collection('members').doc(thread.learnerUid)),
       tx.get(db.collection('blockedPairs').doc(pairOf(thread.teacher, thread.learnerId))), tx.get(db.collection('writingStops').doc(thread.learnerId)), tx.get(db.collection('filters').doc('words')),
     ]);
-    if (existing.exists) return false;
+    if (existing.exists || chat.get('shut')) return false;
     // What the rules ask of a message written in the app (canReach, mayWrite and goodWords in firestore.rules).
     if (blocked.exists || Number(stop.get('until') ?? 0) > at || hasWords(words.get('plain') ?? '', text)) return false;
     if (!classSnap.exists || !teacherStillTeaches({

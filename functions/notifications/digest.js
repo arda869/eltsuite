@@ -42,7 +42,7 @@ export const sendUnreadMessageSummaries = onSchedule({
     const waiting = [];
     for (const chat of chats.docs) {
       const data = chat.data();
-      if ((learner && data.emailThread) || !mayHaveEligibleMessage(data, uid, cutoff)) continue;
+      if (data.shut || (learner && data.emailThread) || !mayHaveEligibleMessage(data, uid, cutoff)) continue;
       const cursor = digestCursor(data, uid);
       const base = chat.ref.collection('msgs').where('at', '<=', cutoff)
         .orderBy('at', 'asc').orderBy(FieldPath.documentId(), 'asc');

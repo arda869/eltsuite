@@ -39,7 +39,7 @@ export async function settingsFaults(s, BASE) {
   // Contact us is in your menu, and that page knows who is signed in.
   await p.getByRole('button', { name: 'Account', exact: true }).click();
   await p.getByRole('menuitem', { name: 'Contact us', exact: true }).click();
-  await p.getByText('Tell us about a problem').waitFor();
+  await p.getByRole('link', { name: 'Tell us about a problem', exact: true }).waitFor();
   for (const size of [sizes.wide, sizes.phone]) {
     await p.setViewportSize(size);
     need(!await p.locator('.pub-header').getByText(/^(Sign in|Ask for an invitation|Learner\? Join a class)$/).filter({ visible: true }).count(), 'A public page offers sign-in to someone signed in.');

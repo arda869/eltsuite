@@ -76,7 +76,7 @@ export const adminDb = {
     for (const k of all) await fs.deleteDoc(fs.doc({}, k) as never);
   },
   runTransaction: (fn: (tx: any) => Promise<unknown>) => fs.runTransaction({}, (raw: any) => fn({
-    get: (r: { path: string }) => snap(r.path),
+    get: (r: { path: string; where?: unknown; id?: string; get?: () => Promise<unknown> }) => (r.where || !r.path ? r.get!() : snap(r.path)), // a document, a collection or a search
     getAll: (...refs: { path: string }[]) => Promise.all(refs.map(r => snap(r.path))),
     delete: (r: { path: string }) => raw.delete(fs.doc({}, r.path)),
     update: (r: { path: string }, v: Data) => raw.update(fs.doc({}, r.path), v),

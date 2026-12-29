@@ -66,7 +66,7 @@ export function PictureOf({ item, game, side, k = 0, name, space, onChange }: { 
       title: `Picture of ${name}`, open: true,
       options: <div className="mini-about">
         {src && <span className="mini-about-now"><Thumb src={src} space={space} /><button type="button" className="btn small-btn" onClick={() => { onChange(withPicture(item, side, k, '')); close(); }}>Remove the picture</button></span>}
-        <label className="field"><span>Describe the picture</span><input type="text" value={next.alt ?? about.alt ?? ''} maxLength={200} placeholder={clue ? 'An animal asleep on a chair' : name} aria-describedby={id} onChange={(e) => say({ alt: e.target.value })} /></label>
+        <label className="field"><span>What the picture shows</span><input type="text" value={next.alt ?? about.alt ?? ''} maxLength={200} placeholder={clue ? 'An animal asleep on a chair' : name} aria-describedby={id} onChange={(e) => say({ alt: e.target.value })} /></label>
         <p className="hint" id={id}>{clue ? 'This description is read to learners who can’t see the picture. Don’t include the answer.' : 'This description is read to learners who can’t see the picture.'}</p>
         {!late && <label className="field"><span>Learners see</span><NSelect aria-label="Learners see" value={words ? '1' : '0'} onChange={(e) => say({ words: e.target.value === '1' })}><option value="1">The picture and the words</option><option value="0">The picture only</option></NSelect></label>}
       </div>,
@@ -114,7 +114,7 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
   </>;
   if (game.game === 'odd') return <>
     {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'Learners get a little less time with each set.' : '')}
-    {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say it'], [WHY.none, 'Don’t ask for a reason']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'Wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if the reason is good.' : '')}
+    {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say the reason'], [WHY.none, 'Don’t ask for a reason']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'Wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if the reason is good.' : '')}
     <label className="switch-row"><span>Play against the computer</span><input type="checkbox" role="switch" checked={!!s.computer} aria-describedby={id + 'c'} onChange={(e) => set({ computer: e.target.checked })} /></label>
     <p className="hint" id={id + 'c'}>For a learner on their own.</p>
     {s.computer && level('')}

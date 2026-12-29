@@ -27,9 +27,9 @@ export function useVideoFolded(): [boolean, (v: boolean) => void] {
 }
 
 /** Who is speaking, else how many are here. */
-export function whoNow(s: EngineState, first: (name: string) => string) {
+export function whoNow(s: EngineState, first: (name: string) => string, here: string) {
   const t = s.tiles.find((x) => x.id === s.speaker && x.audio && !x.local);
-  return t ? `${first(t.name)} is speaking` : `${s.tiles.length} here`;
+  return t ? `${first(t.name)} is speaking` : here;
 }
 
 export function ClassVideo({ line, now, controls, tools, folded, onFold, children }: { line: string; /** The line while folded. */ now: string; controls?: ReactNode; /** Shown while folded. */ tools?: ReactNode; folded: boolean; onFold: (v: boolean) => void; children: ReactNode }) {

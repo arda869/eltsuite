@@ -2,11 +2,11 @@ import { tipOf } from '../../lib/shortcuts';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { Avatar } from '../avatars';
-import { I, MoreMenu, Video } from '../CallScreen';
+import { I, MoreMenu, useSeen, Video } from '../CallScreen';
 import { answerLabel, nodesById } from '../LivePanel';
 import { Chevron } from '../Chevron';
 import { useDismiss } from '../../lib/useDismiss';
-import { toggleCam, toggleMic, toggleShare, type EngineState, type Tile } from '../../lib/callEngine';
+import { isOwnClass, makeLarger, toggleCam, toggleMic, toggleShare, type EngineState, type Tile } from '../../lib/callEngine';
 import type { OpenCall } from '../../lib/calls';
 import { isAnswered, questionIds, scoreQuestion, type AnswerKey, type Responses } from '../../lib/questions';
 import { shownAnswers, shownContent, standing } from '../../lib/keptPlaces';
@@ -70,9 +70,12 @@ export function Menu({ label, name, items, className = '', up, size = 'md', chev
 
 // One person in the call. With the camera off, the tile keeps its size and shows their picture.
 export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { t: Tile; name: string; s: EngineState; hand?: boolean; sheet?: number | null; face?: number; over?: ReactNode; children?: ReactNode }) {
+  const box = useSeen<HTMLSpanElement>(t);
   const talk = s.speaker === t.id && t.audio && !t.local;
+  // In a class call on our own tool the faces are small, and any one of them can be made larger.
+  const can = !t.local && !!t.videoTrack && t.video && isOwnClass(s.call?.url ?? ''), large = can && s.larger === t.id;
   return (
-    <span className={'rm-tile' + (talk ? ' talk' : '')} data-person={t.key}>
+    <span ref={box} className={'rm-tile' + (talk ? ' talk' : '') + (large ? ' large' : '')} data-person={t.key}>
       {t.video && t.videoTrack ? <Video track={t.videoTrack} mirror={t.local} /> : <span className="rm-off">{t.photo && !t.avatar ? <img src={t.photo} alt="" referrerPolicy="no-referrer" width={face} height={face} /> : <Avatar k={t.avatar} name={t.name} size={face} />}</span>}
       <span className="rm-name">
         {!t.audio && <span role="img" aria-label="Microphone off"><Ic n="micOff" s={12} /></span>}
@@ -80,6 +83,7 @@ export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { 
       </span>
       {hand && <span className="rm-hand" role="img" aria-label="Hand up"><Ic n="hand" s={14} /></span>}
       <Sheet n={sheet} />
+      {can && <button type="button" className="rm-larger" aria-pressed={large} aria-label={large ? `Make ${name} smaller` : `Make ${name} larger`} data-tip={large ? 'Make smaller' : 'Make larger'} onClick={() => makeLarger(t.id)}><Ic n={large ? 'mini' : 'full'} s={14} /></button>}
       {over && <span className="rm-over"><Ic n="plug" s={13} />{over}</span>}
       {children}
     </span>
@@ -89,15 +93,15 @@ export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { 
 // Microphone, camera, share, more and leave: at the foot of the teacher's pane, and small in a strip.
 // `record`: the place for lesson recording's button and its notice (src/components/LessonRecording.tsx).
 // `plain`: only the microphone and the camera.
-export function CallControls({ s, call, onLeave, small, plain, record, more, canShare = true, extra }: { s: EngineState; call: OpenCall; onLeave: () => void; small?: boolean; plain?: boolean; record?: ReactNode; more?: ReactNode; canShare?: boolean; extra?: ReactNode }) {
+export function CallControls({ s, call, small, plain, record, more, canShare = true, extra }: { s: EngineState; call: OpenCall; small?: boolean; plain?: boolean; record?: ReactNode; more?: ReactNode; canShare?: boolean; extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
   const z = small ? 17 : 19;
   const share = canShare && !small && !!navigator.mediaDevices?.getDisplayMedia;
   return (
     <div className={'rm-ctl' + (small ? ' small' : '')} role="toolbar" aria-label="Call controls">
-      <button type="button" className={s.mic ? '' : 'off'} aria-pressed={!s.mic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? tipOf('Microphone off', 'mute') : 'Microphone on'} onClick={toggleMic}><Ic n={s.mic ? 'mic' : 'micOff'} s={z} /></button>
-      <button type="button" className={s.cam ? '' : small ? '' : 'off'} aria-pressed={!s.cam} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={tipOf(s.cam ? 'Camera off' : 'Camera on', 'camera')} onClick={toggleCam}><Ic n={s.cam ? 'cam' : 'camOff'} s={z} /></button>
+      <button type="button" className={s.mic ? '' : 'off'} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? tipOf('Microphone off', 'mute') : 'Microphone on'} onClick={toggleMic}><Ic n={s.mic ? 'mic' : 'micOff'} s={z} /></button>
+      <button type="button" className={s.cam ? '' : small ? '' : 'off'} aria-label={s.cam ? 'Turn off your camera' : 'Turn on your camera'} data-tip={tipOf(s.cam ? 'Camera off' : 'Camera on', 'camera')} onClick={toggleCam}><Ic n={s.cam ? 'cam' : 'camOff'} s={z} /></button>
       {share && <button type="button" className={s.sharing ? 'on' : ''} aria-pressed={s.sharing} aria-label={s.sharing ? 'Stop sharing your screen' : 'Share your screen'} data-tip={s.sharing ? 'Stop sharing' : 'Share your screen'} onClick={toggleShare}><Ic n="share" s={z} /></button>}
       {extra}
       {/* Lesson recording mounts here: its button, beside the other call controls. */}
@@ -106,7 +110,6 @@ export function CallControls({ s, call, onLeave, small, plain, record, more, can
         <button type="button" className={open ? 'on' : ''} aria-haspopup="menu" aria-expanded={open} aria-label="More" data-tip="More" onClick={() => setOpen((o) => !o)}><Ic n="more" s={z} /></button>
         {open && <MoreMenu s={s} call={call} close={() => setOpen(false)}>{more}</MoreMenu>}
       </span>}
-      {!small && <button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={onLeave}><Ic n="leave" s={z} /></button>}
     </div>
   );
 }

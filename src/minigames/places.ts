@@ -1,4 +1,5 @@
-import { WALK, walkAt, walkTime } from './soundRules';
+import type { How } from './playPlan';
+import { walkTime } from './soundRules';
 
 // Where things stand in the sound games, worked out without drawing anything: the worlds build their pictures from
 // this, and the tests check with it that every name and sign can be read. Places are fractions of the frame, 0 to 1
@@ -42,18 +43,19 @@ export function boxAt(c: Cam, [x, y, z]: V3, w: number, h: number): Box {
 
 /** The animals walk in one row in a wide frame. In a tall one they are twice as large, so every other one walks along
  * a bank behind the first. */
+/** How far apart their signs are in a wide frame: near enough to each other to be read together. */
+const NEAR = 0.32;
 export const SAFARI = {
-  ground: -3.55, sign: { w: 3.62, h: 1.22 },
-  wide: { cam: { look: [0, -0.75, 0], from: [0, 0.13, 1], far: 13.85, tall: false } as Cam, board: 3.78, size: 1.02, lanes: [{ z: 0, up: 0, by: 1 }], hit: WALK.wide - 0.02, from: 0.05 },
-  tall: { cam: { look: [0, -0.28, 0], from: [0, 0.1, 1], far: 11.5, tall: true } as Cam, board: 3.2, size: 0.82, lanes: [{ z: 0, up: 0, by: 1 }, { z: -3.2, up: 2.75, by: 1.2 }], hit: 0.62, from: 0.03 },
+  ground: -3.55, sign: { w: 3.7, h: 1.8 },
+  wide: { cam: { look: [0, 0.18, 0], from: [0, 0.06, 1], far: 15.1, tall: false } as Cam, board: 4.55, size: 0.98, lanes: [{ z: 0, up: 0, by: 1 }], hit: NEAR - 0.01, from: 0.05 },
+  tall: { cam: { look: [0, -0.28, 0], from: [0, 0.1, 1], far: 11.5, tall: true } as Cam, board: 3.6, size: 0.86, lanes: [{ z: 0, up: 0, by: 0.63 }, { z: -3.2, up: 3.1, by: 0.8 }], hit: 0.43, from: 0.03 },
 };
 export const safariPlan = (tall: boolean) => (tall ? SAFARI.tall : SAFARI.wide);
-const DWELL = 0.45;
-/** Where the middle of the nth animal is across the frame, `s` seconds into the walk. A walk takes the same time in both
- * frames. In the tall one each comes in quickly and is slower in the middle, where its word can be read whole. */
-export function strollAt(n: number, s: number, to: 1 | -1, tall: boolean): number {
-  if (!tall) return walkAt(n, s, to);
-  const one = walkTime(1), v = Math.max(-1.2, Math.min(1.2, ((s - n * WALK.apart * WALK.cross) / one) * 2 - 1)), x = 0.5 + 0.84 * (v - (DWELL * Math.sin(Math.PI * v)) / Math.PI);
+/** Where the middle of the nth of `count` animals is across the frame, `s` seconds into the walk. They come in quickly, all of them, and are
+ * slow in the middle, where their words are read next to each other: three in a row, or on a phone two by two. */
+export function strollAt(n: number, s: number, to: 1 | -1, tall: boolean, count = 3): number {
+  const [apart, k, row, slow, out] = tall ? [0.45, Math.floor(n / 2), Math.max(1, Math.ceil((count - (n % 2)) / 2)), 0.92, 0.75] : [NEAR, n, count, 0.9, 0.68], mid = (row - 1) / 2;
+  const v = Math.max(-1.1, Math.min(1.1, (s / walkTime(count)) * 2 - 1)), x = 0.5 + (out + mid * apart) * (v - (slow * Math.sin(Math.PI * v)) / Math.PI) + (mid - k) * apart;
   return to === 1 ? x : 1 - x;
 }
 /** The nth animal's own row, and where it stands there. */
@@ -66,9 +68,9 @@ export function signAt(n: number, x: number, tall: boolean): Box {
   const { cam, board } = safariPlan(tall), { at, by } = beastAt(n, x, tall);
   return boxAt(cam, [at[0], at[1] + board * by, at[2] + 0.3 * by], (SAFARI.sign.w + 0.12) * by, (SAFARI.sign.h + 0.12) * by);
 }
-/** How far its sign is up, from 0 to 1. In a wide frame the clue can stand beside it, so a sign is never past the edge. */
+/** How far its sign is up, from 0 to 1. A sign is never past the edge: it is small until all of it is in the frame, so nobody reads half a word. */
 export function signUp(n: number, x: number, tall: boolean): number {
-  const edge = Math.min(x, 1 - x), b = signAt(n, x, tall), half = (b.r - b.l) / 2, t = Math.max(0, Math.min(1, tall ? (edge + 0.1) / 0.16 : (edge / half - 0.72) / 0.4));
+  const edge = Math.min(x, 1 - x), b = signAt(n, x, tall), half = (b.r - b.l) / 2, t = Math.max(0, Math.min(1, tall ? (Math.min(b.l, 1 - b.r) + 0.1) / 0.1 : (edge / half - 0.72) / 0.4));
   return t * t * (3 - 2 * t);
 }
 /** How large the sign is when it is that far up. */
@@ -81,24 +83,42 @@ export function beastHit(n: number, x: number, tall: boolean): { x: number; y: n
   return { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t };
 }
 
+/** Whether it can be pressed now: once its sign can be read. */
+export const inSight = (n: number, x: number, tall: boolean) => { const { from } = safariPlan(tall); return x > from && x < 1 - from && (!tall || signUp(n, x, tall) > 0.5); };
+
 // Hot potato ---------------------------------------------------------------------------
 
 /** One place at the picnic: where the feet are, how high somebody is and how wide their name is. */
 export type Spot = { x: number; y: number; s: number; w: number };
 const at = (x: number, y: number, s: number, w: number): Spot => ({ x, y, s, w }), flip = (p: Spot): Spot => ({ ...p, x: 1 - p.x });
-/** The way round from the holder's right to their left: `half` is the right side, from the front. `mid`: straight behind. */
-const round = (holds: Spot, half: Spot[], mid?: Spot) => [holds, ...half, ...(mid ? [mid] : []), ...half.map(flip).reverse()];
-const HW = at(0.5, 0.86, 0.4, 0.25), HT = at(0.5, 0.875, 0.33, 0.36), HN = at(0.5, 0.875, 0.3, 0.31), FW = at(0.82, 0.86, 0.32, 0.23), FT = at(0.835, 0.9, 0.24, 0.25);
-const WIDE: Spot[][] = [
-  [HW], [at(0.31, 0.85, 0.46, 0.27), at(0.71, 0.76, 0.42, 0.29)], round(HW, [at(0.82, 0.82, 0.38, 0.25)]), round(HW, [FW], at(0.5, 0.26, 0.2, 0.24)), round(HW, [FW, at(0.77, 0.37, 0.28, 0.23)]),
-  round(HW, [FW, at(0.79, 0.37, 0.27, 0.23)], at(0.5, 0.26, 0.2, 0.22)), round(HW, [FW, at(0.86, 0.36, 0.26, 0.2), at(0.63, 0.27, 0.2, 0.2)]), round(HW, [FW, at(0.875, 0.35, 0.24, 0.175), at(0.69, 0.27, 0.2, 0.175)], at(0.5, 0.27, 0.2, 0.175)),
-];
-const TALL: Spot[][] = [
-  [HT], [HT, at(0.5, 0.36, 0.27, 0.46)], round(HT, [at(0.74, 0.37, 0.28, 0.41)]), round(HN, [FT], at(0.5, 0.36, 0.27, 0.42)), round(HN, [FT, at(0.74, 0.38, 0.28, 0.4)]),
-  round(HN, [FT, at(0.83, 0.5, 0.25, 0.27)], at(0.5, 0.36, 0.25, 0.3)), round(HN, [at(0.835, 0.905, 0.21, 0.25), at(0.835, 0.59, 0.21, 0.25), at(0.75, 0.265, 0.2, 0.38)]), round(HN, [at(0.835, 0.905, 0.21, 0.25), at(0.835, 0.59, 0.21, 0.25), at(0.83, 0.27, 0.2, 0.27)], at(0.5, 0.36, 0.25, 0.29)),
-];
+/** Whoever has the potato is in the middle, under the prompt, and the others stand on both sides, never behind: `few` or `many` of them on the
+ * right, and the same on the left. `mid`: the odd one, straight behind. */
+const round = (n: number, holds: Spot, side: Spot[], mid?: Spot): Spot[] => {
+  const others = n - 1, back = mid && others % 2 ? [mid] : [], right = Math.ceil((others - back.length) / 2), left = others - right - back.length;
+  return [holds, ...side.slice(0, right), ...back, ...side.slice(0, left).map(flip).reverse()];
+};
+/** On its side and wide, everybody has places of their own for each number of people: worked out so that no name is covered, whoever has the potato. */
+const SIDE = (n: number): Spot[] => [
+  round(n, at(0.5, 0.936, 0.297, 0.186), [], at(0.5, 0.507, 0.306, 0.26)),
+  round(n, at(0.5, 0.738, 0.46, 0.241), [at(0.801, 0.582, 0.34, 0.26)]),
+  round(n, at(0.5, 0.93, 0.322, 0.197), [at(0.782, 0.728, 0.292, 0.216)], at(0.5, 0.492, 0.292, 0.214)),
+  round(n, at(0.5, 0.789, 0.444, 0.256), [at(0.795, 0.477, 0.282, 0.225), at(0.749, 0.911, 0.282, 0.225)]),
+  round(n, at(0.5, 0.908, 0.322, 0.187), [at(0.697, 0.772, 0.262, 0.183), at(0.872, 0.488, 0.262, 0.183)], at(0.5, 0.47, 0.262, 0.199)),
+  round(n, at(0.5, 0.766, 0.447, 0.178), [at(0.848, 0.752, 0.146, 0.231), at(0.678, 0.92, 0.146, 0.229), at(0.803, 0.437, 0.146, 0.234)]),
+  round(n, at(0.5, 0.934, 0.447, 0.176), [at(0.884, 0.393, 0.173, 0.184), at(0.744, 0.548, 0.144, 0.186), at(0.804, 0.823, 0.174, 0.192)], at(0.5, 0.329, 0.138, 0.184)),
+][Math.max(0, n - 2)];
+const WIDE = (n: number): Spot[] => [
+  round(n, at(0.5, 0.789, 0.315, 0.17), [at(0.786, 0.776, 0.305, 0.2)]),
+  round(n, at(0.5, 0.771, 0.3, 0.17), [at(0.685, 0.773, 0.229, 0.175), at(0.846, 0.687, 0.228, 0.174)]),
+  round(n, at(0.5, 0.803, 0.326, 0.136), [at(0.86, 0.568, 0.128, 0.157), at(0.833, 0.776, 0.128, 0.185), at(0.69, 0.634, 0.129, 0.15)]),
+  round(n, at(0.5, 0.785, 0.312, 0.138), [at(0.865, 0.564, 0.125, 0.147), at(0.676, 0.582, 0.124, 0.143), at(0.679, 0.79, 0.125, 0.142), at(0.857, 0.773, 0.124, 0.141)]),
+][Math.max(0, Math.ceil((n - 3) / 2))];
+const SEATS: Record<How, (n: number) => Spot[]> = {
+  tall: (n) => round(n, at(0.5, 0.93, 0.35, 0.36), n > 5 ? [at(0.85, 0.91, 0.17, 0.26), at(0.85, 0.63, 0.17, 0.26), at(0.83, 0.36, 0.17, 0.28)] : [at(0.835, 0.8, 0.21, 0.28), at(0.79, 0.44, 0.21, 0.32)], at(0.5, 0.42, 0.2, 0.28)),
+  side: SIDE, wide: WIDE,
+};
 /** Where everybody sits when there are n of them: first the one with the potato, then the others the way it goes round. */
-export const picnic = (n: number, tall: boolean): Spot[] => (tall ? TALL : WIDE)[Math.max(0, Math.min(8, n) - 1)];
+export const picnic = (n: number, how: How): Spot[] => SEATS[how](Math.max(1, Math.min(8, n)));
 
 export const PICNIC = {
   floor: -3.1,
@@ -147,10 +167,10 @@ type DrumPlace = { x: number; z: number; r: number; h: number; by: number };
 /** `most`: how wide the row of beats may be; `lamps`: how high in the frame the lanterns hang. */
 export const DRUMS = {
   floor: -3.2,
-  wide: { cam: { look: [0, 0, 0], from: [0, 0.2, 1], far: 13.85, tall: false } as Cam, small: { x: -2.75, z: 1.1, r: 1.18, h: 1.45, by: 1 } as DrumPlace, big: { x: 2.05, z: 1.1, r: 1.95, h: 2.15, by: 1 } as DrumPlace, row: 2.35, most: 11, lamps: 0.07 },
-  tall: { cam: { look: [0, 0.75, 0], from: [0, 0.3, 1], far: 15, tall: true } as Cam, small: { x: -1.86, z: 1.5, r: 1.45, h: 2, by: 1 } as DrumPlace, big: { x: 1.5, z: 0.9, r: 1.95, h: 2.75, by: 1 } as DrumPlace, row: 3.75, most: 6.4, lamps: -0.01 },
+  wide: { cam: { look: [0, 0.12, 0], from: [0, 0.2, 1], far: 13.85, tall: false } as Cam, small: { x: -3.05, z: 1.1, r: 1.7, h: 1.75, by: 0.8 } as DrumPlace, big: { x: 2.35, z: 1.1, r: 2.25, h: 2.1, by: 0.8 } as DrumPlace, row: 1.02, most: 11.2, lamps: -0.6 },
+  tall: { cam: { look: [0, 0.75, 0], from: [0, 0.3, 1], far: 15, tall: true } as Cam, small: { x: -1.86, z: 1.5, r: 1.45, h: 2, by: 1 } as DrumPlace, big: { x: 1.5, z: 0.9, r: 1.95, h: 2.75, by: 1 } as DrumPlace, row: 4.35, most: 7, lamps: -0.7 },
 };
-export const drumsPlan = (tall: boolean) => (tall ? DRUMS.tall : DRUMS.wide);
+export const drumsPlan = (tall: boolean) => DRUMS[tall ? 'tall' : 'wide'];
 /** What can be pressed of a drum: all of it with its name, up to halfway to the other one. */
 export function drumHit(big: boolean, tall: boolean): { x: number; y: number; w: number; h: number } {
   const p = drumsPlan(tall), side = (d: DrumPlace, k: number) => seenAt(p.cam, [d.x + k * d.r, DRUMS.floor + d.h, d.z]).x, mid = (side(p.small, 1) + side(p.big, -1)) / 2, d = big ? p.big : p.small;

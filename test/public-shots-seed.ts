@@ -45,7 +45,7 @@ async function recording(classId: string) {
 }
 
 export async function seedPublicShots(teacherId = 'teacher1') {
-  const classId = await createClass(teacherId, { name: 'B1 Adults', level: 'B1', themeColor: 'flame' });
+  const classId = await createClass(teacherId, { name: 'B1 Adults', level: 'B1', ages: 'adults', themeColor: 'flame' });
   const c = await getClass(classId);
   if (!c) throw Error('class missing');
   await addLearners(c, LEARNERS);

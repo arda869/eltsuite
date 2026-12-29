@@ -3,6 +3,9 @@ import type {Spelling} from '../spelling/model';
 import { changedSettings } from '../lib/classSettings';
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
 import { WinRail, Window } from './Window';
+import { AgesRow } from './ClassAges';
+import { limitsLine, DiscussionFields, MessageFields } from './ClassTalk';
+import { useOrgShown, type ClassDiscussion, type ClassMessaging } from '../lib/classRules';
 import './class-windows.css';
 import { lessonStyleOf, type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, courseForProfile, courseName, NO_COURSE, profileForCourse, profileFromClass } from '../training/TrainingProfileFields';
@@ -14,7 +17,7 @@ import { tr } from '../lib/terms';
 import { useEffect, useRef, useState } from 'react';
 import { LevelPicker } from './LevelPicker';
 import { DEFAULT_CODES } from '../lib/annotations';
-import { updateClass, type ClassDoc, type Meeting, type MessagingMode, type NameShow } from '../lib/classes';
+import { updateClass, type ClassDoc, type Meeting, type NameShow } from '../lib/classes';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { THEMES, type ThemeKey } from '../lib/themes';
@@ -35,7 +38,7 @@ export function meetingProvider(url: string) {
 }
 
 export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () => void }) {
-  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Meeting link',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'},{id:'printing',label:'Printing',icon:'print'}];
+  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Meeting link',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'messages',label:'Messages',icon:'message'},{id:'discussion',label:'Discussion',icon:'discuss'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'},{id:'printing',label:'Printing',icon:'print'}];
   const [section,setSection] = useState('about');
   const [trainingProfile,setTrainingProfile]=useState(profileFromClass(c.trainingProfile,c.level));
   const [learningProfile,setLearningProfile]=useState(c.learningProfile ?? defaultProfile);
@@ -56,10 +59,11 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   const [cover, setCover] = useState<string>(c.cover ?? 'preset:waves');
   const [showMarker, setShowMarker] = useState(c.teaching?.showMarker !== false);
   const [seeLearners, setSeeLearners] = useState(c.teaching?.seeLearners !== false);
-  const [learnerElements, setLearnerElements] = useState(c.messaging?.learnerElements !== false);
-  const [msgMode, setMsgMode] = useState<MessagingMode>(c.messaging?.mode ?? 'free');
+  const [ages, setAges] = useState(c.ages);
+  const [messaging, setMessaging] = useState<ClassMessaging>(c.messaging ?? {});
+  const [discussion, setDiscussion] = useState<ClassDiscussion>(c.discussion ?? {});
   const [photos, setPhotos] = useState(c.profile?.photos === true);
-  const org = useMyOrg();
+  const org = useMyOrg(), shown = useOrgShown(c.org), limits = shown && org?.id === c.org ? { ...shown, name: org?.name } : shown;
   // What the organisation lets its teachers choose from.
   const nameOk = nameChoicesOf(org?.policy);
   const emailOk = emailChoicesOf(org?.policy);
@@ -100,7 +104,9 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
     lessonStyle,
     cover,
     teaching: { showMarker, seeLearners },
-    messaging: { learnerElements, mode: msgMode },
+    ages,
+    messaging,
+    discussion,
     profile: { photos, names },
     nicknames: Object.fromEntries(Object.entries(nicks).map(([k, v]) => [k, v.trim().slice(0, 30)]).filter(([, v]) => v)),
     accounts: { email: emailLink },
@@ -273,6 +279,15 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <span className="hint">{tr('Outside live lessons, learners always play sounds themselves.')}</span>
         </div>
         </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-messages" aria-labelledby="cs-nav-messages" hidden={section !== 'messages'}>
+        <h3 className="cs-sec">Messages</h3>
+        <div className="talk-list"><AgesRow value={ages} was={c.ages} now={{ messaging, discussion }} org={limits} onChange={setAges} onStart={(x) => { setMessaging((m) => ({ ...m, ...x.messaging })); setDiscussion((d) => ({ ...d, ...x.discussion })); }} />
+        <MessageFields value={messaging} org={limits} onChange={(x) => setMessaging((m) => ({ ...m, ...x }))} /></div>
+        </section>
+        <section className="cs-panel" role="tabpanel" id="cs-panel-discussion" aria-labelledby="cs-nav-discussion" hidden={section !== 'discussion'}>
+        <h3 className="cs-sec">Discussion</h3>
+        <div className="talk-list"><DiscussionFields value={discussion} org={limits} onChange={(x) => setDiscussion((d) => ({ ...d, ...x }))} nameOf={learners ? (id) => learners.find((l) => l.id === id)?.name ?? 'Someone who left' : undefined} /></div>
+        </section>
         <section className="cs-panel" role="tabpanel" id="cs-panel-people" aria-labelledby="cs-nav-people" hidden={section !== 'people'}>
         <h3 className="cs-sec">People</h3>
         <div className="field">
@@ -283,25 +298,6 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </div>
         <div className="field cs-learners">
           <span>{tr('Learners')}</span>
-          <label className="cs-row">
-            <span>
-              Messages
-              <span className="hint">{tr('People learners can message')}</span>
-            </span>
-            <NSelect value={msgMode} onChange={(e) => setMsgMode(e.target.value as MessagingMode)}>
-              <option value="off">No messages</option>
-              <option value="teacher">{tr('Only with their teachers')}</option>
-              <option value="groups">{tr('Teachers, and groups I set up')}</option>
-              <option value="free">Each other freely</option>
-            </NSelect>
-          </label>
-          <label className="switch-row">
-            <span>
-              {tr('Learners can send task elements in messages')}
-              <span className="hint">{tr('Questions, vocabulary boxes and other elements from + Add. When this setting is off, learners can only send text and pictures.')}</span>
-            </span>
-            <input type="checkbox" checked={learnerElements} onChange={() => setLearnerElements((v) => !v)} />
-          </label>
           <label className="cs-row">
             <span>
               Profile pictures
@@ -315,7 +311,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <label className="cs-row">
             <span>
               Names other learners see
-              <span className="hint">{orgNames ? (nameOk.length === 1 ? `Set by ${org?.name}` : `${org?.name} chooses which ways you can use`) : 'You always see full names'}</span>
+              <span className="hint">{orgNames ? (nameOk.length === 1 ? `Set by ${org?.name}` : limitsLine(org?.name)) : 'You always see full names'}</span>
             </span>
             <NSelect value={names} disabled={nameOk.length === 1} onChange={(e) => setNames(e.target.value as NameShow)}>
               {nameOk.includes('first') && <option value="first">First name only (Anna)</option>}
@@ -346,7 +342,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
               Email and Google sign-in
               <span className="hint">{tr('Learners can link a Google account to sign in, and add an email for message summaries')}</span>
             </span>
-            {orgEmail && <span className="hint cs-org">{emailOk.length === 1 ? `Set by ${org?.name}` : `${org?.name} chooses which you can use`}</span>}
+            {orgEmail && <span className="hint cs-org">{emailOk.length === 1 ? `Set by ${org?.name}` : limitsLine(org?.name)}</span>}
             <NSelect value={emailLink} disabled={emailOk.length === 1} onChange={(e) => setEmailLink(e.target.value as 'off' | 'optional' | 'required')}>
               {emailOk.includes('off') && <option value="off">Not for this class</option>}
               {emailOk.includes('optional') && <option value="optional">{tr('Learners can if they want')}</option>}

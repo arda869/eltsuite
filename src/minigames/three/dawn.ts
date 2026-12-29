@@ -43,7 +43,7 @@ function cloth(kit: Kit, dye: string, i: number) {
 
 function morning(stage: Stage): BalloonDress {
   const { kit, scene, api } = stage, mist = haze(kit), shape = envelope(kit), cloths = DYES.map((d, i) => cloth(kit, d, i));
-  scene.add(kit.sky('#15234d', '#f0a878', '#4a4666', { dir: [0.34, 0.09, -1], color: '#ffd7a0', power: 0.75 }));
+  scene.add(kit.sky('#4f78b4', '#f0a878', '#4a4666', { dir: [0.34, 0.09, -1], color: '#ffd7a0', power: 0.75 }));
   scene.fog = new T.Fog('#b98d92', 40, 150);
   stage.light('#ffe6cc', 2.7, [-7, 7, 11], '#a9b6e6', '#5a4660', 0.95, 11); fill(stage, '#ffb37c', 1.1, [9, 3, -4]);
   // Hills behind hills, the far ones nearly the colour of the sky.

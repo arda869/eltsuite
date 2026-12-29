@@ -115,10 +115,12 @@ try {
     if (list.length < 100) break;
     after = list[list.length - 1].id;
   }
+  // Calls on our own tool, counted as they end (functions/calls/own-core.js).
+  const ours = (await db.doc(`ownCallUse/${month}`).get()).data()?.orgs ?? {};
   for (const [id, od] of orgs) {
     const o = od.data();
     const taped = Math.round((recorded.get(id) ?? 0) / 60);
-    const used = Math.round(minutes.get(id) ?? 0) + taped;
+    const used = Math.round((minutes.get(id) ?? 0) + (ours[id]?.length ?? 0)) + taped;
     if (o.usage?.month !== month || Math.round(o.usage?.callMinutes ?? -1) !== used || (o.usage?.recordedMinutes ?? 0) !== taped) await od.ref.update({ 'usage.callMinutes': used, 'usage.recordedMinutes': taped, 'usage.month': month });
     const limit = o.limits?.callMinutes;
     const over = typeof limit === 'number' && used >= limit;

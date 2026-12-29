@@ -241,7 +241,7 @@ try {
   await drawer.locator('.hub-ideas-list > li', { hasText: 'Weekend stories' }).getByRole('button', { name: /Weekend stories/ }).click();
   await drawer.getByRole('button', { name: 'Adapt for my class' }).click();
   await drawer.getByRole('button', { name: 'All ideas' }).waitFor();
-  assert.match(await drawer.locator('.hub-ideas-adapt').innerText(), /For B1 Tuesday · B1\. Only the words change: the prompts and how it works stay the same\./);
+  assert.match(await drawer.locator('.hub-ideas-adapt').innerText(), /For B1 Tuesday · B1\. Only the words change\. The prompts and the rules stay the same\./);
   assert.equal(await drawer.locator('.hub-ideas-cost').innerText(), 'Uses 1 AI credit. You choose which changes to keep.');
   const suggestChanges = drawer.getByRole('button', { name: /Suggest changes/ });
   assert.match(await suggestChanges.innerText(), /1/);

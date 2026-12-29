@@ -11,31 +11,37 @@ import { whyRefused } from '../../lib/safety';
 import { fmtTime, peaks } from '../../lib/sound';
 import { lessMotion } from '../../lib/motion';
 import { wavOf } from '../../../functions/pronunciation/measure.js';
-import { SHORTEST, placeOf, useRecording, type Recorder } from './recorder';
+import { SHORTEST, placeOf, useRecording, type Made, type Recorder } from './recorder';
 import { askForWords, sendVoice } from './voice';
 
 // The microphone in a chat's writing box, and the bar that stands in the box while a voice note is being made. With a
 // finger it can also be held: letting go sends, left throws it away, up leaves it recording. A tap does the same as a press.
+// A held note goes five seconds after the finger, so one let go of too soon can be taken back.
 
-const TAP = 450, AWAY = 90, LOCK = 70;
+const TAP = 450, AWAY = 90, LOCK = 70, UNDO = 5000;
 type Hold = { x: number; y: number };
 
 export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], after: () => void) {
   const r = useRecording(c.id, me.key, 'Voice note');
   const [held, setHeld] = useState<Hold | null>(null), handled = useRef(0);
+  // A note let go of, and on its way: `go` sends it now, `undo` brings it back to the bar.
+  const [leaving, setLeaving] = useState(false), way = useRef<{ go: () => Promise<void>; undo: () => void } | null>(null);
+  const flush = async () => { await way.current?.go(); };
+  /** Sent without a connection and refused once it was back: it is offered here again. */
+  const refused = (take: string, made: Made) => (e: unknown) => {
+    console.error(e);
+    void drafts.keepTake({ id: take, uid: me.key, where: placeOf(c.id), at: Date.now(), name: 'Voice note', blob: made.blob, duration: made.secs }).then(() => { flagDrafts(true); window.dispatchEvent(new Event('elt:kept-voice')); }).catch(() => {});
+    void tell('We couldn’t send your voice note. It’s back in the chat, above the writing box.');
+  };
   const send = async () => {
+    await flush();
     const done = await r.make();
     if (!done) return;
     const { made, take } = done;
     try {
       const replyTo = reply();
       await askForWords();
-      await sendVoice(c, me, made, replyTo ? { replyTo } : {}, (e) => {
-        // Sent without a connection and refused once it was back: it is offered here again.
-        console.error(e);
-        void drafts.keepTake({ id: take, uid: me.key, where: placeOf(c.id), at: Date.now(), name: 'Voice note', blob: made.blob, duration: made.secs }).then(() => { flagDrafts(true); window.dispatchEvent(new Event('elt:kept-voice')); }).catch(() => {});
-        void tell('We couldn’t send your voice note. It’s back in the chat, above the writing box.');
-      });
+      await sendVoice(c, me, made, replyTo ? { replyTo } : {}, refused(take, made));
       chime('out');
       r.sent(take);
       after();
@@ -45,9 +51,31 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
       if (why) void tell(why.replace('Your message', 'Your voice note'));
     }
   };
+  const sendSoon = async () => {
+    await flush();
+    const done = await r.make();
+    if (!done) return;
+    await askForWords();
+    const { made, take } = done, replyTo = reply(), aside = r.setAside();
+    const over = () => { window.clearTimeout(timer); way.current = null; setLeaving(false); };
+    const go = async () => {
+      over();
+      try { await sendVoice(c, me, made, replyTo ? { replyTo } : {}, refused(take, made)); aside.gone(); }
+      catch (e) { console.error(e); aside.stay('We couldn’t send your voice note. Check your connection, then open it and send it again.'); }
+    };
+    const timer = window.setTimeout(() => void go(), UNDO);
+    way.current = { go, undo: () => { over(); void aside.back(); } };
+    chime('out'); setLeaving(true); after();
+  };
+  // Leaving the chat, or putting the phone away, sends it at once: it already said so.
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === 'hidden') void flush(); }, now = () => void flush();
+    document.addEventListener('visibilitychange', away); window.addEventListener('pagehide', now);
+    return () => { document.removeEventListener('visibilitychange', away); window.removeEventListener('pagehide', now); now(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const cancel = async () => { const back = await r.cancel(); if (back) showUndo('Voice note deleted.', back); };
-  const now = useRef({ r, send, cancel });
-  now.current = { r, send, cancel };
+  const now = useRef({ r, sendSoon, cancel });
+  now.current = { r, sendSoon, cancel };
 
   const down = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType !== 'touch' || !e.isPrimary || r.state !== 'idle') return;
@@ -67,7 +95,7 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
       if (u.pointerId !== from.id) return;
       over();
       // A tap leaves it recording. So does a finger that went to the browser's question about the microphone.
-      if (u.timeStamp - from.t > TAP && now.current.r.state === 'on' && now.current.r.secs >= SHORTEST) void now.current.send();
+      if (u.timeStamp - from.t > TAP && now.current.r.state === 'on' && now.current.r.secs >= SHORTEST) void now.current.sendSoon();
     };
     const lost = (u: PointerEvent) => { if (u.pointerId === from.id) over(); };
     const list = [['pointermove', move], ['pointerup', up], ['pointercancel', lost]] as const;
@@ -77,7 +105,7 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
   // Send comes up where the finger was: the tap that started a note isn't a press on it.
   // (It also stops the click that follows a finger's own press, below, from sending twice or reaching the microphone.)
   const pressSend = (finger = false) => { if (performance.now() - handled.current < 700) return; if (finger) handled.current = performance.now(); void send(); };
-  return { ...r, held, send: pressSend, cancel, down, press, open: r.open, busy: r.state !== 'idle' };
+  return { ...r, held, leaving, flush, undo: () => way.current?.undo(), send: pressSend, cancel, down, press, open: r.open, busy: r.state !== 'idle' };
 }
 export type VoiceNoteMaker = ReturnType<typeof useVoiceNote>;
 
@@ -92,6 +120,12 @@ export function VoiceAbove({ v }: { v: VoiceNoteMaker }) {
   return (
     <>
       {v.error && <span className="error" role="alert">{v.error}</span>}
+      {v.leaving && !v.busy && (
+        <span className="chat-replying vn-kept" role="status">
+          <span><b><UiIcon name="mic" size={13} /> Voice note sent.</b></span>
+          <button type="button" className="btn link small" onClick={v.undo}>Undo</button>
+        </span>
+      )}
       {t && !v.busy && (
         <span className="chat-replying vn-kept">
           <span><b><UiIcon name="mic" size={13} /> You have a voice note you haven’t sent</b><span className="hint"> {whenKept(t.at)}</span></span>

@@ -29,10 +29,10 @@ const made = await t.evaluate(async () => {
   const monday = new Date('2027-03-08T00:00:00').getTime(), on = ([day, hour]) => monday + (day * 24 + hour) * 36e5;
   const plan = (c, item, when) => f.updateDoc(at('classes', c, 'items', item), { schedule: { at: on(when) } });
   for (const [name, level, themeColor, learnerCount, lessons, next] of D.CLASSES) {
-    ids[name] = await createClass('teacher1', { name, level, themeColor }); await f.updateDoc(at('classes', ids[name]), { learnerCount });
+    ids[name] = await createClass('teacher1', { name, level, ages: 'adults', themeColor }); await f.updateDoc(at('classes', ids[name]), { learnerCount });
     for (const [n, title] of lessons.entries()) { const id = await createLessonFromImport(ids[name], null, title, D.LESSONS[n].tasks); if (n === lessons.length - 1) await plan(ids[name], id, next); }
   }
-  const main = ids['B1 Adults'] = await createClass('teacher1', { name: 'B1 Adults', level: 'B1', themeColor: 'flame' });
+  const main = ids['B1 Adults'] = await createClass('teacher1', { name: 'B1 Adults', level: 'B1', ages: 'adults', themeColor: 'flame' });
   await addLearners(await getClass(main), Object.keys(D.SCORES));
   for (const id of Object.values(ids)) await f.setDoc(at('classes', id), { video: { url: 'mock:class?n=' + id, room: 'r-' + id } }, { merge: true });
   const topics = {}, items = [];
@@ -80,7 +80,7 @@ const JOBS = {
       for (const l of learners) await f.setDoc(f.doc({}, 'classes', main, 'presence', l.uid), { name: l.name, learnerId: l.id, itemId: items[3].id, taskId: items[3].task, at: f.Timestamp.fromMillis(Date.now() + 72e5) });
     }, made);
     await go(`/class/${made.main}/lesson/${made.items[3].id}`, 3000);
-    await t.getByRole('button', { name: 'Teach live', exact: true }).click(); await t.locator('.live-panel').first().waitFor(); await ctx.clock.setSystemTime(new Date(new Date(NOW).getTime() + 8 * 6e4)); await t.reload(); await t.locator('.live-panel').first().waitFor(); await rest(3500); await save('live');
+    await t.getByRole('button', { name: 'Teach live', exact: true }).click(); await t.getByRole('dialog', { name: 'Start teaching' }).getByRole('button', { name: 'Start without video' }).click(); await t.locator('.live-panel').first().waitFor(); await ctx.clock.setSystemTime(new Date(new Date(NOW).getTime() + 8 * 6e4)); await t.reload(); await t.locator('.live-panel').first().waitFor(); await rest(3500); await save('live');
   },
   async team() {
     await t.evaluate(async () => {

@@ -2,6 +2,8 @@ import { listLine } from '../../lib/chatLast';
 import { ReportNews } from '../../components/ReportNews';
 import { safetyRows } from '../../components/ReportWindow';
 import { useBlocked } from '../../lib/safety';
+import { useClassChats } from '../../messages/classChat/useClassChats';
+import { isClassChat, mayCall, messageRules } from '../../lib/classRules';
 import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
 import { useBackCloses } from '../../lib/touch';
@@ -17,13 +19,14 @@ import { db } from '../../lib/firebase';
 import { TopBar } from '../../components/TopBar';
 import { PaneResizer, usePaneWidths } from '../../components/PaneResizer';
 import { PanelToggle, usePanels } from '../../components/PanelToggles';
+import { PhoneBack, usePhone } from '../../components/phone';
 import { UiIcon } from '../../components/UiIcon';
 import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
 import { useAuth } from '../../lib/auth';
 import { messageBox, writeSoon } from '../../lib/chatCursor';
 import { chatDraft } from '../../lib/drafts';
-import { canMarkUnread, chatError, chatTitle, deleteChat, deletesForAll, isSelf, markRead, markUnread, openChat, unreadIn, useChats, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
+import { canMarkUnread, chatError, chatTitle, deleteChat, deleteForGood, deletesForAll, isSelf, markRead, markUnread, openChat, unreadIn, useEveryChat, useMsgPrefs, withShownNames, type Chat, type Person } from '../../lib/chat';
 import { useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
 import { isProxyTab } from '../../lib/proxy';
@@ -96,8 +99,11 @@ function People() {
   const withColleagues = teacher && appOn('colleagues');
   // With Messages off for a teacher, People is their colleagues only: no chats, and nobody to write to.
   const withChats = !teacher || appOn('messages');
-  const raw = useChats(withChats ? me?.key : undefined);
-  const chats = useMemo(() => (withChats ? withShownNames(raw, dir?.nameFor) : NO_CHATS), [raw, dir, withChats]);
+  const raw = useEveryChat(withChats ? me?.key : undefined);
+  const every = useMemo(() => (withChats ? withShownNames(raw, dir?.nameFor) : NO_CHATS), [raw, dir, withChats]);
+  // Those of archived and deleted classes are apart: only to read, at the end of the list.
+  const chats = useMemo(() => every && every.filter((c) => !c.shut), [every]), past = useMemo(() => (every ?? NO_CHATS).filter((c) => c.shut), [every]);
+  const [pastOpen, setPastOpen] = useState(false);
 
   // Colleagues, who is around and what is between you: teachers only.
   const org = useOrgColleagues();
@@ -112,6 +118,8 @@ function People() {
     folders: useFolders(uid),
     classes: useTeacherClasses(uid).classes,
   };
+  const learnerClass = profile?.role === 'learner' ? profile.classId : '';
+  useClassChats(raw, learnerClass ? [learnerClass] : (src.classes ?? []).filter((c) => c.status === 'active' && !c.session && messageRules(c).chat).map((c) => c.id));
   const links = useMyLinks(uid);
   const myProfile = useTeacherProfile(teacher && org?.policy?.profiles ? uid : undefined);
   const nudge = !!org?.policy?.profiles && myProfile !== undefined && !answersOf(org, myProfile).length;
@@ -139,7 +147,8 @@ function People() {
 
   const pid = params.get('p') ?? '';
   const cid = params.get('c') ?? '';
-  const cur = cid ? chats?.find((c) => c.id === cid) : pid ? dms.get(pid) : undefined;
+  const cur = cid ? every?.find((c) => c.id === cid) : pid ? dms.get(pid) : undefined;
+  useEffect(() => { if (cur?.shut) setPastOpen(true); }, [cur?.id, !!cur?.shut]); // eslint-disable-line react-hooks/exhaustive-deps
   const person: Person | undefined = useMemo(() => {
     const id = cur ? (cur.kind === 'dm' && !isSelf(cur) ? cur.members.find((k) => k !== me?.key) : undefined) : pid;
     if (!id) return undefined;
@@ -168,7 +177,7 @@ function People() {
   const [pane, setPane] = useState(false);
   useEffect(() => setPane(false), [cur?.id, person?.key, wide]);
   const panRef = useRef<HTMLElement>(null);
-  const closePane = () => (setPane(false), document.querySelector<HTMLElement>('.chat-about')?.focus());
+  const closePane = () => (setPane(false), document.querySelector<HTMLElement>('.chat-about, button.chat-head-t')?.focus());
   useBackCloses(pane, () => closePane());
   useEffect(() => {
     if (!pane) return;
@@ -230,26 +239,29 @@ function People() {
     }
   };
 
+  // A chat of a past class is a teacher's of that class to delete for everyone. Anyone else takes it out of their own list.
+  const forGood = (c: Chat) => { const k = classOf(c.classId); return teacher && (k ? k.teacherId === uid || k.coTeachers?.[uid ?? '']?.role === 'co' : c.shut?.why === 'gone'); };
   // A chat's menu. Deleting asks first.
   const drop = async (c: Chat) => {
     if (!me) return;
-    const all = deletesForAll(c, me.key) && !isSelf(c);
+    const all = deletesForAll(c, me.key) && !isSelf(c), good = c.shut && forGood(c);
     const name = chatTitle(c, me.key);
-    const which = c.kind === 'dm' ? `your chat with ${name}` : `“${name}”`;
-    const ok = await ask(all ? `Delete ${which}? It will be deleted for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? Its messages will be deleted for you, but not for the others. If someone writes again, you’ll see the chat again.`, { ok: 'Delete chat', cancel: 'Keep it' });
+    const which = c.kind === 'dm' ? `the chat with ${name}` : `the chat “${name}”`;
+    const ok = await ask(good ? `Delete ${which} for good? ${c.kind === 'dm' ? `You and ${name}` : `All ${c.members.length} people`} lose the chat’s messages, voice notes and files.${c.shut?.why === 'archived' ? ' The class stays.' : ''} You can’t undo this.` : c.shut ? `Delete ${which}? The chat goes from your list, and you can’t open it again. Other people in it keep the chat. You can’t undo this.` : all ? `Delete ${which}? It will be deleted for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? Its messages will be deleted for you, but not for the others. If someone writes again, you’ll see the chat again.`, { ok: good ? 'Delete for good' : 'Delete chat', cancel: isSelf(c) ? 'Keep the notes' : 'Keep the chat' });
     if (!ok) return;
     try {
-      await deleteChat(c, me.key);
+      await (good ? deleteForGood(c) : deleteChat(c, me.key));
       if (c.id === cur?.id) goto({}, show, true);
     } catch {
       void tell('We couldn’t delete the chat. Try again.');
     }
   };
-  const dropItem = (c: Chat): MenuItem => ({ label: deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', danger: true, onClick: () => void drop(c) });
+  const dropItem = (c: Chat): MenuItem => ({ label: c.shut && forGood(c) ? 'Delete for good…' : deletesForAll(c, me?.key ?? '') && !isSelf(c) ? 'Delete chat for everyone' : 'Delete chat', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void drop(c) });
   const prefs = useMsgPrefs(teacher ? me?.key : undefined);
   // Someone in the list: writing to them, and calling them, as the buttons beside them do.
   const callsTo = (p: Person): MenuItem[] => {
-    const c = dms.get(p.key);
+    const c = dms.get(p.key), roles = { [me!.key]: me!.role, [p.key]: p.role };
+    if (dir?.rules && !mayCall(dir.rules, c ?? { members: [me!.key, p.key], kind: 'dm', roles })) return callRows(c, me!, onCall?.chatId, async () => c!).filter((x) => x !== 'sep' && x.label === 'Join the call');
     return callRows(c, me!, onCall?.chatId, async () => {
       if (c) return c;
       const id = await openChat(me!, [p]);
@@ -259,18 +271,19 @@ function People() {
   // Blocking and reporting one person. A learner's own teacher can be reported, not blocked.
   const safety = (p: { key: string; name: string; role?: string }, chatId?: string): MenuItem[] => (!me || p.key === me.key ? [] : safetyRows(p, { blocked: !!blocked[p.key], own: !teacher && p.role === 'teacher', learner: !teacher, at: chatId ? { chatId } : p.role === 'learner' && cls ? { classId: cls.id } : {} }));
   const dmSafety = (c: Chat) => { const k = c.kind === 'dm' ? c.members.find((x) => x !== me?.key) : undefined; return k ? ['sep' as const, ...safety({ key: k, name: chatTitle(c, me!.key), role: c.roles[k] }, c.id)] : []; };
+  // A class’s own chat stays in the list while the class is taught.
+  const lose = (c: Chat): MenuItem[] => (isClassChat(c) && !c.shut ? [] : ['sep', dropItem(c)]);
   const personMenu = (p: Person) => (withChats && me ? () => [{ label: 'Message', icon: 'message', onClick: () => void write(p) }, ...(blocked[p.key] ? [] : callsTo(p))] : undefined);
   // In the chat's menu, and what the row does under a finger.
-  const readOr = (c: Chat): Row['swipe'] => !me ? undefined
-    : unreadIn(c, me.key) ? { does: 'Mark as read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
-    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', run: () => void markUnread(c, me.key) } : undefined;
+  const readOr = (c: Chat): { does: string; short: string; run: () => void } | undefined => !me || c.shut ? undefined
+    : unreadIn(c, me.key) ? { does: 'Mark as read', short: 'Read', run: () => void markRead(c, me.key, !teacher || (!!prefs.ready && prefs.receipts !== false)) }
+    : canMarkUnread(c, me.key) && c.id !== cur?.id ? { does: 'Mark as unread', short: 'Unread', run: () => void markUnread(c, me.key) } : undefined;
   const rowMenu = (c: Chat): MenuItem[] => [
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
-    ...(c.kind === 'dm' && !isSelf(c) && !c.members.some((k) => blocked[k]) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
-    ...(readOr(c) ? [{ label: readOr(c)!.does, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
+    ...(c.kind === 'dm' && !isSelf(c) && !c.shut && !c.members.some((k) => blocked[k]) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
+    ...(readOr(c) ? [{ label: readOr(c)!.does, swipe: readOr(c)!.short, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
     ...dmSafety(c),
-    'sep',
-    dropItem(c),
+    ...lose(c),
   ];
 
   // ------------------------------------------------------------------ the list
@@ -278,7 +291,7 @@ function People() {
   const isNew = (c: Chat) => !!me && unreadIn(c, me.key);
   // The chat you open stays under “Waiting for you” until you choose another, so the list doesn't jump.
   const stay = useRef('');
-  if (cur && isNew(cur)) stay.current = cur.id;
+  if (cur && !cur.shut && isNew(cur)) stay.current = cur.id;
   else if (chats && stay.current && cur?.id !== stay.current) stay.current = '';
   const faceOf = (c: Chat) => {
     const other = c.kind === 'dm' ? c.members.find((k) => k !== me?.key) : undefined;
@@ -297,8 +310,8 @@ function People() {
     on: c.id === cur?.id,
     open: () => (setQ(''), openC(c.id)),
     menu: () => rowMenu(c),
-    swipe: readOr(c),
   });
+  const pastRow = (c: Chat): Row => ({ key: c.id, name: chatTitle(c, me!.key), sub: isClassChat(c) ? 'Class chat' : c.shut!.name || classOf(c.classId)?.name || 'Class', time: c.last ? rowTime(c.lastAt) : undefined, face: faceOf(c), on: c.id === cur?.id, open: () => (setQ(''), openC(c.id)), menu: () => rowMenu(c) });
   const mateRow = (m: Mate, note?: { label: string; text: string }): Row => {
     const s = shortStatus(st[m.id]);
     const what = m.title || (m.inOrg || !m.since ? 'Teacher' : `Colleague since ${since(m.since)}`);
@@ -310,12 +323,13 @@ function People() {
   };
 
   const looking = q.trim().toLowerCase();
-  const { found, looking: stillLooking } = useMessagesFound(q, chats, me?.key);
+  const { found, looking: stillLooking } = useMessagesFound(q, every, me?.key);
   const sections: Section[] = [];
   const add = (id: string, label: string, rows: Row[]) => void (rows.length && sections.push({ id, label, rows }));
   const learnersOf = (dir?.groups ?? []).filter((g) => g.id !== 'colleagues').map((g) => ({ ...g, people: g.people.filter((p) => p.role === 'learner') }));
   if (me && chats && looking) {
-    const hits = chats.filter((c) => chatTitle(c, me.key).toLowerCase().includes(looking) || Object.entries(c.names).some(([k, n]) => k !== me.key && n.toLowerCase().includes(looking)));
+    const says = (c: Chat) => chatTitle(c, me.key).toLowerCase().includes(looking) || Object.entries(c.names).some(([k, n]) => k !== me.key && n.toLowerCase().includes(looking));
+    const hits = chats.filter(says);
     const mates = withColleagues ? (book ?? []).map((m) => ({ m, r: matchOf(m, q, org, profiles[m.id]) })).filter((x) => x.r.hit && !hits.some((c) => c.id === dms.get(x.m.id)?.id)) : [];
     add('chats', 'Chats', hits.map(chatRow));
     if (teacher) {
@@ -325,7 +339,8 @@ function People() {
     } else {
       for (const g of dir?.groups ?? []) add(g.id, g.id === 'teachers' ? 'Teachers' : 'Classmates', g.people.filter((p) => p.key !== me.key && p.name.toLowerCase().includes(looking) && !dms.has(p.key)).map((p) => learnerRow(p, 'Start a chat', true)));
     }
-    add('messages', 'Messages', found.map(({ c, r }) => ({ key: 'm' + r.id, name: [r.name && r.name === c.names[me.key] ? 'You' : c.kind === 'group' ? r.name : '', chatTitle(c, me.key)].filter(Boolean).join(' · '), sub: aroundWords(r.text, q), time: rowTime(r.at), face: faceOf(c), open: () => goto({ c: c.id, m: r.id }) })));
+    add('past', 'Past classes', past.filter((c) => says(c) || (c.shut!.name || '').toLowerCase().includes(looking)).map(pastRow));
+    add('messages', 'Messages', found.map(({ c, r }) => ({ key: 'm' + r.id, tag: c.shut ? 'Past class' : undefined, name: [r.name && r.name === c.names[me.key] ? 'You' : c.kind === 'group' ? r.name : '', chatTitle(c, me.key)].filter(Boolean).join(' · '), sub: aroundWords(r.text, q), time: rowTime(r.at), face: faceOf(c), open: () => goto({ c: c.id, m: r.id }) })));
   } else if (me && chats) {
     if (show === 'colleagues') {
       const near = (book ?? []).filter((m) => isAround(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
@@ -345,17 +360,19 @@ function People() {
       if (!teacher) add('teachers', 'Your teachers', (dir?.groups.find((g) => g.id === 'teachers')?.people ?? []).filter((p) => !talked.has(p.key)).map((p) => learnerRow(p, 'Start a chat', true)));
     }
   }
+  const pastRows = me && !looking && show !== 'colleagues' ? past.filter((c) => show === 'all' || (show === 'groups') === (c.kind === 'group')).map(pastRow) : [];
+  const folded = pastRows.length ? { label: 'Past classes', rows: pastRows, open: pastOpen, toggle: () => setPastOpen((o) => !o) } : undefined;
   const nobody = !me || chats === null ? 'Opening your chats…'
     : looking ? (dir?.loading || stillLooking ? 'Looking…' : 'Nothing found. Try part of a name.')
       : show === 'colleagues' ? (book === null ? 'One moment…' : canInvite ? 'No colleagues yet. Send a teacher your link to add one.' : 'No colleagues yet. Teachers your organisation adds will be here.')
         : show === 'learners' ? (dir?.loading ? 'One moment…' : 'No learners yet. Add learners to a class to see them here.')
           : show === 'groups' ? 'No groups yet. Start one with +.'
             : teacher ? 'No chats yet. Start one with +.'
-              : dir?.mode === 'teacher' ? 'No messages yet. Write to your teacher.' : 'No messages yet. Write to a classmate or your teacher.';
+              : dir?.mode === 'off' ? 'You can’t write to anyone now.' : dir?.mode === 'teacher' ? 'No messages yet. Write to your teacher.' : 'No messages yet. Write to a classmate or your teacher.';
 
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
   const plus: MenuItem[] = [
-    ...(withChats ? [{ label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) }, ...(teacher ? [{ label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) }] : [])] : []),
+    ...(withChats && (teacher || dir?.mode !== 'off') ? [{ label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) }, ...(teacher ? [{ label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) }] : [])] : []),
     ...(canInvite ? [...(withChats ? ['sep' as const] : []), { label: 'Invite a colleague…', icon: 'link', onClick: () => goto({ invite: '' }) }] : []),
   ];
 
@@ -363,15 +380,15 @@ function People() {
   const zone = useZones(mate && byId.has(mate.id) ? [mate.id] : [])[mate?.id ?? ''];
   const theirTime = zone && zone !== localZone() ? new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone }) : '';
   const sameTime = theirTime === new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const cls = person?.role === 'learner' ? classOf(person.classId ?? cur?.classId) : undefined;
-  const about = !person ? '' : person.role === 'learner' ? (cls ? `Learner in ${cls.name}` : 'Learner')
+  const cls = person?.role === 'learner' && !cur?.shut ? classOf(person.classId ?? cur?.classId) : undefined;
+  const about = !person ? '' : person.role === 'learner' ? (cls ? `Learner in ${cls.name}` : cur?.shut?.name ? `Learner in ${cur.shut.name}` : 'Learner')
     : !teacher ? 'Teacher'
       : [byId.has(person.key) ? statusOf(st[person.key]).label : 'Teacher', theirTime && !sameTime ? `${theirTime} where they are` : ''].filter(Boolean).join(' · ');
-  const hasPane = teacher && ((!!person && (person.role === 'teacher' || !!cls)) || cur?.kind === 'group');
+  const hasPane = teacher && !cur?.shut && ((!!person && (person.role === 'teacher' || !!cls)) || cur?.kind === 'group');
   const paneName = cur?.kind === 'group' ? 'About this group' : `About ${firstOf(person?.name ?? '')}`;
   const betweenUs = person && uid && tabbed ? between(src, uid, mate ?? { id: person.key, name: person.name, first: firstOf(person.name), title: '', inOrg: false }, (s) => setShareAccess(s.id, s.mode, (s.people ?? []).filter((x) => x !== person.key)), (d) => unshare(d, person.key)) : undefined;
   const tabs = tabbed ? <PersonTabs tab={tab} label={person ? firstOf(person.name) : 'This group'} onTab={onTab} /> : undefined;
-  const shared = tab === 'shared' ? <SharedMaterials c={cur} me={me!} first={person && firstOf(person.name)} them={person?.key} between={betweenUs} onMessage={(m) => cur && goto({ c: cur.id, m })} onShare={teacher && withChats ? () => void give() : undefined} learner={!teacher && (person?.role === 'teacher' ? 'teacher' : 'others')} /> : undefined;
+  const shared = tab === 'shared' ? <SharedMaterials c={cur} me={me!} first={person && firstOf(person.name)} them={person?.key} between={betweenUs} onMessage={(m) => cur && goto({ c: cur.id, m })} onShare={teacher && withChats && !cur?.shut ? () => void give() : undefined} learner={!teacher && (person?.role === 'teacher' ? 'teacher' : 'others')} /> : undefined;
   const aside = !hasPane ? null : cur?.kind === 'group' ? (
     <GroupPane key={cur.id} c={cur} me={me!.key} dir={dir!} cls={classOf(cur.classId)} st={st} onPerson={openP} onLeft={back} onClose={closePane} />
   ) : mate ? (
@@ -383,9 +400,9 @@ function People() {
     ...(hasPane && !wide ? [{ label: paneName, icon: 'info', onClick: () => setPane(true) } as MenuItem] : []),
     ...(!onePane ? [{ label: 'Keep in a small window', icon: 'smallWindow', onClick: () => (dockOpen(c.id), (kept.current = true), window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
     ...dmSafety(c),
-    'sep',
-    dropItem(c),
+    ...lose(c),
   ] as MenuItem[]).filter((x, i) => i || x !== 'sep');
+  const phone = usePhone();
   const paneButton = hasPane && !wide ? { label: paneName, open: pane, toggle: () => setPane((x) => !x) } : undefined;
 
   const name = user?.displayName || profile?.displayName || user?.email?.split('@')[0] || 'Teacher';
@@ -399,7 +416,7 @@ function People() {
       <TopBar {...(teacher ? {} : { title: 'Messages' })} />
       {!user || !me ? (
         <Loader label={teacher ? 'Opening People' : 'Opening your messages'} />
-      ) : !teacher && dir?.mode === 'off' ? (
+      ) : !teacher && dir?.mode === 'off' && !past.length ? (
         <div className="msg-empty msg-off">
           <UiIcon name="message" size={30} />
           <strong>Messages are off for your class</strong>
@@ -434,7 +451,7 @@ function People() {
               <button type="button" className="pp-tohome" onClick={() => goto({ home: '' })}><UiIcon name="home" size={18} /><span>Who’s online, and shared files</span><UiIcon name="next" size={16} /></button>
             )}
             {me && <ReportNews me={me.key} />}
-            {sections.length ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} /> : <p className="pp-none" role="status">{nobody}</p>}
+            {sections.length || folded ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} folded={folded} empty={<p className="pp-none" role="status">{nobody}</p>} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
           </Side>
 
@@ -451,12 +468,12 @@ function People() {
             ) : starting ? (
               <div className="chat">
                 <header className="chat-head">
-                  <button type="button" className="icon-btn chat-back" onClick={back} aria-label="All chats"><UiIcon name="prev" size={18} /></button>
+                  {phone ? <PhoneBack label="all chats" onClick={back} /> : <button type="button" className="icon-btn chat-back" onClick={back} aria-label="All chats"><UiIcon name="prev" size={18} /></button>}
                   <Face m={mate ?? { id: person!.key, name: person!.name }} size={40} st={mate && st[mate.id]} />
-                  <span className="chat-head-t"><b>{person!.name}</b><span className="hint">{about}</span></span>
+                  {phone && paneButton ? <button type="button" className="chat-head-t" onClick={paneButton.toggle} aria-expanded={pane} aria-label={`${person!.name}. ${paneName}`}><b>{person!.name}</b><span className="hint">{about}</span></button> : <span className="chat-head-t"><b>{person!.name}</b><span className="hint">{about}</span></span>}
                   <span className="chat-acts">
                     {withChats && <Reach them={person!} me={me} />}
-                    {paneButton && <button type="button" className={'icon-btn chat-about' + (pane ? ' on' : '')} onClick={paneButton.toggle} aria-expanded={pane} aria-label={paneName} data-tip={paneName}><UiIcon name="info" size={18} /></button>}
+                    {paneButton && !phone && <button type="button" className={'icon-btn chat-about' + (pane ? ' on' : '')} onClick={paneButton.toggle} aria-expanded={pane} aria-label={paneName} data-tip={paneName}><UiIcon name="info" size={18} /></button>}
                   </span>
                 </header>
                 {tabs}

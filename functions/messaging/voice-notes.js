@@ -8,6 +8,7 @@ import { readProviderSecret } from '../ai/provider-secrets.js';
 import { transcribeAudio } from '../speech/transcribe.js';
 import { saidYes } from '../ai/permission.js';
 import { blankWords, patternNow } from '../safety/words.js';
+import { checkMessage } from './class-check.js';
 import { fromSegments, fromWords, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST } from './voice-words.js';
 
 // The words of a voice note in a chat. A browser only ever sends the sound; the words are written down here, once, and
@@ -132,6 +133,23 @@ export async function clearVoice(db, chatId, mid, voice, { wait = UNDO_WAIT, gon
   return true;
 }
 
+/** A file taken back goes with its message, once it can't come back with Undo. */
+export async function clearFile(db, chatId, mid, att, { gone = false, wait = UNDO_WAIT } = {}) {
+  if (!okId(att?.media)) return false;
+  const chat = db.doc(`chats/${chatId}`);
+  if (!gone) {
+    await new Promise((r) => setTimeout(r, wait));
+    if ((await chat.collection('msgs').doc(mid).get()).data()?.att) return false;
+  }
+  const kept = await chat.collection('media').doc(att.media).get();
+  if (!kept.exists || kept.get('msg') !== mid) return false; // only the file sent with this message
+  const batch = db.batch();
+  for (let k = 0; k < Math.min(Number(kept.get('parts')) || 0, 40); k++) batch.delete(chat.collection('media').doc(`${att.media}_p${k}`));
+  batch.delete(kept.ref);
+  await batch.commit();
+  return true;
+}
+
 // Who pays in the app's AI costs: never a teacher's own AI allowance.
 const counted = async (db, by, role, classId, work) => {
   const uid = role === 'learner' ? (await db.collection('users').where('learnerId', '==', by).limit(1).get()).docs[0]?.id ?? by : by;
@@ -140,6 +158,9 @@ const counted = async (db, by, role, classId, work) => {
 
 export const voiceNoteWritten = onDocumentWritten({ document: 'chats/{chatId}/msgs/{msgId}', region: 'us-central1', maxInstances: 10, timeoutSeconds: 240, memory: '512MiB' }, async (event) => {
   const was = event.data?.before.data()?.voice, after = event.data?.after, is = after?.data()?.voice, { chatId, msgId } = event.params, db = getFirestore();
+  const now = after?.data(), before = event.data?.before.data();
+  if (now?.role === 'learner' && (!before || now.text !== before.text || JSON.stringify(now.content) !== JSON.stringify(before.content))) await checkMessage(db, chatId, msgId, now);
+  if (before?.att && !now?.att) await clearFile(db, chatId, msgId, before.att, { gone: !after?.exists });
   if (is && !was && !event.data.before.exists) await counted(db, after.get('by'), after.get('role'), null, () => writeDown(db, chatId, msgId));
   if (was && !is) await clearVoice(db, chatId, msgId, was, { gone: !after?.exists });
 });

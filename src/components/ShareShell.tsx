@@ -3,6 +3,7 @@ import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
 import { PeoplePicker, PersonRow, Window, showToast, type PersonOption } from './Window';
 import { copyText } from '../lib/copyText';
+import { ShareOut } from './ShareOut';
 import './share.css';
 
 // One share window for everything in ELT Suite (board 08, row 54), on the shared window: the kicker
@@ -45,6 +46,7 @@ export function ShareShell({ name, onClose, link, linkNote, onEmail, actions, ch
       note={copyError && <span className="s2-msg err" role="alert">{copyError}</span>}
       actions={<>
         {link && <button type="button" className="btn s2-copy" onClick={() => void copy()}><UiIcon name="link" size={16} /> Copy link</button>}
+        {link && <ShareOut link={link} title={name} className="btn s2-copy" onSaid={setCopyError} />}
         {onEmail && <button type="button" className="btn s2-copy" onClick={onEmail}><UiIcon name="mail" size={16} /> Send an email</button>}
         {actions ?? <button type="button" className="btn primary s2-done" onClick={onClose}>Done</button>}
       </>}

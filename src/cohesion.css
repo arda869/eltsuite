@@ -93,6 +93,8 @@
 /* Pinch zoom works (see stopPinchZoom in lib/viewport.ts); double-tap zoom is off so fast taps
    stay fast. Canvases with touch-action:none keep their own gestures. */
 html { touch-action:manipulation; }
+/* A phone inside the app: the page scrolls and never zooms (keepsStill in lib/viewport.ts). */
+html:root[data-still-page] { touch-action:pan-x pan-y; }
 /* Low-specificity form baseline; specialised editors can keep their precise geometry. */
 :where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]), textarea, select:not([multiple])) {
   box-sizing:border-box; min-height:38px; border:1px solid var(--hair-strong); border-radius:10px;

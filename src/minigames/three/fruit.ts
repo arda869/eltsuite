@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { alongBy, BASKET, catchAt, caughtBy, dropOf, DROPS, fallsFor, fruitAt, fruitGone, SIGN } from '../more';
+import { alongBy, BASKET, catchAt, caughtBy, dropOf, DROPS, fallsFor, fruitAt, fruitGone, pickField } from '../more';
 import type { World } from '../world';
 import { at, clamp, group, mesh, type Kit, type V3 } from './kit';
 import { pickWorld, put, type Choice } from './pick';
@@ -107,7 +107,7 @@ export const fruitWorld = (stage: Stage) => fruits(stage, orchard(stage));
 
 /** The fruit itself, in this dress. */
 export function fruits(stage: Stage, dress: FruitDress): World {
-  const { kit, scene, api } = stage;
+  const { kit, scene, api } = stage, SIGN = pickField(api.zones()).sign;
   const picks: (Choice & { f: T.Group })[] = FRUIT.map((_, i) => {
     const sign = kit.sign({ w: SIGN.w - 0.12, h: SIGN.h - 0.12, ...dress.sign(i) }), f = dress.fruit(i);
     f.position.set(0, OVER, -1.5);
@@ -118,20 +118,20 @@ export function fruits(stage: Stage, dress: FruitDress): World {
   // A wrong one bursts where it falls: drops, and a stain that goes away.
   const drop = kit.sph, spill = picks.map((p) => { const m = kit.keep(new T.MeshStandardMaterial({ color: FRUIT[p.i].c, roughness: 0.3, transparent: true, depthWrite: false })), stain = new T.Mesh(kit.keep(new T.CircleGeometry(1, 28)), m), drops = Array.from({ length: DROPS }, (_, n) => { const o = new T.Mesh(drop, kit.toy(FRUIT[p.i].c, { rough: 0.3 })); o.scale.setScalar(0.13 + (n % 3) * 0.045); return o; }), g = group(stain, ...drops); stain.rotation.x = -Math.PI / 2; g.visible = false; scene.add(g); return { g, m, stain, drops, q: 9 }; });
   // How each crate gives when a fruit goes up out of it.
-  const kick = [9, 9], sizes = dress.crates.map((c) => c.scale.y), up: boolean[] = [];
+  const kick = [9, 9], sizes = dress.crates.map((c) => c.scale.y), homes = dress.crates.map((c) => c.position.x), up: boolean[] = [];
 
   return pickWorld(stage, {
     picks,
-    at: (t, i, calm) => { picks[i].f.rotation.y = calm ? 0.4 : t * 0.8; picks[i].f.scale.setScalar(calm ? SIZE * 0.85 : SIZE); { const p = fruitAt(t, i, calm), out = !!p && p.y + OVER > dress.down.y; if (!calm && out && up[i] === false) { kick[i % 2] = 0; api.sound('throw'); } up[i] = out; return p; } },
+    at: (t, i, calm, f) => { dress.crates[i % 2].position.x = (homes[i % 2] * f.lane) / 3.38; picks[i].f.rotation.y = calm ? 0.4 : t * 0.8; picks[i].f.scale.setScalar(calm ? SIZE * 0.85 : SIZE); { const p = fruitAt(t, i, calm, f), out = !!p && p.y + OVER > dress.down.y; if (!calm && out && up[i] === false) { kick[i % 2] = 0; api.sound('throw'); } up[i] = out; return p; } },
     gone: (from, q, i, wrong) => {
       const p = fruitGone(from, q), t = fallsFor(from.y + OVER, dress.down.y), s = spill[i];
       if (q < t) return p;
       if (picks[i].f.visible && picks[i].g.visible) { picks[i].f.visible = false; if (wrong) { s.q = 0; s.g.position.set(from.x, dress.down.y, dress.down.z); api.sound('splat'); } }
       return p;
     },
-    won: (raw, was, q, dt) => {
+    won: (raw, was, q, dt, f) => {
       const p = raw as (typeof picks)[number], k = caughtBy(q, api.calm);
-      put(p.g, catchAt(was, q, api.calm)); p.f.scale.setScalar(SIZE * (1 - k * 0.3)); p.f.rotation.y += dt * 5;
+      put(p.g, catchAt(was, q, api.calm, f.top)); p.f.scale.setScalar(SIZE * (1 - k * 0.3)); p.f.rotation.y += dt * 5;
       if (dress.into) { const [x, y, z] = dress.into, e = alongBy(q, api.calm); p.f.position.set(x * e, OVER + (y - OVER) * e, -1.5 + (z + 1.5) * e); }
       if (k >= 1) {
         if (!landed) { landed = true; cheer = 1; api.sound('word'); dress.keep(p.i); if (!api.calm) confetti.at(0, BASKET + 1.6, 1.8, 1); }

@@ -53,6 +53,8 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
 /* The files */
 .hm-sheet { border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); padding: 20px 24px 8px; box-sizing: border-box; min-width: 0; }
 .hm .hm-sheet ul { margin: 0 -8px; }
+html[data-phone] .hm-rows { margin: 0 -8px; } html[data-phone] .hm .hm-rows ul { margin: 0; }
+html[data-phone] .hm-rows li { display: flex; align-items: center; } html[data-phone] .hm-rows li > a { flex: 1; min-width: 0; } html[data-phone] .hm-rows .row-swipe { --app-deep: var(--pho-main); } html[data-phone] .hm-rows .cw-more { width: 44px; height: 44px; }
 .hm-sheet li + li { border-top: 1px solid var(--hair); }
 .hm-sheet li a { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px; box-sizing: border-box; border-radius: 12px; }
 .hm-sheet li a:hover, .hm-needs a:hover { background: var(--surface-strong, color-mix(in srgb, var(--ink) 7%, var(--paper))); }

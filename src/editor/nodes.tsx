@@ -16,7 +16,9 @@ import { zoomOf } from '../lib/zoom';
 import { BAR_EDITORS, elementKind, registerElement, type ElementProps } from './elementKinds';
 import { ElementPanel, PCheck, PField, PHint, PNotes, PRich } from './ElementPanel';
 import { RichAttrField } from './RichAttrField';
-import { shiftRichList } from './richWords';
+import { movedOption, shiftRichList } from './richWords';
+import { openMenuAt } from '../components/ContextMenu';
+import { UiIcon } from '../components/UiIcon';
 import { AttrWords } from '../communicative/richText';
 import { addGapAfter, gapToText, looksLikeSentence, wordBoxForGaps } from './gapQuick';
 import './element-bar.css';
@@ -347,7 +349,7 @@ registerElement('gap', {
   example: true,
   noAnswer: true,
   choices: ({ editor, node, pos }) => [
-    { type: 'button', label: 'Add a gap', quick: true, tip: 'Add another gap after this one', run: () => addGapAfter(editor, pos, node) },
+    { type: 'button', label: 'Add a gap', quick: true, onPage: true, tip: 'Add another gap after this one', run: () => addGapAfter(editor, pos, node) },
     // Only where a box can stand above the text (not on a PDF's page, which has word boxes of its own).
     ...(!editor.schema.nodes.textBox || editor.state.doc.canReplaceWith(0, 0, editor.schema.nodes.textBox) ? [{ type: 'button' as const, label: 'Word box', quick: true, tip: 'A box above the text, with the words for the gaps', run: () => wordBoxForGaps(editor) }] : []),
   ],
@@ -391,6 +393,8 @@ export const Gap = Node.create({
       new InputRule({
         find: /_$/,
         handler: ({ state, range }) => {
+          // Above a multiple choice in the question window, a blank is only a blank: the options are its answers.
+          if (this.editor.view.dom.closest('[data-plain-blanks]')) return null;
           const { nodeBefore, parent, parentOffset } = state.doc.resolve(range.from);
           if (nodeBefore?.type === this.type) return null;
           if (!parent.textBetween(0, parentOffset, undefined, '\ufffc').endsWith('__')) return null;
@@ -522,9 +526,12 @@ function ChoiceView(p: NodeViewProps) {
   const filled = options.filter((o) => o.trim());
   // New choices are ready to type in. Afterwards a click selects them and puts the cursor in the
   // option clicked; the settings are in its bar and Settings (ChoicePanel).
-  const [fresh, setFresh] = useState(filled.length === 0 && !justPasted());
+  const { asking } = useEditorClass();
+  // In the question window of Messages a list is always open to type in: the options stand in boxes, as learners get them.
+  const roomy = !!asking && display === 'radio';
+  const [fresh, setFresh] = useState(filled.length === 0 && !justPasted() && !roomy);
   const [focused, setFocused] = useState(false);
-  const open = selected || fresh || focused;
+  const open = selected || fresh || focused || roomy;
   const inputs = useRef<(HTMLElement | null)[]>([]);
   // Each option is a card editor field: the focus goes to its editable words.
   const field = (i: number) => inputs.current[i]?.querySelector<HTMLElement>('[contenteditable="true"]') ?? null;
@@ -570,6 +577,14 @@ function ChoiceView(p: NodeViewProps) {
   }, [focusIndex, options.length]);
 
 
+  const removeOption = (i: number) => updateAttributes({
+    options: options.filter((_, k) => k !== i),
+    correct: multi ? correctList.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)) : correct === i ? -1 : correct > i ? correct - 1 : correct,
+    optFeedback: ((node.attrs.optFeedback ?? []) as string[]).filter((_, k) => k !== i),
+    richWords: shiftRichList(shiftRichList(node.attrs.richWords, 'options', i, -1), 'feedback', i, -1),
+  });
+  const moveOption = (from: number, to: number) => updateAttributes(movedOption(node.attrs, from, to));
+
   const summary = filled.length ? (
     filled.map((o, i) => (
       <span key={i} data-i={options.indexOf(o)} className={isRight(i) ? 'c-opt right' : 'c-opt'}>
@@ -584,7 +599,7 @@ function ChoiceView(p: NodeViewProps) {
   );
 
   return (
-    <NodeViewWrapper as="span" className={'choice-node' + (selected ? ' is-selected' : '') + ' d-' + display + (node.attrs.example ? ' is-example' : '')}>
+    <NodeViewWrapper as="span" className={'choice-node' + (roomy ? ' is-roomy' : '') + (selected ? ' is-selected' : '') + ' d-' + display + (node.attrs.example ? ' is-example' : '')}>
       {open ? (
         // The options are typed where they stand, in the sentence or the list, as learners will see them.
         <span
@@ -595,7 +610,7 @@ function ChoiceView(p: NodeViewProps) {
           onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}
         >
           {options.map((o, i) => (
-            <span key={i} className={'c-opt c-opt-edit' + (isRight(i) ? ' right' : '')}>
+            <span key={i} className={'c-opt c-opt-edit' + (isRight(i) ? ' right' : '')} data-option={roomy ? i : undefined}>
               {!node.attrs.noCorrectAnswer && display !== 'dropdown' && (
                 <button type="button" className={'c-mark' + (isRight(i) ? ' right' : '')} title={isRight(i) ? 'Correct answer' : 'Mark as correct'} aria-label={isRight(i) ? `Option ${LETTERS[i]} is correct` : `Mark option ${LETTERS[i]} as correct`} onMouseDown={(e) => e.preventDefault()} onClick={() => mark(i)}>
                   {display === 'radio' ? <span className="c-radio" data-letter={LETTERS[i]} /> : LETTERS[i]}
@@ -616,12 +631,7 @@ function ChoiceView(p: NodeViewProps) {
                     }
                     if (e.key === 'Backspace' && !options[i] && options.length > 2) {
                       e.preventDefault();
-                      updateAttributes({
-                        options: options.filter((_, k) => k !== i),
-                        correct: multi ? correctList.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)) : correct === i ? -1 : correct > i ? correct - 1 : correct,
-                        optFeedback: ((node.attrs.optFeedback ?? []) as string[]).filter((_, k) => k !== i),
-                        richWords: shiftRichList(shiftRichList(node.attrs.richWords, 'options', i, -1), 'feedback', i, -1),
-                      });
+                      removeOption(i);
                       setFocusIndex(Math.max(0, i - 1));
                       return true;
                     }
@@ -629,8 +639,11 @@ function ChoiceView(p: NodeViewProps) {
                   }} />
               </span>
               {display === 'dropdown' && i < options.length - 1 && <span className="c-sep">/</span>}
+              {roomy && isRight(i) && <span className="c-says">Right answer</span>}
+              {roomy && <OptionGrip letter={LETTERS[i]} at={i} of={options.length} onMove={moveOption} onRemove={options.length > 2 ? () => removeOption(i) : undefined} />}
             </span>
           ))}
+          {roomy && options.length < 8 && <button type="button" className="c-add" onMouseDown={(e) => e.preventDefault()} onClick={() => { updateAttributes({ options: [...options, ''] }); setFocusIndex(options.length); }}><UiIcon name="plus" size={16} />Add an option</button>}
         </span>
       ) : (
         <span className="choice-chip" contentEditable={false} onMouseDown={(e) => { clicked.current = true; opening.current = Number((e.target as HTMLElement).closest<HTMLElement>('[data-i]')?.dataset.i ?? 0) || 0; }} title="Click to type the options">
@@ -641,8 +654,44 @@ function ChoiceView(p: NodeViewProps) {
   );
 }
 
+// The six dots at the end of an option, in the question window: drag to move it, press for what else can be done.
+function OptionGrip({ letter, at, of, onMove, onRemove }: { letter: string; at: number; of: number; onMove: (from: number, to: number) => void; onRemove?: () => void }) {
+  const drag = useRef<{ at: number; y: number; moved: boolean } | null>(null);
+  // One move at a time: the next waits until the options are drawn in their new places.
+  const busy = useRef(false);
+  useEffect(() => { busy.current = false; });
+  const over = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d || busy.current || (!d.moved && Math.abs(e.clientY - d.y) < 5)) return;
+    d.moved = true;
+    const rows = [...(e.currentTarget.closest('.choice-chip')?.querySelectorAll<HTMLElement>('[data-option]') ?? [])];
+    const to = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY <= b.bottom; });
+    // The button that was pressed stays where it is on the page, and the words move past it: `at` is what is being carried.
+    if (to >= 0 && to !== d.at) { busy.current = true; onMove(d.at, to); d.at = to; }
+  };
+  return (
+    <button type="button" className="c-grip" aria-label={`Move option ${letter}`} aria-haspopup="menu" data-tip="Drag to move · click for the menu"
+      onPointerDown={(e) => { if (e.button) return; drag.current = { at, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={over} onPointerCancel={() => { drag.current = null; }}
+      onClick={(e) => {
+        const moved = drag.current?.moved;
+        drag.current = null;
+        if (moved) return;
+        openMenuAt(e.currentTarget, [
+          { label: 'Move up', icon: 'moveUp', disabled: at === 0, onClick: () => onMove(at, at - 1) },
+          { label: 'Move down', icon: 'moveDown', disabled: at === of - 1, onClick: () => onMove(at, at + 1) },
+          'sep',
+          { label: 'Delete the option', icon: 'trash', danger: true, disabled: !onRemove, onClick: () => onRemove?.() },
+        ]);
+      }}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{[4, 8, 12].map((y) => <g key={y}><circle cx="5.500" cy={y} r="1.200" /><circle cx="10.500" cy={y} r="1.200" /></g>)}</svg>
+    </button>
+  );
+}
+
 // Multiple choice's Settings: more than one answer, and feedback.
 export function ChoicePanel({ editor, node, update }: ElementProps) {
+  const { asking } = useEditorClass();
   const options: string[] = node.attrs.options ?? [];
   const multi = !!node.attrs.multi;
   const correctList: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
@@ -651,7 +700,7 @@ export function ChoicePanel({ editor, node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          <PHint>{node.attrs.noCorrectAnswer ? 'Type the options here. Press Enter for the next one.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options here. Press Enter for the next one. Choose the right one with Mark the answer.' : 'Type the options here. Press Enter for the next one. Click ' + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>
+          {!(asking && node.attrs.display === 'radio') && <PHint>{node.attrs.noCorrectAnswer ? 'Type the options here. Press Enter for the next one.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options here. Press Enter for the next one. Choose the right one with Mark the answer.' : 'Type the options here. Press Enter for the next one. Click ' + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>}
           <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
         </>
@@ -691,13 +740,14 @@ registerElement('choice', {
     return o === 'true|false' ? 'True or false' : o === 'true|false|not given' ? 'True, false or not given' : 'Multiple choice';
   },
   choices: ({ node, update }) => {
+    const onPage = node.attrs.display === 'radio';
     const options = (node.attrs.options ?? []) as string[];
     const multi = !!node.attrs.multi;
     const right: number[] = multi ? (Array.isArray(node.attrs.correct) ? node.attrs.correct : []) : typeof node.attrs.correct === 'number' && node.attrs.correct >= 0 ? [node.attrs.correct] : [];
     return [
-      { type: 'button', label: 'Add an option', quick: true, tip: 'Add an option at the end', run: () => update({ options: [...options, ''] }) },
+      { type: 'button', label: 'Add an option', quick: true, onPage, tip: 'Add an option at the end', run: () => update({ options: [...options, ''] }) },
       // The answer, chosen from the options as they are written. With more than one answer, choosing one adds it or takes it away.
-      { type: 'select', label: 'Mark the answer', quick: true, value: multi || !right.length ? '' : String(right[0]),
+      { type: 'select', label: 'Mark the answer', quick: true, onPage, value: multi || !right.length ? '' : String(right[0]),
         options: options.map((o, i) => ({ value: String(i), label: (o.trim() || `Option ${i + 1}`) + (multi && right.includes(i) ? ' (an answer)' : '') })),
         set: (v) => { const i = Number(v); if (!Number.isInteger(i) || i < 0) return; update({ correct: multi ? (right.includes(i) ? right.filter((x) => x !== i) : [...right, i].sort((x, y) => x - y)) : i, noCorrectAnswer: false }); } },
       { type: 'select', label: 'Show as', value: node.attrs.display === 'radio' ? 'radio' : 'dropdown', options: DISPLAYS.map((d) => ({ value: d.key, label: d.label })), set: (v) => update({ display: v }) },

@@ -39,7 +39,7 @@ async function record(s, BASE, axe) {
     await button(d, 'Pause').tap(); await d.getByText('Paused.', { exact: true }).waitFor(); const was = await secs(d); await d.waitForTimeout(1500); assert.equal(await secs(d), was, `the time goes on while it is paused ${at}`); await pic(d, `paused-${w}`);
     await button(d, 'Carry on').tap(); await say(d, was + 1);
     // Cancel, the arrow and Back ask first, and it waits. Keep recording, Close and Back again go on.
-    await button(d, 'Cancel').tap(); await ask.getByText(/^The \d+ seconds? you’ve recorded will go\. You can’t undo this\.$/).waitFor(); await d.waitForTimeout(400); await fingers(d, '.pho-sheet', `the question ${at}`); await axe(d, `Delete this recording ${at}`); await pic(d, `ask-${w}`);
+    await button(d, 'Cancel').tap(); await ask.getByText(/^The \d+ seconds? you’ve recorded will be deleted\. You can’t undo this\.$/).waitFor(); await d.waitForTimeout(400); await fingers(d, '.pho-sheet', `the question ${at}`); await axe(d, `Delete this recording ${at}`); await pic(d, `ask-${w}`);
     await button(d, 'Keep recording').tap(); await ask.waitFor({ state: 'detached' }); await say(d, (await secs(d)) + 1);
     await button(d, 'Back to Media Editor').tap(); await ask.waitFor(); await button(d, 'Close').tap(); await ask.waitFor({ state: 'detached' });
     await back(d); await ask.waitFor(); assert.match(d.url(), /\/media\/recording\/new/); await button(d, 'Keep recording').tap(); await ask.waitFor({ state: 'detached' }); await say(d, (await secs(d)) + 1);

@@ -1,7 +1,9 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { openMenu, type MenuItem } from '../../components/ContextMenu';
-import { useRowSwipe } from '../../lib/touch';
+import { RowSwipe } from '../../components/phone';
+import { byTouch } from '../../lib/touch';
 import { Marked } from './parts';
+import { Chevron } from '../../components/Chevron';
 
 // The list at the left: sections of chats and people, one kind of row for all of them. Up and down
 // move between rows; a right-click, or a long press on a phone, opens a chat's menu.
@@ -18,38 +20,47 @@ export type Row = {
   busy?: boolean;
   open: () => void;
   menu?: () => MenuItem[];
-  /** What the row does when a finger takes it to the left: one of the menu's rows. */
-  swipe?: { does: string; run: () => void };
 };
 export type Section = { id: string; label: string; rows: Row[] };
 
-export function PeopleList({ sections, q, label, id = 'pp' }: { sections: Section[]; q: string; label: string; id?: string }) {
+/** One row at the end of the list that opens and closes a section: the chats of past classes. */
+export type Folded = { label: string; rows: Row[]; open: boolean; toggle: () => void };
+
+export function PeopleList({ sections, q, label, id = 'pp', empty, folded }: { sections: Section[]; q: string; label: string; id?: string; empty?: ReactNode; folded?: Folded }) {
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.pp-row')];
+    const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.pp-row, .pp-fold')];
     const i = all.indexOf(document.activeElement as HTMLButtonElement);
     const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
     if (all[to]) (e.preventDefault(), all[to].focus());
   };
   return (
-    <div className="pp-list" role="listbox" aria-label={label} onKeyDown={keys}>
-      {sections.map((s) => (
+    <div className="pp-swipes">
+    {byTouch() && <RowSwipe menu={(k) => [...sections.flatMap((s) => s.rows), ...(folded?.rows ?? [])].find((r) => r.key === k)?.menu?.() ?? []} />}
+    <div className="pp-list" onKeyDown={keys}>
+      {!sections.length && empty}
+      {!!sections.length && <div role="listbox" aria-label={label}>{sections.map((s) => (
         <div key={s.id} role="group" aria-labelledby={`${id}-s-${s.id}`}>
           <span className="pp-k" id={`${id}-s-${s.id}`} role="presentation">{s.label}</span>
           {s.rows.map((r) => (
             <PeopleRow key={r.key} r={r} q={q} />
           ))}
         </div>
-      ))}
+      ))}</div>}
+      {folded && <>
+        <button type="button" className="pp-fold" aria-expanded={folded.open} onClick={folded.toggle}>
+          <Chevron side open={folded.open} /><b>{folded.label}</b><span>{folded.rows.length}</span>
+        </button>
+        {folded.open && <div role="listbox" aria-label={folded.label}>{folded.rows.map((r) => <PeopleRow key={r.key} r={r} q={q} />)}</div>}
+      </>}
+    </div>
     </div>
   );
 }
 
 function PeopleRow({ r, q }: { r: Row; q: string }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useRowSwipe(ref, r.swipe?.does, () => r.swipe?.run());
   return (
-    <button ref={ref} type="button" role="option" aria-selected={!!r.on} disabled={r.busy} className={'pp-row' + (r.on ? ' on' : '') + (r.fresh ? ' new' : '')} onClick={r.open} onContextMenu={r.menu ? (e) => openMenu(e, r.menu!()) : undefined} data-hold={r.menu ? '' : undefined}>
+    <button type="button" role="option" aria-selected={!!r.on} disabled={r.busy} className={'pp-row' + (r.on ? ' on' : '') + (r.fresh ? ' new' : '')} onClick={r.open} onContextMenu={r.menu ? (e) => openMenu(e, r.menu!()) : undefined} data-hold={r.menu ? '' : undefined} data-row={r.menu ? r.key : undefined}>
       {r.face}
       <span className="pp-row-t">
         <b><Marked text={r.name} q={q} /></b>

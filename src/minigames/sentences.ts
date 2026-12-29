@@ -1,3 +1,4 @@
+import type { Box, Zones } from './playPlan';
 import { mixUps } from './english';
 import { besideWords } from './dress';
 import type { MiniGame, MiniItem } from './model';
@@ -264,8 +265,6 @@ export const timesHeard = (v: unknown): number => { const n = (v as { heard?: nu
 type Size = { w: number; h: number };
 /** The smallest a target may be: 44 px when the frame is 320 px wide. Fractions of the frame. */
 export const LEAST: Size = { w: 0.1375, h: 0.1835 };
-/** In the frame of a phone held upright, which is used from 240 by 320 px (shape.ts). */
-export const LEAST_TALL: Size = { w: 0.1835, h: 0.1375 };
 // How wide our typeface is, in hundredths of its size. Every screen must lay the words out alike, so it is not measured.
 const NARROW = "ijl.,'’!|:;1", WIDE = 'mwMWOQ@%&';
 const widthOf = (s: string) => [...s].reduce((n, c) => n + (c === ' ' ? 0.2 : NARROW.includes(c) ? 0.3 : WIDE.includes(c) ? 0.8 : /\p{Lu}/u.test(c) ? 0.62 : /\p{Script=Latin}|\p{N}/u.test(c) ? 0.51 : 1), 0);
@@ -294,31 +293,38 @@ export function layOut(words: string[], room: { w: number; rows: number; least?:
 }
 
 // Where things stand ----------------------------------------------------------------------------
-// Fractions of the frame, from the top left. `tall`: the frame of 3 by 4 for a phone held upright; without it, 4 by 3.
+// Fractions of the frame, from the top left, worked out from the places the game has on this screen (playPlan.ts).
 // `foot`: where each row of words ends, the one nearest the learner first. `high`: how high a row is.
 
-const TYPE = [0.1, 0.095, 0.09, 0.085, 0.08, 0.075, 0.07, 0.065, 0.06, 0.055, 0.05, 0.045, 0.04];
-type Box = Size & { x: number; y: number };
-export type RowPlan = { foot: number[]; high: number; room: { w: number; rows: number; least: number }; pad: number; type?: number[]; board: Box };
-const WIDE_ROOM = { rows: 3, least: LEAST.w }, TALL_ROOM = { rows: 4, least: LEAST_TALL.w };
-export const trainPlan = (tall: boolean, clock: boolean): RowPlan & { track: number; clock: Box } => (tall
-  ? { foot: [0.985, 0.838, 0.691, 0.544], high: LEAST_TALL.h, room: { w: 0.96, ...TALL_ROOM }, pad: 0.06, type: TYPE, track: 0.345, board: { x: clock ? 0.4 : 0.5, y: 0.098, w: clock ? 0.75 : 0.94, h: 0.165 }, clock: { x: 0.89, y: 0.09, w: 0.18, h: 0.135 } }
-  : { foot: [0.975, 0.7915, 0.608], high: LEAST.h, room: { w: 0.97, ...WIDE_ROOM }, pad: 0.045, track: 0.414, board: { x: clock ? 0.425 : 0.5, y: 0.108, w: clock ? 0.8 : 0.95, h: 0.172 }, clock: { x: 0.918, y: 0.108, w: 0.13, h: 0.172 } });
-/** The train on its track, all in carriage heights: how large it is drawn, and how far it has pulled forward. It is drawn
- * smaller as it grows, but never so small that its words can't be read: then it pulls forward, and the engine and the
- * first carriages go out of the picture. The newest ones always show, with room behind them for the next word. */
-export const LEAST_TRAIN = 0.7, NEXT_CAR = 1.1;
-export function trainAt(engine: number, cars: number[], track: number, behind = NEXT_CAR): { size: number; on: number } {
-  const long = engine + cars.reduce((n, w) => n + w, 0) + behind, size = Math.min(1, Math.max(LEAST_TRAIN, track / long));
-  return { size, on: Math.max(0, long * size - track) };
+const sizes = (most: number, by: number, n = 18) => Array.from({ length: n }, (_, i) => most * by ** i);
+export type RowPlan = { foot: number[]; high: number; room: { w: number; rows: number; least: number }; pad: number; type: number[]; board: Box };
+const longestOf = (all: string[]) => Math.max(0, ...all.map((x) => x.length));
+/** How many rows the words of these sentences need: two for short ones with few words, so they are larger. */
+export const rowsFor = (all: string[]) => (longestOf(all) < 34 && all.every((x) => x.trim().split(/\s+/).length < 9) ? 2 : 3);
+/** The same in Bug hunt, where a row is as wide as the screen. */
+export const bugRowsFor = (all: string[]) => { const n = longestOf(all); return n < 27 ? 1 : n < 62 ? 2 : 3; };
+export type TrainPlan = RowPlan & { /** Where the wheels are. */ track: number; /** Where the engine starts, and how wide it is. */ rail: number; engine: number; clock: Box };
+/** The engine pulls the sentence itself on one long wagon, and the words stand in rows under it, the first row nearest. */
+export function trainPlan(z: Zones, clock: boolean, most = 3): TrainPlan {
+  const tall = z.how === 'tall', side = z.how === 'side', f = z.field, t = z.tray, rows = tall ? 4 : !side && t.h < 0.4 ? 2 : most, pitch = t.h / rows, row = Math.min(pitch, tall ? 0.13 : 0.2), high = row * 0.94;
+  const e = f.w * (side ? 0.115 : 0.2), c = clock ? f.w * (side ? 0.07 : 0.1) : 0, w = f.w - e - c - (clock ? 0.012 : 0), y = f.y + f.h * 0.42;
+  return { foot: Array.from({ length: rows }, (_, i) => t.y + t.h - i * pitch - (pitch - row) * 0.5), high, room: { w: t.w, rows, least: high * (tall ? 1.3 : 0.75) }, pad: high * (tall ? 0.45 : 0.27), type: sizes(((0.55 * high) / (tall ? 3 / 4 : 4 / 3)), 0.94, 16),
+    track: f.y + f.h, rail: f.x, engine: e, board: { x: f.x + e + w / 2, y, w, h: f.h * 0.79 }, clock: { x: f.x + f.w - c / 2, y, w: c, h: Math.min(f.h * 0.7, c * (tall ? 0.75 : 1.333)) } };
 }
-export const echoPlan = (tall: boolean): RowPlan & { hear: Box; seat: Box } => (tall
-  ? { foot: [0.99, 0.846, 0.702, 0.558], high: LEAST_TALL.h, room: { w: 0.96, ...TALL_ROOM }, pad: 0.085, type: TYPE, board: { x: 0.5, y: 0.09, w: 0.94, h: 0.14 }, hear: { x: 0.5, y: 0.3, w: 0.5, h: 0.2 }, seat: { x: 0.5, y: 0.385, w: 0.3, h: 0.05 } }
-  : { foot: [0.985, 0.8, 0.615], high: LEAST.h, room: { w: 0.96, ...WIDE_ROOM }, pad: 0.06, board: { x: 0.5, y: 0.112, w: 0.94, h: 0.168 }, hear: { x: 0.5, y: 0.318, w: 0.27, h: 0.215 }, seat: { x: 0.5, y: 0.425, w: 0.3, h: 0.05 } });
+export type EchoPlan = RowPlan & { hear: Box; seat: Box; /** How large the player is. */ size: number; /** The middle of the rows, and of row r of n. */ cx: number; rowY: (r: number, n: number) => number };
+/** The sentence on a light card under the question, Listen under it, and the words in rows as large as they fit. */
+export function echoPlan(z: Zones, most = 3): EchoPlan {
+  const tall = z.how === 'tall', side = z.how === 'side', f = z.field, t = z.tray, rows = tall ? most + 1 : most, pitch = t.h / rows, high = Math.min(pitch, tall ? 0.15 : 0.2) * 0.96, foot = side ? t.y + t.h * 0.68 : t.y - (tall ? 0.05 : 0.055), x = side ? f.x + (t.x - f.x) / 2 : 0.5;
+  return { foot: Array.from({ length: rows }, (_, i) => t.y + t.h - i * pitch), high, room: { w: t.w, rows, least: high * (tall ? 1.3 : 0.75) }, pad: tall ? 0.085 : 0.05, type: sizes((high * 0.52 * z.high) / z.px, 0.95), board: { x: f.x + f.w / 2, y: f.y + f.h / 2, w: f.w, h: f.h },
+    seat: { x, y: foot, w: 0.3, h: 0.05 }, hear: { x, y: foot - 0.045, w: side ? (t.x - f.x) * 0.95 : tall ? 0.6 : 0.34, h: 0.2 }, size: tall ? 0.95 : side ? 0.9 : 0.72, cx: t.x + t.w / 2, rowY: (r, n) => t.y + t.h / 2 + (r - (n - 1) / 2) * pitch };
+}
 /** `page`: where the page the sentence is on begins, its height and width. `pick`: the rows of answers under it. */
-export const bugsPlan = (tall: boolean) => (tall
-  ? { page: { top: 0.012, h: 0.575, w: 0.95 }, high: LEAST_TALL.h, room: { w: 0.9, ...TALL_ROOM }, pad: 0.065, type: TYPE.slice(1), pick: { y: [0.69, 0.85], w: 0.465, h: 0.145, dx: 0.242, type: 0.19 } }
-  : { page: { top: 0.02, h: 0.5605, w: 0.985 }, high: LEAST.h, room: { w: 0.955, ...WIDE_ROOM }, pad: 0.05, type: [0.06, 0.057, 0.055, 0.052, 0.05, 0.047, 0.044, 0.041, 0.038], pick: { y: [0.71, 0.894], w: 0.47, h: LEAST.h, dx: 0.243, type: 0.128 } });
+export type BugsPlan = { page: { top: number; h: number; w: number }; high: number; room: RowPlan['room']; pad: number; type: number[]; pick: { y: number[]; w: number; h: number; dx: number; type: number } };
+/** The sentence fills its own place across the screen, its words as large as the rows let them be with a bug over each. */
+export function bugsPlan(z: Zones, most = 3): BugsPlan {
+  const tall = z.how === 'tall', f = z.field, t = z.tray, rows = tall ? (most < 2 ? 2 : 4) : most, high = Math.min(0.24, (f.h * 0.94) / rows), a = z.px / z.high, large = (high * 0.43) / a, h = t.h * 0.47, w = t.w * 0.49;
+  return { page: { top: f.y, h: f.h, w: f.w }, high, room: { w: f.w * 0.965, rows, least: Math.min(tall ? 0.13 : 0.1, high) }, pad: large * 0.75, type: sizes(large, 0.95), pick: { y: [t.y + t.h * 0.25, t.y + t.h * 0.75], w, h, dx: t.w * 0.252, type: (h * 0.44) / (w * a) } };
+}
 
 // What the teacher should change --------------------------------------------------------------------
 

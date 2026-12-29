@@ -1,3 +1,4 @@
+import { Enlarge } from '../components/Enlarge';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useRef, useState } from 'react';
@@ -165,7 +166,7 @@ export function TimelineFigure({ a }: { a: TlAttrs }) {
   return (
     <figure className="tl">
       {a.title && <figcaption className="tl-title"><AttrWords attrs={a} field="title" text={a.title} /></figcaption>}
-      <TimelineSvg a={a} />
+      <Enlarge name={a.title || 'Timeline'} view={<div className="enlarge-paper"><TimelineSvg a={a} /></div>}><TimelineSvg a={a} /></Enlarge>
       {a.sentence && <p className="tl-sentence"><AttrWords attrs={a} field="sentence" text={a.sentence} /></p>}
     </figure>
   );
