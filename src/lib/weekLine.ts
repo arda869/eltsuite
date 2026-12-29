@@ -8,7 +8,7 @@ export function weekLine(list: Amount[], next: number | null, day = (t: number) 
   return next ? `${say} Starts again on ${day(next)}.` : say;
 }
 /** A share of the week as a whole number: anything used is at least 1, and it is 100 only when all of it is used. */
-export const percent = (used: number) => (used > 0 && used < 0.01 ? 1 : Math.min(100, Math.floor(used * 100)));
+export const percent = (used: number) => (used > 0 && used < 0.01 ? 1 : Math.min(100, Math.floor(used * 100 + 1e-6)));
 /** What is left of the week's hours, never more than there is: “3.5 of 5 hours left this week”, and minutes under an hour. */
 export function hoursLeft(used: number, most: number) {
   const minutes = Math.floor((most - used) * 60 + 1e-6);

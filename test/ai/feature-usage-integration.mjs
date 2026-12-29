@@ -7,6 +7,7 @@ if(!process.env.FIRESTORE_EMULATOR_HOST||!process.env.FIREBASE_AUTH_EMULATOR_HOS
 const {initializeApp}=require('firebase-admin/app'),{getFirestore}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth');
 const projectId='demo-ai-allowances';initializeApp({projectId});const db=getFirestore(),auth=getAuth();
 const {AI_FEATURES,usageContext,chargeFeature,reserveFeature}=await import('../../functions/ai/feature-usage.js');
+const {weekId}=await import('../../functions/ai/weekly.js');
 const {adminAiUsage}=await import('../../functions/ai/admin-usage.js');
 const {reserveSpeech}=await import('../../functions/speech/access.js');
 const {recordingSong,recordingLyrics,recordingSongResult}=await import('../../functions/songs/index.js');
@@ -133,6 +134,18 @@ try{
   await rules.assertFails(client.setDoc(client.doc(c,'aiAllowances',who.uid),{limits:{song:null}}));
   await rules.assertFails(client.setDoc(client.doc(c,'aiFeatureReleases','settings'),{states:{song:'live'}}));
   await rules.assertFails(client.setDoc(client.doc(c,'aiFeatureUsage',who.uid,'days',day),{counts:{song:0}}));
+  // The weekly allowance: nobody writes their amount, their use or the week from a browser, and nobody reads it in money.
+  const week=weekId();
+  await rules.assertFails(client.setDoc(client.doc(c,'aiAllowances',who.uid),{limits:{},weeklyMicroUsd:900000000}));
+  await rules.assertFails(client.updateDoc(client.doc(c,'aiAllowances','teacher'),{weeklyMicroUsd:900000000}));
+  for(const [path,value] of [[['aiWeeklySettings','control'],{on:false}],[['aiWeeks',who.uid,'weeks',week],{usedMicroUsd:0,heldMicroUsd:0}],[['aiWeeks',who.uid,'weeks','2099-01-05'],{usedMicroUsd:0}],[['aiWeekHolds','mine'],{uid:who.uid,status:'released'}],[['aiWeeklySettingsAudit','x'],{on:true}],[['aiWeekUse','someone'],{percent:0}]]){
+   const ref=client.doc(c,...path);
+   await rules.assertFails(client.setDoc(ref,value));await rules.assertFails(client.setDoc(ref,value,{merge:true}));await rules.assertFails(client.deleteDoc(ref));await rules.assertFails(client.getDoc(ref));
+  }
+  await rules.assertSucceeds(client.getDoc(client.doc(c,'aiWeekUse',who.uid)));await rules.assertFails(client.setDoc(client.doc(c,'aiWeekUse',who.uid),{week,percent:0}));
+  await rules.assertFails(client.getDocs(client.collection(c,'aiWeekUse')));
+  await rules.assertSucceeds(client.getDoc(client.doc(c,'publicSettings','aiWeek')));await rules.assertFails(client.setDoc(client.doc(c,'publicSettings','aiWeek'),{on:false}));
+  await rules.assertFails(client.getDocs(client.query(client.collection(c,'aiWeekHolds'),client.where('uid','==',who.uid))));
   if(who===owner)await rules.assertSucceeds(client.getDoc(client.doc(c,'aiAllowances','teacher')));
   else await rules.assertFails(client.getDoc(client.doc(c,'aiAllowances','teacher')));
  }

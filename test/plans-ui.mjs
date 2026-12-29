@@ -27,6 +27,10 @@ export async function teacherPanel(s, BASE, axe, found) {
   await until(p, 'accounts/video-t0', (a) => a.limitGb === 25, 'The space wasn’t saved');
   await panel.getByRole('button', { name: 'Use the plan’s amount' }).click();
   await until(p, 'accounts/video-t0', (a) => a.limitGb == null || a.limitGb === 10, 'The plan’s amount didn’t come back');
+  // Their week of AI in dollars, and an amount of their own.
+  const ai = panel.locator('.week-own'); await ai.getByText('This week:').waitFor(); await ai.getByRole('checkbox', { name: 'An amount of their own' }).check();
+  const dollars = ai.getByRole('textbox', { name: 'This teacher’s amount, dollars a week' }); await dollars.fill('lots'); need(await panel.getByRole('button', { name: 'Save the amount' }).isDisabled(), 'Words can be saved as money.');
+  await dollars.fill('2.50'); await panel.getByRole('button', { name: 'Save the amount' }).click(); await until(p, 'aiAllowances/video-t0', (a) => a.weeklyMicroUsd === 2500000, 'Their own amount of AI wasn’t saved'); await panel.getByText('Saved. It applies from the next thing they make.').waitFor();
   await panel.locator('summary', { hasText: 'Apps' }).click();
   await panel.getByText('A switch here overrides the setting for everyone.').waitFor();
   for (const app of ['Collab', 'PDF', 'Media Editor', 'Resource Hub', 'Minigames']) await panel.getByRole('switch', { name: `${app} for Maya Lindqvist` }).waitFor();
@@ -83,6 +87,10 @@ export async function planAndUsage(s, BASE, axe, found) {
   await axe(p, 'Settings: Plan and usage', found);
   await p.goto(BASE + '/settings#set-what-uses-space'); await p.reload(); await part.getByText('Recycle bin').waitFor();
   for (const [hours, line] of [[4.5, /Most of this week’s group video is used\./], [5.2, /This week’s group video is used\./]]) { await put(p, use(hours)); await p.reload(); await part.getByText(line).waitFor(); need(!/stop|can’t|paused/i.test(await part.innerText()), 'It says something is stopped.'); }
+  // The weekly allowance of AI is on: its bar comes first, as a percentage alone.
+  await put(p, { ...use(2), 'publicSettings/aiWeek': { on: true }, 'aiWeekUse/teacher1': { week: new Date((Math.floor(Date.now() / 864e5) - ((Math.floor(Date.now() / 864e5) + 3) % 7)) * 864e5).toISOString().slice(0, 10), percent: 29 } });
+  await p.reload(); await part.getByText('29% used').waitFor(); await part.getByText('40% used').waitFor(); const both = (await part.locator('.wk').innerText()).replace(/\s+/g, ' '); need(/^AI 29% used Group video 40% used 3 of 5 hours left this week This week\. Starts again on \w+day\.$/.test(both), 'The week’s bars are wrong: ' + both);
+  await put(p, { 'publicSettings/aiWeek': { on: false } });
   // In an organisation: its own words, no plan to choose, no bar.
   await put(p, { 'accounts/teacher1': { org: 'hill' }, 'orgs/hill': { name: 'Hill School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: [], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' } } } });
   await p.reload(); await part.getByText('Your organisation decides these amounts.').waitFor(); need(!await part.getByRole('link', { name: 'Compare the plans' }).count() && !await part.locator('.wk-when').count(), 'An organisation’s teacher is shown plans to choose.');

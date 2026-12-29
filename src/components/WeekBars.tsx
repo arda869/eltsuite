@@ -1,3 +1,4 @@
+import { startsAt, useAiUsed } from '../ai/week';
 import { useAccount } from '../lib/admin';
 import { planOf } from '../lib/plans';
 import { useMyVideoWeek } from '../lib/videoWeek';
@@ -12,13 +13,13 @@ export function useWeekAmounts(uid: string | undefined, on: boolean): { list: Am
   const a = useAccount(uid);
   // An organisation's teachers have no plan of their own.
   const most = a && !a.org ? planOf(a.plan).videoHours : undefined;
-  const week = useMyVideoWeek(uid, on && !!most);
+  const week = useMyVideoWeek(uid, on && !!most), ai = useAiUsed(); // null while the weekly allowance of AI is off
   return {
     list: [
-      // AI comes first here, from the ai-weekly branch: { name: 'AI', used }.
+      ...(uid && ai !== null ? [{ name: 'AI', used: ai / 100 }] : []),
       ...(most ? [{ name: 'Group video', used: week ? week.used / most : null, left: week ? hoursLeft(week.used, most) : '…' }] : []),
     ],
-    next: week?.next ?? null,
+    next: week?.next ?? (ai !== null ? startsAt() : null),
   };
 }
 

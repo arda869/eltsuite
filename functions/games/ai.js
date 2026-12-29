@@ -46,7 +46,7 @@ export async function generateGame(db, auth, data, key, provider = generate) {
         if (j.get('status') === 'complete')
             return { saved: j.get('result') };
         throw new HttpsError('failed-precondition', 'We’re already working on this request.');
-    } const r = reserveBudget(b.get('committedMicroUsd') || 0, 1, policy.isAdmin); await chargeFeature(tx, db, policy, 'lessonActivities'); tx.set(budget, { committedMicroUsd: r.balance }); tx.create(job, { fingerprint, status: 'working', action: 'game', expiresAt: Timestamp.fromMillis(Date.now() + 86400000) }); return r; });
+    } const r = reserveBudget(b.get('committedMicroUsd') || 0, 1, policy.isAdmin); await chargeFeature(tx, db, policy, 'lessonActivities', { job: 'quiz' }); tx.set(budget, { committedMicroUsd: r.balance }); tx.create(job, { fingerprint, status: 'working', action: 'game', expiresAt: Timestamp.fromMillis(Date.now() + 86400000) }); return r; });
     if (reservation.saved)
         return reservation.saved;
     try {

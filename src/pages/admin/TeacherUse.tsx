@@ -35,7 +35,6 @@ export function TeacherUse({ uid, account: a, org, gb, used, classes, space }: {
   return (
     <ul className="pu">
       <UseRow title="Space" value={used === undefined ? `Not counted yet, of ${fmtGb(gb)}` : `${fmtBytes(used)} of ${fmtGb(gb)}`} part={used === undefined ? undefined : gb > 0 ? used / (gb * GB) : 1} note={a.over && 'Their space is full, so they can’t save anything new.'}>{space}</UseRow>
-      {/* This teacher's AI this week, from the ai-weekly branch, goes here. */}
       <UseRow title="Group video this week" value={failed ? 'We couldn’t load this week' : !week ? 'One moment…' : most ? `${num(week.used)} of ${most} hours` : hoursOf(week.used)} part={most && week ? week.used / most : undefined}
         note={failed ? <button type="button" className="btn link small" onClick={() => setAgain(again + 1)}>Try again</button> : week && `Starts again on ${new Date(week.next).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}.`} />
       {week && <UseRow title="One-to-one video this week" value={hoursOf(week.oneToOne)} note={most ? `${VIDEO_WORDS.one}.` : undefined} />}

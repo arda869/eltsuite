@@ -28,6 +28,7 @@ import { askTakeOut, takeOutFacts } from './askTakeOut';
 import { saveSuperWorkbook } from './sheets';
 import type { Go, SuperData } from './types';
 import { TeacherUse } from './TeacherUse';
+import { TeacherAiAmount } from './TeacherAiAmount';
 import { AiAccess } from './SuperAi';
 import { EMAIL_CHOICES, NAME_CHOICES, emailChoicesOf, nameChoicesOf, type Org } from '../../lib/admin';
 
@@ -338,7 +339,7 @@ function TeacherAi({ t, go }: { t: Teacher; go: Go }) {
         {on !== null && <AiAccess t={t} on={on} onSaid={(m, bad) => setSaid({ m, bad })} />}
       </Setting>
       {said.m && <p className="hint" role={said.bad ? 'alert' : 'status'}>{said.m}</p>}
-      {/* This teacher's weekly AI amount and use, from the ai-weekly branch, goes here. */}
+      <TeacherAiAmount uid={t.uid} />
       <Setting title="Allowances and testing access">
         <button type="button" className="btn small-btn" onClick={() => go({ tab: 'ai', t: t.uid })}>Open AI usage</button>
       </Setting>

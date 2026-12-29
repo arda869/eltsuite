@@ -75,7 +75,7 @@ export function DefinitionAI({word,head,context,existingImage='',onUse,onBusyCha
  const picture=draft?.picture;
  const asks=wrong||!!draft?.needsContext;
  return <>
-  <div className="def-head">{head}<AiButton type="button" className="btn small-btn" credits={1} disabled={busy||!word.trim()} onClick={()=>void suggest()}>{done?'Suggest again':'Suggest with AI'}</AiButton></div>
+  <div className="def-head">{head}<AiButton type="button" className="btn small-btn" credits={1} uses={['definitions', 'designerImage']} disabled={busy||!word.trim()} onClick={()=>void suggest()}>{done?'Suggest again':'Suggest with AI'}</AiButton></div>
   {busy&&<AiLive live={live} {...suiteWork.definition} {...(pictureOnly.current?{title:'Making the picture…',expected:['pictures'],paged:false,detail:'Your definition is kept.'}:{})} classId={classId} className="is-small"/>}
   {error&&<AiNotice kind="error" action={()=>void suggest()} actionDisabled={busy||!word.trim()}>{error}</AiNotice>}
   {!busy&&(done||asks)&&<div className="def-ai-line" role="status">
@@ -83,7 +83,7 @@ export function DefinitionAI({word,head,context,existingImage='',onUse,onBusyCha
    {asks&&<form onSubmit={event=>{event.preventDefault();void suggest();}}>
     <label><span>{draft?.needsContext?'This word has more than one meaning. Which one?':'Which meaning do you want?'}</span><input aria-label="Which meaning" value={focus} maxLength={1000} autoFocus placeholder="The side of a river, not the place for money" onChange={event=>setFocus(event.target.value)} onKeyDown={event=>event.stopPropagation()}/></label>
     {!classLevel&&<label><span>Level</span><NSelect aria-label="Definition learner level" value={level} onChange={event=>setLevel(event.target.value)}>{levels.map(v=><option key={v}>{v}</option>)}</NSelect></label>}
-    <AiButton type="submit" className="btn small-btn" credits={1}>Suggest again</AiButton>
+    <AiButton type="submit" className="btn small-btn" credits={1} uses={['definitions', 'designerImage']}>Suggest again</AiButton>
    </form>}
    {picture?.status==='failed'&&<p>{picture.error||'The picture didn’t finish.'} <button type="button" onClick={()=>void suggest(true)}>Try the picture again</button></p>}
    {['running','pending'].includes(picture?.status||'')&&<p>The picture isn’t ready yet. <button type="button" onClick={()=>void suggest(true)}>Check now</button></p>}

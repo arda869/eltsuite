@@ -25,9 +25,12 @@ import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { useEditorClass } from './context';
 import { BRIEF_KINDS, briefCost, briefLabel, briefMissing, briefOf, IMAGE_SIZES, IMAGE_STYLES, KIND_NAME, sfxKey, type BriefKind, type MediaBrief, type RecordingBrief, type SongBrief } from '../lib/mediaBrief';
+import { AiWeekLine, stopFor, useAiWeek, useWeekOn, type AiUse } from '../ai/week';
 import './media-brief.css';
 import { elementAct, registerElement, useElementAct } from './elementKinds';
 
+/** The AI jobs a brief starts. */
+const briefUses = (b: MediaBrief): AiUse[] => (b.kind === 'image' ? ['picture'] : b.kind === 'recording' ? b.lines.filter((l) => l.say.trim()).map((l): AiUse => ['speech', l.say.length]) : b.kind === 'song' ? [b.seconds < 45 ? 'songShort' : 'song'] : []);
 const RATE = 24000;
 const ICON: Record<BriefKind, string> = { image: 'picture', recording: 'mic', song: 'music', sound: 'bell' };
 // Typing stays in the field; Escape and Tab are the window's.
@@ -227,7 +230,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
     return () => { alive = false; };
   }, [brief.kind]);
   useEffect(() => () => { if (made) URL.revokeObjectURL(made.url); }, [made]);
-  const missing = briefMissing(b);
+  const missing = briefMissing(b), week = useAiWeek(), weekOn = useWeekOn();
   const set = (x: MediaBrief) => { setB(x); onBrief(x); };
   const generate = async () => {
     setError(''); setBusy(MAKING[b.kind as BriefKind]); setProgress(0);
@@ -257,7 +260,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
   };
   return (
     <Window title={`${KIND_NAME[b.kind as BriefKind]} to make`} sub={b.kind === 'image' && b.variant ? `Teachers only · ${b.variant}` : 'Teachers only'} steady className="mb-dialog" contained="keys" outsideCloses={false} onClose={onClose} closeDisabled={!!busy}
-      note={made ? undefined : briefCost(b)}
+      note={made ? undefined : weekOn ? <AiWeekLine uses={briefUses(b)} /> : briefCost(b)}
       actions={<>
         {made ? <>
           <button type="button" className="btn" disabled={!!busy} onClick={() => setMade(null)}>Edit the brief</button>
@@ -266,7 +269,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
           <button type="button" className="btn primary" disabled={!!busy} onClick={() => void use()}>Use this</button>
         </> : <>
           <button type="button" className="btn" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
-          <button type="button" className="btn primary" disabled={!!busy || missing.length > 0 || b.kind === 'recording' && !voices} onClick={() => void generate()}>Generate</button>
+          <button type="button" className="btn primary" disabled={!!busy || missing.length > 0 || b.kind === 'recording' && !voices || !!stopFor(week, briefUses(b))} onClick={() => void generate()}>Generate</button>
         </>}
       </>}>
       {b.kind === 'image' && b.placement && <p className="mb-placement">{b.size} · {b.placement.widthMm} × {b.placement.heightMm} mm on paper · {b.style || 'Choose a style'}</p>}

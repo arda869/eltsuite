@@ -1,4 +1,5 @@
 import { AiLiveLine } from "../ai/live/AiLive";
+import { useWeekOn } from "../ai/week";
 import { NSelect } from '../components/Select';
 
 import { useAiActivity } from '../components/AiActivity';
@@ -66,6 +67,7 @@ export function AIVideo({
   onOpen?:()=>void;
 }) {
   const storageKey = `ll.videoScenes.${uid}`;
+  const weekOn = useWeekOn();
   const [mode, setMode] = useState("brief"),
     [draft, setDraft] = useState(""),
     [scenes, setScenes] = useState<Scene[]>(() => {
@@ -368,6 +370,7 @@ export function AIVideo({
                   !s.prompt.trim() ||
                   s.status === "working"
                 }
+                uses={["videoImage"]}
                 onClick={() => void perform(s, "scene")}
               >
                 {image ? "Remake still preview" : "Make still preview"}
@@ -380,9 +383,10 @@ export function AIVideo({
                   s.status === "working" ||
                   (s.references.length + (s.background ? 1 : 0) > 1 && !s.image)
                 }
+                uses={[["videoScene", s.duration]]}
                 onClick={() => void perform(s, "generate")}
               >
-                Generate moving video · ~US${(s.duration * 0.12).toFixed(2)}
+                Generate moving video{weekOn ? "" : ` · ~US$${(s.duration * 0.12).toFixed(2)}`}
               </VideoButton>
               {s.status === "working" && (
                 <VideoButton
@@ -440,6 +444,7 @@ export function AIVideo({
                 </p>
                 <VideoButton
                   disabled={!enabled || !!busy || !s.dialogue.trim()}
+                  uses={[["speech", s.dialogue.length]]}
                   onClick={() => void voice(s)}
                 >
                   Make voice-over

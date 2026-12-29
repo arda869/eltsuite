@@ -9,13 +9,16 @@ export type PlanInfo = { k: Plan; label: string; price: string; gb: number; abou
 export const VIDEO_WEEK = 5;
 /** The same words wherever the plan says what video it has. */
 export const VIDEO_WORDS = { one: 'One-to-one lessons are unlimited', group: `Group lessons: ${VIDEO_WEEK} hours every week` };
-/** AI in words. They promise no allowance by the week while the weekly allowance is off (functions/ai/weekly.js), and
- * no amount before the owner chooses one: when that changes, change them here. */
+/** What a week of AI is enough for: one of these or another, not all of them. Worked out from the US$1.15 a week that
+ *  both plans with AI give and what each thing costs us (functions/ai/weekly-estimates.js, a lesson plan with its
+ *  outline), rounded down. test/plans.test.mjs fails when a price or an amount moves them. Teachers never see money. */
+export const AI_WEEK = { tasks: 7, plans: 4, pictures: 22 };
+const ENOUGH = `about ${AI_WEEK.tasks} tasks, ${AI_WEEK.plans} lesson plans or ${AI_WEEK.pictures} pictures`;
 export const AI_WORDS = {
-  gives: 'AI to help you make lessons',
-  cell: 'Included',
+  gives: `AI every week: enough for ${ENOUGH}`,
+  cell: `Every week, enough for ${ENOUGH}`,
   question: 'How much can I make with AI?',
-  answer: 'There’s a limit on how much you can make with AI. We’ll show you what it is before the plan opens.',
+  answer: `The plans with AI give you an amount every week. It’s enough for about ${AI_WEEK.tasks} tasks, or about ${AI_WEEK.plans} lesson plans, or about ${AI_WEEK.pictures} pictures. You can mix them, and then you make fewer of each. You see how much you’ve used as a percentage, and it starts again on Monday.`,
 };
 
 /** What a teacher on their own can have. */

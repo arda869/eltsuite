@@ -2010,6 +2010,14 @@ service cloud.firestore {
     match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }
     match /aiAllowances/{uid} { allow read: if aiAdmin(); }
     match /aiFeatureUsage/{uid}/days/{day} { allow read: if aiAdmin(); }
+    // The weekly allowance of AI: amounts, use and the week itself are our server's alone (functions/ai/weekly.js).
+    // These are in money, so not even a teacher's own can be read. aiWeekUse is what they see: one percentage, their own.
+    match /aiWeekUse/{uid} { allow get: if signedIn() && request.auth.uid == uid; allow list, write: if false; }
+    match /publicSettings/aiWeek { allow get: if signedIn(); allow list, write: if false; }
+    match /aiWeeklySettings/{id} { allow read, write: if false; }
+    match /aiWeeklySettingsAudit/{id} { allow read, write: if false; }
+    match /aiWeeks/{uid}/weeks/{week} { allow read, write: if false; }
+    match /aiWeekHolds/{id} { allow read, write: if false; }
     match /aiAdminBudgets/{month} { allow read: if aiAdmin(); }
     match /helpAdminBudgets/{month} { allow read: if aiAdmin(); }
 

@@ -39,7 +39,7 @@ export async function resourceHubImportDraft(req, { db, uid, apiKey, model, enab
       throw new HttpsError('failed-precondition', 'This import is already being prepared or needs a fresh request.');
     }
     let reservation;
-    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin); }
+    try { reservation = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, context.isAdmin, context.monthCapMicroUsd); }
     catch (error) { throw new HttpsError('resource-exhausted', error.message); }
     await chargeFeature(tx, db, context, 'materialImport');
     tx.set(budget, { committedMicroUsd: reservation.balance, month: new Date().toISOString().slice(0, 7) }, { merge: true });

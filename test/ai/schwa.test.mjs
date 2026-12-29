@@ -77,3 +77,12 @@ test('what is kept has no address, number, link or name, is counted when repeate
   assert.deepEqual(Object.keys(d).sort(), ['again', 'count', 'expiresAt', 'first', 'last', 'question']);
   assert.equal(d.expiresAt.toMillis(), now + KEEP_DAYS * 86_400_000);
 });
+test('the weekly allowance never stops a question and takes nothing for one; the daily limit stays', async () => {
+  const usedUp = { 'aiWeeklySettings/control': { on: true, plans: { free: 0, teacher: 0, ai: 0, video: 0, school: 0 }, version: 1 } };
+  const db = fakeDb(usedUp);
+  assert.deepEqual(await ask('Where do I tick who came?', db, { kind: 'answer', id: 'attendance' }), { kind: 'answer', id: 'attendance' });
+  assert.equal(Object.keys(db.store).some((k) => /^aiWeek(s|Holds|Use)\//.test(k)), false);
+  // However many other things the teacher has started today, too.
+  assert.equal((await ask('Where do I tick who came?', fakeDb({ ...usedUp, [`aiFeatureUsage/t1/days/${DAY}`]: { counts: { lessonImage: 500 } } }), { kind: 'answer', id: 'attendance' })).kind, 'answer');
+  assert.deepEqual(await ask('Where is it?', fakeDb({ ...usedUp, [`aiFeatureUsage/t1/days/${DAY}`]: { counts: { schwa: DAILY } } }), {}, { generateImpl: async () => assert.fail('the model must not be asked') }), { kind: 'limit' });
+});

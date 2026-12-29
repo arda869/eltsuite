@@ -58,7 +58,7 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
       try{
         const policy=await usageContext(db,req.auth),month=new Date().toISOString().slice(0,7),budget=db.doc((policy.isAdmin?'aiAdminBudgets/':'aiBudgets/')+month);
         showImported(rebuilt,{lesson:d.scope!=='task'});
-        trusted=await senseCheckImport({rebuilt,source:original,training:place.training,deadline,watch:watchCheck(d.scope),run:meteredImportReview({db,budget,job,isAdmin:policy.isAdmin,apiKey,model})});
+        trusted=await senseCheckImport({rebuilt,source:original,training:place.training,deadline,watch:watchCheck(d.scope),run:meteredImportReview({db,budget,job,isAdmin:policy.isAdmin,cap:policy.monthCapMicroUsd,apiKey,model})});
         await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.get('reviewLock')!==lock||j.get('createdItemId'))throw new HttpsError('aborted','The saved import has changed. Check it again.');tx.update(job,{...encodeGenerationResult(trusted),reviewLockedUntil:0});});
         return {...trusted,needsReview:true};
       }catch(e){await job.update({reviewLockedUntil:0});throw e;}
@@ -95,7 +95,7 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
   const usagePolicy=await usageContext(db,req.auth);
   const day=new Date().toISOString().slice(0,10),month=day.slice(0,7),quota=db.doc(`aiPrivate/${uid}/usage/${day}`),global=db.doc(`aiUsage/${day}`),budget=db.doc(`${usagePolicy.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`),admin=usagePolicy.isAdmin;
   const existing=await db.runTransaction(async tx=>{const [j,q,g,b]=await Promise.all([tx.get(job),tx.get(quota),tx.get(global),tx.get(budget)]);if(j.exists){if(j.get('fingerprint')!==fingerprint)bad('Start a new import for changed materials.');if(j.get('status')==='completed')return readGenerationResult(j.data());throw new HttpsError('failed-precondition',j.get('status')==='running'?'We’re still working on this import. Look again in a moment.':'We couldn’t finish the import. Start a new one.');}
-    await chargeFeature(tx,db,usagePolicy,'materialImport');let reservation;try{reservation=reserveBudget(b.get('committedMicroUsd')??0,1,usagePolicy.isAdmin);}catch(e){throw new HttpsError('resource-exhausted',e.message);}
+    await chargeFeature(tx,db,usagePolicy,'materialImport',{job:source.scope==='task'?'importTask':'importLesson'});let reservation;try{reservation=reserveBudget(b.get('committedMicroUsd')??0,1,usagePolicy.isAdmin,usagePolicy.monthCapMicroUsd);}catch(e){throw new HttpsError('resource-exhausted',e.message);}
     tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.set(quota,{calls:(q.get('calls')??0)+1});tx.set(global,dailyGlobalUsage(g.data(),1,admin),{merge:true});tx.create(job,{action:'rebuild',...place.of,status:'running',fingerprint,scope:source.scope,creationType:source.creationType,sourceName:source.name,rightsVersion:RIGHTS_VERSION,rightsAcceptedAt:Timestamp.now(),reservedMicroUsd:reservation.reserved,createdAt:Timestamp.now(),expiresAt:Timestamp.fromMillis(Date.now()+86400000)});tx.create(job.collection('source').doc('original'),{sourceJson:JSON.stringify({...source,images:[]})});images.forEach((jpeg,i)=>tx.create(job.collection('sourceImages').doc(String(i)),{jpeg}));return null;});
   if(existing)return existing;
   let phase='generation';

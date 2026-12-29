@@ -2,8 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AI_WORDS, ORG_PLANS, PLANS, TEACHER_PLANS, VIDEO_WEEK, VIDEO_WORDS, planOf, spaceAfter, spaceOf } from '../src/lib/plans.ts';
+import { AI_WEEK, AI_WORDS, ORG_PLANS, PLANS, TEACHER_PLANS, VIDEO_WEEK, VIDEO_WORDS, planOf, spaceAfter, spaceOf } from '../src/lib/plans.ts';
 import { VIDEO_WEEK as COUNTED } from '../functions/calls/use-core.js';
+import { estimateMicroUsd } from '../functions/ai/weekly-estimates.js';
+import { START_WEEKLY_MICRO_USD, WEEKLY_PLANS } from '../functions/ai/weekly.js';
 import { hoursLeft, percent, weekLine } from '../src/lib/weekLine.ts';
 
 test('the space job gives each plan the same space as the app', () => {
@@ -28,12 +30,17 @@ test('what is left is never more than there is', () => {
   assert.deepEqual([0, 2, 1.51, 4, 4.01, 4.99, 5, 9].map((h) => hoursLeft(h, 5)), ['5 of 5 hours left this week', '3 of 5 hours left this week', '3.4 of 5 hours left this week', '1 of 5 hours left this week', '59 minutes left this week', 'No hours left this week', 'No hours left this week', 'No hours left this week']);
   assert.equal(hoursLeft(4.98, 5), '1 minute left this week'); assert.equal(weekLine([{ name: 'Group video', used: 1 }], 1, () => 'Monday'), 'This week’s group video is used. Starts again on Monday.');
 });
-test('the AI words promise no number, no credits and nothing by the week', () => { for (const w of Object.values(AI_WORDS)) assert.doesNotMatch(w, /\d|credit|week/i); });
+test('what Pricing says a week of AI is enough for is what the server’s estimates and amount give', () => {
+  const fits = (...jobs) => Math.floor(START_WEEKLY_MICRO_USD / jobs.reduce((t, j) => t + estimateMicroUsd(j), 0));
+  assert.deepEqual(AI_WEEK, { tasks: fits('taskMake'), plans: fits('lessonOutline', 'lessonPlan'), pictures: fits('picture') });
+  for (const w of [AI_WORDS.gives, AI_WORDS.cell, AI_WORDS.answer]) { assert.match(w, /about \d/); assert.match(w, / or /); assert.doesNotMatch(w, /\$|£|dollar|credit/i); }
+  assert.deepEqual(PLANS.map((p) => p.k).sort(), [...WEEKLY_PLANS].sort());
+});
 test('the line says which amount is nearly used, or used, and never that anything stopped', () => {
   const line = (ai, video) => weekLine([ai !== undefined && { name: 'AI', used: ai }, video !== undefined && { name: 'Group video', used: video }].filter(Boolean), 1, () => 'Monday');
   assert.equal(line(.42, .4), 'This week. Starts again on Monday.'); assert.equal(line(undefined, .79), 'This week. Starts again on Monday.');
   assert.equal(line(undefined, .8), 'Most of this week’s group video is used. Starts again on Monday.'); assert.equal(line(undefined, 1), 'This week’s group video is used. Starts again on Monday.');
   assert.equal(line(.9, .85), 'Most of this week’s AI and group video is used. Starts again on Monday.'); assert.equal(line(1.2, 1), 'This week’s AI and group video are used. Starts again on Monday.');
   assert.equal(line(1, .9), 'This week’s AI is used. Most of your group video is used. Starts again on Monday.'); assert.equal(weekLine([{ name: 'Group video', used: null }], null), 'This week.');
-  assert.deepEqual([0, .001, .4, .999, 1, 2].map(percent), [0, 1, 40, 99, 100, 100]);
+  assert.deepEqual([0, .001, .29, .4, .999, 1, 2].map(percent), [0, 1, 29, 40, 99, 100, 100]);
 });
