@@ -15,6 +15,7 @@ import {documentSharing} from './document-sharing.mjs';
 import {shareSends} from './share-sends.mjs';
 import {teachFile,teachFromHub,sessionInNoList} from './session-class-ui.mjs';
 import {roomsJourneys} from './rooms-journeys.mjs';
+import { visitorJourneys } from './visitor-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import {learnerChangeJourneys} from './learner-change-journeys.mjs';
@@ -12354,6 +12355,7 @@ const J = {
     return s;
   },
   ...roomsJourneys({ session, axe, BASE, out: A11Y_FOUND }),
+  ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...learnerChangeJourneys({ session, BASE }),

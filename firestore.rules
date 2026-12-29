@@ -1308,6 +1308,21 @@ service cloud.firestore {
       allow delete: if active() && (resource.data.owner == request.auth.uid || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId)));
     }
 
+    // Who may join a class's video with its link, and who was invited by email. Apart from the session itself, which the
+    // class's learners can read. Only the server writes it (functions/notifications/session-invitations-logic.js).
+    match /sessionInvites/{id} {
+      allow get: if isTeacher() && (resource == null || resource.data.owner == request.auth.uid
+        || (resource.data.get('classId', null) is string && teachesClass(resource.data.classId)));
+      allow list, write: if false;
+    }
+    // Somebody at the door of a class's video, for the class's teachers to answer (functions/learning/visitors-core.js).
+    match /visitorPasses/{id} {
+      allow read: if teachesClass(resource.data.classId);
+      allow write: if false;
+    }
+    match /visitorLinks/{code} { allow read, write: if false; }
+    match /sessionMailDays/{id} { allow read, write: if false; }
+
     // Messages. A person's key is a teacher's sign-in id or a learner's learner id. Only the
     // people in a chat can read it: messages are private, teachers included.
     function chatKey() {

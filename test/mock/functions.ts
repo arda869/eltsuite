@@ -552,6 +552,17 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       return { data };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
+  // Calendar invitations and the door of a class's video: the server's own code. The emails are kept in mockMail.
+  if (name === 'sessionInvitations' || name === 'visitorDoor' || name === 'answerVisitor') {
+    const [I, V, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/notifications/session-invitations-logic.js'), import('../../functions/learning/visitors-core.js'), import('./quiz-admin'), import('./auth')]);
+    const me = getAuth().currentUser as { uid: string; email?: string } | null, caller = me ? { uid: me.uid, token: { email: me.email } } : null;
+    const users = { getUser: async (uid: string) => ({ email: uid === me?.uid ? me?.email : JSON.parse(localStorage.getItem('mockauth') ?? '{}')[uid]?.email, emailVerified: true }) };
+    const send = async (m: object) => { localStorage.setItem('mockMail', JSON.stringify([...JSON.parse(localStorage.getItem('mockMail') ?? '[]'), m])); };
+    try {
+      if (sessionStorage.getItem('mockDoor') === 'down') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
+      return { data: name === 'visitorDoor' ? await V.visitorDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, now: serverTime() } as never) : name === 'answerVisitor' ? await V.answerVisitorFor({ db: adminDb, caller, data: d, now: serverTime() } as never) : await I.saveSessionInvitations({ db: adminDb, auth: users, caller, data: d, send, from: 'ELT Suite <hello@eltsuite.com>', now: serverTime() } as never) };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
   // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.
   if (name === 'givePdfToClass') {
     const [{ givePdf }, { readPdfWith }, { adminDb }, { getAuth }, pdf, { fromBase64 }] = await Promise.all([import('../../functions/learning/give-pdf-core.js'), import('../../functions/learning/read-pdf.js'), import('./quiz-admin'), import('./auth'), import('../../src/pdf/pdfData'), import('../../src/pdf/pdfData')]);

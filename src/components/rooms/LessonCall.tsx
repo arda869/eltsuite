@@ -25,6 +25,7 @@ import { Avatar } from '../avatars';
 import { TaskRenderer } from '../TaskRenderer';
 import { PersonSwitch, useCallKeys, Voices } from '../CallScreen';
 import { UiIcon } from '../UiIcon';
+import { DoorList } from '../DoorList';
 import { classRoomUrl, joinClassVideo } from '../VideoCall';
 import { ClassVideo, useVideoFolded, useVideoHost, VideoSlot, whoNow } from './ClassVideo';
 import { ago, AnswerLine, answerText, Btn, CallControls, Ic, Menu, rightText, RTile, Sheet, workOf, type Choice } from './parts';
@@ -393,6 +394,7 @@ export function LessonCall(p: Props) {
   const peoplePane = (
     <>
       {handsPart}
+      {!open.group && <DoorList classId={c.id} />}
       {missingPart}
       {inCall.length > 0 && (
         <section>

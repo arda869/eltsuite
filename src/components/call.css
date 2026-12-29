@@ -195,7 +195,6 @@ button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offse
 .kp-card { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 40px 32px; border-radius: 22px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 24px 60px -30px rgba(0, 0, 0, 0.35); max-width: 440px; }
 .kp-card h1 { margin: 0; font: 500 26px var(--serif); }
 .kp-acts { display: flex; gap: 8px; margin-top: 8px; }
-.kp-lobby { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 36px; align-items: center; width: min(1040px, 100%); }
 .kp-preview { --ks-panel: #242220; --ks-line: rgba(255, 255, 255, 0.09); --ks-text: #f3efe8; --ks-soft: rgba(243, 239, 232, 0.62); --ks-btn: rgba(255, 255, 255, 0.08); --ks-btn-h: rgba(255, 255, 255, 0.14); position: relative; aspect-ratio: 16 / 10; border-radius: 22px; background: #1b1a18; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.5); }
 .kp-preview .ks-v, .kp-initial { border-radius: inherit; }
 .kp-initial { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding-bottom: 48px; color: #f3efe8; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 35%, #1b1a18), #1b1a18 70%); }
@@ -226,16 +225,9 @@ button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offse
   .kp-window .wn-acts:has(.kp-without) .btn { flex: none; }
   .kp-toggles .ks-menu.up { position: fixed; left: 8px; right: 8px; bottom: 8px; transform: none; max-height: 70dvh; }
 }
-.kp-join { display: flex; flex-direction: column; gap: 12px; }
-.kp-join h1 { margin: 0; font: 500 32px/1.15 var(--serif); }
 .kp-k { font: 700 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-text); }
 .kp-as { margin: 4px 0; font-size: 15px; }
 .kp-go { height: 48px; font-size: 16px; border-radius: 14px; margin-top: 4px; }
-/* A sound call has no camera: a small tile, not a picture. */
-.kp-lobby.is-sound { grid-template-columns: 240px minmax(280px, 400px); width: auto; }
-.kp-lobby.is-sound .kp-preview { aspect-ratio: 1; }
-@media (max-width: 800px) { .kp-lobby.is-sound { grid-template-columns: 1fr; width: 100%; } .kp-lobby.is-sound .kp-preview { width: 200px; margin: 0 auto; } }
-@media (max-width: 800px) { .kp-lobby { grid-template-columns: 1fr; gap: 20px; } .kp-join h1 { font-size: 26px; } }
 
 .ks .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
 .ks-pip .ks-role { display: none; }
@@ -264,7 +256,6 @@ button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offse
 @keyframes ks-calling { 50% { opacity: 0.7; } }
 .ks-rec { flex: none; display: block; text-align: center; font-size: 12px; color: var(--ks-soft); padding: 0 12px 8px; margin-top: -6px; }
 .ks-mini .ks-rec { display: none; }
-.kp-rec { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
 /* A narrow window: the people list covers the stage instead of squeezing it */
 .ks { container-type: inline-size; container-name: ks; }
 @container ks (max-width: 720px) {

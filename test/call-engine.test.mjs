@@ -60,7 +60,7 @@ await build({
   entryPoints: ['src/lib/callEngine.ts'], bundle: true, format: 'esm', platform: 'node', outfile: join(out, 'engine.mjs'), define: { __BUILD__: '"test"' },
   plugins: [{ name: 'stubs', setup(b) {
     b.onResolve({ filter: /^(@daily-co\/daily-js|react|firebase\/firestore|\.\/firebase|\.\/admin|\.\/ownCall|\.\/ownRoom)$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
-    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === './ownCall' ? 'export class OwnCall{}' : a.path === './ownRoom' ? 'export class OwnRoom{}' : a.path === '@daily-co/daily-js' ? 'export default globalThis.__FakeDaily' : a.path === 'react' ? 'export const useState=()=>[],useEffect=()=>{}' : a.path === './firebase' ? 'export const auth={currentUser:null},db={}' : a.path === './admin' ? 'export const currentOrg=()=>null' : 'export const doc=()=>({}),getDoc=async()=>({data(){},exists(){return false}}),setDoc=async()=>{}' }));
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === './ownCall' ? 'export class OwnCall{}' : a.path === './ownRoom' ? 'export class OwnRoom{}' : a.path === '@daily-co/daily-js' ? 'export default globalThis.__FakeDaily' : a.path === 'react' ? 'export const useState=()=>[],useEffect=()=>{}' : a.path === './firebase' ? 'export const auth={currentUser:null},db={}' : a.path === './admin' ? 'export const currentOrg=()=>null' : 'export const collection=()=>({}),getDocs=async()=>({docs:[]}),doc=()=>({}),getDoc=async()=>({data(){},exists(){return false}}),setDoc=async()=>{}' }));
   } }],
 });
 const real = setTimeout;
