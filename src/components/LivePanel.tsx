@@ -1,4 +1,5 @@
 import { PlaysGiven } from './PlaysGiven';
+import { KeepPlays } from '../media/HearAlike';
 import { usePullDown, PageSwipe, byTouch } from '../lib/touch';
 import { PaneTabs, type PaneTab } from './PaneTabs';
 import { Window, WinCloseIcon } from './Window';
@@ -584,9 +585,9 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
       {!group && <PlaysGiven classId={classId} taskId={taskId} uid={learner.authUid ?? answer?.learnerUid ?? ''} content={saved} />}
       {task && <p className="mark-task">{task}</p>}
       {!(about && writingOnly(content)) && <div className={'detail-body' + (about ? ' is-marking' : '')}>
-          <TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
+          <KeepPlays.Provider value={null}><TaskRenderer content={content} responses={answer?.responses ?? {}} results={answerKey} disabled work teacherMarks={{ ...answer?.marks, ...Object.fromEntries(forms.filter((id) => draft[id]).map((id) => [id, draft[id]])) }} classId={classId}
             versions={forms.length && answer ? Object.fromEntries(forms.map((id) => [id, versionsOf({ ...answer, handedIn: undefined }, id, [])])) : undefined}
-            trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} />
+            trainerSet={forms.length && answer ? (id, fields) => change((d) => ({ ...d, [id]: { score: null, comment: '', given: true, fields } }), id) : undefined} /></KeepPlays.Provider>
         </div>}
         {onSpotlight && answer && questions.some(q => !isMarkedByHand(q) && !ungradedQuestion(q.id, answerKey, nodes) && isAnswered(answer.responses?.[q.id])) && (
           <div className="spot-pick">

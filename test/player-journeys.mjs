@@ -41,7 +41,9 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
         const mp = row(p, 'At the harbour'), q = p.getByText('Question 1:'), top = () => q.evaluate((e) => Math.round(e.getBoundingClientRect().top)), box = () => mp.evaluate((e) => Math.round(e.getBoundingClientRect().height)), rest = [await top(), await box()];
         assert.equal(await mp.locator('.mp-row').evaluate((e) => e.offsetHeight), 44); assert.equal(await mp.locator('.mp-time').innerText(), '0:16');
         await p.getByRole('button', { name: 'Play At the harbour' }).click(); await plays(p, 'At the harbour'); await p.waitForFunction(() => /0:0[1-9]/.test(document.querySelector('.mp-now')?.textContent));
-        assert.deepEqual([await top(), await box()], rest, `${width}: something moved when it started`);
+        assert.equal(rest[1], 44, `${width}: one row before Play`); const line = width === 320 ? 52 : 36; await p.waitForFunction((h) => document.querySelector('.mp').offsetHeight === h, 44 + line);
+        assert.deepEqual([await top(), await box()], [rest[0] + line, 44 + line], `${width}: only the line being said opens`);
+        await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); assert.equal(await box(), 44 + line, `${width}: it stays while paused`); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour');
         assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: wider than the screen`); await axe(p, `The player while it plays at ${width} px`, out);
       }
       await p.setViewportSize({ width: 1000, height: 700 }); await s.open('one'); const mp = row(p, 'At the harbour'), play = mp.locator('.mp-play');
@@ -102,7 +104,7 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await mp.getByRole('button', { name: 'More' }).click(); await p.getByRole('button', { name: 'A little slower' }).click(); assert.deepEqual(await p.evaluate(() => window.__sounds.filter((x) => !x.paused).map((x) => [x.playbackRate, x.preservesPitch])), [[0.85, true]]); await p.getByRole('button', { name: 'Normal', exact: true }).click(); await p.keyboard.press('Escape');
       await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); const left = await at(mp); assert.ok(left >= 20);
       // The page is opened again: it says where it is, and goes on from there.
-      await s.open('one'); await mp.locator('.mp-time', { hasText: `0:${left} / 1:30` }).waitFor(); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.ok((await at(mp)) >= left);
+      await s.open('one'); await mp.locator('.mp-time', { hasText: `Carry on from 0:${left}` }).waitFor(); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.ok((await at(mp)) >= left);
       // Nearly at its end: the next time it begins again.
       await slider.focus(); while ((await at(mp)) < 87) await p.keyboard.press('ArrowRight'); await plays(p, 'At the harbour', false); assert.equal(await p.evaluate(() => navigator.mediaSession.metadata), null); await s.open('one'); await mp.locator('.mp-time', { hasText: /^1:30$/ }).waitFor();
       // In a line of text its name isn’t shown, so the lock screen doesn’t say it either.
@@ -116,7 +118,7 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); await p.waitForTimeout(1500); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); await left('2 plays left'); assert.equal(await saved(), 0);
       // Heard for five seconds: it counts, once, and pausing doesn’t use another.
       await mp.locator('.mp-play').click(); await left('1 play left'); assert.equal(await saved(), 1); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour', false); await mp.locator('.mp-play').click(); await plays(p, 'At the harbour'); assert.equal(await saved(), 1);
-      await p.reload(); await left('1 play left'); await mp.locator('.mp-play').click(); await left('Last play'); await left('No plays left'); assert.equal(await mp.locator('.mp-play').isDisabled(), true); assert.equal(await saved(), 2);
+      await p.reload(); await left('1 play left'); await mp.locator('.mp-play').click(); await left('Last play'); await left('No plays left'); assert.equal(await mp.locator('.mp-play').isDisabled(), true); assert.equal(await mp.evaluate((e) => e.offsetHeight), 44); assert.equal(await saved(), 2);
       await p.reload(); await left('No plays left'); assert.equal(await mp.locator('.mp-play').isDisabled(), true);
       // The teacher, at this learner’s answers.
       const t = await s.ctx.newPage(); t.setDefaultTimeout(60000); await t.goto(`${BASE}/trust`); await t.evaluate((uid) => sessionStorage.setItem('mockuid', uid), await t.evaluate((c) => JSON.parse(localStorage.mockfs)[`classes/${c}`].teacherId, demo.classId));

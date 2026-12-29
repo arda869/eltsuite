@@ -123,6 +123,7 @@ export function SlimRow({ e, name, tools, locked, started, wave, plays, left, ex
   /** Its name is on the page above it. */ onPage?: boolean; e: Engine; name: string; tools: RowTools; locked?: boolean; started: boolean; wave: ReactNode; plays?: string; /** Beside the time: what a selected part can do. */ extra?: ReactNode; left?: ReactNode; inline?: boolean; /** In a line of text, the rest of the player is behind •••. */ inside?: ReactNode;
 }) {
   const long = (e.to ?? (e.duration || e.m?.duration || 0)) - e.from, { fixed, again, script } = tools, box = useRef<HTMLSpanElement>(null);
+  const carry = !started && !fixed && e.now() - e.from > 0.5 && e.now() < e.from + long - 0.5;
   // How much of it has been played, as a thin line under a player in a line of text.
   useEffect(() => { if (!inline) return; return e.on((t) => box.current?.style.setProperty('--at', long ? String(Math.min(1, Math.max(0, (t - e.from) / long))) : '0')); }, [e.on, inline, long, e.from]);
   if (inline) return (
@@ -147,7 +148,7 @@ export function SlimRow({ e, name, tools, locked, started, wave, plays, left, ex
       </span>
       {plays && <span className="mp-plays">{plays}</span>}
       {left}
-      <span className="mp-time">{started ? <><TimeNow e={e} from={e.from} /><span className="mp-long"> / {fmtTime(long)}</span></> : <>{e.now() - e.from > 0.5 && e.now() < e.from + long - 0.5 && `${fmtTime(e.now() - e.from)} / `}{long ? fmtTime(long) : ''}</>}</span>
+      <span className={'mp-time' + (carry ? ' is-carry' : '')}>{started ? <><TimeNow e={e} from={e.from} /><span className="mp-long"> / {fmtTime(long)}</span></> : carry ? `Carry on from ${fmtTime(e.now() - e.from)}` : long ? fmtTime(long) : ''}</span>
       {started && !fixed && <Back e={e} />}
       {started && again && <Again go={again} />}
       {extra}

@@ -4,7 +4,7 @@
 span.mp.mp-wait { display: inline-block; width: 74px; height: 24px; vertical-align: middle; border-radius: 99px; }
 .mp-missing { padding: 12px 16px; font-size: 13px; color: var(--muted); }
 span.mp-missing { display: inline; padding: 0; box-shadow: none; }
-.mp-row { container-type: inline-size; display: flex; align-items: center; box-sizing: border-box; height: 44px; padding-right: 4px; line-height: 1.3; }
+.mp-row { container-type: inline-size; position: relative; display: flex; align-items: center; box-sizing: border-box; height: 44px; padding-right: 4px; line-height: 1.3; }
 .mp-play { flex: none; position: relative; display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
 .mp-play > i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); transition: background-color var(--t-show) var(--e-move); }
 .mp-play:hover:not(:disabled) > i { background: color-mix(in srgb, var(--accent) 60%, #000); }
@@ -49,13 +49,14 @@ html:root[data-phone] .mp:not(.mp-inline) .mp-b { width: 44px; }
 .mp-script-btn:hover { border-color: var(--accent); }
 .kl, .kl-line { display: block; }
 
-/* “While it plays”: the line being said, in a place that is always there. */
-.mp-line { box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 4px 0 12px; border-top: 1px solid var(--hair); }
+/* “While it plays”: the line being said. It opens under the row at the first press and stays. */
+.mp-line { box-sizing: border-box; display: flex; align-items: center; height: 36px; padding: 0 4px 0 12px; border-top: 1px solid var(--hair); overflow: hidden; transition: height var(--t-show) var(--e-out); }
+@starting-style { .mp-line { height: 0; } }
 .mp-line .mp-b { height: 36px; margin-left: auto; } .mp-hint { color: var(--muted); font: 13px/1.3 var(--sans); }
 .kl.kl-one { flex: 1; min-width: 0; max-height: none; padding: 0; overflow: hidden; }
 .kl.kl-one > .kl-line { display: flex; align-items: center; gap: 8px; padding: 0; background: none !important; color: var(--ink) !important; font-size: 15px; line-height: 20px; cursor: default; }
 .kl.kl-one .kl-who { flex: none; margin: 0; }
-.mp-words { display: block; flex: 1; min-width: 0; height: 20px; overflow: hidden; } .mp-words > span { display: block; line-height: 20px; transition: transform .25s ease; }
+.mp-words { display: block; flex: 1; min-width: 0; height: 20px; overflow: hidden; } .mp-words > span { display: block; line-height: 20px; transition: transform var(--t-show) var(--e-move); }
 .mp:has(.mp-line) { container: mp / inline-size; }
 @container mp (max-width: 480px) { .mp-line { height: 52px; } .mp-line .mp-b { height: 52px; } .mp-words { height: 40px; } }
 
@@ -104,7 +105,7 @@ html:root[data-phone] .mp-menu :is(.mp-two button, .mp-rates button, .mp-switch,
 /* The script window’s own bar: a tall wave to put the lines on. */
 .mp-bar { display: flex; align-items: center; } .mp-bar > .mp-wave { height: auto; min-width: 80px; margin-top: 8px; }
 .play-main .mp, .ma-preview .mp { max-width: none; }
-@media (prefers-reduced-motion: reduce) { .mp-play.starting::after { border-right-color: var(--accent-text); border-style: dotted; animation: mp-come .01s .15s forwards; } .mp-words > span, .mp-switch > i, .mp-switch > i::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mp-play.starting::after { border-right-color: var(--accent-text); border-style: dotted; animation-name: none, mp-come; } .mp-words > span, .mp-switch > i, .mp-switch > i::after { transition: none; } }
 
 /* A lesson’s recording whose player is out of sight: a thin bar on the task’s foot. */
 .frame-foot:has(> .sf) { position: relative; }
@@ -126,3 +127,14 @@ html:has(.sf) { scroll-padding-bottom: 168px; }
 .mp[data-big] { max-width: 800px; } .mp[data-big] .mp-row { height: 80px; padding-right: 12px; }
 .mp[data-big] .mp-play { width: 80px; height: 80px; } .mp[data-big] .mp-play > i { width: 64px; height: 64px; } .mp[data-big] .mp-play svg { width: 34px; height: 34px; }
 .mp[data-big] .mp-title { font-size: 20px; } .mp[data-big] .mp-time { font-size: 17px; }
+@container (max-width: 460px) { .mp[data-big] .mp-play { width: 68px; } .mp[data-big] .mp-play > i { width: 56px; height: 56px; } .mp[data-big] .mp-title { padding-right: 4px; font-size: 16px; } .mp[data-big] .mp-time { font-size: 14px; } .mp[data-big] .mp-ready > button { padding: 0 4px; } }
+html:root[data-phone] .mp-ready > button { height: 44px; }
+/* A narrow screen: the name keeps its place. The ready sign goes under it, or the length waits. */
+@container (max-width: 460px) {
+  .mp:not([data-big]) .mp-ready ~ .mp-time { display: none; }
+  /* At rest, “Carry on from 1:12” or the plays left go under the name, in the same row. */
+  .mp:not([data-on], [data-big]) .mp-mid:has(~ :is(.is-carry, .mp-plays)) { align-self: flex-start; height: auto; padding-top: 5px; }
+  .mp:not([data-on], [data-big]) :is(.is-carry, .mp-plays) { position: absolute; left: 48px; bottom: 6px; padding: 0; font-size: 12px; }
+  .mp[data-big] .mp-mid:has(~ .mp-ready) { align-self: flex-start; height: auto; padding-top: 14px; }
+  .mp[data-big] .mp-ready { position: absolute; left: 68px; bottom: 0; } .mp[data-big] .mp-ready > button { height: 44px; }
+}

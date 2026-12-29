@@ -11,7 +11,7 @@ import { FloatBy } from '../components/FloatBy';
 import { MoreMenu, PlayButton, SlimRow, TimeNow, playerKeys, spokenTime, type RowTools } from './SlimRow';
 import { useLiveAudio } from '../lib/liveAudio';
 import { useEngine, type Engine } from './engine';
-import { HearAlike } from './HearAlike';
+import { HearAlike, KeepPlays } from './HearAlike';
 import { NotUpYet, SoundComing } from './SoundComing';
 import { usePlays } from './plays';
 import { ClassReady, GetReady, useBigPlay } from './soundReady';
@@ -123,9 +123,15 @@ export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54,
   const say = (t: number) => `${spokenTime(Math.min(t, duration))} of ${spokenTime(duration)}`;
   useLayoutEffect(() => {
     if (!follow) return;
-    let sec = -1;
-    return follow.on((t) => {
+    // It is drawn when it has moved by half a pixel, which in a long recording is a few times a second.
+    let sec = -1, half = -1, width = 0;
+    const size = new ResizeObserver(() => { width = box.current?.clientWidth ?? 0; half = -1; });
+    if (box.current) { width = box.current.clientWidth; size.observe(box.current); }
+    const off = follow.on((t) => {
       const b = box.current; if (!b) return;
+      const h = Math.round(share(t) * width * 2);
+      if (h === half && width) return;
+      half = h;
       const x = share(t), pc = `${x * 100}%`, n = Math.round(Math.max(0, t - from));
       if (front.current) front.current.style.clipPath = `inset(0 ${100 - x * 100}% 0 0)`;
       const track = b.querySelector<HTMLElement>('.wv-track span'), head = b.querySelector<HTMLElement>('.wv-head');
@@ -133,6 +139,7 @@ export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54,
       if (head) head.style.left = pc;
       if (n !== sec) { sec = n; b.setAttribute('aria-valuenow', String(n)); b.setAttribute('aria-valuetext', say(n)); }
     });
+    return () => { off(); size.disconnect(); };
   }, [follow?.on, wave, duration, from]); // eslint-disable-line react-hooks/exhaustive-deps
   const at = (clientX: number) => {
     const r = box.current!.getBoundingClientRect();
@@ -299,24 +306,29 @@ function Follow({ e, lines, onSeek }: { e: Engine; lines: ScriptLine[]; onSeek?:
   const { t } = useSaidNow(e, lines);
   return <Karaoke lines={lines} time={t} duration={e.duration || e.m?.duration || 0} onSeek={onSeek} />;
 }
-/** “While it plays”: only the line being said, in a place kept for it, so nothing moves. A long line goes up as it is said. */
+/** “While it plays”: only the line being said, under the row from the first press on, also while it is paused, so the page
+ *  moves once. A long line goes up as it is said. */
 function LineNow({ e, lines, open, onOpen }: { e: Engine; lines: ScriptLine[]; open?: boolean; onOpen?: () => void }) {
   const { said, t } = useSaidNow(e, lines), line = said[saidAt(said, t)], words = useRef<HTMLSpanElement>(null), cast = [...new Set(lines.map((l) => l.who).filter(Boolean) as string[])];
   useEffect(() => {
     const w = words.current;
     if (!w || !line || line.b === Infinity) return;
-    let row = -1;
-    return e.on((time) => {
-      const box = w.parentElement!, step = parseFloat(getComputedStyle(w).lineHeight) || 20, rows = Math.round(w.scrollHeight / step), seen = Math.max(1, Math.round(box.clientHeight / step));
+    // Measured once for each line, and when the player changes its width: not with every frame.
+    const box = w.parentElement!;
+    let row = -1, step = 20, rows = 1, seen = 1;
+    const size = new ResizeObserver(() => { step = parseFloat(getComputedStyle(w).lineHeight) || 20; rows = Math.round(w.scrollHeight / step); seen = Math.max(1, Math.round(box.clientHeight / step)); });
+    size.observe(box);
+    const off = e.on((time) => {
+      if (rows <= seen && row <= 0) return void (row = 0);
       const n = rows <= seen ? 0 : Math.min(rows - seen, Math.max(0, Math.floor(((time - line.a) / (line.b - line.a)) * rows) - (seen - 1)));
       if (n !== row) { row = n; w.style.transform = `translateY(${-n * step}px)`; }
     });
+    return () => { off(); size.disconnect(); w.style.transform = ''; };
   }, [e.on, line]);
   return (
     <span className="mp-line">
-      {e.playing && line ? <span className="kl kl-one"><span className="kl-line now">{line.who && <b className={'kl-who sp' + (cast.indexOf(line.who) % 4)}>{line.who}</b>}<span className="mp-words"><span ref={words}>{line.text}</span></span></span></span>
-        : <span className="mp-hint">The words show here as they’re spoken.</span>}
-      {onOpen && (e.playing || open) && <button type="button" className="mp-b" aria-expanded={open} aria-label={open ? 'Hide the script' : 'Show the script'} data-tip={open ? 'Hide the script' : 'Show the script'} onClick={onOpen}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} /></svg></button>}
+      {open ? <span className="mp-hint">Script</span> : line && <span className="kl kl-one"><span className="kl-line now">{line.who && <b className={'kl-who sp' + (cast.indexOf(line.who) % 4)}>{line.who}</b>}<span className="mp-words"><span ref={words}>{line.text}</span></span></span></span>}
+      {onOpen && <button type="button" className="mp-b" aria-expanded={open} aria-label={open ? 'Hide the script' : 'Show the script'} data-tip={open ? 'Hide the script' : 'Show the script'} onClick={onOpen}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} /></svg></button>}
     </span>
   );
 }
@@ -345,8 +357,8 @@ function useNear(root: RefObject<HTMLElement | null>, e: Engine) {
 
 // teacher: the lesson editor (everything shows). teaching: the teaching screen, which the class may
 // see, so the script follows the setting and the teacher opens it with a button.
-export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, bare, scriptMode = 'karaoke', plays = 0, teacher: editing, teaching, manifest, extra, mute: preset, onMute, below, inline, active = true, pauses, press = 0, begin, onPlay }: { /** Opened by a tap on it: it plays by itself where the browser lets it. */ begin?: boolean; /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; /** Its name is on the page above it. */ bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
-  const teacher = editing || teaching, alike = useContext(HearAlike);
+export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, bare, scriptMode = 'karaoke', plays: allowed = 0, teacher: editing, teaching, manifest, extra, mute: preset, onMute, below, inline, active = true, pauses, press = 0, begin, onPlay }: { /** Opened by a tap on it: it plays by itself where the browser lets it. */ begin?: boolean; /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; /** Its name is on the page above it. */ bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
+  const teacher = editing || teaching, alike = useContext(HearAlike), plays = useContext(KeepPlays) === null ? 0 : allowed;
   const e = useEngine(classId, mediaId, manifest, { still: true, itemId, taskId, name: inline && !teacher ? null : title, follows: !teacher, fixed: !teacher && (plays > 0 || alike) }), { rules } = e, root = useRef<HTMLElement>(null);
   useNear(root, e);
   useEffect(() => { if (!active) e.pause(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -451,8 +463,9 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   // Closed until it is opened. “While it plays” shows the line being said, and all of it at a press.
   const spokenLine = scriptMode === 'karaoke' && lines.length > 0 && !e.video;
   const maySee = lines.length > 0 && (!!teacher || scriptMode === 'karaoke' || scriptMode === 'button' || (scriptMode === 'after' && e.ends > 0));
-  const showScript = maySee && !!open;
-  const canToggleScript = maySee && (e.video ? scriptMode !== 'karaoke' || !!editing : !spokenLine || !!inline);
+  // Before Play, and when the plays are used up, there is only the row.
+  const lineOpen = spokenLine && !inline && (e.begun || e.playing || !!e.starting) && !used, showScript = maySee && !!open;
+  const canToggleScript = maySee && (e.video ? scriptMode !== 'karaoke' || !!editing : !spokenLine || !!inline || !lineOpen);
   const sentences = useMemo(() => sentencesOf(maySee ? lines : [], e.duration || e.m?.duration || 0), [maySee, lines, e.duration, e.m?.duration]);
   const sayAgain = () => { e.seek(Math.max(e.from, againFrom(sentences, e.now()) ?? 0)); if (!e.playing) e.play(); };
   const keys = e.video ? undefined : playerKeys(e, still);
@@ -505,7 +518,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
   </span>;
 
   return (
-    <div ref={root as RefObject<HTMLDivElement>} data-sound={mediaId} className={'mp' + (e.video ? ' is-video vs-host' : '') + (bare ? ' bare' : '')} onKeyDown={keys} role="group" aria-label={name} data-on={started || undefined} data-line={spokenLine || undefined} data-big={(teaching && big && !e.video) || undefined}>
+    <div ref={root as RefObject<HTMLDivElement>} data-sound={mediaId} className={'mp' + (e.video ? ' is-video vs-host' : '') + (bare ? ' bare' : '')} onKeyDown={keys} role="group" aria-label={name} data-on={started || undefined} data-line={lineOpen || undefined} data-big={(teaching && big && !e.video) || undefined}>
       {e.video ? <>
         <VideoStage e={e} problem={problem} lines={lines} title={name} locked={used || waiting} lineStop={lineStop} onLineStop={setLineStop} />
         {(plays > 0 || extra) && <div className="mp-head"><span className="mp-title">{name}</span>{playsLeft && <span className="mp-plays">{playsLeft}</span>}{extra}</div>}
@@ -519,7 +532,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
           </span>
         )}
       </> : <SlimRow e={e} name={name} onPage={bare} tools={tools} locked={used || waiting} started={started} wave={wave} plays={playsLeft} left={<>{ready}{extra}</>} extra={selected} />}
-      {spokenLine && <LineNow e={e} lines={lines} open={!!open} onOpen={() => setOpen(!open)} />}
+      {lineOpen && <LineNow e={e} lines={lines} open={!!open} onOpen={() => setOpen(!open)} />}
       {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this recording. You’ll hear it here when they press play.') : tr('Your teacher plays this for the class.')}{la.mode === 'together' && <GetReady />}</span>}
       {stopCard}
       {e.error && !e.video && <p className="mp-error">{problem}</p>}

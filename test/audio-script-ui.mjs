@@ -17,7 +17,7 @@ try{
    await p.reload();await p.waitForLoadState('networkidle');await p.getByLabel('Player layout').selectOption(layout);
    await p.getByLabel('View',{exact:true}).selectOption(role);await p.getByLabel('Script setting').selectOption('button');await none();
    await press('Show the script');await line();await press('Hide the script');await none();
-   await p.getByLabel('Script setting').selectOption('karaoke');await none();await p.getByRole('button',{name:/^Play /}).click();await line();assert.equal(await p.locator('.kl-line').count(),1,'only the line being said');await p.getByRole('button',{name:/^Pause /}).click();await none();
+   await p.getByLabel('Script setting').selectOption('karaoke');await none();await p.getByRole('button',{name:/^Play /}).click();await line();assert.equal(await p.locator('.kl-line').count(),1,'only the line being said');await p.getByRole('button',{name:/^Pause /}).click();if(layout==='true')await none();else{await p.getByRole('button',{name:/^Play /}).waitFor();assert.equal(await p.locator('.kl-line').count(),1,'the line stays while it is paused');}
    await p.getByLabel('Script setting').selectOption('after');await none();
    // After listening: closed until the end, and then opened with a press.
    if(role==='learner'){assert.equal(await p.getByRole('button',{name:'Show the script',exact:true}).count(),0);assert.equal(await p.getByRole('switch',{name:'Show the script'}).count(),0);}
@@ -26,7 +26,7 @@ try{
    await p.getByLabel('Script setting').selectOption('none');await none();
    if(role==='teaching'){await press('Show the script');await line();}
   }
-  await p.getByLabel('View',{exact:true}).selectOption('editing');await p.getByLabel('Script setting').selectOption('karaoke');await p.locator('.kl').waitFor({state:'hidden'});await p.getByRole('button',{name:/^Play /}).click();await p.locator('.kl').waitFor({state:'visible'});await p.locator('.kl').waitFor({state:'hidden'});await p.getByLabel('View',{exact:true}).selectOption('learner');
+  await p.getByLabel('View',{exact:true}).selectOption('editing');await p.getByLabel('Script setting').selectOption('karaoke');/* played already, so the line is there */await p.locator('.kl').waitFor({state:layout==='true'?'hidden':'visible'});await p.getByRole('button',{name:/^Play /}).click();await p.locator('.kl').waitFor({state:'visible'});await p.getByRole('button',{name:/^Play /}).waitFor();if(layout==='true')await none();await p.getByLabel('View',{exact:true}).selectOption('learner');
   await p.getByLabel('Recording',{exact:true}).selectOption('empty');await p.getByLabel('Script setting').selectOption('karaoke');await p.getByLabel('View',{exact:true}).selectOption('teaching');await p.getByText('This recording has no script yet. Make one in Media Editor.',{exact:true}).waitFor();
   await p.getByLabel('View',{exact:true}).selectOption('learner');await p.getByText('no script yet',{exact:false}).waitFor({state:'detached'});assert.equal(await p.locator('.mp-note').count(),0,'a learner is told nothing about a script that isn’t there');
   await p.getByLabel('Recording',{exact:true}).selectOption('spoken');await p.reload();
