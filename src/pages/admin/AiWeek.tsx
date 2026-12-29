@@ -11,7 +11,7 @@ import { Panel, plural } from './ui';
 
 /** What three things cost us, in millionths of a dollar. */
 type Worth = { task: number; picture: number; plan: number };
-type Week = { worth: Worth; on: boolean; plans: Record<Plan, number>; version: number; startMicroUsd: number; monthCapMicroUsd: number; capBeforeMicroUsd: number; capOnMicroUsd: number; monthUsedMicroUsd: number };
+type Week = { worth: Worth; on: boolean; plans: Record<Plan, number>; version: number; startMicroUsd: number; monthCapMicroUsd: number; capBeforeMicroUsd: number; capOnMicroUsd: number; monthUsedMicroUsd: number; sharedUsedMicroUsd: number };
 type Past = { complete: boolean; unknown: number; weeks: { week: string; teachers: number; over: number; highestMicroUsd: number; typicalMicroUsd: number }[] };
 export type TeacherWeek = { worth: Worth; on: boolean; plan: Plan; planMicroUsd: number; ownMicroUsd: number | null; amountMicroUsd: number; usedMicroUsd: number; heldMicroUsd: number; kinds: { kind: string; microUsd: number }[]; startsAgainAt: number };
 const call = async <T,>(data: Record<string, unknown>) => (await httpsCallable<Record<string, unknown>, T>(getFunctions(app, 'us-central1'), 'adminAiUsage', { timeout: 60000 })(data)).data;
@@ -69,7 +69,7 @@ export function AiWeekSettings() {
     const on = !saved.on;
     const some = [...new Set(PLANS.map((p) => saved.plans[p.k]))].sort((a, b) => a - b), each = some.length === 1 ? short(some[0]) : `${short(some[0])} to ${short(some[some.length - 1])}`;
     const yes = await ask(on ? `Turn on the weekly allowance? Each teacher gets ${each} a week${some.length === 1 ? '' : ', by plan'}. The daily limits stop, and teachers see it straight away. The limit for all teachers together goes from ${short(saved.monthCapMicroUsd)} to ${short(saved.capOnMicroUsd)} a month.`
-      : `Turn off the weekly allowance? The daily limits come back. The limit for all teachers together goes ${saved.monthCapMicroUsd === saved.capBeforeMicroUsd ? 'back to' : `from ${short(saved.monthCapMicroUsd)} back to`} ${short(saved.capBeforeMicroUsd)} a month. What teachers have used this week is kept.`, { ok: on ? 'Turn it on' : 'Turn it off' });
+      : `Turn off the weekly allowance? The daily limits come back. The limit for all teachers together goes ${saved.monthCapMicroUsd === saved.capBeforeMicroUsd ? 'back to' : `from ${short(saved.monthCapMicroUsd)} back to`} ${short(saved.capBeforeMicroUsd)} a month. ${saved.sharedUsedMicroUsd >= saved.capBeforeMicroUsd ? `More than that is used already, so making tasks, lessons and imports with AI stops for every teacher until next month. ` : ''}What teachers have used this week is kept.`, { ok: on ? 'Turn it on' : 'Turn it off' });
     if (yes) await save(on, saved.plans);
   };
   const near = !!saved && saved.monthUsedMicroUsd >= saved.monthCapMicroUsd * NEAR_CAP;
@@ -94,7 +94,8 @@ export function AiWeekSettings() {
         <div className="week-plan"><b>All teachers together</b>{saved.on
           ? <Dollars label="Limit for all teachers together, dollars a month" per="a month" value={cap} disabled={busy} onChange={(v) => { setCap(v); setNote(''); }} />
           : <span>{short(saved.monthCapMicroUsd)} a month</span>}<span className="hint">{micro(cap) === null ? 'Write an amount from 0 to 1,000.' : `${usd(saved.monthUsedMicroUsd)} of it is used or set aside this month.${saved.on ? '' : ` It goes to ${short(saved.capOnMicroUsd)} when you turn the allowance on.`}`}</span></div>
-        {near && <p role="status" className="week-near"><b>{sharePct(saved.monthUsedMicroUsd, saved.monthCapMicroUsd)}% of this month’s limit is used.</b> When it runs out, making tasks, lessons and imports with AI stops for every teacher until next month. {saved.on ? 'Raise the limit here if you need to.' : ''}</p>}
+        <p className="hint">Schwa’s questions have their own limit of {short(saved.capBeforeMicroUsd)} a month.</p>
+        {near && <p role="status" className="week-near"><b>{sharePct(saved.monthUsedMicroUsd, saved.monthCapMicroUsd)}% of this month’s limit is used.</b> When it runs out, most AI stops for every teacher until next month. {saved.on ? 'Raise the limit here if you need to.' : ''}</p>}
         <div className="week-acts">
           <button type="button" className="btn primary" disabled={!dirty || bad || busy} onClick={() => void save(saved.on, { ...saved.plans, ...amounts })}>{busy ? 'Saving…' : 'Save the amounts'}</button>
           <button type="button" className="btn" disabled={!dirty || busy} onClick={() => take(saved)}>Discard changes</button>
@@ -107,7 +108,7 @@ export function AiWeekSettings() {
           <p className="hint">From what was really spent, beside the amounts saved now. Super admins are counted too.{past.unknown > 0 && ` ${plural(past.unknown, 'call')} had no price, so it is a little low.`}{!past.complete && ' There were too many calls to read them all, so it is low.'}</p>
         </div>}
         <details className="week-more"><summary>What stays as it was <Chevron /></summary>
-          <p className="hint">The limit for all teachers together covers tasks, lessons, imports and the media in them. When it runs out, those stop for everyone, whatever is left of their week. Lesson plans, flashcards, quizzes, definitions, paper instructions, language analysis and Schwa each keep a limit of their own, {short(saved.capBeforeMicroUsd)} a month. The daily spending stops in AI costs stay too. A teacher can start 500 jobs a day at most, and a learner ten speaking conversations.</p>
+          <p className="hint">With the allowance on, the limit for all teachers together covers tasks, lessons and their pictures and recordings, imports, lesson plans, flashcards, quizzes, definitions, paper instructions, learning reports and language analysis. When it runs out, those stop for everyone, whatever is left of their week. Voices, songs, videos, speaking, writing feedback and pronunciation take from a teacher’s week, but not from this limit. The daily spending stops in AI costs stay too. A teacher can start 500 jobs a day at most, and a learner ten speaking conversations.</p>
         </details>
       </>}
     </Panel>

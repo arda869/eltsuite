@@ -44,6 +44,28 @@ assert.equal((await db.doc('publicSettings/aiWeek').get()).get('monthCapMicroUsd
 await assert.rejects(call(boss,{action:'weekSave',on:true,plans:settings.plans,monthCapMicroUsd:-1,version:settings.version}),{code:'invalid-argument'});
 settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,monthCapMicroUsd:60_000_000,version:settings.version});assert.equal(await capNow(),60_000_000);
 settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,version:settings.version});assert.equal(await capNow(),60_000_000,'saving the amounts leaves it');
+// Every job in the week draws on the one budget. What was spent this month before the week came on counts, and what is
+// kept back near the end can't be taken twice: two different jobs at once, with room for one, make one.
+const {draftLessonPlan}=await import('../../functions/ai/lesson-plan.js'),{draftFlashcards}=await import('../../functions/ai/flashcards.js'),{RESERVATION_PER_CALL}=await import('../../functions/ai/budget.js');
+const month=new Date().toISOString().slice(0,7),spent=async name=>(await db.doc(`${name}/${month}`).get()).get('committedMicroUsd')??0,put=(name,n)=>db.doc(`${name}/${month}`).set({committedMicroUsd:n});
+const capped=await make('wk_cap','teacher',{plan:'teacher'});
+const CARDS={action:'ask',request:'Travel words for B1',level:'B1',count:4},PLAN={title:'Trains',level:'B1',want:{aim:true},stages:[{id:'s1',name:'Lead-in',tasks:[{id:'a',title:'Talk',text:'Where do you go by train?'}]}]};
+let made=0;const slow=async()=>{made++;await new Promise(r=>setTimeout(r,300));throw Error('no provider here');};
+const both=()=>Promise.allSettled([withCosts({uid:capped.uid},()=>draftFlashcards({auth:capped,data:CARDS},{db,generateImpl:slow})),withCosts({uid:capped.uid},()=>draftLessonPlan({auth:capped,data:PLAN},{db,generateImpl:slow}))]);
+await put('gameBudgets',7_000_000);await put('lessonPlanBudgets',19_900_000);await put('schwaBudgets',19_000_000);
+await put('aiBudgets',60_000_000-26_900_000-RESERVATION_PER_CALL-10);
+await both();
+assert.equal(made,1,'room for one job, so one was made');
+assert.equal(await spent('aiBudgets')+await spent('gameBudgets')+await spent('lessonPlanBudgets')+await spent('flashcardBudgets'),60_000_000-10);
+assert.equal(await spent('lessonPlanBudgets'),19_900_000,'a plan is counted in the shared budget');assert.equal(await spent('flashcardBudgets'),0);
+assert.equal((await call(boss,{action:'weekGet'})).monthUsedMicroUsd,60_000_000-10,'one figure, without Schwa’s');
+// With room for both, both are made, though lesson plans' own $20 is nearly gone.
+await put('aiBudgets',0);made=0;await both();assert.equal(made,2);
+// Off, each has its own again: no room in lesson plans', room in flashcards'.
+settings=await call(boss,{action:'weekSave',on:false,plans:settings.plans,version:settings.version});
+made=0;await both();assert.equal(made,1);assert.equal(await spent('flashcardBudgets'),RESERVATION_PER_CALL);assert.equal(await spent('lessonPlanBudgets'),19_900_000);
+settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,version:settings.version});
+for(const name of ['aiBudgets','gameBudgets','lessonPlanBudgets','flashcardBudgets','schwaBudgets'])await db.doc(`${name}/${month}`).delete();
 // Off: back to the one before. On again: 100.
 settings=await call(boss,{action:'weekSave',on:false,plans:settings.plans,monthCapMicroUsd:60_000_000,version:settings.version});assert.equal(settings.monthCapMicroUsd,20_000_000);assert.equal(await capNow(),20_000_000);assert.equal((await control()).monthCapMicroUsd,undefined);
 settings=await call(boss,{action:'weekSave',on:true,plans:settings.plans,version:settings.version});assert.equal(await capNow(),100_000_000);

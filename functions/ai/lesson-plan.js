@@ -2,6 +2,7 @@
 // check. The job sees the lesson's tasks and notes, the level and what the plan already says; the app never
 // sends the class profile or anything about learners. Nothing is saved here, and the teacher's notes are never
 // written to: the app puts each suggestion in an empty place, with one Undo.
+import { monthBudget, monthCap } from './month-budget.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../costs/callable.js';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -22,10 +23,10 @@ export async function draftLessonPlan(req, { db = getFirestore(), generateImpl =
   const model = JOB_MODEL.lesson_plan_draft;
   checkModel(model);
   const policy = await usageContext(db, req.auth);
-  const budget = db.doc(`${policy.isAdmin ? 'lessonPlanAdminBudgets' : 'lessonPlanBudgets'}/${policy.day.slice(0, 7)}`);
+  const budget = monthBudget(db, policy, policy.isAdmin ? 'lessonPlanAdminBudgets' : 'lessonPlanBudgets');
   const reservation = await db.runTransaction(async (tx) => {
     const b = await tx.get(budget);
-    const r = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, policy.isAdmin);
+    const r = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, policy.isAdmin, await monthCap(tx, db, policy));
     await chargeFeature(tx, db, policy, 'lessonPlan', { job: 'lessonPlanGaps' });
     tx.set(budget, { committedMicroUsd: r.balance }, { merge: true });
     return r;

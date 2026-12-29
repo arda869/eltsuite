@@ -1,3 +1,4 @@
+import { monthCap } from './month-budget.js';
 import {withCosts} from '../costs/callable.js';
 import {markCostFailure} from '../costs/context.js';
 import {routedImageResponse} from './image-provider.js';
@@ -94,9 +95,10 @@ export const prepareLessonMedia=onDocumentWritten({document:'aiPrivate/{uid}/job
    // What comes with a task belongs to the job that made the task, so it is never refused. Only a recording the
    // teacher asks to have made again is a job of its own.
    const use=a.kind==='image'?{job:'taskPicture'}:{job:'lessonAudio',size:a.lines.reduce((n,line)=>n+line.text.length,0)};
+   const cap=await monthCap(tx,db,usagePolicy);
    if(paidFor(a))await resumeFeature(tx,db,usagePolicy,'lessonAudio',{...use,finish:true});
    else await chargeFeature(tx,db,usagePolicy,a.kind==='image'?'lessonImage':'lessonAudio',{...use,finish:!a.round});
-   const reservation=mediaReservation({...a,...(paidFor(a)?{lines:a.lines.slice(a.completedLines??0)}:{}),model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin,usagePolicy.monthCapMicroUsd);
+   const reservation=mediaReservation({...a,...(paidFor(a)?{lines:a.lines.slice(a.completedLines??0)}:{}),model:a.kind==='image'?imageModel:speech?.model},b.get('committedMicroUsd')??0,Date.now(),usagePolicy.isAdmin,cap);
    tx.set(budget,{committedMicroUsd:reservation.balance,limitMicroUsd:usagePolicy.monthCapMicroUsd??20000000,month},{merge:true});
    tx.update(ref,{status:'running',startedAt:Timestamp.now(),reservedMicroUsd:reservation.amount,...(a.kind==='audio'?{paidRound:a.round??0}:{})});return a;
   });
