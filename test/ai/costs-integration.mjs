@@ -62,7 +62,7 @@ const event={type:'response.done',response:{id:'resp-dedup',usage:{input_token_d
 class Socket extends EventEmitter{constructor(){super();queueMicrotask(()=>{this.emit('open');this.emit('message',Buffer.from(JSON.stringify(event)));this.emit('message',Buffer.from(JSON.stringify(event)));this.emit('message',Buffer.from(JSON.stringify({type:'conversation.item.input_audio_transcription.completed',item_id:'t1',content_index:0,transcript:'PRIVATE',usage:{type:'tokens',input_tokens:100,input_token_details:{audio_tokens:100,text_tokens:0},output_tokens:20}})));setTimeout(()=>this.emit('close'),100);});}close(){}}
 await monitorSpeakingCosts({db,ref:callRef,data:{costAttemptId:voice.id,callId:'rtc_test',deadline:Date.now()+10000},key:'simulated',hangup:async()=>{},Socket});
 assert.equal((await voice.ref.get()).get('costMicroUsd'),8180);
-assert.equal((await db.doc('aiCostAttempts/'+voice.id+'_transcription').get()).get('costMicroUsd'),225);
+assert.equal((await db.doc('aiCostAttempts/'+voice.id+'_transcription').get()).get('costMicroUsd'),400); // 100 of sound at $3 a million, 20 written at $5
 assert.equal((await voice.ref.collection('events').get()).size,1);
 const {expireCostAttempt}=await import('../../functions/costs/recovery.js');
 let stale;await withCosts({db,uid:'cost-teacher',feature:'song',operationId:'cost-stale'},async()=>{stale=await beginAttempt({provider:'google',model:'lyria-3.5',ceilingMicroUsd:80000});});
