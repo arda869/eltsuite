@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en-GB</string>
 	<key>CFBundleDisplayName</key>
-	<string>ELT Suite</string>
+	<string>$(APP_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -20,6 +20,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ELTApp</key>
+	<string>$(APP_KIND)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -57,14 +59,14 @@
 			<string>Google sign-in</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>GOOGLE_REVERSED_CLIENT_ID</string>
+				<string>$(GOOGLE_RETURN)</string>
 			</array>
 		</dict>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>ELT Suite uses the microphone when you join a call, record a sound, send a voice note or practise speaking. It’s on only while you do that.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>ELT Suite uses the camera when you turn on your video in a call, record a video or take a photo for a task.</string>
+	<string>ELT Suite uses the camera when you turn on your video in a call, record a video or take a photo for your work.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>ELT Suite uses the photos you choose, to add them to a lesson, a message, your work or your profile.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

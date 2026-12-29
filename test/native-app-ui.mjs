@@ -22,9 +22,10 @@ const phone = () => {
   };
   window.open = (url) => { said.outside.push(String(url)); return null; };
 };
-const newPhone = async (on = true) => {
+const newPhone = async (on = true, app = 'teacher') => {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   await c.addInitScript(phone);
+  await c.addInitScript((a) => { window.ELT_APP = a; }, app);
   // Google and Apple stay off until their keys are in place: here they are on.
   if (on) await c.route('**/src/lib/native.ts*', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace('appGoogle: false, appApple: false', 'appGoogle: true, appApple: true') }); });
   const p = await c.newPage();
@@ -46,7 +47,11 @@ await step('the app opens on signing in, and never on the website’s pages or p
   await shot(p, 'start');
   await p.getByRole('link', { name: 'Learner? Join a class' }).filter({ visible: true }).first().click();
   await p.waitForURL(BASE + '/join');
-  await shot(p, 'join');
+  await p.getByRole('heading', { name: 'This app is for teachers' }).waitFor();
+  assert.equal(await p.getByRole('link', { name: 'Open ELT Suite Learner' }).getAttribute('href'), 'https://learn.eltsuite.com/join');
+  await shot(p, 'teachers-app-learner');
+  await p.getByRole('link', { name: 'I’m a teacher' }).click();
+  await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   await p.goto(BASE + '/pricing');
   await p.waitForURL(BASE + '/');
   await p.goto(BASE + '/contact');
@@ -70,7 +75,7 @@ await step('Google and Apple use the phone’s own window, and a new account sti
   // The rules refuse a profile without an invitation (firestore.rules, codeUsedNow): the stand-in is told to do the same.
   await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: 'users/', count: 9, code: 'permission-denied' }])));
   await apple.click();
-  await p.getByText(/couldn’t finish account setup without a valid invitation/).waitFor();
+  await p.getByText(/couldn’t set up your account without a valid invitation/).waitFor();
   await p.context().close();
 });
 
@@ -106,7 +111,7 @@ await step('turning notifications on saves this phone, and turning them off take
   const saved = () => p.evaluate(async () => { const { doc, getDoc } = await import('/test/mock/firestore.ts'); const s = await getDoc(doc({}, 'pushTokens', 'phone-token')); return s.exists() ? s.data() : null; });
   await p.waitForFunction(() => localStorage.getItem('ll.push') === 'phone-token');
   const d = await saved();
-  assert.equal(d.platform, 'ios');
+  assert.deepEqual([d.platform, d.app], ['ios', 'teacher']);
   assert.ok(d.uid && d.key);
   assert.equal(await p.getByText('Add ELT Suite to your home screen').count(), 0, 'it is on the home screen already');
   await p.waitForFunction(() => document.querySelector('[role=switch][aria-label="Notifications on this device"]')?.getAttribute('aria-checked') === 'true');
@@ -144,5 +149,57 @@ await step('a new tab becomes a page here, the phone’s browser, or a sheet to 
 await step('links we send people are the website’s, never the app’s own address', async () => {
   const links = await p.evaluate(async () => { const m = await import('/src/lib/site.ts'), s = await import('/src/lib/sharing.ts'); return [m.classJoinLink('AB12'), m.siteOrigin(), s.shareLink('x')]; });
   assert.deepEqual(links, ['https://learn.eltsuite.com/join?code=AB12', 'https://eltsuite.com', 'https://eltsuite.com/s/x']);
+});
+
+await step('the learners’ app opens on a code, and tells a teacher which app they need', async () => {
+  const l = await newPhone(false, 'learner');
+  await l.goto(BASE + '/');
+  await l.getByRole('heading', { name: 'What’s your code?' }).waitFor();
+  await shot(l, 'learner-start');
+  await l.getByRole('link', { name: 'I’m a teacher' }).click();
+  await l.getByRole('heading', { name: 'This app is for learners' }).waitFor();
+  assert.equal(await l.getByRole('link', { name: 'Open ELT Suite' }).getAttribute('href'), 'https://eltsuite.com/signin');
+  await shot(l, 'learner-app-teacher');
+  await l.getByRole('link', { name: 'I’m a learner' }).click();
+  await l.getByRole('heading', { name: 'What’s your code?' }).waitFor();
+  // Privacy and Contact are there, with nothing for teachers round them.
+  await l.goto(BASE + '/privacy/learners');
+  await l.getByRole('link', { name: 'Join a class' }).waitFor();
+  for (const theirs of ['Sign in', 'Resource Hub', 'Pricing', 'Learner? Join a class', 'AI and your teaching']) assert.equal(await l.locator('.pub-header, .pub-footer').getByRole('link', { name: theirs, exact: true }).count(), 0, theirs);
+  await shot(l, 'learner-app-privacy');
+  const link = await l.evaluate(async () => (await import('/src/lib/site.ts')).siteOrigin());
+  assert.equal(link, 'https://learn.eltsuite.com');
+  // A teacher who has signed in: the same, with a way out.
+  await l.goto(BASE + '/dev.html?as=teacher&seed');
+  await l.getByText('You have a teacher account. Use the ELT Suite app to teach.').waitFor();
+  assert.equal(await l.getByRole('navigation').count(), 0, 'nothing of the teachers’ side shows');
+  await shot(l, 'learner-app-teacher-in');
+  await l.getByRole('button', { name: 'Sign out' }).click();
+  await l.getByRole('heading', { name: 'What’s your code?' }).waitFor();
+  await l.context().close();
+});
+
+await step('a learner is at home in the learners’ app, and is told in the teachers’', async () => {
+  const l = await newPhone(false, 'learner');
+  await l.goto(BASE + '/dev.html?seed&as=Mia');
+  await l.waitForFunction(() => window.__mockDone);
+  await l.goto(BASE + '/');
+  await l.getByRole('link', { name: /Messages/ }).first().waitFor();
+  await shot(l, 'learner-home');
+  await l.waitForFunction(() => window.__phone.heard.notificationActionPerformed);
+  await l.evaluate(() => window.__phone.heard.notificationActionPerformed({ notification: { data: { link: '/messages' } } }));
+  await l.waitForFunction(() => location.pathname === '/people');
+  await l.evaluate(() => window.__phone.heard.appUrlOpen({ url: 'https://eltsuite.com/timetable' }));
+  await l.waitForTimeout(200);
+  assert.equal(await l.evaluate(() => location.pathname), '/people', 'a teachers’ page is for the teachers’ app');
+  await l.context().close();
+  const t = await newPhone(false);
+  await t.goto(BASE + '/dev.html?seed&as=Mia');
+  await t.waitForFunction(() => window.__mockDone);
+  await t.goto(BASE + '/');
+  await t.getByText('Learners use the ELT Suite Learner app. Your class code and PIN work there.').waitFor();
+  await t.getByRole('button', { name: 'Sign out' }).waitFor();
+  await shot(t, 'teachers-app-learner-in');
+  await t.context().close();
 });
 await browser.close();

@@ -11,9 +11,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:eltsuite.com</string>
-		<string>applinks:learn.eltsuite.com</string>
 		<string>webcredentials:eltsuite.com</string>
-		<string>webcredentials:learn.eltsuite.com</string>
 	</array>
 </dict>
 </plist>

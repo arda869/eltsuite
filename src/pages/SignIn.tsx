@@ -338,7 +338,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
               I’m a learner
             </a>
           ) : (
-            <Link to={live() ? '/join' : '/?site=learn'} className="small">
+            <Link to={live() || inApp() ? '/join' : '/?site=learn'} className="small">
               I’m a learner
             </Link>
           )}

@@ -1,7 +1,8 @@
 // Notifications in the app: the phone's own, through the same service (FCM). A device is saved in the same place and the same
-// way as a browser's (pushTokens, lib/push.ts), with `platform: 'ios'`, so the server knows how to write to it.
+// way as a browser's (pushTokens, lib/push.ts), with `platform: 'ios'`, so the server knows how to write to it, and `app`, which of our two apps it is.
 import { deleteDoc, doc, getDocFromServer, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { whichApp } from '../lib/native';
 import type { PushState } from '../lib/push';
 import { Messaging } from './plugins';
 
@@ -26,7 +27,7 @@ export async function pushState(uid?: string): Promise<PushState> {
 
 async function save(uid: string, key: string, role: string, classId: string) {
   const { token } = await soon(Messaging.getToken());
-  await soon(setDoc(doc(db, 'pushTokens', token), { token, uid, key, role, classId, platform: 'ios', at: serverTimestamp(), device: navigator.userAgent.slice(0, 160) }));
+  await soon(setDoc(doc(db, 'pushTokens', token), { token, uid, key, role, classId, platform: 'ios', app: whichApp(), at: serverTimestamp(), device: navigator.userAgent.slice(0, 160) }));
   const old = read(TOKEN);
   write(TOKEN, token);
   write(OFF, null);

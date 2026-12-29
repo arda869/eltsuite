@@ -14,4 +14,5 @@ App/App/config.xml
 
 # From the Firebase console, put here on each Mac (docs/ios.md)
 App/App/GoogleService-Info.plist
+App/Learner/GoogleService-Info.plist
 App/CapApp-SPM/symlinks

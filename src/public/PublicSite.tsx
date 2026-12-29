@@ -5,7 +5,7 @@ import { TopBar } from '../components/TopBar';
 import { Wordmark } from '../components/Wordmark';
 import { useAuth } from '../lib/auth';
 import { useSignUpOpen } from '../lib/signup';
-import { inApp } from '../lib/native';
+import { inApp, whichApp } from '../lib/native';
 import { useAlwaysLight } from '../lib/theme';
 import { AskForInvitation } from './AskInvitation';
 import { EmailLink, mail } from './EmailLink';
@@ -22,7 +22,8 @@ const FOOTER: { heading: string; links: [string, string][] }[] = [
   { heading: 'Trust', links: [['/trust', 'Trust and privacy'], ['/ai-and-your-teaching', 'AI and your teaching'], ['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/cookies', 'Cookie policy'], ['/safeguarding', 'Safeguarding'], ['/accessibility', 'Accessibility']] },
 ];
 // The app has no pages about what ELT Suite is and costs: they are the website's.
-const inAppToo = ([to]: readonly [string, ...unknown[]]) => !inApp() || !['/tour', '/schools', '/pricing', '/about'].includes(to);
+// The learners' app has none of the teachers' pages either.
+const inAppToo = ([to]: readonly [string, ...unknown[]]) => !inApp() || !['/tour', '/schools', '/pricing', '/about', ...(whichApp() === 'learner' ? ['/resources', '/ai-and-your-teaching'] : [])].includes(to);
 const NAV: [string, string, string[]][] = [['/resources', 'Resource Hub', ['/resources']], ['/tour', 'Tour', ['/tour', '/explore']], ['/schools', 'For schools', ['/schools']], ['/pricing', 'Pricing', ['/pricing']]];
 export const SCHOOLS = mail('ELT Suite for schools');
 export const LEARN_URL = 'https://learn.eltsuite.com/';
@@ -45,7 +46,7 @@ export function MainButton({ className = '' }: { className?: string }) {
 // about, found: a page whose address isn't in TITLES (a Resource Hub activity) says what it is, and may be found in a search.
 export function PublicLayout({ children, title, about = DESCRIPTION, found = false }: { children: ReactNode; title?: string; about?: string; found?: boolean }) {
   const [menu, setMenu] = useState(false);
-  const { user, profile } = useAuth(), inside = !!user && !!profile;
+  const { user, profile } = useAuth(), inside = !!user && !!profile, learners = whichApp() === 'learner';
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
   useAlwaysLight();
@@ -78,34 +79,34 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
         <nav id="public-nav" className={menu ? 'is-open' : ''} aria-label="Main navigation">
           {NAV.filter(inAppToo).map(([to, label, paths]) => <Link key={to} to={to} aria-current={paths.includes(location.pathname) ? 'page' : undefined}>{label}</Link>)}
           <div className="pub-nav-phone">
-            {!inside && <MainButton />}
-            {!inside && <a className="pub-learner" href={LEARN_URL}>Learner? Join a class</a>}
+            {!inside && !learners && <MainButton />}
+            {!inside && !learners && <a className="pub-learner" href={LEARN_URL}>Learner? Join a class</a>}
           </div>
         </nav>
         <div className="pub-header-actions">
           {/* Someone signed in who opened a public page (Contact us, Privacy): the way back, not a second sign-in. */}
-          {inside ? <Link className="pub-button pub-main-button" to="/">Go to Home</Link> : <>
+          {inside ? <Link className="pub-button pub-main-button" to="/">Go to Home</Link> : learners ? <Link className="pub-button pub-main-button" to="/">Join a class</Link> : <>
             <Link className="pub-signin" to="/signin">Sign in</Link>
             <MainButton className="pub-header-main" />
             <a className="pub-learner pub-header-learner" href={LEARN_URL}>Learner? Join a class</a>
           </>}
-          <button ref={toggle} className="pub-menu" aria-expanded={menu} aria-controls="public-nav" onClick={() => setMenu(!menu)}>{menu ? 'Close menu' : 'Menu'}</button>
+          {!learners && <button ref={toggle} className="pub-menu" aria-expanded={menu} aria-controls="public-nav" onClick={() => setMenu(!menu)}>{menu ? 'Close menu' : 'Menu'}</button>}
         </div>
       </header>
       {children}
       <footer className="pub-footer">
         <div className="pub-footer-brand">
           <Link to="/" aria-label="ELT Suite home"><Wordmark /></Link>
-          <p>Plan, teach and share English lessons.</p>
+          {!learners && <p>Plan, teach and share English lessons.</p>}
         </div>
-        <nav aria-label="Footer">{FOOTER.map(({ heading, links }) => (
+        <nav aria-label="Footer">{FOOTER.filter(({ links }) => links.some(inAppToo)).map(({ heading, links }) => (
           <div className="pub-footer-group" key={heading}><strong>{heading}</strong>
             {links.filter(inAppToo).map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
             {heading === 'ELT Suite' && !inApp() && <EmailSchools className="pub-schools" aria-describedby="pub-schools-note">For schools</EmailSchools>}
             {heading === 'ELT Suite' && !inApp() && <small id="pub-schools-note">For schools: email us and we’ll suggest a plan.</small>}
           </div>
         ))}</nav>
-        <div className="pub-footer-bottom"><span>© {new Date().getFullYear()} ELT Suite</span><span>Learners: join your class at <a href={LEARN_URL}>learn.eltsuite.com</a></span></div>
+        <div className="pub-footer-bottom"><span>© {new Date().getFullYear()} ELT Suite</span>{!learners && <span>Learners: join your class at <a href={LEARN_URL}>learn.eltsuite.com</a></span>}</div>
       </footer>
     </div>
   );

@@ -1,6 +1,6 @@
 // Once, on the Mac: node scripts/setup.mjs <Apple Team ID>
-// Checks Firebase's file, puts Google's return address and the team in the project, and writes the file that lets links to
-// eltsuite.com open the app (public/apple-app-site-association, served from /.well-known/ by firebase.json).
+// Checks Firebase's two files, puts Google's return addresses and the team in the project, and writes the file that lets links to
+// eltsuite.com and learn.eltsuite.com open their app (public/apple-app-site-association, served from /.well-known/ by firebase.json).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -8,20 +8,27 @@ const here = path.resolve(import.meta.dirname, '..'), at = (...p) => path.join(h
 const stop = (words) => { console.error('\n' + words + '\n'); process.exit(1); };
 const team = process.argv[2] ?? '';
 if (!/^[A-Z0-9]{10}$/.test(team)) stop('Add your Team ID: ten letters and numbers, from developer.apple.com → Account → Membership details.');
-const { appId } = JSON.parse(readFileSync(at('capacitor.config.json'), 'utf8'));
-
-const google = at('ios/App/App/GoogleService-Info.plist');
-if (!existsSync(google)) stop(`Firebase’s file isn’t here yet. Download GoogleService-Info.plist from Firebase (Project settings → Your apps → the iOS app) and put it in:\n${path.dirname(google)}`);
-const said = readFileSync(google, 'utf8'), of = (k) => new RegExp(`<key>${k}</key>\\s*<string>([^<]+)</string>`).exec(said)?.[1] ?? '';
-if (of('BUNDLE_ID') !== appId) stop(`Firebase’s file is for “${of('BUNDLE_ID')}”, but the app is “${appId}”. They have to be the same (capacitor.config.json and the project).`);
-if (!of('REVERSED_CLIENT_ID')) stop('Firebase’s file has nothing about Google sign-in. In Firebase, check that Authentication → Google is on, then download the file again.');
+// The two apps, as the project has them: the teachers' (App) and the learners' (Learner).
+const project = 'ios/App/App.xcodeproj/project.pbxproj', APPS = [['App', 'com.eltsuite.app'], ['Learner', 'com.eltsuite.learner']];
+const returns = {};
+for (const [folder, appId] of APPS) {
+  const file = at('ios/App', folder, 'GoogleService-Info.plist');
+  if (!existsSync(file)) stop(`Firebase’s file for ${appId} isn’t here yet. Download GoogleService-Info.plist from Firebase (Project settings → Your apps → ${appId}) and put it in:\n${path.dirname(file)}`);
+  const said = readFileSync(file, 'utf8'), of = (k) => new RegExp(`<key>${k}</key>\\s*<string>([^<]+)</string>`).exec(said)?.[1] ?? '';
+  if (of('BUNDLE_ID') !== appId) stop(`The file in ${folder} is for “${of('BUNDLE_ID')}”, but that app is “${appId}”. The two files may have changed places.`);
+  if (!of('REVERSED_CLIENT_ID')) stop(`Firebase’s file for ${appId} has nothing about Google sign-in. In Firebase, check that Authentication → Google is on, then download the file again.`);
+  returns[appId] = of('REVERSED_CLIENT_ID');
+}
 
 const change = (file, how) => { const was = readFileSync(file, 'utf8'), now = how(was); if (now !== was) writeFileSync(file, now); console.log((now === was ? 'Already right: ' : 'Changed: ') + path.relative(path.dirname(here), file)); };
-change(at('ios/App/App/Info.plist'), (s) => s.replace(/<string>(GOOGLE_REVERSED_CLIENT_ID|com\.googleusercontent\.apps\.[^<]+)<\/string>/, `<string>${of('REVERSED_CLIENT_ID')}</string>`));
-change(at('ios/App/App.xcodeproj/project.pbxproj'), (s) => s.replace(/\t+DEVELOPMENT_TEAM = [^;]*;\n/g, '').replace(/(\t+)CODE_SIGN_STYLE = Automatic;\n/g, (m, t) => m + `${t}DEVELOPMENT_TEAM = ${team};\n`));
+change(at(project), (s) => s.replace(/\t+DEVELOPMENT_TEAM = [^;]*;\n/g, '').replace(/(\t+)CODE_SIGN_STYLE = Automatic;\n/g, (m, t) => m + `${t}DEVELOPMENT_TEAM = ${team};\n`)
+  // The address Google comes back to, in the settings of its own app.
+  .replace(/buildSettings = \{[\s\S]*?\n\t\t\t\};/g, (block) => { const id = /PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/.exec(block)?.[1]; return id ? block.replace(/GOOGLE_RETURN = [^;]+;/, `GOOGLE_RETURN = "${returns[id]}";`) : block; }));
 
-const opens = ['/auth/link*', '/invite/*', '/join*', '/lesson-join*', '/learn/*', '/recap/*', '/class/*', '/doc/*', '/s/*', '/r/*', '/g/*', '/p/*', '/play/*', '/game*', '/call/*', '/people*', '/messages*', '/timetable*', '/media/*', '/colleague/*', '/writing-feedback/*'];
-const site = { applinks: { details: [{ appIDs: [`${team}.${appId}`], components: [{ '/': '/', '?': { code: '?*' } }, ...opens.map((p) => ({ '/': p }))] }] }, webcredentials: { apps: [`${team}.${appId}`] } };
+// Each app hears only of its own address (its .entitlements file), so one list serves both.
+const opens = ['/auth/link*', '/signin', '/notebook*', '/discuss*', '/invite/*', '/join*', '/lesson-join*', '/learn/*', '/recap/*', '/class/*', '/doc/*', '/s/*', '/r/*', '/g/*', '/p/*', '/play/*', '/game*', '/call/*', '/people*', '/messages*', '/timetable*', '/media/*', '/colleague/*', '/writing-feedback/*'];
+const both = APPS.map(([, id]) => `${team}.${id}`);
+const site = { applinks: { details: [{ appIDs: both, components: [{ '/': '/', '?': { code: '?*' } }, ...opens.map((p) => ({ '/': p }))] }] }, webcredentials: { apps: both } };
 writeFileSync(at('../public/apple-app-site-association'), JSON.stringify(site, null, 2) + '\n');
 console.log('Wrote: public/apple-app-site-association');
 change(at('../firebase.json'), (s) => {

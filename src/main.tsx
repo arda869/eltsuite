@@ -12,7 +12,7 @@ import { fetchPageAt } from './lib/fetchAhead';
 import { PasteNotesHost } from './components/PasteNotes';
 import { showToast, ToastHost } from './components/Window';
 import { MenuHost } from './components/ContextMenu';
-import { inApp, nativeHost } from './lib/native';
+import { inApp, nativeHost, nativeWrongApp, whichApp } from './lib/native';
 import { startServiceWorker } from './lib/push';
 import { startTheme } from './lib/theme';
 import { measureScrollBar, startViewport, stopPinchZoom } from './lib/viewport';
@@ -79,6 +79,7 @@ const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.De
 
 // The app opens on signing in. The pages that say what ELT Suite is and costs are the website's.
 const AppHost = lazy(nativeHost);
+const WrongApp = lazy(nativeWrongApp);
 const webOnly = (page: JSX.Element) => (inApp() ? <Navigate to="/" replace /> : page);
 
 // Pages load when they are first opened, so the first screen comes up quickly.
@@ -322,6 +323,13 @@ function TeacherOnly({ children }: { children: JSX.Element }) {
   return user && profile?.role === 'teacher' && !isLearnerEmail(user.email) ? children : user && profile?.role === 'learner' ? <ForTeachers /> : !user && leftHere(pathname) ? <ToStart /> : <PublicError restricted />;
 }
 
+/** In the apps: a learner in the teachers' app, or a teacher in the learners', is told which app they need. */
+function RightApp({ children }: { children: JSX.Element }) {
+  const { user, profile } = useAuth(), { pathname } = useLocation(), app = whichApp();
+  const wrong = app === 'learner' ? profile?.role === 'teacher' || (!user && /^\/(signin|invite)\b/.test(pathname)) : app === 'teacher' && (profile?.role === 'learner' || (!user && isLearnerPath(pathname)));
+  return wrong ? <WrongApp /> : children;
+}
+
 function SignedIn({ children }: { children: JSX.Element }) {
   const { user, profile, ready } = useAuth();
   const location = useLocation();
@@ -389,6 +397,7 @@ createRoot(document.getElementById('root')!).render(
         <RouteErrorBoundary>
         <RouteTitle />
         <Suspense fallback={<PageComing />}>
+        <RightApp>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/linguistics" element={<SignedIn><AppliedLinguistics /></SignedIn>} />
@@ -486,6 +495,7 @@ createRoot(document.getElementById('root')!).render(
           {['/privacy', '/privacy/learners', '/terms', '/acceptable-use', '/safeguarding', '/cookies', '/accessibility', '/security', '/services-we-use', '/data-processing'].map((path) => <Route key={path} path={path} element={<TrustPage path={path} />} />)}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </RightApp>
         </Suspense>
         </RouteErrorBoundary>
         {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}

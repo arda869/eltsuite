@@ -3,7 +3,7 @@
 // the same site; which one you are on decides the home page and where learners and teachers are
 // sent. On a test server, ?site=learn shows the learners' site (and ?site=main goes back).
 
-import { inApp } from './native';
+import { inApp, whichApp } from './native';
 
 export const MAIN = 'https://eltsuite.com';
 export const LEARN = 'https://learn.eltsuite.com';
@@ -20,7 +20,7 @@ function testSite(): string {
     return '';
   }
 }
-export const onLearnSite = () => host().startsWith('learn.') || (!live() && testSite() === 'learn');
+export const onLearnSite = () => (inApp() ? whichApp() === 'learner' : host().startsWith('learn.') || (!live() && testSite() === 'learn'));
 
 // learn.eltsuite.com is used once it answers (its address set up in Firebase Hosting); until then
 // learners stay on eltsuite.com and links point there. Recheck after a short expiry.
@@ -58,7 +58,7 @@ export function probeLearn(then?: () => void) {
 /** Is this address on the site that is open? (The app's own address has no origin to compare.) */
 export const isHere = (u: URL) => u.protocol === location.protocol && u.host === location.host;
 /** For links people send each other: in the app they are the website's, never the app's own address. */
-export const siteOrigin = () => (inApp() ? MAIN : location.origin);
+export const siteOrigin = () => (inApp() ? (onLearnSite() ? LEARN : MAIN) : location.origin);
 export const learnOrigin = () => (inApp() ? LEARN : live() ? (learnReady() ? LEARN : MAIN) : location.origin);
 export const mainOrigin = () => (inApp() ? MAIN : live() ? MAIN : location.origin);
 export const classJoinLink = (code: string) => `${learnOrigin()}/join?code=${encodeURIComponent(code)}`;

@@ -38,7 +38,7 @@ test('a built site keeps the app’s parts out of its first page', { skip: !exis
 // The parts themselves, with the phone taken away.
 async function part(entry, globals = {}) {
   const { outputFiles } = await build({ entryPoints: [path.join(root, entry)], bundle: true, write: false, format: 'cjs', platform: 'browser', external: ['react', 'react-router-dom', 'firebase/*'], loader: { '.css': 'empty', '.tsx': 'tsx' },
-    plugins: [{ name: 'away', setup(b) { b.onResolve({ filter: /plugins$|components\/Window$/ }, (a) => ({ path: a.path, namespace: 'away' })); b.onLoad({ filter: /.*/, namespace: 'away' }, () => ({ contents: 'module.exports = globalThis.__away', loader: 'js' })); } }] });
+    plugins: [{ name: 'away', setup(b) { b.onResolve({ filter: /^\.\.\/native\/|plugins$|components\/Window$/ }, (a) => ({ path: a.path, namespace: 'away' })); b.onLoad({ filter: /.*/, namespace: 'away' }, () => ({ contents: 'module.exports = globalThis.__away', loader: 'js' })); } }] });
   Object.assign(globalThis, globals);
   const module = { exports: {} };
   new Function('module', 'exports', 'require', outputFiles[0].text)(module, module.exports, () => ({}));
@@ -48,11 +48,45 @@ async function part(entry, globals = {}) {
 test('links to the website open in the app, and other people’s links don’t', async () => {
   const { placeOf } = await part('src/native/links.ts'), here = 'capacitor://localhost';
   assert.equal(placeOf('https://eltsuite.com/class/a1/lesson/b2?x=1#y', here), '/class/a1/lesson/b2?x=1#y');
-  assert.equal(placeOf('https://learn.eltsuite.com/join?code=AB12', here), '/join?code=AB12');
-  assert.equal(placeOf('https://learn.eltsuite.com/', here), '/join');
+  assert.equal(placeOf('https://learn.eltsuite.com/doc/d1', here), '/doc/d1', 'both sides have it');
+  // The learners' side is for the learners' app.
+  for (const theirs of ['https://learn.eltsuite.com/join?code=AB12', 'https://learn.eltsuite.com/', 'https://eltsuite.com/join?code=AB12', 'https://eltsuite.com/learn/i1']) assert.equal(placeOf(theirs, here), '', theirs);
   assert.equal(placeOf('/messages?c=1', here), '/messages?c=1');
   assert.equal(placeOf('capacitor://localhost/people', here), '/people');
   for (const other of ['https://example.com/class/a1', 'https://eltsuite.com.evil.example/', 'http://eltsuite.com/x', 'mailto:a@example.com', 'javascript:alert(1)', '//evil.example/x']) assert.equal(placeOf(other, here), '', other);
+});
+
+test('the learners’ app opens the learners’ side, and leaves the teachers’ to theirs', async () => {
+  const here = 'capacitor://localhost';
+  Object.assign(globalThis, { Capacitor: { isNativePlatform: () => true }, ELT_APP: 'learner' });
+  try {
+    const { placeOf } = await part('src/native/links.ts');
+    assert.equal(placeOf('https://learn.eltsuite.com/', here), '/');
+    assert.equal(placeOf('https://learn.eltsuite.com/notebook', here), '/notebook');
+    assert.equal(placeOf('https://eltsuite.com/join?code=AB12', here), '/join?code=AB12');
+    assert.equal(placeOf('https://eltsuite.com/doc/d1', here), '/doc/d1');
+    assert.equal(placeOf('/messages?c=1', here), '/messages?c=1');
+    for (const theirs of ['https://eltsuite.com/', 'https://eltsuite.com/class/a1', 'https://eltsuite.com/timetable', 'https://example.com/join']) assert.equal(placeOf(theirs, here), '', theirs);
+  } finally { delete globalThis.Capacitor; delete globalThis.ELT_APP; }
+});
+
+// What the phone puts on the page before our code runs (JSExport.swift in @capacitor/ios): Capacitor.Plugins has every plugin
+// of the app under its own name, with its commands. src/lib/buzz.ts looks for Haptics there.
+test('both apps vibrate: their plugin is packed, and buzz finds it on the bridge', async () => {
+  const swift = 'ios-app/node_modules/@capacitor/haptics/ios/Sources/HapticsPlugin/HapticsPlugin.swift';
+  assert.ok(JSON.parse(read('ios-app/package.json')).dependencies['@capacitor/haptics']);
+  assert.match(read('ios-app/ios/App/CapApp-SPM/Package.swift'), /\.product\(name: "CapacitorHaptics", package: "CapacitorHaptics"\)/);
+  if (existsSync(path.join(root, swift))) { const code = read(swift); assert.match(code, /jsName = "Haptics"/); for (const m of ['impact', 'notification']) assert.match(code, new RegExp(`CAPPluginMethod\\(name: "${m}"`)); }
+  const felt = [], t = {};
+  for (const m of ['impact', 'notification']) t[m] = (o) => { felt.push([m, o]); return Promise.resolve(); };
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.assign(globalThis, { Capacitor: { isNativePlatform: () => true, Plugins: { Haptics: t } } });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { matchMedia: () => ({ matches: true }), clearTimeout, setTimeout } });
+  try {
+    const { buzz } = await part('src/lib/buzz.ts');
+    for (const what of ['tick', 'pick', 'done', 'no']) { buzz(what); await new Promise((r) => setTimeout(r, 180)); }
+    assert.deepEqual(felt, [['impact', { style: 'LIGHT' }], ['impact', { style: 'MEDIUM' }], ['notification', { type: 'SUCCESS' }], ['notification', { type: 'WARNING' }]]);
+  } finally { delete globalThis.Capacitor; if (was) Object.defineProperty(globalThis, 'window', was); else delete globalThis.window; }
 });
 
 test('a printed page keeps its own paper size', async () => {
@@ -89,11 +123,35 @@ test('the phone gets Apple’s message, and a browser gets its own', async () =>
   assert.deepEqual(payload.aps.alert, { title: 'Mia', body: 'See you at 6' });
 });
 
-test('the app’s project agrees with itself', () => {
-  const { appId } = JSON.parse(read('ios-app/capacitor.config.json')), project = read('ios-app/ios/App/App.xcodeproj/project.pbxproj'), info = read('ios-app/ios/App/App/Info.plist');
-  assert.equal([...project.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].filter((m) => m[1] === appId).length, 2);
-  for (const f of ['PaperPlugin.swift', 'SuiteViewController.swift', 'PrivacyInfo.xcprivacy', 'App.entitlements']) { assert.ok(project.includes(f), f); assert.ok(existsSync(path.join(root, 'ios-app/ios/App/App', f)), f); }
-  for (const k of ['NSMicrophoneUsageDescription', 'NSCameraUsageDescription', 'NSSpeechRecognitionUsageDescription']) assert.ok(info.includes(k), k);
+test('the project makes both apps from one site, and agrees with itself', () => {
+  const at = 'ios-app/ios/App/', project = read(at + 'App.xcodeproj/project.pbxproj'), info = read(at + 'App/Info.plist');
+  // Every setting that differs is in the project, twice for each app (Debug and Release), and Info.plist reads it from there.
+  const blocks = [...project.matchAll(/buildSettings = \{[\s\S]*?\n\t\t\t\};/g)].map((m) => m[0]).filter((b) => b.includes('PRODUCT_BUNDLE_IDENTIFIER'));
+  const told = blocks.map((b) => ['PRODUCT_BUNDLE_IDENTIFIER', 'APP_KIND', 'APP_NAME', 'ASSETCATALOG_COMPILER_APPICON_NAME', 'CODE_SIGN_ENTITLEMENTS', 'INFOPLIST_FILE'].map((k) => new RegExp(`\\t${k} = "?([^";]+)"?;`).exec(b)?.[1]).join(' | '));
+  const teachers = 'com.eltsuite.app | teacher | ELT Suite | AppIcon | App/App.entitlements | App/Info.plist', learners = 'com.eltsuite.learner | learner | ELT Learner | LearnerIcon | Learner/Learner.entitlements | App/Info.plist';
+  assert.deepEqual(told, [teachers, teachers, learners, learners]);
+  for (const k of ['$(APP_NAME)', '$(APP_KIND)', '$(GOOGLE_RETURN)', 'NSMicrophoneUsageDescription', 'NSCameraUsageDescription', 'NSSpeechRecognitionUsageDescription']) assert.ok(info.includes(k), k);
+  assert.match(read(at + 'App/SuiteViewController.swift'), /window\.ELT_APP/);
+  // Each opens its own side's links.
+  const links = (f) => [...read(at + f).matchAll(/applinks:([^<]+)/g)].map((m) => m[1]);
+  assert.deepEqual([links('App/App.entitlements'), links('Learner/Learner.entitlements')], [['eltsuite.com'], ['learn.eltsuite.com']]);
+  // Every number the project uses is explained in it, once. Both apps are built from the same Swift files.
+  const made = [...project.matchAll(/^\t\t([0-9A-F]{24}) .*?= \{/gm)].map((m) => m[1]);
+  assert.equal(new Set(made).size, made.length);
+  for (const id of new Set(project.match(/\b[0-9A-F]{24}\b/g))) assert.ok(made.includes(id), id);
+  const lists = [...project.matchAll(/isa = PBXSourcesBuildPhase;[\s\S]*?files = \(([\s\S]*?)\);/g)].map((m) => [...m[1].matchAll(/\/\* (\S+) in Sources/g)].map((x) => x[1]).sort());
+  assert.equal(lists.length, 2);
+  assert.deepEqual(lists[0], lists[1]);
+  assert.deepEqual(lists[0], readdirSync(path.join(root, at + 'App')).filter((f) => f.endsWith('.swift')).sort());
+  for (const icon of ['AppIcon', 'LearnerIcon']) {
+    assert.ok(project.includes(icon + '.icon in Resources'), icon);
+    const layered = JSON.parse(read(`${at}App/${icon}.icon/icon.json`)), looks = (l) => l['fill-specializations'].map((x) => x.appearance ?? 'light');
+    assert.deepEqual([looks(layered), looks(layered.groups[0].layers[0])], [['light', 'dark', 'tinted'], ['light', 'dark', 'tinted']]);
+    for (const { filename } of JSON.parse(read(`${at}App/Assets.xcassets/${icon}.appiconset/Contents.json`)).images) {
+      const png = readFileSync(path.join(root, `${at}App/Assets.xcassets/${icon}.appiconset/${filename}`));
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [1024, 1024, 2], `${icon} ${filename}: 1024 wide, and nothing see-through`);
+    }
+  }
   const web = JSON.parse(read('package.json')).dependencies['@capacitor/core'], app = JSON.parse(read('ios-app/package.json')).dependencies;
   assert.equal(web, app['@capacitor/core']);
   assert.equal(web, app['@capacitor/ios']);
