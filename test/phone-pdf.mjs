@@ -39,7 +39,14 @@ async function opens(s, BASE, axe) {
     await drag(d, [w * .5, w * .5], h * .8, h * .35); await until(d, `the buttons stay over the words ${at}`, async () => (await seen()) === '0'); await pic(d, `pdf-down-${w}`);
     await drag(d, [w * .5, w * .5], h * .5, h * .6); await until(d, `the buttons don’t come back on the way up ${at}`, async () => (await seen()) === '1');
     await drag(d, [w * .5, w * .5], h * .8, h * .5); await until(d, `the buttons stay ${at}`, async () => (await seen()) === '0'); await d.touchscreen.tap(w / 2, h * .6); await until(d, `the buttons don’t come back with a tap ${at}`, async () => (await seen()) === '1');
-    await d.evaluate(() => { document.querySelector('.pdff-page').scrollTop = 0; }); await d.waitForTimeout(500);
+    // A tap that stops pages still gliding from a quick flick brings them back too: the browser sends no click for it.
+    const cdp = await d.context().newCDPSession(d), touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: w / 2, y }] : [] });
+    for (let n = 0; n < 10; n++) {
+      await d.evaluate(() => { document.querySelector('.pdff-page').scrollTop = 0; }); await until(d, `not at the top ${at}`, async () => (await seen()) === '1'); await d.waitForTimeout(150);
+      await touch('touchStart', h * .8); for (let i = 1; i <= 12; i++) { await touch('touchMove', h * (.8 - .025 * i)); await d.waitForTimeout(4); } await touch('touchEnd');
+      if (n % 2) await d.waitForTimeout(80); await d.touchscreen.tap(w / 2, h * .6); await until(d, `a tap on gliding pages is lost ${at}, flick ${n + 1}`, async () => (await seen()) === '1', 4000); await d.waitForTimeout(250); assert.equal(await seen(), '1', `the buttons went again after the tap ${at}`);
+    }
+    await cdp.detach(); await d.evaluate(() => { document.querySelector('.pdff-page').scrollTop = 0; }); await d.waitForTimeout(500);
     // The button does what two taps do: closer, and back to how it was.
     const open = await place(d); await larger.tap(); await smaller.waitFor(); assert.ok((await place(d)).wide > open.wide * 2, `the button doesn’t go close ${at}`); await smaller.tap(); await larger.waitFor(); await until(d, `the button doesn’t go back ${at}`, async () => Math.abs((await place(d)).wide - open.wide) < 3); await said(0);
     const y = h > 500 ? 400 : 250; await twoTaps(d, w / 2, y); await smaller.waitFor(); await twoTaps(d, w / 2, y); await larger.waitFor(); await said(0);
