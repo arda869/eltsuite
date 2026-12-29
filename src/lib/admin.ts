@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react';
 import { notSession } from './classes';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { useAuth } from './auth';
 import { OWNER_EMAIL } from './phonAudio';
+import { ORG_PLANS, PLANS, TEACHER_PLANS, planOf, spaceAfter, spaceOf, type Plan } from './plans';
 
 // Running ELT Suite: every teacher's account (plan, space, paused or not, which apps they have),
 // organisations with their own admins, and switches for the apps. Only the app's owner changes
 // these; an organisation's admins see their organisation.
 
-export type Plan = 'free' | 'teacher' | 'school';
-export const PLANS: { k: Plan; label: string; gb: number; about: string }[] = [
-  { k: 'free', label: 'Free', gb: 1, about: '1 GB, every app' },
-  { k: 'teacher', label: 'Teacher', gb: 10, about: '10 GB, for one teacher' },
-  { k: 'school', label: 'School', gb: 50, about: '50 GB for the organisation, shared by its teachers' },
-];
+export { ORG_PLANS, PLANS, TEACHER_PLANS, planOf, type Plan };
 export type Account = {
   teacherTrainer?: boolean; // Super Admin grant for independent teacher-training courses.
   over?: boolean; // over its space, as measured by scripts/space.mjs
@@ -168,7 +164,7 @@ export function useAccount(uid?: string) {
   }, [uid]);
   return a;
 }
-export const limitBytes = (a: Account | null) => (a?.limitGb ?? PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.gb ?? 1) * 1024 * 1024 * 1024;
+export const limitBytes = (a: Account | null) => spaceOf(a) * 1024 * 1024 * 1024;
 
 // The switches for everyone; null until they have loaded.
 function useFeatureDoc() {
@@ -262,6 +258,14 @@ export function noteSpace(uid: string, bytes: number) {
   void updateDoc(doc(db, 'users', uid), { space: { bytes, at: Date.now() } }).catch(() => {});
 }
 export const saveAccount = (t: Teacher, p: Partial<Account>) => setDoc(doc(db, 'accounts', t.uid), { ...p, name: t.name, email: t.email }, { merge: true });
+
+// A plan for a teacher on their own. No space is ever taken away by it (spaceAfter). `keeps` is what stays beyond the plan.
+export async function savePlan(t: Teacher, a: Account | undefined, plan: Plan) {
+  const keeps = spaceAfter(a, plan);
+  await saveAccount(t, { plan, limitGb: keeps ?? deleteField() } as unknown as Partial<Account>);
+}
+// null: the plan's amount again.
+export const saveSpace = (t: Teacher, gb: number | null) => saveAccount(t, { limitGb: gb ?? deleteField() } as unknown as Partial<Account>);
 
 // Organisations: the owner sees all; an admin sees the ones they run.
 export function useOrgs(owner: boolean, email?: string | null) {
@@ -502,7 +506,7 @@ export function useSpaceLimit() {
   const { user } = useAuth();
   const acc = useAccount(user?.uid);
   const org = useMyOrg();
-  const gb = org ? org.teachers[user?.uid ?? '']?.gb ?? org.perTeacherGb ?? 1 : acc?.limitGb ?? PLANS.find((p) => p.k === (acc?.plan ?? 'free'))?.gb ?? 1;
+  const gb = org ? org.teachers[user?.uid ?? '']?.gb ?? org.perTeacherGb ?? 1 : spaceOf(acc);
   return { bytes: gb * 1024 * 1024 * 1024, gb, org: org?.name };
 }
 export const saveDrives = (o: Org, drives: NonNullable<Org['drives']>) => updateDoc(doc(db, 'orgs', o.id), { drives });
@@ -619,6 +623,11 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'lessons', name: 'Lessons', about: 'Every lesson a teacher makes, in one list' },
   { k: 'timetable', name: 'Calendar', about: 'Classes and meetings, video rooms and calls' },
   { k: 'files', name: 'My Files', about: 'Lessons, documents, flashcards and reading' },
+  { k: 'collab', name: 'Collab', about: 'Documents teachers write together' },
+  { k: 'pdf', name: 'PDF', about: 'PDFs to write on, alone or together' },
+  { k: 'media', name: 'Media Editor', about: 'Recordings and videos for lessons' },
+  { k: 'resourcehub', name: 'Resource Hub', about: 'Activities and worksheets, ready to use or print' },
+  { k: 'minigames', name: 'Minigames', about: 'Word games with a teacher’s own words' },
   { k: 'messages', name: 'Chats in People', about: 'Messages with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues in People', about: 'The teachers they work with, and what they share' },
   { k: 'schwa', name: 'Schwa', about: 'The guide in the bar that says where things are' },
@@ -702,8 +711,15 @@ export function useOrgLog(org?: Org | null) {
   }, [org?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return list;
 }
-// The owner's own note on an account, which only the owner sees.
-export const saveAccountNote = (t: Teacher, note: string) => saveAccount(t, { note: note.trim().slice(0, 2000) });
+// The super admins' note on a teacher (teacherNotes/{uid}), which only they can read. Older notes are still on the
+// account, which the teacher can read: they show until there is a new one, and nothing moves or clears them here.
+export const saveAccountNote = (t: Teacher, note: string) => setDoc(doc(db, 'teacherNotes', t.uid), { note: note.trim().slice(0, 5000), by: auth.currentUser?.uid ?? '', at: serverTimestamp() });
+/** The note on a teacher: undefined while it loads, null when it can't be read. */
+export function useAccountNote(uid: string, older?: string) {
+  const [saved, setSaved] = useState<{ uid: string; note: string | null | undefined } | null>(null);
+  useEffect(() => onSnapshot(doc(db, 'teacherNotes', uid), (s) => setSaved({ uid, note: s.exists() ? String(s.data().note ?? '') : undefined }), () => setSaved({ uid, note: null })), [uid]);
+  return saved?.uid !== uid ? undefined : saved.note === undefined ? older ?? '' : saved.note;
+}
 
 // ------------------------------------------------------------------ an organisation's limits
 export const LIMITS: { k: LimitKey; label: string; unit: string; about: string }[] = [

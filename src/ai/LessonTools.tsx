@@ -109,9 +109,9 @@ function LessonToolDialogPanel({classId,itemId,taskId,mode,onClose,onApplied}:{c
  const canStart=mode==='answers'?!nothingMissing:!!selected||!!direction.trim();
  // The footer holds the one main button for where the teacher is: make it, then add it.
  const actions=<>
-  {asking&&mode==='next'&&<AiButton className="btn" credits={1} onClick={()=>void start('ideas')}>Give me two ideas</AiButton>}
-  {asking&&!nothingMissing&&<AiButton className="btn primary" disabled={!canStart} credits={1} onClick={()=>void start('generate')}>{mode==='edit'?'Change the task':mode==='answers'?'Find the answers':mode==='differentiate'?'Make the version':'Make the task'}</AiButton>}
-  {choosing&&!busy&&<AiButton className="btn primary" disabled={!selected} credits={1} onClick={()=>void start('generate')}>Make this task</AiButton>}
+  {asking&&mode==='next'&&<AiButton className="btn" credits={1} uses="taskIdeas" onClick={()=>void start('ideas')}>Give me two ideas</AiButton>}
+  {asking&&!nothingMissing&&<AiButton className="btn primary" disabled={!canStart} credits={1} uses={mode==='edit'?'taskEdit':mode==='answers'?'taskAnswers':'taskMake'} onClick={()=>void start('generate')}>{mode==='edit'?'Change the task':mode==='answers'?'Find the answers':mode==='differentiate'?'Make the version':'Make the task'}</AiButton>}
+  {choosing&&!busy&&<AiButton className="btn primary" disabled={!selected} credits={1} uses="taskMake" onClick={()=>void start('generate')}>Make this task</AiButton>}
   {nothingMissing&&<button type="button" className="btn primary" onClick={()=>{if(pending)remember(null);onClose();}}>Close</button>}
   {ready&&mode==='next'&&originals.length>0&&<label className="ai-task-where"><span>Goes</span><NSelect aria-label="Where to put the new task" value={afterTask} disabled={busy} onChange={event=>setAfterTask(event.target.value)}>{originals.map(task=><option key={task.id} value={task.id}>after “{task.title}”</option>)}<option value="">at the end of the lesson</option></NSelect></label>}
   {ready&&!nothingMissing&&<button type="button" className="btn primary" disabled={!applyReady} onClick={()=>void apply()}>{applyLabel}</button>}

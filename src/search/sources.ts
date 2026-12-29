@@ -52,6 +52,7 @@ const SETTINGS: [string, string, string][] = [
   ['Change your name', '/settings#set-profile', 'Name profile rename'],
   ['Change your picture', '/settings#set-profile', 'Picture avatar photo profile'],
   ['Your profile', '/settings#set-group-you', 'About me, languages, teaching since, what colleagues see'],
+  ['Plan and usage', '/settings#set-group-plan', 'My plan, usage, limits, space, storage, video, AI this week, how much AI is left, allowance, percent'],
   ['Password', '/settings#set-sign-in-and-security', 'Add a password, change password, sign in, security'],
   ['Sign out', '/settings#set-account', 'Log out leave'],
   ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
@@ -66,7 +67,7 @@ const SETTINGS: [string, string, string][] = [
   ['Text toolbar', '/settings#set-text-toolbar', 'Formatting tools, toolbar order'],
   ['Spelling', '/settings#set-spelling', 'British, American, spelling rules for answers'],
   ['Calendar', '/settings#set-calendar', 'Calendar feed, time zone'],
-  ['Picture quality and storage', '/settings#set-pictures-and-storage', 'Pictures, space, storage, quality'],
+  ['Picture quality', '/settings#set-pictures', 'Pictures, quality, size'],
   ['Sound effects', '/settings#set-sounds', 'Your own sound effects'],
   ['Sound recordings', '/settings#set-sounds', 'Accents, phonemic chart recordings, British, American'],
   ['Schwa', '/settings#set-schwa', 'Tips, help, assistant, speaks first, hide, turn off, bar'],
@@ -76,7 +77,7 @@ const SETTINGS: [string, string, string][] = [
   ['Message sounds', '/settings#set-messages', 'Message settings, chime'],
   ['Email me about unread messages', '/settings#set-messages', 'Message settings, notifications, emails'],
 ];
-const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
+const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances weekly allowance percent'], ['Use of video', 'video-use', 'Group and one-to-one hours, and what they cost'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
 const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links, recording lessons'], ['Branding', 'brand', 'Logo'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
 
 type TextCache = { u: number; text: string };

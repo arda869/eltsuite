@@ -1175,6 +1175,8 @@ service cloud.firestore {
     match /ownRooms/{classId} { allow read, write: if false; }
     match /relayPasses/{id} { allow read, write: if false; }
     match /ownCallUse/{month} { allow read: if isOwner(); allow write: if false; }
+    // How long group rooms were used and by how many, without names: server only (functions/calls/use-core.js).
+    match /videoRoomUse/{month} { allow read, write: if false; }
     // Copies of AI requests for the side-by-side model test: server only (functions/ai/capture.js).
     match /aiCaptures/{id=**} { allow read, write: if false; }
     // A callable controls release of After listening scripts. The session is never
@@ -1718,7 +1720,7 @@ service cloud.firestore {
     function validInviteGrants() {
       let data = request.resource.data;
       return data.get('aiAccess', false) is bool && data.get('teacherTrainer', false) is bool
-        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') == 'teacher' && isOwner() && data.get('org', null) == null))
+        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') in ['teacher', 'ai', 'video'] && isOwner() && data.get('org', null) == null))
         && (!data.get('aiAccess', false) || aiAdmin())
         && (!data.get('teacherTrainer', false) || (isOwner() && data.get('org', null) == null));
     }
@@ -1886,6 +1888,13 @@ service cloud.firestore {
           && request.resource.data.get('detail', '') is string && request.resource.data.get('detail', '').size() <= 400
           && request.resource.data.get('byName', '') is string && request.resource.data.get('byName', '').size() <= 80;
       }
+    }
+    // A super admin's note on a teacher. Nobody else reads it, the teacher included.
+    match /teacherNotes/{uid} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && request.resource.data.keys().hasOnly(['note', 'by', 'at'])
+        && request.resource.data.note is string && request.resource.data.note.size() <= 5000
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
     }
     // Super admins, by email: each one can see the list and add or remove others. The owner is
     // always a super admin and is never in this list.
@@ -2098,6 +2107,14 @@ service cloud.firestore {
     match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }
     match /aiAllowances/{uid} { allow read: if aiAdmin(); }
     match /aiFeatureUsage/{uid}/days/{day} { allow read: if aiAdmin(); }
+    // The weekly allowance of AI: amounts, use and the week itself are our server's alone (functions/ai/weekly.js).
+    // These are in money, so not even a teacher's own can be read. aiWeekUse is what they see: one percentage, their own.
+    match /aiWeekUse/{uid} { allow get: if signedIn() && request.auth.uid == uid; allow list, write: if false; }
+    match /publicSettings/aiWeek { allow get: if signedIn(); allow list, write: if false; }
+    match /aiWeeklySettings/{id} { allow read, write: if false; }
+    match /aiWeeklySettingsAudit/{id} { allow read, write: if false; }
+    match /aiWeeks/{uid}/weeks/{week} { allow read, write: if false; }
+    match /aiWeekHolds/{id} { allow read, write: if false; }
     match /aiAdminBudgets/{month} { allow read: if aiAdmin(); }
     match /helpAdminBudgets/{month} { allow read: if aiAdmin(); }
 

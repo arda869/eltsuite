@@ -1,6 +1,7 @@
 import { NSelect } from '../components/Select';
 
 import { AiLive } from '../ai/live/AiLive';
+import { pct, percentFor, startsDay, stopFor, thatFit, useAiWeek, useWeekOn, type AiUse } from '../ai/week';
 import { useLiveAi } from '../ai/live/run';
 import { suiteWork } from '../ai/live/words';
 import { useAiActivity } from '../components/AiActivity';
@@ -19,10 +20,12 @@ export type PlannedScene = {title:string;prompt:string;script:string;duration:nu
 export type ReadyScene = {video:VideoAsset;image:VideoAsset;audio?:VideoAsset;question:string};
 type Plan = {title:string;learningAim:string;scenes:PlannedScene[]};
 type Draft = {brief:string;audience:string;level:string;length:number;style:string;references:string[];plan:Plan|null;job:string;assembled:boolean};
+// What a scene still needs: its voice, its picture and the video itself.
+const sceneUses = (s:PlannedScene):AiUse[] => [...(!s.audio&&s.script.trim()?[['speech',s.script.length] as AiUse]:[]),...(s.image||s.imageJob?[]:['videoImage']),...(s.video||s.videoJob?[]:[['videoScene',s.duration] as AiUse])];
 const blank = ():Draft => ({brief:'',audience:'Young learners',level:'A1',length:30,style:'3d-cartoon',references:[],plan:null,job:'',assembled:false});
 const asset = async (id:string) => {const s=await getDoc(doc(db,'videoAssets',id));if(!s.exists()||!s.data().ready)throw Error('A scene is still being saved. Try again in a moment.');return {...s.data(),id:s.id} as VideoAsset;};
 export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,onAssemble,visible=true,onOpen}:{uid:string;ownerName:string;assets:VideoAsset[];enabled:boolean;plannerEnabled:boolean;onError:(s:string)=>void;onAssemble:(scenes:ReadyScene[],title:string)=>void;visible?:boolean;onOpen?:()=>void}) {
-  const key=`ll.videoBrief.${uid}`;
+  const key=`ll.videoBrief.${uid}`, week=useAiWeek(), weekOn=useWeekOn();
   const [draft,setDraft]=useState<Draft>(()=>{try{const d=JSON.parse(localStorage.getItem(key)||'null');return d&&typeof d.brief==='string'&&Array.isArray(d.references)&&(!d.plan||Array.isArray(d.plan.scenes))?{...blank(),...d}:blank();}catch{return blank();}});
   const current=useRef(draft),running=useRef(false),stop=useRef(false),alive=useRef(true);
   const [doing,setBusy]=useState(''), [editingBrief,setEditingBrief]=useState(false);
@@ -56,7 +59,9 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       if(p.scenes.some(s=>!s.prompt.trim()||s.script.trim().split(/\s+/).filter(Boolean).length>(s.duration===5?9:20)))throw Error('Keep narration to 9 words for 5 seconds or 20 words for 10 seconds. Edit the script before generating.');
       const voices=p.scenes.some(s=>!s.audio&&s.script.trim())?await recordingVoiceOptions():null;
       const narrator=voices?.voices.find(v=>v.id==='marin')??voices?.voices[0];
+      let room=thatFit(week,p.scenes.map(sceneUses).filter(u=>u.length));
       for(let i=0;i<p.scenes.length;i++) {
+        if(sceneUses(current.current.plan!.scenes[i]).length&&room--<=0)break;
         if(stop.current)break;
         let s=current.current.plan!.scenes[i];
         if(s.status==='failed')changeScene(i,{videoJob:'',imageJob:s.image?'':undefined,status:''});
@@ -97,6 +102,15 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
   };
   const update=(p:Partial<Draft>)=>commit(p);
   const total=draft.plan?.scenes.reduce((n,s)=>n+s.duration,0)||0;
+  // A whole video can be more than a week of AI, but it is made a scene at a time and finished scenes are kept. So the
+  // page says how far this week goes before anything starts, and stops at a finished scene.
+  const waiting=draft.plan?.scenes.map(sceneUses).filter(u=>u.length)??[], tooLong=waiting.find(u=>stopFor(week,u)==='never'), fits=thatFit(week,waiting);
+  const nextUses=draft.assembled||!waiting.length?[]:tooLong??waiting[0];
+  const weekWords=()=>{
+    const all=percentFor(week,waiting.flat());
+    if(all===null||tooLong||!fits)return '';
+    return fits===waiting.length?`Making it all uses about ${pct(all)} of this week’s AI.`:`Making it all needs about ${pct(all)} of a week’s AI, so this week makes ${fits===1?'the next scene':`the next ${fits} scenes`}. You can carry on with the rest from ${startsDay()}.`;
+  };
   return <div className="vx-brief">
     <p className="vx-help">1 · Describe your video → 2 · Check the script → 3 · Generate video</p>
     {planning && live.showing ? null : !draft.plan || editingBrief ? <div className="vx-fields">
@@ -107,7 +121,7 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
       <label>Approximate length<NSelect value={draft.length} disabled={!!busy} onChange={e=>update({length:Number(e.target.value)})}>{[20,30,40,60].map(x=><option key={x} value={x}>{x} seconds + question cards</option>)}</NSelect></label>
       <label>Visual style<NSelect value={draft.style} disabled={!!busy} onChange={e=>update({style:e.target.value})}>{VIDEO_STYLES.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</NSelect></label>
       <fieldset disabled={!!busy}><legend>Use saved characters (optional)</legend>{assets.filter(a=>a.kind==='character').map(a=><label className="vx-ref" key={a.id}><input type="checkbox" checked={draft.references.includes(a.id)} onChange={e=>update({references:e.target.checked?[...draft.references,a.id].slice(0,12):draft.references.filter(id=>id!==a.id)})}/>{a.name}</label>)}</fieldset>
-      <VideoButton icon="videoSparkles" disabled={!plannerEnabled||!!busy||!draft.brief.trim()||!!draft.job} onClick={()=>void plan()}>{draft.plan ? "Suggest a new script" : "Suggest scenes and script"}</VideoButton>
+      <VideoButton icon="videoSparkles" disabled={!plannerEnabled||!!busy||!draft.brief.trim()||!!draft.job} uses={['videoPlan']} onClick={()=>void plan()}>{draft.plan ? "Suggest a new script" : "Suggest scenes and script"}</VideoButton>
       {draft.plan&&<VideoButton disabled={!!busy} onClick={()=>setEditingBrief(false)}>Return to current script</VideoButton>}
       {!plannerEnabled&&<p className="vx-help">Script drafts aren’t set up yet.</p>}
     </div> : <div className="vx-fields">
@@ -130,9 +144,10 @@ export function VideoBrief({uid,ownerName,assets,enabled,plannerEnabled,onError,
         {s.status&&<p role="status">{s.status==='complete'?'Scene ready':s.status==='working'?'Video submitted':'This scene needs another try'}</p>}
       </section>)}
       <h3>3. Make the video</h3>
-      <p>{total} seconds of video · up to US${(total*.12).toFixed(2)} for video, plus scene pictures, script planning and voice-over. If you continue later, your saved scenes are used again.</p>
+      {weekOn?<p>{total} seconds of video. {weekWords()} If you continue later, your saved scenes are used again.</p>
+       :<p>{total} seconds of video · up to US${(total*.12).toFixed(2)} for video, plus scene pictures, script planning and voice-over. If you continue later, your saved scenes are used again.</p>}
       <p className="vx-help">The scenes, voice-over and 3-second question cards go on your timeline in order. The voice-over may not match the characters’ mouths.</p>
-      <VideoButton icon="videoSparkles" disabled={!enabled||!!busy||draft.assembled} onClick={()=>void generate()}>{draft.assembled?'Added to your timeline':draft.plan.scenes.some(s=>s.videoJob||s.imageJob||s.audio)?'Continue generation':'Generate video from this script'}</VideoButton>
+      <VideoButton icon="videoSparkles" disabled={!enabled||!!busy||draft.assembled} uses={nextUses} onClick={()=>void generate()}>{draft.assembled?'Added to your timeline':draft.plan.scenes.some(s=>s.videoJob||s.imageJob||s.audio)?'Continue generation':'Generate video from this script'}</VideoButton>
       {!enabled&&<p className="vx-help">You can prepare your script now. Your administrator needs to set up video generation before you can make the video.</p>}
       <VideoButton disabled={!!busy} onClick={()=>setEditingBrief(true)}>Back to brief</VideoButton>
     </div>}

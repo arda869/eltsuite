@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { ask } from '../../lib/ask';
 import { Chevron } from '../../components/Chevron';
 import { Select } from '../../components/Select';
-import { limitMessage, orgHasRoom, PLANS, type Org } from '../../lib/admin';
+import { limitMessage, orgHasRoom, planOf, TEACHER_PLANS, type Org } from '../../lib/admin';
 import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, useCodeUses, type InviteAccess, type InviteCode } from '../../lib/codes';
 import { Empty, PageHead, Panel, Setting, Switch, ago, dateStr, plural, useNote } from './ui';
 import { setSignUpOpen, useSignUp } from '../../lib/signup';
@@ -39,8 +39,8 @@ function InvitePermissions({ access, orgName, onChange }: {
       {orgName ? <span className="hint">{orgName} sets their plan.</span> : (
         <Select
           value={access.plan ?? 'free'}
-          options={PLANS.filter(p => p.k !== 'school').map(p => ({ v: p.k, label: p.label, hint: p.about }))}
-          onChange={plan => onChange({ ...access, plan: plan === 'teacher' ? 'teacher' : 'free' })}
+          options={TEACHER_PLANS.map(p => ({ v: p.k as InviteAccess['plan'] & string, label: p.label, hint: p.about }))}
+          onChange={plan => onChange({ ...access, plan })}
           label="Invitation plan"
         />
       )}
@@ -170,7 +170,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
         <tbody>
           {codes.map((c) => {
             const st = codeState(c), people = Object.entries(c.usedBy ?? {}).map(([uid, old]) => { const x = codeUses.find((u) => u.code === c.code && u.uid === uid) ?? old; return x.name || x.email || ''; }).filter(Boolean);
-            const gives = [superView && c.orgName ? `Joins ${c.orgName}` : '', superView && !c.org ? (c.plan === 'teacher' ? 'Teacher plan' : 'Free plan') : '', c.aiAccess ? 'AI features' : '', c.teacherTrainer ? 'Teacher training' : ''].filter(Boolean).join(' · ');
+            const gives = [superView && c.orgName ? `Joins ${c.orgName}` : '', superView && !c.org ? `${planOf(c.plan).label} plan` : '', c.aiAccess ? 'AI features' : '', c.teacherTrainer ? 'Teacher training' : ''].filter(Boolean).join(' · ');
             return (
               <tr key={c.code} className="still">
                 <td data-label="Code"><code className="ic-code">{c.code}</code></td>

@@ -25,6 +25,7 @@ import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
+import { planAndUsage, teacherPanel } from './plans-ui.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
 import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
@@ -59,6 +60,7 @@ import {tuesdayForms,tuesdayLinks} from './tuesday.mjs';
 import {reviewAi,returnDuringAi,backgroundSongAudit,suiteCohesionAudit} from './cohesion.mjs';
 import {pageWidths} from './page-widths.mjs';
 import { keepsSize, openers } from './window-size.mjs';
+import { aiWeekJourneys } from './ai-week-journeys.mjs';
 import { makeSoundJourneys } from './make-sound-journeys.mjs';
 import { phoneCameraJourneys } from './phone-camera-journeys.mjs';
 import { readingLooksJourneys } from './reading-looks-journeys.mjs';
@@ -74,6 +76,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
+import { videoUseSeed } from './video-use-seed.mjs';
 import { pointingLive } from './pointing-live.mjs';
 import { miniJourneys } from './minigame-play.mjs';
 import { keysJourneys, keysTableJourneys } from './keys-live.mjs';
@@ -334,6 +337,7 @@ async function axe(p, name, out) {
 const A11Y_FOUND = [];
 const J = {
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
+  ...Object.fromEntries(Object.entries(aiWeekJourneys((...a) => session(...a), openRecordingComposer)).map(([name, run]) => [name, (b) => run(b, BASE, (p, n) => axe(p, n, A11Y_FOUND))])),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...phoneCameraJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...clipRowJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
@@ -4555,7 +4559,7 @@ const J = {
     const qs=p.locator('#questions');
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('One question should start open');
     await qs.getByRole('button',{name:'What does it cost?'}).click();
-    await qs.getByText('The Teacher plan is £10 a month').waitFor();
+    await qs.getByText('The Teacher plan is £5 a month').waitFor();
     if(await qs.getByRole('button',{expanded:true}).count()!==1)throw Error('Two questions are open');
     await qs.getByRole('button',{name:'What does it cost?'}).click();
     if(await qs.locator('p:visible').count())throw Error('A question does not close');
@@ -5279,6 +5283,42 @@ const J = {
     if(errors.length)throw Error(errors.join('; '));
     return s;
   },
+  'Pricing: four plans and schools, what is open today, no way to pay, and the comparison on a computer and a phone': async (b) => {
+    const ctx=await b.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+    const same=(a,b,what)=>{if(String(a)!==String(b))throw Error(`${what}: ${a}, not ${b}`);};
+    await p.goto(BASE+'/pricing');await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
+    const plans=p.locator('.pr-plans > li');
+    same(await plans.locator('h2').allTextContents(),['Free','Teacher','Teacher with AI','Teacher with video'],'The plans');
+    same(await plans.locator('.pr-price strong').allTextContents(),['£0','£5','£8','£12'],'The prices');
+    same(await plans.locator('.pr-state').allTextContents(),['Open today','Not open yet','Not open yet','Coming soon'],'What is open');
+    same(await plans.getByText('a month, VAT included').count(),3,'Prices with VAT');
+    same(await p.locator('.pr-table thead th').evaluateAll(l=>l.map(h=>h.firstChild.textContent)),['Free','Teacher','Teacher with AI','Teacher with video','Schools'],'The comparison');
+    for(const words of ['Only the free plan is open today.','AI every week: enough for about 7 tasks, 4 lesson plans or 22 pictures','One-to-one lessons are unlimited','Group lessons: 5 hours every week','A group lesson of an hour uses one hour, whatever the size of the class.','What happens when I’ve used my group hours?','for up to 5 hours a week','After 12 paid months, your 13th month is free. We add it automatically.'])await p.getByText(words).first().waitFor();
+    if(/£10|\$|credit|learner hour/i.test(await p.locator('main').innerText()))throw Error('Pricing still has an old price or credits');
+    // The plans line up: names, prices, buttons and lists start at the same height.
+    for(const part of ['h2','.pr-price','a, .pub-main-button','.pr-gives'])same(new Set(await plans.evaluateAll((l,q)=>l.map(x=>Math.round(x.querySelector(q).getBoundingClientRect().top)),part)).size,1,'Rows across the plans, '+part);
+    // Nothing takes a payment: a plan that isn't open sends an email, about that plan.
+    if(await p.locator('a[href*="checkout"],a[href*="subscribe"],main input').count())throw Error('Pricing has a way to pay before payments open');
+    for(const name of ['Teacher','Teacher with AI','Teacher with video']){
+      const link=plans.filter({has:p.getByRole('heading',{name,exact:true})}).getByRole('link',{name:'Tell me when this plan opens'});
+      if(!decodeURIComponent(await link.getAttribute('href')).endsWith(`subject=Tell me when the ${name} plan opens`))throw Error(name+' does not email us about itself');
+    }
+    await plans.nth(3).getByRole('link').press('Enter');const ask=p.getByRole('dialog',{name:'When Teacher with video opens'});await ask.getByText('everything you make on the free plan stays yours').waitFor();await p.keyboard.press('Escape');await ask.waitFor({state:'detached'});
+    await axe(p,'Public pricing desktop, four plans',A11Y_FOUND);
+    // While the video beta is open to every teacher, the comparison says the same as the words above it.
+    same(await p.locator('.pr-table tbody tr').last().locator('td').allTextContents(),[...Array(3).fill('In beta for now, up to 5 hours a week'),'One-to-one lessons are unlimited. Group lessons: 5 hours every week. Coming soon','Agreed with you'],'Video in the comparison');
+    // On a phone the comparison shows one plan at a time, chosen by its price.
+    await p.setViewportSize({width:390,height:844});
+    const pick=p.getByRole('group',{name:'Plan to show'}),seen=()=>p.locator('.pr-table tbody tr').nth(6).locator('td:visible').allTextContents();
+    same(await seen(),'Not included','AI in the free plan');
+    await pick.getByRole('button',{name:'£8, Teacher with AI'}).press('Enter');
+    same(await seen(),'Every week, enough for about 7 tasks, 4 lesson plans or 22 pictures','AI in Teacher with AI');await p.locator('.pr-shown',{hasText:'Teacher with AI'}).waitFor();
+    if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Pricing is wider than a phone');
+    await axe(p,'Public pricing phone, four plans',A11Y_FOUND);
+    for(const width of [320,820,1100]){await p.setViewportSize({width,height:900});if(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw Error('Pricing is wider than a window of '+width);}
+    if(errors.length)throw Error(errors.join('; '));
+    return {ctx,p,errors};
+  },
   'Public homepage: new pages, navigation, images and mobile access': async (b) => {
     const ctx=await b.newContext({viewport:{width:1440,height:1000}}),p=await ctx.newPage(),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
@@ -5318,14 +5358,10 @@ const J = {
       // What src/lib/usage.ts records about a visit is on the page that says what we keep, with who can see it and for how long.
       if(path==='/privacy')for(const says of ['A record of your visits','Only ELT Suite’s super admins can see the record of your visits','each visit is deleted after 90 days'])await p.getByText(says).first().waitFor();
     }
-    // Pricing: Free, Teacher at £10 a month and Schools by email, prices only, the 13th month and the questions.
+    // Pricing has a journey of its own (“Pricing: four plans…”).
     await p.goto(BASE+'/pricing');
     await p.getByRole('heading',{name:'Pricing',level:1}).waitFor();
-    for(const [where,found] of [['cards',await p.locator('.pr-plans h2').evaluateAll(l=>l.map(h=>h.firstChild.textContent))],['table',await p.locator('.pr-table thead th').allTextContents()]])if(found.join('|')!=='Free|Teacher|Schools')throw Error('Pricing plans are not Free, Teacher and Schools in the '+where);
-    await p.locator('.pr-plans').getByText('a month, VAT included').waitFor();
-    await p.getByText('After 12 paid months, your 13th month is free. We add it automatically.').waitFor();
-    if(await p.locator('.pr-questions h3').count()!==6)throw Error('Pricing needs its six questions');
-    if(!String(await p.locator('.pr-plans').getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Schools can’t email us from Pricing');
+    if(!String(await p.locator('.pr-schools').getByRole('link',{name:'Email us'}).getAttribute('href')).startsWith('mailto:arda@eltsuite.com?subject='))throw Error('Schools can’t email us from Pricing');
     if(await p.locator('a[href*="checkout"],a[href*="subscribe"]').count())throw Error('Pricing contains a purchase link before checkout opens');
     await p.locator('.pr-plans .pub-main-button').first().click();await p.getByRole('dialog',{name:'Ask for an invitation',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
     await axe(p,'Public pricing desktop',A11Y_FOUND);
@@ -10590,6 +10626,50 @@ const J = {
     if (mobile.width > mobile.viewport + 2) throw Error('Routing overflows a phone screen: ' + JSON.stringify(mobile));
     await axe(p, 'AI routing on phone', A11Y_FOUND);
     await p.screenshot({ path: 'outputs/ai-routing-lab/phone.png', fullPage: true });
+    return s;
+  },
+  'Super Admin, one teacher: the plans, space, apps, an older plan, an organisation’s teacher, the note, pausing and deleting': async (b) => teacherPanel(await session(b), BASE, axe, A11Y_FOUND),
+  'Plan and usage: the week’s bars in the account menu and Settings, what uses space, and an organisation’s teacher': async (b) => planAndUsage(await session(b), BASE, axe, A11Y_FOUND),
+  'Super Admin Use of video: each teacher’s group and one-to-one hours and costs, the last week against 5, no learners’ names, and the CSV': async (b) => {
+    const s = await session(b), p = s.p;
+    // In the first hours of a month its calls are at midday on the 1st, so this month always has some.
+    const seeded = videoUseSeed({ 'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: Date.now() } }, Math.max(Date.now(), Date.parse(new Date().toISOString().slice(0, 7) + '-01T12:00:00Z')));
+    await p.evaluate((more) => localStorage.setItem('mockfs', JSON.stringify({ ...JSON.parse(localStorage.getItem('mockfs')), ...more })), seeded);
+    await p.goto(`${BASE}/admin`);
+    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).fill('one-to-one hours');
+    await p.getByRole('textbox', { name: 'Jump to a page in Super Admin' }).press('Enter');
+    await see(p, 'h1:has-text("Use of video")', 'the Use of video page');
+    const rows = p.locator('.vu-table tbody tr');
+    await rows.first().waitFor();
+    const maya = rows.filter({ hasText: 'Maya Lindqvist' });
+    const month = new Date().toISOString().slice(0, 7), mine = Object.entries(seeded).filter(([k, v]) => /^callLogs\/video-0-/.test(k) && new Date(v.startedAt).toISOString().startsWith(month)).length;
+    const cells = async (row) => (await row.locator('td').allInnerTexts()).map((x) => x.trim());
+    const [, taught, alone, calls, people] = await cells(maya);
+    // Learners come in one after the other, so the first seconds of a lesson are with one of them.
+    if (Math.abs(Number(taught) - mine) > mine * 0.02 || Number(alone.replace('Under ', '')) > mine * 0.02 || calls !== String(mine) || people !== '7') throw Error(`Maya’s row is wrong: ${[taught, alone, calls, people]}, for ${mine} calls`);
+    const text = await p.locator('.vu').innerText();
+    if (/Secret/.test(text)) throw Error('A learner’s name is on the page');
+    for (const t of ['All teachers', 'Average teacher', 'Middle teacher', 'Cost on Daily', 'Cost on our own tool']) if (!text.includes(t)) throw Error('The page has no ' + t);
+    // Marked with words, not only the bar.
+    if (new Date().getUTCDate() > 7) {
+      if (!/Past 5/.test((await cells(maya))[5])) throw Error('A teacher past 5 group hours isn’t marked');
+      if (/Past/.test((await cells(rows.filter({ hasText: 'Hannah Whitlock' })))[5])) throw Error('A teacher under 5 group hours is marked');
+    }
+    await p.locator('.vu summary').click();
+    await p.getByText('1 other call had no teacher or no learner.').waitFor();
+    await axe(p, 'Super Admin: use of video', A11Y_FOUND);
+    const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download as CSV' }).click()]);
+    const csv = readFileSync(await file.path(), 'utf8');
+    if (!file.suggestedFilename().endsWith('.csv') || !csv.includes('"Maya Lindqvist","maya@example.com"') || csv.trim().split('\r\n').length !== 1 + await rows.count() || /Secret/.test(csv)) throw Error('The CSV is wrong: ' + csv.slice(0, 300));
+    await p.setViewportSize({ width: 390, height: 844 });
+    if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) throw Error('Use of video is wider than a phone');
+    await axe(p, 'Super Admin: use of video on a phone', A11Y_FOUND);
+    // A month with nothing in it, and the server not answering, both say what to do.
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); for (const k of Object.keys(fs)) if (/^(callLogs|videoRoomUse)\//.test(k)) delete fs[k]; localStorage.setItem('mockfs', JSON.stringify(fs)); });
+    await p.reload(); await p.getByText('No video lessons in').waitFor();
+    await p.evaluate(() => localStorage.setItem('mockVideoUseDown', 'yes')); await p.reload(); await p.getByText('We couldn’t load the use of video').waitFor();
+    await p.evaluate(() => localStorage.removeItem('mockVideoUseDown')); await p.getByRole('button', { name: 'Try again' }).click(); await p.getByText('No video lessons in').waitFor();
     return s;
   },
   'Super Admin Stock keys: check and save, change, remove, and only for super admins': async (b) => {

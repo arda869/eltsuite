@@ -37,6 +37,7 @@ const SuperApps = lazy(() => import('./admin/Super').then((m) => ({ default: m.S
 const SuperDefaults = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperDefaults })));
 const SuperOrgs = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperOrgs })));
 const SuperTeachers = lazy(() => import('./admin/Super').then((m) => ({ default: m.SuperTeachers })));
+const VideoUse = lazy(() => import('./admin/VideoUse').then((m) => ({ default: m.VideoUse })));
 const AiCosts = lazy(() => import('./admin/AiCosts').then((m) => ({ default: m.AiCosts })));
 const AiRoutingLab = lazy(() => import('./admin/AiRoutingLab').then((m) => ({ default: m.AiRoutingLab })));
 const StockKeys = lazy(() => import('./admin/StockKeys').then((m) => ({ default: m.StockKeys })));
@@ -196,16 +197,17 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
     { k: 'orgs', label: 'Organisations', icon: 'groups', n: orgs?.length, keys: 'schools org institutions' },
     { k: 'codes', label: 'Invitations', icon: 'link', n: asking.length || undefined, keys: 'invite join sign up' },
     { k: 'supers', label: 'Super admins', icon: 'lock', keys: 'owner access admins' },
-    { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance credits who can use ai' },
+    { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance weekly percent credits who can use ai' },
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI models', icon: 'sync', keys: 'routing lab models providers keys compare' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
+    { k: 'video-use', label: 'Use of video', icon: 'video', keys: 'calls daily cost minutes group one-to-one hours lessons money' },
     { k: 'schwa', label: 'Questions for Schwa', icon: 'help', keys: 'help answers tips no answer asked' },
     { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'voices samples sound effects studio minutes' },
     { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','schwa','defaults','keys','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['apps','video-use','schwa','defaults','keys','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   // ?tab=stock is Keys with its stock part open.
   const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
@@ -234,9 +236,10 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           {known === 'codes' && <InviteCodes orgs={orgs} />}
           {known === 'orgs' && <SuperOrgs d={d} go={go} params={params} />}
           {known === 'ai-costs' && <AiCosts />}
+          {known === 'video-use' && <VideoUse teachers={teachers ?? []} />}
           {known === 'ai-routing' && <AiRoutingLab />}
           {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
-          {known === 'ai' && <SuperAi teachers={teachers ?? []} loading={teachers === null} />}
+          {known === 'ai' && <SuperAi key={params.get('t') ?? ''} who={params.get('t') ?? ''} teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}
           {known === 'schwa' && <SchwaQuestions />}
           {known === 'defaults' && <SuperDefaults />}

@@ -2,6 +2,7 @@
 // the Hub's activities of the same kind, at the class's level first. Use this fills the activity; Adapt for my
 // class asks for a version that suits the class (one AI credit, shown before it runs), and the teacher keeps
 // only the changes they want. The lesson stays open throughout.
+import { useWeekOn } from '../ai/week';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { JSONContent } from '@tiptap/react';
@@ -117,6 +118,7 @@ function IdeaPreview({ kind, node }: { kind: ActivityKind; node: JSONContent }) 
 
 /** Adapt for my class, for one activity: what to change, the cost, then the changes to keep. */
 function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea: HubIdea; cls: ClassFacts; lessonId?: string; busy: boolean; setBusy: (busy: boolean) => void; onBack: () => void; onUse: (node: JSONContent) => void }) {
+  const weekOn = useWeekOn();
   const choices = editionChanges(cls.level);
   const [changes, setChanges] = useState<string[]>(() => levelChangeSuggested(idea.level, cls.level) ? ['level'] : []);
   const [instruction, setInstruction] = useState('');
@@ -167,8 +169,8 @@ function AdaptIdea({ idea, cls, lessonId, busy, setBusy, onBack, onUse }: { idea
         <button type="button" className="btn small-btn" disabled={busy} onClick={() => { setReview(null); setRequestId(''); }}>Try another version</button>
         <button type="button" className="btn primary small-btn" disabled={busy || !kept.size} onClick={use}>Use the adapted version</button>
       </> : <>
-        <span className="hint hub-ideas-cost">Uses 1 AI credit. You choose which changes to keep.</span>
-        <AiButton type="button" credits={1} className="btn primary small-btn" working={busy || live.showing} disabled={busy || live.showing || (!changes.length && !instruction.trim())} onClick={() => void suggest()}>{busy ? 'Preparing…' : 'Suggest changes'}</AiButton>
+        <span className="hint hub-ideas-cost">{weekOn ? 'You choose which changes to keep.' : 'Uses 1 AI credit. You choose which changes to keep.'}</span>
+        <AiButton type="button" credits={1} uses="adapt" className="btn primary small-btn" working={busy || live.showing} disabled={busy || live.showing || (!changes.length && !instruction.trim())} onClick={() => void suggest()}>{busy ? 'Preparing…' : 'Suggest changes'}</AiButton>
       </>}
     </footer>
   </div>;

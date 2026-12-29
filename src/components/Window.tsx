@@ -1,3 +1,4 @@
+import { AiFoot, useWeekOn } from '../ai/week';
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { useBackCloses, usePullDown } from '../lib/touch';
 import { createPortal } from 'react-dom';
@@ -185,10 +186,11 @@ export function WinPopOutIcon() {
  * costs), the actions on the right, the main one last. */
 export function WinFoot({ note, children, className = '' }: { note?: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <footer className={'wn-foot ' + className}>
+    <AiFoot>{(week) => <footer className={'wn-foot ' + className}>
+      {week}
       <span className="wn-note" role={typeof note === 'string' ? 'status' : undefined}>{note}</span>
       {children && <span className="wn-acts">{children}</span>}
-    </footer>
+    </footer>}</AiFoot>
   );
 }
 
@@ -201,9 +203,10 @@ export function WinActions({ note, children }: { note?: ReactNode; children?: Re
   return slot && createPortal(<WinFoot note={note}>{children}</WinFoot>, slot);
 }
 
-/** “2 credits · nothing changes until you apply”: what an AI window says before anything runs. */
-export function creditNote(credits: number, after = 'nothing changes until you apply') {
-  return `${credits} ${credits === 1 ? 'credit' : 'credits'} · ${after}`;
+/** “2 credits · nothing changes until you apply”: what an AI window says before anything runs. With the weekly
+ * allowance on, the foot's own line says how much it uses, and this says the rest. */
+export function CreditNote({ credits, after = 'nothing changes until you apply' }: { credits: number; after?: string }) {
+  return <>{useWeekOn() ? after[0].toUpperCase() + after.slice(1) : `${credits} ${credits === 1 ? 'credit' : 'credits'} · ${after}`}</>;
 }
 
 // ------------------------------------------------------------------ the window
@@ -385,7 +388,7 @@ export function AssistWindow({ ask, see, seeLabel = 'Preview', credits, note, mi
       hidden={minimised || win.hidden}
       className={'wn-assist-win ' + (win.className ?? '')}
       bodyClassName={'wn-assist ' + (win.bodyClassName ?? '')}
-      note={note ?? (credits !== undefined ? creditNote(credits) : undefined)}
+      note={note ?? (credits !== undefined ? <CreditNote credits={credits} /> : undefined)}
       headActions={onMinimise && <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" data-tip="Minimise and carry on working"><WinMinimiseIcon /></button>}
     >
       <div className="wn-ask">{ask}</div>

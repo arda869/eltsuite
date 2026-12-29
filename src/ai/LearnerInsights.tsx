@@ -50,8 +50,8 @@ function LearnerInsightsPanel({classId,itemId,taskId,beforeOpen,isOpen,onOpenCha
   headActions={<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" data-tip="Minimise and carry on working"><WinMinimiseIcon/></button>}
   note="A report uses the last 300 answers in this class. You can open an earlier report without using credits."
   actions={<>
-   {report?.aiStatus==='unavailable'&&<AiButton className="btn" disabled={busy} credits={1} onClick={()=>void start('lesson',report.id)}>Ask for ideas again</AiButton>}
-   <AiButton className="btn primary" disabled={checking} credits={1} onClick={()=>void start(scope)}>Check {scope==='activity'?'this task':'this lesson'}</AiButton>
+   {report?.aiStatus==='unavailable'&&<AiButton className="btn" disabled={busy} credits={1} uses="coach" onClick={()=>void start('lesson',report.id)}>Ask for ideas again</AiButton>}
+   <AiButton className="btn primary" disabled={checking} credits={1} uses="coach" onClick={()=>void start(scope)}>Check {scope==='activity'?'this task':'this lesson'}</AiButton>
   </>}>
   <div className="insights-bar"><span className="seg small-seg" role="radiogroup" aria-label="What to check"><button type="button" role="radio" aria-checked={scope==='activity'} className={scope==='activity'?'on':''} disabled={!taskId||checking} onClick={()=>setScope('activity')}>This task</button><button type="button" role="radio" aria-checked={scope==='lesson'} className={scope==='lesson'?'on':''} disabled={checking} onClick={()=>setScope('lesson')}>Whole lesson</button></span>
   {reports.length>0&&<label className="insights-saved">Earlier reports<NSelect value={report?.id??''} onChange={event=>setSelected(event.target.value)}>{reports.map(saved=><option key={saved.id} value={saved.id}>{saved.kind==='progress'?'After the lesson':saved.taskId?'This task':'Whole lesson'} · {when(saved.createdAt?.toMillis?.()??Date.now())}</option>)}</NSelect></label>}

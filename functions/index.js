@@ -41,6 +41,7 @@ export { requestInvitation } from './accounts/invitations.js';
 export { requestAccountEmail, deliverAccountEmail, retryAccountEmails, cleanAccountEmailJobs } from './accounts/auth-email.js';
 export { startCallRoom, endCallRoom } from './learning/call-rooms.js';
 export { ownCall } from './calls/index.js';
+export { adminVideoUse, teacherVideoUse } from './calls/use.js';
 export { lessonRecording } from './learning/recordings.js';
 export { buildLearningReport, reportEndedLesson, reportInactiveLessons } from './learning/reports.js';
 // The one piece of ELT Suite that runs on a server: a super admin signs in as a teacher or a
@@ -190,6 +191,7 @@ export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', reg
 export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';
 
 export { adminAiUsage } from './ai/admin-usage.js';
+export { aiWeek } from './ai/week-view.js';
 
 
 export { recordingSongStems } from './songs/stems.js';

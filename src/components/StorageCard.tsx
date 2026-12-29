@@ -1,12 +1,16 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { percent } from '../lib/weekLine';
+import { Chevron } from './Chevron';
+import { UsedBar } from './WeekBars';
 import { noteSpace, useAccount, useSpaceLimit } from '../lib/admin';
 import { useArchive } from '../lib/archive';
 import { useMyDocs } from '../lib/sharedDocs';
 import { formatBytes } from '../lib/archive';
 import { spaceParts } from '../lib/spaceParts';
 
-// The space this account uses, out of the plan's space: the full breakdown. My Files' Home shows a short
-// summary and links here (“See what uses space”).
+// The space this account uses, out of the plan's space, and what uses it behind one row. My Files' Home shows a
+// short summary and links here (“See what uses space”).
 export function StorageCard({ uid }: { uid: string }) {
   const space = useSpaceLimit();
   const items = useArchive(uid, true) ?? [];
@@ -28,28 +32,30 @@ export function StorageCard({ uid }: { uid: string }) {
   const counted = total - lessonBytes; // what noteSpace keeps: lessons are counted by the server
   const ready = useArchive(uid, true) !== null && mine !== null;
   useEffect(() => void (ready && noteSpace(uid, counted)), [ready, uid, counted]);
+  // My Files' “See what uses space” comes here with the list open.
+  const { hash } = useLocation(), asked = hash === '#set-what-uses-space';
+  const [open, setOpen] = useState(asked);
+  useEffect(() => { if (asked) setOpen(true); }, [asked]);
+  const pct = space.bytes ? percent(total / space.bytes) : 100;
   return (
-    <div className="ma-space st-card">
-      <span className="ma-space-row">
-        <b>{formatBytes(total)}</b>
-        <span className="hint">used of {space.gb} GB</span>
-      </span>
-      <span className="ma-bar" aria-hidden="true">
-        {parts.map(([l, b, k]) => (
-          <span key={l} className={k} style={{ width: `${Math.max(b ? 0.8 : 0, (b / space.bytes) * 100)}%` }} />
-        ))}
-      </span>
-      <span className="ma-legend">
-        {parts.map(([l, b, k]) => (
-          <span key={l}>
-            <i className={k} />
-            {l}
-            <b>{l === 'Lessons' && notYet ? 'Not counted yet' : b ? formatBytes(b) : '0'}</b>
+    <>
+      <div className="set-row"><span className="wk"><UsedBar name="Space" words={ready ? `${formatBytes(total)} of ${space.gb} GB used` : '…'} pct={ready ? pct : 0} /></span></div>
+      <details className="set-row st-uses" id="set-what-uses-space" data-group="plan" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>What uses space<Chevron open={open} /></summary>
+        <div className="st-list">
+          <span className="ma-legend">
+            {parts.map(([l, b, k]) => (
+              <span key={l}>
+                <i className={k} />
+                {l}
+                <b>{l === 'Lessons' && notYet ? 'Not counted yet' : b ? formatBytes(b) : '0'}</b>
+              </span>
+            ))}
           </span>
-        ))}
-      </span>
-      {notYet && <span className="hint small">We count the space your lessons use a few times an hour, so new ones may not be in this total yet.</span>}
-      <span className="hint small">{space.org ? `${space.org} gives you ${space.gb} GB.` : `Your plan includes ${space.gb} GB.`} Lessons, documents, flashcards, reading notes, pictures and recordings all count. Links don’t.</span>
-    </div>
+          {notYet && <span className="hint small">We count the space your lessons use a few times an hour, so new ones may not be in this total yet.</span>}
+          <span className="hint small">{space.org ? `${space.org} gives you ${space.gb} GB.` : `Your plan includes ${space.gb} GB.`} Lessons, documents, flashcards, reading notes, pictures and recordings all count. Links don’t.</span>
+        </div>
+      </details>
+    </>
   );
 }
