@@ -125,6 +125,16 @@ const CollabTask = later(() => import('../collab/CollabTask').then((m) => m.Coll
 
 const LETTERS = 'abcdefghijklmnop';
 
+/** The two sides of a task on a narrow screen: whether its questions have been on the screen, and the way to them. */
+export type Sides = { unseen: boolean; at: number; questions: () => void; show: (id: string) => void };
+/** Few enough words to stand above the questions on a phone, and nothing to look at or listen to. */
+const shortText = (nodes: JSONContent[]) => {
+  let n = 0, plain = true;
+  const walk = (x: JSONContent) => { n += x.text?.length ?? 0; if (['picture', 'image', 'media', 'video', 'audio', 'figure', 'table', 'board'].includes(x.type ?? '')) plain = false; x.content?.forEach(walk); };
+  nodes.forEach(walk);
+  return plain && n <= 420;
+};
+
 type Props = {
   content: JSONContent | null;
   responses: Responses;
@@ -135,6 +145,7 @@ type Props = {
   checkingSubTask?: string;
   onCheckSubTask?: (partId: string) => void;
   hideAnswers?: boolean; // show only right or wrong, not the correct answer
+  onSides?: (sides: Sides | null) => void; // a narrow screen shows one side of a two-column task at a time
   disabled?: boolean;
   layout?: 'single' | 'two' | 'two-wide' | 'media';
   colScroll?: 'separate' | 'together';
@@ -296,7 +307,7 @@ export function questionCount(content: JSONContent | null | undefined): number {
 }
 // Reflection blocks are answered but not numbered.
 
-export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, fingers, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts }: Props) {
+export function TaskRenderer({ content: contentSaved, responses: responsesSaved, onChange: onAnswer, results: resultsSaved, checkedQuestionIds, checkedSubTasks, checkingSubTask, onCheckSubTask, disabled, hideAnswers, layout = 'single', colScroll = 'separate', gaps, revealed: revealedSaved, revealedBeside, flags, fingers, onToggleFlag, shared: sharedSaved, pickTogether, onSharedDraw: onDrawn, onSharedReset, teacher, onOpenTask, onOpenNotebook, taskState, classmates, selfId, received: receivedSaved, classId, itemId, taskId, boardMe, teacherMarks, trainerSet, work, writingReview, versions, notSentUntil, liveHere, asExample, numberAs, reviewAllParts, onSides }: Props) {
   // Answers are saved by the places of the options, which stay when the teacher takes one out or adds one
   // (lib/keptPlaces.ts). Everything below works on the task as it is shown; only here are the two turned into each other.
   const turn = useMemo(() => turner(contentSaved), [contentSaved]);
@@ -348,7 +359,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   // A recording's pause points: one line for an answer, kept with the task's other answers and never marked.
   const pauseUse: PauseUse = { answers: responsesIn, onAnswer: onChange && !teacher && !!taskId ? (id, text) => onChange(id, text) : undefined, locked: lockedId };
   const narrow = useNarrow();
-  const [tab, setTab] = useState(0);
+  // Which side of a two-column task is open on a phone. Another task opens on its first.
+  const [tabOf, setTabOf] = useState({ task: taskId, i: 0 }), tab = tabOf.task === taskId ? tabOf.i : 0, setTab = (i: number) => setTabOf({ task: taskId, i });
   // Sub-tasks opened so far (by their id), and every sub-task of this task in order.
   const openSubs = useOpenSubs();
   const subs = useMemo(() => subTasksOf(content), [content]);
@@ -737,8 +749,13 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     };
     const active = (side: 'l' | 'r', i: number) => pair?.id === id && pair.side === side && pair.i === i;
     const waiting = pair?.id === id;
+    const done = checkedId(id);
+    // After Check the meaning is under its words, so on a phone the list is only there for what no row shows.
+    const shown = (i: number) => [chosen[i], !hidden(id) ? map[i] : -1].filter((x): x is number => x !== undefined && x >= 0);
+    const allShown = done && right.every((_, k) => left.some((_l, i) => shown(i).includes(k)));
+    const meaning = (k: number) => <span className="match-said"><span className="match-ltr">{LETTERS[k]}</span> <ListWords attrs={a} list="right" text={right[k] ?? ''} classId={classId} /></span>;
     return (
-      <div key={key} className={'match-q' + (waiting ? ' waiting-' + pair!.side : '')} data-qid={id}>
+      <div key={key} className={'match-q' + (waiting ? ' waiting-' + pair!.side : '') + (done ? ' is-done' : '') + (allShown ? ' all-shown' : '')} data-qid={id}>
         <ol className="match-left">
           {left.map((l, i) => {
             const c = chosen[i] ?? -1;
@@ -751,7 +768,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   <span className="match-l"><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
                   {checkedId(id) ? (
                     <span className="gap-result">
-                      <Marked given={c >= 0 ? LETTERS[c] : ''} right={unkeyed ? null : ok} fix={!hidden(id) && map[i] >= 0 ? LETTERS[map[i]] : undefined} />
+                      <Marked given={c >= 0 ? meaning(c) : ''} right={unkeyed ? null : ok} fix={!hidden(id) && map[i] >= 0 ? meaning(map[i]) : undefined} />
                     </span>
                   ) : (
                     <span key={pf(id)} className={'match-slot' + (c >= 0 ? ' filled' : '') + pf(id)} aria-label={c >= 0 ? `Matched with ${LETTERS[c]}` : 'Not matched yet'}>
@@ -1649,6 +1666,23 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       : <div key={key} data-spelling-question-override="true">{result}</div>);
   };
 
+  // Two columns on a narrow screen. A short text stands above its questions; otherwise each side is a tab.
+  const sides = useMemo(() => {
+    const top = content?.content ?? [], cut = top.findIndex((c) => c.type === 'columnBreak');
+    if (cut < 0) return null;
+    const ids = [top.slice(0, cut), top.slice(cut + 1)].map((s) => s.flatMap((n) => questionsIn(n)));
+    return { ids, q: ids[1].length >= ids[0].length ? 1 : 0, short: layout !== 'media' && !ids[0].length && shortText(top.slice(0, cut)) };
+  }, [content, layout]);
+  const stacked = narrow && !!sides?.short, tabbed = narrow && !!sides && !sides.short;
+  const seenSide = useRef<string>();
+  const answeredThere = !!sides && sides.ids[sides.q].some((id) => isAnswered(responses[id]));
+  if (tabbed && sides.ids[sides.q].length && (tab === sides.q || answeredThere)) seenSide.current = taskId ?? '';
+  const unseen = tabbed && sides.ids[sides.q].length > 0 && seenSide.current !== (taskId ?? '');
+  useEffect(() => {
+    onSides?.(tabbed ? { unseen, at: tab, questions: () => setTab(sides.q), show: (id) => { const i = sides.ids.findIndex((l) => l.includes(id)); if (i >= 0) setTab(i); } } : null);
+  }, [tabbed, unseen, tab, sides]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onSides?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!content) return <div className="task-body" />;
 
   // Two-column layout: split the top level at the first column break; each column scrolls on its own.
@@ -1657,6 +1691,9 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   if (at >= 0) {
     const left = top.slice(0, at);
     const right = top.slice(at + 1);
+    if (stacked) {
+      return <div className="task-body" onKeyDown={gapKeys} onFocus={gapHint} onPointerDown={gapHint} onClick={fingers ? openNearGap : undefined}>{left.map((c, i) => render(c, 'a' + i))}<div className="task-under">{right.map((c, i) => render(c, 'b' + i))}</div></div>;
+    }
     if (narrow) {
       // Phones: the two columns become tabs, with a count of unanswered questions on the other tab.
       const ids = (list: JSONContent[]) => list.flatMap((n) => questionsIn(n));

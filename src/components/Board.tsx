@@ -4,6 +4,7 @@ import { useDraft } from '../lib/drafts';
 import { useMemo, useRef, useState } from 'react';
 import { addPost, boardKey, react, removePost, usePosts, type Post } from '../lib/boards';
 import { Icon } from '../editor/Icons';
+import { UiIcon } from './UiIcon';
 import { Avatar } from './avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { findMentions, notify, type Person } from '../lib/notices';
@@ -244,7 +245,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
     <section className={'bd ' + (isNotes ? 'bd-notes' : 'bd-board')}>
       <div className="bd-head">
         <span className="bd-eyebrow">
-          <Icon name={isNotes ? 'pen' : 'speak'} size="14" />
+          <UiIcon name={isNotes ? 'pen' : 'chat'} size={14} />
           {isNotes ? 'Post-it wall' : 'Message board'}
           {attrs.anonymous && <span className="bd-anon">Anonymous</span>}
         </span>

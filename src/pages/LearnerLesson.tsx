@@ -53,7 +53,7 @@ import { PollCard } from '../components/Poll';
 import { sharedWith } from '../lib/examResults';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { glide, useSwipe, type Way } from '../lib/touch';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
@@ -65,7 +65,8 @@ import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { useMyAnswersState } from '../lib/reports';
 import { isGame, isHandedIn, isMarkedByHand, mergeKey } from '../lib/questions';
-import { lookAt, rightSay } from '../lib/rightSay';
+import { lookAt, rightSay, type LookAt } from '../lib/rightSay';
+import { TICK } from '../components/TheAnswer';
 import { handsIn, taskEnd } from '../lib/lessonEnd';
 import { lessonWork, tasksSay, unitDone } from '../lib/lessonWork';
 import type { ExportTask } from '../lib/textformat';
@@ -78,7 +79,7 @@ import {
   scoreQuestion,
   scoreTask,
   loadKey,
-  questionIds, shortWriting,
+  questionIds, shortWriting, wordsShort,
   saveChanged,
   saveResponses,
   tasksCol,
@@ -120,7 +121,7 @@ import { usePresenceBeat } from '../lib/presenceBeat';
 import { Wordmark } from '../components/Wordmark';
 import { firstPage, LessonBoard } from '../components/LessonBoard';
 import { chooseLevel, familyOf, isVariant, roomOf, useGroupSets, useMyLevels, useTaskBodies } from '../lib/groups';
-import { TaskRenderer } from '../components/TaskRenderer';
+import { TaskRenderer, type Sides } from '../components/TaskRenderer';
 import { PictureCredits } from '../components/PictureCredits';
 import { creditedIn } from '../lib/pictureCredits';
 import { SayLesson } from '../pronunciation/SayActivity';
@@ -667,7 +668,7 @@ export function LearnerLesson() {
   // Writing shorter than the teacher asked for: the learner says whether it goes in now. For a task and for one part of it.
   async function handInShort(of: JSONContent | null | undefined) {
     const short = shortWriting(of ?? null, responses);
-    return !short || ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false });
+    return !short || ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false, stay: true });
   }
   // An exam's answers are checked by themselves when its results are released: it is handed in already.
   /** False when the learner chose to go on writing, so nothing was sent. */
@@ -786,7 +787,7 @@ export function LearnerLesson() {
   const scope = examScope(item, task);
   const [, rightBig = '', rightRest] = /^([\d.]+)?(.*)$/.exec(rightSay(score, result.total))!;
   // Which to look at again, while nothing else follows on the line. An exam says how many only.
-  const lookNow = checked && key && !scope && item?.type !== 'exam' && !result.hasWriting && !unmarked && score < result.total ? lookAt(task?.content, keyWithSame(task?.content, key), responses, withShared) : '';
+  const looks = checked && key && !scope && item?.type !== 'exam' && !result.hasWriting && !unmarked && score < result.total ? lookAt(task?.content, keyWithSame(task?.content, key), responses, withShared) : [];
   inExam.current = !!scope;
   const [run, lookAtRun] = useMyRun(classId, scope?.id, user?.uid);
   // The time is the server's, or a device whose clock is ahead would have less of it.
@@ -934,7 +935,24 @@ export function LearnerLesson() {
   const looking = !!asked && asked.task === current && !checked, askingNow = looking && asked!.open && asked!.answered === answered && answered < numbered;
   const checkFirst = () => { if (phone && counted && answered < numbered) setAsked({ task: current, answered, open: true, finish: false }); else void check(); };
   const answerThem = () => { setAsked({ ...asked!, open: false }); toMissing(); };
-  function toMissing() {
+  const [sides, setSides] = useState<Sides | null>(null);
+  // A tab that has just opened needs a moment before anything in it can be found.
+  const soon = (then: () => void) => window.setTimeout(then, 80);
+  function toQuestion({ id, row }: LookAt) {
+    sides?.show(id);
+    soon(() => {
+      const box = bodyRef.current?.querySelector<HTMLElement>(`[data-qid="${CSS.escape(id)}"]`), el = (row === undefined ? null : box?.querySelectorAll<HTMLElement>('.match-left > li, .pq-mm-row')[row]) ?? box;
+      if (!el) return;
+      el.scrollIntoView({ block: 'center' }); el.tabIndex = -1; el.focus({ preventScroll: true });
+      el.animate?.([{ backgroundColor: 'color-mix(in srgb, var(--accent) 24%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 1600, easing: 'ease-in' });
+    });
+  }
+  function toQuestions() {
+    sides?.questions();
+    soon(() => bodyRef.current?.querySelector('.task-tabs')?.scrollIntoView({ block: 'nearest' }));
+  }
+  function toMissing(again = true) {
+    if (again && sides && !bodyRef.current?.querySelector('[data-missing]')) { sides.questions(); soon(() => toMissing(false)); return; }
     const first = bodyRef.current?.querySelector<HTMLElement>('[data-missing]'), box = first?.querySelector<HTMLElement>('input, textarea, [contenteditable="true"]');
     first?.scrollIntoView({ block: 'center' });
     box?.focus({ preventScroll: true });
@@ -943,7 +961,7 @@ export function LearnerLesson() {
   useEffect(() => {
     const at = showEmpty ? new Set(unansweredIn(task?.content, responses, withShared)) : new Set<string>();
     bodyRef.current?.querySelectorAll<HTMLElement>('[data-qid]').forEach((el) => el.toggleAttribute('data-missing', at.has(el.dataset.qid!)));
-  }, [showEmpty, answerReady, task?.content, responses, withShared]);
+  }, [showEmpty, answerReady, task?.content, responses, withShared, sides?.at]);
   // The way on comes where Check was: a second tap on Check is not a tap on it. A task that opens checked has no such tap.
   useEffect(() => { if (checked && pressedCheck.current === current) justChecked.current = performance.now(); pressedCheck.current = ''; }, [checked, current]);
   // The phone answers this learner's own Check once the marks show. In a group the key comes a moment after. Never in an exam.
@@ -965,7 +983,6 @@ export function LearnerLesson() {
   const finishChecks = !checked && qs.length > 0 && !savesItself && !scope && !copies.shared && !groupedChecking && !task?.needsLevel && !task?.locked && answered > 0;
   const toEnd = () => setParams({ end: '1' });
   const checkAndFinish = async () => {
-    if (handsIn(task?.content, qs) && !shortWriting(task?.content ?? null, responses) && !(await ask(tr('Hand in your work and finish? Your teacher gets it as it is now.'), { ok: 'Hand in and finish', cancel: 'Go back', danger: false }))) return;
     if (await check()) toEnd();
   };
   const finish = () => {
@@ -973,6 +990,10 @@ export function LearnerLesson() {
     if (counted && answered < numbered) setAsked({ task: current, answered, open: true, finish: true });
     else void checkAndFinish();
   };
+  // Handing in is one button: Finish comes once the work is in.
+  const handInFirst = finishChecks && handsIn(task?.content, qs);
+  // One piece of writing: the foot counts its words while there are fewer than the teacher asked for.
+  const wordsOf = !checked && qs.length === 1 && qs[0].type === 'writing' && answered > 0 ? wordsShort(task?.content, responses) : null;
   const wideNext = phone && !!nextOpen && !synced && scope === null && (qs.length === 0 || savesItself || (checked && !(item?.type === 'practice' && !copies.shared) && !(retryMode && score < result.total)));
   // An exam: the wide button goes to the next part, and handing in is on the last one only.
   const nextPart = scope?.kind === 'item' && examState === 'running' && !!nextOpen && !synced;
@@ -1299,6 +1320,7 @@ export function LearnerLesson() {
                   notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? 'Hand in the exam' : scope || handsIn(task.content, qs) ? 'Hand in' : 'Check'}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
+                  onSides={setSides}
                 /></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
@@ -1317,7 +1339,7 @@ export function LearnerLesson() {
                 ) : checked && key && showScore ? (
                   <YoungScore on={lessonStyleOf(c) === 'young'} got={score} total={result.total}>
                     {result.total > 0 ? (
-                      <>{rightBig && <span className="big">{rightBig}</span>}{rightRest}{lookNow && `. ${lookNow}`}</>
+                      <>{score >= result.total && <span className="foot-tick" aria-hidden="true">{TICK}</span>}{rightBig && <span className="big">{rightBig}</span>}{rightRest}{looks.length > 0 && <>. Look at {looks.length === 1 ? 'number' : 'numbers'} {looks.map((l, i) => <Fragment key={l.n}>{i > 0 && ' and '}<button type="button" className="foot-num" onClick={() => toQuestion(l)}>{l.n}</button></Fragment>)}.</>}</>
                     ) : null}
                     {result.hasWriting && <span className="hint">{result.total > 0 ? ' · ' : ''}<span className="foot-long">{theyHave.some((q) => q.type === 'pronunciation') ? (result.total > 0 ? 'your teacher has your recording' : 'Your teacher has your recording') : result.total > 0 ? tr('your teacher has your writing') : tr('Your teacher has your writing')}</span><span className="foot-short">{result.total > 0 ? 'handed in' : 'Handed in'}</span></span>}
                     {unmarked > 0 && <span className="hint">{result.total > 0 || result.hasWriting ? ' · ' : ''}{result.total > 0 || result.hasWriting ? 'your' : 'Your'} {tr('teacher')} will check {unmarked === 1 ? '1 answer' : `${unmarked} answers`}</span>}
@@ -1327,8 +1349,8 @@ export function LearnerLesson() {
                     {lessonStyleOf(c) === 'young' && <YoungBuddy key={task.id} mood={counted && answered >= numbered ? 'happy' : 'hello'} size={46} />}
                     {counted && lessonStyleOf(c) === 'young' && <YoungProgress done={answered} total={numbered} />}
                     {/* A form is one answer however many boxes it has, so “1 of 1” would say it is finished. */}
-                    {counted && <span className="foot-short">{answered}/{numbered}</span>}
-                    {counted ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}
+                    {wordsOf ? <span>{`${wordsOf.words} of ${wordsOf.min} words`}</span> : <>{counted && <span className="foot-short">{answered}/{numbered}</span>}
+                    {counted ? <span className="foot-long">{`${answered} of ${numbered} answered`}</span> : ''}</>}
                     {notSaved}
                     {flags.filter((f) => qs.some((q) => q.id === f)).length > 0 && ` · ${flags.filter((f) => qs.some((q) => q.id === f)).length} to look at again`}
                     {phone && flags.includes(WHOLE) && ' · to look at again'}
@@ -1345,6 +1367,8 @@ export function LearnerLesson() {
                         {submittingExam ? 'One moment…' : scope.kind === 'item' ? 'Hand in the exam' : 'Hand in'}
                       </button>
                     ) : null
+                  ) : sides?.unseen && !checked ? (
+                    <button type="button" className="btn primary" onClick={toQuestions}>Go to the questions</button>
                   ) : savesItself ? (
                     <span className="hint saved-auto">{Object.keys(responses).length ? tr(games ? 'Your teacher can see your score.' : 'Your teacher can see your answers.') : ''}</span>
                   ) : qs.length > 0 &&
@@ -1355,7 +1379,7 @@ export function LearnerLesson() {
                         </button>
                       ) : (
                         retryMode && score < result.total && (
-                          <button className={'btn' + (canFinish ? '' : ' primary')} onClick={() => tryWrongAgain()}>
+                          <button className="btn primary" onClick={() => tryWrongAgain()}>
                             Try the wrong ones again
                           </button>
                         )
@@ -1367,8 +1391,8 @@ export function LearnerLesson() {
                         {busy ? 'One moment…' : handsIn(task.content, qs) ? 'Hand in' : (<span>Check{!phone && <span className="foot-long"> answers</span>}</span>)}
                       </button>
                     ))}
-                  {canFinish ? (
-                    <button type="button" className={'btn foot-finish' + (finishNext ? ' primary' : '')} disabled={busy} onClick={() => onwards(finish)}>Finish</button>
+                  {canFinish && handInFirst ? null : canFinish ? (
+                    <button type="button" className={'btn foot-finish' + (finishNext && !(checked && retryMode && score < result.total) ? ' primary' : '')} disabled={busy} onClick={() => onwards(finish)}>Finish</button>
                   ) : examIn && !nextOpen && !synced ? (
                     <button type="button" className="btn primary foot-finish" onClick={() => setExamSeen('')}>{examState === 'released' ? 'See all my results' : 'Finish'}</button>
                   ) : wideNext || nextPart ? (

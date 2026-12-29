@@ -71,6 +71,12 @@ async function answers(s, BASE, axe) {
       // A choice inside a sentence has the ring only; a screen reader still hears the words.
       if (id === 'choice') { assert.deepEqual(await f.locator('.slash-opt.missed').evaluateAll((l) => l.map((e) => [e.querySelectorAll('.the-answer').length, /The answer/.test(e.textContent), getComputedStyle(e).borderTopStyle])), [[0, true, 'dashed']]); assert.equal(await f.locator('.mcq-q .opt.missed .the-answer').count(), 2); }
       if (id === 'gaps') assert.equal((await f.locator('.frame-foot .score').innerText()).replace(/\s+/g, ' '), '1 of 3 right. Look at numbers 2 and 3.');
+      // A row of matching says the meaning, not a letter to look up; the list goes from a phone when every meaning is shown.
+      if (id === 'match') {
+        const rows = await f.locator('.match-left > li').evaluateAll((l) => l.map((e) => { const box = e.querySelector('.match-item').getBoundingClientRect(), of = (q) => (e.querySelector(`${q} .match-said`)?.innerText ?? '').replace(/\s+/g, ' ').trim(); return { given: of('.ans'), fix: of('.fix'), inside: [...e.querySelectorAll('.match-l, .ans, .fix, .tick')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1; }), whole: e.querySelector('.match-l').getClientRects().length === 1 }; }));
+        assert.deepEqual(rows.map((r) => [r.given, r.fix]), [['do later', ''], ['leave', 'stop'], ['', 'leave']], style); assert.ok(rows.every((r) => r.inside && r.whole), `${style}: ${JSON.stringify(rows)}`); assert.equal(await f.locator('.match-right').isVisible(), false);
+      }
+      if (id === 'gaps') { await f.locator('.foot-num', { hasText: '3' }).tap(); await until(f, 'The number goes to its question', async () => f.evaluate(() => document.activeElement?.dataset.qid === 'g3')); }
       if (id === 'choice') await axe(f, `Checked answers, ${style}`);
     }
     // Sentences nobody has moved are not right because of where they stood.
@@ -103,10 +109,46 @@ async function count(s, BASE, axe) {
   await x.ctx.close();
 }
 
+/** Always something to do next: the questions are found, trying again is the main button, and handing in is one button. */
+async function next(s, BASE, axe) {
+  const LONG = Array.from({ length: 6 }, () => para(t('The wind moves over the water and pushes it into small waves, and a wind that blows for days makes them long and high.')));
+  const TASKS = [
+    ['short', { layout: 'two', afterCheck: 'retry' }, [para(t('We use the past simple with a finished time.')), { type: 'columnBreak' }, para(t('I '), gap('s1'), t(' her.')), para(t('They '), gap('s2'), t(' home.'))], { s1: G('saw'), s2: G('went') }],
+    ['long', { layout: 'two' }, [...LONG, { type: 'columnBreak' }, para(t('The '), gap('l1'), t(' makes waves.')), para(t('It '), gap('l2'), t(' for days.'))], { l1: G('wind'), l2: G('blows') }],
+    ['odd', {}, [pq('d1', 'odd', { words: ['cat', 'dog', 'car'] }), pq('d2', 'odd', { words: ['red', 'ten', 'blue'] }), pq('o1', 'sentences', { items: ['Then she left.', 'She woke up.'] })], { d1: { kind: 'pack', t: 'odd', k: { odd: 2 } }, d2: { kind: 'pack', t: 'odd', k: { odd: 1 } }, o1: { kind: 'pack', t: 'sentences', k: { order: [1, 0] } } }],
+    ['write', {}, [{ type: 'writing', attrs: { id: 'w1', minWords: 10 } }], { w1: { kind: 'writing', model: '' } }],
+  ];
+  for (const style of ['adult', 'young', 'exam']) {
+    const x = await learner(s, BASE, { style }), { f } = x, foot = f.locator('.frame-foot'), button = (name) => foot.getByRole('button', { name, exact: true });
+    await f.evaluate(([tasks, c]) => {
+      const fs = JSON.parse(localStorage.mockfs), at = `classes/${c}/items/phone-lesson`; for (const k in fs) if (k.startsWith(at + '/tasks/')) delete fs[k];
+      tasks.forEach(([id, more, content, key], i) => { fs[`${at}/tasks/${id}`] = { kind: 'task', title: id, instructions: 'Read and answer.', order: i, hidden: false, locked: false, content: { type: 'doc', content }, ...more }; fs[`${at}/tasks/${id}/private/key`] = key; });
+      fs[at].taskCount = tasks.length; localStorage.mockfs = JSON.stringify(fs);
+    }, [TASKS, s.demo.classId]);
+    const open = async (id) => { await f.goto(`${BASE}/learn/phone-lesson?task=${id}`); await f.locator('.task-frame .task-title', { hasText: id }).waitFor(); await f.locator('.task-frame .task-body').first().waitFor(); };
+    // A short text stands above its questions. With a wrong answer and another try allowed, trying again is the main button.
+    await open('short'); await f.locator('.gap-input').first().waitFor(); assert.equal(await f.getByRole('tab').count(), 0); await f.getByText('We use the past simple').waitFor(); await pic(f, `next-short-${style}`);
+    await f.locator('.gap-input').first().fill('saw'); await f.locator('.gap-input').nth(1).fill('goed'); await button('Check').tap(); await button('Try the wrong ones again').waitFor(); assert.ok((await wide(button('Try the wrong ones again'))).main);
+    await button('Try the wrong ones again').tap(); await f.locator('.gap-input').last().fill('went'); await button('Check').tap(); await foot.getByText('Both right').waitFor(); assert.equal(await foot.locator('.foot-tick').isVisible(), true); await button('Next task').waitFor(); await pic(f, `next-right-${style}`);
+    // A long text has tabs, and the main button goes to the questions until they have been seen.
+    await open('long'); const go = button('Go to the questions'); await go.waitFor(); assert.ok((await wide(go)).main); assert.equal(await button('Check').count(), 0); assert.ok((await f.getByRole('tab').first().boundingBox()).height >= 44); await pic(f, `next-long-${style}`);
+    if (style === 'adult') await axe(f, 'A long text on a phone');
+    await go.tap(); await f.locator('.gap-input').first().waitFor(); assert.equal(await go.count(), 0); await f.getByRole('tab', { name: 'Text' }).tap(); await button('Check').waitFor(); await f.getByRole('tab', { name: /Questions/ }).tap();
+    // What is empty is found from the other tab too.
+    await f.locator('.gap-input').first().fill('wind'); await f.getByRole('tab', { name: 'Text' }).tap(); await button('Check').tap(); await button('Answer the rest').tap(); await until(f, 'It goes to the empty gap', async () => f.evaluate(() => document.activeElement?.closest('[data-qid]')?.dataset.qid === 'l2'));
+    await open('odd'); const hints = f.getByText('Tap the one that is different.'); await hints.first().waitFor(); assert.deepEqual(await hints.evaluateAll((l) => l.map((e) => e.getClientRects().length > 0)), [true, false], 'said once'); assert.ok((await f.getByRole('button', { name: 'Move down' }).first().boundingBox()).width >= 44); assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await pic(f, `next-odd-${style}`);
+    // Writing on the last task: the words are counted, going on writing is the coloured answer, and there is one way to hand in.
+    await open('write'); await f.locator('.writing-q textarea').fill('We went to the sea.'); await foot.getByText('5 of 10 words').waitFor(); await f.waitForTimeout(900); assert.equal(await button('Finish').count(), 0); await pic(f, `next-write-${style}`);
+    await button('Hand in').tap(); const ask = f.getByRole('dialog'); await ask.waitFor(); assert.ok((await wide(ask.getByRole('button', { name: 'Keep writing' }))).main); assert.equal((await wide(ask.getByRole('button', { name: 'Hand in now' }))).main, false); await pic(f, `next-ask-${style}`);
+    await ask.getByRole('button', { name: 'Hand in now' }).tap(); await button('Finish').waitFor(); assert.ok((await wide(button('Finish'))).main); await x.ctx.close();
+  }
+}
+
 // With TRUTH_SHOTS, a journey that fails leaves a picture of each page.
 const shown = (run) => async (s, ...rest) => { try { await run(s, ...rest); } catch (e) { if (process.env.TRUTH_SHOTS) for (const [i, p] of s.ctx.browser().contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: `${process.env.TRUTH_SHOTS}/failed-${run.name}-${i}.png`, timeout: 5000 }).catch(() => {}); throw e; } };
 export const learnerTruthJourneys = {
   'A learner is told the truth: an exam goes on part by part, and what is empty is opened before it is handed in': shown(exam),
   'A learner is told the truth: green is only for their own right answers, and the rest says “The answer”': shown(answers),
+  'A learner is told the truth: the next thing to do is the main button, and the questions are easy to find': shown(next),
   'A learner is told the truth: one count of done tasks in the lesson, at its end and on Home': shown(count),
 };
