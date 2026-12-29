@@ -19,7 +19,9 @@ if (!process.env.BASE_URL) {
   server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
   for (let i = 0; ; i++) { try { if ((await fetch(`${BASE}/test/minigames.html`)).ok) break; } catch { /* not up yet */ } if (i > 120) { server.kill(); throw new Error('The test server did not start'); } await wait(500); }
 }
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// WebGL in software, for the 3D looks. The 2D canvas of the simple look is drawn by the processor, as Chrome does on a computer with no graphics card:
+// on the software card its pictures stop for up to a minute at a time, while the game's clock and the keys go on.
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-rasterization', '--disable-accelerated-2d-canvas'] });
 const checks = [], check = (group, name, run) => checks.push({ name: `${group}: ${name}`, run });
 
 // ---------------------------------------------------------------- what every check needs
