@@ -20,9 +20,9 @@ export const TUNE = {
   sure: 0.7,
   /** Turned down more than it is taken, it asks more of itself for this teacher, up to this. */
   most: 0.92,
-  /** How much surer it has to be to go on past the first word with what was written only once,
-   *  while every word so far could start many sentences (“You have…”). */
-  onOnce: 0.15,
+  /** Two words or more are offered only where this teacher has written them there before: this many times, or once as a
+   *  whole line of the same kind, after this many of its words. */
+  long: { times: 2, from: 2, sure: 0.7 },
   /** A title or an instruction in a lesson made before, against one written now: below 1, so it counts once however often it is opened. */
   read: 0.99,
   strict: 1.2,
@@ -219,6 +219,7 @@ export class Predictor {
   /** What the teacher has written: every sentence of `text` that is not in `had`. weight < 1 for what was only opened. */
   learn(text: string, ctx: Ctx, had: ReadonlySet<string> = new Set(), weight = 1): number {
     let prev = ctx.prev ?? '', kept = 0;
+    const alone = sentences(text).filter((x) => x.trim()).length === 1;
     for (const s of sentences(text)) {
       if (!s.trim()) continue;
       const before = prev;
@@ -237,6 +238,7 @@ export class Predictor {
         r.seq = this.seq;
         r.at = this.now();
         for (const g of this.tags(ctx, before)) r.tags[g] = (r.tags[g] ?? 0) + 1;
+        if (alone && p.start && p.end) r.tags.line = 1;
         for (const x of p.t) if (/^\p{Ll}/u.test(x.s) && !this.names.has(x.w)) this.vocab.set(x.w, Math.max(this.vocab.get(x.w) ?? 0, 0.4));
         const said = p.t.map((x) => x.w).join(' '), took = this.taken.findIndex((x) => said.includes(x));
         if (took >= 0) { r.ok += 1; this.taken.splice(took, 1); }
@@ -322,10 +324,11 @@ export class Predictor {
     }
     const sure = most / total, key = 'w ' + best, no = this.refused.get(key);
     if (best.length - p.length < W.least || sure < (W.sure + this.sure - TUNE.sure) * (no ? 1 + 0.15 * no.n : 1)) return null;
-    const text = best.slice(p.length).replace(/'/g, '’'), more = this.line(before + text, ctx);
+    const text = best.slice(p.length).replace(/'/g, '’'), more = this.line(before + text, ctx, true);
     return more && more.sure * sure >= this.sure ? { text: text + more.text, sure: more.sure * sure, key } : { text, sure, key };
   }
-  private line(before: string, ctx: Ctx): Offer | null {
+  /** `on`: it goes on from a word that is a suggestion itself. */
+  private line(before: string, ctx: Ctx, on = false): Offer | null {
     const { now, prev: last, said } = writing(before), prev = label(last || ctx.prev || '');
     const all = tokens(now), open = !!now && !/\s$/.test(now), part = open ? all.pop() : undefined, m = all.length;
     // Nothing yet, or too little to go on; a new sentence is offered only for what has followed the last one before.
@@ -362,7 +365,6 @@ export class Predictor {
     if (ctx.kind === 'text') fresh *= TUNE.line;
     // Some of these words are only ever met in one or two sentences, and then it is one of those.
     const plain = (w: string) => (this.vocab.get(w) ?? 0) >= 1;
-    const usual = !all.some((t) => isWord(t.w) && !plain(t.w));
     fresh *= TUNE.rare ** Math.min(2, all.filter((t) => isWord(t.w) && !plain(t.w)).length);
     if (all.length && plain(all[0].w) && !this.orders.has(all[0].w) && !votes.some((v) => v.whole && v.r.bank)) fresh *= TUNE.tale;
     if (part) {
@@ -392,13 +394,14 @@ export class Predictor {
       }
       const sure = (win.w / total) * turn;
       if (sure < enough * 0.9) break;
+      const next = isWord(word) && (/[\p{L}\p{N}]/u.test(text) || (on && step > 0));
+      if (next && win.own < TUNE.long.times - 0.05 && !(ctx.kind !== 'text' && m >= TUNE.long.from && votes.some((v) => v.own && v.whole && v.r.end && v.r.tags.line && v.r.tags['k:' + ctx.kind] && v.r.t[v.i + step]?.w === word))) break;
       text += step === 0 && part ? tok.s.slice(part.s.length) : (tok.sp && !(step === 0 && (!now || /\s$/.test(now))) ? ' ' : '') + tok.s;
       first ||= word;
       votes = votes.filter((v) => v.r.t[v.i + step]?.w === word);
-      const more = step && usual && win.own && win.own < 1.5 ? TUNE.onOnce : 0;
       // The full stop comes with a sentence that is finished.
       const stop = /^[.?]$/.test(word) && !!sofar && sofar === text.slice(0, -1);
-      if (text && sure >= (stop ? enough * 0.9 : enough + more)) { best = { text, sure: stop ? Math.max(sure, enough) : sure }; sofar = text; }
+      if (text && sure >= (stop ? enough * 0.9 : next ? Math.max(enough, TUNE.long.sure) : enough)) { best = { text, sure: stop ? Math.max(sure, enough) : sure }; sofar = text; }
     }
     if (!best) return null;
     // Turned down here before: it has to be surer, and soon it says nothing.

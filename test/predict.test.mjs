@@ -10,19 +10,27 @@ const kept = (p) => p.save().rows.map((r) => r[0]).join(' | ');
 
 test('common instructions are finished on the first day, and only when it is sure', () => {
   const p = new Predictor();
-  assert.match(says(p, 'Read the text and answer ') ?? '', /^the questions\.?$/);
-  assert.equal(says(p, 'Learners work in pairs and discuss', { kind: 'doc' }), ' the questions.');
+  assert.match(says(p, 'Read the text and answer the ') ?? '', /^questions\.?$/);
+  assert.equal(says(p, 'Learners work in pairs and discuss the', { kind: 'doc' }), ' questions.');
   for (const s of ['', 'R', 'Re', 'Look at the ', 'The castle was built in ', 'My favourite ', 'Read the text about ']) assert.equal(says(p, s), null, s);
+});
+test('two words or more are offered only where this teacher has written them: once as a whole line of the same kind, or twice', () => {
+  const s = 'Read the text and answer the questions.', from = 'Read the text and answer ', p = new Predictor();
+  assert.equal(says(p, from), null, 'not from the bank alone'); p.learn(s, ctx); assert.equal(says(p, from), 'the questions.', 'once, as a whole line');
+  const q = new Predictor(), two = 'Sketch the harbour from memory. Then swap.'; q.learn(two, ctx); assert.ok(!/\S\s+\S/.test((says(q, 'Sketch the harbour ') ?? '').trim()), 'once, beside another sentence');
+  q.learn(two, ctx); assert.match(says(q, 'Sketch the harbour ') ?? '', /^from memory/, 'twice');
+  const t = new Predictor(), text = { kind: 'text' }; t.learn('Sketch the harbour from memory.', text); assert.ok(!/\S\s+\S/.test((says(t, 'Sketch the harbour ', text) ?? '').trim()), 'a line in a task has to be written twice');
 });
 test('a sentence written once is offered the next time from its first two or three words', () => {
   for (const [s, from] of [['Interview two classmates about their pets and report back to the group.', 'Interview two classmates '], ['Sketch the machine in the story and label its parts.', 'Sketch the machine '], ['Compare your shopping list with another pair.', 'Compare your shopping ']]) {
     const p = new Predictor(); assert.equal(says(p, from), null); p.learn(s, ctx);
-    const got = says(p, from); assert.ok(got && s.startsWith(from + got), `${from}→ ${got}`);
+    const got = says(p, from); assert.ok(got && /\S\s\S/.test(got) && s.startsWith(from + got), `${from}→ ${got}`);
   }
 });
 test('a sentence left half written does not stop the rest of it being offered', () => {
-  const p = new Predictor(); p.learn('Read the text and answer', ctx); assert.match(says(p, 'Read the text and answer ') ?? '', /^the questions/);
-  for (let i = 0; i < 4; i++) p.learn('Read the text', ctx); assert.match(says(p, 'Read the text and answer ') ?? '', /^the questions/);
+  const p = new Predictor(); p.learn('Read the text and answer', ctx); assert.match(says(p, 'Read the text and answer the ') ?? '', /^questions/);
+  for (let i = 0; i < 4; i++) p.learn('Read the text', ctx); assert.match(says(p, 'Read the text and answer the ') ?? '', /^questions/);
+  p.learn('Read the text and answer the questions.', ctx); assert.match(says(p, 'Read the text and answer ') ?? '', /^the questions/);
 });
 test('part of a word is finished, whatever its capitals, and with either apostrophe', () => {
   const p = new Predictor(); p.learn('Highlight the verbs you don’t know yet.', ctx);

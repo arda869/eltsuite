@@ -27,21 +27,21 @@ export function predictJourneys(session, BASE) {
       const said = () => field.evaluate((e) => e.innerText.replace(/\u200b|\n/g, ''));
       await clear();
       const tall = await field.evaluate((e) => e.offsetHeight);
-      await type(p, 'Read the text and answer ');
-      await shows(p, 'the questions.', 'a common instruction is finished on the first day');
+      await type(p, 'Read the text and answer the ');
+      await shows(p, 'questions.', 'a common instruction is finished on the first day');
       assert.equal(await field.evaluate((e) => e.offsetHeight), tall, 'the lines below stay where they are');
-      assert.equal((await said()).trim(), 'Read the text and answer', 'the suggestion is not in the text');
+      assert.equal((await said()).trim(), 'Read the text and answer the', 'the suggestion is not in the text');
       assert.equal(await field.evaluate((e) => e.textContent.includes('questions')), false, 'nor on the page as text');
-      await p.waitForFunction(() => /^Suggestion: the questions\. Press Tab/.test(document.querySelector('[data-typing][role=status]')?.textContent ?? ''));
+      await p.waitForFunction(() => /^Suggestion: questions\. Press Tab/.test(document.querySelector('[data-typing][role=status]')?.textContent ?? ''));
       // Typing along shortens it; Backspace puts it away.
-      await type(p, 'th'); await shows(p, 'e questions.', 'typing along shortens it');
+      await type(p, 'qu'); await shows(p, 'estions.', 'typing along shortens it');
       await p.keyboard.press('Tab');
       assert.equal(await said(), 'Read the text and answer the questions.'); assert.equal(await ghost(p), '');
       assert.ok(await field.evaluate((e) => e === document.activeElement), 'Tab stays in the field when it takes a suggestion');
-      await p.keyboard.press('Control+z'); assert.equal(await said(), 'Read the text and answer th', 'Undo takes back the suggestion and nothing else');
+      await p.keyboard.press('Control+z'); assert.equal(await said(), 'Read the text and answer the qu', 'Undo takes back the suggestion and nothing else');
       await p.keyboard.press('Control+Shift+z'); assert.equal(await said(), 'Read the text and answer the questions.');
       // Escape hides it and does nothing else; then Tab goes on, as it always has.
-      await clear(); await type(p, 'Listen again and check '); await shows(p, /^your answers/, 'another one');
+      await clear(); await type(p, 'Listen again and check your '); await shows(p, /^answers/, 'another one');
       await p.keyboard.press('Shift+Tab'); assert.ok(!(await said()).includes('answers')); await field.click(); await clear();
       await type(p, 'Compare your answers with a '); await shows(p, /^partner/, 'and another');
       await p.keyboard.press('Escape'); assert.equal(await ghost(p), ''); assert.ok(await field.evaluate((e) => e === document.activeElement), 'still in the field');
@@ -63,7 +63,7 @@ export function predictJourneys(session, BASE) {
       await p.getByText('Cleared. Predictive typing starts again').waitFor();
       const toggle = p.getByRole('switch', { name: 'Predictive typing', exact: true }); assert.equal(await toggle.getAttribute('aria-checked'), 'true'); await toggle.click(); assert.equal(await toggle.getAttribute('aria-checked'), 'false');
       await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['users/teacher1']?.typing?.on === false);
-      await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); await field.waitFor(); await field.click(); await p.waitForTimeout(900); await clear(); await type(p, 'Read the text and answer '); await p.waitForTimeout(300); assert.equal(await ghost(p), '');
+      await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); await field.waitFor(); await field.click(); await p.waitForTimeout(900); await clear(); await type(p, 'Read the text and answer the '); await p.waitForTimeout(300); assert.equal(await ghost(p), '');
       await p.goto(`${BASE}/settings#set-group-lessons`); await toggle.click(); assert.equal(await toggle.getAttribute('aria-checked'), 'true');
       await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`); await field.waitFor(); await field.click(); await ready(p); await clear(); await type(p, 'Interview two classmates '); await p.waitForTimeout(300); assert.equal(await ghost(p), '', 'what it learned is gone');
       return s;
@@ -72,11 +72,11 @@ export function predictJourneys(session, BASE) {
       const s = await session(b), { p } = s, text = await newDoc(p, BASE, 'predictdoc');
       const other = await s.ctx.newPage(); await other.goto(`${BASE}/doc/predictdoc?as=teacher`); await other.locator('.cd-text').first().waitFor({ timeout: 90000 }); await p.bringToFront();
       const theirs = () => other.locator('.cd-text').first().evaluate((e) => [e.innerText, e.innerHTML].join('\n'));
-      await text.click(); await type(p, 'Learners work in pairs and discuss '); await shows(p, 'the questions.', 'in a document');
+      await text.click(); await type(p, 'Learners work in pairs and discuss the '); await shows(p, 'questions.', 'in a document');
       await other.waitForFunction(() => document.querySelector('.cd-text')?.innerText.includes('in pairs and discuss'));
       await p.waitForTimeout(500); assert.ok(!(await theirs()).includes('questions'), 'a co-editor sees nothing that isn’t written'); assert.ok(!(await theirs()).includes('pt-ghost'));
       await p.keyboard.press('Tab'); await other.waitForFunction(() => document.querySelector('.cd-text')?.innerText.includes('discuss the questions.'));
-      await p.keyboard.press('Control+z'); assert.ok(/discuss\s*$/.test(await text.evaluate((e) => e.innerText.replace(/[\u200b\n]/g, '')))); await p.keyboard.press('Control+y');
+      await p.keyboard.press('Control+z'); assert.ok(/discuss the\s*$/.test(await text.evaluate((e) => e.innerText.replace(/[\u200b\n]/g, '')))); await p.keyboard.press('Control+y');
       // Nothing showing: Tab in a list makes a level, and Shift+Tab takes it back.
       await p.keyboard.press('Enter'); await type(p, '- apples'); await p.keyboard.press('Enter'); await type(p, 'zebras'); assert.equal(await ghost(p), '');
       await p.keyboard.press('Home'); await p.keyboard.press('Tab'); await text.locator('ul ul li', { hasText: 'zebras' }).waitFor();
@@ -86,7 +86,7 @@ export function predictJourneys(session, BASE) {
       await p.keyboard.press('Tab'); await p.locator('.cd-text table').first().waitFor().catch(async () => { await p.keyboard.press('Enter'); await p.locator('.cd-text table').first().waitFor(); });
       const cells = text.locator('td, th'); await cells.first().click(); await type(p, 'zinc'); assert.equal(await ghost(p), ''); await p.keyboard.press('Tab'); await type(p, 'iron');
       assert.equal((await cells.nth(1).innerText()).trim().toLowerCase(), 'iron', 'Tab goes to the next cell');
-      await p.keyboard.press('Tab'); await type(p, 'Learners listen and check '); await shows(p, /^their answers/, 'in a cell too'); await p.keyboard.press('Tab');
+      await p.keyboard.press('Tab'); await type(p, 'Learners listen and check their '); await shows(p, /^answers/, 'in a cell too'); await p.keyboard.press('Tab');
       assert.match(await cells.nth(2).innerText(), /Learners listen and check their answers/i, 'a suggestion comes before the next cell');
       return s;
     },
@@ -115,7 +115,7 @@ export function predictJourneys(session, BASE) {
       await clear(); await type(p, 'Everybody writes one long letter about '); const now = (await sent()).length; await type(p, 'going to sea'); await p.waitForTimeout(800); assert.equal((await sent()).length, now);
       await set('mockTypingWait', '900'); await clear(); await type(p, 'Somebody draws the kitchen from '); await p.waitForFunction((n) => JSON.parse(localStorage.getItem('mockTyping')).length > n, now); await type(p, 'memory'); await p.waitForTimeout(1300); assert.equal(await ghost(p), '', 'a late answer that doesn’t fit is dropped'); await set('mockTypingWait', '60');
       // A learner's name is never sent, and what the browser knows comes first and asks nobody.
-      const before = (await sent()).length; await clear(); await type(p, 'tell mia to sit '); await p.waitForTimeout(900); await clear(); await type(p, 'Read the text and answer '); await shows(p, /^the questions/, 'the browser’s own'); await p.waitForTimeout(900);
+      const before = (await sent()).length; await clear(); await type(p, 'tell mia to sit '); await p.waitForTimeout(900); await clear(); await type(p, 'Read the text and answer the '); await shows(p, /^questions/, 'the browser’s own'); await p.waitForTimeout(900);
       all = await sent(); assert.equal(all.length, before); assert.ok(!JSON.stringify(all).toLowerCase().includes('mia'));
       // Used up: it goes quiet, and says nothing.
       await set('mockTypingOut', '1'); await clear(); await type(p, 'Partners sketch the old bridge '); await p.waitForTimeout(1200); const out = (await sent()).length; assert.ok(out <= before + 1); await clear(); await type(p, 'Partners sketch the tall tower '); await p.waitForTimeout(1200); assert.equal((await sent()).length, out, 'it isn’t asked again'); assert.equal(await ghost(p), '');
@@ -154,7 +154,7 @@ export function predictJourneys(session, BASE) {
       const asked = []; p.on('request', (r) => { if (/predict\/(engine|bank|brain)/.test(r.url())) asked.push(r.url()); });
       await p.goto(`${BASE}/learn/${demo.itemId}?as=Mia`);
       await p.getByText('Your experiences', { exact: true }).first().click();
-      const box = p.locator('[contenteditable="true"]:visible, textarea:visible').first(); await box.waitFor(); await box.click(); await type(p, 'Read the text and answer '); await p.waitForTimeout(700);
+      const box = p.locator('[contenteditable="true"]:visible, textarea:visible').first(); await box.waitFor(); await box.click(); await type(p, 'Read the text and answer the '); await p.waitForTimeout(700);
       assert.equal(await p.locator('.pt-ghost').count(), 0); assert.deepEqual(asked, [], 'nor is anything of it loaded');
       return s;
     },

@@ -76,7 +76,7 @@ export function write(p, text, ctx, s) {
 }
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '–');
 const at = (l, q) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)]?.toFixed(3) ?? '–';
-export const line = (name, s) => `${name.padEnd(44)} texts ${String(s.texts).padStart(4)}  with one ${pct(s.withOne, s.texts).padStart(4)}  shown ${String(s.shown).padStart(4)}  right ${pct(s.right, s.shown).padStart(4)}  of two words or more ${String(s.long).padStart(3)}, right ${pct(s.longRight, s.long)}  letters saved ${pct(s.saved, s.letters).padStart(4)}  ms ${at(s.ms, 0.5)} / ${at(s.ms, 0.95)}`;
+export const line = (name, s) => `${name.padEnd(44)} texts ${String(s.texts).padStart(4)}  with one ${pct(s.withOne, s.texts).padStart(4)}  shown ${String(s.shown).padStart(4)}  right ${pct(s.right, s.shown).padStart(4)}  letters saved ${pct(s.saved, s.letters).padStart(4)}  ms ${at(s.ms, 0.5)} / ${at(s.ms, 0.95)}\n${'   of those, two words or more'.padEnd(44)} shown ${String(s.long).padStart(26)}  right ${pct(s.longRight, s.long).padStart(4)} (${s.longRight})`;
 const add = (a, b) => { for (const k of Object.keys(a)) if (Array.isArray(a[k])) a[k].push(...b[k]); else a[k] += b[k]; return a; };
 
 export function dayOne(P, list) { const s = tally(); for (const t of list) write(new P(), t.text, { kind: t.kind }, s); return s; }
