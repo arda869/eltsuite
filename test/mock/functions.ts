@@ -519,6 +519,14 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: await learningClassService(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
   }
+  // Out of an organisation and its classes: the real service, against the mock databases. `mockLeaverDown`: no answer from it.
+  if (name === 'organisationTeacher') {
+    if (sessionStorage.getItem('mockLeaverDown')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ organisationTeacherService }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/orgs/leave-core.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await organisationTeacherService({ db: adminDb, rtdb: null, tools: {} } as never, (u ? { uid: u.uid, token: { email: u.email, email_verified: true } } : null) as never, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
+  }
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();
     const match = learnerNamed(record?.roster ?? [], d.name);

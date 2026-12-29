@@ -6,6 +6,7 @@ import {AI_FEATURES} from '../ai/features.js';
 import {calculateCost} from './pricing.js';
 import {settleContext,settleGeneration} from '../ai/weekly.js';
 import {needAiYes,needsAsking} from '../ai/permission.js';
+import {hasTeacher} from '../orgs/no-teacher.js';
 const validId=v=>typeof v==='string'&&/^[\w-]{1,128}$/.test(v);
 const hash=s=>createHash('sha256').update(s).digest('hex');
 export async function resolveOwner(db,uid,classId) {
@@ -14,6 +15,8 @@ export async function resolveOwner(db,uid,classId) {
  if(!validId(classId)&&validId(p.get('classId')))classId=p.get('classId');
  if(validId(classId)) {
   const [c,m]=await Promise.all([db.doc(`classes/${classId}`).get(),db.doc(`classes/${classId}/members/${uid}`).get()]);
+  // Nobody has the class now (orgs/leave-core.js): what a learner uses is nobody's, and what a co-teacher uses is their own.
+  if(c.exists&&!hasTeacher(c.data())&&(c.get(`coTeachers.${uid}.role`)==='co'||m.exists))return m.exists?{teacherUid:null,classId,attribution:'class_without_teacher'}:{teacherUid:uid,classId,attribution:'actor_account'};
   if(c.exists&&(c.get('teacherId')===uid||c.get(`coTeachers.${uid}.role`)==='co'||m.exists))return {teacherUid:c.get('teacherId'),classId,attribution:'class_owner'};
  }
  if(p.get('role')==='learner'||p.get('role')==='student')return {teacherUid:null,classId:null,attribution:'unresolved_learner'};

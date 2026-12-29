@@ -27,7 +27,7 @@ export function InvitationIntro({ invitation: inv, organisation = false, childre
   const benefits = existing ? [
     `The teachers at ${org} become your colleagues, so sharing lessons and folders with them takes one step.`,
     `You get ${org}’s shared folders and its look on your worksheets.`,
-    'Your account, classes, lessons and files stay yours.',
+    'Your account, your own classes and your files stay yours.',
   ] : copy.benefits;
   return (
     <div className="intro inv-intro">

@@ -285,17 +285,12 @@ export const newOrg = (name: string) => addDoc(collection(db, 'orgs'), { name: n
 export const saveOrg = (id: string, p: Partial<Omit<Org, 'id'>>) => updateDoc(doc(db, 'orgs', id), p);
 export const addOrgAdmin = (o: Org, email: string) => updateDoc(doc(db, 'orgs', o.id), { adminEmails: [...new Set([...o.adminEmails, lower(email)])] });
 export const removeOrgAdmin = (o: Org, email: string) => updateDoc(doc(db, 'orgs', o.id), { adminEmails: o.adminEmails.filter((e) => e !== email) });
-// A teacher in an organisation takes its plan and space.
-// Moving a teacher: out of the old organisation, and out of its admins too (an admin of the old
-// one stays an admin, of the new one), so the organisation admin pages follow them.
-export const staysAdmin = (t: { email?: string }, from: Org | null | undefined, to: Org) => !!from && from.id !== to.id && !!t.email && from.adminEmails.includes(lower(t.email));
-export async function setTeacherOrg(t: Teacher, org: Org | null, from?: Org | null) {
-  const { arrayRemove, arrayUnion } = await import('firebase/firestore');
-  const email = lower(t.email ?? '');
-  const wasAdmin = !!email && !!from?.adminEmails.includes(email);
-  if (org && from?.id === org.id && org.teachers[t.uid]) return; // already there: their job title, tags and space stay
-  if (from && from.id !== org?.id) await updateDoc(doc(db, 'orgs', from.id), { [`teachers.${t.uid}`]: deleteField(), ...(wasAdmin ? { adminEmails: arrayRemove(email) } : {}) });
-  if (org) await updateDoc(doc(db, 'orgs', org.id), { [`teachers.${t.uid}`]: { name: t.name, email: t.email }, ...(wasAdmin && from?.id !== org.id ? { adminEmails: arrayUnion(email) } : {}) });
+/** The organisation this teacher is one of the teachers of. Taking them out of it is lib/leaveOrg.ts. */
+export const orgWith = (uid: string, orgId: string | null | undefined, orgs: Org[]) => orgs.find((o) => o.id === orgId && !!o.teachers[uid]) ?? null;
+// A teacher in an organisation takes its plan and space. This is for a teacher who isn't in one.
+export async function setTeacherOrg(t: Teacher, org: Org | null) {
+  if (org?.teachers[t.uid]) return; // already there: their job title, tags and space stay
+  if (org) await updateDoc(doc(db, 'orgs', org.id), { [`teachers.${t.uid}`]: { name: t.name, email: t.email } });
   await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : ON_THEIR_OWN());
 }
 // Out of an organisation: its plan and space stay with it. Nothing is deleted: a teacher over the free plan's
@@ -600,16 +595,13 @@ export async function orgNow(uid: string): Promise<Org | null> {
 }
 export const onlyAdmin = (o: Org, email: string) => o.adminEmails.includes(lower(email)) && o.adminEmails.length < 2;
 // Saying yes: the teacher adds themselves to the organisation, as the invitation allows. A teacher is in one
-// organisation at a time, so the same write takes them out of the one they are in (from), and out of its admins.
+// organisation at a time, so from another one (from) the server does it all: out of that one and its classes, into this one.
 export async function acceptInvite(inv: OrgInvite, me: { uid: string; name: string; email: string }, from?: Org | null) {
+  if (from && from.id !== inv.org && from.teachers[me.uid]) return void (await (await import('./leaveOrg')).leaveOrg({ org: from.id, uid: me.uid, to: inv.org, invite: inv.id, byName: me.name }));
   const b = writeBatch(db);
   const { arrayUnion } = await import('firebase/firestore');
   // An invitation as an admin also makes them one of the organisation's admins.
   b.update(doc(db, 'orgs', inv.org), { [`teachers.${me.uid}`]: { name: me.name || inv.name, email: me.email.toLowerCase(), ...(inv.title ? { title: inv.title } : {}), invite: inv.id }, ...(inv.admin ? { adminEmails: arrayUnion(me.email.toLowerCase()) } : {}) });
-  if (from && from.id !== inv.org && from.teachers[me.uid]) {
-    const { arrayRemove } = await import('firebase/firestore');
-    b.update(doc(db, 'orgs', from.id), { [`teachers.${me.uid}`]: deleteField(), ...(from.adminEmails.includes(lower(me.email)) ? { adminEmails: arrayRemove(lower(me.email)) } : {}) });
-  }
   b.set(doc(db, 'accounts', me.uid), { org: inv.org, invite: inv.id }, { merge: true });
   b.update(doc(db, 'orgInvites', inv.id), { status: 'accepted', uid: me.uid, answeredAt: Date.now() });
   await b.commit();

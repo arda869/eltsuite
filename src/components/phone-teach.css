@@ -68,6 +68,7 @@ html:root[data-phone-teach] .frame-head.has-tools:not(:has(.tp-vs)):has(.cp-way)
 .pt-notes .ProseMirror { min-height: 0; } .pt-notes .pn-editor { min-height: 120px; }
 .pt-more-list > button { display: block; box-sizing: border-box; width: 100%; min-height: 52px; padding: 10px 4px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; cursor: pointer; } .pt-more-list .hint { font-size: 14px; }
 .pt-more-list > .menu-label { display: block; padding: 16px 4px 4px; } .pt-more-list > .menu-sep { display: none; }
+.pt-more-list > .pt-more-say { display: block; padding: 12px 4px; border-top: 1px solid var(--hair); font-size: 14px; line-height: 1.45; }
 .pt-sheet .timer-menu { position: static; box-sizing: border-box; width: 100%; min-width: 0; border: 0; padding: 0; background: none; box-shadow: none; } .pt-sheet .poll-pane { padding: 0; border: 0; background: none; font-size: 15px; }
 
 /* Room for a finger in what the sheets hold. */

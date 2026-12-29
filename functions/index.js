@@ -8,6 +8,7 @@ export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';
 export { learningClass } from './learning/learning.js';
+export { organisationTeacher, organisationLeaver } from './orgs/index.js';
 export { lessonDeleted } from './learning/lesson-deleted.js';
 export { dueDateMoved } from './learning/due-moved.js';
 export { lessonOpenedOrClosed } from './learning/lesson-closed.js';

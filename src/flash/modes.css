@@ -38,6 +38,8 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 @media (max-width: 560px) { .st-bucket li { grid-template-columns: minmax(0, 1fr); } .st-bucket-a { width: 100%; } .st-bucket-a .btn { flex: 1; } }
 
 /* the ways to study */
+.st-other { margin: 0 0 -4px; font: 700 14px var(--sans); color: var(--ink); }
+.st-mode-brief { display: none; }
 .st-modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .st-mode { position: relative; overflow: hidden; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: auto 1fr; gap: 4px 12px; align-items: start; padding: 16px; border: 0; border-radius: 14px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
 .st-mode:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--hair-strong), 0 8px 20px -14px var(--shadow); transform: translateY(-1px); }
@@ -217,6 +219,12 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 .st-who-n { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 640px) {
+  .st-mode > .st-mode-brief.st-mode-brief { display: block; } .st-mode > .st-mode-about { display: none; }
+  /* Six rows of tiles and the clock fit in the window, so nobody scrolls while the clock runs. */
+  .st-match { scroll-margin: 72px 0 16px; }
+  .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .st-tile { min-height: clamp(48px, calc((100dvh - 290px) / 6), 104px); padding: 4px 8px; }
+  .st-tile img { max-height: 48px; }
   .st-rate { grid-template-columns: repeat(2, 1fr); }
   .st-who li { grid-template-columns: 1fr 100px; }
   .st-who li .hint { grid-column: 1 / -1; }

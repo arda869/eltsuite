@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { ADMIN_CAN, ADMIN_SEE, acceptInvite, libName, onlyAdmin, orgNow, useInvite, type Org, type OrgInvite } from '../lib/admin';
+import { planLeaving, saidBy, type LeavingPlan } from '../lib/leaveOrg';
 import { codeProblem, forgetCode, joinWithCode, readCode, type InviteCode } from '../lib/codes';
 import { AFTER_SIGN_IN } from './SharedPage';
 import { SignIn } from './SignIn';
@@ -114,18 +115,46 @@ function CouldNotCheck({ again }: { again: () => void }) {
 }
 
 // A teacher is in one organisation at a time: what joining this one means for the one they are in.
-function Moving({ from, email }: { from: Org; email: string }) {
+function Moving({ from, me, onReady }: { from: Org; me: { uid: string; email: string }; onReady: () => void }) {
+  const { email } = me;
+  const [plan, setPlan] = useState<LeavingPlan | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    let over = false;
+    setFailed(false);
+    planLeaving(from.id, me.uid).then((p) => !over && (setPlan(p), onReady()), (e) => (console.error(e), !over && setFailed(true)));
+    return () => void (over = true);
+  }, [from.id, me.uid, tries]); // eslint-disable-line react-hooks/exhaustive-deps
+  const classes = plan?.classes ?? [], waiting = classes.filter((c) => c.owns && !c.helpers.length);
+  if (!plan)
+    return failed ? (
+      <div className="inv-what">
+        <p role="alert">We couldn’t check your classes at {from.name}. Check your connection and try again.</p>
+        <button type="button" className="btn" onClick={() => setTries((n) => n + 1)}>
+          Try again
+        </button>
+      </div>
+    ) : <p className="hint" role="status">Checking your classes at {from.name}…</p>;
   return (
     <div className="inv-what">
       <span className="inv-h">What you leave</span>
       <ul>
-        <li>{libName(from)}, and the files you added there</li>
+        {classes.length > 0 && (
+          <li>
+            {classes.length === 1 ? 'One class' : `${classes.length} classes`} of {from.name}: {classes.map((c) => c.name).join(', ')}. You can’t open {classes.length === 1 ? 'that class' : 'those classes'} any more. The lessons and learners’ work stay there
+            {waiting.length ? `, and the admins choose a new teacher for ${waiting.map((c) => c.name).join(', ')}` : ''}.
+          </li>
+        )}
+        <li>{libName(from)}, and the files you added there{plan.folders.length ? `, except the ${plan.folders.length === 1 ? 'folder' : 'folders'} you made` : ''}</li>
         <li>{from.name}’s logo, apps and space</li>
         <li>Your colleagues at {from.name}</li>
         {from.adminEmails.includes(email.toLowerCase()) && <li>Your role as an admin</li>}
       </ul>
       <span className="inv-h">What you keep</span>
-      <p>Your account, your classes and learners, your lessons and your files. The admins of {from.name} can still see the classes you made there, and their class lists.</p>
+      <p>Your account and your files{plan.own ? `, and ${plan.own === 1 ? 'one class' : `${plan.own} classes`} that ${plan.own === 1 ? 'isn’t' : 'aren’t'} ${from.name}’s` : ''}.</p>
+      {plan.folders.length > 0 && <p>{plan.folders.length === 1 ? 'The folder' : `The ${plan.folders.length} folders`} you made in {libName(from)} {plan.folders.length === 1 ? 'stays' : 'stay'} in your own files too: {plan.folders.join(', ')}.</p>}
+      <p>You can’t undo this.</p>
     </div>
   );
 }
@@ -135,6 +164,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
   const { signOutNow } = useAuth();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [checked, setChecked] = useState(false); // what they leave is on the page
   const mine = me.email.toLowerCase() === inv.email;
   const asking = inv.status === 'pending' && mine && !me.learner;
   const { now: from, failed, again } = useOrgNow(me.uid, asking);
@@ -195,7 +225,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
       nav('/', { replace: true });
     } catch (e) {
       console.error(e);
-      setError('Something went wrong. Check your connection and try again, or ask the admin for a new invitation.');
+      setError(saidBy(e) || 'Something went wrong. Check your connection and try again, or ask the admin for a new invitation.');
       setBusy('');
     }
   };
@@ -208,10 +238,10 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
       <p>
         {inv.byName || 'An admin'} would like you to join {inv.orgName}
         {inv.title ? `, as ${inv.title}` : ''}
-        {inv.admin ? ', and to be one of its admins' : ''}. You’ll be able to share lessons and folders with your colleagues there. Your classes, lessons and files stay yours.
+        {inv.admin ? ', and to be one of its admins' : ''}. You’ll be able to share lessons and folders with your colleagues there.{from ? '' : ' Your classes, lessons and files stay yours.'}
       </p>
       {from && <p>You’re in {from.name} now, and a teacher can be in one organisation at a time. If you join {inv.orgName}, you leave {from.name}.</p>}
-      {from && <Moving from={from} email={me.email} />}
+      {from && <Moving from={from} me={me} onReady={() => setChecked(true)} />}
       <Details inv={inv} />
       {error && (
         <span className="error" role="alert">
@@ -222,7 +252,7 @@ function Answer({ inv, me }: { inv: OrgInvite; me: { uid: string; email: string;
         <button type="button" className="btn" disabled={!!busy} onClick={() => void no()}>
           {busy === 'no' ? 'One moment…' : 'Not now'}
         </button>
-        <button type="button" className="btn primary" disabled={!!busy} onClick={() => void yes()}>
+        <button type="button" className="btn primary" disabled={!!busy || (!!from && !checked)} onClick={() => void yes()}>
           {busy === 'yes' ? 'Joining…' : from ? `Leave and join ${inv.orgName}` : `Join ${inv.orgName}`}
         </button>
       </span>

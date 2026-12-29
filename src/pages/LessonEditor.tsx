@@ -130,7 +130,7 @@ import { PhoneSheet } from '../components/phone/PhoneSheet';
 import { NeedYou, PhoneTeach, type TeachSheet } from '../components/PhoneTeach';
 import { ClassTools, type ClassTool } from '../components/ClassTools';
 import type { PaneTab } from '../components/PaneTabs';
-import { ModeMenu, type Mode } from '../components/ModeMenu';
+import { CORRECT_WORDS, ModeMenu, type Mode } from '../components/ModeMenu';
 import { chatForLesson, useTeacherLessonChat } from '../messages/classChat/LessonChat';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { lessonOpened } from '../lib/lessonPages';
@@ -408,7 +408,18 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return () => { window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   });
 
-  useEffect(() => { if (!cls) return; return onSnapshot(doc(db, 'classes', cls), (s) => s.exists() && setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) })); }, [cls]);
+  // Somebody who stops teaching the class while its lesson is open (they left its organisation, or a colleague removed
+  // them) goes to the class's page, which says so. The rules refuse everything here by then.
+  useEffect(() => {
+    if (!cls) return;
+    let timer = 0;
+    const stop = onSnapshot(doc(db, 'classes', cls), (s) => s.exists() && setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }), (e) => {
+      console.error('class', cls, e);
+      if (isFile || e.code !== 'permission-denied') return;
+      timer = window.setTimeout(() => void getDoc(doc(db, 'classes', cls)).catch((again) => again.code === 'permission-denied' && navigate(`/class/${cls}`, { replace: true })), 900);
+    });
+    return () => (stop(), clearTimeout(timer));
+  }, [cls, isFile]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => isFile ? undefined :
       onSnapshot(
@@ -2338,6 +2349,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const moreRows = (role?: 'menuitem') => (
     <>
       {onlyOpens && <button role={role} onClick={() => (setExportOpen(false), void changeMode('teach'))}>Teach live</button>}
+      {onlyOpens && canEdit && (isFile || c?.status === 'active') && <span className="pt-more-say hint">{CORRECT_WORDS}</span>}
       {onlyOpens && viewAs && <button role={role} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)}>
         View as a learner…
         <span className="hint" style={{ display: 'block' }}>Open this task in a new tab, signed in as one of your learners</span>

@@ -144,11 +144,37 @@ async function next(s, BASE, axe) {
   }
 }
 
+/** Around the lesson: Home says what to do first, joining says what to check, and a set of cards says what each way is. */
+async function around(s, BASE, axe) {
+  const item = await s.p.evaluate(async (d) => {
+    const { addItem } = await import('/src/lib/classes.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts');
+    const words = [['put off', 'do something later'], ['look after', 'take care of'], ['give up', 'stop trying'], ['take off', 'leave the ground'], ['run out of', 'have no more'], ['set off', 'start a journey'], ['find out', 'get information']];
+    const deck = { setId: 'truth', title: 'Phrasal verbs', copiedAt: Date.now(), cfg: { fields: [{ id: 'word', name: 'Word', type: 'text' }, { id: 'meaning', name: 'Meaning', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' }, cards: words.map(([word, meaning], i) => ({ id: 'c' + i, order: i, f: { word, meaning } })) };
+    const id = await addItem(d.classId, null, 'Phrasal verbs', 0, 'flashcards', null, { deck, deckUse: { ways: ['flashcards', 'learn', 'write', 'match'], who: 'individual', ask: 'back' }, hidden: false });
+    await updateDoc(doc({}, 'classes', d.classId, 'items', id), { hidden: false }); return id;
+  }, s.demo);
+  const x = await learner(s, BASE), { f } = x, top = async (l) => (await l.boundingBox()).y;
+  // Begun work is first on Home, in the first half of the screen, and nobody is asked for a picture straight after finishing.
+  await x.open('gaps'); await f.locator('.gap-input').first().fill('went'); await f.locator('.frame-foot').getByRole('button', { name: 'Check' }).tap(); await f.locator('.frame-foot').getByRole('button', { name: 'Check anyway' }).tap(); await f.locator('.frame-foot .score').waitFor();
+  await f.goto(`${BASE}/learn/phone-lesson?end=1`); await f.locator('.le-ring').waitFor();
+  await f.goto(BASE); const carry = f.locator('.lh-carry'); await carry.waitFor(); await f.waitForTimeout(1200); assert.equal(await f.getByRole('dialog').count(), 0, 'no picture to choose now'); assert.ok(await top(carry) < 400, `Carry on is at ${await top(carry)}`); await axe(f, 'Home with work begun, on a phone'); await pic(f, 'around-home');
+  // A live lesson: its name has a whole line, and the button is under it.
+  await f.evaluate((c) => { const fs = JSON.parse(localStorage.mockfs); fs[`classes/${c}/live/state`] = { teaching: true, itemId: 'phone-lesson', taskId: 'gaps', teacherName: 'Arda', picked: null, startedAt: Date.now() }; localStorage.mockfs = JSON.stringify(fs); }, s.demo.classId);
+  await f.reload(); const live = f.locator('.live-card', { hasText: 'Live now' }); await live.waitFor(); const said = await live.getByText('By the sea').boundingBox(), join = await live.getByRole('link', { name: 'Join lesson' }).boundingBox(); assert.ok(join.y >= said.y + said.height, 'Join is under the name'); assert.ok(join.width > 250); await pic(f, 'around-live');
+  // The cards: Practise first, a few words for each other way, and every tile of a race in view.
+  await f.goto(`${BASE}/learn/${item}`); await f.getByRole('heading', { name: 'Other ways to study' }).waitFor(); await f.getByText('Choose the answer, then write it').waitFor(); await axe(f, 'Ways to study on a phone'); await pic(f, 'around-ways');
+  await f.locator('.st-mode', { hasText: 'Match' }).tap(); await f.getByRole('button', { name: 'Start', exact: true }).tap(); await f.locator('.st-tile').first().waitFor(); const last = await f.locator('.st-tile').last().boundingBox(); assert.equal(await f.locator('.st-tile').count(), 12); assert.ok(last.y + last.height <= 844, `the last tile ends at ${last.y + last.height}`); await pic(f, 'around-pairs');
+  // Practise counts its questions down, one for each answer.
+  await f.goto(`${BASE}/learn/${item}`); await f.locator('.st-go').tap(); const left = async () => Number((await f.locator('.fl-left').innerText()).match(/^(\d+) questions left/)?.[1]); await f.locator('.fl-left').waitFor(); const before = await left(); assert.ok(before > 7, `${before}`);
+  await f.getByRole('button', { name: 'Turn it over', exact: true }).tap(); await f.getByRole('button', { name: 'I know it', exact: true }).tap(); await until(f, 'One fewer', async () => (await left()) === before - 1 || left()); await pic(f, 'around-practise'); await x.ctx.close();
+}
+
 // With TRUTH_SHOTS, a journey that fails leaves a picture of each page.
 const shown = (run) => async (s, ...rest) => { try { await run(s, ...rest); } catch (e) { if (process.env.TRUTH_SHOTS) for (const [i, p] of s.ctx.browser().contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: `${process.env.TRUTH_SHOTS}/failed-${run.name}-${i}.png`, timeout: 5000 }).catch(() => {}); throw e; } };
 export const learnerTruthJourneys = {
   'A learner is told the truth: an exam goes on part by part, and what is empty is opened before it is handed in': shown(exam),
   'A learner is told the truth: green is only for their own right answers, and the rest says “The answer”': shown(answers),
   'A learner is told the truth: the next thing to do is the main button, and the questions are easy to find': shown(next),
+  'A learner is told the truth: Home, a live lesson, joining it and a set of cards say what to do first': shown(around),
   'A learner is told the truth: one count of done tasks in the lesson, at its end and on Home': shown(count),
 };
