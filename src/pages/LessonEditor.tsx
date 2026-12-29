@@ -3124,7 +3124,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                       </button>
                     ) : (
                       <button className="btn primary" onClick={() => setPreviewChecked(true)}>
-                        Check answers
+                        {phone ? 'Check' : 'Check answers'}
                       </button>
                     )}
                   </span>}
