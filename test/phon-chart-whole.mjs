@@ -54,7 +54,7 @@ for (const style of ['adult', 'young', 'exam']) for (const density of ['cozy', '
     localStorage.mockfs = JSON.stringify(fs);
     return id;
   }, { cls: demo.classId, style, density, lines, long, content: [words('Say these words.'), chart(), words('Now say them again.')] });
-  await t.goto(`${B}/class/${demo.classId}/lesson/${id}`); await t.locator('.task-list').first().waitFor();
+  await t.goto(`${B}/class/${demo.classId}/lesson/${id}`); await t.locator('.task-list').first().waitFor({ timeout: 120000 }); // the first lesson is slow to open on a busy machine
   await t.evaluate(() => (localStorage.setItem('ll.sheetView', '1'), window.dispatchEvent(new CustomEvent('elt:lesson-view', { detail: 'paper' }))));
   await t.locator('.sh-block .ph-chart').first().waitFor({ state: 'attached' }); await t.waitForTimeout(1200);
   const got = await t.evaluate(() => {

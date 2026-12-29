@@ -29,6 +29,7 @@ export async function liveAnswerMemory(session, base) {
   await p.goto(base + '/class/' + data.classId + '/lesson/' + data.itemId);
   await p.locator('.mode-btn').click();
   await p.getByRole('menuitemradio', {name:/Teaching/}).click();
+  await p.getByRole('dialog', {name:'Start teaching'}).getByRole('button', {name:'Start without video'}).click(); // an online lesson asks first
   await p.evaluate(async data => {
     const {addGroupSet} = await import('/src/lib/groups.ts');
     const {setLive} = await import('/src/lib/live.ts');
