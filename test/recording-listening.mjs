@@ -226,12 +226,13 @@ export async function noiseHeard(s, base, axe, out) {
   const { p, demo } = s;
   await p.setViewportSize({ width: 1440, height: 900 });
   await openNew(p, base, demo, { name: 'Eight minutes', seconds: 480 }); await p.locator('.sx-clip').first().waitFor({ timeout: 60000 });
+  const net = [], seen = new Map(); p.on('request', (r) => { seen.set(r, Date.now()); }); const done = (r, how) => { if (Date.now() - (seen.get(r) ?? 0) > 300) net.push([how, r.url().slice(-60), seen.get(r), Date.now()]); }; p.on('requestfinished', (r) => done(r, 'ok')); p.on('requestfailed', (r) => done(r, 'no')); p.on('worker', (w) => net.push(['worker', w.url().slice(-40), Date.now()]));
   await p.locator('.sx-tname').first().click(); const listen = button(p, 'Listen before and after'); assert.equal(await listen.count(), 0, 'nothing to compare on Leave');
   await p.getByRole('group', { name: 'Background noise' }).getByRole('button', { name: 'Reduce' }).click();
   await p.waitForFunction(() => !document.querySelector('.sx-pane')?.textContent.match(/Cleaning/), null, { timeout: 120000 }).catch(() => {});
   await p.evaluate(() => { performance.clearMarks(); document.addEventListener('click', () => performance.mark('noise-asked'), { capture: true, once: true }); }); await listen.click();
   const ba = p.getByRole('group', { name: 'Before or after' }); await ba.waitFor({ timeout: 30000 });
-  const took = await p.evaluate(() => performance.getEntriesByName('noise-heard')[0].startTime - performance.getEntriesByName('noise-asked')[0].startTime); assert(took < 1500, `it started after ${Math.round(took)} ms`);
+  const took = await p.evaluate(() => performance.getEntriesByName('noise-heard')[0].startTime - performance.getEntriesByName('noise-asked')[0].startTime); console.log('JOBS', JSON.stringify(await p.evaluate(() => ({ o: Math.round(performance.timeOrigin), j: window.__j, marks: performance.getEntriesByType('mark').map((m) => [m.name, Math.round(m.startTime)]), hc: navigator.hardwareConcurrency }))), JSON.stringify(net)); assert(took < 1500, `it started after ${Math.round(took)} ms`);
   assert.equal(await ba.getByRole('button', { name: 'After' }).getAttribute('aria-pressed'), 'true'); await ba.getByRole('button', { name: 'Before' }).click(); assert.equal(await ba.getByRole('button', { name: 'Before' }).getAttribute('aria-pressed'), 'true');
   await axe(p, 'Recording editor: noise before and after', out);
   await button(p, 'Stop listening').click(); await ba.waitFor({ state: 'detached' });
