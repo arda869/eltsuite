@@ -60,6 +60,7 @@ import './components/page-frame.css';
 import './identity.css';
 import './motion.css';
 import './dark.css';
+import './phone-type.css';
 import { AiActivityDock } from './components/AiActivity';
 import { MakeHost } from './media/make/MakeHost';
 import { StartMaker } from './media/make/StartMaker';
