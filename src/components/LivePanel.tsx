@@ -100,7 +100,7 @@ type Props = {
   tagOf?: (learnerId: string) => string; // their role, level or version
   top?: React.ReactNode; // the class's tools: with them the pane has tabs
   /** `only`: in their own window, where the class's tools stay with the lesson. */
-  pane?: { only?: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; hand: boolean; note?: React.ReactNode; video?: React.ReactNode; task?: string; onClose?: () => void };
+  pane?: { only?: PaneTab[]; tab: PaneTab; onTab: (t: PaneTab) => void; hand: boolean; note?: React.ReactNode; video?: React.ReactNode; /** An online lesson's class chat. */ chat?: { node: React.ReactNode; count: number }; task?: string; onClose?: () => void };
   onPopOut?: () => void;
   popoutBlocked?: boolean;
 };
@@ -273,7 +273,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
     return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 4);
   }, [focus, answers, answerKey, nodes]);
 
-  const tabs: PaneTab[] | undefined = pane?.only ?? (pane && top ? ['people', 'task', 'tools'] : undefined);
+  const tabs: PaneTab[] | undefined = pane?.only ?? (pane && top ? ['people', ...(pane.chat ? ['chat' as const] : []), 'task', 'tools'] : undefined);
   const everyone = allRoster.map((l) => l.displayName);
   const nameOf = (uid: string) => shortName(allRoster.find((l) => l.authUid === uid)?.displayName ?? '', everyone);
   // Who has handed in, who is still working, who hasn't started: easy to scan, and a filter.
@@ -308,8 +308,9 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
       {pane?.onClose && !tabs && <div className="lp-over">{phone && <span className="pho-grab" aria-hidden="true" />}<b>Your class</b><button type="button" className="pop" aria-label="Back to the task" data-tip="Back to the task" onClick={pane.onClose}><WinCloseIcon /></button></div>}
       <ActivitySideSlot />
 
-      {pane && tabs && <PaneTabs tabs={tabs} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} note={pane.note} onClose={pane.onClose} onPopOut={pane.onClose ? undefined : onPopOut} popLabel="Open in a separate window" />}
+      {pane && tabs && <PaneTabs tabs={tabs} tab={pane.tab} onTab={pane.onTab} names={pane.task ? { task: pane.task } : undefined} hand={pane.hand} count={pane.chat?.count} note={pane.note} onClose={pane.onClose} onPopOut={pane.onClose ? undefined : onPopOut} popLabel="Open in a separate window" />}
       {pane && top && pane.video && <div className="lp-video">{pane.video}</div>}
+      {tabs && pane?.tab === 'chat' && pane.chat?.node}
       {top}
       {onPopOut && (!pane || popoutBlocked) && <div className="lp-popout-control"><button type="button" className="btn small-btn lp-popout-btn" onClick={onPopOut}><WinPopOutIcon />Open in a separate window</button>{popoutBlocked && <span className="hint" role="alert">Your browser blocked the separate window. Allow pop-ups for ELT Suite, then try again. Your controls are still here.</span>}</div>}
       {detail && <AnswerWindow classId={classId} taskId={taskId} learner={detail} answer={byLearner[detail.id]} content={content} answerKey={answerKey} onClose={() => setDetail(null)} onSpotlight={onSpotlight} codes={codes} annotations={annotations}
@@ -606,7 +607,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
               const m = draft[q.id] ?? answer.marks?.[q.id] ?? { score: null, comment: '' };
               const open = ungradedQuestion(q.id, answerKey, nodes);
               const count = countWords(textOf(handedIn(q.id))), min = Number(nodes[q.id]?.attrs?.minWords) || 0, max = Number(nodes[q.id]?.attrs?.maxWords) || 0;
-              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/pronunciation/check/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
+              if (q.type === 'pronunciation') return <div key={q.id} className="mark-block is-say">{!onSpotlight && answer.checked && !group && <p><Link className="btn small-btn" to={`/language-feedback/recordings/${classId}/${answer.itemId}/${taskId}/${q.id}`}>See everyone’s recordings</Link></p>}<SayReview classId={classId} itemId={answer.itemId} taskId={taskId} nodeId={q.id} attrs={nodes[q.id]?.attrs ?? {}} answer={answer} uids={uids} who={who} /></div>;
               const out = outOf(nodes[q.id]?.attrs), files = q.type === 'upload';
               return (
                 <MarkBlock key={q.id} on={!phone} short={!!criteriaOf(nodes[q.id]?.attrs)}>
@@ -621,7 +622,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                   <EarlierVersions of={answer.learnerUid + q.id} versions={versionsOf({ ...answer, handedIn: undefined }, q.id, annotations.filter((n) => n.qid === q.id && n.learnerUid === answer.learnerUid))} codes={codes} classId={classId} files={files ? nodes[q.id].attrs as UploadAttrs : undefined} mark={(x) => x.comment.trim() ? <div className="t-mark"><span className="eyebrow">Comment</span><p>{x.comment}</p></div> : null} />
                 </div>
                 <div className="mk-side">
-                {nodes[q.id]?.attrs?.getsBack ? <ReadIt done={isMarked(answer.marks?.[q.id])} to={`/writing-feedback/read/${classId}/${answer.itemId}/${taskId}/${q.id}${answer.checked || changing ? `?of=${answer.learnerUid}` : ''}`} live={!!onSpotlight} handedIn={answer.checked || changing} /> : <>
+                {nodes[q.id]?.attrs?.getsBack ? <ReadIt done={isMarked(answer.marks?.[q.id])} to={`/language-feedback/texts/${classId}/${answer.itemId}/${taskId}/${q.id}${answer.checked || changing ? `?of=${answer.learnerUid}` : ''}`} live={!!onSpotlight} handedIn={answer.checked || changing} /> : <>
                 {!open && criteriaOf(nodes[q.id]?.attrs) && (
                   <div className="rubric-mark">
                     {criteriaOf(nodes[q.id]?.attrs)!.map((c) => {

@@ -1,6 +1,7 @@
 // A teacher on a phone corrects a typing mistake (src/components/FixWords.tsx): hold the words, correct them, done.
 // Journeys of test/smoke.mjs. FIX_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
+import { teachOnPhone } from './phone-teacher.mjs';
 
 const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
 const pic = async (p, name) => { if (process.env.FIX_SHOTS) { await p.waitForTimeout(350); await p.screenshot({ path: `${process.env.FIX_SHOTS}/${name}.png` }); } };
@@ -39,8 +40,10 @@ async function phone(s, BASE, { width = 390, height = 844, style = 'adult', dark
 const words = (n) => (n.text ?? (n.content ?? []).map(words).join(''));
 // On the first word: a line's own box goes on to the edge of the task.
 const tapOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(), h = (await line.boundingBox()).height; await line.tap({ position: { x: 12, y: Math.min(12, h / 2) } }); };
+// One session for each page, kept open: closing one ends setOffline too.
+const sessions = new WeakMap(), cdp = async (f) => { if (!sessions.has(f)) sessions.set(f, await f.context().newCDPSession(f)); return sessions.get(f); };
 /** A finger that rests there. */
-const holdAt = async (f, x, y) => { const c = await f.context().newCDPSession(f); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] }); await f.waitForTimeout(750); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await f.waitForTimeout(150); };
+const holdAt = async (f, x, y) => { const c = await cdp(f); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] }); await f.waitForTimeout(750); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(150); };
 const holdOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(); await line.evaluate((e) => { const r = e.getBoundingClientRect(); if (r.top < 100 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); }); await f.waitForTimeout(100); const b = await line.boundingBox(); await holdAt(f, b.x + 12, b.y + Math.min(12, b.height / 2)); };
 const correct = async (x, line, now) => { await holdOn(x.f, line); await x.sheet.waitFor(); await x.sheet.getByRole('textbox').fill(now); await x.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await x.sheet.waitFor({ state: 'detached' }); };
 const silent = async (f) => { const said = await f.evaluate(() => document.body.innerText); assert.ok(!/\bSav(ing|ed)\b/.test(said), 'it says Saving or Saved'); };
@@ -174,7 +177,7 @@ async function keeps(s, BASE) {
     await f.goto(x.url); await f.locator('.frame-body').getByText('Which word is right?').waitFor(); await f.waitForTimeout(800); assert.equal(await f.locator('.fix-spot').count(), n, `in a class that is ${status}`);
   }
   // Nor while it is taught.
-  await f.getByRole('button', { name: 'Other ways to use this lesson' }).tap(); await f.getByRole('menu').getByText('Teaching', { exact: true }).tap(); await f.locator('.lesson-layout.teaching').waitFor(); assert.equal(await f.locator('.fix-spot').count(), 0, 'while teaching live');
+  await teachOnPhone(f, f.url()); await f.locator('.lesson-layout.teaching').waitFor(); assert.equal(await f.locator('.fix-spot').count(), 0, 'while teaching live');
   await x.ctx.close();
 }
 

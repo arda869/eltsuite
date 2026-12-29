@@ -119,7 +119,7 @@ export function AskAi({ setId, onClose, onOpenSet }: { setId?: string; onClose: 
     <Window steady title="Make cards with AI" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || request.trim().length < 3}>Make the cards</AiButton>
+          <AiButton type="submit" className="btn primary" credits={1} uses="flashcards" working={busy} disabled={busy || request.trim().length < 3}>Make the cards</AiButton>
       </>}
     >
       {busy && <AiLive live={live} {...suiteWork.flashcards} className="is-small" />}
@@ -195,7 +195,7 @@ export function FillAi({ setId, cfg, cards, onClose }: { setId: string; cfg: Fla
     <Window steady title="Fill with AI" size="sm" className="ai-cards" onClose={onClose} onSubmit={() => void run()}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>{todo.length ? 'Cancel' : 'Close'}</button>
-          {!!todo.length && <AiButton type="submit" className="btn primary" credits={1} working={busy} disabled={busy || !want.size}>Suggest for {todo.length} {todo.length === 1 ? 'card' : 'cards'}</AiButton>}
+          {!!todo.length && <AiButton type="submit" className="btn primary" credits={1} uses="flashcards" working={busy} disabled={busy || !want.size}>Suggest for {todo.length} {todo.length === 1 ? 'card' : 'cards'}</AiButton>}
       </>}
     >
       {busy && <AiLive live={live} {...suiteWork.fillCards} className="is-small" />}

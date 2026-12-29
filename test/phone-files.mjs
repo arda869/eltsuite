@@ -13,7 +13,7 @@ export async function phone(s, width, height, scheme = 'light') {
   return p;
 }
 // The keyboard, as lib/viewport.ts reports it.
-const keyboard = (p, px) => p.evaluate((px) => { const h = document.documentElement; h.style.setProperty('--kb', `${px}px`); h.style.setProperty('--vv-h', `${innerHeight - px}px`); h.toggleAttribute('data-keyboard', px > 0); }, px);
+export const keyboard = (p, px) => p.evaluate((px) => { const h = document.documentElement; h.style.setProperty('--kb', `${px}px`); h.style.setProperty('--vv-h', `${innerHeight - px}px`); h.toggleAttribute('data-keyboard', px > 0); }, px);
 /** Every button in `box`: room for a finger, in sight, and nothing over it. */
 export async function fingers(p, box, what, self) {
   const bad = await p.locator(box).first().evaluate((el, self) => (self ? [el] : [...el.querySelectorAll('button, a')]).filter((b) => b.offsetWidth && !b.disabled).flatMap((b) => {
@@ -76,13 +76,13 @@ async function reading(s, BASE, axe) {
 }
 
 /** Two fingers, `from` px apart, then `to`. */
-async function pinch(p, x, y, from, to) {
+export async function pinch(p, x, y, from, to) {
   const cdp = await p.context().newCDPSession(p), send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), two = (far) => [{ x: x - far / 2, y, id: 0 }, { x: x + far / 2, y, id: 1 }];
   // As on a phone, one finger lands a moment before the other.
   await send('touchStart', two(from).slice(0, 1)); await send('touchStart', two(from)); for (let i = 1; i <= 12; i++) { await send('touchMove', two(from + ((to - from) * i) / 12)); await p.waitForTimeout(16); } await send('touchEnd', []);
 }
 // Two taps, close together however busy the computer is.
-const twoTaps = (p, x, y) => p.evaluate(([x, y]) => {
+export const twoTaps = (p, x, y) => p.evaluate(([x, y]) => {
   const el = document.elementFromPoint(x, y);
   for (let i = 0; i < 2; i++) for (const k of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(k, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 40 + i, clientX: x, clientY: y }));
 }, [x, y]);
@@ -97,15 +97,17 @@ async function pdf(s, BASE, axe) {
     const drawn = () => d.waitForFunction(() => { const c = document.querySelector('.pdf-page'); return c?.dataset.drawn === '1' && Math.abs(c.width - c.offsetWidth * Math.min(2, devicePixelRatio)) <= 2; }, null, { timeout: 60000 });
     await d.goto(`${BASE}/doc/${id}`); await drawn(); await edit.waitFor(); const fit = await across();
     // To be read: the pages, where you are, and three things to do.
-    assert.ok(fit <= w && fit > w - 40, `the page is ${fit} px wide ${at}`); assert.equal(await tools.isVisible(), false); await fingers(d, '.dp-bar', `the top line ${at}`); await apart(d, at); await fingers(d, '.pds-rail', `the bar at the foot ${at}`); await wide(d, at); await axe(d, `A PDF to read ${at}`); await pic(d, `pdf-${w}`);
+    // The words are as wide as the screen, and all of them are on it.
+    const words = await d.locator('.pdf-pagewrap').first().locator('.textLayer span').evaluateAll((l) => { const r = l.filter((x) => x.textContent.trim()).map((x) => x.getBoundingClientRect()); return [Math.min(...r.map((x) => x.left)), Math.max(...r.map((x) => x.right))]; });
+    assert.ok(fit >= w && fit < w * 1.8 && words[0] >= 0 && words[1] <= w, `the page is ${fit} px wide ${at}, its words from ${words}`); assert.equal(await tools.isVisible(), false); await fingers(d, '.dp-bar', `the top line ${at}`); await apart(d, at); await fingers(d, '.pds-rail', `the bar at the foot ${at}`); await wide(d, at); await axe(d, `A PDF to read ${at}`); await pic(d, `pdf-${w}`);
     // Two fingers make the pages larger, not the screen, and they are drawn again, sharp. Two taps bring them back, and close again.
     await pinch(d, w / 2, 400, 90, 220); await until(d, `the pages don’t get larger ${at}`, async () => (await across()) > fit * 1.6); await drawn();
     assert.equal(await d.evaluate(() => visualViewport.scale), 1, `the whole screen got larger ${at}`); await wide(d, `${at}, larger`);
     await twoTaps(d, w / 2, 400); await until(d, `two taps don’t bring it back ${at}`, async () => (await across()) === fit);
     await twoTaps(d, 100, 160); await until(d, `two taps don’t go close ${at}`, async () => (await across()) > fit * 1.6); await twoTaps(d, 100, 300); await until(d, `it stays large ${at}`, async () => (await across()) === fit);
     // The next page, and the search.
-    await chip.tap(); await d.getByRole('menuitem', { name: 'Next page' }).tap(); await until(d, `not on the next page ${at}`, async () => /^2 of 3$/.test(await chip.innerText()));
-    await chip.tap(); await d.getByRole('menuitem', { name: 'Search the PDF' }).tap(); const find = d.getByRole('searchbox', { name: 'Search the PDF' }); await find.fill('number 3'); await until(d, `nothing found ${at}`, () => d.getByText('1 of 1', { exact: true }).count()); await d.goBack(); await find.waitFor({ state: 'detached' });
+    await chip.tap(); await d.getByRole('dialog', { name: 'Pages' }).getByRole('button', { name: 'Page 2', exact: true }).tap(); await until(d, `not on the next page ${at}`, async () => /^2 of 3$/.test(await chip.innerText()));
+    await chip.tap(); await d.getByRole('dialog', { name: 'Pages' }).getByRole('button', { name: 'Search the PDF' }).tap(); const find = d.getByRole('searchbox', { name: 'Search the PDF' }); await find.fill('number 3'); await until(d, `nothing found ${at}`, () => d.getByText('1 of 1', { exact: true }).count()); await d.goBack(); await find.waitFor({ state: 'detached' });
     // Edit: the tools take the place of the bar. One finger draws, two only move, and nothing is left of the first one.
     await edit.tap(); await tools.waitFor(); await d.waitForTimeout(400); await fingers(d, '.pds-quick', `the tools ${at}`);
     await tools.getByRole('radio', { name: /^Draw/ }).tap(); await d.waitForTimeout(300); const had = await ink();

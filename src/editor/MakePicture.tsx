@@ -107,7 +107,7 @@ function MakePicturePanel({ onUse }: { onUse: (blob: Blob, alt: string) => Promi
       </fieldset>
       {!made && busy !== 'making' && (
         <AiActions>
-          <AiButton type="button" className="btn primary" credits={1} disabled={!text.trim()} onClick={() => void run()}>Make the picture</AiButton>
+          <AiButton type="button" className="btn primary" credits={1} uses="picture" disabled={!text.trim()} onClick={() => void run()}>Make the picture</AiButton>
         </AiActions>
       )}
       {made && busy !== 'making' && <p className="aik-actions-note">To get a new picture, change the description or style and choose Try again.</p>}

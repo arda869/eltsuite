@@ -90,7 +90,7 @@ async function lesson(style) {
   out.focus = await m.evaluate(() => { const a = document.activeElement; return `${a.tagName} ${a.type ?? ''} ${a.value ?? ''} ${a.checked ?? ''}`; });
   if (await m.locator('.task-frame .flag-btn').count()) await m.locator('.task-frame .flag-btn').nth(2).click();
   await rest(600); await say('answered');
-  await m.locator('.frame-foot').getByRole('button', { name: /^Check/ }).click(); await m.locator('.task-frame .opt.right').first().waitFor(); await rest(600); await say('checked');
+  await m.locator('.frame-foot').getByRole('button', { name: /^Check/ }).click(); await m.locator('.task-frame .opt:is(.right, .missed)').first().waitFor(); await rest(600); await say('checked');
   await m.locator('.frame-foot').getByRole('button', { name: 'Next task' }).click(); await m.locator('.task-frame .gap-input').first().waitFor(); await rest(600);
   for (const [i, v] of ['come', 'meet', 'forget'].entries()) await m.locator('.task-frame .gap-input').nth(i).fill(v);
   await m.keyboard.press('Tab'); await rest(500); await say('gaps written');
@@ -137,12 +137,13 @@ async function exam(style) {
   out.places = (await footPlaces(m)).map(clock);
   if (SHOTS) await m.screenshot({ path: `${SHOTS}/old-exam-${style}.png` });
   await m.setViewportSize({ width: 390, height: 844 }); await rest(800); out.phone = (await footPlaces(m)).map(clock);
+  await m.getByRole('button', { name: 'Next part' }).click(); await m.getByRole('button', { name: 'Hand in the exam' }).waitFor(); await rest(600); out.last = (await footPlaces(m)).map(clock);
   assert.ok(await m.getByRole('button', { name: 'Hand in the exam' }).evaluate((b) => b.scrollWidth <= b.clientWidth + 1), `${style}: “Hand in the exam” is whole on a phone`);
   if (SHOTS) await m.screenshot({ path: `${SHOTS}/old-exam-phone-${style}.png` });
   await m.setViewportSize({ width: 1440, height: 900 }); await rest(600);
   await m.getByRole('button', { name: 'Hand in the exam' }).click(); await rest(600);
   const sure = m.locator('dialog[open], [role=dialog], [role=alertdialog]').getByRole('button', { name: /Hand in/ }); if (await sure.count()) await sure.first().click();
-  await m.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor(); await rest(800); out.handedIn = (await m.locator('.le').innerText()).replace(/\s+/g, ' '); await m.getByRole('button', { name: 'Look at the tasks again' }).click();
+  await m.getByRole('heading', { level: 1, name: /^Your exam is handed in, / }).waitFor(); await rest(800); out.handedIn = (await m.locator('.le').innerText()).replace(/\s+/g, ' '); await m.getByRole('button', { name: 'Look at the tasks again' }).click();
   await m.getByText('Handed in.').first().waitFor(); await rest(800); out.done = await foot(m); out.saved = await saved(m, d.classId, id);
   await ctx.close(); return out;
 }

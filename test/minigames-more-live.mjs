@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { behind, tabs } from './tabs.mjs';
 
 const until = async (p, what, f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch((e) => { if (e.code === 'ERR_ASSERTION') throw e; return false; })) return; await p.waitForTimeout(100); } assert.fail(what); };
 const WORDS = [['airport', 'A place where planes land.'], ['ticket', 'You need it to travel.'], ['suitcase', 'You carry your clothes in it.'], ['passport', 'You show it at the border.']];
@@ -131,10 +132,14 @@ const ways = async (p, game) => {
   const s = m.playShape(game, at.w, at.h, { top: 0, right: 0, bottom: 0, left: 0 }, { pic: false }); assert.ok(Math.abs(s.frame.w - at.frame) < 1.5, `the frame is ${at.frame} wide, not ${s.frame.w} as planned`);
   // The words are a little nearer than the middle of the scene (three/pick.ts).
   const f = m.pickField(s.zones), { foot, clue } = m.wayOf(f), near = 15.39 / (15.39 - 0.1);
-  return ([x, y, h, id]) => { const top = game === 'fruit' ? m.topOf(f) - (Number(id.slice(4)) < 2 ? 0 : 0.8) : clue; return [((x - 0.5) * m.FIELD.w) / near / f.lane, (((0.5 - y + h / 2) * m.FIELD.h) / near - f.sign.h / 2 - foot) / (top - foot)]; };
+  // Where a word is going behind the clue only its lower part can be pressed, so there its middle is told from its foot.
+  const up = (y, h) => (y - h / 2 < s.zones.field.y + 0.002 ? ((0.5 - y - h / 2) * m.FIELD.h) / near + f.sign.h / 2 : ((0.5 - y + h / 2) * m.FIELD.h) / near - f.sign.h / 2);
+  return ([x, y, h, id]) => { const top = game === 'fruit' ? m.topOf(f) - (Number(id.slice(4)) < 2 ? 0 : 0.8) : clue; return [((x - 0.5) * m.FIELD.w) / near / f.lane, (up(y, h) - foot) / (top - foot)]; };
 };
 export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = {}) => {
   const g = GAMES[game], id = await lesson(T, d, BASE, game, 'groups');
+  // Only the pages being looked at draw: a machine without a graphics card can't keep up with three 3D games at once.
+  await behind(T, true);
   const M = await learner(ctx, BASE, d, 'Mia', id, { width: 1180, height: 820 }), L = await learner(ctx, BASE, d, 'Leo', id, { width: 390, height: 844 }), finger = await fingerOf(L);
   await M.locator('.mini-go').click();
   for (const p of [M, L]) { await p.locator('.mini-hit').first().waitFor({ timeout: 90000 }); await frameIs43(p); }
@@ -154,17 +159,21 @@ export const together3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots 
   for (const h of await hits(L)) assert.ok(h.w >= 43.5 && h.h >= 43.5, `${h.label} is ${h.w} × ${h.h} to press`);
   if (shots) { await L.screenshot({ path: `${shots}/shared-${game}-phone.png` }); await M.screenshot({ path: `${shots}/shared-${game}-desktop.png` }); }
   // The teacher looks in at their copy.
+  tabs([T, M, L]); await T.bringToFront();
   await T.locator('.copy-row', { hasText: 'Group 1' }).locator('button').first().click(); await T.locator('.mini-plate').waitFor({ timeout: 90000 });
   // Leo's wrong answer counts for both.
+  await L.bringToFront();
   await until(L, 'the wrong answer is not taken', async () => { if ((await lives(L)) === '2 of 3 tries left') return true; await press(L, g.wrong, finger); await L.waitForTimeout(400); return (await lives(L)) === '2 of 3 tries left'; });
   await until(M, 'a wrong answer counts on one screen only', async () => (await lives(M)) === '2 of 3 tries left');
   // Mia's right answer moves both on, and it counts once.
+  await M.bringToFront();
   await until(M, 'the right answer is not taken', async () => { if ((await facts(M)).includes('2 / 4')) return true; const taken = await press(M, g.right); for (let n = 0; n < (taken ? 40 : 2) && !(await facts(M)).includes('2 / 4'); n++) await M.waitForTimeout(250); return (await facts(M)).includes('2 / 4'); }, 90000);
   await until(L, 'a right answer counts on one screen only', async () => (await facts(L)).includes('2 / 4') && (await ask(L)) === askOf(game, 1));
   const score = (p) => p.locator('.mini-facts .mini-score').innerText();
   // The score counts up to its new number, so a slow screen gets there later: both end on the same one, above nothing.
   await until(L, 'the screens show different scores', async () => { const [a, b] = await Promise.all([M, L].map(score)); return a === b && !/\b0$/.test(a.trim().replace(/\s+/g, ' ')); });
   // The pane says who gave each answer.
+  await T.bringToFront();
   await T.locator('button.lg-cell.is-mini').click({ timeout: 90000 }); // three pages of 3D drawn without a graphics card: a press can take long
   await until(T, 'the pane does not say who answered', async () => { const t = await pane(T); return new RegExp(`${g.wrong}\\s*Leo`).test(t) && /by Mia/.test(t); });
   if (shots) await T.screenshot({ path: `${shots}/shared-${game}-teacher.png` });

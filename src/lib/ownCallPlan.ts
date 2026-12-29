@@ -52,9 +52,18 @@ export const signOfLife = (was: { answers: number; bytes: number }, now: { answe
 /** `ever`: this connection has been up. A new one gets longer, or a slow computer would never finish making one.
  *  `quietLooks`: times in a row we looked and there was no sign; a page that was too busy to look proves nothing. */
 export const isDead = (o: { up: boolean; ever: boolean; quietFor: number; quietLooks: number; downFor: number }) => (o.up ? o.quietFor > 9000 && o.quietLooks >= 4 : o.quietLooks >= 2 && o.downFor > (o.ever ? 4000 : 12000));
+/** Something about the network changed: is a connection that isn't up given up at once? Browsers also say so when only their guess
+ *  of the speed changed, many times a minute on a busy computer. So one still being made gets time first, or none would ever be
+ *  finished, and one that broke gets a moment to come back. After that no time is lost. */
+export const giveUp = (o: { up: boolean; ever: boolean; downFor: number }) => !o.up && o.downFor > (o.ever ? 2000 : 8000);
 /** Whose connection is gone. The other's page tells us it is there every few seconds: when that stops too, it is theirs. */
 export const whoseFault = (o: { online: boolean; heardAgo: number }): 'mine' | 'theirs' => (o.online && o.heardAgo > 16_000 ? 'theirs' : 'mine');
 
+/** How much has come on a connection, from what the browser says of it, and whether it came through the relay: only that costs. */
+export function whatCame(all: Record<string, unknown>[]) {
+  const t = all.find((r) => r.type === 'transport'), pair = all.find((r) => r.id === t?.selectedCandidatePairId) ?? all.find((r) => r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded');
+  return { got: Number(t?.bytesReceived ?? pair?.bytesReceived) || 0, relay: all.find((r) => r.id === pair?.localCandidateId)?.candidateType === 'relay', pair };
+}
 export const quality = (lossShare: number, roundTripMs: number): 'good' | 'warning' | 'bad' => (lossShare > 0.12 || roundTripMs > 900 ? 'bad' : lossShare > 0.04 || roundTripMs > 450 ? 'warning' : 'good');
 
 /** Turned off by the teacher, and not turned on again by its owner since. */

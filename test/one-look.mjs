@@ -1,5 +1,5 @@
 // The same thing looks the same in every app: main buttons, “you are here”, “Which class?” and the settings on the
-// right of Writing feedback, Pronunciation and AI conversation. Journeys of test/smoke.mjs.
+// right of every task in AI Language Feedback. Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
 import { button, fakeMic } from './recording-everyday.mjs';
 import { seedPdf } from './pdf-edit-journey.mjs';
@@ -73,36 +73,42 @@ async function sameCover({ p, demo }, BASE, axe) {
   const over = await adapt.locator('.cls-row').evaluateAll((all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.height < 44 || e.scrollWidth > e.clientWidth + 1; }).length); assert.equal(over, 0, 'a class row does not fit a phone'); await pic(p, 'phone-hub-adapt');
 }
 
+// A blank task in AI Language Feedback, the way a teacher makes one.
+const makeFeedback = async (p, BASE, kind) => {
+  await p.goto(BASE + '/language-feedback'); await p.getByRole('button', { name: kind === 'writing' ? 'Make a writing task' : 'Make a speaking task' }).click();
+  if (kind !== 'writing') await p.getByRole('dialog', { name: 'How will learners speak?' }).getByRole('button', { name: kind === 'conversation' ? /^A conversation/ : /^Pronunciation/ }).click();
+  await p.waitForURL(/\/doc\//);
+};
 async function settingsOnTheRight({ p }, BASE, axe) {
   for (const [at, label, fields, modes] of [
-    ['/writing-feedback', 'task settings', ['Name', 'What learners read', 'Minimum number of words'], ['They write', 'They get back']],
-    ['/pronunciation', 'practice settings', ['Name', 'Learners’ first language', 'Level', 'What learners record', 'Topic to discuss next'], ['They practise', 'They get back']],
-    ['/ai-conversation', 'conversation settings', ['Name', 'The situation', 'The learner is', 'The AI partner is', 'Level', 'How long'], ['They talk', 'They get back']],
+    ['writing', 'task settings', ['Name', 'What learners read', 'Minimum number of words'], ['Task', 'Feedback']],
+    ['pronunciation', 'task settings', ['Name', 'Learners’ first language', 'Level', 'What learners record', 'Topic to discuss next'], ['Task', 'Feedback']],
+    ['conversation', 'task settings', ['Name', 'The situation', 'The learner is', 'The AI partner is', 'Level', 'How long'], ['Task', 'Feedback']],
   ]) {
     await p.setViewportSize({ width: 1300, height: 900 });
-    await p.goto(BASE + at); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//);
+    await makeFeedback(p, BASE, at);
     const pane = p.getByRole('complementary', { name: label[0].toUpperCase() + label.slice(1) }), see = p.getByRole('region', { name: 'As a learner' }); await pane.waitFor();
     for (const f of fields) await pane.getByText(f, { exact: true }).first().waitFor();
     const kinds = pane.getByRole('radiogroup', { name: 'Feedback for learners' }).getByRole('radio'); assert.ok(await kinds.count() >= 3, `${at}: what learners get back`);
     const card = see.locator('.xt-task, .speak-card, .sy').first(); await card.waitFor();
     const [a, b] = [await card.boundingBox(), await pane.boundingBox()];
     assert.ok(a.width >= 600 && a.width <= 864, `${at}: the learner’s view is ${a.width} px wide`); assert.ok(b.x >= a.x + a.width && b.x + b.width <= 1301, `${at}: the settings are on the right`);
-    await axe(p, `Settings on the right: ${at}`); await pic(p, 'pane' + at.replace('/', '-'));
+    await axe(p, `Settings on the right: ${at}`); await pic(p, 'pane-' + at);
     // Choosing what they get back shows it, and the switch goes back.
-    await kinds.nth(0).click(); await see.getByRole('radio', { name: modes[1], checked: true }).waitFor(); await see.getByRole('radio', { name: modes[0] }).click(); await see.getByRole('radio', { name: modes[0], checked: true }).waitFor();
+    await kinds.nth(0).click(); await see.getByRole('radio', { name: modes[1], exact: true, checked: true }).waitFor(); await see.getByRole('radio', { name: modes[0], exact: true }).click(); await see.getByRole('radio', { name: modes[0], exact: true, checked: true }).waitFor();
     // The same fold as a lesson’s, remembered for this app.
     await p.getByRole('button', { name: `Hide the ${label}` }).click(); await pane.waitFor({ state: 'hidden' }); await p.reload(); await p.getByRole('button', { name: `Show the ${label}` }).waitFor(); assert.ok(!await pane.isVisible(), `${at}: folded, and still folded after a reload`);
     await p.getByRole('button', { name: `Show the ${label}` }).click(); await pane.waitFor();
     // A phone: one under the other, nothing wider than the screen.
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${at} is wider than a phone`);
-    const form = p.locator('.xt-form'), [f, s] = [await form.boundingBox(), await see.boundingBox()]; assert.ok(s.y >= f.y + f.height - 1, `${at}: on a phone the learner’s view is under the form`); await axe(p, `On a phone: ${at}`); await pic(p, 'phone' + at.replace('/', '-'));
+    const form = p.locator('.xt-form'), [f, s] = [await form.boundingBox(), await see.boundingBox()]; assert.ok(s.y >= f.y + f.height - 1, `${at}: on a phone the learner’s view is under the form`); await axe(p, `On a phone: ${at}`); await pic(p, 'phone-' + at);
     // Someone who can only view it sees what learners get, with no settings.
-    if (at === '/ai-conversation') {
+    if (at === 'conversation') {
       await p.setViewportSize({ width: 1300, height: 900 });
       await p.evaluate(async () => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, `sharedDocs/${location.pathname.split('/').pop()}`), { owner: 'colleague9', ownerName: 'Ana', members: { teacher1: { role: 'view', name: 'Elif' } }, memberIds: ['teacher1'] }); });
       await p.reload(); await card.waitFor(); await p.waitForTimeout(800);
-      assert.equal(await p.locator('.xt-form').count(), 0, 'no settings for someone who can only view'); assert.equal(await p.getByRole('button', { name: /conversation settings/ }).count(), 0, 'and nothing to open them');
+      assert.equal(await p.locator('.xt-form').count(), 0, 'no settings for someone who can only view'); assert.equal(await p.getByRole('button', { name: /task settings/ }).count(), 0, 'and nothing to open them');
       await axe(p, 'View only'); await pic(p, 'view-only');
     }
   }
@@ -119,7 +125,7 @@ const add = (p) => p.getByRole('dialog', { name: 'Add to a lesson' });
 const filesOf = (p, BASE) => {
   const make = async (at) => { await p.goto(BASE + at); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//); };
   return [
-    ['writing', () => make('/writing-feedback'), ['Print', 'Comments']], ['pronunciation', () => make('/pronunciation'), ['Print', 'Comments']], ['conversation', () => make('/ai-conversation'), ['Print', 'Comments']],
+    ['writing', () => makeFeedback(p, BASE, 'writing'), ['Print', 'Comments']], ['pronunciation', () => makeFeedback(p, BASE, 'pronunciation'), ['Print', 'Comments']], ['conversation', () => makeFeedback(p, BASE, 'conversation'), ['Print', 'Comments']],
     ['chart', () => make('/chart-maker'), ['Download', 'Print', 'Comments']], ['map', () => make('/map-maker'), ['Download', 'Print', 'Comments']],
     ['flashcards', async () => { await p.goto(BASE + '/flashcards'); await p.locator('.mk-row, .af').getByRole('button', { name: /In the kitchen/ }).first().click(); await p.locator('.fl-show').waitFor(); }, ['Show in class', 'Practise', 'More ways to practise', 'Comments']],
     ['minigame', () => make('/minigames'), ['Comments']],
@@ -174,7 +180,7 @@ export const oneLookJourneys = {
   'One look: main buttons are 36 px high with 10 px corners, and where you are is a pale tint, in every app': buttonsAndPlaces,
   'Which class is asked one way: the class’s cover, name, level and learners, in windows and drop-downs': whichClass,
   'A class has the same cover in Copy, Share and the Resource Hub’s Add and Adapt windows, and Add shows there is more below': sameCover,
-  'Writing feedback, Pronunciation and AI conversation: what learners get is large, with the settings in the pane on the right': settingsOnTheRight,
+  'AI Language Feedback: what learners get is large, with the settings in the pane on the right': settingsOnTheRight,
   'One bar in every app that makes something: Share, then Add to a lesson, last and filled': oneBar,
   'Add to a lesson puts a minigame, a PDF and a recording in a lesson from their bars': intoALesson,
 };

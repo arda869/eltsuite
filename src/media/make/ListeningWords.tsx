@@ -59,7 +59,7 @@ export function Script({ l, at, onAt, onSheet }: { l: Listening; at: string; onA
           <button type="button" className={'kl-who ' + colour(p.id)} aria-label={`Settings for line ${i + 1}, ${p.name || 'no name'}`} aria-pressed={at === x.id} draggable={!off && !run} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x.text); setDrag(x.id); }} onDragEnd={() => { setDrag(''); setOver(''); }} onClick={() => { onAt(x.id); onSheet?.(); }}>{p.name || 'No name'}</button>
           <textarea aria-label={`Line ${i + 1}`} aria-description={`${p.name}, ${voiced ? 'has a voice' : 'no voice yet'}`} ref={(el) => { boxes.current[x.id] = el; }} rows={1} maxLength={1200} readOnly={off || !!run} value={x.text} placeholder={i ? 'Write the next line…' : 'Write the first line…'} onFocus={() => onAt(x.id)} onChange={(e) => l.change(x.id, { text: e.target.value.replace(/\n/g, ' ') })} onKeyDown={(e) => key(e, x, i)} />
           <span className="mks-end">{now ? <AiMark active size={18} /> : voiced && <button type="button" className="btn mks-ic" aria-label={`${l.playing === x.id ? 'Stop' : 'Play'} line ${i + 1}`} onClick={() => l.playLine(x)}>{l.playing === x.id ? <Stop /> : <PlayIcon />}</button>}</span>
-          {bad && <p className="mks-bad" role="alert"><span>Line {i + 1}: {bad}</span>{!run && <AiButton type="button" className="btn" credits={1} disabled={l.busy || l.noVoices} onClick={() => void l.make(x)}>Make this line again</AiButton>}</p>}
+          {bad && <p className="mks-bad" role="alert"><span>Line {i + 1}: {bad}</span>{!run && <AiButton type="button" className="btn" credits={1} uses={['speech', x.text.length]} disabled={l.busy || l.noVoices} onClick={() => void l.make(x)}>Make this line again</AiButton>}</p>}
         </div>;
       })}
     </div>
@@ -89,9 +89,9 @@ export function LinePane({ l, line, onAll }: { l: Listening; line: SpokenLine; o
     {says && own && <Field label="Your own words"><input value={line.direction} maxLength={600} disabled={off} placeholder="Tired, but trying to be polite" onChange={(e) => l.change(line.id, { direction: e.target.value })} /></Field>}
     <Field label="Pause before the line"><NSelect aria-label="Pause before the line" disabled={off || !i} value={line.gap ?? ''} onChange={(e) => l.change(line.id, { gap: e.target.value === '' ? undefined : Number(e.target.value) })}>{PAUSES.map(([n, v]) => <option key={n} value={v ?? ''}>{n}</option>)}</NSelect></Field>
     {take
-      ? <><button type="button" className="btn" disabled={off} onClick={() => void hear()}>{l.playing === line.id ? 'Stop' : 'Hear this line'}</button><AiButton type="button" className="btn" credits={1} disabled={off || l.noVoices} working={l.run?.at === line.id} onClick={() => void l.make(line)}>Make it again</AiButton>
+      ? <><button type="button" className="btn" disabled={off} onClick={() => void hear()}>{l.playing === line.id ? 'Stop' : 'Hear this line'}</button><AiButton type="button" className="btn" credits={1} uses={['speech', line.text.length]} disabled={off || l.noVoices} working={l.run?.at === line.id} onClick={() => void l.make(line)}>Make it again</AiButton>
         {l.older.has(k) && <button type="button" className="btn" disabled={off} onClick={() => l.swapOlder(line)}>Use the previous voice</button>}</>
-      : <AiButton type="button" className="btn" credits={1} disabled={off || l.noVoices || !line.text.trim()} working={l.run?.at === line.id} onClick={() => void hear()}>Hear this line</AiButton>}
+      : <AiButton type="button" className="btn" credits={1} uses={['speech', line.text.length]} disabled={off || l.noVoices || !line.text.trim()} working={l.run?.at === line.id} onClick={() => void hear()}>Hear this line</AiButton>}
     <div className="mks-three">
       <button type="button" className="btn" disabled={off || !i} onClick={() => l.setLines(moveLine(work.lines, line.id, -1))}>Move up</button>
       <button type="button" className="btn" disabled={off || i === work.lines.length - 1} onClick={() => l.setLines(moveLine(work.lines, line.id, 1))}>Move down</button>
@@ -135,7 +135,7 @@ export function VoicesPane({ l, children }: { l: Listening; children?: React.Rea
     <Rule />
     <WayChoice value={work.way} onChange={(way) => l.recast({ way })} disabled={off} />
     {warn && <div className="mks-warn" role="alert" ref={box}><b>This change needs {l.lost === 1 ? '1 new voice' : `${l.lost} new voices`}.</b><span>The cost is {credits(l.lost)}. The {nVoices(l.lost).replace(/^\d+ /, '')} you have {l.lost === 1 ? 'stays' : 'stay'} until then.</span><button type="button" className="btn" disabled={off} onClick={l.goBack}>Go back to {backName}</button></div>}
-    {work.way === 'messy' && written(work.lines).length > 1 && !work.lines.some((x) => x.begins && x.begins !== 'after') && <><AiButton type="button" className="btn" credits={1} disabled={off} working={l.drafting === 'rewrite'} onClick={() => void l.rewrite()}>Write the words for fast talk</AiButton><p className="mks-hint">People hesitate and cut in, so the words change a little. You can restore the old words.</p></>}
+    {work.way === 'messy' && written(work.lines).length > 1 && !work.lines.some((x) => x.begins && x.begins !== 'after') && <><AiButton type="button" className="btn" credits={1} uses="messyScript" disabled={off} working={l.drafting === 'rewrite'} onClick={() => void l.rewrite()}>Write the words for fast talk</AiButton><p className="mks-hint">People hesitate and cut in, so the words change a little. You can restore the old words.</p></>}
     {children}
   </>;
 }

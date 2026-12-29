@@ -3,14 +3,15 @@ import { dayAndTime, time } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
 import { cityOf, localZone } from '../lib/tz';
 import { PageFrame } from '../components/PageFrame';
-import { VideoButton } from '../components/VideoCall';
+import { joinLiveLesson, VideoButton } from '../components/VideoCall';
+import { noVideoUntil, NO_VIDEO_LEARNER } from '../lib/videoStop';
 import { SharedRecordings } from '../components/Recordings';
 import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
 import { AccountNudge } from './SettingsPage';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -20,7 +21,9 @@ import { LearnerBar } from '../components/LearnerBar';
 import { usePhone } from '../components/phone';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
-import { useThreads, useUnreadThreads } from '../lib/discussion';
+import { useMyClassChats } from '../messages/classChat/useClassChats';
+import { discussionIsOn, useThreads, useUnreadThreads } from '../lib/discussion';
+import { messageRules, useOrgShown } from '../lib/classRules';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';
@@ -37,10 +40,10 @@ import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
 import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
-import { itemResult, learnerStatusText, useMyAnswersState } from '../lib/reports';
-import { tasksSay } from '../lib/lessonWork';
-import { useTasksDone } from '../lib/learnerCount';
-import type { AnswerDoc } from '../lib/tasks';
+import { itemResult, learnerStatusText, isIn, useMyAnswersState, type ItemResult } from '../lib/reports';
+import { says, tasksSay, type WorkUnit } from '../lib/lessonWork';
+import { UiIcon } from '../components/UiIcon';
+import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
 import { shortDay } from '../pdf/given/words';
 import { PdfTile } from '../pdf/given/PdfTile';
 
@@ -48,17 +51,22 @@ function whenText(at: number) {
   return at < serverNow() ? `Started at ${time(at)}` : dayAndTime(at, serverNow());
 }
 
-/** “4 of 5 tasks are done”, as the end of the lesson says it. `or`: what to say while that isn't known. */
-function TasksDone({ classId, item, answers, learnerId, or = '' }: { classId: string; item: Item; answers: AnswerDoc[]; learnerId: string; or?: string }) {
-  const n = useTasksDone(classId, item, answers, learnerId);
-  return <>{n?.of ? tasksSay(n) : or}</>;
+/** A lesson begun before lessons said what there is to do in them: its tasks are read, so it is counted as the others are. */
+function ReadUnits({ classId, item, learnerId, onRead }: { classId: string; item: Item; learnerId: string; onRead: (id: string, units: WorkUnit[]) => void }) {
+  const units = useReadUnits(classId, item, learnerId), now = JSON.stringify(units);
+  useEffect(() => { if (units) onRead(item.id, units); }, [now, item.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
+
+/** “Done”, “3 of 5 done” or “New” beside a lesson. */
+const Mark = ({ m, late }: { m: LessonMark; late?: boolean }) => m.text ? <span className={`lh-mark is-${m.state}`}>{m.state === 'done' && <UiIcon name="check" size={14} />}{m.text}{late ? ' · late' : ''}</span> : null;
 
 export function LearnerHome({ classId, name }: { classId: string; name: string }) {
   const { user, profile } = useAuth();
   useClassTerms(classId);
   useServerOffset();
   usePresenceBeat(classId, user?.uid, { name, learnerId: profile?.role === 'learner' ? profile.learnerId : '', itemId: '', taskId: '', avatar: profile?.avatar });
+  const navigate = useNavigate();
   const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
   const [topicsData, setTopics] = useState<Topic[] | null>(null);
   const [itemsData, setItems] = useState<Item[] | null>(null);
@@ -109,7 +117,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
   const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
   const recaps = useMyRecaps(classId, user?.uid);
-  const threads = useThreads(classId, user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
+  useMyClassChats(learnerId, c && !isProxyTab() && !c.session && messageRules(c).chat ? classId : undefined);
+  const talks = discussionIsOn(c, useOrgShown(c?.org));
+  const threads = useThreads(talks ? classId : '', user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
   const unreadThreads = useUnreadThreads(classId, threads, user?.uid);
   const inSection = visible.filter((i) => groupOf(i.type) === section);
   const groups = [
@@ -124,22 +134,30 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     .filter(({ i, r }) => r.status !== 'marked' && !(r.status === 'submitted' && (!i.due || Date.now() - i.due > 7 * 86400000) && i.type !== 'exam'))
     .sort((a, b) => (a.i.due ?? Infinity) - (b.i.due ?? Infinity));
   // A PDF the teacher gave the class has its own card: what is still to do first, and what was handed in for a week.
+  // One count for the lists, Carry on, To do and My progress, the same as the end of the lesson gives (lib/learnerCount).
+  const [read, setRead] = useState<Record<string, WorkUnit[]>>({});
+  const inWords = (i: Item) => i.type === 'exam' || i.type === 'flashcards' || !!i.givenPdf;
+  const countOf = (i: Item) => (inWords(i) ? null : learnerCount(i, answers, learnerId ?? '', read[i.id]));
+  const markOf = (i: Item, r: ItemResult) => lessonMark(r, countOf(i));
+  const finished = (i: Item, r: ItemResult) => (inWords(i) ? isIn(r.status) : markOf(i, r).state === 'done');
   const fromTeacher = visible.filter((i) => i.givenPdf && !lockedItem(i)).map((i) => ({ i, r: itemResult(i, answers, learnerId), at: answers.find((a) => a.itemId === i.id)?.updatedAt?.toMillis?.() ?? 0 }))
     .map((x) => ({ ...x, done: x.r.status === 'submitted' || x.r.status === 'marked' })).filter((x) => !x.done || Date.now() - x.at < 7 * 86400000)
     .sort((a, b) => Number(a.done) - Number(b.done) || (a.done ? b.at - a.at : (a.i.due ?? Infinity) - (b.i.due ?? Infinity)));
   const firstName = name.split(' ')[0];
   // Progress: lessons worked on and where to carry on. Scores stay in teacher reports.
-  const lessons = visible.filter((i) => i.type === 'lesson' && !onPaper(i));
-  const lessonsDone = lessons.filter((i) => answers.some((a) => a.itemId === i.id && (a.checked || a.examSubmittedMs || Object.keys(a.responses ?? {}).length))).length;
+  const lessons = visible.filter((i) => i.type === 'lesson' && !onPaper(i) && countOf(i)?.of !== 0);
+  const lessonsDone = lessons.filter((i) => finished(i, itemResult(i, answers, learnerId))).length;
   // Work already done, newest first, so a learner can open it again and read what the teacher wrote.
   const lastAt = (id: string) => Math.max(0, ...answers.filter((a) => a.itemId === id).map((a) => a.updatedAt?.toMillis?.() ?? 0));
   const past = visible
     .filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards')
     .map((i) => ({ i, r: itemResult(i, answers, learnerId), at: lastAt(i.id) }))
-    .filter(({ r }) => r.status === 'submitted' || r.status === 'marked')
+    .filter(({ i, r }) => isIn(r.status) || finished(i, r))
     .sort((a, b) => b.at - a.at);
   const [allPast, setAllPast] = useState(false);
-  const carryOn = carryOnOf(visible.filter((i) => !i.givenPdf && !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
+  const carryOn = carryOnOf(visible.filter((i) => !i.givenPdf && !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards').map((i) => { const r = itemResult(i, answers, learnerId); return { i, r, status: finished(i, r) ? 'submitted' as const : r.status, due: todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id) }; }), serverNow());
+  // The newest dozen begun and not saying what is in them: an older one is counted by its number of tasks.
+  const toRead = visible.filter((i) => !inWords(i) && !says(i) && !onPaper(i) && !lockedItem(i) && itemResult(i, answers, learnerId).status === 'in-progress').sort((a, b) => lastAt(b.id) - lastAt(a.id)).slice(0, 12);
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is
@@ -207,10 +225,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             </Link>
                           )}
                           <span className="status">
-                            {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : r.status !== 'not-started' ? ' · ' : '') : onPaper(i) ? 'On paper in class' : ''}
-                            {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
+                            {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
+                            {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
+                          {!onPaper(i) && !lockedItem(i) && !inWords(i) && <Mark m={markOf(i, r)} />}
                         </li>
                       );
                     })}
@@ -223,6 +242,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   );
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
+      {toRead.map((i) => <ReadUnits key={i.id} classId={classId} item={i} learnerId={learnerId ?? ''} onRead={(id, units) => setRead((was) => ({ ...was, [id]: units }))} />)}
       <AnnouncementCards live={live} classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
       <LearnerBar classId={classId} c={c} title={onlyLessons ? 'Lessons' : 'Home'} on={onlyLessons ? 'lessons' : 'home'} />
@@ -255,6 +275,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 <span className="eyebrow accent">Live now</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{liveNow.title}</span>
                 <span className="hint">{live?.teacherName ?? tr('Your teacher')} is teaching</span>
+                {!live?.video && noVideoUntil(c) && hasVideoRoom(modeOfItem(liveNow)) && <span className="hint">{NO_VIDEO_LEARNER}</span>}
                 <LiveWho classId={classId} itemId={liveNow.id} teacherName={live?.teacherName} selfId={profile?.role === 'learner' ? profile.learnerId : ''} compact />
               </span>
               {showCall && (
@@ -262,8 +283,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   Join call
                 </a>
               )}
-              {hasVideoRoom(modeOfItem(liveNow)) && c?.video?.url && <VideoButton c={c} name={name} />}
-              <Link className="btn primary" to={`/learn/${liveNow.id}`}>
+              <Link className="btn primary" to={`/learn/${liveNow.id}`} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); joinLiveLesson(c, live!, hasVideoRoom(modeOfItem(liveNow)), navigate); }}>
                 Join lesson
               </Link>
             </section>
@@ -340,7 +360,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="eyebrow">{carryOn.status === 'not-started' ? 'Do this first' : 'Carry on'}</span>
               <span className="lh-carry-title">{carryOn.i.title}</span>
               <span className="hint">
-                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.i.type === 'exam' ? learnerStatusText(carryOn.i, carryOn.r) : <TasksDone classId={classId} item={carryOn.i} answers={answers} learnerId={learnerId ?? ''} or={learnerStatusText(carryOn.i, carryOn.r)} />}
+                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.i.type === 'exam' ? learnerStatusText(carryOn.i, carryOn.r) : countOf(carryOn.i)?.of ? tasksSay(countOf(carryOn.i)!) : learnerStatusText(carryOn.i, carryOn.r)}
                 {isLate(serverNow(), carryOn.i.due) && ` · ${dueText(carryOn.i.due!, serverNow())}`}
               </span>
               <span className="lh-carry-go" aria-hidden="true">→</span>
@@ -378,11 +398,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                     <span className="todo-meta">
                       {i.due && <span className={'todo-due' + (isLate(serverNow(), i.due) && r.status !== 'submitted' && r.status !== 'marked' ? ' over' : '')}>{dueText(i.due, serverNow())}</span>}
                       {i.type === 'exam' && i.exam?.minutes && !i.due ? <span className="hint">{i.exam.minutes} min</span> : null}
-                      <span className={'rp-status s-' + r.status}>
+                      {inWords(i) ? <span className={'rp-status s-' + r.status}>
                         {learnerStatusText(i, r)}
                         {r.late ? ' · late' : ''}
-                      </span>
-                      {r.status === 'in-progress' && i.type !== 'exam' && <span className="hint"><TasksDone classId={classId} item={i} answers={answers} learnerId={learnerId ?? ''} /></span>}
+                      </span> : <Mark m={markOf(i, r)} late={r.late} />}
                     </span>
                   </li>
                 ))}
@@ -396,11 +415,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             {user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />}
             <section className="lh-card lh-progress">
               <h2>My progress</h2>
-              <div className="lh-bar" role="img" aria-label={`${lessonsDone} of ${lessons.length} lessons`}>
+              <div className="lh-bar" role="img" aria-label={`${lessonsDone} of ${lessons.length} lessons done`}>
                 <i style={{ width: lessons.length ? `${(lessonsDone / lessons.length) * 100}%` : 0 }} />
               </div>
               <span className="hint">
-                You’ve started {lessonsDone} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
+                {lessonsDone} of {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'} done
               </span>
               {past.length > 0 && <>
                 <h3 className="lh-past-h">Work you’ve done</h3>
@@ -408,7 +427,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   {(allPast ? past : past.slice(0, 4)).map(({ i, r }) => (
                     <li key={i.id}>
                       <Link to={`/learn/${i.id}`}>{i.title}</Link>
-                      <span className="hint">{learnerStatusText(i, r)}</span>
+                      <span className="hint">{inWords(i) || r.status === 'marked' ? learnerStatusText(i, r) : 'Done'}</span>
                     </li>
                   ))}
                 </ul>
@@ -436,7 +455,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-            <section className="lh-card">
+            {talks && <section className="lh-card">
               <span className="row-between">
                 <h2>Discussion</h2>
                 <Link className="btn link small" to="/discuss">
@@ -459,7 +478,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               ) : (
                 <span className="hint">Nothing here yet.</span>
               )}
-            </section>
+            </section>}
           </aside>
           </div>
         </PageFrame>

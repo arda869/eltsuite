@@ -1,3 +1,5 @@
+import { classShut } from '../messages/classChat/shut';
+import { startFor, type Ages, type Limits } from '../../functions/messaging/class-rules.js';
 import { localDay } from './days';
 import { markStep } from '../start/steps';
 import {
@@ -36,7 +38,7 @@ export type ClassDoc = {
   session?: import('./lessonSession').LessonSession;
   learnerCount?: number;
   dates?: { start?: string | null; end?: string | null };
-  video?: { url: string; room: string; at?: number; paused?: boolean; own?: string | null } | null; // paused: the organisation has used its call minutes this month
+  video?: { url: string; room: string; at?: number; paused?: boolean; own?: string | null; weekUntil?: number | null } | null; // weekUntil: lib/videoStop.ts; paused: the organisation has used its call minutes this month
   // the class's own video room (Daily), made by scripts/video.mjs // the course's first and last day, as YYYY-MM-DD
   meeting?: Meeting | null;
   createdAt?: Timestamp;
@@ -47,9 +49,10 @@ export type ClassDoc = {
   teacherIds?: string[]; // co-teacher uids, for queries
   invites?: Record<string, { role: 'co' | 'viewer'; by: string; at: number }>; // keyed by email with . replaced by ,
   inviteEmails?: string[];
-  discussion?: { learnersStart?: boolean; approval?: boolean; muted?: string[]; track?: boolean };
+  discussion?: import('../../functions/messaging/class-rules.js').ClassDiscussion;
   cover?: string | null; // "preset:<key>" or "media:<id>"
-  messaging?: { learnerElements?: boolean; mode?: MessagingMode }; // learners may send task elements in messages; who learners may write to
+  ages?: import('../../functions/messaging/class-rules.js').Ages; // how old the learners are, as the teacher said: what messages start with, never shown to learners
+  messaging?: import('../../functions/messaging/class-rules.js').ClassMessaging; // read through messageRules, with the organisation's limits
   profile?: { photos?: boolean; names?: NameShow }; // learners may upload a photo; how learners' names show to each other
   nicknames?: Record<string, string>; // learner id → nickname, when names show as nicknames
   accounts?: { email?: 'off' | 'optional' | 'required' }; // learners link an email (Google sign-in, email summaries)
@@ -104,7 +107,7 @@ export function makeClassCode(name: string) {
 // Creates the class and reserves a unique class code in one transaction.
 export type ClassKind = 'language' | 'training';
 // teacherName: learners see it in Messages.
-export async function createClass(teacherId: string, input: { teacherName?: string | null; name: string; level: string; themeColor: ThemeKey; lessonStyle?: LessonStyle; kind?: ClassKind; org?: string; extra?: Record<string, unknown> }) {
+export async function createClass(teacherId: string, input: { teacherName?: string | null; name: string; level: string; ages: Ages; /** What the organisation allows. */ policy?: Limits | null; themeColor: ThemeKey; lessonStyle?: LessonStyle; kind?: ClassKind; org?: string; extra?: Record<string, unknown> }) {
   const classRef = doc(collection(db, 'classes'));
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = makeClassCode(input.name);
@@ -136,6 +139,8 @@ export async function createClass(teacherId: string, input: { teacherName?: stri
         learnerCount: 0,
         meeting: null,
         ...(input.org ? { org: input.org } : {}),
+        ages: input.ages,
+        ...startFor(input.ages, input.policy),
         ...(input.extra ?? {}),
         lessonStyle: input.lessonStyle ?? 'adult',
         createdAt: serverTimestamp(),
@@ -151,11 +156,12 @@ export async function createClass(teacherId: string, input: { teacherName?: stri
   throw new Error('We couldn’t find a free class code. Try again.');
 }
 
-export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'messaging' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates' | 'printing'>> | Record<string, unknown>) {
+export async function updateClass(c: ClassDoc, patch: Partial<Pick<ClassDoc, 'spelling' | 'name' | 'trainingProfile' | 'learningProfile' | 'level' | 'themeColor' | 'lessonStyle' | 'meeting' | 'status' | 'codes' | 'notebook' | 'cover' | 'teaching' | 'ages' | 'messaging' | 'discussion' | 'profile' | 'accounts' | 'nicknames' | 'learnerTools' | 'liveAudio' | 'kind' | 'terms' | 'dates' | 'printing'>> | Record<string, unknown>) {
   const batch = writeBatch(db);
   batch.update(doc(db, 'classes', c.id), patch);
   if (patch.name) batch.update(doc(db, 'classCodes', c.classCode), { className: patch.name });
   await batch.commit();
+  if (patch.status) classShut(c.id, patch.status === 'archived' ? 'archived' : '', c.name);
 }
 
 // Topics and items ------------------------------------------------------------

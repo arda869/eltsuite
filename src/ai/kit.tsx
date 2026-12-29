@@ -4,6 +4,7 @@
 import { useId, type ReactNode } from 'react';
 import { AiMark } from '../components/AiMark';
 import { AiSteps } from '../components/AiSteps';
+import { AiFoot } from './week';
 import './kit.css';
 
 /** The one sentence that marks AI output as a draft to check. */
@@ -76,7 +77,7 @@ export function AiNotice({ kind = 'info', children, action, actionLabel = 'Try a
 
 /** The row of buttons under a form or a draft: the main action first. */
 export function AiActions({ children, note }: { children: ReactNode; note?: ReactNode }) {
-  return <div className="aik-actions"><div className="aik-actions-buttons">{children}</div>{note && <p className="aik-actions-note">{note}</p>}</div>;
+  return <AiFoot>{(week) => <div className="aik-actions"><div className="aik-actions-buttons">{children}</div>{week}{note && <p className="aik-actions-note">{note}</p>}</div>}</AiFoot>;
 }
 
 /** A generated result: marked as a draft, with its own actions. */

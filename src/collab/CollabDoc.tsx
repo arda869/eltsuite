@@ -1252,7 +1252,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ] },
           'sep',
           { label: 'Show tabs and outline', checked: narrow ? navOver : !navCollapsed, run: () => (narrow ? setNavOver(!navOver) : setNavCollapsed(!navCollapsed)) },
-          { label: 'Show ruler', checked: showRuler, disabled: !layout.paged, run: () => setShowRuler(!showRuler) },
+          ...(phone ? [] : [{ label: 'Show ruler', checked: showRuler, disabled: !layout.paged, run: () => setShowRuler(!showRuler) }]),
           { label: 'Show paragraph marks', checked: !!marksKey.getState(editor.state), run: () => editor.view.dispatch(editor.state.tr.setMeta(marksKey, !marksKey.getState(editor.state))) },
           { label: 'Show comments and suggestions', checked: notesShown, run: toggleNotes },
           ...(docked ? [{ label: 'Show side panel', checked: paneOpen, keys: ['settings', 'text', 'style', 'right-hand pane', 'format'], run: togglePane }] : []),
@@ -1260,7 +1260,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Line focus', icon: 'lineFocus', items: ([[0, 'Off'], [1, 'One line'], [3, 'Three lines'], [5, 'Five lines']] as const).map(([n, label]) => ({ label, checked: lineFocus.size === n, keys: ['reading view', 'reading ruler', 'focus', 'read slowly'], run: () => lineFocus.set(n) })) },
           { ...command('fullscreen', () => {}), run: () => { const el = document.documentElement; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.')); } },
           ...(writing ? [] : [readRow]),
-          { label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } },
+          ...(phone ? [] : [{ label: 'New window', icon: 'newWindow', keys: ['open again', 'side by side', 'second window'], run: () => { window.open(location.href, '_blank', 'noopener'); } }]),
         ] },
         ...(!writing ? [] : menuList([{ label: 'Insert', items: [
           command('picture', () => pickPictures(writingIn), { disabled: !writing }),

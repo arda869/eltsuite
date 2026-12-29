@@ -1,5 +1,4 @@
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { app } from '../lib/firebase';
+import { aiCallable } from '../lib/aiYes';
 import type { Last, Reply } from '../../functions/schwa/reply.js';
 
 // A question no answer on the device was sure of. The server chooses one of our answers, writes a short one from our
@@ -9,7 +8,7 @@ export type Back = Reply | { kind: 'none' | 'limit' };
 
 export async function askServer(question: string, last: Last | null): Promise<Back> {
   try {
-    const { data } = await httpsCallable<{ question: string; last?: Last }, Back>(getFunctions(app, 'us-central1'), 'askSchwa', { timeout: 20_000 })(last ? { question, last } : { question });
+    const { data } = await aiCallable<{ question: string; last?: Last }, Back>('askSchwa', { timeout: 20_000 })(last ? { question, last } : { question });
     return data;
   } catch {
     return { kind: 'none' };

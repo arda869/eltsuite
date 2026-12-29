@@ -20,7 +20,7 @@ on:
         required: false
         default: false
       calls:
-        description: Class calls on our own tool, with seven and with thirteen people. Not part of a release yet
+        description: Class calls with 9, 11 and 13 whole pages, and how much they send. Not part of a release
         type: boolean
         required: false
         default: false
@@ -53,17 +53,17 @@ jobs:
           echo "$failed of 5 runs failed"
           test "$failed" = 0
 
-  # Class calls on our own tool are locked in the code (CLASS_CALLS_PROVEN, functions/calls/keys.js) until these have passed.
-  # They don't hold a release. When both have passed here, they move into .github/release-checks.yml.
+  # Started by hand, and they don't hold a release: seven people and a class of 13 do (.github/release-checks.yml). Thirteen
+  # whole pages are too much for a computer of this size: the stand-in SFU makes 156 pictures at once, which Cloudflare doesn't.
   calls:
-    name: Class calls, not in the release yet (${{ matrix.what }})
+    name: Class calls, by hand (${{ matrix.what }})
     if: ${{ inputs.calls }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        what: [seven people, thirteen people, how much is sent]
+        what: [9 whole pages, 11 whole pages, thirteen people, how much is sent]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -178,11 +178,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Emailing a lesson or a file, with nothing really sent
-        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node test/share-email-rules.mjs && node test/chat-games-rules.mjs"
+        run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-material-email "node functions/test/material-email.mjs && node functions/test/session-invitations.mjs && node test/share-email-rules.mjs && node test/chat-games-rules.mjs"
       - name: Account deletion permission and cleanup checks
         run: |
           node --test functions/accounts/security.test.mjs
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-account-deletion "node functions/accounts/integration.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-account-deletion "node functions/accounts/integration.mjs && node test/teacher-notes-move.mjs"
       - name: Verify AI access security rules
         run: |
           npm install --prefix functions --no-package-lock --no-audit --no-fund
@@ -252,7 +252,7 @@ jobs:
       - name: Lesson mode rules
         run: node --test test/lesson-modes.test.mjs
       - name: Private messages, unsent words and repeating sessions
-        run: node --test test/back-step.test.mjs test/chat-privacy.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/drafts.test.mjs test/clip-count.test.mjs test/things.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/days.test.mjs test/due-late.test.mjs
+        run: node --test test/back-step.test.mjs test/chat-privacy.test.mjs test/ai-voice-only.test.mjs test/spoken-lines.test.mjs test/drafts.test.mjs test/clip-count.test.mjs test/things.test.mjs test/on-its-way.test.mjs test/session-series.test.mjs test/calendar-text.test.mjs test/days.test.mjs test/due-late.test.mjs
       - name: White text on every app's deep shade reaches 4.5:1
         run: node --test test/app-colours.test.mjs
       - name: Searchable PDF text keeps every word findable

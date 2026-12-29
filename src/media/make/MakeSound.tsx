@@ -1,3 +1,4 @@
+import { useWeekOn, type AiUse } from '../../ai/week';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AiLive } from '../../ai/live/AiLive';
@@ -27,7 +28,7 @@ import type { SoundSource } from '../SoundEditor';
 import { short } from '../Timeline';
 import { WayChoice } from '../WayChoice';
 import { Field, Head, More, Rule } from './bits';
-import { lines as nLines, voices as nVoices } from './cost';
+import { lines as nLines, songUse, voices as nVoices } from './cost';
 import { useKeptWork } from './kept';
 import { LinePane, Script, VoicesPane } from './ListeningWords';
 import { closeMaker, makerShown, type Maker } from './maker';
@@ -49,6 +50,7 @@ import './make.css';
 
 type Kept = { work: ListeningWork | SongWork; who: Who };
 export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /** Opens it in Media Editor, with its tracks. */ onEdit: (source: SoundSource) => void }) {
+  const weekOn = useWeekOn();
   const { kind, place } = maker, song = kind === 'song', thing = song ? 'song' : 'listening', title = song ? 'Make a song' : 'Make a listening';
   const navigate = useNavigate(), phone = usePhone(), narrow = useMedia('(max-width: 860px)') || phone;
   const keep = useKeptWork(uid, kind);
@@ -199,21 +201,21 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
 
   const main = step === 0
     ? own === null
-      ? <AiButton type="button" className="btn primary mks-main" credits={1} disabled={!writeOk} onClick={write}>{song ? 'Write the lyrics' : 'Write the script'}</AiButton>
+      ? <AiButton type="button" className="btn primary mks-main" credits={1} uses={song ? 'lyrics' : 'dialogue'} disabled={!writeOk} onClick={write}>{song ? 'Write the lyrics' : 'Write the script'}</AiButton>
       : <button type="button" className="btn primary mks-main" disabled={off || song && !own.trim()} onClick={useOwn}>{song ? 'Use these lyrics' : own.trim() ? 'Use this script' : 'Start with an empty script'}</button>
     : step === 1
       ? song
-        ? s.current ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button> : <AiButton type="button" className="btn primary mks-main" credits={1} disabled={off || !s.wordsReady} onClick={() => void s.run('song')}>Make the song</AiButton>
+        ? s.current ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button> : <AiButton type="button" className="btn primary mks-main" credits={1} uses={songUse(s.work.brief)} disabled={off || !s.wordsReady} onClick={() => void s.run('song')}>Make the song</AiButton>
         : l.ready ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button>
-          : <AiButton type="button" className="btn primary mks-main" credits={l.need.length || undefined} disabled={off || l.noVoices || !l.need.length || l.work.people.some((p) => !p.name.trim())} onClick={() => void voices()}>{l.need.length === written(l.work.lines).length || !l.need.length ? 'Make the voices' : `Make ${nVoices(l.need.length)}`}</AiButton>
+          : <AiButton type="button" className="btn primary mks-main" credits={l.need.length || undefined} uses={l.need.map((x): AiUse => ['speech', x.text.length])} disabled={off || l.noVoices || !l.need.length || l.work.people.some((p) => !p.name.trim())} onClick={() => void voices()}>{l.need.length === written(l.work.lines).length || !l.need.length ? 'Make the voices' : `Make ${nVoices(l.need.length)}`}</AiButton>
       : listenFirst ? <button type="button" className="btn primary mks-main" disabled={off || !out} onClick={() => setPress((n) => n + 1)}>Listen to it</button>
         : <button type="button" className="btn primary mks-main" disabled={off || !out || song && !s.version?.asOne && s.stems?.status !== 'complete'} onClick={() => void finish()}>{place.into === 'files' ? 'Save to My Files' : `Add to the ${place.into}`}</button>;
 
   const said = written(l.work.lines).length, problem = failed || mixing || error;
   const tell = problem ? '' : busy ? (song ? 'You can minimise this window and carry on.' : run ? 'You can minimise this window and carry on. Finished lines are kept.' : 'You can minimise this window and carry on.')
-    : step === 0 ? own !== null ? 'Free. You can change the words in the next step.' : hasWords ? 'The new words replace your current ones. You can restore the old words.' : song ? 'You read the lyrics first. The song then costs 1 credit.' : 'You read the script first. Voices then cost 1 credit a line.'
+    : step === 0 ? own !== null ? 'Free. You can change the words in the next step.' : hasWords ? 'The new words replace your current ones. You can restore the old words.' : song ? `You read the lyrics first. ${weekOn ? 'Making the song is a separate step.' : 'The song then costs 1 credit.'}` : `You read the script first. ${weekOn ? 'Making the voices is a separate step.' : 'Voices then cost 1 credit a line.'}`
     : step === 1 ? song ? (s.current ? 'This is your current song.' : 'Change anything. The song uses these words.')
-      : l.voiceState !== 'ready' && l.voiceState !== 'loading' ? 'We couldn’t get the voices. Try again under Voices.' : !said ? 'Write a line first.' : l.work.people.some((p) => !p.name.trim()) ? 'Give everyone a name first.' : l.ready ? 'Every line has its voice.' : l.need.length < said ? `${nLines(l.need.length)} ${l.need.length === 1 ? 'needs' : 'need'} a voice, 1 credit each.` : `${nLines(said)}, 1 credit each.`
+      : l.voiceState !== 'ready' && l.voiceState !== 'loading' ? 'We couldn’t get the voices. Try again under Voices.' : !said ? 'Write a line first.' : l.work.people.some((p) => !p.name.trim()) ? 'Give everyone a name first.' : l.ready ? 'Every line has its voice.' : l.need.length < said ? `${nLines(l.need.length)} ${l.need.length === 1 ? 'needs' : 'need'} a voice${weekOn ? '.' : ', 1 credit each.'}` : `${nLines(said)}, 1 credit each.`
     : l.note && !song ? l.note : listenFirst ? 'Fast and messy is different every time, so listen before you add it.' : song && s.separating ? 'Wait for the sing-along, or go on without it.' : song ? 'Listen before your learners do.' : 'Press a line to hear it again.';
   const steps = <nav className="mks-steps" aria-label="Steps">{STEPS.map((label, i) => <button type="button" key={label} className={i < step ? 'done' : ''} aria-label={`${label}${i < step ? ', done' : ''}`} aria-current={i === step ? 'step' : undefined} disabled={off || i !== step && (i === 1 ? !hasWords : i === 2 ? !(song ? s.version : l.ready) : false)} onClick={() => go(i as Step)}><span aria-hidden="true">{i < step ? '✓' : i + 1}</span><b>{label}</b></button>)}</nav>;
 
@@ -227,8 +229,8 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       <WayChoice value={l.work.way} onChange={(way) => l.recast({ way })} disabled={off} />
       <Field label="Length"><NSelect aria-label="Length" disabled={off} value={l.work.turns} onChange={(e) => l.patch({ turns: Number(e.target.value) })}>{[6, 12, 20].map((n) => <option key={n} value={n}>{n} lines</option>)}</NSelect></Field>
       <More>{moreWho}</More></> : <WayChoice value={l.work.way} onChange={(way) => l.recast({ way })} disabled={off} />}</>
-    : step === 1 ? song ? <><Head>Settings</Head><SongSettings brief={s.work.brief} edit={s.edit} disabled={off} />{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write again</AiButton>}</>
-      : at ? <LinePane l={l} line={at} onAll={() => setLine('')} /> : <VoicesPane l={l}>{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write again</AiButton>}</VoicesPane>
+    : step === 1 ? song ? <><Head>Settings</Head><SongSettings brief={s.work.brief} edit={s.edit} disabled={off} />{again && <AiButton type="button" className="btn" credits={1} uses={song ? 'lyrics' : 'dialogue'} disabled={!writeOk} onClick={write}>Write again</AiButton>}</>
+      : at ? <LinePane l={l} line={at} onAll={() => setLine('')} /> : <VoicesPane l={l}>{again && <AiButton type="button" className="btn" credits={1} uses={song ? 'lyrics' : 'dialogue'} disabled={!writeOk} onClick={write}>Write again</AiButton>}</VoicesPane>
     : <><Head>{`This ${thing}`}</Head>
       <Field label="Name"><input value={song ? s.version?.brief.title ?? '' : l.work.title} maxLength={100} disabled={off} onChange={(e) => { const t = e.target.value; if (!song) return l.patch({ title: t }); s.patch({ brief: { ...s.work.brief, title: t }, versions: s.work.versions.map((v, i) => (i === s.work.at ? { ...v, brief: { ...v.brief, title: t } } : v)) }); }} /></Field>
       {song && <Versions s={s} />}

@@ -6,6 +6,9 @@ import { onCall, withCosts } from '../costs/callable.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret } from '../ai/provider-secrets.js';
 import { transcribeAudio } from '../speech/transcribe.js';
+import { saidYes } from '../ai/permission.js';
+import { blankWords, patternNow } from '../safety/words.js';
+import { checkMessage } from './class-check.js';
 import { fromSegments, fromWords, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST } from './voice-words.js';
 
 // The words of a voice note in a chat. A browser only ever sends the sound; the words are written down here, once, and
@@ -13,7 +16,7 @@ import { fromSegments, fromWords, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST } from 
 //   writing   being written down now (a claim: nobody else starts)
 //   ready     w and t (voice-words.js)
 //   none      nobody spoke
-//   off       the sender's organisation keeps voices from the transcription service
+//   off       the sender's organisation keeps voices from the transcription service, or the sender hasn't agreed to use AI
 //   limit     the sender has reached a day's worth
 //   failed    it didn't work: anyone in the chat can ask again
 // The sound and its words are never logged.
@@ -34,11 +37,12 @@ async function soundOf(chat, mid, voice) {
   return { refs, bytes: async () => Buffer.concat((await chat.firestore.getAll(...refs.slice(1))).map((p) => Buffer.from(String(p.get('data') ?? ''), 'base64'))) };
 }
 
-/** Whether the sender's organisation lets words be written down. A learner's is their class's. */
+/** Whether the sender, or a learner's teacher, has agreed to use AI, and their organisation lets words be written down. A learner's is their class's. */
 async function wordsAllowed(db, chat, msg) {
   let org = null;
-  if (msg.role === 'learner') {
-    const who = await db.collection('users').where('learnerId', '==', msg.by).limit(1).get();
+  const who = msg.role === 'learner' ? await db.collection('users').where('learnerId', '==', msg.by).limit(1).get() : null;
+  if (!(await saidYes(db, who ? who.docs[0]?.id : msg.by))) return false;
+  if (who) {
     const classId = who.docs[0]?.get('classId') ?? chat.classId;
     org = okId(classId) ? (await db.doc(`classes/${classId}`).get()).get('org') : null;
   } else org = (await db.doc(`accounts/${msg.by}`).get()).get('org');
@@ -105,7 +109,10 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
     use = { ref: useRef, day, secs };
     const said = await write(bytes, secs);
     use = null;
-    return await end(said.w.length ? 'ready' : 'none', { hash, ...said });
+    // In a chat with a learner, a word we don't allow is left out of what is written down. The sound stays as it was sent:
+    // somebody can report it.
+    const learners = Object.values(chat.roles ?? {}).includes('learner') && chat.members.length > 1;
+    return await end(said.w.length ? 'ready' : 'none', { hash, ...said, ...(learners && said.w.length ? { w: blankWords(await patternNow(db), said.w) } : {}) });
   } catch (e) {
     console.error('voice_note_words_failed', e?.code ?? e?.name ?? 'error');
     if (use) await db.runTransaction(async (tx) => { const u = await tx.get(use.ref); if (u.get('day') === use.day) tx.update(use.ref, { secs: Math.max(0, Number(u.get('secs')) - use.secs) }); }).catch(() => {});
@@ -126,6 +133,23 @@ export async function clearVoice(db, chatId, mid, voice, { wait = UNDO_WAIT, gon
   return true;
 }
 
+/** A file taken back goes with its message, once it can't come back with Undo. */
+export async function clearFile(db, chatId, mid, att, { gone = false, wait = UNDO_WAIT } = {}) {
+  if (!okId(att?.media)) return false;
+  const chat = db.doc(`chats/${chatId}`);
+  if (!gone) {
+    await new Promise((r) => setTimeout(r, wait));
+    if ((await chat.collection('msgs').doc(mid).get()).data()?.att) return false;
+  }
+  const kept = await chat.collection('media').doc(att.media).get();
+  if (!kept.exists || kept.get('msg') !== mid) return false; // only the file sent with this message
+  const batch = db.batch();
+  for (let k = 0; k < Math.min(Number(kept.get('parts')) || 0, 40); k++) batch.delete(chat.collection('media').doc(`${att.media}_p${k}`));
+  batch.delete(kept.ref);
+  await batch.commit();
+  return true;
+}
+
 // Who pays in the app's AI costs: never a teacher's own AI allowance.
 const counted = async (db, by, role, classId, work) => {
   const uid = role === 'learner' ? (await db.collection('users').where('learnerId', '==', by).limit(1).get()).docs[0]?.id ?? by : by;
@@ -134,6 +158,9 @@ const counted = async (db, by, role, classId, work) => {
 
 export const voiceNoteWritten = onDocumentWritten({ document: 'chats/{chatId}/msgs/{msgId}', region: 'us-central1', maxInstances: 10, timeoutSeconds: 240, memory: '512MiB' }, async (event) => {
   const was = event.data?.before.data()?.voice, after = event.data?.after, is = after?.data()?.voice, { chatId, msgId } = event.params, db = getFirestore();
+  const now = after?.data(), before = event.data?.before.data();
+  if (now?.role === 'learner' && (!before || now.text !== before.text || JSON.stringify(now.content) !== JSON.stringify(before.content))) await checkMessage(db, chatId, msgId, now);
+  if (before?.att && !now?.att) await clearFile(db, chatId, msgId, before.att, { gone: !after?.exists });
   if (is && !was && !event.data.before.exists) await counted(db, after.get('by'), after.get('role'), null, () => writeDown(db, chatId, msgId));
   if (was && !is) await clearVoice(db, chatId, msgId, was, { gone: !after?.exists });
 });

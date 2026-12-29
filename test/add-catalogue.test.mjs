@@ -13,7 +13,7 @@ await unlink(target);
 const { ADD_GROUPS, ADD_CARDS, ADD_GOTO, realKinds, startKinds, isStartAs, searchAdds, addName, cardOfKey, everyday, titleFromActivity, ACTIVITY_LABELS, miniName } = cat;
 
 test('the groups, and Teacher development set apart', () => {
-  assert.equal(ADD_GROUPS.length, 11);
+  assert.equal(ADD_GROUPS.length, 12);
   assert.equal(ADD_GROUPS.at(-1).id, 'teacher');
 });
 

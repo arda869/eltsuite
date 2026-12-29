@@ -1,3 +1,4 @@
+import { useWeekOn } from '../ai/week';
 import { Opening } from '../components/Opening';
 import { notice } from '../schwa/store';
 import { useSchwaCards } from '../schwa/hooks';
@@ -38,6 +39,7 @@ import { MODES, StudyHub, studyOptions, type ClassRecord, type Mode } from './Mo
 import { placeOf, withPlace, type Part } from './places';
 import { PictureCredits, ShareDialog, useNoteShared, useSharedIn, type SharedIn } from './SetPage';
 import { RaceWhere } from './RaceWhere';
+import { teachNeedsRoom } from '../lib/lessonRoom';
 import { PractiseSession, sessionReady } from './Session';
 import { AddToLesson } from '../tools/AddToLesson';
 
@@ -78,6 +80,7 @@ function useClassRecords(shared: SharedIn[]): ClassRecord[] {
 }
 
 export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, onSharePeople, adding: placing, setAdding: setPlacing, canAdd }: { d: SharedDoc & { flash?: Partial<FlashConfig> }; canEdit: boolean; menuSlot?: HTMLElement | null; toolSlot?: HTMLElement | null; sharing: boolean; setSharing: (v: boolean) => void; onSharePeople?: () => void; /** Add to a lesson, chosen in the bar or here. */ adding: boolean; setAdding: (on: boolean) => void; canAdd: boolean }) {
+  const weekOn = useWeekOn();
   const cards = useCards(d.id);
   const legacy = !!cards?.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
   const cfg = configOf(d.flash, legacy);
@@ -355,7 +358,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     'sep',
     modeItem('flashcards', 'Flashcards'), modeItem('learn', 'Learn'), modeItem('write', 'Write'), modeItem('spell', 'Spell'), modeItem('review', 'Review'),
     'sep',
-    modeItem('match', 'Match'), modeItem('test', 'Test'), { label: 'Race in class', icon: 'timer', disabled: !cards.length, run: () => setOpen('race'), keys: ['game', 'compete'] },
+    modeItem('match', 'Match'), modeItem('test', 'Test'), { label: 'Race in class', icon: 'timer', disabled: !cards.length, run: () => { if (!teachNeedsRoom()) setOpen('race'); }, keys: ['game', 'compete'] },
   ];
   const menus: { label: string; items: DocumentMenuItem[] }[] = canEdit ? [
     { label: 'File', items: [
@@ -447,7 +450,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
                 <div className="fl-start-g">
                   <button type="button" onClick={() => setImporting('list')}><UiIcon name="paste" size={18} /><b>Paste a list</b><span>From a document or a spreadsheet, one word on each line.</span></button>
                   <button type="button" onClick={() => setImporting('quizlet')}><UiIcon name="import" size={18} /><b>Bring a Quizlet set</b><span>Export it from Quizlet, then paste the text here.</span></button>
-                  {aiOn && <button type="button" onClick={() => setAi('ask')}><AiMark size={18} /><b>Make cards with AI</b><span>Say what you need, and check the cards before you add them. <CreditCost credits={1} /></span></button>}
+                  {aiOn && <button type="button" onClick={() => setAi('ask')}><AiMark size={18} /><b>Make cards with AI</b><span>Say what you need, and check the cards before you add them. {!weekOn && <CreditCost credits={1} />}</span></button>}
                 </div>
               </section>
             ) : <>
@@ -457,7 +460,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
                     <div className="fl-offer" role="group" aria-label="Suggestions">
                       {notes.size > 0 && <span><b>{notes.size === 1 ? '1 word' : `${notes.size} words`}</b> can have a pronunciation and a word class. <button type="button" className="btn small-btn" onClick={takeNotes}>Add {notes.size === 1 ? 'it' : 'them'}</button></span>}
                       {aiOn && waiting.length > 0 && <span><b>{waiting.length === 1 ? '1 word' : `${waiting.length} words`}</b> {waiting.length === 1 ? 'has a suggestion' : 'have suggestions'} in grey. Press Tab to use one. <button type="button" className="btn small-btn" onClick={takeDrafts}>Use {waiting.length === 1 ? 'the suggestion' : 'all the suggestions'}</button></span>}
-                      {aiOn && unasked.length > 0 && <span className="fl-offer-ai"><AiButton type="button" className="btn small-btn" credits={1} working={thinking} disabled={thinking} onClick={() => void suggest()}>{thinking ? 'Getting suggestions…' : 'Suggest meanings and examples'}</AiButton><NSelect aria-label="Level" value={level} onChange={(e) => { setLevelState(e.target.value); keep.set('ll.flashLevel', e.target.value); }}>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</NSelect></span>}
+                      {aiOn && unasked.length > 0 && <span className="fl-offer-ai"><AiButton type="button" className="btn small-btn" credits={1} uses="flashcards" working={thinking} disabled={thinking} onClick={() => void suggest()}>{thinking ? 'Getting suggestions…' : 'Suggest meanings and examples'}</AiButton><NSelect aria-label="Level" value={level} onChange={(e) => { setLevelState(e.target.value); keep.set('ll.flashLevel', e.target.value); }}>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</NSelect></span>}
                     </div>
                   )}
                 </CardList>

@@ -40,7 +40,7 @@ try {
     const watch = (p) => { p.setDefaultTimeout(40000); p.on('pageerror', (e) => errors.push('page: ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load|net::|Download the React|CallError|A pass for a call/.test(m.text()) && errors.push('console: ' + m.text().slice(0, 300))); };
     const t = await ctx.newPage(); watch(t);
     const demo = await seedPeople(t, base);
-    await t.evaluate(([a]) => { localStorage.setItem('mockrelay', a); localStorage.setItem('ll.callBg', 'blur'); }, [relay.address]);
+    await t.evaluate(([a]) => localStorage.setItem('mockrelay', a), [relay.address]);
     await put(t, { 'admin/calls': { oneToOne: 'own', together: 'own' }, 'callRooms/r-1': { name: 'r-1', url: 'mock:/r-1', state: 'free', at: Date.now() }, ...setup });
     const [l] = await Promise.all([ctx.waitForEvent('page'), t.evaluate(() => void window.open('about:blank'))]); watch(l);
     await l.evaluate(() => sessionStorage.clear()); await l.goto(base + '/dev.html?as=Mia');
@@ -59,7 +59,7 @@ try {
     const x = await people(), { t, l } = x;
     await call(x); await Promise.all([flows(t), flows(l), flows(l, 'pictures')]);
     const s = await state(t); assert.match(s.url, /^own:o-/); assert.equal(s.tiles.length, 2); assert.equal(other(s).role, 'learner'); assert.equal(s.tiles[0].owner, true); assert.equal(other(s).owner, false);
-    assert.equal(s.error, undefined, 'A background kept from before says nothing here');
+    assert.equal(s.error, undefined);
     for (const p of [t, l]) assert.deepEqual([...new Set(await p.evaluate(() => window.__told))], ['relay'], 'No address of either device leaves it');
     await shot(t, 'own call teacher'); await shot(l, 'own call learner');
     // The same menus, without backgrounds.
@@ -76,6 +76,13 @@ try {
     assert.equal(use.calls, 1); assert.ok(use.minutes > use.length && use.length > 0.1, JSON.stringify(use)); assert.ok(use.bytes > 50000 && use.bytes < relay.bytes(), `${use.bytes} of ${relay.bytes()}`);
     assert.equal(rec.state, 'over'); assert.ok(!JSON.stringify(rec).includes('Mia'), 'No names are kept'); assert.deepEqual(rt.ownCalls ?? {}, {}); assert.ok(fs['chats/' + x.demo.miaChat].call.ended);
     const log = Object.entries(fs).find(([k]) => k.startsWith('callLogs/')); assert.equal(Object.keys(log[1].people).length, 2, 'The call is in the history with both people'); assert.ok(log[1].endedAt);
+  });
+  await part('somebody who hides their room isn’t seen before they know that they will be', async () => {
+    const x = await people(), { t, l } = x;
+    await t.evaluate(() => localStorage.setItem('ll.callBg', 'blur')); // one browser's storage here, so both of them
+    await call(x); await Promise.all([flows(t), flows(l)]);
+    for (const p of [t, l]) { const s = await till(p, 'Told', (v) => v.error); assert.match(s.error, /Backgrounds don’t work in this call\. Your camera is off/); assert.equal(s.cam, false); assert.equal(other(s).video, false); await p.getByText('Backgrounds don’t work in this call.').first().waitFor(); }
+    await t.evaluate(async () => (await import('/src/lib/callEngine.ts')).toggleCam()); await till(l, 'Mia sees the teacher', (s) => other(s).video); await flows(l, 'pictures');
   });
   await part('a cut in the network: the words of today, the sound back by itself, and the microphone as it was', async () => {
     const x = await people(), { t, l } = x;
@@ -94,6 +101,7 @@ try {
     const n = relay.asked.length;
     await l.evaluate(() => dispatchEvent(new Event('online'))); await wait(4000); await flows(l); assert.equal((await state(l)).lost, false); assert.equal(relay.asked.length, n, 'One more look for a way through needs no new pass');
     await l.reload(); await till(t, 'Mia’s page closed', (s) => s.tiles.length === 1, 20000);
+    await t.getByText('has left the call.').waitFor(); await t.getByRole('button', { name: 'Stay', exact: true }).click(); // it closes by itself soon after
     await l.waitForFunction(() => window.__mockDone);
     await l.evaluate(async (c) => { const { readCallLink } = await import('/src/lib/calls.ts'); const k = JSON.parse(localStorage.mockfs)['chats/' + c].call; (await import('/src/lib/calls.ts')).openCall({ url: k.url, title: 'Call', kind: k.kind, chatId: c, code: k.code }); void readCallLink; }, x.demo.miaChat);
     await till(t, 'and she is back', (s) => other(s)?.audio); await flows(t); await flows(l);

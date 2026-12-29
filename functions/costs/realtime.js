@@ -1,3 +1,4 @@
+import {settleGeneration} from '../ai/weekly.js';
 import WebSocket from 'ws';
 import {createHash} from 'node:crypto';
 import {normaliseUsage} from './pricing.js';
@@ -54,5 +55,6 @@ export async function monitorSpeakingCosts({db,ref,data,key,hangup,Socket=WebSoc
   await db.doc('aiCostAttempts/'+attempt.id+'_transcription').set({...snapshot.data(),model:transcriptionModel,...price,usage:total,status:broken?'failed':'success',settledAt:Date.now(),guardPaths:[],ceilingMicroUsd:0});
  }
  await settleAttempt(attempt,{usage,incomplete:broken,extraGuardMicroUsd,status:broken?'failed':'success',providerRequestId:data.callId,failureCode:broken?'incomplete_server_observation':null});
+ await settleGeneration(db,attempt.generationId,!broken).catch(()=>console.error('ai_week_settlement_failed'));
  await db.doc('aiCostGenerations/'+attempt.generationId).set({status:broken?'failed':'success',finishedAt:Date.now()},{merge:true});
 }

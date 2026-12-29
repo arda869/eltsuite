@@ -1,11 +1,12 @@
 // Schwa, when no written answer matched a question on the teacher's device. A model chooses one of our answers, or
 // writes a short one from the facts we send with the question (reply.js); it knows nothing else, and what it returns is
-// checked. Free for teachers and separate from their other AI uses. How many a teacher has each day is `schwa` in
+// checked. Free for teachers, and outside their weekly AI. How many a teacher has each day is `schwa` in
 // functions/ai/features.js, and each month has a cap.
 import { createHash } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { onCall } from '../costs/callable.js';
+import { markCostFailure } from '../costs/context.js';
 import { checkModel, reserveBudget, settleBudget } from '../ai/budget.js';
 import { chargeFeature, usageContext } from '../ai/feature-usage.js';
 import { showJob } from '../ai/live-jobs.js';
@@ -85,6 +86,7 @@ export async function answerSchwa(req, { db = getFirestore(), generateImpl = gen
     if (found.kind === 'unsure') await keep(db, question).catch(() => {});
     return found;
   } catch {
+    markCostFailure();
     // The reservation stays, so trying again counts towards the month's cap.
     return { kind: 'none' };
   }

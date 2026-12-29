@@ -13,11 +13,14 @@
 //     here/{uid}             who is in it now; sig/{uid} what the other browser tells this one; use/{uid} how long
 //   ownCallUse/{yyyy-mm}     what a month used, for organisations' limits and the owner's costs
 
+import { keepGroupCounts } from './use-core.js';
+
 /** A no with a reason for the person. Not HttpsError: the scheduled job uses this file without firebase-functions. */
 export class CallRefused extends Error {
-  constructor(code, message) {
+  constructor(code, message, details) {
     super(message);
     this.code = code;
+    if (details) this.details = details;
   }
 }
 
@@ -28,7 +31,7 @@ export const FREE_GB = 1000; // Cloudflare's, each month, for the relay and the 
 const PASSES = 200; // for one call: joining again after a bad connection takes one
 const MOST_BYTES_A_SECOND = 750_000;
 const KEEP_MS = 30 * 864e5;
-export const refuse = (code, message) => { throw new CallRefused(code, message); };
+export const refuse = (code, message, details) => { throw new CallRefused(code, message, details); };
 export const ENDED = 'This call has ended.';
 export const okId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,140}$/.test(v);
 export const read = async (db, path) => (await db.doc(path).get()).data();
@@ -179,7 +182,7 @@ export function usedBy(use, start, now) {
     from = Math.min(from, a); to = Math.max(to, b); ms += b - a;
     bytes += Math.min(num(x.got), ((b - a) / 1000 + 10) * MOST_BYTES_A_SECOND);
   }
-  return { length: to ? (to - from) / 60000 : 0, minutes: ms / 60000, bytes: Math.round(bytes) };
+  return { from: to ? from : 0, length: to ? (to - from) / 60000 : 0, minutes: ms / 60000, bytes: Math.round(bytes) };
 }
 const round = (n) => Math.round(n * 100) / 100;
 async function addUse(db, at, org, kind, { length = 0, minutes = 0, bytes = 0, calls = 0 }) {
@@ -208,6 +211,8 @@ export async function finishOwnCall({ db, rtdb, id, now = Date.now() }) {
   if (!c) return false;
   const used = usedBy(use, c.at, now);
   await addUse(db, now, c.org, c.kind, { ...used, calls: used.minutes ? 1 : 0 });
+  // A group's room has no record of who was in it, only this count, for Super Admin's Use of video (use-core.js).
+  if (c.group && used.minutes) await keepGroupCounts(db, [{ room: c.group, by: c.by, at: Math.round(used.from), to: Math.round(used.from + used.length * 60000), minutes: round(used.minutes) }]).catch((e) => console.error('A group’s room could not be counted.', e?.message));
   await live(rtdb, id).remove();
   if (c.state === 'on' && c.chatId) {
     const chat = db.doc(`chats/${c.chatId}`), call = (await chat.get()).data()?.call;

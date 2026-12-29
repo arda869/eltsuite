@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { askClasses, askToolState, chooseClass, dataWarning, FREE_GB, saveCallTools, tryClassCalls, tryRelay, watchCallMonth, watchCallTools, type CallMonth, type CallTools as Tools, type ChosenClass, type ToolState } from '../../lib/callTools';
+import { VIDEO_WEEK } from '../../lib/plans';
 import { Setting, Switch } from './ui';
 
 const SAID = {
@@ -27,7 +28,7 @@ export function CallTools() {
   useEffect(() => { let here = true; askToolState().then((s) => here && setState(s), () => here && setState('unknown')); return () => { here = false; }; }, []);
   const ready = state !== null && state !== 'unknown' && state.ready;
   const save = (patch: Tools) => (setError(''), void saveCallTools(patch).catch(() => setError('We couldn’t save that just now. Check your connection and try again.')));
-  const row = (k: keyof Tools, title: string, about: string) => (
+  const row = (k: 'oneToOne' | 'together', title: string, about: string) => (
     <Setting title={title} about={about}>
       {/* Off can always be chosen; on only when the keys are there. */}
       <Switch on={t?.[k] === 'own'} disabled={!t || (!ready && t[k] !== 'own')} onChange={(v) => save({ [k]: v ? 'own' : 'daily' })} label={`${title}: use our own tool`} />
@@ -39,6 +40,9 @@ export function CallTools() {
       <p className="hint">Daily runs every call unless you turn on our own tool here. A call that’s already on keeps the tool it started with. Meetings, group chats and calls with a link stay on Daily.</p>
       {row('oneToOne', 'Calls between two people', 'Calls in a chat between two people. If a third person joins, the call moves to Daily by itself. With a learner in the call, neither person’s device sees the other’s internet address. There are no backgrounds yet.')}
       {row('together', 'Record together', 'Colleagues on a school network that blocks calls can hear each other too.')}
+      <Setting title="Stop at the week’s video" about={`For teachers on Teacher with video. After ${VIDEO_WEEK} hours of group lessons in a week, their next group lesson runs without video until Monday. A lesson that’s on is never stopped, and one-to-one lessons always have video. Keep this off until the plan opens.`}>
+        <Switch on={!!t?.weekLimit} disabled={!t} onChange={(v) => save({ weekLimit: v })} label="Stop at the week’s video" />
+      </Setting>
       {state && !ready && (
         <span className="hint" role="status">
           {state === 'unknown' ? 'We couldn’t check our own tool just now. Every call uses Daily.' : missingText('Our own calls between two people aren’t', 'they use', state.missing)}

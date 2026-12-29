@@ -33,7 +33,7 @@ export function ExamEnd({ classId, uid, name, item, tasks, shared, young, late, 
     <div className="frame-inner"><div className="frame-body">
       <EndPage young={young} now={view} cheer
         ring={view === 'in' || (view === 'ready' && !total) ? 'tick' : view === 'ready' ? { done: score, of: total, says: `${tidy(score)}/${tidy(total)}` } : undefined}
-        title={view === 'in' ? `Handed in, ${first}` : view === 'wait' ? 'One moment…' : view === 'stuck' ? 'We couldn’t load your results' : `Your results, ${first}`}
+        title={view === 'in' ? `Your exam is handed in, ${first}` : view === 'wait' ? 'One moment…' : view === 'stuck' ? 'We couldn’t load your results' : `Your results, ${first}`}
         say={view === 'in' ? <>
           {late && <p>Your time is up, so we handed in your exam.</p>}
           {late === 'cut' && <p>{tr('The last words you wrote here came too late to be saved. Tell your teacher.')}</p>}

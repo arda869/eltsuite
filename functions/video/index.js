@@ -111,7 +111,7 @@ async function reserve(uid, d, auth) {
         plans: (g.get("plans") || 0) + plans,
         images: (g.get("images") || 0) + images,
       };
-    await chargeFeature(tx, db, context, d.action === 'plan' ? 'videoPlan' : d.action === 'generate' ? 'videoScene' : 'videoImage');
+    await chargeFeature(tx, db, context, d.action === 'plan' ? 'videoPlan' : d.action === 'generate' ? 'videoScene' : 'videoImage', { size: seconds });
     tx.set(usage, next);
     tx.set(global, all);
     tx.set(job, {

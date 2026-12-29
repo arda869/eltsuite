@@ -43,7 +43,8 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-body { position: relative; flex: 1; min-height: 0; display: flex; gap: 8px; padding: 0 8px; }
 .ks-stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .ks-grid { position: absolute; inset: 0; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; justify-content: center; }
-.ks-grid > .ks-tile { flex: 0 0 calc((100% - (var(--cols) - 1) * 8px) / var(--cols)); height: calc((100% - (var(--rows) - 1) * 8px) / var(--rows)); }
+.ks-grid > .ks-tile { flex: 0 0 calc((100% - (var(--cols) - 1) * 8px) / var(--cols)); height: var(--tile-h, calc((100% - (var(--rows) - 1) * 8px) / var(--rows))); }
+.ks-grid.scrolls { align-content: start; overflow-y: auto; }
 .ks-tile { position: relative; min-width: 0; min-height: 0; border-radius: 14px; overflow: hidden; background: var(--ks-tile); box-shadow: inset 0 0 0 1px var(--ks-line); transition: box-shadow var(--t-show) var(--e-move); }
 .ks-tile::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--ks-line); pointer-events: none; transition: box-shadow var(--t-show) var(--e-move); }
 .ks-tile.speaking::after { box-shadow: inset 0 0 0 3px var(--accent); }
@@ -60,13 +61,23 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-muted { display: grid; place-items: center; color: #fff; opacity: 0.9; }
 .ks-hand { position: absolute; left: 8px; top: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; animation: ks-hand var(--t-move) var(--e-out); }
 @keyframes ks-hand { from { transform: translateY(8px) scale(0.6); opacity: 0; } }
-.ks-net { position: absolute; right: 10px; bottom: 12px; width: 8px; height: 8px; border-radius: 50%; background: #d4a23c; }
+.ks-net { position: absolute; left: 8px; bottom: 40px; max-width: calc(100% - 16px); padding: 3px 9px; border-radius: 9px; background: #f2cf86; color: #3a2a06; font: 600 12px/1.4 var(--sans); }
+.ks-pip .ks-net { bottom: 38px; }
 .ks-tmenu { position: absolute; right: 6px; top: 6px; }
 .ks-tbtn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 9px; background: rgba(0, 0, 0, 0.45); color: #fff; cursor: pointer; opacity: 0; transition: opacity var(--t-show) var(--e-move); }
 .ks-tile:hover .ks-tbtn, .ks-tbtn:focus-visible, .ks-tbtn[aria-expanded='true'] { opacity: 1; }
 .ks-solo, .ks-pair { position: absolute; inset: 0; }
 .ks-solo .ks-tile, .ks-pair > .ks-tile { position: absolute; inset: 0; }
 .ks-alone { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); font-size: 12.5px; color: var(--ks-soft); white-space: nowrap; }
+/* A voice call between two people */
+.ks-voice { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; border-radius: 14px; background: var(--ks-tile); text-align: center; }
+.ks-voice-face { display: grid; margin-bottom: 12px; border-radius: 50%; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.05); transition: box-shadow var(--t-show) var(--e-move); }
+.ks-voice.speaking .ks-voice-face { box-shadow: 0 0 0 4px var(--accent); }
+.ks-voice-face :is(img, svg) { border-radius: 50%; }
+.ks-voice-face .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
+.ks-voice b { font: 500 24px/1.25 var(--serif); overflow-wrap: anywhere; }
+.ks-voice > span[role] { font-size: 15px; color: var(--ks-soft); font-variant-numeric: tabular-nums; }
+.ks-voice-note { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13.5px; color: var(--ks-text); }
 .ks-pip { position: absolute; right: 12px; bottom: 12px; width: min(30%, 220px); aspect-ratio: 16 / 10; z-index: 2; border-radius: 12px; box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6); }
 .ks-pip .ks-tile { position: absolute; inset: 0; }
 .ks-pip .ks-face .avatar-fallback, .ks-pip .ks-face svg, .ks-pip .ks-face img { transform: scale(0.65); }
@@ -102,11 +113,14 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-p-t b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ks-p-t .hint { color: var(--ks-soft); font-size: 12px; }
 .ks-p-hand { color: var(--accent); display: grid; }
-.ks-p-st { display: grid; color: var(--ks-text); opacity: 0.85; }
-.ks-p-st.off { opacity: 0.4; }
-.ks-p-acts { display: flex; gap: 2px; }
-.ks-p-acts button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--ks-btn); color: var(--ks-text); cursor: pointer; }
-.ks-p-acts button:hover { background: var(--ks-btn-h); }
+/* One person's microphone or camera: how it is, and a button for the teacher. In a lesson's People too. */
+.person-sw { flex: none; box-sizing: border-box; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; padding: 0; background: none; color: inherit; }
+.person-sw.off { color: color-mix(in srgb, currentColor 66%, transparent); }
+button.person-sw { background: color-mix(in srgb, currentColor 9%, transparent); cursor: pointer; }
+button.person-sw:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
+button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.person-sw + .person-sw { margin-left: -3px; }
+@media (hover: none) and (pointer: coarse) { .person-sw { width: 44px; height: 44px; } }
 
 /* Controls */
 .ks-ctrl { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px 12px; flex-wrap: wrap; }
@@ -116,13 +130,15 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .ks-b.off { background: #f3efe8; color: #1b1a18; }
 .ks-b.off:hover { background: #fff; }
 .ks-b.on { background: color-mix(in srgb, var(--accent) 85%, #000); color: #fff; }
-.ks-leave { background: #f3efe8; color: #1b1a18; padding: 0 16px; margin-left: 6px; }
-.ks-leave:hover { background: #fff; }
-.ks-leave svg { transform: rotate(0deg); }
+.ks-leave { background: var(--leave); color: #fff; padding: 0 16px; margin-left: 6px; }
+.ks-leave:hover { background: var(--leave-hover); }
 .ks-dot { position: absolute; right: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--ks-bg); }
 .ks-moreanchor { position: relative; }
 .ks-menu { position: absolute; z-index: 5; right: 0; top: calc(100% + 6px); min-width: 250px; max-height: 60vh; overflow: auto; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: var(--ks-panel); box-shadow: 0 0 0 1px var(--ks-line), 0 18px 40px -12px rgba(0, 0, 0, 0.7); color: var(--ks-text); }
 .ks-menu.up { top: auto; bottom: calc(100% + 8px); left: 50%; right: auto; transform: translateX(-50%); }
+/* In the small window the menu keeps inside it, and scrolls */
+.ks-float .ks-moreanchor { position: static; }
+.ks-float .ks-menu.up { left: auto; right: 10px; bottom: 92px; transform: none; max-height: calc(100% - 100px); }
 .ks-menu button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; font: 13.5px var(--sans); text-align: left; cursor: pointer; }
 .ks-menu { --menu-hover: var(--menu-hover-dark); }
 .ks-tick { width: 16px; display: grid; place-items: center; flex: none; color: var(--accent); }
@@ -146,7 +162,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 
 /* The strip in the corner */
 .ks-minibar { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; }
-.ks-mini-t { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.ks-mini-t { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .ks-mini-t b { font: 500 14px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ks-mini-t span { font-size: 11.5px; color: var(--ks-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ks-minibar .ks-ctrl { padding: 0; flex-wrap: nowrap; gap: 6px; }
@@ -167,7 +183,7 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
   .ks-ctrl { gap: 6px; }
   .ks-b { height: 46px; min-width: 46px; padding: 0 12px; }
   .ks-leave span { display: none; }
-  .ks-mini { left: 10px; right: 10px; bottom: 10px; width: auto; }
+  .ks-mini { left: 10px; right: 10px; bottom: calc(10px + var(--phone-bar, 0px)); width: auto; }
 }
 
 /* The call on a page of its own, and its lobby */
@@ -179,34 +195,55 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 .kp-card { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 40px 32px; border-radius: 22px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 24px 60px -30px rgba(0, 0, 0, 0.35); max-width: 440px; }
 .kp-card h1 { margin: 0; font: 500 26px var(--serif); }
 .kp-acts { display: flex; gap: 8px; margin-top: 8px; }
-.kp-lobby { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 36px; align-items: center; width: min(1040px, 100%); }
-.kp-preview { position: relative; aspect-ratio: 16 / 10; border-radius: 22px; overflow: hidden; background: #1b1a18; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.5); }
-.kp-preview video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
-.kp-initial { position: absolute; inset: 0; display: grid; place-items: center; font: 500 64px var(--serif); color: #f3efe8; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 35%, #1b1a18), #1b1a18 70%); }
-.kp-toggles { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 10px; }
-.kp-toggles .ks-b { --ks-btn: rgba(0, 0, 0, 0.45); --ks-btn-h: rgba(0, 0, 0, 0.6); --ks-text: #fff; backdrop-filter: blur(8px); }
-.kp-join { display: flex; flex-direction: column; gap: 12px; }
-.kp-join h1 { margin: 0; font: 500 32px/1.15 var(--serif); }
+.kp-preview { --ks-panel: #242220; --ks-line: rgba(255, 255, 255, 0.09); --ks-text: #f3efe8; --ks-soft: rgba(243, 239, 232, 0.62); --ks-btn: rgba(255, 255, 255, 0.08); --ks-btn-h: rgba(255, 255, 255, 0.14); position: relative; aspect-ratio: 16 / 10; border-radius: 22px; background: #1b1a18; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.5); }
+.kp-preview .ks-v, .kp-initial { border-radius: inherit; }
+.kp-initial { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding-bottom: 48px; color: #f3efe8; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--accent) 35%, #1b1a18), #1b1a18 70%); }
+.kp-initial .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
+.kp-off { font: 14px/1.4 var(--sans); }
+.kp-off:empty { display: none; }
+.kp-toggles { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 10px; }
+.kp-toggles .ks-b:not(.off, .on) { background: rgba(0, 0, 0, 0.62); color: #fff; }
+.kp-toggles .ks-b:not(.off, .on):hover { background: rgba(0, 0, 0, 0.78); }
+.kp-toggles .ks-menu.up { max-height: min(60vh, 270px); }
+.kp-look { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.kp-look.blocked .kp-preview { aspect-ratio: 16 / 7; }
+.kp-blocked { padding: 14px 16px; border-radius: 14px; background: var(--surface); color: var(--ink); font: 14.5px/1.45 var(--sans); }
+.kp-blocked ol { margin: 6px 0 10px; padding-left: 22px; }
+.kp-say { margin: 0; font-size: 14px; }
+/* A learner's own window, before a lesson's video */
+/* One height, whether the camera shows or is blocked: the picture gives its room to what to do. */
+.kp-window .kp-look { aspect-ratio: 16 / 10; }
+.kp-window .kp-look .kp-preview { flex: 1; aspect-ratio: auto; min-height: 120px; border-radius: 16px; box-shadow: none; }
+.wn-foot .kp-go.btn { height: 44px; margin: 0; padding: 0 28px; font-size: 16px; }
+.wn-foot .kp-without.btn { height: 44px; border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); }
+.wn-foot .kp-without.btn:hover { background: var(--surface); color: var(--ink); }
+@media (max-width: 700px) {
+  .kp-window .kp-look { aspect-ratio: auto; height: min(52dvh, 118vw); min-height: min-content; }
+  .kp-window .wn-acts { width: 100%; margin: 0; }
+  .wn-foot .kp-go.btn { flex: 1 0 100%; height: 52px; }
+  .kp-window .wn-acts:has(.kp-without) { flex-direction: column-reverse; align-items: stretch; }
+  .kp-window .wn-acts:has(.kp-without) .btn { flex: none; }
+  .kp-toggles .ks-menu.up { position: fixed; left: 8px; right: 8px; bottom: 8px; transform: none; max-height: 50dvh; } /* so the picture is seen changing above it, and a tap there closes it */
+}
 .kp-k { font: 700 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-text); }
 .kp-as { margin: 4px 0; font-size: 15px; }
 .kp-go { height: 48px; font-size: 16px; border-radius: 14px; margin-top: 4px; }
-/* A sound call has no camera: a small tile, not a picture. */
-.kp-lobby.is-sound { grid-template-columns: 240px minmax(280px, 400px); width: auto; }
-.kp-lobby.is-sound .kp-preview { aspect-ratio: 1; }
-@media (max-width: 800px) { .kp-lobby.is-sound { grid-template-columns: 1fr; width: 100%; } .kp-lobby.is-sound .kp-preview { width: 200px; margin: 0 auto; } }
-@media (max-width: 800px) { .kp-lobby { grid-template-columns: 1fr; gap: 20px; } .kp-join h1 { font-size: 26px; } }
 
 .ks .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
 .ks-pip .ks-role { display: none; }
 
 /* Background and sound, in the More menu */
-.ks-menu:has(.ks-bgs) { min-width: 300px; }
-.ks-bgs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 4px 4px 6px; }
-.ks-menu .ks-bg { min-height: 0; aspect-ratio: 16 / 10; border: 0; border-radius: 9px; background: var(--ks-btn) center / cover no-repeat; color: var(--ks-text); font: 600 12px var(--sans); cursor: pointer; box-shadow: inset 0 0 0 1px var(--ks-line); display: grid; place-items: center; padding: 0; transition: box-shadow var(--t-show) var(--e-move), transform var(--t-show) var(--e-move); }
-.ks-menu .ks-bg:hover { transform: translateY(-1px); }
-.ks-menu .ks-bg.on { box-shadow: 0 0 0 2px var(--accent), inset 0 0 0 1px var(--ks-line); }
-.ks-menu .ks-bg.blur { background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.06) 60%), var(--ks-btn); backdrop-filter: blur(2px); }
-.ks-bg.own span { font-size: 18px; font-weight: 400; }
+.ks-menu:has(.ks-bgs) { width: 320px; }
+@media (max-width: 560px) { .kp-toggles .ks-menu:has(.ks-bgs), .small .ks-light .ks-menu.up:has(.ks-bgs) { width: auto; } }
+.ks-bgs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 4px; padding: 4px 4px 8px; }
+.ks-menu .ks-bg { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-height: 0; padding: 4px; text-align: center; }
+.ks-bg-p { flex: none; aspect-ratio: 16 / 9; border-radius: 8px; background: var(--ks-btn) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--ks-line); }
+.ks-bg[aria-checked='true'] .ks-bg-p { box-shadow: 0 0 0 2px var(--accent); }
+.ks-bg[aria-checked='true'] .ks-bg-n { font-weight: 700; }
+.ks-bg-n { font: 500 12px/1.25 var(--sans); overflow-wrap: anywhere; }
+.ks-bg.is-none .ks-bg-p { background-image: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); opacity: 0.7; }
+.ks-bg.is-blur .ks-bg-p { background-image: radial-gradient(circle at 50% 80%, #c9a58c 0 18%, transparent 42%), radial-gradient(circle at 20% 30%, #8fb0b5, transparent 60%), linear-gradient(#a99f8f, #7e8f86); }
+.ks-bg.is-own .ks-bg-p { background-image: linear-gradient(currentColor, currentColor), linear-gradient(currentColor, currentColor); background-size: 16px 2px, 2px 16px; }
 .ks-bg-hint { padding: 0 8px 6px; font-size: 12px; color: var(--ks-soft); }
 
 /* Not here yet (classes), and the attendance note */
@@ -223,7 +260,6 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 @keyframes ks-calling { 50% { opacity: 0.7; } }
 .ks-rec { flex: none; display: block; text-align: center; font-size: 12px; color: var(--ks-soft); padding: 0 12px 8px; margin-top: -6px; }
 .ks-mini .ks-rec { display: none; }
-.kp-rec { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
 /* A narrow window: the people list covers the stage instead of squeezing it */
 .ks { container-type: inline-size; container-name: ks; }
 @container ks (max-width: 720px) {
@@ -232,3 +268,4 @@ body.ks-dragging, body.ks-dragging * { user-select: none !important; cursor: gra
 }
 .ks-people > ul { flex: 0 1 auto; }
 .ks-people > .ks-nothere { flex: 1 1 auto; max-height: none; min-height: 90px; }
+.ks-menu .ks-sendlink > svg { width: 16px; color: var(--accent); }

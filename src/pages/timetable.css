@@ -220,13 +220,14 @@
 .ttb-card-tools .icon-tool { border-color: transparent; background: transparent; border-radius: 50%; color: var(--muted); }
 .ttb-card-tools .icon-tool:hover { background: var(--surface); color: var(--ink); }
 .ttb-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font: 13.5px/1.4 var(--sans); }
-.ttb-lines li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
-.ttb-lines li > svg, .ttb-lines li > .ui-icon { margin-top: 1px; color: var(--muted); }
+.ttb-lines > li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.ttb-lines > li > svg, .ttb-lines > li > .ui-icon { margin-top: 1px; color: var(--muted); }
 .ttb-line-t { min-width: 0; display: flex; flex-direction: column; }
 .ttb-line-t b { font-weight: 600; overflow-wrap: anywhere; }
 .ttb-line-t > span { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
 .ttb-line-t a { color: var(--accent-text); font-weight: 600; }
-.ttb-lines .ttb-notes { display: block; padding-left: 28px; white-space: pre-wrap; color: var(--muted); }
+.ttb-lines .ttb-notes { display: block; padding-left: 28px; color: var(--muted); }
+.ttb-lines .ttb-notes .ProseMirror { min-height: 0; padding: 0; font-size: inherit; }
 .ttb-card-go { display: flex; gap: 8px; margin-top: 2px; }
 .ttb-card-go .btn { height: 38px; }
 .ttb-card-go .ttb-go { flex: 1; justify-content: center; }
@@ -349,6 +350,14 @@
 .ttb-guest-b { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .ttb-guest-link { max-width: 100%; padding: 3px 8px; border-radius: 6px; background: var(--surface); font: 12.5px var(--mono, monospace); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ttb-guest-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.ttb-linkrow .ttb-guest-link { white-space: normal; overflow-wrap: anywhere; }
+.ttb-linkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
+/* Who can join a class's video, and the notes with their formatting */
+.ttb-who { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ttb-who .small-seg { align-self: stretch; }
+.ttb-who .seg button:disabled { opacity: .5; cursor: default; }
+.ttb-tick { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; cursor: pointer; }
+html:root .wn .ttb-tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 /* Moving a window to see what is behind it */
 .ttb-grip { display: block; width: 44px; height: 5px; margin: 8px auto -4px; border-radius: 3px; background: var(--hair-strong); cursor: grab; touch-action: none; }
 .ttb-grip:hover { background: var(--muted); }
@@ -391,10 +400,14 @@ html[data-phone] :is(.ttb-new, .ttb-sday-mo) { display: none; }
 html[data-phone] .ttb-sched, html[data-phone] .ttb-scroll { padding-bottom: 88px; }
 html[data-phone] .ttb-bar .ttb-today { height: 44px; padding: 0 12px; font-size: 14px; }
 html[data-phone] .ttb-bar :is(.ttb-arrow, .ttb-sidebtn.icon-tool) { width: 44px; height: 44px; }
-html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.35vw, 17px); white-space: nowrap; text-align: right; padding-right: 4px; }
+html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.1vw, 17px); white-space: pre; text-align: right; padding-right: 4px; }
 html[data-phone] .ttb-views button { height: 44px; min-height: 44px; }
 html[data-phone] .ttb-nothing { bottom: 88px; }
 html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
+/* A session's card: the page behind is dimmed, and the whole of its top is pulled down. */
+.ttb-pop-shade { position: fixed; inset: 0; z-index: 71; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
+@media (prefers-reduced-motion: reduce) { .ttb-pop-shade { animation: none; } }
+html[data-phone] .ttb-card-top { touch-action: none; margin-top: -14px; padding-top: 14px; }
 @media (max-width: 379px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
 html[data-phone]:has(.ttb-shell) { --pho-main: color-mix(in srgb, var(--app-deep, #7d5c12) 86%, #000); }
 @media (orientation: landscape) and (max-height: 500px) {

@@ -17,11 +17,11 @@ const rid = (layer) => RIDS[Math.max(0, Math.min(2, Math.round(Number(layer)) ||
 // If the size asked for isn't sent just now, the next one there is. Names in the order of the alphabet: f, h, q.
 const sizes = (layer) => ({ preferredRid: rid(layer), priorityOrdering: 'asciibetical', ridNotAvailable: 'asciibetical' });
 
-export function sfuService({ appId, token, fetcher = fetch, host = HOST }) {
+export function sfuService({ appId, token, fetcher = fetch, host = HOST, wait = 10000 }) {
   const ask = async (method, path, body) => {
     let r, j;
     try {
-      r = await fetcher(host + encodeURIComponent(appId) + path, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(10000) });
+      r = await fetcher(host + encodeURIComponent(appId) + path, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(wait) });
       j = await r.json().catch(() => ({}));
     } catch {
       throw new SfuError(0);

@@ -64,6 +64,7 @@ function sfuPage() {
     if (id === 'new') { if (body) return no(400, 'invalid_request', 'No body here'); const h = () => Math.random().toString(16).slice(2, 10).padEnd(8, '0'), s = `${h()}-aaaa-4aaa-8aaa-${h()}aaaa`; all.set(s, { pc: new RTCPeerConnection({ bundlePolicy: 'max-bundle' }), pubs: new Map(), subs: new Map(), waits: false }); return { status: 201, body: { sessionId: s } }; }
     const s = all.get(id);
     if (!s) return no(410, 'session_error', 'No such session');
+    if (s.pc.connectionState === 'failed') s.pc.close(); // nothing more is made for it
     if (s.pc.connectionState === 'failed' || s.pc.connectionState === 'closed') return no(410, 'session_error', 'Session closed');
     if (s.waits && !(what === 'renegotiate')) return no(406, 'session_error', 'An offer is waiting for its answer');
     if (what === 'renegotiate' && method === 'PUT') {
@@ -128,9 +129,9 @@ export async function startSfu(browser) {
     let text = '';
     q.on('data', (x) => (text += x)).on('end', async () => {
       if (q.headers.authorization !== 'Bearer secret' || !q.url.startsWith('/app/')) return say(401, { errorCode: 'unauthorized', errorDescription: 'Wrong app or secret' });
-      const body = text ? JSON.parse(text) : null, path = q.url.slice(4);
+      const body = text ? JSON.parse(text) : null, path = q.url.slice(4), at = Date.now();
       const r = await page.evaluate(([m, p, b]) => window.sfu(m, p, b), [q.method, path, body]).catch((e) => ({ status: 500, body: { errorCode: 'stand_in', errorDescription: String(e.message).slice(0, 300) } }));
-      asked.push({ method: q.method, path: path.replace(/[0-9a-f-]{36}/, '*'), session: /[0-9a-f-]{36}/.exec(path)?.[0], tracks: body?.tracks, status: r.status, error: r.body.errorCode, why: r.body.errorDescription });
+      asked.push({ method: q.method, path: path.replace(/[0-9a-f-]{36}/, '*'), session: /[0-9a-f-]{36}/.exec(path)?.[0], tracks: body?.tracks, status: r.status, error: r.body.errorCode, why: r.body.errorDescription, at, ms: Date.now() - at });
       say(r.status, r.body);
     });
   });
