@@ -1,3 +1,4 @@
+import { claimSound, releaseSound } from './oneSound';
 import { useEffect, useRef } from 'react';
 import { itemKey, PIECE, pieces, sayItem, type SayItem, type ToSay } from '../../functions/speech/say-text.js';
 
@@ -151,6 +152,7 @@ export function usePrepare(list: readonly (ToSay | null | undefined)[], { wait =
 // ------------------------------------------------------------------ saying them
 // One player for the whole page, so two things are never said at once. Browsers let a page make a sound only after a
 // press: this one is started, silent, in the press itself, and what was asked for plays in it when it arrives.
+const WHO = {};
 const HUSH = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==';
 let player: HTMLAudioElement | null = null, unlocked = false, turn = 0, end: (() => void) | null = null;
 function ready() {
@@ -166,8 +168,9 @@ export async function playUrl(url: string, rate = 1, mine = ++turn): Promise<Sai
   const p = ready();
   p.pause();
   return new Promise<Said>((done) => {
-    const over = (how: Said) => { if (end !== stop) return; end = null; p.onended = p.onerror = null; done(how); }, stop = () => { p.pause(); over('stopped'); };
+    const over = (how: Said) => { if (end !== stop) return; end = null; releaseSound(WHO); p.onended = p.onerror = null; done(how); }, stop = () => { p.pause(); over('stopped'); };
     end = stop;
+    claimSound(WHO, stop);
     p.onended = () => over('said'); p.onerror = () => over('failed');
     p.src = url; p.playbackRate = p.defaultPlaybackRate = rate;
     p.play().then(() => { unlocked = true; }, (e) => { if ((e as Error)?.name !== 'AbortError') over('failed'); });

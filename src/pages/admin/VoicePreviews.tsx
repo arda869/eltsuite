@@ -1,3 +1,4 @@
+import { playShort } from '../../lib/oneSound';
 import { useEffect, useRef, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -25,7 +26,8 @@ export function VoicePreviews() {
     const a = (sound.current = new Audio(clips[voice].data));
     a.onended = () => sound.current === a && stop();
     setPlaying(voice);
-    void a.play().catch(() => (stop(), setError('We couldn’t play that sample. Add it again.')));
+    a.onpause = () => sound.current === a && stop();
+    void playShort(a).catch(() => (stop(), setError('We couldn’t play that sample. Add it again.')));
   };
   const add = async (voice: string, file: File) => {
     stop();

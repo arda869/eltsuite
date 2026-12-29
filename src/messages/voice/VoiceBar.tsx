@@ -8,6 +8,7 @@ import type { Chat, Msg, Person } from '../../lib/chat';
 import { chime } from '../../lib/chat';
 import { tell } from '../../lib/ask';
 import { whyRefused } from '../../lib/safety';
+import { claimSound, releaseSound } from '../../lib/oneSound';
 import { fmtTime, peaks } from '../../lib/sound';
 import { lessMotion } from '../../lib/motion';
 import { wavOf } from '../../../functions/pronunciation/measure.js';
@@ -171,13 +172,11 @@ function Listen({ sound, rate }: { sound: Float32Array; rate: number }) {
     const url = URL.createObjectURL(new Blob([wavOf(sound, rate)], { type: 'audio/wav' })), a = new Audio(url);
     let frame = 0;
     const tick = () => { setTime(a.currentTime); frame = requestAnimationFrame(tick); };
-    a.onplay = () => { window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'draft' })); setOn(true); frame = requestAnimationFrame(tick); };
-    a.onpause = () => { cancelAnimationFrame(frame); setOn(false); };
+    a.onplay = () => { claimSound(a, () => a.pause()); setOn(true); frame = requestAnimationFrame(tick); };
+    a.onpause = () => { releaseSound(a); cancelAnimationFrame(frame); setOn(false); };
     a.onended = () => { a.currentTime = 0; setTime(0); };
-    const other = (e: Event) => { if ((e as CustomEvent).detail !== 'draft') a.pause(); };
-    window.addEventListener('elt:sound', other);
     el.current = a; setTime(0);
-    return () => { a.pause(); cancelAnimationFrame(frame); window.removeEventListener('elt:sound', other); URL.revokeObjectURL(url); };
+    return () => { a.pause(); cancelAnimationFrame(frame); releaseSound(a); URL.revokeObjectURL(url); };
   }, [sound, rate]);
   return (
     <>

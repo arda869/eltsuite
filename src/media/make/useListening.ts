@@ -1,3 +1,4 @@
+import { useSoundTurn } from '../../lib/useSoundTurn';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLiveAi, wasStopped } from '../../ai/live/run';
@@ -77,6 +78,7 @@ export function useListening({ keep, step }: { keep: KeptWork; step: (s: Step) =
   const ctx = useRef<AudioContext | null>(null), node = useRef<AudioBufferSourceNode | null>(null);
   const [playing, setPlaying] = useState('');
   const stop = () => { const n = node.current; node.current = null; try { n?.stop(); } catch { /* ended */ } setPlaying(''); };
+  useSoundTurn(!!playing, stop);
   const sound = async (as: string, get: (c: AudioContext) => SpeechTake | Promise<SpeechTake>) => {
     if (playing === as) return stop();
     stop();

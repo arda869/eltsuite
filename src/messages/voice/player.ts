@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Msg } from '../../lib/chat';
+import { claimSound, releaseSound } from '../../lib/oneSound';
 import { heardIt, markHeard, voiceUrl } from './voice';
 
 // One player for every voice note, so only one is ever heard. It is one sound element for the whole visit: a phone lets a
@@ -23,8 +24,8 @@ function sound() {
   el = new Audio();
   const mark = () => { if (el && real && now) { places.set(keyOf(now), el.currentTime); set({ time: el.currentTime }); } };
   const tick = () => { mark(); frame = requestAnimationFrame(tick); };
-  el.onplay = () => { if (!real) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); set({ on: true }); window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'voice' })); };
-  el.onpause = () => { if (!real) return; cancelAnimationFrame(frame); mark(); set({ on: false }); };
+  el.onplay = () => { if (!real) return; cancelAnimationFrame(frame); frame = requestAnimationFrame(tick); set({ on: true }); claimSound(told, pause); };
+  el.onpause = () => { if (!real) return; cancelAnimationFrame(frame); mark(); set({ on: false }); releaseSound(told); };
   // A page in the background gets no frames, but the note plays on.
   el.ontimeupdate = () => { if (document.hidden) mark(); };
   el.onerror = () => { if (real) set({ on: false, loading: false, error: true }); };
@@ -35,15 +36,13 @@ function sound() {
     const next = after(was);
     if (next) void play(next);
   };
-  // Another sound in the app starts: this one stops.
-  window.addEventListener('elt:sound', (e) => { if ((e as CustomEvent).detail !== 'voice') pause(); });
-  document.addEventListener('play', (e) => { if (e.target !== el) pause(); }, true);
   return el;
 }
 export const pause = () => { turn++; if (state.loading) set({ loading: false }); if (real) el?.pause(); };
 export async function play(n: Note, from?: number) {
   const a = sound(), key = keyOf(n), mine = ++turn, same = real && !!now && keyOf(now) === key && !state.error;
   const at = from ?? places.get(key) ?? 0;
+  claimSound(told, pause); // what was playing stops at the press, not when this one is here
   if (!same) {
     a.pause(); real = false; now = n;
     set({ key, on: false, loading: true, time: at, error: false });
