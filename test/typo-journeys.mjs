@@ -70,7 +70,7 @@ export const typoJourneys = ({ session: begin, BASE }) => {
       const s = await session(b), p = s.p;
       await seed(s, [{ title: 'Travel', instructions: 'Choose.', content: doc(text('Look at this. '), { type: 'mcq', attrs: { id: 'q1', prompt: '', options: ['', ''], correct: [] } }) }, { title: 'Editing', instructions: 'Find the mistakes in this email.', content: doc(text()) }]); await open(s);
       const top = p.locator(body).first().getByText('Look at this.'); await top.click(); await p.keyboard.press('End'); await awakeAtTop(p);
-      await p.locator(body).first().locator('.c-opt-in').first().click(); await p.waitForFunction(() => /^Option/.test(document.activeElement?.getAttribute('aria-label') ?? '')); await type(p, 'recieve teh ');
+      await p.locator(body).first().locator('.c-empty').first().click(); await p.locator(body).first().locator('.c-opt-in').first().click(); await p.waitForFunction(() => /^Option/.test(document.activeElement?.getAttribute('aria-label') ?? '')); await type(p, 'recieve teh ');
       const option = await p.evaluate(() => document.activeElement.textContent); want(option.trim() === 'recieve teh', `An option: “${option}”.`);
       // The mistakes in a task about mistakes stay.
       await p.getByRole('button', { name: /Editing/ }).first().click(); await p.locator(title(p)).first().waitFor(); await p.waitForTimeout(500);
