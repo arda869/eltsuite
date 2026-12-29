@@ -67,11 +67,11 @@ html:root .mini-scene.is-other.is-beside img + img { --at: calc(50vh * var(--r))
 
 /* The end: how it went, then what comes next, under the thumb. */
 .mini.is-app .is-end .mini-row { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 16px; }
-.mini.is-app .is-end .mini-row:has(.mini-next) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mini.is-app .is-end .mini-row:has(.mini-next) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
 .mini.is-app .is-end .mini-row:has(.mini-next) .mini-go { grid-column: 1 / -1; }
 .mini.is-app .is-end .mini-row:has(.mini-next) .mini-other { height: 60px; }
 .mini.is-app .is-end .mini-next { justify-content: space-between; line-height: 1.15; text-align: left; }
-.mini.is-app .is-end .mini-next span { min-width: 0; }
+.mini.is-app .is-end .mini-next span { min-width: 0; font-size: 17px; white-space: nowrap; }
 .mini.is-app .is-end .mini-next small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 700 14px/1.2 Karla, sans-serif; letter-spacing: 0; opacity: 0.85; }
 .mini.is-app .is-end .mini-next svg { flex: none; }
 .mini.is-app .mini-card :is(.mini-go, .mini-close) { white-space: nowrap; }
@@ -145,3 +145,5 @@ html:root .mini-scene.is-other.is-beside img + img { --at: calc(50vh * var(--r))
 .mini-coming.is-crossing { position: fixed; z-index: 4001; }
 .mini-coming { position: absolute; inset: 0; overflow: hidden; background: #17334a; }
 html:root .mini-coming img { width: 100%; height: 100%; max-width: none; margin: 0; border-radius: 0; object-fit: cover; }
+/* Against the computer, both scores have room for a million coins. */
+.mini.is-app.is-side .is-end .riv-end[data-long] .riv-side { max-width: 260px; }
