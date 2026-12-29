@@ -16,7 +16,7 @@
 .nc-look .cw-cover-art { position: absolute; inset: 0 0 0 auto; width: 62%; height: 100%; } .nc-look .cw-cover-art::after { display: block; }
 .nc-look > span:last-child { position: absolute; inset: auto 45% 16px 16px; display: flex; flex-direction: column; gap: 4px; }
 .nc-look b { font: 600 24px/1.15 var(--serif); color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.nc-look small { color: var(--accent-text); font: 700 13px/1.3 var(--sans); }
+.nc-look small { color: color-mix(in srgb, var(--accent-text) 88%, #000); font: 700 13px/1.3 var(--sans); }
 .nc-colours { display: flex; flex-wrap: wrap; gap: 12px; }
 .nc-colours button { width: 36px; height: 36px; border: 3px solid var(--paper); border-radius: 50%; box-shadow: 0 0 0 1px var(--hair); cursor: pointer; }
 .nc-colours button:hover { box-shadow: 0 0 0 2px var(--hair-strong); } .nc-colours button[aria-checked='true'] { box-shadow: 0 0 0 2px var(--ink); }
