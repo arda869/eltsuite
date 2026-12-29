@@ -15,7 +15,7 @@ import { bulletMark, numberJson } from '../collab/numbering';
 import { GapInput } from './GapInput';
 import { cellWideGaps, gapLength } from '../lib/gapLength';
 import { gapKeys, gapHint } from '../lib/gapKeys';
-import { carry } from '../lib/touch';
+import { byTouch, carry, mayCarry } from '../lib/touch';
 import { DeckPlayer } from '../flash/DeckPlayer';
 import { ChatGame } from '../minigames/inChat';
 import { MiniTask } from '../minigames/MiniTask';
@@ -748,6 +748,25 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       if (pair?.id === id && pair.side === 'l') return setMatch(pair.i, k);
       setPair(pair?.side === 'r' && pair.i === k ? null : { id, side: 'r', i: k, words: right[k] ?? '', under: under(el) });
     };
+    // With a finger: an answer goes to a line, from the list or from another line, and back to the list. A line with no answer
+    // goes to one. The letter goes at once, the rest after a moment's hold, so a quick move over the words still scrolls.
+    const drag = (e: React.PointerEvent<HTMLElement>, side: 'l' | 'r', n: number) => {
+      if (!live) return;
+      const q = e.currentTarget.closest('.match-q'), k = side === 'r' ? n : chosen[n] ?? -1, placed = side === 'l' && k >= 0;
+      carry(e, {
+        hold: (e.target as Element).closest('.letter, .match-slot.filled') ? 0 : 200,
+        onto: side === 'l' && !placed ? '.match-right > li' : placed ? '.match-left > li, .match-right' : '.match-left > li', within: q,
+        of: placed ? q?.querySelectorAll('.match-right .match-item')[k] : null,
+        start: () => setPair(null),
+        drop: (to) => {
+          if (!to) return;
+          const next = left.map((_, i) => chosen[i] ?? -1), at = to.matches('li') ? [...to.parentElement!.children].indexOf(to) : -1;
+          if (side === 'l') next[n] = placed ? -1 : at;
+          if (side === 'r' || (placed && at >= 0)) next[at] = k;
+          if (next.some((x, i) => x !== (chosen[i] ?? -1))) onChange?.(id, next);
+        },
+      });
+    };
     const active = (side: 'l' | 'r', i: number) => pair?.id === id && pair.side === side && pair.i === i;
     const waiting = pair?.id === id;
     const done = checkedId(id);
@@ -756,7 +775,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const allShown = done && right.every((_, k) => left.some((_l, i) => shown(i).includes(k)));
     const meaning = (k: number) => <span className="match-said"><span className="match-ltr">{LETTERS[k]}</span> <ListWords attrs={a} list="right" text={right[k] ?? ''} classId={classId} /></span>;
     return (
-      <div key={key} className={'match-q' + (waiting ? ' waiting-' + pair!.side : '') + (done ? ' is-done' : '') + (allShown ? ' all-shown' : '')} data-qid={id}>
+      <div key={key} className={'match-q' + (waiting ? ' waiting-' + pair!.side : '') + (done ? ' is-done' : '') + (allShown ? ' all-shown' : '')} data-qid={id} ref={mayCarry}>
         <ol className="match-left">
           {left.map((l, i) => {
             const c = chosen[i] ?? -1;
@@ -765,7 +784,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             return (
               <li key={i}>
                 {num(id, i)}
-                <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onClick={(e) => pickLeft(i, e.currentTarget)}>
+                <button type="button" className={'match-item' + (active('l', i) ? ' active' : '')} data-pair={!checkedId(id) && c >= 0 ? i % 6 : undefined} disabled={!live} onPointerDown={(e) => drag(e, 'l', i)} onClick={(e) => pickLeft(i, e.currentTarget)}>
                   <span className="match-l"><ListWords attrs={a} list="left" text={l} classId={classId} /></span>
                   {checkedId(id) ? (
                     <span className="gap-result">
@@ -784,7 +803,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         <ul className="match-right">
           {right.map((r, k) => (
             <li key={k}>
-              <button type="button" className={'match-item' + (active('r', k) ? ' active' : '') + (chosen.includes(k) && !checkedId(id) ? ' used' : '')} data-pair={chosen.includes(k) && !checkedId(id) ? chosen.indexOf(k) % 6 : undefined} disabled={!live} onClick={(e) => pickRight(k, e.currentTarget)}>
+              <button type="button" className={'match-item' + (active('r', k) ? ' active' : '') + (chosen.includes(k) && !checkedId(id) ? ' used' : '')} data-pair={chosen.includes(k) && !checkedId(id) ? chosen.indexOf(k) % 6 : undefined} disabled={!live} onPointerDown={(e) => drag(e, 'r', k)} onClick={(e) => pickRight(k, e.currentTarget)}>
                 <span className="letter" aria-hidden="true">
                   {LETTERS[k]}
                 </span>
@@ -793,7 +812,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             </li>
           ))}
         </ul>
-        {live && <span className="match-help" aria-live="polite">{waiting ? (pair!.side === 'l' ? (pair!.under ? 'Now choose its match below.' : 'Now choose its match on the right.') : pair!.under ? 'Now choose the item above.' : 'Now choose the item on the left.') : 'Tap an item, then tap its match.'}</span>}
+        {live && <span className="match-help" aria-live="polite">{waiting ? (pair!.side === 'l' ? (pair!.under ? 'Now choose its match below.' : 'Now choose its match on the right.') : pair!.under ? 'Now choose the item above.' : 'Now choose the item on the left.') : 'Tap an item, then tap its match.' + (byTouch() ? ' Or drag it.' : '')}</span>}
         {notesFor(node)}
         {revealChip(node) && <div className="match-reveal">{revealChip(node)}</div>}
       </div>
