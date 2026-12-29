@@ -13,6 +13,7 @@ import { db, rtdb } from '../../src/lib/firebase';
 import { serverTime } from './store';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
+const AI_JOBS = new Set(['lessonAssistant', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
 const mediaScriptSessions = new Map<string,number>();
 // `.stream` answers the same way, with the work shown as it happens when a test asks for it (mock/live.ts).
 export const httpsCallable = (_app: unknown, name: string) => {
@@ -32,6 +33,21 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (fault === 'refuse') return { data: { status: 'refused' } };
     keeper ??= suggestionKeeper(suggestStore());
     return { data: { status: await keeper(uid, d) } };
+  }
+  // The server asks for the answer to “may AI have this?” before anything is sent (functions/ai/permission.js).
+  if (AI_JOBS.has(name) && !/status|list|load|context|memories|readiness|profile|ideas/i.test(d?.action ?? '')) {
+    const { getAuth } = await import('./auth'), { needAiYes } = await import('../../functions/ai/permission.js'), { adminDb } = await import('./quiz-admin');
+    await needAiYes(adminDb as never, getAuth().currentUser!.uid);
+  }
+  // Blocking, reports and the words we don't allow: the real server code (functions/safety), on this database.
+  if (['blockPerson', 'sendReport', 'answerReport', 'whyNotSent', 'wordsNotAllowed'].includes(name)) {
+    const { getAuth } = await import('./auth'), { adminDb } = await import('./quiz-admin'), u = getAuth().currentUser;
+    const auth = u && { uid: u.uid, token: { email: u.email ?? '', email_verified: true, name: u.displayName ?? '' } } as never, db = adminDb as never;
+    if (name === 'blockPerson') return { data: await (await import('../../functions/safety/block.js')).blockFor(db, auth, d) };
+    if (name === 'wordsNotAllowed') return { data: await (await import('../../functions/safety/index.js')).wordListFor(db, auth, d) };
+    const r = await import('../../functions/safety/reports.js');
+    if (name === 'whyNotSent') { const w = await import('../../functions/safety/words.js'); return { data: await r.whyNotSentFor(db, auth, d, { hasWords: w.hasWords, patternNow: w.patternNow }) }; }
+    return { data: await (name === 'sendReport' ? r.sendReportFor : r.answerReportFor)(db, auth, d) };
   }
   if (name === 'voiceNoteWords') return { data: { state: await (await import('./voice')).writeWords(`chats/${d.chatId}/msgs/${d.msgId}`) } };
   // The real check on this database. `mockDeleted` in sessionStorage: 'down', or how long it takes in milliseconds.

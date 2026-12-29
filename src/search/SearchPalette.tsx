@@ -25,11 +25,11 @@ const LEARNER_FILTERS: typeof FILTERS = [{ k: 'all', label: 'Everything' }, { k:
 // A lesson's icon says how it is taught; screen readers hear it too.
 const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', lessonDevices: ', face-to-face lesson with devices', lessonF2f: ', face-to-face lesson with printouts', selfPractice: ', self-practice' };
 const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', minigames: 'minigames', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', discussion: 'message', classes: 'classes', archive: 'archive' };
-const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'media', 'minigames', 'messages', 'people', 'superadmin', 'orgadmin', 'timetable']);
+const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'media', 'minigames', 'messages', 'people', 'superadmin', 'orgadmin', 'timetable', 'feedback', 'flashcards', 'maps', 'charts']);
 const PER_GROUP = 5;
 const RECENT: Group[] = ['Files', 'Lessons', 'Chats', 'Class notebooks', 'Discussions'];
 // What belongs to the app you are in, so its own things are listed first.
-const ICONS_OF: Record<string, string[]> = { collab: ['collab'], pdf: ['pdf'], media: ['recordings', 'video'], minigames: ['minigames'] };
+const ICONS_OF: Record<string, string[]> = { collab: ['collab'], pdf: ['pdf'], media: ['recordings', 'video'], minigames: ['minigames'], feedback: ['feedback'] };
 const GROUPS_OF: Record<string, Group[]> = { lessons: ['Lessons'], classes: ['Classes', 'Lessons', 'Class notebooks', 'Learners'], files: ['Files'], people: ['Chats', 'Messages', 'Colleagues', 'Learners'], messages: ['Chats', 'Messages'], resourcehub: ['Resource Hub'], settings: ['Settings'], superadmin: ['Admin'], orgadmin: ['Admin'] };
 const inApp = (k: string | undefined, h: Hit) => !!k && ((h.e.group === 'Files' && !!ICONS_OF[k]?.includes(h.e.icon)) || !!GROUPS_OF[k]?.includes(h.e.group));
 const when = (t?: number) => {

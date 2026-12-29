@@ -48,6 +48,8 @@ const colRef = (path: string): any => ({
   doc: (id?: string) => docRef(path + '/' + (id || Math.random().toString(36).slice(2, 12))),
   path,
   where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
+  orderBy: (f: string, dir?: 'asc' | 'desc') => narrowed(path, [], undefined, [f, dir ?? 'asc']),
+  limit: (n: number) => narrowed(path, [], n),
   get: async () => wrap(await fs.getDocs(fs.collection({}, path) as never)),
   // Also those that only have something under them.
   listDocuments: async () => [...new Set(Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k.startsWith(path + '/')).map((k) => k.slice(path.length + 1).split('/')[0]))].map((id) => docRef(path + '/' + id)),

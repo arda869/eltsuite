@@ -58,7 +58,7 @@ export function PreviewPicture({ p, name, go = 'Join' }: { p: Preview; name?: st
         </span>
       </div>
       {blocked && <Blocked what={blocked} go={go} onAgain={p.again} />}
-      {!blocked && s.error && <p className="kp-say" role="status">{s.error}</p>}
+      {!s.camBlocked && s.error && <p className="kp-say" role="status">{s.error}</p>}
     </div>
   );
 }

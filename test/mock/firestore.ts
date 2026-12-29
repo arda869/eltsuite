@@ -124,6 +124,8 @@ async function sent(paths: string[], made: string[]) {
   mutate(KEY, (s) => { if (refuse) made.forEach((p) => delete s[p]); });
   if (refuse) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
 }
+// Somebody who has agreed to AI, as most people have; `mockAiAsk` in localStorage starts them without an answer.
+const kept = (path: string): Data | undefined => all()[path] ?? (path.startsWith('aiAgreements/') && globalThis.localStorage?.getItem('mockAiAsk') !== 'on' ? { answer: 'yes', v: 1 } : undefined);
 const snapDoc = (path: string, d?: Data) => ({
   id: path.split('/').pop()!,
   ref: mkDoc(path),
@@ -178,7 +180,7 @@ async function beforeOperation(op: string, path: string, far = true) {
   if (fault.delay) await new Promise((r) => setTimeout(r, fault.delay));
   if (fault.code) throw Object.assign(new Error(fault.code), { code: fault.code });
 }
-export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); await overNet(r.path); return snapDoc(r.path, all()[r.path]); }
+export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); await overNet(r.path); return snapDoc(r.path, kept(r.path)); }
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); await overNet(q.path); return runQuery(q); }
 export const getCountFromServer = async (q: Q | CollRef) => { const count = (await getDocs(q)).size; return { data: () => ({ count }) }; };
 export const getDocFromServer = getDoc;
@@ -194,8 +196,8 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   let active = true;
   const fire = () => {
     if (!ready || !active) return;
-    const s = target.type === 'document' ? snapDoc(target.path, all()[target.path]) : runQuery(target);
-    const key = target.type === 'document' ? JSON.stringify(all()[target.path] ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
+    const s = target.type === 'document' ? snapDoc(target.path, kept(target.path)) : runQuery(target);
+    const key = target.type === 'document' ? JSON.stringify(kept(target.path) ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
     if (key === last) return;
     last = key;
     next(s);

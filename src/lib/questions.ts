@@ -491,12 +491,16 @@ export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
 
 /** A piece of writing that is clearly shorter than its teacher asked for (under four fifths), if there is one. */
 export function shortWriting(content: JSONContent | null | undefined, responses: Record<string, Response>): { words: number; min: number } | null {
+  return wordsShort(content, responses, 0.8);
+}
+/** The first piece of writing with some words, but fewer than `part` of what the teacher asked for. */
+export function wordsShort(content: JSONContent | null | undefined, responses: Record<string, Response>, part = 1): { words: number; min: number } | null {
   let found: { words: number; min: number } | null = null;
   const walk = (n: JSONContent) => {
     const min = Number(n.attrs?.minWords) || 0;
     if (!found && n.type === 'writing' && min) {
       const words = countWords(textOf(responses[n.attrs!.id as string]));
-      if (words && words < min * 0.8) found = { words, min };
+      if (words && words < min * part) found = { words, min };
     }
     n.content?.forEach(walk);
   };

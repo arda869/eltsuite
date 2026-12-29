@@ -14,6 +14,7 @@ import { groupName } from '../../functions/messaging/group-name.js';
 import { isClassChat, kindsIn } from '../../functions/messaging/class-rules.js';
 import { groupWithout } from './groupMembers';
 import { onItsWay } from './onItsWay';
+import { HIDDEN_LINE, useBlocked, whyRefused } from './safety';
 import { miniName } from '../minigames/model';
 import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine } from './chatLast';
 
@@ -47,6 +48,7 @@ export type Chat = {
   seen?: Record<string, number>; // when each person last opened it (for unread counts; private)
   read?: Record<string, number>; // read receipts: as seen, but only from people who share them
   got?: Record<string, number>; // when each person's app last received its messages (delivered)
+  fromBlocked?: boolean; // only on this device: a group whose last message is from someone this person blocked
   nothingNew?: boolean; // only on this device: its last message was taken back, and nothing before it is unread
   hidden?: Record<string, number>; // deleted from this person's list (and its messages before then); a new message brings it back
 };
@@ -73,6 +75,7 @@ export type Msg = {
   reactions?: Record<string, string[]>;
   edited?: number;
   deleted?: boolean;
+  takenDown?: boolean; // by the people who read reports: nobody can bring it back
   waiting?: boolean; // only on this device: written, not sent yet (no connection)
   shareAnswers?: boolean; // the others see everyone's answers once they have answered
   fwd?: { name: string; at: number } | null; // forwarded: who first sent it, and when
@@ -85,14 +88,15 @@ export const msgsCol = (chatId: string) => collection(db, 'chats', chatId, 'msgs
 
 // Someone took back their last message. The chat is new only if they wrote something else I haven't read: a chat keeps
 // no more than its last message, so the others are looked up, once.
-const takenBack = (c: Chat, me: string) => !!c.last?.deleted && unreadIn(c, me);
+// The same goes for a last message in a group from someone this person blocked.
+const takenBack = (c: Chat, me: string) => (!!c.last?.deleted || !!c.fromBlocked) && unreadIn(c, me);
 const backKey = (c: Chat, me: string) => [c.id, c.lastAt, c.searchRev ?? 0, c.seen?.[me] ?? 0].join();
 const stillNew = new Map<string, Promise<boolean>>();
-const anyNew = (c: Chat, me: string) => {
+const anyNew = (c: Chat, me: string, blocked: string[]) => {
   const key = backKey(c, me), had = stillNew.get(key);
   if (had) return had;
   const from = Math.max(c.seen?.[me] ?? 0, c.hidden?.[me] ?? 0);
-  const p = getDocs(query(msgsCol(c.id), where('at', '>', from), orderBy('at', 'desc'), limit(50))).then((s) => s.docs.some((d) => d.data().by !== me && !d.data().deleted), () => (stillNew.delete(key), true));
+  const p = getDocs(query(msgsCol(c.id), where('at', '>', from), orderBy('at', 'desc'), limit(50))).then((s) => s.docs.some((d) => d.data().by !== me && !d.data().deleted && !blocked.includes(d.data().by)), () => (stillNew.delete(key), true));
   stillNew.set(key, p);
   return p;
 };
@@ -105,12 +109,14 @@ export function useChats(me?: string) {
 }
 /** With those of past classes, which have `shut`. */
 export function useEveryChat(me?: string) {
-  const all = useChatList(me);
+  const list = useChatList(me), blocked = useBlocked(me), names = Object.keys(blocked).sort().join();
+  // In a group, the words of someone this person blocked are folded in the list too, as they are in the chat.
+  const all = useMemo(() => (list && names ? list.map((c) => (c.kind === 'group' && c.last && c.last.by !== me && names.split(',').includes(c.last.by) ? { ...c, fromBlocked: true, last: { ...c.last, text: HIDDEN_LINE, mentions: [] } } : c)) : list), [list, names, me]);
   const [news, setNews] = useState<Record<string, boolean>>({});
   const asked = me && all ? all.filter((c) => takenBack(c, me)) : [], key = asked.map((c) => backKey(c, me!)).join('|');
   useEffect(() => {
     let live = true;
-    for (const c of asked) void anyNew(c, me!).then((some) => live && setNews((x) => ({ ...x, [backKey(c, me!)]: some })));
+    for (const c of asked) void anyNew(c, me!, names.split(',')).then((some) => live && setNews((x) => ({ ...x, [backKey(c, me!)]: some })));
     return () => void (live = false);
   }, [key, me]); // eslint-disable-line react-hooks/exhaustive-deps
   return useMemo(() => (key && me && all ? all.map((c) => (takenBack(c, me) && !news[backKey(c, me)] ? { ...c, nothingNew: true } : c)) : all), [all, key, news, me]);
@@ -217,7 +223,7 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
 const named = (people: Person[]) => people.map((p) => ({ key: p.key, name: p.name, classId: p.classId ?? null }));
 const serverChat = async (data: { chatId?: string; me?: string; title?: string; people: ReturnType<typeof named> }) => (await httpsCallable<typeof data, { id: string }>(getFunctions(app, 'us-central1'), 'startChat')(data)).data.id;
 /** Why a chat couldn't be started, when it is because of who it was with; otherwise the usual words. */
-export const chatError = (e: unknown, usual: string) => ((e as { details?: { reason?: string } })?.details?.reason === 'not-yours' || (e as { code?: string })?.code === 'functions/failed-precondition' ? (e as Error).message : usual);
+export const chatError = (e: unknown, usual: string) => ((e as { details?: { reason?: string } })?.details?.reason === 'not-yours' || (e as { code?: string })?.code === 'functions/failed-precondition' ? (e as Error).message : (e as { code?: string })?.code === 'permission-denied' ? 'You can’t write to this person just now.' : usual);
 /** The chats of these classes, made and put right by our server (functions/messaging/class-chat.js): class → chat. */
 export const openClassChats = async (classIds: string[]) => (await httpsCallable<{ classIds: string[] }, { chats: Record<string, string> }>(getFunctions(app, 'us-central1'), 'openClassChats')({ classIds })).data.chats;
 /** The class's own chat, back in the list if this person had taken it out. Nothing when the class has none now. */
@@ -304,7 +310,7 @@ const hasThing = (n?: JSONContent | null): boolean => !!n && (!BARE.has(n.type ?
 export const isEmptyContent = (n?: JSONContent | null) => !plainOf(n).trim() && !hasThing(n);
 
 // Without a connection it is kept and sent later (onItsWay). `late` hears of one refused after that.
-export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at' | 'waiting'>, late: (e: unknown) => void = notSent, along?: (batch: WriteBatch, id: string) => void) {
+export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'name' | 'role' | 'at' | 'waiting'>, late: (e: unknown) => void = (e) => notSent(e, m.text), along?: (batch: WriteBatch, id: string) => void) {
   const at = serverNow();
   const clean = JSON.parse(JSON.stringify({ ...m, ...(me.role === 'learner' ? { has: kindsIn(m) } : {}), by: me.key, name: me.name, role: me.role, at }));
   // The message and the chat preview must either both save or both fail. A partial
@@ -317,7 +323,8 @@ export async function sendMsg(c: Chat, me: Person, m: Omit<Msg, 'id' | 'by' | 'n
   await onItsWay(batch.commit(), late);
 }
 const say = (e: unknown, words: string) => { console.error(e); void import('./ask').then(({ tell }) => tell(words)); };
-const notSent = (e: unknown) => say(e, 'We couldn’t send one of your messages. Open the chat and send it again.');
+const NOT_SENT = 'We couldn’t send one of your messages. Open the chat and send it again.';
+const notSent = (e: unknown, text = '') => void whyRefused(e, text).then((why) => say(e, why ?? NOT_SENT));
 const notSaved = (e: unknown) => say(e, 'We couldn’t save your change to a message. Open the chat and try again.');
 // Keep search invalidation in the same write as the message change. Otherwise a browser can keep
 // showing a deleted message from its local search cache long after the message itself is gone.

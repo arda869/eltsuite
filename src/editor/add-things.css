@@ -94,6 +94,7 @@
 .add-grid.is-list .gallery-card { display: grid; grid-template-columns: 36px minmax(160px, 220px) minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 52px; padding: 8px 56px 8px 12px; border-radius: 12px; }
 .add-grid.is-list .gallery-pic { display: none; }
 .add-grid.is-list .gallery-title, .add-grid.is-list .gallery-about { padding: 0; }
+.add-grid.is-list .gallery-card:has(.play-ways) { grid-template-columns: 36px minmax(160px, 220px) auto minmax(0, 1fr) auto; }
 .add-grid.is-list .gallery-about { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .add-row-sp { font: 12px var(--sans); color: var(--muted); white-space: nowrap; }
 .add-grid.is-list .add-kinds-pill { position: static; }

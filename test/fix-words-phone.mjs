@@ -40,8 +40,10 @@ async function phone(s, BASE, { width = 390, height = 844, style = 'adult', dark
 const words = (n) => (n.text ?? (n.content ?? []).map(words).join(''));
 // On the first word: a line's own box goes on to the edge of the task.
 const tapOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(), h = (await line.boundingBox()).height; await line.tap({ position: { x: 12, y: Math.min(12, h / 2) } }); };
+// One session for each page, kept open: closing one ends setOffline too.
+const sessions = new WeakMap(), cdp = async (f) => { if (!sessions.has(f)) sessions.set(f, await f.context().newCDPSession(f)); return sessions.get(f); };
 /** A finger that rests there. */
-const holdAt = async (f, x, y) => { const c = await f.context().newCDPSession(f); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] }); await f.waitForTimeout(750); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await c.detach(); await f.waitForTimeout(150); };
+const holdAt = async (f, x, y) => { const c = await cdp(f); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] }); await f.waitForTimeout(750); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(150); };
 const holdOn = async (f, text) => { const line = f.locator('.frame-inner').getByText(text).first(); await line.evaluate((e) => { const r = e.getBoundingClientRect(); if (r.top < 100 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); }); await f.waitForTimeout(100); const b = await line.boundingBox(); await holdAt(f, b.x + 12, b.y + Math.min(12, b.height / 2)); };
 const correct = async (x, line, now) => { await holdOn(x.f, line); await x.sheet.waitFor(); await x.sheet.getByRole('textbox').fill(now); await x.sheet.getByRole('button', { name: 'Save', exact: true }).tap(); await x.sheet.waitFor({ state: 'detached' }); };
 const silent = async (f) => { const said = await f.evaluate(() => document.body.innerText); assert.ok(!/\bSav(ing|ed)\b/.test(said), 'it says Saving or Saved'); };

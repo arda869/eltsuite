@@ -46,7 +46,7 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
     if (!here || !on || !open) return;
     const want = target?.url ?? classRoomUrl(c);
     if (open.url === want) return;
-    if (target) openCall({ url: target.url, title: target.name, sub: c.name, kind: 'audio', classId: c.id, group: target.group, micOff: quiet, camOff: true });
+    if (target) openCall({ url: target.url, title: target.name, sub: c.name, kind: 'audio', classId: c.id, theme: c.themeColor, group: target.group, micOff: quiet, camOff: true });
     else void joinClassVideo(c, false, undefined, open.group ? { micOff: micsOff || quiet } : { micOff: !s.mic, camOff: !s.cam }); // the class moved to its other room
   }, [target?.url, on, here, open?.url, c.video?.own]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

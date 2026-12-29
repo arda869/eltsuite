@@ -129,3 +129,8 @@ test('a connection still being made is not thrown away because something about t
   assert.deepEqual([500, 3000].map((downFor) => P.giveUp({ up: false, ever: true, downFor })), [false, true]); // it was up, and broke
   assert.equal(P.giveUp({ up: true, ever: true, downFor: 60000 }), false);
 });
+test('what came through the relay is told from what came directly', () => {
+  const stats = (type) => [{ id: 'T', type: 'transport', bytesReceived: 5000, selectedCandidatePairId: 'P' }, { id: 'P', type: 'candidate-pair', localCandidateId: 'L', bytesReceived: 4000 }, { id: 'L', type: 'local-candidate', candidateType: type }];
+  assert.deepEqual(['relay', 'host', 'srflx'].map((t) => { const { got, relay } = P.whatCame(stats(t)); return [got, relay]; }), [[5000, true], [5000, false], [5000, false]]);
+  assert.deepEqual([P.whatCame([]).got, P.whatCame([]).relay], [0, false]);
+});

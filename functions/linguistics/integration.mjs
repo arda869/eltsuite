@@ -6,7 +6,7 @@ import {handleLinguistics,checkCorpusEvidence} from './service.js';
 if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Firestore emulator required.');
 initializeApp({projectId:'demo-linguistics'});const db=getFirestore();
 const auth=uid=>({uid,token:{email:uid+'@example.com'}}),call=(uid,action,data={})=>handleLinguistics(db,auth(uid),{action,...data});
-for(const uid of ['teacher','other','colleague'])await db.doc('users/'+uid).set({role:'teacher'});
+for(const uid of ['teacher','other','colleague']){await db.doc('users/'+uid).set({role:'teacher'});await db.doc('aiAgreements/'+uid).set({answer:'yes'});}
 await db.doc('users/learner').set({role:'learner',learnerId:'learner-key',classId:'class'});
 await db.doc('classes/class').set({teacherId:'teacher',kind:'training'});await db.doc('classes/class/members/learner').set({learnerId:'learner-key'});
 await db.doc('classes/foreign').set({teacherId:'other'});await db.doc('sharedDocs/doc').set({owner:'teacher',memberIds:['colleague'],members:{colleague:{role:'view'}}});await db.doc('chats/chat').set({members:['teacher','colleague']});

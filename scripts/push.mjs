@@ -5,6 +5,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { sendDevices } from '../functions/push-delivery.js';
 import { groupName } from '../functions/messaging/group-name.js';
+import { whoBlocked } from '../functions/safety/pairs.js';
 
 initializeApp({ credential: applicationDefault(), projectId: 'lesson-lit' });
 const db = getFirestore();
@@ -37,10 +38,10 @@ const chats = await db.collection('chats').where('lastAt', '>', now - 6 * 3600e3
 for (const c of chats.docs) {
   const d = c.data();
   if (!d.last || d.last.deleted || d.shut) continue; // taken back before anyone was told
-  const patch = {};
+  const patch = {}, blocked = (d.members ?? []).some((k) => byKey.has(k)) ? await whoBlocked(db, d.members, d.last.by).catch(() => new Set()) : new Set();
   for (const k of d.members ?? []) {
     const list = byKey.get(k);
-    if (!list || d.last.by === k || (d.seen?.[k] ?? 0) >= d.lastAt || (d.pushed?.[k] ?? 0) >= d.lastAt) continue;
+    if (!list || blocked.has(k) || d.last.by === k || (d.seen?.[k] ?? 0) >= d.lastAt || (d.pushed?.[k] ?? 0) >= d.lastAt) continue;
     const title = d.kind === 'group' ? groupName(d) : d.names?.[d.last.by] ?? 'New message';
     const who = (d.last.name || '').split(' ')[0];
     const result = await send(list, { title, body: d.kind === 'group' ? `${who}: ${d.last.text}` : d.last.text, link: `/messages?c=${c.id}`, tag: 'chat-' + c.id });

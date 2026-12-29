@@ -12,8 +12,8 @@ installImeGuard();
 // alt: a third answer, between Cancel and the main button. list and after: the things a question is about, one to
 // a line, and what comes after them. foot: a small line beside the buttons.
 type More = { alt?: string; list?: string[]; after?: string; foot?: string };
-type Req = More & { kind: 'ask' | 'tell' | 'text'; message: string; ok: string; cancel: string; danger: boolean; value: string; check?: (v: string) => string; resolve: (v: unknown) => void };
-type Opts = { ok?: string; cancel?: string; danger?: boolean; title?: string };
+type Req = More & { kind: 'ask' | 'tell' | 'text'; message: string; ok: string; cancel: string; danger: boolean; stay?: boolean; value: string; check?: (v: string) => string; resolve: (v: unknown) => void };
+type Opts = { ok?: string; cancel?: string; danger?: boolean; title?: string; /** The way back is the coloured button: going on is rarely what they want. */ stay?: boolean };
 // check: what is wrong with the text as it stands, said under the box (it stays open); '' when it is fine.
 type TextOpts = Opts & { check?: (v: string) => string };
 
@@ -52,7 +52,7 @@ function open(r: Omit<Req, 'resolve'>) {
 
 export function ask(message: string, o: Opts = {}) {
   const verb = VERBS.find(([re]) => re.test(message))?.[1];
-  return open({ kind: 'ask', message, ok: o.ok ?? verb ?? 'Yes', cancel: o.cancel ?? 'Cancel', danger: o.danger ?? DANGER.test(message), value: '' }) as Promise<boolean>;
+  return open({ kind: 'ask', message, ok: o.ok ?? verb ?? 'Yes', cancel: o.cancel ?? 'Cancel', danger: o.danger ?? DANGER.test(message), stay: o.stay, value: '' }) as Promise<boolean>;
 }
 // A question with up to three answers: 'ok' (the main button), 'alt' (the other one), or 'cancel' (Cancel, Escape
 // or a click outside). With cancel: '' there is no Cancel button, but the box can still be closed.
@@ -155,9 +155,9 @@ function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
       size="xs" role={r.kind === 'tell' ? 'alertdialog' : 'dialog'} className={'ask' + (r.danger ? ' danger' : '')} backClassName="ask-scrim"
       title={<span className="ask-head">{head}</span>} label={head} onClose={no} bare={!page} note={r.foot}
       actions={<>
-        {r.kind !== 'tell' && r.cancel && <button type="button" className="btn" onClick={no}>{r.cancel}</button>}
+        {r.kind !== 'tell' && r.cancel && <button type="button" ref={r.stay ? okRef : undefined} className={'btn' + (r.stay ? ' primary' : '')} onClick={no}>{r.cancel}</button>}
         {r.alt && <button type="button" className="btn" onClick={() => done('alt')}>{r.alt}</button>}
-        <button ref={okRef} type="button" className={'btn primary' + (r.danger ? ' danger-btn' : '')} onClick={yes}>{r.ok}</button>
+        <button ref={r.stay ? undefined : okRef} type="button" className={'btn' + (r.stay ? '' : ' primary') + (r.danger ? ' danger-btn' : '')} onClick={yes}>{r.ok}</button>
       </>}
     >
       {rest && <p className="ask-rest">{rest}</p>}

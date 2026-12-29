@@ -14,12 +14,13 @@ import { itemKey, PIECE, pieces, sayItem, type SayItem, type ToSay } from '../..
 
 export type { ToSay } from '../../functions/speech/say-text.js';
 export type Said = 'said' | 'stopped' | 'failed';
-type Why = 'wrong' | 'unavailable' | 'limit';
+type Why = 'wrong' | 'unavailable' | 'limit' | 'ask' | 'off';
 type Got = { bytes: Uint8Array } | { why: Why };
 
 export const NO_SOUND = 'We couldn’t get the sound. Try again.';
 export const TODAY = 'You’ve reached today’s limit for new sounds. Try again tomorrow.';
-const whyNot = (why: Why) => (why === 'limit' ? TODAY : NO_SOUND);
+export const NOT_AGREED = 'The AI voice says your words, so you need to agree to AI first. You can do that in Settings.';
+const whyNot = (why: Why) => (why === 'limit' ? TODAY : why === 'off' ? 'AI is off here, so we can’t say these words.' : why === 'ask' ? NOT_AGREED : NO_SOUND);
 
 // ------------------------------------------------------------------ getting them
 const LOOK = 60, MAKE = 3, AT_ONCE = 3, KEEP = 500, PATIENCE = 40_000;
@@ -29,12 +30,15 @@ const rows = new Map<string, Row>();
 let looking = 0, asking = 0, line: string[] = [], game = '';
 /** A player with a game's own link asks through it: the server gives out that game's words. '' for everybody else. */
 export const askThrough = (code: string) => { game = code; };
+/** Read aloud in a Collab document says what the people in it wrote, so a learner is asked about AI there too. */
+let own = false;
+export const sayingOwn = (on: boolean) => { own = on; };
 
 type Reply = { sounds: { sound?: string; why?: Why; later?: boolean }[]; limit?: boolean };
 // Fetched when the first sound is wanted, so what only names a word (the games' rules, the tests) needs no server.
 const fetchSounds = async (action: 'look' | 'make', items: SayItem[]) => {
   const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([import('firebase/functions'), import('./firebase')]);
-  return (await httpsCallable<object, Reply>(getFunctions(app, 'us-central1'), 'spokenWords', { timeout: 110_000 })({ action, items, ...(game ? { code: game } : {}) })).data;
+  return (await httpsCallable<object, Reply>(getFunctions(app, 'us-central1'), 'spokenWords', { timeout: 110_000 })({ action, items, ...(own ? { own } : {}), ...(game ? { code: game } : {}) })).data;
 };
 const bytesOf = (text: string) => { const raw = atob(text), out = new Uint8Array(raw.length); for (let n = 0; n < raw.length; n++) out[n] = raw.charCodeAt(n); return out; };
 
@@ -176,7 +180,11 @@ export async function say(what: ToSay, { rate = 1, start }: { rate?: number; sta
   end?.(); end = null; last = null;
   if (typeof Audio === 'undefined') return 'failed';
   ready();
-  const got = await Promise.race([soundFor(what, { now: true }), new Promise<Got>((r) => window.setTimeout(() => r({ why: 'unavailable' }), PATIENCE))]).catch((): Got => ({ why: 'unavailable' }));
+  const find = () => Promise.race([soundFor(what, { now: true }), new Promise<Got>((r) => window.setTimeout(() => r({ why: 'unavailable' }), PATIENCE))]).catch((): Got => ({ why: 'unavailable' }));
+  let got = await find();
+  if (mine !== turn) return 'stopped';
+  // Their own words, and they haven't agreed to AI: asked now, because they pressed Listen. Sounds fetched ahead never ask.
+  if ('why' in got && got.why === 'ask' && await import('./aiYes').then((m) => m.askAiYes())) { ready(); got = await find(); }
   if (mine !== turn) return 'stopped';
   if ('why' in got) { last = got; return 'failed'; }
   start?.();

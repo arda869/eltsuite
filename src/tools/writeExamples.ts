@@ -1,6 +1,6 @@
 import type { WriteContent } from './model';
 
-// “They get back”: a short text by nobody real, with the feedback a learner could get on it, for the kind of task it is.
+// “Feedback”: a short text by nobody real, with the feedback a learner could get on it, for the kind of task it is.
 
 type Area = { /** Words to tick. */ good: string[]; well: string; next: string };
 export type WriteExample = { text: string; /** Good language, for general feedback. */ good: [string, string]; /** One for Agreement, one for Grammar. */ slips: [string, string]; well: string; tip: string; next: string; areas: Record<string, Area> };

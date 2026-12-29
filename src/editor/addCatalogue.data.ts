@@ -38,9 +38,19 @@ export const GROUP_DATA: AddGroupData[] = [
   "name": "Speaking and writing",
   "rail": "Answers you check yourself",
   "line": "Open answers. You listen, read or mark.",
-  "see": "Pair and group activities are in Communicative activities.",
-  "seeGroup": "communicative",
+  "see": "Writing, AI conversation and Pronunciation are in Language feedback.",
+  "seeGroup": "feedback",
   "icon": "discuss",
+  "only": ""
+ },
+ {
+  "id": "feedback",
+  "name": "Language feedback",
+  "rail": "Writing, speaking, pronunciation",
+  "line": "Learners write, talk or record. You check the feedback before they see it.",
+  "see": "Speaking prompts and files to hand in are in Speaking and writing.",
+  "seeGroup": "speaking",
+  "icon": "message",
   "only": ""
  },
  {
@@ -1064,7 +1074,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "ai-conversation",
-  "group": "speaking",
+  "group": "feedback",
   "name": "AI conversation",
   "line": "Each learner talks with an AI partner.",
   "who": "On their own",
@@ -1087,7 +1097,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "writing",
-  "group": "speaking",
+  "group": "feedback",
   "name": "Writing",
   "line": "Learners write a paragraph or more. Lines on paper.",
   "who": "",
@@ -1321,7 +1331,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Find someone who",
   "line": "Learners find a classmate for each line.",
-  "who": "Whole class",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1346,7 +1356,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Cue cards",
   "line": "A speaking card with a role, facts or a goal.",
-  "who": "In groups",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1390,7 +1400,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Class survey",
   "line": "Learners answer the questions, then see the class’s results.",
-  "who": "Whole class",
+  "who": "",
   "paper": "",
   "onPaper": "Learners ask five people and tick their answers.",
   "words": [
@@ -1419,7 +1429,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Opinion line",
   "line": "Learners choose a place on a line and say why.",
-  "who": "Whole class",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1444,7 +1454,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Order and rank",
   "line": "Learners agree on a ranking, or put a story in order.",
-  "who": "In groups",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1478,7 +1488,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Spot the difference",
   "line": "Partners describe their pictures to find the differences.",
-  "who": "In groups",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1503,7 +1513,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Guess my answers",
   "line": "Partners guess what each short answer means.",
-  "who": "In groups",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1527,7 +1537,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Fill in a form",
   "line": "Learners fill in a real form, such as a booking.",
-  "who": "On their own",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1555,7 +1565,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Find your partner",
   "line": "Everyone gets a card and finds the matching classmate.",
-  "who": "Whole class",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1579,7 +1589,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Pass and write",
   "line": "A text passes from learner to learner. Each adds a line.",
-  "who": "In groups",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1603,7 +1613,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Board game",
   "line": "Learners roll, move and answer a question.",
-  "who": "In groups",
+  "who": "",
   "paper": "",
   "onPaper": "A printed board.",
   "words": [
@@ -1633,7 +1643,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Bingo",
   "line": "Learners listen to the calls and mark their own card.",
-  "who": "On their own",
+  "who": "",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1657,7 +1667,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Dominoes",
   "line": "Learners match tiles end to end in a chain.",
-  "who": "In groups",
+  "who": "",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out tiles.",
   "words": [
@@ -1687,7 +1697,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Pelmanism",
   "line": "Learners turn over two cards at a time to find the pairs.",
-  "who": "In groups",
+  "who": "",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1718,7 +1728,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Go fish",
   "line": "Learners ask each other for the picture cards they need.",
-  "who": "In groups or against the computer",
+  "who": "",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1752,7 +1762,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Battleships",
   "line": "Learners say a full sentence to fire at hidden ships.",
-  "who": "In pairs, in teams or against the computer",
+  "who": "",
   "paper": "Paper: two grids for each learner",
   "onPaper": "Two grids for each learner.",
   "words": [
@@ -1790,7 +1800,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Secret picture",
   "line": "Learners say where the points are, and their partner draws.",
-  "who": "In pairs, in teams or against the computer",
+  "who": "",
   "paper": "Paper: one half for each learner",
   "onPaper": "One half for each learner.",
   "words": [
@@ -1828,7 +1838,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Taboo",
   "line": "Learners describe a word without saying the words under it.",
-  "who": "In groups",
+  "who": "",
   "paper": "Paper: cut-out cards",
   "onPaper": "Cut-out cards.",
   "words": [
@@ -1860,7 +1870,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Language maze",
   "line": "Learners find the path through the correct language.",
-  "who": "On their own",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -1884,7 +1894,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "communicative",
   "name": "Logic grid",
   "line": "Learners use clues to work out which things belong together.",
-  "who": "On their own",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -2037,7 +2047,7 @@ export const CARD_DATA: AddCardData[] = [
   "group": "games",
   "name": "Sealed bids",
   "line": "Teams bid in secret, then you show every bid.",
-  "who": "Whole class",
+  "who": "",
   "paper": "",
   "onPaper": "As on screen.",
   "words": [
@@ -2259,7 +2269,7 @@ export const CARD_DATA: AddCardData[] = [
  },
  {
   "id": "pronunciation",
-  "group": "words",
+  "group": "feedback",
   "name": "Pronunciation",
   "line": "Learners say words and record a sentence.",
   "who": "",

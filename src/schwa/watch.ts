@@ -72,7 +72,7 @@ export function arrived(path: string) {
 
 // Something open, or about to go: a menu, a window, a message, the Get started guide, something being dragged.
 const OPEN = '.ctx-menu, .menu, .wn-back, .sp-back, .sel-list, .slash, .block-menu, .ttb-pop, [role=dialog], [role=menu], .gs-guide, .undo-toast, .toast, .wn-toast, .undo-toast-wrap > *, .dragging, .lifted, [data-still], .mk-stage';
-const AWAY = /^\/(media\/.+|game|quiz|join|call|learn|writing-feedback\/read|pronunciation\/check|ai-conversation\/check|resource-hub\/lesson\/live|admin|org-admin)/;
+const AWAY = /^\/(media\/.+|game|quiz|join|call|learn|language-feedback\/.+|resource-hub\/lesson\/live|admin|org-admin)/;
 export function quiet(): boolean {
   if (!ready || busyElsewhere || document.hidden || !document.hasFocus() || document.fullscreenElement || openCallNow() || callElsewhere()) return true;
   const { spot, now, on, first: may } = schwa();

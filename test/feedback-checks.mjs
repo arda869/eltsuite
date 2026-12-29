@@ -18,6 +18,7 @@ let n = 0;
 const ok = async (p, what) => { await assertSucceeds(p).catch((e) => { throw Error(what + ': ' + e.message); }); n++; }, no = async (p, what) => { await assertFails(p).catch(() => { throw Error(what); }); n++; }, is = (a, b, what) => { assert.deepEqual(a, b, what); n++; };
 
 for (const id of ['ana', 'ben', 'cat', 'dan']) await admin.doc(`users/${id}`).set({ role: 'teacher', displayName: id });
+for (const id of ["ana", "ben", "cat", "dan"]) await admin.doc(`aiAgreements/${id}`).set({ answer: "yes" });
 for (const id of ['mia', 'leo']) { await admin.doc(`users/${id}`).set({ role: 'learner', displayName: id, classId: 'c1', learnerId: 'l-' + id }); await admin.doc(`classes/c1/members/${id}`).set({ learnerId: 'l-' + id, uid: id }); }
 await admin.doc('classes/c1').set({ teacherId: 'ana', name: 'Demo class', status: 'active', coTeachers: { cat: { role: 'co' }, dan: { role: 'viewer' } } });
 await admin.doc('classes/c2').set({ teacherId: 'ben', name: 'Other', status: 'active' });

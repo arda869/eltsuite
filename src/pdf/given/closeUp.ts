@@ -1,4 +1,4 @@
-const BOX_W = 1280; // the width boxes are laid out at (PdfStack.tsx)
+export const BOX_W = 1280; // the width boxes are laid out at (PdfStack.tsx)
 
 export const MOST = 4, READ = 16, SPACE = 12;
 /** How far to move in on a box, and whether its words must grow by themselves too: a box as wide as the page is never made

@@ -58,6 +58,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { groupName } from './messaging/group-name.js';
 import { isClassChat } from './messaging/class-rules.js';
 import { saidIn } from './messaging/preview.js';
+import { whoBlocked } from './safety/pairs.js';
 
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
@@ -83,6 +84,7 @@ export { briefImage } from './ai/brief-image.js';
 export { speakingTask, closeSpeakingAtDeadline } from './speaking/index.js';
 export { pronunciationSuggest, pronunciationTry } from './pronunciation/index.js';
 export { writingFeedback } from './writing/index.js';
+export { answerReport, blockPerson, messageWords, reportReaders, sendReport, whyNotSent, wordsNotAllowed } from './safety/index.js';
 export { setSharedDocumentLink, openSharedDocumentLink, organisationDocumentLinksChanged } from './collab/link.js';
 const OWNER = 'ardanurioglu@gmail.com';
 
@@ -151,7 +153,8 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   // A call just started in this chat: everyone else in it gets an incoming call notification.
   const call = d?.call;
   if (call?.at && !call.ended && before?.call?.at !== call.at && Date.now() - call.at < 60e3) {
-    const keys = (d.members ?? []).filter((k) => k !== call.by);
+    const all = (d.members ?? []).filter((k) => k !== call.by), blocked = await whoBlocked(getFirestore(), all, call.by).catch(() => new Set());
+    const keys = all.filter((k) => !blocked.has(k));
     const title = d.kind === 'group' ? groupName(d) : call.byName || 'Incoming call';
     if (keys.length) await sendTo(keys, { title: String(title).slice(0, 80), body: callBody(call.kind, call.byName), link: `/messages?c=${event.params.chatId}`, tag: 'call-' + event.params.chatId, call: '1' }, 60);
   }
@@ -168,7 +171,9 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   // Anyone recording in the studio gets the message quietly: no phone notification.
   const quietDocs = await getFirestore().getAll(...to.map((k) => getFirestore().doc(`quiet/${k}`))).catch(() => []);
   const quietNow = new Set(quietDocs.filter((q) => q.exists && Number(q.get('until')) > Date.now()).map((q) => q.id));
-  const loud = to.filter((k) => !quietNow.has(k));
+  // Nobody is told about a message from somebody they have blocked. If we can't tell who that is, they hear of it.
+  const blocked = await whoBlocked(getFirestore(), to, d.last.by).catch(() => new Set());
+  const loud = to.filter((k) => !quietNow.has(k) && !blocked.has(k));
   if (!loud.length) return;
   const title = d.kind === 'group' ? groupName(d) : d.names?.[d.last.by] ?? 'New message';
   const who = String(d.last.name || '').split(' ')[0];
@@ -186,6 +191,13 @@ export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', reg
   const before = event.data?.before.data();
   if (!r?.at || before?.at === r.at || Date.now() - r.at < 0 || Date.now() - r.at > 60e3) return;
   await sendTo([event.params.key], { title: String(r.title || r.byName || 'Incoming call').slice(0, 80), body: callBody(r.kind, r.byName), link: '/', tag: 'ring-' + event.params.key, call: '1' }, 60);
+});
+
+// How a report ended, or that a class has one: the notice waits in Messages, and this says only that it is there.
+export const pushReportNews = onDocumentWritten({ document: 'reportNews/{id}', region: 'us-central1', maxInstances: 2 }, async (event) => {
+  const n = event.data?.after.data();
+  if (!n?.to || event.data.before.exists) return;
+  await sendTo([n.to], { title: 'ELT Suite', body: n.kind === 'result' ? 'There is an answer to your report.' : 'There is a notice for you in Messages.', link: '/messages', tag: 'report-' + event.params.id }, 86400);
 });
 
 export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';

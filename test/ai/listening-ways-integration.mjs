@@ -16,7 +16,7 @@ const { delivery, roomSound, WAYS } = await import('../../functions/speech/ways.
 const db = getFirestore(), uid = 'listening-teacher', classId = 'listening-class', itemId = 'lesson', day = new Date().toISOString().slice(0, 10);
 try { await getAuth().deleteUser(uid); } catch { /* the first run */ }
 await getAuth().createUser({ uid, email: 'listening@example.test', emailVerified: true });
-await Promise.all([db.doc('users/' + uid).set({ role: 'teacher' }), db.doc('accounts/' + uid).set({}), db.doc('aiPilot/' + uid).set({ enabled: true }), db.doc('classes/' + classId).set({ teacherId: uid, level: 'B1' }), db.doc(`classes/${classId}/items/${itemId}`).set({ title: 'Trains', type: 'lesson' }),
+await Promise.all([db.doc('users/' + uid).set({ role: 'teacher' }), db.doc('accounts/' + uid).set({}), db.doc('aiAgreements/' + uid).set({ answer: 'yes' }), db.doc('aiPilot/' + uid).set({ enabled: true }), db.doc('classes/' + classId).set({ teacherId: uid, level: 'B1' }), db.doc(`classes/${classId}/items/${itemId}`).set({ title: 'Trains', type: 'lesson' }),
   db.doc('aiAllowances/' + uid).set({ limits: { lessonAudio: 100 } }), // The stand-in reports no usage, so every line counts at its highest price: room for that.
   db.doc('aiCostSettings/control').set({ dailyTeacherMicroUsd: 5e9, dailyGlobalMicroUsd: 5e9 }), db.doc('aiRouting/settings').set({ routes: { lesson_speech: 'gpt-audio-1.5' } })]);
 

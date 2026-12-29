@@ -21,7 +21,7 @@ export function RowSwipe({ menu }: { menu?: (key: string) => MenuItem[] }) {
   asked.current = menu;
   useEffect(() => {
     const box = me.current!.parentElement!, tray = me.current!;
-    let acts: Act[] = [], from = 0, x = 0, all = false;
+    let acts: Act[] = [], from = 0, x = 0, all = false, grip: HTMLElement | null = null, turn = 0;
     // The buttons fill the room the row leaves; from the point where letting go does the first one, that one has all of it.
     const room = (full: boolean) => {
       tray.style.width = `${Math.max(acts.length * WIDE, -x)}px`;
@@ -29,8 +29,9 @@ export function RowSwipe({ menu }: { menu?: (key: string) => MenuItem[] }) {
       if (full !== all) { all = full; buzz('tick'); }
     };
     const put = (el: HTMLElement, to: number) => {
+      const mine = ++turn; // a row taken again while it closes stays: only the newest move ends it
       el.style.translate = '';
-      glide(el, { from: { translate: `${x}px 0` }, to: { translate: `${to}px 0` } }, () => { if (!to && row.current === el) { el.removeAttribute('data-moved'); row.current = null; setOpen(null); } });
+      glide(el, { from: { translate: `${x}px 0` }, to: { translate: `${to}px 0` } }, () => { if (!to && mine === turn) { el.removeAttribute('data-moved'); row.current = null; setOpen(null); } });
       el.style.translate = to ? `${to}px 0` : ''; x = to; all = false;
       tray.style.width = `${acts.length * WIDE}px`; tray.removeAttribute('data-all');
     };
@@ -42,26 +43,30 @@ export function RowSwipe({ menu }: { menu?: (key: string) => MenuItem[] }) {
       may: (e) => {
         const t = e.target as Element, el = t.closest<HTMLElement>(ROW);
         if (!el || t.closest('input, .row-swipe') || box.querySelector('.chosen')) return false;
-        if (el !== row.current) {
-          shut.current(); x = 0;
+        // A row that is closing is closed: its buttons are asked for again, since what it was may have changed.
+        if (el !== row.current || !x) {
+          if (el !== row.current) shut.current();
+          x = 0;
           const key = el.dataset.sel ?? el.dataset.row, items = key !== undefined ? asked.current?.(key) : rowMenu(el)?.items;
           acts = (items ?? []).filter((r): r is Act => r !== 'sep' && !!r.swipe && !r.disabled);
           if (!acts.length) return false;
-          row.current?.removeAttribute('data-moved');
+          if (el !== row.current) row.current?.removeAttribute('data-moved');
           row.current = el;
         }
+        grip = el;
         from = x;
         return true;
       },
       can: (way) => way < 0 || !!from,
       move: (d) => {
-        const el = row.current;
+        const el = grip;
         if (!el) return;
+        row.current = el; turn++;
         x = Math.min(0, Math.max(acts[0].danger ? -acts.length * WIDE - 24 : -box.offsetWidth, from + d));
         el.style.translate = `${x}px 0`; el.setAttribute('data-moved', '');
         room(far());
         const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
-        setOpen((o) => (o?.el === el ? o : { el, acts, at: { top: r.top - b.top + box.scrollTop - box.clientTop, height: r.height } }));
+        setOpen((o) => (o?.el === el && o.acts === acts ? o : { el, acts, at: { top: r.top - b.top + box.scrollTop - box.clientTop, height: r.height } }));
       },
       end: (way) => {
         const el = row.current;

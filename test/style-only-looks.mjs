@@ -143,7 +143,7 @@ async function exam(style) {
   await m.setViewportSize({ width: 1440, height: 900 }); await rest(600);
   await m.getByRole('button', { name: 'Hand in the exam' }).click(); await rest(600);
   const sure = m.locator('dialog[open], [role=dialog], [role=alertdialog]').getByRole('button', { name: /Hand in/ }); if (await sure.count()) await sure.first().click();
-  await m.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor(); await rest(800); out.handedIn = (await m.locator('.le').innerText()).replace(/\s+/g, ' '); await m.getByRole('button', { name: 'Look at the tasks again' }).click();
+  await m.getByRole('heading', { level: 1, name: /^Your exam is handed in, / }).waitFor(); await rest(800); out.handedIn = (await m.locator('.le').innerText()).replace(/\s+/g, ' '); await m.getByRole('button', { name: 'Look at the tasks again' }).click();
   await m.getByText('Handed in.').first().waitFor(); await rest(800); out.done = await foot(m); out.saved = await saved(m, d.classId, id);
   await ctx.close(); return out;
 }

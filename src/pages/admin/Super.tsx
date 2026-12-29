@@ -476,7 +476,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
                 </span>
               )
             } />
-            <p className="hint">Nothing stops a teacher at a number of classes or learners. Group video stops only if “Stop at the week’s video” is on in Calls.</p>
+            <p className="hint">Nothing stops a teacher at a number of classes or learners. Group video stops only if “Stop at the week’s video” is on in Apps, What runs calls.</p>
           </>
         )}
       </Fold>
