@@ -46,9 +46,9 @@ async function newVersion(s, BASE) {
   // Try again keeps the words, and the mark goes with the version it was for.
   await again.click(); await box.waitFor();
   assert.equal(await box.inputValue(), 'Dear Anna, I goed to Izmir.', 'Try again emptied the writing');
-  const old = M.locator('.ver-old'); await old.waitFor();
-  assert.match(await old.innerText(), /The version you handed in · .+ · 7 \/ 10[\s\S]*Check the past\./);
-  assert.equal(await M.locator('.writing-q .t-mark').count(), await old.locator('.t-mark').count(), 'the mark is shown for the new words');
+  const old = M.locator('.ver-old'), last = M.locator('.wr-last'); await M.locator('.wr-last-b').click(); await last.waitFor();
+  assert.match(await last.innerText(), /You wrote this last time · .+\n[\s\S]*7 \/ 10[\s\S]*Check the past\./);
+  assert.equal(await M.locator('.writing-q .t-mark').count(), await last.locator('.t-mark').count(), 'the mark is shown for the new words');
   if (process.env.SMOKE_SHOT) await M.screenshot({ path: process.env.SMOKE_SHOT + '-again.png' });
   await M.reload(); await box.waitFor(); assert.equal(await box.inputValue(), 'Dear Anna, I goed to Izmir.');
   await box.fill('Hello Ben, my sister cooked for all of us.');

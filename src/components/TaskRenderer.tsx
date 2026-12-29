@@ -85,7 +85,8 @@ import { Board, type BoardAttrs, type BoardMe } from './Board';
 import { BoardTask, type BoardAttrs2 } from './BoardTask';
 import { MentionTag } from '../editor/Mention';
 import { AnswerMarkup, CodeKey } from './AnswerMarkup';
-import { EarlierVersions } from './EarlierVersions';
+import { EarlierVersions, hasComments, lastHelps, WroteLastTime } from './EarlierVersions';
+import { Chevron } from './Chevron';
 import { filesKept, type ShownVersion } from '../lib/versions';
 import type { Annotation, Code } from '../lib/annotations';
 import type { Correction, Mark } from '../lib/tasks';
@@ -368,6 +369,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const onPdf = useContext(OnPdf);
   // Covered pictures: boxes opened here. On the teaching screen the teacher's boxes open for the
   // whole class; learners then see what the teacher has opened.
+  const [lastOpen, setLastOpen] = useState<string[]>([]); // writing with last time’s words open beside it
   const [covers, setCovers] = useState<Record<string, number[]>>({});
   const coverOf = (a: Record<string, unknown>): CoverProps | undefined => {
     const mode = String(a.cover ?? '') as CoverMode;
@@ -991,6 +993,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const myAnns = (again ? [] : writingReview?.anns ?? []).filter((a) => a.target === 'answer' && a.qid === id);
     const fixing = corr?.status === 'open';
     const wLocked = lockedId(id) && !fixing, handedIn = checkedId(id) && !fixing;
+    // While they write again, what they wrote last time opens beside it (under it on a phone), and only when they ask.
+    const olds = versions?.[id] ?? [], beside = again && !wLocked, lastId = `last-${id}`, showLast = beside && lastOpen.includes(id);
     return (
       <div key={key} className="writing-q">
         {num(id)}
@@ -1000,7 +1004,11 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {!ungraded.has(id) && criteriaOf(node.attrs) && <span className="hint">Marked on {criteriaOf(node.attrs)!.map((c) => c.name.toLowerCase()).join(', ')}</span>}
           </span>
         )}
-        {before(node)}
+        {!beside ? before(node) : lastHelps(olds, text) && (
+          <button type="button" className="btn small-btn wr-last-b" aria-expanded={showLast} aria-controls={showLast ? lastId : undefined} onClick={() => setLastOpen((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id]))}>
+            {hasComments(olds.at(-1)) ? 'Last time, with your teacher’s comments' : 'What you wrote last time'}<Chevron open={showLast} />
+          </button>
+        )}
         {(myAnns.length > 0 || corr) && (
           <div className="wr-review">
             <span className="eyebrow">
@@ -1011,6 +1019,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {fixing && <span className="hint">Correct your writing in the box below, then send it again.</span>}
           </div>
         )}
+        <div className={'wr-now' + (showLast ? ' has-last' : '')}>
         {rich ? (
           <RichAnswer
             value={raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as JSONContent) : null}
@@ -1029,6 +1038,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             placeholder="Write your answer here"
           />
         )}
+        {showLast && <WroteLastTime id={lastId} of={id} versions={olds} codes={writingReview?.codes ?? []} classId={classId ?? ''} mark={(m) => markOf(node, m)} />}
+        </div>
         <span className={'word-count' + (!handedIn && (under || over) ? ' off' : '')}>
           {count} {count === 1 ? 'word' : 'words'}
           {handedIn ? (writingReview ? '. Your teacher has it.' : '') : <>{aim ? ` · ${aim}` : ''}{under ? ' · keep going' : over ? ' · too long' : ''}</>}

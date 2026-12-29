@@ -134,8 +134,36 @@ async function whatsNext(s, BASE, axe) {
   await M.close();
 }
 
+async function lastWords(s, BASE, axe) {
+  const { p, demo: d } = s;
+  await only(p, d, { home: { title: 'At home' } });
+  const M = await asLearner(s, BASE, 'Mia', WIDE), box = M.locator('.writing-q textarea'), handIn = M.getByRole('button', { name: 'Hand in', exact: true }), again = M.getByRole('button', { name: 'Try again', exact: true });
+  M.on('pageerror', (e) => s.errors.push('Crash: ' + e.message));
+  const first = 'Dear Anna,\nLast summer I goed to Izmir with my family. We swam every day and we ate fish near the sea.';
+  await M.goto(`${BASE}/learn/home?task=home-0`); await box.fill(first); await handIn.click(); await again.waitFor();
+
+  // Nothing from the teacher yet: the same words are not offered back.
+  const old = M.locator('.wr-last'), open = M.locator('.wr-last-b');
+  await again.click(); await box.waitFor(); await M.waitForTimeout(400); assert.equal(await open.count(), 0, 'the same words are offered');
+  await box.fill('Something else.'); await open.waitFor(); assert.equal((await open.innerText()).trim(), 'What you wrote last time'); assert.equal(await old.count(), 0, 'it opens by itself');
+  await box.fill(first); await handIn.click(); await again.waitFor();
+  await change(p, d, (fs) => { const [, v] = Object.entries(fs).find(([k]) => k.includes('/answers/home-0_')); v.marks = { w: { score: 7, max: 10, comment: 'A clear letter. Check your past forms.', at: Date.now() } }; });
+  await M.reload(); await again.click(); await box.waitFor(); await box.fill('Dear Anna,\nLast summer I went to Izmir with my family.');
+  assert.match(await open.innerText(), /Last time, with your teacher’s comments/); assert.equal(await old.count(), 0); assert.equal(await open.getAttribute('aria-expanded'), 'false'); assert.ok(!(await M.locator('body').innerText()).includes('Check your past forms'));
+  await pic(M, 'wrote-1-closed');
+  await open.press('Enter'); await old.waitFor(); assert.match(await old.innerText(), /You wrote this last time[\s\S]*goed to Izmir[\s\S]*7 \/ 10[\s\S]*Check your past forms/);
+  assert.equal(await box.inputValue(), 'Dear Anna,\nLast summer I went to Izmir with my family.', 'opening it lost the new words'); assert.equal(await old.locator('textarea, [contenteditable=true]').count(), 0, 'it can be changed');
+  const a = await box.boundingBox(), b = await old.boundingBox(); assert.ok(b.x >= a.x + a.width, 'it is not beside the new words');
+  await axe(M, 'What a learner wrote last time'); await pic(M, 'wrote-2-beside'); await dark(M, true); await pic(M, 'wrote-2-beside-dark'); await dark(M, false);
+  await M.setViewportSize(PHONE); await M.waitForTimeout(600); const c = await box.boundingBox(), e = await old.boundingBox(); assert.ok(e.y >= c.y + c.height, 'on a phone it is not below'); await fits(M, 'Last time’s words');
+  await M.setViewportSize(SMALL); await M.waitForTimeout(400); await fits(M, 'Last time’s words at 360'); await M.setViewportSize(PHONE); await open.scrollIntoViewIfNeeded(); await pic(M, 'wrote-3-below-phone');
+  await open.click(); await old.waitFor({ state: 'detached' }); await handIn.click(); await again.waitFor(); assert.equal(await open.count(), 0, 'the button stays after handing in');
+  await M.close();
+}
+
 export const afterLessonJourneys = {
   'After a lesson: a reminder goes only to those who haven’t started, once a day, in the class’s times': reminding,
   'After a lesson: Last time on a class says where it stopped, the teacher’s notes and what is to mark': lastLesson,
   'After a lesson: What’s next is one thing to open on a learner’s Home': whatsNext,
+  'After a lesson: what a learner wrote last time opens beside the new words': lastWords,
 };
