@@ -127,7 +127,12 @@ export const aiWeekJourneys = (session, openComposer) => ({
     await p.evaluate(() => localStorage.setItem('mockMonthUsed', '49900000')); await p.goto(`${BASE}/admin?tab=overview`);
     await p.getByText('100% of this month’s AI limit is used', { exact: true }).waitFor(); await p.getByText('Making things with AI has stopped for every teacher until 1 ', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Raise the limit', exact: true }).click();
     await panel.locator('.week-near').getByText('This month’s limit is used up.', { exact: true }).waitFor(); await axe(p, 'Super Admin, the month’s limit used up'); await panel.locator('.week-near').evaluate((e) => e.scrollIntoView({ block: 'center' })); await pic(p, '8d-super-admin-limit-used');
-    await p.evaluate(() => localStorage.removeItem('mockMonthUsed')); await p.reload(); await cap.waitFor();
+    // The day our list of AI prices is good until: nothing at 22 days, then in plain words, and when it has passed.
+    await p.evaluate(() => { localStorage.removeItem('mockMonthUsed'); localStorage.setItem('mockPriceDays', '21.9'); }); await p.goto(`${BASE}/admin?tab=overview`); await p.getByText('Newest teachers', { exact: true }).first().waitFor(); await p.waitForTimeout(500);
+    must(!(await p.getByText('most AI', { exact: false }).count()), 'The prices are mentioned too early');
+    await p.evaluate(() => localStorage.setItem('mockPriceDays', '20.9')); await p.reload(); await p.getByText('21 days until most AI stops', { exact: true }).waitFor(); await p.getByText('making tasks, lessons and pictures with AI stops for everyone unless', { exact: false }).waitFor(); await axe(p, 'Super Admin, AI prices to check'); await pic(p, '8e-super-admin-prices');
+    await p.evaluate(() => localStorage.setItem('mockPriceDays', '-1')); await p.reload(); await p.getByText('Most AI has stopped until its prices are checked', { exact: true }).waitFor(); await p.getByRole('button', { name: 'See AI', exact: true }).click();
+    await p.evaluate(() => localStorage.removeItem('mockPriceDays')); await p.reload(); await cap.waitFor();
     // Off puts back the limit that stood before; on again is 100.
     await sw.click(); await says('The limit for all teachers together goes from $50 back to $20 a month.'); await p.getByRole('dialog').getByRole('button', { name: 'Turn it off', exact: true }).click(); await panel.getByText('$20 a month', { exact: true }).waitFor();
     must((await saved()).on === false && (await saved()).monthCapMicroUsd === undefined, 'Turning it off left the limit');

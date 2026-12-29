@@ -1,3 +1,4 @@
+import { fixedSchema, fixedText } from './cached-text.js';
 import { activitySchema } from './activities.js';
 export const programmes=['CELTA','Delta Module 1','Delta Module 2','Delta Module 3','TESOL','CertTESOL','TKT','Pre-service training','In-service training','Custom'];
 export function validateTrainingProfile(v) {
@@ -23,3 +24,6 @@ Differentiate within the same professional task: annotated evidence or prompts f
 For exam preparation, separate knowledge from response technique, provide original practice stimuli and accurate keys or defensible marking criteria, then diagnose the reason for a wrong answer and plan focused retrieval. Never use a vague essay prompt as TKT multiple-choice practice, or present a reflective journal as Delta Module 1 exam practice. These are original formative resources, not official exam reproductions.`;
 
 export const trainingActivityInstructions=`\nThis is a TEACHER-TRAINING session. Choose trainingTool per task from analysis (meaning/form/pronunciation/appropriacy), plan (lesson planning), observe (evidence-based observation), rehearsal (microteaching rehearsal and feedback), exam (timed practice debrief) or reflection (action inquiry). Use an empty string where no form helps. These create real trainee-completion forms, not decorative mentions. Give the full scenario/input and clear field-specific completion instructions; put model completions and facilitator guidance in teacherOnlyInput. Use at least one purposeful form for experiential sessions. TKT practice questions should use choice or matching; reflective forms complement, not replace, exam practice. Do not give blank forms without a concrete task/context.`;
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(trainingInstructions, trainingActivityInstructions);
+fixedSchema(trainingActivitySchema);

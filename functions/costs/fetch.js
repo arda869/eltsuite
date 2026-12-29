@@ -13,6 +13,12 @@ function musicDuration(request) {
  const seconds=parts.reduce((sum,p)=>sum+p.duration_ms,0)/1000;
  return seconds>0&&seconds<=300?seconds:null;
 }
+// The one time every cache mark of a request asks for, if they all ask for the same (ai/cached-text.js).
+function onlyTtl(request) {
+ const marks=(Array.isArray(request.input)?request.input:[]).flatMap(m=>Array.isArray(m.content)?m.content:[]).map(c=>c.prompt_cache_breakpoint).filter(Boolean);
+ const asked=new Set(marks.map(m=>m.ttl??request.prompt_cache_options?.ttl??'30m'));
+ return request.prompt_cache_options?.mode==='explicit'&&asked.size===1?[...asked][0]:undefined;
+}
 export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
  // This is server-only operational metadata. Never forward it to a provider.
  // `live` says a teacher is watching: the reply comes as a stream and is made whole before anything reads it.
@@ -73,7 +79,7 @@ export async function trackedFetch(url,options={},fetchImpl=globalThis.fetch) {
   const returnedModel=googleText?normaliseGoogleModel(body.model):googleNative?body.modelVersion??body.model:body.model;
   const responseModel=returnedModel==null?model:safeModelId(returnedModel);
   if(attempt&&responseModel!==model)attempt.model=responseModel;
-  let usage=normaliseUsage(responseModel,body),basis='provider_usage';
+  let usage=normaliseUsage(responseModel,body,{cacheTtl:openai?onlyTtl(request):undefined}),basis='provider_usage';
   if(elevenSpeech)usage=characterCost(response);
   if(model.startsWith('gpt-image-')&&Array.isArray(body.data))usage.images=body.data.length;
   if(googleMusic&&response.ok&&(body.steps??[]).some(s=>(s.content??[]).some(c=>c.type==='audio'&&typeof c.data==='string'&&c.data.length))){usage={songs:1};basis='calculated_units';}

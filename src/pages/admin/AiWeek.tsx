@@ -11,7 +11,7 @@ import { Panel, plural } from './ui';
 
 /** What three things cost us, in millionths of a dollar. */
 type Worth = { task: number; picture: number; plan: number };
-type Week = { worth: Worth; on: boolean; plans: Record<Plan, number>; version: number; startMicroUsd: number; monthCapMicroUsd: number; capBeforeMicroUsd: number; capOnMicroUsd: number; monthUsedMicroUsd: number; sharedUsedMicroUsd: number; monthOut: boolean; monthStartsAgainAt: number };
+type Week = { worth: Worth; on: boolean; plans: Record<Plan, number>; version: number; startMicroUsd: number; monthCapMicroUsd: number; capBeforeMicroUsd: number; capOnMicroUsd: number; monthUsedMicroUsd: number; sharedUsedMicroUsd: number; monthOut: boolean; monthStartsAgainAt: number; pricesGoodUntil?: number };
 type Past = { complete: boolean; unknown: number; weeks: { week: string; teachers: number; over: number; highestMicroUsd: number; typicalMicroUsd: number }[] };
 export type TeacherWeek = { worth: Worth; on: boolean; plan: Plan; planMicroUsd: number; ownMicroUsd: number | null; amountMicroUsd: number; usedMicroUsd: number; heldMicroUsd: number; kinds: { kind: string; microUsd: number }[]; startsAgainAt: number };
 const call = async <T,>(data: Record<string, unknown>) => (await httpsCallable<Record<string, unknown>, T>(getFunctions(app, 'us-central1'), 'adminAiUsage', { timeout: 60000 })(data)).data;
@@ -33,12 +33,13 @@ const sharePct = (used: number, cap: number) => (cap > 0 ? Math.floor((used / ca
 /** 1 January: the first of next month, in UTC, when the limit starts again. */
 const monthStarts = (w: { monthStartsAgainAt: number }) => new Date(w.monthStartsAgainAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 export type AiMonth = { percent: number; out: boolean; on: boolean; starts: string };
-/** How the month's limit for all teachers together stands, once 80% or more of it has gone. */
-export function useAiMonthNear() {
-  const [near, setNear] = useState<AiMonth | null>(null);
+/** What the Overview needs to know about AI: how the month's limit for all teachers together stands, once 80% or more
+ *  of it has gone, and until when our server trusts its price list (PRICE_REVIEW_AFTER in functions/ai/budget.js). */
+export function useAiNotices() {
+  const [near, setNear] = useState<{ month: AiMonth | null; pricesUntil: number | null }>({ month: null, pricesUntil: null });
   useEffect(() => {
     let here = true;
-    call<Week>({ action: 'weekGet' }).then((w) => { if (here && (w.monthOut || w.monthUsedMicroUsd >= w.monthCapMicroUsd * NEAR_CAP)) setNear({ percent: sharePct(w.monthUsedMicroUsd, w.monthCapMicroUsd), out: w.monthOut, on: w.on, starts: monthStarts(w) }); }, (e) => console.error(e));
+    call<Week>({ action: 'weekGet' }).then((w) => { if (here) setNear({ pricesUntil: w.pricesGoodUntil ?? null, month: w.monthOut || w.monthUsedMicroUsd >= w.monthCapMicroUsd * NEAR_CAP ? { percent: sharePct(w.monthUsedMicroUsd, w.monthCapMicroUsd), out: w.monthOut, on: w.on, starts: monthStarts(w) } : null }); }, (e) => console.error(e));
     return () => { here = false; };
   }, []);
   return near;

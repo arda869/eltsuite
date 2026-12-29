@@ -1,3 +1,4 @@
+import { fixedSchema } from './cached-text.js';
 import { isWay } from '../speech/ways.js';
 import { sourceSchema } from './research.js';
 // Shared, dependency-free validation for the pilot. Never trust model or browser output.
@@ -98,3 +99,5 @@ export function canPlan(uid, profile, account, classData) {
   return profile?.role === 'teacher' && account?.suspended !== true && account?.over !== true &&
     (classData?.teacherId === uid || classData?.coTeachers?.[uid]?.role === 'co');
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedSchema(outlineSchema, planSchema, reviewSchema, { $defs: { stageContent: {} } }, '#/$defs/stageContent');

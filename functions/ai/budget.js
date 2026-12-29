@@ -84,14 +84,24 @@ export function reserveBudget(balance, calls, isAdmin = false, cap = MONTHLY_LIM
   if (!isAdmin && balance + reserved > checkedCap(cap)) throw monthRefusal('You’ve used this month’s US$20 AI allowance. You can still open your saved plans.');
   return { balance: balance + reserved, reserved };
 }
+// What each token written to the provider's cache costs over what the budget already counts for it, in millionths of a
+// dollar. A half-hour write is a quarter dearer than input. Reads are cheaper, and are still counted in full here.
+const CACHE_WRITE = 1.25;
+export const cacheWriteExtra = model => Math.max(0, CACHE_WRITE * TEXT_MODELS[model].input - inputBudgetRate(model));
+/** Whether a write still fits the money kept back for one call, at the most this request can cost. */
+export function cacheWriteFits(model, inputBound, writtenBound, maxOutput) {
+  const input = Math.min(inputBound, modelInputLimit(model));
+  return input * inputBudgetRate(model) + Math.min(writtenBound, input) * cacheWriteExtra(model) + maxOutput * outputBudgetRate(model) <= RESERVATION_PER_CALL;
+}
 export function usageCost(usage) {
-  const { inputTokens, outputTokens } = usage ?? {};
+  const { inputTokens, outputTokens, cacheWriteTokens = 0 } = usage ?? {};
   const model = usage?.model ?? PILOT_MODEL;
   if (!Object.hasOwn(TEXT_MODELS, model)) throw Error('The provider returned an unsupported billing model.');
   if (!Number.isSafeInteger(inputTokens) || inputTokens < 0 || inputTokens > modelInputLimit(model) ||
-      !Number.isSafeInteger(outputTokens) || outputTokens < 0 || outputTokens > modelOutputLimit(model)) throw Error('The provider returned unexpected usage.');
+      !Number.isSafeInteger(outputTokens) || outputTokens < 0 || outputTokens > modelOutputLimit(model) ||
+      !Number.isSafeInteger(cacheWriteTokens) || cacheWriteTokens < 0 || cacheWriteTokens > inputTokens) throw Error('The provider returned unexpected usage.');
   // Charge full input price even for cached tokens, to err on the conservative side.
-  return Math.ceil(inputTokens * inputBudgetRate(model) + outputTokens * outputBudgetRate(model));
+  return Math.ceil(inputTokens * inputBudgetRate(model) + cacheWriteTokens * cacheWriteExtra(model) + outputTokens * outputBudgetRate(model));
 }
 export function settleBudget(balance, reserved, usages) {
   const cost = usages.reduce((sum, usage) => sum + usageCost(usage), 0);

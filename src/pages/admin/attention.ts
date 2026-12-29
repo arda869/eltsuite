@@ -10,6 +10,7 @@ import { GB, daysSince, millis, plural } from './ui';
 export type Attention = { k: string; n: number; title: string; text: string; go: { tab: string; f?: string }; act: string; low?: boolean };
 
 export const WAIT_DAYS = 7;
+const PRICES_WARN_DAYS = 21;
 const names = (l: string[]) => (l.length <= 2 ? l.join(' and ') : `${l.slice(0, 2).join(', ')} and ${plural(l.length - 2, 'other')}`);
 
 // A teacher's classes: the ones they own and the ones they co-teach.
@@ -65,8 +66,13 @@ export const beingDeleted = (a: Account | undefined) => !!a?.deletionRequested |
 export const isPaused = (a: Account | undefined) => !!a?.suspended && !beingDeleted(a);
 export const usedOf = (a: Account | undefined, t?: Teacher) => a?.usedBytes ?? t?.usedBytes ?? 0;
 
-export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth: AiMonth | null = null): Attention[] {
+export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth: AiMonth | null = null, aiPricesUntil: number | null = null): Attention[] {
   const out: Attention[] = [];
+  // Our server stops most AI when nobody has checked what the AI companies charge by a set day. Told three weeks before.
+  const days = aiPricesUntil === null ? Infinity : Math.ceil((aiPricesUntil - Date.now()) / 864e5);
+  const stops = new Date(aiPricesUntil ?? 0).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  if (days <= 0) out.push({ k: 'aiprices', n: 0, title: 'Most AI has stopped until its prices are checked', text: `Our list of what the AI companies charge was good until ${stops}. Teachers can’t make tasks, lessons or pictures with AI until the prices are checked and a new day is set.`, go: { tab: 'ai' }, act: 'See AI' });
+  else if (days <= PRICES_WARN_DAYS) out.push({ k: 'aiprices', n: days, title: `${days === 1 ? 'day' : 'days'} until most AI stops`, text: `On ${stops}, making tasks, lessons and pictures with AI stops for everyone unless our list of what the AI companies charge has been checked. Ask for the prices to be checked and a new day set.`, go: { tab: 'ai' }, act: 'See AI' });
   // The month's limit of AI for all teachers together, from 80% (AiWeek.tsx).
   if (aiMonth?.out && aiMonth.on) out.push({ k: 'aimonth', n: 100, title: '% of this month’s AI limit is used', text: `Making things with AI has stopped for every teacher until ${aiMonth.starts}.`, go: { tab: 'ai' }, act: 'Raise the limit' });
   else if (aiMonth) out.push({ k: 'aimonth', n: aiMonth.percent, title: '% of this month’s AI limit is used', text: `When it runs out, making ${aiMonth.on ? 'things' : 'tasks, lessons and imports'} with AI stops for every teacher until ${aiMonth.starts}.`, go: { tab: 'ai' }, act: 'See the limit' });

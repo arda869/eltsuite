@@ -26,3 +26,5 @@ export function materialGuidanceFor(name, input) {
   if (name === 'task_keys') return keyGuidance;
   return '';
 }
+/** All of this guidance: our own words, that the provider may keep for a while (registered in provider.js). */
+export const materialGuidanceTexts = [keyGuidance, ...Object.values(featureGuidance)];

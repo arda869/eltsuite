@@ -1,3 +1,4 @@
+import { fixedSchema, fixedText } from './cached-text.js';
 import { monthCap } from './month-budget.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -357,3 +358,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     return { status: 'failed', ...failure };
   }
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+const contract = fileTaskCreationContract();
+fixedText(contract.instructions, completionInstructions, speakingTimerGuidance);
+fixedSchema(contract.schema, completionSchema);

@@ -388,6 +388,7 @@ const ENVIRONMENT_FLAGS = {
   VIDEO_PLANNING_ENABLED: { fallback: 'true', modules: ['video/index.js'], valid: value => /^(true|false)$/.test(value) },
   ELT_CORPUS_CONNECTED: { fallback: 'false', modules: ['linguistics/index.js'], valid: value => /^(true|false)$/.test(value) },
   ELT_AI_CAPTURE: { fallback: 'off', modules: ['ai/capture.js'], valid: value => /^(on|off)$/.test(value) },
+  ELT_AI_CACHE: { fallback: 'off', modules: ['ai/cached-text.js'], valid: value => /^(on|off)$/.test(value) },
   ELT_AI_CAPTURE_RATE: { fallback: '0.25', modules: ['ai/capture.js'], valid: value => /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(value) },
 };
 
