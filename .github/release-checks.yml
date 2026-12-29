@@ -64,7 +64,7 @@ steps:
     run: |
       npx playwright install --with-deps chromium
       node test/sfu-check.mjs
-  # Its long parts are the last two checks here. 9, 11 and 13 whole pages are started by hand (pr-checks.yml, “calls”).
+  # Its long parts, seven people and a class of 13, are further down. 9, 11 and 13 whole pages are started by hand (pr-checks.yml, “calls”).
   - name: Class calls on our own tool, two to five real pages through a stand-in SFU
     run: |
       npx playwright install --with-deps chromium
@@ -99,8 +99,11 @@ steps:
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-video-editor "node test/video-access.mjs"
   - name: Independent teacher-trainer permission rules
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-trainer-access "node test/trainer-access.mjs"
-  - name: Google and password sign-in retain the same identity
-    run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
+  - name: A class call of 13 on our own tool, three whole pages and ten who only send
+    timeout-minutes: 15
+    run: |
+      npx playwright install --with-deps chromium
+      node test/own-rooms-ui.mjs --only='a class of 13'
   - name: A teacher who is a learner in another class (rules and the service)
     run: npx --yes firebase-tools@14 emulators:exec --only firestore,auth --config firebase.ai-usage.json --project demo-learning-class "node test/learning-class.mjs"
   - name: Class notebook rules, clean-up and who may open it
@@ -246,14 +249,12 @@ steps:
     timeout-minutes: 10
     run: node --test test/survey-score.mjs && node test/survey-score-ui.mjs
 
-  # At the end, so that every other check stays in the part it is in. Class calls stand on these two (functions/calls/keys.js).
+  # Class calls stand on this check and the one with 13 (functions/calls/keys.js). Every fourth check goes to the same computer:
+  # these two are placed on the two that have time to spare, and nearly every other check stays where it was.
   - name: A class call on our own tool with seven people, each a whole page
     timeout-minutes: 10
     run: |
       npx playwright install --with-deps chromium
       node test/own-rooms-ui.mjs --only='seven people'
-  - name: A class call of 13 on our own tool, three whole pages and ten who only send
-    timeout-minutes: 15
-    run: |
-      npx playwright install --with-deps chromium
-      node test/own-rooms-ui.mjs --only='a class of 13'
+  - name: Google and password sign-in retain the same identity
+    run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
