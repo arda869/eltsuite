@@ -17,6 +17,14 @@ export function writeAtEnd(el: HTMLElement | null): boolean {
   return document.activeElement === box;
 }
 
+/** Before a key does anything: what is selected on the page now is what it is for. The browser tells the editor of a new
+ *  selection a moment later, and a Delete pressed in that moment would leave the words that had just been selected. */
+export function hearSelection(el: HTMLElement | null) {
+  const ed = (el as (HTMLElement & { editor?: Editor }) | null)?.editor;
+  if (!ed || ed.isDestroyed || ed.view.composing) return;
+  (ed.view as unknown as { domObserver: { onSelectionChange(): void } }).domObserver.onSelectionChange();
+}
+
 /** Empties the box after a message is sent. It is the same box, so the next letter typed goes in it, and a phone's keyboard
  *  stays up. Undo can't bring the message back into it. */
 export function emptyBox(el: HTMLElement | null): boolean {

@@ -38,7 +38,7 @@ import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { emptyBox, messageBox, writeAtEnd } from '../lib/chatCursor';
+import { emptyBox, hearSelection, messageBox, writeAtEnd } from '../lib/chatCursor';
 import { chatDraft } from '../lib/drafts';
 import { later } from '../components/later';
 import { QuestionFoot } from '../messages/ask/QuestionFoot';
@@ -629,7 +629,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
               {editing && <span className="hint"> {editing.text.slice(0, 90)}</span>}
               {replyTo && <span className="hint"> {replyTo.text.slice(0, 90) || (replyTo.blocks ? 'A task element' : '')}</span>}
             </span>
-            <button type="button" className="btn link small" onClick={() => (editing ? putBack() : setReplyTo(null), write())}>
+            <button type="button" className="btn link small" onMouseDown={(e) => e.preventDefault() /* the cursor stays in the box */} onClick={() => (editing ? (putBack(), write()) : (setReplyTo(null), messageBox(boxRef.current)?.focus()))}>
               Cancel
             </button>
           </span>
@@ -649,7 +649,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
             them, the box grows and the buttons move under the words, as in Teams. */}
         {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt, shape) => (setGifOpen(false), (nearBottom.current = true), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '', ...shape } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
         <div className={'chat-box' + (voice.busy ? ' speaking' : tall || rich ? ' tall' : '')} ref={boxRef}>
-          <div className={'chat-editor' + (elementsOk ? '' : ' text-only') + (rich ? '' : ' plain')}>
+          <div className={'chat-editor' + (elementsOk ? '' : ' text-only') + (rich ? '' : ' plain')} onKeyDownCapture={() => hearSelection(messageBox(boxRef.current))}>
             <TaskEditor handles={false} compact key={edKey} content={content} onChange={onType} label="Message" enterHint={enterSends && !rich ? 'send' : 'enter'} classmates={people} classId={'chat:' + c.id} placeholder={hint} />
           </div>
           <button type="button" className={'icon-btn chat-plus' + (rich ? ' on' : '')} aria-label="Add" data-tip="Add" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, adds)}>

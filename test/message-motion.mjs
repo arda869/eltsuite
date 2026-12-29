@@ -67,6 +67,21 @@ export const messageMotionJourneys = ({ session, BASE }) => {
       await slow(1); await react('teacher1'); await p.waitForFunction(() => [...document.querySelectorAll('.bub-react b')].some((b) => b.textContent === '2')); await done(p);
       return s;
     },
+    'A chat’s message box: words selected and deleted straight after Cancel on a reply are gone, and stay gone': async (b) => {
+      const { s, p, box } = await start(b);
+      const reply = () => p.locator('.bub.theirs').last().getByRole('button', { name: 'Reply', exact: true }).dispatchEvent('click'), bar = p.locator('.chat-replying');
+      await reply(); await bar.waitFor(); await box.click(); await p.keyboard.type('My reply');
+      // The cursor never leaves the box, so nothing puts it back later.
+      await box.evaluate((e) => { window.__left = 0; e.addEventListener('blur', () => { window.__left++; }); });
+      await bar.getByRole('button', { name: 'Cancel', exact: true }).click(); await bar.waitFor({ state: 'detached' });
+      assert.equal(await p.evaluate(() => window.__left), 0, 'the cursor left the box'); assert.equal((await box.innerText()).trim(), 'My reply');
+      // Selected and deleted in one go, before the browser has said that anything was selected.
+      await box.evaluate((e) => { getSelection().selectAllChildren(e); e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', code: 'Delete', keyCode: 46, bubbles: true, cancelable: true })); });
+      assert.equal((await box.innerText()).trim(), '', 'the words that were deleted are still there');
+      await p.waitForTimeout(500); assert.equal((await box.innerText()).trim(), '', 'the words that were deleted came back');
+      await p.keyboard.type('New words'); await p.keyboard.press('Enter'); await p.locator('.bub.mine .bub-doc', { hasText: /^New words$/ }).waitFor();
+      return s;
+    },
     'Message movements: ten sent quickly all arrive, in order': async (b) => {
       const { s, p, box, id } = await start(b);
       await box.click();
