@@ -262,6 +262,7 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 @media (prefers-reduced-motion: no-preference) { .rm-note, .rm-help { animation: rm-in var(--t-move) var(--e-out); } @keyframes rm-in { from { opacity: 0; transform: translateY(4px); } } }
 .timer-left { font: 600 14px var(--sans); margin: 0 8px 0 2px; font-variant-numeric: tabular-nums; }
 .timer-left.last { color: var(--wrong); }
+.timer-left.minute { color: var(--accent-text); font-weight: 700; }
 .timer-ctl:has(.timer-left) { display: inline-flex; align-items: center; }
 .live-popout-shell .rm-window { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 14px 10px; }
 

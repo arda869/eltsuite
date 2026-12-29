@@ -3220,6 +3220,7 @@ html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-m
 .timer-fill > button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-out; }
 .timer-fill > button:focus-visible { outline: none; }
 .timer-fill span { font: 600 min(56vh, calc(150vw / var(--n, 4))) / 1 var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.timer-fill.minute { background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent-text); transition: background-color 1.2s, color 1.2s; }
 .timer-fill.soon { color: #c0573f; } .timer-fill.done { color: var(--right); }
 .timer-card { position: sticky; top: 8px; z-index: 20; float: right; display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--card); border: 1px solid var(--hair); box-shadow: 0 10px 26px -14px rgba(51, 48, 44, 0.45); color: var(--accent); }
 .timer-ring { display: block; }
@@ -3229,6 +3230,10 @@ html:root .mode-btn.mode-more.is-primary:not(.live) { border-left-color: color-m
 .timer-acts { display: inline-flex; gap: 4px; margin-left: 2px; }
 .timer-acts button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--hair); background: var(--paper); font: 600 12px var(--sans); color: var(--ink); cursor: pointer; }
 .timer-acts button:hover { background: var(--tint); color: var(--accent-text); }
+/* The last minute: the card fills softly with the class colour, and nothing moves. */
+.timer-card { transition: background-color 1.2s, border-color 1.2s; }
+.timer-card.minute { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); border-color: color-mix(in srgb, var(--accent) 45%, var(--hair)); }
+.timer-card.minute :is(.timer-text, .timer-sub) { color: var(--accent-text); }
 .timer-card.soon { color: #c0573f; animation: rec 1s ease-in-out infinite; }
 .timer-card.soon .timer-text { color: #c0573f; }
 .timer-card.done { color: var(--right); }

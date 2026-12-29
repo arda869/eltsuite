@@ -63,19 +63,19 @@ export function useAnnouncements(classId: string, learner = false) {
   return list;
 }
 
-// A soft two-note chime made in the browser (no sound file needed).
-export function chime() {
+// A soft two-note chime made in the browser (no sound file needed). `soft`: one quiet note, for the last minute of a timer.
+export function chime(soft = false) {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
-    [660, 880].forEach((f, i) => {
+    (soft ? [523] : [660, 880]).forEach((f, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
       o.frequency.value = f;
       const t = ctx.currentTime + i * 0.18;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.12, t + 0.02);
+      g.gain.linearRampToValueAtTime(soft ? 0.05 : 0.12, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
       o.connect(g).connect(ctx.destination);
       o.start(t);

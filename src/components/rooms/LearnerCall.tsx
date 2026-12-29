@@ -1,3 +1,4 @@
+import { lastMinute } from '../../lib/liveTimer';
 import { serverNow } from '../../lib/serverTime';
 import { RecordingNotice } from '../LessonRecording';
 import { useEffect, useRef, useState } from 'react';
@@ -152,8 +153,8 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
           </div>}
           <div className="rm-st">
             <span className="t">{mine ? <><b>{mine.name}</b>{mates.length > 0 && ` · you and ${nameList(mates.map((m) => m.name))}`}</> : <b>{c.name}</b>}</span>
-            <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : left === null && !s.lost && s.status !== 'joining' ? ' idle' : '')} role={left !== null && left <= 60_000 ? 'status' : undefined}>
-              {s.lost ? 'You’ve lost your connection. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
+            <span className={'rm-soft' + (left !== null && left <= 60_000 ? ' last' : left === null && !s.lost && s.status !== 'joining' ? ' idle' : '')} role={left !== null && (left <= 0 || lastMinute(live!.timer!.total, left)) ? 'status' : undefined}>
+              {s.lost ? 'You’ve lost your connection. Wait here…' : s.status === 'joining' ? 'One moment…' : left !== null ? (left > 60_000 || (left > 0 && !lastMinute(live!.timer!.total, left)) ? `${clockText(left)} left` : left > 0 ? '1 minute left' : 'Time is up. Wait for your teacher.') : mine ? 'Talk with your group' : live?.show === 'teacher' || micsOff ? 'Your teacher is explaining' : 'You are with your class'}
             </span>
             <CallControls s={s} call={open} small
               extra={<>

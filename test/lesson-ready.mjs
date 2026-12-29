@@ -34,6 +34,10 @@ const tools = async (p, row) => { await p.getByRole('menubar', { name: 'Lesson m
 const urlOf = (s) => `/class/${s.demo.classId}/lesson/${s.demo.itemId}`;
 
 const learnerUrl = (s) => `/learn/${s.demo.itemId}`;
+const teach = async (p) => { await p.locator('.mode-btn').click(); await p.getByRole('menuitemradio', { name: /Teaching/ }).click(); await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).waitFor(); };
+const toolsTab = (p) => p.locator('.live-panel').getByRole('tab', { name: /^Tools/ }).click();
+const fullScreen = async (p) => { await toolsTab(p); await p.locator('.class-tools').getByRole('button', { name: /^Full screen/ }).click(); };
+const live = (p, s, patch) => p.evaluate(({ key, patch }) => { const fs = JSON.parse(localStorage.mockfs); fs[key] = { ...fs[key], ...patch }; localStorage.mockfs = JSON.stringify(fs); window.dispatchEvent(new StorageEvent('storage', { key: 'mockfs' })); }, { key: `classes/${s.demo.classId}/live/state`, patch });
 
 async function checks(s, BASE) {
   const at = await lesson(s, [
@@ -148,7 +152,31 @@ async function time(s, BASE) {
   await l.ctx.close();
 }
 
+const TASK = [{ id: 'one', title: 'Warm-up', instructions: 'Talk together.', content: docOf(para(t('What do you do at weekends?'))) }];
+/** Counts the notes a page plays, and the times “One minute left” is said. */
+const LISTEN = () => { window.__notes = []; window.__said = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...a) { window.__notes.push(this.frequency.value); return start.apply(this, a); }; let was = ''; setInterval(() => { const now = [...document.querySelectorAll('[role="status"]')].some((e) => e.textContent === 'One minute left') ? 'yes' : ''; if (now && !was) window.__said += 1; was = now; }, 50); };
+async function lastMinute(s, BASE) {
+  await lesson(s, TASK);
+  await live(s.p, s, { teaching: true, itemId: s.demo.itemId, taskId: 'one', teacherName: 'Arda', teacherUid: 'teacher1', timer: null });
+  for (const [who, address] of [['Mia', learnerUrl(s)], ['teacher', urlOf(s)]]) {
+    const { p, ctx } = await view(s, BASE, address, { as: who, dark: who === 'Mia', width: who === 'Mia' ? 360 : 1300, height: who === 'Mia' ? 740 : 900 }), clock = p.locator('.timer-card:visible');
+    await p.getByText('What do you do at weekends?').first().waitFor(); await p.evaluate(LISTEN);
+    if (who === 'teacher') { if (!await p.locator('.suite-topbar').getByRole('group', { name: 'Teaching tools' }).count()) await teach(p); await fullScreen(p); }
+    const set = (left, total) => live(p, s, { timer: { endsAt: Date.now() + left * 1000, total } });
+    // The page may write the class’s state itself as it opens, over this: then it is started again.
+    await until(p, `${who}: the timer shows`, async () => { await set(64, 300); return clock.waitFor({ timeout: 3000 }).then(() => true); }, 40000); assert.ok(!/minute/.test(await clock.getAttribute('class')), 'nothing before the last minute');
+    await until(p, `${who}: the last minute`, async () => /\bminute\b/.test(await clock.getAttribute('class')), 15000);
+    await clock.getByText('last minute').waitFor(); await until(p, 'said once, with one soft note', async () => { const x = await p.evaluate(() => [window.__said, window.__notes]); return (x[0] === 1 && x[1].length === 1 && Math.round(x[1][0]) === 523) || x; });
+    assert.equal(await clock.evaluate((e) => getComputedStyle(e).animationName), 'none', 'nothing moves');
+    await p.waitForTimeout(1500); await pic(p, `4-last-minute-${who === 'teacher' ? 'class-screen' : 'learner'}`);
+    // A timer of a minute or less has no last minute, and nor does one opened half-way through it.
+    await set(58, 60); await until(p, 'no last minute in a short timer', async () => !/\bminute\b/.test(await clock.getAttribute('class')));
+    assert.deepEqual(await p.evaluate(() => [window.__said, window.__notes.length]), [1, 1]);
+    await ctx.close();
+  }
+}
 export const readyJourneys = {
+  'Timer: its last minute shows calmly to the class and to learners, with one soft note, said once': lastMinute,
   'Lesson time: a task’s minutes in its settings and in the lesson plan are the same, and only the teacher sees what they come to': time,
   'Find and replace in a lesson: every task’s title, instruction, text and questions, answers with them, and one Undo': finds,
   'Check this lesson: what isn’t ready is listed in the pane, opens where it is, goes as it is put right, and can be dismissed': checks,
