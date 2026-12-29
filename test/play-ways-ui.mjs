@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 
-const BOTH = ['On their own', 'In groups'], ALL = [...BOTH, 'Against the computer'];
+const BOTH = ['On their own', 'In groups'], ALL = [...BOTH, 'Against the computer'], TABLE = [...BOTH, 'Whole class', 'Against the computer'], SHARED = ['In groups', 'Whole class'];
 /** The words a screen reader has for these ways, a comma between them. */
 const said = (ways) => ways.join(', ');
 const squash = (t) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -49,9 +49,13 @@ export async function playWaysUi(s, base, axe, found) {
   await p.evaluate(() => document.querySelector('.task-editor .ProseMirror').editor.commands.focus('end')); await p.locator('.tb-add').first().click();
   const win = p.getByRole('dialog', { name: 'Add to task', exact: true }), card = (name) => win.getByRole('button', { name, exact: true }), told = async (name) => squash(await card(name).locator('.play-ways').textContent());
   await win.getByRole('tab', { name: /^Games and puzzles/ }).click();
-  for (const n of ['Add go fish', 'Add battleships', 'Add secret picture']) assert.equal(await told(n), said(ALL), n);
-  assert.equal(await told('Add taboo'), 'In groups'); assert.equal(await told('Add sealed bids'), 'Whole class');
+  for (const n of ['Add go fish', 'Add battleships', 'Add secret picture']) assert.equal(await told(n), said(TABLE), n);
+  assert.equal(await told('Add dominoes'), said(BOTH)); assert.equal(await told('Add taboo'), said(SHARED)); assert.equal(await told('Add sealed bids'), 'Whole class');
   assert.equal(await win.locator('.add-tag').filter({ hasText: /^(In groups|Whole class|On their own)$/ }).count(), 0, 'Nobody is said as a grey label'); await axe(p, 'The Add window, games and puzzles', found); await pic(p, '5-add');
+  // A card with kinds: each kind says its own ways.
+  await win.getByRole('button', { name: /^Taboo: choose from/ }).click(); const kindSaid = (name) => win.locator('.gallery-cell', { hasText: name }).locator('.play-ways').textContent().then(squash);
+  assert.equal(await kindSaid('Taboo cards'), said(SHARED)); assert.equal(await kindSaid('Back to the board'), 'Whole class'); await axe(p, 'The kinds of Taboo', found); await pic(p, '5b-kinds');
+  await win.getByRole('tab', { name: /^Communicative/ }).click(); assert.equal(await told('Add class survey'), said(SHARED)); assert.equal(await told('Add find someone who'), 'Whole class'); await pic(p, '5c-communicative');
   await win.getByRole('tab', { name: /^Minigames/ }).click(); assert.equal(await told('Add hot potato'), 'In groups');
   assert.match(squash(await card('Add noughts and crosses').evaluate((e) => e.getAttribute('aria-describedby').split(' ').map((i) => document.getElementById(i)?.textContent).join(' '))), /^On their own, In groups, Against the computer/);
   await win.getByRole('button', { name: 'List', exact: true }).click(); assert.equal(await told('Add odd one out'), said(ALL)); await axe(p, 'The Add window, minigames as a list', found); await pic(p, '6-list'); await win.getByRole('button', { name: 'Pictures', exact: true }).click();

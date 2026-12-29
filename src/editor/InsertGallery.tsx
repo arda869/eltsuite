@@ -1085,18 +1085,19 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
     const name = kind ? kind.name : c.name;
     const line = kind ? kind.line : c.line;
     const no = blocked?.(key) ?? null;
+    const ways = no ? undefined : (kind ?? c).ways;
     const starred = favs.includes(key);
     const lineId = `${id}-l-${key}`;
     const stop = i === focus ? 0 : -1;
     const label = kind ? addLabel(`${c.name} · ${name.charAt(0).toLowerCase() + name.slice(1)}`) : addLabel(c.name);
     return (
       <div className={'gallery-cell' + (no ? ' no' : '') + (kinds.length > 1 && !kind ? ' has-kinds' : '')} data-key={key} onMouseEnter={() => setPeek(key)}>
-        <button type="button" className="gallery-card" tabIndex={stop} aria-label={label} aria-describedby={!kind && c.ways && !no ? `${lineId}w ${lineId}` : lineId} aria-disabled={no ? true : undefined}
+        <button type="button" className="gallery-card" tabIndex={stop} aria-label={label} aria-describedby={ways ? `${lineId}w ${lineId}` : lineId} aria-disabled={no ? true : undefined}
           onFocus={() => { setFocus(i); setPeek(key); }} onClick={() => (no ? undefined : add(key))}>
           <span className="gallery-pic" data-preview={key} aria-hidden="true">{addPicture(key)}</span>
           {list && <span className="add-row-ic" aria-hidden="true"><UiIcon name={groupOf(c.group)?.icon ?? 'plus'} size={16} /></span>}
           <span className="gallery-title">{name}{usual && <span className="add-usual">Usual</span>}</span>
-          {!kind && c.ways && !no && <span id={lineId + 'w'}><PlayWays ways={c.ways} /></span>}
+          {ways && <span id={lineId + 'w'}><PlayWays ways={ways} /></span>}
           <span className="gallery-about" id={lineId}>{no ? no : <>{!kind && tags(c)}{kind && kind.paper && <span className="add-tags"><span className="add-tag">{kind.paper}</span></span>}{line}</>}</span>
           {list && <span className="add-row-sp">{screenAndPaper(c, key)}</span>}
         </button>

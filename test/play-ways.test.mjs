@@ -5,9 +5,11 @@ import { build } from 'esbuild';
 const b = await build({ stdin: { contents: `
   export * from './src/lib/playWays.ts'; export { MINI_GAMES, newMini } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts';
   export * as r from './src/minigames/rules.ts'; export { sampleSet } from './src/startPages/wordSets.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts';
-  export { ADD_CARDS } from './src/editor/addCatalogue.ts'; export { TABLE_GAMES } from './src/offline/tableGames.ts';
+  export { ADD_CARDS } from './src/editor/addCatalogue.ts'; export { CARD_DATA } from './src/editor/addCatalogue.data.ts'; export { KIND_INTERACTION, TIMER_KIND } from './src/communicative/interactionRules.ts'; export { interactionRule } from './src/lib/interaction.ts'; export { TABLE_GAMES } from './src/offline/tableGames.ts';
   export { newCommunicativeActivity } from './src/communicative/newActivity.ts'; export { configFromNode } from './src/communicative/model.ts'; export { initialActivity, transition } from './src/communicative/state.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'empty', '.webp': 'empty', '.png': 'empty', '.svg': 'empty' }, logLevel: 'silent' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64')), { r } = m;
+/** Activities with rules but no card: a teacher can't add them from the window. */
+const NO_CARD = ['caseConference', 'hangman'];
 const one = [{ id: 'mia', name: 'Mia' }], two = [...one, { id: 'leo', name: 'Leo' }];
 const gameOf = (k, settings = {}) => { const s = m.MINI_SETS.find((x) => x.game === k), g = s ? m.setGame(s) : { ...m.newMini(k), items: m.sampleSet(k).items }; return { ...g, settings: { ...g.settings, ...settings } }; };
 /** Whether something else plays on the other side while these people do nothing. */
@@ -37,7 +39,7 @@ test('minigames: the ways on the card are the ways the game can be played', () =
 
 test('card activities: the computer sits down with one learner, and only then', () => {
   for (const kind of Object.keys(m.TABLE_GAMES)) {
-    assert.deepEqual([...m.waysOfActivity(kind)], ['own', 'groups', 'computer']);
+    assert.deepEqual([...m.waysOfActivity(kind)], ['own', 'groups', 'class', 'computer']);
     const seats = (people) => { const c = m.configFromNode(m.newCommunicativeActivity(kind)), s = m.transition(c, m.initialActivity(c, people), { type: 'start' }, { id: 't', teacher: true }, 0); return s.fish ? s.fish.seats : Object.values(s.grid.sides); };
     assert.ok(seats(one).some((x) => x.computer), kind + ' alone'); assert.ok(!seats(two).some((x) => x.computer), kind + ' with two');
   }
@@ -45,8 +47,20 @@ test('card activities: the computer sits down with one learner, and only then', 
 
 test('the Add window says the same', () => {
   for (const g of m.MINI_GAMES) assert.deepEqual(m.ADD_CARDS.find((c) => c.id === 'mini-' + g.k).ways, m.waysOfMini(g.k));
-  for (const k of Object.keys(m.TABLE_GAMES)) assert.deepEqual(m.ADD_CARDS.find((c) => c.kinds[0]?.key === 'activity-' + k)?.ways, m.waysOfActivity(k));
-  // Every card that names who takes part shows it the same way.
-  const named = m.ADD_CARDS.filter((c) => c.who); assert.ok(named.length > 5);
-  for (const c of named) assert.deepEqual(c.ways.map((w) => m.PLAY_WAY_NAME[w]), [c.who], c.id);
+  // Every activity in the window: its card and its kinds say what Teach live offers for a task that holds one, and no more.
+  const seen = new Set();
+  const offered = (key) => { const kind = key.startsWith('activity-') ? key.slice(9) : ''; if (kind) seen.add(kind);
+    const { allowed } = m.interactionRule({ type: 'doc', content: kind ? [m.newCommunicativeActivity(kind)] : [] });
+    return ['own', 'groups', 'class', 'computer'].filter((w) => (w === 'computer' ? kind in m.TABLE_GAMES : allowed.includes(w))); };
+  for (const c of m.ADD_CARDS.filter((c) => c.kinds.some((k) => k.key.startsWith('activity-')))) {
+    if (c.id === 'timer') { assert.equal(c.ways, undefined); seen.add(m.TIMER_KIND); continue; }
+    const each = c.kinds.map((k) => offered(k.startAs ?? k.key)), all = each.flat();
+    c.kinds.forEach((k, i) => assert.deepEqual([...k.ways], each[i], k.key));
+    assert.deepEqual([...c.ways].sort(), [...new Set(all)].sort(), c.id); assert.ok(c.ways.length, c.id);
+  }
+  const missing = Object.keys(m.KIND_INTERACTION).filter((k) => !seen.has(k)); assert.deepEqual(missing, NO_CARD);
+  const ways = (id) => m.ADD_CARDS.find((c) => c.id === id).ways.map((w) => m.PLAY_WAY_NAME[w]).join(', ');
+  assert.equal(ways('dominoes'), 'On their own, In groups'); assert.equal(ways('class-survey'), 'In groups, Whole class'); assert.equal(ways('go-fish'), 'On their own, In groups, Whole class, Against the computer');
+  // Nobody writes an activity's ways a second time. Only a card that isn't an activity names who takes part itself.
+  assert.deepEqual(m.CARD_DATA.filter((c) => c.who).map((c) => c.id), ['ai-conversation']); assert.equal(ways('ai-conversation'), 'On their own');
 });
