@@ -2,12 +2,12 @@ import { VideoStage } from './VideoStage';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../lib/firebase';
 import { tr } from '../lib/terms';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment, type ReactNode, type RefObject } from 'react';
 import { loadTeacherManifest, soundUrl, useManifest, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
 import { expandSavedSongScript } from '../lib/songScript';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
 import { inside, linesIn, placeKey, within, type Span } from '../lib/recordingPart';
-import { againFrom, saidAt, saidLines, sentencesOf } from '../lib/sentenceTimes';
+import { againFrom, saidAt, saidLines, sentencesOf, wordsOf } from '../lib/sentenceTimes';
 import { FloatBy } from '../components/FloatBy';
 import { MoreMenu, PlayButton, SlimRow, TimeNow, playerKeys, spokenTime, type RowTools } from './SlimRow';
 import { classMedia as mediaInClass, classNow, onClassMedia, onClassTime, useLiveAudio } from '../lib/liveAudio';
@@ -240,12 +240,36 @@ export function Wave({ wave, duration, time, lines, onSeek, onMove, height = 54,
 // ------------------------------------------------------------------ karaoke
 
 // Each line lights up while it is spoken, and the box keeps it in view.
+/** The script. With onSeek, a press on a word plays from that word; with the keyboard, the arrow keys choose a word and
+ *  Enter plays from there. */
 export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptLine[]; time: number; duration: number; onSeek?: (t: number) => void; big?: boolean }) {
   const box = useRef<HTMLSpanElement>(null);
   const timed = lines.some((l) => l.t !== null);
   const cast = [...new Set(lines.map((l) => l.who).filter(Boolean) as string[])];
   // A listener’s “mm” inside somebody else’s line lights up beside it: the line goes on.
   const said = useMemo(() => saidLines(lines, duration), [lines, duration]), k = saidAt(said, time), now = k < 0 ? -1 : said[k].i;
+  const words = useMemo(() => (onSeek ? wordsOf(lines, duration) : null), [!onSeek, lines, duration]), [at, setAt] = useState<[line: number, word: number] | null>(null), can = !!words?.some((w) => w.some((x) => x.t !== null));
+  const picked = at ? words?.[at[0]]?.[at[1]] : undefined;
+  const keys = (ev: React.KeyboardEvent) => {
+    if (!can || !words || ev.target !== ev.currentTarget || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    if ((ev.key === 'Enter' || ev.key === ' ') && picked?.t != null) { ev.preventDefault(); ev.stopPropagation(); onSeek!(picked.t); return; }
+    const across = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0, down = ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowUp' ? -1 : 0;
+    if (!across && !down) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const all = words.flatMap((l, i) => l.flatMap((w, k) => (w.t === null ? [] : [[i, k] as [number, number]]))), here = at ? all.findIndex(([i, k]) => i === at[0] && k === at[1]) : -1;
+    // The first press chooses a word in the line being said.
+    if (here < 0) { setAt(all.find(([i]) => i === now) ?? all[0]); return; }
+    if (across) { setAt(all[Math.max(0, Math.min(all.length - 1, here + across))]); return; }
+    const rows = [...new Set(all.map(([i]) => i))], row = rows[rows.indexOf(at![0]) + down];
+    if (row !== undefined) setAt([row, Math.min(at![1], words[row].length - 1)]);
+  };
+  useLayoutEffect(() => { box.current?.querySelector('.kl-w.at')?.scrollIntoView({ block: 'nearest' }); }, [at]);
+  const press = (ev: React.MouseEvent, l: ScriptLine, i: number) => {
+    // Words that were just selected, to copy them, aren’t a press.
+    if (!onSeek || l.t === null || (window.getSelection()?.toString() ?? '') !== '') return;
+    const k = (ev.target as HTMLElement).closest<HTMLElement>('[data-w]')?.dataset.w;
+    onSeek((k !== undefined ? words?.[i]?.[Number(k)]?.t : null) ?? l.t);
+  };
   const inside = new Set(said.filter((x) => x.inside && x.a <= time + 0.05 && x.b > time).map((x) => x.i));
   useLayoutEffect(() => {
     const b = box.current;
@@ -255,15 +279,16 @@ export function Karaoke({ lines, time, duration, onSeek, big }: { lines: ScriptL
     if (Math.abs(b.scrollTop - top) > 4) b.scrollTo({ top, behavior: 'smooth' });
   }, [now]);
   return (
-    <span className={'kl' + (big ? ' big' : '') + (timed ? ' timed' : '')} ref={box} role="group" aria-label="Script" tabIndex={big ? undefined : 0}>
+    <span className={'kl' + (big ? ' big' : '') + (timed ? ' timed' : '')} ref={box} role="group" aria-label="Script" aria-description={can ? 'Use the arrow keys to choose a word, then press Enter to hear from that word.' : undefined} tabIndex={big && !can ? undefined : 0} onKeyDown={keys} onBlur={() => setAt(null)}>
+      {can && <span className="sr-only" aria-live="polite">{picked?.text ?? ''}</span>}
       {lines.map((l, i) => {
         const state = !timed ? '' : i === now || inside.has(i) ? ' now' : i < now ? ' past' : '';
-        const words: ReactNode = l.text; // the line lights up as a whole: word timing inside a line is only a guess
         return (
           // Not a <p>: a lesson's own paragraph spacing would open the lines up again, and in a line of text a <div> isn’t allowed.
-          <span key={i} className={'kl-line' + state + (onSeek && l.t !== null ? ' seekable' : '') + (l.who ? ' has-who' : '')} onClick={() => onSeek && l.t !== null && onSeek(l.t)}>
+          <span key={i} className={'kl-line' + state + (onSeek && l.t !== null ? ' seekable' : '') + (l.who ? ' has-who' : '')} onClick={(ev) => press(ev, l, i)}>
             {l.who && <b className={'kl-who sp' + (cast.indexOf(l.who) % 4)}>{l.who}</b>}
-            {words}
+            {/* The line lights up as a whole: when a word is said is only a guess, good enough to play from. */}
+            {words && l.t !== null ? <span className="kl-ws">{words[i].map((w, k) => <Fragment key={k}>{k > 0 && ' '}<span data-w={k} className={'kl-w' + (at?.[0] === i && at[1] === k ? ' at' : '')}>{w.text}</span></Fragment>)}</span> : l.text}
           </span>
         );
       })}
@@ -315,7 +340,7 @@ function Follow({ e, lines, onSeek }: { e: Engine; lines: ScriptLine[]; onSeek?:
 }
 /** “While it plays”: only the line being said, under the row from the first press on, also while it is paused, so the page
  *  moves once. A long line goes up as it is said. */
-function LineNow({ e, lines, open, onOpen }: { e: Engine; lines: ScriptLine[]; open?: boolean; onOpen?: () => void }) {
+function LineNow({ e, lines, open, onOpen, canPress }: { /** A press on a word of the open script plays from there. */ canPress?: boolean; e: Engine; lines: ScriptLine[]; open?: boolean; onOpen?: () => void }) {
   const { said, t } = useSaidNow(e, lines), line = said[saidAt(said, t)], words = useRef<HTMLSpanElement>(null), cast = [...new Set(lines.map((l) => l.who).filter(Boolean) as string[])];
   useEffect(() => {
     const w = words.current;
@@ -334,7 +359,7 @@ function LineNow({ e, lines, open, onOpen }: { e: Engine; lines: ScriptLine[]; o
   }, [e.on, line]);
   return (
     <span className="mp-line">
-      {open ? <span className="mp-hint">Script</span> : line && <span className="kl kl-one"><span className="kl-line now">{line.who && <b className={'kl-who sp' + (cast.indexOf(line.who) % 4)}>{line.who}</b>}<span className="mp-words"><span ref={words}>{line.text}</span></span></span></span>}
+      {open ? <span className="mp-hint">Script{canPress && <small>Press a word to hear from there</small>}</span> : line && <span className="kl kl-one"><span className="kl-line now">{line.who && <b className={'kl-who sp' + (cast.indexOf(line.who) % 4)}>{line.who}</b>}<span className="mp-words"><span ref={words}>{line.text}</span></span></span></span>}
       {onOpen && <button type="button" className="mp-b" aria-expanded={open} aria-label={open ? 'Hide the script' : 'Show the script'} data-tip={open ? 'Hide the script' : 'Show the script'} onClick={onOpen}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} /></svg></button>}
     </span>
   );
@@ -551,7 +576,7 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
           </span>
         )}
       </> : <SlimRow e={shown} name={name} onPage={bare} tools={tools} locked={used || waiting} started={started} wave={wave} plays={playsLeft} left={<>{ready}{extra}</>} extra={selected} />}
-      {lineOpen && <LineNow e={e} lines={lines} open={!!open} onOpen={() => setOpen(!open)} />}
+      {lineOpen && <LineNow e={e} lines={lines} open={!!open} onOpen={() => setOpen(!open)} canPress={!!seekLine} />}
       {waiting && <span className="mp-note mp-live-note">{la.mode === 'together' ? tr('Your teacher plays this recording. You’ll hear it here when they press play.') : tr('Your teacher plays this for the class.')}{la.mode === 'together' && <GetReady />}</span>}
       {catching && started && <CatchNote marks={marks} />}
       {stopCard}

@@ -138,3 +138,4 @@ html:root[data-phone] .mp-ready > button { height: 44px; }
   .mp[data-big] .mp-mid:has(~ .mp-ready) { align-self: flex-start; height: auto; padding-top: 14px; }
   .mp[data-big] .mp-ready { position: absolute; left: 68px; bottom: 0; } .mp[data-big] .mp-ready > button { height: 44px; }
 }
+.mp-hint small { margin-left: 8px; color: var(--soft); font: 400 12px var(--sans); }

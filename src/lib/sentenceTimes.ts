@@ -39,6 +39,25 @@ export function sentencesOf(lines: readonly ScriptLine[], duration = Infinity): 
     });
   });
 }
+const SLOW = 0.12; // seconds for a letter at the slowest: a line that ends in a long pause isn’t said all through it
+export type Word = { text: string; /** Where to play from to hear it. null: its line has no time. */ t: number | null };
+/** Each word of a line and about when it is said: shared out by length inside its sentence, and a little early. */
+export function wordsOf(lines: readonly ScriptLine[], duration = Infinity): Word[][] {
+  const said = saidLines(lines, duration), sentences = sentencesOf(lines, duration);
+  return lines.map((l, i) => {
+    const words = l.text.trim().split(/\s+/).filter(Boolean), at = said.find((x) => x.i === i), mine = sentences.filter((s) => s.i === i), list = mine.length ? mine : at ? [at] : [];
+    let k = 0, before = 0;
+    return words.map((text) => {
+      // The next sentence begins when all the words of this one are used.
+      while (k < list.length - 1 && before >= list[k].text.length) { before = 0; k++; }
+      const s = list[k];
+      if (!s) return { text, t: null };
+      const share = before / Math.max(1, s.text.length), long = Math.min(s.b - s.a, s.text.length * SLOW);
+      before += text.length + 1;
+      return { text, t: Math.round((share ? Math.max(s.a, s.a + long * share - 0.15) : s.a) * 100) / 100 };
+    });
+  });
+}
 const JUST = 1; // second: pressed this soon after a sentence began, the one before it is meant
 /** Where the last sentence began. null: none has been said yet. */
 export function againFrom(sentences: readonly Sentence[], t: number): number | null {

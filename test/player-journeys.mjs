@@ -224,6 +224,16 @@ export const playerJourneys = ({ session, axe, BASE, out }) => {
       assert.deepEqual(paper, { n: ['Listening 1', 'Listening 2', 'Listening 3'], s: ['', 'Ana: Was it cold there?', 'Ben: We went to the harbour.'] });
       return s;
     },
+    'The player: a word in the open script plays from there, with a press and with the keyboard': async (b) => {
+      const s = await as(b, { width: 1200, height: 800 }, { seconds: 16 }), { p } = s; await s.open('one');
+      const r = row(p, 'At the harbour'); await r.getByRole('button', { name: 'Show the script' }).click(); const k = r.locator('.kl:not(.kl-one)'), word = (t) => k.locator('.kl-w', { hasText: t });
+      const now = () => p.evaluate(() => window.__sounds.find((x) => !x.paused)?.currentTime ?? -1);
+      await word('harbour.').click(); await plays(p, 'At the harbour'); const a = await now(); assert.ok(a > 4.3 && a < 7, `from the word, not from its line: ${a}`);
+      await word('Was').click(); await p.waitForFunction(() => { const t = window.__sounds.find((x) => !x.paused)?.currentTime; return t >= 7.9 && t < 10; });
+      await r.getByRole('button', { name: /^Pause/ }).click(); await k.focus(); for (const x of ['ArrowRight', 'ArrowUp', 'ArrowRight']) await p.keyboard.press(x);
+      assert.equal(await k.locator('.kl-w.at').innerText(), 'went'); await axe(p, 'A word chosen in the script', out); await p.keyboard.press('Enter'); await plays(p, 'At the harbour'); const c = await now(); assert.ok(c >= 4 && c < 6, String(c));
+      return s;
+    },
     'The player: what the class didn’t catch, with names only on the teacher’s own screen': async (b) => {
       const s = await as(b, { width: 1000, height: 800 }, { caught: true, seconds: 40 }), { p, demo } = s, c = `classes/${demo.classId}`; await patch(p, c, { liveAudio: 'teacher' });
       const teacherId = await p.evaluate((x) => JSON.parse(localStorage.mockfs)[x].teacherId, c), now = Date.now(); await patch(p, `${c}/live/state`, { teaching: true, itemId: 'heard', taskId: 'one', teacherName: 'Arda', teacherUid: teacherId, startedAt: { __ts: now - 60000 }, updatedAt: now });

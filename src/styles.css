@@ -3616,6 +3616,9 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .kl-line.seekable { cursor: pointer; }
 .kl-line.seekable:hover { background: var(--surface); }
 .kl-line.now.seekable:hover { background: var(--tint-strong); }
+.kl-w { border-radius: 4px; }
+@media (hover: hover) { .kl-line.seekable .kl-w:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } }
+.kl-w.at { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kw { transition: color .12s linear; }
 .kw.done { color: var(--accent-text); }
 .kw.on { background: linear-gradient(to right, var(--accent-text) var(--kp, 50%), var(--ink) var(--kp, 50%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
