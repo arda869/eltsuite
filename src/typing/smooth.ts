@@ -1,16 +1,21 @@
 import { useEffect } from 'react';
 import type { Editor } from '@tiptap/react';
+import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { useAuth } from '../lib/auth';
 import { smoothCaret } from './caret';
+import { smoothLines } from './lines';
 import './typing.css';
 
-/** How writing feels, for teachers: a cursor that glides. Learners' answers and exams stay as they are. */
+/** How writing feels, for teachers: a cursor that glides and lines that ease into place. Learners’ answers and exams stay as they are. */
 export function useSmoothTyping(editor: Editor | null) {
   const teacher = useAuth().profile?.role === 'teacher';
   useEffect(() => {
     if (!editor || editor.isDestroyed || !teacher) return;
-    const caret = smoothCaret(editor), moved = () => caret.soon(true);
-    editor.on('transaction', moved);
-    return () => { editor.off('transaction', moved); caret.stop(); };
+    const caret = smoothCaret(editor), lines = smoothLines(editor, (there) => { caret.hold(!there); if (there) caret.soon(false); });
+    const before = ({ transaction, nextState }: { transaction: Transaction; nextState: EditorState }) => lines.before(transaction, nextState);
+    // The cursor is looked for first: once the lines are on their way, they aren’t where they will be.
+    const moved = () => { if (lines.ready()) { caret.place(true); lines.after(); } else caret.soon(true); };
+    editor.on('beforeTransaction', before); editor.on('transaction', moved);
+    return () => { editor.off('beforeTransaction', before); editor.off('transaction', moved); lines.stop(); caret.stop(); };
   }, [editor, teacher]);
 }

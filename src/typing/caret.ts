@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/react';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { PAGED } from '../collab/word/pageNumbers';
 import { lessMotion } from '../lib/motion';
 
 // The cursor slides to its next place instead of jumping there, stays solid while somebody types and fades softly when
@@ -117,14 +118,15 @@ export function smoothCaret(editor: Editor) {
   }
   const soon = (glide: boolean) => { slide = frame ? slide && glide : glide; frame ||= requestAnimationFrame(() => { frame = 0; if (!editor.isDestroyed) place(slide); }); };
   // The text is laid out again (a picture has come, the pane is wider): it is simply there.
-  const size = new ResizeObserver(() => { if (was) place(false); });
+  const size = new ResizeObserver(() => laid());
   size.observe(dom);
   const off = () => hide(true), scrolled = (e: Event) => { if (was && e.target instanceof Node && e.target !== dom && dom.contains(e.target)) place(false); };
   const start = () => { composing = true; hide(true); }, end = () => { composing = false; soon(false); };
+  const laid = () => { if (was) place(false); };
   const selected = () => { if (view.hasFocus()) soon(true); };
   const on = { blur: off, focus: () => soon(false) };
   dom.addEventListener('compositionstart', start); dom.addEventListener('compositionend', end); dom.addEventListener('focusout', off);
-  document.addEventListener('selectionchange', selected); window.addEventListener('blur', off); window.addEventListener('focus', on.focus); window.addEventListener('scroll', scrolled, { capture: true, passive: true });
+  document.addEventListener('selectionchange', selected); window.addEventListener('blur', off); window.addEventListener(PAGED, laid); window.addEventListener('focus', on.focus); window.addEventListener('scroll', scrolled, { capture: true, passive: true });
   editor.on('focus', on.focus); editor.on('blur', on.blur);
   if (view.hasFocus()) soon(false);
   return {
@@ -134,7 +136,7 @@ export function smoothCaret(editor: Editor) {
     stop() {
       cancelAnimationFrame(frame); hide(true); size.disconnect(); layer.remove(); home?.removeAttribute('data-caret');
       dom.removeEventListener('compositionstart', start); dom.removeEventListener('compositionend', end); dom.removeEventListener('focusout', off);
-      document.removeEventListener('selectionchange', selected); window.removeEventListener('blur', off); window.removeEventListener('focus', on.focus); window.removeEventListener('scroll', scrolled, { capture: true });
+      document.removeEventListener('selectionchange', selected); window.removeEventListener('blur', off); window.removeEventListener(PAGED, laid); window.removeEventListener('focus', on.focus); window.removeEventListener('scroll', scrolled, { capture: true });
       editor.off('focus', on.focus); editor.off('blur', on.blur);
     },
   };

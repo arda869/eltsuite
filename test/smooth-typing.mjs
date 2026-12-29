@@ -6,8 +6,9 @@ const text = (t, ...marks) => ({ type: 'text', text: t, ...(marks.length ? { mar
 /** The two places a teacher writes: the task of a lesson and a document. */
 async function openLesson(p, BASE, d) { await p.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}`); await p.locator('.task-row').first().waitFor(); await ready(p); }
 async function openDoc(p, BASE, d, { paged = false } = {}) {
-  await p.evaluate(([id]) => { const fs = JSON.parse(localStorage.mockfs); fs['sharedDocs/' + id] = { owner: 'teacher1', ownerName: 'Arda', title: 'Typing', kind: 'doc', docKey: id, members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() }; localStorage.mockfs = JSON.stringify(fs); }, ['smooth-doc']);
-  await p.goto(`${BASE}/doc/smooth-doc`); await p.locator('.cd-host .ProseMirror').waitFor(); await ready(p);
+  const id = 'smooth-doc-' + Date.now(); // a document of its own: nobody’s cursor from a moment ago is in it
+  await p.evaluate(([id]) => { const fs = JSON.parse(localStorage.mockfs); fs['sharedDocs/' + id] = { owner: 'teacher1', ownerName: 'Arda', title: 'Typing', kind: 'doc', docKey: id, members: {}, memberIds: [], createdAt: Date.now(), updatedAt: Date.now() }; localStorage.mockfs = JSON.stringify(fs); }, [id]);
+  await p.goto(`${BASE}/doc/${id}`); await p.locator('.cd-host .ProseMirror').waitFor(); await ready(p);
   if (paged) { await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click(); await p.locator('.pg-paper').waitFor(); }
 }
 const ready = async (p) => { await p.evaluate(() => { window.__text = () => [...document.querySelectorAll('.ProseMirror')].find((e) => e.editor?.isEditable && e.offsetHeight && !e.closest('.instr-wrap')); }); await p.waitForFunction(() => !!window.__text()); await p.waitForTimeout(600); };
@@ -136,8 +137,50 @@ const caret = (where) => async (s, BASE) => {
   return s;
 };
 
+/** Watches where the parts of the text are drawn, frame by frame, from the next key on. */
+const watchLines = (p) => p.evaluate(() => {
+  const home = window.__text(), frames = (window.__frames = []); window.__watching = true;
+  // After the frame has been drawn: what is seen, not what is on the way to it.
+  const look = () => { if (!window.__watching) return; const top = home.getBoundingClientRect().top; frames.push([...home.querySelectorAll('p, h1, li, table')].map((e) => ({ words: e.textContent, top: e.getBoundingClientRect().top - top, moving: e.getAnimations().some((a) => a.effect?.getKeyframes().some((k) => 'translate' in k)) }))); requestAnimationFrame(() => setTimeout(look)); };
+  look();
+});
+const seenLines = async (p) => { await p.waitForTimeout(1100); await p.waitForFunction(() => window.__frames.length > 14); return p.evaluate(() => { window.__watching = false; return window.__frames; }); };
+const moved = (frames, words) => frames.some((f) => f.some((x) => x.words === words && x.moving));
+async function lines(s, BASE) {
+  const { p, demo: d } = s, item = (t) => ({ type: 'listItem', content: [para(t)] });
+  const content = [para('First line'), para('Second line'), { type: 'bulletList', content: [item('One item'), item('Another item')] }, { type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [para('Cell')] }, { type: 'tableCell', content: [para('Next')] }] }] }, para('Last line')];
+  for (const [where, open, how] of [['lesson', openLesson], ['document', openDoc], ['pages', openDoc, { paged: true }]]) {
+    await open(p, BASE, d, how); await put(p, content);
+    const press = async (words, at, key) => { await into(p, words, at); await p.waitForTimeout(500); await watchLines(p); await p.keyboard.press(key); return seenLines(p); };
+    let f = await press('First line', 10, 'Enter');
+    for (const w of ['Second line', 'Last line']) assert.ok(moved(f, w), `${where}: ${w} didn’t ease down after Enter`);
+    assert.ok(!moved(f, 'First line'), `${where}: the line itself moved`);
+    // Each one goes straight there: never further than its place, and there at the end.
+    const tops = f.map((x) => x.find((y) => y.words === 'Second line')?.top).filter((x) => x != null), last = tops.at(-1), first = tops[0];
+    assert.ok(last > first + 5, `${where}: it went down`); assert.ok(tops.every((t, i) => t >= first - 1 && t <= last + 1 && (!i || t >= tops[i - 1] - 1)), `${where}: on the way it was at ${tops}`);
+    f = await press('One item', 8, 'Enter'); assert.ok(moved(f, 'Another item'), `${where}: the item below after Enter in a list`);
+    await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace'); await p.waitForTimeout(300);
+    f = await press('Second line', 0, 'Backspace'); assert.ok(moved(f, 'Last line'), `${where}: lines come up when one is taken away`);
+    // The next key and a press end it at once, and what is pressed is where it looks.
+    await into(p, 'First line', 10); await p.waitForTimeout(400);
+    await p.keyboard.press('Enter'); await p.keyboard.press('a'); assert.equal(await p.evaluate(() => window.__text().getAnimations({ subtree: true }).filter((a) => a.effect?.getKeyframes().some((k) => 'translate' in k)).length), 0, `${where}: still moving after the next key`);
+    await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace'); await p.waitForTimeout(300);
+    const at = await p.evaluate(() => { const e = [...window.__text().querySelectorAll('p')].find((x) => x.textContent === 'Last line'), r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { x: b.left + 4, y: b.top + b.height / 2 }; });
+    await into(p, 'First line', 10); await p.keyboard.press('Enter'); await p.mouse.click(at.x, at.y); await p.waitForTimeout(150);
+    assert.equal(await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y), s = getSelection(); return !e?.closest('p') || e.closest('p').contains(s.focusNode) || !window.__text().contains(e); }, at), true, `${where}: the press landed somewhere else`);
+    // Undo and a paste are simply there.
+    await watchLines(p); await p.keyboard.press('Control+z'); assert.ok(!(await seenLines(p)).some((x) => x.some((y) => y.moving)), `${where}: undo moved lines`);
+    await into(p, 'Second line', 0); await watchLines(p); await p.evaluate(() => { const t = new DataTransfer(); t.setData('text/html', '<p>Pasted one</p><p>Pasted two</p>'); t.setData('text/plain', 'Pasted one\nPasted two'); window.__text().dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); });
+    assert.ok(!(await seenLines(p)).some((x) => x.some((y) => y.moving)), `${where}: a paste moved lines`); assert.ok(await p.evaluate(() => window.__text().textContent.includes('Pasted two')));
+  }
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await into(p, 'First line', 3); await watchLines(p); await p.keyboard.press('Enter'); assert.ok(!(await seenLines(p)).some((x) => x.some((y) => y.moving)), 'lines moved with less motion');
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  return s;
+}
+
 export const smoothTypingJourneys = {
   'Smooth typing: letters draw only the text, and the bars, Undo and saving keep up': onlyTheText,
   'Smooth typing: the cursor glides, and is where the browser’s own would be, in a lesson': caret('lesson'),
   'Smooth typing: the cursor glides, and is where the browser’s own would be, in a document': caret('document'),
+  'Smooth typing: lines below ease into place after a teacher’s own key, and never while something else is going on': lines,
 };
