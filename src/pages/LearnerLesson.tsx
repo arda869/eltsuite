@@ -870,7 +870,7 @@ export function LearnerLesson() {
       askingExam.current = true;
       const empty = await emptyInExam(), question = scope.kind === 'item' ? 'Hand in the whole exam?' : 'Hand in this exam?', last = 'You can’t change your answers after you hand in.';
       // With answers empty, the main button goes to the first of them, as Check does in a lesson.
-      const said = empty?.n ? await askChoice(`${question} ${empty.n === 1 ? '1 answer is' : `${empty.n} answers are`} empty. ${last}`, { ok: 'Answer the rest', alt: 'Hand in anyway', cancel: '' }) : (await ask(`${question} ${last}`)) ? 'alt' : 'cancel';
+      const said = empty?.n ? await askChoice(`${question} ${empty.n === 1 ? '1 answer is' : `${empty.n} answers are`} empty. ${last}`, { ok: 'Answer the rest', alt: 'Hand in anyway', cancel: '' }) : (await ask(`${question} ${last}`, { ok: 'Hand in' })) ? 'alt' : 'cancel';
       askingExam.current = false;
       if (said === 'ok') { restFirst.current = empty!.first; setAnswerRest(true); if (empty!.first !== current) go(empty!.first); else setRestTurn((n) => n + 1); }
       if (said !== 'alt' || submittingExamRef.current) return;

@@ -20,7 +20,7 @@ on:
         required: false
         default: false
       calls:
-        description: Class calls on our own tool, with seven and with thirteen people. Not part of a release yet
+        description: Class calls with 9, 11 and 13 whole pages, and how much they send. Not part of a release
         type: boolean
         required: false
         default: false
@@ -53,17 +53,17 @@ jobs:
           echo "$failed of 5 runs failed"
           test "$failed" = 0
 
-  # Class calls on our own tool are locked in the code (CLASS_CALLS_PROVEN, functions/calls/keys.js) until these have passed.
-  # They don't hold a release. When both have passed here, they move into .github/release-checks.yml.
+  # Started by hand, and they don't hold a release: seven people and a class of 13 do (.github/release-checks.yml). Thirteen
+  # whole pages are too much for a computer of this size: the stand-in SFU makes 156 pictures at once, which Cloudflare doesn't.
   calls:
-    name: Class calls, not in the release yet (${{ matrix.what }})
+    name: Class calls, by hand (${{ matrix.what }})
     if: ${{ inputs.calls }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        what: [seven people, thirteen people, how much is sent]
+        what: [9 whole pages, 11 whole pages, thirteen people, how much is sent]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

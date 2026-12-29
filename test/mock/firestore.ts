@@ -207,7 +207,7 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
       ready = true; fire();
     })
     .catch((error) => { if (active) onError?.(error); }); }, 0);
-  const unsubscribe = subscribe(fire);
+  const unsubscribe = subscribe(fire, KEY);
   return () => { active = false; unsubscribe(); };
 }
 

@@ -1,6 +1,8 @@
 // Shared localStorage-backed store with cross-tab change events, for the mock Firebase.
 type Listener = () => void;
-const listeners = new Set<Listener>();
+// Each with the store it is about: news of one database is none to a listener on the other. Without one, it hears of both.
+const listeners = new Map<Listener, string | undefined>();
+const tell = (key: string | null) => { for (const [l, k] of [...listeners]) if (!key || !k || k === key) l(); };
 function stored<T>(key: string, empty: T): T {
   try {
     const s = localStorage.getItem(key);
@@ -15,12 +17,22 @@ export function load<T>(key: string, empty: T): T {
   const s = stored(key, empty), lost = lostFrom(key, s as Store);
   return lost.length ? made(s as Store, lost) as T : s;
 }
+/** The same, to look at and never to change: a store that is as it was isn't read again for every listener. */
+const looked = new Map<string, { raw: string; s: unknown }>();
+export function peek<T>(key: string, empty: T): T {
+  const raw = localStorage.getItem(key), was = looked.get(key);
+  if (raw && was?.raw === raw) return was.s as T;
+  const s = stored(key, empty);
+  if (!raw || lostFrom(key, s as Store).length) return load(key, empty);
+  looked.set(key, { raw, s });
+  return s;
+}
 /** The server's time. A test gives a page a wrong clock of its own (Date) and says here how far off it is, in ms. */
 export const serverSkew = () => { try { return Number(sessionStorage.getItem('mockServerSkew')) || 0; } catch { return 0; } };
 export const serverTime = () => Date.now() + serverSkew();
 export function persist(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value));
-  queueMicrotask(() => listeners.forEach((l) => l()));
+  queueMicrotask(() => tell(key));
 }
 // The whole store is one value, so two tabs that write in the same moment would lose one of the two writes, which the
 // real database never does. Every write leaves its tab's count in the store (WROTE). When another tab's copy arrives
@@ -53,8 +65,8 @@ function again(key: string) {
   s[WROTE] = { ...(s[WROTE] as Record<string, number>), [TAB]: count };
   persist(key, s);
 }
-export function subscribe(l: Listener) {
-  listeners.add(l);
+export function subscribe(l: Listener, key?: string) {
+  listeners.set(l, key);
   return () => listeners.delete(l);
 }
-window.addEventListener('storage', (e) => { if (e.key) again(e.key); listeners.forEach((l) => l()); });
+window.addEventListener('storage', (e) => { if (e.key) again(e.key); tell(e.key); });
