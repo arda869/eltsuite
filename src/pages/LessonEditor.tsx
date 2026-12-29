@@ -130,7 +130,7 @@ import { PhoneSheet } from '../components/phone/PhoneSheet';
 import { NeedYou, PhoneTeach, type TeachSheet } from '../components/PhoneTeach';
 import { ClassTools, type ClassTool } from '../components/ClassTools';
 import type { PaneTab } from '../components/PaneTabs';
-import { ModeMenu, type Mode } from '../components/ModeMenu';
+import { CORRECT_WORDS, ModeMenu, type Mode } from '../components/ModeMenu';
 import { chatForLesson, useTeacherLessonChat } from '../messages/classChat/LessonChat';
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { lessonOpened } from '../lib/lessonPages';
@@ -2338,6 +2338,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const moreRows = (role?: 'menuitem') => (
     <>
       {onlyOpens && <button role={role} onClick={() => (setExportOpen(false), void changeMode('teach'))}>Teach live</button>}
+      {onlyOpens && canEdit && (isFile || c?.status === 'active') && <span className="pt-more-say hint">{CORRECT_WORDS}</span>}
       {onlyOpens && viewAs && <button role={role} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)}>
         View as a learner…
         <span className="hint" style={{ display: 'block' }}>Open this task in a new tab, signed in as one of your learners</span>

@@ -127,8 +127,24 @@ async function sheet(s, BASE, axe) {
   }
 }
 
+/** A teacher writes a box on their own PDF: its words are 16 px while they write, above the keyboard, and then the page has its size back. */
+async function writes(s, BASE) {
+  const id = await inBook(s);
+  for (const [w, h] of [[390, 844], [360, 640]]) {
+    const at = `at ${w} px`, d = await phone(s, w, h), wideNow = () => d.locator('.pdf-stack').evaluate((e) => e.getBoundingClientRect().width), kb = 280;
+    await d.goto(`${BASE}/doc/${id}`); await drawn(d); await d.waitForTimeout(500); const open = await wideNow();
+    await d.getByRole('button', { name: 'Edit', exact: true }).tap(); await d.locator('.pds-quick').waitFor(); await d.waitForTimeout(400);
+    await d.locator('.pds-quick').getByRole('radio', { name: /^Text/ }).tap(); await d.waitForTimeout(300); await d.touchscreen.tap(w * .3, h * .45);
+    const box = d.locator('.pdf-box'); await box.first().waitFor(); await keyboard(d, kb); await d.keyboard.type('Bring two euros');
+    let r; await until(d, `the box is small, or under the keyboard ${at}`, async () => { r = await box.first().evaluate((b, [kb, w, h]) => { const x = b.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(b).fontSize) * x.width / b.offsetWidth, r: [x.left, x.top, x.right, x.bottom].map(Math.round), seen: x.left >= 0 && x.right <= w && x.top >= 0 && x.bottom <= h - kb }; }, [kb, w, h]); return r.seen && r.px >= 15.4; }).catch((e) => { throw Error(`${e.message}: ${JSON.stringify(r)}`); });
+    await pic(d, `pdf-writes-${w}`); assert.match(await box.first().innerText(), /Bring two euros/);
+    await d.evaluate(() => document.activeElement.blur()); await keyboard(d, 0); await until(d, `the page doesn’t go back ${at}`, async () => Math.abs((await wideNow()) - open) < 2); await d.context().close();
+  }
+}
+
 export const phonePdfJourneys = (axe) => ({
   'PDFs on a phone: a PDF opens with its words as wide as the screen, and keeps the place and the size when it is turned or opened again': (s, BASE) => opens(s, BASE, axe),
   'PDFs on a phone: a PDF with answer boxes fits the lesson, and a box being written in is large and above the keyboard': (s, BASE) => lesson(s, BASE, axe),
+  'PDFs on a phone: words a teacher writes on a page are large and above the keyboard, and then the page has its size back': writes,
   'PDFs on a phone: the page number opens all the pages, with the open one marked': (s, BASE) => sheet(s, BASE, axe),
 });

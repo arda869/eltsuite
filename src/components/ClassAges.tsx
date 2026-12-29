@@ -17,24 +17,29 @@ function startLine(ages: Ages, org: Limits | null | undefined, admin: boolean) {
   const start = startFor(ages, org), r = messageRules(start, org), d = discussionRules(start, org), you = admin ? 'the teacher makes' : 'you make';
   if (!r.on) return `Messages are off in ${admin ? 'your' : 'this'} organisation.${d.on && !d.starts ? ' Only teachers start discussions.' : ''}`;
   const to = r.who === 'free' ? 'their teachers and each other' : r.who === 'groups' ? `their teachers, and in groups ${you}` : 'their teachers only', sends = (['pictures', 'gifs', 'voice'] as const).filter((k) => !r.no.includes(k)).map((k) => (k === 'gifs' ? 'GIFs' : KIND_NAMES[k].toLowerCase()));
+  const only = [r.chat && r.write === 'teachers' && 'write in the class chat', d.on && !d.starts && 'start discussions'].filter(Boolean);
   return [
     `Learners write to ${to}.`,
-    r.chat ? (r.write === 'teachers' ? 'Only teachers write in the class chat.' : 'Everyone writes in the class chat.') : '',
+    r.chat && r.write !== 'teachers' ? 'Everyone writes in the class chat.' : '',
     sends.length ? `Learners can send ${sends.length > 1 ? sends.slice(0, -1).join(', ') + ' and ' : ''}${sends.at(-1)}.` : 'Learners can’t send pictures, GIFs or voice notes.',
-    d.on && !d.starts ? 'Only teachers start discussions.' : '',
+    only.length ? `Only teachers ${only.join(' and ')}.` : '',
   ].filter(Boolean).join(' ');
 }
 
 export function AgesField({ value, org, onChange, admin = false }: { value?: Ages; org?: { policy?: Limits | null } | null; onChange: (v: Ages) => void; admin?: boolean }) {
+  const first = `If the ages are mixed, choose the youngest. Your answer sets how messages start in this class. ${admin ? 'The teacher' : 'You'} can change this in Class settings.`;
+  const says = [first, ...AGES.map((a) => startLine(a, org?.policy, admin))].filter((t, i, all) => all.indexOf(t) === i);
   return (
     <div className="field">
       <span id="ages-q">{admin ? 'How old are the learners?' : 'How old are your learners?'}</span>
       <div className="ages-row" role="radiogroup" aria-labelledby="ages-q" aria-describedby="ages-says">
         {AGES.map((a) => <button key={a} type="button" role="radio" aria-checked={value === a} className={'ages-o' + (value === a ? ' on' : '')} onClick={() => onChange(a)}>{AGE_NAMES[a]}</button>)}
       </div>
-      <span className="hint">If the ages are mixed, choose the youngest.</span>
-      {/* Room for the longest line from the start, so nothing below moves when one is chosen. */}
-      <p className="hint ages-says" id="ages-says" aria-live="polite">{value ? `${startLine(value, org?.policy, admin)} ${admin ? 'The teacher' : 'You'} can change this in Class settings.` : 'Your answer sets how messages start in this class.'}</p>
+      {/* One place for what it says before and after: every wording stands in it unseen, so nothing below moves when one is chosen. */}
+      <div className="ages-says hint">
+        {says.map((t) => <p key={t} aria-hidden="true" data-says={t} />)}
+        <p id="ages-says" aria-live="polite">{value ? startLine(value, org?.policy, admin) : first}</p>
+      </div>
     </div>
   );
 }
