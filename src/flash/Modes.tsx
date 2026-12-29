@@ -35,14 +35,14 @@ import './phone-cards.css';
 // writing), Test, Match, Spell and Review (spaced repetition). Progress is saved for each person.
 
 export type Mode = 'flashcards' | 'learn' | 'write' | 'test' | 'match' | 'spell' | 'review';
-export const MODES: { k: Mode; label: string; about: string; icon: string }[] = [
-  { k: 'flashcards', label: 'Flashcards', about: 'Turn the cards over and sort them into know and still learning.', icon: 'storyboard' },
-  { k: 'learn', label: 'Learn', about: 'Short rounds. Choose the answer first, then write it.', icon: 'check' },
-  { k: 'write', label: 'Write', about: 'See the meaning and write the word.', icon: 'edit' },
-  { k: 'test', label: 'Test', about: 'A practice test with the question types you choose.', icon: 'quiz' },
-  { k: 'match', label: 'Match', about: 'Match the pairs against the clock.', icon: 'timer' },
-  { k: 'spell', label: 'Spell', about: 'Listen and write the word.', icon: 'mic' },
-  { k: 'review', label: 'Review', about: 'The cards that are due today. They’re spaced out to help you remember them.', icon: 'calendar' },
+export const MODES: { k: Mode; label: string; about: string; /** A few words, for a phone. */ brief: string; icon: string }[] = [
+  { k: 'flashcards', label: 'Flashcards', about: 'Turn the cards over and sort them into know and still learning.', brief: 'Turn the cards over', icon: 'storyboard' },
+  { k: 'learn', label: 'Learn', about: 'Short rounds. Choose the answer first, then write it.', brief: 'Choose the answer, then write it', icon: 'check' },
+  { k: 'write', label: 'Write', about: 'See the meaning and write the word.', brief: 'Write the word', icon: 'edit' },
+  { k: 'test', label: 'Test', about: 'A practice test with the question types you choose.', brief: 'See how much you know', icon: 'quiz' },
+  { k: 'match', label: 'Match', about: 'Match the pairs against the clock.', brief: 'Find the pairs, with a clock', icon: 'timer' },
+  { k: 'spell', label: 'Spell', about: 'Listen and write the word.', brief: 'Listen and write', icon: 'mic' },
+  { k: 'review', label: 'Review', about: 'The cards that are due today. They’re spaced out to help you remember them.', brief: 'The cards due today', icon: 'calendar' },
 ];
 
 export type Opts = { ask: Ask; starred: boolean; accent: Accent; audio: boolean };
@@ -187,12 +187,14 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
           <ul>{inOpen.map((c) => { const x = sidesOf(cfg, c); return <li key={c.id}><span className="st-bucket-f">{x.front ? <Words t={x.front} doc={x.frontDoc} /> : 'A picture card'}</span><span className="st-bucket-b"><Words t={x.back} /></span></li>; })}</ul>
         </section>
       )}
+      {ready && list.length > 1 && <h3 className="st-other">Other ways to study</h3>}
       <div className="st-modes">
         {list.map((m) => (
           <button key={m.k} type="button" className={'st-mode m-' + m.k} onClick={() => setMode(m.k)} disabled={m.k === 'spell' && !heard.on}>
             <span className="st-mode-ic"><UiIcon name={m.icon} size={18} /></span>
             <strong>{m.label}</strong>
-            <span>{m.k === 'review' ? `${counts.due ? `${counts.due} due now.` : counts.next ? `Nothing due now. Your next review is ${whenLabel(counts.next)}.` : 'Nothing due now.'} You see each card again just before you’d forget it.` : m.k === 'spell' && heard.why ? `Off. ${heard.why}` : m.about}</span>
+            <span className="st-mode-brief">{m.k === 'review' && !counts.due ? 'Nothing due now' : m.k === 'spell' && heard.why ? `Off. ${heard.why}` : m.brief}</span>
+            <span className="st-mode-about">{m.k === 'review' ? `${counts.due ? `${counts.due} due now.` : counts.next ? `Nothing due now. Your next review is ${whenLabel(counts.next)}.` : 'Nothing due now.'} You see each card again just before you’d forget it.` : m.k === 'spell' && heard.why ? `Off. ${heard.why}` : m.about}</span>
           </button>
         ))}
       </div>
@@ -741,6 +743,9 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
   const [best, setBest] = useState(() => readBest(set, study.who));
   const played = useAttempts(study, 'match', opts.ask);
   const finished = finishedAt !== null;
+  // The clock starts with every tile in view.
+  const board = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (start) board.current?.scrollIntoView({ block: 'nearest' }); }, [start]);
   // Freeze the clock on the last pair. Display and compare the same tenths we save.
   const time = start ? Math.round(((finishedAt ?? now) - start + penalty * 1000) / 100) / 10 : 0;
   useEffect(() => { if (!start || finished) return; const t = window.setInterval(() => setNow(Date.now()), 100); return () => window.clearInterval(t); }, [start, finished]);
@@ -766,7 +771,7 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
     else { played(a.id, 'match', 'choices', 'wrong', 'game'); setBad([a.key, b.key]); setPenalty((p) => p + 1); setSel(null); window.setTimeout(() => setBad([]), 450); }
   };
   return (
-    <div className="st-match">
+    <div className="st-match" ref={board}>
       <div className="st-match-top"><span className="st-timer" aria-live="off">{time.toFixed(1)}</span><span className="hint">{gone.length / 2} of {tiles.length / 2} pairs</span></div>
       <div className="st-tiles">
         {tiles.map((t) => <button key={t.key} type="button" className={'st-tile' + (gone.includes(t.key) ? ' gone' : '') + (sel === t.key ? ' sel' : '') + (bad.includes(t.key) ? ' bad' : '')} disabled={gone.includes(t.key)} aria-pressed={sel === t.key} onClick={() => tap(t.key)}>{t.pic && <img src={t.pic} alt="" />}<Words t={t.text} /></button>)}

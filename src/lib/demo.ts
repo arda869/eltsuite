@@ -68,7 +68,7 @@ Have you ever eaten sushi
 [[/order]]
 
 ## Task 4: Complete the email
-instructions: Drag the words into the gaps.
+instructions: Put the words into the gaps.
 
 [[drag extra=went, seeing]]
 Hi Sam, I have just {{arrived}} in Lisbon. I have already {{seen}} the castle and I have {{tried}} the famous custard tarts!

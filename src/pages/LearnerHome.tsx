@@ -25,6 +25,7 @@ import { discussionIsOn, useThreads, useUnreadThreads } from '../lib/discussion'
 import { messageRules, useOrgShown } from '../lib/classRules';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
 import { NOT_IN_CLASS } from '../lib/joining';
+import { strongAccent } from '../lib/lessonStyle';
 import { carryOnOf, dueText, shownItems } from '../lib/lessonOpen';
 import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -239,8 +240,21 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           </section>
     </>
   );
+  // What to do now comes first: the class that is about to start, else the work they have begun.
+  const classSoon = !!nextSession && isNow(nextSession, 15);
+  const carryCard = carryOn && !liveNow && (
+            <Link className="lh-carry" to={`/learn/${carryOn.i.id}`}>
+              <span className="eyebrow">{carryOn.status === 'not-started' ? 'Do this first' : 'Carry on'}</span>
+              <span className="lh-carry-title">{carryOn.i.title}</span>
+              <span className="hint">
+                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.i.type === 'exam' ? learnerStatusText(carryOn.i, carryOn.r) : countOf(carryOn.i)?.of ? tasksSay(countOf(carryOn.i)!) : learnerStatusText(carryOn.i, carryOn.r)}
+                {isLate(serverNow(), carryOn.i.due) && ` · ${dueText(carryOn.i.due!, serverNow())}`}
+              </span>
+              <span className="lh-carry-go" aria-hidden="true">→</span>
+            </Link>
+          );
   return (
-    <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
+    <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text, ['--accent-strong' as string]: strongAccent(t.accent) }}>
       {toRead.map((i) => <ReadUnits key={i.id} classId={classId} item={i} learnerId={learnerId ?? ''} onRead={(id, units) => setRead((was) => ({ ...was, [id]: units }))} />)}
       <AnnouncementCards live={live} classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
@@ -253,7 +267,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
         onlyLessons ? <PageFrame kind="read" className="lh"><h1 className="sr-only">Lessons</h1><div className="lh-main">{lists}</div></PageFrame> :
         <PageFrame kind="read" className="lh">
           {user && <AccountNudge uid={user.uid} required={c?.accounts?.email === 'required'} />}
-          <section className="lh-hero">
+          <section className={'lh-hero' + (answersLoaded && !answers.length ? ' is-new' : '')}>
             <div className="lh-hello">
               <span className="eyebrow accent">
                 {c?.name}
@@ -270,7 +284,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           {liveNow && (
             <section className="live-card">
               <span className="live-dot" aria-hidden="true" />
-              <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <span className="lc-text">
                 <span className="eyebrow accent">Live now</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{liveNow.title}</span>
                 <span className="hint">{live?.teacherName ?? tr('Your teacher')} is teaching</span>
@@ -287,10 +301,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
+          {!classSoon && carryCard}
+
           {nextSession && !liveNow ? (
             <section className={'live-card next-card' + (isNow(nextSession, 15) ? ' soon' : '')}>
               {isNow(nextSession, 0) && <span className="live-dot" aria-hidden="true" />}
-              <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <span className="lc-text">
                 <span className="eyebrow accent">{isNow(nextSession, 0) ? 'Class now' : 'Next class'}</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson?.title ?? titleOf(nextSession, visible, c?.name)}</span>
                 <span className="hint">
@@ -320,7 +336,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           ) : nextLesson && !liveNow && (
             <section className="live-card next-card">
-              <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <span className="lc-text">
                 <span className="eyebrow accent">Next lesson</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{nextLesson.title}</span>
                 <span className="hint">
@@ -338,7 +354,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           {showCall && !liveNow && !(nextLesson && nextLink) && (
             <section className="live-card">
               <span className="live-dot" aria-hidden="true" />
-              <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <span className="lc-text">
                 <span className="eyebrow accent">Class call</span>
                 <span style={{ fontFamily: 'var(--serif)', fontSize: 16 }}>{c?.name}</span>
               </span>
@@ -353,17 +369,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             <PractiseWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} start={practising} tagged={tagged} onClose={() => setPractising(null)} />
           )}
 
-          {carryOn && !liveNow && (
-            <Link className="lh-carry" to={`/learn/${carryOn.i.id}`}>
-              <span className="eyebrow">{carryOn.status === 'not-started' ? 'Do this first' : 'Carry on'}</span>
-              <span className="lh-carry-title">{carryOn.i.title}</span>
-              <span className="hint">
-                {carryOn.r.again || carryOn.status === 'not-started' || carryOn.i.type === 'exam' ? learnerStatusText(carryOn.i, carryOn.r) : countOf(carryOn.i)?.of ? tasksSay(countOf(carryOn.i)!) : learnerStatusText(carryOn.i, carryOn.r)}
-                {isLate(serverNow(), carryOn.i.due) && ` · ${dueText(carryOn.i.due!, serverNow())}`}
-              </span>
-              <span className="lh-carry-go" aria-hidden="true">→</span>
-            </Link>
-          )}
+          {classSoon && carryCard}
 
           {answersLoaded && fromTeacher.length > 0 && (
             <section className="lh-card gv-from">

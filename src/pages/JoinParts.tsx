@@ -67,7 +67,7 @@ export const noMatch = (code: string) => NO_MATCH.has(code);
 export const joinProblem = (code: string, usePassword: boolean) =>
   code === 'functions/resource-exhausted' || code === 'auth/too-many-requests' ? 'Too many tries. Wait a few minutes, then try again. Your teacher can check your PIN.'
     : code === 'auth/network-request-failed' || code === 'functions/unavailable' ? 'No connection. Check your internet and try again.'
-      : NO_MATCH.has(code) ? `We couldn’t sign you in. Your teacher needs to add your name first. If they have, check your class code, your name and your ${usePassword ? 'password' : 'PIN'}.`
+      : NO_MATCH.has(code) ? `We couldn’t sign you in. Check your code, your name and your ${usePassword ? 'password' : 'PIN'}, or ask your teacher.`
         : 'We couldn’t sign you in. Try again.';
 /** What is still missing, in the words beside each box. */
 export const nameGap = (name: string) => (!name.trim() ? 'Type your name.' : '');

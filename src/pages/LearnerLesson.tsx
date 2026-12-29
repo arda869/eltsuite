@@ -983,6 +983,10 @@ export function LearnerLesson() {
     if (felt) buzz(felt);
   }, [checked, key, current]); // eslint-disable-line react-hooks/exhaustive-deps
   const onwards = (then: () => void) => { if (!phone || performance.now() - justChecked.current > 1000) then(); };
+  // Home doesn't ask for a picture straight after work finished alone: the next visit does. After a live lesson it asks.
+  const wasLive = useRef(false);
+  if (liveHere) wasLive.current = true;
+  useEffect(() => { if (user && !session && !wasLive.current && (ended || examEnd)) try { sessionStorage.setItem(`ll.pictureLater:${user.uid}`, '1'); } catch { /* it asks today */ } }, [user, session, ended, examEnd]);
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
   const savesItself = qs.length > 0 && !scope && (task?.afterCheck === 'none' || (!groupedChecking && qs.every((q) => q.type === 'reflect' || isGame(q))));
   // Sending a recording hands the task in when it is all there is in it (src/pronunciation/SayActivity.tsx).

@@ -162,13 +162,15 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
 
   const togo = new Set(queue.map((x) => x.card));
   const done = words.filter((w) => !togo.has(w));
-  const minutes = Math.max(1, Math.round((queue.length * 9) / 60));
+  // How many questions each word was given at the start: its piece of the line fills a little with every answer.
+  const planned = useRef<Record<string, number>>({});
+  for (const w of words) planned.current[w] = Math.max(planned.current[w] ?? 0, queue.filter((x) => x.card === w).length);
   const again = (list: Card[]) => { const q = planSession(list, study, can); setQueue(q); setWords([...new Set(q.map((x) => x.card))]); setMissed({}); seen.current.clear(); setFb(null); setTurned(false); setLast(null); setTurn((n) => n + 1); };
 
   const bar = (
     <>
       <span className="fl-segs" role="progressbar" aria-label="Words finished" aria-valuemin={0} aria-valuemax={words.length} aria-valuenow={done.length}>
-        {words.map((w) => { const of = queue.filter((x) => x.card === w).length; return <i key={w} className={!togo.has(w) ? (missed[w] ? 'again' : 'done') : w === step?.card ? 'now' : ''} style={{ ['--of' as string]: togo.has(w) ? `${Math.max(12, 100 - of * 34)}%` : '100%' }} />; })}
+        {words.map((w) => { const of = queue.filter((x) => x.card === w).length; return <i key={w} className={!togo.has(w) ? (missed[w] ? 'again' : 'done') : w === step?.card ? 'now' : ''} style={{ ['--of' as string]: togo.has(w) ? `${Math.max(8, Math.round(100 * (1 - of / (planned.current[w] + 1))))}%` : '100%' }} />; })}
       </span>
       {card ? <StarButton on={!!study.progress[card.id]?.star} onClick={() => study.star(card.id)} /> : <span className="fl-ic" />}
     </>
@@ -192,7 +194,7 @@ export function PractiseSession({ cfg, cards, all, study, opts, ways, title, onC
     );
   }
 
-  const left = <span className="fl-left">{done.length} of {words.length} {words.length === 1 ? 'word' : 'words'}. About {minutes === 1 ? '1 minute' : `${minutes} minutes`} left.{last && !fb && <> <button type="button" className="btn link fl-undo" onClick={undo}>Undo the last answer</button></>}</span>;
+  const left = <span className="fl-left">{queue.length === 1 ? 'The last question.' : queue.length <= 3 ? `The last ${queue.length} questions.` : `${queue.length} questions left.`}{last && !fb && <> <button type="button" className="btn link fl-undo" onClick={undo}>Undo the last answer</button></>}</span>;
   const swapped = opts.ask === 'front' ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
   return (
     <Full label={title ? `Practise ${title}` : 'Practise'} onClose={onClose} bar={bar}>
