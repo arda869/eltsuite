@@ -56,9 +56,15 @@ function below(editor: Editor): HTMLElement[] {
   return out;
 }
 
+// The editor sometimes writes a line's words into the one beside it, as when the same text has been put in again. So a
+// line is known by its words and by how far it is from the end, which one more line above it doesn't change.
+type Line = { el: HTMLElement; top: number; list: HTMLElement; last: number; words: string | null };
+const lineAt = (el: HTMLElement, from: number): Line => { const list = el.parentElement!; return { el, top: el.getBoundingClientRect().top - from, list, last: list.children.length - Array.prototype.indexOf.call(list.children, el), words: el.textContent }; };
+const lineNow = (f: Line) => { const el = f.list.children[f.list.children.length - f.last]; return el instanceof HTMLElement && el.isConnected && el.textContent === f.words ? el : f.el.isConnected && f.el.textContent === f.words ? f.el : null; };
+
 /** The lines of one editor. `before` is called as a change is about to be drawn, `after` once it has been. */
 export function smoothLines(editor: Editor, ended: (still: boolean) => void) {
-  let was: { el: HTMLElement; top: number }[] = [];
+  let was: Line[] = [];
   const home = editor.view.dom as HTMLElement;
   return {
     /** Whether lines are about to move. */
@@ -67,7 +73,7 @@ export function smoothLines(editor: Editor, ended: (still: boolean) => void) {
       was = [];
       if (!tr.docChanged) return;
       // One key can be several changes: the second starts from where the first has the lines now.
-      if (!editor.isDestroyed && editor.view.hasFocus() && movesLines(tr, editor.state, next) && !lessMotion(home)) { const top = home.getBoundingClientRect().top; was = below(editor).map((el) => ({ el, top: el.getBoundingClientRect().top - top })); }
+      if (!editor.isDestroyed && editor.view.hasFocus() && movesLines(tr, editor.state, next) && !lessMotion(home)) { const top = home.getBoundingClientRect().top; was = below(editor).map((el) => lineAt(el, top)); }
       stillLines();
     },
     after() {
@@ -76,7 +82,7 @@ export function smoothLines(editor: Editor, ended: (still: boolean) => void) {
       const go = () => {
         if (editor.isDestroyed) return;
         const top = home.getBoundingClientRect().top;
-        const all = from.filter((f) => f.el.isConnected && home.contains(f.el)).map((f) => ({ ...f, now: f.el.getBoundingClientRect().top - top }));
+        const all = from.flatMap((f) => { const el = lineNow(f); return el && home.contains(el) ? [{ el, top: f.top, now: el.getBoundingClientRect().top - top }] : []; });
         const todo = all.filter((f) => { const by = f.top - f.now; return Math.abs(by) > 1 && Math.abs(by) < FAR; });
         if (!todo.length) return;
         ended(false); over = () => { over = () => {}; ended(true); };

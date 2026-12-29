@@ -161,6 +161,10 @@ async function lines(s, BASE) {
     f = await press('One item', 8, 'Enter'); assert.ok(moved(f, 'Another item'), `${where}: the item below after Enter in a list`);
     await p.keyboard.press('Backspace'); await p.keyboard.press('Backspace'); await p.waitForTimeout(300);
     f = await press('Second line', 0, 'Backspace'); assert.ok(moved(f, 'Last line'), `${where}: lines come up when one is taken away`);
+    // The same text put in again: the editor then writes the words into other lines than before.
+    await put(p, content); await put(p, content); f = await press('First line', 10, 'Enter');
+    for (const w of ['Second line', 'Last line']) assert.ok(moved(f, w), `${where}: ${w} didn’t ease down when the same text had been put in again`);
+    await p.keyboard.press('Backspace'); await p.waitForTimeout(300);
     // The next key and a press end it at once, and what is pressed is where it looks.
     await into(p, 'First line', 10); await p.waitForTimeout(400);
     await p.keyboard.press('Enter'); await p.keyboard.press('a'); assert.equal(await p.evaluate(() => window.__text().getAnimations({ subtree: true }).filter((a) => a.effect?.getKeyframes().some((k) => 'translate' in k)).length), 0, `${where}: still moving after the next key`);
