@@ -162,9 +162,16 @@ async function keeps(s, BASE) {
   await sheet.getByText('Someone else has just changed this line.').waitFor(); await pic(f, 'changed-by-someone-else'); assert.ok(await sheet.evaluate((e) => [...e.querySelectorAll('textarea, p, button')].every((n) => { const b = n.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); })), 'something lies over the words'); assert.equal(await sheet.getByRole('button', { name: 'Save', exact: true }).count(), 0); assert.equal(await sheet.getByRole('textbox').inputValue(), 'talk about my experiences');
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); assert.ok(words((await x.task()).content).includes('talk about good experiences'));
   // Almost at the same moment: the teacher chooses, as in the editor.
-  for (const z of [x, y]) { await holdOn(z.f, 'talk about good experiences'); await z.sheet.getByRole('textbox').fill(z === x ? 'mine' : 'theirs'); }
-  for (const z of [x, y]) { await z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click()); await f.waitForTimeout(200); } // the second before the first is on its screen
-  await until(f, 'nobody was asked', async () => (await f.getByRole('button', { name: 'Use mine' }).count()) + (await B.getByRole('button', { name: 'Use mine' }).count()) > 0);
+  // On a slow computer the first can already be on the second's screen: then the second says so, keeps the words typed, and it is tried again.
+  const askedNow = async () => (await f.getByRole('button', { name: 'Use mine' }).count()) + (await B.getByRole('button', { name: 'Use mine' }).count()) > 0, told = B.getByText('Someone else has just changed this line.');
+  for (let n = 1, line = 'talk about good experiences'; ; n++) {
+    for (const z of [x, y]) { await holdOn(z.f, line); await z.sheet.getByRole('textbox').fill(`${z === x ? 'mine' : 'theirs'} ${n}`); }
+    for (const z of [x, y]) { await z.sheet.getByRole('button', { name: 'Save', exact: true }).evaluate((b) => b.click()); await f.waitForTimeout(n === 1 ? 200 : 60); } // the second before the first is on its screen
+    await until(f, 'nobody was asked, and nobody was told', async () => (await askedNow()) || (await told.count()) > 0);
+    if (await askedNow()) break;
+    assert.ok(n < 5, 'nobody was asked in five tries'); assert.equal(await y.sheet.getByRole('textbox').inputValue(), `theirs ${n}`); line = `mine ${n}`;
+    await y.sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await B.getByText(line, { exact: true }).waitFor(); await f.getByText(line, { exact: true }).waitFor();
+  }
   const asked = (await f.getByRole('button', { name: 'Use mine' }).count()) ? f : B; await asked.getByRole('button', { name: 'Keep theirs' }).tap(); await B.waitForTimeout(500); await B.close();
   // No connection: the words stay, it says so, and they go in by themselves.
   await x.undo.waitFor({ state: 'detached', timeout: 15000 }).catch(() => {});
