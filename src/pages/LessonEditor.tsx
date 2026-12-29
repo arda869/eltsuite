@@ -1,3 +1,4 @@
+import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { tapWords } from '../lib/tapWords';
 import { MoreButton } from '../components/MoreButton';
 import { learnersLinkRow } from '../lib/shareLink';
@@ -1086,6 +1087,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => { if (preview && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chats stay out of the way while you teach or present.
   useHideMessages(mode === 'teach' || mode === 'present');
+  // A recording goes on while the teacher moves to another task, where there is a foot to stop it from.
+  useLessonSounds(itemId, mode === 'edit' || phone ? [] : tasks.map((t) => t.id));
   // A blank lesson opens with task 1 ready to type in. Its id is fixed, so two teachers opening it at once make one task.
   const startMade = useRef('');
   useEffect(() => {
@@ -3131,6 +3134,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonCredits}
                 </div>
                 {(!phoneTeach || copies.active) && <div className="frame-foot">
+                  <SoundFoot itemId={itemId} onOpen={(id) => id !== selected && select(id, true)} />
                   <span className="hint">{preview ? <><span className="foot-long">Preview · answers here aren’t saved</span><span className="foot-short">Answers aren’t saved</span></> : copies.active ? <>{copies.says}{copies.canType && !copies.own && Object.values(copies.responses).some(isAnswered) && <> · <button type="button" className="btn link small" onClick={() => void clearCopyNow()}>Clear the answers</button></>}</> : runsActivity || !qCount ? '' : `${byTouch() ? 'Tap' : 'Click'} a question to show its answer to the class`}</span>
                   {!phoneTeach && <span className="foot-acts">
                     {!preview && qCount > 0 && (

@@ -52,6 +52,8 @@ import type { Topic } from '../lib/classes';
 import { PollCard } from '../components/Poll';
 import { sharedWith } from '../lib/examResults';
 import { serverNow, useServerOffset } from '../lib/serverTime';
+import { HearAlike } from '../media/HearAlike';
+import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useBackCloses } from '../lib/touch';
@@ -823,6 +825,10 @@ export function LearnerLesson() {
   // a lesson hides itself, not the lesson around it.
   const notBegun = !!scope && (examState === 'before' || examState === 'loading'), allNotBegun = notBegun && scope?.kind === 'item';
   // Closed as handed in with nothing in it: the server opens it again, and the learner can write.
+  // Whose recordings may go on while the learner is at another task: not one that is locked, hidden or handed in.
+  const quietExam = !!scope && examState !== 'running' && examState !== 'released';
+  const soundTasks = ended || sessionOver || examEnd ? [] : tasks.filter((t) => t.kind !== 'section' && !t.locked && !item?.locked && !(quietExam && (scope!.kind === 'item' || t.id === task?.id))).map((t) => t.id);
+  useLessonSounds(itemId, soundTasks);
   const closedEmpty = !scope && !copies.shared && ownReady && ownChecked && !!ownKey && qs.length > 0 && qs.every((q) => isHandedIn(q) && !isAnswered(withShared[q.id]));
   useEffect(() => {
     if (closedEmpty && base) void assessTask(classId, itemId, base.taskId, 'reset').catch((e) => console.error(e));
@@ -1300,7 +1306,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1337,11 +1343,12 @@ export function LearnerLesson() {
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
                   onSides={setSides}
-                /></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
+                /></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>
               {!allNotBegun && <div className="frame-foot">
+                <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
                 {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check anyway?'}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {phone && left !== null && numbered > 0 ? '' : left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && `${phone && left !== null ? '' : ' · '}${answered} of ${numbered} answered`}

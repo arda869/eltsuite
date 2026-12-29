@@ -105,3 +105,15 @@ html:root[data-phone] .mp-menu :is(.mp-two button, .mp-rates button, .mp-switch,
 .mp-bar { display: flex; align-items: center; } .mp-bar > .mp-wave { height: auto; min-width: 80px; margin-top: 8px; }
 .play-main .mp, .ma-preview .mp { max-width: none; }
 @media (prefers-reduced-motion: reduce) { .mp-play.starting::after { border-right-color: var(--accent-text); border-style: dotted; animation: mp-come .01s .15s forwards; } .mp-words > span, .mp-switch > i, .mp-switch > i::after { transition: none; } }
+
+/* A lesson’s recording whose player is out of sight: a thin bar on the task’s foot. */
+.frame-foot:has(> .sf) { position: relative; }
+.sf { position: absolute; z-index: 1; inset: auto 0 100%; display: flex; align-items: center; box-sizing: border-box; height: 44px; padding: 0 12px; border-top: 1px solid var(--hair); background: var(--paper); font-family: var(--sans); }
+.sf::before { content: ''; position: absolute; inset: -1px auto auto 0; width: calc(var(--at, 0) * 100%); height: 2px; background: var(--accent-text); }
+.sf .mp-b { width: 44px; } .sf :focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; border-radius: 10px; }
+.sf-name { flex: 1; min-width: 0; height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ink); font: 600 14px/1.3 var(--sans); text-align: left; cursor: pointer; }
+.sf-name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sf-name:hover > span { text-decoration: underline; text-underline-offset: 3px; }
+/* The last question can scroll clear of it, and what is written in comes into view above it. */
+.task-frame .frame-inner:has(> .frame-foot > .sf) > .frame-body { padding-bottom: 72px; scroll-padding-bottom: 56px; }
+html:has(.sf) { scroll-padding-bottom: 168px; }
+@media print { .sf { display: none; } }
