@@ -14,6 +14,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { dockOpen } from '../../components/ChatDock';
 import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
+import { ChatWords } from '../../components/Coming';
 import { Loader } from '../../components/Loader';
 import { callRows } from '../../components/Rooms';
 import { useOpenCall } from '../../lib/calls';
@@ -54,7 +55,13 @@ import { ColleaguePane, GroupPane, LearnerPane } from './PersonPane';
 import './people.css';
 import { later } from '../../components/later';
 import { fetchChats, fetchNextPage } from '../../lib/fetchAhead';
-const ChatView = later(() => import('../MessagesPage').then((m) => m.ChatView), true);
+const ChatView = later(() => import('../MessagesPage').then((m) => m.ChatView), true, ({ c, me, onBack, page }) => (document.documentElement.hasAttribute('data-phone') ? (
+  // On a phone, whose chat it is stands there at once.
+  <div className={'chat' + (c.kind === 'dm' ? ' is-dm' : '')}>
+    <header className="chat-head"><PhoneBack label="all chats" onClick={onBack} />{page?.face}<span className="chat-head-t"><b>{chatTitle(c, me.key)}</b><span className="hint">{page?.sub || '\u00a0'}</span></span></header>
+    <div className="chat-body"><ChatWords /></div>
+  </div>
+) : null));
 const NewChat = later(() => import('../MessagesPage').then((m) => m.NewChat));
 
 // People: everyone you work and learn with, and your chats with them. The list is on the left, the
