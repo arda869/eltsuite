@@ -44,6 +44,7 @@ try {
   await ctx.addInitScript(watch);
   page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  page.on('crash', () => { errors.push('the page crashed'); console.error(`the page crashed: ${step}`); });
   const isDevice = (r) => { try { let f = r.frame(); while (f) { if (new URL(f.url() || 'about:blank').pathname !== 'blank' && f.parentFrame()) return true; f = f.parentFrame(); } } catch { /* a worker's */ } return false; };
   page.on('request', (r) => { const u = r.url(); if (isDevice(r) && /^(http|ws)/.test(u) && !u.startsWith(base) && !/^https:\/\/fonts\./.test(u) && !u.endsWith('/leak')) asked.push(u); });
 
@@ -64,6 +65,9 @@ try {
     await set(`${at}/tasks/t3`, { order: 2, kind: 'task', title: 'At the museum', instructions: 'Talk to your partner.', content: { type: 'doc', content: [communicativeFixture('cue')] } });
   }, demo);
   const outs = [], go = async (path) => { outs.push(...await page.evaluate(() => window.__out ?? [])); await page.goto(base + path); await page.locator('.as-learner-btn').waitFor({ timeout: 60000 }); await page.waitForTimeout(2500); };
+  // The editor adds a lesson's own summary the first time it opens, so each is opened once before anything is compared.
+  await go(`/class/${demo.classId}/lesson/exam1`);
+  await go('/doc/desk1');
   await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await page.locator('.as-learner-btn').waitFor({ timeout: 60000 });
   await page.waitForTimeout(2500);
@@ -177,7 +181,7 @@ try {
   await hand.addInitScript(watch);
   page = await hand.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
-  await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}?as=teacher`);
   await page.getByRole('button', { name: /^More/ }).first().click({ timeout: 60000 });
   await page.waitForTimeout(1500);
   const its = (d) => Object.keys(d.fs).filter((k) => /answers|presence|live|exam|sharedCopies|activit/i.test(k)).sort(), had = its(await database());
@@ -225,7 +229,7 @@ try {
   await page.waitForTimeout(1500);
   const after = await database();
   const changed = [...differences(before.fs, after.fs, 'fs '), ...differences(before.rt, after.rt, 'rt ')].filter((p) => !OWN.test(p.slice(3)));
-  assert.deepEqual(changed, [], 'the database is as it was');
+  assert.deepEqual(changed.map((p) => [p, before[p.slice(0, 2)][p.slice(3)], after[p.slice(0, 2)][p.slice(3)]]), [], 'the database is as it was');
   assert.deepEqual(Object.keys(after.fs).filter((p) => !(p in before.fs) && /presence|live|attend|histor|session|exam|outbox|notif|recap|taught/i.test(p)), [], 'no presence, history, attendance or notification');
   assert.doesNotMatch(JSON.stringify(after), /leaked/);
   assert.equal(await page.evaluate(() => localStorage.getItem('leak')), null);
