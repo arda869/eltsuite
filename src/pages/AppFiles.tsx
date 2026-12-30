@@ -453,7 +453,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       <TopBar {...(extra ? { kicker: <span className="suite-k">Extra tools</span> } : app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
-        {front ? <PhoneMedia uid={uid} list={archive === null ? null : lists.recent.filter((e) => e.media?.is === 'audio').map((e) => ({ id: e.id, to: e.to, name: e.title, who: e.who, long: longOf(e), at: e.at }))} onRecord={record} onAll={() => setParams({ show: SHOWS.find((x) => x.k === 'audio')!.param, all: '1' })} menu={(id) => { const e = lists.recent.find((x) => x.id === id); return e ? menuFor(e) : []; }} /> : <>
+        {front ? <PhoneMedia uid={uid} list={archive === null ? null : lists.recent.filter((e) => e.media?.is === 'audio').map((e) => ({ id: e.id, to: e.to, name: e.title, who: e.who, long: longOf(e), at: e.at }))} onRecord={record} onMake={() => setMakeOpen(true)} onAll={() => setParams({ show: SHOWS.find((x) => x.k === 'audio')!.param, all: '1' })} menu={(id) => { const e = lists.recent.find((x) => x.id === id); return e ? menuFor(e) : []; }} /> : <>
         {sheeted ? <PhoneMain label="Make" onClick={() => setMakeOpen(true)} style={{ ['--pho-on' as string]: a.color }} /> : app !== 'reading' ? (
           <>{language && <FeedbackStart due={toCheck} onMake={(k) => starter.blankTool(k)} onNear={() => starter.near('write')} />}
           {language && <div className="fbs-show">{choice}<LateToCheck due={toCheck} /></div>}

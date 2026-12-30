@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PhoneSheet, SheetRow } from '../../components/phone';
+import { Chevron } from '../../components/Chevron';
 import { Loader } from '../../components/Loader';
 import { carry, mayCarry, pinch, useBackCloses } from '../../lib/touch';
 import { addRepeats, byTime, canEven, isSilence, longPauses, MOST_POINTS, nextMarker, shortenPauses, slowName } from '../../lib/listening';
@@ -123,7 +124,7 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
   const status = c.failed || c.busy || c.last || c.told;
   return (
     <div className="pm pe">
-      <PhoneMediaBar title={name} label="Edit" onBack={onClose} end={<button type="button" className="pm-more" aria-label="Undo" disabled={!c.undo || !!c.busy} onClick={c.undo}>{TOOL.undo}</button>} />
+      <PhoneMediaBar title={name} label="Recording" onBack={onClose} end={<button type="button" className="pm-more" aria-label="Undo" disabled={!c.undo || !!c.busy} onClick={c.undo}>{TOOL.undo}</button>} />
       <main className="pe-main">
         <p className={'pe-say' + (c.failed ? ' is-bad' : '')} role={c.failed ? 'alert' : 'status'}>{status || 'Move the sound under the line. Tap a sound to change it.'}</p>
         <div className="pe-time">
@@ -132,8 +133,7 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
           <button type="button" aria-label="Show the recording closer" disabled={pps >= FURTHEST} onClick={() => closer(1.6)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m20 20-4.8-4.8M8 10.5h5M10.5 8v5" /></svg></button>
         </div>
         <div className="pe-desk">
-          <div className="pe-scroll" ref={box} tabIndex={0} role="slider" aria-label="Place in the recording" aria-valuemin={0} aria-valuemax={Math.round(end)} aria-valuenow={Math.round(at)} aria-valuetext={tenths(at)}
-            onKeyDown={(e) => { const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (by && e.target === e.currentTarget) { e.preventDefault(); go(head.current + by); } }}
+          <div className="pe-scroll" ref={box}
             onPointerDown={() => { if (node.current) stop(); }} onScroll={(e) => { if (!node.current) { const t = Math.max(0, Math.min(end, e.currentTarget.scrollLeft / pps)); show(t); setAt(t); } }}>
             <div className="pe-in" style={{ width: end * pps + view }}>
               <div className="pe-ruler" aria-hidden="true">{Array.from({ length: Math.floor(end / steps) + 1 }, (_, i) => <i key={i} style={{ left: half + i * steps * pps }}>{steps < 1 ? tenths(i * steps) : `${Math.floor((i * steps) / 60)}:${String((i * steps) % 60).padStart(2, '0')}`}</i>)}</div>
@@ -150,7 +150,8 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
               ))}
             </div>
           </div>
-          <i className="pe-line" aria-hidden="true" />
+          <i className="pe-line" tabIndex={0} role="slider" aria-label="Place in the recording" aria-valuemin={0} aria-valuemax={Math.round(end)} aria-valuenow={Math.round(at)} aria-valuetext={tenths(at)}
+            onKeyDown={(e) => { const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (by && e.target === e.currentTarget) { e.preventDefault(); go(head.current + by); } }} />
         </div>
         <div className="pe-play">
           <button type="button" aria-label="Back 5 seconds" onClick={() => go(head.current - 5)}><Jump by={-5} /></button>
@@ -177,7 +178,7 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
       {sheet?.k === 'voice' && <VoiceTake mic={c.mic} mics={c.mics} onMic={c.setMic} rate={rate} play={() => play()} stop={stop} onClose={close} onDone={(() => { const t = line(); return (samples: Float32Array) => { close(); newVoice(samples, t, 'Another voice', 'The new voice is in the recording.'); }; })()} />}
       {sheet?.k === 'more' && <PhoneSheet title="The whole recording" onClose={close}>
         {c.plan && !nothingToTidy(c.plan) && <SheetRow icon="check" label="Tidy up" hint={toTidy(c.plan)} onClick={() => { close(); c.tidy(); }} />}
-        {voices.length > 0 && <SheetRow label="Even out voices" hint="Every voice as loud as the others" checked={voices.every((t) => t.even)} onClick={() => { const on = !voices.every((t) => t.even); c.edit(on ? 'The voices are even now.' : 'The voices are as recorded.', (x) => ({ p: { ...x.p, tracks: x.p.tracks.map((t) => (canEven(t) ? { ...t, even: on } : t)) } })); }} />}
+        {voices.length > 0 && <SheetRow icon={TOOL.even} label="Even out voices" hint="Every voice as loud as the others" checked={voices.every((t) => t.even)} onClick={() => { const on = !voices.every((t) => t.even); c.edit(on ? 'The voices are even now.' : 'The voices are as recorded.', (x) => ({ p: { ...x.p, tracks: x.p.tracks.map((t) => (canEven(t) ? { ...t, even: on } : t)) } })); }} />}
         <SheetRow icon={TOOL.tracks} label="Tracks" hint={p.tracks.map((t) => t.name).join(', ')} onClick={() => setSheet({ k: 'tracks' })} />
         {markers.length > 0 && <SheetRow icon="flag" label="Markers and pause points" hint={`${markers.length}`} onClick={() => setSheet({ k: 'markers' })} />}
         <SheetRow icon={TOOL.silence} label="Shorter pauses" onClick={() => setSheet({ k: 'pauses' })} />
@@ -230,7 +231,7 @@ function LaneWave({ track, sources, rate, pps, half, view, box }: { track: Track
 function Trim({ shape, end, at, playing, play, stop, onKeep, onCut, onClose }: { shape: Shape; end: number; at: number; playing: boolean; play: (a: number, b: number) => void; stop: () => void; onKeep: (s: Span) => void; onCut: (s: Span) => void; onClose: () => void }) {
   const [s, setS] = useState<Span>({ a: 0, b: end }), wave = useMemo(() => peaks(shape.mix, 600), [shape.mix]), whole = s.a < 0.02 && s.b > end - 0.02;
   const set = (x: Span) => { stop(); setS(x); };
-  const lines = useMemo(() => shape.p.lines.filter((l) => l.text.trim() && !l.untimed).sort((a, b) => a.a - b.a), [shape.p.lines]), on = covered(lines.map((l) => ({ text: l.text, a: l.a, b: l.b })), s);
+  const lines = useMemo(() => shape.p.lines.filter((l) => l.text.trim() && !l.untimed).sort((a, b) => a.a - b.a), [shape.p.lines]), on = covered(lines.map((l, i) => ({ text: l.text, a: l.a, b: l.b, i })), s);
   return (
     <PhoneSheet title="Trim" sub="Choose a part. Then keep only that part, or cut that part out." onClose={() => { stop(); onClose(); }} className="pe-sheet">
       <div className="pe-trim"><Wave wave={wave} duration={end} time={0} height={72} range={s} label="Place in the recording" onSeek={() => {}} onRange={(r) => { if (r && r.b - r.a >= 0.5) set(moved(r, 'b', r.b, end)); }} />
@@ -240,7 +241,7 @@ function Trim({ shape, end, at, playing, play, stop, onKeep, onCut, onClose }: {
       <div className="pe-pair">
         <button type="button" className="btn" disabled={at > s.b - 0.5} onClick={() => set(moved(s, 'a', at, end))}>Start at the line</button><button type="button" className="btn" disabled={at < s.a + 0.5} onClick={() => set(moved(s, 'b', at, end))}>End at the line</button>
       </div>
-      {lines.length > 1 && <details className="pe-lines"><summary>Choose by sentence</summary>{lines.map((l, i) => { const chosen = !!on && !whole && i >= on[0] && i <= on[1]; return <button key={l.id} type="button" aria-pressed={chosen} onClick={() => set(moved({ a: l.a, b: Math.min(end, l.b) }, 'b', l.b, end))}><small>{tenths(l.a)}</small>{l.text}</button>; })}</details>}
+      {lines.length > 1 && <details className="pe-lines"><summary>Choose by sentence<Chevron size={18} /></summary>{lines.map((l, i) => { const chosen = !!on && !whole && i >= on[0] && i <= on[1]; return <button key={l.id} type="button" aria-pressed={chosen} onClick={() => set(moved({ a: l.a, b: Math.min(end, l.b) }, 'b', l.b, end))}><small>{tenths(l.a)}</small>{l.text}</button>; })}</details>}
       <Acts><button type="button" className="btn pe-hear" aria-label={playing ? 'Stop' : 'Play the part'} onClick={() => (playing ? stop() : play(s.a, s.b))}><PlayMark on={playing} size={22} /></button>
         <button type="button" className="btn" disabled={whole} onClick={() => { stop(); onCut(s); }}>Cut out</button><button type="button" className="btn primary" disabled={whole} onClick={() => { stop(); onKeep(s); }}>Keep this part</button></Acts>
     </PhoneSheet>

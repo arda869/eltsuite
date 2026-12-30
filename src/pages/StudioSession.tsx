@@ -221,7 +221,7 @@ export function StudioSession() {
   useEffect(() => () => void setQuiet(me?.uid, 0), [me?.uid]);
   // My level, ten times a second, for everyone's live view of the tracks.
   useEffect(() => {
-    if (!recording || !s?.startAt || !me || count > 0 || Date.now() + offset.current < s.startAt) return; // not in the count: nobody is recorded yet
+    if (!recording || !s?.startAt || !me || begun !== s.round) return; // not in the count: nobody is recorded yet
     const peaks: number[] = [];
     const buf = new Float32Array(1024);
     const startAt = s.startAt;
@@ -229,7 +229,7 @@ export function StudioSession() {
     const sample = window.setInterval(() => { const an = myAn.current; peaks.push(an ? Math.min(255, Math.round(levelOf(an, buf) * 255 * 1.6)) : 0); }, 1000 / LIVE_RATE);
     const send = window.setInterval(() => void saveLive(id, me, rd, startAt, peaks.slice(-LIVE_RATE * 60 * 180)), 1000);
     return () => { window.clearInterval(sample); window.clearInterval(send); void saveLive(id, me, rd, startAt, peaks); };
-  }, [recording, s?.round, s?.startAt, me, count > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [recording, s?.round, s?.startAt, me, begun]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!s || !mic || !me) return;
     if (s.state === 'recording' && s.startAt && rec.current?.round !== s.round) {
@@ -325,7 +325,7 @@ export function StudioSession() {
           try { sessionStorage.setItem(savedAs, '1'); } catch { /* fine */ }
           setSaved(true); setStatus('');
           mic?.getTracks().forEach((t) => t.stop());
-          navigate(recordingEditorUrl('user:' + me.uid, kept.mediaId, kept.archiveId), { state: { from: placeOf(here0, 'the session'), quiet: true } });
+          navigate(recordingEditorUrl('user:' + me.uid, kept.mediaId, kept.archiveId), { state: { from: placeOf(here0, s?.title || 'Recording session'), quiet: true } });
         } finally { mixer.close(); }
         return;
       }

@@ -18,10 +18,11 @@ import './phone-media.css';
 // Media Editor on a phone: Record, then your recordings. Tap one and it plays. The rest is behind See all.
 
 type Row = { id: string; to: string; name: string; who: string; long: string; at: number };
-export function PhoneMedia({ uid, list, menu, onRecord, onAll }: { uid: string; list: Row[] | null; menu: (id: string) => MenuItem[]; onRecord: () => void; onAll: () => void }) {
+export function PhoneMedia({ uid, list, menu, onRecord, onMake, onAll }: { uid: string; list: Row[] | null; menu: (id: string) => MenuItem[]; onRecord: () => void; /** The other ways to start. */ onMake: () => void; onAll: () => void }) {
   return (
     <div className="pm-home">
       <button type="button" className="pm-big" onClick={onRecord}><i aria-hidden="true" /><span>Record</span></button>
+      <button type="button" className="btn pm-else" onClick={onMake}>Make something else</button>
       <LeftTakes uid={uid} />
       <div className="pm-head"><h2>Your recordings</h2><button type="button" onClick={onAll}>See all</button></div>
       {!list ? <Loader label="Opening Media Editor" /> : list.length ? (

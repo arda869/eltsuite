@@ -48,7 +48,8 @@ export function PhoneRecorder({ uid }: { uid: string }) {
 
   // Read from a script: the lines, and when each one was started.
   const [reading, setReading] = useState<string | null>(null), [text, setText] = useState(''), [line, setLine] = useState(0), cues = useRef<number[]>([]), secsNow = useRef(0);
-  const toRead = useMemo(() => splitScript(text).map((x, i) => ({ id: String(i), ...parseLine(x) })), [text]), toReadNow = useRef(toRead);
+  // Every sentence of a speaker's line is theirs.
+  const toRead = useMemo(() => text.split(/\n+/).flatMap((row) => { const { who, text: said } = parseLine(row); return splitScript(said).map((x) => ({ who, text: x })); }).map((l, i) => ({ id: String(i), ...l })), [text]), toReadNow = useRef(toRead);
   toReadNow.current = toRead;
   const next = () => { cues.current.push(secsNow.current); setLine((n) => n + 1); };
 

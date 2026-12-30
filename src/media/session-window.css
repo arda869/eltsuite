@@ -64,6 +64,7 @@
 
 /* On a phone the call fills the screen, with what to do at the thumb and the chat in a sheet. */
 .rt.is-phone { height: 100dvh; min-height: 0; overflow: hidden; } .rt.is-phone .rt-main { flex: 1; min-height: 0; overflow: auto; padding-bottom: 0; } .rt.is-phone .rt-call { flex: 1 0 auto; min-height: 0; grid-auto-rows: minmax(150px, 1fr); grid-template-columns: minmax(0, 1fr); } .rt.is-phone .rt-call:is(.n3, .n4) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rt.is-phone .rt-tile:not(.on) .rt-face { opacity: 1; filter: grayscale(1); }
 .rt.is-phone .rt-foot { position: sticky; bottom: 0; gap: 8px; margin: 0 -12px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--studio-page); } .rt.is-phone .rt-say span { font-size: 15px; }
 .rt.is-phone .rt-next { flex-wrap: wrap; } .rt.is-phone .rt-next .btn { flex: 1 1 auto; font-size: 16px; } .rt.is-phone .rt-say .btn { height: 44px; padding: 0 24px; }
 .pho-sheet.rt-chat-phone { width: 100%; height: 88dvh; border: 0; } .rt-chat-phone > header { height: auto; } .rt-chat-phone .rt-chat-body { height: calc(100% - 72px); }

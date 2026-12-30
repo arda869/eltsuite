@@ -43,7 +43,12 @@ export function ListenView({ name, onName, card, script, changes = [], onAgain, 
         {changes.map((x) => <section key={x.label ?? x.words} className="pm-card pm-tidy" aria-label={x.label}><p role="status">{x.words}</p>{x.label && <button type="button" className="btn" onClick={x.go}>{x.label}</button>}</section>)}
         {(script.length > 0 || writing) && <section className="pm-card pm-script" aria-label="Script">
           <h2>Script</h2>
-          {script.length ? script.map((l, i) => { const again = onAgain?.(i), can = lineAt?.(i); return can ? <button key={i} type="button" className="pm-linemore" aria-haspopup="dialog" onClick={() => setLine(can)}><span>{l.who && <b>{l.who} </b>}{l.text}</span><UiIcon name="more" size={20} /></button> : <div key={i} className={onAgain ? 'pm-line' : undefined}><p>{l.who && <b>{l.who} </b>}{l.text}</p>{again && <SayAgainButton label="Record this sentence again" onClick={again} />}</div>; }) : <p className="pm-writing" role="status">{writing}</p>}
+          {lineAt && script.length > 0 && <p className="pm-writing">Tap a line for what you can change.</p>}
+          {script.length ? script.map((l, i) => { const again = onAgain?.(i), can = lineAt?.(i); return (
+            <div key={i} className={onAgain ? 'pm-line' : undefined}>
+              {can ? <button type="button" className="pm-linemore" aria-haspopup="dialog" onClick={() => setLine(can)}>{l.who && <b>{l.who} </b>}{l.text}</button> : <p>{l.who && <b>{l.who} </b>}{l.text}</p>}
+              {again && <SayAgainButton label="Record this sentence again" onClick={again} />}
+            </div>); }) : <p className="pm-writing" role="status">{writing}</p>}
         </section>}
         <p className="pm-note" role="status">{note}</p>
       </main>
