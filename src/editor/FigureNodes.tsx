@@ -104,7 +104,7 @@ for (const kind of ['chart', 'map'] as const)
       const figure = node.attrs.figure as Figure | undefined;
       const fig = figure && figure.kind === kind ? figure : kind === 'chart' ? blankChart() : blankMap();
       const presets = kind === 'chart' ? CHART_PRESETS : MAP_PRESETS, asks = figureQuestions(fig);
-      const under = (content: JSONContent[]) => { editor.chain().insertContentAt(pos + node.nodeSize, content).run(); };
+      const under = (content: JSONContent[]) => { editor.chain().insertContentAt(pos + node.nodeSize, content).run(); requestAnimationFrame(() => (editor.view.nodeDOM(pos + node.nodeSize) as Element | null)?.scrollIntoView?.({ block: 'center' })); };
       return [
         ...(kind === 'chart'
           ? [{ type: 'select' as const, label: 'Chart type', value: (fig as ChartFigure).chart, options: [{ value: 'bars', label: 'Bar chart' }, { value: 'lines', label: 'Line graph' }, { value: 'pie', label: 'Pie chart' }, { value: 'table', label: 'Table' }], set: (v: string) => update({ figure: { ...fig, chart: v as ChartFigure['chart'] } }) }]
@@ -113,9 +113,9 @@ for (const kind of ['chart', 'map'] as const)
         { type: 'button' as const, label: `Use one of my ${kind}s…`, run: () => elementAct(pos, 'mine') },
         { type: 'select' as const, label: `Start from a ready-made ${kind}`, value: '', options: [{ value: '', label: `Start from a ready-made ${kind}…` }, ...presets.map((p) => ({ value: p.id, label: p.name }))], set: (v: string) => { const p = presets.find((x) => x.id === v); if (p) update({ figure: cloneFigure(p.figure) }); } },
         // What learners do with it goes under it, ready to change: only where a task can hold it.
-        ...(editor.schema.nodes.gap && editor.schema.nodes.mcq ? [{ type: 'button' as const, label: kind === 'chart' ? 'Add questions about the figures' : 'Add a question for each letter', disabled: !asks.length, tip: asks.length ? undefined : kind === 'chart' ? 'Type two or more figures first' : 'Put letters on the map first', run: () => under(asks) }] : []),
-        ...(editor.schema.nodes.writing ? [{ type: 'button' as const, label: `Add writing about the ${kind}`, run: () => under([writingNode({ minWords: 150 })]) }] : []),
-        { type: 'button' as const, label: 'Download as a picture', run: () => void import('../tools/output').then((m) => m.downloadFigure(fig, fig.title || (kind === 'chart' ? 'Chart' : 'Map'))) },
+        ...(editor.schema.nodes.gap && editor.schema.nodes.mcq ? [{ type: 'button' as const, label: 'Add questions', disabled: !asks.length, tip: asks.length ? undefined : kind === 'chart' ? 'Type two or more figures first' : 'Put letters on the map first', run: () => under(asks) }] : []),
+        ...(editor.schema.nodes.writing ? [{ type: 'button' as const, label: 'Add a writing task', run: () => under([writingNode({ minWords: 150 })]) }] : []),
+        { type: 'button' as const, label: 'Download a picture', run: () => void import('../tools/output').then((m) => m.downloadFigure(fig, fig.title || (kind === 'chart' ? 'Chart' : 'Map'))) },
       ];
     },
   });

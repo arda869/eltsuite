@@ -21,7 +21,7 @@ import { scanEdits, textNow } from '../pdf/edit/scan';
 import { classScriptText, needsClassScript } from '../lib/classScripts';
 import { indexed, type Entry, type Indexed } from './engine';
 import { learnersOpenIt, MODE_ICON, modeOfItem, type LessonMode } from '../lib/lessonMode';
-import { isSelfPractice, KIND_ICON } from '../lib/itemKind';
+import { groupOf, isSelfPractice, KIND_ICON, kindLabel, kindOfItem } from '../lib/itemKind';
 import { onModeChange } from '../lib/lessonModeSwitch';
 import type { FileKind } from '../components/FileIcon';
 import { useAppOn } from '../lib/admin';
@@ -37,9 +37,9 @@ import { canBuzz } from '../lib/buzz';
 const ms = (t: unknown) => (t && typeof (t as { toMillis?: () => number }).toMillis === 'function' ? (t as { toMillis: () => number }).toMillis() : typeof t === 'number' ? t : 0);
 // A lesson shows its type, and self-practice its book. The type's name also finds it (“face-to-face”,
 // “self-practice”) without being shown.
-const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, otherwise: string) => {
+const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown; tool?: unknown }, otherwise: string) => {
   const m = modeOfItem(x as { type?: string; ltype?: string; mode?: unknown });
-  return m ? MODE_ICON[m] : isSelfPractice(x.type ?? x.ltype) ? KIND_ICON.self : otherwise;
+  return m ? MODE_ICON[m] : isSelfPractice(x.type ?? x.ltype) ? KIND_ICON[kindOfItem(x)] : otherwise;
 };
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.printouts ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
@@ -216,7 +216,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         const x = it.data();
         if (x.deletedAt || x.kind === 'topic') continue;
         const outline = Array.isArray(x.lockedTaskOutlines) ? x.lockedTaskOutlines.map((o: { title?: string }) => o.title ?? '').join(' · ') : '';
-        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type === 'practice' ? 'Self-practice' : x.type === 'exam' ? 'Exam' : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
+        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', groupOf(x.type) === 'lesson' ? '' : kindLabel(x)].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
       }
       for (const l of learners?.docs ?? []) {
         const x = l.data();

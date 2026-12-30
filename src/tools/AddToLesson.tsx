@@ -19,7 +19,9 @@ import { placeOf } from '../lib/openFile';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { isTool, mapOf, chartOf, shownName, standsAlone, toolMissing, type Into, type ToolContent, type ToolKind } from './model';
 import { chartQuestions, lettersOn, type Way } from './nodes';
-import { addToLesson, type Place } from './toLesson';
+import { addToLesson, CLASS_USE, type Place } from './toLesson';
+import { Chevron } from '../components/Chevron';
+import { DeckUseSettings, useInWords } from '../flash/DeckUseSettings';
 import type { ArchiveItem } from '../lib/archive';
 import '../feedback/feedback.css';
 import './tools.css';
@@ -52,7 +54,7 @@ const NOTE: Partial<Record<Kind, string>> = {
 const NOTE_ALONE: Partial<Record<Kind, string>> = {
   write: 'Learners open the writing task from the class. When they hand in, you’ll find their texts here and in the class.',
   say: 'Learners open the practice from the class. When they send their recordings, you’ll find them here and in the class.',
-  flash: 'Learners get a copy of the cards. You choose in the class how they practise.',
+  flash: 'Learners get a copy of the cards. When you change the set later, their copy stays as it was.',
   talk: 'Learners open the conversation from the class and can start talking.',
 };
 
@@ -72,6 +74,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
   const canStand = !task && !media && standsAlone(kind);
   const [alone, setAlone] = useState(canStand), [ids, setIds] = useState<string[]>([]);
   const [topicId, setTopicId] = useState(into?.topicId ?? ''), [due, setDue] = useState(into?.at ?? '');
+  const [use, setUse] = useState(CLASS_USE), [how, setHow] = useState(false);
   const next = useNextLesson(ids.length === 1 ? ids[0] : undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -121,7 +124,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
     try {
       let last = '', ready = true;
       for (const c of chosen) {
-        const got = await addToLesson({ ...file!, title: d.title }, kind as ToolKind | 'flash', tool, { classId: c.id, className: c.name, item: null, alone: { topicId: units.some((t) => t.id === topicId) ? topicId : null, due: due ? new Date(due).getTime() : null } }, 'look');
+        const got = await addToLesson({ ...file!, title: d.title }, kind as ToolKind | 'flash', tool, { classId: c.id, className: c.name, item: null, alone: { topicId: units.some((t) => t.id === topicId) ? topicId : null, due: due ? new Date(due).getTime() : null, ...(kind === 'flash' ? { use } : {}) } }, 'look');
         last = got.itemId; ready &&= got.ready; left.shift();
       }
       try { localStorage.setItem(LAST, chosen[0].id); } catch { /* fine */ }
@@ -172,6 +175,10 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
             <TopicChoice topics={units} value={topicId} onChange={setTopicId} />
             <DateTimeField label="Due (optional)" time="23:59" value={due} onChange={setDue} next={next} />
           </div>
+          {kind === 'flash' && <div className="fsx-how">
+            <button type="button" className="fsx-how-h" aria-expanded={how} disabled={busy} onClick={(e) => { const at = e.currentTarget; setHow(!how); if (!how) requestAnimationFrame(() => at.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}><span>How learners practise{!how && <span>{useInWords(use)}</span>}</span><Chevron /></button>
+            {how && <DeckUseSettings deck={null} use={use} onUse={setUse} />}
+          </div>}
           <p className="xt-note">{NOTE_ALONE[kind]}</p>
         </> : <>
         {!task && <label className="field"><span>Class</span>

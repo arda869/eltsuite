@@ -128,7 +128,7 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   batch.set(newRef, {
     ...data,
     title: opts.title ?? data.title,
-    ...(type ? { type, exam: null, examReleased: false, due: null, boardPages: [] } : {}),
+    ...(type ? { type, exam: null, examReleased: false, due: null, boardPages: [], tool: null } : {}),
     ...(opts.mode ? { mode: opts.mode } : {}),
     topicId: toClass === fromClass ? (opts.topicId !== undefined ? opts.topicId : data.topicId ?? null) : opts.topicId ?? null,
     order,

@@ -10,7 +10,7 @@ import { createLessonFromImport } from '../lib/transfer';
 import { speakingCall } from '../speaking/api';
 import { sayAsks, sayNode, type SaySound } from '../pronunciation/model';
 import { sayIn, talkOf, writeOf, type FeedbackKind, type ToolContent, type ToolKind, type UsedIn } from './model';
-import { NEW_USE, takeDeck, useOf } from '../flash/deck';
+import { NEW_USE, takeDeck, useOf, type DeckUse } from '../flash/deck';
 import { addItem } from '../lib/classes';
 import { NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { gameForLesson } from '../minigames/fromFile';
@@ -86,9 +86,9 @@ export async function mediaTask(item: ArchiveItem, uid: string, space: string) {
 }
 
 /** On its own in a class: under this topic, with this due date. Learners see it at once. */
-export type Alone = { topicId: string | null; due: number | null };
+export type Alone = { topicId: string | null; due: number | null; /** Flashcards: how learners practise. */ use?: DeckUse };
 /** A set given to a class can be practised every way there is until the teacher chooses. */
-const CLASS_USE = useOf({ ways: ['flashcards', 'learn', 'match', 'write', 'spell'], who: 'individual', ask: 'back' });
+export const CLASS_USE = useOf({ ways: ['flashcards', 'learn', 'match', 'write', 'spell'], who: 'individual', ask: 'back' });
 
 export type Place = { classId: string; className: string; /** null: a new lesson. */ item: { id: string; title: string } | null; /** In place of a lesson. */ alone?: Alone };
 /** On its own, a conversation and a writing task say what to do themselves. */
@@ -102,7 +102,7 @@ export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: s
   const note = async (use: UsedIn, key: string) => { if (d && d.owner === auth.currentUser?.uid) await updateDoc(doc(db, 'sharedDocs', d.id), { [`used.${key}`]: use }).catch(() => {}); };
   if (place.alone && d && kind === 'flash') {
     const { topicId, due } = place.alone, deck = await takeDeck(d.id), items = (await getDocs(collection(db, 'classes', classId, 'items'))).docs;
-    const itemId = await addItem(classId, topicId, title || 'Flashcards', items.reduce((m, x) => Math.max(m, (x.data().order as number) ?? 0), -1) + 1, 'flashcards', due, { deck, deckUse: CLASS_USE });
+    const itemId = await addItem(classId, topicId, title || 'Flashcards', items.reduce((m, x) => Math.max(m, (x.data().order as number) ?? 0), -1) + 1, 'flashcards', due, { deck, deckUse: place.alone.use ?? CLASS_USE });
     await note({ classId, className: place.className, itemId, lesson: title, taskId: itemId, nodeId: '', at: Date.now() }, itemId);
     return { itemId, taskId: itemId, ready: true };
   }
