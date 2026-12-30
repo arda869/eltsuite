@@ -26,5 +26,8 @@ jobs:
         run: |
           # Wait for the email pictures to be live on eltsuite.com (the site deploys at the same time).
           for i in $(seq 1 60); do curl -sI https://eltsuite.com/email/logo.png | grep -qi "content-type: image/png" && break; sleep 10; done
-          mkdir -p "$RUNNER_TEMP/m" && cp scripts/mail-test.mjs scripts/email-layout.mjs scripts/email-sample.mjs "$RUNNER_TEMP/m/" && cd "$RUNNER_TEMP/m"
+          mkdir -p "$RUNNER_TEMP/m" && cp scripts/mail-test.mjs scripts/email-layout.mjs scripts/email-sample.mjs "$RUNNER_TEMP/m/"
+          # The email layout reads our own emoji words from functions/.
+          mkdir -p "$RUNNER_TEMP/functions" && cp -r functions/emoji functions/package.json "$RUNNER_TEMP/functions/"
+          cd "$RUNNER_TEMP/m"
           node mail-test.mjs
