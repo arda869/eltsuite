@@ -165,6 +165,11 @@ jobs:
         env:
           SMOKE_LANE: ${{ matrix.lane }}/10
         run: npm run a11y
+      - name: As a learner, its devices and nothing that gets out of them (Firebase simulated)
+        timeout-minutes: 15
+        run: |
+          node --test test/devices.test.mjs
+          node test/devices-ui.mjs
       - name: Every game played with only the keyboard (Firebase simulated)
         if: always()
         timeout-minutes: 20

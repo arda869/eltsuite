@@ -51,6 +51,19 @@ try {
   await page.goto(`${base}/dev.html?seed&as=teacher`);
   await page.waitForFunction(() => window.__mockDone && localStorage.getItem('mockdemo'), null, { timeout: 180000 });
   const demo = await page.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+  // An exam in the class, and a lesson of its own with two versions of a task and an activity for two.
+  await page.evaluate(async (d) => {
+    const f = await import('/test/mock/firestore.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts'), { addTask } = await import('/src/lib/tasks.ts');
+    const text = (t) => ({ type: 'text', text: t }), set = (p, v) => f.setDoc(f.doc({}, p), v), at = 'sharedDocs/desk1', now = Date.now();
+    const line = (id, before, answer) => ({ type: 'doc', content: [{ type: 'paragraph', content: [text(before), { type: 'gap', attrs: { id, answers: [answer] } }, text('.')] }] });
+    await set(`classes/${d.classId}/items/exam1`, { type: 'exam', title: 'Unit test', order: 50, hidden: false, locked: false, topicId: null, exam: { minutes: 20 }, createdAt: now, taskCount: 1 });
+    await addTask(d.classId, 'exam1', 0, 'task', { title: 'Choose', instructions: 'Write one word.', content: line('x1', 'She works in a ', 'bank') });
+    await set(at, { owner: 'teacher1', ownerName: 'Arda', title: 'A weekend in Lisbon', kind: 'lesson', standaloneLesson: true, docKey: 'desk1', members: {}, memberIds: [], createdAt: now, updatedAt: now });
+    await set(`${at}/tasks/t1`, { order: 0, kind: 'task', title: 'Train times', instructions: 'Ask your partner.', family: 't1', variant: 'A', variants: ['t2'], content: line('g1', 'The first train leaves at ', '7.15') });
+    await set(`${at}/tasks/t2`, { order: 1, kind: 'task', title: 'Train times', instructions: 'Ask your partner.', family: 't1', variant: 'B', content: line('g2', 'The last train leaves at ', '23.40') });
+    await set(`${at}/tasks/t3`, { order: 2, kind: 'task', title: 'At the museum', instructions: 'Talk to your partner.', content: { type: 'doc', content: [communicativeFixture('cue')] } });
+  }, demo);
+  const outs = [], go = async (path) => { outs.push(...await page.evaluate(() => window.__out ?? [])); await page.goto(base + path); await page.locator('.as-learner-btn').waitFor({ timeout: 60000 }); await page.waitForTimeout(2500); };
   await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await page.locator('.as-learner-btn').waitFor({ timeout: 60000 });
   await page.waitForTimeout(2500);
@@ -99,6 +112,93 @@ try {
   await device(1).getByText('The lesson is over').first().waitFor();
   assert.equal(await page.getByText('Practice. Your class sees nothing.').count(), 0);
 
+  step = 'one made larger, by the keyboard, and back';
+  await page.getByRole('button', { name: /^Make larger: .*tablet/ }).first().focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Show all devices' }).waitFor();
+  assert.equal(await page.locator('.dv-device:visible').count(), 1);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Show all devices' }).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.dv-device:visible').count(), 3, 'Escape shows them all, and does not leave');
+
+  step = 'six at most';
+  for (let n = 3; n < 6; n++) { await page.getByRole('button', { name: 'Add a device' }).click(); await device(n).locator('h1.task-title').waitFor({ timeout: 90000 }); }
+  await page.getByText('Six devices is the most at once.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Add a device' }).isDisabled(), true);
+  await shot('six');
+  for (let n = 5; n > 1; n--) await page.getByRole('button', { name: /^Take away:/ }).nth(n).click();
+
+  step = 'start again';
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await device(0).getByText('0 of 5 tasks are done').waitFor({ timeout: 90000 });
+
+  step = 'the desk is remembered, what was written is not';
+  await go(`/class/${demo.classId}/lesson/${demo.itemId}`);
+  await page.locator('.as-learner-btn').click();
+  await device(1).locator('h1.task-title').waitFor({ timeout: 90000 });
+  assert.equal(await page.locator('.dv-device').count(), 2);
+
+  step = 'an exam: its clock runs, and nobody has started it';
+  await go(`/class/${demo.classId}/lesson/exam1`);
+  await page.locator('.as-learner-btn').click();
+  await device(0).getByRole('button', { name: 'Start the exam' }).click({ timeout: 90000 });
+  await device(0).locator('input.gap-input').first().fill('bank', { timeout: 60000 });
+  await device(0).getByText(/\b(20:00|19:\d\d)\b/).first().waitFor();
+  await device(1).getByRole('button', { name: 'Start the exam' }).waitFor({ timeout: 90000 });
+  await shot('exam');
+  await device(0).getByRole('button', { name: 'Hand in the exam' }).first().click();
+  await device(0).getByRole('alertdialog').or(device(0).getByRole('dialog')).getByRole('button', { name: /^Hand (it )?in/ }).last().click();
+  await device(0).getByText(/handed in/i).first().waitFor();
+
+  step = 'a lesson without a class: learner A and learner B';
+  await go('/doc/desk1');
+  await page.locator('.as-learner-btn').click();
+  await device(0).getByText('The first train leaves at').waitFor({ timeout: 90000 });
+  await device(1).getByText('The last train leaves at').waitFor({ timeout: 90000 });
+  assert.equal(await device(0).getByText('The last train leaves at').count(), 0);
+  await shot('versions');
+  await page.locator('.as-learner-btn').click();
+
+  step = 'from an activity: its two parts, together';
+  await page.getByText('At the museum').first().click();
+  await page.locator('.ca-editor-node .ca-typing').first().click({ position: { x: 30, y: 12 } });
+  await page.locator('.el-win').getByRole('button', { name: 'As a learner', exact: true }).click();
+  const cards = []; // dealt by chance, as in a lesson
+  for (const n of [0, 1]) { await device(n).locator('.ca-cue-title').first().waitFor({ timeout: 90000 }); cards.push((await device(n).locator('.ca-cue-title').allInnerTexts()).join()); }
+  assert.ok(cards.every((c) => /^\w+ organiser$/.test(c)) && cards[0] !== cards[1], `each learner has a card of their own: ${cards}`);
+  await shot('activity');
+  await device(0).locator('.ca-cue-title').first().click();
+  await page.keyboard.press('Escape');
+  await page.locator('.dv-desk').waitFor({ state: 'detached' }); // Escape on a device leaves too
+
+  step = 'on the teacher’s own phone';
+  outs.push(...await page.evaluate(() => window.__out ?? []));
+  const desktop = page, hand = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: shots ? 2 : 1, storageState: await ctx.storageState() });
+  await hand.addInitScript(watch);
+  page = await hand.newPage();
+  page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  await page.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await page.getByRole('button', { name: /^More/ }).first().click({ timeout: 60000 });
+  await page.waitForTimeout(1500);
+  const its = (d) => Object.keys(d.fs).filter((k) => /answers|presence|live|exam|sharedCopies|activit/i.test(k)).sort(), had = its(await database());
+  await page.getByRole('menuitem', { name: 'As a learner' }).click();
+  const phone = page.frameLocator('.dv-one:not([hidden]) iframe');
+  await phone.locator('h1.task-title').waitFor({ timeout: 90000 });
+  await page.getByRole('button', { name: /Choose a learner or a device/ }).click();
+  await page.getByRole('dialog', { name: 'As a learner' }).getByRole('button', { name: 'Learner B' }).click();
+  await phone.locator('h1.task-title').waitFor({ timeout: 90000 });
+  await shot('phone');
+  await page.goBack();
+  await page.locator('.dv-phone').waitFor({ state: 'detached' });
+  assert.match(page.url(), /\/lesson\//, 'Back closes the preview, and the lesson stays');
+  assert.deepEqual(its(await database()), had);
+  outs.push(...await page.evaluate(() => window.__out ?? []));
+  await hand.close();
+  page = desktop;
+  await go(`/class/${demo.classId}/lesson/${demo.itemId}`);
+  await page.locator('.as-learner-btn').click();
+  await device(0).locator('h1.task-title').waitFor({ timeout: 90000 });
+
   step = 'a new part of the app that tries to get out';
   const frame = page.frames().find((f) => f.parentFrame() === page.mainFrame());
   const tried = await frame.evaluate(async (out) => {
@@ -126,10 +226,10 @@ try {
   const after = await database();
   const changed = [...differences(before.fs, after.fs, 'fs '), ...differences(before.rt, after.rt, 'rt ')].filter((p) => !OWN.test(p.slice(3)));
   assert.deepEqual(changed, [], 'the database is as it was');
-  assert.deepEqual(Object.keys(after.fs).filter((p) => !(p in before.fs) && /presence|live|attend|histor|session|outbox|notif|recap|taught/i.test(p)), [], 'no presence, history, attendance or notification');
+  assert.deepEqual(Object.keys(after.fs).filter((p) => !(p in before.fs) && /presence|live|attend|histor|session|exam|outbox|notif|recap|taught/i.test(p)), [], 'no presence, history, attendance or notification');
   assert.doesNotMatch(JSON.stringify(after), /leaked/);
   assert.equal(await page.evaluate(() => localStorage.getItem('leak')), null);
-  assert.deepEqual(await page.evaluate(() => window.__out ?? []), [], 'no device used a way out');
+  assert.deepEqual([...outs, ...await page.evaluate(() => window.__out ?? [])], [], 'no device used a way out');
   assert.deepEqual(arrived, [], 'nothing arrived outside');
   assert.deepEqual(asked, [], 'no device asked for anything but our files');
 

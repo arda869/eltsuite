@@ -20,7 +20,7 @@ try {
  const cards=node=>node.locator('.ig-row:not(.ig-head):not(.ig-ghost)');
  // “As a learner” of an activity: the lesson's devices, Learner A and Learner B (src/devices). Escape comes back to the lesson.
  async function preview(node){await choose(node);await p.locator('.el-win').getByRole('button',{name:'As a learner',exact:true}).click();return onDevice(p);}
- async function leave(){await p.locator('.as-learner-btn').click();await p.locator('.dv-desk').waitFor({state:'detached'});await p.locator('.task-editor, .lesson-task-surface').first().waitFor();}
+ async function leave(){await p.locator('.as-learner-btn').click();await p.locator('.dv-desk').waitFor({state:'detached'});await p.locator('.task-editor .ProseMirror').first().waitFor();await p.locator('.task-editor .ProseMirror').first().evaluate(el=>el.editor.commands.focus('end'));}
  // Kinds edited on their own look (TYPED_KINDS, src/communicative/activityParts.ts): the words are typed on the activity, and the
  // table is “See all … as a list” in the edit window. The same table checks as before run there.
  const TYPED=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking'];

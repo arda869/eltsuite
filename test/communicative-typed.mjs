@@ -101,7 +101,7 @@ try {
   assert.ok(w.x>=0&&w.y>=0&&w.x+w.width<=view.width&&w.y+w.height<=view.height,kind+': the edit window leaves the screen: '+JSON.stringify(w));
   // Where there is room beside the activity (a pane next to the task), the window stands there and not on the activity.
   if(view.width-(editing.x+editing.width)>=312)assert.ok(w.x>=editing.x+editing.width-1,kind+': the edit window covers the activity: '+JSON.stringify({w,editing}));
-  for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1,kind+': the edit window has no “'+name+'”');
+  for(const name of ['As a learner','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1,kind+': the edit window has no “'+name+'”');
   const sections=await win.locator('.el-sec').evaluateAll(list=>list.map(sec=>sec.getAttribute('aria-label')??sec.querySelector('.el-more-toggle')?.textContent?.trim()??''));
   assert.equal(sections[0],'This '+noun,kind+': the chosen part is not first: '+sections.join(' | '));assert.equal(sections[1],'The whole activity');assert.equal(sections[2],'More settings');assert.match(sections[3]??'',/as a list$/,kind+': no list');
   assert.equal(await win.getByText(/Only you (can )?see this/).count(),0,kind+': the edit window says “Only you see this”');

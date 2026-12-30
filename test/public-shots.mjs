@@ -5,6 +5,7 @@
 // PNGs go to outputs/public-shots for review; each is also saved to public/shots as WebP.
 // Laptop shots are 1440 × 900 at 2x; phone shots 390 × 797 (the screen under the status bar) at 3x;
 // paper shots are one A4 page. Alt text for each lives in src/public/shots.ts.
+import { onDevice } from './as-learner.mjs';
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { PRONUNCIATION } from './public-shots-lesson.js';
@@ -80,25 +81,6 @@ async function toWebp(png, width, quality = 0.86) {
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL('image/webp', quality).split(',')[1];
   }, { b64: png.toString('base64'), width, quality });
-  await page.close();
-  return Buffer.from(data, 'base64');
-}
-// Two real captures side by side on the paper view's grey (T3: Learner A and Learner B).
-async function sideBySide(a, b) {
-  const page = await laptop.newPage();
-  const data = await page.evaluate(async ({ a, b }) => {
-    const load = async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); return i; };
-    const [ia, ib] = await Promise.all([load(a), load(b)]);
-    const c = document.createElement('canvas'); c.width = 2880; c.height = 1800;
-    const g = c.getContext('2d'); g.fillStyle = '#e7e5e0'; g.fillRect(0, 0, c.width, c.height);
-    const pad = 96, gap = 64, boxW = (c.width - 2 * pad - gap) / 2, boxH = c.height - 2 * pad;
-    g.shadowColor = 'rgba(38,36,32,.18)'; g.shadowBlur = 36; g.shadowOffsetY = 12;
-    [ia, ib].forEach((im, n) => {
-      const k = Math.min(boxW / im.width, boxH / im.height), w = im.width * k, h = im.height * k;
-      g.drawImage(im, pad + n * (boxW + gap) + (boxW - w) / 2, pad + (boxH - h) / 2, w, h);
-    });
-    return c.toDataURL('image/png').split(',')[1];
-  }, { a: a.toString('base64'), b: b.toString('base64') });
   await page.close();
   return Buffer.from(data, 'base64');
 }
@@ -186,22 +168,12 @@ const shots = {
   },
   // T3: Learner A's and Learner B's pages, side by side.
   async t3() {
-    // Each version as its learner sees it, in the editor's As a learner view: answers hidden.
+    // Each version as its learner sees it, on the devices of As a learner: answers hidden.
     await editor(); await task(2);
-    await p.getByRole('button', { name: /^Editing/ }).click();
-    await p.getByRole('menuitemradio', { name: /As a learner/ }).click(); await p.waitForTimeout(2000);
-    const card = async () => {
-      const head = await p.locator('h1:visible, h2:visible, h3:visible', { hasText: 'What do they think?' }).first().boundingBox({ timeout: 5000 }).catch(async (e) => { await p.screenshot({ path: 'test-artifacts/s14/t3-fail.png' }); throw e; });
-      const table = await p.locator('table:visible').first().boundingBox({ timeout: 5000 }).catch(async (e) => { await p.screenshot({ path: 'test-artifacts/s14/t3-fail2.png' }); throw e; });
-      const y = head.y - 64, x = Math.min(head.x, table.x) - 24;
-      return p.screenshot({ clip: { x, y, width: Math.max(table.x + table.width, 1100) + 24 - x, height: table.y + table.height + 32 - y } });
-    };
-    const a = await card();
-    await p.locator('.task-list').getByText('Learner B', { exact: true }).click(); await p.waitForTimeout(1500);
-    // Choosing a version goes back to editing, so look as a learner again.
-    if (await p.getByRole('button', { name: /^Editing/ }).isVisible()) { await p.getByRole('button', { name: /^Editing/ }).click(); await p.getByRole('menuitemradio', { name: /As a learner/ }).click(); await p.waitForTimeout(2000); }
-    const b = await card();
-    return sideBySide(a, b);
+    await p.locator('.as-learner-btn').click();
+    for (const n of [0, 1]) await onDevice(p, n).catch(async () => { await p.getByRole('button', { name: 'Add a device' }).click(); await onDevice(p, n); });
+    await p.waitForTimeout(1500);
+    return p.locator('.dv-desk').screenshot();
   },
   // T4: the A4 page on the left, the editor on the right.
   async t4() { await editor(); await paper(); return p.screenshot(); },

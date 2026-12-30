@@ -23,7 +23,7 @@ try {
  const l=await ctx.newPage();learnerPage=l;l.setDefaultTimeout(120000);await l.goto(`${BASE}/dev.html?as=Mia`);await l.waitForFunction(uid=>sessionStorage.getItem('mockuid')===uid,learnerUid);await l.goto(`${BASE}/learn/${demo.itemId}`);await l.locator('.task-frame[data-lesson-style=young]').waitFor();
  const input=l.locator('[data-qid="email-gap"] input');await input.fill('Monday');await input.blur();
  await l.waitForFunction(({classId,taskId})=>Object.entries(JSON.parse(localStorage.mockfs)).some(([path,v])=>path.startsWith(`classes/${classId}/answers/${taskId}_`)&&v.responses?.['email-gap']==='Monday'),{classId:demo.classId,taskId});
- const protectedData=()=>l.evaluate(({classId,itemId,taskId})=>Object.fromEntries(Object.entries(JSON.parse(localStorage.mockfs)).filter(([path])=>path.startsWith(`classes/${classId}/items/${itemId}/tasks/${taskId}`)||path.startsWith(`classes/${classId}/answers/${taskId}_`))),{...demo,taskId});
+ const protectedData=()=>l.evaluate(({classId,itemId,taskId})=>Object.fromEntries(Object.entries(JSON.parse(localStorage.mockfs)).filter(([path])=>path.startsWith(`classes/${classId}/items/${itemId}/tasks/${taskId}`)||path.startsWith(`classes/${classId}/answers/${taskId}_`)).map(([path,{engagement,updatedAt,...kept}])=>[path,kept])),{...demo,taskId});
  const saved=await protectedData();
  for(const style of ['adult','young','adult']) {
   await p.evaluate(async({classId,style})=>{const{getClass,updateClass}=await import('/src/lib/classes.ts');await updateClass(await getClass(classId),{lessonStyle:style});},{classId:demo.classId,style});

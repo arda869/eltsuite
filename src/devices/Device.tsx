@@ -18,6 +18,14 @@ function toShow(el: Framed, id: string, on: () => boolean, tries = 40) {
   if (top > tall * 0.6 || bottom < 0) found.scrollIntoView({ block: 'start' });
 }
 
+/** Escape on a device is the desk's, unless the page on it is closing something with it. */
+function escape(el: Framed) {
+  const page = el.contentWindow!;
+  let own = false;
+  page.addEventListener('keydown', (e) => { own = e.key !== 'Escape' || !!page.document.querySelector('[role=menu], [role=listbox], [role=dialog], [role=alertdialog], .is-full') || !!(e.target as Element | null)?.closest?.('.mini'); }, true);
+  page.addEventListener('keydown', (e) => { if (!own && !e.defaultPrevented) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+}
+
 export function Device({ desk, person, taskId, shape, place, name, go, bare, toward = '', onReady, onAt }: { /** An activity to have in view when the page opens. */ toward?: string; /** The page's own size, with nothing drawn round it: the teacher's own phone is the device. */ bare?: [number, number]; /** Null while the lesson is being read: the page loads meanwhile. */ desk: Desk | null; person: string; taskId: string; shape: Shape; place: Place; name: string; /** Its turn to load. */ go: boolean; onReady: () => void; onAt?: (path: string) => void }) {
   const frame = useRef<Framed>(null), at = useRef<string | null>(null);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [again, setAgain] = useState(0);
@@ -31,7 +39,7 @@ export function Device({ desk, person, taskId, shape, place, name, go, bare, tow
     setReady(false); setFailed(false);
     el.src = '/device.html';
     const look = () => {
-      try { if (!el.src || el.contentDocument?.documentElement.hasAttribute('data-device')) return; } catch { /* a page from elsewhere */ }
+      try { if (!el.src || el.contentDocument?.documentElement.hasAttribute('data-device')) return el.src ? escape(el) : undefined; } catch { /* a page from elsewhere */ }
       if (el.line) setAgain((n) => n + 1);
     };
     el.addEventListener('load', look);

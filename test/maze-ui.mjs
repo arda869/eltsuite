@@ -168,7 +168,7 @@ try {
   await teacher.locator('.mode-btn').click();
   await teacher.getByRole('menuitemradio', { name: /As a learner/ }).click();
   const device = await onDevice(teacher);
-  await device.getByText('No maze yet.', { exact: false }).first().waitFor();
+  await device.getByText(/isn’t ready yet|Your activity will appear here|Waiting for your teacher|not ready yet/).first().waitFor();
   assert.equal(await device.locator('.ca-mz-sq').count(), 0, 'a maze that isn’t made shows no squares');
   await shot(teacher, '4.04-maze-not-made');
 

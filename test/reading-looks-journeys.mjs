@@ -86,7 +86,7 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     await lesson(s, BASE, [...Object.values(LOOKS), EMAIL_WINDOW, OLD_SPEECH, bare, people]);
     await p.locator('.tbox.s-feature').first().waitFor();
     await p.getByRole('button', { name: 'As a learner', exact: true }).first().click();
-    const page = (await onDevice(p)).locator('.task-body').last();
+    const device = await onDevice(p), page = device.locator('.task-body').last();
     await page.locator('.tbox.s-quiz').first().waitFor();
     if (await page.locator('.bx-add-photo, .bx-more, textarea.box-input, .bx-wait').count()) throw Error('Learners see something meant for teachers.');
     if (await page.locator('.s-feature').last().locator('.bx-photo, .bx-intro, .bx-chip').count()) throw Error('An empty photo or introduction shows to learners.');
@@ -97,7 +97,7 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     for (const w of ['listen to the end.', 'ask questions.']) await quiz.getByRole('button', { name: w }).click();
     if (await quiz.getByRole('button', { name: 'ask questions.' }).getAttribute('aria-pressed') !== 'true') throw Error('A chosen answer should show as chosen.');
     if (await quiz.locator('.bx-result.is-best').count() !== 1 || !/notice small things/.test(await quiz.locator('.bx-result.is-best').innerText())) throw Error('“Mostly a” should stand out.');
-    const card = page.locator('.bx-wrap', { has: p.locator('.s-postcard') }).first();
+    const card = page.locator('.bx-wrap', { has: device.locator('.s-postcard') }).first();
     if (!(await card.innerText()).includes('Dear Grandma')) throw Error('The postcard should show its message.');
     await card.getByRole('button', { name: 'Turn it over' }).click();
     if (!(await card.innerText()).includes('Cornwall') || (await card.innerText()).includes('Dear Grandma')) throw Error('The postcard did not turn over.');
@@ -165,12 +165,14 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     await lesson(s, BASE, [...styles.map((k) => text(k)), ...lettered]);
     await p.locator('.tbox.s-paper').first().waitFor();
     await p.getByRole('button', { name: 'As a learner', exact: true }).first().click();
-    for (const width of [1100, 390]) {
-      await p.setViewportSize({ width, height: 900 });
-      await until(p, async () => { const saw = await p.evaluate(wrong); return saw.texts === styles.length && !saw.out.length; }, `A line number is beside the wrong line at ${width} px`);
+    let device;
+    for (const kind of ['laptop', 'phone']) {
+      if (kind === 'phone') { await p.getByRole('button', { name: /Change the device$/ }).first().click(); await p.getByRole('menu').getByText('Phone', { exact: true }).click(); await p.locator('.dv-body.is-phone').waitFor(); }
+      device = await onDevice(p);
+      await until(p, async () => { const saw = await device.evaluate(wrong); return saw.texts === styles.length && !saw.out.length; }, `A line number is beside the wrong line on a ${kind}`);
     }
     // A paragraph's letter is 26 px before it: it needs that much room, and a little more, inside the box.
-    const room = await p.evaluate(() => [...document.querySelectorAll('.task-body .num-paras .tbox-body > :is(p, .para)')].map((e) => Math.round(e.getBoundingClientRect().left - e.closest('.tbox').getBoundingClientRect().left)));
+    const room = await device.evaluate(() => [...document.querySelectorAll('.task-body .num-paras .tbox-body > :is(p, .para)')].map((e) => Math.round(e.getBoundingClientRect().left - e.closest('.tbox').getBoundingClientRect().left)));
     if (room.length < lettered.length || room.some((x) => x < 38)) throw Error('Paragraph letters touch the edge of an email or a web page: ' + room);
     for (const [density, size, style] of [['cozy'], ['dense'], ['cozy', 'xl'], ['cozy', 'normal', 'exam']]) {
       const html = await p.evaluate(async ({ boxes, density, size, style }) => {
