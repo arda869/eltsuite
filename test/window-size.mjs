@@ -149,8 +149,10 @@ export function openers({ p, B, demo, menu }) {
   };
 }
 
-/** The journey: each of these windows, by name; throws with what moved it. A window that won't open fails too. */
-export async function keepsSize({ p, B, demo, names, max = 14 }) {
+/** The journey: each of these windows, by name; throws with what moved it. A window that won't open fails too.
+    `grows`: on a phone a window is as tall as what is in it. It may get taller, with its foot where it was, never shorter. */
+export async function keepsSize({ p, B, demo, names, max = 14, grows = false }) {
+  const taller = ({ from: [x, y, w, h], to: [x2, y2, w2, h2] }) => grows && x === x2 && w === w2 && h2 > h && Math.abs(y + h - y2 - h2) <= 1;
   await p.goto(B + '/dev.html?colleagues&as=teacher'); await p.waitForFunction(() => localStorage.mockcolleagues === '1', null, { timeout: 60000 });
   const menu = async (top, item) => { await p.getByRole('menuitem', { name: top, exact: true }).click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item }).first().click(); };
   const all = openers({ p, B, demo, menu }), wrong = [];
@@ -158,7 +160,7 @@ export async function keepsSize({ p, B, demo, names, max = 14 }) {
     if (!all[name]) throw Error('No such window: ' + name);
     const r = await poke(p, await all[name](), { max });
     if (r.closedBy) wrong.push(`${name} closed at “${r.closedBy}”`);
-    for (const m of r.moved) wrong.push(`${name}, ${m.did}: ${m.from.join(' ')} to ${m.to.join(' ')}`);
+    for (const m of r.moved) if (!taller(m)) wrong.push(`${name}, ${m.did}: ${m.from.join(' ')} to ${m.to.join(' ')}`);
   }
   if (wrong.length) throw Error('A window changed its size or place while it was open: ' + wrong.join('; '));
 }

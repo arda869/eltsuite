@@ -1,0 +1,13 @@
+/* A choice on a phone (PickSheet.tsx). It opens over a window too. */
+.pick-over { z-index: 1465; }
+.pick .pho-row { min-height: 52px; }
+.pick [role='listbox'] > .pho-row:first-child { border-top: 0; }
+.pick .pho-row[aria-selected='true'] { font-weight: 600; }
+.pick .pho-row[aria-selected='true'] > svg:last-child { color: var(--pho-on-text); }
+.pick .pho-row > .cp-pic { flex: none; }
+.pick-box { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 1.5px solid var(--faint, var(--hair-strong)); border-radius: 7px; }
+.pick-box.on { border-color: var(--pho-on-text); background: var(--pho-on-text); color: var(--paper); }
+html:root .pick-find { position: sticky; top: 52px; z-index: 1; box-sizing: border-box; width: 100%; height: 44px; margin: 4px 0 8px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 16px var(--sans); }
+html:root .pick-new { box-sizing: border-box; width: 100%; height: 44px; margin-top: 8px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: 16px var(--sans); }
+.pick-none, .pick-foot { margin: 0; padding: 12px 4px; color: var(--muted); font: 14px/1.45 var(--sans); }
+.pick-clear { color: var(--pho-on-text); }

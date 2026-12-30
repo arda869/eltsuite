@@ -154,10 +154,10 @@ async function notSent(s, BASE) {
   await f.waitForTimeout(100); await back(f); await until(f, 'the list doesn’t say what was not sent', async () => /Not sent: ?Bring your book/.test(await row.innerText()), 5000); await pic(f, 'not-sent');
   await row.tap(); await box.waitFor(); await until(f, 'the words have gone', async () => /Bring your book/.test(await box.innerText())); await box.fill(''); await f.waitForTimeout(400); await back(f); await until(f, 'it still says Not sent', async () => !/Not sent/.test(await row.innerText()) && /Is the lesson/.test(await row.innerText()), 5000);
   // A session's card.
-  await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.tap(); const card = f.locator('.ttb-pop'), open = async () => { await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); await card.waitFor(); await f.waitForTimeout(400); };
+  await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.tap(); const card = f.locator('.ttb-pop-sheet'), open = async () => { await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); await card.waitFor(); await f.waitForTimeout(400); };
   await open(); await pic(f, 'session-card'); const r = await card.boundingBox(), day = await f.getByRole('radio', { name: 'Day', exact: true }).boundingBox();
   await f.touchscreen.tap(day.x + day.width / 2, day.y + day.height / 2); await card.waitFor({ state: 'detached' }); assert.equal(await view.getAttribute('aria-checked'), 'true', 'a tap beside the card pressed what was under it');
-  await open(); const t = await f.locator('.ttb-card-top').boundingBox(), c = await f.context().newCDPSession(f); const send = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await open(); const t = await card.locator('header').boundingBox(), c = await f.context().newCDPSession(f); const send = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
   await send('touchStart', [{ x: 120, y: t.y + t.height - 8 }]); for (let i = 1; i <= 12; i++) { await send('touchMove', [{ x: 120, y: t.y + t.height - 8 + i * 18 }]); await f.waitForTimeout(20); } await send('touchEnd', []);
   await card.waitFor({ state: 'detached', timeout: 3000 }); assert.ok(r.height > 0);
   await f.context().close();

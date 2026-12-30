@@ -26,7 +26,7 @@ import { PhoneMain, PhoneSheet, usePhone } from '../components/phone';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type Item } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
-import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
+import { addMonths, longDay, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
 import { HOUR, hourFits, HOURS_FROM, HOURS_TO, TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { MiniMonth, Schedule } from './timetable/Schedule';
@@ -367,11 +367,11 @@ function Week() {
   useNewHere([{ label: 'Class or meeting', letter: 'C', icon: 'calendar', run: addNew }]);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || typingIn(e.target) || editing || scope || grouping || covered() || document.querySelector('.sel-list, [role="menu"]')) return;
+    if (e.defaultPrevented || typingIn(e.target) || editing || scope || grouping || covered() || document.querySelector('.sel-list, .pick-over, [role="menu"]')) return;
     const t = e.target as HTMLElement;
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-occ]')?.dataset.occ;
     const target = picked?.ev ?? evs.find((x) => x.key === focused);
-    const inCard = !!t.closest?.('.ttb-pop'), view = VIEWS.find((v) => v.key && pressed(e, v.key));
+    const inCard = !!t.closest?.('.ttb-pop, .ttb-pop-sheet'), view = VIEWS.find((v) => v.key && pressed(e, v.key));
     const act = pressed(e, 'today') ? () => jump(startOfDay(Date.now()))
       : view ? () => setView(view.k)
       : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'before') ? () => go(-1)
@@ -568,7 +568,7 @@ function Week() {
         </Pop>
       )}
       {picked && ps && (
-        <Pop key={picked.ev.key} at={picked.at} label={nameOf(picked.ev.o) || 'Session'} onClose={() => setPicked(null)} width={380}>
+        <Pop key={picked.ev.key} at={picked.at} label={(phone && ps.kind === 'class' && cls(ps.classId)?.name) || nameOf(picked.ev.o) || 'Session'} onClose={() => setPicked(null)} width={380}>
           <SessionPop
             o={picked.ev.o}
             c={cls(ps.classId)}
@@ -597,7 +597,7 @@ function Week() {
       )}
       {grouping && <SessionGroups classId={grouping.classId} roster={rosterOf(grouping.classId)} activeId={live[grouping.classId]?.groupSetId ?? null} onClose={() => (setGrouping(null), window.setTimeout(() => setPicked(grouping.back)))} />}
       {more && (
-        <Pop at={more.at} label={`Sessions on ${shortDay(more.day)}`} onClose={() => setMore(null)} width={280}>
+        <Pop at={more.at} label={phone ? longDay(more.day) : `Sessions on ${shortDay(more.day)}`} onClose={() => setMore(null)} width={280}>
           <MoreList day={more.day} list={more.list} onPick={(ev, at) => (setMore(null), setPicked({ ev, at }))} />
         </Pop>
       )}

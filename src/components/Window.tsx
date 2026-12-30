@@ -2,10 +2,12 @@ import { AiFoot, useWeekOn } from '../ai/week';
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { tellSaid } from '../lib/faults';
 import { useBackCloses, usePullDown } from '../lib/touch';
+import { onPhone } from '../lib/useMedia';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { keepPlace } from './windowPlace';
 import { useLeaving } from '../lib/leaving';
+import { makeWay } from './UndoToast';
 
 // ELT Suite's windows (board 08). Every window is one of six patterns, built once here:
 //   Picker window   – AddWindow.tsx: where it comes from on the left, what you choose on the right.
@@ -30,6 +32,8 @@ const FIELDS = 'button:not(:disabled),input:not(:disabled):not([type="hidden"]),
 export function fieldsIn(root: HTMLElement) {
   return Array.from(root.querySelectorAll<HTMLElement>(FIELDS)).filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert],[aria-hidden="true"]'));
 }
+// What brings a phone's keyboard up.
+const WRITES = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]';
 const open: HTMLElement[] = [];
 /** True inside a small chat window: a window opened from the chat leaves it open behind it (ChatDock.tsx). */
 export const FromChat = createContext(false);
@@ -40,6 +44,23 @@ if (typeof document !== 'undefined') document.addEventListener('focusin', (e) =>
   const t = e.target;
   if (t instanceof HTMLElement && !t.closest('.wn-back, [role="menu"], .menu')) lastOutside = t;
 }, true);
+
+/** On a phone a window is as tall as what is in it. One that keeps its size on a computer (`steady`) may grow there, as its
+ * page loads or a longer part opens, but never shrinks under the finger (--wn-held in windows.css). */
+function useHeld(box: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    const el = box.current;
+    if (!on || !el?.classList.contains('steady') || typeof ResizeObserver !== 'function') return;
+    let most = 0;
+    const seen = new ResizeObserver(() => {
+      if (!onPhone() || document.documentElement.hasAttribute('data-keyboard') || el.offsetHeight <= most) return;
+      most = el.offsetHeight;
+      el.style.setProperty('--wn-held', `${most}px`);
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [box, on]);
+}
 
 /**
  * What every window does with the keyboard: Escape closes it (unless something inside it, such as
@@ -63,6 +84,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     caret.current = sel?.rangeCount && before.current!.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
   }
   shown.current = enabled;
+  useHeld(box, enabled);
   // A phone's Back closes the window, and a sheet goes down with the finger, as its Close does.
   useBackCloses(enabled, back);
   usePullDown(box, onClose, enabled);
@@ -73,8 +95,15 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     const doc = el.ownerDocument;
     const previous = before.current, range = caret.current, behind = lastOutside;
     open.push(el);
+    if (onPhone()) makeWay();
+    document.documentElement.toggleAttribute('data-sheet', true);
     const letGo = el.classList.contains('wn') ? keepPlace(el) : undefined;
+    // On a phone what is in the window is seen before the keyboard covers half of it: a field waits to be pressed. A
+    // question with only a field to fill in (askText) puts the cursor there itself.
+    const quiet = onPhone() && el.classList.contains('wn');
+    if (quiet && el.contains(doc.activeElement) && doc.activeElement?.matches(WRITES)) el.focus({ preventScroll: true });
     const enter = () => {
+      if (quiet) return el.focus({ preventScroll: true });
       const first = (initial === 'window' ? el : initial ? el.querySelector<HTMLElement>(initial) : null) ?? el.querySelector<HTMLElement>('[data-autofocus]') ?? fieldsIn(el).find((f) => !f.closest('.win-acts')) ?? el;
       first.focus({ preventScroll: true });
     };
@@ -109,6 +138,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
       doc.removeEventListener('keydown', loose);
       const at = open.indexOf(el);
       if (at >= 0) open.splice(at, 1);
+      document.documentElement.toggleAttribute('data-sheet', open.length > 0);
       const now = doc.activeElement;
       const back = previous?.isConnected ? previous : behind?.isConnected ? behind : null;
       if (back && (!now || now === doc.body || el.contains(now) || !now.isConnected)) {
@@ -158,6 +188,7 @@ export function WinHead({ id, title, kicker, sub, onClose, closeDisabled, onPoin
 }) {
   return (
     <header className={'win-head' + (onPointerDown ? ' can-drag' : '')} onPointerDown={onPointerDown}>
+      <span className="pho-grab" aria-hidden="true" />
       <span className="win-titles">
         {kicker && <span className="win-kicker">{kicker}</span>}
         <h2 id={id}>{title}</h2>
@@ -461,7 +492,7 @@ export function PersonRow({ face, name, sub, right, kind, seed }: { face?: React
  *  - popup: the list opens under the field when it is clicked or typed in (the Share window).
  *  - single: choosing one person is the whole job (no chips): a mention, a classmate.
  */
-export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = 'Search a name, class or email', placeholder = 'Search a name, class or email…', emails, emailOption, popup, single, loading, empty, autoFocus, field, max = popup ? 8 : 200, initialQuery = '', groupToggle }: {
+export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = 'Search a name, class or email', placeholder = 'Search a name, class or email…', emails, emailOption, popup, single, loading, empty, autoFocus, field, max = popup ? 8 : 200, initialQuery = '', groupToggle, here = [] }: {
   options: PersonOption[];
   picked?: PersonOption[];
   onPick: (p: PersonOption) => void;
@@ -479,6 +510,8 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   /** A control at the end of the field (what they can do). */
   field?: ReactNode;
   max?: number;
+  /** The names of those who have it already. They aren’t in `options`, and a search for one says so. */
+  here?: string[];
   initialQuery?: string;
   /** Everyone (or None) beside each group's heading: a whole class at once. */
   /** Everyone or None beside each group's name; `only` leaves some rows out where others are there (“All learners”). */
@@ -490,6 +523,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const s = plain(q.trim());
+  const has = s ? here.filter((n) => plain(n).includes(s)).slice(0, 2) : [];
   const chosen = new Set(picked.map((p) => p.key));
   const asEmail = (e: string): PersonOption => emailOption?.(e) ?? { key: 'email:' + e.toLowerCase(), name: e, sub: 'An email address', kind: 'email' };
   const found = useMemo(() => {
@@ -499,14 +533,17 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   }, [options, s, popup, picked, emails, q, max]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setHi(0), [s]);
   const at = Math.min(hi, Math.max(0, found.length - 1));
+  // Ready for the next name. On a phone only when it was being typed in: the cursor there brings the keyboard up.
+  const typeOn = (typing: boolean) => { if (!onPhone() || typing) input.current?.focus(); };
   const choose = (p: PersonOption) => {
     if (p.disabled) return;
+    const typing = document.activeElement === input.current;
     if (!single && chosen.has(p.key)) onUnpick?.(p.key);
     else onPick(p);
     setQ('');
     // A list over the window closes with each pick, so what the window does next is in sight. Typing or the arrows open it again.
     if (popup) setOpen(false);
-    if (!single) input.current?.focus();
+    if (!single) typeOn(typing);
   };
   const addEmails = (text: string) => {
     const list = text.split(/[\s,;]+/).map((x) => x.replace(/^<|>$/g, '')).filter((x) => EMAIL.test(x));
@@ -528,7 +565,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
   const list = (
     <div className={'wpp-list' + (popup ? ' wpp-pop' : '')} id={listId} role={found.length ? 'listbox' : undefined} aria-label={found.length ? label : undefined} aria-multiselectable={found.length && !single && !popup ? true : undefined}>
       {loading && !found.length && <p className="wpp-empty" role="status">One moment…</p>}
-      {!loading && !found.length && <p className="wpp-empty">{s ? <>We couldn’t find “{q.trim()}”.{emails ? ' Type a full email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
+      {!loading && !found.length && <p className="wpp-empty">{s && has.length ? `${has.join(' and ')} already ${has.length > 1 ? 'have' : 'has'} access.` : s ? <>We couldn’t find “{q.trim()}”.{emails ? ' Type a full email address to add someone new.' : ''}</> : empty ?? 'No one to choose yet.'}</p>}
       {groups.map((g, gi) => (
         <div key={g.name + gi} className="wpp-grp" role="group" aria-label={g.name || undefined}>
           {g.name && (
@@ -573,7 +610,7 @@ export function PeoplePicker({ options, picked = [], onPick, onUnpick, label = '
           <span key={p.key} className="wpp-chip">
             {p.face ? <span className="wpp-chip-face">{p.face}</span> : <Avatar name={p.name} seed={p.key} kind={p.kind} size={22} />}
             <span className="wpp-chip-name">{p.name}</span>
-            {onUnpick && <button type="button" aria-label={`Remove ${p.name}`} onClick={() => { onUnpick(p.key); input.current?.focus(); }}><WinCloseIcon /></button>}
+            {onUnpick && <button type="button" aria-label={`Remove ${p.name}`} onMouseDown={(e) => { if (onPhone()) e.preventDefault(); }} onClick={() => { const typing = document.activeElement === input.current; onUnpick(p.key); typeOn(typing); }}><WinCloseIcon /></button>}
           </span>
         ))}
         <input

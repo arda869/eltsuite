@@ -139,6 +139,7 @@ export function SharePeople({ itemName, ownerId, ownerName, members, extra = [],
         placeholder={onlyTeachers ? 'Add colleagues' : classes ? 'Add a class, learners or colleagues' : 'Add colleagues and learners'}
         options={classes && !picked.length ? [...classes.list.map((c) => ({ key: 'class:' + c.id, name: c.name, sub: 'Your class · each learner answers a copy', face: <span className="s2-class"><UiIcon name="groups" size={18} /></span> })), ...options] : options}
         loading={!!dir?.loading}
+        here={[...(ownerName ? [ownerName] : []), ...list.map(([, m]) => m.name)]}
         picked={picked.map((p) => ({ key: p.key, name: p.name, face: <PersonFace id={p.key} name={p.name} size={22} /> }))}
         onPick={(o) => { const k = classes?.list.find((c) => 'class:' + c.id === o.key); if (k) return classes!.onPick(k); const p = people.find((x) => x.key === o.key); if (p) setPicked((x) => [...x, p]); }}
         onUnpick={(k) => setPicked((x) => x.filter((y) => y.key !== k))}

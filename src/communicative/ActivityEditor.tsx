@@ -78,7 +78,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
     // A resting card field turns into its editor on mousedown and marks the press (`wokeCardField`): its words are gone by now, but it is not a click away.
     // The press that added it (a row of the “/” menu) isn't a click away either: it began before this was listening.
     const since = performance.now();
-    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (e.timeStamp >= since && wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.hub-ideas-back, .sel-list, .ctx-menu, [role=menu], .dialog, .wn-back, .undo-toast-wrap, .el-win, .el-rail, .el-strip')) setActive(false); };
+    const away = (e: MouseEvent) => { const t = e.target as HTMLElement; if (e.timeStamp >= since && wrap.current && !wokeCardField(e) && !wrap.current.contains(t) && !t.closest('.hub-ideas-back, .sel-list, .pick-over, .ctx-menu, [role=menu], .dialog, .wn-back, .undo-toast-wrap, .el-win, .el-rail, .el-strip')) setActive(false); };
     document.addEventListener('mousedown', away);
     return () => document.removeEventListener('mousedown', away);
   }, [active]);

@@ -1097,7 +1097,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
       if ([...document.querySelectorAll('.wn-back:not(.wn-hidden)')].some((x) => root.current && root.current.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('[role="menu"], [role="listbox"]')) return;
       const mod = e.metaKey || e.ctrlKey;
       // While it counts in, Escape stops it and nothing else happens.
-      if (e.key === 'Escape' && card && !document.querySelector('.sel-list')) {
+      if (e.key === 'Escape' && card && !document.querySelector('.sel-list, .pick-over')) {
         e.preventDefault(), e.stopPropagation();
         return closeCard();
       }
