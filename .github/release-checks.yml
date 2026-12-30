@@ -242,6 +242,9 @@ steps:
   - name: The pages opened most ask the database for what they need together (Firebase simulated)
     timeout-minutes: 12
     run: node test/opens-fast-ui.mjs
+  - name: A phone answers a press at once and pages come back as they were (Firebase simulated)
+    timeout-minutes: 12
+    run: node test/phone-quick-ui.mjs
   - name: Pages come once and stay still, on a phone and a computer (Firebase simulated)
     timeout-minutes: 12
     run: node test/steady-pages-ui.mjs
