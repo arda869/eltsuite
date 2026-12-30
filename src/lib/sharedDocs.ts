@@ -1,5 +1,6 @@
 import { keepKnown, lastKnown } from './lastKnown';
 import { forgetNames, writeNamedFile } from './fileNames';
+import { looksOf } from './looks';
 import { permissionUid } from './shareIdentity';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, Timestamp } from 'firebase/firestore';
@@ -108,8 +109,7 @@ function justMade(id: string, data: Record<string, unknown>) {
   follow(id, { got: () => {}, no: () => {} }, { ...data, id, createdAt: now, updatedAt: now } as unknown as SharedDoc)();
 }
 
-// What kind of file each one in a list is, so that it opens with its own icon before it has been read.
-export const looksOf = new Map<string, { kind: DocKind; sub?: string }>();
+export { looksOf };
 const seen = (d: SharedDoc) => { looksOf.set(d.id, { kind: d.kind, sub: d.kind === 'lesson' ? d.mode ?? d.ltype : undefined }); return d; };
 
 export function useMyDocs(uid?: string, includeDeleted = false) {

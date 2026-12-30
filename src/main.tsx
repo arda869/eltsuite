@@ -52,7 +52,7 @@ import { Loader } from './components/Loader';
 import { LettersFirst } from './components/LettersFirst';
 import { WaitingHost } from './components/Waiting';
 import { Opening } from './components/Opening';
-import { looksOf } from './lib/sharedDocs';
+import { looksOf } from './lib/looks';
 import { isLearnerEmail } from './lib/learners';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
 import './styles.css';
