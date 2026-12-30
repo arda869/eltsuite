@@ -107,7 +107,7 @@ function classSettings() {
   const p = 'src/components/ClassSettingsDialog.tsx', out = [];
   const names = Object.fromEntries(valueOf(p, 'sections').map((s) => [s.id, s.label]));
   each(parse(p), (n) => {
-    const id = tag(n) === 'section' && attr(n, 'id').match(/^cs-panel-(\w+)/)?.[1];
+    const id = tag(n) === 'section' && attr(n, 'className') === 'cs-panel' && n.openingElement.getText().match(/there\('(\w+)'\)/)?.[1];
     if (!id) return;
     const rows = new Set();
     each(n, (x) => {

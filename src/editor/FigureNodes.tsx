@@ -1,5 +1,5 @@
 import { mergeAttributes, Node } from '@tiptap/core';
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { NodeViewWrapper, ReactNodeViewRenderer, type JSONContent, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { newId } from '../lib/tasks';
@@ -12,6 +12,7 @@ import '../figures/figures.css';
 import './figure-nodes.css';
 import { elementAct, registerElement, useElementAct } from './elementKinds';
 import { RichAttrField } from './RichAttrField';
+import { figureQuestions, writingNode } from '../tools/nodes';
 import { AttrWords } from '../communicative/richText';
 
 const ChartEditor = later(() => import('../figures/ChartEditor').then((m) => m.ChartEditor)), MapEditor = later(() => import('../figures/MapEditor').then((m) => m.default));
@@ -99,10 +100,11 @@ export const MapNode = figureNode('map');
 for (const kind of ['chart', 'map'] as const)
   registerElement(kind, {
     name: kind === 'chart' ? 'Chart' : 'Map',
-    choices: ({ node, pos, update }) => {
+    choices: ({ editor, node, pos, update }) => {
       const figure = node.attrs.figure as Figure | undefined;
       const fig = figure && figure.kind === kind ? figure : kind === 'chart' ? blankChart() : blankMap();
-      const presets = kind === 'chart' ? CHART_PRESETS : MAP_PRESETS;
+      const presets = kind === 'chart' ? CHART_PRESETS : MAP_PRESETS, asks = figureQuestions(fig);
+      const under = (content: JSONContent[]) => { editor.chain().insertContentAt(pos + node.nodeSize, content).run(); };
       return [
         ...(kind === 'chart'
           ? [{ type: 'select' as const, label: 'Chart type', value: (fig as ChartFigure).chart, options: [{ value: 'bars', label: 'Bar chart' }, { value: 'lines', label: 'Line graph' }, { value: 'pie', label: 'Pie chart' }, { value: 'table', label: 'Table' }], set: (v: string) => update({ figure: { ...fig, chart: v as ChartFigure['chart'] } }) }]
@@ -110,6 +112,10 @@ for (const kind of ['chart', 'map'] as const)
         { type: 'button' as const, first: true, label: kind === 'chart' ? 'Edit chart' : 'Edit map', run: () => elementAct(pos, 'edit') },
         { type: 'button' as const, label: `Use one of my ${kind}s…`, run: () => elementAct(pos, 'mine') },
         { type: 'select' as const, label: `Start from a ready-made ${kind}`, value: '', options: [{ value: '', label: `Start from a ready-made ${kind}…` }, ...presets.map((p) => ({ value: p.id, label: p.name }))], set: (v: string) => { const p = presets.find((x) => x.id === v); if (p) update({ figure: cloneFigure(p.figure) }); } },
+        // What learners do with it goes under it, ready to change: only where a task can hold it.
+        ...(editor.schema.nodes.gap && editor.schema.nodes.mcq ? [{ type: 'button' as const, label: kind === 'chart' ? 'Add questions about the figures' : 'Add a question for each letter', disabled: !asks.length, tip: asks.length ? undefined : kind === 'chart' ? 'Type two or more figures first' : 'Put letters on the map first', run: () => under(asks) }] : []),
+        ...(editor.schema.nodes.writing ? [{ type: 'button' as const, label: `Add writing about the ${kind}`, run: () => under([writingNode({ minWords: 150 })]) }] : []),
+        { type: 'button' as const, label: 'Download as a picture', run: () => void import('../tools/output').then((m) => m.downloadFigure(fig, fig.title || (kind === 'chart' ? 'Chart' : 'Map'))) },
       ];
     },
   });

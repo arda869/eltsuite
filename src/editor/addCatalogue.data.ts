@@ -96,7 +96,7 @@ export const GROUP_DATA: AddGroupData[] = [
  {
   "id": "pictures",
   "name": "Pictures and diagrams",
-  "rail": "Also charts, maps, calendars",
+  "rail": "Maps, charts, calendars",
   "line": "Pictures and diagrams to look at, label and discuss.",
   "see": "Sound and video are in Texts, sound and video.",
   "seeGroup": "texts",
@@ -2426,7 +2426,9 @@ export const CARD_DATA: AddCardData[] = [
    "figures",
    "describe a graph"
   ],
-  "old": [],
+  "old": [
+   "Chart maker"
+  ],
   "kinds": [
    {
     "key": "chart",
@@ -2449,7 +2451,9 @@ export const CARD_DATA: AddCardData[] = [
    "floor plan",
    "places"
   ],
-  "old": [],
+  "old": [
+   "Map maker"
+  ],
   "kinds": [
    {
     "key": "map",
