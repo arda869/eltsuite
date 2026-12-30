@@ -27,7 +27,7 @@ import { paginate } from '../collab/pagination';
 import { layerOf } from '../collab/objects/place';
 import { pageList } from '../collab/refs';
 import { fillPages, hasHoles, pageNumber } from '../collab/word/pageNumbers';
-import { LINE_GAP, markPicture, numberLines, pageCanvas, pageSvg, readBorder, readLines, readWatermark, textLinesIn, writeHyphens } from '../collab/word/pageExtras';
+import { LINE_GAP, markPicture, numberLines, pageCanvas, pageSvg, readBorder, readLines, readWatermark, textLinesIn, writeHyphens } from '../collab/word/pageExtrasCore';
 import { mapFlow } from '../collab/pageFlowDom';
 
 // Everything in a folder, downloaded in one go: each kind of file in the form people use

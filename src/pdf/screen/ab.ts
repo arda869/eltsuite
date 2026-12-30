@@ -7,7 +7,7 @@ import { finishPdf } from '../edit/client';
 import { edgesOf } from './edges';
 import { headerStamps, topLine, type Rect } from './header';
 import { learnerName, shareOf, type Ab, type Who } from './abPlan';
-import { learnersCopy, type CopyOf } from './copies';
+import { learnersCopy, type CopyOf } from './copiesCore';
 
 // The copies themselves. What each learner gets is in abPlan.ts.
 const DPI = 300;

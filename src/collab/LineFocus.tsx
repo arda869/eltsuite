@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { linesOf } from './pagination';
-import { focusRange, lineAt, type FocusSize } from './lineFocus';
+import { focusRange, lineAt, type FocusSize } from './lineFocusCore';
 import { Chevron } from '../components/Chevron';
 import { useBackCloses } from '../lib/touch';
 import { usePhone } from '../lib/useMedia';

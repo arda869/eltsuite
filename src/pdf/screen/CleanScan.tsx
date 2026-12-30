@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom';
 import { toStack, useSpread, getPdf } from '../PdfStack';
 import type { PageSize } from '../pdfData';
 import { Ic, Panel, Switch, apart, useStack } from './ui';
-import type { Clean, Found, Pic } from './cleanScan';
+import type { Clean, Found, Pic } from './cleanScanCore';
 import '../given/given.css';
 
 // Clean up a scan: the page as it is and as it will be, side by side under a line you can move.
 export const ALL_CLEAN: Clean = { straighten: true, light: true, cut: true };
-const job = () => import('./cleanScan');
+const job = () => import('./cleanScanCore');
 const pause = () => new Promise((r) => setTimeout(r, 0));
 const canvasOf = (p: Pic) => { const c = document.createElement('canvas'); c.width = p.width; c.height = p.height; c.getContext('2d')!.putImageData(new ImageData(p.data, p.width, p.height), 0, 0); return c; };
 const picOf = (c: HTMLCanvasElement): Pic => { const { data, width, height } = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height); return { data, width, height }; };

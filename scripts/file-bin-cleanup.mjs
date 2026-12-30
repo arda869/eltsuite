@@ -62,7 +62,7 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
 async function purgeNotebookBin(ref, rtdb, now, claim, failures) {
   const due = async (name) => (await ref.collection(name).where('deletedAt', '>', 0).get()).docs.filter((d) => dueForPurge(d.data(), now));
   let removed = 0;
-  // Earlier versions of its pages (src/notebook/history.ts) are kept as long as a page in the bin.
+  // Earlier versions of its pages (src/notebook/historyCore.ts) are kept as long as a page in the bin.
   try {
     for (const c of ['nbVersionData', 'nbVersions']) for (const d of (await ref.collection(c).where('at', '<=', now - BIN_RETENTION_MS).select().get()).docs) await d.ref.delete();
   } catch (e) { console.error(`Notebook versions cleanup failed for ${ref.path}: ${e.message}`); failures.push(e); }

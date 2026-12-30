@@ -7,7 +7,7 @@ import { NSelect } from '../../components/Select';
 import type { Layout } from '../documentLayout';
 import { textBlocks, type Mixed } from '../textLook';
 import { ColourRow, LINE_COLOURS } from './BoxSection';
-import { BORDER_LINES, canHyphenate, hasExtras, LANGUAGES, langOf, LINE_GAP, numberLines, pageSvg, readBorder, readLines, readWatermark, textLinesIn, type BorderLine } from './pageExtras';
+import { BORDER_LINES, canHyphenate, hasExtras, LANGUAGES, langOf, LINE_GAP, numberLines, pageSvg, readBorder, readLines, readWatermark, textLinesIn, type BorderLine } from './pageExtrasCore';
 import { usePaged } from './pageNumbers';
 import '../word-tools.css';
 

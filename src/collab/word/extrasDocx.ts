@@ -1,6 +1,6 @@
 import type { Layout } from '../documentLayout';
 import { pageMetrics } from '../documentLayout';
-import { borderInset, langOf, pageCanvas, pageSvg, readBorder, readLines, readWatermark, type Picture } from './pageExtras';
+import { borderInset, langOf, pageCanvas, pageSvg, readBorder, readLines, readWatermark, type Picture } from './pageExtrasCore';
 
 // The watermark, page border, line numbers, hyphens and language in a Word file, as Word keeps them: a watermark in
 // each header that Word's own “Remove watermark” finds, and settings of the sections and the document.

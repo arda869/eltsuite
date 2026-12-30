@@ -17,7 +17,7 @@ import { ACTIVITY_LABELS, VERSIONED_KINDS, OFFERED_KINDS, configFromNode, isBlan
 import { MazeMaker, mazeDraftOf, type MazeDraft } from './MazeMaker';
 import { mazeSettingsOf } from './maze';
 import type { JSONContent } from '@tiptap/react';
-import { mergeHubIdea, ownItems, useHubIdeas, type HubIdea } from './hubIdeas';
+import { mergeHubIdea, ownItems, useHubIdeas, type HubIdea } from './hubIdeasCore';
 import { HubIdeasButton, HubIdeasDrawer } from './HubIdeas';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { hasItemWords, isSummaryKind, itemNoun } from './summary';

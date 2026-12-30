@@ -4,7 +4,7 @@ import { NSelect } from '../components/Select';
 import { SidePanel } from '../components/SidePanel';
 import { PCheck, PSection } from '../editor/ElementPanel';
 import { onPhone } from '../lib/useMedia';
-import { chooseElement, frontElementTab, useElementTab } from '../editor/elementTab';
+import { chooseElement, frontElementTab, useElementTab } from '../editor/elementTabCore';
 import '../editor/table.css';
 import { PX_PER_CM, pageMetrics } from './documentLayout';
 import { FIELDS, NUMBER_FORMATS, isEmptyRun, startOf, type FieldKind, type NumberFormat, type Part } from './running';

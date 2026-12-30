@@ -10,7 +10,7 @@ import { FoldTop } from '../components/FoldTop';
 import { useOffline } from '../lib/useOffline';
 import { ElementBar, hasElementBar } from '../editor/ElementBar';
 import { ElementPaneOpener, ElementTabs } from '../editor/ElementTab';
-import { frontElementTab, useElementTab } from '../editor/elementTab';
+import { frontElementTab, useElementTab } from '../editor/elementTabCore';
 import { PANE_WIDTHS, SettingsPane } from '../components/SettingsPane';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { PanelToggle, usePanels } from '../components/PanelToggles';

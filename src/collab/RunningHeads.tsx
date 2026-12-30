@@ -11,7 +11,7 @@ import { cleanPastedHTML } from '../editor/pasteClean';
 import { useEditorKeys } from '../editor/editorKeys';
 import { ElementBar } from '../editor/ElementBar';
 import { elementKinds } from '../editor/elementKinds';
-import { elementTab, frontElementTab, useElementTab } from '../editor/elementTab';
+import { elementTab, frontElementTab, useElementTab } from '../editor/elementTabCore';
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
 import { newId } from '../lib/tasks';

@@ -15,7 +15,7 @@ import { dragBlock, nodeAtSafe } from './liftDrag';
 import { onPhone, usePhone } from '../lib/useMedia';
 import { openTableRows } from './tableMenu';
 import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
-import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTab';
+import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTabCore';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';

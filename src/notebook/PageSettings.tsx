@@ -5,7 +5,7 @@ import { PAGE_COLOURS } from '../collab/documentLayout';
 import { NbIcon } from './icons';
 import type { Page } from './data';
 import { useLook, type PageDoc } from './pageDoc';
-import { HISTORY_DAYS } from './history';
+import { HISTORY_DAYS } from './historyCore';
 import '../editor/lesson-editor-shell.css';
 
 // The open page's own settings, in the pane at the right (SettingsPane.tsx): the lesson's pane while the notebook

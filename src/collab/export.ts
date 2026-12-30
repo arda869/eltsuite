@@ -23,7 +23,7 @@ import { layPages, needsLogo, runCss, runPaper, type RunPaper } from './runningP
 export { needsLogo };
 import { indentsOf } from './DocumentStructure';
 import { capHtml, endsHtml, headNumHtml, listHtml, listTag, markHtml, needsPages, paperCss, paperBlock, paperNumbers, preparePaper, refHtml } from './word/paper';
-import { hasExtras, hyphenCss, langOf, readWatermark } from './word/pageExtras';
+import { hasExtras, hyphenCss, langOf, readWatermark } from './word/pageExtrasCore';
 import { extrasDocx, wordMark } from './word/extrasDocx';
 import { fieldDocx, listDocx, planFields, wrapNote, wrapRef } from './word/fields';
 import { boxDocx, headNumbering, numberingOf, planWord, wordList, wordNumbering, wordStyleOf, wordStyles } from './word/text';

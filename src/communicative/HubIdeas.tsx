@@ -18,7 +18,7 @@ import { useLiveAi, wasStopped } from '../ai/live/run';
 import { suiteWork } from '../ai/live/words';
 import { HubAdaptReview } from '../resourceHub/HubAdaptReview';
 import { findActivityNode } from '../../functions/ai/hub-adapt.js';
-import { cardWords, ideaFitsLevel, ideaPreview, ideaReplaces, type HubIdea } from './hubIdeas';
+import { cardWords, ideaFitsLevel, ideaPreview, ideaReplaces, type HubIdea } from './hubIdeasCore';
 import { ACTIVITY_LABELS, type ActivityKind } from './model';
 import { itemWord } from './summary';
 import './hubIdeas.css';

@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { writeFile, unlink } from 'node:fs/promises';
 
 const built = await build({
-  stdin: { contents: "export * from './src/collab/pagination.ts'; export * from './src/collab/findText.ts'; export * from './src/collab/accessibilityCheck.ts'; export * from './src/collab/lineFocus.ts';", resolveDir: process.cwd() },
+  stdin: { contents: "export * from './src/collab/pagination.ts'; export * from './src/collab/findText.ts'; export * from './src/collab/accessibilityCheck.ts'; export * from './src/collab/lineFocusCore.ts';", resolveDir: process.cwd() },
   bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false,
 });
 const target = new URL('./.collab-word.mjs', import.meta.url);

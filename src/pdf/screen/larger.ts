@@ -2,7 +2,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { openPdf } from '../pdfData';
 import { clearerPage, finishPdf } from '../edit/client';
 import type { PdfEdit, Stamp } from '../edit/types';
-import { learnersCopy, type CopyOf } from './copies';
+import { learnersCopy, type CopyOf } from './copiesCore';
 import { scaleOf } from './explain';
 import { WELL, largerPlan, partsOf, withoutFoot, type Mask } from './largerPlan';
 import { impose, placed } from './savers';

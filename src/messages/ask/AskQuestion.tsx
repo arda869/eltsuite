@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { TaskEditor, type TaskEditorApi } from '../../editor/TaskEditor';
-import { borrowElementTab, elementTab, frontElementTab, useElementTab } from '../../editor/elementTab';
+import { borrowElementTab, elementTab, frontElementTab, useElementTab } from '../../editor/elementTabCore';
 import { AddIcon } from '../../editor/AddIcon';
 import { TaskRenderer } from '../../components/TaskRenderer';
 import { Window, WinFoot } from '../../components/Window';

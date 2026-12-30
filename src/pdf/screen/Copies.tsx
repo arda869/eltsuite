@@ -6,7 +6,7 @@ import { newId } from '../../lib/tasks';
 import { answerIn } from '../answerBox';
 import { gapBoxes } from '../gapBoxes';
 import { PageCanvas } from './ArrangePages';
-import { learnersCopy, printMade, teachersCopy, type CopyOf } from './copies';
+import { learnersCopy, printMade, teachersCopy, type CopyOf } from './copiesCore';
 import { made, useMade, type Made } from './made';
 import { noRoom, type Edges } from './header';
 import { whyNot } from './HeaderTool';

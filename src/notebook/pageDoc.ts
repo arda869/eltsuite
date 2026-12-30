@@ -5,7 +5,7 @@ import { Awareness } from 'y-protocols/awareness';
 import { RtdbProvider } from '../collab/provider';
 import { pageKey, type Me } from './data';
 import { onRow } from './rows';
-import { keepVersions } from './history';
+import { keepVersions } from './historyCore';
 import type { KeptFile } from './files';
 
 // What is on one page: a Y.Doc of its own, so a large notebook opens one page at a time. Everything on the page

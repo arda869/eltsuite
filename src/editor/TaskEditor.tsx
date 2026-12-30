@@ -136,7 +136,7 @@ import { PdfPick } from '../pdf/PdfPick';
 import { leaveSelectedNode } from './insertAfter';
 import { canUseWords, clearSlash, holdWordsForSlash, leaveSelection, NO_WORD, questionFromWords, runAdd, selectedWords, takeWord, wordsHeld } from './fromWords';
 import { openElementSettings } from './elementKinds';
-import { elementTab } from './elementTab';
+import { elementTab } from './elementTabCore';
 import { showToast } from '../components/Window';
 import { commandsFor, usePasteThings } from '../things/paste';
 import { presetMaker } from './startAs';

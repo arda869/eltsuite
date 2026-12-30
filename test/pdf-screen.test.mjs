@@ -151,7 +151,7 @@ test('a teacher’s page is known by its title', () => {
 });
 
 // A made-up photo: a page of lines and a grey picture, turned, on a dark desk, with a shadow at its spine.
-const S = await bundle('src/pdf/screen/cleanScan.ts');
+const S = await bundle('src/pdf/screen/cleanScanCore.ts');
 function photo(lean, { desk = true, W = 840, H = 1188 } = {}) {
   const data = new Uint8ClampedArray(W * H * 4).fill(255), a = (lean * Math.PI) / 180, m = desk ? 36 : 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

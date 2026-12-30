@@ -5,7 +5,7 @@ import { ask, askChoice, tell } from '../../lib/ask';
 import { openPdf, type PageSize } from '../pdfData';
 import type { PageOp } from '../pagePlan';
 import { toStack, useSpread } from '../PdfStack';
-import { learnersCopy, type CopyOf } from './copies';
+import { learnersCopy, type CopyOf } from './copiesCore';
 import { fitsOnPage, footRoom, notPlaced, placeAt, wordStamps, type Place, type Word, type Words } from './explain';
 import { StampSvg } from './HeaderTool';
 import { maskOf } from './larger';

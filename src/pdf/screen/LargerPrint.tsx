@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { savePdf } from '../pdfExport';
-import { printMade, type CopyOf } from './copies';
+import { printMade, type CopyOf } from './copiesCore';
 import { largerCopy } from './larger';
 import { made, useMade } from './made';
 import { Ic, Panel, Seg, Switch } from './ui';

@@ -5,7 +5,7 @@ import { pageMetrics, type Layout } from './documentLayout';
 import { paginate } from './pagination';
 import { pageList } from './refs';
 import { fillPages, hasHoles, pageNumber } from './word/pageNumbers';
-import { hasExtras, lineCss, lineSpan, markPicture, numberLines, pageSvg, readLines, textLinesIn, type Picture } from './word/pageExtras';
+import { hasExtras, lineCss, lineSpan, markPicture, numberLines, pageSvg, readLines, textLinesIn, type Picture } from './word/pageExtrasCore';
 import { mapFlow } from './pageFlowDom';
 import { putThing, thingsOnPaper, type PageThing } from './word/things';
 import { layerOf } from './objects/place';

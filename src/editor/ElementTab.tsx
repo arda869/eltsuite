@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
-import { frontElementTab, setElementFloats, setElementPaneOpener, setElementTabHost, useElementTab } from './elementTab';
+import { frontElementTab, setElementFloats, setElementPaneOpener, setElementTabHost, useElementTab } from './elementTabCore';
 import './element-tab.css';
 
 /** The right-hand pane with tabs: its own content (`first`), and the chosen element's settings.

@@ -6,7 +6,7 @@ import { numberFromDecorations, type NumberSpec } from './questionNumbering';
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
 import { onPhone } from '../lib/useMedia';
 import { createPortal } from 'react-dom';
-import { useElementForm } from './elementTab';
+import { useElementForm } from './elementTabCore';
 import { useElementAct } from './elementKinds';
 import './element-bar.css';
 import './element-tab.css';

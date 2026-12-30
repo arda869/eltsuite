@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { VersionsWindow } from '../components/VersionsDialog';
 import { ask, tell } from '../lib/ask';
 import type { Me, Page } from './data';
-import { deleteVersions, HISTORY_DAYS, keepNow, listVersions, readVersion, type PageVersion } from './history';
+import { deleteVersions, HISTORY_DAYS, keepNow, listVersions, readVersion, type PageVersion } from './historyCore';
 import { PageCanvas } from './PageCanvas';
 import { PageDoc } from './pageDoc';
 

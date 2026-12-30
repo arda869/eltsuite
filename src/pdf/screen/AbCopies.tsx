@@ -9,7 +9,7 @@ import { toStack, useSpread } from '../PdfStack';
 import type { PageWords } from '../edit/types';
 import { abCopy } from './ab';
 import { anyAb, learnerName, pageFor, shareOf, type Ab, type AbPart, type Who } from './abPlan';
-import { printMade, type CopyOf } from './copies';
+import { printMade, type CopyOf } from './copiesCore';
 import { made, useMade } from './made';
 import type { Exercise } from './exercises';
 import { Ic, Panel, Seg, useStack } from './ui';

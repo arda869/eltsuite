@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { savePdf } from '../pdfExport';
 import { PageCanvas } from './ArrangePages';
-import { learnersCopy, printMade, teachersCopy, type CopyOf } from './copies';
+import { learnersCopy, printMade, teachersCopy, type CopyOf } from './copiesCore';
 import { made, useMade, type Made } from './made';
 import { sheetsOf, sidesOf, type Layout } from './impose';
 import { blackAndWhite, impose, type PaperSize } from './savers';

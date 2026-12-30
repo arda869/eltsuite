@@ -18,7 +18,7 @@ import type { ClassDoc } from '../lib/classes';
 import { collectionLevelColour } from '../lib/collectionHeader';
 import { collectionArt, type HubActivity, type HubCollection } from './catalog';
 import { HubFacts } from './HubFacts';
-import { grouping, mediumOf } from './hubFacts';
+import { grouping, mediumOf } from './hubFactsCore';
 import { ResourceCopy } from './ResourceCopy';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { HubPagePic } from './HubPagePic';

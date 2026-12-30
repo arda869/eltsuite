@@ -21,7 +21,7 @@ import { whereTheyAre } from '../typing/lines';
 import { idsAt, marginBoxesCss, NO_IDS, startOf, type RunIds } from './running';
 import { FIRST_RUN, RunningLayer, scrollerOf, type PageRun, type RunHeads } from './RunningHeads';
 import { LineNumberLayer, useSheetSvg } from './word/PageExtras';
-import { langOf, readLines } from './word/pageExtras';
+import { langOf, readLines } from './word/pageExtrasCore';
 import { PageSetupDialog } from './PageSetup';
 import { Ruler } from './Ruler';
 import { paginate } from './pagination';

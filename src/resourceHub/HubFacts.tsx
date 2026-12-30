@@ -1,6 +1,6 @@
 import { UiIcon } from '../components/UiIcon';
 import type { HubActivity } from './catalog';
-import { grouping, mediumOf } from './hubFacts';
+import { grouping, mediumOf } from './hubFactsCore';
 import { LevelChip } from './LevelChip';
 import './hub.css';
 

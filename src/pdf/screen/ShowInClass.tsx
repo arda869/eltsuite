@@ -6,7 +6,7 @@ import { INK_COLORS, HIGHLIGHTS, InkBar, PresentInk, type InkMode } from '../../
 import { moreTime } from '../../lib/liveTimer';
 import { TimerChip, TimerMenu } from '../../components/LiveExtras';
 import { openPdf } from '../pdfData';
-import { learnersCopy, type CopyOf } from './copies';
+import { learnersCopy, type CopyOf } from './copiesCore';
 import type { Exercise } from './exercises';
 import { pressed, useShortcutPlace } from '../../lib/shortcuts';
 import { Ic } from './ui';

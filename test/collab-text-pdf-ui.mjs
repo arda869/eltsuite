@@ -7,7 +7,7 @@ import { withDocument, P, H, LONG } from './collab-text-kit.mjs';
 await withDocument(async ({ d, base }) => {
   const content = { type: 'doc', content: [{ type: 'toc', attrs: { pages: true } }, H(1, 'At the market'), P(LONG.repeat(10)), P(LONG.repeat(14)), H(1, 'After the market', { anchor: 'x' }), P(LONG)] };
   const got = await d.evaluate(async ([doc, root]) => {
-    const [{ htmlToPdf }, { docBodyHtml, EXPORT_DEFAULT }, { LAYOUT_DEFAULT }, extras] = await Promise.all(['src/lib/folderExport.ts', 'src/collab/export.ts', 'src/collab/documentLayout.ts', 'src/collab/word/pageExtras.ts'].map((f) => import(`${root}/${f}`)));
+    const [{ htmlToPdf }, { docBodyHtml, EXPORT_DEFAULT }, { LAYOUT_DEFAULT }, extras] = await Promise.all(['src/lib/folderExport.ts', 'src/collab/export.ts', 'src/collab/documentLayout.ts', 'src/collab/word/pageExtrasCore.ts'].map((f) => import(`${root}/${f}`)));
     const layout = { ...LAYOUT_DEFAULT, paged: true, pt: 10.5, watermark: { text: 'Draft' }, pageBorder: { line: 'solid', pt: 1.5, color: '#2f5fa8' }, lineNumbers: { every: 5, each: 'doc' }, hyphenate: true, language: 'en-GB' };
     const pdf = await htmlToPdf(docBodyHtml(doc, 'Test', { ...EXPORT_DEFAULT, layout }), null, layout, 'Test');
     // Words the browser split keep their hyphen in the text that is drawn, and the lines stay where they were.

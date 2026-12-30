@@ -4,7 +4,7 @@ import { coverMarkup } from '../components/Covers';
 import { lessonStyleOf } from '../lib/lessonStyle';
 import { learnersIn, publishedTasks, teacherSectionNotes } from './resourceTasks';
 import { generatedAnswerLinesForSection } from './hubAnswerKey';
-import { mediumOf } from './hubFacts';
+import { mediumOf } from './hubFactsCore';
 import { hasAnswers } from '../lib/teacherNotes';
 import { flattenWithSections, type Density, type Paper, type TeacherGuide } from '../lib/worksheet';
 import { sheetAccent } from '../lib/collectionHeader';

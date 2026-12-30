@@ -6,7 +6,7 @@ import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useOwnForm } from './elementTab';
+import { useOwnForm } from './elementTabCore';
 import { newId } from '../lib/tasks';
 import { blankCue, cueAttrs, type CueAttrs, type CueCard } from '../lib/cueCards';
 import './cue-cards.css';

@@ -2,7 +2,7 @@ import type { DocStyles, Layout, TextStyle } from '../documentLayout';
 import { BULLETS, type HeadScheme } from '../numbering';
 import { isCap, LIST_NAMES, listOf, newAnchor, type Show } from '../refs';
 import { lookOf } from '../styles';
-import { readBorder, readLines, readWatermark, type BorderLine } from './pageExtras';
+import { readBorder, readLines, readWatermark, type BorderLine } from './pageExtrasCore';
 
 // What this part of Collab reads from a Word file, whatever reads the rest (lib/docxImport.ts): paragraph styles,
 // numbered headings and lists, captions, cross-references, contents and index fields, and the page's extras. It goes
