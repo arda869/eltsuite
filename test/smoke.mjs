@@ -5235,8 +5235,8 @@ const J = {
     if(wide<220)throw Error(`On a phone the shared document leaves ${wide}px to write in`);
     // How light a colour is, from 0 to 255, as it is painted.
     const light=(sel,prop)=>q.locator(sel).first().evaluate((e,prop)=>{const v=getComputedStyle(e),c=document.createElement('canvas').getContext('2d');if(prop==='backgroundColor'&&v.backgroundImage!=='none')return 255;c.fillStyle=v[prop];c.fillRect(0,0,1,1);const p=c.getImageData(0,0,1,1).data;return (p[0]*3+p[1]*6+p[2])/10;},prop);
-    const bar=[await light('.cd-bar','backgroundColor'),await light('.cd-bar button','color')];
-    if(bar[1]-bar[0]<90)throw Error('In the dark the document’s buttons can’t be seen on their bar: '+bar);
+    const bar=[await light('.cd-own-foot','backgroundColor'),await light('.cd-own-foot button','color')];
+    if(bar[1]-bar[0]<90)throw Error('In the dark the document’s button can’t be seen: '+bar);
     await q.goto(`${BASE}/learn/${d.itemId}?task=${d.sv}`);await q.locator('.sv-q').first().waitFor();
     const sv=[await light('.sv-block','backgroundColor'),await light('.sv-q','color')];
     if(sv[1]-sv[0]<90)throw Error('In the dark the survey’s questions can’t be read: '+sv);
