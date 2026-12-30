@@ -288,13 +288,13 @@ export function Drawer({ title, sub, pic, back = 'the list', onClose, children, 
   close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('.hq-drawer-x, .pho-back')?.focus();
+    (ref.current?.querySelector<HTMLElement>('.hq-drawer-x') ?? ref.current)?.focus(); // on a phone the page itself, so nothing has a ring before a key is pressed
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('.sel-list, .pick-over, .wn-back:not(.wn-hidden)')) close.current();
       if (e.key !== 'Tab' || !ref.current) return;
       const f = [...ref.current.querySelectorAll<HTMLElement>('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled'));
       if (!f.length) return;
-      if (e.shiftKey && document.activeElement === f[0]) (e.preventDefault(), f[f.length - 1].focus());
+      if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === ref.current)) (e.preventDefault(), f[f.length - 1].focus());
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) (e.preventDefault(), f[0].focus());
     };
     document.addEventListener('keydown', key);
@@ -302,7 +302,7 @@ export function Drawer({ title, sub, pic, back = 'the list', onClose, children, 
   }, []);
   return createPortal(
     <div className="hq-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className="hq-drawer" role="dialog" aria-modal="true" aria-labelledby={phone ? undefined : hid} aria-label={phone ? title : undefined}>
+      <div ref={ref} tabIndex={-1} className="hq-drawer" role="dialog" aria-modal="true" aria-labelledby={phone ? undefined : hid} aria-label={phone ? title : undefined}>
         {phone ? <PhoneHead back={{ label: back, onClick: onClose }} small={sub} title={title} /> : <header className="hq-drawer-h">
           {pic}
           <span className="hq-drawer-t">

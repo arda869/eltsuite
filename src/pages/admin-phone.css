@@ -115,3 +115,6 @@ html:root[data-phone] .hq-main :is(.hq-search, .hq-find) { padding-block: 0; }
 html:root[data-phone] .hq-figs > div.go { position: relative; }
 html:root[data-phone] .hq-figs > div.go button { min-width: 0; min-height: 0; }
 html:root[data-phone] .hq-figs > div.go button::after { content: ''; position: absolute; inset: 0; }
+html:root[data-phone] .ic-win label:has(input[type=checkbox]) { min-height: 44px; }
+html:root[data-phone] .hq-drawer:focus { outline: none; }
+html:root[data-phone] .hq-drawer .pho-back { margin-right: 4px; }

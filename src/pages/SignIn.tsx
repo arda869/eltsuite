@@ -332,7 +332,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         {onPublicPage && phone && mode === 'signin' && !open && <span className="hint pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</span>}
         <div className="row-between small">
           {mode === 'signin' ? (
-            <span />
+            !phone && <span />
           ) : (
             <button type="button" className="btn link small" onClick={() => go('signin')}>
               Back to sign in

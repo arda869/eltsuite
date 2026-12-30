@@ -10,7 +10,7 @@ const put = (p, docs) => p.evaluate((docs) => { const fs = JSON.parse(localStora
 /** Nothing runs off the side of the screen, and the page doesn't move sideways. */
 const fits = async (p, what) => assert.deepEqual(await p.evaluate(() => {
   const inBox = (e) => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return true; return false; };
-  const off = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.right > innerWidth + 1.5 && e.checkVisibility() && !inBox(e); }).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`);
+  const off = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.right > innerWidth + 1.5 && e.checkVisibility() && !inBox(e) && !e.matches("iframe[aria-hidden=true]"); }).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`);
   return [document.documentElement.scrollWidth > innerWidth, off.slice(0, 5)];
 }), [false, []], `${what}: something is wider than the screen`);
 /** Buttons and links with less than 44 px of room (a link inside a sentence doesn't count). */

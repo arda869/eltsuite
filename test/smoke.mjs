@@ -10214,7 +10214,9 @@ const J = {
     await tags.click();
     const tagMenu = s.p.getByRole('listbox', { name: 'Tags for Sofia Rossi' });
     await tagMenu.waitFor();
-    const menuFits = await tagMenu.evaluate(el => { const r = el.closest('.sel-list').getBoundingClientRect(); return r.left >= 8 && r.right <= innerWidth - 8 && r.top >= 8 && r.bottom <= innerHeight - 8; });
+    // On a phone the tags are a sheet at the foot of the screen (PickSheet.tsx).
+    await s.p.waitForTimeout(400);
+    const menuFits = await tagMenu.evaluate(el => { const r = el.closest('.pho-sheet').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && Math.abs(r.bottom - innerHeight) <= 1; });
     if (!menuFits) throw new Error('The dark tags menu leaves a short phone viewport');
     await axe(s.p, 'Organisation tags menu in dark mode on a phone', A11Y_FOUND);
     if (process.env.ELT_DROPDOWN_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_DROPDOWN_PHONE_SCREENSHOT });

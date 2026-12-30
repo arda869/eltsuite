@@ -448,6 +448,7 @@ html[data-phone] .pub-auth form.card { gap: 14px; padding: 20px 16px; }
 html[data-phone] :is(.pub-auth, .signin) form.card .btn.link { min-height: 44px; font-size: 14px; }
 html[data-phone] :is(.pub-auth, .signin) form.card .row-between:has(> .btn.link) { min-height: 44px; }
 html[data-phone] :is(.pub-auth, .signin) form.card a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: 14px; }
+html[data-phone] :is(.pub-auth, .signin) form.card :is(.row-between, .legal-links) > a:first-child { padding-left: 0; }
 html[data-phone] .pub-auth .pub-note { display: block; }
 .pass-in { position: relative; display: block; }
 .pass-in > input { width: 100%; box-sizing: border-box; }
