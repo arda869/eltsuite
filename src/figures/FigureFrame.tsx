@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Window } from '../components/Window';
 import './map-window.css';
 
-// What a chart's and a map's editor stand in: a window over a lesson, or a page of their own (Chart maker, Map maker).
+// What a chart's and a map's editor stand in: a window over a lesson, or a page of their own (one kept as a file).
 // The page saves by itself, so it has no Done; its buttons stand in one row at the top.
 export function FigureFrame({ page, title, className, bodyClassName, headActions, note, actions, initial, onClose, children }: {
   page?: boolean; title: string; className: string; bodyClassName: string; headActions: ReactNode; note?: ReactNode; actions: ReactNode; initial?: 'window'; onClose: () => void; children: ReactNode;

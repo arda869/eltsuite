@@ -21,7 +21,7 @@ function ChartValueInput({name,value,onChange,onUnread}:{name:string;value:numbe
     }}/>;
 }
 
-export function ChartEditor({figure:f,page,onSave,onClose=()=>{}}:{figure:ChartFigure;/** On a page of its own (Chart maker), not in a window over a lesson. */page?:boolean;onSave:(figure:ChartFigure)=>void;/** kept: closed with Done. */onClose?:(kept?:boolean)=>void}){
+export function ChartEditor({figure:f,page,onSave,onClose=()=>{}}:{figure:ChartFigure;/** On a page of its own (a chart kept as a file), not in a window over a lesson. */page?:boolean;onSave:(figure:ChartFigure)=>void;/** kept: closed with Done. */onClose?:(kept?:boolean)=>void}){
   // Every change goes into the task as it is made, as in the map's window. Undo and Redo take back or bring back one
   // change; what is typed in one go in the same place is one change.
   const was=useRef<{past:ChartFigure[];future:ChartFigure[];at:number;what:string}>({past:[],future:[],at:0,what:''});

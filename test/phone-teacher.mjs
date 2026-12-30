@@ -86,8 +86,8 @@ async function lessons(s, BASE) {
   await f.goto(`${BASE}/lessons`); const make = f.getByRole('button', { name: 'Make', exact: true }), ways = f.locator('.mks'); // + Make opens the ways to start: blank, then the templates, then all of them.
   await make.tap(); await ways.locator('.mks-first').tap(); await type.tap(); await opens('Lessons, blank');
   await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await type.tap(); const add = f.getByRole('dialog'); await add.getByRole('textbox').first().fill('A lesson from my phone'); await pic(f, 'add-lesson'); await add.getByRole('button', { name: /^(Add|Make)/ }).last().tap(); await opens('A class, Add');
-  // Self-practice has tasks or cards, as on a computer.
-  await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await f.getByRole('menuitem', { name: 'Self-practice' }).tap(); await f.getByRole('radio', { name: 'Tasks', exact: true }).waitFor(); await pic(f, 'self-practice');
+  // Cards stand on their own in a class, as on a computer.
+  await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await f.getByRole('menuitem', { name: 'Flashcards' }).tap(); await f.getByRole('dialog', { name: 'Flashcards', exact: true }).waitFor(); await pic(f, 'flashcards');
   await f.context().close();
   // A tablet writes lessons as before.
   const t = await device(s, 820, 1180);

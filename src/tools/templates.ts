@@ -1,20 +1,10 @@
-import { CHART_PRESETS, MAP_PRESETS, cloneFigure } from '../figures/figureTemplates';
+import { CHART_PRESETS, cloneFigure } from '../figures/figureTemplates';
 import { newTalk, newWrite, type TalkContent, type WriteContent } from './model';
 import { CARDS } from '../../functions/pronunciation/areas.js';
 import { newSay } from '../pronunciation/model';
-import type { FigureTemplate, SayTemplate, TalkTemplate, WriteTemplate } from '../startPages/types';
+import type { SayTemplate, TalkTemplate, WriteTemplate } from '../startPages/types';
 
-// What Extra tools can start from: the same maps and charts lessons offer, a few situations and a few writing tasks.
-
-const NAMES: Record<string, string> = { cafe: 'Café, before and after', farm: 'Farm, then and now', industry: 'Industrial area, now and planned', airport: 'Airport, now and after', 'town-centre': 'Town centre, then and now' };
-/** The line under a card is shorter than the one in a lesson's window. */
-const SHORT: Record<string, string> = { 'three-pies': 'The same categories in three totals', cafe: 'Rooms, tables and seats outside', gardens: 'A lake, paths, gates and letters', castle: 'Walls, towers, a river and bridges', traffic: 'Named roads, shops and junctions', 'town-centre': 'Shops, housing and a ring road', recreation: 'River, road, trees and footpaths', site: 'Buildings A–H and a visitor centre', works: 'Rooms A–J, a courtyard and roads', dig: 'River, castle walls and trees', farm: 'Fields, a river and new uses', industry: 'Factories, housing and roundabouts', airport: 'Terminal, gates and symbols' };
-const order = (ids: string[]) => <T extends { id: string }>(list: T[]) => [...ids.flatMap((id) => list.filter((p) => p.id === id)), ...list.filter((p) => !ids.includes(p.id))];
-export const MAP_TEMPLATES: FigureTemplate<'maps'>[] = order(['cafe', 'gardens', 'castle', 'traffic', 'town-centre', 'recreation'])(MAP_PRESETS)
-  .map((p) => ({ app: 'maps', id: p.id, name: NAMES[p.id] ?? p.name, about: SHORT[p.id] ?? p.about, group: p.figure.kind === 'map' && p.figure.panels ? 'Then and now' : 'Maps and plans', figure: () => cloneFigure(p.figure) }));
-const CHART_GROUP: Record<string, string> = { bars: 'Bar charts', lines: 'Line graphs', pie: 'Pie charts', table: 'Tables' };
-export const CHART_TEMPLATES: FigureTemplate<'charts'>[] = order(['grouped-bars', 'line', 'pie', 'table', 'horizontal-bars', 'multi-line'])(CHART_PRESETS)
-  .map((p) => ({ app: 'charts', id: p.id, name: p.name, about: SHORT[p.id] ?? p.about, group: CHART_GROUP[p.figure.kind === 'chart' ? p.figure.chart : 'bars'], figure: () => cloneFigure(p.figure) }));
+// What AI Language Feedback can start from: a few situations and a few writing tasks.
 
 const talk = (id: string, name: string, about: string, level: string, say: string, t: Partial<TalkContent>): TalkTemplate => ({ app: 'talks', id, name, about, group: ['job', 'opinion'].includes(id) ? 'Work and opinions' : 'Everyday situations', level, say, talk: { ...newTalk(), level: level.split('–').at(-1)!, ...t } });
 export const TALK_TEMPLATES: TalkTemplate[] = [

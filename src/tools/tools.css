@@ -1,4 +1,4 @@
-/* The extra tools: AI Language Feedback, Map maker and Chart maker (src/tools). Their start pages are AppFiles. */
+/* The extra tools: AI Language Feedback, and the maps and charts kept as files (src/tools). */
 
 /* The file's name above its settings, as wide as the other boxes */
 .field input.tool-name { width: 100%; }
@@ -6,6 +6,10 @@
 /* Add to a lesson */
 .xt-add { display: flex; flex-direction: column; gap: 16px; }
 .xt-add .field { margin: 0; }
+.xt-where { align-self: flex-start; }
+@media (max-width: 480px) { .xt-where { align-self: stretch; } .xt-where > button { flex: 1 1 auto; padding-inline: 8px; } }
+.xt-classes { max-height: 264px; overflow-y: auto; }
+.xt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
 .xt-lessons { display: flex; flex-direction: column; max-height: 264px; overflow-y: auto; border: 1px solid var(--hair); border-radius: 12px; }
 .xt-lessons > button { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .xt-lessons > button + button { border-top: 1px solid var(--hair); }

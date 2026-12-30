@@ -19,7 +19,7 @@ import { APP_COLOUR } from './catalogue';
 import { KIND, makeFromTemplate } from './make';
 import type { MakingApp, StartTemplate } from './types';
 
-const THING: Record<MakingApp, string> = { lessons: 'lesson', collab: 'document', pdf: 'PDF', minigames: 'minigame', flashcards: 'set of cards', maps: 'map', charts: 'chart', talks: 'conversation', writing: 'writing task', pronunciation: 'practice' };
+const THING: Record<MakingApp, string> = { lessons: 'lesson', collab: 'document', pdf: 'PDF', minigames: 'minigame', flashcards: 'set of cards', talks: 'conversation', writing: 'writing task', pronunciation: 'practice' };
 export const tooBig = (name: string) => `“${name}” is larger than 30 MB, which is the limit for a PDF. Make it smaller first, for example by saving it with smaller pictures.`;
 export const whyNot = (name: string, e: unknown) => (e instanceof Error && e.name === 'PasswordException' ? `“${name}” has a password. Save a copy without the password, then upload it.` : `We couldn’t open “${name}” as a PDF. Check that it opens on your device, then try again.`);
 /** The button in More templates. */

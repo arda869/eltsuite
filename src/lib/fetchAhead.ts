@@ -38,7 +38,7 @@ const PAGES: [RegExp, () => Promise<unknown>][] = [
   [/^\/class\/[^/]+\/lesson\//, () => import('../pages/LessonEditor')],
   [/^\/class\/[^/]+\/?$/, () => import('../pages/ClassPage')],
   [/^\/my-files\/?$/, () => import('../pages/MediaArchive')],
-  [/^\/(lessons|flashcards|language-feedback|map-maker|chart-maker|minigames|collab|reading|pdf|media)\/?$/, () => import('../pages/AppFiles')],
+  [/^\/(lessons|flashcards|language-feedback|minigames|collab|reading|pdf|media)\/?$/, () => import('../pages/AppFiles')],
   [/^\/doc\//, () => import('../pages/DocPage')],
   [/^\/timetable\/?$/, () => import('../pages/TimetablePage')],
   [/^\/people\/?$/, () => import('../pages/people/PeoplePage')],

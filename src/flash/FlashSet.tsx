@@ -38,11 +38,12 @@ import { Full } from './Full';
 import { ImportCards, printCards } from './ImportPrint';
 import { MODES, StudyHub, studyOptions, type ClassRecord, type Mode } from './Modes';
 import { placeOf, withPlace, type Part } from './places';
-import { PictureCredits, ShareDialog, useNoteShared, useSharedIn, type SharedIn } from './SetPage';
+import { PictureCredits, useNoteShared, useSharedIn, type SharedIn } from './SetPage';
 import { RaceWhere } from './RaceWhere';
 import { teachNeedsRoom } from '../lib/lessonRoom';
 import { PractiseSession, sessionReady } from './Session';
 import { AddToLesson } from '../tools/AddToLesson';
+import type { Into } from '../tools/model';
 
 import { playUrl, usePrepare, WRITING } from '../lib/aiVoice';
 import { sayOrTell } from '../lib/useSay';
@@ -81,7 +82,7 @@ function useClassRecords(shared: SharedIn[]): ClassRecord[] {
   return useMemo(() => Object.values(rows).flat().map((r) => ({ ...r, name: names[r.who] ?? r.name })), [rows, names]);
 }
 
-export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, onSharePeople, adding: placing, setAdding: setPlacing, canAdd }: { d: SharedDoc & { flash?: Partial<FlashConfig> }; canEdit: boolean; menuSlot?: HTMLElement | null; toolSlot?: HTMLElement | null; sharing: boolean; setSharing: (v: boolean) => void; onSharePeople?: () => void; /** Add to a lesson, chosen in the bar or here. */ adding: boolean; setAdding: (on: boolean) => void; canAdd: boolean }) {
+export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, adding: placing, setAdding: setPlacing, canAdd }: { d: SharedDoc & { flash?: Partial<FlashConfig> }; canEdit: boolean; menuSlot?: HTMLElement | null; toolSlot?: HTMLElement | null; onSharePeople?: () => void; into?: Into; /** Add to a class, chosen in the bar or here. */ adding: boolean; setAdding: (on: boolean) => void; canAdd: boolean }) {
   const weekOn = useWeekOn();
   const cards = useCards(d.id);
   const legacy = !!cards?.some((c) => ['pic', 'ipa', 'example', 'audio'].some((k) => c.f[k] !== undefined && c.f[k] !== null && c.f[k] !== ''));
@@ -370,8 +371,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       { label: 'Import cards…', icon: 'import', run: () => setImporting('list'), keys: ['paste a list', 'spreadsheet', 'csv'] },
       { label: 'Bring a Quizlet set…', icon: 'import', run: () => setImporting('quizlet') },
       'sep',
-      { label: 'Share', icon: 'groups', items: [{ label: 'With a class…', icon: 'classes', run: () => setSharing(true) }, ...(onSharePeople ? [{ label: 'With colleagues…', icon: 'groups', run: onSharePeople }] : [])] },
-      ...(canAdd ? [{ label: 'Add to a lesson…', icon: 'plus', run: () => setPlacing(true) }] : []),
+      ...(onSharePeople ? [{ label: 'Share with colleagues…', icon: 'groups', run: onSharePeople }] : []),
+      ...(canAdd ? [{ label: 'Add to a class…', icon: 'plus', run: () => setPlacing(true) }] : []),
       { label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards'), keys: ['print'] }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list'), keys: ['print'] }] },
     ] },
     { label: 'Edit', items: [
@@ -432,8 +433,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       ...(tagFields.length ? [{ label: 'Order of the list…', icon: 'filter', onClick: list(groups) }] : []),
       { label: 'Voice…', drawn: <Glyph icon="sound" />, onClick: list(voice) },
       'sep' as const,
-      ...(canEdit ? [{ label: 'Share with a class…', icon: 'classes', onClick: () => setSharing(true) }] : []),
-      ...(canEdit && canAdd ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: () => setPlacing(true) }] : []),
+      ...(canEdit && canAdd ? [{ label: 'Add to a class…', icon: 'plus', onClick: () => setPlacing(true) }] : []),
       ...(cards.length ? [{ label: 'Print…', icon: 'print', onClick: list(print) }] : []),
       ...(canEdit && empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, onClick: deleteEmpty }] : []),
     ]);
@@ -467,7 +467,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
           <input ref={file} type="file" hidden accept="audio/*" onChange={(e) => { const f = e.target.files?.[0], c = cardRef.current; e.target.value = ''; if (f && c) void mediaValue('audio', f).then((v) => v && put(c, 'audio', v)); }} />
         </div>
       )}
-      <SidePaneLayout panels={panels} label="Card settings" tabs={paneTabs(canEdit)} tab={tab} onTab={setTab} pane={<CardPane {...{ set: d.id, cfg: cur, cards: list, card: card ?? (canEdit ? undefined : list[0]), tab, canEdit, onConfig: (c: FlashConfig) => change(c), put, putField: (c: Card, f: Field, v: CardValue) => saveField(c, f, v), onPicture: (c: Card) => setPicFor(c.id), onDelete: remove, focusIpa: ipaAt, progress, starred: stars.size, shared, records, classKnown, onPractise: practise, onMode: (m: Mode) => setOpen(m), onShare: canEdit ? () => setSharing(true) : undefined, onWall: () => setOpen('wall'), owner: isOwner }} />}>
+      <SidePaneLayout panels={panels} label="Card settings" tabs={paneTabs(canEdit)} tab={tab} onTab={setTab} pane={<CardPane {...{ set: d.id, cfg: cur, cards: list, card: card ?? (canEdit ? undefined : list[0]), tab, canEdit, onConfig: (c: FlashConfig) => change(c), put, putField: (c: Card, f: Field, v: CardValue) => saveField(c, f, v), onPicture: (c: Card) => setPicFor(c.id), onDelete: remove, focusIpa: ipaAt, progress, starred: stars.size, shared, records, classKnown, onPractise: practise, onMode: (m: Mode) => setOpen(m), onShare: canAdd ? () => setPlacing(true) : undefined, onWall: () => setOpen('wall'), owner: isOwner }} />}>
         <main className="fl-main" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
           {!canEdit && finding && <span className="fl-find solo"><UiIcon name="search" size={15} /><input ref={searchBox} type="search" aria-label="Find a word" value={q} placeholder="Find a word" onChange={(e) => setQ(e.target.value)} /></span>}
           {!cards.length && !canEdit ? <div className="ma-empty"><strong>No cards yet</strong><span className="hint">No cards yet. They’ll appear here when the set’s owner adds them.</span></div>
@@ -512,9 +512,8 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       })()}
       {importing && <ImportCards set={d.id} cfg={cur} count={cards.length} quizlet={importing === 'quizlet'} onClose={() => setImporting('')} />}
       {ai && canEdit && <Suspense fallback={null}>{ai === 'ask' ? <AskAi setId={d.id} onClose={() => setAi('')} /> : <FillAi setId={d.id} cfg={cur} cards={cards} onClose={() => setAi('')} />}</Suspense>}
-      {sharing && <ShareDialog set={d.id} title={d.title} onResults={() => showPane('practise')} onClose={() => setSharing(false)} />}
       {open === 'race' && <RaceWhere d={d} onAdd={() => { setOpen(''); setPlacing(true); }} onClose={() => setOpen('')} />}
-      {placing && <AddToLesson d={d} lack={cards.length ? '' : 'Add some cards first. Then the set can go in a lesson.'} onClose={() => setPlacing(false)} />}
+      {placing && <AddToLesson d={d} into={into} lack={cards.length ? '' : 'Add some cards first. Then the set can go in a class.'} onClose={() => setPlacing(false)} />}
       {open === 'practise' && <PractiseSession standalone cfg={cur} cards={list} all={list} study={study} opts={opts} ways={MODES.map((m) => m.k)} title={title} onClose={() => setOpen('')} />}
       {open === 'wall' && <ClassWall cfg={cur} cards={shown.length ? shown : list} title={shared.length === 1 ? `${title} · ${shared[0].className}` : title} strength={records.length ? strength : new Map()} opts={opts} onClose={() => setOpen('')} />}
       {(open === 'learn' || open === 'write' || open === 'spell') && <StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={false} onClose={() => setOpen('')} />}

@@ -93,7 +93,7 @@ function MapLayoutThumbnail({ figure }: { figure: MapFigure }) {
   return <canvas ref={preview} width={200} height={144} aria-hidden="true" />;
 }
 
-export default function MapEditor({ figure: initial, page, onSave, onClose = () => {} }: { figure: MapFigure; /** On a page of its own (Map maker), not in a window over a lesson. */ page?: boolean; onSave: (figure: MapFigure) => void; onClose?: () => void }) {
+export default function MapEditor({ figure: initial, page, onSave, onClose = () => {} }: { figure: MapFigure; /** On a page of its own (a map kept as a file), not in a window over a lesson. */ page?: boolean; onSave: (figure: MapFigure) => void; onClose?: () => void }) {
   const [draft, setDraft] = useState<MapFigure>(() => copyMap(initial));
   const draftRef = useRef(draft);
   const history = useRef<{ past: MapFigure[]; future: MapFigure[] }>({ past: [], future: [] });

@@ -9,20 +9,28 @@ import { useNextLesson } from '../lib/sessions';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt, openSecond } from './ContextMenu';
-import { kindChoices } from './LessonModeSwitch';
+import { KindTile, kindChoices } from './LessonModeSwitch';
+import { Shape } from './AppGrid';
+import { TOOL_COLOURS } from './suiteIcons';
 import { TopicChoice } from './TopicChoice';
 import { Window } from './Window';
 import { later } from './later';
 const DeckSetup = later(() => import('../flash/DeckPlayer').then((m) => m.DeckSetup), true);
 
-export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | null };
+const FeedbackToClass = later(() => import('../tools/FeedbackToClass').then((m) => m.FeedbackToClass), true);
 
-// + Add: the three lesson types, self-practice, a topic, or a lesson from the Resource Hub. With a
+export type Adding = { what: LessonMode | 'self' | 'flash' | 'feedback' | 'topic'; topicId: string | null };
+
+// + Add: the three lesson types, self-practice, what the apps make that can stand on its own in a class (Flashcards and
+// AI Language Feedback), a topic, or a lesson from the Resource Hub. With a
 // topic (from its own menu), what is added goes there.
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
   const kinds = kindChoices(null, (what) => start({ what, topicId }), true);
   (inTopic ? openSecond : openMenuAt)(el, [
     ...kinds,
+    'sep',
+    { label: 'Flashcards', tone: 'flash', drawn: <KindTile kind="flash" size="sm" />, onClick: () => start({ what: 'flash', topicId }) },
+    { label: 'AI Language Feedback', tone: 'write', drawn: <span className="kind-tile small" style={{ ['--app' as string]: TOOL_COLOURS.feedback }} aria-hidden="true"><Shape icon="languagefeedback" size={18} /></span>, onClick: () => start({ what: 'feedback', topicId }) },
     'sep',
     ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
     { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
@@ -33,18 +41,20 @@ const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list
 
 const FAILED = 'Something went wrong. Check your connection and try again. What you typed is still here.';
 
-export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }: { c: ClassDoc; adding: Adding; topics: Topic[]; items: Item[]; onClose: () => void; onAdded: (id: string, topicId: string | null, opens: boolean) => void }) {
+type AddProps = { c: ClassDoc; adding: Adding; topics: Topic[]; items: Item[]; onClose: () => void; onAdded: (id: string, topicId: string | null, opens: boolean) => void };
+export const AddToClassWindow = (p: AddProps) => (p.adding.what === 'feedback' ? <FeedbackToClass c={p.c} topicId={p.adding.topicId} topics={p.topics} onClose={p.onClose} onAdded={p.onAdded} /> : <AddWindow {...p} />);
+
+function AddWindow({ c, adding, topics, items, onClose, onAdded }: AddProps) {
   const { what } = adding;
   const [name, setName] = useState('');
   const [topicId, setTopicId] = useState(adding.topicId ?? '');
   const [at, setAt] = useState(''), next = useNextLesson(adding.what === 'topic' ? undefined : c.id);
-  const [cards, setCards] = useState(false);
   const [deck, setDeck] = useState<Deck | null>(null);
   const [deckUse, setDeckUse] = useState<DeckUse>(NEW_USE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const self = what === 'self', topic = what === 'topic';
-  const ready = !!name.trim() && !(self && cards && !deck);
+  const cards = what === 'flash', self = what === 'self' || cards, topic = what === 'topic';
+  const ready = !!name.trim() && !(cards && !deck);
   async function add() {
     if (busy || !ready) return;
     setBusy(true);
@@ -66,17 +76,17 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
   function make() {
     const title = name.trim(), when = at ? new Date(at).getTime() : null, into = topicId || null;
     const order = nextOrder(items.filter((i) => (i.topicId ?? null) === into));
-    return what === 'self'
+    return self
         ? addItem(c.id, into, title, order, cards ? 'flashcards' : NEW_SELF_PRACTICE, when, cards && deck ? { deck, deckUse } : {})
         : addItem(c.id, into, title, order, 'lesson', null, { mode: what as LessonMode, ...(when ? { schedule: { at: when } } : {}) });
   }
   return (
     <Window
-      size={self ? 'md' : 'sm'}
-      steady={self}
+      size={cards ? 'md' : 'sm'}
+      steady={cards}
       kicker={`Add to ${c.name}`}
-      title={topic ? 'New topic' : self ? SELF_PRACTICE : MODE_LABEL[what]}
-      sub={topic ? 'Use topics to group your lessons, like the units of a coursebook.' : self ? 'Learners work in their own time and can try again.' : `${MODE_ABOUT[what]}. You can change the type at any time, and your tasks stay the same.`}
+      title={topic ? 'New topic' : cards ? 'Flashcards' : self ? SELF_PRACTICE : MODE_LABEL[what as LessonMode]}
+      sub={topic ? 'Use topics to group your lessons, like the units of a coursebook.' : cards ? 'Learners practise a copy of the cards in their own time.' : self ? 'Learners work in their own time and can try again.' : `${MODE_ABOUT[what as LessonMode]}. You can change the type at any time, and your tasks stay the same.`}
       onClose={onClose}
       onSubmit={() => void add()}
       outsideCloses={!name.trim() && !deck}
@@ -84,17 +94,10 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
       note={error ? <span className="error" role="alert">{error}</span> : undefined}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : topic ? 'Add topic' : self ? 'Add self-practice' : 'Add lesson'}</button>
+        <button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : topic ? 'Add topic' : cards ? 'Add flashcards' : self ? 'Add self-practice' : 'Add lesson'}</button>
       </>}
     >
-      {self && (
-        <div className="seg atc-seg" role="radiogroup" aria-label="What learners do">
-          {([['Tasks', false], ['Flashcards', true]] as const).map(([label, v]) => (
-            <button key={label} type="button" role="radio" aria-checked={cards === v} className={cards === v ? 'on' : ''} onClick={() => setCards(v)}>{label}</button>
-          ))}
-        </div>
-      )}
-      {self && cards && <DeckSetup deck={deck} use={deckUse} onDeck={(d) => (setDeck(d), !name.trim() && setName(d.title))} onUse={setDeckUse} />}
+      {cards && <DeckSetup deck={deck} use={deckUse} onDeck={(d) => (setDeck(d), !name.trim() && setName(d.title))} onUse={setDeckUse} />}
       <label className="field"><span>Name</span>
         <input data-autofocus value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={topic ? 'For example, Unit 4 · Present perfect' : self ? 'For example, Irregular verbs' : 'For example, Talking about experiences'} />
       </label>

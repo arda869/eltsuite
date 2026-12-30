@@ -108,8 +108,8 @@ async function speaking({ p, errors }, BASE, axe) {
   await step('Feedback for learners').getByRole('radio', { name: /certain areas/ }).click(); assert.equal(await step('Feedback for learners').getByRole('button', { name: /^pronunciation/i }).count(), 0, 'no pronunciation among the areas of a conversation');
   await axe(p, 'A conversation'); const at = p.url();
   await p.getByRole('button', { name: 'Make a pronunciation task' }).click(); await p.waitForURL((u) => /\/doc\//.test(u.pathname) && u.href !== at); assert.equal(await p.getByLabel('Topic to discuss next').inputValue(), 'You are at a hotel. Your room is too noisy.');
-  // Add to a lesson is in the bar, and nowhere else on the page.
-  assert.equal(await p.getByRole('button', { name: /Add to a lesson|Choose a lesson/ }).count(), 1);
+  // Add to a class is in the bar, and nowhere else on the page.
+  assert.equal(await p.getByRole('button', { name: /Add to a class|Add to a lesson|Choose a lesson/ }).count(), 1);
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
@@ -124,7 +124,7 @@ async function oldAddresses({ p, demo, errors }, BASE) {
   }
   // One tile in place of three, and Search finds it by the old names.
   await p.goto(BASE + '/language-feedback'); await p.getByRole('button', { name: /^Apps|All apps/ }).first().click(); const tools = p.locator('.is-tools'); await tools.first().waitFor();
-  const names = (await tools.first().innerText()).split('\n').map((x) => x.trim()).filter(Boolean); assert.deepEqual(names, ['AI Language Feedback', 'Flashcards', 'Map maker', 'Chart maker']); await p.keyboard.press('Escape');
+  const names = (await tools.first().innerText()).split('\n').map((x) => x.trim()).filter(Boolean); assert.deepEqual(names, ['AI Language Feedback', 'Flashcards']); await p.keyboard.press('Escape');
   for (const q of ['writing feedback', 'speaking feedback', 'pronunciation', 'AI conversation']) { await p.keyboard.press('Control+k'); await p.locator('.sp-back input').first().fill(q); await p.locator('.sp-row').filter({ hasText: 'AI Language Feedback' }).first().waitFor({ timeout: 15000 }).catch(() => { throw Error(`“${q}” doesn’t find the app`); }); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); }
   assert.equal(errors.length, 0, errors.join('; '));
 }

@@ -485,8 +485,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/flashcards" element={<TeacherOnly><AppGate app="files"><AppFiles key="flashcards" app="flashcards" /></AppGate></TeacherOnly>} />
           <Route path="/language-feedback" element={<TeacherOnly><AppGate app="files"><LettersFirst><AppFiles key="feedback" app="feedback" /></LettersFirst></AppGate></TeacherOnly>} />
           {FEEDBACK_MOVED.map(([from, to]) => <Route key={from} path={from} element={<FeedbackMoved from={from} to={to} />} />)}
-          <Route path="/map-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="maps" app="maps" /></AppGate></TeacherOnly>} />
-          <Route path="/chart-maker" element={<TeacherOnly><AppGate app="files"><AppFiles key="charts" app="charts" /></AppGate></TeacherOnly>} />
+          <Route path="/map-maker" element={<Gone to="/my-files" says="You make maps in a lesson now. Choose Add to task, then Map. Maps you’ve already made are here." />} />
+          <Route path="/chart-maker" element={<Gone to="/my-files" says="You make charts in a lesson now. Choose Add to task, then Chart. Charts you’ve already made are here." />} />
           <Route path="/language-feedback/conversations/:classId/:activityId" element={<TeacherOnly><CheckTalk /></TeacherOnly>} />
           <Route path="/minigames" element={<TeacherOnly><AppGate app="minigames"><AppFiles app="minigames" /></AppGate></TeacherOnly>} />
           <Route path="/collab" element={<TeacherOnly><AppGate app="collab"><AppFiles app="collab" /></AppGate></TeacherOnly>} />

@@ -113,6 +113,7 @@ import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { oneLookJourneys } from './one-look.mjs';
 import { languageFeedbackJourneys } from './language-feedback.mjs';
+import { aloneInClassJourneys } from './alone-in-class.mjs';
 import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
 import { phoneBackJourneys } from './phone-back.mjs';
 import { phoneTeacherScreenJourneys } from './phone-teacher-screens.mjs';
@@ -1689,7 +1690,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...aloneInClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -6053,7 +6054,7 @@ const J = {
     await axe(s.p,'Teacher speaking monitor',A11Y_FOUND);
     return s;
   },
-  'Flashcards: one of the Extra tools, with a start page, ready-made sets and Add to a lesson, for learners too': async (b) => {
+  'Flashcards: one of the Extra tools, with a start page, ready-made sets and Add to a class, for learners too': async (b) => {
     const s = await session(b), p = s.p, shot = async (n) => { if (process.env.SHOTS) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); } };
     await p.goto(BASE + '/lessons');
     await p.locator('.apps-grid-btn').click();
@@ -6075,7 +6076,7 @@ const J = {
     const row = p.locator('.af-row, .af-card').filter({ hasText: 'In the kitchen' }).first();
     await row.filter({ hasText: '8 cards' }).waitFor();
     await row.click({ button: 'right' });
-    await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
+    await p.getByRole('menuitem', { name: 'Add to a class…' }).click(); await p.getByRole('radio', { name: 'In a lesson' }).click();
     await p.locator('.xt-lessons [role="radio"]').nth(1).click();
     await see(p, 'text=The lesson gets a copy of the cards.', 'what goes in the lesson');
     await shot('4-add');
@@ -6110,7 +6111,7 @@ const J = {
     await p.waitForURL(/\/doc\//);
     await see(p, '[role="radio"][aria-checked="true"]:has-text("General feedback")', 'general feedback to start with', 60000);
     await axe(p, 'A writing task’s file', A11Y_FOUND);
-    await p.getByRole('button', { name: 'Add to a lesson' }).click();
+    await p.getByRole('button', { name: 'Add to a class' }).click(); await p.getByRole('radio', { name: 'In a lesson' }).click();
     await p.locator('.xt-lessons [role="radio"]').nth(1).click();
     await p.getByRole('button', { name: 'Add to lesson', exact: true }).click();
     await p.getByRole('button', { name: 'Open the lesson' }).click();
@@ -6739,7 +6740,7 @@ const J = {
       await p.goto(`${BASE}/class/${classId}`);
       await p.getByRole('button', { name: 'Add', exact: true }).focus(); await p.keyboard.press('Enter');
       const all = (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|');
-      if (all !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice|Topic|From the Resource Hub') throw Error('+ Add offers ' + all);
+      if (all !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice|Flashcards|AI Language Feedback|Topic|From the Resource Hub') throw Error('+ Add offers ' + all);
       await p.getByRole('menuitem', { name: label, exact: true }).focus(); await p.keyboard.press('Enter');
       return p.getByRole('dialog', { name: label === 'Topic' ? 'New topic' : label, exact: true });
     };
@@ -8381,11 +8382,10 @@ const J = {
     await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
     await see(f, '.fl-row[data-card] >> nth=3', 'the cards in the set');
     await f.close();
-    // Classes: a flashcard set is self-practice.
+    // Classes: a flashcard set has a row of its own.
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
-    await s.p.getByRole('menuitem', { name: 'Self-practice', exact: true }).click();
-    await s.p.getByRole('radio', { name: /^Flashcards/ }).click();
+    await s.p.getByRole('menuitem', { name: 'Flashcards', exact: true }).click();
     await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
@@ -8393,7 +8393,7 @@ const J = {
     await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
-    await s.p.getByRole('button', { name: 'Add self-practice', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();
     await s.p.locator('.cw-row .title', { hasText: 'Untitled flashcards' }).first().click();
     // Pairs and groups share a device and aren't saved to any learner (SOW-003), so the progress view
     // says so instead of waiting for learners to appear.
