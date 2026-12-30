@@ -1,3 +1,4 @@
+import { onPhone } from '../lib/useMedia';
 import { tr } from '../lib/terms';
 import { STUDIO_FORMS } from '../collab/studioForms';
 import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
@@ -1200,7 +1201,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
           </>
         ) : (
           <div className="add-none">
-            <p><b>No matches for “{q.trim()}”.</b> Try a shorter word, such as “gap”, “picture” or “speak”, or choose a group on the left.</p>
+            <p><b>No matches for “{q.trim()}”.</b> Try a shorter word, such as “gap”, “picture” or “speak”, or choose a group {onPhone() ? 'above' : 'on the left'}.</p>
             {found.notHere.slice(0, 2).map((c) => <p key={c.id} className="hint">{notHereLine(c)}</p>)}
             <p className="add-try-row">{['gap', 'picture', 'speak'].map((w) => <button key={w} type="button" className="add-chip" onClick={() => { setQ(w); searchRef.current?.focus(); }}>{w}</button>)}</p>
             <button type="button" className="btn small-btn" onClick={() => { setQ(''); setNarrow(null); searchRef.current?.focus(); }}>Clear the search</button>
@@ -1242,7 +1243,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       <section className="add-sec add-start" aria-label="Start here">
         <p className="add-try-row"><span className="add-try">Try</span>{TRY_WORDS[host].map((w) => <button key={w} type="button" className="add-chip" onClick={() => { setQ(w); searchRef.current?.focus(); }}>{w}</button>)}</p>
         {/* Its place is kept from the start, so the first star doesn't push the cards down under the pointer. */}
-        <div className="add-shelf"><h3>Your favourites</h3><div className="add-pills">{favKeys.length ? favKeys.map((k) => pill(k, true)) : <p className="hint add-star-hint">Star what you use most. It stays here, and comes first when you type /.</p>}</div></div>
+        <div className="add-shelf"><h3>Your favourites</h3><div className="add-pills">{favKeys.length ? favKeys.map((k) => pill(k, true)) : <p className="hint add-star-hint">Star what you use most. {onPhone() ? 'It stays here.' : 'It stays here, and comes first when you type /.'}</p>}</div></div>
         {recent.length > 0 && <div className="add-shelf"><h3>Recently used</h3><div className="add-pills">{recent.map((k) => pill(k))}</div></div>}
         {sugg.length > 0 && <div className="add-shelf"><h3>Suggested here <small>{suggest!.why}</small></h3><div className="add-pills">{sugg.map((k) => pill(k))}</div></div>}
         <header className="add-gh"><span><h3>Everyday</h3><p>{host === 'document' ? 'What most documents need.' : host === 'message' ? 'The items you add most often.' : 'What most lessons need.'}</p></span>{switches}</header>

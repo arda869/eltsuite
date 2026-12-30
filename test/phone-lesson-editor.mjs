@@ -57,7 +57,7 @@ async function tasks(s, BASE) {
   const names = () => sheet.locator('.lop-row.is-task .lop-go > span').allInnerTexts(), t = await finger(d);
   await place.tap(); await row('Practice').locator('.lop-go').tap(); await sheet.waitFor({ state: 'detached' }); await d.getByText('3 of 6').waitFor();
   await place.tap(); await sheet.getByRole('button', { name: 'More for Notice the rule' }).tap(); await d.getByRole('menuitem', { name: 'Add a task after this…' }).tap();
-  const add = d.getByRole('dialog', { name: 'Add a task' }); await add.getByText('After “Notice the rule”').waitFor(); await pic(d, 'lesson-add-task'); await add.getByRole('button', { name: /^New task/ }).tap();
+  const add = d.getByRole('dialog', { name: 'Add a task' }); await add.getByText('After “Notice the rule”').waitFor(); await d.waitForTimeout(500); assert.equal(await add.count(), 1, 'two windows add a task'); await pic(d, 'lesson-add-task'); await add.getByRole('button', { name: /^New task/ }).tap();
   await until(d, 'the new task’s name isn’t being written', () => d.evaluate(() => !!document.activeElement?.matches('.task-title'))); await d.keyboard.type('Warm up again'); await d.getByText('3 of 7').waitFor(); await d.getByRole('button', { name: 'Done', exact: true }).tap();
   // Held and carried to the top of the list.
   await place.tap(); await d.waitForTimeout(400); const a = await row('Your experiences').boundingBox(), z = await row('Talk about it').boundingBox();

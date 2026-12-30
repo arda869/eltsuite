@@ -1,3 +1,4 @@
+import { onPhone } from '../lib/useMedia';
 import { tapWords } from '../lib/tapWords';
 import { tipOf } from '../lib/shortcuts';
 import './map-window.css';
@@ -544,7 +545,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
     <div ref={work} className={`dz-figure-work${toolsFolded ? ' is-tools-folded' : ''}${panelFolded ? ' is-panel-folded' : ''}`}><WinRail slim label="Map tools" items={MAP_SECTIONS} value={section} onChange={chooseSection} idFor={flyId} />
     <button type="button" className="dz-map-fold dz-map-tools-fold" onClick={() => { setToolsFolded(v => !v); setFlyOpen(false); setPeek(null); }} aria-expanded={!toolsFolded} aria-label={toolsFolded ? 'Show the tools' : 'Hide the tools'} data-tip={toolsFolded ? 'Show the tools' : 'Hide the tools'}>{foldIcon('left', toolsFolded)}</button>
     <div className={'dz-map-tools' + (toolsFolded ? ' dz-map-toolset' : '')} hidden={toolsFolded && !flyOpen}>
-      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">{tapWords('Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.')}</p></MapFly>
+      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">{onPhone() ? 'Tap something on the map to change it. Drag it to move it.' : tapWords('Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.')}</p></MapFly>
       <MapFly k="lines" section={section} title="Draw lines">{linePens()}{lineHint}</MapFly>
       <MapFly k="symbols" section={section} title="Symbols"><div className="dz-map-toolgroup"><MapSymbolLibrary selectedKey={tool === 'icon' ? iconKey : undefined} symbolStyle={tool === 'select' && current?.kind === 'icon' ? (current.iconStyle === 'plain' ? 'plain' : 'shaded') : symbolStyle} symbolColor={tool === 'select' && current?.kind === 'icon' ? current.iconColor || '#302e31' : symbolColor} onSymbolStyleChange={changeSymbolStyle} onSymbolColorChange={changeSymbolColor} onSelect={key => { chooseTool('icon', key); setFlyOpen(false); if (window.innerWidth <= 900) requestAnimationFrame(() => center.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }} /></div></MapFly>
       <MapFly k="places" section={section} title="Add places">{placeTools}</MapFly>

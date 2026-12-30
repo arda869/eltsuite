@@ -264,5 +264,8 @@ html:root[data-phone] body:has(> .wbar) > .el-quick { top: auto !important; left
 html:root[data-phone][data-keyboard] body:has(> .wbar) > .el-quick { bottom: calc(var(--kb, 0px) + 56px); }
 html:root[data-phone] body:has(> .wbar) > .el-quick::-webkit-scrollbar { display: none; }
 html:root[data-phone] body:has(> .wbar) > .el-quick :is(.ne-btn, .sel.el-bsel) { height: 44px; min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 15px; }
-html:root[data-phone] body:has(> .wbar) > .el-quick .el-more { position: sticky; right: -8px; margin-left: auto; background: var(--paper); font-size: 20px; box-shadow: -8px 0 8px -4px var(--paper); }
+html:root[data-phone] body:has(> .wbar) > .el-quick :is(.ne-btn, .sel.el-bsel) { border: 0; }
+/* Buttons that don't fit fade out before the ⋯, and the row pushes sideways. */
+html:root[data-phone] body:has(> .wbar) > .el-quick .el-more { position: sticky; right: -8px; margin-left: auto; padding: 0; border-radius: 0; background: var(--paper); font-size: 20px; }
+html:root[data-phone] body:has(> .wbar) > .el-quick .el-more::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 48px; background: linear-gradient(to right, transparent, var(--paper)); pointer-events: none; }
 html:root[data-phone] body:has(> .wbar) > :is(.el-rail, .el-strip), html:root[data-phone] body:has(.find-line) > .el-quick { display: none; }

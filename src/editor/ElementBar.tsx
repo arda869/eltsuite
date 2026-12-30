@@ -12,6 +12,8 @@ import { BlockMenu } from './BlockMenu';
 import { PCheck } from './ElementPanel';
 import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
+import { onPhone, usePhone } from '../lib/useMedia';
+import { openTableRows } from './tableMenu';
 import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
 import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTab';
 export { openElementSettings } from './elementKinds';
@@ -165,7 +167,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
   // The element last clicked or focused in the page (an answer box inside matching, say), which the
   // editor's own selection doesn't follow.
   const focusEl = useRef<Node | null>(null);
-  const [away, setAway] = useState(true);
+  const phone = usePhone(), [away, setAway] = useState(true);
   const [pressing, setPressing] = useState(false);
   const [panel, setPanel] = useState<number | null>(null);
   const [menu, setMenu] = useState<DOMRect | null>(null);
@@ -259,7 +261,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       // An element just added here (from Add to the task, say) is selected: show its bar, even
       // though the last click was in the window that added it.
       const sel = transaction.selection;
-      if (transaction.docChanged && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
+      if ((transaction.docChanged || onPhone()) && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
     };
     // A card of an activity has an editor of its own, with its bar over the card: this bar steps aside,
     // so the two never show at once. An element's own field (an option, say) puts its bar in the task's
@@ -749,6 +751,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       onMouseDown={keep}
     >
       {quick.map((c, i) => choiceEl(c, i, true))}
+      {phone && node.type.name === 'table' && <button type="button" className="ne-btn" aria-haspopup="menu" onClick={(e) => openTableRows(editor, e.currentTarget)}>Rows and columns</button>}
       {!inTab && !sheet && (Panel || row.length > 0 || kind.ownForm) && (
         <button type="button" className="ne-btn el-settings" onClick={openSettings}>
           Settings

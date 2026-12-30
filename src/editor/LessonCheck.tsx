@@ -1,3 +1,4 @@
+import { settingsWords } from '../lib/useMedia';
 import { useEffect, useRef, useState } from 'react';
 import { arrayUnion, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
@@ -96,7 +97,7 @@ function LessonCheckPanel({ lesson, onClose }: { lesson: CheckedLesson; onClose:
         <li key={f.key} className="document-check-item">
           {many && <small>{`Task ${number(f.taskId) || ''}`.trim()}{(open?.id === f.taskId ? open.title : tasks.find((t) => t.id === f.taskId)?.title)?.trim() ? ` · ${(open?.id === f.taskId ? open.title : tasks.find((t) => t.id === f.taskId)?.title)?.trim()}` : ''}</small>}
           <strong>{f.title}</strong>
-          <span>{tapWords(f.fix)}</span>
+          <span>{settingsWords(tapWords(f.fix))}</span>
           {f.text && <q>{f.text}</q>}
           <span className="document-check-actions">
             <button type="button" onClick={() => { if (phone) onClose(); goTo(f.taskId, f.at); }}>Show me</button>

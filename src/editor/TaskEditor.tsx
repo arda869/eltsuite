@@ -195,6 +195,8 @@ function addAndShow(e: Editor, c: Cmd) {
   if (at < 0) return;
   show(at);
   if (elementTab().host) openElementSettings(e, at);
+  // A phone has no pane: the item is chosen, so its bar has its settings, and one that is filled in there opens them.
+  else if (onPhone() && NodeSelection.isSelectable(doc.nodeAt(at)!)) { e.commands.setNodeSelection(at); window.setTimeout(() => { if (!e.isDestroyed && /in the settings/.test(e.view.nodeDOM(at)?.textContent ?? '')) openElementSettings(e, at); }, 300); }
 }
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });

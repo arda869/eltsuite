@@ -3,6 +3,8 @@ import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import { TABLE_STYLES } from '../lib/tableModel';
 import { openElementSettings } from './elementKinds';
 import { leaveSelection } from './fromWords';
+import { CommandIcon } from '../components/CommandIcons';
+import { openMenuAt, openNext, type MenuItem } from '../components/ContextMenu';
 import { TablePicker } from './TablePicker';
 import { addLines, canMerge, canMoveTable, canSort, canSplitTable, choose, deleteLines, duplicateLine, evenColumns, evenRows, headingOn, insertTable, merge, moveLine, moveTable, movedWith, setCells, setFit, setLook, setTable, sortRows, splitInto, splitTable, tableHere, toggleHeading } from './tableOps';
 
@@ -13,6 +15,14 @@ export const insertTableItem = (editor: Editor, label: string, disabled = false)
   const make = (rows: number, cols: number) => { leaveSelection(editor); insertTable(editor, rows, cols); };
   return { label, icon: 'table', disabled, items: [2, 3, 4, 5].map((cols) => ({ label: `${cols} columns × 3 rows`, icon: 'table', run: () => make(3, cols) })), panel: (close) => <TablePicker onPick={(r, c) => { close(); make(r, c); }} /> };
 };
+
+/** The same rows as a sheet, from a button: on a phone nothing is right-clicked. */
+export const openTableRows = (editor: Editor, el: HTMLElement) => openMenuAt(el, asRows(tableItems(editor).filter((x) => x === 'sep' || x.label !== 'Table settings')));
+const asRows = (items: DocumentMenuItem[]): MenuItem[] => items.map((x): MenuItem => {
+  if (x === 'sep') return x;
+  const drawn = <CommandIcon label={x.label} icon={x.icon ?? 'table'} />;
+  return 'items' in x ? { label: x.label, drawn, disabled: x.disabled, next: true, onClick: () => openNext(asRows(x.items)) } : { label: x.label, drawn, checked: x.checked, danger: x.danger, disabled: x.disabled, onClick: x.run };
+});
 
 export function tableItems(editor: Editor, can = true): DocumentMenuItem[] {
   const t = tableHere(editor.state), off = !can || !t, a = t?.node.attrs ?? {}, heading = !!t && headingOn(t.node);
