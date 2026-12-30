@@ -212,6 +212,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
       const p = now.current.play, whose = turn(); if (!p || p.z || p.d || (whose !== null && whose !== now.current.me)) return null;
       const m = momentOf(now.current.game, p, g()); return m && !m.ended ? { p, i: m.i, it: wordsOf(now.current.game, p)[m.i] } : null;
     };
+    const onTheWay = () => { const p = now.current.play, whose = turn(); return p && !p.z && !p.d && (whose === null || whose === now.current.me) && momentOf(now.current.game, p, g())?.ended ? { p } : null; };
     const tell = (i: number, w: string, ok: boolean, what: string) => { const k = markOf(now.current.play!, i); now.current.onAnswer?.({ index: i, word: w, ok, said: what, tries: (k.n ?? 0) + (k.r ? 1 : 0) }); };
     return {
       turn,
@@ -228,7 +229,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         mine.current = c.i; commit(next);
         if (b.r || (b.n ?? 0) > (a.n ?? 0)) tell(c.i, c.it.w, !!b.r, b.r ? (v.startsWith('a:') && v.slice(2)) || kindOf(q.game).answer(c.it) : b.w?.[b.w.length - 1] ?? '');
       },
-      steer: (v: unknown) => { const c = word(); if (c) commit(steered(c.p, v, g(), now.current.me)); },
+      // The runner on the tracks runs on while an answer is shown, and can change tracks then too: the next question starts from there.
+      steer: (v: unknown) => { const c = word() ?? (kindOf(now.current.game.game).steers ? onTheWay() : null); if (c) commit(steered(c.p, v, g(), now.current.me)); },
     };
   }, [commit]);
   // Fetched as the game opens, so its first word is there when somebody presses Play.

@@ -31,6 +31,8 @@ export function fieldsIn(root: HTMLElement) {
   return Array.from(root.querySelectorAll<HTMLElement>(FIELDS)).filter((el) => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert],[aria-hidden="true"]'));
 }
 const open: HTMLElement[] = [];
+/** How each open window closes. */
+const closing = new WeakMap<Element, () => void>();
 /** True inside a small chat window: a window opened from the chat leaves it open behind it (ChatDock.tsx). */
 export const FromChat = createContext(false);
 
@@ -73,6 +75,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     const doc = el.ownerDocument;
     const previous = before.current, range = caret.current, behind = lastOutside;
     open.push(el);
+    closing.set(el, () => close.current());
     const letGo = el.classList.contains('wn') ? keepPlace(el) : undefined;
     const enter = () => {
       const first = (initial === 'window' ? el : initial ? el.querySelector<HTMLElement>(initial) : null) ?? el.querySelector<HTMLElement>('[data-autofocus]') ?? fieldsIn(el).find((f) => !f.closest('.win-acts')) ?? el;
@@ -123,6 +126,14 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     if (!box.current?.contains(e.target as Node)) return;
     if (e.key === 'Escape') {
       if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+      // A window has just opened over this one and doesn't have focus yet: Escape closes that one.
+      const top = open.at(-1);
+      if (top && top !== box.current && top.getAttribute('aria-modal') === 'true' && top.isConnected && top.ownerDocument === box.current.ownerDocument) {
+        e.preventDefault();
+        e.stopPropagation();
+        closing.get(top)?.();
+        return;
+      }
       // An open menu or picker inside the window closes first (they listen for Escape themselves).
       // The account sheet is itself a menu's rows, always there: that is no menu open inside it.
       if (box.current?.querySelector('.menu:not(.pho-sheet > .menu), .ks-menu, .hl-pop, .def-pop, .gap-pop')) return;
