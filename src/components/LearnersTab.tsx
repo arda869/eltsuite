@@ -28,7 +28,9 @@ import { isOnline, usePresence } from '../lib/presence';
 import { ago } from '../lib/activity';
 import { LearnerDetail } from './LearnerDetail';
 import { MoreButton } from './MoreButton';
-import { RowSwipe } from './phone';
+import { PhoneSheet, RowSwipe, SheetRow } from './phone';
+import { PickSheet } from './phone/PickSheet';
+import { usePhone } from '../lib/useMedia';
 import { byTouch } from '../lib/touch';
 import type { Inside } from './PhoneClass';
 import { useAuth } from '../lib/auth';
@@ -231,12 +233,15 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const seeAs = (l: Learner) => isSuper
     ? void openAsUser({ uid: l.authUid, name: l.displayName, path: '/' }).then((m) => m && void tell(m))
     : void (openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: l.id, name: l.displayName, pin: pins[l.id] ?? '' }) || tell('Your browser blocked the new tab. Allow pop-ups for this site.'));
+  // On a phone a row is a name: the PIN, the languages and a message are in its •••.
+  const phone = usePhone() && !manage, [sheet, setSheet] = useState<{ what: 'pin' | 'langs'; id: string } | null>(null), of = sheet && learners.find((l) => l.id === sheet.id);
   const menu = (l: Learner) => {
     const first = l.displayName.split(' ')[0];
     return [
+      ...(phone ? [{ label: `Message ${first}`, icon: 'message', onClick: () => void message(l) }, ...(own[l.id] ? [] : [{ label: 'Show PIN', icon: 'key', swipe: 'PIN', onClick: () => setSheet({ what: 'pin', id: l.id }) }]), { label: 'Languages…', icon: 'definition', onClick: () => setSheet({ what: 'langs', id: l.id }) }, 'sep' as const] : []),
       ...(manage ? [] : [{ label: `See ELT Suite as ${first}`, icon: 'eye', hint: isSuper || pins[l.id] ? 'New tab' : 'They chose their own PIN', disabled: !isSuper && !pins[l.id], onClick: () => seeAs(l) }, 'sep' as const]),
       ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copyall', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show PIN and copy it yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
-      { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', swipe: 'New PIN', disabled: !!own[l.id] || busy === l.id, hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
+      { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', swipe: phone ? undefined : 'New PIN', disabled: !!own[l.id] || busy === l.id, hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },
       ...(manage ? [] : ['sep' as const,
         { label: 'Change the name…', icon: 'rename', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'name', l }) },
         { label: 'Move to another class…', icon: 'folder', disabled: !!l.teacherUid, hint: l.teacherUid ? 'Their own account' : undefined, onClick: () => setChanging({ what: 'class', l }) }]),
@@ -275,11 +280,11 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                 <span className="lr-face"><Avatar k={faces[l.id] ?? p?.avatar} name={l.displayName} size={40} />{on && <i className="lr-on" aria-hidden="true" />}</span>
                 <span className="lr-who">
                   {manage ? <span className="title">{l.displayName}</span> : <button type="button" className="title" onClick={() => onOpen?.(l.id)}>{l.displayName}</button>}
-                  <span className={'lr-when' + (on ? ' on' : '')}>{on ? 'Online now' : at ? `Here ${ago(at)}` : 'Hasn’t signed in yet'}</span>
+                  <span className={'lr-when' + (on ? ' on' : '')}>{on ? 'Online now' : at ? `Here ${ago(at)}` : 'Hasn’t signed in yet'}{phone && !!l.langs?.length && <span className="lr-langs"> · {l.langs.join(', ')}</span>}</span>
                 </span>
-                {!manage && <LangChips classId={c.id} learner={l} all={learners} edits={edits} />}
+                {!manage && !phone && <LangChips classId={c.id} learner={l} all={learners} edits={edits} />}
                 {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
-                {!edits ? null : own[l.id] ? (
+                {!edits || phone ? null : own[l.id] ? (
                   <span className="lr-own" title={tr('Only the learner knows their password. If they forget it, you can remove them and add them again, but they’ll have a new account without their work.')}>Own {own[l.id]}</span>
                 ) : (
                   <button type="button" className={'lr-pin' + (shown[l.id] ? ' on' : '')} aria-label={shown[l.id] ? `Hide ${first}’s PIN, ${(pins[l.id] ?? '').split('').join(' ')}` : `Show ${first}’s PIN`} onClick={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))}>
@@ -287,7 +292,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                   </button>
                 )}
                 <span className="lr-acts">
-                  {!manage && <button type="button" className="cw-more" aria-label={`Message ${first}`} data-tip={`Message ${first}`} onClick={() => void message(l)}><UiIcon name="message" size={18} /></button>}
+                  {!manage && !(phone && edits) && <button type="button" className="cw-more" aria-label={`Message ${first}`} data-tip={`Message ${first}`} onClick={() => void message(l)}><UiIcon name="message" size={18} /></button>}
                   {edits && <MoreButton label={`More for ${l.displayName}`} items={() => menu(l)} />}
                 </span>
               </li>
@@ -315,6 +320,13 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
         </section>
       )}
 
+      {of && sheet?.what === 'langs' && <Languages classId={c.id} learner={of} all={learners} onClose={() => setSheet(null)} />}
+      {of && sheet?.what === 'pin' && <PhoneSheet title={`${of.displayName}’s PIN`} onClose={() => setSheet(null)}>
+        <p className="lr-pin-big">{pins[of.id] ?? '—'}</p>
+        <p className="lr-pin-how">Class code <b>{c.classCode}</b>. They sign in at {link}.</p>
+        {pins[of.id] && <SheetRow icon="copyall" label="Copy how to sign in" onClick={() => void copyText(howToJoin(c, of.displayName, pins[of.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Write the PIN down instead.'))} />}
+        <SheetRow icon="lock" label="Give a new PIN…" hint="The old one stops working" disabled={busy === of.id} onClick={() => void reset(of)} />
+      </PhoneSheet>}
       {changing?.what === 'name' && <RenameLearner c={c} learner={changing.l} learners={learners} onClose={() => setChanging(null)} />}
       {changing?.what === 'class' && user && <MoveLearner c={c} learner={changing.l} uid={user.uid} onClose={() => setChanging(null)} onMoved={(to, name, pin) => { setMovedTo(to); setJoined([{ id: changing.l.id, name, pin }]); setCopied(false); setChanging(null); }} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
@@ -368,6 +380,15 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
 
 // What to send one learner so they can get in.
 const howToJoin = (c: ClassDoc, name: string, pin: string) => `Hello ${name}. This is how you get into ${c.name}:\n1. Open ${classJoinLink(c.classCode)}\n2. Choose your name: ${name}\n3. Type your PIN: ${pin}`;
+
+// On a phone they are ticked in a sheet, the class's own languages first.
+function Languages({ classId, learner, all, onClose }: { classId: string; learner: Learner; all: Learner[]; onClose: () => void }) {
+  const langs = learner.langs ?? [], used = [...new Set(all.flatMap((l) => l.langs ?? []))];
+  const save = (next: string[]) => void saveLearnerLangs(classId, learner.id, next, all).catch(() => tell('We couldn’t save the languages. Try again.'));
+  const flip = (v: string) => save(langs.includes(v) ? langs.filter((x) => x !== v) : [...langs, v]);
+  return <PickSheet title={`Languages ${learner.displayName.split(' ')[0]} speaks`} many find options={[...new Set([...used, ...LANGUAGES])].map((v) => ({ v, label: v }))} chosen={langs} onPick={flip} onClose={onClose}
+    onOther={(t) => { const v = t.replace(/^./, (x) => x.toUpperCase()); if (!langs.includes(v)) save([...langs, v]); }} foot={tr('Dictionary entries in this class can have a translation in each language. Learners see their own.')} />;
+}
 
 // The languages a learner speaks, as chips. Used for translations in dictionary entries.
 function LangChips({ classId, learner, all, edits }: { classId: string; learner: Learner; all: Learner[]; edits: boolean }) {

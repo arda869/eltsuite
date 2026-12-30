@@ -110,8 +110,8 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
     const mayAct = movedTo === undefined, close = () => setSheet('');
     return <>
       <PhoneLearner classId={c.id} activity={timeline} lost={lost} empty={`${first} hasn’t done anything here yet.`}
-        now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : undefined}
-        stats={[[avg === null ? '–' : `${avg}%`, 'average'], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise']]}
+        filters={FILTERS} kindOf={(a) => KIND[a.kind].label} now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : lastAt ? `Last active ${ago(lastAt)}` : 'Hasn’t signed in yet'}
+        stats={[[avg === null ? '–' : `${avg}%`, 'average'], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise'], [String(attendance.length), attendance.length === 1 ? 'live lesson' : 'live lessons'], [String(minutes), 'minutes live'], [!timeline ? '…' : missing.includes('discussion posts') ? '–' : String(posts), posts === 1 ? 'discussion post' : 'discussion posts']]}
         work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i.type)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
           tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
       {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
