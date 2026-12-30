@@ -174,7 +174,9 @@ try {
     await both(); await wait(9000); assert.equal((await heard(t)).sound, 0, 'Without the relay nothing gets through this network');
     await put(t, { 'admin/calls': { together: 'own' } }); st = 's2'; await both(); await Promise.all([flows(t), flows(l)]);
     net.cut = true; await wait(25000); net.cut = false; await Promise.all([flows(t), flows(l)]);
-    await wait(31000); assert.ok(Object.entries((await db(t)).fs).find(([k]) => k.startsWith('ownCallUse/'))[1].kinds.together.bytes > 10000, 'What came through is counted');
+    // It is counted every half minute, and later on a busy machine.
+    let came = 0; for (const end = Date.now() + 100000; came <= 10000 && Date.now() < end; await wait(1000)) came = Object.entries((await db(t)).fs).find(([k]) => k.startsWith('ownCallUse/'))?.[1].kinds?.together?.bytes ?? 0;
+    assert.ok(came > 10000, `What came through is counted: ${came}`);
     for (const p of [t, l]) await p.evaluate(() => window.__a.stop());
   });
   await part('Super Admin: the switch, what is missing, the check and this month’s data', async () => {

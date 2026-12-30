@@ -12688,6 +12688,8 @@ try {
       err = e.message.slice(0, 3500) + (s?.errors?.length ? '\n   ' + s.errors.slice(0, 2).join('\n   ') : '');
     }
     await s?.ctx.close().catch(() => {});
+    // Whatever a journey left open, a phone or a second person, would go on running behind the ones after it.
+    for (const c of browser.contexts()) await c.close().catch(() => {});
     results.push({ name, ok: !err, err, ms: Date.now() - t });
     console.log(`${err ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)${err ? '\n   ' + err : ''}`);
   }
