@@ -71,7 +71,7 @@ export function ToolFile({ d, title, canEdit, mine, slot, menuSlot, onAdd, addin
             : <WriteFile d={d} title={title} tool={tool} canEdit={canEdit} mine={mine} onChange={change} onTitle={onTitle} onRename={onRename} />}
         </Suspense>
       )}
-      {figure && kind !== 'write' && canEdit && small && <PhoneFoot label={map ? 'This map' : 'This chart'}><button type="button" className="btn primary" aria-haspopup="dialog" onClick={() => setDrawing(true)}><UiIcon name="edit" size={20} /> {map ? 'Edit the map' : 'Edit the chart'}</button></PhoneFoot>}
+      {figure && kind !== 'write' && canEdit && small && <PhoneFoot label={map ? 'This map' : 'This chart'}><button type="button" className="btn primary" aria-haspopup="dialog" onClick={() => setDrawing(true)}><UiIcon name="edit" size={20} /> {map ? 'Edit map' : 'Edit chart'}</button></PhoneFoot>}
       {drawing && small && (map ? <MapEditor figure={map} onSave={(f) => change({ ...tool, figure: f })} onClose={() => setDrawing(false)} /> : chart && <ChartEditor figure={chart} onSave={(f) => change({ ...tool, figure: f })} onClose={() => setDrawing(false)} />)}
       {adding && <AddToLesson d={{ ...d, title }} tool={tool} onClose={onAdded} />}
     </div>

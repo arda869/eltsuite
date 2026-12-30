@@ -1,6 +1,6 @@
 // Making things on a phone: a map, a chart, a set of cards and a minigame, with real touches. Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
-import { drag, fingers, phone, pic, until, wide } from './phone-files.mjs';
+import { drag, fingers, phone, pic, pinch, until, wide } from './phone-files.mjs';
 
 /** A ready-made file of each kind, made by the teacher. */
 const made = (s, kinds) => s.p.evaluate(async (kinds) => {
@@ -17,9 +17,16 @@ const tools = (axe) => async (s, BASE) => {
     for (const [kind, what] of [['maps', 'map'], ['charts', 'chart']]) {
       await open(d, BASE, ids[kind], '.xt-figure canvas'); assert.equal(await d.getByText('larger screen').count(), 0); await wide(d, `a ${what} ${at}`);
       await fingers(d, '.dp-bar', `the top line of a ${what} ${at}`); await fingers(d, '.phone-foot', `the foot of a ${what} ${at}`); await axe(d, `A ${what} file ${at}`); await pic(d, `${what}-${w}`);
-      await foot.getByRole('button', { name: `Edit the ${what}` }).tap(); const w2 = d.getByRole('dialog', { name: `Edit ${what}` }); await w2.waitFor(); await d.waitForTimeout(400);
+      await foot.getByRole('button', { name: `Edit ${what}` }).tap(); const w2 = d.getByRole('dialog', { name: `Edit ${what}` }); await w2.waitFor(); await d.waitForTimeout(400);
       assert.ok(!(await d.evaluate(() => /INPUT|TEXTAREA/.test(document.activeElement?.tagName))), `the keyboard comes up before the ${what} was seen ${at}`); await axe(d, `Editing a ${what} ${at}`); await pic(d, `${what}-edit-${w}`);
-      if (what === 'chart') { const box = w2.getByRole('textbox', { name: 'Title', exact: true }); await box.fill(`Coffee ${w}`); }
+      if (what === 'map') {
+        // Two fingers make the map larger, and put nothing on it, whichever tool is on. What can be drawn is in one row.
+        const size = w2.locator('.dz-map-zoom > span'), undo = w2.getByRole('button', { name: 'Undo', exact: true });
+        await w2.locator('.dz-map-pen').first().tap(); await w2.locator('.dz-map-center').scrollIntoViewIfNeeded(); await d.waitForTimeout(300); const c = await w2.locator('.dz-map-center').boundingBox(); await pinch(d, c.x + c.width / 2, c.y + c.height / 2, 60, 130); await d.waitForTimeout(400); assert.ok(parseInt(await size.innerText(), 10) > 160, `two fingers don’t make the map larger ${at}`);
+        assert.equal(await w2.getByText('Click the starting point').or(w2.getByText('Tap the starting point')).count(), 1, `two fingers put a point on the map ${at}`); assert.ok(await undo.isDisabled());
+        for (const k of [.3, .6]) await d.touchscreen.tap(c.x + c.width * k, c.y + c.height * .6); await w2.getByRole('button', { name: 'Finish line' }).tap(); assert.ok(!(await undo.isDisabled()), `a line isn’t drawn ${at}`); await undo.tap();
+      }
+      if (what === 'chart') { assert.equal(await w2.getByText('pie chart', { exact: false }).count(), 0); const box = w2.getByRole('textbox', { name: 'Title', exact: true }); await box.fill(`Coffee ${w}`); }
       await d.goBack(); await w2.waitFor({ state: 'detached' }); assert.match(d.url(), new RegExp(ids[kind]));
       if (what === 'chart') await until(d, `the chart isn’t kept ${at}`, () => d.evaluate(async ([id, name]) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); return JSON.stringify((await getDoc(doc(db, 'sharedDocs', id))).data() ?? '').includes(name); }, [ids[kind], `Coffee ${w}`]));
       await more.tap(); for (const name of ['Add to a lesson…', 'Print', 'Download']) await d.getByRole('menuitem', { name, exact: true }).waitFor(); await d.goBack(); await d.locator('.ctx-menu').waitFor({ state: 'detached' });
@@ -56,6 +63,9 @@ const cards = (axe) => async (s, BASE) => {
     await d.reload(); await rows.first().waitFor({ timeout: 60000 }); await d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' });
     // Held, a card shows its menu, with its own word over it.
     const c = await box(1); await rest(d, c.x + 40, c.y + 20, 700); await menu.waitFor(); await d.getByRole('heading', { name: was[1], exact: true }).waitFor(); await d.getByRole('menuitem', { name: 'Duplicate' }).waitFor(); await axe(d, `A card’s menu ${at}`); await d.goBack(); await menu.waitFor({ state: 'detached' });
+    // ••• on the card that is open has the same menu: holding is never the only way.
+    await rows.nth(1).locator('.is-word').tap(); await d.getByRole('button', { name: `More for ${was[1]}`, exact: true }).tap(); await d.getByRole('menuitem', { name: 'Duplicate' }).waitFor(); await d.goBack(); await menu.waitFor({ state: 'detached' });
+    await d.reload(); await rows.first().waitFor({ timeout: 60000 }); await d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' });
     // Carried down over the next one, it goes after that; Undo is in •••.
     const [from, to] = [await box(0), await box(1)]; await rest(d, from.x + 60, from.y + 20, 420, to.y + to.height * .6);
     const moved = [was[1], was[0], ...was.slice(2)]; await until(d, `the card isn’t carried ${at}`, async () => String(await words()) === String(moved)); assert.equal(await menu.count(), 0);
