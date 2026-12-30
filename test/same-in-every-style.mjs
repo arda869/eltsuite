@@ -49,7 +49,7 @@ async function look(style) {
       }, style);
       // Until three looks at the page agree: a frame still being fitted has another height, and with it another size of card.
       const isPlaced = async () => !x.id.startsWith('ca-') || x.id === 'ca-speaking' || await m.locator('.task-body .ca[data-fit]').count() > 0;
-      for (let n = 0, was = '', same = 0; n < 20; n++) { const before = await isPlaced() /* fitted when it was measured, not only just after */; seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]), placed = before && await isPlaced(); same = now === was && placed ? same + 1 : 0; if (same === 2) break; /* between two fittings an activity has no frame for a moment */ was = now; await m.waitForTimeout(500); }
+      for (let n = 0, was = '', same = 0; ; n++) { if (n === 90) throw new Error(`${x.id}, ${style}: the page never came to rest, so it can’t be compared`); /* a busy machine needs longer */ const before = await isPlaced() /* fitted when it was measured, not only just after */; seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]), placed = before && await isPlaced(); same = now === was && placed ? same + 1 : 0; if (same === 2) break; /* between two fittings an activity has no frame for a moment */ was = now; await m.waitForTimeout(500); }
   }
   await c.close();
 }
