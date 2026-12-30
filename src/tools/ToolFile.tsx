@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Enlarge } from '../components/Enlarge';
 import { MoreButton } from '../components/MoreButton';
 import { SaveState } from '../components/SaveState';
-import { TOOL_COLOURS } from '../components/suiteIcons';
+import { FILE_LOOK } from '../components/suiteIcons';
 import { ChartEditor } from '../figures/ChartEditor';
 import { FigureCanvas } from '../figures/FigureCanvas';
 import MapEditor from '../figures/MapEditor';
@@ -13,7 +13,7 @@ import '../figures/figures.css';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { useMedia } from '../lib/useMedia';
 import { AddToLesson } from './AddToLesson';
-import { TOOL, chartOf, mapOf, newTalk, newWrite, shownName, type ToolKind } from './model';
+import { type Into, chartOf, mapOf, newTalk, newWrite, shownName, type ToolKind } from './model';
 import { downloadFigure, printTool } from './output';
 import { newSay } from '../pronunciation/model';
 import { useToWait } from './news';
@@ -27,7 +27,7 @@ const WriteFile = lazy(() => import('./WriteFile'));
 // A map, a chart, a conversation or a writing task on a page of its own. It saves by itself. Its buttons are in the bar:
 // Download and Print. Comments, Share and Add to a lesson come after them, as in every file (DocPage).
 
-export function ToolFile({ d, title, canEdit, mine, slot, adding, onAdded, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; mine: boolean; slot: HTMLElement | null; /** Add to a lesson was chosen in the bar. */ adding: boolean; onAdded: () => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
+export function ToolFile({ into, d, title, canEdit, mine, slot, adding, onAdded, onTitle, onRename }: { into?: Into; d: SharedDoc; title: string; canEdit: boolean; mine: boolean; slot: HTMLElement | null; /** Add to a lesson was chosen in the bar. */ adding: boolean; onAdded: () => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
   const kind = d.kind as ToolKind;
   const { tool, change, status, save } = useTool(d, () => (kind === 'map' ? { figure: blankMap() } : kind === 'chart' ? { figure: blankChart() } : kind === 'talk' ? { talk: newTalk() } : kind === 'say' ? { say: newSay() } : { write: newWrite() }));
   useEffect(() => { if (adding) void save(); }, [adding]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -38,11 +38,11 @@ export function ToolFile({ d, title, canEdit, mine, slot, adding, onAdded, onTit
   const bar = <>
     {waits && !small && <Link className="btn" to={waits.to}>{waits.n} to check</Link>}
     {figure && kind !== 'write' && <button type="button" className="btn ghost xt-wide" onClick={() => void downloadFigure(figure, shown)}>Download</button>}
-    <button type="button" className="btn ghost xt-wide" onClick={() => void printTool(d.id, kind, shown, tool, TOOL_COLOURS[TOOL[kind].app])}>Print</button>
+    <button type="button" className="btn ghost xt-wide" onClick={() => void printTool(d.id, kind, shown, tool, FILE_LOOK[kind].colour)}>Print</button>
     {small && <MoreButton label="More" items={() => [
       ...(waits ? [{ label: `${waits.n} to check`, icon: 'check', onClick: () => navigate(waits.to) }, 'sep' as const] : []),
       ...(figure && kind !== 'write' ? [{ label: 'Download', icon: 'import', onClick: () => void downloadFigure(figure, shown) }] : []),
-      { label: 'Print', icon: 'print', onClick: () => void printTool(d.id, kind, shown, tool, TOOL_COLOURS[TOOL[kind].app]) },
+      { label: 'Print', icon: 'print', onClick: () => void printTool(d.id, kind, shown, tool, FILE_LOOK[kind].colour) },
       ...(mine ? ['sep' as const, { label: 'Messages', icon: 'message', onClick: () => navigate('/people') }] : []),
     ]} />}
   </>;
@@ -60,7 +60,7 @@ export function ToolFile({ d, title, canEdit, mine, slot, adding, onAdded, onTit
             : <WriteFile d={d} title={title} tool={tool} canEdit={canEdit} mine={mine} onChange={change} onTitle={onTitle} onRename={onRename} />}
         </Suspense>
       )}
-      {adding && <AddToLesson d={{ ...d, title }} tool={tool} onClose={onAdded} />}
+      {adding && <AddToLesson d={{ ...d, title }} tool={tool} into={into} onClose={onAdded} />}
     </div>
   );
 }

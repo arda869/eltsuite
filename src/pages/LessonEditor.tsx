@@ -154,7 +154,9 @@ import { chatForLesson, useTeacherLessonChat } from '../messages/classChat/Lesso
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
-import { kindOfItem } from '../lib/itemKind';
+import { isAlone, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
+import { useAloneResults } from '../tools/news';
+import { FileLink } from '../lib/openFile';
 import type { FoundTask } from '../components/TaskFinder';
 import { lockWhileTeaching, typingIn } from '../lib/keys';
 import { covered, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
@@ -914,7 +916,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [hubOpen,setHubOpen]=useState(false);
   const [taskStart,setTaskStart]=useState(false);
   const [openTaskInsert,setOpenTaskInsert]=useState<string|null>(null);
-  const panels = usePanels('ll.teacherPanels', 1100);
+  // Made in AI Language Feedback and on its own in the class (lib/itemKind.ts): no list of tasks beside it, and its results
+  // one press away. With a second task added it is ordinary self-practice.
+  const solo = !isFile && opensAlone(item, rawTasks, loadedTaskScope !== `${classId}:${itemId}`), sides = usePanels('ll.teacherPanels', 1100);
+  const panels = solo ? { ...sides, left: false, cls: sides.cls.replace(' no-left', '') + ' no-left is-alone' } : sides;
+  const aloneResults = useAloneResults(solo && !viewer ? toolOf(item) : null, solo && rawTasks[0] ? { classId, itemId, taskId: rawTasks[0].id, nodeId: (rawTasks[0].content?.content?.find((n) => n.attrs?.id)?.attrs?.id as string) ?? '' } : null);
+  const resultsLink = aloneResults && <FileLink className={'btn' + (aloneResults.n ? ' primary' : '')} to={aloneResults.to} label={item?.title}>{aloneResults.n ? `${aloneResults.n} to check` : 'Results'}</FileLink>;
+  const grown = !isFile && !viewer && !!toolOf(item) && loadedTaskScope === `${classId}:${itemId}` && rawTasks.length > 1;
+  useEffect(() => { if (grown) void updateItem(classId, itemId, { tool: null }).catch(() => {}); }, [grown, classId, itemId]);
   // The open task's editor, for the menus; and Find and replace and the formatting painter on it, as in Collab.
   const [taskApi, setTaskApi] = useState<TaskEditorApi | null>(null);
   // The lesson's one row of text tools, under its menus: the task's editor puts its bar there.
@@ -2710,7 +2719,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     density={{ value: density, set: chooseDensity }}
     hasTask={!!task && task.kind !== 'section' && !nb.open}
     newTask={() => void insertAt(null, 'blank')}
-    type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
+    type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : isAlone(item) ? undefined : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
     worksheet={() => void whenSaved(() => { setWorksheet(true); })}
     slides={() => void whenSaved(() => { setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
@@ -2722,7 +2731,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     edit={() => (setPlanOpen(false), void changeMode('edit'))}
     asLearner={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')}
     paper={showPaper}
-    toggleTaskList={panels.toggleLeft}
+    toggleTaskList={solo ? undefined : panels.toggleLeft}
     toggleSettings={panels.toggleRight}
     toggleNotes={() => { if (planShown) { setPlanOpen(false); notesPane.show(); } else notesPane.toggle(); }}
     find={lessonTools.openFind}
@@ -2833,6 +2842,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {!viewer && !teachingHere && !phone && canTryAsLearner(lessonMode) && (
             <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
           )}
+          {!phone && resultsLink}
           {viewer ? (
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
           ) : teachScreen ? null : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
@@ -3083,7 +3093,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 <div className="center-col">
           {teachOverTask && <div className="teach-bar teach-over-task">{teachTools}<span className="tb-status">{teachStatus}</span></div>}
           <div className="panel-toggles">
-            <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />
+            {!solo && <PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label="the task list" />}
             {!preview && !settingsEmpty && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={teachingHere ? nbShown ? 'the class and the page settings' : 'the live answers' : nbShown ? 'the page settings' : 'the task settings'} />}
           </div>
           {callDocked && phone && !popout && <div ref={setCallStrip} />}
@@ -3229,14 +3239,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     {!preview && qCount > 0 && (
                       <ShowAnswers key={task.id} shown={revealN} total={qCount} some={revealN !== 0 || singles.length > 0} onShow={setReveal} onHide={hideAnswers} />
                     )}
-                    <IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id, true)} />
-                    <IconBtn icon="next" label="Next task (→)" className="nav-arrow" disabled={!nextTask} onClick={() => nextTask && select(nextTask.id, true)} />
+                    {solo ? phone && resultsLink : <><IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id, true)} />
+                    <IconBtn icon="next" label="Next task (→)" className="nav-arrow" disabled={!nextTask} onClick={() => nextTask && select(nextTask.id, true)} /></>}
                     {!preview ? null : questionIds(previewKey?.content ?? null).every((q) => q.type === 'reflect' || q.type === 'tt') ? null : previewChecked ? (
                       <button className="btn" onClick={() => setPreviewChecked(false)}>
                         Try again
                       </button>
                     ) : (
-                      <button className="btn primary" onClick={() => setPreviewChecked(true)}>
+                      <button className={'btn' + (solo ? '' : ' primary')} onClick={() => setPreviewChecked(true)}>
                         {phone ? 'Check' : 'Check answers'}
                       </button>
                     )}

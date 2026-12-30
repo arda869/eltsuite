@@ -67,7 +67,7 @@ import { waysOfMini } from '../lib/playWays';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { StartTemplate } from '../startPages/types';
-import { FEEDBACK_WORD, isFeedback, usedLine, type ToolKind } from '../tools/model';
+import { addName, FEEDBACK_WORD, isFeedback, usedLine, type ToolKind } from '../tools/model';
 import { FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
@@ -84,7 +84,7 @@ const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ de
 
 export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames' | ToolApp;
 /** The extra tools. AI Language Feedback makes three kinds of task; the others make one kind of file each. */
-type ToolApp = 'feedback' | 'flashcards' | 'maps' | 'charts';
+type ToolApp = 'feedback' | 'flashcards';
 type OneTool = Exclude<ToolApp, 'feedback'>;
 type Tab = 'recent' | 'mine' | 'shared' | 'library' | 'starred';
 type Sort = { by: 'name' | 'where' | 'length' | 'who' | 'at'; up: boolean };
@@ -100,21 +100,17 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   minigames: { name: 'Minigames', kinds: ['minigame'], color: APP_COLOUR.minigames, empty: 'Choose New minigame to make your first one.' },
   flashcards: { name: 'Flashcards', kinds: ['flash'], color: APP_COLOUR.flashcards, empty: 'Choose an option above to start your first set.' },
   feedback: { name: 'AI Language Feedback', kinds: ['write', 'talk', 'say'], color: TOOL_COLOURS.feedback, empty: 'Make a writing or speaking task above. This list will show how many answers you still have to check.' },
-  maps: { name: 'Map maker', kinds: ['map'], color: APP_COLOUR.maps, empty: 'Choose an option above to start your first map.' },
-  charts: { name: 'Chart maker', kinds: ['chart'], color: APP_COLOUR.charts, empty: 'Choose an option above to start your first chart.' },
   media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Choose New to make your first recording or video.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', flashcards: 'Filter these sets', feedback: 'Filter these tasks', maps: 'Filter these maps', charts: 'Filter these charts', media: 'Filter this list' };
-const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', flashcards: 'My sets', feedback: 'My tasks', maps: 'My maps', charts: 'My charts', media: 'My Files' };
-const MAKE: Record<Exclude<AppKey, 'reading'>, string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', flashcards: 'Make a set of cards', feedback: 'Ready-made tasks', maps: 'Make a map', charts: 'Make a chart', media: 'Make a recording or a video' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', flashcards: 'Filter these sets', feedback: 'Filter these tasks', media: 'Filter this list' };
+const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', flashcards: 'My sets', feedback: 'My tasks', media: 'My Files' };
+const MAKE: Record<Exclude<AppKey, 'reading'>, string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', flashcards: 'Make a set of cards', feedback: 'Ready-made tasks', media: 'Make a recording or a video' };
 /** Media Editor's ways to start, in the New menu. */
 const WAY_ICON: Record<string, string> = { recording: 'mic', video: 'video', speech: 'announce', song: 'music', together: 'groups' };
 /** Extra tools: what is in one file, the blank card, and what the ready-made ones are called. */
 const TOOLS: Record<OneTool, { kind: ToolKind | 'flash'; make: string; blank: [string, string] }> = {
   flashcards: { kind: 'flash', make: 'New set', blank: ['Blank set', 'Type, paste a list or use AI'] },
-  maps: { kind: 'map', make: 'New map', blank: ['Blank map', 'Draw it yourself'] },
-  charts: { kind: 'chart', make: 'New chart', blank: ['Blank chart', 'Type your own figures'] },
 };
 /** AI Language Feedback's two parts, for the ready-made tasks and the list (/language-feedback?show=speaking). */
 type Part = 'write' | 'speak';
@@ -363,7 +359,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || d?.kind === 'minigame') ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: () => setPlacing(d) }] : []),
+      ...(own && withClasses && (extra || d?.kind === 'minigame') ? [{ label: `${addName(d.kind)}…`, icon: 'plus', onClick: () => setPlacing(d) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },

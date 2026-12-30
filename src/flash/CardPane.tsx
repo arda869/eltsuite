@@ -128,11 +128,11 @@ function Practise({ set, cfg, cards, progress, starred, shared, records, classKn
         </div>
         {!heard.on && heard.why && <span className="fl-hint" role="note">Spell is off. {heard.why}</span>}
       </Setting>
-      <Setting name="Your class" hint={shared.length ? undefined : 'Share the set with a class. Learners practise a copy, and you see how well they know each word.'}>
+      <Setting name="Your class" hint={shared.length ? undefined : 'Add the set to a class. Learners practise a copy, and you see how well they know each word.'}>
         {shared.map((s) => <Link key={s.itemId} className="fl-cls" to={`/class/${s.classId}/lesson/${s.itemId}`}><b>{s.className}</b><span>{s.due ? `Due ${new Date(s.due).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ')}` : 'No due date'}</span><span className="fl-cls-r">See the results{((n) => (n && shared.length > 1 ? `. ${n === 1 ? '1 learner has' : `${n} learners have`} practised.` : ''))(records.filter((r) => r.itemId === s.itemId).length)}</span></Link>)}
         {classKnown && classKnown.learners > 0 && <>{bar(classKnown.known, classKnown.learning)}<span className="fl-hint">{classKnown.learners === 1 ? '1 learner has' : `${classKnown.learners} learners have`} practised. {classKnown.known} of {cards.length} words are known by most of them.</span></>}
         <span className="fl-set-r">
-          {onShare && <button type="button" className="btn small-btn" onClick={onShare}>{shared.length ? 'Share with another class' : 'Share with a class'}</button>}
+          {onShare && <button type="button" className="btn small-btn" onClick={onShare}>{shared.length ? 'Add to another class' : 'Add to a class'}</button>}
           <button type="button" className="btn small-btn" onClick={onWall}>Show in class</button>
         </span>
       </Setting>
