@@ -112,10 +112,55 @@ async function onAPhone(s, base, axe) {
   await name.fill('At the café'); await name.press('Enter'); await until(d, 'the typed name isn’t kept', async () => (await files(d))[0].name === 'At the café');
 }
 
+// Opened later, not straight after recording: the same Tidy up, Undo and sentence again.
+async function laterOnAPhone(s, base, axe) {
+  await clean(s.p); const id = await open(s.p, base), d = await phone(s, 390, 760), row = async (x = id) => (await files(d)).find((f) => f.id === x);
+  const manifest = (x) => d.evaluate((m) => JSON.parse(localStorage.mockfs)[`users/teacher1/media/${m}`] ?? Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.endsWith('/' + m))?.[1], x);
+  // One without tracks, as a recording made on a phone and never changed is; one a lesson plays; one of AI voices.
+  const more = await d.goto(`${base}/media`).then(() => button(d, 'Record').waitFor({ timeout: 90000 })).then(() => d.evaluate(async (from) => {
+    const { archiveAdd, archiveGet, loadManifest, saveSound, soundUrl } = await import('/src/lib/archive.ts'), space = 'user:teacher1', was = await archiveGet('teacher1', from), m = await loadManifest(space, was.home.mediaId), blob = await (await fetch(await soundUrl(space, was.home.mediaId, m))).blob();
+    const make = async (name, meta, row) => { const script = m.script.map(({ who: _, ...l }) => l), { mediaId } = await saveSound(space, blob, { title: name, script, duration: 15, ...meta }); return archiveAdd('teacher1', { kind: 'audio', name, folder: '', tags: [], size: 90000, home: { classId: space, mediaId }, script, duration: 15, kept: true, ...row }); };
+    const p = JSON.parse(m.project); p.project.lines = p.project.lines.map((l) => ({ ...l, ai: { src: 'main', voice: 'alloy', way: 'clear' } }));
+    return { plain: await make('Plain', {}, {}), used: await make('Used', {}, { usedAt: 5 }), ai: await make('Voices', { project: JSON.stringify(p) }, {}) };
+  }, id));
+  const show = async (x) => { await d.goto(`${base}/media/recording/${x}`); await d.locator('.pm-script p').first().waitFor({ timeout: 60000 }); };
+  const again = button(d, 'Record this sentence again'), win = d.getByRole('dialog', { name: 'Record this sentence again' });
+
+  await show(more.plain); await button(d, 'Tidy up').waitFor(); assert.equal(await again.count(), 3); assert.doesNotMatch(await d.locator('.pm-script').innerText(), /Speaker 1/, 'the script is as it was kept');
+  await fingers(d, '.pm-listen', 'a recording opened later'); await axe(d, 'A recording opened later on a phone'); await pic(d, 'phone-later');
+  const was = await row(more.plain); await button(d, 'Tidy up').tap(); await d.getByText(/^Cut \d seconds of silence\. The volume is even now\.$/).waitFor({ timeout: 60000 }); await pic(d, 'phone-later-tidied');
+  await until(d, 'the tidied sound isn’t in My Files', async () => (await row(more.plain)).duration < was.duration - 2, 30000); assert.ok((await manifest(was.home.mediaId)).project, 'its tracks are kept, so a computer can change it'); assert.doesNotMatch(await d.locator('.pm-script').innerText(), /Speaker 1/); assert.ok((await row(more.plain)).script.every((l) => !l.who), 'nobody is named in the script');
+  await button(d, 'Undo').tap(); await until(d, 'Undo didn’t put it back', async () => (await row(more.plain)).duration === was.duration, 30000);
+  await button(d, 'Tidy up').tap(); await until(d, 'tidied again', async () => (await row(more.plain)).duration < was.duration - 2, 30000);
+  // Opened once more: it has been tidied, and a sentence goes in.
+  await show(more.plain); await again.first().waitFor(); assert.equal(await button(d, 'Tidy up').count(), 0); await mic(d); const short = (await row(more.plain)).duration;
+  await again.nth(1).tap(); await win.waitFor({ timeout: 60000 }); await button(win, 'Record the sentence').tap(); await button(win, 'Stop recording').waitFor({ timeout: 20000 }); await talk(d, 0.1); await d.waitForTimeout(2500); await talk(d, 0); await button(win, 'Stop recording').tap(); await button(win, 'Keep the new one').tap({ timeout: 30000 });
+  await d.getByText('The new sentence is in the recording.').waitFor(); await until(d, 'the new sentence isn’t in My Files', async () => (await row(more.plain)).duration !== short, 30000); assert.equal((await row(more.plain)).script.length, 3);
+
+  // With tracks and a pause point: the point stays with its words. Without a connection the change waits, and leaving asks.
+  await d.evaluate(async (x) => { const { archiveGet, loadManifest } = await import('/src/lib/archive.ts'), { doc, updateDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'), f = await archiveGet('teacher1', x), m = await loadManifest(f.home.classId, f.home.mediaId), p = JSON.parse(m.project); p.project.markers[0].pause = true; await updateDoc(doc(db, 'users', 'teacher1', 'media', f.home.mediaId), { project: JSON.stringify(p) }).catch(() => {}); }, id);
+  await show(id); await button(d, 'Tidy up').waitFor(); const old = await row(); await d.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => window.isOn ?? false, configurable: true }); });
+  await button(d, 'Tidy up').tap(); await d.getByText('We couldn’t put your change in My Files. Keep this page open, and we’ll keep trying.').waitFor({ timeout: 60000 }); assert.equal((await row()).duration, old.duration);
+  await d.locator('.pm-bar a, .pm-bar button').first().tap(); await button(d, 'Stay here').tap(); await d.evaluate(() => { window.isOn = true; window.dispatchEvent(new Event('online')); });
+  await until(d, 'the change went up when the connection came back', async () => (await row()).duration < old.duration - 2, 30000); await d.getByText('This recording is in My Files. To cut the recording or add sounds, use a computer.').waitFor();
+  const marks = JSON.parse((await manifest(old.home.mediaId)).project).project.markers; assert.equal(marks.length, 1); assert.ok(marks[0].t < 10, 'the marker moved with its words'); assert.ok((await row()).tracks.length);
+
+  // AI voices are never recorded over here.
+  await show(more.ai); await button(d, 'Tidy up').waitFor(); assert.equal(await again.count(), 0);
+  // Changed on a computer meanwhile: the newer one stays.
+  await show(more.used); await button(d, 'Tidy up').waitFor(); const u = await row(more.used);
+  await d.evaluate(async (x) => { const { archiveGet, loadManifest, replaceSound } = await import('/src/lib/archive.ts'), f = await archiveGet('teacher1', x), m = await loadManifest(f.home.classId, f.home.mediaId); await replaceSound('teacher1', f, null, { script: m.script, duration: 14 }, undefined, { v: 7 }); }, more.used);
+  await button(d, 'Tidy up').tap(); await d.getByText(/^This recording was changed somewhere else/).waitFor({ timeout: 60000 }); assert.equal((await row(more.used)).duration, 14); assert.equal(await button(d, 'Tidy up').count(), 0);
+  // In a lesson: learners hear it, so a phone changes nothing.
+  await d.evaluate(async (m) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await setDoc(doc(db, 'sharedDocs', 'lesson-x'), { owner: 'teacher1', kind: 'lesson', title: 'The museum' }); await setDoc(doc(db, 'sharedDocs', 'lesson-x', 'tasks', 't1'), { title: 'Listen', content: { type: 'doc', content: [{ type: 'mediaPlayer', attrs: { media: m } }] } }); }, u.home.mediaId);
+  await show(more.used); await d.getByText('A lesson plays this recording now. To change the recording, use a computer.').waitFor(); assert.equal(await button(d, 'Tidy up').count(), 0); assert.equal(await again.count(), 0);
+}
+
 export const betterRecordings = {
   'Better recordings: Tidy up cuts the silence and evens the volume, and one Undo puts everything back': tidy,
   'Better recordings: one sentence is recorded again, in one window, and the rest moves to fit': sayAgain,
   'Better recordings: without times a part of the wave is recorded again, and an AI voice makes its line again': whichPart,
   'Better recordings: a new recording is named after its words or its task, and a typed name stays': names,
   'Better recordings: Tidy up, a sentence again and the name on a phone, by touch': onAPhone,
+  'Better recordings: Tidy up and a sentence again in a recording opened later on a phone': laterOnAPhone,
 };

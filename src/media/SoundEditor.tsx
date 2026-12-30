@@ -13,7 +13,7 @@ import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import { SidePaneLayout, usePanels } from '../components/SidePane';
 import { NSelect } from '../components/Select';
 import { RecordingTranscript } from './RecordingTranscript';
-import { effectCaption, recordingEditorUrl, recordingScript } from '../lib/recordingScript';
+import { effectCaption, recordingEditorUrl, recordingScript, timedLines } from '../lib/recordingScript';
 import { expandSavedSongScript } from '../lib/songScript';
 import { transcribeRecording, type SpeechTake } from '../lib/speech';
 import { nextSpeaker, transcriptTimeline } from '../lib/transcriptTimeline';
@@ -182,18 +182,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     });
     const scriptTracks: Track[] = [];
     if (source.timedScript) {
-      const byName = new Map<string, string>();
-      const timedScript = source.songStems ? expandSavedSongScript(source.timedScript, length0) : source.timedScript;
-      lines = timedScript.map((l, i) => {
-        const name = l.who || voice.name;
-        if (!byName.has(name)) {
-          if (!byName.size) { voice.name = name; byName.set(name, voice.id); }
-          else { const tr = newTrack(name); scriptTracks.push(tr); byName.set(name, tr.id); }
-        }
-        const a = l.t ?? (length0 * i / Math.max(1, timedScript.length));
-        const b = l.e ?? timedScript[i+1]?.t ?? length0;
-        return { id: newId(), text: l.text, who: source.songStems ? undefined : l.who, track: byName.get(name), a, b: Math.max(a + .05, b), ...(l.t === undefined ? { untimed: true } : {}) };
-      });
+      const made = timedLines(source.songStems ? expandSavedSongScript(source.timedScript, length0) : source.timedScript, voice, length0, newId, newTrack);
+      scriptTracks.push(...made.tracks);
+      lines = source.songStems ? made.lines.map((l) => ({ ...l, who: undefined })) : made.lines;
     }
     return { tracks: [voice, ...extras, ...scriptTracks, newTrack('Sound effects', 'sfx')], lines, gain: 1, loud: false };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

@@ -24,23 +24,23 @@ export function SoundCard({ url, title, length, begin, failed, onAgain }: { url:
   return <section className="pm-player" aria-label="Player"><SoundPlayer url={url} title={title} duration={length || undefined} begin={begin} /></section>;
 }
 
-export function ListenView({ name, onName, card, script, changes = [], onAgain, writing, note, onMenu, back, onAnother, onAdd }: {
-  name: string; onName: (name: string) => void; card: ReactNode; script: ScriptLine[]; /** What was done to the recording, with Undo, and what Tidy up would do. */ changes?: { words: string; label?: string; go?: () => void }[]; /** Record a line of the script again. */ onAgain?: (i: number) => void; /** What is being done about the script, or why there isn't one. */ writing?: string;
-  note: string; onMenu?: (el: HTMLElement) => void; back: { label: string; to: string; state?: unknown }; onAnother: () => void; onAdd?: () => void;
+export function ListenView({ name, onName, card, script, changes = [], onAgain, writing, note, onMenu, back, onBack, onAnother, onAdd }: {
+  name: string; onName: (name: string) => void; card: ReactNode; script: ScriptLine[]; /** What was done to the recording, with Undo, and what Tidy up would do. */ changes?: { words: string; label?: string; go?: () => void }[]; /** Record a line of the script again. Nothing for a line nobody recorded. */ onAgain?: (i: number) => (() => void) | undefined; /** What is being done about the script, or why there isn't one. */ writing?: string;
+  note: string; onMenu?: (el: HTMLElement) => void; back: { label: string; to: string; state?: unknown }; /** Back asks first. */ onBack?: () => void; onAnother: () => void; onAdd?: () => void;
 }) {
   const [text, setText] = useState(name), typing = useRef(false);
   useEffect(() => { if (!typing.current) setText(name); }, [name]);
   const done = () => { typing.current = false; const t = text.trim().slice(0, 160); if (!t) return setText(name); setText(t); if (t !== name) onName(t); };
   return (
     <div className="pm">
-      <PhoneMediaBar title="Recording" {...back} end={onMenu && <button type="button" className="pm-more" aria-label="More" aria-haspopup="menu" onClick={(e) => onMenu(e.currentTarget)}><UiIcon name="more" size={24} /></button>} />
+      <PhoneMediaBar title="Recording" {...back} onBack={onBack} end={onMenu && <button type="button" className="pm-more" aria-label="More" aria-haspopup="menu" onClick={(e) => onMenu(e.currentTarget)}><UiIcon name="more" size={24} /></button>} />
       <main className="pm-listen">
         <label className="pm-name"><span>Name</span><input value={text} maxLength={160} enterKeyHint="done" onFocus={() => { typing.current = true; }} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /></label>
         {card}
-{changes.map((x) => <section key={x.label ?? x.words} className="pm-card pm-tidy" aria-label={x.label}><p role="status">{x.words}</p>{x.label && <button type="button" className="btn" onClick={x.go}>{x.label}</button>}</section>)}
+        {changes.map((x) => <section key={x.label ?? x.words} className="pm-card pm-tidy" aria-label={x.label}><p role="status">{x.words}</p>{x.label && <button type="button" className="btn" onClick={x.go}>{x.label}</button>}</section>)}
         {(script.length > 0 || writing) && <section className="pm-card pm-script" aria-label="Script">
           <h2>Script</h2>
-          {script.length ? script.map((l, i) => <div key={i} className={onAgain ? 'pm-line' : undefined}><p>{l.who && <b>{l.who} </b>}{l.text}</p>{onAgain && <SayAgainButton label="Record this sentence again" onClick={() => onAgain(i)} />}</div>) : <p className="pm-writing" role="status">{writing}</p>}
+          {script.length ? script.map((l, i) => { const again = onAgain?.(i); return <div key={i} className={onAgain ? 'pm-line' : undefined}><p>{l.who && <b>{l.who} </b>}{l.text}</p>{again && <SayAgainButton label="Record this sentence again" onClick={again} />}</div>; }) : <p className="pm-writing" role="status">{writing}</p>}
         </section>}
         <p className="pm-note" role="status">{note}</p>
       </main>
