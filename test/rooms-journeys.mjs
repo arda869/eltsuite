@@ -591,8 +591,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
       // The lesson itself: nothing in its bar, one row in its menu, which says why.
       await f.goto(at); await f.locator('.frame-body').first().waitFor(); await none('The lesson’s bar'); await axe(f, 'A lesson on a teacher’s phone', out);
       const more = f.getByRole('button', { name: /^More: / }); await more.click(); const list = f.locator('.pho-sheet .pt-more-list');
-      // The class's names open in the same sheet, and its first row stays where a finger can press it.
-      await list.getByText('View as a learner…').click(); await list.locator('.va-list button').first().waitFor(); await f.waitForTimeout(400);
+      // The sheet's first row is where a finger can press it.
       const room = await list.evaluate((l) => { const sheet = l.parentElement; sheet.scrollTo(0, 0); return l.getBoundingClientRect().top - sheet.querySelector('header').getBoundingClientRect().bottom; }); need(room >= -1, `The sheet’s first row is behind its title (${room} px)`);
       await f.getByRole('button', { name: 'Teach live', exact: true }).or(f.getByRole('menuitem', { name: 'Teach live', exact: true })).click(); await said('The lesson’s menu');
       // Its links, with everything they can carry: the lesson opens behind the window.

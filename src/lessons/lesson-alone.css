@@ -1,0 +1,2 @@
+/* One thing on its own in a class (lib/itemKind.ts): the bar has its name, so nothing stands above the activity. */
+.lesson-layout.learner.is-alone .frame-head:not(:has(> :not(.sr-only))) { padding: 0; border: 0; min-height: 0; }

@@ -1,5 +1,7 @@
 import { later } from '../components/later';
 import { FIXED_KINDS, isTypedKind } from '../communicative/activityParts';
+import { askDesk, hasDesk } from '../devices/ask';
+import { tr } from '../lib/terms';
 import { elementAct, registerElement, type BarChoice } from './elementKinds';
 import { addPartLabel, askActivity, choosePart, mazeOwnsItems } from '../communicative/activityParts';
 import { BOARD_SHAPES, boardCount, boardSettingsWith, resizeBoardAt } from '../communicative/BoardPanel';
@@ -31,12 +33,12 @@ registerElement('communicativeActivity', {
   name: (n) => ACTIVITY_LABELS[n.attrs.kind as ActivityKind] ?? 'Communicative activity',
   within: true,
   // An activity's words are typed on the activity itself; the rest is in its tab. The two used most are
-  // on its small bar too: a board's next square and its shape; for the others one more card, and Try it.
+  // on its small bar too: a board's next square and its shape; for the others one more card, and As a learner.
   placesChoices: true,
   choices: ({ editor, node, pos, update }) => {
     const kind = node.attrs.kind as ActivityKind;
     const rest: BarChoice[] = [
-      { type: 'button', label: 'Try it', quick: kind !== 'board', tip: 'Play the game here as a learner. No scores are saved.', run: () => askActivity(editor, pos, 'try') },
+      ...(hasDesk() ? [{ type: 'button' as const, label: tr('As a learner'), quick: kind !== 'board', tip: 'Learner A and Learner B, on a device each. Nothing is saved', run: () => askDesk({ roles: 2, at: String(node.attrs.id ?? '') }) }] : []),
       { type: 'button', label: 'See it on paper', run: () => askActivity(editor, pos, 'paper') },
     ];
     if (kind === 'board') {

@@ -27,7 +27,7 @@ export function useChecks<D, E>(classId: string, taskKey: string): { checks: Fee
 }
 
 /** What waits for this teacher in each class, one line for each task. */
-export type Waiting = { key: string; title: string; link: string; n: number };
+export type Waiting = { key: string; itemId?: string; title: string; link: string; n: number };
 export function useWaitingChecks(classIds: string[]): Record<string, Waiting[]> {
   const [by, setBy] = useState<Record<string, FeedbackCheck[]>>(() => allKnown('checks', classIds)), ids = classIds.join(' ');
   useEffect(() => {
@@ -38,9 +38,9 @@ export function useWaitingChecks(classIds: string[]): Record<string, Waiting[]> 
   return useMemo(() => Object.fromEntries(Object.entries(by).map(([id, rows]) => [id, waitingOf(rows)])), [by]);
 }
 /** One line for each task. A draft of writing or pronunciation isn't counted: the work itself already waits to be marked. */
-export function waitingOf(rows: Pick<FeedbackCheck, 'kind' | 'taskKey' | 'title' | 'link'>[]): Waiting[] {
+export function waitingOf(rows: Pick<FeedbackCheck, 'kind' | 'taskKey' | 'title' | 'link' | 'itemId'>[]): Waiting[] {
   const out = new Map<string, Waiting>();
-  for (const r of rows) if (r.kind === 'talk' && r.link) out.set(r.taskKey, { key: r.taskKey, title: r.title, link: r.link, n: (out.get(r.taskKey)?.n ?? 0) + 1 });
+  for (const r of rows) if (r.kind === 'talk' && r.link) out.set(r.taskKey, { key: r.taskKey, ...(r.itemId ? { itemId: r.itemId } : {}), title: r.title, link: r.link, n: (out.get(r.taskKey)?.n ?? 0) + 1 });
   return [...out.values()].sort((a, b) => b.n - a.n);
 }
 export const waitingWords = (n: number) => `${n} to check`;

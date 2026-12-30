@@ -144,8 +144,8 @@ const A = [
   ['pronunciation', 'How do I set pronunciation practice?', 'speak sounds record learners listen say accent', 'Open AI Language Feedback, press Make a speaking task and choose Pronunciation.', ['@feedback', 'button:Make a speaking task', 'button:Pronunciation*']],
   ['ai-talk', 'Can learners practise talking with AI?', 'conversation ai speaking partner chat roleplay robot chatbot students speak', 'Yes. Open AI Language Feedback, press Make a speaking task and choose A conversation.', ['@feedback', 'button:Make a speaking task', 'button:A conversation*']],
   ['writing-task', 'How do I set a writing task?', 'essay letter email feedback composition mark', 'Open AI Language Feedback and press Make a writing task.', ['@feedback', 'button:Make a writing task']],
-  ['map', 'How do I draw a map?', 'directions town plan streets', 'Open Map maker and press Blank map, or choose one to change.', ['@map', 'button:Blank map*']],
-  ['chart', 'How do I make a chart?', 'graph bar pie line ielts data table', 'Open Chart maker and press Blank chart, or choose one to change.', ['@chart', 'button:Blank chart*']],
+  ['map', 'How do I draw a map?', 'directions town plan streets', 'Open the lesson, press Add to task and choose Map. You can start from a ready-made map or draw your own.', ['@lesson', 'button:Add to task']],
+  ['chart', 'How do I make a chart?', 'graph bar pie line ielts data table', 'Open the lesson, press Add to task and choose Chart. Type your own figures, or start from a ready-made chart.', ['@lesson', 'button:Add to task']],
 ];
 
 export const ANSWERS = [...A, ...MORE].map(([id, q, keys, a, show]) => ({ id, q, keys, a, show }));

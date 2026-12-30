@@ -64,15 +64,20 @@ export function chartQuestions(f: ChartFigure): JSONContent[] {
   return out;
 }
 
+/** What learners answer about a map or a chart: what is at each letter, or the chart's own questions. */
+export const figureQuestions = (f: Figure): JSONContent[] => {
+  if (f.kind === 'chart') return chartQuestions(f);
+  const letters = lettersOn(f as MapFigure);
+  // A question to choose from numbers itself; the others are lines of a numbered list.
+  return letters.length ? [numbered(letters.map((l) => [para(text(`${l} `), gap([]))]))] : [];
+};
+
 /** A task with a map or a chart, for each thing learners can do with it. */
 export function figureTask(f: ChartFigure | MapFigure, way: Way): { instructions: string; content: JSONContent[]; nodeId: string } {
   const node = figureNode(f), map = f.kind === 'map', it = map ? 'map' : f.chart === 'table' ? 'table' : 'chart';
   const pair = f.kind === 'map' && !!f.panels?.length;
   if (way === 'questions') {
-    const asks = f.kind === 'map' ? lettersOn(f).map((l) => [para(text(`${l} `), gap([]))]) : chartQuestions(f).map((q) => [q]);
-    // A question to choose from numbers itself; the others are lines of a numbered list.
-    const body = f.kind === 'map' ? [numbered(asks)] : asks.flat();
-    return { instructions: map ? 'Look at the map. What is at each letter?' : `Look at the ${it} and answer the questions.`, content: [node, ...body], nodeId: node.attrs.id };
+    return { instructions: map ? 'Look at the map. What is at each letter?' : `Look at the ${it} and answer the questions.`, content: [node, ...figureQuestions(f)], nodeId: node.attrs.id };
   }
   if (way === 'write') return { instructions: pair ? 'Look at the two maps. Describe what changed, and what stayed the same.' : `Look at the ${it}. Describe the main points${map ? '' : ', and make comparisons'}.`, content: [node, writingNode({ minWords: 150 })], nodeId: node.attrs.id };
   return { instructions: `Look at the ${it}.`, content: [node], nodeId: node.attrs.id };

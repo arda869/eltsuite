@@ -1,4 +1,4 @@
-/* The extra tools: AI Language Feedback, Map maker and Chart maker (src/tools). Their start pages are AppFiles. */
+/* The extra tools: AI Language Feedback, and the maps and charts kept as files (src/tools). */
 
 /* The file's name above its settings, as wide as the other boxes */
 .field input.tool-name { width: 100%; }
@@ -6,6 +6,10 @@
 /* Add to a lesson */
 .xt-add { display: flex; flex-direction: column; gap: 16px; }
 .xt-add .field { margin: 0; }
+.xt-where { align-self: flex-start; }
+@media (max-width: 480px) { .xt-where { align-self: stretch; } .xt-where > button { flex: 1 1 auto; padding-inline: 8px; } }
+.xt-classes { max-height: 264px; overflow-y: auto; }
+.xt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
 .xt-lessons { display: flex; flex-direction: column; max-height: 264px; overflow-y: auto; border: 1px solid var(--hair); border-radius: 12px; }
 .xt-lessons > button { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .xt-lessons > button + button { border-top: 1px solid var(--hair); }
@@ -29,13 +33,6 @@ html:root .dp.k-tool .dp-main { min-height: 0; overflow: hidden; padding: 16px 3
 .xt-figure p { margin: 0; color: var(--muted); font: 400 14px/20px var(--sans); }
 @media (max-width: 1024px) { html:root .dp.k-tool .dp-main { padding: 16px; } }
 @media (max-width: 720px) { html:root .dp.k-tool .dp-main { padding: 8px; } .xt-figure { padding: 16px; } }
-/* A phone's bar: Comments is its icon, and what still doesn't fit goes on a line of its own, never off the screen. */
-@media (max-width: 640px) {
-  html:root .dp.k-tool > .dp-bar > .dp-acts { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-  html:root .dp.k-tool > .dp-bar .tbar-label { display: none; }
-  html:root .dp.k-tool > .dp-bar .fcm-toggle { min-width: 36px; padding: 0 8px; justify-content: center; }
-}
-
 /* A conversation's, a writing task's and a practice's page (ToolPage.tsx): what learners get, large, and the pane on the right */
 html:root .dp.k-tool .dp-main:has(.xt-page) { padding: 0; }
 .xt-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -82,14 +79,19 @@ html:root .xt-eg { margin: 0; font: 400 13px/20px var(--sans); color: var(--mute
 .xt-saved small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xt-saved i { flex: none; width: 72px; height: 48px; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--hair); }
 .xt-saved i canvas { width: 100%; height: 100%; object-fit: contain; }
-/* On a phone the bar is one line, as a minigame's: signs for Share, Comments and Add to a lesson, and the rest in •••. */
-@media (max-width: 640px) {
-  html:root .dp.k-tool > .dp-bar { flex-wrap: nowrap; height: 60px; min-height: 60px; }
-  html:root .dp.k-tool > .dp-bar > .suite-mark { flex: 1 1 0; min-width: 0; }
-  html:root .dp.k-tool > .dp-bar > .dp-acts { flex: none; flex-wrap: nowrap; gap: 4px; }
-  html:root .dp.k-tool > .dp-bar :is(.org-logo, .tbar-label, .pml) { display: none; }
-  html:root .dp.k-tool > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
-  html:root .dp.k-tool > .dp-bar .dp-add { width: 36px; padding: 0; justify-content: center; }
-  html:root .dp.k-tool > .dp-bar .dp-add > svg { display: block; }
-  html:root .dp.k-tool > .dp-bar .dp-add > span { display: none; }
-}
+
+/* A phone: one page of settings, or the map or chart, above the foot. What learners get opens over it. */
+html[data-phone] .dp.k-tool { height: 100dvh; overflow: hidden; }
+html:root[data-phone] .dp.k-tool .dp-main.dp-main.dp-main { flex: 1; min-height: 0; padding: 0; overflow: hidden; }
+html[data-phone] .xt-page { display: block; flex: 1; overflow: auto; border-radius: 0; box-shadow: none; }
+html[data-phone] .xt-page:has(> .xt-see) { background: none; }
+html[data-phone] .xt-figure { margin: 8px; border-radius: 16px; }
+html[data-phone] .xt-form :is(.btn, .seg, .field :is(input:not([type='checkbox'], [type='radio']), select, .sel, .nsel)) { min-height: 44px; }
+html[data-phone] .xt-form .seg button, html[data-phone] .xt-seen > .seg button, html[data-phone] .xt-see .seg button { min-height: 40px; font-size: 15px; }
+html[data-phone] .xt-page .icon-btn { width: 44px; height: 44px; }
+html[data-phone] .xt-form :is(.xt-say, .xt-aside p, .field > span) { font-size: 14px; }
+html:root .pho-sheet.xt-seen { height: calc(100% - 56px - env(safe-area-inset-top)); }
+.xt-seen > .seg { margin: 0 0 12px; }
+.xt-seen > .xt-see { padding: 0; overflow: visible; background: none; }
+.xt-seen .xt-task { padding: 0; background: none; box-shadow: none; }
+html[data-phone] .xt-file { gap: 0; }

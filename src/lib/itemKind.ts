@@ -14,14 +14,28 @@ export const isSelfPractice = (type: unknown) => type === 'homework' || type ===
 // can try again. With or without a due date.
 export const NEW_SELF_PRACTICE = 'practice' as const;
 
-export type KindKey = LessonMode | 'self' | 'exam';
-type Kinded = { type?: unknown; ltype?: unknown; mode?: unknown } | null | undefined;
+// What an app makes can also stand beside the lessons in a class, on its own: a set of flashcards (`flashcards`), or one
+// thing from AI Language Feedback. That is self-practice with one task in it, and `tool` says which it is, so dates,
+// results, checking, copies, notices and the access rules are the ones self-practice has (src/tools/toLesson.ts).
+export type ToolAlone = 'write' | 'talk' | 'say';
+const ALONE: Record<ToolAlone, string> = { write: 'Writing task', talk: 'AI conversation', say: 'Pronunciation practice' };
+/** Which of AI Language Feedback's three this item is, or null. */
+export const toolOf = (x: Kinded): ToolAlone | null => (x && (x.type ?? x.ltype) === 'practice' && typeof x.tool === 'string' && Object.hasOwn(ALONE, x.tool) ? (x.tool as ToolAlone) : null);
+
+export type KindKey = LessonMode | 'self' | 'exam' | 'flash' | ToolAlone;
+type Kinded = { type?: unknown; ltype?: unknown; mode?: unknown; tool?: unknown } | null | undefined;
 export const kindOfItem = (x: Kinded): KindKey => {
   const type = x?.type ?? x?.ltype ?? 'lesson';
-  return type === 'exam' ? 'exam' : isSelfPractice(type) ? 'self' : modeOfItem({ mode: x?.mode })!;
+  return type === 'exam' ? 'exam' : type === 'flashcards' ? 'flash' : isSelfPractice(type) ? toolOf(x) ?? 'self' : modeOfItem({ mode: x?.mode })!;
 };
-export const KIND_LABEL: Record<KindKey, string> = { ...MODE_LABEL, self: SELF_PRACTICE, exam: 'Exam' };
-export const KIND_ICON: Record<KindKey, string> = { ...MODE_ICON, self: 'selfPractice', exam: 'timer' };
+export const KIND_LABEL: Record<KindKey, string> = { ...MODE_LABEL, self: SELF_PRACTICE, exam: 'Exam', flash: 'Flashcards', ...ALONE };
+export const KIND_ICON: Record<KindKey, string> = { ...MODE_ICON, self: 'selfPractice', exam: 'timer', flash: 'cards', write: 'edit', talk: 'message', say: 'mic' };
+/** Made in an app and on its own in the class: it has no lesson type to change. */
+export const isAlone = (x: Kinded) => ['flash', 'write', 'talk', 'say'].includes(kindOfItem(x));
+/** The same in the middle of a sentence: “this writing task”. */
+export const kindNoun = (x: Kinded) => kindLabel(x).replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+/** Opened as the thing itself, with no list of tasks beside it: for as long as it holds that one task. */
+export const opensAlone = (x: Kinded, tasks: { kind?: string }[], loading = false) => !!toolOf(x) && (tasks.length === 1 ? tasks[0].kind !== 'section' : loading && !tasks.length);
 export const kindLabel = (x: Kinded) => KIND_LABEL[kindOfItem(x)];
 
 // The three groups in reports and in a learner's list, by what is stored.

@@ -69,11 +69,10 @@ try {
   await page.locator('img.hb-pv-page').nth(1).waitFor({ timeout: 60000 }); await shot('1-paper');
   await page.getByRole('radio', { name: 'As a learner', exact: true }).click();
   const learner = page.locator('.hb-pv-left.is-learner');
-  await learner.getByText('Only A reads the oak tree.').waitFor(); assert.equal(await learner.getByText(/Only B reads/).count(), 0);
-  await shot('2-as-learner-a');
-  await learner.getByRole('radio', { name: 'Learner B', exact: true }).click();
-  await learner.getByText('Only B reads the blue door.').waitFor(); assert.equal(await learner.getByText(/Only A reads/).count(), 0); await learner.getByText('Everyone reads the last line.').waitFor();
-  pass('as a learner, one learner’s tasks show at a time');
+  await learner.getByText('Only A reads the oak tree.').waitFor(); await learner.getByText('Only B reads the blue door.').waitFor(); await learner.getByText('Everyone reads the last line.').waitFor();
+  assert.deepEqual((await learner.locator('.rhe-preview-version-name').allTextContents()).slice(0, 2), ['Learner A', 'Learner B']); assert.equal(await learner.getByRole('radio').count(), 0, 'nobody chooses whose part to see');
+  await shot('2-as-learner');
+  pass('as a learner, each learner’s part is there with its name');
   const onScreen = await learner.page().evaluate(tints, '#d77869'); assert.equal(onScreen.is, onScreen.want, 'as a learner, a bubble takes the colour of the worksheet’s level');
 
   await page.getByRole('button', { name: 'Download PDF', exact: true }).click();

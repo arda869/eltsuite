@@ -75,13 +75,22 @@ export function usedLine(used?: Record<string, UsedIn>): string {
   return `${all[0].className}, ${all[0].lesson}${rest ? ` and ${rest} more` : ''}`;
 }
 
-export const TOOL: Record<ToolKind, { app: 'feedback' | 'maps' | 'charts'; name: string; to: string; thing: string }> = {
+export const TOOL: Record<ToolKind, { app: 'feedback' | 'files'; name: string; to: string; thing: string }> = {
   write: { app: 'feedback', name: 'AI Language Feedback', to: '/language-feedback', thing: 'writing task' },
-  map: { app: 'maps', name: 'Map maker', to: '/map-maker', thing: 'map' },
-  chart: { app: 'charts', name: 'Chart maker', to: '/chart-maker', thing: 'chart' },
+  // Maps and charts are made in a lesson. One kept as a file, from when they had apps, still opens and can go in a lesson.
+  map: { app: 'files', name: 'My Files', to: '/my-files', thing: 'map' },
+  chart: { app: 'files', name: 'My Files', to: '/my-files', thing: 'chart' },
   talk: { app: 'feedback', name: 'AI Language Feedback', to: '/language-feedback', thing: 'conversation' },
   say: { app: 'feedback', name: 'AI Language Feedback', to: '/language-feedback', thing: 'pronunciation practice' },
 };
+
+/** What can stand beside a class's lessons, on its own: the things that are for learners to do and need no lesson around them. */
+const ALONE_KINDS = ['flash', 'write', 'talk', 'say'];
+/** Whether it can stand on its own in a class, so its button is “Add to a class”. */
+export const standsAlone = (kind: unknown) => ALONE_KINDS.includes(kind as string);
+export const addName = (kind: unknown) => (standsAlone(kind) ? 'Add to a class' : 'Add to a lesson');
+/** The class it was made for, from that class's Add menu: chosen already. */
+export type Into = { classId: string; topicId: string; at: string };
 
 /** Areas to comment on, offered first. The last choice is always the teacher's own words. */
 export const AREAS = {

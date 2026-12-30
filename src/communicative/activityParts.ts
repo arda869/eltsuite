@@ -90,7 +90,7 @@ const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listen
 export const useChosenPart = (id: string): Part | null => useSyncExternalStore(subscribe, () => chosen.get(id) ?? null);
 
 /** What the edit window asks of the activity in the lesson: its try-out, its paper view, ideas from the Hub, making a maze. */
-export type ActivityAsk = 'try' | 'paper' | 'ideas' | 'maze';
+export type ActivityAsk = 'paper' | 'ideas' | 'maze';
 const asked = new Set<(what: ActivityAsk, editor: unknown, pos: number) => void>(), ideaCounts = new Map<string, number>();
 /** Each activity in a lesson listens, and answers only for its own place: two can have the same id (a copy). */
 export function onActivityAsk(fn: (what: ActivityAsk, editor: unknown, pos: number) => void) { asked.add(fn); return () => { asked.delete(fn); }; }

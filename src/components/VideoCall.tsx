@@ -1,3 +1,4 @@
+import { onDevice } from '../devices/base/where';
 import { useSyncExternalStore } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -55,6 +56,7 @@ export function joinLiveLesson(c: ClassDoc | null | undefined, live: LiveState, 
 // The button that opens it: shown once the class has its room.
 export function VideoButton({ c, teacher }: { c: ClassDoc; name?: string; teacher?: boolean }) {
   const open = useOpenCall();
+  if (onDevice) return teacher ? <button type="button" className="btn small-btn vc-join" aria-disabled="true" data-tip="Calls don’t run in the preview."><UiIcon name="video" size={15} /> Start video</button> : null;
   if (!c.video?.url) return teacher ? <button type="button" className="btn small-btn vc-join" aria-disabled="true" data-tip="We’re making this class’s video room. It takes a few minutes. You can start teaching without it."><UiIcon name="video" size={15} /> Start video</button> : null;
   const until = noVideoUntil(c);
   if (until && open?.classId !== c.id)

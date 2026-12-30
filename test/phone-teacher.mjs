@@ -86,8 +86,8 @@ async function lessons(s, BASE) {
   await f.goto(`${BASE}/lessons`); const make = f.getByRole('button', { name: 'Make', exact: true }), ways = f.locator('.mks'); // + Make opens the ways to start: blank, then the templates, then all of them.
   await make.tap(); await ways.locator('.mks-first').tap(); await type.tap(); await opens('Lessons, blank');
   await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await type.tap(); const add = f.getByRole('dialog'); await add.getByRole('textbox').first().fill('A lesson from my phone'); await pic(f, 'add-lesson'); await add.getByRole('button', { name: /^(Add|Make)/ }).last().tap(); await opens('A class, Add');
-  // Self-practice has tasks or cards, as on a computer.
-  await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await f.getByRole('menuitem', { name: 'Self-practice' }).tap(); await f.getByRole('radio', { name: 'Tasks', exact: true }).waitFor(); await pic(f, 'self-practice');
+  // Cards stand on their own in a class, as on a computer.
+  await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await f.getByRole('menuitem', { name: 'Flashcards' }).tap(); await f.getByRole('dialog', { name: 'Flashcards', exact: true }).waitFor(); await pic(f, 'flashcards');
   await f.context().close();
   // A tablet writes lessons as before.
   const t = await device(s, 820, 1180);
@@ -111,14 +111,14 @@ async function teaching(s, BASE) {
       const end = await f.locator('.frame-body').evaluate((e) => { e.scrollTop = 1e6; return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop); }); assert.ok(end <= 1, 'the end of the task is out of reach');
       const next = arrows.last(); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
     }
-    // Coming back to the lesson, by its link or after a reload, is coming back to teaching. As a learner still stays when chosen.
+    // Coming back to the lesson, by its link or after a reload, is coming back to teaching. As a learner is over it, and Back is teaching again.
     if (width < 640) for (const back of ['?teach=1', '']) {
       await f.goto(`${BASE}/`); await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}${back}`);
       await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor({ timeout: 15000 }).catch(() => assert.fail('Back to the lesson on a phone isn’t teaching'));
     }
     if (width < 640) {
-      await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await f.getByRole('dialog', { name: 'Tools', exact: true }).getByRole('button', { name: /^More/ }).tap(); await f.getByRole('dialog', { name: 'More', exact: true }).getByRole('button', { name: /^As a learner/ }).tap(); await f.locator('.lesson-layout.teaching').waitFor({ state: 'detached' });
-      await f.waitForTimeout(800); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 0, 'As a learner, chosen while teaching, went away');
+      await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await f.getByRole('dialog', { name: 'Tools', exact: true }).getByRole('button', { name: /^More/ }).tap(); await f.getByRole('dialog', { name: 'More', exact: true }).getByRole('button', { name: /^As a learner/ }).tap(); await f.locator('.dv-one iframe').waitFor();
+      await f.waitForTimeout(800); await f.getByRole('button', { name: 'Close As a learner', exact: true }).tap(); await f.locator('.dv-phone').waitFor({ state: 'detached' }); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 1, 'Back from As a learner isn’t teaching');
     }
     await f.context().close();
   }

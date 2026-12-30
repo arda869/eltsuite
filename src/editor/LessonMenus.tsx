@@ -53,7 +53,7 @@ export type LessonMenuContext = {
   edit: () => void;
   asLearner: () => void;
   paper: (on: boolean) => void;
-  toggleTaskList: () => void;
+  toggleTaskList?: () => void;
   toggleSettings: () => void;
   toggleNotes: () => void;
   find: () => void;
@@ -195,7 +195,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
       // On a phone these are over the menus, and the page fills the screen already.
       ...(c.oneButton ? [] : ['sep' as const,
-      { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },
+      ...(c.toggleTaskList ? [{ label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList }] : []),
       { label: 'Task settings', checked: c.view.settings, disabled: c.view.noSettings, run: c.toggleSettings },
       { label: 'Teacher’s notes', checked: c.view.notes, keys: ['notes'], run: c.toggleNotes },
       'sep' as const,

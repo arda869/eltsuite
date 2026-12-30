@@ -7,6 +7,7 @@ import { ClipFilm } from "./ClipFilm";
 import { PictureSearch } from "../editor/PictureSearch";
 import { STOCK_FOR_VIDEO, stockForVideo, useStockOn, type StockAsset } from "../lib/stock";
 import { isProxyTab } from "../lib/proxy";
+import { usePhone } from "../lib/useMedia";
 import { time, type VideoAsset } from "./model";
 
 // Media for a video, from the house add window: My Files, the computer, or a file another video already has.
@@ -26,10 +27,10 @@ export function AddMedia({ uid, from, library, busy, onFiles, onItems, onAsset, 
 }) {
   const [at, setAt] = useState<MediaFrom>(from), [over, setOver] = useState(false);
   const stockOn = useStockOn(!isProxyTab());
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), phone = usePhone();
   const sources: AddSource<MediaFrom>[] = [
     { k: "files", label: "My Files", icon: "folder", about: "Pictures, recordings and videos you have used before." },
-    { k: "upload", label: "Upload", icon: "upload", about: "From your computer or phone." },
+    { k: "upload", label: "Upload", icon: "upload", about: phone ? "From this phone." : "From your computer or phone." },
     ...(library.length ? [{ k: "videos" as const, label: "From your other videos", icon: "video", about: "Files you’ve used in a video before, and files colleagues share with you." }] : []),
     ...(stockOn ? [{ k: "stock" as const, label: "Stock videos and pictures", icon: "search", about: "Free videos and pictures from stock libraries, with a credit line added for you." }] : []),
   ];
@@ -44,7 +45,7 @@ export function AddMedia({ uid, from, library, busy, onFiles, onItems, onAsset, 
         >
           <UiIcon name="upload" size={26} />
           <strong>Choose videos, pictures or sounds</strong>
-          <span className="hint">or drop them here. They play in order, and you can move them.</span>
+          <span className="hint">{phone ? "" : "or drop them here. "}They play in order, and you can move them.</span>
           <input ref={file} type="file" multiple accept="video/*,audio/*,image/*" hidden onChange={(e) => { onFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
         </div>
       ) : at === "stock" ? (

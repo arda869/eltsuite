@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { tell } from '../lib/ask';
 import { nameFailed } from '../lib/fileNames';
+import { byTouch } from '../lib/touch';
 import './file-name.css';
 
 export function FileName({ value, label, onSave, onType, suggest, next, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
@@ -74,12 +75,12 @@ export function FileName({ value, label, onSave, onType, suggest, next, classNam
         const el = e.currentTarget, offer = suggest?.() || value;
         type(offer);
         // The words offered are picked once they are in the box.
-        if (offer !== value) requestAnimationFrame(() => document.activeElement === el && el.select()); else el.select();
+        if (offer !== value) requestAnimationFrame(() => document.activeElement === el && choose(el)); else choose(el);
       }}
       onMouseUp={(e) => {
         const el = e.currentTarget;
         // Dragging over part of the name keeps that part picked.
-        if (fresh.current && el.selectionStart === el.selectionEnd) el.select();
+        if (fresh.current && !byTouch() && el.selectionStart === el.selectionEnd) el.select();
         fresh.current = false;
       }}
       onChange={(e) => type(e.target.value)}
@@ -99,4 +100,6 @@ function writeOn(next: string) {
   el.focus();
   if (el instanceof HTMLInputElement) el.setSelectionRange(el.value.length, el.value.length);
 }
+/** The whole name, to type over. With a finger, the end of it: a chosen name brings up the phone's own menu over the page. */
+const choose = (el: HTMLInputElement) => (byTouch() ? el.setSelectionRange(el.value.length, el.value.length) : el.select());
 const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();

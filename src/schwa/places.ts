@@ -70,7 +70,7 @@ const page = (p: string): Place => ({ at: () => path() === p, to: () => p });
 const tile = '[data-sel] [data-main], a[data-sel]';
 export const PLACES: Record<string, Place> = {
   home: page('/'), classes: page('/classes'), files: page('/my-files'), collab: page('/collab'), flashcards: page('/flashcards'), calendar: page('/timetable'), people: page('/people'), media: page('/media'),
-  pdf: page('/pdf'), hub: page('/resource-hub'), minigames: page('/minigames'), feedback: page('/language-feedback'), map: page('/map-maker'), chart: page('/chart-maker'),
+  pdf: page('/pdf'), hub: page('/resource-hub'), minigames: page('/minigames'), feedback: page('/language-feedback'),
   settings: page('/settings'),
   class: {
     at: () => /^\/class\/[^/]+$/.test(path()), to: (a) => (a.cls ?? path().match(/^\/class\/([^/]+)\//)?.[1] ? `/class/${a.cls ?? path().match(/^\/class\/([^/]+)\//)![1]}` : '/classes'),

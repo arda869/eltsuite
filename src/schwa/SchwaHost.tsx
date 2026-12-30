@@ -55,8 +55,6 @@ function ForTeacher({ uid }: { uid: string }) {
       // The row for applying a look, pressed while it is grey.
       const grey = at.closest('[role=menuitem]:disabled');
       if (grey?.textContent?.startsWith('Apply text formatting')) { if ([...grey.parentElement!.children].some((r) => r.textContent?.startsWith('Copy text formatting') && !(r as HTMLButtonElement).disabled)) notice(['look-refused']); }
-      // A title or an instruction, while the lesson is shown as a learner sees it. Answers are not counted.
-      else if (at.closest('.task-instr, .frame-head, .task-title') && !at.closest('button, a, input, textarea, [data-qid]') && document.querySelector('.as-learner-btn[aria-pressed=true], .as-learner-btn.active, .as-learner-btn.on')) notice(['learner-press']);
     };
     const key = (e: KeyboardEvent) => {
       active();
@@ -71,7 +69,7 @@ function ForTeacher({ uid }: { uid: string }) {
     document.addEventListener('keydown', key, true);
     return () => { document.removeEventListener('pointerdown', press, true); document.removeEventListener('keydown', key, true); };
   }, [first]);
-  useEffect(() => { notice(['learner-left']); notice(['viewing-left']); }, [pathname]);
+  useEffect(() => { notice(['viewing-left']); }, [pathname]);
   // Out of the bar (teaching live, a page with no bar): nothing to say, and no window left behind.
   useEffect(() => { if (!spot && (now.mode === 'open' || now.mode === 'tip')) { const t = window.setTimeout(() => setSchwa({ now: { mode: 'doze' } }), 400); return () => window.clearTimeout(t); } }, [spot, now.mode]);
   return <Suspense fallback={null}>{on && now.mode !== 'doze' && <Stage uid={uid} />}</Suspense>;

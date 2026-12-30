@@ -66,6 +66,8 @@ async function tasks(s, BASE) {
   // A swipe shows Hide and Delete.
   const r = await row('Talk about it').boundingBox(); await t.down(300, r.y + 20); for (let i = 1; i <= 7; i++) { await t.move(300 - 20 * i, r.y + 20); await d.waitForTimeout(16); } await t.up();
   await sheet.locator('.row-swipe').getByRole('button', { name: 'Hide' }).tap(); await row('Talk about it').getByText('Hidden').waitFor(); await wide(d, 'the tasks');
+  // A quick flick that a slow phone gives as one step does the same.
+  await until(d, 'the row didn’t go back', () => d.evaluate(() => !document.querySelector('.lop-sheet [data-moved]'))); const q = await row('Your experiences').boundingBox(); await Promise.all([t.down(300, q.y + 20), t.move(170, q.y + 20), t.up()]); await sheet.locator('.row-swipe').getByRole('button', { name: 'Hide' }).waitFor(); await d.touchscreen.tap(60, r.y + 20); await until(d, 'a touch elsewhere didn’t put the row back', () => d.evaluate(() => !document.querySelector('.lop-sheet [data-moved]')));
   await sheet.getByRole('button', { name: 'Choose several tasks' }).tap(); await sheet.getByRole('checkbox', { name: 'Practice' }).tap(); await sheet.getByRole('checkbox', { name: 'Look back' }).tap(); await sheet.getByText('2 chosen').waitFor(); await sheet.getByRole('button', { name: 'Actions' }).tap(); await d.getByRole('menuitem', { name: 'Delete' }).tap();
   await until(d, 'the chosen tasks are still there', async () => (await names()).length === 5); await d.context().close();
 }

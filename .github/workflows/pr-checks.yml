@@ -165,6 +165,11 @@ jobs:
         env:
           SMOKE_LANE: ${{ matrix.lane }}/10
         run: npm run a11y
+      - name: As a learner, its devices and nothing that gets out of them (Firebase simulated)
+        timeout-minutes: 15
+        run: |
+          node --test test/devices.test.mjs
+          node test/devices-ui.mjs
       - name: Every game played with only the keyboard (Firebase simulated)
         if: always()
         timeout-minutes: 20
@@ -272,7 +277,7 @@ jobs:
       - name: Applied Linguistics privacy and reuse journeys
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
       - name: Video editor and storyboard checks
-        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs
+        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-row.test.mjs
       - name: Recording edits, the zoom, the effects search and the mix
         run: node --test test/recording-everyday.test.mjs test/recording-listening.test.mjs test/recording-keeper.test.mjs test/recording-drafts.test.mjs test/mp3-parts.test.mjs test/phone-takes.test.mjs
       - name: What a page fetches before it shows, and that everything on it has its styles

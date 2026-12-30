@@ -2,7 +2,7 @@
 // shows where the thing is. What makes each one is counted in count.ts; when it may be said is in limits.ts.
 
 export type Kind = 'stuck' | 'way' | 'new';
-export type TipId = 'several' | 'whole-lesson' | 'word-list' | 'all-learners' | 'every-week' | 'drag-task' | 'gap-words' | 'ask' | 'copy-look' | 'as-learner' | 'viewing' | 'pdf' | 'lesson-cards' | 'cards-class' | 'dense' | 'recap';
+export type TipId = 'several' | 'whole-lesson' | 'word-list' | 'all-learners' | 'every-week' | 'drag-task' | 'gap-words' | 'ask' | 'copy-look' | 'viewing' | 'pdf' | 'lesson-cards' | 'cards-class' | 'dense' | 'recap';
 /** where: the page it belongs to. 'same' as where it was noticed (leaving drops it), 'any', or the `class` it is about. */
 export type Tip = { kind: Kind; say: string; show: string[]; where?: 'any' | 'class' };
 
@@ -16,7 +16,6 @@ export const TIPS: Record<TipId, Tip> = {
   'gap-words': { kind: 'way', say: 'A gap can fill the word box for you.', show: ['gap: | Click a gap.', 'button:Word box'] },
   ask: { kind: 'stuck', say: 'Tell me what you need to find.', show: [], where: 'any' },
   'copy-look': { kind: 'stuck', say: 'You can copy formatting to other text.', show: ['menu:Format', 'item:Copy text formatting'] },
-  'as-learner': { kind: 'stuck', say: 'You’re seeing this lesson as a learner.', show: ['button:As a learner | Press here to go back to editing.'] },
   viewing: { kind: 'stuck', say: 'This document is set to Viewing.', show: ['css:.cd-mode button | Open this.', 'option:Editing'] },
   pdf: { kind: 'stuck', say: 'This lesson makes a PDF to send.', show: ['@lesson', 'menu:File', 'item:Print', 'item:Worksheet…'] },
   'lesson-cards': { kind: 'new', say: 'This lesson’s words can become flashcards.', show: ['@lesson', 'menu:Language', 'item:Make flashcards from this lesson…'], where: 'any' },

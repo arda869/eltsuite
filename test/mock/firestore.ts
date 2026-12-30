@@ -15,7 +15,7 @@ export class Timestamp {
   // As in Firebase: read as a number it is seconds since the year 1, never milliseconds, so use toMillis().
   valueOf() { return `${String(this.seconds + 62135596800).padStart(12, '0')}.${String(this.nanoseconds).padStart(9, '0')}`; }
 }
-const SENT = '__mock';
+const SENT = '__op';
 export const serverTimestamp = () => ({ [SENT]: 'ts' });
 export const arrayUnion = (...v: unknown[]) => ({ [SENT]: 'union', v });
 export const arrayRemove = (...v: unknown[]) => ({ [SENT]: 'remove', v });

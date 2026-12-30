@@ -1,0 +1,7 @@
+/* Every bar of text tools on a phone: a finger fits each one, and a bar that is wider than its place slides sideways. */
+html:root[data-phone] :is(.lesson-tools-row:is(.mini-tools-row, .fl-tools), .instr-bar, .notes-tools, .pdff-fmt, .ne > .ne-bar) .tool.tool.tool:not(.tb-box, .hl-more) { flex: none; min-width: 44px; height: 44px; min-height: 44px; max-height: 44px; }
+html:root[data-phone] :is(.instr-bar, .notes-tools, .ne > .ne-bar) { flex-wrap: nowrap; height: auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+html:root[data-phone][data-keyboard] .lesson-tools-row.fl-tools .tb-box.tb-add { height: 44px; min-height: 44px; max-height: 44px; }
+.phone-tool { display: contents; }
+/* The field being written in stops above the fade at the sheet's edge, and under its tabs. */
+html[data-keyboard]:has(.mini-tools-row, .fl-tools) .pho-sheet.side-sheet { scroll-padding-block: 108px 72px; }

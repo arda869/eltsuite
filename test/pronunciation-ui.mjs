@@ -59,8 +59,8 @@ try {
   }
   await teacher.getByRole('radio', { name: 'Task', exact: true }).click(); await shot(teacher, 'practice');
   await teacher.waitForTimeout(1500);
-  await teacher.getByRole('button', { name: 'Add to a lesson' }).click();
-  const add = teacher.getByRole('dialog', { name: 'Add to a lesson' }); await add.getByRole('radio', { name: /New lesson/ }).waitFor(); await add.getByRole('radio', { name: /New lesson/ }).click();
+  await teacher.getByRole('button', { name: 'Add to a class' }).click();
+  const add = teacher.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click(); await add.getByRole('radio', { name: /New lesson/ }).waitFor(); await add.getByRole('radio', { name: /New lesson/ }).click();
   await add.getByRole('button', { name: 'Add to lesson' }).click(); await add.waitFor({ state: 'detached' });
   const at = await teacher.evaluate(async () => {
     const { updateDoc, doc } = await import('/test/mock/firestore.ts');

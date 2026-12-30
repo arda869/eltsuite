@@ -114,9 +114,9 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
   const asked = Asked && <MarksOf cfg={cfg} cards={cards}><Asked {...props} cards={pool.length ? pool : cards} onClose={leave} /></MarksOf>;
   if (asked && straight) return asked;
   // On a phone the cards have the whole screen.
-  if (mode === 'flashcards' && phone && pool.length) return <MarksOf cfg={cfg} cards={cards}><Flashcards {...props} full={{ name: name ?? title, back: list.length === 1 ? 'your progress' : 'all ways to study', leave }} /></MarksOf>;
+  if (mode === 'flashcards' && phone && pool.length) return <MarksOf cfg={cfg} cards={cards}><Flashcards {...props} full={{ name: name ?? title, back: straight && onClose ? name ?? title ?? 'your set' : list.length === 1 ? 'your progress' : 'all ways to study', leave }} /></MarksOf>;
   if (mode && !Asked && phone && pool.length) {
-    const full: OnPhone = { name: name ?? title, back: list.length === 1 ? 'your progress' : 'all ways to study', leave };
+    const full: OnPhone = { name: name ?? title, back: straight && onClose ? name ?? title ?? 'your set' : list.length === 1 ? 'your progress' : 'all ways to study', leave };
     return <MarksOf cfg={cfg} cards={cards}>{mode === 'test' ? <Test {...props} full={full} /> : mode === 'match' ? <Match {...props} full={full} /> : <Review {...props} full={full} />}</MarksOf>;
   }
   if (mode && !Asked) {

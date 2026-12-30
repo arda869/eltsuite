@@ -1,5 +1,6 @@
 import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { said } from '../lib/said';
+import { onDevice } from '../devices/base/where';
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, time } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
@@ -44,7 +45,7 @@ import { AnnouncementCards } from '../components/LiveExtras';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
-import { GROUP_LABEL, groupOf, isSelfPractice, type Group } from '../lib/itemKind';
+import { GROUP_LABEL, groupOf, isAlone, isSelfPractice, kindLabel, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { useOf } from '../flash/deck';
 import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
@@ -86,7 +87,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const items = itemsData ?? [];
   // First visit: invite the learner to choose a picture.
   const [askPicture, setAskPicture] = useState(() => {
-    if (isProxyTab()) return false; // a teacher viewing as the learner is not asked to choose their picture
+    if (isProxyTab() || onDevice) return false; // a teacher viewing as the learner is not asked to choose their picture
     try { return sessionStorage.getItem(`ll.pictureLater:${user?.uid ?? ''}`) !== '1'; }
     catch { return true; }
   });
@@ -234,7 +235,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                       const r = itemResult(i, answers, learnerId);
                       return (
                         <li key={i.id} className={'item' + (lockedItem(i) ? ' is-locked' : '')}>
-                          <ItemTile item={i} size="sm" label />
+                          <ItemTile item={i} size="sm" label={!isAlone(i)} />
                           {onPaper(i) ? (
                             <span className="title paper-title">{i.title}</span>
                           ) : lockedItem(i) ? (
@@ -251,7 +252,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             </Link>
                           )}
                           <span className="status">
+                            {isAlone(i) ? kindLabel(i) : ''}
                             {i.type === 'lesson' && i.schedule?.at ? said(i.schedule.at, { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
+                            {isAlone(i) && ((i.type === 'practice' && r.pct !== null) || (inWords(i) && r.status !== 'not-started')) ? ' · ' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
@@ -297,7 +300,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <section className="lh-card lh-newest">
       <span className="row-between"><h2>Lessons</h2><Link className="btn link small" to="/?show=lessons">All lessons</Link></span>
       {latest.length ? <ul className="items">
-        {latest.map((i) => <li key={i.id} className="item"><ItemTile item={i} size="sm" label /><Link to={`/learn/${i.id}`} className="title">{i.title}</Link><Mark m={markOf(i, itemResult(i, answers, learnerId))} /></li>)}
+        {latest.map((i) => <li key={i.id} className="item"><ItemTile item={i} size="sm" label={!isAlone(i)} /><Link to={`/learn/${i.id}`} className="title">{i.title}</Link><Mark m={markOf(i, itemResult(i, answers, learnerId))} /></li>)}
       </ul> : <span className="hint">{tr('No lessons yet. They’ll be here when your teacher shares them.')}</span>}
     </section>
   );
@@ -454,7 +457,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <ul className="todo-list">
                 {todo.map(({ i, r }) => (
                   <li key={i.id} className={'todo-item s-' + r.status + (lockedItem(i) ? ' is-locked' : '')}>
-                    <ItemTile item={i} size="sm" label />
+                    <ItemTile item={i} size="sm" label={!isAlone(i)} />
                     {lockedItem(i) ? (
                       <span className="title locked-title">{i.title}</span>
                     ) : (

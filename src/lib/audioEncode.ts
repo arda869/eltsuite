@@ -20,6 +20,7 @@ export const savedQ = (): SoundQuality => {
     return 'standard';
   }
 };
+export const keepQ = (q: SoundQuality) => { try { localStorage.setItem('ll.soundQuality', q); } catch { /* fine */ } };
 export const storedPerMinute = (q: SoundQuality) => (((SOUND_QUALITY.find((x) => x.k === q)?.kbps ?? 64) * 1000) / 8) * 60 * (4 / 3);
 
 // Stretches made already, by the sound itself: a sound is never made into the same MP3 twice, and after a change to a long

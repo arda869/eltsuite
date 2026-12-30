@@ -142,7 +142,7 @@ async function laterOnAPhone(s, base, axe) {
   await show(id); await button(d, 'Tidy up').waitFor(); const old = await row(); await d.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => window.isOn ?? false, configurable: true }); });
   await button(d, 'Tidy up').tap(); await d.getByText('We couldn’t put your change in My Files. Keep this page open, and we’ll keep trying.').waitFor({ timeout: 60000 }); assert.equal((await row()).duration, old.duration);
   await d.locator('.pm-bar a, .pm-bar button').first().tap(); await button(d, 'Stay here').tap(); await d.evaluate(() => { window.isOn = true; window.dispatchEvent(new Event('online')); });
-  await until(d, 'the change went up when the connection came back', async () => (await row()).duration < old.duration - 2, 30000); await d.getByText('This recording is in My Files. To cut the recording or add sounds, use a computer.').waitFor();
+  await until(d, 'the change went up when the connection came back', async () => (await row()).duration < old.duration - 2, 30000); await d.getByText('This recording is in My Files.').waitFor();
   const marks = JSON.parse((await manifest(old.home.mediaId)).project).project.markers; assert.equal(marks.length, 1); assert.ok(marks[0].t < 10, 'the marker moved with its words'); assert.ok((await row()).tracks.length);
 
   // AI voices are never recorded over here.
@@ -151,9 +151,10 @@ async function laterOnAPhone(s, base, axe) {
   await show(more.used); await button(d, 'Tidy up').waitFor(); const u = await row(more.used);
   await d.evaluate(async (x) => { const { archiveGet, loadManifest, replaceSound } = await import('/src/lib/archive.ts'), f = await archiveGet('teacher1', x), m = await loadManifest(f.home.classId, f.home.mediaId); await replaceSound('teacher1', f, null, { script: m.script, duration: 14 }, undefined, { v: 7 }); }, more.used);
   await button(d, 'Tidy up').tap(); await d.getByText(/^This recording was changed somewhere else/).waitFor({ timeout: 60000 }); assert.equal((await row(more.used)).duration, 14); assert.equal(await button(d, 'Tidy up').count(), 0);
-  // In a lesson: learners hear it, so a phone changes nothing.
+  // In a lesson: learners hear it, so it stays as it is, and a copy can change.
   await d.evaluate(async (m) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'); await setDoc(doc(db, 'sharedDocs', 'lesson-x'), { owner: 'teacher1', kind: 'lesson', title: 'The museum' }); await setDoc(doc(db, 'sharedDocs', 'lesson-x', 'tasks', 't1'), { title: 'Listen', content: { type: 'doc', content: [{ type: 'mediaPlayer', attrs: { media: m } }] } }); }, u.home.mediaId);
-  await show(more.used); await d.getByText('A lesson plays this recording now. To change the recording, use a computer.').waitFor(); assert.equal(await button(d, 'Tidy up').count(), 0); assert.equal(await again.count(), 0);
+  await show(more.used); await d.getByText('A lesson plays this recording, so it stays as it is. You can change a copy.').waitFor(); for (const x of ['Tidy up', 'Edit the recording']) assert.equal(await button(d, x).count(), 0); assert.equal(await again.count(), 0);
+  await button(d, 'Make a copy').tap(); await button(d, 'Edit the recording').waitFor({ timeout: 60000 }); assert.equal(await d.getByRole('textbox', { name: 'Name' }).inputValue(), 'Used 2'); assert.equal((await row(more.used)).duration, 14, 'the one in the lesson has changed'); await d.goBack(); await button(d, 'Make a copy').waitFor();
 }
 
 export const betterRecordings = {

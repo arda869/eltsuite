@@ -126,7 +126,7 @@ export function Avatar({ k, name, size = 32, className = '' }: { k?: string; nam
     return (
       <span className={'avatar-fallback ' + className} style={{ width: size, height: size, fontSize: Math.max(11, size * 0.34) }} aria-hidden="true">
         {(name ?? '?')
-          .split(' ')
+          .split(/\s/)
           .map((w) => w[0])
           .slice(0, size < 20 ? 1 : 2)
           .join('')

@@ -39,7 +39,7 @@ const PAGES: [RegExp, { fetch: () => Promise<unknown> }][] = [
   [/^\/class\/[^/]+\/lesson\//, LessonEditor],
   [/^\/class\/[^/]+\/?$/, ClassPage],
   [/^\/my-files\/?$/, MediaArchive],
-  [/^\/(lessons|flashcards|language-feedback|map-maker|chart-maker|minigames|collab|reading|pdf|media)\/?$/, AppFiles],
+  [/^\/(lessons|flashcards|language-feedback|minigames|collab|reading|pdf|media)\/?$/, AppFiles],
   [/^\/doc\//, DocPage],
   [/^\/timetable\/?$/, TimetablePage],
   [/^\/people\/?$/, PeoplePage],
