@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AddWindow } from '../../components/AddWindow';
 import { PhoneSheet, SheetRow } from '../../components/phone';
+import { ArchivePicker } from '../../editor/PictureDialog';
+import type { ArchiveItem } from '../../lib/archive';
 import { keepQ, SOUND_QUALITY, savedQ } from '../../lib/audioEncode';
 import { Chevron } from '../../components/Chevron';
 import { Loader } from '../../components/Loader';
@@ -9,6 +12,8 @@ import { clipEnd, clipLen, SFX, VOICE_FX, type Clip, type Marker, type Track } f
 import { covered, moved, type Span } from '../../lib/recordingPart';
 import { sfxSamples, samplesOf, useMySfx } from '../../lib/sfxAudio';
 import { bufferOf, peaks, type NoiseLevel } from '../../lib/sound';
+import { songTimeline } from '../../lib/songTimeline';
+import { speechTimeline } from '../../lib/speechTimeline';
 import { newId } from '../../lib/tasks';
 import { closeGap, cutTime, takeSilence } from '../../lib/timelineEdits';
 import { nextSpeaker } from '../../lib/transcriptTimeline';
@@ -18,10 +23,11 @@ import { Handle } from '../PartPick';
 import { Wave } from '../Player';
 import { drawWave, sourcePeaks } from '../wave';
 import { WAITS } from '../ListeningTools';
+import { useMaker, type MakeKind } from '../make/maker';
 import { PhoneMediaBar } from './ListenView';
 import { clipAt, cutsAt, effectAt, keepOnly, lasts, moveClip, newClip, setClip, setTrack, silenceAt, silenceLong, soundEnd, soundOn, splitAt, tenths, twice, voiceTrack, without } from './edits';
 import { Acts, Few, Jump, PlayMark, Slide, Step, TOOL } from './parts';
-import { samplesIn, voiceIn, writtenIn, type Kept, type Shape } from './takes';
+import { fileAt, samplesFrom, samplesIn, voiceIn, writtenIn, type Kept, type Shape } from './takes';
 import type { Changes } from './useChanges';
 import { VoiceTake } from './VoiceTake';
 import './phone-edit.css';
@@ -40,7 +46,7 @@ export function PhoneEdit({ changes, name, uid, onOpen, onClose }: { changes: Ch
   );
 }
 
-type Sheet = { k: 'trim' | 'add' | 'effects' | 'voice' | 'more' | 'tracks' | 'gaps' | 'pauses' | 'slower' | 'quality' | 'markers' } | { k: 'clip' | 'track' | 'marker'; id: string };
+type Sheet = { k: 'trim' | 'add' | 'sound' | 'files' | 'effects' | 'voice' | 'more' | 'tracks' | 'gaps' | 'pauses' | 'slower' | 'quality' | 'markers' } | { k: 'clip' | 'track' | 'marker'; id: string };
 const NEAREST = 6, FURTHEST = 320;
 const secondsOf = (s: number) => `${(Math.round(s * 10) / 10).toString()} ${s === 1 ? 'second' : 'seconds'}`;
 
@@ -107,6 +113,30 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
       return { p: await writtenIn(next, clip.id, samples, r), more: { id, samples, name: title || 'Sound' } };
     });
   };
+  // One from My Files comes with its script.
+  const [fetching, setFetching] = useState(false), [wrong, setWrong] = useState('');
+  const fromMyFiles = async (item: ArchiveItem) => {
+    if (!item.home) return setWrong(`“${item.name}” is a link, so you can’t add it to a recording. Choose another sound.`);
+    const t = line(); setWrong(''); setFetching(true);
+    try {
+      const { samples, script } = await samplesFrom(item, rate), id = newId();
+      if (!here.current) return;
+      close(); c.edit(`“${item.name}” is in the recording.`, async (x, r) => ({ p: await fileAt(x.p, id, item.name, t, samples, script, r), more: { id, samples, name: item.name } }));
+    } catch (e) { console.warn(e); setWrong('We couldn’t add that sound. Check your connection and try again, or choose another. Your recording is as it was.'); }
+    finally { setFetching(false); }
+  };
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  // A listening or a song is made over this page, and comes in at the line or at the end. If this page has gone, it is in My Files.
+  const maker = useMaker({ into: 'recording', classId: 'user:' + uid, head: line,
+    onSpeech: (rows, where, way) => { const t = line(); c.edit('The listening is in the recording.', (x, r) => {
+      const add = (plain: boolean) => speechTimeline(x.p, plain ? rows.map((y) => ({ ...y, gap: Math.max(0.25, y.gap) })) : rows, r, newId, where === 'head' ? t : undefined, plain ? undefined : way);
+      let made: ReturnType<typeof add>;
+      try { made = add(false); } catch (e) { if (way !== 'messy') throw e; console.error(e); made = add(true); }
+      return { p: made.project, more: made.sources };
+    }); },
+    onSong: (song, where) => { const t = line(); c.edit(`“${song.title}” is in the recording.`, (x, r) => { const made = songTimeline(x.p, song, where === 'head' ? t : soundEnd(x.p), r, newId); return { p: made.project, more: made.sources }; }); } });
+  const make = (kind: MakeKind) => { stop(); close(); maker(kind); };
   const mark = (pause: boolean) => {
     const m: Marker = { id: newId(), t: Math.round(line() * 1000) / 1000, name: nextMarker(p), ...(pause ? { pause } : {}) };
     c.edit(pause ? `Learners’ players stop at ${tenths(m.t)}.` : `${m.name} is at ${tenths(m.t)}.`, (x) => ({ p: { ...x.p, markers: [...(x.p.markers ?? []), m] } }));
@@ -182,10 +212,20 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
       {sheet?.k === 'add' && <PhoneSheet title="Add at the line" sub={tenths(at)} onClose={close}>
         <SheetRow icon="bell" label="A sound effect" hint="A bell, a phone, rain and more" onClick={() => setSheet({ k: 'effects' })} />
         <SheetRow icon="mic" label="Another voice" hint="Recorded while you listen, on its own track" onClick={() => { c.seeMics(); setSheet({ k: 'voice' }); }} />
-        <SheetRow icon="upload" label="A sound from this phone" onClick={() => { close(); file.current?.click(); }} />
+        <SheetRow icon="audio" label="A sound" hint="From My Files or this phone, or one you make" onClick={() => setSheet({ k: 'sound' })} />
         <SheetRow icon="flag" label="A marker" hint="A place for you to find again" onClick={() => mark(false)} />
         <SheetRow icon="pause" label="A pause point" hint={points >= MOST_POINTS ? 'This recording has 50 pause points, which is the maximum.' : 'Learners’ players stop here, for a question'} disabled={points >= MOST_POINTS} onClick={() => mark(true)} />
       </PhoneSheet>}
+      {sheet?.k === 'sound' && <PhoneSheet title="Add a sound" sub={`At the line, ${tenths(at)}`} onClose={close} back={() => setSheet({ k: 'add' })}>
+        <SheetRow icon="folder" label="My Files" hint="Recordings, songs and videos you have" onClick={() => { setWrong(''); setSheet({ k: 'files' }); }} />
+        <SheetRow icon="upload" label="From this phone" onClick={() => { close(); file.current?.click(); }} />
+        <SheetRow icon="announce" label="Make a listening" hint="AI writes a script and reads it aloud" onClick={() => make('listening')} />
+        <SheetRow icon="music" label="Make a song" hint="AI writes lyrics and sings them" onClick={() => make('song')} />
+      </PhoneSheet>}
+      {sheet?.k === 'files' && <AddWindow title="Add a sound" source="files" onSource={() => {}} onClose={close} status={fetching ? 'Adding…' : wrong || undefined}
+        sources={[{ k: 'files', label: 'My Files', icon: 'folder', about: 'Your recordings, songs and videos.' }]}>
+        <ArchivePicker uid={uid} kind="sound" busy={fetching} onPick={(l) => { if (l[0]) void fromMyFiles(l[0]); }} onUpload={() => { close(); file.current?.click(); }} />
+      </AddWindow>}
       {sheet?.k === 'effects' && <Effects mine={mine} onHear={(k) => void hear(k)} onAdd={effect} back={() => setSheet({ k: 'add' })} onClose={() => { stop(); close(); }} />}
       {sheet?.k === 'voice' && <VoiceTake mic={c.mic} mics={c.mics} onMic={c.setMic} rate={rate} play={() => play()} stop={stop} onClose={close} onDone={(() => { const t = line(); return (samples: Float32Array) => { close(); newVoice(samples, t, 'Another voice', 'The new voice is in the recording.'); }; })()} />}
       {sheet?.k === 'more' && <PhoneSheet title="The whole recording" onClose={close}>

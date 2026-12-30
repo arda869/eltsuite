@@ -21,6 +21,10 @@ async function besideTheLessons({ p, ctx, demo, errors }, BASE, axe) {
   assert.equal(talk.type, 'practice'); assert.ok(talk.due); assert.ok(!talk.hidden, 'learners have it at once'); assert.equal(tasks.length, 1, 'one task');
   await row(talk.id).getByText('AI conversation').waitFor(); await row(talk.id).getByText(/6 May/).waitFor();
 
+  // As a learner: on a device, with a word that AI doesn’t run there.
+  await row(talk.id).locator('.title').click(); await p.waitForURL(/\/lesson\//); await p.getByRole('button', { name: 'As a learner', exact: true }).first().click();
+  const seen = p.frameLocator('.dv-device >> nth=0 >> iframe'); await seen.getByText('AI doesn’t run in this preview.').waitFor({ timeout: 90000 }); assert.ok(await seen.locator('.speak-start').isDisabled()); await axe(p, 'A conversation on a device');
+
   // From its own page: a writing task, beside the lessons or in one of them.
   await p.goto(`${BASE}/doc/${ids.writeSpare}`); await p.locator('.dp-add').click();
   const win = p.getByRole('dialog', { name: 'Add to a class' }); await win.getByRole('checkbox').first().waitFor(); await axe(p, 'Add to a class'); await pic(p, 'window'); const size = await win.boundingBox();

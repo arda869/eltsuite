@@ -28,6 +28,7 @@
 .rhe-class-preview .rhe-preview-task-heading { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .rhe-class-preview .rhe-preview-task-head h4 { margin:0; color:var(--ink, #302e28); font:600 clamp(18px,1.8vw,25px)/1.24 var(--serif); letter-spacing:normal; text-transform:none; }
 .rhe-class-preview .rhe-preview-task-head p { margin:9px 0 0; color:var(--rh-olive, #8b3d6b); font:600 13px/1.5 var(--sans); overflow-wrap:anywhere; }
+.rhe-preview-version-name { display:inline-block; padding:3px 7px; border:1px solid var(--rh-border,var(--hair)); border-radius:5px; color:var(--rh-olive,var(--ink)); font:700 11px var(--sans); }
 .rhe-class-preview .rhe-preview-version-name { margin:0; }
 .rhe-class-preview .rhe-preview-task-body { min-width:0; padding:17px; }
 .rhe-class-preview .rhe-preview-task-body .task-body { min-width:0; padding:0; color:var(--ink, #302e28); font:400 16px/1.65 var(--serif); }

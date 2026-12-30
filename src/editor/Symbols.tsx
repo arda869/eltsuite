@@ -1,3 +1,5 @@
+import { PhoneTool } from '../components/phone/PhoneTool';
+import { usePhone } from '../lib/useMedia';
 import { Mark, mergeAttributes, Node } from '@tiptap/core';
 import { Glyph } from '../components/CommandIcons';
 import '../lib/extras.css';
@@ -277,6 +279,10 @@ registerElement('sym', {
 // One icon button, the same in a lesson's tools and in Collab's (the tag icon), named “Grammar” for screen readers.
 /** `sheet`: on a phone, only what the button opens, as a sheet, and what closes it. */
 export function SymbolTool({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
+  const phone = usePhone();
+  return phone && !sheet ? <PhoneTool editor={editor} label="Grammar" icon="labels" on={editor.isActive('glabel')}>{(close) => <SymbolPanel editor={editor} sheet={close} />}</PhoneTool> : <SymbolPanel editor={editor} sheet={sheet} />;
+}
+function SymbolPanel({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
   const [popped, setPopped] = useState(false), open = !!sheet || popped, setOpen = (on: boolean) => (sheet ? !on && sheet() : setPopped(on));
   const [at, setAt] = useState<'above' | 'below' | 'inline'>(() => {
     try {

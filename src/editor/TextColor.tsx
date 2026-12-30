@@ -1,3 +1,5 @@
+import { PhoneTool, SwatchSheet } from '../components/phone/PhoneTool';
+import { usePhone } from '../lib/useMedia';
 import { Mark, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
@@ -52,6 +54,10 @@ export function ColorSwatches({ editor, onDone, compact, mixed }: { editor: Edit
 }
 
 export function TextColorTool({ editor }: { editor: Editor }) {
+  const phone = usePhone();
+  return phone ? <PhoneTool editor={editor} label="Text colour" icon="textColour" on={editor.isActive('textColor')} bar={editor.isActive('textColor') ? textColor(editor.getAttributes('textColor').color) : 'var(--accent)'}>{(close) => <SwatchSheet editor={editor} title="Text colour" onClose={close}><ColorSwatches editor={editor} onDone={close} /></SwatchSheet>}</PhoneTool> : <ColourButton editor={editor} />;
+}
+function ColourButton({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {

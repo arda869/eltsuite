@@ -51,7 +51,7 @@ export function NotesEditor({ doc, text, onChange, placeholder, className = '', 
     const on = () => setRowField({ editor, tools: 'notes', link: () => setLinkOpen(true) });
     // Away from the notes (not to the row's own tools): the row acts on the task again.
     const off = () => void window.setTimeout(() => {
-      if (editor.isDestroyed || editor.isFocused || document.activeElement?.closest('.lesson-tools-row')) return;
+      if (editor.isDestroyed || editor.isFocused || document.activeElement?.closest('.lesson-tools-row, .tool-sheet')) return;
       dropRowField(editor);
     }, 0);
     editor.on('focus', on);
