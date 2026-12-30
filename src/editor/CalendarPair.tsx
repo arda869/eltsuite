@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '../lib/firebase';
@@ -7,6 +7,7 @@ import { calAttrs, calResponse, type CalAttrs, type CalResponse } from '../lib/c
 import { pairFree, pairLength, pairShared, pairSlotLabel, pairState, slotId, type PairRole, type PairView } from '../lib/calendarPair';
 import { Grid } from './CalendarGrid';
 import { Chevron } from '../components/Chevron';
+import { PlayWith } from '../lib/playWith';
 import { AttrWords } from '../communicative/richText';
 
 // Find a time together (a Calendar question in slots mode). Each learner sees only their own
@@ -22,11 +23,13 @@ export function CalendarPair({ attrs, value, onChange, disabled, ctx, num }: {
   attrs: Record<string, unknown>; value: unknown; onChange?: (v: CalResponse) => void; disabled?: boolean; ctx?: PairContext; num?: React.ReactNode;
 }) {
   const a = calAttrs(attrs);
+  // “Play with …” (lib/playWith.tsx): the teacher is the learner's partner, and sees only a partner's week.
+  const plays = useContext(PlayWith)?.uid;
   const live = !!ctx?.classId && !!ctx.itemId && !!ctx.taskId;
   return (
     <div className="cal-q cal-pair">
       {(a.title || num) && <div className="cal-title">{num}{a.title && <strong><AttrWords attrs={attrs} field="title" text={a.title} /></strong>}</div>}
-      {!live ? <PairPreview a={a} /> : ctx.teacher ? <PairTeacher a={a} ctx={ctx} /> : <PairLearner a={a} ctx={ctx} value={value} onChange={onChange} disabled={disabled} />}
+      {!live ? <PairPreview a={a} /> : ctx.teacher ? plays ? <PairLearner key={plays} a={a} ctx={ctx} value={undefined} plays={plays} /> : <PairTeacher a={a} ctx={ctx} /> : <PairLearner a={a} ctx={ctx} value={value} onChange={onChange} disabled={disabled} />}
     </div>
   );
 }
@@ -66,7 +69,7 @@ function PairTeacher({ a, ctx }: { a: CalAttrs; ctx: PairContext }) {
 }
 
 type ViewDoc = { pending?: boolean; message?: string; calendarPair?: PairView };
-function PairLearner({ a, ctx, value, onChange, disabled }: { a: CalAttrs; ctx: PairContext; value: unknown; onChange?: (v: CalResponse) => void; disabled?: boolean }) {
+function PairLearner({ a, ctx, value, onChange, disabled, plays }: { /** The learner a teacher plays with. */ plays?: string; a: CalAttrs; ctx: PairContext; value: unknown; onChange?: (v: CalResponse) => void; disabled?: boolean }) {
   const { user } = useAuth();
   const [live, setLive] = useState<ViewDoc | null>(null);
   // The view the service sent back when this learner opened the task: shown until the live document arrives.
@@ -78,7 +81,7 @@ function PairLearner({ a, ctx, value, onChange, disabled }: { a: CalAttrs; ctx: 
   const [attempt, setAttempt] = useState(0);
   const [preview, setPreview] = useState(false);
   const [help, setHelp] = useState(false);
-  const base = { classId: ctx.classId, itemId: ctx.itemId, taskId: ctx.taskId, activityId: 'cal-' + a.id, op: 'calendarPair' };
+  const base = { classId: ctx.classId, itemId: ctx.itemId, taskId: ctx.taskId, activityId: 'cal-' + a.id, op: 'calendarPair', ...(plays ? { play: plays } : {}) };
   useEffect(() => {
     if (!user?.uid) return;
     let stop = () => {}, alive = true;
@@ -102,6 +105,8 @@ function PairLearner({ a, ctx, value, onChange, disabled }: { a: CalAttrs; ctx: 
     // comes from the service's record.
     if (p?.done && p.agreed && p.agreed !== saved && lastAgreed.current !== p.agreed && onChange && !disabled) { lastAgreed.current = p.agreed; onChange({ cal: { s: {}, e: [], a: p.agreed } }); }
   }, [p?.done, p?.agreed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The learner has a partner in the class: the teacher helps, as always.
+  if (preview && plays) return <PairTeacher a={a} ctx={ctx} />;
   if (preview) return <PairPreview a={a} />;
   if (error && !p) return <div className="cal-pair-note" role="alert"><p>{error}</p><button type="button" className="btn small" onClick={() => setAttempt(n => n + 1)}>Try again</button></div>;
   if (!view) return <p className="hint" role="status">Opening your week…</p>;

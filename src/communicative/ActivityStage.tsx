@@ -510,7 +510,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   if (running && firstSeq.current === null) firstSeq.current = s.seq; else if (!running) firstSeq.current = null;
   const begun = firstSeq.current !== null && s.seq > firstSeq.current;
   const finished = s.completed?.includes(selfId);
-  const sideRest = !running ? undefined : takesTurns && active ? (active.id === selfId ? <><b>Your turn</b></> : <><b>{callName(active)}</b> is playing</>) : finished ? <>Wait for your teacher.</> : undefined;
+  const sideRest = !running ? undefined : takesTurns && active ? (active.id === selfId ? <><b>Your turn</b></> : <><b>{callName(active)}</b> is playing</>) : finished && !host ? <>Wait for your teacher.</> : undefined;
   const sideTime = remaining !== null && running ? <span className="as-time" role="timer" aria-label={`${remaining} seconds remaining`}>{remaining}s</span> : null;
   const sideGo = !teacher && c.kind === 'cue' && running ? <button type="button" className="btn primary as-go" disabled={busy || finished} onClick={() => send({ type: 'finishResponse' })}>{finished ? 'Finished' : 'I’ve finished'}</button> : null;
   const sideAction = sideRest || sideTime || sideGo ? <MainAction rest={sideRest}>{sideTime}{sideGo}</MainAction> : undefined;

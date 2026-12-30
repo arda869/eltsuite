@@ -43,7 +43,8 @@ const STEP: Record<string, string> = {
 
 export function whatNow(c: ActivityConfig, s: ActivityState, selfId: string, teacher = false): { kicker: string; text: string } {
   if (s.phase === 'ended' && c.settings.playTeams) return { kicker: 'Finished', text: 'The game has ended. Well done, everyone.' };
-  if (s.phase === 'ended') return { kicker: 'Finished', text: 'Well done. Wait for your teacher.' };
+  const plays = s.people.some(p => p.id === selfId && p.teacher); // a teacher who plays waits for nobody
+  if (s.phase === 'ended') return { kicker: 'Finished', text: plays ? 'Well done.' : 'Well done. Wait for your teacher.' };
   if (s.phase === 'revealed') return { kicker: 'Together', text: c.kind === 'spot' ? 'Look at both pictures together. Did you find every difference?' : 'Look at the answers together.' };
   // Teams at the class board: the same words for the teacher's screen, which the class reads, and for a learner looking on.
   if (c.settings.playTeams) {
@@ -68,7 +69,7 @@ export function whatNow(c: ActivityConfig, s: ActivityState, selfId: string, tea
   if (c.kind === 'sealedBids' && s.auction && s.auction.step !== 'open') return { kicker, text: STEP[s.auction.step] ?? RUNNING.sealedBids! };
   // In teams, the team makes one bid between them.
   if (c.kind === 'sealedBids' && s.people.some(p => p.id === selfId && p.teamId)) return { kicker, text: 'Agree on a bid with your team. Then see what the other teams bid.' };
-  if (done && ['survey', 'findSomeone', 'formFill', 'logicGrid', 'languageMaze'].includes(c.kind)) return { kicker, text: 'You’ve finished. Wait for your teacher.' };
+  if (done && ['survey', 'findSomeone', 'formFill', 'logicGrid', 'languageMaze'].includes(c.kind)) return { kicker, text: plays ? 'You’ve finished.' : 'You’ve finished. Wait for your teacher.' };
   if (c.kind === 'dominoes' && c.settings.dominoPlay === 'hands') return { kicker, text: 'Take turns. Add a card that matches one end.' };
   return { kicker, text: RUNNING[c.kind] ?? 'Work with your group.' };
 }

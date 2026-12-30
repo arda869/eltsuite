@@ -111,7 +111,45 @@ export async function fish({ ctx, p: T, demo: d }, BASE) {
   await T.goto('about:blank'); await M.evaluate(async (d) => { const { ref, remove, getDatabase } = await import('/test/mock/database.ts'); for (const c of ['class', 'g-pair1', 'l-' + sessionStorage.mockuid]) await remove(ref(getDatabase(), `copies/${d.classId}/pf/c/${c}/p/teacher1`)); const t = JSON.parse(localStorage.mockrtdb).copies[d.classId].pf.c; for (const c of Object.keys(t)) await remove(ref(getDatabase(), `copies/${d.classId}/pf/c/${c}/p/teacher1`)); }, d);
   await until(M, 'the learner waits for a teacher who has gone', async () => (await kept(M, d, 'pf')).room.state.people.length === 1);
 }
+/** Battleships: both hide their ships, and take turns. Neither screen has the other's sea. */
+export async function ships({ ctx, p: T, demo: d }, BASE, { shot } = {}) {
+  await activity(T, d, BASE, 'pb', 'ships', 'Battleships', 'groups');
+  const M = await mia(ctx, BASE, d, 'pb'); await seated(T, d, 'pb');
+  let k = await kept(T, d, 'pb'); const uid = 'teacher1', side = Object.values(k.room.state.grid.sides).find((x) => x.who.includes(uid)).id, other = side === 'a' ? 'b' : 'a'; assert.equal(k.room.state.grid.step, 'place');
+  for (const p of [T, M]) { const b = p.locator('.task-frame').getByRole('button', { name: /Ready|Start|I’m ready/ }).first(); await b.waitFor(); await b.click(); }
+  await until(T, 'the ships are not on the sea', async () => (await kept(T, d, 'pb')).room.state.grid.step === 'fire');
+  k = await kept(T, d, 'pb'); assert.deepEqual(k.views[uid].state.grid.ships.fleet[other], []); assert.ok(k.views[uid].state.grid.ships.fleet[side].length); assert.deepEqual(k.views[k.learner].state.grid.ships.fleet[side], []);
+  assert.equal(await T.locator('.live-panel .gg-pane').count(), 0, 'the pane shows both seas');
+  for (let n = 0; n < 2; n++) {
+    k = await kept(T, d, 'pb'); const g = k.room.state.grid, before = JSON.stringify(g.ships.shots), p = g.sides[g.turn].who.includes(uid) ? T : M;
+    await until(p, 'it is not their turn on the screen', async () => (await p.locator('.gg-grid [data-can], .gg-grid[data-can]').count()) > 0);
+    await p.bringToFront(); const sq = p.locator('.gg-grid [role=gridcell]').nth(7 + n), cell = await sq.getAttribute('data-cell'), at = await sq.boundingBox(); await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    if (shot && n === 1) { await T.waitForTimeout(1500); await shot(T, M); }
+    const right = await T.evaluate(async ({ config, cell }) => { const { gridWords } = await import('/src/communicative/gridgame/game.ts'), { sentenceAt, cellAt } = await import('/src/communicative/gridgame/sentences.ts'); return sentenceAt(gridWords(config), ...cellAt(cell)); }, { config: k.room.config, cell });
+    const by = p.locator('.task-frame').getByRole('button', { name: 'Type instead' }); if (await by.isVisible().catch(() => false)) await by.click();
+    await p.getByLabel('Type the sentence').fill(right); await p.locator('.gg-type').getByRole('button', { name: 'Send' }).click();
+    await until(T, 'the shot is not told', async () => (await kept(T, d, 'pb')).room.state.grid.step === 'answer');
+    const o = p === T ? M : T; await o.bringToFront();
+    // The game says when an answer is wrong, so the right one is found by trying.
+    for (const name of ['Miss', 'Hit', 'You sank it']) { if ((await kept(T, d, 'pb')).room.state.grid.step !== 'answer') break; await o.locator('.gg-answers').getByRole('button', { name }).click({ timeout: 3000 }).catch(() => {}); await o.waitForTimeout(1200); }
+    await until(T, 'the shot is not kept', async () => JSON.stringify((await kept(T, d, 'pb')).room.state.grid.ships.shots) !== before);
+  }
+  // Turned off, everything can be seen again, and the computer has the teacher's sea.
+  const fleet = (await kept(T, d, 'pb')).room.state.grid.ships.fleet; await playSwitch(T).click(); await T.locator('.live-panel .gg-pane').waitFor();
+  await until(T, 'the computer does not take the sea', async () => !!(await kept(T, d, 'pb')).room.state.grid.sides[side].computer); k = await kept(T, d, 'pb'); assert.deepEqual(k.room.state.grid.ships.fleet, fleet);
+}
+/** A crossword in two halves: the learner has one, the teacher the other. */
+export async function crossword({ ctx, p: T, demo: d }, BASE, { shot } = {}) {
+  await activity(T, d, BASE, 'pc', 'pairedCrossword', 'Paired crossword', 'groups');
+  const M = await mia(ctx, BASE, d, 'pc'); await seated(T, d, 'pc'); await T.getByText('You’re learner B').waitFor(); await M.getByText('You’re learner A').waitFor(); await M.getByText('Ask Arda').first().waitFor(); await T.getByText(/Ask Mia/).first().waitFor();
+  if (shot) await shot(T, M);
+  await T.getByRole('button', { name: 'We’ve finished' }).click(); await T.getByRole('button', { name: 'Finished' }).waitFor();
+  await until(T, 'the teacher’s finish is not kept', async () => (await kept(T, d, 'pc')).room.state.completed.includes('teacher1')); assert.equal(await T.locator('.live-panel .lr-line').count(), 0, 'the pane counts the teacher');
+  await T.locator('.live-panel').getByRole('button', { name: 'Show both halves' }).click(); await M.getByText(/PORT/).waitFor(); await T.getByText(/AIRPORT/).waitFor();
+}
 export const playWithJourneys = {
+  'Play with one learner: Battleships, with both seas hidden': ships,
+  'Play with one learner: a paired crossword, a half each': crossword,
   'Play with one learner: Go fish, in the place of a computer player': fish,
   'Play with one learner: a question each in another game, and the learner goes on when the teacher’s page closes': turns,
   'Play with one learner: noughts and crosses, by name, with the computer when the teacher stops': noughts,

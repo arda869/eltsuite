@@ -381,6 +381,7 @@ async function playWith(db, a, data, now, teacherPlays) {
   return db.runTransaction(async tx => {
     const run = await tx.get(a.run), snap = await tx.get(here.ref), room = snap.data();
     if (!run.exists || run.get('teams') || !room || !(run.get('roomIds') ?? []).includes(snap.id)) return { playing: false };
+    await readSealed(tx, a.run, [{ id: snap.id, data: room }]);
     const seated = mateIn(room.state);
     if (data.on) {
       if (seated) return { playing: seated.id === a.uid, by: seated.name };

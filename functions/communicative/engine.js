@@ -5033,6 +5033,87 @@ var takeTurns = (teams) => {
   return `${names2.slice(0, -1).join(", ")} and ${names2[names2.length - 1]} take turns.`;
 };
 
+// src/lib/calendarPair.ts
+var PAIR_STALE = "The suggested time has changed. Check the new time.";
+var ROLES = ["A", "B"];
+var strings3 = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+var isPair = (a) => !!a && a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
+function pairFree(a) {
+  const p = a?.pair ?? {};
+  return { A: strings3(p.free?.A), B: strings3(p.free?.B) };
+}
+var slotId = (day, time) => `${day}@${time}`;
+function parseSlot(id) {
+  const m = /^(\d{1,2})@(\d{2}:\d{2})$/.exec(id);
+  return m ? { day: Number(m[1]), time: m[2] } : null;
+}
+var pairSlots = (a) => a.view === "month" ? [] : calDays(a).flatMap((_, d) => calTimes(a).map((t) => slotId(d, t)));
+var pairShared = (free2) => free2.A.filter((x) => free2.B.includes(x));
+var pairGrid = (a) => ({ view: a.view, start: a.start, days: a.days, weekday: a.weekday, from: a.from, to: a.to, step: a.step === 30 ? 30 : 60 });
+var NUMBERS3 = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+function pairIssues(a, free2 = pairFree(a)) {
+  if (a.view === "month") return ["Use a day or week view for Find a time together."];
+  const slots = new Set(pairSlots(a));
+  const out = [];
+  for (const role of ROLES) {
+    const list2 = free2[role];
+    if (list2.some((x) => !slots.has(x))) out.push(`Learner ${role}\u2019s week has a free time outside the calendar. Choose the free times again.`);
+    else if (new Set(list2).size !== list2.length) out.push(`Learner ${role}\u2019s week lists a free time twice. Choose the free times again.`);
+  }
+  if (out.length) return out;
+  const shared = pairShared(free2).length;
+  if (shared === 0) return ["There is no time when both learners are free. Change one of the weeks."];
+  if (shared > 1) return [`There are ${NUMBERS3[shared] ?? shared} possible times. Leave one time free for both learners.`];
+  return [];
+}
+function pairSlotLabel(a, id) {
+  const s = parseSlot(id);
+  if (!s) return "";
+  const [h, m] = s.time.split(":").map(Number);
+  const end = h * 60 + m + (a.step === 30 ? 30 : 60);
+  const day = calDays(a)[s.day]?.label ?? `Day ${s.day + 1}`;
+  return `${day}, ${timeLabel(s.time)} to ${end >= 1440 ? "midnight" : timeLabel(`${pad(Math.floor(end / 60))}:${pad(end % 60)}`)}`;
+}
+var pairLength = (step) => step === 30 ? "half an hour" : "an hour";
+var newPairState = () => ({ revision: 0, offer: null, confirmed: [], done: false, agreed: "" });
+function pairState(v) {
+  const s = v && typeof v === "object" ? v : {};
+  const offer = s.offer && (s.offer.by === "A" || s.offer.by === "B") && typeof s.offer.slot === "string" ? { by: s.offer.by, slot: s.offer.slot } : null;
+  return { revision: Number.isInteger(s.revision) ? Number(s.revision) : 0, offer, confirmed: strings3(s.confirmed).filter((r) => r === "A" || r === "B"), done: s.done === true, agreed: typeof s.agreed === "string" ? s.agreed : "" };
+}
+function pairStep(state, free2, role, step) {
+  if (role !== "A" && role !== "B") throw new Error("This task isn\u2019t available to you.");
+  const s = pairState(state);
+  if (step.action === "confirm" && s.offer?.slot === step.slot && s.confirmed.includes(role) && step.revision === s.revision) return s;
+  if (s.done) throw new Error("You\u2019ve already agreed a time.");
+  if (step.revision !== s.revision) throw new Error(PAIR_STALE);
+  if (step.action === "offer") {
+    if (!free2[role].includes(step.slot)) throw new Error("Choose a time when you\u2019re free.");
+    return { ...s, offer: { by: role, slot: step.slot }, confirmed: [], revision: s.revision + 1 };
+  }
+  if (step.action === "confirm") {
+    if (!s.offer || s.offer.slot !== step.slot) throw new Error(PAIR_STALE);
+    if (!free2[role].includes(step.slot)) throw new Error("You\u2019re busy then. Suggest another time.");
+    const confirmed = [...s.confirmed, role];
+    const done = ROLES.every((r) => confirmed.includes(r));
+    return { ...s, confirmed, done, agreed: done ? step.slot : "" };
+  }
+  throw new Error("Choose a time, then try again.");
+}
+function pairView(a, free2, state, role, partner) {
+  const s = pairState(state);
+  return { role, partner, free: [...free2[role]], offer: s.offer, revision: s.revision, confirmed: [...s.confirmed], done: s.done, agreed: s.agreed, grid: pairGrid(a) };
+}
+function pairSignature(a, free2) {
+  const text = JSON.stringify([pairGrid(a), free2.A, free2.B]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h.toString(36);
+}
+
 // src/communicative/partnerKinds.ts
 var PARTNER_KINDS = [
   "board",
@@ -5058,7 +5139,7 @@ var PARTNER_KINDS = [
   "backToBoard",
   "pairedCrossword"
 ];
-var holds = (n) => n.type === "miniGame" || n.type === "communicativeActivity" && PARTNER_KINDS.includes(n.attrs?.kind) || !!n.content?.some(holds);
+var holds = (n) => n.type === "miniGame" || n.type === "communicativeActivity" && PARTNER_KINDS.includes(n.attrs?.kind) || n.type === "calendar" && isPair(n.attrs ?? {}) || !!n.content?.some(holds);
 var playsForTwo = (content) => holds(content);
 
 // src/communicative/playPartner.ts
@@ -5218,87 +5299,6 @@ function unseatMate(c2, s, now, next2, random = Math.random) {
   g.n++;
   g.at = now;
   if (moverOf(g) === side && next2) s.turn = s.people.length;
-}
-
-// src/lib/calendarPair.ts
-var PAIR_STALE = "The suggested time has changed. Check the new time.";
-var ROLES = ["A", "B"];
-var strings3 = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
-var isPair = (a) => !!a && a.mode === "slots" && !!a.pair && typeof a.pair === "object" && a.pair.off !== true;
-function pairFree(a) {
-  const p = a?.pair ?? {};
-  return { A: strings3(p.free?.A), B: strings3(p.free?.B) };
-}
-var slotId = (day, time) => `${day}@${time}`;
-function parseSlot(id) {
-  const m = /^(\d{1,2})@(\d{2}:\d{2})$/.exec(id);
-  return m ? { day: Number(m[1]), time: m[2] } : null;
-}
-var pairSlots = (a) => a.view === "month" ? [] : calDays(a).flatMap((_, d) => calTimes(a).map((t) => slotId(d, t)));
-var pairShared = (free2) => free2.A.filter((x) => free2.B.includes(x));
-var pairGrid = (a) => ({ view: a.view, start: a.start, days: a.days, weekday: a.weekday, from: a.from, to: a.to, step: a.step === 30 ? 30 : 60 });
-var NUMBERS3 = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-function pairIssues(a, free2 = pairFree(a)) {
-  if (a.view === "month") return ["Use a day or week view for Find a time together."];
-  const slots = new Set(pairSlots(a));
-  const out = [];
-  for (const role of ROLES) {
-    const list2 = free2[role];
-    if (list2.some((x) => !slots.has(x))) out.push(`Learner ${role}\u2019s week has a free time outside the calendar. Choose the free times again.`);
-    else if (new Set(list2).size !== list2.length) out.push(`Learner ${role}\u2019s week lists a free time twice. Choose the free times again.`);
-  }
-  if (out.length) return out;
-  const shared = pairShared(free2).length;
-  if (shared === 0) return ["There is no time when both learners are free. Change one of the weeks."];
-  if (shared > 1) return [`There are ${NUMBERS3[shared] ?? shared} possible times. Leave one time free for both learners.`];
-  return [];
-}
-function pairSlotLabel(a, id) {
-  const s = parseSlot(id);
-  if (!s) return "";
-  const [h, m] = s.time.split(":").map(Number);
-  const end = h * 60 + m + (a.step === 30 ? 30 : 60);
-  const day = calDays(a)[s.day]?.label ?? `Day ${s.day + 1}`;
-  return `${day}, ${timeLabel(s.time)} to ${end >= 1440 ? "midnight" : timeLabel(`${pad(Math.floor(end / 60))}:${pad(end % 60)}`)}`;
-}
-var pairLength = (step) => step === 30 ? "half an hour" : "an hour";
-var newPairState = () => ({ revision: 0, offer: null, confirmed: [], done: false, agreed: "" });
-function pairState(v) {
-  const s = v && typeof v === "object" ? v : {};
-  const offer = s.offer && (s.offer.by === "A" || s.offer.by === "B") && typeof s.offer.slot === "string" ? { by: s.offer.by, slot: s.offer.slot } : null;
-  return { revision: Number.isInteger(s.revision) ? Number(s.revision) : 0, offer, confirmed: strings3(s.confirmed).filter((r) => r === "A" || r === "B"), done: s.done === true, agreed: typeof s.agreed === "string" ? s.agreed : "" };
-}
-function pairStep(state, free2, role, step) {
-  if (role !== "A" && role !== "B") throw new Error("This task isn\u2019t available to you.");
-  const s = pairState(state);
-  if (step.action === "confirm" && s.offer?.slot === step.slot && s.confirmed.includes(role) && step.revision === s.revision) return s;
-  if (s.done) throw new Error("You\u2019ve already agreed a time.");
-  if (step.revision !== s.revision) throw new Error(PAIR_STALE);
-  if (step.action === "offer") {
-    if (!free2[role].includes(step.slot)) throw new Error("Choose a time when you\u2019re free.");
-    return { ...s, offer: { by: role, slot: step.slot }, confirmed: [], revision: s.revision + 1 };
-  }
-  if (step.action === "confirm") {
-    if (!s.offer || s.offer.slot !== step.slot) throw new Error(PAIR_STALE);
-    if (!free2[role].includes(step.slot)) throw new Error("You\u2019re busy then. Suggest another time.");
-    const confirmed = [...s.confirmed, role];
-    const done = ROLES.every((r) => confirmed.includes(r));
-    return { ...s, confirmed, done, agreed: done ? step.slot : "" };
-  }
-  throw new Error("Choose a time, then try again.");
-}
-function pairView(a, free2, state, role, partner) {
-  const s = pairState(state);
-  return { role, partner, free: [...free2[role]], offer: s.offer, revision: s.revision, confirmed: [...s.confirmed], done: s.done, agreed: s.agreed, grid: pairGrid(a) };
-}
-function pairSignature(a, free2) {
-  const text = JSON.stringify([pairGrid(a), free2.A, free2.B]);
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(36);
 }
 export {
   ACTIVITY_COLOURS,
