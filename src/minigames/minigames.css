@@ -73,6 +73,9 @@ html:root .mini-scene img { position: absolute; inset: 0; width: 100%; height: 1
 .mini-lives { gap: 4px; }
 .mini-turn { background: linear-gradient(#ffffff40, #ffffff0d), #b3430f; }
 .mini-tools, .mini-facts { position: absolute; display: flex; gap: 8px; }
+/* On tracks and in the maze a swipe that begins on the question or the score goes to the picture under it. */
+.mini.is-steered :is(.mini-plate, .mini-facts) { pointer-events: none; }
+.mini.is-steered :is(.mini-plate, .mini-facts) :is(button, a, [role='button']) { pointer-events: auto; }
 .mini-plate { position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; max-width: var(--plate-w); min-height: 46px; padding: 8px 16px 11px; border-radius: 18px; color: var(--m-ink); font-size: var(--text); line-height: 1.2; text-align: center; background: linear-gradient(#fffef8, #ffeecb); box-shadow: inset 0 2px 0 #fff, inset 0 -4px 0 #f0c98a, 0 0 0 4px #ffffff59, 0 8px 22px #0b1f2e40; }
 .mini-plate .mini-gap { display: inline-block; width: 2.4em; height: 0.8em; margin-inline: 0.1em; border-bottom: 0.13em solid currentColor; border-radius: 0.04em; }
 .mini-plate[data-long] { font-family: Karla, sans-serif; font-weight: 700; letter-spacing: 0; }
