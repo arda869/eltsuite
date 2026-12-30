@@ -44,6 +44,8 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const isSuper = !!useSuper();
   const { user, profile } = useAuth();
   const presence = usePresence(manage ? '' : c.id);
+  // On a phone a row is a name: the PIN, the languages and a message are in its •••.
+  const phone = usePhone() && !manage, [sheet, setSheet] = useState<{ what: 'pin' | 'langs'; id: string } | null>(null), of = sheet && learners.find((l) => l.id === sheet.id);
   const edits = manage || canEdit(c, user?.uid); // a colleague who can only look sees the list, not the PINs
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const [adding, setAdding] = useState(startAdding);
@@ -233,8 +235,6 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const seeAs = (l: Learner) => isSuper
     ? void openAsUser({ uid: l.authUid, name: l.displayName, path: '/' }).then((m) => m && void tell(m))
     : void (openAsLearner({ classId: c.id, classCode: c.classCode, learnerId: l.id, name: l.displayName, pin: pins[l.id] ?? '' }) || tell('Your browser blocked the new tab. Allow pop-ups for this site.'));
-  // On a phone a row is a name: the PIN, the languages and a message are in its •••.
-  const phone = usePhone() && !manage, [sheet, setSheet] = useState<{ what: 'pin' | 'langs'; id: string } | null>(null), of = sheet && learners.find((l) => l.id === sheet.id);
   const menu = (l: Learner) => {
     const first = l.displayName.split(' ')[0];
     return [
