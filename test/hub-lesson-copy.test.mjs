@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appCode } from './app-code.mjs';
 
-const app = await appCode(`export * from './src/resourceHub/hubLessonLink'; export * from './src/resourceHub/hubEditorData'; export * from './src/resourceHub/hubPublicShelf';`);
+const app = await appCode(`export * from './src/resourceHub/hubLessonLink'; export * from './src/resourceHub/hubEditorData'; export * from './src/resourceHub/hubPublicShelf'; export { tasksFor } from './src/resourceHub/resourceTasks';`);
 const { fs, put, get, faults } = app;
 const text = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
 
@@ -21,6 +21,13 @@ test('a lesson is copied with its notes and its pictures', async () => {
   const { sections } = await app.sectionsFromLesson('l1');
   assert.deepEqual(sections.map((s) => s.audience), ['learner', 'teacher']);
   assert.match(JSON.stringify(sections), /two minutes/); assert.match(JSON.stringify(sections), /base64,AAAA/);
+});
+test('an AI conversation keeps its partner and its speech bubbles in the Hub, and in a class made from it', async () => {
+  await lesson();
+  const attrs = { id: 'talk1', title: 'At the café', scenario: 'Order something.', learnerRole: 'A customer', partnerRole: 'The waiter', level: 'A2', seconds: 120, bubbles: true, partner: 'beard' };
+  await put('sharedDocs/l1/tasks/t1', { kind: 'task', title: 'At the café', order: 0, content: { type: 'doc', content: [{ type: 'speakingPractice', attrs }] } });
+  const { sections } = await app.sectionsFromLesson('l1'), at = (x) => JSON.stringify(x).match(/"bubbles":true,"partner":"beard"/);
+  assert.ok(at(sections)); assert.ok(at(app.tasksFor({ id: 'otg', title: 'Off the grid', editorSections: sections }, new Set(sections.map((s) => s.id)))));
 });
 test('nothing is copied when a part of the lesson can’t be read', async () => {
   for (const path of ['sharedDocs/l1/taskNotes', 'users/arda/media']) {

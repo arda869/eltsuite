@@ -34,8 +34,10 @@ async function whole(c, l, id) {
 const tasksOf = async (c, l) => Promise.all((await fs.getDocs(fs.collection(db, 'classes', c, 'items', l, 'tasks'))).docs.sort((a, b) => a.data().order - b.data().order).map((d) => whole(c, l, d.id)));
 store.clear();
 for (const c of [C, 'class2']) { await fs.setDoc(fs.doc(db, 'classes', c), { name: c, teacherId: 'teacher1' }); await fs.setDoc(fs.doc(db, 'classes', c, 'items', L), { title: 'Travel', type: 'lesson', order: 0 }); }
+// Who learners talk to, and whether they read the words, are the teacher's choice: they go with every copy.
+const talk = { ...first('speakingPractice'), attrs: { ...first('speakingPractice').attrs, bubbles: true, partner: 'beard' } };
 const activity = first('communicativeActivity'), gap = { type: 'paragraph', content: [{ type: 'gap', attrs: { id: 'gap1', answers: ['went'] } }] };
-const mixed = await addTask(C, L, 0, 'task', { title: 'Mixed', instructions: '', content: { type: 'doc', content: [first('survey'), first('flashDeck'), first('speakingPractice'), activity, gap] } });
+const mixed = await addTask(C, L, 0, 'task', { title: 'Mixed', instructions: '', content: { type: 'doc', content: [first('survey'), first('flashDeck'), talk, activity, gap] } });
 const some = await addTask(C, L, 1, 'task', { title: 'For Mia', instructions: '', content: { type: 'doc', content: [gap] } });
 await fs.updateDoc(fs.doc(db, 'classes', C, 'items', L, 'tasks', some), { audience: { mode: 'learners', learnerIds: ['mia'] } });
 await applyAccess(C, L, (await fs.getDocs(fs.collection(db, 'classes', C, 'items', L, 'tasks'))).docs.map((d) => ({ id: d.id, ...d.data() })), [], ['mia', 'leo']);
@@ -44,6 +46,7 @@ const same = (content) => {
   assert.equal(nodes(content).filter((n) => n.type === 'pickCard').length, nodes(before.content).filter((n) => n.type === 'pickCard').length, 'the cards of its activity came along');
   assert.ok(nodes(content).some((n) => n.type === 'pickCard') || JSON.stringify(content).includes('pickCard'));
   assert.deepEqual(nodes(content).find((n) => n.type === 'gap').attrs.answers, ['went']);
+  const said = nodes(content).find((n) => n.type === 'speakingPractice').attrs; assert.deepEqual([said.bubbles, said.partner], [true, 'beard'], 'the AI conversation as the teacher set it');
 };
 const fresh = (content) => { for (const type of ['survey', 'flashDeck', 'speakingPractice']) { assert.ok(idOf(content, type)); assert.notEqual(idOf(content, type), idOf(before.content, type), `${type}: its own answers`); } };
 const forMia = (content) => assert.deepEqual(nodes(content).find((n) => n.type === 'gap')?.attrs.answers, ['went'], 'a task for some learners keeps its content');

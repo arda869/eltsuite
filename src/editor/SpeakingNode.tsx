@@ -1,3 +1,4 @@
+import { partnerOf } from '../../functions/speaking/partners.js';
 import { mergeAttributes, Node, type Editor } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newFeedback } from '../../functions/ai/feedback-choice.js';
@@ -18,7 +19,9 @@ export const SpeakingBlock=Node.create({name:'speakingPractice',group:'block',at
 export const newSpeaking=(editor?:Editor)=>{
   // Take surrounding learner material, never private keys or teacher notes.
   const text=editor?.state.doc.textBetween(0,editor.state.doc.content.size,'\n','').trim().slice(0,1400)||'';
-  return {type:'speakingPractice',attrs:{id:newId(),contextSeeded:true,feedback:newFeedback(),feedbackMode:'task',title:'AI conversation',scenario:text,focus:'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.',learnerRole:'The learner taking part in this activity',partnerRole:'The other person in this activity'}};
+  // Who it is stays the same in every copy, which has an id of its own.
+  const id=newId();
+  return {type:'speakingPractice',attrs:{id,partner:partnerOf({id}),contextSeeded:true,feedback:newFeedback(),feedbackMode:'task',title:'AI conversation',scenario:text,focus:'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.',learnerRole:'The learner taking part in this activity',partnerRole:'The other person in this activity'}};
 };
 
 // It shows as learners see it; its settings hold everything else.
