@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { drag, fingers, phone, pic, pinch, until, wide } from './phone-files.mjs';
 
-/** A ready-made file of each kind, made by the teacher. */
+/** A ready-made file of each kind, made by the teacher. Maps and charts have no start page any more: theirs are files made before. */
 const made = (s, kinds) => s.p.evaluate(async (kinds) => {
   const { TEMPLATES } = await import('/src/startPages/catalogue.ts'), { makeFromTemplate } = await import('/src/startPages/make.ts'), out = {};
-  for (const k of kinds) out[k] = await makeFromTemplate(TEMPLATES[k][0], { uid: 'teacher1', name: 'Arda' });
+  const { newSharedDoc } = await import('/src/lib/sharedDocs.ts'), { CHART_PRESETS, MAP_PRESETS } = await import('/src/figures/figureTemplates.ts'), before = { maps: ['map', MAP_PRESETS], charts: ['chart', CHART_PRESETS] };
+  for (const k of kinds) out[k] = before[k] ? await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, before[k][0], 'Made before', '', { tool: { figure: structuredClone(before[k][1][0].figure) } }) : await makeFromTemplate(TEMPLATES[k][0], { uid: 'teacher1', name: 'Arda' });
   return out;
 }, kinds);
 const open = async (d, BASE, id, ready) => { await d.goto(`${BASE}/doc/${id}`); await d.locator(ready).first().waitFor({ timeout: 60000 }); await d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' }); };

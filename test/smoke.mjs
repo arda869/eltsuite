@@ -8919,7 +8919,7 @@ const J = {
   'Windows keep one size: Resource Hub and Flashcards': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: add to a class'] });
     return s;
   },
   'Windows keep one size: phones': async (b) => {
