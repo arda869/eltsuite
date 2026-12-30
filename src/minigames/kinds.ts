@@ -57,9 +57,6 @@ export type KindRules = {
   noun: [string, string];
   /** Seconds more to show how an item ended, for one that is played back. */
   hold: (it: MiniItem, at?: { game: MiniGame; play: MiniPlay; i: number }) => number;
-  /** Whose turn it is when several people play together, from who is there (always in the same order) and the game so
-   * far. Nobody else's answers count then. Left out: anyone may answer at any time. */
-  turn?: (play: MiniPlay, people: string[]) => string | null;
   /** The tries are for each word, not for the whole game. */
   perWord: boolean;
   /** Under Time, where each one has a time of its own that no setting turns off. */ each?: string;

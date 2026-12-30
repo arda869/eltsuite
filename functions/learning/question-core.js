@@ -179,7 +179,7 @@ function playFrom(r) {
 }
 var hasPlayed = (r) => {
   const p = playFrom(r);
-  return !!p && (!!p.b || !!p.d || p.bs !== void 0 || Object.values(p.a).some((m) => m.r || m.x || m.n || m.h || m.p));
+  return !!p && (!!p.b || !!p.d || p.bs !== void 0 || Object.values(p.a).some((m) => !m.c && (m.r || m.x || m.n || m.h || m.p)));
 };
 
 // src/lib/clock.ts

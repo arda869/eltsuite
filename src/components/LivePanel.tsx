@@ -270,7 +270,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
     if (!focus || ungradedQuestion(focus, answerKey, nodes)) return [];
     const count: Record<string, number> = {};
     // A minigame: the words that weren't right first time.
-    if (nodes[focus]?.type === 'miniGame') for (const a of answers) for (const w of rowsOf(miniOf(nodes[focus].attrs), playFrom(a.responses?.[focus]))) if (w.said.length || w.state === 'wrong') count[w.word] = (count[w.word] ?? 0) + 1;
+    if (nodes[focus]?.type === 'miniGame') for (const a of answers) for (const w of rowsOf(miniOf(nodes[focus].attrs), playFrom(a.responses?.[focus]))) if (!w.theirs && (w.said.length || w.state === 'wrong')) count[w.word] = (count[w.word] ?? 0) + 1;
     if (nodes[focus]?.type !== 'miniGame') for (const a of answers) {
       const r = a.responses?.[focus];
       if (!isAnswered(r) || isCorrect(answerKey[focus], r)) continue;

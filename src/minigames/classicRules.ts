@@ -109,15 +109,27 @@ export function computerGo(b: Board, side: Side, size: number, row: number, leve
 }
 
 /** Somebody at the game. teacher: helps, and is on no side. */
-export type Here = { id: string; name: string; teacher?: boolean; /** Their profile picture. */ avatar?: string };
-const players = (people: Here[]) => { const all = people.filter((p) => !p.teacher && p.id); return all.length ? all : people.filter((p) => p.id); };
+export type Here = { id: string; name: string; teacher?: boolean; /** A teacher who plays with one learner: since when. */ plays?: number; /** Their profile picture. */ avatar?: string };
+/** The learner and the teacher who play together: only while one learner is there, and the teacher has said so (“Play with …”).
+ * With a second learner the teacher helps again. Of two teachers the one who said it first plays. */
+export function pairOf(people: Here[]): { learner: Here; teacher: Here } | null {
+  const learners = people.filter((p) => !p.teacher && p.id); if (learners.length !== 1) return null;
+  const teacher = people.filter((p) => p.teacher && p.plays && p.id).sort((a, b) => a.plays! - b.plays! || (a.id < b.id ? -1 : 1))[0];
+  return teacher ? { learner: learners[0], teacher } : null;
+}
+/** Everybody who plays. A teacher who looks in only counts when nobody else is there. */
+export const players = (people: Here[]) => { const two = pairOf(people), all = two ? [two.learner, two.teacher] : people.filter((p) => !p.teacher && p.id); return all.length ? all : people.filter((p) => p.id); };
+/** Whom this person plays with, where a teacher and one learner play. */
+export const mateOf = (people: Here[], me: string): Here | null => { const two = pairOf(people); return !two ? null : two.learner.id === me ? two.teacher : two.teacher.id === me ? two.learner : null; };
 /** Alone, the computer plays the other side. */
 export const alone = (people: Here[]) => players(people).length < 2;
 export const sideOf = (play: MiniPlay | null, id: string): Side => (play?.j?.[id] === 1 ? 1 : 0);
 /** Everyone there is on a side: whoever comes in later joins the smaller one. */
 export function joined(play: MiniPlay, people: Here[]): MiniPlay {
-  const all = players(people), missing = all.filter((p) => play.j?.[p.id] === undefined);
-  if (!missing.length || play.d) return play;
+  const all = players(people), missing = all.filter((p) => play.j?.[p.id] === undefined), two = pairOf(people);
+  if (play.d) return play;
+  if (two && sideOf(play, two.learner.id) === sideOf(play, two.teacher.id)) return { ...play, j: { ...play.j, [two.learner.id]: sideOf(play, two.learner.id), [two.teacher.id]: (1 - sideOf(play, two.learner.id)) as Side } };
+  if (!missing.length) return play;
   const j: Record<string, Side> = { ...play.j };
   for (const p of missing) { const n = [0, 0]; all.forEach((x) => { if (j[x.id] !== undefined) n[j[x.id]]++; }); j[p.id] = n[1] < n[0] ? 1 : 0; }
   return { ...play, j };
@@ -125,7 +137,7 @@ export function joined(play: MiniPlay, people: Here[]): MiniPlay {
 /** Who plays a side now. Nobody left on it: anyone there plays for it, so a game never stops. */
 export const teamOf = (play: MiniPlay, people: Here[], side: Side): Here[] => { const all = players(people), team = all.filter((p) => sideOf(play, p.id) === side); return team.length ? team : all; };
 export const computersTurn = (play: MiniPlay, people: Here[], side: Side) => alone(people) && side !== sideOf(play, players(people)[0]?.id ?? '');
-export const mayAnswer = (play: MiniPlay, people: Here[], me: string, side: Side) => (alone(people) ? !computersTurn(play, people, side) : teamOf(play, people, side).some((p) => p.id === me) || !!people.find((p) => p.id === me)?.teacher);
+export const mayAnswer = (play: MiniPlay, people: Here[], me: string, side: Side) => (alone(people) ? !computersTurn(play, people, side) : teamOf(play, people, side).some((p) => p.id === me) || (!pairOf(people) && !!people.find((p) => p.id === me)?.teacher));
 
 // Odd one out ----------------------------------------------------------------------------------
 
@@ -165,7 +177,7 @@ export function setTime(s: MiniSettings, n: number, found: boolean): number | nu
 }
 /** How many in a row were right first time, up to the last one answered. */
 export function streakOf(play: MiniPlay): number {
-  const done = Object.values(play.a).filter((m) => m.r || m.x).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
+  const done = Object.values(play.a).filter((m) => (m.r || m.x) && !m.c).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
   const end = done.findIndex((m) => !m.r || m.n);
   return end < 0 ? done.length : end;
 }

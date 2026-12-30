@@ -1,8 +1,9 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { askedOf } from './dress';
 import type { Ctx } from './kinds';
+import { mateOf } from './classicRules';
 import { noteOf } from './prizeKinds';
-import { breathOf, choicesNow, climbOf, FIRST, full, handsOf, helpsFor, helpUsed, linesOf, mayKeep, pileOf, prizesFor, quizNow, safeFor, stepOf, type Help } from './prizeRules';
+import { breathOf, choicesNow, climbOf, FIRST, full, handsOf, helpsFor, helpUsed, linesOf, mayKeep, pileOf, prizesFor, quizNow, safeFor, stepOf, teacherClimb, teacherPile, teachersOwn, type Help } from './prizeRules';
 import type { PrizeShape } from './prizePlan';
 import { CLIMB } from './prizeScene';
 import type { Sound } from './sound';
@@ -24,7 +25,7 @@ const gaps = (t: string) => t.split(/_{2,}|…(?=$|[\s.,?!;:’”)])|\.{3,}/).f
 export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, note: ring, say, onLook }: Props) {
   const q = quizNow(c), closet = useContext(MiniCloset), p = shape, sp = p.spots, note = noteOf(c), bits = q.k.s ?? 0, wide = p.how === 'wide', votes = choicesNow(c), hands = handsOf(q.k, q.options.length), counted = hands.some(Boolean);
   const [counting, setCounting] = useState(false), root = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
-  const held = c.held, on = running && !c.ended && held === undefined;
+  const held = c.held, own = teachersOwn(c), out = own && c.game.game === 'ladder' && teacherClimb(c.game, c.play).out, on = running && !c.ended && held === undefined && !out;
   const first = () => root.current?.querySelector<HTMLElement>('.mini-quiz-answers button')?.focus({ preventScroll: true });
 
   // Its sounds, and what is read out once: what a help says. The question and what came of an answer are read out by the player.
@@ -66,13 +67,13 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, n
     size(); void document.fonts?.ready.then(size); const t = window.setTimeout(size, 400); return () => { off = true; window.clearTimeout(t); };
   }, [look]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const helps = helpsFor(c, aloud), pile = pileOf(c.play), asked = askedOf(c.game.game, q.it, q.ask, closet?.look ?? null);
+  const helps = own ? [] : helpsFor(c, aloud && !mateOf(c.people, c.me)), pile = own ? teacherPile(c.play) : pileOf(c.play), asked = askedOf(c.game.game, q.it, q.ask, closet?.look ?? null);
   const use = (h: Help) => { if (!on || helpUsed(c.play, h)) return; reply('help:' + h); if (h === 'ask') { setCounting(true); say('Ask the class. Count the hands for each answer.'); window.setTimeout(() => panel.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })); } };
   const done = () => { setCounting(false); if (counted) say('Hands: ' + q.options.map((_, i) => `${LETTERS[i]}, ${hands[i]}`).join('. ') + '.'); first(); };
   const place = (r: { x: number; y: number; w: number; h: number }): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
   // A message while they still choose stands at the foot of the question on a phone, so the helps stay where they are.
   const hint = !p.coins && !c.ended && !counting && !!note && !wide, foot = 38, askAt = hint ? { ...sp.ask, h: sp.ask.h - foot } : sp.ask, noteAt = hint ? { ...sp.ask, y: sp.ask.y + sp.ask.h - foot + 4, h: foot - 4 } : sp.note;
-  const plays = p.coins && q.got && c.ended && !p.rise && !plain ? pile.pile / 2 : pile.pile;
+  const got = own ? c.play.tv?.at(-1) === '2' : q.got, plays = p.coins && got && c.ended && !p.rise && !plain ? pile.pile / 2 : pile.pile;
   return (
     <div ref={root} data-icons={sp.icons || undefined} className={'mini-quiz tp' + (p.rise ? ' is-risen' : '') + (p.open ? ' is-open' : '') + (counting ? ' is-counting' : '') + (c.ended ? (q.got ? ' is-got' : ' is-missed') : held !== undefined ? ' is-held' : '')} style={{ '--row': Math.round((sp.answers.h - 10) / (sp.cols === 1 ? Math.max(3, q.options.length) : sp.cols === 4 ? 1 : 2)) + 'px', '--pic': (!wide ? Math.round(askAt.h * 0.56) : askAt.h - 6) + 'px' } as CSSProperties}>
       {sp.ground.map((b, i) => <span key={i} className="tp-ground" style={place(b)} aria-hidden="true" />)}
@@ -98,8 +99,8 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, n
             <button type="button" data-point={'more' + i} data-key={`${i + 1} ${LETTERS[i].toLowerCase()}`} aria-label={`One more hand for ${LETTERS[i]}. Now ${hands[i]}`} onClick={() => reply(`hands:${i}:${hands[i] + 1}`)}>+</button></>}</span>)}
         </div>}
       </section>
-      {!p.open && <p className="mini-quiz-note" data-hint={hint || undefined} style={place(noteAt)} data-how={c.ended ? (q.got ? 'got' : 'missed') : undefined}><span>{c.ended && <Mark ok={q.got} />}{counting ? 'Count the hands for each answer.' : note}</span></p>}
-      {sp.keep && !p.open && <KeepCoins c={c} style={place(sp.keep)} on={on} keep={() => { reply('keep'); first(); }} pile={plays} />}
+      {!p.open && <p className="mini-quiz-note" data-hint={hint || undefined} style={place(noteAt)} data-how={c.ended ? (got ? 'got' : 'missed') : undefined}><span>{c.ended && <Mark ok={got} />}{counting ? 'Count the hands for each answer.' : note}</span></p>}
+      {sp.keep && !p.open && <KeepCoins c={c} style={place(sp.keep)} on={on && !(own && votes.length > 0)} keep={() => { reply('keep'); first(); }} pile={plays} />}
       {!c.ended && !p.coins && <div className="mini-quiz-helps" role="group" aria-label="Helps" style={place(sp.helps)}>
         {counting ? <button type="button" className="tp-done" data-point="counted" onClick={done}>Done</button> : helps.map((h) => <button key={h.k} type="button" data-point={'help-' + h.k} data-help={h.k} aria-disabled={h.used || !on || undefined} className={h.used ? 'is-used' : ''} aria-label={h.name + (h.used ? ', used' : '')} onClick={() => use(h.k)}>{h.k === 'ask' ? <Hand /> : h.k === 'clue' ? <Bulb /> : null}{h.name}</button>)}
       </div>}

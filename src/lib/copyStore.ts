@@ -18,7 +18,7 @@ import type { MiniFinal } from '../minigames/final';
 // A learner reads and writes only the copy they are in. {task} is always the main task of its versions.
 
 /** Someone in a copy now. q, i, s: the question, which of its boxes, and the place in the text. */
-export type Here = { n: string; a?: string | null; l?: string | null; teacher?: boolean; v?: string | null; q?: string | null; i?: number | null; s?: number | null };
+export type Here = { n: string; a?: string | null; l?: string | null; teacher?: boolean; /** A teacher who plays with the one learner here (playWith.tsx): since when. */ plays?: number | null; v?: string | null; q?: string | null; i?: number | null; s?: number | null };
 /** What someone points at (pointAt.ts). n is new each time it is said; c is new each time they click or tap. */
 export type Pointing = Pointed & { n: number; c?: number };
 /** The words someone has selected; null once they are not. */
@@ -26,7 +26,7 @@ export type Selecting = Selected & { n: number };
 export type Shown = { h?: Pointing | null; t?: Selecting | null };
 export type Say = (what: Shown, version: string) => void;
 export type CopyData = { r?: Record<string, Record<string, Saved>>; p?: Record<string, Here>; done?: Record<string, { by: string; at: number }>; /** The leaderboard of each minigame that has one, for the learner whose copy it is; written by the teacher. */ board?: Record<string, MiniPlace[]>; /** The final scores of its minigames; written by the teacher. */ final?: Record<string, MiniFinal> };
-export type Me = { uid: string } & Pick<Here, 'n' | 'a' | 'l' | 'teacher'>;
+export type Me = { uid: string } & Pick<Here, 'n' | 'a' | 'l' | 'teacher' | 'plays'>;
 
 /** Only people who have said who they are. */
 const named = (c: CopyData): CopyData => (c.p ? { ...c, p: Object.fromEntries(Object.entries(c.p).filter(([, h]) => !!h?.n)) } : c);
@@ -175,15 +175,23 @@ function keepWord(key: string, q: string, w: KeptWord | null) {
 /** Says this person is in the copy, where they are typing and what they point at, until they leave it. */
 export function useBeHere(classId: string, taskId: string, copyId: string, me: Me | null, on: boolean) {
   const at = on && classId && taskId && copyId && me?.uid ? `${base(classId, taskId)}/c/${copyId}/p/${me.uid}` : '';
+  const plays = useRef<number | null>(null);
+  plays.current = me?.plays ?? null;
   const who = JSON.stringify(me ? { n: me.n, a: me.a ?? null, l: me.l ?? null, ...(me.teacher ? { teacher: true } : {}) } : null);
   useEffect(() => {
     if (!at) return;
     const r = ref(rtdb, at);
-    const say = () => void set(r, JSON.parse(who)).catch(() => {});
+    const say = () => void set(r, { ...JSON.parse(who), ...(plays.current ? { plays: plays.current } : {}) }).catch(() => {});
     // After a lost connection the database has taken this person out: they say they are here again.
     const stop = onValue(ref(rtdb, '.info/connected'), (s) => { if (s.val()) { void onDisconnect(r).remove().catch(() => {}); say(); } });
     return () => { stop(); void onDisconnect(r).cancel().catch(() => {}); void remove(r).catch(() => {}); };
   }, [at, who]);
+  const since = me?.plays ?? null, saidPlays = useRef<{ at: string; n: number | null }>({ at: '', n: null });
+  useEffect(() => {
+    // Said with the rest when they come in; after that, only when it changes.
+    const was = saidPlays.current; saidPlays.current = { at, n: since };
+    if (at && was.at === at && was.n !== since) void update(ref(rtdb, at), { plays: since }).catch(() => {});
+  }, [at, since]);
   const last = useRef(''), timer = useRef<number>(), now = useRef('');
   // A move said just after leaving must not bring back a person who has gone.
   useEffect(() => { now.current = at; last.current = ''; return () => { now.current = ''; window.clearTimeout(timer.current); }; }, [at]);

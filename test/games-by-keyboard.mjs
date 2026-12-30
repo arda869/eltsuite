@@ -120,7 +120,7 @@ const SORT = { chair: 'Furniture', apple: 'Food', bread: 'Food' };
 check('choose', 'sort', async () => { const p = await open(url('sort', Object.entries(SORT).map((x) => x.join(':')).join('|')), { look: 'simple' }); await begin(p); await axe(p, 'the start'); await pauses(p); await answers(p, { ask: async (q) => (await heard(q)).findLast((x) => SORT[x]) ?? '', right: (c) => SORT[c] }); await finish(p); return p; });
 check('choose', 'safari', async () => {
   const p = await open(url('safari', 'ship:sheep|cup:cap', '&recorded=ship|cup'), { look: 'simple' }); await begin(p); await pauses(p);
-  for (const [n, word] of ['ship', 'cup'].entries()) { await until(p, async () => new RegExp(`Word ${n + 1} / `).test(await p.locator('.pp-count').first().textContent()), 'the next word'); const was = await count(p); await choose(p, word, HOW[n]); await says(p, `Right. ${word}`, was); await held(p, 'a right answer'); }
+  for (const [n, word] of ['ship', 'cup'].entries()) { await until(p, async () => new RegExp(`Word ${n + 1} / `).test(await p.locator('.pp-asked').first().textContent()), 'the next word'); const was = await count(p); await choose(p, word, HOW[n]); await says(p, `Right. ${word}`, was); await held(p, 'a right answer'); }
   await finish(p); return p;
 });
 const ODD = [{ w: '*carrot, apple, banana, pear', c: 'It’s a vegetable.' }, { w: '*sofa, plate, cup, bowl', c: 'It’s furniture.' }, { w: '*run, slow, quick, tall', c: 'It’s a verb.' }];

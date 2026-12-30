@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Coin } from './QuizCard';
+import type { Mate } from './mate';
 import { bothSaid, type Mood, type Rival, type Versus } from './rival';
 import { Rolling, STAR } from './Tally';
 import { full } from './prizeRules';
@@ -19,6 +20,16 @@ export function RivalFace({ mood = 'ready', built = null }: { mood?: Mood; built
     {built !== null && <svg className="riv-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" /><circle cx="18" cy="18" r="16" pathLength="100" strokeDasharray={`${Math.round(built * 100)} 100`} /></svg>}
   </span>;
 }
+/** Whoever plays with them, where it isn't the computer: the first letter of their name. */
+const MateFace = ({ name, mood }: { name: string; mood?: Mood }) => <span className="riv-face riv-mate" data-mood={mood} aria-hidden="true"><b>{([...name.trim()][0] ?? '?').toUpperCase()}</b></span>;
+/** The other player while the game is played: their name, what they have just done, and their score. */
+export function MateCard({ r, coins = false, strip = false, still }: { r: Mate; coins?: boolean; strip?: boolean; still: boolean }) {
+  return <div className={'mini-pill riv-card is-mate' + (strip ? ' is-strip' : '')} data-mood={r.mood} role="img" aria-label={`${r.name} has ${r.shown}`}>
+    <MateFace name={r.name} mood={r.mood} />
+    <span className="riv-says" key={r.says}>{strip && r.says ? <><i>{r.name}</i> {r.says}</> : r.name}</span>
+    <b className="riv-score">{coins && <Coin />}<Rolling value={r.score} still={still} by={full} /></b>
+  </div>;
+}
 /** The computer while the game is played. strip: across the screen, with what it has just done in words; else a card beside the score. */
 export function RivalCard({ r, coins = false, strip = false, still, style }: { r: Rival; coins?: boolean; strip?: boolean; still: boolean; style?: CSSProperties }) {
   const says = r.says || (r.mood === 'thinks' ? 'Thinking…' : 'Computer'), done = r.mood === 'right' || r.mood === 'later' || r.mood === 'missed';
@@ -29,7 +40,7 @@ export function RivalCard({ r, coins = false, strip = false, still, style }: { r
   </div>;
 }
 /** Both scores with the result: the learner's first, and whoever has won stands higher. */
-export function VersusEnd({ v, coins, still }: { v: Versus; coins: boolean; still: boolean }) {
-  const side = (who: 'you' | 'computer', name: string, n: number) => <div className={'riv-side is-' + who + (v.won === who ? ' has-won' : '')}>{who === 'computer' ? <RivalFace mood={v.won === 'computer' ? 'right' : v.won === 'draw' ? 'ready' : 'missed'} /> : <span className="riv-face"><svg viewBox="0 0 24 24"><path className="riv-star" d={STAR} /></svg></span>}<span>{name}</span><b>{coins && <Coin />}<Rolling value={n} start={0} long={700} still={still} by={full} /></b></div>;
-  return <div className="riv-end" data-long={Math.max(v.you, v.it) > 99999 || undefined} role="img" aria-label={bothSaid(v, coins)}>{side('you', 'You', v.you)}{side('computer', 'Computer', v.it)}</div>;
+export function VersusEnd({ v, mate, coins, still }: { v: Versus; /** Who it was, where it wasn't the computer. */ mate?: string; coins: boolean; still: boolean }) {
+  const side = (who: 'you' | 'computer', name: string, n: number) => <div className={'riv-side is-' + who + (v.won === who ? ' has-won' : '')}>{who === 'computer' ? mate ? <MateFace name={mate} /> : <RivalFace mood={v.won === 'computer' ? 'right' : v.won === 'draw' ? 'ready' : 'missed'} /> : <span className="riv-face"><svg viewBox="0 0 24 24"><path className="riv-star" d={STAR} /></svg></span>}<span>{name}</span><b>{coins && <Coin />}<Rolling value={n} start={0} long={700} still={still} by={full} /></b></div>;
+  return <div className="riv-end" data-long={Math.max(v.you, v.it) > 99999 || undefined} role="img" aria-label={bothSaid(v, coins, mate)}>{side('you', 'You', v.you)}{side('computer', mate ?? 'Computer', v.it)}</div>;
 }

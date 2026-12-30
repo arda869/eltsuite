@@ -41,7 +41,9 @@ export function didAt(game: MiniGame, play: MiniPlay, n: number): Did {
 export function withRival(game: MiniGame, before: MiniPlay, play: MiniPlay): MiniPlay {
   if (!game.settings.computer || !hasRival(game.game)) return play;
   const over = roundsOver(play); let vs = play.vs ?? '';
-  while (vs.length < over) vs += didAt(game, { ...before, vs }, vs.length);
+  const teacher = Object.entries(play.a).some(([i, m]) => m.c && m.t !== undefined && before.a[i]?.t === undefined);
+  // A question the teacher had, in a game with one learner: the computer has nothing for it either.
+  while (vs.length < over) vs += teacher ? '0' : didAt(game, { ...before, vs }, vs.length);
   return vs === (play.vs ?? '') ? play : { ...play, vs };
 }
 
@@ -134,4 +136,4 @@ export function versusOf(game: MiniGame, play: MiniPlay | null, people: Here[]):
   return { won, you, it, title: won === 'you' ? 'You win' : won === 'draw' ? 'A draw' : 'The computer wins', line: [went, kind].filter(Boolean).join(' ') };
 }
 /** Both scores, in one sentence. */
-export const bothSaid = (v: Pick<Versus, 'you' | 'it'>, coins = false) => `You ${full(v.you)}, the computer ${full(v.it)}${coins ? ' coins' : ''}.`;
+export const bothSaid = (v: Pick<Versus, 'you' | 'it'>, coins = false, who = 'the computer') => `You ${full(v.you)}, ${who} ${full(v.it)}${coins ? ' coins' : ''}.`;

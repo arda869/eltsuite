@@ -152,7 +152,7 @@ import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
 import { MiniFlow, useLessonGames } from '../minigames/phone/flow';
 import { MiniFace, MiniFinals, type MiniFinalsNow, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
-import { shortName } from '../lib/shortNames';
+import { calledName } from '../lib/shortNames';
 import { notesNow, versionsOf } from '../lib/versions';
 import { afterCheck, buzz } from '../lib/buzz';
 
@@ -503,7 +503,9 @@ export function LearnerLesson() {
   const copies = useLearnCopies({ classId, itemId, task, me, on: liveHere && !selfPaced && !!task && !task.needsLevel && !examScope(item, task), ready: ownReady, own: ownResponses, checked: ownChecked, change: (id, v) => change(id, v) });
   const responses = copies.shared ? copies.responses : ownResponses;
   // Who plays a minigame with them. Alone, a teacher who looks in is not a player.
-  const playing = JSON.stringify(copies.shared ? Object.entries(copies.people).map(([id, p]) => ({ id, name: shortName(p.n, Object.values(copies.people).map((x) => x.n)), ...(p.teacher ? { teacher: true } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []), boards = JSON.stringify(copies.boards ?? null);
+  // One who plays with them (lib/playWith.tsx) is, in their own copy too.
+  const teacherPlays = Object.values(copies.people).some((p) => p.teacher && p.plays);
+  const playing = JSON.stringify(copies.shared || teacherPlays ? Object.entries(copies.people).map(([id, p]) => ({ id, name: calledName(p.n, Object.values(copies.people).map((x) => x.n)), ...(p.teacher ? { teacher: true, ...(p.plays ? { plays: p.plays } : {}) } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []), boards = JSON.stringify(copies.boards ?? null);
   const together = useMemo<MiniTogetherNow | null>(() => (liveHere && user ? { me: user.uid, people: JSON.parse(playing), shared: copies.shared, boards: JSON.parse(boards) ?? undefined } : null), [liveHere, user, playing, copies.shared, boards]);
   const finalsNow = JSON.stringify(liveHere ? copies.finals ?? null : null), finals = useMemo<MiniFinalsNow | null>(() => { const of = JSON.parse(finalsNow); return of && { of }; }, [finalsNow]);
   const checked = copies.shared ? copies.done : ownChecked;
