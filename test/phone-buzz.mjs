@@ -49,9 +49,9 @@ async function holdsAndSwipes(s, BASE) {
   await row.tap(); const said = f.locator('.bub[data-hold]:has(.bub-doc, .bub-box)').last(); await said.waitFor(); await f.waitForTimeout(600); await felt(f);
   const box = said.locator('.bub-box').first(), [mx, my] = await middle((await box.count()) ? box : said);
   const c = await f.context().newCDPSession(f);
-  await f.evaluate(() => { window.pressedIn = 0; addEventListener('touchstart', () => { const t = performance.now(), look = () => { if (document.querySelector('.bub[data-held]')) window.pressedIn = performance.now() - t; else if (performance.now() - t < 400) setTimeout(look, 4); }; look(); }, { capture: true, once: true }); });
+  await f.evaluate(() => { window.pressedIn = -1; addEventListener('touchstart', () => { const t = performance.now(), look = () => { if (document.querySelector('.bub[data-held]')) window.pressedIn = performance.now() - t; else if (performance.now() - t < 400) setTimeout(look, 4); }; look(); }, { capture: true, once: true }); });
   await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: mx, y: my, id: 0 }] }); await f.locator('.bub-sheet').waitFor();
-  assert.deepEqual(await felt(f), ['tick'], 'a held message'); const quick = await f.evaluate(() => window.pressedIn); assert.ok(quick > 0 && quick < 300, `pressed after ${quick} ms`);
+  assert.deepEqual(await felt(f), ['tick'], 'a held message'); const quick = await f.evaluate(() => window.pressedIn); assert.ok(quick >= 0 && quick < 300, `pressed after ${quick} ms`);
   await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await f.waitForTimeout(400);
   assert.ok(await f.locator('.bub-sheet').count(), 'the sheet stays'); assert.equal(await f.locator('[data-held]').count(), 0); assert.deepEqual(await felt(f), []);
   // The setting: there on a phone, and off is off.
