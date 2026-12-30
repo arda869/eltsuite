@@ -3426,7 +3426,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           where={(id) => { const at = inLesson.find((p) => p.id === id)?.taskId; return seeLearners && at && at !== selected && numberInList(at) ? `Task ${numberInList(at)}` : ''; }}
         />
       )}
-      {writing && item && <PenBar look={look} onDone={onPaper ? leavePaper : putPen} place={taskPlace} problem={status !== 'saved' && saveProblem ? saveState : undefined} menu={menus} />}
+      {writing && item && <PenBar look={look} onDone={onPaper ? leavePaper : putPen} place={taskPlace} who={<EditingNow others={editingNow.others} />} problem={status !== 'saved' && saveProblem ? saveState : undefined} menu={menus} />}
       {writing && mode === 'edit' && <div className="lop-tools" aria-hidden="true" ref={setBoxesHost} />}
       {writing && task && !paperView && !planShown && !nb.open && createPortal(<WritingBar editor={field?.editor ?? taskApi?.editor ?? null} onText={() => setPhoneOpen('text')} textOpen={phoneOpen === 'text'} onPicture={() => taskApi?.add('image')} onAdd={() => taskApi?.gallery()} />, document.body)}
       {writing && phoneOpen === 'text' && textIn && <PhoneSheet title="Text" clear style={look} onClose={() => { setPhoneOpen(''); textIn.commands.focus(); }}>

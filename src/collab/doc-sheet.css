@@ -42,6 +42,8 @@ html:root .doc-sheet .mm-pane .mm-source > button { flex: 1; border: 0; backgrou
 .tool-sheet.pro-pop .pro-sec { margin-bottom: 20px; }
 html:root .tool-sheet :is(.pro-b, .pro-ipa, .pro-x, .seg button, .sym-btn, .sym-system, .btn) { min-width: 44px; min-height: 44px; font-size: 15px; }
 html:root .tool-sheet .seg { height: auto; max-width: 100%; flex-wrap: wrap; }
+html:root .tool-sheet .seg button { flex: 1 0 auto; padding: 0 12px; }
+.emoji-sheet .em-list { height: 46dvh; } .emoji-sheet .em-groups button { height: 44px; } .emoji-sheet .em-tone { width: 32px; height: 44px; } .emoji-sheet .em-foot { height: 44px; }
 .tool-sheet :is(.pro-row, .sym-row) { gap: 8px; }
 .tool-sheet :is(.pro-h, .pro-look-k, .hint, .sym-lab, .sym-sys-label) { font-size: 14px; }
 .tool-sheet .pro-look { flex-wrap: wrap; }

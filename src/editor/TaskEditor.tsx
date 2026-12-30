@@ -105,8 +105,9 @@ import { Glyph } from '../components/CommandIcons';
 import { ADD_TIP, commandTip } from '../lib/editorCommands';
 import { TextColor, TextColorTool } from './TextColor';
 import { IconNode } from './Icons';
-import { EmojiTool } from '../emoji/EmojiPicker';
-import { EmojiText } from '../emoji/EmojiText';
+import { EmojiPicker, EmojiTool } from '../emoji/EmojiPicker';
+import { ToolSheet } from '../components/phone/ToolSheet';
+import { EmojiText, insertEmoji } from '../emoji/EmojiText';
 import { SymNode, SymbolTool } from './Symbols';
 import { BoardNode, newBoard } from './BoardNode';
 import { DrawBoardNode, newDrawBoard } from './DrawBoard';
@@ -1127,6 +1128,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [toolSheet, setToolSheet] = useState(''); // on a phone, what a tool of the toolbar opens
   const mention = useMentionMenu(editor, classmates, !classId.startsWith('chat:'));
   useMarkPanels(editor, setDefOpen, setLinkOpen);
   // Editor shortcuts: ⌘K link, Alt+↑/↓ move the current block (the same in shared documents).
@@ -1146,6 +1148,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     link: () => setLinkOpen(true),
     definition: () => { if (takeWord(editor)) setDefOpen(true); else showToast(NO_WORD); },
     tool: (label) => {
+      if (onPhone() && ['Pronunciation', 'Grammar', 'Emoji'].includes(label)) return setToolSheet(label);
       const find = () => tbRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
       const hit = find();
       if (hit) return hit.click();
@@ -1274,6 +1277,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         {handles && <TableHandles editor={editor} host={host} />}
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
         <MentionMenu menu={mention} />
+        {toolSheet === 'Pronunciation' && <ProsodyTool editor={editor} sheet={() => setToolSheet('')} />}
+        {toolSheet === 'Grammar' && <SymbolTool editor={editor} sheet={() => setToolSheet('')} />}
+        {toolSheet === 'Emoji' && <ToolSheet editor={editor} title="Emoji" className="emoji-sheet" onClose={() => setToolSheet('')}><EmojiPicker onPick={(emoji) => { insertEmoji(editor, emoji); setToolSheet(''); }} /></ToolSheet>}
         <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />
         <EditorContextMenu
           editor={editor}

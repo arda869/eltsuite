@@ -1292,7 +1292,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
   };
   const n = found?.hits.length ?? 0;
   const best = hits[active];
-  const status = copying ? 'Adding…' : !found ? '' : !hits.length ? `No matches for “${q.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} for “${q.trim()}”. Enter ${best?.type === 'goto' ? 'goes to' : 'adds'} ${best ? hitName(best) : ''}.`;
+  const status = copying ? 'Adding…' : !found ? '' : !hits.length ? `No matches for “${q.trim()}”.` : `${hits.length} ${hits.length === 1 ? 'match' : 'matches'} for “${q.trim()}”.${onPhone() ? '' : ` Enter ${best?.type === 'goto' ? 'goes to' : 'adds'} ${best ? hitName(best) : ''}.`}`;
   const search = (
     <div className={'add-bar' + (q ? ' typing' : '')}>
       <label htmlFor={id + '-q'} className="sr">Search items to add</label>

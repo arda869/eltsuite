@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import { holdSelection } from '../../editor/holdSelection';
 import { PhoneSheet } from './PhoneSheet';
+import '../../collab/doc-sheet.css';
 
 /** While a sheet works on the text, the keyboard stays away and the words chosen stay marked. */
 export function useQuietText(editor: Editor, on = true) {

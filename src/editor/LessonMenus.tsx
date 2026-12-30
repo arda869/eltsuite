@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { tr } from '../lib/terms';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { command } from '../lib/editorCommands';
@@ -102,6 +103,15 @@ const fullScreen = () => {
 
 export function LessonMenus(c: LessonMenuContext) {
   const ed = c.api?.editor ?? null;
+  // On a phone the rows are made before the menu opens, so they follow what is chosen in the text.
+  const [, follow] = useState(0);
+  useEffect(() => {
+    if (!c.oneButton || !ed) return;
+    let next = 0;
+    const later = () => { cancelAnimationFrame(next); next = requestAnimationFrame(() => follow((n) => n + 1)); };
+    ed.on('selectionUpdate', later);
+    return () => { cancelAnimationFrame(next); ed.off('selectionUpdate', later); };
+  }, [ed, c.oneButton]);
   const write = !!ed && c.canEdit && c.view.editing;
   const noText = !write;
   const selEmpty = !ed || ed.state.selection.empty;

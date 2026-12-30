@@ -19,11 +19,11 @@ import './lesson-on-phone.css';
      <TasksSheet>  the list of tasks: go to one, swipe it, hold and carry it, choose several, add one.
      <NotesStrip>  the teacher's notes under the task: the same strip and sheet as while teaching (PhoneTeach.tsx). */
 
-export function PenBar({ look, place, problem, menu, onDone }: { look: CSSProperties; place: ReactNode; /** Not saved: it says so here. */ problem?: ReactNode; menu: ReactNode; onDone: () => void }) {
+export function PenBar({ look, place, who, problem, menu, onDone }: { look: CSSProperties; place: ReactNode; /** Another teacher is at this task: under its place. */ who?: ReactNode; /** Not saved: it says so here. */ problem?: ReactNode; menu: ReactNode; onDone: () => void }) {
   return createPortal(
     <header className="lop-bar" style={look}>
       <button type="button" className="lop-done" onClick={onDone}>Done</button>
-      {problem ?? place}
+      {problem ?? <div className="lop-mid">{place}{who}</div>}
       {menu}
     </header>, document.body);
 }
