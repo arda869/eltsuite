@@ -43,7 +43,7 @@ async function besideTheLessons({ p, ctx, demo, errors }, BASE, axe) {
   await l.setViewportSize({ width: 390, height: 844 }); await l.waitForTimeout(500); assert.ok(await wide(l) <= 1, 'wider than a phone'); await pic(l, 'learner-talk-phone');
   await l.goto(`${BASE}/learn/${write.id}`); await l.locator('.task-frame').getByRole('textbox').first().waitFor({ timeout: 60000 }); assert.ok(await wide(l) <= 1);
 
-  await l.goto(BASE + '/'); await l.waitForTimeout(1500); await l.close();
+  await l.setViewportSize({ width: 1300, height: 900 }); await l.getByRole('link', { name: 'Home', exact: true }).first().click(); await l.waitForURL((u) => !u.pathname.startsWith('/learn/')); await l.waitForTimeout(500); await l.close(); // so she isn’t “in it now”
 
   // What waits is in the class’s list, and checking is one press away in the task.
   await p.evaluate(async ({ c, w }) => {
@@ -51,7 +51,7 @@ async function besideTheLessons({ p, ctx, demo, errors }, BASE, axe) {
     const q = fs[at].content.content.find((n) => n.attrs?.id).attrs.id, [k, v] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${c}/learners/`) && v.authUid);
     await setDoc(doc({}, 'classes', c, 'answers', `${taskId}_${v.authUid}`), { itemId: w, taskId, learnerId: k.split('/').pop(), learnerUid: v.authUid, checked: true, waiting: true, toMark: [q], responses: { [q]: 'My brother go there every day.' } });
   }, { c, w: write.id });
-  await p.goto(home); await row(write.id).getByText('1 to check').waitFor({ timeout: 20000 }); await row(write.id).locator('.title').click(); await p.waitForURL(/\/lesson\//);
+  await p.goto(home); await row(write.id).getByText('1 to check').waitFor({ timeout: 20000 }).catch(async () => { throw Error('The row says: ' + await row(write.id).innerText()); }); await row(write.id).locator('.title').click(); await p.waitForURL(/\/lesson\//);
   await p.getByRole('button', { name: '1 to check' }).or(p.getByRole('link', { name: '1 to check' })).first().waitFor({ timeout: 60000 }); await axe(p, 'A writing task on its own, as its teacher'); await pic(p, 'teacher-write');
   assert.equal(errors.length, 0, errors.join('; '));
 }
@@ -85,7 +85,7 @@ async function mapsAndCharts({ p, demo, errors }, BASE, axe) {
   const questions = p.getByRole('button', { name: 'Add questions', exact: true }); await questions.waitFor(); await p.mouse.move(0, 0); await p.waitForTimeout(400);
   await axe(p, 'A chart’s settings in a lesson'); await pic(p, 'chart-settings');
   await questions.click(); await p.waitForTimeout(500); await pic(p, 'chart-questions');
-  assert.ok((await p.locator('.ProseMirror').allInnerTexts()).some((t) => /Which has the/.test(t)), 'questions under the chart');
+  await p.waitForFunction(() => [document.body.innerText, ...[...document.querySelectorAll('input, textarea')].map((x) => x.value)].some((t) => t.includes('Which has the highest')));
   await p.getByRole('button', { name: 'Add a writing task' }).waitFor(); await p.getByRole('button', { name: 'Download a picture' }).waitFor();
   assert.equal(errors.length, 0, errors.join('; '));
 }
