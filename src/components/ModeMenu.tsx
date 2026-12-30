@@ -23,12 +23,11 @@ const LABEL: Record<Mode, { icon: string; label: string }> = {
 /** What a teacher can do to a lesson on a phone: here, and in the lesson's ••• where this menu isn't. */
 export const CORRECT_WORDS = 'On a phone you can correct words: hold them. To change tasks, use a tablet or a computer.';
 
-export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noEdit, mayCorrect, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; /** Words can be corrected where tasks can't be changed (FixWords.tsx). */ mayCorrect?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; viewAs?: ReactNode; children?: ReactNode }) {
+export function ModeMenu({ mode, live, online = 0, onMode, children, noEdit, mayCorrect, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; /** Words can be corrected where tasks can't be changed (FixWords.tsx). */ mayCorrect?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [asOpen, setAsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null), menu = useRef<HTMLDivElement>(null), phone = usePhone();
   useEffect(() => {
-    if (!open) return setAsOpen(false);
+    if (!open) return;
     const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.pho-over') && setOpen(false);
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', close);
@@ -83,13 +82,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
                 <span className="hint">Try the lesson as a learner sees it. Nothing is saved</span>
               </span>
             </button>
-            {viewAs && (
-              <button type="button" className={'mode-as' + (asOpen ? ' on' : '')} aria-expanded={asOpen} onClick={() => setAsOpen((v) => !v)} data-tip="View as one of your learners">
-                View as <Chevron open={asOpen} />
-              </button>
-            )}
           </div>}
-          {!noPreview && asOpen && viewAs}
           {children}
         </div>
   );

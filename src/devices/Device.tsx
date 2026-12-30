@@ -9,10 +9,10 @@ import { pageOf, RIM, type Place, type Shape } from './sizes';
 
 type Framed = HTMLIFrameElement & { line?: Line; /** The page waits for its line (frame/start.ts). */ given?: () => void };
 
-export function Device({ desk, person, taskId, shape, place, name, go, onReady, onAt }: { /** Null while the lesson is being read: the page loads meanwhile. */ desk: Desk | null; person: string; taskId: string; shape: Shape; place: Place; name: string; /** Its turn to load. */ go: boolean; onReady: () => void; onAt?: (path: string) => void }) {
+export function Device({ desk, person, taskId, shape, place, name, go, bare, onReady, onAt }: { /** The page's own size, with nothing drawn round it: the teacher's own phone is the device. */ bare?: [number, number]; /** Null while the lesson is being read: the page loads meanwhile. */ desk: Desk | null; person: string; taskId: string; shape: Shape; place: Place; name: string; /** Its turn to load. */ go: boolean; onReady: () => void; onAt?: (path: string) => void }) {
   const frame = useRef<Framed>(null), at = useRef<string | null>(null);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [again, setAgain] = useState(0);
-  const touch = shape.kind !== 'laptop', [w, h] = pageOf(shape), rim = RIM[shape.kind];
+  const touch = shape.kind !== 'laptop', [w, h] = bare ?? pageOf(shape), rim = RIM[shape.kind];
   const told = useRef({ onReady, onAt });
   told.current = { onReady, onAt };
   useEffect(() => { at.current = null; }, [person]);
@@ -39,7 +39,7 @@ export function Device({ desk, person, taskId, shape, place, name, go, onReady, 
     return () => { on = false; el.removeEventListener('load', look); close(); delete el.line; delete el.given; el.removeAttribute('src'); };
   }, [desk, person, taskId, touch, go, again]);
   return (
-    <div className={`dv-body is-${shape.kind}`} style={{ width: place.w, height: place.h, ['--rim' as string]: `${rim * place.scale}px`, ['--round' as string]: `${(shape.kind === 'phone' ? 44 : shape.kind === 'tablet' ? 30 : 16) * place.scale}px` }}>
+    <div className={`dv-body is-${shape.kind}${bare ? ' is-bare' : ''}`} style={bare ? { width: place.w, height: place.h } : { width: place.w, height: place.h, ['--rim' as string]: `${rim * place.scale}px`, ['--round' as string]: `${(shape.kind === 'phone' ? 44 : shape.kind === 'tablet' ? 30 : 16) * place.scale}px` }}>
       <div className="dv-screen">
         <iframe key={again} ref={frame} title={name} data-device-frame="" sandbox="allow-same-origin allow-scripts allow-forms allow-modals" allow="camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'; autoplay *; fullscreen 'none'"
           style={{ width: w, height: h, transform: `scale(${place.scale})` }} />

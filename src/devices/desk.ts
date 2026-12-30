@@ -37,6 +37,8 @@ export class Desk {
   /** Each task that has versions, with their letters or levels. */
   versions: string[] = [];
   groups: string[] = [];
+  /** How many real learners the class has. */
+  private size = 0;
 
   constructor(private lesson: Lesson, private me: Me) {
     const { file } = lesson;
@@ -60,6 +62,7 @@ export class Desk {
     await Promise.all([store.load(c), store.load(`${c}/items/${this.itemId}`), store.loadList(tasks), store.loadList(`${c}/topics`), store.loadList(`${c}/learners`), store.loadList(`${c}/groupSets`)]);
     const cls = store.peek(c);
     if (!cls) throw new Error('The class could not be read.');
+    this.size = Number(cls.learnerCount ?? 0);
     if (cls.classCode) await store.load(`classCodes/${cls.classCode}`);
     for (const [p, r] of store.list(tasks)) if (Array.isArray(r.variants) && r.variants.length) {
       const all = [p.split('/').pop()!, ...(r.variants as string[])];
@@ -130,8 +133,8 @@ export class Desk {
   private taskAt = (path: string) => { const p = path.split('/'); return p.length === 6 && p[4] === 'tasks' && path.startsWith(`${this.c}/items/${this.itemId}/`) ? p[5] : null; };
   private made = () => [...this.here].filter(isMade);
   private shaped = (path: string, row: Row): Row => {
-    // No call runs here, so the class has no video room.
-    if (path === this.c) return row.video ? { ...row, video: null } : row;
+    // No call runs here, so the class has no video room. Made-up learners count as learners of it.
+    if (path === this.c) return { ...row, video: null, ...(this.made().length ? { learnerCount: this.size + this.made().length } : {}) };
     const task = this.taskAt(path), made = this.made();
     if (!made.length) return row;
     if (task && row.restricted) {
@@ -181,7 +184,7 @@ export class Desk {
     if (!this.here.has(person.id)) {
       this.here.add(person.id);
       store.seed(rows);
-      if (person.made) store.again([...store.list(`${c}/items/${this.itemId}/tasks`), ...(this.sets ? store.list(`${c}/groupSets`) : [])].map(([p]) => p));
+      if (person.made) store.again([c, ...[...store.list(`${c}/items/${this.itemId}/tasks`), ...(this.sets ? store.list(`${c}/groupSets`) : [])].map(([p]) => p)]);
     }
     return { uid, email: learnerEmail(person.id), name: person.name, teacher: false, learnerId: person.id };
   }
