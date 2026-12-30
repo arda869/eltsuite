@@ -42,3 +42,5 @@ html[data-phone] .mini-file > [data-sheet-open] .center-col { flex: none; height
 
 /* Held sideways, the game is no taller than its place, so Play is always on the screen. */
 html[data-phone] .mini-stage .mini-outer { min-height: 0; }
+
+html:root[data-phone] .lesson-tools-row.mini-tools-row .tool.tool:not(.tb-box) { min-width: 44px; height: 44px; min-height: 44px; max-height: 44px; }

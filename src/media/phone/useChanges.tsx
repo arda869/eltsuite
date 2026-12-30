@@ -12,7 +12,7 @@ import { Stuck } from '../keeper';
 import { SayAgain, type NewTake } from '../SayAgain';
 import type { Mic } from '../TakeCheck';
 import { withoutLine } from './edits';
-import { keepNew, putShape, reshape, slowed, voiceIn, type Home, type Kept, type Shape } from './takes';
+import { keepNew, putShape, reshape, slowed, voiceIn, type Home, type Kept, type NewSound, type Shape } from './takes';
 
 // What a teacher can change in a recording on a phone: Tidy up, and one sentence recorded again, straight after recording
 // or when the recording is opened later. Each change can be undone, and every sound that was recorded stays whole.
@@ -35,7 +35,7 @@ const recorded = (p: Project, l: Line, ai: Set<string>) => {
 const trackOf = (p: Project, l: Line) => (l.track && p.tracks.some((t) => t.id === l.track) ? l.track : p.tracks.find((t) => t.kind === 'voice')?.id);
 const plansFor = (x: Shape, rate: number) => tidyPlan(x.heard.project, voiceIn(x, rate));
 
-type Made = { p: Project; /** What was done, when it depends on what there was. */ words?: string; more?: { id: string; samples: Float32Array; name: string } };
+type Made = { p: Project; /** What was done, when it depends on what there was. */ words?: string; more?: NewSound | NewSound[] };
 export type Changes = ReturnType<typeof useChanges>;
 export function useChanges(/** The recording sounds different now. */ worn: (x: Shape) => void, /** There is something to put in My Files. */ keep: () => void, offer: Offer | null = null, /** A lesson plays it: only a copy can change. */ lent = false) {
   // shape is the recording as it is now, keptAs what My Files has.
@@ -67,7 +67,7 @@ export function useChanges(/** The recording sounds different now. */ worn: (x: 
       if (alive.current) setFailed(now.current ? sorry : 'We couldn’t get the recording ready. Check your connection and try again. Your recording is as it was.');
     } finally { at.current = false; if (alive.current) setBusy(''); }
   };
-  const change = async (was: Shape, p: Project, words: string, more?: { id: string; samples: Float32Array; name: string }, group?: string) => {
+  const change = async (was: Shape, p: Project, words: string, more?: NewSound | NewSound[], group?: string) => {
     if (p === was.p) return;
     setBusy('Changing the recording…');
     const x = await reshape(was, p, home.current!.rate, theMixer(), more);

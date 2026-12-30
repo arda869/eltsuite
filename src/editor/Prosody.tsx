@@ -294,10 +294,15 @@ export function ProsodyTool({ editor, sheet }: { editor: Editor; sheet?: () => v
   const it = cur('inton');
   const sd = cur('speechSound');
 
-  // A link replaces the space next to the cursor, so the arc joins the two words.
+  // A link replaces the space next to the cursor, so the arc joins the two words. With words chosen it goes in the only
+  // space between them, or after them: it never takes their place.
   const link = (k: LinkKind) => {
     const { state } = editor;
-    const { from, to: end } = state.selection;
+    let { from, to: end } = state.selection;
+    if (state.doc.textBetween(from, end).trim()) {
+      const spaces = Array.from({ length: end - from }, (_, i) => from + i).filter((at) => state.doc.textBetween(at, at + 1) === ' ');
+      if (spaces.length === 1 && spaces[0] > from && spaces[0] < end - 1) { from = spaces[0]; end = from + (k === 'pause' || k === 'stop' ? 0 : 1); } else from = end;
+    }
     // It keeps the size of the text it goes in, so a link in large words is large too.
     const near = state.doc.resolve(end).marks().find((m) => m.type.name === 'fontStyle');
     const node = { type: 'plink', attrs: { k, s: looks.arc }, ...(near ? { marks: [near.toJSON()] } : {}) };

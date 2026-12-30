@@ -1,4 +1,4 @@
-import { archiveAdd, archiveGet, archiveUpdate, ChangedElsewhere, loadManifest, replaceSound, resourceFolderForClass, saveSound, soundUrl, usesOf, type Manifest, type ScriptLine } from '../../lib/archive';
+import { archiveAdd, archiveGet, archiveUpdate, ChangedElsewhere, loadManifest, loadTeacherManifest, replaceSound, resourceFolderForClass, saveSound, soundUrl, usesOf, type ArchiveItem, type Manifest, type ScriptLine } from '../../lib/archive';
 import { doc, getDoc } from 'firebase/firestore';
 import { atRate, encodeMp3, savedQ } from '../../lib/audioEncode';
 import { db } from '../../lib/firebase';
@@ -91,11 +91,12 @@ export const writeScript = async (made: Made): Promise<ScriptLine[]> => recordin
  *  change makes a new one, so Undo is the one before. */
 export type Shape = { p: Project; raw: Record<string, Float32Array>; names: Record<string, string>; heard: { project: Project; sources: Record<string, Float32Array> }; mix: Float32Array; blob: Blob; duration: number };
 export const firstShape = (made: Made, p = asProject(made)): Shape => ({ p, raw: { main: made.samples }, names: { main: 'Recording' }, heard: { project: p, sources: { main: made.samples } }, mix: made.samples, blob: made.blob, duration: made.duration });
-export async function reshape(from: Shape, p: Project, rate: number, mixer: Mixer, more: { id: string; samples: Float32Array; name: string } | null = null): Promise<Shape> {
+export type NewSound = { id: string; samples: Float32Array; name: string };
+export async function reshape(from: Shape, p: Project, rate: number, mixer: Mixer, more: NewSound | NewSound[] | null = null): Promise<Shape> {
   // Only the words or the markers: what is heard is the same.
   if (!more && soundOf(p) === soundOf(from.p)) return { ...from, p, heard: { ...from.heard, project: { ...from.heard.project, lines: p.lines, markers: p.markers } } };
-  const raw = more ? { ...from.raw, [more.id]: more.samples } : from.raw, heard = await heardOf(p, { ...raw }, spoken(raw), rate, mixer), mix = await mixer.once(heard.project, heard.sources);
-  return { p, raw, names: more ? { ...from.names, [more.id]: more.name } : from.names, heard, mix, blob: await encodeMp3(mix, rate, savedQ()), duration: +(mix.length / rate).toFixed(2) };
+  const come = more ? [more].flat() : [], raw = { ...from.raw, ...Object.fromEntries(come.map((s) => [s.id, s.samples])) }, heard = await heardOf(p, { ...raw }, spoken(raw), rate, mixer), mix = await mixer.once(heard.project, heard.sources);
+  return { p, raw, names: { ...from.names, ...Object.fromEntries(come.map((s) => [s.id, s.name])) }, heard, mix, blob: await encodeMp3(mix, rate, savedQ()), duration: +(mix.length / rate).toFixed(2) };
 }
 const spoken = ({ silence: _, ...raw }: Record<string, Float32Array>) => raw; // the silences a teacher added need no cleaning
 
@@ -193,5 +194,20 @@ export async function samplesIn(file: Blob, rate: number): Promise<Float32Array>
 /** What is said in a sound that was just added, on its own track; the project as it was when nothing is, or nobody could listen. */
 export async function writtenIn(p: Project, clipId: string, samples: Float32Array, rate: number): Promise<Project> {
   try { return transcriptTimeline(p, clipId, await transcribeRecording(samples, rate), newId); } catch { return p; }
+}
+/** The sound of a file in My Files, at the recording's rate, with its script. */
+export async function samplesFrom(item: ArchiveItem, rate: number): Promise<{ samples: Float32Array; script: ScriptLine[] }> {
+  const { classId, mediaId } = item.home!, m = await loadTeacherManifest(classId, mediaId);
+  if (!m) throw Error('unavailable');
+  const got = await fetch(await soundUrl(classId, mediaId, m));
+  if (!got.ok) throw Error('unavailable');
+  return { samples: await samplesIn(await got.blob(), rate), script: item.script?.length ? item.script : m.script ?? [] };
+}
+/** That sound at a moment, with each line of its script and a track for each person in it. What is said is written down when its script has no times. */
+export async function fileAt(p: Project, src: string, name: string, at: number, samples: Float32Array, script: ScriptLine[], rate: number): Promise<Project> {
+  const long = samples.length / rate, voice: Track = { ...newTrack(name), clips: [{ id: newId(), src, a: 0, b: long, at, gain: 1, fx: '', fadeIn: 0, fadeOut: 0 }] };
+  const timed = script.some((l) => l.t !== undefined), { lines, tracks } = timed ? timedLines(script, voice, long, newId, newTrack) : { lines: [], tracks: [] };
+  const next: Project = { ...p, tracks: [...p.tracks.filter((t) => t.kind === 'voice'), voice, ...tracks, ...p.tracks.filter((t) => t.kind !== 'voice')], lines: [...p.lines, ...lines.map((l) => ({ ...l, a: l.a + at, b: l.b + at }))] };
+  return timed ? next : writtenIn(next, voice.clips[0].id, samples, rate);
 }
 const tried = new WeakMap<Home, number>();

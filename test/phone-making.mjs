@@ -123,4 +123,30 @@ const script = (axe) => async (s, BASE) => {
     await until(d, `the words aren’t kept ${at}`, () => d.evaluate(async ([id, w]) => JSON.stringify(await (await import('/src/lib/archive.ts')).loadTeacherManifest('user:teacher1', id)).includes(`How late is it, ${w}?`), [id, w])); await d.context().close();
   }
 };
-export const phoneMakingJourneys = (axe) => ({ 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: Make in the corner, and an activity in the Hub': starts(axe), 'Phone making: the script of a linked sound': script(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });
+/** A phone's keyboard: it takes 300 px while a field that wants it has the cursor. */
+const keyboard = (d) => d.addInitScript(() => {
+  const vv = window.visualViewport, writes = (e) => !!e && e.getAttribute('inputmode') !== 'none' && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && /^(text|search|)$/.test(e.type)));
+  Object.defineProperty(vv, 'height', { get: () => (writes(document.activeElement) ? innerHeight - 300 : innerHeight) });
+  for (const t of ['focusin', 'focusout']) addEventListener(t, () => setTimeout(() => vv.dispatchEvent(new Event('resize')), 30), true);
+});
+/** The text tools of a minigame's words: over the keyboard, each choice in a sheet, and the keyboard back after it. */
+const wordTools = (axe) => async (s, BASE) => {
+  const ids = await made(s, ['minigames']), d = await phone(s, 390, 844), sheet = d.locator('.tool-sheet'), row = d.locator('.mini-tools-row'), tool = (name) => row.getByRole('button', { name, exact: true }), clue = d.getByLabel('Clue 1', { exact: true });
+  await keyboard(d); await open(d, BASE, ids.minigames, '.mini-go'); await d.getByRole('button', { name: 'Game settings' }).tap(); await clue.waitFor();
+  const word = async (keys = 'Shift+Control+ArrowLeft') => { await clue.tap({ position: { x: 20, y: 14 } }); await row.waitFor(); await d.keyboard.press('Control+a'); await d.keyboard.type('You cut bread'); await d.keyboard.press(keys); await d.waitForTimeout(150); };
+  const has = (q, words = 'bread') => until(d, `no ${q}`, async () => (await clue.locator(q).allInnerTexts()).some((t) => t.includes(words)));
+  await word(); await fingers(d, '.mini-tools-row', 'the text tools of a word'); await axe(d, 'The text tools of a minigame on a phone'); await pic(d, 'word-tools');
+  await tool('Bold').tap(); await has('strong'); assert.equal(await tool('Bold').getAttribute('aria-pressed') ?? 'true', 'true');
+  await word(); await tool('Text colour').tap(); await sheet.waitFor(); await d.waitForTimeout(400); await axe(d, 'Text colour on a phone'); await pic(d, 'word-colour'); await sheet.getByRole('radio', { name: 'Red' }).tap(); await has('[data-tc=red]'); await sheet.waitFor({ state: 'detached' }); await row.waitFor();
+  await word(); await tool('Highlight').tap(); await sheet.getByRole('radio', { name: 'Green' }).tap(); await has('mark[data-color=green]'); await sheet.waitFor({ state: 'detached' });
+  await word(); await tool('Grammar').tap(); await sheet.waitFor(); await d.waitForTimeout(400); await axe(d, 'Grammar on a phone'); await sheet.getByRole('button', { name: '?', exact: true }).tap(); await has('.pr-gl');
+  // A sheet that stays for the next choice: Back closes it, not the settings, and the keyboard is there again.
+  await word(); await tool('Pronunciation').tap(); await sheet.waitFor(); await d.waitForTimeout(400); await axe(d, 'Pronunciation on a phone'); await pic(d, 'word-sounds'); await wide(d, 'Pronunciation'); await sheet.getByTitle('Rising').or(sheet.getByRole('button', { name: 'Rising' })).first().tap(); await has('[data-t=rise]'); await sheet.getByRole('button', { name: 'Main stress' }).tap(); await has('[data-l=main]'); await d.goBack(); await sheet.waitFor({ state: 'detached' }); await clue.waitFor(); await row.waitFor();
+  // Linking joins a chosen word to the next one, and never takes its place.
+  await word(); await tool('Pronunciation').tap(); await sheet.getByRole('button', { name: /Long pause/ }).tap(); await until(d, 'no pause', async () => (await clue.locator('[data-k=stop]').count()) === 1); assert.match(await clue.innerText(), /You cut bread/); await d.goBack(); await sheet.waitFor({ state: 'detached' });
+  await word('Shift+Control+ArrowLeft'); await d.keyboard.press('Shift+Control+ArrowLeft'); await tool('Pronunciation').tap(); await sheet.getByTitle('Linking: turn‿off').tap(); await until(d, 'no link', async () => (await clue.locator('[data-k=link]').count()) === 1); assert.match((await clue.innerText()).replace(/\s+/g, ''), /^Youcut‿?bread$/);
+  await d.context().close();
+};
+
+export const phoneMakingJourneys = (axe) => ({
+  'Phone making: bold, colour, highlight, grammar and pronunciation in a minigame’s word': wordTools(axe), 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: Make in the corner, and an activity in the Hub': starts(axe), 'Phone making: the script of a linked sound': script(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });

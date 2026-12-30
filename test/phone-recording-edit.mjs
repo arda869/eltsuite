@@ -1,6 +1,7 @@
 // Cutting a recording on a phone, reading from a script, a sound from the phone, and Record together between two phones,
 // with real touches. Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
+import { main, maker, ownLyrics, ownScript } from './makers.mjs';
 import { drag, fingers, phone, pic, until, wide } from './phone-files.mjs';
 
 const mic = (d) => d.addInitScript(() => {
@@ -71,6 +72,34 @@ const words = (axe) => async (s, BASE) => {
   await d.context().close();
 };
 
+/** A sound from My Files, a listening and a song, each put into the recording that is open. */
+const adding = (axe) => async (s, BASE) => {
+  for (const [w, h] of [[390, 844], [320, 640]]) {
+    const d = await upload(s, BASE, w, h), sheet = d.locator('.pho-sheet'), at = `at ${w} px`, lanes = () => d.locator('.pe-name').allInnerTexts().then((l) => l.map((x) => x.trim()));
+    const add = async (way) => { await button(d, 'Add').tap(); await sheet.getByRole('button', { name: /^A sound From/ }).tap(); await sheet.getByRole('button', { name: way }).waitFor(); await d.waitForTimeout(400); await axe(d, `Add a sound ${at}`); await pic(d, `add-sound-${w}`); await wide(d, at); if (way) await sheet.getByRole('button', { name: way }).tap(); };
+    // A link in My Files can't go in; the reason is said and the list stays.
+    await d.evaluate(() => { const all = JSON.parse(localStorage.mockfs); all['users/teacher1/archive/alink'] = { kind: 'audio', name: 'A web page', folder: '', tags: [], size: 0, link: 'https://media.example/a.mp3', createdAt: 1 }; localStorage.mockfs = JSON.stringify(all); });
+    await d.reload(); await button(d, 'Edit the recording').tap(); await button(d, 'Trim').waitFor({ timeout: 30000 }); await to(d, .5);
+    const two = (await kept(d)).find((x) => x.name === 'Street music').script.length, long = await total(d);
+    await add(/^My Files/); const win = d.getByRole('dialog', { name: 'Add a sound' }); await win.getByText('Street music').waitFor(); await d.waitForTimeout(400); await axe(d, `My Files, for a recording ${at}`); await wide(d, at); await pic(d, `add-files-${w}`);
+    await win.getByText('A web page').tap(); await win.getByText(/^“A web page” is a link/).waitFor(); await win.getByText('Street music').tap(); await said(d, '“Street music” is in the recording.'); await win.waitFor({ state: 'detached' });
+    assert.ok(Math.abs((await total(d)) - long * 1.5) < 0.4, 'the sound is not at the line'); const row = async () => (await kept(d)).find((x) => x.name === 'Street music'); await until(d, 'its script didn’t come with it', async () => (await row()).script.length === two * 2, 30000);
+    await button(d, 'Undo').tap(); await until(d, 'Undo left the sound', async () => Math.abs((await total(d)) - long) < 0.15); assert.equal((await row()).name, 'Street music');
+    // Back closes the list, then nothing else.
+    await add(/^My Files/); await win.waitFor(); await d.waitForTimeout(400); await d.goBack(); await win.waitFor({ state: 'detached' }); await button(d, 'Trim').waitFor();
+    // A listening made here: every person on a track of their own, at the end.
+    await add(/^Make a listening/); const m = maker(d, 'Make a listening'); await ownScript(m, 'Anna: Where is the station?\nBen: It is next to the bank.'); await main(m, 'Make the voices').click(); await m.locator('.mp-play').waitFor({ timeout: 60000 });
+    const more = m.getByRole('button', { name: 'Name, download and more', exact: true }); if (await more.count()) { await more.click(); const o = d.getByRole('dialog', { name: 'Settings', exact: true }); await o.getByText(/^At the line · /).waitFor(); await o.getByRole('radio', { name: 'At the end' }).check(); await pic(d, `add-where-${w}`); await main(o, 'Done').click(); }
+    await main(m, 'Add to the recording').click(); await m.waitFor({ state: 'detached' }); await said(d, 'The listening is in the recording.'); const now = await lanes(); for (const x of ['Anna', 'Ben']) assert.ok(now.includes(x), `no track for ${x}: ${now}`);
+    assert.ok((await total(d)) > long + 0.5); await until(d, 'the listening isn’t in My Files', async () => { const t = (await row()).script.map((l) => l.text).join(' '); return /Where is the station.*next to the bank/.test(t); }, 30000); await pic(d, `add-listening-${w}`);
+    if (w === 390) {
+      await add(/^Make a song/); const e = maker(d, 'Make a song'); await ownLyrics(e, 'Hello, hello, sing with me.'); await main(e, 'Make the song').click(); await e.locator('.mp-play').waitFor({ timeout: 60000 }); await e.locator('button:not(:disabled)', { hasText: 'Add to the recording' }).click({ timeout: 60000 }); await e.waitFor({ state: 'detached' });
+      await d.locator('.pe-say', { hasText: / is in the recording\.$/ }).waitFor({ timeout: 30000 }); await until(d, 'the song isn’t in My Files', async () => (await row()).script.some((l) => /sing with me/.test(l.text)), 30000);
+    }
+    await wide(d, at); await fingers(d, '.pm-bar', `the bar ${at}`); assert.equal((await kept(d)).filter((x) => !x.link).length, 1, 'only this recording is in My Files'); await d.context().close();
+  }
+};
+
 const together = (axe) => async (s, BASE) => {
   await clean(s.p); await s.p.evaluate(async () => (await import('/test/mock/colleagues.ts')).seedColleagues()); const d = await phone(s, 390, 844); await mic(d.context()); await d.goto(`${BASE}/media`); await button(d, 'Make something else').waitFor({ timeout: 90000 });
   // It starts in this tab, with the link in a chat.
@@ -93,5 +122,6 @@ const together = (axe) => async (s, BASE) => {
 export const phoneRecordingEditJourneys = (axe) => ({
   'A recording on a phone: split, silence, a pause point, effects, another voice, tracks, carry, Trim and Undo': cutting(axe),
   'A recording on a phone: a sound from the phone, the words of a line, a slower version and reading from a script': words(axe),
+  'A recording on a phone: a sound from My Files, a listening and a song are added to it': adding(axe),
   'Record together from two phones: the call, the chat, the tracks in My Files and back to the session': together(axe),
 });
