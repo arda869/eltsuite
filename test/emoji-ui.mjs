@@ -196,7 +196,9 @@ try {
   // A phone's width: both stay on the screen.
   await p.setViewportSize({ width: 390, height: 700 }); await p.goto(base + '/people?c=emoji'); await p.locator(CHAT).click(); await p.waitForTimeout(600);
   await kb.type('A long line of words that ends far to the right :smi'); await list.waitFor(); await p.waitForTimeout(300); await inside(list, 'the list on a phone'); await shot('colon-chat-phone'); await kb.press('Escape');
-  await theirs.click(); await theirs.getByRole('button', { name: 'React', exact: true }).click(); await theirs.getByRole('button', { name: 'More emoji' }).click(); await cell.first().waitFor(); await p.waitForTimeout(300); await inside(pop, 'the picker on a phone'); await shot('picker-chat-phone'); await kb.press('Escape');
+  // There a message opens its own sheet, and all the emoji are a sheet from below too.
+  const below = p.locator('.pho-sheet').last(); await theirs.locator('.bub-box').click(); await below.getByRole('button', { name: 'More emoji' }).click();
+  await p.locator('.em-sheet [role="option"]').first().waitFor(); await p.waitForTimeout(400); await inside(p.locator('.em-sheet'), 'the picker on a phone'); await shot('picker-chat-phone'); await kb.press('Escape');
   await p.setViewportSize({ width: 1440, height: 900 });
   step('on a phone');
 
