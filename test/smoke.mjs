@@ -3145,7 +3145,7 @@ const J = {
     // A phone starts on the schedule: the hours are one press away.
     await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
-    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove'], 'A long press on a session');
+    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'How long…', 'Remove'], 'A long press on a session');
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     same(await hold(r.x + 40, r.y + r.height + 40), ['New session here'], 'A long press on an empty time');
     if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');
