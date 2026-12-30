@@ -1,3 +1,4 @@
+import { lessonLink } from '../lib/site';
 import { NSelect } from './Select';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ClassDoc, Item, Topic } from '../lib/classes';
@@ -422,7 +423,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                     </span>}
                     {canMark && !c.session && canRemind(item) && <RemindLearners key={item.id} classId={c.id} about={aboutItem(item.id)} closed={whyShut(item, topics)}
                       people={rs.filter(({ l, r }) => r.status === 'not-started' && learnerCount(item, answers, l.id)?.of !== 0).map(({ l }) => ({ id: l.id, name: l.displayName }))}
-                      text={reminderText(item.title, item.due, serverNow())} link={location.protocol === 'https:' ? `${location.origin}/learn/${item.id}` : ''} />}
+                      text={reminderText(item.title, item.due, serverNow())} link={lessonLink(item.id)} />}
                   </span>
                   {canMark && !c.session && toolOf(item) !== 'minigame' && <PractiseAgain key={item.id} c={c} item={item} learners={roster} answers={kept} early={mistakes} ready={markedFor} />}
                   {/* A game's own table, with the scores, is under this one. */}

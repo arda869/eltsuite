@@ -1,0 +1,107 @@
+name: iPhone app build
+
+# Builds the two apps (docs/ios.md) on a Mac of GitHub's and opens each in a simulator, to see that they compile and start.
+# It signs nothing, sends nothing to Apple and deploys nothing. Firebase's file is made up here, so nobody can sign in with it.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ccr-2ff1fbfd-get150]
+    paths: ['ios-app/**', '.github/workflows/ios-build.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Capacitor 9 needs Xcode 27 or newer. The versions a runner has: actions/runner-images, images/macos/xcode-27-arm64-Readme.md.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  NODE_OPTIONS: --max-old-space-size=6144
+
+jobs:
+  build:
+    name: Build both apps and open them
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ios-app/package-lock.json
+      - run: xcodebuild -version && xcrun simctl list devices available | grep -E "^--|iPhone|iPad"
+      - run: npm ci
+      - run: npm ci --legacy-peer-deps
+        working-directory: ios-app
+
+      - name: Make up Firebase’s files
+        run: |
+          for app in "App com.eltsuite.app" "Learner com.eltsuite.learner"; do
+            set -- $app
+            f="ios-app/ios/App/$1/GoogleService-Info.plist"
+            plutil -create xml1 "$f"
+            plutil -insert BUNDLE_ID -string "$2" "$f"
+            plutil -insert GOOGLE_APP_ID -string "1:000000000000:ios:0000000000000000000000" "$f"
+            plutil -insert GCM_SENDER_ID -string "000000000000" "$f"
+            plutil -insert PROJECT_ID -string "made-up-for-the-build" "$f"
+            plutil -insert API_KEY -string "A_MADE_UP_KEY_THAT_OPENS_NOTHING_AT_ALL" "$f"
+          done
+
+      - name: Build the site and copy it in
+        working-directory: ios-app
+        run: |
+          node scripts/setup.mjs first
+          npm run sync
+
+      - name: Build the teachers’ app
+        run: &build |
+          xcodebuild build -project ios-app/ios/App/App.xcodeproj -scheme "$SCHEME" -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            -skipPackagePluginValidation -skipMacroValidation > "$SCHEME.log" 2>&1 && ok=1 || ok=0
+          if [ $ok = 0 ]; then
+            echo "::group::Errors"; grep -E "(error|fatal error):|BUILD FAILED|The following build commands failed" -A3 "$SCHEME.log" | head -150 || true; echo "::endgroup::"
+            echo "::group::The end of the log"; tail -80 "$SCHEME.log"; echo "::endgroup::"
+            exit 1
+          fi
+          echo "$SCHEME builds."
+          echo "::group::Warnings in our own files"; grep -E "ios-app/ios/App/.*warning:" "$SCHEME.log" | sort -u | head -40 || true; echo "::endgroup::"
+        env:
+          SCHEME: App
+      - name: The versions of the packages
+        if: always()
+        run: cat ios-app/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved || true
+
+      - name: Build the learners’ app
+        if: ${{ !cancelled() }}
+        run: *build
+        env:
+          SCHEME: Learner
+
+      # What an app shows is printed as base64, because files kept by a run can't be fetched from everywhere.
+      - name: Open them on an iPhone
+        if: ${{ !cancelled() }}
+        run: |
+          phone=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const all=Object.entries(d).filter(([k])=>/iOS/.test(k)).flatMap(([,v])=>v);console.log((all.findLast((x)=>x.name==="iPhone 17")??all.find((x)=>/^iPhone/.test(x.name))).udid)')
+          xcrun simctl boot "$phone"; xcrun simctl bootstatus "$phone" -b
+          failed=0
+          for app in "App com.eltsuite.app.first" "Learner com.eltsuite.learner"; do
+            set -- $app
+            built="build/ios/Build/Products/Debug-iphonesimulator/$1.app"
+            [ -d "$built" ] || { echo "$1 wasn’t built."; failed=1; continue; }
+            xcrun simctl install "$phone" "$built"
+            xcrun simctl launch --terminate-running-process --stdout="$PWD/$1.out" --stderr="$PWD/$1.err" "$phone" "$2" || failed=1
+            sleep 40
+            if xcrun simctl spawn "$phone" launchctl list | grep -q "$2"; then echo "$1 is still open."; else echo "::error::$1 closed."; failed=1; fi
+            echo "::group::What $1 said"; cat "$1.out" "$1.err" | cut -c1-400 | head -120; echo "::endgroup::"
+            xcrun simctl io "$phone" screenshot --type=png "$1.png"
+            sips -s format jpeg -s formatOptions 55 -Z 1100 "$1.png" --out "$1.jpg" > /dev/null
+            echo "PICTURE $1"; base64 -i "$1.jpg" | fold -w 400; echo "END $1"
+          done
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do [ -f "$f" ] && { echo "::group::$f"; head -c 6000 "$f"; echo "::endgroup::"; }; done
+          exit $failed

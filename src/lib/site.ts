@@ -3,6 +3,7 @@
 // the same site; which one you are on decides the home page and where learners and teachers are
 // sent. On a test server, ?site=learn shows the learners' site (and ?site=main goes back).
 
+import { inApp, whichApp } from './whichApp';
 import { onDevice } from '../devices/base/where';
 
 export const MAIN = 'https://eltsuite.com';
@@ -21,7 +22,7 @@ function testSite(): string {
     return '';
   }
 }
-export const onLearnSite = () => host().startsWith('learn.') || (!live() && testSite() === 'learn');
+export const onLearnSite = () => (inApp() ? whichApp() === 'learner' : host().startsWith('learn.') || (!live() && testSite() === 'learn'));
 
 // learn.eltsuite.com is used once it answers (its address set up in Firebase Hosting); until then
 // learners stay on eltsuite.com and links point there. Recheck after a short expiry.
@@ -56,8 +57,13 @@ export function probeLearn(then?: () => void) {
       }
     });
 }
-export const learnOrigin = () => (live() ? (learnReady() ? LEARN : MAIN) : location.origin);
-export const mainOrigin = () => (live() ? MAIN : location.origin);
+export { isHere } from './whichApp';
+/** For links people send each other: in the app they are the website's, never the app's own address. */
+export const siteOrigin = () => (inApp() ? (onLearnSite() ? LEARN : MAIN) : location.origin);
+/** A lesson's address for its learners. '' where the site has no address to send, as on our own computers. */
+export const lessonLink = (itemId: string) => (siteOrigin().startsWith('https:') ? `${siteOrigin()}/learn/${itemId}` : '');
+export const learnOrigin = () => (inApp() ? LEARN : live() ? (learnReady() ? LEARN : MAIN) : location.origin);
+export const mainOrigin = () => (inApp() ? MAIN : live() ? MAIN : location.origin);
 export const classJoinLink = (code: string) => `${learnOrigin()}/join?code=${encodeURIComponent(code)}`;
 /** A lesson file taught live: the page that asks for the code (filled in from the link) and a name. */
 export const sessionJoinLink = (code: string) => `${learnOrigin()}/lesson-join${code ? '/' + encodeURIComponent(code) : ''}`;

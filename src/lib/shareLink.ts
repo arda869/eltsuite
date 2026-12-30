@@ -3,7 +3,7 @@ import { copyText } from './copyText';
 import { learnersOpenIt, modeOfItem } from './lessonMode';
 import { shutBy } from './lessonOpen';
 import { docLink, documentAccessLink, type SharedDoc } from './sharedDocs';
-import { learnOrigin } from './site';
+import { learnOrigin, siteOrigin } from './site';
 import { PHONE } from './useMedia';
 
 // Links on a phone. An app on the home screen has no address bar to copy from, so what a computer copies there is a row
@@ -28,7 +28,7 @@ export const fileLinkRows = (d: SharedDoc): Row[] => {
 };
 
 /** An activity in the Resource Hub. */
-export const hubLink = (id: string) => `${window.location.origin}/resource-hub?activity=${encodeURIComponent(id)}`;
+export const hubLink = (id: string) => `${siteOrigin()}/resource-hub?activity=${encodeURIComponent(id)}`;
 
 /** Why learners can’t open a class lesson now, or ''. */
 export function shutToLearners(item: Pick<Item, 'hidden' | 'locked' | 'topicId' | 'type' | 'mode'>, topics: Pick<Topic, 'id' | 'hidden' | 'locked'>[]): string {

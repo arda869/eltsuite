@@ -21,6 +21,7 @@ import { needsWide, onPhone, PHONE_SHOWS } from './phone';
 import { rest, setSchwa, useSchwa, type About } from './store';
 import { TIPS, type TipId } from './tips';
 import { Tour } from './Tour';
+import { inApp } from '../lib/whichApp';
 import { learned, saidToday, turnDown, wantsIt } from './watch';
 
 // Schwa awake: the line in the bar, its window and Show me. Loaded when it is first needed, gone when it rests.
@@ -141,7 +142,9 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   };
   // The last question, for one that goes on from it. It goes when the window closes.
   const before = useRef<{ question: string; ids: string[] } | null>(null);
-  const tell = (x: Said, ids = x.answer ? [x.answer.id] : []) => { before.current = { question: x.q, ids }; setSaid(x); };
+  // No prices in the iPhone and iPad apps (docs/ios.md, step 8).
+  const priced = (x: Said) => inApp() && (x.text ?? x.answer?.a ?? '').includes('£');
+  const tell = (x: Said, ids = x.answer ? [x.answer.id] : []) => { before.current = { question: x.q, ids }; setSaid(priced(x) ? { ...x, text: 'Your plan, and what it gives you, is in Settings, under Plan and usage.' } : x); };
   const open = (a: Known) => { turn.current++; tell({ q: a.q, kind: 'answer', answer: a }); };
   useEffect(() => { if (ask) void put(ask); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const say = (a: Known) => (phone ? onPhone(a) : a);

@@ -1,3 +1,4 @@
+import { siteOrigin } from './site';
 import { atOnce, ifLetIn, named, steps } from './atOnce';
 import { currentOrg } from './admin';
 import { useEffect, useState } from 'react';
@@ -43,10 +44,10 @@ export type Share = {
   updated?: number;
 };
 
-export const shareLink = (id: string) => `${window.location.origin}/s/${id}`;
+export const shareLink = (id: string) => `${siteOrigin()}/s/${id}`;
 // The sender's name goes after the #: only a teacher who is signed in may read the invitation itself, and whoever opens
 // the link should see who sent it. It is never sent to a server.
-export const colleagueLink = (token: string, name = '') => `${window.location.origin}/colleague/${token}${name.trim() ? '#' + encodeURIComponent(name.trim()) : ''}`;
+export const colleagueLink = (token: string, name = '') => `${siteOrigin()}/colleague/${token}${name.trim() ? '#' + encodeURIComponent(name.trim()) : ''}`;
 /** The name in such a link: letters only, so it can hold nothing but a name. */
 export function nameInLink(hash: string): string {
   try { return decodeURIComponent(hash.replace(/^#/, '')).replace(/[^\p{L}\p{M}’'. -]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 60); } catch { return ''; }

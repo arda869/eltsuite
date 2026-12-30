@@ -1,3 +1,4 @@
+import { siteOrigin } from '../lib/site';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MenuItem } from '../components/ContextMenu';
@@ -52,7 +53,7 @@ export function useHomeRows(uid: string, name: string): { file: (d: SharedDoc) =
       { label: 'Open', icon: 'fullscreen', onClick: () => go(at) },
       { label: 'Go to the class', icon: 'classes', onClick: () => go(`/class/${c.id}`) },
       ...(canEdit(c, uid) ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharing({ c, i }) }] : []),
-      ...linkRows(window.location.origin + at),
+      ...linkRows(siteOrigin() + at),
     ];
   };
   const close = () => setSharing(null);

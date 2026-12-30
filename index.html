@@ -28,7 +28,7 @@
       /* Opened from the home screen: behave like an app. The top of the screen (time, battery)
          blends with the app: white over the light top bar, see-through over the dark theme. */
       try {
-        var sa = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        var sa = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true || !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
         if (sa) {
           var h = document.documentElement;
           h.dataset.standalone = '';

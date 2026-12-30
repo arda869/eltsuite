@@ -1,6 +1,7 @@
 import { useEffect, useRef, type FormEvent, type MutableRefObject, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Wordmark } from '../components/Wordmark';
+import { inApp } from '../lib/native';
 import { live, mainOrigin } from '../lib/site';
 import './join.css';
 
@@ -17,7 +18,7 @@ export function JoinFrame({ children, teacher = true }: { children: ReactNode; t
     <div className="jn">
       <header>
         <Wordmark />
-        {teacher && (live() ? <a href={mainOrigin()}>I’m a teacher</a> : <Link to="/?site=main">I’m a teacher</Link>)}
+        {teacher && (live() ? <a href={mainOrigin()}>I’m a teacher</a> : <Link to={inApp() ? '/signin' : '/?site=main'}>I’m a teacher</Link>)}
       </header>
       <main>{children}</main>
     </div>

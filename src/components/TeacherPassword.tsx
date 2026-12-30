@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, reload, updatePassword, type User } from 'firebase/auth';
-import { auth, googleProvider } from '../lib/firebase';
+import { EmailAuthProvider, reauthenticateWithCredential, reload, updatePassword, type User } from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { confirmGoogle } from '../lib/providerSignIn';
 import { friendlyAuthError } from '../lib/authErrors';
 
 // Your password. Google-only accounts can add one (it joins the same account; never a second one).
@@ -21,7 +22,7 @@ export function TeacherPassword({ user }: { user: User }) {
     try {
       if (auth.currentUser?.uid !== user.uid) throw new Error('session changed');
       if (changing) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, current));
-      else if (verify) await reauthenticateWithPopup(user, googleProvider);
+      else if (verify) await confirmGoogle(user);
       await updatePassword(user, password);
       await reload(user);
       setDone(changing ? 'Your password is changed. Use the new one next time you sign in.' : 'Password added. You can now sign in with your email and password, or with Google.');

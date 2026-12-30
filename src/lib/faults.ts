@@ -1,6 +1,7 @@
 // When something breaks for a teacher or a learner, our own server hears of it (functions/errors), and super admins see it in
 // Super Admin → Errors. What goes is where it was, what kind of mistake and the error's own words, cleaned here first
 // (clean.js), so nobody's name or work leaves the page. No other company's service has a part in it.
+import { inApp } from './whichApp';
 import { cleanWords, isFault, linesOf, placeAt, type FaultKind } from '../../functions/errors/clean.js';
 
 declare const __BUILD__: string;
@@ -13,7 +14,7 @@ const listening = () => import.meta.env.PROD || (window as { __tellFaults?: bool
 
 export function browserOf(ua: string, touch = 0) {
   const [name, v] = /Edg(?:A|iOS)?\/(\d+)/.test(ua) ? ['Edge', RegExp.$1] : /(?:Firefox|FxiOS)\/(\d+)/.test(ua) ? ['Firefox', RegExp.$1] : /(?:Chrome|CriOS)\/(\d+)/.test(ua) ? ['Chrome', RegExp.$1]
-    : /Version\/(\d+).*Safari/.test(ua) ? ['Safari', RegExp.$1] : ['Another browser', ''];
+    : /Version\/(\d+).*Safari/.test(ua) ? ['Safari', RegExp.$1] : inApp() ? ['Our app', ''] : ['Another browser', ''];
   const on = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'ChromeOS' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'another device';
   return `${name}${v ? ` ${v.slice(0, 3)}` : ''} on ${on}`;
 }

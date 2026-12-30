@@ -1,3 +1,4 @@
+import { isHere } from '../lib/site';
 import { allHeard, hearKey, ListeningCheck, toHear } from './ListeningCheck';
 import { WayChoice } from '../media/WayChoice';
 import { DEFAULT_WAY, type Way } from '../lib/listeningWays';
@@ -190,7 +191,7 @@ function LessonAssistantPanel() {
         if (!ok) return;
         leaving.current = true;
         window.removeEventListener('beforeunload', warn);
-        if (destination.origin === location.origin) go(destination.pathname + destination.search + destination.hash);
+        if (isHere(destination)) go(destination.pathname + destination.search + destination.hash);
         else location.assign(destination.href);
       });
     };

@@ -1,3 +1,4 @@
+import { siteOrigin } from '../lib/site';
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CallScreen } from '../components/CallScreen';
@@ -121,7 +122,7 @@ export function VisitorCall({ code, known, shell }: { code: string; known: strin
             : state === 'left' ? <JoinBox title="You left the lesson" acts={<button type="button" className="btn primary" disabled={busy} onClick={() => void come()}>{busy ? 'One moment…' : 'Join again'}</button>}>If you join again, {first} needs to let you in again.</JoinBox>
               : <JoinBox title={info.on ? `${first} knows you’re here` : 'You’re ready'} acts={<button type="button" className="btn" onClick={leave}>Leave</button>}>{info.on ? `Stay on this page. You’ll join when ${first} lets you in.` : `Stay on this page. When the lesson starts, ${first} will see that you’re here and let you in.`}</JoinBox>;
   const add = info.on || !info.start || door.yours ? undefined : () => {
-    const text = ics({ uid: `visit-${code}-${info.start}@eltsuite.com`, seq: 0, method: 'PUBLISH', title: info.title, description: [`With ${info.teacher}.`, `Join: ${location.origin}/call/${code}`, info.notes ? notesText(info.notes) : ''].filter(Boolean).join('\n'), location: `${location.origin}/call/${code}`, url: `${location.origin}/call/${code}`, start: info.start!, mins: info.mins, tz: info.tz });
+    const text = ics({ uid: `visit-${code}-${info.start}@eltsuite.com`, seq: 0, method: 'PUBLISH', title: info.title, description: [`With ${info.teacher}.`, `Join: ${siteOrigin()}/call/${code}`, info.notes ? notesText(info.notes) : ''].filter(Boolean).join('\n'), location: `${location.origin}/call/${code}`, url: `${location.origin}/call/${code}`, start: info.start!, mins: info.mins, tz: info.tz });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
     a.download = 'lesson.ics';

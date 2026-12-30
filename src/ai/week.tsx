@@ -6,6 +6,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { app, db } from '../lib/firebase';
 import { useSuper } from '../lib/admin';
 import { useAuth } from '../lib/auth';
+import { inApp } from '../lib/whichApp';
 import './week.css';
 
 /** A job by its name in functions/ai/weekly-estimates.js, with its seconds or characters if it has a size. */
@@ -136,7 +137,10 @@ export function AiWeekLine({ uses = [] }: { uses?: AiUse[] }) {
         {needs !== null && <span>{usesWords(needs)}.{picture !== null && ` Each picture with it adds about ${pct(picture)}.`}</span>}
         {used >= 80 && <span>Most of {week.shared ? 'this class’s AI for this week' : 'this week’s AI'} is used. {again()}</span>}
       </>}
-      {!week.none && <a href={AI_WEEK_HREF} target="_blank" rel="noreferrer" className="aw-see" aria-label={`${week.shared ? 'This class’s AI this week' : 'Your AI this week'}: ${gone(used)} used. Opens in a new tab`}><WeekBar percent={used} next={why ? 0 : needs ?? 0} /><span>{gone(used)} used</span></a>}
+      {/* An app has no other tab to open Settings in, and what was typed here would go. */}
+      {!week.none && (inApp()
+        ? <span className="aw-see"><WeekBar percent={used} next={why ? 0 : needs ?? 0} /><span>{gone(used)} used</span></span>
+        : <a href={AI_WEEK_HREF} target="_blank" rel="noreferrer" className="aw-see" aria-label={`${week.shared ? 'This class’s AI this week' : 'Your AI this week'}: ${gone(used)} used. Opens in a new tab`}><WeekBar percent={used} next={why ? 0 : needs ?? 0} /><span>{gone(used)} used</span></a>)}
     </span>
   );
 }

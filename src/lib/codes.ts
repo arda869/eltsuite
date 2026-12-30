@@ -1,3 +1,4 @@
+import { siteOrigin } from './site';
 import { useEffect, useState } from 'react';
 import { collection, deleteField, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type DocumentData } from 'firebase/firestore';
 import { db } from './firebase';
@@ -95,7 +96,7 @@ export async function deleteCode(c: InviteCode) {
 }
 // The mail job sends it again on its next run (every 15 minutes).
 export const resendCode = (code: string) => updateDoc(doc(db, 'inviteCodes', code), { mailed: deleteField() });
-export const codeLink = (code: string) => `${window.location.origin}/?code=${encodeURIComponent(code)}`;
+export const codeLink = (code: string) => `${siteOrigin()}/?code=${encodeURIComponent(code)}`;
 
 // Why a code cannot be used now, or '' when it can.
 export function codeProblem(c: InviteCode, email?: string) {

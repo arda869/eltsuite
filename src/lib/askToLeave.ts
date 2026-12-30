@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef } from 'react';
 import { UNSAFE_NavigationContext } from 'react-router-dom';
 import { ask } from './ask';
+import { isHere } from './whichApp';
 
 // While something here shouldn't be left by one press (an exam whose clock is running), every way to another page asks
 // first: a link, the arrow at the top left, a notice, and a page that search opens. The phone's own Back has its own
@@ -26,7 +27,7 @@ export function useAskToLeave(on: boolean, question: string) {
     };
     const press = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href]');
-      if (going || !a || a.target === '_blank' || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey || a.origin !== location.origin || a.pathname === location.pathname) return;
+      if (going || !a || a.target === '_blank' || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey || !isHere(a) || a.pathname === location.pathname) return;
       e.preventDefault(); e.stopPropagation();
       first(() => a.click());
     };

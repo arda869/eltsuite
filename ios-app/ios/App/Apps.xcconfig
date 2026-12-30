@@ -1,0 +1,6 @@
+// Settings that belong to one Mac: its team, Google's return addresses, and whether this is the first build (docs/ios.md).
+// They are in Mac.xcconfig, which npm run first and npm run setup write and git ignores. Without it, these hold.
+FIRST =
+GOOGLE_RETURN_TEACHER = GOOGLE_REVERSED_CLIENT_ID
+GOOGLE_RETURN_LEARNER = GOOGLE_REVERSED_CLIENT_ID
+#include? "Mac.xcconfig"

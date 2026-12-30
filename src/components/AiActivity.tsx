@@ -1,3 +1,4 @@
+import { isHere } from '../lib/site';
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { AiMark } from './AiMark';
 
@@ -71,7 +72,7 @@ export function AiActivityDock() {
       const link=(event.target as Element)?.closest<HTMLAnchorElement>('a[href]');
       if(!link||link.target==='_blank'||link.hasAttribute('download'))return;
       const url=new URL(link.href,location.href);
-      if(url.origin!==location.origin||url.pathname+url.search===location.pathname+location.search)return;
+      if(!isHere(url)||url.pathname+url.search===location.pathname+location.search)return;
       event.preventDefault();event.stopPropagation();setDestination(url.href);setCompact(false);
     };
     document.addEventListener('click',guard,true);

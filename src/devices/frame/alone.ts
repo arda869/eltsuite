@@ -1,3 +1,4 @@
+import { isHere } from '../../lib/whichApp';
 import type { Line } from '../line';
 
 // Everything a page keeps or reaches outside itself, before any of ours loads: on a device it is kept in this page's own
@@ -35,7 +36,7 @@ export function alone(line: Line, theme: string | null) {
     if (!by || to < 0 || to >= steps.length) return;
     window.setTimeout(() => { at = to; show(); window.dispatchEvent(new PopStateEvent('popstate', { state: steps[at].state })); });
   };
-  const address = (url?: string | URL | null) => { const u = new URL(String(url ?? location.href), location.href); return u.origin === location.origin ? u.pathname + u.search + u.hash : location.href; };
+  const address = (url?: string | URL | null) => { const u = new URL(String(url ?? location.href), location.href); return isHere(u) ? u.pathname + u.search + u.hash : location.href; };
   mine('replaceState', (state: unknown, _t: string, url?: string | URL | null) => { steps[at] = { state, url: address(url) }; show(); }, history);
   mine('pushState', (state: unknown, _t: string, url?: string | URL | null) => { steps.splice(++at, steps.length, { state, url: address(url) }); show(); }, history);
   mine('go', go, history);
@@ -48,7 +49,7 @@ export function alone(line: Line, theme: string | null) {
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
     if (!a || e.defaultPrevented || a.getAttribute('href')!.startsWith('#')) return;
     e.preventDefault();
-    if (a.origin === location.origin && !a.hasAttribute('download') && !a.href.startsWith('blob:')) { history.pushState(null, '', a.href); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }
+    if (isHere(a) && !a.hasAttribute('download') && !a.href.startsWith('blob:')) { history.pushState(null, '', a.href); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }
   });
   mine('print', () => {});
   // The page is drawn smaller than it is: the edge of a part that stays in place would show a line of another colour.

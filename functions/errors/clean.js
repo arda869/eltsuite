@@ -66,7 +66,7 @@ export function faultOf(d) {
   return {
     kind: d.kind, name, words, lines,
     place: Object.hasOwn(PLACES, d.place) ? d.place : 'other', who: PEOPLE.includes(d.who) ? d.who : 'visitor',
-    browser: word(d.browser, /^(?:Chrome|Edge|Firefox|Safari|Another browser)(?: \d{1,3})? on (?:Windows|Mac|iPhone|iPad|Android|ChromeOS|Linux|another device)$/, 60),
+    browser: word(d.browser, /^(?:Chrome|Edge|Firefox|Safari|Our app|Another browser)(?: \d{1,3})? on (?:Windows|Mac|iPhone|iPad|Android|ChromeOS|Linux|another device)$/, 60),
     build: Number.isSafeInteger(d.build) && d.build > 0 && d.build < 1e14 ? d.build : 0,
   };
 }

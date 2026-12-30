@@ -1,3 +1,4 @@
+import { isHere } from '../lib/site';
 import { aiCallable } from '../lib/aiYes';
 export type Family='corpus'|'discourse'|'language-awareness'|'pragmatics'|'learner-development'|'research';
 export type Evidence={id:string;text:string;source:string;url:string;location:string;licence:string;origin:'source'|'teacher'|'ai'|'learner';shareAllowed:boolean;consent:boolean;date:string;context:string;sourceRef?:{classId:string;portfolioId:string};providerRef?:{provider:'sketchengine';corpusId:string;toknum:number}|{provider:'tatoeba';sentenceId:number}};
@@ -16,4 +17,4 @@ export const FAMILIES:{id:Family;name:string;about:string;fields:[string,string]
 ];
 export const emptyInvestigation=(type:Family):Investigation=>({schemaVersion:1,type,title:'',fields:{},evidence:[],annotations:[],version:0});
 export const newEvidence=():Evidence=>({id:crypto.randomUUID(),text:'',source:'',url:'',location:'',licence:'',origin:'teacher',shareAllowed:false,consent:false,date:'',context:''});
-export function targetFromUrl(value:string):Embed['target']|null{try{const u=new URL(value,location.origin);if(u.origin!==location.origin)return null;const m=u.pathname.match(/^\/(class|doc)\/([\w-]+)/);if(m)return {type:m[1]==='class'?'class':'doc',id:m[2]};const id=u.pathname==='/people'||u.pathname==='/messages'?u.searchParams.get('c'):null;return id?{type:'message',id}:null;}catch{return null;}}
+export function targetFromUrl(value:string):Embed['target']|null{try{const u=new URL(value,location.origin);if(!isHere(u))return null;const m=u.pathname.match(/^\/(class|doc)\/([\w-]+)/);if(m)return {type:m[1]==='class'?'class':'doc',id:m[2]};const id=u.pathname==='/people'||u.pathname==='/messages'?u.searchParams.get('c'):null;return id?{type:'message',id}:null;}catch{return null;}}

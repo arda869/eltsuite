@@ -1,3 +1,4 @@
+import { isHere } from './whichApp';
 import { fetchFilePage, fetchPageAt } from './fetchAhead';
 import { firstReads, readAhead, type Reader } from './dataAhead';
 import { looksOf } from './looks';
@@ -18,7 +19,7 @@ export function getsReady(to: string, now: number, asked: { to: string; at: numb
 const savesData = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
 
 function getReady(link: HTMLAnchorElement, who: Reader, finger = false) {
-  if (link.origin !== location.origin || link.target === '_blank' || link.pathname === location.pathname || savesData()) return;
+  if (!isHere(link) || link.target === '_blank' || link.pathname === location.pathname || savesData()) return;
   if (!finger && !/^\/(class|learn|doc)\//.test(link.pathname)) return;
   if (!firstReads(link.pathname, who).length || !getsReady(link.pathname, performance.now())) return;
   const file = /^\/doc\/([^/]+)/.exec(link.pathname)?.[1];

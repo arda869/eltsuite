@@ -1,3 +1,4 @@
+import { inApp } from './whichApp';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { learnerEmail, learnerPassword } from './learners';
@@ -9,6 +10,8 @@ import { isLearningTab } from './learningTab';
 // copying this tab's sessionStorage depends on browser timing and can open the wrong account.
 
 const KEY = 'll.proxy';
+// It needs a tab of its own, and the app has one window (lib/native.ts).
+const NOT_IN_APP = 'This opens in a tab of its own, so it doesn’t work in the app. Open eltsuite.com in a browser to see a learner’s view.';
 export type ProxyInfo = { email?: string; password?: string; token?: string; name: string; classId: string; path: string; signedIn?: boolean; guest?: boolean; code?: string };
 
 export const isProxyTab = () => {
@@ -43,6 +46,7 @@ export function writeProxy(p: ProxyInfo | null) {
 // Must run inside a click (pop-up blockers), so the PIN has to be known already.
 export function openAsLearner(opts: { classId: string; classCode: string; learnerId: string; name: string; pin: string; path?: string }) {
   if (!opts.pin) return false;
+  if (inApp()) { void import('./ask').then((m) => m.tell(NOT_IN_APP)); return true; }
   const w = window.open('about:blank', '_blank');
   if (!w) return false;
   try {
@@ -69,6 +73,7 @@ export async function loadPins(classId: string, learnerIds: string[]) {
 // A super admin signs in as a teacher or a learner (functions/index.js makes a one-time pass).
 // The tab is opened inside the click, so pop-up blockers allow it, and filled once the pass comes.
 export async function openAsUser(opts: { uid: string; name: string; path?: string }): Promise<string> {
+  if (inApp()) return NOT_IN_APP;
   const w = window.open('about:blank', '_blank');
   if (!w || w.closed) return 'Your browser blocked the new tab. Allow pop-ups for this site, then try again.';
   try {

@@ -59,6 +59,22 @@ export async function signInWithPopup() {
 }
 export class GoogleAuthProvider {
   setCustomParameters() {}
+  static credential = (idToken: string | null, accessToken: string | null) => ({ providerId: 'google.com', idToken, accessToken });
+}
+export class OAuthProvider {
+  constructor(readonly providerId: string) {}
+  addScope() {}
+  credential = (o: { idToken?: string; rawNonce?: string }) => ({ providerId: this.providerId, ...o });
+}
+export async function linkWithPopup() { throw new Error('not in mock'); }
+export const indexedDBLocalPersistence = {};
+// A pass from the phone's own sign-in window (src/native/signin.ts). Its idToken is the email here.
+export async function signInWithCredential(auth: ReturnType<typeof getAuth>, c: { providerId: string; idToken?: string | null }) {
+  const all = users(), email = String(c.idToken);
+  let u = Object.values(all).find((x) => x.email === email);
+  if (!u) { u = { uid: 'n' + Math.random().toString(36).slice(2, 10), email, displayName: '', providers: [c.providerId] }; all[u.uid] = u; persist('mockauth', all); }
+  setCur(auth, asUser(u));
+  return { user: asUser(u) };
 }
 // Harness helper: make a teacher account and sign in as it.
 export function mockSignInTeacher(name = 'Arda') {

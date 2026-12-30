@@ -1,4 +1,5 @@
 import { localDay } from '../lib/days';
+import { lessonLink } from '../lib/site';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -88,7 +89,7 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
     downloadCsv('Flashcard progress', lines.map((l) => l.map(cell).join(',')).join('\n'));
   };
   const reminder = who === 'individual' && (
-    <RemindLearners classId={classId} about={deckKey} people={notStarted} closed={closed} link={itemId && location.protocol === 'https:' ? `${location.origin}/learn/${itemId}` : ''}
+    <RemindLearners classId={classId} about={deckKey} people={notStarted} closed={closed} link={itemId ? lessonLink(itemId) : ''}
       text={`Your flashcards “${title}” are waiting. Open them from your class page and practise for a few minutes.`} />
   );
   const groups = who === 'groups' && <p className="deck-note">Pairs and groups share one device, so their practice isn’t saved for each learner. To see each learner here, set the cards for individual learners.</p>;

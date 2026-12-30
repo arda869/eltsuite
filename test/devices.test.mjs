@@ -26,11 +26,14 @@ test('every use of Firebase in the app goes through src/devices/base', () => {
 });
 
 test('no page reaches our database or functions by their addresses', () => {
-  for (const { f, code } of src) if (f !== 'src/lib/firebaseConfig.ts') assert.doesNotMatch(code, /firestore\.googleapis\.com|cloudfunctions\.net|firebasestorage\.|identitytoolkit|fcm\.googleapis/, f);
+  // Firebase has no function for taking an Apple sign-in back with a code, so the iPhone app asks its address, never on a device.
+  const apple = 'src/native/signin.ts';
+  assert.match(src.find((x) => x.f === apple).code, /takeBackApple\(user: User\) \{\s*if \(onDevice\) throw/);
+  for (const { f, code } of src) if (f !== 'src/lib/firebaseConfig.ts' && f !== apple) assert.doesNotMatch(code, /firestore\.googleapis\.com|cloudfunctions\.net|firebasestorage\.|identitytoolkit|fcm\.googleapis/, f);
 });
 
 test('each function of Firebase is refused on a device that has no stand-in', async () => {
-  const CLASSES = ['FieldPath', 'Timestamp', 'EmailAuthProvider', 'GoogleAuthProvider', 'browserPopupRedirectResolver', 'browserSessionPersistence'];
+  const CLASSES = ['FieldPath', 'Timestamp', 'EmailAuthProvider', 'GoogleAuthProvider', 'OAuthProvider', 'browserPopupRedirectResolver', 'browserSessionPersistence', 'indexedDBLocalPersistence'];
   const { outputFiles } = await build({
     stdin: { contents: LAYERED.map((p) => `export * as ${p} from './${p}';`).join('\n'), resolveDir: path.join(root, 'src/devices/base'), loader: 'ts' },
     bundle: true, write: false, format: 'cjs', platform: 'browser',

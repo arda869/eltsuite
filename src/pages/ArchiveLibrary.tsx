@@ -1,3 +1,4 @@
+import { siteOrigin } from '../lib/site';
 import { hasTabs, usePhone } from '../lib/useMedia';
 import { copyLink } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
@@ -192,7 +193,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) open(`/doc/${d.id}`); } },
       ...(!phone && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
-      { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${location.origin}/doc/${d.id}`) },
+      { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${siteOrigin()}/doc/${d.id}`) },
       'sep',
       ...(!shared && folders?.some((f) => f.id !== d.folder) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
       ...(!shared && d.folder ? [{ label: 'Move out of the folder', icon: 'moveOut', onClick: () => move(d, null) } as MenuItem] : []),
@@ -334,7 +335,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
       menu: (): MenuItem[] => [
         { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) go(`/doc/${d.id}`); } },
         ...(!phone && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
-        { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${location.origin}/doc/${d.id}`) },
+        { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${siteOrigin()}/doc/${d.id}`) },
         ...(byMe ? [{ label: 'Who can open it…', icon: 'person', swipe: 'Share', onClick: () => setSharing(d) } as MenuItem] : []),
       ],
     })),
