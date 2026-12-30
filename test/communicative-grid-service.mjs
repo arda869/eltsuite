@@ -76,6 +76,17 @@ try {
   assert.equal(s.grid.step, 'won'); const both = (await view(e, 'a')).state.grid.secret.pictures; assert.ok(both.a && both.b);
   check('Secret picture: the other side’s picture never reaches a player’s device before the end, and then both do');
 
+  // Somebody comes when the game is on: they play for one side as themselves, and are sent that side's own things.
+  for (const kind of ['ships', 'secretPicture']) {
+    const { d: j, c: jc } = await task(`late-${kind}`, kind, { grouping: 'together', interaction: 'groups' }, kind === 'ships' ? { gridSquares: 5 } : {}).then(x => ({ d: strip(x), c: x.c }));
+    await run(db, teacher, { ...j, op: 'prepare' }); if ((await state(j, 'one')).phase === 'ready') await act(j, 'one', teacher, { type: 'start' });
+    if (kind === 'ships') for (const uid of ['a', 'b']) await act(j, 'one', auth(uid), { type: 'gridPlace', ships: m.randomFleet(jc) });
+    await run(db, teacher, { ...j, op: 'join', learnerUid: 'c', roomId: 'one' });
+    const g = (await state(j, 'one')).grid, side = m.sideOf(g, 'c'), v = (await view(j, 'c')).state.grid; assert.ok(side, `${kind}: the late learner is on a side`); assert.equal(g.sides[side].who.length, 2);
+    if (kind === 'ships') { assert.deepEqual(v.ships.fleet[side], g.ships.fleet[side]); assert.deepEqual(v.ships.fleet[m.across(side)], []); } else { assert.equal(v.secret.pictures[side].name, g.secret.pictures[side].name); assert.equal(v.secret.pictures[m.across(side)], null); }
+  }
+  check('A learner who comes late plays for a side, with what that side can see and nothing of the other’s');
+
   // On your own: the computer moves on the server, once for each turn, and its ships stay there.
   const o = await task('own', 'ships', { interaction: 'own' }, { gridSquares: 5 }), own = strip(o), room = 'solo-la';
   await run(db, teacher, { ...own, op: 'prepare' }); if ((await state(own, room)).phase === 'ready') await act(own, room, teacher, { type: 'start' });
