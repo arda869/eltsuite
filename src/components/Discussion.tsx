@@ -3,7 +3,6 @@ import { openReport } from './ReportWindow';
 import { apart, picked, picksSent } from '../lib/tagPicks';
 import { usePicks } from '../lib/usePicks';
 import { whyRefused } from '../lib/safety';
-import { usePhone } from '../lib/useMedia';
 import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
 import { useDraft } from '../lib/drafts';
@@ -385,7 +384,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
 
 // One thread with its replies.
 export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc; me: Me; people: Person[]; tid: string; thread?: Thread; onBack: () => void }) {
-  const live = useThread(c.id, tid), phone = usePhone() && !me.teacher; // a learner’s phone has the way back in the bar
+  const live = useThread(c.id, tid);
   const t = live ?? thread;
   const posts = usePosts(c.id, tid, me);
   const anns = useAnnotations(c.id, 'disc:' + tid, { teacher: me.teacher, uid: me.uid });
