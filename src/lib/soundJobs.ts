@@ -37,22 +37,27 @@ class Helper {
   close() { this.w.terminate(); this.fail(); }
 }
 
-// Up to four jobs at once, each with a worker to itself; the rest wait their turn.
+// Up to four jobs at once, each with a worker to itself; the rest wait their turn. What a teacher has pressed Play for
+// ('now') goes before the pieces of a recording on its way to My Files, and has a worker more than the others may use.
+type When = 'now' | 'soon' | 'later';
 const MOST = Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 4) - 1));
 let helpers: { h: Helper; busy: boolean }[] = [];
 let broken = false;
-const queue: (() => void)[] = [], lateQueue: (() => void)[] = [];
-async function run<T>(msg: () => Promise<[Record<string, unknown>, Transferable[]]>, progress?: (p: number) => void, later = false): Promise<T> {
+const queues: Record<When, (() => void)[]> = { now: [], soon: [], later: [] };
+/** The next one: one that waits for nothing but a worker, first. */
+const next = () => (queues.now.shift() ?? queues.soon.shift() ?? queues.later.shift())?.();
+async function run<T>(msg: () => Promise<[Record<string, unknown>, Transferable[]]>, progress?: (p: number) => void, when: When = 'soon'): Promise<T> {
   if (broken || typeof Worker === 'undefined') throw new Error('no-worker');
-  let mine = helpers.find((x) => !x.busy);
-  while (!mine && helpers.length >= MOST) { await new Promise<void>((r) => (later ? lateQueue : queue).push(r)); mine = helpers.find((x) => !x.busy); }
+  const most = when === 'now' ? MOST + 1 : MOST, free = () => (helpers.filter((x) => x.busy).length < most ? helpers.find((x) => !x.busy) : undefined);
+  let mine = free();
+  while (!mine && helpers.filter((x) => x.busy).length >= most) { await new Promise<void>((r) => queues[when].push(r)); mine = free(); }
   if (!mine) {
     try { const made = { h: new Helper(() => { broken = navigator.onLine !== false; helpers = []; }), busy: true }; helpers.push(made); mine = made; }
     catch { broken = true; throw new Error('no-worker'); }
   }
   mine.busy = true;
   try { const [m, t] = await msg(); return await mine.h.run<T>(m, t, progress); }
-  finally { mine.busy = false; (queue.shift() ?? lateQueue.shift())?.(); }
+  finally { mine.busy = false; next(); }
 }
 
 // A copy made in pieces, so a long sound doesn’t hold the page up.
@@ -83,7 +88,7 @@ export async function cleanNoise(x: Float32Array, rate: number, level: number, p
 const backgrounds = new WeakMap<Float32Array, Promise<Float64Array>>();
 export function backgroundOf(x: Float32Array, rate: number): Promise<Float64Array> {
   let y = backgrounds.get(x);
-  if (!y) backgrounds.set(x, (y = run<Float64Array>(async () => { const copy = await copyOf(x); return [{ op: 'background', x: copy, rate }, [copy.buffer]]; }).catch(() => noiseOf(x, rate))));
+  if (!y) backgrounds.set(x, (y = run<Float64Array>(async () => { const copy = await copyOf(x); return [{ op: 'background', x: copy, rate }, [copy.buffer]]; }, undefined, 'now').catch(() => noiseOf(x, rate))));
   return y;
 }
 // A stretch of a sound cleaned with the background of all of it, without cleaning the rest.
@@ -92,7 +97,7 @@ export async function cleanPart(x: Float32Array, rate: number, level: number, fr
   if (!level) return part;
   const noise = await backgroundOf(x, rate);
   try {
-    return await run<Float32Array>(async () => { const copy = part.slice(); return [{ op: 'noise', x: copy, rate, level, noise }, [copy.buffer]]; });
+    return await run<Float32Array>(async () => { const copy = part.slice(); return [{ op: 'noise', x: copy, rate, level, noise }, [copy.buffer]]; }, undefined, 'now');
   } catch {
     return reduceNoise(part, rate, level, undefined, noise);
   }
@@ -111,7 +116,7 @@ export const mp3Ready = () => void import('./mp3Parts').catch(() => {});
 // One stretch of a sound as MP3. `get` makes it ready when its turn comes, so only a few are in memory at once.
 export async function mp3Part(get: () => Promise<Float32Array>, rate: number, kbps: number, part: Mp3Part, later = false): Promise<Uint8Array> {
   try {
-    return await run<Uint8Array>(async () => { const x = await get(); return [{ op: 'mp3', x, rate, kbps, part }, [x.buffer]]; }, undefined, later);
+    return await run<Uint8Array>(async () => { const x = await get(); return [{ op: 'mp3', x, rate, kbps, part }, [x.buffer]]; }, undefined, later ? 'later' : 'soon');
   } catch {
     const { encodePart } = await import('./mp3Parts');
     return encodePart(await get(), rate, kbps, part, breath);
