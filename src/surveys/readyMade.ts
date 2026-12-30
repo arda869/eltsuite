@@ -33,7 +33,7 @@ export const READY_SURVEYS: ReadySurvey[] = [
     form: make('The course is nearly over. Tell us what was good and what we can do better.', ['Thank you', 'We read every answer. Good luck with your English.'], [
       { title: 'The course', qs: [
         five('How useful was this course for you?', 'Not useful', 'Very useful', { needed: true }),
-        { type: 'grid', prompt: 'What do you think about these?', rows: ['The lessons were clear', 'I had enough time to speak', 'The homework helped me', 'I felt comfortable in class'], options: AGREE },
+        { type: 'grid', prompt: 'What do you think about these?', rows: ['The lessons were clear', 'I had enough time to speak', 'The self-practice helped me', 'I felt comfortable in class'], options: AGREE },
         { type: 'single', prompt: 'How was the speed of the lessons?', options: ['Too slow', 'Just right', 'Too fast'] },
       ] },
       { title: 'You', qs: [
@@ -62,7 +62,7 @@ export const READY_SURVEYS: ReadySurvey[] = [
     form: make('We would like to hear how your child is getting on with English.', ['Thank you', 'Your answers help us help your child.'], [
       { title: 'Your child', qs: [
         five('How happy is your child to come to English lessons?', 'Not happy', 'Very happy', { needed: true }),
-        { type: 'grid', prompt: 'How often does your child do these at home?', rows: ['Talk about the lessons', 'Do homework without help', 'Read, watch or play in English'], options: OFTEN },
+        { type: 'grid', prompt: 'How often does your child do these at home?', rows: ['Talk about the lessons', 'Practise English on their own', 'Read, watch or play in English'], options: OFTEN },
       ] },
       { title: 'You and us', qs: [
         { type: 'single', prompt: 'How much do we tell you about your child’s progress?', options: ['Not enough', 'About right', 'Too much'] },

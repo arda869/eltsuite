@@ -191,6 +191,46 @@ try {
   await db.doc(`accounts/${T}`).set({ org: 'o1', suspended: true }); assert.equal((await look('k1-l9', { id: 'sv' })).why, 'gone'); await fails('permission-denied', desk(T, 'start')); assert.ok((await desk(T, 'results')).view, 'a paused teacher still reads what is theirs'); await db.doc(`accounts/${T}`).set({ org: 'o1' });
   await db.doc('sharedDocs/sv').update({ deletedAt: NOW }); assert.equal((await look('k1-l9', { id: 'sv' })).why, 'gone'); await fails('permission-denied', desk(T, 'results')); await db.doc('sharedDocs/sv').update({ deletedAt: 0 }); assert.equal((await look('k1-l9', { id: 'sv' })).open, true);
 
+  // ---- a dashboard for others: only what its maker put there, to read only, and never about fewer than five
+  await klass('kb', 14); await klass('kc', 7); await db.doc('orgs/o1').set({ name: 'School', teachers: { [T]: {}, [OTHER]: {} }, policy: { surveys: 'anyone' } }); await db.doc(`accounts/${T}`).set({ org: 'o1' }); await db.doc(`accounts/${OTHER}`).set({ org: 'o1' }); await db.doc(`accounts/${CO}`).set({ org: 'elsewhere' });
+  for (const [id, anonymous] of [['bd', false], ['bda', true]]) {
+    await db.doc(`sharedDocs/${id}`).set(file(T, {}, anonymous));
+    await fails('failed-precondition', desk(T, 'board', { link: true }, id), 'none');
+    await desk(T, 'start', {}, id); await desk(T, 'to', { classes: ['kb', 'kc'] }, id);
+    for (const uid of [OTHER, CO, PAUSED, 'kb-l0', null]) await fails(uid ? 'permission-denied' : 'unauthenticated', desk(uid, 'board', { link: true, words: true }, id));
+    for (let i = 0; i < 4; i++) await answer(`kb-l${i}`, { id }, { a: 1, b: `secret words ${i}`, c: i % 2 });
+    await desk(T, 'board', { link: true, people: [OTHER, CO] }, id);
+    const token = (await state(id)).board.link.token, open = (uid, where) => door(uid, { do: 'board', ...where });
+    const few = await open(null, { token }); assert.equal(few.open, true); assert.equal(few.reading.all, null); assert.equal(few.reading.why, 'few'); assert.ok(!/secret words|"counts"/.test(JSON.stringify(few)), 'nothing about four people');
+    for (let i = 4; i < 12; i++) await answer(`kb-l${i}`, { id }, { a: 0, c: 0 });
+    for (let i = 0; i < 7; i++) await answer(`kc-l${i}`, { id }, { a: 0, c: 1 });
+    const seen = await open(null, { token }), all = JSON.stringify(seen);
+    assert.ok(seen.reading.all.n >= 15); assert.ok(!/secret words|Learner|sv-teacher|kb-l|private\.example|"token"|points/.test(all), all);
+    assert.deepEqual((await open(OTHER, { id })).reading.all, seen.reading.all, 'a colleague sees the same');
+    for (const [uid, where] of [[PAUSED, { id }], ['kb-l0', { id }], [null, { id }], [null, { token: 'x'.repeat(43) }], [null, { token: (await state(id)).link?.token ?? 'y'.repeat(43) }]]) assert.deepEqual(await open(uid, where), { open: false, why: 'gone' }, `${uid} ${JSON.stringify(where)}`);
+    assert.equal((await open(T, { id })).why, 'yours');
+    // Words only when the maker says so, and still not when only a few wrote any.
+    await desk(T, 'board', { words: true }, id); assert.ok(!/secret words/.test(JSON.stringify(await open(null, { token }))), 'four people wrote something, so it stays hidden');
+    // A question that isn’t on the dashboard isn’t sent, and what a visitor asks for changes nothing.
+    await db.doc(`sharedDocs/${id}`).update({ dash: { v: 1, compare: 'from', where: [], blocks: [{ id: 'x', kind: 'chart', q: 'a', show: 'bars', w: 2, h: 1 }, { id: 'y', kind: 'text', text: 'What we heard', w: 4, h: 1 }] } });
+    const one = await door(null, { do: 'board', token, by: 'q:c', where: [{ by: 'from', keys: ['kc'] }], round: 1, words: true, blocks: ['c'] }); assert.deepEqual(Object.keys(one.reading.all.questions), ['a']); assert.equal(one.reading.all.n, seen.reading.all.n); assert.deepEqual(one.board.blocks.map(b => b.id), ['x', 'y']); assert.deepEqual(one.board.where, []);
+    // Looking never splits an anonymous round: only its maker decides that, and then it is over.
+    if (anonymous) { assert.deepEqual(one.reading.groups, []); assert.deepEqual((await state(id)).rounds[0].splits, []); await desk(T, 'stop', {}, id); await desk(T, 'results', { by: 'from' }, id); }
+    const split = await open(null, { token }); assert.deepEqual(split.reading.groups.map(g => g.name).sort(), ['Class kb', 'Class kc'], JSON.stringify(split.reading)); for (const g of split.reading.groups) assert.ok(g.n >= 5);
+    // Everybody less one class would be four people: with names the parts aren’t shown then.
+    if (!anonymous) { await db.doc(`sharedDocs/${id}`).update({ 'dash.compare': 'q:a' }); const x = await open(null, { token }); assert.equal(x.reading.compare, 'small'); assert.deepEqual(x.reading.groups, []); assert.equal((await desk(T, 'results', { by: 'q:a' }, id)).view.groups.length, 2, 'its maker still sees them'); }
+    // Who still has to answer is known with names only.
+    if (anonymous) await fails('permission-denied', desk(T, 'answered', {}, id), 'anonymous'); else assert.equal((await desk(T, 'answered', {}, id)).people.length, 19);
+    // Off means off, and the organisation’s rule counts at once.
+    await desk(T, 'board', { link: false, people: [] }, id); assert.equal((await open(null, { token })).why, 'gone'); assert.equal((await open(OTHER, { id })).why, 'gone');
+    await desk(T, 'board', { link: true }, id); const next = (await state(id)).board.link.token; assert.notEqual(next, token);
+    await db.doc('orgs/o1').update({ 'policy.surveys': 'org' }); assert.equal((await open(null, { token: next })).why, 'gone'); await fails('permission-denied', desk(T, 'board', { link: true }, id), 'policy'); await fails('permission-denied', desk(T, 'board', { people: [CO] }, id), 'policy'); await db.doc('orgs/o1').update({ 'policy.surveys': 'anyone' });
+    await fails('invalid-argument', desk(T, 'board', { people: ['kb-l0'] }, id));
+    await db.doc(`sharedDocs/${id}`).update({ deletedAt: NOW }); assert.equal((await open(null, { token: next })).why, 'gone');
+  }
+  await db.doc(`sharedDocs/bd`).update({ deletedAt: 0, members: { [OTHER]: { role: 'edit' } }, memberIds: [OTHER] });
+  await assertFails(updateDoc(doc(as(OTHER), 'sharedDocs/bd'), { dash: { v: 1, blocks: [] } })); await assertSucceeds(updateDoc(doc(as(T), 'sharedDocs/bd'), { dash: { v: 1, blocks: [], compare: '', where: [] } }));
+
   // ---- asks for something it shouldn’t
   await db.doc('sharedDocs/bad').set(file(T, { survey: { sections: [{ id: 's', questions: [{ id: 'p', type: 'short', prompt: 'Type your password' }] }] } })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'secret');
   await db.doc('sharedDocs/bad').set(file(T, { survey: { anonymous: true, sections: [{ id: 's', questions: [{ id: 'p', type: 'short', prompt: 'What is your name?' }] }] } })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'who');

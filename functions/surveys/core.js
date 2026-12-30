@@ -20,6 +20,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { cleanAnswers, forAnswerer, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy } from './model.js';
 export { surveyPolicy };
 import { FEWEST, csv, fits, groupBy, groupedView, inPlainWords, openView, totalsTable, wholeView } from './results.js';
+import { aboutOf, boardForm, boardOf, needsOf, readBoard, sharedView } from './board.js';
 import { clearSurvey } from './clear.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
 
@@ -101,9 +102,11 @@ export async function surveyDeskFor({ db, caller, data, now = Date.now() }) {
   if (todo === 'table') return table(db, id, state, data);
   if (todo === 'words') return words(db, id, state, data);
   if (todo === 'sheet') return sheet(db, id, state, data, file.get('title'));
+  if (todo === 'answered') return whoAnswered(db, id, state, data);
   if (todo === 'form') { const r = pickRound(state, data.round); return { form: await formOf(db, id, r) }; }
   if (todo === 'stop') return change(db, id, uid, s => (s.rounds.length ? withRound(s, { open: false, closedAt: now }) : s));
   if (todo === 'link' && data.on === false) return change(db, id, uid, s => ({ ...s, link: null }));
+  if (todo === 'board' && data.link === false && !data.people) return change(db, id, uid, s => ({ ...s, board: { ...boardShare(s), link: null } }));
   if (todo === 'drop') return dropAnswer(db, id, uid, data);
   working(me);
   if (todo === 'start') return start(db, id, uid, file, now);
@@ -115,6 +118,7 @@ export async function surveyDeskFor({ db, caller, data, now = Date.now() }) {
     return change(db, id, uid, s => (s.rounds.length ? withRound(s, { closesAt, most }) : fail('failed-precondition', 'Open the survey first.')));
   }
   const limit = surveyPolicy(me.org);
+  if (todo === 'board') return shareBoard(db, id, uid, me, limit, state, data, now);
   if (todo === 'link') {
     if (me.org && limit !== 'anyone') fail('permission-denied', 'Your organisation doesn’t allow surveys for people outside it.', 'policy');
     if (!state?.rounds.length) fail('failed-precondition', 'Open the survey first.');
@@ -279,6 +283,12 @@ async function splits(db, id, state, data) {
   const over = !isOpen(r, Date.now()), rows = over && canSplit(s, overNow(r)) ? await rowsOf(db, id, s, r) : [];
   return { ways: ask.filter(by => r.splits.includes(by) || (rows.length > 0 && fits(def, rows, by, r.splits))), used: r.splits, over };
 }
+/** Who has answered this round, so only the others are reminded. With names only. */
+async function whoAnswered(db, id, s, data) {
+  withNames(s);
+  const { r } = await ready(db, id, s, data.round);
+  return { round: r.n, people: [...new Set((await rowsOf(db, id, s, r)).flatMap(x => x.u ?? []))] };
+}
 const withNames = s => { if (!s || s.anonymous) fail('permission-denied', 'This survey is anonymous, so nobody’s answers can be shown on their own.', 'anonymous'); };
 async function table(db, id, s, data) {
   withNames(s);
@@ -296,6 +306,64 @@ async function sheet(db, id, state, data, title) {
   if (s.anonymous) { const v = wholeView(def, rows); return { title, text: v ? csv(totalsTable(def, v)) : '' }; }
   const place = f => s.to.classes[f]?.name ?? (f === 'link' ? 'Link' : f === 'people' ? 'Colleague' : 'A class'), list = [...rows].sort((x, y) => x.t - y.t);
   return { title, text: csv([['Name', 'From', 'Answered', ...questionsOf(def).map(q => q.prompt)], ...list.map(x => [x.n ?? '', place(x.f), new Date(x.t).toISOString().slice(0, 16).replace('T', ' '), ...questionsOf(def).map(q => inPlainWords(q, x.answers))])]) };
+}
+
+// ------------------------------------------------------------------ a dashboard for others
+
+const boardShare = s => ({ link: null, people: {}, words: false, ...s?.board });
+/** Who can see the dashboard, to read only: colleagues, or anyone with its link. data: { people?, link?, words? }. */
+async function shareBoard(db, id, uid, me, limit, state, data, now) {
+  if (!state?.rounds.length) fail('failed-precondition', 'Ask somebody first. The dashboard fills as people answer.', 'none');
+  if (data.link === true && me.org && limit !== 'anyone') fail('permission-denied', 'Your organisation doesn’t allow links for people outside it.', 'policy');
+  const people = Array.isArray(data.people) ? [...new Set(data.people)] : null, asked = {};
+  if (people && (people.length > 200 || !people.every(isId))) fail('invalid-argument', 'Choose who to share it with.');
+  for (const p of people ?? []) {
+    if (p === uid) continue;
+    const [profile, account] = await Promise.all([db.doc(`users/${p}`).get(), db.doc(`accounts/${p}`).get()]);
+    if (profile.get('role') !== 'teacher') fail('invalid-argument', 'You can share a dashboard with colleagues only.');
+    if (me.org && limit !== 'anyone' && account.get('org') !== me.orgId) fail('permission-denied', 'Your organisation allows sharing with its own people only.', 'policy');
+    asked[p] = line(profile.get('displayName'), 80);
+  }
+  return change(db, id, uid, s => {
+    const was = boardShare(s);
+    return { ...s, board: { link: data.link === true ? was.link ?? { token: newToken(), at: now } : data.link === false ? null : was.link, people: people ? asked : was.people, words: typeof data.words === 'boolean' ? data.words : was.words } };
+  });
+}
+/** The dashboard as somebody else sees it: the maker's own blocks, filters and comparison, and nothing they could change to
+ *  see more. No names, no table of people, nothing about fewer than five people. */
+async function boardFor(db, uid, data) {
+  let id = null;
+  if (data.token !== undefined) {
+    if (typeof data.token !== 'string' || !TOKEN.test(data.token)) return shut('gone');
+    const found = (await db.collection('surveys').where('board.link.token', '==', data.token).limit(1).get()).docs[0];
+    if (!found || !same(found.get('board.link.token'), data.token)) return shut('gone');
+    id = found.id;
+  } else if (isId(data.id)) id = data.id;
+  if (!id) return shut('gone');
+  const [state, file] = await Promise.all([at(db, id).get(), db.doc(`sharedDocs/${id}`).get()]);
+  if (!state.exists || goneFile(file) || !state.get('rounds').length) return shut('gone');
+  const s = state.data(), me = await makerOf(db, s.owner), limit = surveyPolicy(me.org), share = boardShare(s);
+  if (!me.ok) return shut('gone');
+  if (data.token !== undefined) { if (me.org && limit !== 'anyone') return shut('gone'); }
+  else {
+    if (!uid) return shut('gone');
+    const account = await db.doc(`accounts/${uid}`).get();
+    if (uid === s.owner) return shut('yours');
+    if (share.people[uid] === undefined || account.get('suspended') === true || (me.org && limit !== 'anyone' && account.get('org') !== me.orgId)) return shut('gone');
+  }
+  const last = await formOf(db, id, roundOf(s)), board = boardOf(file.get('dash'), last), needs = needsOf(board, s.rounds, s.anonymous), def = await formOf(db, id, s.rounds.find(x => x.n === needs.round)), names = Object.fromEntries(Object.entries(s.to.classes).map(([c, x]) => [c, x.name]));
+  const drawn = board.blocks.filter(b => b.kind === 'text' || aboutOf(def, b)), ids = new Set(drawn.flatMap(b => (b.kind === 'chart' ? [b.q] : [])));
+  // Looking never decides anything: an anonymous round is only shown split the way its maker already split it.
+  const may = needs.by && (!s.anonymous || s.rounds.find(x => x.n === needs.round).splits.includes(needs.by)), ask = more => results(db, id, s, { round: needs.round, where: needs.where, ...more });
+  const main = await ask({}), split = may ? await ask({ by: needs.by }) : null, others = [];
+  for (const n of needs.rounds) others.push(n === needs.round ? main : await results(db, id, s, { round: n, where: needs.where }));
+  const full = readBoard({ main, split, others, by: board.compare === 'rounds' ? 'rounds' : may ? needs.by : '', rounds: s.rounds, names }), seen = v => sharedView(v, ids, share.words), all = seen(full.all);
+  // With names, a small part goes by itself, so the parts and the whole are never both there to be taken from each other.
+  const small = full.compare === 'parts' && !s.anonymous && full.groups.some(g => g.n < FEWEST), groups = small ? [] : full.groups.flatMap(g => { const view = seen(g.view); return view ? [{ ...g, view }] : []; });
+  // The same for one question that only a few in one part answered.
+  if (full.compare === 'parts') for (const q of ids) if (groups.some(g => g.view.questions[q]?.few)) for (const g of groups) if (g.view.questions[q]) g.view.questions[q] = { few: true };
+  const read = { ...full, form: boardForm(def, ids), all, groups, ...(full.all && !all ? { why: 'few' } : {}), ...(small ? { compare: 'small' } : full.compare === 'rounds' && groups.length < 2 ? { compare: 'one' } : {}), changed: Object.fromEntries(Object.entries(full.changed).filter(([q]) => ids.has(q))) };
+  return { open: true, about: { title: line(file.get('title'), 200), by: me.name, org: line(me.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(me.org?.brand?.logo ?? '') ? me.org.brand.logo : '', colour: def.colour ?? '', anonymous: s.anonymous }, board: { ...board, blocks: drawn, where: [] }, filtered: needs.where.length > 0, reading: read, rounds: s.rounds.map(({ n, at: t }) => ({ n, at: t })) };
 }
 
 // ------------------------------------------------------------------ somebody answering
@@ -373,6 +441,10 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
     }
     if (!isOpen(r, now)) return { ...shut(shutWhy(r, now)), about };
     return { open: true, about, form: r.form, survey: forAnswerer(def), asksName: door.from === 'link' && !s.anonymous, ...(mine ? { mine } : {}) };
+  }
+  if (data?.do === 'board') {
+    if (data.token) await limitFor(db, 'look', ip, now);
+    return boardFor(db, uid, data);
   }
   if (data?.do === 'send') return send(db, uid, data, ip, now);
   return fail('invalid-argument', 'We couldn’t open this survey. Reload the page.');

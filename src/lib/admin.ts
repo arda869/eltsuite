@@ -61,6 +61,7 @@ export function classDefaults(p?: OrgPolicy | null) {
 }
 type MessagePolicy = import('../../functions/messaging/class-rules.js').MessagePolicy;
 export type OrgPolicy = {
+  surveys?: 'class' | 'org' | 'anyone'; // who a survey may be sent to, and its dashboard shown to; without it, as for document links
   docLinks?: 'anyone' | 'org'; // maximum audience for links to collaborative documents
   levels?: { cefr?: boolean; custom?: string[] }; // the levels classes can have: CEFR, the organisation's own, or both
   createClasses?: boolean; // false: admins make the classes for their teachers

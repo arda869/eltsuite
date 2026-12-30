@@ -1,6 +1,7 @@
 // The Surveys app (src/surveys): making a survey, sending it, and answering it. Journeys of test/smoke.mjs; the server's own
 // code runs behind them (functions/surveys, through test/mock/functions.ts).
 import assert from 'node:assert/strict';
+import { surveyResultJourneys } from './surveys-results-ui.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -143,7 +144,7 @@ async function readyMade({ p, errors }, BASE, axe) {
   for (const name of names) {
     const card = p.getByRole('button', { name: new RegExp('^' + name.replace(/[?]/g, '\\?')) }).first();
     await p.goto(`${BASE}/surveys`); await p.locator('.mk-cards > li').first().waitFor(); if (!await card.count()) await p.getByRole('button', { name: 'More templates', exact: true }).click();
-    await card.click(); await p.waitForURL(/\/doc\//); await cards(p).first().waitFor(); assert.ok(await cards(p).count() >= 4, name); assert.equal(await p.locator('.svc-note').count(), 0, `${name} has nothing to put right`); await axe(p, name);
+    await card.click(); const make = p.getByRole('button', { name: 'Make this survey', exact: true }); if (await make.count()) await make.click(); await p.waitForURL(/\/doc\//); await cards(p).first().waitFor(); assert.ok(await cards(p).count() >= 4, name); assert.equal(await p.locator('.svc-note').count(), 0, `${name} has nothing to put right`); await axe(p, name);
   }
   assert.equal(errors.length, 0, errors.join('; '));
 }
@@ -154,4 +155,5 @@ export const surveyJourneys = {
   'Surveys: anyone with a link answers, and nothing says who': anyone,
   'Surveys: every ready-made survey opens with nothing to put right': readyMade,
   'Surveys: made on a phone': onAPhone,
+  ...surveyResultJourneys,
 };

@@ -12,7 +12,7 @@ export function useTool(d: SharedDoc, start: () => ToolContent) {
   return { tool, ...rest };
 }
 /** One field of a file, kept as it is changed: a moment after the last change, and at once on leaving. */
-export function useKept<T extends object>(id: string, field: 'tool' | 'survey', now: T | undefined, start: () => T) {
+export function useKept<T extends object>(id: string, field: 'tool' | 'survey' | 'dash', now: T | undefined, start: () => T) {
   const [local, setLocal] = useState<T | null>(null);
   const [status, setStatus] = useState<SaveStatus>('saved');
   const first = useRef<T | null>(null);

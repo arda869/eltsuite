@@ -61,6 +61,7 @@ export type SharedDoc = {
   start?: number; // a document made from a Word file: parts of the text it starts with
   flash?: Partial<import('./flash').FlashConfig>; // a set of flashcards: its fields and look, and what lists say about it
   mini?: MiniGame; // a minigame: its words and clues, which game and how it is played
+  dash?: import('../../functions/surveys/board.js').Board; // the survey's dashboard: its blocks, filters and comparison, never an answer
   survey?: import('../../functions/surveys/model.js').SurveyForm; // a survey: its questions and rules. Its answers are in surveys/{id} (functions/surveys)
   tool?: ToolContent; // a map, a chart, an AI conversation, a writing task or a pronunciation practice (src/tools)
   used?: Record<string, UsedIn>; // the lessons it has been added to, by task

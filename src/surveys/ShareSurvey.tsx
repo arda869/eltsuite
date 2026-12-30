@@ -1,5 +1,6 @@
 import './making.css';
 import { useMemo, useState } from 'react';
+import { LinkCode } from './LinkCode';
 import { AccessRow, AddPeople, GeneralAccess, ShareShell } from '../components/ShareShell';
 import { PersonFace } from '../components/avatars';
 import { NSelect } from '../components/Select';
@@ -89,6 +90,7 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
           <GeneralAccess open={!!url} about={url ? 'Anyone with the link can answer, without an account.' : org && limit !== 'anyone' ? 'Your organisation doesn’t allow surveys for people outside it.' : 'Turn on a link to ask anyone, without an account.'}>
             <NSelect className="s2-sel" aria-label="Who can open it with the link" value={url ? 'on' : 'off'} disabled={busy || (!url && !!org && limit !== 'anyone')} onChange={(e) => void link(e.target.value === 'on')}><option value="off">Only the people above</option><option value="on">Anyone with the link</option></NSelect>
           </GeneralAccess>
+          {url && <LinkCode url={url} title={title} />}
           {round && (
             <section className="svsh-when"><h3 className="wn-label">Taking answers</h3>
               <div className="svsh-row"><span className="svsh-state" data-open={open || undefined}>{open ? 'Open' : 'Closed'}</span><span>{answersCount(round.count)}</span>

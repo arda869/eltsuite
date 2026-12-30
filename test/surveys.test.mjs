@@ -2,6 +2,7 @@
 // that an anonymous survey never shows fewer than five people, however its views are added up or taken away.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { aboutOf, boardForm, boardOf, cleanBoard, looksFor, readBoard, sharedView } from '../functions/surveys/board.js';
 import { binsOf, brokenRules, choicesOf, cleanAnswer, cleanAnswers, cleanSurvey, forAnswerer, pathOf, questionsOf, readySurvey, refused, reorder, resultFor, sameAs, sameShape, summarise, unreachable } from '../functions/surveys/model.js';
 import { FEWEST, csv, csvCell, cut, fits, groupBy, groupedView, inPlainWords, openView, release, totalsTable, wholeView } from '../functions/surveys/results.js';
 
@@ -174,4 +175,30 @@ test('an anonymous round: nothing under five, everyone’s words apart from each
   assert.ok(openView(def, rows).questions.n.min !== undefined, 'with names, the smallest shows');
   assert.equal(groupBy(def, 'q:t'), null); assert.equal(groupBy(def, 'q:zzz'), null); assert.equal(groupBy(def, '__proto__'), null);
   assert.equal(choicesOf(questionsOf(def)[0]).length, 4);
+});
+
+test('a dashboard: made from the questions, a first row that is full, only what suits a question, and cleaned', () => {
+  const b = boardOf(undefined, def); assert.equal(b.auto, true); assert.equal(b.blocks[0].q, 'count');
+  let row = 0; for (const x of b.blocks) { row += x.w; if (row >= 4) break; } assert.equal(row, 4);
+  for (const x of b.blocks) assert.ok(looksFor(aboutOf(def, x).type).includes(x.show), x.q);
+  // It follows the questions until somebody changes its blocks. Then it is theirs, also when it is empty.
+  assert.equal(boardOf({ ...b, compare: 'rounds' }, { ...def, sections: [{ ...def.sections[0], questions: questionsOf(def).slice(0, 1) }] }).blocks.filter(x => !['count', 'score'].includes(x.q)).every(x => x.q === questionsOf(def)[0].id), true);
+  assert.deepEqual(boardOf({ v: 1, blocks: [], compare: '', where: [] }, def).blocks, []);
+  const bad = cleanBoard({ v: 1, blocks: [{ id: 'x y', kind: 'chart', q: 'a' }, { id: 'ok', kind: 'chart', q: '../../users', w: 99, h: -4 }, { id: 't', kind: 'text', text: 'a'.repeat(9000), w: 2, h: 1 }, null], compare: '__proto__', where: [{ by: 'day', from: 'soon' }, { by: 'nobody', keys: [1] }] });
+  assert.equal(bad.compare, ''); assert.ok(bad.blocks.every(x => x.w >= 1 && x.w <= 4 && x.h >= 1 && x.h <= 3 && x.q !== '../../users')); assert.equal(bad.blocks.find(x => x.id === 't').text.length, 4000); assert.deepEqual(bad.where, [{ by: 'day' }]);
+});
+
+test('rounds: a question whose answers changed is named and not compared', () => {
+  const rows = people(12, seeded(3)), q = questionsOf(def)[0], other = { ...def, sections: def.sections.map(s => ({ ...s, questions: s.questions.map(x => (x.id === q.id ? { ...x, options: [...x.options].reverse() } : x)) })) };
+  const at = (round, form) => ({ round, form, view: openView(form, rows), why: '', sigs: Object.fromEntries(questionsOf(form).map(x => [x.id, JSON.stringify([x.type, x.options ?? null])])) });
+  const r = readBoard({ main: at(2, def), split: null, others: [at(1, other), at(2, def)], by: 'rounds', rounds: [{ n: 1, at: 0, count: 12 }, { n: 2, at: 9e9, count: 12 }], names: {} });
+  assert.deepEqual(r.changed[q.id], [1]); assert.equal(r.groups.find(g => g.key === '1').view.questions[q.id], undefined); assert.ok(r.groups.find(g => g.key === '2').view.questions[q.id]);
+});
+
+test('a shared dashboard: nothing under five even with names, no words unless they were asked for', () => {
+  const rows = people(20, seeded(5)), ids = new Set(questionsOf(def).map(q => q.id));
+  assert.equal(sharedView(openView(def, rows.slice(0, 4)), ids, true), null);
+  const v = sharedView(openView(def, rows), ids, false); assert.doesNotMatch(JSON.stringify(v), /"texts"|"other"|"min"|"max"/); assert.equal(v.questions.t.kept, true); assert.ok(sharedView(openView(def, rows), ids, true).questions.t.texts.length);
+  assert.deepEqual(Object.keys(sharedView(openView(def, rows), new Set(['t']), true).questions), ['t']);
+  const form = boardForm({ ...def, intro: 'for the maker' }, new Set(['t'])); assert.equal(questionsOf(form).length, 1); assert.doesNotMatch(JSON.stringify(form), /showIf|points|for the maker/);
 });

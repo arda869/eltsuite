@@ -1,3 +1,4 @@
+import { surveyPolicy } from '../../../functions/surveys/model.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackCloses } from '../../lib/touch';
 import { createPortal } from 'react-dom';
@@ -85,6 +86,9 @@ export function OrgRules({ d }: { d: OrgData }) {
       <Panel title="Teachers">
         <Setting title="Document links" about={`Choose whether teachers can make a document link for anyone who signs in, or only for teachers in ${org.name}. Teachers can always share a document with fewer people.`}>
           <Select value={p.docLinks ?? (org.outside === 'org' ? 'org' : 'anyone')} options={[{ v: 'org', label: `Only teachers in ${org.name}` }, { v: 'anyone', label: 'Anyone with the link' }]} onChange={(v) => set({ docLinks: v as 'org' | 'anyone' }, `Document links: ${v === 'org' ? `only ${org.name}` : 'anyone'}`)} label="Who can use document links" />
+        </Setting>
+        <Setting title="Surveys" about="Choose who teachers can send a survey to. The dashboard of its answers can be shown to the same people. If you choose fewer people, links for others stop working.">
+          <Select value={surveyPolicy(org)} options={[{ v: 'class', label: 'Their classes only' }, { v: 'org', label: `Classes and teachers in ${org.name}` }, { v: 'anyone', label: 'Anyone with a link' }]} onChange={(v) => set({ surveys: v as 'class' | 'org' | 'anyone' }, `Surveys: ${v === 'class' ? 'classes only' : v === 'org' ? `only ${org.name}` : 'anyone'}`)} label="Who can be sent a survey" />
         </Setting>
         <Setting title="Colleagues outside the organisation" about={`Teachers in ${org.name} are always colleagues of each other. Choose whether they can also add others.`}>
           <Select value={org.outside ?? 'anyone'} options={[{ v: 'anyone', label: 'Allowed' }, { v: 'org', label: 'Not allowed' }]} onChange={(v) => void saveOutside(org, v as 'anyone' | 'org').then(() => d.note('Changed a rule', `Colleagues outside: ${v === 'org' ? 'not allowed' : 'allowed'}`))} label="Colleagues outside the organisation" />
