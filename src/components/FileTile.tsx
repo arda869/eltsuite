@@ -6,6 +6,7 @@ import { FileLink, type Click } from '../lib/openFile';
 import { usePicks, type Picks } from '../lib/filePicks';
 import { openMenu, openMenuAt, type MenuItem } from './ContextMenu';
 import { FolderIcon } from './FileIcon';
+import { RowSwipe } from './phone/RowSwipe';
 import { UiIcon } from './UiIcon';
 import './file-tile.css';
 
@@ -113,7 +114,7 @@ export type GridItem = { id: string; name: string; icon: ReactNode; preview: Rea
 /** A page's grid of files under its heading, with everything a grid of files does. */
 export function TileGrid({ items, heading, from, bar }: { items: GridItem[]; heading?: ReactNode; /** What the file's mark says it goes back to. */ from?: string; bar?: (chosen: Set<string>, picks: Picks) => ReactNode }) {
   const picks = usePicks(items.map((i) => i.id), (k, e) => items.find((i) => i.id === k)?.open(e));
-  const one = picks.sel.size === 1 ? items.find((i) => picks.sel.has(i.id)) : undefined;
+  const one = picks.sel.size === 1 ? items.find((i) => picks.sel.has(i.id)) : undefined, phone = usePhone();
   return (
     <>
       <div className="ma-toolwrap ftile-heading">
@@ -125,7 +126,9 @@ export function TileGrid({ items, heading, from, bar }: { items: GridItem[]; hea
         </SelectionBar>
       </div>
       <PickHow />
-      <div className="ftile-grid">
+      {/* On a phone they are rows, as in My Files: the whole name, ••• and a swipe. */}
+      <div className={'ftile-grid' + (phone ? ' is-rows' : '')}>
+        {phone && <RowSwipe menu={(k) => items.find((i) => i.id === k)?.menu?.() ?? []} />}
         {items.map((i) => <FileTile key={i.id} id={i.id} name={i.name} picks={picks} icon={i.icon} preview={i.preview} lead={i.lead} note={i.note} what={i.what} to={i.to} label={from} menu={i.menu} />)}
       </div>
     </>
