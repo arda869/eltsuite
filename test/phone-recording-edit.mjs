@@ -100,6 +100,20 @@ const adding = (axe) => async (s, BASE) => {
   }
 };
 
+/** Left while a listening is still being made for it, a recording stays as it was and the listening goes in My Files by itself. */
+const leaving = (axe) => async (s, BASE) => {
+  const d = await upload(s, BASE, 390, 844), sheet = d.locator('.pho-sheet'), was = (await kept(d)).length, m = maker(d, 'Make a listening');
+  await button(d, 'Edit the recording').tap(); await button(d, 'Trim').waitFor({ timeout: 30000 }); const script = (await kept(d)).find((x) => x.name === 'Street music').script.length;
+  await button(d, 'Add').tap(); await sheet.getByRole('button', { name: /^A sound From/ }).tap(); await sheet.getByRole('button', { name: /^Make a listening/ }).tap();
+  await ownScript(m, 'Anna: Where is the station?\nBen: It is next to the bank.'); await d.evaluate(() => localStorage.setItem('mockVoiceDelayMs', '4000')); await main(m, 'Make the voices').click(); await main(m, 'Carry on in the background').tap(); await m.waitFor({ state: 'hidden' });
+  // Back to the recording, then to My Files, before the voices are ready.
+  await button(d, 'Back to Recording').tap(); await button(d, 'Edit the recording').waitFor(); await d.goBack(); await button(d, 'Edit the recording').waitFor({ state: 'detached' }); assert.equal((await kept(d)).length, was, 'it was ready before the recording was left');
+  await axe(d, 'A listening on its way, the recording closed'); await pic(d, 'leave-listening');
+  await until(d, 'the listening isn’t in My Files', async () => (await kept(d)).length === was + 1, 60000); const all = await kept(d), made = all.find((x) => x.name !== 'Street music');
+  await until(d, 'its words aren’t with it', async () => /Where is the station.*next to the bank/.test((await kept(d)).find((x) => x.name === made.name).script.map((l) => l.text).join(' ')), 30000);
+  assert.equal(all.find((x) => x.name === 'Street music').script.length, script, 'the recording that was left changed'); await until(d, 'its window is still there', async () => !(await m.count()), 30000); await wide(d, 'after leaving'); await pic(d, 'leave-arrived'); await d.evaluate(() => localStorage.removeItem('mockVoiceDelayMs')); await d.context().close();
+};
+
 const together = (axe) => async (s, BASE) => {
   await clean(s.p); await s.p.evaluate(async () => (await import('/test/mock/colleagues.ts')).seedColleagues()); const d = await phone(s, 390, 844); await mic(d.context()); await d.goto(`${BASE}/media`); await button(d, 'Make something else').waitFor({ timeout: 90000 });
   // It starts in this tab, with the link in a chat.
@@ -123,5 +137,6 @@ export const phoneRecordingEditJourneys = (axe) => ({
   'A recording on a phone: split, silence, a pause point, effects, another voice, tracks, carry, Trim and Undo': cutting(axe),
   'A recording on a phone: a sound from the phone, the words of a line, a slower version and reading from a script': words(axe),
   'A recording on a phone: a sound from My Files, a listening and a song are added to it': adding(axe),
+  'A recording on a phone: left while a listening is being made, the listening arrives in My Files': leaving(axe),
   'Record together from two phones: the call, the chat, the tracks in My Files and back to the session': together(axe),
 });

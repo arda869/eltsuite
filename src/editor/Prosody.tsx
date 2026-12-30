@@ -1,3 +1,5 @@
+import { PhoneTool } from '../components/phone/PhoneTool';
+import { usePhone } from '../lib/useMedia';
 import { newIpa, type Accent } from './Ipa';
 import { Glyph } from '../components/CommandIcons';
 import { registerElement } from './elementKinds';
@@ -248,6 +250,10 @@ export const ONE_LINE = 'data-one-line';
 export const oneLine = (editor: Editor) => !editor.isDestroyed && editor.view.dom.hasAttribute(ONE_LINE);
 /** `sheet`: on a phone, only what the button opens, as a sheet, and what closes it. */
 export function ProsodyTool({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
+  const phone = usePhone();
+  return phone && !sheet ? <PhoneTool editor={editor} label="Pronunciation" icon="ipa" on={['sstress', 'inton', 'speechSound'].some((m) => editor.isActive(m))}>{(close) => <ProsodyPanel editor={editor} sheet={close} />}</PhoneTool> : <ProsodyPanel editor={editor} sheet={sheet} />;
+}
+function ProsodyPanel({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
   const [popped, setPopped] = useState(false), open = !!sheet || popped, setOpen = (on: boolean) => (sheet ? !on && sheet() : setPopped(on));
   const [looks, setLooks] = useState<Looks>(DEFAULT_LOOKS);
   const [to, setTo] = useState('');

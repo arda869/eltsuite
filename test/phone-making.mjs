@@ -133,7 +133,7 @@ const keyboard = (d) => d.addInitScript(() => {
 const wordTools = (axe) => async (s, BASE) => {
   const ids = await made(s, ['minigames']), d = await phone(s, 390, 844), sheet = d.locator('.tool-sheet'), row = d.locator('.mini-tools-row'), tool = (name) => row.getByRole('button', { name, exact: true }), clue = d.getByLabel('Clue 1', { exact: true });
   await keyboard(d); await open(d, BASE, ids.minigames, '.mini-go'); await d.getByRole('button', { name: 'Game settings' }).tap(); await clue.waitFor();
-  const word = async (keys = 'Shift+Control+ArrowLeft') => { await clue.tap({ position: { x: 20, y: 14 } }); await row.waitFor(); await d.keyboard.press('Control+a'); await d.keyboard.type('You cut bread'); await d.keyboard.press(keys); await d.waitForTimeout(150); };
+  const word = async (keys = 'Shift+Control+ArrowLeft') => { await clue.tap({ position: { x: 20, y: 14 } }); await row.waitFor(); await d.keyboard.press('Control+a'); await d.keyboard.type('You cut bread'); await d.waitForTimeout(150); await d.keyboard.press(keys); await d.waitForTimeout(150); };
   const has = (q, words = 'bread') => until(d, `no ${q}`, async () => (await clue.locator(q).allInnerTexts()).some((t) => t.includes(words)));
   await word(); await fingers(d, '.mini-tools-row', 'the text tools of a word'); await axe(d, 'The text tools of a minigame on a phone'); await pic(d, 'word-tools');
   await tool('Bold').tap(); await has('strong'); assert.equal(await tool('Bold').getAttribute('aria-pressed') ?? 'true', 'true');
@@ -147,6 +147,29 @@ const wordTools = (axe) => async (s, BASE) => {
   await word('Shift+Control+ArrowLeft'); await d.keyboard.press('Shift+Control+ArrowLeft'); await tool('Pronunciation').tap(); await sheet.getByTitle('Linking: turn‿off').tap(); await until(d, 'no link', async () => (await clue.locator('[data-k=link]').count()) === 1); assert.match((await clue.innerText()).replace(/\s+/g, ''), /^Youcut‿?bread$/);
   await d.context().close();
 };
+/** The same in a set of cards: its bar, with the same tools and sheets. */
+const cardTools = (axe) => async (s, BASE) => {
+  const ids = await made(s, ['flashcards']);
+  for (const [w, h] of [[390, 844], [320, 640]]) {
+    const d = await phone(s, w, h), at = `at ${w} px`, sheet = d.locator('.tool-sheet'), row = d.locator('.fl-tools'), tool = (name) => row.getByRole('button', { name, exact: true }), rows = d.locator('.fl-row[data-card]'), field = rows.first().locator('[data-part=word]'), up = () => d.evaluate(() => document.documentElement.hasAttribute('data-keyboard'));
+    await keyboard(d); await open(d, BASE, ids.flashcards, '.fl-rows .fl-row');
+    const word = async () => { if (await field.count()) await field.tap({ position: { x: 12, y: 12 } }); else await rows.first().locator('.is-word').tap({ position: { x: 12, y: 12 } }); await field.waitFor(); await row.waitFor(); await d.keyboard.press('Control+a'); await d.waitForTimeout(150); };
+    const has = (q) => until(d, `no ${q} ${at}`, async () => (await field.locator(q).count()) > 0), back = async (what) => { await sheet.waitFor({ state: 'detached' }); await until(d, `the keyboard isn’t back after ${what} ${at}`, up); assert.match(d.url(), new RegExp(ids.flashcards)); };
+    await word(); assert.deepEqual(await row.locator('button:visible').evaluateAll((all) => all.filter((b) => b.offsetWidth < 44 || b.offsetHeight < 44).map((b) => b.getAttribute('aria-label') || b.textContent)), [], `small tools ${at}`); await wide(d, at); await axe(d, `The text tools of a card ${at}`); await pic(d, `card-tools-${w}`);
+    await tool('Bold').tap(); await has('strong');
+    for (const [name, choice, q] of [['Text colour', 'Red', '[data-tc=red]'], ['Highlight', 'Green', 'mark[data-color=green]']]) { await word(); await tool(name).tap(); await sheet.waitFor(); await until(d, `the keyboard is over ${name} ${at}`, async () => !(await up())); await d.waitForTimeout(400); assert.deepEqual(await sheet.locator('.hl-swatches > button').evaluateAll((all) => all.filter((b) => { const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return [[-21, 0], [21, 0], [0, -21], [0, 21]].some(([i, j]) => document.elementFromPoint(x + i, y + j) !== b); }).map((b) => b.getAttribute('aria-label'))), [], `small colours in ${name} ${at}`); await axe(d, `${name} for a card ${at}`); await pic(d, `card-${q.includes('tc') ? 'colour' : 'highlight'}-${w}`); await sheet.getByRole('radio', { name: choice }).tap(); await has(q); await back(name); }
+    await word(); await tool('Grammar').tap(); await sheet.waitFor(); await d.waitForTimeout(400); await wide(d, `Grammar ${at}`); await axe(d, `Grammar for a card ${at}`); await pic(d, `card-grammar-${w}`); await sheet.getByRole('button', { name: '?', exact: true }).tap(); await has('.pr-gl'); if (await sheet.count()) await d.goBack(); await back('Grammar');
+    await word(); await tool('Pronunciation').tap(); await sheet.waitFor(); await d.waitForTimeout(400); await wide(d, `Pronunciation ${at}`); await axe(d, `Pronunciation for a card ${at}`); await pic(d, `card-sounds-${w}`); await sheet.getByRole('button', { name: 'Main stress' }).tap(); await has('[data-l=main]'); await d.goBack(); await back('Pronunciation');
+    // A detail in the card’s settings is over the same one bar, in sight above it.
+    if (w === 390) {
+      await d.evaluate((id) => { const all = JSON.parse(localStorage.mockfs), k = `sharedDocs/${id}`; all[k].flash = { ...all[k].flash, fields: [['word', 'Word'], ['meaning', 'Meaning'], ['example', 'Example'], ['notes', 'Notes']].map(([id, name]) => ({ id, name, type: 'text' })) }; localStorage.mockfs = JSON.stringify(all); }, ids.flashcards);
+      await d.reload(); await d.getByRole('button', { name: 'Card settings' }).tap(); const notes = d.getByRole('textbox', { name: 'Notes', exact: true }), pane = d.getByRole('dialog', { name: 'Card settings' }); await notes.tap(); await row.waitFor(); await d.keyboard.type('Sharp'); await d.waitForTimeout(500); await d.keyboard.press('Control+a'); await d.waitForTimeout(150);
+      assert.equal(await d.locator('.instr-bar:visible').count(), 0, 'two bars of tools'); assert.ok(await notes.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + 12, r.bottom - 6)) && r.bottom < document.querySelector('.fl-tools').getBoundingClientRect().top; }), 'the words being written are out of sight'); await axe(d, 'A detail in a card’s settings'); await pic(d, 'card-detail');
+      await tool('Highlight').tap(); await sheet.getByRole('radio', { name: 'Green' }).tap(); await notes.locator('mark').waitFor(); await back('Highlight in the settings'); await tool('Pronunciation').tap(); await sheet.waitFor(); await d.waitForTimeout(400); await d.goBack(); await back('Pronunciation in the settings'); await pane.waitFor();
+    }
+    await d.context().close();
+  }
+};
 
 export const phoneMakingJourneys = (axe) => ({
-  'Phone making: bold, colour, highlight, grammar and pronunciation in a minigame’s word': wordTools(axe), 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: Make in the corner, and an activity in the Hub': starts(axe), 'Phone making: the script of a linked sound': script(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });
+  'Phone making: bold, colour, highlight, grammar and pronunciation in a minigame’s word': wordTools(axe), 'Phone making: colours, grammar and pronunciation in a set of cards': cardTools(axe), 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: Make in the corner, and an activity in the Hub': starts(axe), 'Phone making: the script of a linked sound': script(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });

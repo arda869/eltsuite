@@ -23,7 +23,10 @@ import { showUndo } from '../components/UndoToast';
 import { UiIcon } from '../components/UiIcon';
 import { PhoneFoot, usePhone } from '../components/phone';
 import { PictureDialog } from '../editor/Picture';
+import { HighlightTool } from '../editor/Highlight';
 import { ProsodyTool } from '../editor/Prosody';
+import { SymbolTool } from '../editor/Symbols';
+import { TextColorTool } from '../editor/TextColor';
 import { setRowOwner, ToolRowContext, useRowField } from '../editor/toolRow';
 import { useAiPilot } from '../ai/pilot';
 import { AnswerNotice } from './AnswerCheck';
@@ -348,6 +351,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const empty = cards.filter((c) => !Object.values(c.f).some((v) => (typeof v === 'string' ? v.trim() : v)));
   const deleteEmpty = () => void deleteSet(empty.length).then((ok) => { if (ok) void Promise.all(empty.map((c) => removeCard(d.id, c.id))); });
   const ed = field?.editor;
+  const off = (label: string, icon: Parameters<typeof Glyph>[0]['icon']) => <ToolButton label={label} tip={`${label}. Click in a word first`} disabled onClick={() => {}}><Glyph icon={icon} /></ToolButton>;
   const mark = (k: 'bold' | 'italic' | 'underline') => { if (!ed) return; const c = ed.chain().focus(); void (k === 'bold' ? c.toggleBold() : k === 'italic' ? c.toggleItalic() : c.toggleUnderline()).run(); };
   const canText = (w: 'undo' | 'redo') => { try { return !!ed?.isFocused && ed.can()[w](); } catch { return false; } };
   const step = (w: 'undo' | 'redo') => { if (canText(w)) void (w === 'undo' ? ed!.chain().focus().undo() : ed!.chain().focus().redo()).run(); else if (w === 'undo') undo(); else redo(); };
@@ -453,12 +457,14 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
           <ToolButton label="Redo" tip={commandTip('redo')} disabled={!canText('redo') && !future.current.length} onClick={() => step('redo')}><Glyph icon="redo" /></ToolButton>
           <span className="tool-sep" aria-hidden="true" />
           {(['bold', 'italic', 'underline'] as const).map((k) => <ToolButton key={k} label={k[0].toUpperCase() + k.slice(1)} tip={commandTip(k)} disabled={!ed} on={!!ed?.isActive(k)} onClick={() => mark(k)}><Glyph icon={k} /></ToolButton>)}
+          {phone && (ed ? <><TextColorTool editor={ed} /><HighlightTool editor={ed} /></> : <>{off('Text colour', 'textColour')}{off('Highlight', 'highlight')}</>)}
           <span className="tool-sep" aria-hidden="true" />
           <ToolButton label="Picture" tip={card ? 'Add a picture' : 'Picture. Choose a word first'} disabled={!card} onClick={() => card && setPicFor(card.id)}><Glyph icon="picture" /></ToolButton>
           <ToolButton label="Sound" tip={card ? 'Upload a sound' : 'Sound. Choose a word first'} disabled={!card} onClick={() => file.current?.click()}><Glyph icon="sound" /></ToolButton>
           <ToolButton label={rec ? 'Stop recording' : 'Record'} tip={rec ? 'Stop recording' : card ? 'Record the word' : 'Record. Choose a word first'} className={rec ? 'fl-rec' : ''} on={!!rec} disabled={!card && !rec} onClick={() => { recFor.current = card; void record(); }}><Glyph icon="mic" /></ToolButton>
-          {ed ? <ProsodyTool editor={ed} /> : <ToolButton label="Pronunciation" tip="Pronunciation. Click in a word first" disabled onClick={() => {}}><Glyph icon="ipa" /></ToolButton>}
-          <ToolButton label="Word class" tip={card ? 'Word class' : 'Word class. Choose a word first'} disabled={!card} onClick={(e) => pickClass(e.currentTarget)}><Glyph icon="labels" /></ToolButton>
+          {phone && (ed ? <SymbolTool editor={ed} /> : off('Grammar', 'labels'))}
+          {ed ? <ProsodyTool editor={ed} /> : off('Pronunciation', 'ipa')}
+          <ToolButton label="Word class" tip={card ? 'Word class' : 'Word class. Choose a word first'} disabled={!card} onClick={(e) => pickClass(e.currentTarget)}><Glyph icon={phone ? 'thesaurus' : 'labels'} /></ToolButton>
           <span className="tool-sep" aria-hidden="true" />
           <button type="button" className="tool tb-box tb-add" onMouseDown={(e) => e.preventDefault()} onClick={add}><UiIcon name="plus" size={14} /> Add words</button>
           <span className="fl-sp" />

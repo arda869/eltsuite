@@ -177,6 +177,10 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   const run = l.run, detail = song ? (s.making === 'lyrics' ? 'Writing the lyrics…' : s.busy ? 'Making the song…' : 'Making the sing-along…') : run ? `Making the voices… ${Math.min(run.done + 1, run.ids.length)} of ${run.ids.length}` : 'Writing the script…';
   const activity = useAiActivity({ inWindow: true, active: working, title: song ? 'Your song' : 'Your listening', detail, error, progress: run ? run.done / run.ids.length : song && s.separating && !s.busy ? s.stems?.progress : undefined, enabled: true });
   useEffect(() => { makerShown(kind, !activity.minimised); }, [kind, activity.minimised]);
+  // Its recording was closed while this carried on out of sight: it goes in My Files without being asked for again.
+  // Fast and messy is heard first, so that one waits in the corner.
+  const arrives = place.into === 'files' && !!place.alone && activity.minimised && !working && !failed && !error && step === 2 && !!out && !listenFirst && (!song || !!s.version?.asOne || s.stems?.status === 'complete');
+  useEffect(() => { if (arrives) void finish(); }, [arrives]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (activity.minimised) activity.restore(); }, [maker.asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = async () => {
     if (busy) return activity.minimise();
