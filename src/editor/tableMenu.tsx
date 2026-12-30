@@ -5,6 +5,7 @@ import { openElementSettings } from './elementKinds';
 import { leaveSelection } from './fromWords';
 import { CommandIcon } from '../components/CommandIcons';
 import { openMenuAt, openNext, type MenuItem } from '../components/ContextMenu';
+import { UiIcon } from '../components/UiIcon';
 import { TablePicker } from './TablePicker';
 import { addLines, canMerge, canMoveTable, canSort, canSplitTable, choose, deleteLines, duplicateLine, evenColumns, evenRows, headingOn, insertTable, merge, moveLine, moveTable, movedWith, setCells, setFit, setLook, setTable, sortRows, splitInto, splitTable, tableHere, toggleHeading } from './tableOps';
 
@@ -20,7 +21,7 @@ export const insertTableItem = (editor: Editor, label: string, disabled = false)
 export const openTableRows = (editor: Editor, el: HTMLElement) => openMenuAt(el, asRows(tableItems(editor).filter((x) => x === 'sep' || x.label !== 'Table settings')));
 const asRows = (items: DocumentMenuItem[]): MenuItem[] => items.map((x): MenuItem => {
   if (x === 'sep') return x;
-  const drawn = <CommandIcon label={x.label} icon={x.icon ?? 'table'} />;
+  const drawn = x.icon === 'duplicate' ? <UiIcon name="copyall" size={16} /> : <CommandIcon label={x.label} icon={x.icon ?? 'table'} />;
   return 'items' in x ? { label: x.label, drawn, disabled: x.disabled, next: true, onClick: () => openNext(asRows(x.items)) } : { label: x.label, drawn, checked: x.checked, danger: x.danger, disabled: x.disabled, onClick: x.run };
 });
 

@@ -751,7 +751,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       onMouseDown={keep}
     >
       {quick.map((c, i) => choiceEl(c, i, true))}
-      {phone && node.type.name === 'table' && <button type="button" className="ne-btn" aria-haspopup="menu" onClick={(e) => openTableRows(editor, e.currentTarget)}>Rows and columns</button>}
+      {phone && node.type.name === 'table' && <button type="button" className="ne-btn" data-called="Rows and columns" aria-haspopup="menu" onClick={(e) => openTableRows(editor, e.currentTarget)}>Rows and columns</button>}
       {!inTab && !sheet && (Panel || row.length > 0 || kind.ownForm) && (
         <button type="button" className="ne-btn el-settings" onClick={openSettings}>
           Settings

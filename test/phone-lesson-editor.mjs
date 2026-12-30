@@ -78,10 +78,36 @@ async function tablet(s, BASE) {
   for (let i = 1; i < at.length; i++) assert.ok(at[i][0] === at[0][0] && at[i][1] > at[i - 1][1] && at[i][2] > 200, `the tasks aren’t under each other: ${JSON.stringify(at)}`);
 }
 
+// What is added has its settings at once, in one bar over the writing bar. A table's rows come from there. Paper is one page, and a tap on a task lays it out.
+async function adding(s, BASE) {
+  const { d, at } = await lesson(s, BASE), edit = d.getByRole('button', { name: 'Edit', exact: true }), bar = d.locator('body > .el-quick'), writing = d.locator('.wbar'), page = d.locator('.lesson-task-surface__editor');
+  const add = async (name) => { await writing.getByRole('button', { name: /^Add/ }).tap(); const w = d.getByRole('dialog', { name: 'Add to task' }); await w.waitFor({ timeout: 30000 }); await d.waitForTimeout(500); await until(d, 'the keyboard comes up over the list', () => d.evaluate(() => !document.activeElement?.matches('input, [contenteditable=true]'))); await w.getByRole('searchbox').fill(name); await w.getByLabel(`Add ${name.toLowerCase()}`, { exact: true }).first().tap(); };
+  await edit.tap(); await writing.waitFor(); await add('Categorise'); const settings = d.getByRole('dialog', { name: 'Categorise settings' }); await settings.waitFor(); await wide(d, 'an item’s settings'); await pic(d, 'lesson-item-settings');
+  await settings.getByRole('button', { name: /^Close/ }).tap(); await settings.waitFor({ state: 'detached' });
+  await bar.getByRole('button', { name: 'Settings' }).waitFor(); const r = await bar.boundingBox(), w = await writing.boundingBox(); assert.ok(Math.abs(r.y + r.height - w.y) <= 1 && r.x === 0 && r.width === 390, `the item’s bar isn’t on the writing bar: ${JSON.stringify([r, w])}`);
+  await add('Table'); const cell = page.locator('td, th').nth(1); await cell.waitFor(); await cell.tap(); const n = await page.locator('tr').count();
+  await bar.getByRole('button', { name: 'Rows and columns' }).tap(); await d.getByRole('menuitem', { name: 'Insert row below' }).tap(); await until(d, 'no row was added', async () => await page.locator('tr').count() === n + 1); await pic(d, 'lesson-table');
+  await d.getByRole('button', { name: 'Menu', exact: true }).tap(); await d.getByRole('menuitem', { name: 'View', exact: true }).tap(); await d.getByText('Paper view', { exact: true }).tap();
+  const task = d.locator('.sh-block.pick').nth(1); await task.waitFor({ timeout: 30000 }); await writing.waitFor({ state: 'detached' }); await wide(d, 'Paper view'); await d.waitForTimeout(900); await pic(d, 'lesson-paper'); await task.tap();
+  await d.getByRole('menuitem', { name: 'Start on a new page' }).tap(); await until(d, 'the page break isn’t saved', async () => JSON.stringify(await d.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x]) => x.startsWith(k)), at)).includes('"breakBefore":"page"'));
+  await d.goBack(); await writing.waitFor(); await d.context().close();
+}
+
+// Taught from a phone, a lesson can be changed; Done goes back to teaching it.
+async function whileTeaching(s, BASE) {
+  const { d, C } = await lesson(s, BASE), { itemId } = s.demo;
+  await d.evaluate(async ([c, itemId]) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, ...`${c}/live/state`.split('/')), { teaching: true, itemId, taskId: null, teacherName: 'Arda', teacherUid: 'teacher1' }, { merge: true }); }, [C, itemId]);
+  await d.goto(`${BASE}/class/${s.demo.classId}/lesson/${itemId}?teach=1`); const back = d.getByRole('button', { name: 'Back to teaching live' }), tools = d.getByRole('button', { name: 'Tools', exact: true });
+  await back.or(tools).first().waitFor({ timeout: 60000 }); await d.locator('.wait-cover').waitFor({ state: 'detached' }); if (await back.count()) await back.tap(); await tools.tap(); await d.locator('.pho-sheet').getByRole('button', { name: /^More/ }).tap(); await d.locator('.pho-sheet').getByRole('button', { name: /^Edit the lesson/ }).tap();
+  await d.locator('.wbar').waitFor(); await pic(d, 'lesson-edit-live'); await d.keyboard.type('Zebras. '); await d.getByRole('button', { name: 'Done', exact: true }).tap(); await tools.waitFor(); await d.locator('.wbar').waitFor({ state: 'detached' }); await d.context().close();
+}
+
 export const phoneLessonEditorJourneys = {
   'A lesson on a teacher’s phone: rename it, put learners in groups by tapping, and Back closes the notebook': about,
   'A lesson on a teacher’s phone: an empty one offers ways to begin, and tasks come from another lesson': empty,
   'A lesson on a teacher’s phone: Edit writes the task, with its settings and notes a tap away': write,
   'A lesson on a teacher’s phone: the tasks are a sheet to go through, add to, carry, swipe and choose from': tasks,
+  'A lesson on a teacher’s phone: what is added has its settings in one bar, a table its rows, and paper is one page': adding,
+  'A lesson on a teacher’s phone: it can be changed while it is taught': whileTeaching,
   'A lesson on an upright tablet: its tasks are under each other': tablet,
 };
