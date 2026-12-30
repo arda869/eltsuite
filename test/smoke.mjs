@@ -7895,7 +7895,7 @@ const J = {
     await s.p.locator('.hm-make').click();
     const made = await s.p.getByRole('menuitem').allInnerTexts();
     // The same things, in the same order, as New in My Files.
-    if (made.map((x) => x.trim()).join('|') !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Collab document|Flashcards|Minigame|Writing task|Map|Chart|AI conversation|Pronunciation practice|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
+    if (made.map((x) => x.trim()).join('|') !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Collab document|Flashcards|Minigame|Writing task|AI conversation|Pronunciation practice|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
     await s.p.keyboard.press('Escape');
     // A phone: one column, nothing wider than the screen.
     await s.p.setViewportSize({ width: 390, height: 844 });

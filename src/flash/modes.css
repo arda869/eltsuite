@@ -284,7 +284,7 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 .deck-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .deck-results { display: flex; flex-direction: column; gap: 16px; }
 .deck-page, :root .shell.deck-shell > main.deck-page { align-self: center; width: min(960px, 100%); max-width: 960px; box-sizing: border-box; margin: 24px auto 64px; display: flex; flex-direction: column; gap: 24px; }
-.deck-pick > .seg { align-self: flex-start; }
+.deck-pick > .seg { align-self: flex-start; } .deck-pick > .seg button { flex: 1 1 auto; }
 .deck-make { display: flex; flex-direction: column; gap: 12px; }
 .deck-make label { display: flex; flex-direction: column; gap: 4px; font: 600 13px var(--sans); color: var(--ink); }
 .deck-make input, .deck-make textarea { font: 400 14px/1.5 var(--sans); }

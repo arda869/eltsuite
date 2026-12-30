@@ -461,7 +461,15 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   };
   const canvases = () => Array.from(stage?.querySelectorAll<HTMLElement>('.pdf-page') ?? []);
   // Only the pages move: the screen round them has its bars, which must stay where they are.
-  const goPage = (i: number) => { const c = canvases()[i]; if (c && stage) stage.scrollBy({ top: c.getBoundingClientRect().top - stage.getBoundingClientRect().top, behavior: 'smooth' }); };
+  const goPage = (i: number) => {
+    const c = canvases()[i];
+    if (!c || !stage) return;
+    const at = c.getBoundingClientRect(), top = stage.getBoundingClientRect().top, all = c.closest('.pdf-block')?.getBoundingClientRect();
+    // On a phone the pages change their width as each is drawn and its margins are known, which stops a smooth scroll half
+    // way. So it goes there at once, and that page stays at the top while they do.
+    if (hand && all?.height) zoom.hold({ x: 0.5, y: (at.top - all.top) / all.height, sy: top });
+    stage.scrollBy({ top: at.top - top, behavior: hand ? 'instant' : 'smooth' });
+  };
   const goHit = (k: number) => {
     if (!hits.length) return;
     const n = (k + hits.length) % hits.length;
