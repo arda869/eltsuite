@@ -218,3 +218,12 @@ test('Only the picture turns: every ship and shot stays on its own square of the
   const t = m.turnView(v); assert.deepEqual([t.rows, t.cols, t.pick, t.news.cell], [6, 5, '3:1', '1:2']); assert.deepEqual(t.seas.mine, { ships: [{ id: 'yacht', long: 3, cell: '2:0', down: false, sunk: false }], shots: { '0:1': 'miss', '2:2': 'hit' }, shut: ['1:0'], air: '2:1' });
   assert.deepEqual(m.turnView(t), v);
 });
+
+test('on a phone held upright, the whole frame round the board is on the screen', () => {
+  const side = ['play tennis', 'cook dinner', 'read a book', 'go swimming', 'watch a film', 'have lunch'], top = ['I', 'you', 'she', 'we', 'they', 'my brother'];
+  for (const [w, h] of [[390, 844], [360, 740], [320, 568], [430, 932], [820, 1180]]) {
+    const { big, side: words } = m.gridLayout(w, h, 6, 6, side, top);
+    // The brass of the frame stands 0.35 of a square outside the squares (three/sea.ts), and nearer the eye at the foot.
+    assert.ok(big.x + big.w + big.cell * 0.4 <= w, `${w}: the frame ends at ${big.x + big.w + big.cell * 0.4}`); assert.ok(words.x >= 0, `${w}: the words start at ${words.x}`);
+  }
+});
