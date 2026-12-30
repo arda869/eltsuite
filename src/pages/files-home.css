@@ -166,3 +166,4 @@ html:root[data-phone] .file-bin-list :is(.btn, .cw-more) { flex: none; min-width
 html:root[data-phone] .file-bin-title b { font-weight: 500; font-size: 15px; }
 .ma-facts-sheet .ma-preview, .ma-facts-sheet .ma-preview img { max-height: 36dvh; object-fit: contain; }
 @media (orientation: landscape) and (max-height: 500px) { html[data-phone]:has(.lib-shell) .pho-main { padding: 0 17px; } html[data-phone]:has(.lib-shell) .pho-main > span { display: none; } }
+html:root[data-phone] .ma-crumbs button { min-height: 44px; padding: 0 8px; font-size: 14px; } html:root[data-phone] .ma-crumbs button:first-child { padding-left: 0; }

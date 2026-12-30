@@ -101,3 +101,5 @@ html[data-phone] .ps-sheet :is(.ps-num, .ps-sel, .ps-units button, .ps-chip, .bt
 .run-tools { display: flex; align-items: center; margin: 4px 0 8px; overflow-x: auto; scrollbar-width: none; } .run-tools .tool { flex: 1 0 44px; height: 44px; font-size: 17px; } .run-tools .tool:has(> span) { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; }
 .run-sheet > .pho-seg > button { flex: 1; min-width: 0; } .run-tools .tool { display: grid; place-items: center; }
 html:root[data-phone] :is(.run-sheet, .all-text) :is(.el-win-body, .el-panel, .el-panel-in) { padding-left: 0; padding-right: 0; } html:root[data-phone] .run-sheet .el-panel .el-field input:not([type='checkbox']) { height: 44px; min-height: 44px; }
+html:root[data-phone] .cd-notes-sheet .cd-tabs { height: auto; } html:root[data-phone] .cd-notes-sheet .cd-tabs > button { height: 44px; min-height: 44px; font-size: 14px; }
+html:root[data-phone] .dn :is(.dn-close, .dn-add, .dn-more) { width: 44px; min-width: 44px; height: 44px; } html:root[data-phone] .dn { font-size: 15px; } html:root[data-phone] .dn :is(.dn-tab-btn, .dn-head, .dn-h, .dn-empty) { font-size: 15px; }

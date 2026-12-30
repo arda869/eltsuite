@@ -53,7 +53,7 @@ async function menus(s, BASE) {
   const more = (name) => (x) => x.getByRole('button', { name: `More for ${name}`, exact: true }).first();
   // Files, in their own app and in My Files. A computer has the address bar for the link.
   for (const [what, path, name] of [['A document', '/collab', 'A document'], ['Flashcards', '/flashcards', 'A set of cards'], ['A lesson file', '/lessons', 'A lesson of mine']]) {
-    const got = await both(what, path, more(name)); assert.ok(got.includes('Copy link') && got.includes('Share…'), `${what}: no link to copy beside Share on a phone: ${got}`);
+    const got = await both(what, path, more(name), ['Open in a new tab']); // a phone opens one page at a time, and Back returns assert.ok(got.includes('Copy link') && got.includes('Share…'), `${what}: no link to copy beside Share on a phone: ${got}`);
   }
   // The class, its lessons and its learners.
   assert.ok((await both('Class actions', cls, (x) => x.getByRole('button', { name: 'Class actions' }))).includes('Copy link'), 'the class has no link to copy on a phone');

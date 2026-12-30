@@ -415,7 +415,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   const [left, setLeft] = useState(false), inBox = editor.isActive('pdfBox') && !left, leaveBox = () => { chooseNothing(editor); editor.commands.blur(); window.getSelection()?.removeAllRanges(); setLeft(true); };
   useEffect(() => { const f = () => setLeft(true); window.addEventListener(PAGE_PRESSED, f); return () => window.removeEventListener(PAGE_PRESSED, f); }, []);
   const chosen = canEdit ? chosenItem(editor) : null;
-  useCloseWriting(hand && pen && inBox && (editor.isFocused || editor.state.selection.$from.depth > 1), stage, zoom, editor);
+  useCloseWriting(hand && pen && inBox && editor.isFocused, stage, zoom, editor);
   useCloseWriting(hand && !!te.block, stage, zoom, editor, te.block?.id);
   useEffect(() => { const back = () => setLeft(false); editor.on('focus', back); return () => { editor.off('focus', back); }; }, [editor]);
   const block = editor.state.doc.firstChild;
