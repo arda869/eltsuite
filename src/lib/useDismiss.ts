@@ -16,7 +16,7 @@ export function useDismiss<T extends HTMLElement = HTMLElement>(open: boolean, c
       if (!root || !target || !('nodeType' in target) || root.contains(target)) return;
       // Select renders its choices in a portal. Keep this menu open while a choice
       // belonging to a Select inside it is pressed, so the choice can receive click.
-      const list = 'closest' in target ? (target as Element).closest('.sel-list') : null;
+      const list = 'closest' in target ? (target as Element).closest('.sel-list, .pick-over') : null;
       const listId = list?.querySelector('[role="listbox"]')?.id;
       if (listId && Array.from(root.querySelectorAll('[aria-controls]')).some((control) => control.getAttribute('aria-controls') === listId)) return;
       fn.current();

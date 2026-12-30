@@ -1,3 +1,4 @@
+import { usePhone } from '../../lib/useMedia';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { chatTitle, isSelf, type Chat, type Person } from '../../lib/chat';
@@ -51,7 +52,7 @@ export function CallPerson({ calls, onClose }: { calls: Calls; onClose: () => vo
 
   return (
     <div className="ttc-callcard">
-      <h2>Call a person</h2>
+      {!usePhone() && <h2>Call a person</h2>}
       <label className="ttc-search">
         <UiIcon name="search" size={16} />
         <input type="search" data-autofocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Colleague or learner" aria-label="Find a colleague or learner to call" />

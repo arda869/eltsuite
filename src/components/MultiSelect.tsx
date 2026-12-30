@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { createPortal } from 'react-dom';
 import { Chevron } from './Chevron';
 import { useHeldHeight } from './heldHeight';
+import { onPhone } from '../lib/useMedia';
+import { PickSheet } from './phone/PickSheet';
 
 // A drop-down in the app's own style (the same look as Select) where you can tick more than one choice.
 // The value is a list; callers that store text can join it with ", ".
@@ -14,9 +16,10 @@ export function MultiSelect({ value, options, onChange, label, placeholder = 'Ch
   const [at, setAt] = useState({ left: 0, top: 0, width: 0 });
   const uid = useId().replace(/:/g, '');
   // Keep choices that are no longer on the list, so older activities don't lose them.
+  const sheet = open && onPhone();
   const all = [...options, ...value.filter(v => !options.includes(v))];
   useLayoutEffect(() => {
-    if (!open || !btn.current) return;
+    if (!open || !btn.current || onPhone()) return;
     const r = btn.current.getBoundingClientRect();
     const h = list.current?.offsetHeight ?? 240;
     const width = Math.min(Math.max(r.width, 210), window.innerWidth - 16);
@@ -25,7 +28,7 @@ export function MultiSelect({ value, options, onChange, label, placeholder = 'Ch
   }, [open]);
   useHeldHeight(list, open && at.width);
   useEffect(() => {
-    if (!open) return;
+    if (!open || onPhone()) return;
     const close = (e: MouseEvent) => { if (!btn.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
@@ -41,7 +44,8 @@ export function MultiSelect({ value, options, onChange, label, placeholder = 'Ch
       <span className={'sel-v' + (value.length ? '' : ' empty')}>{value.length ? value.join(', ') : placeholder}</span>
       <Chevron open={open} className="sel-chev" />
     </button>
-    {open && createPortal(<div ref={list} className="sel-list" onKeyDown={key} style={{ left: at.left, top: at.top, width: at.width }}>
+    {sheet && <PickSheet title={label} many options={all.map((o) => ({ v: o, label: o }))} chosen={value} find={all.length > 7} listId={uid + '-list'} onClose={() => setOpen(false)} onPick={toggle} />}
+    {open && !sheet && createPortal(<div ref={list} className="sel-list" onKeyDown={key} style={{ left: at.left, top: at.top, width: at.width }}>
       <div id={uid + '-list'} role="listbox" aria-multiselectable="true" aria-label={label}>
         {all.map((o, i) => <button key={o} type="button" tabIndex={-1} role="option" aria-selected={value.includes(o)} className={'sel-o' + (i === hi ? ' hi' : '') + (value.includes(o) ? ' on' : '')} onMouseMove={() => i !== hi && setHi(i)} onMouseDown={e => e.preventDefault()} onClick={() => toggle(o)}>
           <span className="sel-tick sel-box" aria-hidden="true">{value.includes(o) && <svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7 9.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>

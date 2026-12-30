@@ -2078,11 +2078,11 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 
 /* ---------------------------------------------------------------- Phones and small tablets */
 .foot-acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+html[data-phone] .hide-phone { display: none !important; }
 @media (max-width: 640px) {
   html { -webkit-text-size-adjust: 100%; }
   .shell { padding: 10px 14px 24px; gap: 12px; }
   .shell.wide { padding-left: 10px; padding-right: 10px; }
-  .hide-phone { display: none !important; }
 
   /* Top bar: logo and the current page on one line; other crumbs drop away */
   .topbar { gap: 6px 12px; padding-bottom: 8px; }

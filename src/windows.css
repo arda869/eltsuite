@@ -232,12 +232,36 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
 @media (prefers-reduced-motion: reduce) { .wn-toast { animation: none; } }
 
 
-/* On a phone a window is a sheet from the bottom with the whole width; sections and sources run
-   along the top. */
+/* On a phone a window is a sheet from the bottom, the same one a menu or a choice comes in (phone/phone.css): white, with
+   the bar to pull and Close at its top. It is as tall as what is in it, and grows with it but never shrinks while it is
+   open (useHeld in Window.tsx). Lying down it is as wide as on a computer, on the foot of the screen. With the keyboard
+   up it stands on that, so its buttons stay in reach. Sections and sources run along the top. */
+.win-head > .pho-grab, .aw-search-head > .pho-grab { display: none; }
+html:root[data-phone] {
+  --wn-max: calc(100dvh - 16px);
+  &[data-keyboard] { --wn-max: calc(var(--vv-h, 100dvh) - 8px); }
+  .wn-back { place-items: end center; padding: 0; background: rgba(38, 36, 32, .4); }
+  &[data-keyboard] .wn-back { bottom: var(--kb, 0px); }
+  .wn { --wn-tint: var(--paper); max-height: var(--wn-max); border-radius: 20px 20px 0 0; box-shadow: none; animation: pho-rise var(--t-pane) var(--e-out); }
+  .wn.steady { height: var(--wn-phone-h, auto); min-height: min(var(--wn-held, 0px), var(--wn-max)); }
+  /* These are for looking through or have a page beside them: they have the whole screen at once. */
+  .wn:is(.aw, .wn-assist-win, .aq-win, .gallery, .dz-chart-window) { --wn-phone-h: var(--wn-max); }
+  .win-head > .pho-grab, .aw-search-head > .pho-grab { display: block; }
+  .wn > .win-head { position: relative; align-items: center; min-height: 52px; padding: 13px 6px 4px 16px; }
+  .wn > .win-head .win-titles { padding: 0; }
+  .wn .win-x { border-radius: 12px; color: var(--ink); }
+  .wn .win-x > svg { width: 22px; height: 22px; }
+  .wn-head-more { padding-inline: 16px; }
+  .wn-body { margin-inline: 0; border-radius: 0; box-shadow: none; }
+  .wn-body:not(.wn-split, .wn-assist) { padding-top: 8px; }
+  .wn-foot { border-top: 1px solid var(--hair); }
+  .ask .wn-foot { border-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html:root[data-phone] .wn { animation: none; } }
+@media (orientation: landscape) and (max-height: 500px) { html:root[data-phone]:not([data-keyboard]) { --wn-max: calc(100dvh - 12px); } }
 @media (max-width: 640px) {
   .wn-back { place-items: end stretch; padding: 0; }
-  .wn { width: 100%; max-height: calc(100dvh - 16px); border-radius: 20px 20px 0 0; }
-  .wn.steady { height: calc(100dvh - 16px); }
+  .wn { width: 100%; max-height: var(--wn-max, calc(100dvh - 16px)); border-radius: 20px 20px 0 0; }
   .wn-body { padding: 16px; scrollbar-gutter: auto; }
   .ask .wn-body { padding: 16px 20px; }
   .wn:not(:has(> .wn-foot, > .wn-slot > .wn-foot)) > .wn-body { margin-bottom: calc(8px + env(safe-area-inset-bottom)); }
@@ -268,7 +292,6 @@ html:root .wn-back.ask-scrim { z-index: 1460; }
    room that is left), fields and choices. One rule for every window: a window doesn't set its own. */
 html:root[data-phone] .wn { --control-h: 44px; }
 html:root[data-phone] .wn :is(.win-x, .win-btn) { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
-html:root[data-phone] .wn > .win-head { padding: 8px 8px 8px 20px; }
 html:root[data-phone] .wn-note { flex-basis: 100%; } html:root[data-phone] .wn-note:empty { display: none; }
 html:root[data-phone] .wn-acts { flex: 1 1 auto; }
 html:root[data-phone] :is(.wn-acts, .wn-foot) > .btn:is(.primary, :only-child) { flex: 1 1 auto; justify-content: center; }

@@ -161,10 +161,10 @@ export function DefinitionPop({ editor, open, onClose }: { editor: Editor; open:
     if (!open) return;
     const down = (e: MouseEvent) => {
       // Its own lists and the picture window open outside it: they are part of it.
-      if (!aiBusy && ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list, .wn-back')) save();
+      if (!aiBusy && ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list, .pick-over, .wn-back')) save();
     };
     // Escape, also from inside a field: close this panel only, keep what was typed and go back to the text.
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && !aiBusy && !document.querySelector('.sel-list, .wn-back') && (e.preventDefault(), e.stopPropagation(), save());
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && !aiBusy && !document.querySelector('.sel-list, .pick-over, .wn-back') && (e.preventDefault(), e.stopPropagation(), save());
     document.addEventListener('mousedown', down);
     document.addEventListener('keydown', key, true);
     return () => {
