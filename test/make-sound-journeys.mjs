@@ -115,7 +115,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await teacher.getByText(/^“At the hotel” didn’t arrive\. Check your connection and try again\./).waitFor(); await teacher.getByRole('button', { name: 'Try again', exact: true }).waitFor(); await mia.getByText('This sound isn’t ready yet. Ask your teacher.', { exact: true }).waitFor();
       await mine.getByRole('button', { name: 'Try again', exact: true }).click(); await added(p); await mine.waitFor({ state: 'detached' });
       // It arrives for everyone without a reload.
-      await teacher.locator('.task-editor .mp-play').waitFor(); await mia.locator('.mp-play').first().waitFor(); await teacher.locator('.task-editor .mp', { hasText: 'Reception' }).waitFor();
+      await teacher.locator('.task-editor .mp-play').waitFor(); await mia.locator('.mp-play').first().waitFor(); await teacher.locator('.task-editor .mp').getByRole('button', { name: 'Show the script' }).click(); await teacher.locator('.task-editor .mp', { hasText: 'Reception' }).waitFor();
       assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 1); assert.equal(await calls(p), 4); assert(!Object.values(await db(p)).some((v) => v.coming), 'the mark goes');
       // A mark nobody can finish, from another device: the teacher is told what to do.
       const [k, v] = Object.entries(await db(p)).find(([k, v]) => k.includes('/media/') && v.title === 'At the hotel' && v.parts); await p.evaluate(([k, v]) => { const all = JSON.parse(localStorage.getItem('mockfs')); all[k] = { kind: 'audio', title: v.title, size: 0, public: true, coming: Date.now() - 11 * 60000 }; localStorage.setItem('mockfs', JSON.stringify(all)); }, [k, v]);
