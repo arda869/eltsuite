@@ -1,3 +1,4 @@
+import { onPhone } from '../lib/useMedia';
 import { said } from '../lib/said';
 import { Chevron } from '../components/Chevron';
 import { lessMotion } from '../lib/motion';
@@ -39,7 +40,7 @@ import { useBackCloses } from '../lib/touch';
 import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
@@ -209,6 +210,8 @@ const AskQuestion = later(() => Promise.all([import('../messages/ask/AskQuestion
 const EachAnswer = later(() => import('../messages/ask/EachAnswer').then((m) => m.EachAnswer));
 
 const KIND_WORDS: Record<Kind, string> = { pictures: 'pictures', gifs: 'GIFs', voice: 'voice notes', questions: 'questions', files: 'files', links: 'links' };
+/** How many messages fill a phone's screen, and more. */
+const FEW = 24;
 /** `lesson`: beside an online lesson. Its line at the top takes the place of the chat's own. */
 export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage; lesson?: { top?: ReactNode } }) {
   const talk = useTalk(c), filePick = useRef<HTMLInputElement>(null), photoTake = useRef<HTMLInputElement>(null), photoPick = useRef<HTMLInputElement>(null);
@@ -317,6 +320,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [info, setInfo] = useState<Msg | null>(null);
   const barUp = !!(replyTo || editing);
+  // On a phone a long chat opens with its newest messages, which are the ones on the screen, and the rest join above them
+  // a moment later, when nothing moves. Not when a message further up is asked for.
+  const [few, setFew] = useState(() => onPhone() && !new URLSearchParams(window.location.search).get('m')), long = few && (msgs?.length ?? 0) > FEW + 8;
+  useEffect(() => {
+    if (!long) return;
+    const t = window.setTimeout(() => startTransition(() => setFew(false)), 450);
+    return () => window.clearTimeout(t);
+  }, [long]);
   useLayoutEffect(() => {
     const scroller = end.current?.closest<HTMLElement>('.chat-body');
     if (!scroller || !msgs) return;
@@ -330,7 +341,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     }
     previousMessages.current = { chatId: c.id };
     moves.play(me.key, nearBottom.current);
-  }, [c.id, msgs, hasOlder, away, barUp]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c.id, msgs, hasOlder, away, barUp, long]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sent, setSent] = useState(0);
   useLayoutEffect(() => moves.emptied(), [sent, moves]);
   // Less room (a smaller window, the video opened above): whoever was at the newest message stays there.
@@ -530,8 +541,19 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     setEdKey((k) => k + 1);
   };
 
+  // What a message can ask for: always the newest of these, so a message is drawn again only when it has changed, and not
+  // with every letter that is typed under it.
+  const acts = useRef<BubbleActs>(null!);
+  acts.current = {
+    onReply: (m) => (editing && putBack(), setReplyTo(m), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus()),
+    onForward: setForwarding, onInfo: setInfo, onEdit: startEdit, onCopy: setCopying, onOpenShare: (id) => setOpenShare(id),
+  };
+  const [bubActs] = useState<BubbleActs>(() => ({
+    onReply: (m) => acts.current.onReply(m), onForward: (m) => acts.current.onForward(m), onInfo: (m) => acts.current.onInfo(m),
+    onEdit: (m) => acts.current.onEdit(m), onCopy: (m) => acts.current.onCopy(m), onOpenShare: (id) => acts.current.onOpenShare(id),
+  }));
   const days: [string, Msg[]][] = [];
-  for (const m of msgs ?? []) {
+  for (const m of (long ? msgs!.slice(-FEW) : msgs) ?? []) {
     if (m.at <= (c.hidden?.[me.key] ?? 0)) continue; // deleted from my side
     const d = dayOf(m.at);
     if (days[days.length - 1]?.[0] !== d) days.push([d, []]);
@@ -627,7 +649,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         moves.loaded(event.target);
       }}>
         {msgs === null && <Loader label="Opening the chat" />}
-        {msgs && hasOlder && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
+        {msgs && hasOlder && !long && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
         {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
         {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">{teacher ? 'Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.' : ofClass ? 'Say hello. Your messages go to everyone in the class.' : c.kind === 'group' ? 'Say hello. Your messages go to everyone in the group.' : isSelf(c) ? 'Write notes for yourself here.' : 'Say hello. Write your first message below.'}</span>}
         {days.map(([d, list]) => (
@@ -645,13 +667,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
                 teacher={teacher}
                 folded={!!blocked[m.by]}
                 own={me.role === 'learner' && m.role === 'teacher'}
-                onReply={() => (editing && putBack(), setReplyTo(m), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
-                onForward={() => setForwarding(m)}
-                onInfo={() => setInfo(m)}
                 receipts={receipts}
-                onEdit={() => startEdit(m)}
-                onCopy={() => setCopying(m)}
-                onOpenShare={(id) => setOpenShare(id)}
+                {...bubActs}
               />
               </Fragment>
             ))}
@@ -799,7 +816,9 @@ function Typing({ children }: { children: ReactNode }) {
 /** A minigame in it: it is played in a card, and its scores are kept apart from the answers. */
 const gameIn = (n?: JSONContent | null) => !!n && questionIds(n).some((q) => q.type === 'miniGame');
 
-function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; /** From someone they blocked. */ folded: boolean; /** From a learner's teacher, who can't be blocked. */ own: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
+type BubbleActs = { onReply: (m: Msg) => void; onEdit: (m: Msg) => void; onCopy: (m: Msg) => void; onOpenShare: (id: string) => void; onForward: (m: Msg) => void; onInfo: (m: Msg) => void };
+const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, own, onOpenShare, receipts, ...acts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; /** From someone they blocked. */ folded: boolean; /** From a learner's teacher, who can't be blocked. */ own: boolean; receipts: boolean } & BubbleActs) {
+  const onReply = () => acts.onReply(m), onEdit = () => acts.onEdit(m), onCopy = () => acts.onCopy(m), onForward = () => acts.onForward(m), onInfo = () => acts.onInfo(m);
   const mine = m.by === me.key, past = !!c.shut; // only to read
   const who = c.names[m.by] ?? m.name; // as the class shows it
   const [responses, setResponses] = useState<Responses>({});
@@ -1054,7 +1073,7 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
       )}
     </div>
   );
-}
+});
 
 export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClose: () => void }) {
   const phone = usePhone();

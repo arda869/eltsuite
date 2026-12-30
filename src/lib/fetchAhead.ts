@@ -59,8 +59,10 @@ export function fetchPageAt(pathname: string, teacher = true) {
 /** Where a teacher most likely goes next, once this page has been still for a moment. Not on a connection that saves data. */
 export function fetchNextPage(get: () => void, still = 2000) {
   if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => {};
-  const t = window.setTimeout(get, still);
-  return () => window.clearTimeout(t);
+  // Code that comes takes the phone a moment too: only while nothing else is being done.
+  let on = true;
+  const t = window.setTimeout(() => idly(() => { if (on) get(); }), still);
+  return () => { on = false; window.clearTimeout(t); };
 }
 /** The places along the bottom of a phone, one at a time and only while nothing else is being done. */
 export function fetchPlaces(teacher: boolean) {

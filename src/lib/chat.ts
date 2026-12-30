@@ -171,6 +171,9 @@ export function useMessageHistory(chatId?: string) {
       if (s.empty && s.metadata.fromCache) return;
       setHasOlder(s.docs.length === pageSize);
       const now = s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>), ...(d.metadata.hasPendingWrites ? { waiting: true } : {}) })).reverse();
+      // One that is as it was stays the same thing, so it isn't drawn again when another comes.
+      const had = new Map((lastKnown<Msg[]>(`messages ${chatId}`) ?? []).map((m) => [m.id, m]));
+      now.forEach((m, i) => { const was = had.get(m.id); if (was && JSON.stringify(was) === JSON.stringify(m)) now[i] = was; });
       keepKnown(`messages ${chatId}`, now.slice(-200));
       setList(now);
     }, () => { keepKnown(`messages ${chatId}`, undefined); setList([]); setHasOlder(false); });
