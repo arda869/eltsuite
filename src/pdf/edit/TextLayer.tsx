@@ -1,3 +1,4 @@
+import { onPhone } from '../../lib/useMedia';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tell } from '../../lib/ask';
 import { PAGE_DRAWN, toStack } from '../PdfStack';
@@ -79,7 +80,7 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
         const who = te.others[b.id], unsure = !!b.scan?.unsure && !b.scanEdit, crowded = (b.edit || b.scanEdit) && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to correct the text` : unsure ? 'We aren’t sure we read these words right. Click to check or change the words' : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again in a moment.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to correct the text` : unsure ? 'We aren’t sure we read these words right. Click to check or change the words' : 'Click to change these words')} onClick={(e) => { tapped = onPhone() ? [e.clientX, e.clientY] : null; return (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again in a moment.` : why) : void te.open(pg.page, b)); }}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -137,7 +138,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
     if (/\n$/.test(d.runs[d.runs.length - 1]?.t ?? '')) el.append(document.createElement('br'));
     if (live && had) {
       el.focus({ preventScroll: true });
-      if (first.current) { const n = d.runs.reduce((x, r) => x + r.t.length, 0); te1.current.range.current = [n, n]; }
+      if (first.current) { const n = d.runs.reduce((x, r) => x + r.t.length, 0); const at = tapped && placeAt(el, ...tapped); tapped = null; te1.current.range.current = at ?? [n, n]; }
       select(el, ...te1.current.range.current);
     }
     first.current = false;
@@ -224,6 +225,14 @@ function offset(el: HTMLElement, node: Node, at: number): number {
   r.selectNodeContents(el);
   r.setEnd(node, at);
   return r.cloneContents().textContent?.length ?? 0;
+}
+/** Where a finger tapped, which is where a phone puts the cursor. */
+let tapped: [number, number] | null = null;
+function placeAt(el: HTMLElement, x: number, y: number): [number, number] | null {
+  const r = document.caretRangeFromPoint?.(x, y);
+  if (!r || !el.contains(r.startContainer)) return null;
+  const n = offset(el, r.startContainer, r.startOffset);
+  return [n, n];
 }
 function placeIn(el: HTMLElement): [number, number] | null {
   const s = getSelection();

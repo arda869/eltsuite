@@ -93,8 +93,9 @@ export function useCloseWriting(on: boolean, stage: HTMLElement | null, zoom: Zo
       const width = own ? z.width * (READ / px) : Math.min(z.width * (READ / px), (z.width * (s.width - 2 * SPACE)) / r.width);
       if (px >= READ - 0.5 || width < z.width * 1.05) return;
       was.current = z.zoom;
-      sizeTo(stage, z, width, s.left + SPACE, s.top + Math.min(s.height * 0.3, 160), { x: r.left, y: r.top });
-      if (caret?.height) requestAnimationFrame(() => { const c = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0).getBoundingClientRect() : null; if (c?.height) stage.scrollLeft += c.left - (s.left + s.width * 0.7); });
+      // From the start of the line, with the handle that moves it, unless the cursor would then be out of sight.
+      const x = own ? 52 - Math.max(0, 52 + (caret?.height ? ((caret.left - r.left) * width) / z.width : 0) - s.width * 0.88) : SPACE;
+      sizeTo(stage, z, width, s.left + x, s.top + Math.min(s.height * 0.3, 160), { x: r.left, y: r.top });
     });
     return () => {
       cancelAnimationFrame(frame);
