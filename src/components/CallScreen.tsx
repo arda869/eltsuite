@@ -253,9 +253,9 @@ function Stage({ s, teacher, compact, waiting, voice }: { s: EngineState; teache
       const w = Math.min(size.w / cols, ((size.h / rows) * 16) / 9);
       if (w * w > best.area) best = { cols, area: w * w };
     }
-    // On a phone held upright: two beside each other, between a square and a portrait so heads stay whole. More scroll.
+    // On a phone held upright: two beside each other, from a portrait down to a low picture, so everybody is seen whole. More than ten scroll.
     const tall = size.w < 600 && size.h > size.w, w = (size.w - 8) / 2, rows = Math.ceil(n / 2);
-    const h = Math.min(w * 1.3, Math.max(w * 0.95, (size.h - (rows - 1) * 8) / rows));
+    const h = Math.min(w * 1.3, Math.max(w * 0.7, (size.h - (rows - 1) * 8) / rows));
     if (tall) best = { cols: 2, area: 0 };
     body = (
       <div className={'ks-grid' + (tall && h * rows + (rows - 1) * 8 > size.h ? ' scrolls' : '')} style={{ ['--cols' as string]: best.cols, ['--rows' as string]: Math.ceil(n / best.cols), ...(tall && { ['--tile-h' as string]: `${h}px` }) }}>
