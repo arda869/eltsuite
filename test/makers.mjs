@@ -20,7 +20,7 @@ export async function ownLyrics(d, text) {
 }
 export async function choose(p, d, name, option) {
   await d.getByRole('button', { name, exact: true }).click();
-  await p.locator('.sel-list:visible').getByRole('option', { name: option, exact: true }).click();
+  await p.locator('.sel-list:visible, .pick [role=listbox]').getByRole('option', { name: option, exact: true }).click();
 }
 export const more = (d, name = 'More settings') => d.getByRole('button', { name, exact: true }).click();
 /** Every line has its voice and the last step is open. */

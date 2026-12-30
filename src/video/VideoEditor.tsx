@@ -783,7 +783,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const [missed, setMissed] = useState(0);
   useEffect(() => {
     if (!phone || !dirty || saving || locked || !ready || !long) return;
-    const t = window.setTimeout(() => void save(true, undefined, true).then((ok) => alive.current && setMissed((n) => (ok ? 0 : n + 1))), missed ? 10000 : 1200);
+    // The address waits for an open sheet to close: the phone's Back closes that.
+    const t = window.setTimeout(() => void save(!document.querySelector(".pho-over, .wn-back"), undefined, true).then((ok) => alive.current && setMissed((n) => (ok ? 0 : n + 1))), missed ? 10000 : 1200);
     return () => window.clearTimeout(t);
   }, [phone, p, dirty, saving, locked, ready, long, missed]); // eslint-disable-line react-hooks/exhaustive-deps
   // The first Save asks what to call it, unless it has a name already.
