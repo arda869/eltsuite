@@ -7,7 +7,7 @@ import { unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
 // Two files may differ only in the case of their first letter: each import gets its own.
-const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
+const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^firebase-(admin|functions)\// }, (a) => (a.importer.includes('/functions/') ? { path: resolve('src/devices/server/shims.ts') } : undefined)); /* as scripts/device-layer.mjs does */ b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
 const built = await build({ stdin: { contents: "export * from './src/pdf/answerBox.ts'; export { boxesFor } from './src/pdf/gapBoxes.ts'; export * from './src/lib/questions.ts'; export { handsIn } from './src/lib/lessonEnd.ts'; export { flattenTask } from './src/lib/worksheet.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', packages: 'external', jsx: 'automatic', define: { 'import.meta.env': '{}' }, loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, plugins: [exact], logLevel: 'error' });
 const target = new URL('./.pdf-answers-built.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);

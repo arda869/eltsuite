@@ -6,7 +6,7 @@
 // other page they are Firebase’s own functions, chosen once as the file loads. On a device each call goes to the stand-in
 // (src/devices/frame), and with no stand-in it is refused.
 const framed = () => { try { return !!window.frameElement?.hasAttribute('data-device-frame'); } catch { return false; } };
-export const onDevice = typeof document !== 'undefined' && (document.documentElement.hasAttribute('data-device') || framed());
+export const onDevice = typeof document !== 'undefined' && (document.documentElement?.hasAttribute?.('data-device') || framed());
 
 export type StandIn = Record<'app' | 'auth' | 'database' | 'firestore' | 'functions' | 'messaging', Record<string, unknown>>;
 let stand: StandIn | null = null;
