@@ -43,7 +43,7 @@ import { AnnouncementCards } from '../components/LiveExtras';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
-import { GROUP_LABEL, groupOf, isAlone, isSelfPractice, kindLine, type Group } from '../lib/itemKind';
+import { GROUP_LABEL, groupOf, isAlone, isSelfPractice, kindLine, toolOf, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { useOf } from '../flash/deck';
 import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
@@ -151,7 +151,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const [read, setRead] = useState<Record<string, WorkUnit[]>>({});
   const inWords = (i: Item) => i.type === 'exam' || i.type === 'flashcards' || !!i.givenPdf;
   const countOf = (i: Item) => (inWords(i) ? null : learnerCount(i, answers, learnerId ?? '', read[i.id]));
-  const markOf = (i: Item, r: ItemResult) => lessonMark(r, countOf(i));
+  // One thing on its own isn’t counted (“0 of 1 done”): it is started, and a game is played.
+  const markOf = (i: Item, r: ItemResult): LessonMark => { const m = lessonMark(r, countOf(i)), tool = toolOf(i); return tool && m.state === 'part' ? { ...m, text: 'Started' } : tool === 'minigame' && m.state === 'done' ? { ...m, text: 'Played' } : m; };
   const finished = (i: Item, r: ItemResult) => (inWords(i) ? isIn(r.status) : markOf(i, r).state === 'done');
   const fromTeacher = visible.filter((i) => i.givenPdf && !lockedItem(i)).map((i) => ({ i, r: itemResult(i, answers, learnerId), at: answers.find((a) => a.itemId === i.id)?.updatedAt?.toMillis?.() ?? 0 }))
     .map((x) => ({ ...x, done: x.r.status === 'submitted' || x.r.status === 'marked' })).filter((x) => !x.done || Date.now() - x.at < 7 * 86400000)

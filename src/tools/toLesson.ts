@@ -5,14 +5,15 @@ import { cloneFigure } from '../figures/figureTemplates';
 import { auth, db } from '../lib/firebase';
 import { mediaCol, mediaDoc } from '../lib/media';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { addTask, newId } from '../lib/tasks';
+import { addTask, newId, type Task } from '../lib/tasks';
 import { createLessonFromImport } from '../lib/transfer';
 import { speakingCall } from '../speaking/api';
 import { sayAsks, sayNode, type SaySound } from '../pronunciation/model';
 import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
 import { NEW_USE, takeDeck, useOf, type DeckUse } from '../flash/deck';
-import { addItem } from '../lib/classes';
+import { addItem, updateItem } from '../lib/classes';
 import { NEW_SELF_PRACTICE, type ToolAlone } from '../lib/itemKind';
+import { lessonWork } from '../lib/lessonWork';
 import { gameForLesson } from '../minigames/fromFile';
 import { mediaIn, type ArchiveItem } from '../lib/archive';
 import { miniName, type MiniGame } from '../minigames/model';
@@ -118,6 +119,9 @@ export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: s
     itemId = await createLessonFromImport(classId, alone?.topicId ?? null, title, tasks, alone ? { type: NEW_SELF_PRACTICE, tool: kind as ToolAlone, hidden: false, ...(kind === 'minigame' ? { game: (task.content.content![0].attrs!.mini as MiniGame).game } : {}), ...(alone.due ? { due: alone.due } : {}) } : {});
     const t = (await getDocs(collection(db, 'classes', classId, 'items', itemId, 'tasks'))).docs[0];
     taskId = t?.id ?? '';
+    // What there is to do in it is known from the start, so it counts as done before its teacher has ever opened it.
+    const work = alone && t && lessonWork(itemId, 1, [{ id: t.id, ...t.data() } as Task]);
+    if (work) await updateItem(classId, itemId, { work }).catch(() => {});
     // A new lesson gives everything in its tasks an id of its own: that one is started, and counted.
     const kindOf = task.content.content!.find((n) => n.attrs?.id === made)?.type;
     nodeId = ((t?.data().content as JSONContent | undefined)?.content?.find((n) => n.type === kindOf && n.attrs?.id)?.attrs?.id as string | undefined) ?? made;
