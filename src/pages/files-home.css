@@ -158,7 +158,7 @@ html:root .ma-facts-sheet .icon-btn { width: 44px; height: 44px; }
 .ma-facts-sheet .ma-facts, .ma-facts-sheet .hint { font-size: 14px; }
 /* A folder just made, for a moment. */
 [data-sel][data-flash] { background: color-mix(in srgb, var(--app-c, var(--accent)) 18%, var(--paper)) !important; }
-.ma-lrow { transition: background-color var(--t-move) var(--e-move); }
+html[data-phone] .ma-lrow { transition: background-color var(--t-move) var(--e-move); }
 /* The recycle bin's rows on a phone. */
 html:root[data-phone] .file-bin-list { padding: 0; }
 html:root[data-phone] .file-bin-list li { flex-wrap: nowrap; gap: 12px; padding: 8px 0; }
