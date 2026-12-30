@@ -81,7 +81,7 @@ export function FolderTile({ id, name, picks, title, menu, drag, cut, note, lock
 
 /** The bar for what is chosen. It lies over the tools or the heading (in .ma-toolwrap), so nothing below moves.
     On a phone it is at the foot, in place of the bar there, and every action has its name. `here`: it stays where it is. */
-export function SelectionBar({ picks, children, here }: { picks: Picks; children?: ReactNode; here?: boolean }) {
+export function SelectionBar({ picks, children, here, label = 'Actions for the selected files' }: { picks: Pick<Picks, 'sel' | 'clear' | 'all'>; label?: string; children?: ReactNode; here?: boolean }) {
   const foot = usePhone() && !here, on = foot && picks.sel.size > 0;
   useBackCloses(on, picks.clear);
   useEffect(() => {
@@ -91,12 +91,12 @@ export function SelectionBar({ picks, children, here }: { picks: Picks; children
   }, [on]);
   if (!picks.sel.size) return null;
   if (foot) return createPortal(
-    <div className="pho-picks" role="toolbar" aria-label="Actions for the selected files">
+    <div className="pho-picks" role="toolbar" aria-label={label}>
       <div><button type="button" className="pho-x" aria-label="Clear" onClick={picks.clear}><UiIcon name="close" size={22} /></button><b role="status">{picks.sel.size} selected</b><button type="button" className="btn link" onClick={picks.all}>Select all</button></div>
       <div className="pho-picks-acts">{children}</div>
     </div>, document.body);
   return (
-    <div className="ma-selbar" role="toolbar" aria-label="Actions for the selected files">
+    <div className="ma-selbar" role="toolbar" aria-label={label}>
       <button type="button" className="ftile-more" aria-label="Clear" data-tip="Clear" onClick={picks.clear}><UiIcon name="close" size={16} /></button>
       <b role="status">{picks.sel.size} selected</b>
       {children}

@@ -1,3 +1,4 @@
+import { byTouch } from '../lib/touch';
 import { tr } from '../lib/terms';
 import { STUDIO_FORMS } from '../collab/studioForms';
 import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
@@ -1298,7 +1299,7 @@ export function InsertGallery({ commands, onPick, onClose, host = 'lesson', titl
       <input ref={searchRef} id={id + '-q'} type="search" enterKeyHint="search" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" data-autofocus
         placeholder="Search items to add" value={q} aria-describedby={id + '-qd'} aria-controls={found ? id + '-results' : undefined} aria-activedescendant={found && hits.length ? `${id}-r-${active}` : undefined}
         onChange={(e) => setQ(e.target.value.replace(/^\/+/, ''))} onKeyDown={onSearchKey} />
-      <span id={id + '-qd'} className="sr">Type to search. Press Enter to add the first result.</span>
+      <span id={id + '-qd'} className="sr">Type to search.{byTouch() ? '' : ' Press Enter to add the first result.'}</span>
       {!q && <kbd className="add-bar-key" aria-hidden="true">/</kbd>}
       {q && <span className="add-bar-count" aria-hidden="true">{n ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}` : 'No matches'}</span>}
       {q && <button type="button" className="add-bar-clear" aria-label="Clear the search" onClick={() => { setQ(''); setNarrow(null); searchRef.current?.focus(); }}><Cross /></button>}

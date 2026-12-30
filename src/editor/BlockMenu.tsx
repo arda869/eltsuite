@@ -8,6 +8,7 @@ import { HOVER_HIDE_MS } from './hoverTiming';
 import { writeClip } from '../lib/clip';
 import { renewed } from './clipboard';
 import { UiIcon } from '../components/UiIcon';
+import { PhoneSheet, usePhone } from '../components/phone';
 import { CommandIcon } from '../components/CommandIcons';
 import { deleteWithUndo } from './deleteWithUndo';
 import { dragBlock, nodeAtSafe } from './liftDrag';
@@ -33,7 +34,7 @@ export function restoreSelection(editor: Editor, saved: SelectionBookmark) {
 export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsOnly = false, inline = false }: { editor: Editor; pos: number; anchor: DOMRect; space: string; onClose: () => void; actionsOnly?: boolean; inline?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState({ left: anchor.left, top: anchor.bottom + 6 });
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(''), phone = usePhone();
   // The part's place follows changes to the document while the menu is open (someone else typing
   // above it); if the part goes, the menu closes.
   const [pos, setPos] = useState(start);
@@ -203,11 +204,11 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
     <button type="button" role={inline ? undefined : 'menuitem'} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
       <span className="bm-ic" aria-hidden="true">{icon}</span>
       {label}
-      {keys && <span className="bm-keys" aria-hidden="true">{keys}</span>}
+      {keys && !phone && <span className="bm-keys" aria-hidden="true">{keys}</span>}
     </button>
   );
   const list = (
-    <div ref={ref} className={inline ? 'block-menu is-inline' : 'menu block-menu'} role={inline ? 'group' : 'menu'} aria-label={inline ? 'Duplicate, copy, cut or delete' : undefined} style={inline ? undefined : { left: at.left, top: at.top }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className={inline ? 'block-menu is-inline' : phone ? 'block-menu is-sheet' : 'menu block-menu'} role={inline ? 'group' : 'menu'} aria-label={inline ? 'Duplicate, copy, cut or delete' : undefined} style={inline || phone ? undefined : { left: at.left, top: at.top }} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
       {!actionsOnly && TEXTY.has(node.type.name) && (
         <>
           <span className="bm-h">Turn into</span>
@@ -255,7 +256,8 @@ export function BlockMenu({ editor, pos: start, anchor, space, onClose, actionsO
       <Item icon={<UiIcon name="trash" size={15} />} label={node.type.name==='table' && !actionsOnly?'Delete table':'Delete'} keys="Del" onClick={run(del)} />
     </div>
   );
-  return inline ? list : createPortal(list, document.body);
+  if (inline) return list;
+  return phone ? <PhoneSheet title={actionsOnly ? 'More' : 'This part'} clear onClose={() => dismiss(false)}>{list}</PhoneSheet> : createPortal(list, document.body);
 }
 
 // The Notion-style handle that appears beside every top-level part (paragraphs, headings, lists,
