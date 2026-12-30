@@ -9,9 +9,7 @@ html[data-phone] .lesson-layout.learner > .mobile-task-toggle { gap: 12px; min-h
 .lp-line > .is-read { flex: 0 0 6px; }
 .lp-line > .is-done { background: var(--accent); }
 .lp-line > .is-now { outline: 2px solid var(--accent-text); outline-offset: 2px; margin-inline: 2px; }
-html[data-phone] .lesson-layout.learner > .task-list.mobile-open .task-pick { min-height: 44px; }
 .lp-again { flex: none; display: grid; margin-left: auto; color: var(--accent-text); }
-html[data-phone] .lesson-layout.learner > .task-list.mobile-open > .pho-row { flex: none; padding-inline: 12px; }
 html[data-phone] .lesson-layout.learner .q-num.flag-btn { cursor: default; }
 
 @media (orientation: portrait) {
@@ -75,3 +73,52 @@ html:root[data-phone] .task-list .pho-row > span { font-size: 16px; } html:root[
 /* The question a learner went to from the result: it draws the eye once. */
 .look-here { animation: look-here 1.6s ease-in; }
 @keyframes look-here { from { background-color: color-mix(in srgb, var(--accent) 24%, transparent); } }
+
+/* The list of tasks, in a sheet. */
+html:root[data-phone] .lp-tasks > .task-list { display: flex; flex-direction: column; gap: 0; width: auto; margin: 0 -8px; overflow: visible; }
+html:root[data-phone] .lp-tasks .task-row { border-radius: 12px; }
+html:root[data-phone] .lp-tasks .task-pick { width: 100%; min-height: 52px; gap: 12px; padding: 8px; text-align: left; font: 500 16px/1.35 var(--sans); }
+html:root[data-phone] .lp-tasks .task-row.on .task-pick { font-weight: 700; }
+html:root[data-phone] .lp-tasks .task-pick > .n { flex: none; width: 24px; font: 600 16px/1 var(--sans); text-align: center; color: var(--accent-text); }
+html:root[data-phone] .lp-tasks .task-pick > .n + span { flex: 1; min-width: 0; }
+html:root[data-phone] .lp-tasks .section-label { padding: 16px 8px 4px; font-size: 13px; white-space: normal; }
+html:root[data-phone] .lp-tasks .teacher-here { font-size: 13px; }
+html:root[data-phone] .lp-tasks .pho-row { margin-top: 8px; padding-inline: 8px; }
+
+/* What is answered with a finger. An answer is as wide as the text, not only its words. */
+html[data-phone] .lesson-layout.learner .task-body .stacked-choice { display: grid; grid-template-columns: minmax(0, 1fr); }
+html[data-phone] .lesson-layout.learner .task-body .opts { align-items: stretch; padding-left: 4px; }
+html[data-phone] .lesson-layout.learner .task-body :is(.opts, .stacked-choice .stack) > .opt { min-height: 44px; box-sizing: border-box; }
+/* The squares of a crossword or a word search fill the width there is, up to 40 px. */
+html[data-phone] .lesson-layout.learner :is(.pq-cw:not(.is-full), .pq-ws) > .pq-cw-wrap { display: block; container-type: inline-size; }
+html[data-phone] .lesson-layout.learner :is(.pq-cw:not(.is-full), .pq-ws) :is(.pq-cw-grid, .pq-ws-grid) { --cw-cell: clamp(18px, calc((100cqw - (var(--cw-n) - 1) * 2px) / var(--cw-n)), 40px) !important; }
+html[data-phone] .lesson-layout.learner .pq-cw-cell { box-sizing: border-box; }
+html[data-phone] .lesson-layout.learner .pq-cw-cell input { min-width: 0; min-height: 0; height: 100%; padding: 0; font-size: 16px; line-height: 1; }
+html[data-phone] .lesson-layout.learner .pq-cw-n { z-index: 1; font-size: 10px; line-height: 1; pointer-events: none; }
+html[data-phone] .lesson-layout.learner .pq-ws-cell { min-width: 0; min-height: 0; font-size: 16px; }
+html[data-phone] .lesson-layout.learner :is(.pq-cw, .pq-ws) .pq-cw-clues { max-width: none; margin-top: 16px; }
+html[data-phone] .lesson-layout.learner .pq-ws :is(.pq-ws-clues, .pq-help) { margin-top: 12px; }
+html[data-phone] .lesson-layout.learner .pq-cw .pq-cw-list { font-size: 16px; } html[data-phone] .lesson-layout.learner .pq-cw .pq-cw-list button { width: 100%; min-height: 44px; }
+/* A crossword over the whole screen: its squares, and the clue on top of the keyboard. In an exam the bar with the time stays above it. */
+.pq-cw.is-full { position: fixed; inset: var(--vv-top, 0px) 0 calc(var(--kb, 0px) / var(--ts, 1)); z-index: 70; display: flex; flex-direction: column; background: var(--paper); }
+html:has(.topbar .exam-left) .pq-cw.is-full { top: calc((var(--vv-top, 0px) + var(--bar-h, 60px)) / var(--ts, 1)); }
+html:has(.topbar .exam-left) .pq-cw.is-full .pho-head { min-height: 52px; padding-top: 0; }
+.pq-cw.is-full > .pq-cw-head { display: none; }
+.pq-cw-done { padding-right: 8px; color: var(--muted); font: 500 15px/1 var(--sans); font-variant-numeric: tabular-nums; }
+.pq-cw.is-full > .pq-cw-wrap { flex: 1; min-height: 0; display: block; overflow: auto; overscroll-behavior: contain; padding: 16px; }
+html:root .pq-cw.is-full .pq-cw-grid { --cw-cell: 44px !important; width: max-content; margin: 0 auto; }
+html[data-phone] .lesson-layout.learner .pq-cw.is-full .pq-cw-cell input { font-size: 22px; } .pq-cw.is-full .pq-cw-cell b { font-size: 22px; }
+html[data-phone] .lesson-layout.learner .pq-cw.is-full .pq-cw-cell input:focus { border-radius: 0; outline-offset: -2px; box-shadow: none; }
+.pq-cw-now { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: var(--paper); }
+html[data-keyboard] .pq-cw-now { padding-bottom: 4px; }
+.pq-cw-now > span { flex: 1; min-width: 0; max-height: 72px; overflow: auto; font: 16px/1.35 var(--serif); }
+.pq-cw-now small { display: block; color: var(--accent-text); font: 600 13px/1.3 var(--sans); }
+/* Writing: the box grows with the words. The row at the foot counts them. */
+html[data-phone] .lesson-layout.learner .writing-q textarea { resize: none; }
+/* A few words about this page stand above the row at the foot, never on it. */
+@media (orientation: portrait) { html:root[data-phone]:not([data-keyboard]) body:has(.lesson-layout.learner .frame-foot) .wn-toast-wrap { bottom: calc(env(safe-area-inset-bottom) + 132px); } }
+html[data-phone] .lesson-layout.learner > .center-col > .panel-toggles { display: none; }
+/* A poll, in a sheet. */
+.poll-sheet :is(.sv-form, .sv-results) { margin-top: 0; } .poll-sheet .sv-q-prompt { font-size: 18px; } .poll-sheet .sv-choice { min-height: 48px; font-size: 16px; }
+.poll-sheet .sv-scale { justify-content: space-between; } .poll-sheet .sv-nums { order: -1; flex: 1 1 100%; } .poll-sheet .sv-nums button { flex: 1; min-width: 44px; height: 48px; font-size: 16px; } .poll-sheet .sv-icons { justify-content: space-between; }
+.poll-sheet .sv-send { display: grid; } .poll-sheet .sv-send > .btn { width: 100%; height: 48px; font-size: 16px; } .poll-sheet :is(.sv-anon, .sv-end, .hint, .sv-send .hint) { font-size: 14px; }
