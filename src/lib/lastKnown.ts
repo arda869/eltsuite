@@ -5,9 +5,12 @@ import { auth } from './firebase';
 const MOST = 600;
 let whose = '';
 const known = new Map<string, unknown>();
+/** Whose it is from now on (lib/auth.tsx). Told once the pages of the person before have gone, so an answer of theirs that
+ *  comes late is never kept for the next one. Signed out ('') it is empty at once. */
+export function knownFor(uid: string) { if (uid !== whose) known.clear(); whose = uid; }
 const mine = () => {
   const uid = auth.currentUser?.uid ?? '';
-  if (uid !== whose) { known.clear(); whose = uid; }
+  if (uid !== whose) { known.clear(); return null; }
   return uid ? known : null;
 };
 export const lastKnown = <T>(name: string) => mine()?.get(name) as T | undefined;

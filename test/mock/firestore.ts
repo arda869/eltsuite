@@ -232,7 +232,7 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
       ready = true; fire();
     })
     .catch((error) => { if (active) onError?.(error); }); }, 0);
-  const unsubscribe = subscribe(fire, KEY);
+  const unsubscribe = subscribe(fire, KEY, target.path + ('cons' in target ? ' ' + JSON.stringify(freeze(target.cons)) : ''));
   return () => { if (active && line && !--line.n) shared.delete(same); active = false; unsubscribe(); };
 }
 

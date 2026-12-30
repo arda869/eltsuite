@@ -6,6 +6,7 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { keptProfile, sameProfile } from './keptProfile';
+import { knownFor } from './lastKnown';
 import { ensureProfile, retryProfile, NotInvited, profileLoadErrorMessage, withSetupTimeout, type Profile, type TextSize, type Reading } from './teacherProfile';
 import { openTemporaryFirestore, usingTemporaryFirestore } from './firestoreRecovery';
 import { draftsOf } from './drafts';
@@ -49,6 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { await signOut(auth); } catch (e) { leftFrom = ''; throw e; }
   };
 
+  // After the pages of the person before have gone: a parent’s effect runs when what was under it has been let go.
+  useEffect(() => { knownFor(user?.uid ?? ''); }, [user]);
   useEffect(() => {
     let generation = 0;
     let disposed = false;

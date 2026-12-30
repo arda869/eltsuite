@@ -11,8 +11,10 @@ const { outputFiles } = await build({
   } }],
 });
 const auth = (globalThis.__auth = { currentUser: null });
-const { lastKnown, keepKnown, allKnown } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
-const as = (uid) => { auth.currentUser = uid ? { uid } : null; };
+const { lastKnown, keepKnown, allKnown, knownFor } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+const signedIn = (uid) => { auth.currentUser = uid ? { uid } : null; };
+// Signed in, and the pages of whoever was here before have gone (lib/auth.tsx).
+const as = (uid) => { signedIn(uid); knownFor(uid ?? ''); };
 
 test('it is there again for the same person, and gone once it may not be read', () => {
   as('a'); keepKnown('class 1', { name: 'B1' }); keepKnown('class 2', { name: 'B2' });
@@ -34,4 +36,12 @@ test('signed out, nothing is kept or shown', () => {
 test('it never grows past its limit: the oldest goes first', () => {
   as('c'); for (let i = 0; i < 700; i++) keepKnown('n' + i, i);
   assert.equal(lastKnown('n0'), undefined); assert.equal(lastKnown('n699'), 699);
+});
+test('an answer that comes late for one account is not kept for the next', () => {
+  as('a'); keepKnown('chats', ['secret']);
+  signedIn('b'); // a's pages are still going
+  assert.equal(lastKnown('chats'), undefined);
+  keepKnown('chats', ['a’s, late']); knownFor('b');
+  assert.equal(lastKnown('chats'), undefined);
+  keepKnown('chats', ['b’s']); assert.deepEqual(lastKnown('chats'), ['b’s']);
 });

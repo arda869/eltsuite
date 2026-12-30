@@ -49,9 +49,9 @@ export function onValue(r: Ref, cb: (s: { val: () => unknown; exists: () => bool
     cb({ val: () => (v === null ? null : JSON.parse(j)), exists: () => v !== null });
   };
   // What it hears of first has made a trip; it hears of changes after that as they come.
-  if (!lag()) { setTimeout(fire, 0); return subscribe(fire, 'mockrtdb'); }
+  if (!lag()) { setTimeout(fire, 0); return subscribe(fire, 'mockrtdb', 'rtdb:' + r.path); }
   let off = false, stop = () => {};
-  void trip(r.path).then(() => { if (!off) { fire(); stop = subscribe(fire, 'mockrtdb'); } });
+  void trip(r.path).then(() => { if (!off) { fire(); stop = subscribe(fire, 'mockrtdb', 'rtdb:' + r.path); } });
   return () => { off = true; stop(); };
 }
 export async function set(r: Ref, v: unknown) {
@@ -105,7 +105,7 @@ function childWatch(r: Ref, kind: 'added' | 'changed' | 'removed', cb: (s: Snap)
     first = false;
   };
   setTimeout(fire, 0);
-  return subscribe(fire, 'mockrtdb');
+  return subscribe(fire, 'mockrtdb', 'rtdb:' + r.path);
 }
 export const onChildAdded = (r: Ref, cb: (s: Snap) => void) => childWatch(r, 'added', cb);
 export const onChildChanged = (r: Ref, cb: (s: Snap) => void) => childWatch(r, 'changed', cb);

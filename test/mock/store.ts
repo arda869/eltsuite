@@ -65,8 +65,11 @@ function again(key: string) {
   s[WROTE] = { ...(s[WROTE] as Record<string, number>), [TAB]: count };
   persist(key, s);
 }
-export function subscribe(l: Listener, key?: string) {
+export function subscribe(l: Listener, key?: string, what?: string) {
+  // What is listened to now, for tests that nothing goes on once its page is left.
+  const now = ((globalThis as { __listening?: Map<Listener, string> }).__listening ??= new Map());
   listeners.set(l, key);
-  return () => listeners.delete(l);
+  if (what) now.set(l, what);
+  return () => (now.delete(l), listeners.delete(l));
 }
 window.addEventListener('storage', (e) => { if (e.key) again(e.key); tell(e.key); });
