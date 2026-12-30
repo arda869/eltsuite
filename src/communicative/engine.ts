@@ -3,6 +3,8 @@ export * from './state';
 export * from './pairActivities';
 export * from './way';
 export * from './playTeams';
+export * from './partnerKinds';
+export * from './playPartner';
 export { joinFish } from './goFish';
 export { calledCards } from './sameCard';
 export { joinGrid } from './gridgame/play';

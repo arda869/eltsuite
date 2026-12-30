@@ -93,7 +93,7 @@ export type ActivitySettings = {
   speaking?: boolean; // learners can ask by speaking when they play the computer; on when not set
 } & GridSettings & PairSettings;
 export type ActivityConfig = { id: string; kind: ActivityKind; instruction: string; items: ActivityItem[]; settings: ActivitySettings };
-export type Participant = { id: string; name: string; learnerId?: string; teamId?: string; /** A whole team playing as one (playTeams.ts): its letter. */ letter?: string };
+export type Participant = { id: string; name: string; learnerId?: string; teamId?: string; /** A whole team playing as one (playTeams.ts): its letter. */ letter?: string; /** The teacher, playing with one learner (playPartner.ts). */ teacher?: boolean };
 export type ActivityIssue = { field: string; message: string };
 
 export function validateActivity(c: ActivityConfig): ActivityIssue[] {

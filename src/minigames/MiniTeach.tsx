@@ -31,7 +31,7 @@ export const withMini = (n: JSONContent, id: string, attrs: Record<string, unkno
 /** The final scores of the task's games, for the pane: which are up, which have a score to show, and the button. */
 export type MiniFinalsTeach = { of: Record<string, MiniFinal>; ready: Record<string, number>; show: (gameId: string) => void; hide: (gameId: string) => void };
 
-export function MiniTools({ content, way, finals, onChange }: { content: JSONContent; way: Interaction; /** None in a test: nobody sees anybody else's score there. */ finals?: MiniFinalsTeach | null; onChange: (next: JSONContent) => void }) {
+export function MiniTools({ content, way, finals, playing = false, one = false, onChange }: { content: JSONContent; way: Interaction; /** The teacher plays with the learner (lib/playWith.tsx), so it is not a game on one device. */ playing?: boolean; /** A class of one: nobody to compare scores with. */ one?: boolean; /** None in a test: nobody sees anybody else's score there. */ finals?: MiniFinalsTeach | null; onChange: (next: JSONContent) => void }) {
   const all = minisIn(content).filter(scored);
   if (way === 'class' || !all.length || (way === 'groups' && !finals)) return null;
   return (
@@ -42,9 +42,9 @@ export function MiniTools({ content, way, finals, onChange }: { content: JSONCon
           <section key={id} className="el-sec" aria-label={name}>
             <h4 className="el-sec-title">{name}</h4>
             {way === 'own' && <>
-              <p className="hint">Each learner plays on their own device. To play one game together on the board, choose Whole class under Interaction.</p>
-              <label className="switch-row"><span>Class leaderboard</span><input type="checkbox" role="switch" checked={!!n.attrs?.board} onChange={(e) => onChange(withMini(content, id, { board: e.target.checked }))} /></label>
-              <p className="hint">While they play, learners see the best scores so far.</p>
+              {!playing && <p className="hint">Each learner plays on their own device. To play one game together on the board, choose Whole class under Interaction.</p>}
+              {!one && <><label className="switch-row"><span>Class leaderboard</span><input type="checkbox" role="switch" checked={!!n.attrs?.board} onChange={(e) => onChange(withMini(content, id, { board: e.target.checked }))} /></label>
+              <p className="hint">While they play, learners see the best scores so far.</p></>}
             </>}
             {finals && <>
               <label className="switch-row"><span>Final scores</span><input type="checkbox" role="switch" checked={final} onChange={(e) => onChange(withMini(content, id, { final: e.target.checked }))} /></label>

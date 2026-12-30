@@ -116,9 +116,11 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 export function fishSeats(c: ActivityConfig, people: readonly Participant[]): FishSeat[] {
   const most = mostSeats(fullSets(c.items).length);
   if (!people.length || most < 2) return [];
-  if (people.length === 1) {
-    const [p] = people, wanted = Math.min(computerCount(c.settings.computers ?? FISH_COMPUTERS), most - 1);
-    return [{ id: p.id, name: p.name, who: [p.id] }, ...computerPlayers(wanted, people).map(x => ({ ...x, who: [], computer: true }))];
+  // A teacher who plays with one learner sits in the place of one of the computer players.
+  const alone = people.filter(p => !p.teacher).length === 1;
+  if (alone) {
+    const wanted = Math.min(computerCount(c.settings.computers ?? FISH_COMPUTERS), most - 1) - (people.length - 1);
+    return [...people.map(p => ({ id: p.id, name: p.name, who: [p.id] })), ...computerPlayers(Math.max(0, wanted), people).map(x => ({ ...x, who: [], computer: true }))];
   }
   if (people.length <= most) return people.map(p => ({ id: p.id, name: p.name, who: [p.id] }));
   const teams: Participant[][] = Array.from({ length: most }, () => []);

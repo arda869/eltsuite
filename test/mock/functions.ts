@@ -718,7 +718,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     // use a same-origin lock so separate mock learner tabs cannot lose each other's writes.
     const execute = async () => {
       await new Promise((r) => setTimeout(r, 40)); // the move before this one, made in another tab, arrives first
-      return { data: await runCommunicativeActivity(adminDb, user ? { uid: user.uid, token: {} } : null, d) };
+      const { teacherInCopy } = await import('../../functions/communicative/partner.js'), read = async (path: string) => path.split('/').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], JSON.parse(localStorage.getItem('mockrtdb') || '{}'));
+      return { data: await runCommunicativeActivity(adminDb, user ? { uid: user.uid, token: {} } : null, d, Date.now(), { teacherPlays: teacherInCopy(read) }) };
     };
     return navigator.locks ? navigator.locks.request('mock-communicative-service', execute) : execute();
   }

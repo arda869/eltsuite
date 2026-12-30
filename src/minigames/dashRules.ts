@@ -53,7 +53,7 @@ export const keyOf = (seed: string, i: number, from: number) => `${seed}:${i}:${
 
 /** Right answers one after another before this question. */
 export function streakTo(play: MiniPlay, i: number): number {
-  const done = Object.entries(play.a).filter(([k, m]) => Number(k) !== i && m.t !== undefined).sort((a, b) => b[1].t! - a[1].t!);
+  const done = Object.entries(play.a).filter(([k, m]) => Number(k) !== i && m.t !== undefined && !m.c).sort((a, b) => b[1].t! - a[1].t!);
   const at = done.findIndex(([, m]) => !m.r); return at < 0 ? done.length : at;
 }
 const SPEED = [8.5, 11.5, 14.5], READ = [6, 4.2, 3], LETTER = [0.075, 0.05, 0.035], APART = [2.1, 1.75, 1.45], MANY = [0, 2, 4];

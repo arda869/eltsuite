@@ -11,4 +11,4 @@ export function playFrom(r: unknown): MiniPlay | null {
 export const asAnswer = (play: MiniPlay) => ({ mini: play });
 /** Whether a play was finished, this time or before. */
 export const hasFinished = (r: unknown) => { const p = playFrom(r); return !!p && (!!p.d || p.bs !== undefined); };
-export const hasPlayed = (r: unknown) => { const p = playFrom(r); return !!p && (!!p.b || !!p.d || p.bs !== undefined || Object.values(p.a).some((m) => m.r || m.x || m.n || m.h || m.p)); };
+export const hasPlayed = (r: unknown) => { const p = playFrom(r); return !!p && (!!p.b || !!p.d || p.bs !== undefined || Object.values(p.a).some((m) => !m.c && (m.r || m.x || m.n || m.h || m.p))); };

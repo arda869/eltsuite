@@ -25,3 +25,6 @@ export function shortName(name: string, everyone: Iterable<string>): string {
   if (!alike.length || me.words.length < 2) return me.words[0] || me.full;
   return alike.some((n) => n.letter === me.letter) ? me.full : `${me.words[0]} ${[...me.words[me.words.length - 1]][0]}.`;
 }
+
+/** The same for somebody who may go by a title: “Ms Kaya” is never “Ms”. */
+export const calledName = (name: string, everyone: Iterable<string>) => (/^(mr|mrs|ms|miss|mx|dr|prof|professor|teacher|sir|madam)\.?\s/i.test(name.trim()) ? nameOf(name).full : shortName(name, everyone));

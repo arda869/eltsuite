@@ -92,6 +92,7 @@
                 "$uid": {
                   ".write": "auth != null && auth.uid === $uid && (root.child('copies').child($classId).child($task).child('who').child(auth.uid).val() === $copy || $copy === 'l-' + auth.uid)",
                   ".validate": "newData.child('n').isString() && newData.child('n').val().length <= 100",
+                  "plays": { ".validate": "newData.isNumber() && (root.child('classOwners').child($classId).val() === auth.uid || root.child('classTeachers').child($classId).child(auth.uid).val() === true)" },
                   "h": {
                     ".validate": "newData.hasChildren(['k', 'n'])",
                     "k": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },

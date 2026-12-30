@@ -25,6 +25,9 @@ import { AddTeam, StartPane, TeamName, TeamsList, TeamsSwitch } from './TeamsPan
 import { cleanTeams, firstTeams, takeTurns, TEAM_KINDS, type PlayTeam } from './playTeams';
 import { useSayTeams } from './teamsOn';
 import { VisitedRoom } from '../lib/teachCopies';
+import { PlayWith, TeacherPlays } from '../lib/playWith';
+import { PARTNER_KINDS } from './partnerKinds';
+import { learnersIn, mateIn } from './playPartner';
 
 type Room = { id: string; name: string; config: ActivityConfig; state: ActivityState };
 type LearnerView = { pending?: boolean; /** Waiting for a game between teams. */ teams?: boolean; message?: string; roomId?: string; config?: ActivityConfig; state?: ActivityState };
@@ -36,6 +39,9 @@ const whyNot = (e: unknown) => { const { message = '', details } = e as { messag
 const progress = (room: Room) => activityProgress(room.config, room.state);
 /** Which room pointing belongs to (src/lib/pointAt.ts). A timer is a tool, the same one with or without a room. */
 const pointRoom = (config: ActivityConfig, id?: string) => (config.kind === 'speaking' ? undefined : id);
+
+/** How long a learner waits for a teacher who was playing with them, in milliseconds: long enough for a page to load again. */
+const GONE = 6000;
 
 /** A learner's own work: each has their own revision of it, so two learners never get in each other's way. */
 const PERSONAL: string[] = ['answer','guess','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess',...PAIR_PERSONAL_COMMANDS];
@@ -49,6 +55,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   // The teacher opened a learner's or a group's copy in the task list: the activity shows the same one.
   const visited = useContext(VisitedRoom);
   useEffect(() => { if (teacher && visited) setSelected(visited); }, [teacher, visited]);
+  // “Play with …” (lib/playWith.tsx): the teacher is a player in this learner's room, and is sent what a player is sent.
+  const playing = useContext(PlayWith), teacherThere = useContext(TeacherPlays);
+  const [seat, setSeat] = useState<LearnerView | null>(null);
   // What is on the class's screens now, when it is from this activity: a group's work or one learner's screen.
   const [shown, setShown] = useState<{ roomId?: string; who?: string | null } | null>(null);
   // The groups changed after someone had played: the game is kept and the teacher is offered a restart.
@@ -140,7 +149,35 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const teams = asTeams ? (asTeams.on ? asTeams.teams : undefined) : meta?.teams;
   useSayTeams(taskId, !!teams, !!teacher && !!classId);
   const late = roster.filter(p => p.uid && !rooms.some(r => r.state.people.some(person => person.id === p.uid))).map(p => ({id: p.uid, name: p.name}));
-  const room = rooms.find(r => r.id === selected) ?? rooms[0];
+  const theirs = teacher && playing && PARTNER_KINDS.includes(config.kind) && !teams ? rooms.find(r => r.state.people.some(p => p.id === playing.uid)) : undefined;
+  const room = theirs ?? rooms.find(r => r.id === selected) ?? rooms[0];
+  // The seat follows the switch: taken when it is on and one learner is in the room, given up when it goes off, and taken again after a
+  // restart. The service refuses what no longer fits, and what has changed asks again.
+  const me = user?.uid ?? '', mate = room && mateIn(room.state), seated = !!teacher && !!mate && mate.id === me, wants = !!theirs && !mate && learnersIn(theirs.state).length === 1;
+  const seatedIn = seated ? room!.id : '', sits = seated && !!theirs, seatAsk = wants ? `on:${theirs!.id}:${theirs!.state.startedAt}` : seated && !playing ? `off:${room!.id}` : '';
+  // Just after the page opens, who is here isn't known yet: a seat is not given up for that.
+  const [seatNo, setSeatNo] = useState(''), hasPlayed = useRef(false); if (playing) hasPlayed.current = true;
+  useEffect(() => {
+    if (!seatAsk) return;
+    let again = 0, tries = 0; const [turn, roomId] = seatAsk.split(':');
+    const go = () => { call({ classId, itemId, taskId, activityId, op: 'playWith', on: turn === 'on', roomId }).catch(() => { if (++tries < 4) again = window.setTimeout(go, 1500 * tries); else setSeatNo(seatAsk); }); };
+    again = window.setTimeout(go, turn === 'on' || hasPlayed.current ? 150 : 5000);
+    return () => window.clearTimeout(again);
+  }, [seatAsk, classId, itemId, taskId, activityId]);
+  useEffect(() => {
+    setSeat(null);
+    if (!seatedIn || !me || !classId) return;
+    return onSnapshot(doc(db, 'classes', classId, 'activities', runId, 'views', me), s => setSeat(s.exists() ? s.data() : null), () => {});
+  }, [seatedIn, me, classId, runId]);
+  // The learner's side: a teacher who was playing and has gone (their page closed, or they are in another task) is waited for a
+  // little, and then the game goes on without them.
+  const left = !teacher && !!view?.state && !!mateIn(view.state) && !teacherThere;
+  useEffect(() => {
+    if (!left) return;
+    const go = () => { call({ classId, itemId, taskId, activityId, op: 'playWith', on: false }).catch(() => {}); };
+    const first = window.setTimeout(go, GONE), then = window.setInterval(go, GONE * 3);
+    return () => { window.clearTimeout(first); window.clearInterval(then); };
+  }, [left, classId, itemId, taskId, activityId]);
   const opening = useOpening(teacher ? ((loaded & 3) === 3 ? !meta || !room : null) : (loaded & 4 ? !view?.state || !view.config : null));
   // One change after the other, so a new name never arrives after the team that was added next.
   function saveTeams(next: PlayTeam[] | null, replace = false): Promise<void> {
@@ -163,19 +200,21 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     catch (e) { if ((data.command as ActivityAction | undefined)?.type==='timerElapsed' && String((e as {code?:string}).code).includes('aborted')) return; setError(whyNot(e) || 'We couldn’t update the activity. Your progress is still here. Try again.'); }
     finally { saving.current = false; setBusy(false); }
   }
+  // The teacher's own moves as a player go by the player's view, and their commands by the room.
   const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
   // One run of one room: a restart starts another, and nothing waiting for the old one goes to it.
   const runNow = `${runId}:${roomId}:${state?.startedAt}`;
   const behind = () => saved.current.run === runNow && (state?.seq ?? 0) < saved.current.seq;
-  const mine = (action: ActivityAction) => !teacher && PERSONAL.includes(action.type);
+  const mine = (action: ActivityAction) => (!teacher || sits) && PERSONAL.includes(action.type);
   const send = (action: ActivityAction) => {
     if (mine(action) && (saving.current || queue.length || behind())) { setQueue(q => [...q, { action, run: runNow }]); return; }
     sendNow(action);
   };
   const sendNow = (action: ActivityAction) => {
+    if (sits && !seat?.state) return;
     if (state && roomId) {
       const personal = mine(action);
-      void request({ op: 'command', roomId, expectedSeq: state.seq, command: action,
+      void request({ op: 'command', roomId, expectedSeq: state.seq, command: action, ...(sits ? { asPlayer: true } : {}),
         ...(personal ? {expectedStartedAt: state.startedAt, expectedActorRevision: state.actorRevisions?.[user?.uid ?? ''] ?? 0, ...(action.type==='agree' ? {expectedOrder: [...state.order]} : {})} : {}) });
     }
   };
@@ -185,6 +224,8 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     setQueue(rest);
     if (next.run === runNow) sendNow(next.action);
   }, [busy, queue, state?.seq, runNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** A command of the teacher's own, while they play. */
+  const host = (action: ActivityAction) => { if (state && roomId) void request({ op: 'command', roomId, expectedSeq: state.seq, command: action }); };
   if (!classId || !itemId || !taskId) return <div className="ca"><span className="eyebrow">{ACTIVITY_LABELS[config.kind]}</span><p>{config.instruction}</p><p className="hint">Save this activity in a class lesson to play it live. You can try it in the editor first.</p></div>;
   if (teacher) {
     const many = rooms.length > 1, solo = room?.config.settings.mode === 'individual';
@@ -194,7 +235,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
     const teamed = !!room?.config.settings.playTeams;
     const canTeam = TEAM_KINDS.includes(config.kind), teamSwitch = canTeam && <TeamsSwitch on={!!teams} set={on => void saveTeams(on ? (lastTeams?.itemId === itemId && cleanTeams(lastTeams.list)) || firstTeams() : null)} back={teamsBack} />;
     const restart = () => { setRegroup(false); void request({ op: 'prepare', replace: true }); };
-    const everyone = rooms.flatMap(r => r.state.people);
+    const everyone = rooms.flatMap(r => learnersIn(r.state));
     const extras: PaneExtras | undefined = room && {
       top: teamSwitch,
       menu: teamed ? [{ title: 'Teams', items: [{ label: 'Change the teams', note: 'The game starts again and the teams lose their scores.', disabled: busy, onClick: () => { if (teams) void saveTeams(teams, true); } }] }] : [
@@ -210,7 +251,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
         {regroup && <div className="lr-note" role="status"><p>The pairs or groups have changed, but this game still uses the old ones.</p><button type="button" className="btn small-btn" disabled={busy} onClick={restart}>Restart with these groups</button><p className="hint">The answers so far will be deleted.</p></div>}
         {shown && <div className="lr-note" role="status"><p>{shown.who ? `Showing ${everyone.find(p => p.id === shown.who)?.name ?? 'a learner'}’s screen to the class.` : `Showing ${rooms.find(r => r.id === shown.roomId)?.name ?? 'a group'} to the class.`}</p><button type="button" className="btn small-btn" onClick={stop}>Stop showing</button></div>}
       </>,
-      groups: many && !solo ? rooms.map(r => ({ id: r.id, name: r.name, people: r.state.people, progress: progress(r), done: r.state.phase === 'ended' || r.state.submitted })) : undefined,
+      groups: many && !solo ? rooms.map(r => ({ id: r.id, name: r.name, people: learnersIn(r.state), progress: progress(r), done: r.state.phase === 'ended' || r.state.submitted })) : undefined,
       groupId: room.id, onGroup: setSelected,
       detail: id => {
         const team = teams?.find(t => t.id === id);
@@ -229,7 +270,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
           : many ? <label className="lr-late" key={p.id}><span>{p.name}</span><NSelect aria-label={`Group for ${p.name}`} defaultValue="" disabled={busy} onChange={e => { if (e.target.value) void request({ op: 'join', learnerUid: p.id, roomId: e.target.value }); }}><option value="">Choose a group</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</NSelect></label>
           : <div className="lr-late" key={p.id}><span>{p.name}</span><button type="button" className="btn small-btn" disabled={busy} onClick={() => void request({ op: 'join', learnerUid: p.id, roomId: room.id })} aria-label={`Add ${p.name} to the game`}>Add</button></div>)}</div>}
         {(['board', 'memory', 'taboo'].includes(room.config.kind) || teamed) && room.state.people.length > 1 && room.state.phase === 'running' && <details className="lr-fold lr-after"><summary>Change the turn order<Chevron /></summary><ol className="lr-order">{room.state.people.map((p, n, all) => { const move = (step: number) => { const ids = all.map(x => x.id); [ids[n], ids[n + step]] = [ids[n + step], ids[n]]; send({ type: 'turnOrder', ids }); }; return <li key={p.id}><span>{p.name}</span><button type="button" aria-label={`Move ${p.name} earlier`} disabled={busy || n === 0} onClick={() => move(-1)}><Chevron className="is-up" /></button><button type="button" aria-label={`Move ${p.name} later`} disabled={busy || n === all.length - 1} onClick={() => move(1)}><Chevron /></button></li>; })}</ol></details>}
-        {many && <details className="lr-fold lr-after"><summary>Each group’s cards<Chevron /></summary><PairRoomsSummary rooms={rooms} />{config.kind === 'ranking' && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}</details>}
+        {many && !sits && <details className="lr-fold lr-after"><summary>Each group’s cards<Chevron /></summary><PairRoomsSummary rooms={rooms} />{config.kind === 'ranking' && <div className="ca-ranking-comparison">{rooms.map(r => <section key={r.id}><h4>{r.name}</h4><ol>{r.state.order.map(id => <li key={id}>{r.config.items.find(i => i.id === id)?.title}</li>)}</ol><p>{r.state.agreed.length} of {r.state.people.length} agreed</p></section>)}</div>}</details>}
       </>,
     };
     // Before it starts, the reason it can't is said beside the button. Once a learner is in, having none no longer applies.
@@ -241,7 +282,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       {unstarted ? <><div className="ca ca-start">{canStart
         ? <GameBox config={config} note={teams ? takeTurns(teams) : 'Starts for everyone in the class.'}><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare', ...(teams ? { teams } : {}) })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button>{reason && <p role="alert" className="gb-why">{reason}</p>}</GameBox>
         : <GameBox config={config} note="The activity starts when you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div>{canTeam && canStart && <StartPane>{teamSwitch}{teams && <TeamsList teams={teams} set={next => void saveTeams(next)} />}</StartPane>}</> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
-        <ActivityStage classId={classId} config={room.config} state={room.state} selfId={user?.uid ?? ''} teacher send={send} busy={busy} renderItem={renderItem} fit pane={extras} />
+        {sits && seat?.state && seat.config ? <ActivityStage key="plays" classId={classId} config={seat.config} state={seat.state} selfId={me} send={send} host={host} busy={busy} renderItem={renderItem} fit pane={extras} />
+          : sits || (wants && seatNo !== seatAsk) ? <GameBox config={config}><GameBoxWaiting>One moment…</GameBoxWaiting></GameBox>
+          : <ActivityStage classId={classId} config={room.config} state={room.state} selfId={me} teacher send={send} busy={busy} renderItem={renderItem} fit pane={extras} />}
       </div>}
     </div>;
   }

@@ -13,9 +13,9 @@ const STATE: Record<MiniRow['state'], string> = { right: 'Right', wrong: 'Not ri
 /** How a word stands, in the colours of the dots: right first time, right after more tries, not got. */
 const lookOf = (r: MiniRow) => (r.state === 'right' && r.tries > 1 ? 'later' : r.state);
 
-/** One dot a word, in the order they are asked. */
+/** One dot a word, in the order they are asked. The computer's goes and the teacher's have none. */
 export function MiniDots({ game, play }: { game: MiniGame; play: MiniPlay | null }) {
-  return <span className="mini-dots" aria-hidden="true">{rowsOf(game, play).map((r, i) => <i key={i} className={'is-' + lookOf(r)} />)}</span>;
+  return <span className="mini-dots" aria-hidden="true">{rowsOf(game, play).filter((r) => !r.theirs).map((r, i) => <i key={i} className={'is-' + lookOf(r)} />)}</span>;
 }
 
 /** Each word with how it went. `who`: somebody's name from their account, where several people play one game. */
@@ -25,7 +25,7 @@ export function MiniAnswers({ game, play, who, space }: { game: MiniGame; play: 
     <ClosetFor game={game} space={space}><div className="mini-answers">
       {said && <p className="mini-sum">{said}{play!.go > 1 ? ` · Game ${play!.go}` : ''}</p>}
       <ol>{rows.map((r, i) => {
-        const by = r.by === COMPUTER || r.saidBy.includes(COMPUTER) ? 'the computer' : r.by && who?.(r.by);
+        const by = r.by === COMPUTER || r.saidBy.includes(COMPUTER) ? 'the computer' : (r.by && who?.(r.by)) || (r.theirs ? 'the teacher' : '');
         const more = [
           talk && r.placed ? many(r.placed, talk) : '',
           r.state === 'now' && r.parts > 1 && r.placed ? `${r.placed} of ${r.parts} in place` : '',

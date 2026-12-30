@@ -37,6 +37,8 @@ export const counterLinks = (c: ActivityConfig) => pick(c.settings.counterLinks,
 export const counterOccupied = (c: ActivityConfig) => pick(c.settings.counterOccupied, COUNTER_OCCUPIED, 'block');
 export const counterWin = (c: ActivityConfig) => pick(c.settings.counterWin, COUNTER_WIN, 'finish');
 export const counterAccept = (c: ActivityConfig) => pick(c.settings.counterAccept, COUNTER_ACCEPT, 'most');
+/** Who accepts in this game: a teacher who plays with one learner answers as a player, and so does the learner. */
+export const acceptedBy = (c: ActivityConfig, s: Pick<ActivityState, 'people'>): CounterAccept => (s.people.some(p => p.teacher) ? 'all' : counterAccept(c));
 export const counterCount = (c: ActivityConfig) => { const n = Number(c.settings.counterCount ?? 1); return n === 2 || n === 3 ? n : 1; };
 export const counterTarget = (c: ActivityConfig) => { const n = Number(c.settings.counterPoints ?? 5); return Number.isInteger(n) && n >= 2 && n <= 50 ? n : 5; };
 export const counterCols = (c: ActivityConfig) => {
@@ -143,7 +145,7 @@ export function voteCounter(c: ActivityConfig, s: ActivityState, voter: string, 
   else {
     if (voter === move.by) throw new Error('Your group decides about your move.');
     move.votes = { ...move.votes, [voter]: accept };
-    const voters = counterVoters(s, move.by), rule = counterAccept(c);
+    const voters = counterVoters(s, move.by), rule = acceptedBy(c, s);
     const yes = voters.filter(id => move.votes[id] === true).length, no = voters.filter(id => move.votes[id] === false).length;
     if (rule === 'all') decided = no > 0 ? false : yes === voters.length ? true : null;
     else if (rule === 'most') decided = yes * 2 > voters.length ? true : (voters.length - no) * 2 <= voters.length ? false : null;

@@ -130,6 +130,6 @@ export function teamProgress(c: ActivityConfig, s: ActivityState, team: string):
 }
 
 export function activityProgress(c: ActivityConfig, s: ActivityState): number {
-  const results = s.people.map(p => activityResult(c, s, p.id));
+  const results = s.people.filter(p => !p.teacher).map(p => activityResult(c, s, p.id));
   return Math.round(100 * results.reduce((sum, r) => sum + (r.status === 'finished' ? 1 : r.done / Math.max(1, r.total)), 0) / Math.max(1, results.length));
 }

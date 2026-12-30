@@ -90,7 +90,7 @@ function BackToBoard(props: PairStageProps) {
       : guessing ? <div className="ca-tg-guessing" role="status"><b>{covered ? (first ? 'You’re guessing first' : 'You’re guessing next') : 'You’re guessing'}</b><span>Sit with your back to the board. Listen to your class and say the word.</span></div>
         : item ? <Private label={`${guesser?.name ?? 'The guesser'} can’t see this`}><div className="ca-tg-explain"><small>Explain this word to {guesser?.name ?? 'the guesser'}. Don’t say it.</small>{word(item)}</div></Private>
           : teams && !covered ? <Wait title={`${guesser?.name ?? 'A team'} is guessing`}>The word is on the class board.</Wait>
-          : <Wait title="Waiting for the next word">{guesser ? `Your teacher will show it when ${guesser.name} is ready.` : 'Your teacher will put a word on the board.'}</Wait>}
+          : <Wait title="Waiting for the next word">{guesser ? s.people.find(p => p.id === selfId)?.teacher ? `Show it with the button in the pane when ${guesser.name} is ready.` : `Your teacher will show it when ${guesser.name} is ready.` : 'Your teacher will put a word on the board.'}</Wait>}
     <Scores c={c} s={s} selfId={selfId} />
     {b.done && history}
   </div>;
@@ -148,6 +148,7 @@ function PairedCrossword(props: PairStageProps) {
     </div>;
   }
 
+  const own = !!s.people.find(p => p.id === selfId)?.teacher; // the teacher plays with one learner
   if (!role) return <Wait title="Waiting for your half">Your teacher will give you the across or the down words.</Wait>;
   const partners = cw.partners ?? [];
   const partnerName = partners.length ? list(partners.map(id => nameOf(s, id))) : 'your partner';
@@ -155,12 +156,12 @@ function PairedCrossword(props: PairStageProps) {
   const open = cellsToFill(cw, role), filled = open.filter(k => cells[k]).length, done = s.completed?.includes(selfId);
   return <div className="ca-tg-cw-host learner">
     <div className="ca-pair-bar"><b>You’re learner {role.toUpperCase()}</b><span className="ca-pair-tag open">{role === 'a' ? 'The across words' : 'The down words'}</span></div>
-    {revealed ? <p className="ca-tg-cw-lead" role="status">Your teacher is showing both halves. Green letters are right.</p>
+    {revealed ? <p className="ca-tg-cw-lead" role="status">{own ? 'Both halves are showing.' : 'Your teacher is showing both halves.'} Green letters are right.</p>
       : <p className="ca-tg-cw-lead">Explain your {sideOf(role)} words to {partnerName} without saying them. Write in the {role === 'a' ? 'down' : 'across'} words {partners.length === 1 ? `${partnerName} explains` : 'your partner explains'}.</p>}
     <div className="ca-tg-cw" style={grid}><Crossword id={`cw-${c.id}`} data={data(slot => revealed || slot.dir === sideOf(role), () => partners.length === 1 ? `Ask ${partnerName}` : 'Ask your partner')} value={revealed ? { ...cells, ...given } : cells} given={revealed ? undefined : given} onChange={v => setCells(Object.fromEntries(Object.entries(v as Record<string, string>).filter(([k, x]) => open.includes(k) && x)))} locked={s.phase !== 'running'} result={revealed ? answerKey() : null} num={() => null} /></div>
     {!revealed && <div className="ca-pair-foot"><p role="status">{filled} of {open.length} squares filled.</p>
       <button type="button" className="btn primary" disabled={!canAct || done} onClick={() => send({ type: 'cwDone' })}>{done ? 'Finished' : 'We’ve finished'}</button></div>}
-    {done && !revealed && <p className="hint" role="status">Your teacher will show both halves.</p>}
+    {done && !revealed && <p className="hint" role="status">{own ? 'Show both halves with the button in the pane.' : 'Your teacher will show both halves.'}</p>}
   </div>;
 }
 

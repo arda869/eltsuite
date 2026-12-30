@@ -13,7 +13,7 @@ export function PassWrite({ c, s, selfId, teacher, canAct, send }: Props) {
   if (s.phase === 'revealed') return <Stories stories={s.stories ?? []} nameOf={nameOf} selfId={selfId} />;
   if (teacher) return <TeacherStories c={c} s={s} canAct={canAct} send={send} nameOf={nameOf} />;
   if (!s.passOrder?.includes(selfId)) return <div className="ca-wait"><b>These stories started before you joined</b><span>You’ll read them all at the end.</span></div>;
-  if (finished) return <div className="ca-wait"><b>All the stories are finished</b><span>Your teacher will show them to the class.</span></div>;
+  if (finished) return <div className="ca-wait"><b>All the stories are finished</b><span>{s.people.find(p => p.id === selfId)?.teacher ? 'Show them with the button in the pane.' : s.people.some(p => p.teacher) ? 'Your teacher will show them.' : 'Your teacher will show them to the class.'}</span></div>;
   return <LearnerLine key={`${s.startedAt}:${s.round}`} typing={s.phase === 'running'} story={s.stories?.[0]} round={s.round} total={total} passed={!!s.passed?.includes(selfId)} selfId={selfId} canAct={canAct} send={send} />;
 }
 

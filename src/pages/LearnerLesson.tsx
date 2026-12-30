@@ -152,7 +152,8 @@ import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
 import { MiniFlow, useLessonGames } from '../minigames/phone/flow';
 import { MiniFace, MiniFinals, type MiniFinalsNow, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
-import { shortName } from '../lib/shortNames';
+import { calledName } from '../lib/shortNames';
+import { TeacherPlays } from '../lib/playWith';
 import { notesNow, versionsOf } from '../lib/versions';
 import { afterCheck, buzz } from '../lib/buzz';
 
@@ -503,7 +504,9 @@ export function LearnerLesson() {
   const copies = useLearnCopies({ classId, itemId, task, me, on: liveHere && !selfPaced && !!task && !task.needsLevel && !examScope(item, task), ready: ownReady, own: ownResponses, checked: ownChecked, change: (id, v) => change(id, v) });
   const responses = copies.shared ? copies.responses : ownResponses;
   // Who plays a minigame with them. Alone, a teacher who looks in is not a player.
-  const playing = JSON.stringify(copies.shared ? Object.entries(copies.people).map(([id, p]) => ({ id, name: shortName(p.n, Object.values(copies.people).map((x) => x.n)), ...(p.teacher ? { teacher: true } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []), boards = JSON.stringify(copies.boards ?? null);
+  // One who plays with them (lib/playWith.tsx) is, in their own copy too.
+  const teacherPlays = Object.values(copies.people).some((p) => p.teacher && p.plays);
+  const playing = JSON.stringify(copies.shared || teacherPlays ? Object.entries(copies.people).map(([id, p]) => ({ id, name: calledName(p.n, Object.values(copies.people).map((x) => x.n)), ...(p.teacher ? { teacher: true, ...(p.plays ? { plays: p.plays } : {}) } : {}), ...(p.a ? { avatar: p.a } : {}) })) : []), boards = JSON.stringify(copies.boards ?? null);
   const together = useMemo<MiniTogetherNow | null>(() => (liveHere && user ? { me: user.uid, people: JSON.parse(playing), shared: copies.shared, boards: JSON.parse(boards) ?? undefined } : null), [liveHere, user, playing, copies.shared, boards]);
   const finalsNow = JSON.stringify(liveHere ? copies.finals ?? null : null), finals = useMemo<MiniFinalsNow | null>(() => { const of = JSON.parse(finalsNow); return of && { of }; }, [finalsNow]);
   const checked = copies.shared ? copies.done : ownChecked;
@@ -1332,7 +1335,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1369,7 +1372,7 @@ export function LearnerLesson() {
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
                   onSides={setSides}
-                /></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
+                /></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></TeacherPlays.Provider></MiniFace.Provider></MiniStyle.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>

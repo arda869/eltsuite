@@ -5,7 +5,7 @@ import { topicLetsIn } from '../learning/assessment.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 const randomInt = (min, max) => { if (max === undefined) { max = min; min = 0; } const range = max - min, limit = Math.floor(4294967296 / range) * range, buffer = new Uint32Array(1); do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= limit); return min + buffer[0] % range; };
-import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes, TEAM_KINDS, cleanTeams, configForTeams, teamPlayer } from './engine.js';
+import { configFromNode, configForLearner, initialActivity, stateForLearner, transition, validateActivity, bingoCards, oppositePairs, withRoll, PAIR_PERSONAL_COMMANDS, pairJoin, pairShareBlocked, sealRoomState, unsealRoomState, hasSealedPart, layoutOf, wayOfSettings, randomPairs, randomGroups, groupSizeOf, lateRoom, joinFish, joinGrid, joinDominoes, TEAM_KINDS, cleanTeams, configForTeams, teamPlayer, PARTNER_KINDS, mateIn, learnersIn, seatMate, unseatMate } from './engine.js';
 
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 const teacherOf = (c, uid) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
@@ -301,7 +301,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
       if (mode === 'class') roomId = open[0]?.id;
       else if (team && open.some(s => s.id === team.id)) roomId = team.id;
       else if (meta.get('autoPairs') === true && open.length) {
-        const at = lateRoom(open.map(s => s.get('state.people')?.length ?? 0), groupSizeOf(open[0].get('config.kind')));
+        const at = lateRoom(open.map(s => learnersIn({ people: s.get('state.people') ?? [] }).length), groupSizeOf(open[0].get('config.kind')));
         if (at === null) return void openLateRoom(tx, a, { meta, open, roomIds, teams, person, learnerUid }, now);
         roomId = open[at].id; joinedPair = roomId;
       }
@@ -313,6 +313,8 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
     await readSealed(tx, a.run, [{ id: roomId, data: room }]);
     const p = { id: learnerUid, learnerId: person.id, name: String(person.get('displayName') || 'Learner') };
     if (room.config.settings.teamScoring && team) { p.teamId=team.id;room.config.settings.teamNames={...room.config.settings.teamNames,[team.id]:team.name}; }
+    // A teacher who was playing with the one learner goes back to helping, and whoever has come takes their place.
+    const took = !!mateIn(room.state); if (took) { tx.delete(a.run.collection('views').doc(mateIn(room.state).id)); unseatMate(room.config, room.state, now, p); }
     room.state.people.push(p); room.state.positions[p.id] = 0;
     if (room.config.kind === 'ranking') room.state.submitted = false;
     if (room.config.kind === 'bingo') {
@@ -323,9 +325,9 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
     }
     if (room.config.kind === 'cue' && room.config.items.length) room.state.assignments[p.id] = [room.config.items[(room.state.people.length - 1) % room.config.items.length].id];
     joinDominoes(room.config, room.state, p.id);
-    if (room.config.kind === 'spot') room.state.assignments[p.id] = [String((room.state.people.length - 1) % 2)];
-    pairJoin(room.config, room.state, p);
-    joinFish(room.config, room.state, now); joinGrid(room.config, room.state, p, now);
+    if (room.config.kind === 'spot') room.state.assignments[p.id] ??= [String((room.state.people.length - 1) % 2)];
+    if (!room.state.partners?.cards[p.id]) pairJoin(room.config, room.state, p);
+    if (!took) joinFish(room.config, room.state, now); joinGrid(room.config, room.state, p, now);
     room.state.seq++; writeRoom(tx, to.ref, a.run, roomId, room, a.context);
     // Pairs made on the spot keep the class's grouping true: the learner is added to the pair they joined.
     const changes = { unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() };
@@ -359,7 +361,47 @@ function openLateRoom(tx, a, { meta, open, roomIds, teams, person, learnerUid },
   tx.update(a.run, changes);
 }
 
-export async function runCommunicativeActivity(db, auth, data, now = Date.now()) {
+// ---- Playing with one learner: a teacher of the class takes a place in the learner's room as a player (playPartner.ts), and gets
+// the view a player gets. Nothing of theirs is ever a learner's work. Another learner who comes takes their place (joinRun).
+const nameFor = async (db, uid) => String((await db.doc(`users/${uid}`).get()).get('displayName') || 'Your teacher').trim().slice(0, 100);
+
+async function playWith(db, a, data, now, teacherPlays) {
+  if (typeof data.on !== 'boolean') throw new HttpsError('invalid-argument', 'Choose whether to play.');
+  // A learner can only go on without a teacher who has gone: the copy of the task says who is there (lib/copyStore.ts).
+  if (!a.teacher && data.on) throw deny();
+  const name = data.on ? await nameFor(db, a.uid) : '';
+  const meta = await a.run.get(), ids = meta.get('roomIds') ?? [];
+  if (!meta.exists || meta.get('teams') || !ids.length) return { playing: false };
+  const rooms = await db.getAll(...ids.map(id => a.run.collection('rooms').doc(id)));
+  const here = a.teacher ? rooms.find(r => r.id === data.roomId) : rooms.find(r => (r.get('state.people') ?? []).some(p => p.id === a.uid && !p.teacher));
+  if (!here?.exists) throw deny();
+  const mate = mateIn({ people: here.get('state.people') ?? [] });
+  if (!data.on && !mate) return { playing: false };
+  if (!a.teacher && await teacherPlays({ ...a.context, teacher: mate.id, learner: a.uid })) return { playing: true };
+  return db.runTransaction(async tx => {
+    const run = await tx.get(a.run), snap = await tx.get(here.ref), room = snap.data();
+    if (!run.exists || run.get('teams') || !room || !(run.get('roomIds') ?? []).includes(snap.id)) return { playing: false };
+    await readSealed(tx, a.run, [{ id: snap.id, data: room }]);
+    const seated = mateIn(room.state);
+    if (data.on) {
+      if (seated) return { playing: seated.id === a.uid, by: seated.name };
+      if (learnersIn(room.state).length !== 1 || !PARTNER_KINDS.includes(room.config.kind)) return { playing: false };
+      seatMate(room.config, room.state, { id: a.uid, name }, now);
+    } else {
+      if (seated?.id !== mate.id) return { playing: false };
+      unseatMate(room.config, room.state, now);
+      tx.delete(a.run.collection('views').doc(mate.id));
+    }
+    room.state.seq++;
+    writeRoom(tx, snap.ref, a.run, snap.id, room, a.context);
+    // Sitting down is not a move: a room nobody has played in yet still counts as not played.
+    tx.update(a.run, { ...(run.get('startSeqs')?.[snap.id] === room.state.seq - 1 ? { [`startSeqs.${snap.id}`]: room.state.seq } : {}), updatedAt: FieldValue.serverTimestamp() });
+    return { playing: data.on };
+  });
+}
+
+/** `teacherPlays`: whether a teacher says, in the learner's copy of the task, that they are playing now. Without a way to know, they are. */
+export async function runCommunicativeActivity(db, auth, data, now = Date.now(), { teacherPlays = async () => true } = {}) {
   const a = await access(db, auth, data ?? {});
   const op = data.op ?? 'command';
   if(op==='picture')return readActivityPicture(db,a,data);
@@ -424,7 +466,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
       const snapshots = await tx.getAll(...(meta.get('roomIds') ?? []).map(id => a.run.collection('rooms').doc(id)));
       if (op === 'pairOpinions') {
         if (snapshots.some(s => s.get('config.kind') !== 'opinion')) throw deny();
-        const values = snapshots.flatMap(s => Object.entries(s.get('state.opinions') ?? {}).map(([id, v]) => ({ id, value: v.value })));
+        const values = snapshots.flatMap(s => Object.entries(s.get('state.opinions') ?? {}).filter(([id]) => id !== mateIn({ people: s.get('state.people') ?? [] })?.id).map(([id, v]) => ({ id, value: v.value })));
         if (values.length < 2) throw new HttpsError('failed-precondition', 'Wait for at least two learners to choose a position.');
         const members = new Map(roster.docs.map(d => [d.get('authUid'), d.id]));
         const pairs = oppositePairs(values), setId = `opinions_${data.activityId}`;
@@ -435,7 +477,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
       if (op === 'spotlight') {
         const room = snapshots.find(s => s.id === data.roomId)?.data();
         if (!room) throw deny();
-        const selected=room.state.people.find(p=>p.id===data.learnerUid)??room.state.people[0];
+        const selected=learnersIn(room.state).find(p=>p.id===data.learnerUid)??learnersIn(room.state)[0];
         if (!selected) throw new HttpsError('failed-precondition','Choose a learner’s screen to share.');
         if(room.config.kind==='opinion'&&room.state.phase!=='revealed')throw new HttpsError('failed-precondition','Reveal the positions before sharing this screen.');
         if(['cue','spot','taboo','goFish','ships','secretPicture'].includes(room.config.kind)&&room.state.phase!=='revealed'&&data.confirmPrivate!==true)throw new HttpsError('failed-precondition','Use Share private screen to make this learner’s card visible to the class.');
@@ -462,6 +504,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
       return { updated: snapshots.length };
     });
   }
+  if (op === 'playWith') return playWith(db, a, data, now, teacherPlays);
   if (op === 'join') {
     if (!a.teacher || !validId(data.learnerUid) || (data.roomId !== undefined && !validId(data.roomId))) throw deny();
     await joinRun(db, a, data.learnerUid, data.roomId, now);
@@ -474,7 +517,10 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
     const room = snap.data();
     if (!a.teacher && (meta.get('teams') || !room.state.people.some(p => p.id === a.uid))) throw deny(); // nobody but the teacher plays for a team
     await readSealed(tx, a.run, [{ id: data.roomId, data: room }]);
-    const personal = !a.teacher && personalCommands.has(data.command.type);
+    // A teacher who plays sends their own moves as a player: the rules for players hold, and never the teacher's.
+    const plays = a.teacher && data.asPlayer === true;
+    if (plays && mateIn(room.state)?.id !== a.uid) throw changed();
+    const player = !a.teacher || plays, personal = player && personalCommands.has(data.command.type);
     const actorRevision = room.state.actorRevisions?.[a.uid] ?? 0;
     const hasPersonalEnvelope = data.expectedStartedAt !== undefined || data.expectedActorRevision !== undefined || data.expectedOrder !== undefined;
     const samePersonalRevision = personal && room.state.phase === 'running' && room.state.startedAt !== null
@@ -493,7 +539,7 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now())
       if (!options.length) throw new HttpsError('failed-precondition', 'Every item has been called.');
       command.itemId = options[randomInt(options.length)].id;
     }
-    try { room.state = transition(room.config, room.state, command, { id: a.uid, teacher: a.teacher }, now); }
+    try { room.state = transition(room.config, room.state, command, { id: a.uid, teacher: !player }, now); }
     catch (e) { throw new HttpsError('failed-precondition', e.message || 'Try the next step.'); }
     if (personal) room.state.actorRevisions = {...room.state.actorRevisions, [a.uid]: actorRevision + 1};
     if (new TextEncoder().encode(JSON.stringify(room)).length > 950000) throw new HttpsError('resource-exhausted','This activity can’t hold any more answers. Keep extra details short, or use smaller groups.');

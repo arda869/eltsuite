@@ -1,7 +1,7 @@
 import type { Ctx, KindRules, Panel } from './kinds';
 import { playable, type MiniGame, type MiniItem } from './model';
 import {
-  agreed, alone, answerOf, asksFrom, besideOf, bonusFor, boardOf, BY, COMPUTER, computerGo, computersTurn, joined, matchOf, mayAnswer, namesThing, promptAt, QUESTION, reasonsFor, roundsOf,
+  agreed, alone, answerOf, asksFrom, besideOf, bonusFor, boardOf, BY, COMPUTER, computerGo, computersTurn, joined, matchOf, mateOf, mayAnswer, namesThing, promptAt, pairOf, QUESTION, reasonsFor, roundsOf,
   sameWords, sentenceFor, setOf, setTime, shownSet, sideOf, SIDES, streakOf, trayAt, trayChoices, votesOf, whyOf, winnerOf, type Here, type Side, type Tray,
 } from './classicRules';
 import { chance } from './soundRules';
@@ -16,7 +16,13 @@ const crowd = (people: Here[]) => { const all = people.filter((p) => !p.teacher)
 // Noughts and crosses ------------------------------------------------------------------------------
 
 const matchNow = (g: MiniGame, play: MiniPlay | null) => matchOf(g, play, things(g).length);
-const sideName = (c: Ctx, side: Side) => (alone(c.people) ? (computersTurn(c.play, c.people, side) ? 'The computer' : 'You') : SIDES[side]);
+/** A side with one player has a name: “You”, “The computer”, or who it is where a teacher and one learner play. */
+const sideName = (c: Ctx, side: Side) => {
+  if (alone(c.people)) return computersTurn(c.play, c.people, side) ? 'The computer' : 'You';
+  const two = pairOf(c.people); if (!two) return SIDES[side];
+  const who = sideOf(c.play, two.learner.id) === side ? two.learner : two.teacher; return who.id === c.me ? 'You' : who.name;
+};
+const byName = (c: Ctx) => alone(c.people) || !!pairOf(c.people);
 const best = (answers: string[]) => answers.join(' / ');
 export const NOUGHTS: Partial<KindRules> = {
   noun: ['prompt', 'prompts'], fixed: true, hide: ['time', 'lives', 'shuffle'], plain: 'classic', ask: (i) => i.w, answer: (i) => i.c,
@@ -35,34 +41,35 @@ export const NOUGHTS: Partial<KindRules> = {
     const m = matchNow(c.game, c.play), t = c.ended ? m.turns[c.i] : null, k = markOf(c.play, c.i), it = c.words[c.i];
     if (t) {
       const who = sideName(c, t.side), you = who === 'You';
-      if (t.end === 'won') { const w = sideName(c, t.winner!); return w === 'You' ? 'You win this game.' : w === 'The computer' ? 'The computer wins this game.' : `${w} win this game.`; }
+      if (t.end === 'won') { const w = sideName(c, t.winner!); return w !== 'You' && byName(c) ? `${w} wins this game.` : `${w} win this game.`; }
       if (t.end) return 'A draw. Nobody has a line.';
       const right = t.ok && it.c ? `“${it.c}” is right. ` : '';
-      if (t.ok) return `${right}${who} ${you || who !== 'The computer' ? 'take' : 'takes'} the square.`;
+      if (t.ok) return `${right}${who} ${you || !byName(c) ? 'take' : 'takes'} the square.`;
       // Whose mistake it was is said: the computer's go must never look like the learner's.
       const give = boardOf(c.game.settings).give, them = sideName(c, (1 - t.side) as Side);
-      return `${who === 'The computer' ? 'The computer got that wrong.' : you ? 'Not this time.' : `Not this time, ${who.toLowerCase()}.`} ${give ? (them === 'The computer' ? 'The computer gets the square.' : them === 'You' ? 'You get the square.' : `${them} get the square.`) : 'The square stays open.'}`;
+      return `${!you && byName(c) ? `${who} got that wrong.` : you ? 'Not this time.' : `Not this time, ${who.toLowerCase()}.`} ${give ? (them !== 'You' && byName(c) ? `${them} gets the square.` : `${them} get the square.`) : 'The square stays open.'}`;
     }
     if (k.q !== undefined) return it.w;
     if (computersTurn(c.play, c.people, m.side)) return 'The computer is choosing a square…';
-    return alone(c.people) ? 'Your turn. Choose a square.' : mayAnswer(c.play, c.people, c.me, m.side) ? `${SIDES[m.side]}, it’s your turn. Choose a square.` : `${SIDES[m.side]} are choosing a square.`;
+    if (byName(c)) return sideName(c, m.side) === 'You' ? 'Your turn. Choose a square.' : `${sideName(c, m.side)} is choosing a square.`;
+    return mayAnswer(c.play, c.people, c.me, m.side) ? `${SIDES[m.side]}, it’s your turn. Choose a square.` : `${SIDES[m.side]} are choosing a square.`;
   },
   panel: (c): Panel | null => {
     const m = matchNow(c.game, c.play), k = markOf(c.play, c.i);
     if (c.ended || k.q === undefined || m.over) return null;
-    const all = things(c.game), it = all[promptAt(all.length, seedOf(c.play), m.board.length, m.game, k.q)], a = answerOf(it.c), id = `${c.i}`, can = mayAnswer(c.play, c.people, c.me, m.side);
+    const all = things(c.game), it = all[promptAt(all.length, seedOf(c.play), m.board.length, m.game, k.q)], a = answerOf(it.c), id = `${c.i}`, can = mayAnswer(c.play, c.people, c.me, m.side), them = byName(c) ? `${sideName(c, m.side)} is answering.` : `${SIDES[m.side]} are answering.`;
     if (computersTurn(c.play, c.people, m.side)) return { id, how: 'wait', can: false, note: 'The computer is thinking…' };
-    if (a.how === 'choose') return { id, how: 'choose', can, note: can ? '' : `${SIDES[m.side]} are answering.`, options: [...a.options].sort((x, y) => chance(`${seedOf(c.play)}:${c.i}:${x}`) - chance(`${seedOf(c.play)}:${c.i}:${y}`)).map((o) => ({ v: 'a:' + o, label: o })) };
-    if (a.how === 'type') return { id, how: 'type', can, note: can ? '' : `${SIDES[m.side]} are answering.` };
+    if (a.how === 'choose') return { id, how: 'choose', can, note: can ? '' : them, options: [...a.options].sort((x, y) => chance(`${seedOf(c.play)}:${c.i}:${x}`) - chance(`${seedOf(c.play)}:${c.i}:${y}`)).map((o) => ({ v: 'a:' + o, label: o })) };
+    if (a.how === 'type') return { id, how: 'type', can, note: can ? '' : them };
     // Said aloud: the other side says whether it was good. Alone, the learner does, honestly.
     const one = alone(c.people), judge = one || mayAnswer(c.play, c.people, c.me, (1 - m.side) as Side);
-    return { id, how: 'say', can: judge, note: one ? 'Say your answer aloud. Was it a good one?' : can && !judge ? 'Say your answer aloud. The other side decides.' : judge ? 'Listen to their answer. Do you accept it?' : `${SIDES[m.side]} are answering.`, yes: one ? 'Yes, take the square' : 'Accept it', no: one ? 'Not this time' : 'Don’t accept it' };
+    return { id, how: 'say', can: judge, note: one ? 'Say your answer aloud. Was it a good one?' : can && !judge ? `Say your answer aloud. ${mateOf(c.people, c.me)?.name ?? 'The other side'} decides.` : judge ? 'Listen to their answer. Do you accept it?' : them, yes: one ? 'Yes, take the square' : 'Accept it', no: one ? 'Not this time' : 'Don’t accept it' };
   },
   reply: (c, v) => {
     const m = matchNow(c.game, c.play), k = markOf(c.play, c.i), what = v.slice(2);
     if (m.over || c.ended || computersTurn(c.play, c.people, m.side)) return c.play;
     const can = mayAnswer(c.play, c.people, c.me, m.side);
-    if (v.startsWith('q:')) { const q = Number(what); return can && k.q === undefined && m.board[q] === null ? noted(c.play, c.i, { q }, c.g) : c.play; }
+    if (v.startsWith('q:')) { const q = Number(what); return can && k.q === undefined && m.board[q] === null ? noted(c.play, c.i, { q, /* The teacher's go is never counted as the learner's. */ ...(pairOf(c.people)?.teacher.id === c.me ? { c: 1 as const } : {}) }, c.g) : c.play; }
     if (k.q === undefined) return c.play;
     const all = things(c.game), a = answerOf(all[promptAt(all.length, seedOf(c.play), m.board.length, m.game, k.q)].c);
     if (v === 'ok' || v === 'no') {
@@ -86,13 +93,13 @@ export const NOUGHTS: Partial<KindRules> = {
   facts: (c) => {
     const m = matchNow(c.game, c.play), many = boardOf(c.game.settings).best > 1, at = c.ended ? m.turns[c.i]?.side : m.side;
     return ([0, 1] as Side[]).map((s) => {
-      const name = alone(c.people) ? (sideName(c, s) === 'You' ? 'You' : 'Computer') : SIDES[s] + (crowd(c.people).some((p) => p.id === c.me) && sideOf(c.play, c.me) === s ? ' (you)' : '');
+      const name = byName(c) ? sideName(c, s).replace('The computer', 'Computer') : SIDES[s] + (crowd(c.people).some((p) => p.id === c.me) && sideOf(c.play, c.me) === s ? ' (you)' : '');
       return { icon: s ? 'o' as const : 'x' as const, text: many ? `${name} ${m.wins[s]}` : name, now: !m.over && at === s };
     });
   },
   result: (c) => {
-    const m = matchNow(c.game, c.play), w = winnerOf(m), one = alone(c.people), who = w === null ? '' : sideName(c, w), games = m.wins[0] + m.wins[1] + m.drawn;
-    return { title: w === null ? 'A draw' : who === 'You' ? 'You win' : who === 'The computer' ? 'The computer wins' : `${who} win`, line: games > 1 ? `${Math.max(...m.wins)} to ${Math.min(...m.wins)}${m.drawn ? `, ${m.drawn} drawn` : ''}` : '', stars: one ? (w === null ? 2 : who === 'You' ? 3 : 1) : null };
+    const m = matchNow(c.game, c.play), w = winnerOf(m), who = w === null ? '' : sideName(c, w), games = m.wins[0] + m.wins[1] + m.drawn;
+    return { title: w === null ? 'A draw' : who !== 'You' && byName(c) ? `${who} wins` : `${who} win`, line: games > 1 ? `${Math.max(...m.wins)} to ${Math.min(...m.wins)}${m.drawn ? `, ${m.drawn} drawn` : ''}` : '', stars: byName(c) && pairOf(c.people)?.teacher.id !== c.me ? (w === null ? 2 : who === 'You' ? 3 : 1) : null };
   },
   progress: (g, play) => { const m = matchNow(g, play), theirs = Object.values(play.a).filter((k) => (k.r || k.x) && !k.c).length; return `Crosses ${m.wins[0]}, noughts ${m.wins[1]} · ${rightCount(play)} of ${theirs} right`; },
 };
@@ -108,7 +115,7 @@ const settleVotes = (c: Ctx, play: MiniPlay): MiniPlay => {
   return judge({ ...c, play: noted(play, c.i, { k: (k.k ?? 0) + 1 }, c.g) }, say);
 };
 const judge = (c: Ctx, v: string): MiniPlay => {
-  const { all, it, k, shown, found, why } = oddNow(c), what = v.slice(2), right = (q?: number) => { const n = k.n ? 0 : bonusFor(streakOf(c.play) + 1), more = { ...(n ? { b: n } : {}), ...(q !== undefined ? { q } : {}) }; return answerRight(c.game, Object.keys(more).length ? noted(c.play, c.i, more, c.g) : c.play, c.i, c.g, c.me); };
+  const { all, it, k, shown, found, why } = oddNow(c), what = v.slice(2), right = (q?: number) => { const n = k.n || k.c ? 0 : bonusFor(streakOf(c.play) + 1), more = { ...(n ? { b: n } : {}), ...(q !== undefined ? { q } : {}) }; return answerRight(c.game, Object.keys(more).length ? noted(c.play, c.i, more, c.g) : c.play, c.i, c.g, c.me); };
   if (v.startsWith('t:') && !k.p) {
     const n = Number(what), t = shown[n];
     if (!t || k.w?.includes(t.w)) return c.play;

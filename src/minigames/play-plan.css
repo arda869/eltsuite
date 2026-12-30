@@ -19,7 +19,7 @@
 .mini.is-planned.is-tall :is(.mini-tools, .pp-mid, .pp-right) { gap: 6px; }
 .mini.is-planned:not(.is-wide) :is(.pp-mid, .pp-right) .mini-pill { padding: 0 9px; }
 .mini.is-planned.is-tall .pp-mid .mini-lives { padding: 0 7px; gap: 3px; }
-.mini.is-planned:not(.is-wide) .pp-count { position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.mini.is-planned:not(.is-wide) .pp-asked { position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 
 /* One solid card for every one of them, so a red heart or a number never lies on the scene. */
 .mini[data-play]:not([data-look='simple']) :is(.mini-tools button, .pp-mid .mini-pill, .pp-right .mini-pill) { background: #17334af2; box-shadow: 0 2px 6px #0b1f2e40; }

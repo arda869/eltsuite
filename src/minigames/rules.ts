@@ -1,8 +1,8 @@
 import { kindOf, type Ctx } from './kinds';
-import type { Here, Side } from './classicRules';
+import { pairOf, type Here, type Side } from './classicRules';
 import { mergeWorn, type Worn } from './characters';
 import { mix } from './spell';
-import { playable, type MiniGame, type MiniItem, type MiniResult } from './model';
+import { playable, type MiniGame, type MiniItem, type MiniKind, type MiniResult } from './model';
 import { withRival } from './rival';
 
 export * from './spell';
@@ -19,7 +19,7 @@ export { COMPUTER } from './classicRules';
 /** One word. r: right. x: given up (no tries left). o: lost to the game's own hurry (with x). n: wrong tries. h: times caught (Maze run). w: what was chosen
  * or typed when it was wrong, in order, and y: who by. u: who got it right. p: parts of the answer in place so far
  * (kinds.ts, steps). t: when it was over, in game seconds.
- * q: what was picked first, where an answer has two parts (the square, the odd one). c: it was the computer's go. b: points more.
+ * q: what was picked first, where an answer has two parts (the square, the odd one). c: it was the computer's go, or the teacher's where they play with one learner. b: points more.
  * s: which helps were used on it, a bit for each. g: hands counted for each answer. z: the pile after it (prizeRules.ts, pileOf).
  * d: which parts are put right, a bit for each, where they go in any order (Bug hunt; p counts them).
  * f: when it was asked the last time, in a game where a wrong one comes back later.
@@ -32,7 +32,7 @@ export type MiniSteer = { t: number; u: string; v: unknown };
  * the list. s: the server's time at game second 0, moved on by each pause. z: the server's time it was paused at.
  * e: game seconds when it was last saved. m: what is being steered. d: finished. b: most words right in an earlier play.
  * bs: the best score of the plays finished before this one. j: which side each person is on, in a game with sides. */
-export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; bs?: number; j?: Record<string, Side>; /** What everybody looks like (characters.ts). */ f?: Record<string, Worn>; /** What the computer did, a letter for each question that is over (rival.ts). Never counted for a learner. */ vs?: string };
+export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; bs?: number; j?: Record<string, Side>; /** What everybody looks like (characters.ts). */ f?: Record<string, Worn>; /** What the computer did, a letter for each question that is over (rival.ts). Never counted for a learner. */ vs?: string; /** The same for a teacher who answers the same questions as one learner (prizeRules.ts). */ tv?: string };
 /** What a player answers with, as it happens. */
 export type MiniAnswer = { index: number; word: string; ok: boolean; said: string; tries: number };
 
@@ -76,7 +76,7 @@ const lost = (m: MiniMark) => (m.n ?? 0) + (m.h ?? 0);
 export function livesLeft(game: MiniGame, play: MiniPlay, i: number | null = null): number | null {
   const all = kindOf(game.game).hide?.includes('lives') ? 0 : game.settings.lives;
   if (!all) return null;
-  const gone = kindOf(game.game).perWord ? (i === null ? 0 : lost(markOf(play, i))) : Object.values(play.a).reduce((n, m) => n + lost(m), 0);
+  const gone = kindOf(game.game).perWord ? (i === null ? 0 : lost(markOf(play, i))) : Object.values(play.a).reduce((n, m) => n + (m.c ? 0 : lost(m)), 0);
   return Math.max(0, all - gone);
 }
 const wholeTime = (game: MiniGame) => (kindOf(game.game).hide?.includes('time') ? 0 : game.settings.time);
@@ -131,9 +131,26 @@ export function caught(game: MiniGame, play: MiniPlay, i: number, g: number): Mi
   const next = put(play, i, { h: (markOf(play, i).h ?? 0) + 1 });
   return settle(game, livesLeft(game, next, i) === 0 ? put(next, i, { x: 1, t: tenth(g) }) : next, g, play);
 }
+// A teacher and one learner (classicRules.ts, pairOf) take turns, a question each, except where the game has its own way for two.
+const OWN_WAY = new Set<MiniKind>(['noughts', 'potato', 'ladder', 'double']);
+export const takesTurns = (k: MiniKind) => !OWN_WAY.has(k);
+/** Whose question this is, or null when anybody may answer. The learner begins the first game, and the teacher the next. */
+export function turnOf(game: MiniGame, play: MiniPlay, i: number, people: Here[]): string | null {
+  const two = takesTurns(game.game) ? pairOf(people) : null; if (!two) return null;
+  return ((orderOf(game, play).indexOf(i) + play.go - 1) % 2 ? two.teacher : two.learner).id;
+}
+/** The teacher's question is marked as theirs, so it never counts for the learner. One the teacher left open is the learner's, from the start. */
+export function ownedNow(game: MiniGame, play: MiniPlay, i: number, people: Here[]): MiniPlay {
+  if (!takesTurns(game.game) || !open(play, i)) return play;
+  const two = pairOf(people), theirs = !!two && turnOf(game, play, i, people) === two.teacher.id, m = markOf(play, i);
+  if (theirs === !!m.c) return play;
+  return theirs ? put(play, i, { c: 1 }) : { ...play, a: { ...play.a, [i]: {} } };
+}
 /** Two answers put together can use up the last life, or answer the last word, with neither of them knowing. */
 export function tidy(game: MiniGame, play: MiniPlay, g: number, me = '', people: Here[] = []): MiniPlay {
   if (play.d) return play;
+  const asked = takesTurns(game.game) ? momentOf(game, play, g) : null, owned = asked && !asked.ended ? ownedNow(game, play, asked.i, people) : play;
+  if (owned !== play) return owned;
   const c = kindOf(game.game).auto && ctxOf(game, play, g, me, people), now = c ? kindOf(game.game).auto!(c) : play;
   if (now !== play) return now;
   const i = currentWord(game, play);
@@ -227,6 +244,7 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
   if (mine.f || theirs.f) out.f = mergeWorn(mine.f, theirs.f);
   if (mine.d || theirs.d) out.d = 1;
   if ((mine.vs?.length ?? 0) > (theirs.vs?.length ?? 0)) out.vs = mine.vs;
+  if ((mine.tv?.length ?? 0) > (theirs.tv?.length ?? 0)) out.tv = mine.tv;
   return out;
 }
 
@@ -246,13 +264,13 @@ export function resultOf(game: MiniGame, play: MiniPlay): MiniResult {
 
 export * from './saved';
 
-export type MiniRow = { word: string; clue: string; state: 'right' | 'wrong' | 'now' | 'waiting'; tries: number; said: string[]; by: string; saidBy: string[]; caught: number; late: boolean; placed: number; parts: number };
+export type MiniRow = { word: string; clue: string; state: 'right' | 'wrong' | 'now' | 'waiting'; tries: number; said: string[]; by: string; saidBy: string[]; caught: number; late: boolean; placed: number; parts: number; /** Not the learner's: the computer's go, or the teacher's. */ theirs?: true };
 /** Each word as the teacher sees it while a game is played, in the order it is asked. */
 export function rowsOf(game: MiniGame, play: MiniPlay | null): MiniRow[] {
   const words = wordsOf(game, play), now = play ? currentWord(game, play) : null;
   return (play ? orderOf(game, play) : words.map((_, i) => i)).map((i) => {
     const m = play ? markOf(play, i) : {};
-    return { word: kindOf(game.game).name(words[i]), clue: words[i].c, state: m.r ? 'right' : m.x || (play?.d && m.n) ? 'wrong' : i === now ? 'now' : 'waiting', tries: (m.n ?? 0) + (m.r ? 1 : 0), said: m.w ?? [], by: m.u ?? '', saidBy: m.y ?? [], caught: m.h ?? 0, late: !!m.o, placed: Math.floor((m.p ?? 0) + 0.01), parts: kindOf(game.game).steps(words[i]).length };
+    return { word: kindOf(game.game).name(words[i]), clue: words[i].c, state: m.r ? 'right' : m.x || (play?.d && m.n) ? 'wrong' : i === now ? 'now' : 'waiting', tries: (m.n ?? 0) + (m.r ? 1 : 0), said: m.w ?? [], by: m.u ?? '', saidBy: m.y ?? [], caught: m.h ?? 0, late: !!m.o, placed: Math.floor((m.p ?? 0) + 0.01), parts: kindOf(game.game).steps(words[i]).length, ...(m.c ? { theirs: true as const } : {}) };
   });
 }
 

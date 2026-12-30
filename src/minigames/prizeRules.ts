@@ -1,4 +1,4 @@
-import { alone, agreed, votesOf, type Here } from './classicRules';
+import { alone, agreed, mateOf, pairOf, players, votesOf } from './classicRules';
 import type { Ctx } from './kinds';
 import { playable, type MiniGame, type MiniItem } from './model';
 import { mix } from './spell';
@@ -85,7 +85,7 @@ export function heldBack(game: MiniGame, play: MiniPlay, g: number): { play: Min
   if (game.game !== 'ladder') return null;
   const last = Object.entries(play.a).filter(([, m]) => m.r || m.x).sort(([, a], [, b]) => (b.t ?? 0) - (a.t ?? 0))[0]; if (!last) return null;
   const [k, m] = last, i = Number(k); if (g - (m.t ?? 0) >= breathOf(game, play, i)) return null;
-  const { r, x: _x, t: _t, n: _n, w, y: _y, ...rest } = m, { d: _d, ...open } = play; return { play: { ...open, a: { ...play.a, [i]: rest }, /* What the computer did waits too. */ ...(play.vs ? { vs: play.vs.slice(0, Object.values(play.a).filter((q) => q.t !== undefined).length - 1) } : {}) }, said: r ? rightOf(linesOf(game, play)[i]) : w?.at(-1) ?? '' };
+  const { r, x: _x, t: _t, n: _n, w, y: _y, ...rest } = m, { d: _d, ...open } = play, over = Object.values(play.a).filter((q) => q.t !== undefined).length; return { play: { ...open, a: { ...play.a, [i]: rest }, /* What the computer or the teacher did waits too. */ ...(play.vs ? { vs: play.vs.slice(0, over - 1) } : {}), ...(play.tv?.length === over ? { tv: play.tv.slice(0, -1) } : {}) }, said: r ? rightOf(linesOf(game, play)[i]) : w?.at(-1) ?? '' };
 }
 /** The step this moment's question stands on. */
 export const stepOf = (c: Ctx) => Math.max(0, orderOf(c.game, c.play).indexOf(c.i));
@@ -131,12 +131,27 @@ const pileNow = (p: Pile): MiniMark => ({ z: [p.n + 1, p.pile, p.best, p.kept] }
 export const mayKeep = (game: MiniGame) => game.game === 'double' && game.settings.keep !== false;
 /** What a go of Double or nothing was worth: all that was kept, with what is still in hand, or the biggest pile. */
 export const worthOf = (game: MiniGame, play: MiniPlay) => { const p = pileOf(play); return mayKeep(game) ? p.kept + (p.pile > FIRST ? p.pile : 0) : p.best; };
+/** What a teacher who answers the same questions as one learner did, in `tv`: 2 right, 0 not, k their coins put away before the next one. */
+const didAll = (play: MiniPlay) => (play.tv ?? '').split('');
+/** The teacher's own go of Top prize: a mistake ends it, and the learner goes on. */
+export function teacherClimb(game: MiniGame, play: MiniPlay): { done: number; money: number; out: boolean } {
+  const did = didAll(play), prizes = prizesFor(linesOf(game, play).length), end = did.indexOf('0'), done = Math.min(prizes.length, end < 0 ? did.length : end), safe = safeFor(prizes.length).filter((i) => i < done).pop();
+  return { done, out: end >= 0, money: end >= 0 ? (safe === undefined ? 0 : prizes[safe]) : done ? prizes[done - 1] : 0 };
+}
+export function teacherPile(play: MiniPlay): Omit<Pile, 'n'> {
+  const p = { pile: FIRST, kept: 0, best: 0 };
+  for (const d of didAll(play)) if (d === 'k') { p.kept += p.pile; p.pile = FIRST; } else if (d === '2') { p.pile *= 2; p.best = Math.max(p.best, p.pile); } else p.pile = FIRST;
+  return p;
+}
+export const teacherWorth = (game: MiniGame, play: MiniPlay) => { const p = teacherPile(play); return mayKeep(game) ? p.kept + (p.pile > FIRST ? p.pile : 0) : p.best; };
+/** Whether this screen is the teacher's in a game with one learner, so it shows the teacher's own coins. */
+export const teachersOwn = (c: Pick<Ctx, 'people' | 'me'>) => pairOf(c.people)?.teacher.id === c.me;
 export const moneyOf = (game: MiniGame, play: MiniPlay) => (game.game === 'ladder' ? climbOf(game, play).money : worthOf(game, play));
 
 // What somebody does ------------------------------------------------------------------------------
 
 /** Everybody who chooses. A teacher who looks in only counts when nobody else is there. */
-export const choosers = (people: Here[]) => { const all = people.filter((p) => p.id && !p.teacher); return all.length ? all : people.filter((p) => p.id); };
+export const choosers = players;
 export const chooseTogether = (c: Ctx) => !alone(c.people);
 function judge(c: Ctx, said: string): MiniPlay {
   const q = quizNow(c), ok = said === q.right;
@@ -146,13 +161,24 @@ function judge(c: Ctx, said: string): MiniPlay {
   return ok ? answerRight(c.game, put, c.i, c.g, c.me) : askedLater(c.game, put, c.i, said, c.g, from, c.me);
 }
 const settle = (c: Ctx): MiniPlay => {
-  const k = markOf(c.play, c.i), say = !c.ended && chooseTogether(c) ? agreed(k, choosers(c.people)) : null;
+  const two = pairOf(c.people);
+  if (two && !c.ended) {
+    // Both have chosen: the learner's answer is the answer, and the teacher's only counts for the teacher.
+    const k = markOf(c.play, c.i), [mine] = votesOf(k, [two.learner]), [theirs] = votesOf(k, [two.teacher]), out = c.game.game === 'ladder' && teacherClimb(c.game, c.play).out;
+    if (!mine || (!theirs && !out)) return c.play;
+    const play = noted(c.play, c.i, { k: (k.k ?? 0) + 1 }, c.g), did = !out && theirs.c.slice(2) === quizNow(c).right ? '2' : '0';
+    return judge({ ...c, me: two.learner.id, play: out ? play : { ...play, tv: (c.play.tv ?? '') + did } }, mine.c.slice(2));
+  }
+  const k = markOf(c.play, c.i), say = !c.ended ? agreed(k, choosers(c.people)) : null; // alone: what they chose before the other player left
   return say === null ? c.play : judge({ ...c, play: noted(c.play, c.i, { k: (k.k ?? 0) + 1 }, c.g) }, say.slice(2));
 };
 /** a:answer · help:half, help:ask, help:clue · hands:which:how many · keep */
 export function quizReply(c: Ctx, v: string): MiniPlay {
   if (c.ended) return c.play;
-  const k = markOf(c.play, c.i);
+  const k = markOf(c.play, c.i), teacher = teachersOwn(c);
+  if (teacher && v === 'keep') return mayKeep(c.game) && teacherPile(c.play).pile > FIRST && !choicesNow(c).length ? { ...c.play, tv: (c.play.tv ?? '') + 'k' } : c.play;
+  // The helps, and the coins of the learner, are the learner's to use.
+  if (teacher && (!v.startsWith('a:') || (c.game.game === 'ladder' && teacherClimb(c.game, c.play).out))) return c.play;
   if (v.startsWith('a:')) {
     if (c.g - c.from < SETTLE) return c.play;
     if (!chooseTogether(c)) return judge(c, v.slice(2));
@@ -179,7 +205,10 @@ export function quizAuto(c: Ctx): MiniPlay {
   if (c.game.game === 'ladder' && !c.play.d && Object.values(c.play.a).some((m) => m.x)) return { ...c.play, d: 1 };
   return settle(c);
 }
-export const choicesNow = (c: Ctx) => (chooseTogether(c) && !c.ended ? votesOf(markOf(c.play, c.i), choosers(c.people)) : []);
+/** What has been chosen, for this screen: where two play against each other, only its own. */
+export const choicesNow = (c: Ctx) => { const mate = mateOf(c.people, c.me); return chooseTogether(c) && !c.ended ? votesOf(markOf(c.play, c.i), mate ? c.people.filter((p) => p.id === c.me) : choosers(c.people)) : []; };
+/** Whether the other player has chosen. */
+export const mateChose = (c: Ctx) => { const mate = mateOf(c.people, c.me); return !!mate && !c.ended && votesOf(markOf(c.play, c.i), [mate]).length > 0; };
 
 /** One question of the go. */
 export const quizAt = (game: MiniGame, play: MiniPlay, i: number) => linesOf(game, play)[i];

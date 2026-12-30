@@ -19,6 +19,7 @@ type Room = { config: ActivityConfig; state: ActivityState };
 export function spokenIn({ itemId, taskId }: { itemId: string; taskId: string }, { config, state }: Room, here: (uid: string) => boolean): Spoken[] {
   return (state?.people ?? []).flatMap((p) => {
     if (p.letter) return []; // a whole team, played by the teacher on the board: no learner did it
+    if (p.teacher) return []; // a teacher who plays with the learner
     const { status } = activityResult(config, state, p.id), ended = state.phase === 'ended' && here(p.id);
     return status === 'notStarted' && !ended ? [] : [{ uid: p.id, ...(p.learnerId ? { learnerId: p.learnerId } : {}), itemId, taskId, done: status === 'finished' || ended }];
   });

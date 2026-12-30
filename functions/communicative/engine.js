@@ -1012,6 +1012,7 @@ var counterLinks = (c2) => pick(c2.settings.counterLinks, COUNTER_LINKS, "touchi
 var counterOccupied = (c2) => pick(c2.settings.counterOccupied, COUNTER_OCCUPIED, "block");
 var counterWin = (c2) => pick(c2.settings.counterWin, COUNTER_WIN, "finish");
 var counterAccept = (c2) => pick(c2.settings.counterAccept, COUNTER_ACCEPT, "most");
+var acceptedBy = (c2, s) => s.people.some((p) => p.teacher) ? "all" : counterAccept(c2);
 var counterCount = (c2) => {
   const n = Number(c2.settings.counterCount ?? 1);
   return n === 2 || n === 3 ? n : 1;
@@ -1112,7 +1113,7 @@ function voteCounter(c2, s, voter, teacher, moveId, accept) {
   else {
     if (voter === move.by) throw new Error("Your group decides about your move.");
     move.votes = { ...move.votes, [voter]: accept };
-    const voters = counterVoters(s, move.by), rule = counterAccept(c2);
+    const voters = counterVoters(s, move.by), rule = acceptedBy(c2, s);
     const yes = voters.filter((id) => move.votes[id] === true).length, no = voters.filter((id) => move.votes[id] === false).length;
     if (rule === "all") decided = no > 0 ? false : yes === voters.length ? true : null;
     else if (rule === "most") decided = yes * 2 > voters.length ? true : (voters.length - no) * 2 <= voters.length ? false : null;
@@ -1227,9 +1228,10 @@ var firstName = (name) => name.trim().split(/\s+/)[0] || name;
 function fishSeats(c2, people) {
   const most = mostSeats(fullSets(c2.items).length);
   if (!people.length || most < 2) return [];
-  if (people.length === 1) {
-    const [p] = people, wanted = Math.min(computerCount(c2.settings.computers ?? FISH_COMPUTERS), most - 1);
-    return [{ id: p.id, name: p.name, who: [p.id] }, ...computerPlayers(wanted, people).map((x) => ({ ...x, who: [], computer: true }))];
+  const alone = people.filter((p) => !p.teacher).length === 1;
+  if (alone) {
+    const wanted = Math.min(computerCount(c2.settings.computers ?? FISH_COMPUTERS), most - 1) - (people.length - 1);
+    return [...people.map((p) => ({ id: p.id, name: p.name, who: [p.id] })), ...computerPlayers(Math.max(0, wanted), people).map((x) => ({ ...x, who: [], computer: true }))];
   }
   if (people.length <= most) return people.map((p) => ({ id: p.id, name: p.name, who: [p.id] }));
   const teams = Array.from({ length: most }, () => []);
@@ -2843,7 +2845,7 @@ function gameJoin(c2, s, person) {
 function gameTransition(c2, state, s, a, actor) {
   if (!GAME_ACTIONS.includes(a.type)) return false;
   const act = a, member = state.people.some((p) => p.id === actor.id);
-  const running = () => {
+  const running2 = () => {
     if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
   };
   const only = (kind) => {
@@ -2859,7 +2861,7 @@ function gameTransition(c2, state, s, a, actor) {
     case "boardShow": {
       only("backToBoard");
       teacher("Your teacher shows the word.");
-      running();
+      running2();
       const b = s.board;
       if (!b) throw new Error("Start the activity first.");
       if (b.done) throw new Error("That was the last word.");
@@ -2871,7 +2873,7 @@ function gameTransition(c2, state, s, a, actor) {
     case "boardSkip": {
       only("backToBoard");
       teacher("Your teacher keeps the score.");
-      running();
+      running2();
       const b = s.board;
       if (!b) throw new Error("Start the activity first.");
       if (b.done) throw new Error("That was the last word.");
@@ -2892,7 +2894,7 @@ function gameTransition(c2, state, s, a, actor) {
     case "boardGuesser": {
       only("backToBoard");
       teacher("Your teacher chooses who guesses.");
-      running();
+      running2();
       const b = s.board;
       if (!b) throw new Error("Start the activity first.");
       if (act.to !== void 0 && !state.people.some((p) => p.id === act.to)) throw new Error("Choose a learner in this activity.");
@@ -2914,7 +2916,7 @@ function gameTransition(c2, state, s, a, actor) {
     case "cwFill":
     case "cwDone": {
       only("pairedCrossword");
-      running();
+      running2();
       learner();
       const cw = s.crossword, role = cw?.roles[actor.id];
       if (!cw || !role) throw new Error("Wait for your teacher to give you your half.");
@@ -2933,7 +2935,7 @@ function gameTransition(c2, state, s, a, actor) {
     case "hangGuess":
     case "hangSuggest": {
       only("hangman");
-      running();
+      running2();
       const hg = s.hangman, mode = c2.settings.mode;
       if (!hg) throw new Error("Wait for your teacher to start.");
       if (act.type === "hangGuess" && !actor.teacher) {
@@ -2969,7 +2971,7 @@ function gameTransition(c2, state, s, a, actor) {
     case "hangSkip": {
       only("hangman");
       teacher("Your teacher runs the game.");
-      running();
+      running2();
       const hg = s.hangman;
       if (!hg) throw new Error("Start the activity first.");
       if (act.at !== hg.at) throw new Error("The word has changed. Look at the new word.");
@@ -2980,7 +2982,7 @@ function gameTransition(c2, state, s, a, actor) {
     }
     case "hangNext": {
       only("hangman");
-      running();
+      running2();
       if (!actor.teacher) {
         learner();
         if (c2.settings.mode === "class") throw new Error("Your teacher moves on to the next word.");
@@ -3165,7 +3167,7 @@ function settle2(c2, au) {
 function pairTransition(c2, state, s, a, actor) {
   if (!PAIR_ACTIONS.includes(a.type)) return gameTransition(c2, state, s, a, actor);
   const act = a, member = state.people.some((p) => p.id === actor.id);
-  const running = () => {
+  const running2 = () => {
     if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
   };
   const only = (kind) => {
@@ -3184,7 +3186,7 @@ function pairTransition(c2, state, s, a, actor) {
     case "bidStep": {
       only("sealedBids");
       if (!actor.teacher) throw new Error("Your teacher runs the auction.");
-      running();
+      running2();
       const au = s.auction;
       if (!au) throw new Error("Start the activity first.");
       if (act.step === "open") {
@@ -3209,7 +3211,7 @@ function pairTransition(c2, state, s, a, actor) {
     }
     case "bid": {
       only("sealedBids");
-      running();
+      running2();
       if (actor.teacher) throw new Error("Teachers run the auction. Only learners can bid.");
       learner();
       const au = s.auction;
@@ -3235,14 +3237,14 @@ function pairTransition(c2, state, s, a, actor) {
     }
     case "account": {
       only("compareAccounts");
-      running();
+      running2();
       learner();
       saveAccount(act.itemId, act.value);
       return true;
     }
     case "handIn": {
       only("compareAccounts");
-      running();
+      running2();
       learner();
       if (act.values && typeof act.values === "object") for (const [itemId, value] of Object.entries(act.values)) saveAccount(itemId, value);
       if (c2.items.some((i) => !s.answers[actor.id]?.[i.id]?.trim())) throw new Error("Answer every question before you hand in.");
@@ -3251,7 +3253,7 @@ function pairTransition(c2, state, s, a, actor) {
     }
     case "changeAccount": {
       only("compareAccounts");
-      running();
+      running2();
       learner();
       if (allHandedIn(state)) throw new Error("Everyone has handed in. Now you can compare the two accounts.");
       s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
@@ -3259,7 +3261,7 @@ function pairTransition(c2, state, s, a, actor) {
     }
     case "propose": {
       only("findPartner");
-      running();
+      running2();
       learner();
       const p = s.partners;
       if (!p) throw new Error("Wait for your teacher to start.");
@@ -3285,14 +3287,14 @@ function pairTransition(c2, state, s, a, actor) {
     }
     case "withdrawProposal": {
       only("findPartner");
-      running();
+      running2();
       learner();
       if (s.partners) delete s.partners.proposals[actor.id];
       return true;
     }
     case "reopenMatch": {
       only("findPartner");
-      running();
+      running2();
       const p = s.partners, m = actor.teacher ? p?.matches.find((x) => x.id === act.matchId) : matchOf(p, actor.id);
       if (!actor.teacher) learner();
       if (!p || !m) throw new Error("There is no match to open again.");
@@ -3302,7 +3304,7 @@ function pairTransition(c2, state, s, a, actor) {
     }
     case "caseRecord": {
       only("caseConference");
-      running();
+      running2();
       learner();
       if (act.version !== (s.caseRecord?.version ?? 0)) throw new Error("Someone in your group has just changed the record. Read it again, then save.");
       const decision = String(act.decision ?? "").trim().slice(0, 300), reasons = String(act.reasons ?? "").trim().slice(0, 2e3), options = c2.settings.caseOptions ?? [];
@@ -3316,7 +3318,7 @@ function pairTransition(c2, state, s, a, actor) {
     }
     case "caseAgree": {
       only("caseConference");
-      running();
+      running2();
       learner();
       if (!s.caseRecord) throw new Error("Wait for your group to write a decision.");
       if (act.version !== s.caseRecord.version) throw new Error("The record has changed. Read it again before you agree.");
@@ -4321,7 +4323,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
   const ownTurn = () => {
     if (!actor.teacher && currentPerson(state)?.id !== actor.id) throw new Error("Wait for your turn.");
   };
-  const running = () => {
+  const running2 = () => {
     if (state.phase !== "running") throw new Error("Wait for your teacher to start.");
   };
   const itemExists = (id) => c2.items.some((i) => i.id === id);
@@ -4403,7 +4405,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "roll": {
-      running();
+      running2();
       if (c2.kind !== "board") throw new Error("Use the controls for this activity.");
       if (s.die !== null) {
         const again = c2.items[s.positions[currentPerson(s).id]]?.special === "again";
@@ -4441,7 +4443,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "nextTurn":
-      running();
+      running2();
       ownTurn();
       if (c2.kind === "board") {
         if (s.die === null) throw new Error(boardMoverOf(c2.settings.mover) === "coin" ? "Flip the coin first." : "Roll the die first.");
@@ -4452,13 +4454,13 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     case "call":
       teacherOnly();
-      running();
+      running2();
       if (c2.kind !== "bingo" || !itemExists(a.itemId) || s.called.includes(a.itemId)) throw new Error("Choose an item that has not been called.");
       s.called.push(a.itemId);
       s.currentCall = a.itemId;
       break;
     case "mark": {
-      running();
+      running2();
       if (c2.kind !== "bingo" || !s.cards[actor.id]?.includes(a.itemId) || a.itemId === "__free__") throw new Error("Choose a square on your card.");
       const marks = s.marked[actor.id] ?? [];
       s.marked[actor.id] = marks.includes(a.itemId) ? marks.filter((id) => id !== a.itemId) : [...marks, a.itemId];
@@ -4466,12 +4468,12 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "claim":
-      running();
+      running2();
       if (c2.kind !== "bingo" || !s.cards[actor.id]) throw new Error("Choose your Bingo card first.");
       s.claims[actor.id] = bingoClaim(s.cards[actor.id], s.marked[actor.id] ?? [], calledCards(c2, s.called), c2.settings.gridSize ?? 4, c2.settings.winRule);
       break;
     case "flip": {
-      running();
+      running2();
       ownTurn();
       if (c2.kind !== "memory" || !s.deck.includes(a.cardId) || cardWonBy(s, a.cardId) || s.faceUp.includes(a.cardId) || s.faceUp.length === 2) throw new Error("Choose a face-down card.");
       if (c2.settings.memoryLayout === "two" && s.faceUp.length && s.deckMap?.[s.faceUp[0]]?.side === s.deckMap?.[a.cardId]?.side) throw new Error("Choose a card from the other group.");
@@ -4494,14 +4496,14 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "settle":
-      running();
+      running2();
       ownTurn();
       if (c2.kind !== "memory" || s.faceUp.length !== 2) throw new Error("Turn over two cards first.");
       s.faceUp = [];
       advance();
       break;
     case "place": {
-      running();
+      running2();
       const play2 = c2.settings.dominoPlay;
       if (play2 !== "team" && play2 !== "solo") ownTurn();
       if (c2.kind !== "dominoes" || !s.hands || !s.line) throw new Error("There are no tiles in this activity.");
@@ -4539,13 +4541,13 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "pass":
-      running();
+      running2();
       ownTurn();
       if (c2.kind !== "dominoes" || !s.hands) throw new Error("There\u2019s nothing to pass.");
       s.turn = (s.turn + 1) % Math.max(1, s.people.length);
       break;
     case "order":
-      running();
+      running2();
       if (!["ranking", "strips", "dominoes"].includes(c2.kind) || !sameIds(a.ids, c2.items.map((i) => i.id))) throw new Error("Keep every item in the list once.");
       s.order = [...a.ids];
       s.agreed = [];
@@ -4554,13 +4556,13 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       s.correct = null;
       break;
     case "agree":
-      running();
+      running2();
       if (!["ranking", "strips"].includes(c2.kind) || !member) throw new Error("Only this group can agree on the order.");
       if (!s.agreed.includes(actor.id)) s.agreed.push(actor.id);
       s.submitted = s.people.every((p) => s.agreed.includes(p.id));
       break;
     case "check":
-      running();
+      running2();
       if (c2.kind === "tiles") {
         checkTiles(c2, s);
         break;
@@ -4570,7 +4572,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       s.correct = c2.kind === "dominoes" ? checkDominoes(c2.items, s.order) : sameOrder(c2.items, s.order);
       break;
     case "answer": {
-      running();
+      running2();
       const item = c2.items.find((i) => i.id === a.itemId);
       if (!item || !["findSomeone", "survey", "guessChart", "formFill"].includes(c2.kind)) throw new Error("Choose an available question.");
       if (c2.kind === "formFill") {
@@ -4600,25 +4602,25 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       if (c2.kind === "survey" && !item.options?.includes(a.value)) throw new Error("Choose one of the available answers.");
       if (c2.kind === "findSomeone") {
         if (!s.people.some((p) => p.id === a.value) || a.value === actor.id) throw new Error("Choose a classmate.");
-        if (c2.settings.nameOnce && Object.entries(s.answers[actor.id] ?? {}).some(([id, value]) => id !== a.itemId && value === a.value)) throw new Error("Choose a name you have not used yet.");
+        if (c2.settings.nameOnce && s.people.length > 2 && Object.entries(s.answers[actor.id] ?? {}).some(([id, value]) => id !== a.itemId && value === a.value)) throw new Error("Choose a name you have not used yet.");
       }
       s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: a.value };
       if (a.detail !== void 0) s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.detail.slice(0, 1e3) };
       break;
     }
     case "summary":
-      running();
+      running2();
       if (c2.kind !== "survey" || !member || typeof a.text !== "string") throw new Error("Write a summary of your survey.");
       s.summaries = { ...s.summaries, [actor.id]: a.text.slice(0, 2500) };
       break;
     case "opinion":
-      running();
+      running2();
       if (c2.kind !== "opinion" || !Number.isFinite(a.value) || a.value < 0 || a.value > 100) throw new Error("Choose a place on the line.");
       if (!actor.teacher && c2.settings.pinMove === false && s.opinions[actor.id]) throw new Error("Your pin is already saved.");
       s.opinions[actor.id] = { value: a.value, reason: (a.reason ?? "").slice(0, 1e3) };
       break;
     case "found": {
-      running();
+      running2();
       if (c2.kind !== "spot" || !member || !Number.isFinite(a.x) || !Number.isFinite(a.y) || a.x < 0 || a.x > 100 || a.y < 0 || a.y > 100) throw new Error("Choose a point inside your picture.");
       const points = { ...s.foundPoints?.[actor.id] }, own = s.found[actor.id] ?? [];
       const existing = Object.entries(points).find(([, point]) => Math.hypot(point.x - a.x, point.y - a.y) <= 3);
@@ -4640,14 +4642,14 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "mazeRestart":
-      running();
+      running2();
       if (c2.kind !== "languageMaze" || !member) throw new Error("Open your language maze first.");
       s.paths = { ...s.paths, [actor.id]: [] };
       if (s.responseChecks) delete s.responseChecks[actor.id];
       s.completed = (s.completed ?? []).filter((id) => id !== actor.id);
       break;
     case "mazeStep": {
-      running();
+      running2();
       if (c2.kind !== "languageMaze" || !member || !itemExists(a.itemId)) throw new Error("Choose a cell in your maze.");
       const path = s.paths?.[actor.id] ?? [], key = c2.settings.mazePath ?? [];
       if (path.includes(a.itemId)) {
@@ -4670,7 +4672,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "logicMark": {
-      running();
+      running2();
       const rows = c2.settings.logicRows ?? [], cols = c2.settings.logicColumns ?? [];
       if (c2.kind !== "logicGrid" || !member || !Number.isInteger(a.row) || !Number.isInteger(a.col) || a.row < 0 || a.row >= rows.length || a.col < 0 || a.col >= cols.length) throw new Error("Choose a cell in your logic grid.");
       const key = `${a.row}:${a.col}`, marks = { ...s.logicMarks?.[actor.id] };
@@ -4683,14 +4685,14 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "clue": {
-      running();
+      running2();
       if (c2.kind !== "logicGrid" || !member || !itemExists(a.itemId)) throw new Error("Choose a clue.");
       const used = s.usedClues?.[actor.id] ?? [];
       s.usedClues = { ...s.usedClues, [actor.id]: used.includes(a.itemId) ? used.filter((id) => id !== a.itemId) : [...used, a.itemId] };
       break;
     }
     case "submitForm": {
-      running();
+      running2();
       if (c2.kind !== "formFill" || !member || !a.values || typeof a.values !== "object" || Object.keys(a.values).length > c2.items.length) throw new Error("Complete your form first.");
       for (const item of c2.items) s = transition(c2, s, { type: "answer", itemId: item.id, value: a.values[item.id] ?? (item.fieldKind === "tick" ? "[]" : "") }, actor, now, random);
       s = transition(c2, s, { type: "checkResponse" }, actor, now, random);
@@ -4698,7 +4700,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
     }
     case "checkResponse":
     case "finishResponse": {
-      running();
+      running2();
       if (!member || !["logicGrid", "formFill", "cue", "speaking"].includes(c2.kind)) throw new Error("Use the controls for this activity.");
       const fields = {};
       if (c2.kind === "logicGrid" && !c2.settings.logicSolution?.length && (c2.settings.logicRows ?? []).some((_, row) => (c2.settings.logicColumns ?? []).filter((_2, col) => s.logicMarks?.[actor.id]?.[`${row}:${col}`] === "yes").length !== 1)) throw new Error("Mark one yes in every row before finishing.");
@@ -4742,7 +4744,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
     }
     case "gotIt":
     case "skip": {
-      running();
+      running2();
       ownTurn();
       if (c2.kind !== "taboo" || s.endsAt !== null && now >= s.endsAt) throw new Error("This turn has finished.");
       if (a.type === "gotIt" && c2.settings.scoring !== false) {
@@ -4755,7 +4757,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       break;
     }
     case "timerElapsed":
-      running();
+      running2();
       if (c2.kind !== "speaking" || c2.settings.mode !== "groups" || s.people.length !== 2 || s.endsAt === null || now < s.endsAt) throw new Error("Wait for this speaking turn to finish.");
       advance();
       s.round++;
@@ -4763,7 +4765,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       s.endsAt = now + (c2.settings.seconds ?? 60) * 1e3;
       break;
     case "guess": {
-      running();
+      running2();
       if (c2.kind !== "guessChart" || s.round !== 1) throw new Error("Wait for your teacher to swap the charts.");
       if (!itemExists(a.itemId) || a.value && !itemExists(a.value)) throw new Error("Choose one of the prompts.");
       s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.value };
@@ -4772,7 +4774,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
     case "swap":
       if (c2.kind === "guessChart") {
         teacherOnly();
-        running();
+        running2();
         s.round = 1;
         break;
       }
@@ -4785,57 +4787,57 @@ function transition(c2, state, a, actor, now, random = Math.random) {
       s.endsAt = now + (c2.settings.seconds ?? 60) * 1e3;
       break;
     case "passLine":
-      running();
+      running2();
       if (c2.kind !== "passWrite" || actor.teacher || !member) throw new Error("Open your story first.");
       writeLine(c2, s, actor.id, a.text, a.round);
       break;
     case "passOn":
       teacherOnly();
-      running();
+      running2();
       if (c2.kind !== "passWrite") throw new Error("Use the controls for this activity.");
       passStoriesOn(c2, s);
       break;
     case "moveTile":
     case "turnTile":
-      running();
+      running2();
       if (c2.kind !== "tiles") throw new Error("Use the controls for this activity.");
       if (a.type === "moveTile") moveTile(s, a.tileId, a.to);
       else turnTile(s, a.tileId);
       break;
     case "snapTurn":
-      running();
+      running2();
       if (c2.kind !== "snap") throw new Error("Use the controls for this activity.");
       ownTurn();
       turnSnapCard(s);
       advance();
       break;
     case "snap": {
-      running();
+      running2();
       const who = actor.teacher ? state.people.find((p) => p.letter && p.id === a.who) : state.people.find((p) => p.id === actor.id);
       if (c2.kind !== "snap" || !who) throw new Error("Only players can call Snap.");
       callSnap(c2, s, who.id, who.teamId ?? who.id, a.at, (id) => s.people.find((p) => p.id === id)?.name ?? "Someone");
       break;
     }
     case "counterPropose": {
-      running();
+      running2();
       if (c2.kind !== "counters") throw new Error("Use the controls for this activity.");
       ownTurn();
       proposeCounter(c2, s, currentPerson(s).id, a.counter, a.to, state.seq + 1);
       break;
     }
     case "counterVote": {
-      running();
+      running2();
       if (c2.kind !== "counters" || !actor.teacher && !member) throw new Error("Use the controls for this activity.");
       if (voteCounter(c2, s, actor.id, actor.teacher, a.moveId, a.accept) !== null && s.phase === "running") advance();
       break;
     }
     case "counterCancel":
-      running();
+      running2();
       if (c2.kind !== "counters") throw new Error("Use the controls for this activity.");
       cancelCounter(s, actor.id, actor.teacher);
       break;
     case "counterPass":
-      running();
+      running2();
       if (c2.kind !== "counters") throw new Error("Use the controls for this activity.");
       ownTurn();
       if (s.counterMove) throw new Error("Wait for the group to answer.");
@@ -4850,6 +4852,7 @@ function transition(c2, state, a, actor, now, random = Math.random) {
 }
 function stateForLearner(c2, s, learnerId) {
   const out = structuredClone(s);
+  delete out.away;
   out.paths = s.paths?.[learnerId] ? { [learnerId]: s.paths[learnerId] } : {};
   out.logicMarks = s.logicMarks?.[learnerId] ? { [learnerId]: s.logicMarks[learnerId] } : {};
   out.usedClues = s.usedClues?.[learnerId] ? { [learnerId]: s.usedClues[learnerId] } : {};
@@ -5110,6 +5113,193 @@ function pairSignature(a, free2) {
   }
   return h.toString(36);
 }
+
+// src/communicative/partnerKinds.ts
+var PARTNER_KINDS = [
+  "board",
+  "dominoes",
+  "memory",
+  "strips",
+  "ranking",
+  "cue",
+  "survey",
+  "findSomeone",
+  "opinion",
+  "spot",
+  "taboo",
+  "guessChart",
+  "passWrite",
+  "snap",
+  "counters",
+  "goFish",
+  "ships",
+  "secretPicture",
+  "compareAccounts",
+  "findPartner",
+  "backToBoard",
+  "pairedCrossword"
+];
+var holds = (n) => n.type === "miniGame" || n.type === "communicativeActivity" && PARTNER_KINDS.includes(n.attrs?.kind) || n.type === "calendar" && isPair(n.attrs ?? {}) || !!n.content?.some(holds);
+var playsForTwo = (content) => holds(content);
+
+// src/communicative/playPartner.ts
+var mateIn = (s) => s.people.find((p) => p.teacher);
+var learnersIn = (s) => s.people.filter((p) => !p.teacher);
+var OWN2 = ["positions", "skip", "scores", "cards", "marked", "claims", "answers", "details", "opinions", "summaries", "found", "foundPoints", "responseChecks", "snapWrong"];
+var rename = (list2, from, to) => (list2 ?? []).flatMap((id) => id === from ? to ? [to] : [] : [id]);
+var running = (s) => s.phase === "running";
+function seatMate(c2, s, who, now, random = Math.random) {
+  const [learner] = s.people;
+  if (s.people.length !== 1 || learner.teacher || !PARTNER_KINDS.includes(c2.kind) || c2.settings.playTeams) throw new Error("You can play when one learner is here.");
+  const p = { id: who.id, name: who.name, teacher: true };
+  s.people.push(p);
+  s.positions[p.id] = 0;
+  const kept = s.away?.[p.id];
+  if (kept) {
+    for (const key of OWN2) if (kept[key] !== void 0) s[key] = { ...s[key], [p.id]: kept[key] };
+  }
+  if (kept?.completed) s.completed = [.../* @__PURE__ */ new Set([...s.completed ?? [], p.id])];
+  if (s.away) delete s.away[p.id];
+  if (!running(s)) return;
+  s.submitted = false;
+  if (c2.kind === "cue" && c2.items.length) s.assignments[p.id] = [(c2.items.find((i) => !s.assignments[learner.id]?.includes(i.id)) ?? c2.items[0]).id];
+  if (c2.kind === "spot") s.assignments[p.id] = [s.assignments[learner.id]?.[0] === "1" ? "0" : "1"];
+  if (c2.kind === "guessChart") {
+    s.cards[p.id] ??= shuffled(c2.items.map((i) => i.id), random);
+    s.assignments = { ...s.assignments, [learner.id]: [p.id], [p.id]: [learner.id] };
+    if (!Object.keys(s.answers[p.id] ?? {}).length) s.round = 0;
+  }
+  if (c2.kind === "passWrite" && s.passOrder && !s.passOrder.includes(p.id)) {
+    if (!s.stories?.some((x) => x.lines.length)) startPassWrite(c2, s);
+    else {
+      s.passOrder.push(p.id);
+      if (s.stories.length < s.passOrder.length) s.stories.push({ id: `story-${s.stories.length + 1}`, starter: "", lines: [] });
+      s.completed = (s.completed ?? []).filter((id) => id !== learner.id);
+    }
+  }
+  joinDominoes(c2, s, p.id, random);
+  pairJoin(c2, s, p);
+  takeSeat(c2, s, p, now, random);
+}
+function takeSeat(c2, s, p, now, random) {
+  if (c2.kind === "goFish" && s.fish) {
+    const robot = s.fish.seats.find((x) => x.computer);
+    if (robot) fishSeat(s, robot.id, p);
+    else joinFish(c2, s, now, random);
+  }
+  const g = s.grid;
+  if (!isGrid(c2.kind) || !g) return;
+  const side = SIDES.find((id) => g.sides[id].computer);
+  const begun = !!g.log.length || (g.ships ? Object.values(g.ships.shots).some((x) => Object.keys(x).length) : Object.values(g.secret?.marks ?? {}).some((x) => x.length));
+  if (!side || !begun && !g.wins.a && !g.wins.b) return joinGrid(c2, s, p, now, random);
+  g.sides = { ...g.sides, [side]: { id: side, name: p.name, who: [p.id] } };
+  if (g.secret) g.secret.told = null;
+  if (g.step === "place") {
+    if (g.ships) {
+      g.ships.ready = { ...g.ships.ready, [side]: false };
+    } else if (g.secret && c2.settings.gridDraw) g.secret.pictures = { ...g.secret.pictures, [side]: null };
+  }
+  g.n++;
+  g.at = now;
+}
+function fishSeat(s, from, to) {
+  const f2 = s.fish, id = (x) => x === from ? to.id : x, keys = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [id(k), v]));
+  const said = (x) => ({ ...x, from: id(x.from), to: id(x.to) });
+  f2.seats = f2.seats.map((x) => x.id === from ? { id: to.id, name: to.name, who: to.computer ? [] : [to.id], ...to.computer ? { computer: true } : {} } : x);
+  Object.assign(f2, { hands: keys(f2.hands), sizes: keys(f2.sizes), wins: keys(f2.wins), ask: f2.ask && said(f2.ask), last: f2.last && said(f2.last), log: f2.log.map((x) => said(x)), winner: f2.winner && id(f2.winner), out: f2.out.filter((x) => x !== from), n: f2.n + 1 });
+}
+function unseatMate(c2, s, now, next2, random = Math.random) {
+  const mate = mateIn(s);
+  if (!mate) return;
+  const id = mate.id, learner = s.people.find((p) => p !== mate)?.id ?? "", live = running(s), at = s.people.indexOf(mate), was = s.turn % s.people.length, mine = currentPerson(s)?.id === id;
+  if (live && c2.kind === "backToBoard" && s.board?.guesser === id && !s.board.done && learner) gameTransition(c2, structuredClone(s), s, { type: "boardGuesser", to: learner }, { id, teacher: true });
+  const kept = {};
+  for (const key of OWN2) {
+    const all = s[key];
+    if (all && all[id] !== void 0) {
+      kept[key] = all[id];
+      const rest = { ...all };
+      delete rest[id];
+      s[key] = rest;
+    }
+  }
+  if (s.completed?.includes(id)) kept.completed = {};
+  s.away = { ...s.away, [id]: kept };
+  s.people = s.people.filter((p) => p !== mate);
+  s.agreed = rename(s.agreed, id);
+  s.completed = rename(s.completed, id);
+  s.snapOut = s.snapOut && rename(s.snapOut, id);
+  if (s.finished) s.finished = rename(s.finished, id, next2?.id);
+  const given = s.assignments[id];
+  delete s.assignments[id];
+  if (next2 && given && c2.kind !== "cue") s.assignments[next2.id] = given;
+  if (c2.kind === "guessChart") {
+    s.assignments = Object.fromEntries(Object.entries(s.assignments).map(([who, ids]) => [who, rename(ids, id, next2?.id)]));
+    if (next2) s.cards[next2.id] = shuffled(c2.items.map((i) => i.id), random);
+  }
+  s.turn = mine ? next2 ? s.people.length : at % Math.max(1, s.people.length) : was > at ? was - 1 : was;
+  if (mine && !next2) s.die = null;
+  if (s.counterMove?.by === id) s.counterMove = null;
+  if (s.hands?.[id]) {
+    const { [id]: tiles, ...hands } = s.hands, { [id]: line, ...lines2 } = s.lines ?? {};
+    if (next2) {
+      s.hands = { ...hands, [next2.id]: tiles };
+      if (line) s.lines = { ...lines2, [next2.id]: line };
+    } else if (c2.settings.dominoPlay === "solo") {
+      s.hands = hands;
+      s.lines = lines2;
+      if (live && s.finished?.includes(learner)) {
+        s.checked = true;
+        s.correct = true;
+        s.phase = "revealed";
+      }
+    } else s.hands = learner ? { ...hands, [learner]: [...hands[learner] ?? [], ...tiles] } : hands;
+  }
+  if (s.passOrder?.includes(id)) {
+    s.passOrder = rename(s.passOrder, id, next2?.id);
+    s.passed = rename(s.passed, id, next2?.id);
+    if (live && s.passOrder.length && s.passOrder.every((x) => s.passed.includes(x))) {
+      s.round++;
+      s.passed = [];
+    }
+  }
+  if (s.partners) {
+    const p = s.partners, card = p.cards[id];
+    delete p.cards[id];
+    if (next2 && card) p.cards[next2.id] = card;
+    p.proposals = Object.fromEntries(Object.entries(p.proposals).filter(([from, to]) => from !== id && to !== id));
+    if (next2) p.matches = p.matches.filter((m) => !m.people.includes(id));
+  }
+  if (s.crossword) {
+    const role = s.crossword.roles[id];
+    delete s.crossword.roles[id];
+    if (next2 && role) s.crossword.roles[next2.id] = role;
+  }
+  const f2 = s.fish, seat = f2?.seats.find((x) => x.who.includes(id));
+  if (f2 && seat) {
+    const taken = f2.seats.filter((x) => x.computer).map((x) => x.id), robot2 = computerPlayers(taken.length + 1 + taken.length, [...s.people, ...f2.seats]).find((x) => !taken.includes(x.id));
+    fishSeat(s, seat.id, next2 ?? { ...robot2, computer: true });
+    f2.at = now;
+  }
+  const g = s.grid, side = sideOf2(g, id);
+  if (!g || !side) return;
+  const [robot] = computerPlayers(1, s.people);
+  g.sides = { ...g.sides, [side]: next2 ? { id: side, name: next2.name, who: [next2.id] } : { id: side, name: robot.name, who: [robot.id], computer: true } };
+  if (!next2 && live) {
+    if (g.ships && !g.ships.ready[side]) {
+      const ships = randomFleet(c2, random);
+      if (ships) placeFleet(c2, g, side, ships, now);
+    }
+    if (g.secret && !g.secret.pictures[side]) {
+      const all = picturesFor(c2).filter((x2) => x2.name !== g.secret.pictures[side === "a" ? "b" : "a"]?.name), x = all[Math.floor(random() * all.length)];
+      if (x) setPicture(c2, g, side, { name: x.name, names: x.names, cells: x.cells, more: x.more }, now);
+    }
+    if (g.secret) g.secret.told = null;
+  }
+  g.n++;
+  g.at = now;
+  if (moverOf(g) === side && next2) s.turn = s.people.length;
+}
 export {
   ACTIVITY_COLOURS,
   ACTIVITY_KINDS,
@@ -5128,6 +5318,7 @@ export {
   PAIR_PERSONAL_COMMANDS,
   PAIR_REVEAL_LABEL,
   PAIR_STALE,
+  PARTNER_KINDS,
   RETIRED_KINDS,
   RETIRED_NOTE,
   ROLES,
@@ -5180,9 +5371,11 @@ export {
   lateRoom,
   layoutOf2 as layoutOf,
   learnerCallVisibility,
+  learnersIn,
   letterOf,
   lotText,
   matchOf,
+  mateIn,
   mazeAdjacent,
   mazeFinish,
   mazeGrid,
@@ -5214,6 +5407,7 @@ export {
   parseItemList,
   parseSlot,
   plainText,
+  playsForTwo,
   randomGroups,
   randomPairs,
   ringSector,
@@ -5223,6 +5417,7 @@ export {
   sameActivityPictureFrame,
   savedSettings,
   sealRoomState,
+  seatMate,
   settingsForWay,
   shuffled,
   slotId,
@@ -5234,6 +5429,7 @@ export {
   teamPlayer,
   transition,
   unsealRoomState,
+  unseatMate,
   validateActivity,
   versionLetter,
   wayOf,
