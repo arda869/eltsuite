@@ -85,7 +85,7 @@ export const TOOL: Record<ToolKind, { app: 'feedback' | 'files'; name: string; t
 };
 
 /** What can stand beside a class's lessons, on its own: the things that are for learners to do and need no lesson around them. */
-const ALONE_KINDS = ['flash', 'write', 'talk', 'say', 'minigame', 'doc', 'pdf', 'recording', 'video'];
+const ALONE_KINDS = ['flash', 'write', 'talk', 'say', 'minigame', 'doc', 'pdf', 'recording', 'video', 'survey'];
 /** Whether it can stand on its own in a class, so its button is “Add to a class”. */
 export const standsAlone = (kind: unknown) => ALONE_KINDS.includes(kind as string);
 export const addName = (kind: unknown) => (standsAlone(kind) ? 'Add to a class' : 'Add to a lesson');

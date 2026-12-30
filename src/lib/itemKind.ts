@@ -20,11 +20,11 @@ export const NEW_SELF_PRACTICE = 'practice' as const;
 // results, checking, copies, notices and the access rules are the ones self-practice has (src/tools/toLesson.ts).
 export type FeedbackAlone = 'write' | 'talk' | 'say';
 // Beside the lessons there can also be materials: things learners read, watch or open, with nothing to hand in. They are items
-// of type `material`, never unfinished work and never marked. So is a quick question: it is answered with one press. A document learners write in, and a PDF each learner has a copy
+// of type `material`, never unfinished work and never marked. So is a quick question: it is answered with one press. So is a survey: its answers are in Surveys. A document learners write in, and a PDF each learner has a copy
 // of, are self-practice like the rest, because something is handed in.
 export type MaterialKind = 'doc' | 'pdf' | 'link' | 'media' | 'file' | 'folder' | 'note';
-export type ToolAlone = FeedbackAlone | 'minigame' | 'ask' | MaterialKind;
-const ALONE: Record<ToolAlone, string> = { write: 'Writing task', talk: 'AI conversation', say: 'Pronunciation practice', minigame: 'Minigame', ask: 'Quick question', doc: 'Collab document', pdf: 'PDF', link: 'Web link', media: 'Recording or video', file: 'File', folder: 'Folder', note: 'Note' };
+export type ToolAlone = FeedbackAlone | 'minigame' | 'ask' | 'survey' | MaterialKind;
+const ALONE: Record<ToolAlone, string> = { write: 'Writing task', talk: 'AI conversation', say: 'Pronunciation practice', minigame: 'Minigame', ask: 'Quick question', survey: 'Survey', doc: 'Collab document', pdf: 'PDF', link: 'Web link', media: 'Recording or video', file: 'File', folder: 'Folder', note: 'Note' };
 /** Which of these this item is, or null. */
 export const toolOf = (x: Kinded): ToolAlone | null => {
   const type = x?.type ?? x?.ltype;
@@ -44,7 +44,7 @@ export const kindOfItem = (x: Kinded): KindKey => {
   return type === 'exam' ? 'exam' : type === 'flashcards' ? 'flash' : isMaterial(x) ? toolOf(x) ?? 'file' : isSelfPractice(type) ? toolOf(x) ?? 'self' : modeOfItem({ mode: x?.mode })!;
 };
 export const KIND_LABEL: Record<KindKey, string> = { ...MODE_LABEL, self: SELF_PRACTICE, exam: 'Exam', flash: 'Flashcards', ...ALONE };
-export const KIND_ICON: Record<KindKey, string> = { ...MODE_ICON, self: 'selfPractice', exam: 'timer', flash: 'cards', write: 'edit', talk: 'message', say: 'mic', minigame: 'minigames', ask: 'poll', doc: 'task', pdf: 'task', link: 'link', media: 'present', file: 'task', folder: 'folder', note: 'notebook' };
+export const KIND_ICON: Record<KindKey, string> = { ...MODE_ICON, self: 'selfPractice', exam: 'timer', flash: 'cards', write: 'edit', talk: 'message', say: 'mic', minigame: 'minigames', ask: 'poll', survey: 'poll', doc: 'task', pdf: 'task', link: 'link', media: 'present', file: 'task', folder: 'folder', note: 'notebook' };
 /** Made in an app and on its own in the class: it has no lesson type to change. */
 export const isAlone = (x: Kinded) => kindOfItem(x) === 'flash' || !!toolOf(x);
 /** The same in the middle of a sentence: “this writing task”. */

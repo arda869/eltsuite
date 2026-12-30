@@ -44,4 +44,8 @@ export async function mySurveys(): Promise<SurveyChoice[]> {
   const all = await getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', uid), where('kind', '==', 'survey')));
   return all.docs.flatMap((d) => { const v = d.data() as SharedDoc & { deletedAt?: number; updatedAt?: number | { toMillis?: () => number } }; return v.deletedAt ? [] : [{ id: d.id, title: v.title || 'Untitled survey', n: questionsOf(readySurvey(surveyOf(v.survey))).length, at: typeof v.updatedAt === 'number' ? v.updatedAt : v.updatedAt?.toMillis?.() ?? 0 }]; }).sort((a, b) => b.at - a.at);
 }
+/** The same beside the lessons of a class: which survey, and no questions. */
+export type ClassSurvey = Omit<LessonSurvey, 'id' | 'form' | 'when'> & { n: number };
+/** A class can have an anonymous survey only when five or more can answer it. The server says so too (functions/surveys/core.js). */
+export const TOO_FEW = 'This class has fewer than five learners, so the survey has to be with names.';
 export const surveyNode = (a: Omit<LessonSurvey, 'id'>) => ({ type: 'askSurvey', attrs: { ...a, id: 'v' + newId() } });

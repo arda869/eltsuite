@@ -73,7 +73,7 @@ import { addName, FEEDBACK_WORD, isFeedback, standsAlone, usedLine, type ToolKin
 import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
-import { AddDoc, AddMedia } from '../beside/Adds';
+import { AddDoc, AddMedia, AddSurvey } from '../beside/Adds';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
@@ -553,7 +553,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
-      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
+      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : placing.kind === 'survey' ? <AddSurvey d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
       {placingMedia && <AddMedia media={placingMedia} onClose={() => setPlacingMedia(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}

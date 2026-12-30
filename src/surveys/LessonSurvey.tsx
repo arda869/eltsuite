@@ -7,7 +7,7 @@ import { useAuth } from '../lib/auth';
 import { audioUrl } from '../lib/media';
 import { useBackCloses } from '../lib/touch';
 import { Answering } from './Answering';
-import type { LessonSurvey as Held } from './inLesson';
+import type { ClassSurvey, LessonSurvey as Held } from './inLesson';
 import { answersCount } from './ShareSurvey';
 import { desk, doorPicture, lookIn, openNow, roundNow, sendTo, useSurveyState, whyNot, type Look, type Shut } from './store';
 import './making.css';
@@ -23,15 +23,26 @@ const LEARNER: Record<Shut, string> = {
 };
 
 export function LessonSurvey({ attrs, classId, className, me, teacher, still }: { attrs: Held; classId?: string; className?: string; me?: Me; teacher?: boolean; /** In the lesson editor: nothing to press. */ still?: boolean }) {
-  const n = attrs.form ? questionsOf(attrs.form).length : 0;
+  const n = attrs.form ? questionsOf(attrs.form).length : 0, [told, setTold] = useState<boolean>(), anonymous = told ?? attrs.anonymous;
   return (
     <section className="sv-block svl" data-point-own data-survey-id={attrs.id}>
       <span className="sv-head"><span className="eyebrow">Survey</span></span>
       <h3 className="sv-title">{attrs.title || 'Survey'}</h3>
-      <p className="svl-who"><UiIcon name={attrs.anonymous ? 'lock' : 'person'} size={16} /> {attrs.anonymous ? 'Anonymous' : 'With names'} · {n === 1 ? '1 question' : `${n} questions`}</p>
+      <p className="svl-who"><UiIcon name={anonymous ? 'lock' : 'person'} size={16} /> {anonymous ? 'Anonymous' : 'With names'} · {n === 1 ? '1 question' : `${n} questions`}</p>
       {!attrs.survey ? <p className="hint">Choose a survey in the settings.</p> : still ? null
         : teacher && classId ? <Asking attrs={attrs} classId={classId} className={className} />
-        : me && classId ? <Learner attrs={attrs} classId={classId} uid={me.uid} /> : <Preview attrs={attrs} />}
+        : me && classId ? <Learner attrs={attrs} classId={classId} uid={me.uid} onTold={setTold} /> : <Preview attrs={attrs} />}
+    </section>
+  );
+}
+
+/** Beside the lessons of a class: a learner who hasn't answered yet has the survey straight away. */
+export function ClassSurveyCard({ held, title, classId, className, teacher, closed }: { held: ClassSurvey; title: string; classId: string; className: string; teacher?: boolean; /** The class is archived. */ closed?: boolean }) {
+  const { user } = useAuth(), attrs = useMemo<Held>(() => ({ ...held, title, id: held.survey, form: null, when: {} }), [held, title]), [told, setTold] = useState<boolean>(), anonymous = told ?? held.anonymous;
+  return (
+    <section className="bs-card svl svl-alone">
+      <p className="svl-who"><UiIcon name={anonymous ? 'lock' : 'person'} size={16} /> {anonymous ? 'Anonymous' : 'With names'} · {held.n === 1 ? '1 question' : `${held.n} questions`}</p>
+      {teacher ? <Asking attrs={attrs} classId={classId} className={className} beside onTold={setTold} /> : closed ? <p className="hint">This survey is closed.</p> : user && <Learner attrs={attrs} classId={classId} uid={user.uid} straight onTold={setTold} />}
     </section>
   );
 }
@@ -50,11 +61,13 @@ function Over({ children, onClose, name }: { children: React.ReactNode; onClose:
   return createPortal(<div ref={box} className="svl-over" role="dialog" aria-modal="true" aria-label={name}>{children}</div>, document.body);
 }
 
-function Learner({ attrs, classId, uid }: { attrs: Held; classId: string; uid: string }) {
+function Learner({ attrs, classId, uid, straight, onTold }: { attrs: Held; classId: string; uid: string; /** Whether names go with the answers, as the survey itself says: what the class holds is a copy. */ onTold?: (anonymous: boolean) => void; /** It opens by itself the first time: it is what they came for. */ straight?: boolean }) {
   const door = useMemo(() => ({ id: attrs.survey, classId }), [attrs.survey, classId]);
   const [look, setLook] = useState<Look | null>(null), [lost, setLost] = useState(''), [open, setOpen] = useState(false), [kept, setKept] = useState<SurveyAnswers>(), [once, setOnce] = useState(() => crypto.randomUUID());
-  const read = useCallback(() => { setLost(''); return lookIn(door).then(setLook, (e) => setLost(whyNot(e, 'We couldn’t open this survey. Check your connection and try again.'))); }, [door]);
+  const read = useCallback(() => { setLost(''); return lookIn(door).then((l) => { setLook(l); if (l.about) onTold?.(l.about.anonymous); }, (e) => setLost(whyNot(e, 'We couldn’t open this survey. Check your connection and try again.'))); }, [door, onTold]);
   useEffect(() => { setLook(null); setKept(undefined); void read(); }, [read, uid]);
+  const first = useRef(!!straight);
+  useEffect(() => { if (!look || !first.current) return; first.current = false; if (look.open && !look.mine) setOpen(true); }, [look]);
   const load = useCallback((m: string) => doorPicture(door)(m), [door]);
   // Whether it is still open is asked again as they start.
   const start = async () => { await read(); setOpen(true); };
@@ -65,7 +78,7 @@ function Learner({ attrs, classId, uid }: { attrs: Held; classId: string; uid: s
   return <>
     <p className="svl-row">{look.mine && <span>Thank you. You’ve answered this survey.</span>}<button type="button" className={look.mine ? 'btn small-btn' : 'btn primary'} onClick={() => void start()}>{look.mine ? 'Change my answers' : kept ? 'Go on with the survey' : 'Answer the survey'}</button></p>
     {open && <Over name={attrs.title || 'Survey'} onClose={() => setOpen(false)}>
-      <Answering survey={look.survey} about={look.about} load={load} mine={look.mine} kept={kept} onSend={sendTo(door, look, once)} leave={(a) => { setKept(Object.keys(a).length ? a : undefined); setOpen(false); }} done={{ label: 'Back to the lesson', go: done }} />
+      <Answering survey={look.survey} about={look.about} load={load} mine={look.mine} kept={kept} onSend={sendTo(door, look, once)} leave={(a) => { setKept(Object.keys(a).length ? a : undefined); setOpen(false); }} done={{ label: straight ? 'Back to the class' : 'Back to the lesson', go: done }} />
     </Over>}
   </>;
 }
@@ -82,10 +95,11 @@ function Preview({ attrs }: { attrs: Held }) {
 }
 
 /** Its teacher: whether this class can answer it, and the way to the answers. */
-export function Asking({ attrs, classId, className = 'this class', pane }: { attrs: Held; classId: string; className?: string; /** In the settings: the lesson shows the rest. */ pane?: boolean }) {
+export function Asking({ attrs, classId, className = 'this class', pane, beside, onTold }: { onTold?: (anonymous: boolean) => void; attrs: Held; classId: string; className?: string; /** On its own in the class: no copy of the questions to try. */ beside?: boolean; /** In the settings: the lesson shows the rest. */ pane?: boolean }) {
   const { user } = useAuth(), mine = !!user && user.uid === attrs.owner, state = useSurveyState(attrs.survey, mine);
   const [busy, setBusy] = useState(false), [wrong, setWrong] = useState('');
-  if (!mine) return <><p className="hint">{attrs.by || 'A colleague'} made this survey. They choose who can answer it, and they see the answers.</p>{!pane && <Preview attrs={attrs} />}</>;
+  useEffect(() => { if (state?.rounds.length) onTold?.(state.anonymous); }, [state?.anonymous, state?.rounds.length, onTold]);
+  if (!mine) return <><p className="hint">{attrs.by || 'A colleague'} made this survey. They choose who can answer it, and they see the answers.</p>{!pane && !beside && <Preview attrs={attrs} />}</>;
   if (state === undefined) return <p className="hint" role="status">One moment…</p>;
   const round = roundNow(state), open = openNow(round), asked = !!state?.to.classes[classId], anonymous = state?.locked ? state.anonymous : attrs.anonymous;
   const go = async () => {
@@ -93,7 +107,8 @@ export function Asking({ attrs, classId, className = 'this class', pane }: { att
     if (!(await ask(asked ? `Open “${attrs.title}” again? Everyone it was sent to can answer. ${how}` : `Ask ${className} to answer “${attrs.title}”? ${how}${state?.locked ? '' : ' You can’t change this after the first answer.'}`, { ok: asked ? 'Open it again' : 'Ask the class' }))) return;
     setBusy(true); setWrong('');
     try {
-      if (!open) await desk(attrs.survey, 'start');
+      // Until somebody has answered, it goes out as it is now.
+      if (!open || !round?.count) await desk(attrs.survey, 'start');
       if (!asked) await desk(attrs.survey, 'to', { classes: [...Object.keys(state?.to.classes ?? {}), classId] });
     } catch (e) { setWrong(whyNot(e, 'We couldn’t ask the class. Check your connection and try again.')); }
     setBusy(false);
@@ -103,8 +118,9 @@ export function Asking({ attrs, classId, className = 'this class', pane }: { att
       <span role="status">{!asked ? 'Learners in this class can’t answer it yet.' : open ? `Open. ${answersCount(round!.count)} so far, from everyone asked.` : `Closed. ${answersCount(round?.count ?? 0)}.`}</span>
       {(!asked || !open) && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void go()}>{busy ? 'One moment…' : asked ? 'Open it again' : 'Ask this class'}</button>}
       {!!round?.count && <a className="btn small-btn" href={`/doc/${attrs.survey}?tab=dashboard`} target="_blank" rel="noopener">See the answers</a>}
+      {beside && <a className="btn small-btn" href={`/doc/${attrs.survey}`} target="_blank" rel="noopener">Open in Surveys</a>}
     </p>
     {wrong && <p className="error" role="alert">{wrong}</p>}
-    {!pane && <Preview attrs={attrs} />}
+    {!pane && !beside && <Preview attrs={attrs} />}
   </>;
 }

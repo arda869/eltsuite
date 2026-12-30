@@ -1,5 +1,5 @@
 import './making.css';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LinkCode } from './LinkCode';
 import { AccessRow, AddPeople, GeneralAccess, ShareShell } from '../components/ShareShell';
 import { PersonFace } from '../components/avatars';
@@ -19,12 +19,11 @@ import { answerPath, desk, linkTo, openNow, roundNow, useSurveyState, whyNot, ty
 // Who is asked: classes, colleagues, or anyone with a link, in the one Share window. Sending it opens the survey; a card
 // with its link goes to each person in Messages. When it stops taking answers is here too.
 
-const AddToLesson = lazy(() => import('../tools/AddToLesson').then((m) => ({ default: m.AddToLesson })));
 const local = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 export const answersCount = (n: number) => (n === 1 ? '1 answer' : `${n} answers`);
 const day = (t: number) => new Date(t).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-export function ShareSurvey({ id, title, state, anonymous, uid, before, onColleague, onLesson, onClose }: { id: string; title: string; state: SurveyState | null; anonymous: boolean; uid: string; /** Changes still to be kept go first. */ before: () => Promise<unknown>; /** To write it together, not to answer it. */ onColleague: () => void; onLesson: () => void; onClose: () => void }) {
+export function ShareSurvey({ id, title, state, anonymous, uid, before, onColleague, onClose }: { id: string; title: string; state: SurveyState | null; anonymous: boolean; uid: string; /** Changes still to be kept go first. */ before: () => Promise<unknown>; /** To write it together, not to answer it. */ onColleague: () => void; onClose: () => void }) {
   const dir = useDirectory(), org = useMyOrg(), { classes } = useTeacherClasses(uid), messages = useAppOn()('messages'), limit = org ? surveyPolicy(org) : 'anyone';
   const [picked, setPicked] = useState<string[]>([]), [note, setNote] = useState(''), [tell, setTell] = useState(true), [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [wrong, setWrong] = useState('');
   const round = roundNow(state), open = openNow(round), to = state?.to ?? { classes: {}, org: null, people: {} };
@@ -39,7 +38,7 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
   ];
   const run = async (work: () => Promise<unknown>, plain: string) => { setBusy(true); setWrong(''); setSaid(''); try { await work(); return true; } catch (e) { setWrong(whyNot(e, plain)); return false; } finally { setBusy(false); } };
   // The first person asked opens it, with the questions as they are now.
-  const opened = async () => { await before(); if (!open) await desk(id, 'start'); };
+  const opened = async () => { await before(); if (!open || !round?.count) await desk(id, 'start'); }; // until somebody has answered, it goes out as it is now
   const people = (keys: string[]) => keys.filter((k) => k.startsWith('p:')).map((k) => k.slice(2));
   const send = async () => {
     const cls = picked.filter((k) => k.startsWith('c:')).map((k) => k.slice(2)), who = people(picked), all = picked.includes('org');
@@ -104,7 +103,6 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
               {open && round.closesAt && <p className="hint">Closes on {day(round.closesAt)}.</p>}
             </section>
           )}
-          <button type="button" className="s2-link svsh-mate" onClick={onLesson}>Put this survey in a lesson…</button>
           <button type="button" className="s2-link svsh-mate" onClick={onColleague}>Write this survey with a colleague…</button>
         </>
       )}
@@ -114,6 +112,6 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
 
 /** The same window from a list of files, where the survey isn't open. */
 export function SurveyShare({ d, onColleague, onClose }: { d: SharedDoc; onColleague: () => void; onClose: () => void }) {
-  const state = useSurveyState(d.id, true), [placing, setPlacing] = useState(false);
-  return placing ? <Suspense fallback={null}><AddToLesson d={d} onClose={onClose} /></Suspense> : state === undefined ? null : <ShareSurvey id={d.id} title={d.title} state={state} anonymous={state?.locked ? state.anonymous : surveyOf(d.survey).anonymous} uid={d.owner} before={async () => {}} onColleague={onColleague} onLesson={() => setPlacing(true)} onClose={onClose} />;
+  const state = useSurveyState(d.id, true);
+  return state === undefined ? null : <ShareSurvey id={d.id} title={d.title} state={state} anonymous={state?.locked ? state.anonymous : surveyOf(d.survey).anonymous} uid={d.owner} before={async () => {}} onColleague={onColleague} onClose={onClose} />;
 }

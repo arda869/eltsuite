@@ -42,7 +42,7 @@ async function materials({ p, ctx, demo, errors }, BASE, axe) {
   // One menu, in groups, that fits a small laptop.
   await p.setViewportSize({ width: 1280, height: 640 }); await p.goto(home); await open();
   assert.deepEqual(await p.getByRole('menu').locator('.ctx-group').allInnerTexts(), ['Lessons', 'Activities', 'Materials']);
-  assert.deepEqual((await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()).slice(4), ['Flashcards', 'Minigame', 'AI Language Feedback', 'Quick question', 'Collab document', 'PDF', 'Web link', 'Recording or video', 'File', 'Folder', 'Topic', 'Note', 'From the Resource Hub']);
+  assert.deepEqual((await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()).slice(4), ['Flashcards', 'Minigame', 'AI Language Feedback', 'Quick question', 'Survey', 'Collab document', 'PDF', 'Web link', 'Recording or video', 'File', 'Folder', 'Topic', 'Note', 'From the Resource Hub']);
   const menu = await p.getByRole('menu').evaluate((m) => ({ all: m.scrollHeight <= m.clientHeight + 1 && m.scrollWidth <= m.clientWidth + 1, in: m.getBoundingClientRect().bottom <= innerHeight })); assert.deepEqual(menu, { all: true, in: true }, 'nothing of the menu is hidden');
   await axe(p, 'Add in a class'); await pic(p, 'menu'); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 900 });
 

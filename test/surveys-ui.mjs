@@ -154,8 +154,8 @@ async function inALesson(s, BASE, axe) {
   const { p, demo, errors } = s, id = await start(p, BASE); await cards(p).first().getByLabel('Question 1', { exact: true }).fill('Which topic is next?');
   const choice = (n) => cards(p).first().getByLabel(`Choice ${n}`, { exact: true }); await choice(1).fill('Travel'); await choice(2).fill('Food'); await addKind(p, 'Short answer'); await cards(p).nth(1).getByLabel('Question 2', { exact: true }).fill('Why?');
   await p.locator('.suite-mark').getByLabel('Survey name').fill('Our next topic').catch(async () => { await p.getByLabel('Survey name').first().fill('Our next topic'); }); await p.keyboard.press('Enter'); await until(p, id, (x) => x.file?.sections[0].questions[1]?.prompt === 'Why?', 'the questions');
-  await p.getByRole('button', { name: 'Share', exact: true }).click(); await p.getByRole('button', { name: 'Put this survey in a lesson…' }).click();
-  const add = p.getByRole('dialog', { name: 'Add to a lesson' }); await add.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, 'A survey going into a lesson'); await add.getByRole('button', { name: 'Add to lesson' }).click();
+  await p.getByRole('button', { name: 'Add to a class', exact: true }).click();
+  const add = p.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click(); await add.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, 'A survey going into a lesson'); await add.getByRole('button', { name: 'Add to lesson' }).click();
   await p.getByText('choose “Ask this class”', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Open the lesson' }).click(); await p.waitForURL(/\/lesson\//);
   const path = new URL(p.url()).pathname, [, , classId, , itemId] = path.split('/'); const card = p.locator('.svl').first(); await card.getByText('With names · 2 questions').waitFor();
   assert.equal(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`surveys/${id}`], id), undefined, 'putting it in a lesson asks nobody');
@@ -176,7 +176,40 @@ async function inALesson(s, BASE, axe) {
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
+/** Beside the lessons of a class: from the class's Add menu, and never anonymous for fewer than five. */
+async function besideLessons(s, BASE, axe) {
+  const { p, demo, errors } = s, c = demo.classId, id = await start(p, BASE); await cards(p).first().getByLabel('Question 1', { exact: true }).fill('Which day suits you?');
+  const choice = (n) => cards(p).first().getByLabel(`Choice ${n}`, { exact: true }); await choice(1).fill('Monday'); await choice(2).fill('Friday');
+  await p.getByLabel('Survey name').first().fill('Our lesson day'); await p.keyboard.press('Enter'); await until(p, id, (x) => x.file?.sections[0].questions[0].options.join() === 'Monday,Friday', 'the question');
+  const fs = () => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs'))), items = async () => Object.entries(await fs()).filter(([k, v]) => k.startsWith(`classes/${c}/items/`) && k.split('/').length === 4 && v.tool === 'survey').map(([k, v]) => ({ id: k.split('/')[3], ...v }));
+  const open = async () => { await p.goto(`${BASE}/class/${c}`); await p.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: 'Survey', exact: true }).click(); };
+  const win = p.getByRole('dialog', { name: 'Survey', exact: true }), pick = win.getByRole('radio', { name: /Our lesson day/ });
+  // Four learners: an anonymous survey can't be chosen, and the server refuses it however it is asked.
+  await p.evaluate(async ([c, id]) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); const f = (await db.doc('sharedDocs/' + id).get()).data(); await db.doc('sharedDocs/' + id).update({ survey: { ...f.survey, anonymous: true } });
+    const all = JSON.parse(localStorage.getItem('mockfs')), of = (k) => Object.keys(all).filter((x) => x.startsWith(`classes/${c}/${k}/`) && x.split('/').length === 4).sort(); const gone = {}; for (const k of ['learners', 'members']) for (const x of of(k).slice(4)) { gone[x] = (await db.doc(x).get()).data(); await db.doc(x).delete(); } sessionStorage.setItem('goneNow', JSON.stringify(gone)); }, [c, id]);
+  await open(); await win.getByText('fewer than five learners', { exact: false }).first().waitFor(); assert.ok(await pick.isDisabled()); await axe(p, 'Add a survey to a small class');
+  const no = await p.evaluate(async ([c, id]) => { const { giveSurvey } = await import('/src/beside/give.ts'); return giveSurvey(id, { classId: c, className: 'Demo class', topicId: null }).then(() => '', (e) => e.said); }, [c, id]); assert.match(no, /fewer than five learners/); assert.equal((await items()).length, 0);
+  await p.evaluate(async (id) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); for (const [k, v] of Object.entries(JSON.parse(sessionStorage.getItem('goneNow')))) await db.doc(k).set(v); const f = (await db.doc('sharedDocs/' + id).get()).data(); await db.doc('sharedDocs/' + id).update({ survey: { ...f.survey, anonymous: false } }); }, id);
+  // Opened as anonymous, then changed before anybody answered: its page offers to show people the change.
+  await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'Show the changes' }).waitFor(); assert.equal((await kept(p, id)).state.anonymous, true);
+  await open(); await pick.click(); await win.getByText('Learners can answer as soon as you add it.', { exact: false }).waitFor(); assert.equal(await win.getByLabel(/^Due/).count(), 0); await axe(p, 'Add a survey to a class');
+  await win.getByRole('button', { name: 'Add survey' }).click(); await win.waitFor({ state: 'detached' }); const [it] = await items(); assert.equal((await kept(p, id)).state.anonymous, false, 'learners are asked the way the window said'); assert.equal(it.type, 'material'); assert.deepEqual(Object.keys(it.survey).sort(), ['anonymous', 'by', 'n', 'owner', 'survey', 'title']); await p.locator(`#item-${it.id}`).getByText('Survey', { exact: true }).waitFor();
+  // A learner's tap opens the survey itself; Not now goes back to its page, and nothing counts it as work.
+  const l = await person(s, BASE, 'Mia', '/?show=lessons'); await l.getByText('Our lesson day').first().waitFor(); await axe(l, 'A survey in a learner’s class'); await l.goto(`${BASE}/learn/${it.id}`);
+  const over = l.getByRole('dialog', { name: 'Our lesson day' }); await over.getByText('Your name goes with your answers.').waitFor(); await over.getByRole('button', { name: 'Not now' }).click(); await over.waitFor({ state: 'detached' });
+  await l.setViewportSize({ width: 320, height: 640 }); assert.ok(await wide(l) <= 0); await axe(l, 'A survey beside the lessons, on its page'); await l.getByRole('button', { name: 'Answer the survey' }).click(); await over.getByRole('button', { name: 'Start' }).click(); await over.getByText('Friday', { exact: true }).click(); await next(l);
+  await over.getByRole('button', { name: 'Back to the class' }).click(); await l.getByText('Thank you. You’ve answered this survey.').waitFor(); await l.reload(); await l.getByRole('button', { name: 'Change my answers' }).waitFor(); assert.equal(await over.count(), 0, 'answered, it doesn’t open by itself');
+  // Its teacher sees how many, and where the answers are. Deleting it leaves the survey as it is.
+  await p.bringToFront(); await p.goto(`${BASE}/class/${c}/lesson/${it.id}`); await p.getByText('Open. 1 answer so far, from everyone asked.').waitFor(); await p.getByRole('link', { name: 'See the answers' }).waitFor(); await axe(p, 'A survey beside the lessons, as its teacher');
+  await p.goto(`${BASE}/class/${c}`); await p.locator(`#item-${it.id}`).getByRole('button', { name: /^More for/ }).click(); await p.getByRole('menuitem', { name: 'Delete', exact: true }).click(); await p.getByText('The survey and its answers stay in Surveys', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Delete survey' }).click(); await p.locator(`#item-${it.id}`).waitFor({ state: 'detached' });
+  assert.equal((await kept(p, id)).state.rounds[0].count, 1);
+  // On a phone it is in the survey's menu, and in a lesson from the same window.
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'Add to a class…' }).click(); await p.getByRole('dialog', { name: 'Add to a class' }).getByRole('radio', { name: 'In a lesson' }).waitFor(); await axe(p, 'Add to a class from a survey on a phone');
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+
 export const surveyJourneys = {
+  'Surveys: beside the lessons of a class, answered from there': besideLessons,
   'Surveys: in a lesson, the class is asked and a learner answers there': inALesson,
   'Surveys: a survey is written on its page and kept': making,
   'Surveys: a class is asked, and a learner answers': classAnswers,

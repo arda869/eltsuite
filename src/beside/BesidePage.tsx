@@ -5,20 +5,24 @@ import { useAuth } from '../lib/auth';
 import type { ClassDoc, Item } from '../lib/classes';
 import { isAlone, toolOf } from '../lib/itemKind';
 import { useLearners } from '../lib/learners';
+import { strongAccent } from '../lib/lessonStyle';
+import { theme } from '../lib/themes';
 import { hostOf } from '../editor/linkUrl';
 import { AskLearner, AskTeacher } from './AskCard';
 import { NoteText } from './noteText';
 import './beside.css';
 
-// The page of something in a class that has no task: a quick question, a file, a folder, and a web link or a note reached by
+// The page of something in a class that has no task: a quick question, a survey, a file, a folder, and a web link or a note reached by
 // its own address (a link the teacher copied, a search). A document, a PDF, a recording and a video open as their task.
+const Survey = lazy(() => import('../surveys/LessonSurvey').then((m) => ({ default: m.ClassSurveyCard })));
 const Files = lazy(() => import('./GivenFiles').then((m) => ({ default: m.Files })));
 /** Whether this item has a page of its own here. */
-export const besidePage = (i?: Item | null) => !!i && isAlone(i) && (['ask', 'file', 'folder', 'note'].includes(toolOf(i) ?? '') || (toolOf(i) === 'link' && !i.video));
+export const besidePage = (i?: Item | null) => !!i && isAlone(i) && (['ask', 'survey', 'file', 'folder', 'note'].includes(toolOf(i) ?? '') || (toolOf(i) === 'link' && !i.video));
 
 function Given({ c, item, teacher }: { c: ClassDoc | null; item: Item; teacher?: boolean }) {
   const tool = toolOf(item);
   if (!c) return <p className="placeholder">One moment…</p>;
+  if (tool === 'survey' && item.survey) return <Suspense fallback={<p className="placeholder">One moment…</p>}><Survey held={item.survey} title={item.title} classId={c.id} className={c.name} teacher={teacher} closed={c.status !== 'active' && c.status !== 'session'} /></Suspense>;
   if (tool === 'note') return <section className="bs-card"><NoteText note={item.note} /></section>;
   if (tool === 'link' && item.link) return (
     <section className="bs-card">
@@ -43,9 +47,9 @@ export function BesideTeacher({ c, item }: { c: ClassDoc | null; item: Item }) {
   );
 }
 export function BesideLearner({ c, item }: { c: ClassDoc | null; item: Item }) {
-  const { user, profile } = useAuth(), learnerId = profile?.role === 'learner' ? profile.learnerId : '';
+  const { user, profile } = useAuth(), t = theme(c?.themeColor), learnerId = profile?.role === 'learner' ? profile.learnerId : '';
   return (
-    <div className="shell lesson-shell deck-shell bs-shell is-learner">
+    <div className="shell lesson-shell deck-shell bs-shell is-learner" style={{ ['--accent' as string]: strongAccent(t.accent), ['--accent-text' as string]: t.text, ['--accent-strong' as string]: strongAccent(t.accent) }}>
       <LearnerBar classId={c?.id ?? ''} c={c} title={item.title} inside back={{ label: 'Home', to: '/' }} />
       <Page item={item}>
         {item.locked ? <div className="ma-empty"><strong>This is closed for now</strong><span className="hint">You can open it when your teacher opens it again.</span></div>

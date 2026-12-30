@@ -13,7 +13,7 @@ const bundle = await build({ stdin: { contents: "export * from './src/lib/itemKi
 const m = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 test('materials and a quick question are never work, whatever they are', () => {
-  for (const [tool, label] of [['doc', 'Collab document'], ['pdf', 'PDF'], ['link', 'Web link'], ['media', 'Recording or video'], ['file', 'File'], ['folder', 'Folder'], ['note', 'Note'], ['ask', 'Quick question']]) {
+  for (const [tool, label] of [['doc', 'Collab document'], ['pdf', 'PDF'], ['link', 'Web link'], ['media', 'Recording or video'], ['file', 'File'], ['folder', 'Folder'], ['note', 'Note'], ['ask', 'Quick question'], ['survey', 'Survey']]) {
     const item = { type: 'material', tool };
     assert.equal(m.toolOf(item), tool); assert.equal(m.kindLabel(item), label); assert.ok(m.isMaterial(item)); assert.ok(!m.isWork(item)); assert.ok(m.isAlone(item)); assert.equal(m.feedbackOf(item), null); assert.ok(m.KIND_ICON[m.kindOfItem(item)]);
   }
