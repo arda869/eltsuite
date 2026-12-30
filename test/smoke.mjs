@@ -128,6 +128,8 @@ import { fingerDragJourneys } from './finger-drag.mjs';
 import { phoneBuzzJourneys } from './phone-buzz.mjs';
 import { phoneStillJourneys } from './phone-still.mjs';
 import { phoneThumbJourneys } from './phone-thumb.mjs';
+import { phoneAdminJourneys } from './phone-admin.mjs';
+import { phoneSheetsJourneys } from './phone-sheets.mjs';
 import { endingJourneys } from './endings.mjs';
 import { learnerTruthJourneys } from './learner-truth.mjs';
 import { fullScreenJourneys } from './full-screen-live.mjs';
@@ -1678,7 +1680,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -8908,7 +8910,7 @@ const J = {
   'Windows keep one size: phones': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 390, height: 800 });
-    await keepsSize({ p, B: BASE, demo, max: 8, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
+    await keepsSize({ p, B: BASE, demo, max: 8, grows: true, names: ['Make a class', 'Lesson recap', 'Move to a folder', 'New chat', 'Search everything (Ctrl+K)', 'Flashcards: import'] });
     return s;
   },
   'GIF picker: GIPHY search and a sent picture in dark mode': async (b) => {
@@ -10176,7 +10178,6 @@ const J = {
     const profilesSwitch = s.p.getByRole('switch', { name: 'Ask teachers to write a profile' });
     if (await profilesSwitch.getAttribute('aria-checked') === 'false') await profilesSwitch.click();
     await s.p.setViewportSize({ width: 390, height: 600 });
-    await s.p.getByRole('button', { name: 'Open it anyway' }).click();
     const iconTrigger = s.p.getByRole('button', { name: /^Icon for / }).last();
     await iconTrigger.scrollIntoViewIfNeeded();
     await iconTrigger.click();
@@ -10213,7 +10214,9 @@ const J = {
     await tags.click();
     const tagMenu = s.p.getByRole('listbox', { name: 'Tags for Sofia Rossi' });
     await tagMenu.waitFor();
-    const menuFits = await tagMenu.evaluate(el => { const r = el.closest('.sel-list').getBoundingClientRect(); return r.left >= 8 && r.right <= innerWidth - 8 && r.top >= 8 && r.bottom <= innerHeight - 8; });
+    // On a phone the tags are a sheet at the foot of the screen (PickSheet.tsx).
+    await s.p.waitForTimeout(400);
+    const menuFits = await tagMenu.evaluate(el => { const r = el.closest('.pho-sheet').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && Math.abs(r.bottom - innerHeight) <= 1; });
     if (!menuFits) throw new Error('The dark tags menu leaves a short phone viewport');
     await axe(s.p, 'Organisation tags menu in dark mode on a phone', A11Y_FOUND);
     if (process.env.ELT_DROPDOWN_PHONE_SCREENSHOT) await s.p.screenshot({ path: process.env.ELT_DROPDOWN_PHONE_SCREENSHOT });
@@ -10288,7 +10291,7 @@ const J = {
     // Nobody else is a teacher there: the window says so, and the classes wait for one.
     await change((fs) => { fs['orgs/hill'].teachers = { ben: fs['orgs/hill'].teachers.ben }; fs['classes/kid'].teacherId = 'ben'; });
     // On a phone too.
-    await s.p.setViewportSize({ width: 390, height: 780 }); await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=ben`); await s.p.getByRole('button', { name: 'Open it anyway' }).click();
+    await s.p.setViewportSize({ width: 390, height: 780 }); await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=ben`);
     await s.p.getByRole('button', { name: 'Remove from Hill School' }).click();
     const last = s.p.getByRole('dialog', { name: 'Remove Ben Cole from Hill School?' });
     await last.getByText('These classes will have no teacher').waitFor(); await axe(s.p, 'Removing an organisation’s last teacher', A11Y_FOUND); await shot('remove-nobody');
@@ -10744,7 +10747,6 @@ const J = {
     if (overflow.width > overflow.viewport + 2) throw Error('Routing overflows horizontally: ' + JSON.stringify(overflow));
     await axe(p, 'AI routing', A11Y_FOUND);
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.getByRole('button', { name: 'Open it anyway' }).click();
     const mobile = await p.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
     if (mobile.width > mobile.viewport + 2) throw Error('Routing overflows a phone screen: ' + JSON.stringify(mobile));
     await axe(p, 'AI routing on phone', A11Y_FOUND);
@@ -10974,7 +10976,6 @@ const J = {
     // A phone: nothing runs off the side.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.reload();
-    await p.getByRole('button', { name: 'Open it anyway' }).click();
     await row('pixabay').locator('.hq-stock-dots code', { hasText: 'ab12' }).waitFor();
     const wide = await p.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
     if (wide.width > wide.viewport + 2) throw Error('The Stock page overflows a phone screen: ' + JSON.stringify(wide));
@@ -11121,7 +11122,6 @@ const J = {
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
     await see(s.p,'text=These allowances apply from the next request.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
-    await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','phone allowance controls');

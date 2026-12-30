@@ -9,3 +9,9 @@
 .er-more dd { margin: 0; min-width: 0; }
 .er-more code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 @media (max-width: 640px) { .er-more dl { grid-template-columns: minmax(0, 1fr); gap: 4px; } .er-more dd { margin-bottom: 8px; } }
+/* On a phone an error is as wide as the screen, with what you can do about it under it. */
+html[data-phone] .er-page .hq-set { flex-direction: column; align-items: stretch; gap: 12px; }
+html[data-phone] .er-page .hq-set-c { max-width: 100%; }
+html[data-phone] .er-page .hq-set-c > .btn { flex: 1; justify-content: center; }
+html[data-phone] .er-more code { font-size: 13px; }
+html[data-phone] .er-more summary { min-height: 44px; }

@@ -71,6 +71,7 @@ export function AddWindow<K extends string>({ title, kicker, heading, sources, s
       >
         {search ? (
           <header className="aw-search-head">
+            <span className="pho-grab" aria-hidden="true" />
             <span className="win-titles">
               <h2 id={id + 't'}>{heading ?? title}</h2>
               {sub && <span className="win-sub">{sub}</span>}

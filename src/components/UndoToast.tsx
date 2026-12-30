@@ -11,6 +11,7 @@ type Undo = { id: number; message: string; undo: () => Promise<unknown> | unknow
 let push: ((u: Undo | null) => void) | null = null;
 let clear: ((undo: Undo['undo']) => void) | null = null;
 let leave: (() => void) | null = null;
+let way: (() => void) | null = null;
 let next = 1;
 export function showUndo(message: string, undo: Undo['undo'], text = false) {
   push?.({ id: next++, message, undo, text });
@@ -23,6 +24,9 @@ export function showDone(message: string, act: string, run: () => void) {
 export const undone = (undo: Undo['undo']) => clear?.(undo);
 /** The text it was about isn't open any more (another task opened): its Undo would change something out of sight. */
 export const leaveUndo = () => leave?.();
+
+/** A phone: something opened from below, and the notice would stand over it. */
+export const makeWay = () => way?.();
 
 /** What it said was done couldn't be done after all. */
 export const dismissUndo = () => push?.(null);
@@ -39,7 +43,8 @@ export function UndoHost() {
     push = (x) => (x || box.current?.setAttribute('data-at-once', ''), setU(x), setFailed(''), setBusy(false));
     clear = (undo) => setU((cur) => (cur?.undo === undo ? null : cur));
     leave = () => setU((cur) => (cur?.text ? null : cur));
-    return () => void (push = clear = leave = null);
+    way = () => setU(null);
+    return () => void (push = clear = leave = way = null);
   }, []);
   useEffect(() => {
     if (!u || hold || busy) return;

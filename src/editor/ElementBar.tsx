@@ -122,7 +122,7 @@ function questionAt(editor: Editor): number | null {
   return at;
 }
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
+const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .pick-over, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
 
 // The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
 // itself and nobody else's edits take it away.

@@ -2078,11 +2078,11 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 
 /* ---------------------------------------------------------------- Phones and small tablets */
 .foot-acts { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+html[data-phone] .hide-phone { display: none !important; }
 @media (max-width: 640px) {
   html { -webkit-text-size-adjust: 100%; }
   .shell { padding: 10px 14px 24px; gap: 12px; }
   .shell.wide { padding-left: 10px; padding-right: 10px; }
-  .hide-phone { display: none !important; }
 
   /* Top bar: logo and the current page on one line; other crumbs drop away */
   .topbar { gap: 6px 12px; padding-bottom: 8px; }
@@ -6892,10 +6892,12 @@ input.pdf-ans-in, .pdf-ans-said:not(.tall) { padding-top: .16em; }
 @media (max-width: 900px) { .adm { grid-template-columns: 1fr; padding: 6px 16px 40px; } .adm-nav { position: static; flex-direction: row; flex-wrap: wrap; } .adm-nav-h { width: 100%; } .adm-form, .adm-inv-row { grid-template-columns: 1fr; } .adm-search { width: 100%; } }
 
 /* ---------------------------------------------------------------- An organisation's invitation */
-.inv { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; background: var(--page); }
+.inv { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px 16px; background: var(--page); }
 .inv-card { --org: var(--accent); width: min(560px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 30px 32px; border-radius: 20px; background: var(--card, #fff); box-shadow: 0 0 0 1px var(--hair), inset 0 4px 0 var(--org), 0 20px 50px color-mix(in srgb, var(--shadow) 40%, transparent); }
 .inv .inv-card { --org: inherit; }
-.inv-card h1 { margin: 0; font: 500 28px/1.2 var(--serif); }
+.inv-card h1 { overflow-wrap: anywhere; margin: 0; font: 500 28px/1.2 var(--serif); }
+html[data-phone] .inv-card { padding: 24px 20px; }
+html[data-phone] .inv-card h1 { font-size: 24px; }
 .inv-card p { margin: 0; line-height: 1.6; }
 .inv-brand img { height: 44px; max-width: 180px; object-fit: contain; }
 .inv-what { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--org, var(--accent)) 5%, var(--paper)); font-size: 14px; }

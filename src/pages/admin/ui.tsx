@@ -1,5 +1,10 @@
 import { daysAgo } from '../../lib/days';
 import { useBackCloses } from '../../lib/touch';
+import { usePhone } from '../../lib/useMedia';
+import { MoreButton } from '../../components/MoreButton';
+import { openMenuAt, type MenuItem } from '../../components/ContextMenu';
+import { PhoneHead, PhoneMain } from '../../components/phone';
+import '../../components/file-tile.css'; // .pho-picks, the bar of what is chosen
 import { Window } from '../../components/Window';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -42,8 +47,11 @@ export const millis = (t?: { toMillis?: () => number } | number | null) => (type
 // Where the page you are on belongs, shown small above its title. Set by AdminPage.
 export const HqKicker = createContext('');
 
-export function PageHead({ title, lede, actions, crumb }: { title: ReactNode; lede?: ReactNode; actions?: ReactNode; crumb?: ReactNode }) {
-  const kicker = useContext(HqKicker);
+// `main` is the page's one main button: on a phone it is the round one in the corner. `more` holds the other actions there,
+// in a menu of their own, and the page's name is in the bar.
+export function PageHead({ title, lede, actions, main, more, crumb }: { title: ReactNode; lede?: ReactNode; actions?: ReactNode; main?: { label: string; onClick: () => void }; more?: MenuItem[]; crumb?: ReactNode }) {
+  const kicker = useContext(HqKicker), phone = usePhone();
+  const acts = phone && more ? <MoreButton label={`More for ${typeof title === 'string' ? title.toLowerCase() : 'this page'}`} items={() => more} /> : actions;
   return (
     <header className="hq-head">
       <div className="hq-head-t">
@@ -51,7 +59,11 @@ export function PageHead({ title, lede, actions, crumb }: { title: ReactNode; le
         <h1 className="hq-title">{title}</h1>
         {lede && <p className="hq-lede">{lede}</p>}
       </div>
-      {actions && <div className="hq-head-acts">{actions}</div>}
+      {(acts || (main && !phone)) && <div className="hq-head-acts">
+        {acts}
+        {main && !phone && <button type="button" className="btn primary" onClick={main.onClick}><UiIcon name="plus" size={15} /> {main.label}</button>}
+      </div>}
+      {main && <PhoneMain label={main.label} onClick={main.onClick} />}
     </header>
   );
 }
@@ -191,8 +203,25 @@ export function useSelection(ids: string[]) {
   };
 }
 
-export function BulkBar({ n, what, onClear, children }: { n: number; what: [string, string]; onClear: () => void; children: ReactNode }) {
+// On a phone it stands in the place of the bar at the foot, with one button for everything that can be done (`menu`).
+export function BulkBar({ n, what, onClear, onAll, menu, children }: { n: number; what: [string, string]; onClear: () => void; onAll: () => void; menu: () => MenuItem[]; children: ReactNode }) {
+  const phone = usePhone(), on = phone && n > 0;
+  useBackCloses(on, onClear);
+  useEffect(() => {
+    if (!on) return;
+    document.documentElement.setAttribute('data-phone-picks', '');
+    return () => document.documentElement.removeAttribute('data-phone-picks');
+  }, [on]);
   if (!n) return null;
+  if (phone) return createPortal(
+    <div className="pho-picks hq-picks" role="toolbar" aria-label={`Actions for the selected ${what[1]}`}>
+      <div>
+        <button type="button" className="pho-x" aria-label="Clear" onClick={onClear}><UiIcon name="close" size={22} /></button>
+        <b role="status">{n} selected</b>
+        <button type="button" className="btn link" onClick={onAll}>Select all</button>
+        <button type="button" className="btn primary" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, menu())}>Actions</button>
+      </div>
+    </div>, document.body);
   return (
     <div className="hq-bulk" role="region" aria-label="Selected">
       <b>{plural(n, what[0], what[1])} selected</b>
@@ -217,24 +246,55 @@ export function Setting({ title, about, children, sub }: { title: string; about?
   );
 }
 
+// A list on a phone: a row for each, with its name, a line about it, and the same menu from ••• and from holding it.
+// While some are selected, a press on a row selects it too.
+export type PhoneRow = { id: string; name: string; line: ReactNode; pic?: ReactNode; chips?: { label: string; late?: boolean }[]; /** None: a press opens its menu. */ open?: () => void; menu: () => MenuItem[]; faint?: boolean; /** It can’t be selected, and has nothing to do. */ fixed?: boolean };
+export function PhoneRows({ rows, label, sel }: { rows: PhoneRow[]; label: string; sel?: ReturnType<typeof useSelection> }) {
+  const choosing = !!sel?.some;
+  const items = (r: PhoneRow): MenuItem[] => [...(sel ? [{ label: 'Choose several', icon: 'selectAll', onClick: () => sel.toggle(r.id, true) }, 'sep' as const] : []), ...r.menu()];
+  return (
+    <ul className="hq-rows" aria-label={label}>
+      {rows.map((r) => {
+        const on = !!sel?.has(r.id), words = <>
+          {choosing && !r.fixed ? <span className="hq-rows-c" aria-hidden="true">{on && <UiIcon name="check" size={16} />}</span> : r.pic}
+          <span className="hq-rows-t">
+            <b>{r.name}</b>
+            <span>{r.line}</span>
+            {!!r.chips?.length && <span className="hq-rows-k">{r.chips.map((c) => <span key={c.label} className={'hq-chip' + (c.late ? ' late' : '')}>{c.label}</span>)}</span>}
+          </span>
+        </>;
+        if (r.fixed) return <li key={r.id}><span className="hq-rows-b">{words}</span></li>;
+        return (
+          <li key={r.id} data-menu-row="" className={(on ? 'on ' : '') + (r.faint ? 'faint' : '')}>
+            <button type="button" className="hq-rows-b" role={choosing ? 'checkbox' : undefined} aria-checked={choosing ? on : undefined} onClick={(e) => (choosing ? sel!.toggle(r.id, !on) : r.open ? r.open() : openMenuAt(e.currentTarget, items(r)))}>
+              {words}
+            </button>
+            {!choosing && <MoreButton label={`More for ${r.name}`} items={() => items(r)} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // The side panel for one teacher or class: from the right on a computer, the whole screen on a phone.
-export function Drawer({ title, sub, pic, onClose, children, foot }: { title: string; sub?: ReactNode; pic?: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode }) {
+export function Drawer({ title, sub, pic, back = 'the list', onClose, children, foot }: { /** On a phone, where the arrow goes. */ back?: string; title: string; sub?: ReactNode; pic?: ReactNode; onClose: () => void; children: ReactNode; foot?: ReactNode }) {
   const host = useContext(PortalHost);
   const ref = useRef<HTMLDivElement>(null);
-  const hid = useId();
+  const hid = useId(), phone = usePhone();
   useBackCloses(true, onClose);
   // Once, as it opens: a change saved inside must not move the focus to Close, where the same Enter would press it.
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>('.hq-drawer-x')?.focus();
+    (ref.current?.querySelector<HTMLElement>('.hq-drawer-x') ?? ref.current)?.focus(); // on a phone the page itself, so nothing has a ring before a key is pressed
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.sel-list, .wn-back:not(.wn-hidden)')) close.current();
+      if (e.key === 'Escape' && !document.querySelector('.sel-list, .pick-over, .wn-back:not(.wn-hidden)')) close.current();
       if (e.key !== 'Tab' || !ref.current) return;
       const f = [...ref.current.querySelectorAll<HTMLElement>('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled'));
       if (!f.length) return;
-      if (e.shiftKey && document.activeElement === f[0]) (e.preventDefault(), f[f.length - 1].focus());
+      if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === ref.current)) (e.preventDefault(), f[f.length - 1].focus());
       else if (!e.shiftKey && document.activeElement === f[f.length - 1]) (e.preventDefault(), f[0].focus());
     };
     document.addEventListener('keydown', key);
@@ -242,8 +302,8 @@ export function Drawer({ title, sub, pic, onClose, children, foot }: { title: st
   }, []);
   return createPortal(
     <div className="hq-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className="hq-drawer" role="dialog" aria-modal="true" aria-labelledby={hid}>
-        <header className="hq-drawer-h">
+      <div ref={ref} tabIndex={-1} className="hq-drawer" role="dialog" aria-modal="true" aria-labelledby={phone ? undefined : hid} aria-label={phone ? title : undefined}>
+        {phone ? <PhoneHead back={{ label: back, onClick: onClose }} small={sub} title={title} /> : <header className="hq-drawer-h">
           {pic}
           <span className="hq-drawer-t">
             <h2 id={hid}>{title}</h2>
@@ -254,7 +314,7 @@ export function Drawer({ title, sub, pic, onClose, children, foot }: { title: st
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
-        </header>
+        </header>}
         <div className="hq-drawer-b">{children}</div>
         {foot && <footer className="hq-drawer-f">{foot}</footer>}
       </div>

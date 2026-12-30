@@ -114,7 +114,7 @@ export function TopBar({ children, className, ...here }: { children?: ReactNode;
         <AccountMenu />
       </div>
     </header>
-    {below && !here.noApps && <TeacherPlaces />}
+    {below && !here.noApps && <TeacherPlaces none={here.app === 'home' && pathname !== '/'} />}
   </>);
 }
 

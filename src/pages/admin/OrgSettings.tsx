@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useBackCloses } from '../../lib/touch';
 import { createPortal } from 'react-dom';
 import { OrgLimitsPanel } from './OrgLimits';
 import { MultiSelect, Select } from '../../components/Select';
@@ -264,6 +265,7 @@ function FieldLabel({ value, onSave }: { value: string; onSave: (v: string) => v
 }
 
 function IconPicker({ at, value, onPick, onClose }: { at: DOMRect; value: string; onPick: (v: string) => void; onClose: () => void }) {
+  useBackCloses(true, onClose);
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
