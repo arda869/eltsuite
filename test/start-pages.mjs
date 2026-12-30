@@ -1,7 +1,7 @@
 // Start pages (src/startPages, src/pages/AppFiles.tsx): the row of templates and its fold, More templates,
 // the page's edges at every width, the files' list and cards with their menu, and every template opening in
 // its real editor. Used by test/smoke.mjs.
-const APPS = [['/lessons', 'Lessons', 'Make a lesson', 'Blank lesson'], ['/collab', 'Collab', 'Make a document', 'Blank document'], ['/pdf', 'PDF', 'Start a PDF', 'Upload a PDF'], ['/minigames', 'Minigames', 'Make a minigame', 'Word bridge']];
+const APPS = [['/lessons', 'Lessons', 'Make a lesson', 'Blank lesson'], ['/collab', 'Collab', 'Make a document', 'Blank document'], ['/pdf', 'PDF', 'Start a PDF', 'Upload a PDF'], ['/minigames', 'Minigames', 'Make a minigame', 'Word bridge'], ['/surveys', 'Surveys', 'Make a survey', 'Blank survey']];
 
 // The PDF file screen has two faults of its own, there before these start pages: React's flushSync warning
 // as it opens, and its notes field without a role for a moment. That screen's own journeys are where they
@@ -22,12 +22,12 @@ export async function startPagesLook(s, base, axe, found) {
       await p.evaluate((t) => localStorage.setItem('ll.theme', t), theme);
       for (const [path, name, title, blank] of APPS) {
         await p.goto(base + path);
-        // On a phone the files come first, and + Make opens the ways to start in a sheet. Minigames keeps its games on the page.
-        if (width === 390 && path !== '/minigames') {
+        // On a phone the files come first, and + Make opens the ways to start in a sheet. Minigames has its games there in groups.
+        if (width === 390) {
           const make = p.getByRole('button', { name: 'Make', exact: true }); await make.waitFor();
           const e = await edges(p); if (e.left !== 16 || e.right !== 16 || e.wide || e.cards) throw Error(`${name} on a phone should have 16 px at both sides and no row of templates: ${JSON.stringify(e)}`);
           await axe(p, `${name} start page, ${width} px, ${theme}`, found);
-          await make.click(); const sheet = p.getByRole('dialog', { name: title, exact: true }); await sheet.locator('.mks-first', { hasText: blank }).waitFor(); await p.waitForTimeout(400);
+          await make.click(); const sheet = p.getByRole('dialog', { name: title, exact: true }); await (path === '/minigames' ? sheet.getByRole('heading', { name: 'Words', exact: true }) : sheet.locator('.mks-first', { hasText: blank })).waitFor(); await p.waitForTimeout(400);
           await axe(p, `${name}, ${title}, ${width} px, ${theme}`, found); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); continue;
         }
         await p.getByRole('heading', { name: title, exact: true }).waitFor();

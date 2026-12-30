@@ -20,6 +20,7 @@ export const STARTERS: Record<string, string[]> = {
   cards: ['cards-import', 'cards-class', 'cards-print'],
   media: ['record', 'speech', 'video'],
   minigames: ['minigame', 'games', 'hub'],
+  surveys: ['survey', 'survey-share', 'survey-anonymous'],
   feedback: ['writing-task', 'ai-talk', 'pronunciation'],
   settings: ['dark', 'text-size', 'account'],
 };
@@ -27,7 +28,7 @@ export const STARTERS: Record<string, string[]> = {
 const OPEN: Partial<Record<PlaceId, string>> = { lesson: 'lesson', collab: 'doc', pdf: 'pdf', media: 'media', flashset: 'cards', flashcards: 'cards' };
 const PAGES: Record<string, string> = {
   '/': 'home', '/classes': 'classes', '/lessons': 'lesson', '/my-files': 'files', '/collab': 'collab', '/pdf': 'pdf', '/timetable': 'calendar', '/people': 'people', '/resource-hub': 'hub', '/flashcards': 'flashcards',
-  '/media': 'media', '/minigames': 'minigames', '/language-feedback': 'feedback', '/settings': 'settings',
+  '/media': 'media', '/minigames': 'minigames', '/surveys': 'surveys', '/language-feedback': 'feedback', '/settings': 'settings',
 };
 /** The three for this page: `path` is its address, `at` what the page says it is. */
 export function startersFor(path: string, at: PlaceId[] = []): string[] {

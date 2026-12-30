@@ -388,6 +388,12 @@ function minigame(d: SharedDoc): OutFile[] {
   const rows = [miniLabels(d.mini?.game ?? ''), ...(d.mini?.items ?? []).filter((i) => i.w || i.c).map((i) => [i.w, i.c])];
   return [{ name: safe(d.title) + '.csv', data: new TextEncoder().encode(inWords('\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n'))) }];
 }
+// A survey's questions and choices, as a list that opens in a spreadsheet. Its answers are never in a file: they are downloaded from its page.
+async function survey(d: SharedDoc): Promise<OutFile[]> {
+  const { cleanSurvey, choicesOf } = await import('../../functions/surveys/model.js'), { kindName } = await import('../surveys/making'), { csv } = await import('../../functions/surveys/results.js');
+  const rows = [['Section', 'Question', 'How people answer', 'Statements', 'Choices'], ...cleanSurvey(d.survey).sections.flatMap((s) => s.questions.map((q) => [s.title, q.prompt, kindName(q.type), (q.rows ?? []).join(' / '), (q.options ?? choicesOf(q)).join(' / ')]))];
+  return [{ name: safe(d.title) + '.csv', data: new TextEncoder().encode('\ufeff' + csv(rows)) }];
+}
 // A lesson, as the Word worksheet teachers download from it.
 async function worksheet(title: string, tasks: ExportTask[], accent: string, key = true): Promise<OutFile[]> {
   const { flattenWithSections, lessonDocx } = await import('./worksheet');
@@ -440,6 +446,8 @@ export async function sharedDocFiles(d: SharedDoc, key = true): Promise<OutFile[
       return collabDoc(d, brand);
     case 'minigame':
       return minigame(d);
+    case 'survey':
+      return survey(d);
     case 'map':
     case 'chart':
     case 'talk':

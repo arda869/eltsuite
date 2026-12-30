@@ -61,3 +61,4 @@ export const sameAs: (q: SurveyQ) => string;
 export const sameShape: (a: SurveyForm, b: SurveyForm) => boolean;
 export function forAnswerer(survey: SurveyForm): SurveyForm;
 export function resultFor(survey: SurveyForm, answers: SurveyAnswers): { score: number; name: string; text: string } | null;
+export const surveyPolicy: (org: { policy?: unknown; outside?: unknown } | null | undefined) => 'class' | 'org' | 'anyone';

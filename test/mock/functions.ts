@@ -640,6 +640,16 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       return { data: name === 'visitorDoor' ? await V.visitorDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, now: serverTime() } as never) : name === 'answerVisitor' ? await V.answerVisitorFor({ db: adminDb, caller, data: d, now: serverTime() } as never) : await I.saveSessionInvitations({ db: adminDb, auth: users, caller, data: d, send, from: 'ELT Suite <hello@eltsuite.com>', now: serverTime() } as never) };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
+  // Surveys: the server's own code, for the maker and for whoever answers. mockSurvey 'down' is a lost connection.
+  if (name === 'surveyDesk' || name === 'surveyDoor') {
+    const [S, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/surveys/core.js'), import('./quiz-admin'), import('./auth')]);
+    const me = getAuth().currentUser as { uid: string } | null;
+    try {
+      if (sessionStorage.getItem('mockSurvey') === 'down') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
+      const now = serverTime();
+      return { data: name === 'surveyDesk' ? await S.surveyDeskFor({ db: adminDb, caller: me ? { uid: me.uid, token: {} } : null, data: d, now } as never) : await S.surveyDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, ip: d.token ? '203.0.113.5' : '', now } as never) };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
   // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.
   if (name === 'givePdfToClass') {
     const [{ givePdf }, { readPdfWith }, { adminDb }, { getAuth }, pdf, { fromBase64 }] = await Promise.all([import('../../functions/learning/give-pdf-core.js'), import('../../functions/learning/read-pdf.js'), import('./quiz-admin'), import('./auth'), import('../../src/pdf/pdfData'), import('../../src/pdf/pdfData')]);

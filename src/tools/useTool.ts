@@ -6,24 +6,29 @@ import type { SharedDoc } from '../lib/sharedDocs';
 import { savable } from '../lib/tasks';
 import type { ToolContent } from './model';
 
-/** A tool file's content, kept as it is changed: a moment after the last change, and at once on leaving. */
+/** A tool file's content (useKept, for its `tool`). */
 export function useTool(d: SharedDoc, start: () => ToolContent) {
-  const [local, setLocal] = useState<ToolContent | null>(null);
+  const { value: tool, ...rest } = useKept<ToolContent>(d.id, 'tool', d.tool, start);
+  return { tool, ...rest };
+}
+/** One field of a file, kept as it is changed: a moment after the last change, and at once on leaving. */
+export function useKept<T extends object>(id: string, field: 'tool' | 'survey', now: T | undefined, start: () => T) {
+  const [local, setLocal] = useState<T | null>(null);
   const [status, setStatus] = useState<SaveStatus>('saved');
-  const first = useRef<ToolContent | null>(null);
-  const tool = local ?? d.tool ?? (first.current ??= start());
-  const waiting = useRef<ToolContent | null>(null), timer = useRef(0), run = useRef(0);
+  const first = useRef<T | null>(null);
+  const value = local ?? now ?? (first.current ??= start());
+  const waiting = useRef<T | null>(null), timer = useRef(0), run = useRef(0);
   const save = useCallback(async () => {
     window.clearTimeout(timer.current);
     const t = waiting.current;
     if (!t) return;
     const mine = ++run.current;
     try {
-      await updateDoc(doc(db, 'sharedDocs', d.id), { tool: savable(t), updatedAt: serverTimestamp() });
+      await updateDoc(doc(db, 'sharedDocs', id), { [field]: savable(t), updatedAt: serverTimestamp() });
       if (waiting.current === t) { waiting.current = null; setStatus('saved'); setLocal((l) => (l === t ? null : l)); }
     } catch { if (mine === run.current) setStatus('problem'); }
-  }, [d.id]);
-  const change = useCallback((t: ToolContent) => {
+  }, [id, field]);
+  const change = useCallback((t: T) => {
     waiting.current = t;
     setLocal(t); setStatus('pending');
     window.clearTimeout(timer.current);
@@ -34,5 +39,5 @@ export function useTool(d: SharedDoc, start: () => ToolContent) {
     window.addEventListener('pagehide', leave);
     return () => { window.removeEventListener('pagehide', leave); leave(); };
   }, [save]);
-  return { tool, change, status, save };
+  return { value, change, status, save };
 }

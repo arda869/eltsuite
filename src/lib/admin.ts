@@ -620,6 +620,7 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'media', name: 'Media Editor', about: 'Recordings and videos for lessons' },
   { k: 'resourcehub', name: 'Resource Hub', about: 'Activities and worksheets, ready to use or print' },
   { k: 'minigames', name: 'Minigames', about: 'Word games with a teacher’s own words' },
+  { k: 'surveys', name: 'Surveys', about: 'Questions for learners, colleagues or anyone with a link' },
   { k: 'messages', name: 'Chats in People', about: 'Messages with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues in People', about: 'The teachers they work with, and what they share' },
   { k: 'schwa', name: 'Schwa', about: 'The guide in the bar that says where things are' },

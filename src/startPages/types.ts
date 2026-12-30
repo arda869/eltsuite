@@ -1,3 +1,4 @@
+import type { SurveyForm } from '../../functions/surveys/model.js';
 import type { LessonStyle } from '../lib/lessonStyle';
 import type { MiniItem, MiniKind, MiniSettings } from '../minigames/model';
 import type { TalkContent, WriteContent } from '../tools/model';
@@ -7,7 +8,7 @@ import type { JSONContent } from '@tiptap/react';
 // What the start pages can make. The same record draws the preview and makes the file, so a preview is
 // always the real first page of what opens.
 
-export type MakingApp = 'lessons' | 'collab' | 'pdf' | 'minigames' | ToolApp;
+export type MakingApp = 'lessons' | 'collab' | 'pdf' | 'minigames' | 'surveys' | ToolApp;
 /** Extra tools that have ready-made things to start from. */
 export type ToolApp = 'flashcards' | 'writing' | 'talks' | 'pronunciation';
 type Base = {
@@ -31,7 +32,8 @@ export type TalkTemplate = Base & { app: 'talks'; level: string; say: string; ta
 export type WriteTemplate = Base & { app: 'writing'; level: string; open: string; write: WriteContent };
 /** `face`: the words on the card; the second part is underlined. `title`: the file's name. */
 export type SayTemplate = Base & { app: 'pronunciation'; level: string; face: [string, string?, string?]; title: string; say: Omit<SayAttrs, 'id'> };
-export type StartTemplate = LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | CardSetTemplate | TalkTemplate | WriteTemplate | SayTemplate;
+export type SurveyTemplate = Base & { app: 'surveys'; colour: string; form: () => SurveyForm };
+export type StartTemplate = SurveyTemplate | LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | CardSetTemplate | TalkTemplate | WriteTemplate | SayTemplate;
 
 /** A page as shapes, in points from the top left of an A4 page. */
 export type PageDrawing = {

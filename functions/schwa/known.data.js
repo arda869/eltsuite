@@ -206,6 +206,7 @@ export const DATA = {
     ["files","My Files","Your library, lessons, documents, flashcards and reading","Personal files Archive Resources library","/my-files"],
     ["resourcehub","Resource Hub","Activities and worksheets, ready to use or print","Hub","/resource-hub"],
     ["minigames","Minigames","Word games with your own words and clues","Games Play Word bridge Pop-ups Maze run Hangman Top prize Double or nothing Quiz","/minigames"],
+    ["surveys","Surveys","Ask your learners, colleagues or anyone with a link","Survey Questionnaire Form Poll Feedback Needs analysis Dashboard","/surveys"],
     ["lessons","Lessons","Every lesson you make","","/lessons"],
     ["collab","Collab","Write documents together, at the same time","Document Documents Docs","/collab"],
     ["pdf","PDF","PDFs to write on, alone or together","","/pdf"],
@@ -220,6 +221,7 @@ export const DATA = {
   kinds: [
     ["game","Game"],
     ["minigame","Minigame"],
+    ["survey","Survey"],
     ["map","Map"],
     ["chart","Chart"],
     ["talk","AI conversation"],

@@ -61,6 +61,7 @@ export type SharedDoc = {
   start?: number; // a document made from a Word file: parts of the text it starts with
   flash?: Partial<import('./flash').FlashConfig>; // a set of flashcards: its fields and look, and what lists say about it
   mini?: MiniGame; // a minigame: its words and clues, which game and how it is played
+  survey?: import('../../functions/surveys/model.js').SurveyForm; // a survey: its questions and rules. Its answers are in surveys/{id} (functions/surveys)
   tool?: ToolContent; // a map, a chart, an AI conversation, a writing task or a pronunciation practice (src/tools)
   used?: Record<string, UsedIn>; // the lessons it has been added to, by task
   createdBy?: string;
@@ -72,11 +73,11 @@ export type SharedDoc = {
 const col = collection(db, 'sharedDocs');
 export const docLink = (id: string) => `${window.location.origin}/doc/${id}`;
 
-export type DocKind = 'game' | 'minigame' | ToolKind | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
-export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
+export type DocKind = 'game' | 'minigame' | 'survey' | ToolKind | 'doc' | 'flash' | 'pd' | 'lesson' | 'pdf' | 'file';
+export const KIND_LABEL: Record<DocKind, string> = { game: 'Game', minigame: 'Minigame', survey: 'Survey', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', doc: 'Collab document', flash: 'Flashcards', pd: 'Reading Journal', lesson: 'Lesson', pdf: 'PDF', file: 'File' };
 // What a file is called until its teacher names it.
 const untitled = (kind: DocKind) => (kind === 'pd' ? 'Reading Journal' : kind === 'doc' ? 'Untitled document' : kind === 'talk' ? 'Untitled conversation' : `Untitled ${KIND_LABEL[kind].toLowerCase()}`);
-export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame; tool?: ToolContent; /** It opens as it is: its page needn't ask for what was written a moment ago. Not for one that gets more first. */ toOpen?: boolean }) {
+export async function newSharedDoc(owner: { uid: string; name: string }, kind: DocKind, title = '', path = '', origin?: { originClassId?: string; originItemId?: string; standaloneLesson?: boolean; mode?: import('./lessonMode').LessonMode; mini?: MiniGame; survey?: SharedDoc['survey']; tool?: ToolContent; /** It opens as it is: its page needn't ask for what was written a moment ago. Not for one that gets more first. */ toOpen?: boolean }) {
   const r = doc(col), data = {
     path,
     owner: owner.uid,
@@ -91,6 +92,7 @@ export async function newSharedDoc(owner: { uid: string; name: string }, kind: D
     // New flashcard sets take each answer whole: alternatives are listed by the teacher (src/flash/scoring.ts).
     ...(kind === 'flash' ? { flash: { answers: 'whole' } } : {}),
     ...(kind === 'minigame' ? { mini: origin?.mini ?? newMini() } : {}),
+    ...(kind === 'survey' && origin?.survey ? { survey: savable(origin.survey) as SharedDoc['survey'] } : {}),
     ...(isTool(kind) && origin?.tool ? { tool: savable(origin.tool) as ToolContent } : {}),
     docKey: 'f' + newId() + newId(),
     members: {},
@@ -223,7 +225,7 @@ export const noteClass = (d: SharedDoc, classId: string, name: string, role: Doc
 
 // A card to open it, in each person's own chat with you. With `copy` it asks at once whether to make a copy of their own.
 export function sendDocInChat(d: SharedDoc, me: Person, people: Person[], note = '', copy = false) {
-  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
+  const what = d.kind === 'flash' ? 'a flashcard set' : d.kind === 'minigame' ? 'a minigame' : d.kind === 'survey' ? 'a survey' : isTool(d.kind) ? `a ${TOOL[d.kind].thing}` : d.kind === 'pd' ? 'my reading notes' : d.kind === 'lesson' ? 'a lesson' : d.kind === 'file' ? 'a file' : 'a document';
   const text = note.trim() || (copy ? `Here’s a copy for you: ${d.title}. Open it and choose “Make my copy”.` : `I shared ${what} with you: ${d.title}.`);
   // A minigame arrives as a game to play in the chat. Colleagues can open its file from there too.
   // A learner gets nothing but the game: they aren't given the file, so a card for it would open nothing.

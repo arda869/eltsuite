@@ -405,3 +405,6 @@ export function resultFor(survey, answers) {
   const p = profileFor(survey.score.profiles, t.score);
   return { score: t.score, name: p?.name ?? '', text: p?.text ?? '' };
 }
+
+/** The most an organisation lets its teachers send a survey to: 'class', 'org' or 'anyone'. */
+export const surveyPolicy = org => (['class', 'org', 'anyone'].includes(org?.policy?.surveys) ? org.policy.surveys : org?.policy?.docLinks === 'org' || org?.outside === 'org' ? 'org' : 'anyone');

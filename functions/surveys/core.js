@@ -17,7 +17,8 @@
 //
 // It uses nothing only Node has, so the tests in the browser run this same code.
 import { HttpsError } from 'firebase-functions/v2/https';
-import { cleanAnswers, forAnswerer, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape } from './model.js';
+import { cleanAnswers, forAnswerer, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy } from './model.js';
+export { surveyPolicy };
 import { FEWEST, csv, fits, groupBy, groupedView, inPlainWords, openView, totalsTable, wholeView } from './results.js';
 import { clearSurvey } from './clear.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
@@ -50,8 +51,6 @@ export const isOpen = (r, now) => !!r?.open && !(r.closesAt && now >= r.closesAt
 // ------------------------------------------------------------------ whose it is, and who may be asked
 
 const goneFile = f => !f.exists || f.get('kind') !== 'survey' || Number(f.get('deletedAt')) > 0 || !!f.get('purgeRequestedAt') || !!f.get('purgingAt');
-/** The most an organisation lets its teachers send a survey to: 'class', 'org' or 'anyone'. */
-export const surveyPolicy = org => (['class', 'org', 'anyone'].includes(org?.policy?.surveys) ? org.policy.surveys : org?.policy?.docLinks === 'org' || org?.outside === 'org' ? 'org' : 'anyone');
 async function makerOf(db, uid) {
   const [account, profile] = await Promise.all([db.doc(`accounts/${uid}`).get(), db.doc(`users/${uid}`).get()]);
   const orgId = account.get('org'), org = isId(orgId) ? await db.doc(`orgs/${orgId}`).get() : null;
@@ -68,7 +67,7 @@ async function deskOf(db, caller, id) {
 const working = me => { if (!me.ok) fail('permission-denied', 'Your account is paused, so this can’t change just now.'); };
 const teachesIt = (c, uid) => hasTeacher(c) && (c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co');
 const fresh = (owner, id) => ({ owner, docId: id, anonymous: false, locked: false, rounds: [], to: { classes: {}, org: null, people: {} }, classIds: [], link: null, v: 0 });
-const newRound = (n, now) => ({ n, at: now, open: true, closesAt: null, most: null, count: 0, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 0, link: 0 }, packs: 1, splits: [], final: false, form: 1, v: 0 });
+const newRound = (n, now) => ({ n, at: now, open: true, closesAt: null, most: null, count: 0, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 0, link: 0 }, packs: 1, splits: [], final: false, form: 1, shape: 1, v: 0 });
 
 /** The questions in the file, ready to be asked, or why they can't be yet. */
 function readyFor(file, anonymous) {
@@ -132,9 +131,9 @@ async function start(db, id, uid, file, now) {
     if (def.anonymous && !s.locked) for (const c of s.classIds) await enoughIn(db, c);
     if (!r) { tx.set(at(db, id, 'forms', '1'), { def: JSON.stringify(def) }); return { ...s, anonymous: def.anonymous, rounds: [newRound(1, now)] }; }
     if (r.final && !isOpen(r, now)) fail('failed-precondition', 'You’ve compared groups in this round, so it stays closed. Ask again to start a new round.', 'final');
-    const ref = at(db, id, 'forms', String(r.n)), was = JSON.parse((await tx.get(ref)).get('def')), swaps = r.count === 0 || sameShape(was, def);
+    const ref = at(db, id, 'forms', String(r.n)), was = JSON.parse((await tx.get(ref)).get('def')), kept = sameShape(was, def), swaps = r.count === 0 || kept;
     if (swaps) tx.set(ref, { def: JSON.stringify(def) });
-    return { ...withRound(s, { open: true, ...(r.closesAt && r.closesAt <= now ? { closesAt: null } : {}), ...(r.most && r.count >= r.most ? { most: null } : {}), ...(swaps ? { form: r.form + 1 } : {}) }), anonymous: s.locked ? s.anonymous : def.anonymous };
+    return { ...withRound(s, { open: true, ...(r.closesAt && r.closesAt <= now ? { closesAt: null } : {}), ...(r.most && r.count >= r.most ? { most: null } : {}), ...(swaps ? { form: r.form + 1, ...(kept ? {} : { shape: r.form + 1 }) } : {}) }), anonymous: s.locked ? s.anonymous : def.anonymous };
   });
   forgetForms(id);
   return out;
@@ -390,7 +389,8 @@ async function send(db, uid, data, ip, now) {
   if (!isOpen(seen, now)) closed(shutWhy(seen, now));
   // What they were told before they started is what happens to their answers.
   if (data.anonymous !== door.s.anonymous) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
-  if (data.round !== seen.n || data.form !== seen.form) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
+  // Only the words may have changed since they opened it: their answers still mean the same.
+  if (data.round !== seen.n || !Number.isInteger(data.form) || data.form < (seen.shape ?? seen.form) || data.form > seen.form) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
   const def = await formOf(db, id, seen), { answers, missing } = cleanAnswers(def, data.answers);
   if (missing.length) fail('invalid-argument', 'Some questions still need an answer.', 'missing');
   if (!Object.keys(answers).length) fail('invalid-argument', 'Answer at least one question. Then press Send.', 'empty');

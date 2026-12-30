@@ -64,7 +64,7 @@ export async function makeThing(m: Making, make: () => Promise<string>, go: (to:
 
 const LINE: Partial<Record<DocKind, [string, string]>> = {
   lesson: ['Making your lesson…', 'lesson'], doc: ['Making your document…', 'document'], flash: ['Making your cards…', 'set of cards'], minigame: ['Making your minigame…', 'minigame'],
-  map: ['Making your map…', 'map'], chart: ['Making your chart…', 'chart'], talk: ['Making your conversation…', 'conversation'], write: ['Making your writing task…', 'writing task'],
+  survey: ['Making your survey…', 'survey'], map: ['Making your map…', 'map'], chart: ['Making your chart…', 'chart'], talk: ['Making your conversation…', 'conversation'], write: ['Making your writing task…', 'writing task'],
   say: ['Making your pronunciation practice…', 'pronunciation practice'], pd: ['Making your Reading Journal…', 'Reading Journal'], pdf: ['Making your PDF…', 'PDF'],
 };
 /** The words and the icon for a file of this kind. `sub`: a lesson's type. */

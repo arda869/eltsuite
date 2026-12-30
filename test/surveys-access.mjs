@@ -78,6 +78,12 @@ try {
   await fails('failed-precondition', answer('k1-l1', { id: 'sv' }, { a: 0 }, { anonymous: true }), 'changed');
   await fails('failed-precondition', answer('k1-l1', { id: 'sv' }, { a: 0 }, { form: 9 }), 'changed');
   await fails('failed-precondition', door('k2-l0', { do: 'send', id: 'sv', answers: { a: 0 }, anonymous: false, round: 1, form: 1, once: once() }));
+  // New words while somebody is answering: what they send still counts. New choices: it doesn’t.
+  const early = await look('k1-l13', { id: 'sv' }); await db.doc('sharedDocs/word').set(file(T)); await desk(T, 'start', {}, 'word'); await desk(T, 'to', { classes: ['k1'] }, 'word');
+  const again1 = (uid, form) => door(uid, { do: 'send', id: 'word', answers: { a: 0 }, anonymous: false, round: 1, form, once: once() });
+  await db.doc('sharedDocs/word').update({ 'survey.intro': 'New words' }); await desk(T, 'start', {}, 'word'); assert.equal((await state('word')).rounds[0].form, 2); await again1('k1-l13', early.form);
+  await db.doc('sharedDocs/word2').set(file(T)); await desk(T, 'start', {}, 'word2'); await desk(T, 'to', { classes: ['k1'] }, 'word2'); await db.doc('sharedDocs/word2').update({ 'survey.sections': [{ id: 's1', questions: [{ ...Q[2], options: ['X', 'Y'] }] }] }); await desk(T, 'start', {}, 'word2');
+  await fails('failed-precondition', door('k1-l13', { do: 'send', id: 'word2', answers: { a: 0 }, anonymous: false, round: 1, form: 1, once: once() }), 'changed');
   await answer('k1-l1', { id: 'sv' }, { a: 0, b: 'they were never asked this', c: 2, hacked: { x: 1 } });
   let t = await desk(T, 'table'); assert.equal(t.n, 2); assert.deepEqual(t.rows.find(r => r.name === 'Learner 1').answers, { a: 0, c: 2 });
   assert.deepEqual((await look('k1-l1', { id: 'sv' })).mine, { a: 0, c: 2 }, 'their own answers come back to them');

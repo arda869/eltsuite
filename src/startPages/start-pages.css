@@ -135,3 +135,11 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 /* A phone's sizes (src/phone-type.css): the start pages' own names stay in this file. */
 html:root[data-phone][data-phone] body .mk-make-h .btn:not(.primary) { font-size: var(--t14); }
 html:root[data-phone][data-phone] body .mk-about { font-size: var(--t13); }
+/* A ready-made survey: its cover, then its first question. */
+.mk-survey { height: 100%; background: #fff; color: #262420; text-align: left; }
+.mk-survey > b { display: flex; align-items: flex-end; box-sizing: border-box; height: 400px; padding: 56px; background: var(--app); color: #fff; font: 600 84px/1.1 var(--serif); }
+.mk-survey > div { padding: 48px 56px; }
+.mk-survey strong { display: block; margin-bottom: 28px; font: 600 46px/1.2 var(--serif); }
+.mk-survey span { display: block; margin-top: 12px; padding: 16px 28px; border: 3px solid #d6d3cd; border-radius: 20px; font: 32px/1.2 var(--sans); }
+.mk-survey p { display: flex; gap: 16px; margin: 0; }
+.mk-survey i { flex: 1; padding: 28px 0; border: 3px solid #d6d3cd; border-radius: 20px; font: 700 40px/1 var(--sans); text-align: center; }
