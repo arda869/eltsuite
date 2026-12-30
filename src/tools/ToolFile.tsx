@@ -16,12 +16,13 @@ import { PhoneFoot, usePhone } from '../components/phone';
 import { UiIcon } from '../components/UiIcon';
 import { useMedia } from '../lib/useMedia';
 import { AddToLesson } from './AddToLesson';
-import { addName, type Into, chartOf, mapOf, newTalk, newWrite, shownName, type ToolKind } from './model';
+import { addName, type Into, chartOf, mapOf, newTalk, newWrite, shownName, standsAlone, type ToolKind } from './model';
 import { downloadFigure, printTool } from './output';
 import { newSay } from '../pronunciation/model';
 import { useToWait } from './news';
 import { useTool } from './useTool';
 import './tools.css';
+import '../collab/phone-file.css';
 
 const TalkFile = lazy(() => import('./TalkFile'));
 const SayFile = lazy(() => import('./SayFile'));
@@ -42,7 +43,7 @@ export function ToolFile({ into, d, title, canEdit, mine, slot, menuSlot, onAdd,
   // On a phone the bar has only Share and Comments. The rest is in •••, as in every file.
   const more = <button type="button" className="btn document-menu-one" aria-label="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [
     ...(waits ? [{ label: `${waits.n} to check`, icon: 'check', onClick: () => navigate(waits.to) }, 'sep' as const] : []),
-    ...(onAdd ? [{ label: `${addName(kind)}…`, icon: 'plus', onClick: onAdd }] : []),
+    ...(onAdd ? [{ label: `${addName(kind)}…`, icon: standsAlone(kind) ? 'classes' : 'plus', onClick: onAdd }] : []),
     { label: 'Print', icon: 'print', onClick: print },
     ...(figure && kind !== 'write' ? [{ label: 'Download', icon: 'import', onClick: () => void downloadFigure(figure, shown) }] : []),
   ])}><UiIcon name="more" size={24} /></button>;

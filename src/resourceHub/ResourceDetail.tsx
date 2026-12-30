@@ -30,6 +30,7 @@ import './resourceDetail.css';
 import './hubPreview.css';
 import { later } from '../components/later';
 import './hub.css';
+import './hub-phone.css';
 import './resource-live-preview.css';
 const LearnerTaskCards = later(() => import('./ResourceLivePreview').then((m) => m.LearnerTaskCards), true);
 

@@ -69,7 +69,7 @@ import { waysOfMini } from '../lib/playWays';
 import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { StartTemplate } from '../startPages/types';
-import { addName, FEEDBACK_WORD, isFeedback, usedLine, type ToolKind } from '../tools/model';
+import { addName, FEEDBACK_WORD, isFeedback, standsAlone, usedLine, type ToolKind } from '../tools/model';
 import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
@@ -372,7 +372,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || d?.kind === 'minigame') ? [{ label: `${addName(d.kind)}…`, icon: 'plus', onClick: () => setPlacing(d) }] : []),
+      ...(own && withClasses && (extra || d?.kind === 'minigame') ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => setPlacing(d) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },

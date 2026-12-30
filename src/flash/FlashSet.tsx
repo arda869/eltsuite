@@ -13,7 +13,7 @@ import { command, commandTip } from '../lib/editorCommands';
 import { ask, tell } from '../lib/ask';
 import { useShortcutPlace } from '../lib/shortcuts';
 import { AiButton, AiMark, CreditCost } from '../components/AiMark';
-import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
+import { DocumentMenuBar, openRows, type DocumentMenuItem } from '../components/DocumentMenuBar';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { Glyph } from '../components/CommandIcons';
 import { ToolButton } from '../components/ToolButton';
@@ -372,7 +372,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, 
       { label: 'Bring a Quizlet set…', icon: 'import', run: () => setImporting('quizlet') },
       'sep',
       ...(onSharePeople ? [{ label: 'Share with colleagues…', icon: 'groups', run: onSharePeople }] : []),
-      ...(canAdd ? [{ label: 'Add to a class…', icon: 'plus', run: () => setPlacing(true) }] : []),
+      ...(canAdd ? [{ label: 'Add to a class…', icon: 'classes', run: () => setPlacing(true) }] : []),
       { label: 'Print', icon: 'print', disabled: !cards.length, items: [{ label: 'Cut-out cards', run: () => printCards(cur, shown, title, 'cards'), keys: ['print'] }, { label: 'Word list', run: () => printCards(cur, shown, title, 'list'), keys: ['print'] }] },
     ] },
     { label: 'Edit', items: [
@@ -418,7 +418,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, 
   const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, ...('run' in i ? { checked: i.checked, danger: i.danger, onClick: i.run } : { onClick: () => {} }) }));
   // On a phone, ••• is one list of what the set has. What belongs to a card is on the card.
   const more = (el: HTMLElement) => {
-    const list = (items: DocumentMenuItem[]) => () => openMenuAt(el, [{ label: 'Back', icon: 'back', onClick: () => more(el) }, 'sep', ...toMenu(items)] as MenuItem[], undefined, () => more(el));
+    const list = (items: DocumentMenuItem[]) => () => openRows(el, items, { label: 'Back', go: () => more(el) });
     const voice: DocumentMenuItem[] = [...accents.map(([a, l]) => ({ label: l, checked: opts.accent === a, run: () => setAccent(a) })), ...(canEdit ? ['sep' as const, { label: 'Add pronunciation and word class', icon: 'plus', disabled: !notes.size, run: takeNotes }] : [])];
     const print: DocumentMenuItem[] = [{ label: 'Cut-out cards', icon: 'cards', run: () => printCards(cur, shown, title, 'cards') }, { label: 'Word list', icon: 'print', run: () => printCards(cur, shown, title, 'list') }];
     const groups: DocumentMenuItem[] = [{ label: 'Keep the list in order', checked: !group, run: () => groupBy('') }, ...tagFields.map((f) => ({ label: `Group by ${f.name.toLowerCase()}`, checked: group?.id === f.id, run: () => groupBy(f.id) }))];
@@ -433,7 +433,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, onSharePeople, into, 
       ...(tagFields.length ? [{ label: 'Order of the list…', icon: 'filter', onClick: list(groups) }] : []),
       { label: 'Voice…', drawn: <Glyph icon="sound" />, onClick: list(voice) },
       'sep' as const,
-      ...(canEdit && canAdd ? [{ label: 'Add to a class…', icon: 'plus', onClick: () => setPlacing(true) }] : []),
+      ...(canEdit && canAdd ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setPlacing(true) }] : []),
       ...(cards.length ? [{ label: 'Print…', icon: 'print', onClick: list(print) }] : []),
       ...(canEdit && empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, onClick: deleteEmpty }] : []),
     ]);
