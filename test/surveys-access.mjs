@@ -263,6 +263,59 @@ try {
   await db.doc('sharedDocs/bad').set(file(T, { survey: { anonymous: true, sections: [{ id: 's', questions: [{ id: 'p', type: 'short', prompt: 'What is your name?' }] }] } })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'who');
   await db.doc('sharedDocs/bad').set(file(T, { survey: {} })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'empty');
 
+  // ---- asked through something in the class: hiding, locking or deleting it closes the survey for that class, on the server
+  {
+    await klass('pl', 14); await klass('pm', 9); const at = 'classes/pl', set = (p, x) => db.doc(p).set(x, { merge: true }), node = id => ({ type: 'doc', content: [{ type: 'box', content: [{ type: 'askSurvey', attrs: { survey: id } }] }] });
+    const item = (id, title, more = {}) => ({ type: 'material', tool: 'survey', title, hidden: false, locked: false, topicId: null, survey: { survey: id }, ...more });
+    const isShut = async (uid, id, itemId, why = 'paused') => { const l = await look(uid, { id, classId: 'pl', itemId }); assert.equal(l.open, false, `${id} from ${itemId}`); assert.equal(l.why, why); assert.ok(!('survey' in l)); };
+    const isOpen = async (uid, id, itemId) => assert.equal((await look(uid, { id, classId: 'pl', itemId })).open, true, `${id} from ${itemId}`);
+    const raw = (uid, id, itemId, anonymous, form = 1) => door(uid, { do: 'send', id, classId: 'pl', itemId, answers: { a: 0 }, anonymous, round: 1, form, once: once() });
+    await db.doc('sharedDocs/pn').set(file(T)); await db.doc('sharedDocs/pa').set(file(T, {}, true)); for (const id of ['pn', 'pa']) await desk(T, 'start', {}, id);
+    const via = (id, itemId, more = {}) => desk(T, 'to', { classes: ['pl'], via: { classId: 'pl', itemId }, ...more }, id);
+    await fails('invalid-argument', desk(T, 'to', { classes: ['pl'], via: { classId: 'theirs', itemId: 'i1' } }, 'pn')); await fails('invalid-argument', desk(T, 'to', { classes: ['pl'], via: { classId: 'pl', itemId: '../x' } }, 'pn')); await fails('permission-denied', desk(CO, 'to', { classes: ['pl'], via: { classId: 'pl', itemId: 'i1' } }, 'pn'));
+    await via('pn', 'i1'); await isShut('pl-l0', 'pn', 'i1'); // asked, and nothing is there yet
+    await db.doc(`${at}/items/i1`).set(item('pn', 'One')); await isOpen('pl-l0', 'pn', 'i1'); await isOpen('pl-l0', 'pn'); await answer('pl-l0', { id: 'pn', classId: 'pl', itemId: 'i1' }, { a: 0 });
+    // Hidden, locked, and its topic: no new answer, no changed one, however it is sent. Shown again, it takes them again.
+    await db.doc(`${at}/topics/t1`).set({ title: 'Unit', hidden: false, locked: false }); await set(`${at}/items/i1`, { topicId: 't1' });
+    for (const [where, how] of [[`${at}/items/i1`, 'hidden'], [`${at}/items/i1`, 'locked'], [`${at}/topics/t1`, 'hidden'], [`${at}/topics/t1`, 'locked']]) {
+      await set(where, { [how]: true });
+      await isShut('pl-l1', 'pn', 'i1'); await isShut('pl-l1', 'pn'); await isShut('pl-l1', 'pn', 'made-up'); await isShut('pl-l0', 'pn', 'i1', 'done');
+      for (const [uid, i] of [['pl-l1', 'i1'], ['pl-l1', undefined], ['pl-l1', 'made-up'], ['pl-l0', 'i1']]) await fails('failed-precondition', raw(uid, 'pn', i, false), 'paused');
+      assert.equal((await door('pl-l1', { do: 'picture', id: 'pn', classId: 'pl', itemId: 'i1', media: 'm1' })).data, null); assert.equal((await desk(T, 'results', {}, 'pn')).view.n, 1, 'the answers it has stay');
+      await set(where, { [how]: false }); await isOpen('pl-l1', 'pn', 'i1');
+    }
+    // An item that holds another survey, or is in another class, opens nothing.
+    await set(`${at}/items/i1`, { hidden: true }); await db.doc(`${at}/items/other`).set(item('pa', 'Other')); await isShut('pl-l1', 'pn', 'other'); await db.doc('classes/pm/items/far').set(item('pn', 'Far')); await isShut('pl-l1', 'pn', 'far');
+    // A second item that is open keeps the class open; so does being asked from Share, which stays whatever is added later.
+    await via('pn', 'i2'); await db.doc(`${at}/items/i2`).set(item('pn', 'Two')); await isOpen('pl-l1', 'pn', 'i2'); await isOpen('pl-l1', 'pn', 'i1'); await db.doc(`${at}/items/i2`).delete(); await isShut('pl-l1', 'pn', 'i2');
+    await desk(T, 'to', { classes: ['pl', 'pm'] }, 'pn'); await isShut('pl-l1', 'pn', 'i1'); assert.equal((await look('pm-l0', { id: 'pn' })).open, true, 'another class is asked as before'); // asking one more class changes nothing for this one
+    await desk(T, 'to', { classes: ['pl', 'pm'], direct: ['pl'] }, 'pn'); await isOpen('pl-l1', 'pn'); await via('pn', 'i1'); await isOpen('pl-l1', 'pn', 'i1'); await desk(T, 'to', { classes: [] }, 'pn'); await isShut('pl-l1', 'pn', 'i1', 'gone');
+    // In a lesson: the lesson, its topic and its task. The lesson being taught stays open when only its topic is hidden.
+    await via('pn', 'les'); await db.doc(`${at}/items/les`).set({ type: 'lesson', title: 'L', hidden: false, locked: false, topicId: 't1' }); await isShut('pl-l1', 'pn', 'les'); const task = `${at}/items/les/tasks/k`;
+    await db.doc(task).set({ kind: 'task', hidden: false, locked: false, content: node('pa') }); await isShut('pl-l1', 'pn', 'les'); await set(task, { content: node('pn') }); await isOpen('pl-l1', 'pn', 'les');
+    for (const [where, how] of [[`${at}/items/les`, 'hidden'], [`${at}/items/les`, 'locked'], [`${at}/topics/t1`, 'hidden'], [task, 'hidden'], [task, 'locked']]) { await set(where, { [how]: true }); await isShut('pl-l1', 'pn', 'les'); await fails('failed-precondition', raw('pl-l1', 'pn', 'les', false), 'paused'); await set(where, { [how]: false }); await isOpen('pl-l1', 'pn', 'les'); }
+    await set(`${at}/topics/t1`, { hidden: true }); await db.doc(`${at}/live/state`).set({ itemId: 'les', updatedAt: new Date() }); await isOpen('pl-l1', 'pn', 'les'); await db.doc(`${at}/live/state`).set({ itemId: 'les', updatedAt: new Date(Date.now() - 4 * 3600e3) }); await isShut('pl-l1', 'pn', 'les'); await set(`${at}/topics/t1`, { hidden: false });
+    // A copy of the lesson in the class works from where the learner is. Hidden, the first one doesn't close the copy.
+    await db.doc(`${at}/items/copy`).set({ type: 'lesson', title: 'C', hidden: false, locked: false, topicId: null }); await db.doc(`${at}/items/copy/tasks/k`).set({ hidden: false, locked: false, content: node('pn') }); await set(`${at}/items/les`, { hidden: true }); await isOpen('pl-l1', 'pn', 'copy'); await isShut('pl-l1', 'pn', 'les');
+
+    // Anonymous: closing after each answer shows nothing more than closing the survey always has.
+    await via('pa', 'ia'); await db.doc(`${at}/items/ia`).set(item('pa', 'Anonymous')); await db.doc(`${at}/items/other`).delete(); const ia = `${at}/items/ia`, seen = [];
+    for (let i = 0; i < 11; i++) {
+      await set(ia, { hidden: false }); await answer(`pl-l${i}`, { id: 'pa', classId: 'pl', itemId: 'ia' }, { a: i % 2, b: `Said ${i}`, c: 0 }); await set(ia, { [i % 2 ? 'locked' : 'hidden']: true });
+      await isShut(`pl-l${i}`, 'pa', 'ia', 'done'); await isShut('pl-l13', 'pa', 'ia'); await fails('failed-precondition', raw(`pl-l${i}`, 'pa', 'ia', true), 'paused'); await set(ia, { hidden: false, locked: false });
+      const got = await desk(T, 'results', {}, 'pa'); seen.push(got.view?.n ?? 0); if (i < 4) assert.ok(!JSON.stringify(got).includes('Said'));
+      for (const what of ['table', 'answered', 'sheet']) { const out = await desk(T, what, {}, 'pa').catch(() => null); assert.ok(!/pl-l\d|Learner \d/.test(JSON.stringify(out) ?? '')); }
+    }
+    assert.deepEqual(seen, [0, 0, 0, 0, 5, 5, 5, 5, 5, 10, 10], 'five more at a time, however often it is hidden');
+    const kept = (await db.collection('surveys/pa/packs').get()).docs.flatMap(d => JSON.parse(d.get('rows'))); assert.ok(kept.every(r => Object.keys(r).every(k => ['a', 'd', 'f'].includes(k)) && r.f === 'pl'), 'nothing says which item, or when it was open');
+    // A task for a few chosen learners would say whose the next answer is, so it takes no anonymous answers. With names it may.
+    await db.doc(ia).delete(); await isShut('pl-l12', 'pa', 'ia'); await set(`${at}/items/les`, { hidden: false }); await set(task, { content: node('pa'), restricted: true, allowed: ['one'] }); await isShut('pl-l12', 'pa', 'les'); await fails('failed-precondition', raw('pl-l12', 'pa', 'les', true), 'paused');
+    await set(task, { allowed: ['1', '2', '3', '4', '5'] }); await isOpen('pl-l12', 'pa', 'les'); await set(task, { content: node('pn'), allowed: ['one'] }); await isOpen('pl-l1', 'pn', 'les');
+    // A colleague who teaches the class hides and shows it, and still reads nothing of the survey. A paused one can't even do that.
+    await assertSucceeds(updateDoc(doc(as(CO), `${at}/items/les`), { hidden: true })); await isShut('pl-l1', 'pn', 'les'); await assertSucceeds(updateDoc(doc(as(CO), `${at}/items/les`), { hidden: false })); await assertFails(updateDoc(doc(as(PAUSED), `${at}/items/les`), { hidden: true })); await assertFails(updateDoc(doc(as('pl-l1'), `${at}/items/les`), { hidden: false }));
+    for (const u of [CO, PAUSED]) for (const id of ['pn', 'pa']) { await assertFails(getDoc(doc(as(u), `surveys/${id}`))); await assertFails(getDoc(doc(as(u), `sharedDocs/${id}`))); await assertFails(getDocs(collection(as(u), `surveys/${id}/packs`))); for (const what of ['results', 'table', 'words', 'sheet', 'answered', 'splits', 'themes', 'to', 'stop']) await fails('permission-denied', desk(u, what, {}, id)); assert.equal((await look(u, { id, classId: 'pl', itemId: 'les' })).why, 'gone'); }
+  }
+
   // ---- everything goes
   const names = async id => (await db.collection(`surveys/${id}/packs`).get()).docs.flatMap(d => JSON.parse(d.get('rows'))).map(r => r.n);
   assert.ok((await names('sv')).includes(`Name of ${CO}`)); await clearPersonsAnswers(db, CO); assert.ok(!(await names('sv')).includes(`Name of ${CO}`)); assert.ok((await names('sv')).length > 0);

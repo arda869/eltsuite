@@ -24,11 +24,11 @@ function Choose({ now, onTake }: { now: string; onTake: (a: Omit<Held, 'id'>) =>
 }
 
 function Settings({ node, update }: Pick<ElementProps, 'node' | 'update'>) {
-  const a = heldIn(node.attrs), { classId } = useEditorClass(), { user } = useAuth(), [other, setOther] = useState(false), inClass = !!classId && !classId.includes(':');
+  const a = heldIn(node.attrs), { classId, lessonId } = useEditorClass(), { user } = useAuth(), [other, setOther] = useState(false), inClass = !!classId && !classId.includes(':');
   if (!a.survey || other) return <section className="el-sec"><div className="el-sec-body"><Choose now={a.survey} onTake={(got) => { update(got as unknown as Record<string, unknown>); setOther(false); }} />{other && <button type="button" className="btn small-btn" onClick={() => setOther(false)}>Cancel</button>}</div></section>;
   return <section className="el-sec"><div className="el-sec-body svl-set">
     <p className="svl-name"><b>{a.title}</b></p>
-    {inClass ? <Asking attrs={a} classId={classId} pane /> : <PHint>When this lesson is in a class, you can ask the class here.</PHint>}
+    {inClass ? <Asking attrs={a} classId={classId} itemId={lessonId} pane /> : <PHint>When this lesson is in a class, you can ask the class here.</PHint>}
     <p className="svl-row">{user?.uid === a.owner && <a className="btn small-btn" href={`/doc/${a.survey}`} target="_blank" rel="noopener">Open in Surveys</a>}<button type="button" className="btn small-btn" onClick={() => setOther(true)}>Choose another survey</button></p>
     <PHint>{a.anonymous ? 'It is anonymous, so it isn’t printed. A printed page would show whose it is.' : 'It prints with its questions. Answers on paper aren’t counted.'}</PHint>
   </div></section>;

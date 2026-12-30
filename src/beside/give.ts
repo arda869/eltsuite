@@ -25,8 +25,8 @@ export type At = { classId: string; className: string; topicId: string | null; d
 type Task = { title: string; instructions: string; content: JSONContent };
 
 /** The item goes last: until its task is in, it isn't in the class at all. */
-async function put(at: At, title: string, more: Partial<Item> & { tool: ToolAlone; type: Item['type'] }, task?: Task): Promise<string> {
-  const items = collection(db, 'classes', at.classId, 'items'), ref = doc(items);
+async function put(at: At, title: string, more: Partial<Item> & { tool: ToolAlone; type: Item['type'] }, task?: Task, id?: string): Promise<string> {
+  const items = collection(db, 'classes', at.classId, 'items'), ref = id ? doc(items, id) : doc(items);
   const order = (await getDocs(items)).docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const taskId = task ? await addTask(at.classId, ref.id, 0, 'task', task) : '';
   try {
@@ -108,12 +108,14 @@ export const giveAsk = (a: Ask, at: At) => { const ask = cleanAsk(a); return put
 export async function giveSurvey(id: string, at: At): Promise<string> {
   const { form, when: _when, ...held } = await takeSurvey(id), kept = await getDoc(doc(db, 'surveys', id)).catch(() => null), state = kept?.exists() ? (kept.data() as SurveyState) : null, round = roundNow(state), open = openNow(round);
   void _when;
+  const itemId = doc(collection(db, 'classes', at.classId, 'items')).id;
   // Opening it again would open it for everybody it was sent to before.
   if (round?.count && !open) throw said(`“${held.title}” is closed. Open it again in Surveys, or ask again there. Then add it here.`);
   try {
     // Until somebody has answered, it goes out as it is now: with names or anonymous may have changed since it was opened.
     if (!open || !round?.count) await desk(id, 'start');
-    if (!state?.to.classes[at.classId]) await desk(id, 'to', { classes: [...Object.keys(state?.to.classes ?? {}), at.classId] });
+    // Through this item: hiding, locking or deleting it stops the class's answers, unless it was asked another way too.
+    await desk(id, 'to', { classes: [...new Set([...Object.keys(state?.to.classes ?? {}), at.classId])], via: { classId: at.classId, itemId } });
   } catch (e) { throw said(whyNot(e, `We couldn’t ask ${at.className}. Check your connection and try again.`)); }
-  return put(at, held.title, { type: 'material', tool: 'survey', survey: { ...held, n: questionsOf(form!).length } });
+  return put(at, held.title, { type: 'material', tool: 'survey', survey: { ...held, n: questionsOf(form!).length } }, undefined, itemId);
 }

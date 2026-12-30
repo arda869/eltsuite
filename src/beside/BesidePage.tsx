@@ -22,7 +22,7 @@ export const besidePage = (i?: Item | null) => !!i && isAlone(i) && (['ask', 'su
 function Given({ c, item, teacher }: { c: ClassDoc | null; item: Item; teacher?: boolean }) {
   const tool = toolOf(item);
   if (!c) return <p className="placeholder">One moment…</p>;
-  if (tool === 'survey' && item.survey) return <Suspense fallback={<p className="placeholder">One moment…</p>}><Survey held={item.survey} title={item.title} classId={c.id} className={c.name} teacher={teacher} closed={c.status !== 'active' && c.status !== 'session'} /></Suspense>;
+  if (tool === 'survey' && item.survey) return <Suspense fallback={<p className="placeholder">One moment…</p>}><Survey held={item.survey} title={item.title} itemId={item.id} classId={c.id} className={c.name} teacher={teacher} closed={c.status !== 'active' && c.status !== 'session'} /></Suspense>;
   if (tool === 'note') return <section className="bs-card"><NoteText note={item.note} /></section>;
   if (tool === 'link' && item.link) return (
     <section className="bs-card">

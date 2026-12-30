@@ -24,11 +24,13 @@ import { FEWEST, csv, fits, groupBy, groupedView, inPlainWords, openView, textKe
 import { keptThemes, LEAST } from './themes-core.js';
 import { aboutOf, boardForm, boardOf, needsOf, readBoard, sharedView, themedIn } from './board.js';
 import { clearSurvey } from './clear.js';
+import { placeNow } from './place.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, WINDOW = 10 * MINUTE, SHARDS = 8;
 export const MOST_ANSWERS = 5000; // in one round
 export const MOST_ROUNDS = 24;
+const MOST_PLACES = 40; // things in one class that ask it the same survey
 export const MOST_BY_LINK = 1000; // in one day, for one survey
 export const MOST_ASKED = { look: 1600, send: 400 }; // from one connection in ten minutes: a whole school can share one
 const PACK = 250_000; // bytes of answers in one record; one more is at most as many again
@@ -164,6 +166,14 @@ async function sendTo(db, id, uid, me, limit, data, now) {
   const classes = Array.isArray(data.classes) ? [...new Set(data.classes)] : null, people = Array.isArray(data.people) ? [...new Set(data.people)] : null;
   if ((classes && (classes.length > 40 || !classes.every(isId))) || (people && (people.length > 200 || !people.every(isId)))) fail('invalid-argument', 'Choose who to ask.');
   if (limit === 'class' && (people?.length || data.org === true)) fail('permission-denied', 'Your organisation allows surveys for classes only.', 'policy');
+  // Asked through something in the class (place.js): it can answer while that is open. Asked from Share, it just can.
+  const via = data.via ?? null, direct = Array.isArray(data.direct) ? data.direct : [];
+  if (via && !(isId(via.classId) && isId(via.itemId) && classes?.includes(via.classId))) fail('invalid-argument', 'Choose who to ask.');
+  const placed = (c, was, now) => {
+    if (was && !was.via) return was;
+    if (direct.includes(c)) return { name: now.name, at: was?.at ?? now.at };
+    return via?.classId === c ? { ...(was ?? now), via: [...new Set([...(was?.via ?? []), via.itemId])].slice(-MOST_PLACES) } : was ?? now;
+  };
   const names = {}, asked = {};
   for (const c of classes ?? []) {
     const cls = (await db.doc(`classes/${c}`).get()).data();
@@ -179,7 +189,7 @@ async function sendTo(db, id, uid, me, limit, data, now) {
     asked[p] = line(profile.get('displayName'), 80);
   }
   return change(db, id, uid, async s => {
-    const next = { classes: classes ? Object.fromEntries(Object.entries(names).map(([c, x]) => [c, s.to.classes[c] ?? x])) : s.to.classes, people: people ? asked : s.to.people, org: data.org === true ? me.orgId : data.org === false ? null : s.to.org };
+    const next = { classes: classes ? Object.fromEntries(Object.entries(names).map(([c, x]) => [c, placed(c, s.to.classes[c], x)])) : s.to.classes, people: people ? asked : s.to.people, org: data.org === true ? me.orgId : data.org === false ? null : s.to.org };
     if (s.anonymous) {
       for (const c of Object.keys(next.classes)) if (!s.to.classes[c]) await enoughIn(db, c);
       const few = Object.keys(next.people).length;
@@ -434,7 +444,21 @@ async function boardFor(db, uid, data) {
 
 const shut = why => ({ open: false, why });
 /** Which survey a page is about, and where this person's answer comes from. Null when it opens nothing for them. */
-async function doorOf(db, uid, data) {
+/** Whether a class can answer now. One asked from Share can; one asked through things in it can while one of them is open. Where
+ *  a learner says they are is looked at too, so a copy of the lesson works, but only what is really there counts. */
+async function placeTakes(db, s, id, classId, itemId, now) {
+  const via = s.to.classes[classId]?.via;
+  if (!via) return true;
+  const root = db.doc(`classes/${classId}`), get = async (...at) => { const d = await root.collection(at[0]).doc(at[1]).get(); return d.exists ? { ...d.data(), id: d.id } : null; };
+  for (const at of new Set([...(isId(itemId) ? [itemId] : []), ...[...via].reverse()])) {
+    const item = await get('items', at);
+    if (!item || item.hidden === true || item.locked === true) continue;
+    const [topic, live, tasks] = await Promise.all([isId(item.topicId) ? get('topics', item.topicId) : null, get('live', 'state'), item.tool === 'survey' ? [] : root.collection('items').doc(at).collection('tasks').get().then(l => l.docs.map(d => d.data()))]);
+    if (placeNow({ item, topic, live, tasks, survey: id, anonymous: s.anonymous, fewest: FEWEST, now }) === 'open') return true;
+  }
+  return false;
+}
+async function doorOf(db, uid, data, now) {
   let id = null, byLink = false;
   if (data?.token !== undefined) {
     if (typeof data.token !== 'string' || !TOKEN.test(data.token)) return null;
@@ -451,9 +475,14 @@ async function doorOf(db, uid, data) {
   // Whoever has the link is nobody in particular, also when they are signed in: the answer never says who they are.
   if (byLink) return me.org && limit !== 'anyone' ? null : { ...base, from: 'link', key: null };
   if (!uid) return null;
+  let waits = null; // a class of theirs that was asked, where it is closed for now
   for (const c of data.classId && s.to.classes[data.classId] ? [data.classId] : s.classIds) {
     const [cls, member] = await Promise.all([db.doc(`classes/${c}`).get(), db.doc(`classes/${c}/members/${uid}`).get()]);
-    if (cls.exists && cls.get('status') === 'active' && member.exists && teachesIt(cls.data(), s.owner)) return { ...base, from: c, key: uid, name: member.get('name'), look: cls.get('themeColor'), young: cls.get('lessonStyle') === 'young' };
+    if (cls.exists && cls.get('status') === 'active' && member.exists && teachesIt(cls.data(), s.owner)) {
+      const door = { ...base, from: c, key: uid, name: member.get('name'), look: cls.get('themeColor'), young: cls.get('lessonStyle') === 'young' };
+      if (await placeTakes(db, s, id, c, data.itemId, now)) return door;
+      waits ??= { ...door, paused: true };
+    }
   }
   const account = await db.doc(`accounts/${uid}`).get();
   if (uid !== s.owner && account.get('suspended') !== true && limit !== 'class') {
@@ -461,7 +490,7 @@ async function doorOf(db, uid, data) {
     if (s.to.org && s.to.org === me.orgId && mine === me.orgId && me.org.teachers?.[uid]) return { ...base, from: 'people', key: uid };
     if (s.to.people[uid] !== undefined && (!me.org || limit !== 'org' || mine === me.orgId)) return { ...base, from: 'people', key: uid };
   }
-  return uid === s.owner ? { ...base, from: 'maker', key: null } : null;
+  return uid === s.owner ? { ...base, from: 'maker', key: null } : waits;
 }
 /** Who has answered is kept under this. For an anonymous survey nobody can turn it back into a person without the key. */
 async function receipt(db, id, r, who) {
@@ -486,10 +515,11 @@ const shutWhy = (r, now) => (r.open && r.closesAt && now >= r.closesAt ? 'date' 
 export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.now() }) {
   if (data?.do === 'look' || data?.do === 'picture') {
     if (data.token) await limitFor(db, 'look', ip, now);
-    const door = await doorOf(db, uid, data);
+    const door = await doorOf(db, uid, data, now);
     if (!door) return shut('gone');
     const { s, file, maker } = door, r = roundOf(s), def = await formOf(db, door.id, r);
     if (data.do === 'picture') {
+      if (door.paused) return { data: null };
       const src = `media:${data.media}`;
       if (!isId(data.media) || !questionsOf(def).some(q => q.pictures?.some(p => p.src === src))) return { data: null };
       const got = (await db.doc(`sharedDocs/${door.id}/media/${data.media}`).get()).get('data');
@@ -500,10 +530,11 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
     let mine = null;
     if (door.key) {
       const { code, ref } = await receipt(db, door.id, r, door.key), place = (await ref.get()).get(code);
-      if (place && (s.anonymous || !isOpen(r, now))) return { ...shut('done'), about };
+      if (place && (s.anonymous || door.paused || !isOpen(r, now))) return { ...shut('done'), about };
       if (place) { const p = await at(db, door.id, 'packs', place).get(); mine = JSON.parse(p.get('rows') ?? '[]').find(x => x.u === door.key)?.a ?? null; }
     }
     if (!isOpen(r, now)) return { ...shut(shutWhy(r, now)), about };
+    if (door.paused) return { ...shut('paused'), about };
     return { open: true, about, form: r.form, survey: forAnswerer(def), asksName: door.from === 'link' && !s.anonymous, ...(mine ? { mine } : {}) };
   }
   if (data?.do === 'board') {
@@ -518,11 +549,12 @@ async function send(db, uid, data, ip, now) {
   if (!data.answers || typeof data.answers !== 'object' || Array.isArray(data.answers) || size(JSON.stringify(data.answers)) > PACK) fail('invalid-argument', 'Check your answers and try again.');
   if (typeof data.once !== 'string' || !/^[\w-]{16,40}$/.test(data.once)) fail('invalid-argument', 'Reload the page and try again.');
   if (data.token) await limitFor(db, 'send', ip, now);
-  const door = await doorOf(db, uid, data);
+  const door = await doorOf(db, uid, data, now);
   if (!door || door.from === 'maker') fail('failed-precondition', 'This survey isn’t open any more, so we couldn’t send your answers.', 'closed');
   const { id } = door, seen = roundOf(door.s);
   const closed = why => fail('failed-precondition', 'This survey is closed, so we couldn’t send your answers.', why);
   if (!isOpen(seen, now)) closed(shutWhy(seen, now));
+  if (door.paused) fail('failed-precondition', 'This survey is closed for now, so we couldn’t send your answers.', 'paused');
   // What they were told before they started is what happens to their answers.
   if (data.anonymous !== door.s.anonymous) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
   // Only the words may have changed since they opened it: their answers still mean the same.

@@ -14,6 +14,7 @@ const SHUT: Record<Shut, [string, string]> = {
   yours: ['This is your survey', 'You can’t answer your own survey. Choose Preview on its page to see it as others do.'],
   done: ['You’ve answered this survey', 'Thank you. There’s nothing more to do.'],
   closed: ['This survey is closed', 'It isn’t taking answers now. Thank you for coming.'],
+  paused: ['This survey is closed for now', 'You can answer it when your teacher opens it again.'],
   date: ['This survey is closed', 'The last day to answer has passed. Thank you for coming.'],
   full: ['This survey is closed', 'It has all the answers it needs. Thank you for coming.'],
 };

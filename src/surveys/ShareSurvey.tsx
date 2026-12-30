@@ -32,7 +32,7 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
   const count = (c: { id: string; learnerCount?: number }) => { const n = c.learnerCount ?? dir?.groups.find((g) => g.id === c.id)?.people.filter((p) => p.role === 'learner').length; return n === undefined ? 'Your class' : n === 1 ? '1 learner' : `${n} learners`; };
   const square = <span className="s2-class"><UiIcon name="groups" size={18} /></span>;
   const options = [
-    ...mine.filter((c) => !to.classes[c.id]).map((c) => ({ key: 'c:' + c.id, name: c.name, sub: count(c), face: square })),
+    ...mine.filter((c) => !to.classes[c.id] || to.classes[c.id].via).map((c) => ({ key: 'c:' + c.id, name: c.name, sub: count(c), face: square })),
     ...(org && limit !== 'class' && !to.org ? [{ key: 'org', name: `Everyone at ${org.name}`, sub: 'Every teacher', face: square }] : []),
     ...(limit === 'class' ? [] : mates.filter((p) => !to.people[p.key]).map((p) => ({ key: 'p:' + p.key, name: p.name, sub: 'Colleague', face: <PersonFace id={p.key} name={p.name} size={36} /> }))),
   ];
@@ -44,7 +44,7 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
     const cls = picked.filter((k) => k.startsWith('c:')).map((k) => k.slice(2)), who = people(picked), all = picked.includes('org');
     const ok = await run(async () => {
       await opened();
-      await desk(id, 'to', { ...(cls.length ? { classes: [...Object.keys(to.classes), ...cls] } : {}), ...(who.length ? { people: [...Object.keys(to.people), ...who] } : {}), ...(all ? { org: true } : {}) });
+      await desk(id, 'to', { ...(cls.length ? { classes: [...new Set([...Object.keys(to.classes), ...cls])], direct: cls } : {}), ...(who.length ? { people: [...Object.keys(to.people), ...who] } : {}), ...(all ? { org: true } : {}) });
     }, 'We couldn’t send the survey. Check your connection and try again.');
     if (!ok) return;
     const names = picked.map((k) => options.find((o) => o.key === k)?.name ?? '').filter(Boolean).join(', ');
@@ -82,7 +82,7 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
         <>
           {(classIds.length > 0 || to.org || Object.keys(to.people).length > 0) && (
             <section><h3 className="wn-label">Who can answer</h3>
-              {classIds.map((c) => <AccessRow key={c} face={square} name={to.classes[c].name} sub={mine.find((x) => x.id === c) ? count(mine.find((x) => x.id === c)!) : 'Class'} right={gone('c:' + c)} />)}
+              {classIds.map((c) => <AccessRow key={c} face={square} name={to.classes[c].name} sub={to.classes[c].via ? 'While it’s open in the class' : mine.find((x) => x.id === c) ? count(mine.find((x) => x.id === c)!) : 'Class'} right={gone('c:' + c)} />)}
               {to.org && <AccessRow face={square} name={`Everyone at ${org?.name ?? 'your organisation'}`} right={gone('org')} />}
               {Object.entries(to.people).map(([k, n]) => <AccessRow key={k} face={<PersonFace id={k} name={n} size={36} />} name={n} sub="Colleague" right={gone('p:' + k)} />)}
             </section>

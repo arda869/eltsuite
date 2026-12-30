@@ -235,6 +235,8 @@ export function MenuHost() {
   // A right-click menu, not the list of a button.
   const byPointer = open.anchorTop === undefined;
   const { clip, rest } = byPointer ? splitClip(open.items) : { clip: [], rest: open.items };
+  // A list where nothing has an icon keeps no empty place for one.
+  const pics = rest.some((x) => x !== 'sep' && !!(x.icon || x.drawn || x.about || x.why));
   const rows = <>
       {clip.length > 0 && <ClipRow cells={clip.map((c) => ({ label: c.label, hint: c.hint, disabled: c.disabled, run: () => { setOpen(null); c.onClick(); } }))} />}
       {open.spelling && <SpellingRows offer={open.spelling} close={() => setOpen(null)} />}
@@ -264,7 +266,7 @@ export function MenuHost() {
               try { it.onClick(); } finally { chose = ''; }
             }}
           >
-            <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={open.sheet ? 22 : it.tone ? 18 : 15} /> : null)}</span>
+            {pics && <span className="ctx-ic" data-tone={it.tone}>{it.drawn ?? (it.icon ? <UiIcon name={it.icon} size={open.sheet ? 22 : it.tone ? 18 : 15} /> : null)}</span>}
             <span className="ctx-l">{it.label}</span>
             {it.about && <span className="ctx-about" id={`ctx-about-${i}`}>{it.about}</span>}
             {it.hint && <span className={'ctx-hint' + (it.why ? ' is-why' : '')}>{it.hint}</span>}

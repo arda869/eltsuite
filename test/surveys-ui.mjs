@@ -201,14 +201,53 @@ async function besideLessons(s, BASE, axe) {
   await over.getByRole('button', { name: 'Back to the class' }).click(); await l.getByText('Thank you. You’ve answered this survey.').waitFor(); await l.reload(); await l.getByRole('button', { name: 'Change my answers' }).waitFor(); assert.equal(await over.count(), 0, 'answered, it doesn’t open by itself');
   // Its teacher sees how many, and where the answers are. Deleting it leaves the survey as it is.
   await p.bringToFront(); await p.goto(`${BASE}/class/${c}/lesson/${it.id}`); await p.getByText('Open. 1 answer so far, from everyone asked.').waitFor(); await p.getByRole('link', { name: 'See the answers' }).waitFor(); await axe(p, 'A survey beside the lessons, as its teacher');
-  await p.goto(`${BASE}/class/${c}`); await p.locator(`#item-${it.id}`).getByRole('button', { name: /^More for/ }).click(); await p.getByRole('menuitem', { name: 'Delete', exact: true }).click(); await p.getByText('The survey and its answers stay in Surveys', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Delete survey' }).click(); await p.locator(`#item-${it.id}`).waitFor({ state: 'detached' });
+  await p.goto(`${BASE}/class/${c}`); await p.locator(`#item-${it.id}`).getByRole('button', { name: /^More for/ }).click(); await p.getByRole('menuitem', { name: 'Delete', exact: true }).click(); await p.getByText('The survey and the answers it has stay in Surveys', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Delete survey' }).click(); await p.locator(`#item-${it.id}`).waitFor({ state: 'detached' });
   assert.equal((await kept(p, id)).state.rounds[0].count, 1);
   // On a phone it is in the survey's menu, and in a lesson from the same window.
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'Add to a class…' }).click(); await p.getByRole('dialog', { name: 'Add to a class' }).getByRole('radio', { name: 'In a lesson' }).waitFor(); await axe(p, 'Add to a class from a survey on a phone');
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
+/** Hidden, locked and deleted in the class, as its teacher does it and as a learner finds it; and what a colleague who teaches the class sees. */
+async function closedInClass(s, BASE, axe) {
+  const { p, demo, errors } = s, c = demo.classId, id = await start(p, BASE); await cards(p).first().getByLabel('Question 1', { exact: true }).fill('What helped you most?');
+  await p.getByLabel('Survey name').first().fill('After unit one'); await p.keyboard.press('Enter');
+  const choice = (n) => cards(p).first().getByLabel(`Choice ${n}`, { exact: true }); await choice(1).fill('Songs'); await choice(2).fill('Games'); await until(p, id, (x) => x.file?.sections[0].questions[0].options.join() === 'Songs,Games', 'the question');
+  const it = await p.evaluate(async ([c, id]) => (await import('/src/beside/give.ts')).giveSurvey(id, { classId: c, className: 'Demo class', topicId: null }), [c, id]); assert.deepEqual((await kept(p, id)).state.to.classes[c].via, [it]);
+  const lesson = await p.evaluate(async ([c, id]) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'), { surveyNode, takeSurvey } = await import('/src/surveys/inLesson.ts'); await db.doc(`classes/${c}/items/svles`).set({ type: 'lesson', title: 'Unit one review', order: 90, topicId: null, hidden: false, locked: false, taskCount: 1 }); await db.doc(`classes/${c}/items/svles/tasks/k`).set({ kind: 'task', order: 0, title: 'After unit one', instructions: 'Answer the survey.', hidden: false, locked: false, content: { type: 'doc', content: [surveyNode(await takeSurvey(id)), { type: 'paragraph' }] } }); return 'svles'; }, [c, id]);
+  const l = await person(s, BASE, 'Mia', `/learn/${it}`), over = l.getByRole('dialog', { name: 'After unit one' }); await over.getByRole('button', { name: 'Not now' }).click();
+  // The teacher locks it from its ⋯. The learner's page closes, the message's link says so plainly, and an answer sent anyway is refused.
+  const more = async (name) => { await p.bringToFront(); await p.goto(`${BASE}/class/${c}`); await p.locator(`#item-${it}`).getByRole('button', { name: /^More for/ }).click(); await p.getByRole('menuitem', { name, exact: true }).click(); };
+  const item = async (how) => { for (let i = 0; i < 60; i++) { if (await p.evaluate(([c, it, how]) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${it}`][how] === true, [c, it, how])) return; await p.waitForTimeout(100); } throw Error(`Not ${how}`); };
+  const tried = () => l.evaluate(async ([c, id, it]) => { const { send } = await import('/src/surveys/store.ts'); return send({ id, classId: c, itemId: it }, { answers: {}, anonymous: false, round: 1, form: 1, once: 'sent-anyway-0000001' }).then(() => 'sent', (e) => e.message); }, [c, id, it]);
+  await more('Lock'); await item('locked'); await l.bringToFront(); await l.getByText('This is closed for now').waitFor(); assert.match(await tried(), /closed for now/);
+  await l.goto(`${BASE}/surveys/${id}/answer?c=${c}`); await l.getByText('This survey is closed for now').waitFor(); await axe(l, 'A survey closed for now'); await l.setViewportSize({ width: 320, height: 640 }); assert.ok(await wide(l) <= 0);
+  await p.goto(`${BASE}/class/${c}/lesson/${it}`); await p.getByText('Closed here for now. 0 answers so far, from everyone asked.').waitFor(); await p.getByText('This is locked. Learners can’t answer from here until you open it.', { exact: false }).waitFor(); await axe(p, 'A locked survey, as its teacher');
+  // The lesson that holds it too is open, so it can be answered there; hidden task, and it is closed there as well.
+  await l.goto(`${BASE}/learn/${lesson}`); await l.getByRole('button', { name: 'Answer the survey' }).waitFor(); await more('Unlock'); await more('Hide from learners'); await item('hidden'); assert.match(await tried(), /closed for now/);
+  await more('Show to learners'); await l.goto(`${BASE}/learn/${it}`); await over.getByRole('button', { name: 'Start' }).click(); await over.getByText('Games', { exact: true }).click(); await next(l); await over.getByRole('heading', { name: 'Thank you' }).waitFor(); assert.equal((await kept(p, id)).state.rounds[0].count, 1);
+  // Share says how the class was asked, and can ask it for good.
+  await p.bringToFront(); await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'Share', exact: true }).first().click(); await p.getByText('While it’s open in the class').waitFor(); await axe(p, 'Share, with a class asked through an item');
+
+  // A colleague who teaches the class: the survey stands there, whose it is, and nothing of who answered or what.
+  await p.evaluate(async (c) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await db.doc('users/teacher2').set({ role: 'teacher', displayName: 'Beth', email: 'beth@example.com' }); await db.doc(`classes/${c}`).update({ coTeachers: { teacher2: { role: 'co', email: 'beth@example.com', name: 'Beth' } }, teacherIds: ['teacher1', 'teacher2'] }); const all = JSON.parse(localStorage.mockauth); all.teacher2 = { uid: 'teacher2', email: 'beth@example.com', displayName: 'Beth', password: 'x' }; localStorage.mockauth = JSON.stringify(all); }, c);
+  const b = await s.ctx.newPage(); b.on('pageerror', (e) => errors.push(e.message)); await b.setViewportSize({ width: 1280, height: 860 }); await b.goto(`${BASE}/test/mock/store.ts`); await b.evaluate(() => sessionStorage.setItem('mockuid', 'teacher2'));
+  const nothing = async () => { const t = await b.locator('body').innerText(); assert.ok(!/1 answer|See the answers|Open in Surveys|Ask this class|Open it again/.test(t), t.slice(0, 900)); };
+  for (const [w, h] of [[1280, 860], [390, 844], [320, 640]]) {
+    await b.setViewportSize({ width: w, height: h }); await b.goto(`${BASE}/class/${c}`); await b.waitForTimeout(500); await pic(b, `co-class-${w}`); await b.locator(`#item-${it}`).getByText('After unit one').first().waitFor(); await nothing(); await pic(b, `co-class-${w}`);
+    await b.goto(`${BASE}/class/${c}/lesson/${it}`); await b.getByText('made this survey. They choose who can answer it, and they see the answers.', { exact: false }).waitFor(); await nothing(); assert.ok(await wide(b) <= 0); await axe(b, `A colleague’s survey in a class at ${w} px`); await pic(b, `co-item-${w}`);
+    await b.goto(`${BASE}/class/${c}/lesson/${lesson}`); await b.locator('.svl').first().getByText('After unit one').waitFor(); await nothing(); assert.ok(await wide(b) <= 0); await pic(b, `co-lesson-${w}`);
+  }
+  await b.goto(`${BASE}/doc/${id}`); await b.waitForTimeout(1500); await nothing(); assert.equal(await b.locator('.svc-card').count(), 0, 'the survey itself doesn’t open'); await pic(b, 'co-doc');
+  assert.deepEqual(await b.evaluate(async (id) => { const { desk } = await import('/src/surveys/store.ts'); return Promise.all(['results', 'table', 'answered', 'sheet', 'words', 'themes', 'stop', 'to'].map((w) => desk(id, w, {}).then(() => w, (e) => (String(e.code).includes('permission-denied') ? '' : `${w}: ${e.code}`)))); }, id), Array(8).fill(''));
+  // Deleted from the class, it is closed there; the answer stays.
+  await more('Delete'); await p.getByText('Learners can’t answer it from here any more.', { exact: false }).waitFor(); await p.getByRole('button', { name: /^Delete/ }).last().click(); await p.locator(`#item-${it}`).waitFor({ state: 'detached' });
+  await l.goto(`${BASE}/surveys/${id}/answer?c=${c}`); await l.getByText('You’ve answered this survey').waitFor(); assert.match(await tried(), /closed for now/); assert.equal((await kept(p, id)).state.rounds[0].count, 1);
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+
 export const surveyJourneys = {
+  'Surveys: hidden, locked or deleted in a class, and what a colleague sees': closedInClass,
   'Surveys: beside the lessons of a class, answered from there': besideLessons,
   'Surveys: in a lesson, the class is asked and a learner answers there': inALesson,
   'Surveys: a survey is written on its page and kept': making,
