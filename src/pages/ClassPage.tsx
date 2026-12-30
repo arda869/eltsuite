@@ -8,7 +8,7 @@ import { useAppOn } from '../lib/admin';
 import { messageClass } from '../lib/messageClass';
 import { messageRules } from '../lib/classRules';
 import { useMyClassChats } from '../messages/classChat/useClassChats';
-import { ClassComing } from '../components/Coming';
+import { ClassComing } from '../components/ClassComing';
 import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
 import { sendKeptNotes } from '../lib/giveNotes';

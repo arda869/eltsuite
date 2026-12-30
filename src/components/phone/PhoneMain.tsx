@@ -32,5 +32,5 @@ export function PhoneMain({ label, icon = 'plus', onClick, onNear, style }: { la
     return () => document.removeEventListener('scroll', look, { capture: true });
   }, [phone]);
   if (!phone) return null;
-  return createPortal(<button type="button" className={'pho-main' + (small ? ' is-small' : '')} aria-label={label} style={style} onPointerDown={onNear} onClick={onClick}><UiIcon name={icon} size={22} /><span className="pho-main-say"><b>{label}</b></span></button>, document.body);
+  return createPortal(<button type="button" className={'pho-main' + (small ? ' is-small' : '')} aria-label={label} style={style} onPointerDown={onNear} onClick={onClick}><UiIcon name={icon} size={22} /><span data-say=""><b>{label}</b></span></button>, document.body);
 }

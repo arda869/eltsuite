@@ -21,7 +21,7 @@ export function VersionsWindow({ rows, title = 'Version history', failed, none, 
             <ul className="versions-list">
               {rows.map((v) => (
                 <li key={v.id}>
-                  <button type="button" className={'versions-one' + (chosen === v.id ? ' on' : '')} aria-current={chosen === v.id ? 'true' : undefined} onClick={() => onChoose(v.id)}>
+                  <button type="button" data-one="" className={chosen === v.id ? 'on' : ''} aria-current={chosen === v.id ? 'true' : undefined} onClick={() => onChoose(v.id)}>
                     <strong>{v.when}</strong>
                     <span className="hint">{v.by || ' '}</span>
                   </button>
