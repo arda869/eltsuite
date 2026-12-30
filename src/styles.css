@@ -7424,6 +7424,10 @@ input.dg-cell-label:focus { outline: none; }
 .sel-list .sel-q[type="search"] { position: sticky; top: 0; z-index: 1; box-shadow: 0 -4px 0 6px var(--sel-bg, var(--card, #fff)) !important; }
 .sel-list:has(> * .sel-q[type="search"], > .sel-q[type="search"]) { scroll-padding-top: 44px; }
 .sel-q { width: calc(100% - 8px); margin: 2px 4px 6px; height: 34px; padding: 0 10px; border: 1px solid var(--hair-strong); border-radius: 8px; font: 14px var(--sans); background: var(--paper); color: var(--ink); box-sizing: border-box; }
+.sel-part { display: block; margin: 4px 0 0; padding: 8px 12px 4px; border-top: 1px solid var(--hair); font-size: 12px; color: var(--muted); }
+.sel-part.is-line { height: 0; padding: 0; margin-bottom: 4px; }
+/* A list in parts is as tall as it needs to be, and ends on a whole row (Select.tsx). */
+.sel-list.has-parts { max-height: min(520px, 70vh); }
 .sel-none { display: block; padding: 8px 12px; font-size: 13px; color: var(--muted); }
 .oc-form { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; }
 .oc-form .df input { height: 40px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); font: 14px var(--sans); }

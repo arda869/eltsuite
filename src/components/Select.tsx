@@ -3,14 +3,14 @@ import { useBackCloses } from '../lib/touch';
 import { Chevron } from './Chevron';
 import { useHeldHeight } from './heldHeight';
 import { useLeaving } from '../lib/leaving';
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './class-pick.css';
 
 // A drop-down in the app's own style, in place of the browser's: the choice with a chevron, and
 // a list under it with a tick by the current one. Arrow keys, Enter and Escape work.
 
-export type Option<T extends string> = { v: T; label: string; hint?: string; icon?: string; /** A picture before the words, such as a class’s cover (ClassPick.tsx). */ pic?: React.ReactNode };
+export type Option<T extends string> = { v: T; label: string; hint?: string; icon?: string; /** A picture before the words, such as a class’s cover (ClassPick.tsx). */ pic?: React.ReactNode; /** The first of a part of its own: a thin line, and these words when there are any. */ part?: string };
 
 // The page that the button is in: the lesson pane can be in a window of its own (LivePopout.ts).
 const homeOf = (el: HTMLElement | null) => el?.ownerDocument ?? document;
@@ -42,6 +42,8 @@ export function Select<T extends string>({ value, options: all, onChange, label,
     const width = Math.min(Math.max(r.width, listWidth), view.innerWidth - 16);
     // As wide as it will be before it is measured, or its words wrap and it seems taller than it is.
     if (list.current) list.current.style.width = width + 'px';
+    const box = list.current, end = box?.classList.contains('has-parts') && box.scrollHeight > box.clientHeight + 1 ? [...box.querySelectorAll<HTMLElement>('.sel-o')].filter((o) => o.offsetTop + o.offsetHeight <= box.clientHeight).at(-1) : null;
+    if (box && end) box.style.maxHeight = end.offsetTop + end.offsetHeight + 5 + 'px';
     const h = list.current?.offsetHeight ?? 200;
     const up = r.bottom + 6 + h > view.innerHeight - 8 && r.top > h + 14;
     // Opening upwards, the list keeps its bottom by the button, so typing to find does not leave it floating.
@@ -143,14 +145,15 @@ export function Select<T extends string>({ value, options: all, onChange, label,
       </button>
       {open &&
         createPortal(
-          <div ref={list} className={'sel-list' + (at.up ? ' up' : '')} onKeyDown={e=>{if(!e.defaultPrevented)key(e);}} onMouseMove={() => (mouse.current = true)} style={at.up ? { left: at.left, bottom: at.bottom, top: 'auto', width: at.width } : { left: at.left, top: at.top, width: at.width }}>
+          <div ref={list} className={'sel-list' + (at.up ? ' up' : '') + (all.some((o) => o.part !== undefined) ? ' has-parts' : '')} onKeyDown={e=>{if(!e.defaultPrevented)key(e);}} onMouseMove={() => (mouse.current = true)} style={at.up ? { left: at.left, bottom: at.bottom, top: 'auto', width: at.width } : { left: at.left, top: at.top, width: at.width }}>
             {typing && (
               <input className="sel-q" type="search" role="combobox" aria-expanded="true" aria-controls={uid + '-list'} aria-autocomplete="list" aria-activedescendant={options[hi] ? `${uid}-o${hi}` : undefined} autoFocus={!touch} autoComplete="off" enterKeyHint="done" value={q} placeholder="Type to find…" aria-label={`Find in ${label}`} onChange={(e) => (setQ(e.target.value), setHi(0))} onKeyDown={key} />
             )}
             {typing && !options.length && <span className="sel-none">Nothing matches.</span>}
             <div id={uid + '-list'} role="listbox" aria-label={label}>
-            {options.map((o, i) => (
-              <button key={o.v} id={`${uid}-o${i}`} type="button" tabIndex={-1} role="option" aria-selected={o.v === value} data-value={o.v} aria-label={o.pic ? o.label : undefined} aria-description={o.pic ? o.hint : undefined} className={'sel-o' + (o.pic ? ' has-pic' : '') + (i === hi ? ' hi' : '') + (o.v === value ? ' on' : '')} onMouseMove={() => mouse.current && i !== hi && setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.v)}>
+            {options.map((o, i) => (<Fragment key={o.v}>
+              {o.part !== undefined && <span className={'sel-part' + (o.part ? '' : ' is-line')} aria-hidden="true">{o.part}</span>}
+              <button id={`${uid}-o${i}`} type="button" tabIndex={-1} role="option" aria-selected={o.v === value} data-value={o.v} aria-label={o.pic ? o.label : undefined} aria-description={o.pic ? o.hint : undefined} className={'sel-o' + (o.pic ? ' has-pic' : '') + (i === hi ? ' hi' : '') + (o.v === value ? ' on' : '')} onMouseMove={() => mouse.current && i !== hi && setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o.v)}>
                 {o.pic ?? <span className="sel-tick" aria-hidden="true">
                   {o.icon ? <UiIcon name={o.icon} size={16} /> : o.v === value && (
                     <svg width="12" height="12" viewBox="0 0 12 12">
@@ -164,7 +167,7 @@ export function Select<T extends string>({ value, options: all, onChange, label,
                 </span>
               {(o.icon || o.pic) && o.v === value && <span className="sel-choice-check" aria-hidden="true">{o.pic ? <UiIcon name="check" size={16} /> : '✓'}</span>}
               </button>
-            ))}
+            </Fragment>))}
             </div>
           </div>,
           menuHost(btn.current),

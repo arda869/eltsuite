@@ -11,12 +11,13 @@
 .dv-device[hidden] { display: block; visibility: hidden; pointer-events: none; }
 .dv-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .dv-head > .dv-who { flex: 0 1 auto; min-width: 0; max-width: 220px; }
-:root .dv-head .sel.dv-who.dv-who { height: 30px; min-height: 30px; border-color: transparent; background: transparent; font-weight: 600; padding-left: 8px; margin-left: -8px; }
+:root .dv-head .sel.dv-who.dv-who { height: 30px; min-height: 30px; border-color: transparent; background: transparent; font-weight: 600; padding: 0 8px; }
+.dv-head > .dv-who:first-child { margin-left: -8px; }
 .dv-head .dv-who.dv-who:hover { background: var(--selected); }
 .dv-acts { margin-left: auto; display: flex; flex: none; }
 .dv-head .icon-tool { height: 30px; min-width: 30px; }
 .dv-menu { width: auto; display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; }
-.dv-part { white-space: nowrap; font-size: 13px; }
+.dv-practice { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-body { --dv-rim: #d8d4cd; box-sizing: border-box; padding: var(--rim); border-radius: var(--round); background: var(--dv-rim); box-shadow: 0 0 0 1px #c4bfb7, 0 12px 32px -20px var(--shadow); }
 .dv-body.is-laptop { border-radius: var(--round) var(--round) 4px 4px; }
 .dv-body.is-laptop::after { content: ''; position: absolute; left: -8px; right: -8px; bottom: -5px; height: 5px; border-radius: 1px 1px 6px 6px; background: #c4bfb7; }

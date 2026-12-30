@@ -18,7 +18,7 @@ export const YOU = 'you';
 export const MADE = 'made-';
 export const MADE_MOST = 8;
 const letter = (n: number) => String.fromCharCode(65 + n);
-export const madeUp = (n: number): Person => ({ id: MADE + letter(n).toLowerCase(), name: `Learner ${letter(n)}`, made: true });
+export const madeUp = (n: number): Person => ({ id: MADE + letter(n).toLowerCase(), name: `Learner\u00a0${letter(n)}`, made: true });
 const numberOf = (id: string) => id.charCodeAt(MADE.length) - 97;
 export const isMade = (id: string) => id.startsWith(MADE);
 
@@ -78,8 +78,15 @@ export class Desk {
       const now = JSON.parse(json) as Row | null;
       if (was?.teaching && !now?.teaching) void lessonEnded(store, this.classId, String(was.itemId)).catch((e) => console.error(e));
       was = now;
+      this.teaching = !!now?.teaching;
+      this.tell.forEach((f) => f(this.teaching));
     }, () => {});
   }
+
+  private teaching = false;
+  private tell = new Set<(on: boolean) => void>();
+  /** Whether a lesson is being taught on these devices. */
+  onTeaching(f: (on: boolean) => void) { this.tell.add(f); f(this.teaching); return () => { this.tell.delete(f); }; }
 
   // As the server makes a lesson that is taught from a file (functions/resource-hub/session.js), without a copy of its
   // sounds and pictures. Every learner gets a version of their own, so all can be seen side by side.
@@ -123,6 +130,8 @@ export class Desk {
   private taskAt = (path: string) => { const p = path.split('/'); return p.length === 6 && p[4] === 'tasks' && path.startsWith(`${this.c}/items/${this.itemId}/`) ? p[5] : null; };
   private made = () => [...this.here].filter(isMade);
   private shaped = (path: string, row: Row): Row => {
+    // No call runs here, so the class has no video room.
+    if (path === this.c) return row.video ? { ...row, video: null } : row;
     const task = this.taskAt(path), made = this.made();
     if (!made.length) return row;
     if (task && row.restricted) {

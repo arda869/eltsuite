@@ -13,9 +13,13 @@ function nameOf(name: string): Name {
   return n;
 }
 
+/** A learner made up for a device of “As a learner” (src/devices/desk.ts): the letter is all that tells them apart. */
+export const madeUpName = /^Learner\s[A-H]$/;
+
 /** The short name for one person in a list: their first name, with the letter of their surname when somebody else in
  *  the list has the same first name (Mia K.), and their whole name when that isn't enough. */
 export function shortName(name: string, everyone: Iterable<string>): string {
+  if (madeUpName.test(name)) return nameOf(name).full;
   const me = nameOf(name), alike: Name[] = [];
   for (const other of everyone) { const n = nameOf(other); if (n.first === me.first && n.all !== me.all) alike.push(n); }
   if (!alike.length || me.words.length < 2) return me.words[0] || me.full;

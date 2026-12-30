@@ -67,6 +67,8 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
     })();
     return () => { on = false; };
   }, [round, roles]);
+  const [live, setLive] = useState(false);
+  useEffect(() => { setLive(false); return desk?.onTeaching(setLive); }, [desk]);
   const change = (to: Seat[]) => { setSeats(to); if (!roles) keep(start.current.lesson, to); };
   const set = (id: string, patch: Partial<Seat>) => { change(seats.map((s) => (s.id === id ? { ...s, ...patch } : s))); };
 
@@ -99,7 +101,7 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
   const list = desk?.people ?? people;
   const choices = useMemo((): Option<string>[] => {
     const last = Math.max(1, (desk?.versions.length ?? 0) - 1, ...seats.filter((s) => isMade(s.person)).map((s) => s.person.charCodeAt(5) - 96));
-    return [{ v: YOU, label: 'You, teaching' }, ...list.map((p) => ({ v: p.id, label: p.name })), ...Array.from({ length: Math.min(MADE_MOST, last + 1) }, (_, i) => ({ v: madeUp(i).id, label: madeUp(i).name }))];
+    return [{ v: YOU, label: 'You, teaching' }, ...list.map((p, i) => ({ v: p.id, label: p.name, ...(i ? {} : { part: '' }) })), ...Array.from({ length: Math.min(MADE_MOST, last + 1) }, (_, i) => ({ v: madeUp(i).id, label: madeUp(i).name, ...(i ? {} : { part: 'Made-up learners' }) }))];
   }, [desk, list, seats]);
   const nameOf = (id: string) => (id === YOU ? 'You, teaching' : (isMade(id) ? madeUp(id.charCodeAt(5) - 97).name : list.find((p) => p.id === id)?.name) ?? '');
   const add = () => { change([...seats, nextSeat(list, seats)]); };
@@ -110,17 +112,7 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
     ...KINDS.map((k) => ({ label: NAMES[k], drawn: <DeviceIcon kind={k} />, checked: s.kind === k, onClick: () => { if (s.kind !== k) set(s.id, { kind: k, turned: false }); } })),
     ...(s.kind === 'laptop' ? [] : ['sep' as const, { label: s.turned ? 'Turn upright' : 'Turn sideways', drawn: <DeviceIcon kind="turn" />, onClick: () => set(s.id, { turned: !s.turned }) }]),
   ];
-  const parts = (s: Seat): MenuItem[] => {
-    if (!desk) return [];
-    const now = desk.choice(s.person), pick = (c: Parameters<Desk['choose']>[1]) => () => { desk.choose(s.person, c); redraw((n) => n + 1); };
-    return [
-      ...desk.versions.map((v, i) => ({ label: v.length > 1 ? v : `Version ${v}`, checked: now.version === i, onClick: pick({ version: i }) })),
-      ...(desk.versions.length && desk.groups.length ? ['sep' as const] : []),
-      ...desk.groups.map((g, i) => ({ label: g, checked: now.group === i, onClick: pick({ group: i }) })),
-    ];
-  };
-  const partName = (s: Seat) => { const v = desk?.versions[desk.choice(s.person).version]; return v ? (v.length > 1 ? v : `Version ${v}`) : desk?.groups[desk.choice(s.person).group] ?? ''; };
-
+  const words = (v: string) => (v.length > 1 ? v : `Version ${v}`);
   // With one device in view, everything is in its row, and the device has the height.
   const single = seats.length === 1 || !!alone, tools = <>
     {seats.length >= MOST && !single && <span className="hint" role="status">Six devices is the most at once.</span>}
@@ -137,17 +129,14 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
         {!failed && size.w > 0 && seats.map((s) => {
           const shown = !alone || alone.id === s.id, place = places[alone ? 0 : seats.indexOf(s)];
           if (!place) return null;
-          const name = nameOf(s.person), label = `${name}, ${NAMES[s.kind].toLowerCase()}`, extra = isMade(s.person) && parts(s).length > 0;
+          const name = nameOf(s.person), label = `${name}, ${NAMES[s.kind].toLowerCase()}`, now = isMade(s.person) ? desk?.choice(s.person) : null, pick = (key: 'version' | 'group') => (v: string) => { desk?.choose(s.person, { [key]: +v }); redraw((n) => n + 1); };
           return (
             <section key={s.id} className="dv-device" aria-label={label} hidden={!shown} style={{ left: place.x, top: place.y, width: place.w }}>
-              <header className={'dv-head' + (single ? ' single' : '')} style={{ height: HEAD }} onKeyDownCapture={(e) => {
-                // Enter on the name makes the device larger, and all of them come back the same way. The arrows open the list.
-                const at = (e.target as HTMLElement).closest('.dv-who');
-                if (e.key !== 'Enter' || seats.length < 2 || !at || at.getAttribute('aria-expanded') === 'true' || at.querySelector('[aria-expanded=true]')) return;
-                e.preventDefault(); e.stopPropagation(); setLarge(alone ? '' : s.id);
-              }} onDoubleClick={(e) => { if (seats.length > 1 && !(e.target as HTMLElement).closest('button')) setLarge(alone ? '' : s.id); }}>
+              <header className={'dv-head' + (single ? ' single' : '')} style={{ height: HEAD }} onDoubleClick={(e) => { if (seats.length > 1 && !(e.target as HTMLElement).closest('button')) setLarge(alone ? '' : s.id); }}>
                 <Select className="dv-who" value={s.person} options={choices} onChange={(person) => { setUp((u) => u.filter((x) => x !== s.id)); set(s.id, { person }); }} label={`Whose ${NAMES[s.kind].toLowerCase()} this is`} listWidth={220} />
-                {extra && <MenuBtn label={`${name}: ${partName(s)}`} items={() => parts(s)}><span className="dv-part">{partName(s)}</span></MenuBtn>}
+                {now && desk!.versions.length > 0 && <Select className="dv-who" value={String(now.version)} options={desk!.versions.map((v, i) => ({ v: String(i), label: words(v) }))} onChange={pick('version')} label={`${name}’s version`} listWidth={160} />}
+                {now && desk!.groups.length > 0 && <Select className="dv-who" value={String(now.group)} options={desk!.groups.map((g, i) => ({ v: String(i), label: g }))} onChange={pick('group')} label={`${name}’s group`} listWidth={160} />}
+                {s.person === YOU && live && <span className="hint dv-practice" role="status">{lesson.file ? 'Practice. Nobody sees this.' : 'Practice. Your class sees nothing.'}</span>}
                 <span className="dv-acts">
                   <MenuBtn label={`${name}: ${NAMES[s.kind].toLowerCase()}. Change the device`} tip={NAMES[s.kind]} items={() => kinds(s)}><DeviceIcon kind={s.kind} turned={s.turned} /></MenuBtn>
                   {alone && <button type="button" className="btn small-btn" onClick={() => setLarge('')}>Show all devices</button>}
