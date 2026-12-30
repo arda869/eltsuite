@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { hintOf, tipOf, type ShortcutId } from '../lib/shortcuts';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { LearnerBox, hasQuestion } from './learnerBox';
@@ -463,8 +464,8 @@ export const TOOLS: { k: PdfTool; label: string; key?: ShortcutId; tip: string; 
 ];
 export const toolHint = (e: Editor) => {
   const s = pdfStore(e);
-  if (s.pending) return `Click the page to place the ${s.pending.label.toLowerCase()}.`;
-  return TOOLS.find((t) => t.k === s.tool)?.hint ?? '';
+  if (s.pending) return tapWords(`Click the page to place the ${s.pending.label.toLowerCase()}.`);
+  return tapWords(TOOLS.find((t) => t.k === s.tool)?.hint ?? '');
 };
 export const usePdfTool = useTool;
 export const pdfQuestions = () => QUESTIONS.map((q) => ({ ...q, icon: Q_ICON[q.key] }));
@@ -544,7 +545,9 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     const y0 = e.clientY;
     const start = { left: (at.left / 100) * r.width, top: (at.top / 100) * r.height, w: a.w, h: a.h ?? 0 }, page = pages[a.page] ?? { w: 595, h: 842 };
     let begun = false;
+    const id = e.pointerId;
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
       if (!begun && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
       begun = true;
       if (mode === 'left') { const least = a.h ? 24 / page.w : 0.08, end = a.x + a.w, x = Math.max(0, Math.min(end - least, a.x + (ev.clientX - x0) / ((r.width * at.pageW) / 100))); return updateAttributes({ x, w: end - x }); }
@@ -552,9 +555,11 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
       const p = fromStack(pages, (start.left + ev.clientX - x0) / r.width, (start.top + ev.clientY - y0) / r.height);
       updateAttributes({ page: p.page, x: Math.min(p.x, 1 - a.w), y: p.y });
     };
-    const up = () => {
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       // Pressed, moved or made wider: the box is chosen, and the pane shows what it can be.
       const pos = getPos();
       if (pos === undefined) return;
@@ -563,6 +568,7 @@ function BoxView({ node, editor, getPos, updateAttributes, deleteNode, selected 
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   };
   return (
     <NodeViewWrapper ref={ref} data-page={a.page} data-ex={a.box?.ex} className={boxClass(a) + (selected ? ' on' : '') + (writing ? ' writing' : '')} style={boxStyle(a, pages)}>

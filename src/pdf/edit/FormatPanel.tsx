@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useEffect, useRef, useState } from 'react';
 import { WordControls } from '../screen/WordControls';
 import { usePaneHead } from '../screen/ui';
@@ -34,17 +35,17 @@ export function FormatPanel({ sees = true, te, onClose, onReadText, reading, onT
           <div className="pte-say" role="status">
             {!here.read ? <p>{reading ? 'Reading the words on this scanned page… You can change them in a moment.' : 'This page is a scan, which is a picture of a page. Read the text first, then you can change the words.'}</p>
               : !here.blocks.length ? <p>We couldn’t find any words on this page. To write something, add a text box.</p>
-              : <p>We couldn’t read this page well. It may be faint, crooked or sideways, or have handwriting or a language we can’t read. We read English best. Click a line to type it again, or add a text box.</p>}
+              : <p>We couldn’t read this page well. It may be faint, crooked or sideways, or have handwriting or a language we can’t read. We read English best. {tapWords('Click a line to type it again, or add a text box.')}</p>}
             {onClean && (here.conf ?? 100) < POOR && <p>Use Clean up a scan for a grey or crooked page.</p>}
             <span className="pte-row">{onReadText && !here.read && !reading && <button type="button" className="btn small-btn primary" onClick={onReadText}>Read the text</button>}{onClean && <button type="button" className="btn small-btn" onClick={onClean}>Clean up a scan</button>}{onTextBox && <button type="button" className="btn small-btn" onClick={onTextBox}>Add a text box</button>}</span>
           </div>
         ) : !here.blocks.length ? <p className="pte-lead">There are no words to change on this page.</p>
         : here.kind === 'scan' ? (
           <div className="pte-say">
-            <p className="pte-lead">Click any line on this scanned page and type.</p>
+            <p className="pte-lead">{tapWords('Click any line on this scanned page and type.')}</p>
             <p className="hint">Your words cover the old ones, in a similar font. The rest of the scan stays as it is.{here.blocks.some((b) => b.scan?.unsure && !b.scanEdit) ? ' Check the words with a dotted line. We may have read them wrongly.' : ''}</p>
           </div>
-        ) : <p className="pte-lead">Click any words on the page and type. If they don’t fit, we’ll make the letters a little smaller.</p>}
+        ) : <p className="pte-lead">{tapWords('Click any words on the page and type. If they don’t fit, we’ll make the letters a little smaller.')}</p>}
       {!te.problem && (here?.kind !== 'scan' || here.read) && (
         <footer>
           {sees && te.edits.length > 0 && <button type="button" className="btn small-btn" onClick={() => void te.revert()}>Go back to the original</button>}

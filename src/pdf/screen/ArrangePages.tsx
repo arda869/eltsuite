@@ -9,11 +9,15 @@ import { photosToPdf, type PageOp } from '../pageTools';
 import type { Unit } from '../pagePlan';
 import { Ic, Panel } from './ui';
 import { hintOf, pressed } from '../../lib/shortcuts';
+import { openMenuAt } from '../../components/ContextMenu';
+import { PhoneMain } from '../../components/phone';
+import { SelectionBar } from '../../components/FileTile';
+import { UiIcon } from '../../components/UiIcon';
 
 // Arrange pages: every page as a small picture. Drag to move, choose several, and add pages from anywhere.
 export type Arrange = { src: string; rev: number; first: number; pages: PageSize[]; titles: Record<number, string>; units: Unit[]; setUnits: (u: Unit[]) => void; run: (op: PageOp, busy: string, done?: string) => Promise<boolean>; save: (pages: number[]) => void; busy: string; onClose: () => void; pick: number[]; setPick: (p: number[]) => void };
 
-export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, run, save, busy, onClose, pick, setPick }: Arrange) {
+export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, run, save, busy, onClose, pick, setPick, addPages }: Arrange & { /** A phone: pages are added from a sheet. */ addPages?: () => void }) {
   const grid = useRef<HTMLOListElement>(null);
   const [drop, setDrop] = useState<number | null>(null), [drag, setDrag] = useState<{ x: number; y: number; n: number } | null>(null);
   const [naming, setNaming] = useState<{ at: number; name: string } | null>(null);
@@ -23,7 +27,7 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
   const choose = (i: number, e: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
     if (e.shiftKey) { const [a, b] = [Math.min(last.current, i), Math.max(last.current, i)]; setPick(Array.from({ length: b - a + 1 }, (_, k) => a + k)); return; }
     last.current = i;
-    setPick(e.ctrlKey || e.metaKey ? (pick.includes(i) ? pick.filter((p) => p !== i) : [...pick, i].sort((x, y) => x - y)) : pick.length === 1 && pick[0] === i ? [] : [i]);
+    setPick(e.ctrlKey || e.metaKey || addPages ? (pick.includes(i) ? pick.filter((p) => p !== i) : [...pick, i].sort((x, y) => x - y)) : pick.length === 1 && pick[0] === i ? [] : [i]);
   };
   const move = async (from: number[], to: number) => {
     const same = from.every((p, k) => p === from[0] + k) && to >= from[0] && to <= from[from.length - 1] + 1;
@@ -84,13 +88,22 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
     setUnits(n ? [...rest, { name: n, from, to }] : rest);
     setNaming(null);
   };
+  const hand = !!addPages, one = (by: -1 | 1) => { if (S.length) void move(S, by < 0 ? Math.max(0, S[0] - 1) : Math.min(pages.length, S[S.length - 1] + 2)); };
   return (
     <div className="arr" role="region" aria-label="Arrange pages">
       <div className="arr-bar" role="toolbar" aria-label="Actions for the chosen pages">
-        <span className="arr-say"><b>{S.length ? `${S.length} of ${pages.length} chosen` : `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`}</b><span>{busy || (S.length ? 'Drag to move, or choose an action' : 'Drag a page to another place, or click a page to choose it')}</span></span>
-        {([['left', 'Turn left', () => turn(-1)], ['right', 'Turn right', () => turn(1)], ['copy', 'Copy', copy], ['save', 'Save as a new PDF', () => save(S)], ['unit', 'Unit name', name], ['bin', 'Delete', del]] as const).map(([n, l, f]) => <button key={n} type="button" className="btn small-btn" disabled={!S.length || !!busy} aria-label={`${l}${S.length ? `: ${say(S)}` : ''}`} data-tip={l} onClick={f}><Ic n={n} size={16} /><span>{l}</span></button>)}
+        <span className="arr-say"><b>{S.length ? `${S.length} of ${pages.length} chosen` : `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`}</b><span>{busy || (hand ? S.length ? 'Hold a page to move it' : 'Tap a page to choose. Hold a page to move.' : S.length ? 'Drag to move, or choose an action' : 'Drag a page to another place, or click a page to choose it')}</span></span>
+        {!hand && ([['left', 'Turn left', () => turn(-1)], ['right', 'Turn right', () => turn(1)], ['copy', 'Copy', copy], ['save', 'Save as a new PDF', () => save(S)], ['unit', 'Unit name', name], ['bin', 'Delete', del]] as const).map(([n, l, f]) => <button key={n} type="button" className="btn small-btn" disabled={!S.length || !!busy} aria-label={`${l}${S.length ? `: ${say(S)}` : ''}`} data-tip={l} onClick={f}><Ic n={n} size={16} /><span>{l}</span></button>)}
         <button type="button" className="btn small-btn primary" onClick={onClose}>Done</button>
       </div>
+      {hand && !S.length && <PhoneMain icon="plus" label="Add pages" onClick={addPages!} />}
+      {hand && S.length > 0 && !naming && <SelectionBar label="Actions for the chosen pages" picks={{ sel: new Set(S.map(String)), clear: () => setPick([]), all: () => setPick(pages.map((_, k) => k)) }}>
+        <button type="button" className="btn" disabled={!!busy || S[0] < 1} onClick={() => one(-1)}><UiIcon name="prev" size={22} />Earlier</button>
+        <button type="button" className="btn" disabled={!!busy || S[S.length - 1] > pages.length - 2} onClick={() => one(1)}><UiIcon name="next" size={22} />Later</button>
+        <button type="button" className="btn" disabled={!!busy} onClick={() => turn(1)}><Ic n="right" size={22} />Turn</button>
+        <button type="button" className="btn" disabled={!!busy} onClick={del}><UiIcon name="trash" size={22} />Delete</button>
+        <button type="button" className="btn" disabled={!!busy} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Turn left', drawn: <Ic n="left" size={18} />, onClick: () => turn(-1) }, { label: 'Copy', icon: 'copyall', onClick: copy }, { label: 'Save as a new PDF', drawn: <Ic n="save" size={18} />, onClick: () => save(S) }, { label: 'Name this unit…', drawn: <Ic n="unit" size={18} />, onClick: name }, { label: 'Add pages after…', icon: 'plus', onClick: addPages! }])}><UiIcon name="more" size={22} />More</button>
+      </SelectionBar>}
       {naming && <form className="arr-name" onSubmit={(e) => { e.preventDefault(); keepName(); }}><label><span>Name for {say(S.length ? S : [naming.at])}</span><input autoFocus value={naming.name} maxLength={80} placeholder="Unit 3 · Travel" onChange={(e) => setNaming({ ...naming, name: e.target.value })} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setNaming(null))} /></label><button type="submit" className="btn small-btn primary">Save</button><button type="button" className="btn small-btn" onClick={() => setNaming(null)}>Cancel</button></form>}
       <div className="arr-scroll">
         <ol ref={grid} className={'arr-grid' + (drag ? ' dragging' : '')}>

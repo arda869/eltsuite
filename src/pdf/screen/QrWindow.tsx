@@ -1,5 +1,8 @@
 import { ClassSelect } from '../../components/ClassPick';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { showToast } from '../../components/Window';
+import { CantAdd, uploadKind } from '../../lib/uploadPlan';
+import { saveUpload } from '../../lib/uploadToFiles';
 import { AddWindow } from '../../components/AddWindow';
 import { ArchivePicker } from '../../editor/PictureDialog';
 import { mediaIn, type ArchiveItem } from '../../lib/archive';
@@ -11,7 +14,7 @@ import { ArtBody, type Art } from '../Art';
 // My Files is kept with a class first: only a class's sounds and videos open that way.
 type Code = Extract<Art, { kind: 'qr' }>;
 export function QrWindow({ uid, onAdd, onClose }: { uid: string; onAdd: (a: Code) => void; onClose: () => void }) {
-  const [from, setFrom] = useState<'files' | 'link'>('files'), [item, setItem] = useState<ArchiveItem | null>(null), [cls, setCls] = useState(''), [title, setTitle] = useState(''), [link, setLink] = useState(''), [video, setVideo] = useState(false), [busy, setBusy] = useState(''), [error, setError] = useState('');
+  const file = useRef<HTMLInputElement>(null), [from, setFrom] = useState<'files' | 'link'>('files'), [item, setItem] = useState<ArchiveItem | null>(null), [cls, setCls] = useState(''), [title, setTitle] = useState(''), [link, setLink] = useState(''), [video, setVideo] = useState(false), [busy, setBusy] = useState(''), [error, setError] = useState('');
   const { classes } = useTeacherClasses(uid), open = (classes ?? []).filter((c) => (c as { status?: string }).status !== 'deleted' && (c as { status?: string }).status !== 'archived');
   useEffect(() => { if (!cls && open.length === 1) setCls(open[0].id); }, [open.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const web = (() => { try { const u = new URL(/^https?:/i.test(link.trim()) ? link.trim() : 'https://' + link.trim()); return u.hostname.includes('.') ? u.href : ''; } catch { return ''; } })();
@@ -25,11 +28,20 @@ export function QrWindow({ uid, onAdd, onClose }: { uid: string; onAdd: (a: Code
       onAdd({ kind: 'qr', url: `${learnOrigin()}/play/${cls}/${id}`, title: title.trim(), video: item!.kind === 'video' });
     } catch (e) { console.error('pdf qr', e); setBusy(''); setError('We couldn’t make a code for that one. Check your connection and try again, or choose another recording.'); }
   };
+  // A new sound or video goes to My Files first, and is there to choose.
+  const upload = async (f: File) => {
+    const kind = uploadKind(f);
+    if (kind !== 'sound' && kind !== 'video') return setError('That file isn’t a sound or a video. Choose an MP3, M4A, WAV or MP4 file.');
+    setError(''); setBusy('Uploading…');
+    try { await saveUpload(f, kind, { me: { uid, name: '' }, folder: '', picture: 'standard', sound: 'standard' }); setBusy(''); showToast(`“${f.name}” is in My Files. Choose it from the list.`); }
+    catch (e) { console.error('pdf qr upload', e); setBusy(''); setError(e instanceof CantAdd ? `We couldn’t add “${f.name}”: ${e.message}` : 'We couldn’t upload that file. Check your connection and try again.'); }
+  };
   return (
     <AddWindow title="Add a sound or video as a QR code" source={from} onSource={(k) => { setFrom(k); setError(''); }} onClose={onClose} status={busy || error || undefined}
       sources={[{ k: 'files', label: 'My Files', icon: 'folder', about: 'Your recordings and videos.' }, { k: 'link', label: 'A link', icon: 'link', about: 'A page on the web: a video, a song or a recording.' }]}
       options={<><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn primary" disabled={!ready} onClick={() => void add()}>Add the code</button></>}>
-      {from === 'files' && !item ? <ArchivePicker uid={uid} kind="sound" busy={!!busy} onPick={(l) => { if (l[0]) { setItem(l[0]); setTitle(l[0].name.replace(/\.\w{2,4}$/, '')); } }} /> : (
+      <input ref={file} type="file" accept="audio/*,video/*" hidden aria-label="Choose a sound or video" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
+      {from === 'files' && !item ? <ArchivePicker uid={uid} kind="sound" busy={!!busy} onUpload={() => file.current?.click()} onPick={(l) => { if (l[0]) { setItem(l[0]); setTitle(l[0].name.replace(/\.\w{2,4}$/, '')); } }} /> : (
         <div className="qrw">
           <div className="qrw-f">
             {from === 'link' ? <>

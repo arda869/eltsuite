@@ -79,19 +79,22 @@ export function usePhoneTouch(on: boolean, stage: HTMLElement | null, zoom: Zoom
 
 /** Words being written in a box on the page are 16 px or more on the screen, and the box is above the keyboard. When the
  *  writing is done, the page goes back to the size it had. */
-export function useCloseWriting(on: boolean, stage: HTMLElement | null, zoom: Zoom, editor: Editor | null) {
+export function useCloseWriting(on: boolean, stage: HTMLElement | null, zoom: Zoom, editor: Editor | null, /** The PDF's own words being changed (edit/TextLayer.tsx), in place of a box. */ own?: string) {
   const now = useRef(zoom), was = useRef<Zoom['zoom'] | null>(null);
   now.current = zoom;
   useEffect(() => {
     if (!on || !stage || !editor) return;
     let frame = requestAnimationFrame(() => {
-      const at = editor.view.domAtPos(editor.state.selection.from).node, box = (at instanceof Element ? at : at.parentElement)?.closest<HTMLElement>('.pdf-box'), z = now.current;
+      const at = editor.view.domAtPos(editor.state.selection.from).node, box = own ? stage.querySelector<HTMLElement>('.pte-open:not(.ghost) .pte-box') : (at instanceof Element ? at : at.parentElement)?.closest<HTMLElement>('.pdf-box'), z = now.current;
       if (!box) return;
       const r = box.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = r.width / (box.offsetWidth || 1), px = parseFloat(getComputedStyle(box).fontSize) * k;
-      const width = Math.min(z.width * (READ / px), (z.width * (s.width - 2 * SPACE)) / r.width);
+      const caret = own ? window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0).getBoundingClientRect() : null : null;
+      // The PDF's own lines are often as wide as the page: they are made large enough to read, about the place that is written at.
+      const width = own ? z.width * (READ / px) : Math.min(z.width * (READ / px), (z.width * (s.width - 2 * SPACE)) / r.width);
       if (px >= READ - 0.5 || width < z.width * 1.05) return;
       was.current = z.zoom;
       sizeTo(stage, z, width, s.left + SPACE, s.top + Math.min(s.height * 0.3, 160), { x: r.left, y: r.top });
+      if (caret?.height) requestAnimationFrame(() => { const c = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0).getBoundingClientRect() : null; if (c?.height) stage.scrollLeft += c.left - (s.left + s.width * 0.7); });
     });
     return () => {
       cancelAnimationFrame(frame);
@@ -99,7 +102,7 @@ export function useCloseWriting(on: boolean, stage: HTMLElement | null, zoom: Zo
       const back = was.current; was.current = null;
       frame = requestAnimationFrame(() => now.current.set(back));
     };
-  }, [on, stage, editor]);
+  }, [on, stage, editor, own]);
 }
 
 /** Where you are, on the page. Pressed, it opens all the pages; the round button beside it is the same as two taps. */
