@@ -414,7 +414,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find }, { label: 'Card settings', checked: panels.right, run: togglePane }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
     { label: 'Practise', items: practiseMenu },
   ];
-  const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, checked: i.checked, danger: i.danger, onClick: 'run' in i ? i.run : () => {} }));
+  const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, ...('run' in i ? { checked: i.checked, danger: i.danger, onClick: i.run } : { onClick: () => {} }) }));
   // On a phone, ••• is one list of what the set has. What belongs to a card is on the card.
   const more = (el: HTMLElement) => {
     const list = (items: DocumentMenuItem[]) => () => openMenuAt(el, [{ label: 'Back', icon: 'back', onClick: () => more(el) }, 'sep', ...toMenu(items)] as MenuItem[], undefined, () => more(el));
