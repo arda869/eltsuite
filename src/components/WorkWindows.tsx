@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Chevron } from './Chevron';
 import { ClassRow, type PickClass } from './ClassPick';
+import { onPhone } from '../lib/useMedia';
 import { UiIcon } from './UiIcon';
 import './work-windows.css';
 
@@ -17,7 +18,7 @@ export function DestinationPicker({ items, selected, onSelect, label = 'Choose a
   const shown = items.filter(item => `${item.label} ${item.detail ?? ''}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return <section className="destination-picker" aria-label={label}>
     {(breadcrumbs || onBack || onNewFolder) && <div className="destination-path">{onBack && <button className="btn small-btn" type="button" onClick={onBack} aria-label="Previous list"><UiIcon name="back" size={16} /></button>}<span>{breadcrumbs}</span>{onNewFolder && <button type="button" className="btn small-btn" onClick={onNewFolder}><UiIcon name="plus" size={14} />New folder</button>}</div>}
-    <label className="destination-search" htmlFor={id}><UiIcon name="search" size={16} /><input id={id} type="search" placeholder={name} aria-label={name} value={query} onChange={event => setQuery(event.target.value)} /></label>
+    {!(onPhone() && items.length < 8) && <label className="destination-search" htmlFor={id}><UiIcon name="search" size={16} /><input id={id} type="search" placeholder={name} aria-label={name} value={query} onChange={event => setQuery(event.target.value)} /></label>}
     <div className="destination-list" role="group" aria-label={label} aria-busy={loading}>
       {loading ? <p className="hint" role="status">One moment…</p> : shown.map(item => item.cls ? <ClassRow key={item.id} c={item.cls} line={item.detail} on={selected === item.id} end={opens && <Chevron side size={14} />} className={'destination-row' + (selected === item.id ? ' selected' : '')} aria-pressed={selected === item.id} disabled={item.disabled} onClick={() => onSelect(item.id)} /> : <button type="button" className={'destination-row' + (selected === item.id ? ' selected' : '')} key={item.id} aria-pressed={selected === item.id} disabled={item.disabled} onClick={() => onSelect(item.id)}><span className="destination-icon"><UiIcon name={item.icon ?? 'folder'} size={20} /></span><span><strong>{item.label}</strong>{item.detail && <small>{item.detail}</small>}</span><span className="destination-check" aria-hidden="true">{selected === item.id ? <UiIcon name="check" size={16} /> : opens && <Chevron side size={14} />}</span></button>)}
       {!loading && !shown.length && <p className="hint">{query ? 'No matches. Try another name.' : empty}</p>}

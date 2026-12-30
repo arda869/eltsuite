@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Enlarge } from '../components/Enlarge';
@@ -31,6 +31,7 @@ export function ToolFile({ d, title, canEdit, mine, slot, adding, onAdded, onTit
   const kind = d.kind as ToolKind;
   const { tool, change, status, save } = useTool(d, () => (kind === 'map' ? { figure: blankMap() } : kind === 'chart' ? { figure: blankChart() } : kind === 'talk' ? { talk: newTalk() } : kind === 'say' ? { say: newSay() } : { write: newWrite() }));
   useEffect(() => { if (adding) void save(); }, [adding]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [drawing, setDrawing] = useState(false); // on a phone: its editor, in a window over the picture
   const small = useMedia('(max-width: 720px)'), navigate = useNavigate();
   const waits = useToWait(d);
   const figure = tool.figure, map = mapOf(tool), chart = chartOf(tool);
@@ -52,7 +53,9 @@ export function ToolFile({ d, title, canEdit, mine, slot, adding, onAdded, onTit
       {canEdit && <SaveState className="xt-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>}
       {map || chart ? (
         canEdit && !small ? (map ? <MapEditor key={d.id} page figure={map} onSave={(f) => change({ ...tool, figure: f })} /> : <ChartEditor page figure={chart!} onSave={(f) => change({ ...tool, figure: f })} />)
-          : <div className="xt-figure"><Enlarge name={shown} view={<FigureCanvas figure={(map ?? chart)!} />}><FigureCanvas figure={(map ?? chart)!} /></Enlarge>{canEdit && <p>Use a larger screen to make changes.</p>}</div>
+          : <div className="xt-figure"><Enlarge name={shown} view={<FigureCanvas figure={(map ?? chart)!} />}><FigureCanvas figure={(map ?? chart)!} /></Enlarge>{canEdit && <button type="button" className="btn primary" onClick={() => setDrawing(true)}>Edit the {map ? 'map' : 'chart'}</button>}
+              {drawing && map && <MapEditor figure={map} onSave={(f) => change({ ...tool, figure: f })} onClose={() => setDrawing(false)} />}
+              {drawing && chart && <ChartEditor figure={chart} onSave={(f) => change({ ...tool, figure: f })} onClose={() => setDrawing(false)} />}</div>
       ) : (
         <Suspense fallback={<p className="xt-wait" role="status">One moment…</p>}>
           {kind === 'talk' ? <TalkFile d={d} title={title} tool={tool} canEdit={canEdit} mine={mine} onChange={change} onTitle={onTitle} onRename={onRename} />

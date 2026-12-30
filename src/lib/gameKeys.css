@@ -10,3 +10,4 @@
 .ca-keys { display: block; margin-top: 6px; font-size: max(.82em, 14px); color: var(--muted, #66615b); }
 p.ca-keys { margin-bottom: 0; text-align: center; }
 @media (hover: none) and (pointer: coarse) { .ca-keys { display: none; } }
+html[data-phone] .ca-keys { display: none; }

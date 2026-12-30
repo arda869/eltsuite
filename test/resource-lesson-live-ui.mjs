@@ -203,10 +203,10 @@ try {
   await teacher.locator('.lesson-file-shell .pn .ProseMirror').getByText('Private teaching reminder').waitFor();
   await teacher.setViewportSize({ width: 390, height: 844 });
   assert.equal(await teacher.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'standalone editor fits a phone without horizontal overflow');
-  // A phone always shows the lesson as learners see it, so there is nothing to switch to and nothing to type in.
-  await teacher.getByText('Answers aren’t saved', { exact: true }).waitFor();
+  // A phone opens the lesson to be read, with its place among the tasks and a button to write it.
+  await teacher.getByRole('button', { name: 'Edit', exact: true }).waitFor(); await teacher.locator('.lop-place').waitFor();
   assert.equal(await teacher.getByRole('button', { name: 'As a learner', exact: true }).count(), 0, 'no As a learner button on a phone');
-  assert.equal(await teacher.locator('.frame-body .ProseMirror').count(), 0, 'a lesson is read on a phone, not written');
+  assert.equal(await teacher.locator('.frame-body .ProseMirror').count(), 0, 'a lesson opens on a phone to be read');
   assert.equal(await teacher.getByRole('button', { name: 'More', exact: true }).isVisible(), true, 'the Lesson menu stays available on a phone');
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/live-lesson-file-mobile.png` });
   await teacher.setViewportSize({ width: 1280, height: 850 });

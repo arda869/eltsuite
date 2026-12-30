@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import type { Awareness } from 'y-protocols/awareness';
+import { onPhone } from '../lib/useMedia';
 import { NodeSelection } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import type { Thread } from '../collab/Comments';
@@ -88,7 +89,7 @@ export function DocComments(p: Props) {
     dom.addEventListener('click', f);
     return () => dom.removeEventListener('click', f);
   });
-  const sel = editor.state.selection, whole = wholeChosen(editor), can = p.canComment && !p.draft && editor.view.hasFocus() && (whole || (!sel.empty && !!editor.state.doc.textBetween(sel.from, sel.to, ' ').trim()));
+  const sel = editor.state.selection, whole = wholeChosen(editor), can = p.canComment && !p.draft && !onPhone() && editor.view.hasFocus() && (whole || (!sel.empty && !!editor.state.doc.textBetween(sel.from, sel.to, ' ').trim()));
   const chosen = can ? linesAt(editor, whole?.from ?? sel.from, whole?.to ?? sel.to)[0] ?? null : null;
   const place: Place = {
     key: p.docKey, me, notes: p.notes, people: p.people, draft: p.draft, text: p.text, setText: p.setText, send: p.post, cancel: p.cancel, chosen, begin: p.begin, open: p.open, setOpen: p.setOpen,

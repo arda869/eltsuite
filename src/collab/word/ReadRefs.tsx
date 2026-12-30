@@ -4,6 +4,9 @@ import type { JSONContent } from '@tiptap/react';
 import { GONE, listOf, pageList, refText, type RefNode, type Refs, type Show } from '../refs';
 import { EndnoteList, listNodes, ListView, type Head } from './ListView';
 import { pageLabel, pageOf, usePaged } from './pageNumbers';
+import { PhoneSheet } from '../../components/phone/PhoneSheet';
+import { usePhone } from '../../lib/useMedia';
+import '../doc-sheet.css';
 import '../text-pane.css';
 
 // The same references for someone who only reads the document (Viewing, and learners): cross-references and contents
@@ -42,11 +45,12 @@ export function ReadList({ node, refs, heads, keys }: { node: JSONContent; refs:
     <ListView of={of} heads={heads} refs={refs} paged={!!paged?.some((p) => p !== null)} pages={(n) => (paged ? pagesIn(ref.current, keys, n) : null)} go={(n) => go(ref.current, keys.get(n))} /></nav>;
 }
 export function ReadNote({ node, refs, id }: { node: RefNode; refs: Refs; id?: string }) {
-  const [open, setOpen] = useState(false), note = refs.notes.get(node), ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), what = node.attrs?.kind === 'end' ? 'Endnote' : 'Footnote';
+  const [open, setOpen] = useState(false), phone = usePhone(), note = refs.notes.get(node), ref = useDismiss<HTMLSpanElement>(open && !phone, () => setOpen(false)), what = node.attrs?.kind === 'end' ? 'Endnote' : 'Footnote';
   if (!note) return null;
   return <span className="doc-fn-wrap" ref={ref}>
     <button type="button" data-ref-id={id} className="doc-fn is-read" aria-expanded={open} aria-label={`${what} ${note.label}`} onClick={() => setOpen((v) => !v)}>{note.label}</button>
-    {open && <span className="doc-fn-pop" role="dialog" aria-label={`${what} ${note.label}`}><b>{what} {note.label}</b><span className="doc-fn-words">{note.text || 'This note is empty.'}</span></span>}
+    {open && phone && <PhoneSheet title={`${what} ${note.label}`} clear className="note-sheet" onClose={() => setOpen(false)}><p>{note.text || 'This note is empty.'}</p></PhoneSheet>}
+    {open && !phone && <span className="doc-fn-pop" role="dialog" aria-label={`${what} ${note.label}`}><b>{what} {note.label}</b><span className="doc-fn-words">{note.text || 'This note is empty.'}</span></span>}
   </span>;
 }
 export function ReadEnds({ refs, keys }: { refs: Refs; keys: ReadKeys }) {

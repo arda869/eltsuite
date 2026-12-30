@@ -17,6 +17,8 @@ export function useMedia(q: string) {
 export const PHONE = '(max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)';
 export const usePhone = () => useMedia(PHONE);
 export const onPhone = () => window.matchMedia(PHONE).matches;
+/** Words that say where the settings are: beside the page on a computer, in a sheet on a phone. */
+export const settingsWords = (words: string) => (onPhone() ? words.replace(/ in the settings on the right/g, ' in the settings').replace(/The settings are on the right/g, 'Open its settings').replace(/ on the right/g, ' in the settings') : words);
 /** A phone's installed app has no tabs, so nothing there offers one. In a phone's browser they are there. */
 export const hasTabs = () => !(window.matchMedia(PHONE).matches && (window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true));
 // Narrower than this, a document's tabs and comments are panels over the page (a phone or an upright tablet).

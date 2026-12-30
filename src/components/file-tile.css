@@ -61,3 +61,18 @@ html:root .pho-picks-acts > .btn { flex: 1 0 max(44px, 100% / 6); display: flex;
 html:root .pho-picks-acts > .btn:active { background: var(--menu-hover); } .pho-picks-acts > .btn .ui-icon, .pho-picks-acts > .btn .ui-icon svg { width: 22px; height: 22px; color: inherit; }
 html[data-phone-picks] .pho-main { display: none; } html:root[data-phone-picks] .lib-shell.lib-shell { padding-bottom: calc(116px + env(safe-area-inset-bottom)); } html[data-phone-picks] .page-frame::after { content: ''; flex: none; display: block; height: calc(116px + env(safe-area-inset-bottom)); }
 html[data-phone-picks] .undo-toast-wrap { bottom: calc(132px + env(safe-area-inset-bottom)); }
+
+/* Files and folders as the rows of a phone's list (is-rows): the icon, the whole width for the name, and •••. */
+html:root[data-phone] .is-rows { display: flex; flex-direction: column; gap: 0; }
+html:root[data-phone] .is-rows > :is(.ftile-file, .ftile-folder) { height: auto; min-height: 60px; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; box-shadow: none; background: var(--paper); }
+html:root[data-phone] .is-rows > .chosen { background: color-mix(in srgb, var(--tile) 15%, var(--paper)); }
+html:root[data-phone] .is-rows .ftile-main { display: flex; flex-flow: column; justify-content: center; min-height: 60px; padding: 8px 52px 8px 48px; border-radius: 0; }
+html:root[data-phone] .is-rows .ftile-folder .ftile-main { flex-direction: row; justify-content: flex-start; padding-left: 8px; }
+html:root[data-phone] .is-rows .ftile-prev, html:root[data-phone] .is-rows .ftile-f > :not(.ftile-note) { display: none; }
+html:root[data-phone] .is-rows .ftile-h { position: static; height: auto; padding: 0; }
+html:root[data-phone] .is-rows .ftile-ic { position: absolute; top: 18px; left: 12px; transform: scale(1.2); }
+html:root[data-phone] .is-rows .ftile-name { font: 500 15px/1.35 var(--sans); }
+html:root[data-phone] .is-rows .ftile-f { height: auto; padding: 0; margin-top: 2px; }
+html:root[data-phone] .is-rows .ftile-note { font-size: 13px; }
+html:root[data-phone] .is-rows .ftile-acts { top: 8px; right: 0; }
+html:root[data-phone] .ftile-more { width: 44px; height: 44px; }

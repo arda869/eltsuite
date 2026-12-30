@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { DOTS } from '../editor/nodes';
+import { usePhone } from '../components/phone';
 import { openMenu, type MenuItem } from '../components/ContextMenu';
 import { hintOf } from '../lib/shortcuts';
 import { PART_PAGE_MM, SHARE_GAP_MM, SHARE_OUT_MM, type SheetLayout } from '../lib/worksheetHtml';
@@ -63,13 +64,14 @@ function WorksheetPages({ css, html, foot, scale, host, lines, lessonPages, onPi
 }
 const PAGES_CSS = `.ws-pages { zoom: var(--sheet-zoom, 1); width: var(--pw); margin: 0 auto; } .page { margin: 28px 0 0 !important; box-shadow: 0 8px 26px rgba(0, 0, 0, .14); cursor: pointer; } .page.land { zoom: calc(210 / 297); }`;
 
-export type Zoom = 'width' | 'page';
+/** large: the words at their printed size, on a phone. */
+export type Zoom = 'width' | 'page' | 'large';
 // A paper break drawn on the page: where a column or page ends early, with the space after it shaded.
 type Mark = { key: string; kind: PaperBreak | null; left: number; top: number; width: number; height: number; note: string; title: string };
 type Placed = { slot: number; top: number; h: number; gap: number };
 export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, onMove, onBlank, onBreak, onPlace, onPrint }: { onPrint?: () => void; onPlace?: (id: string, place: PlaceChoice['on']) => void; parts: SheetParts; blocks: SheetBlock[]; after?: ReactNode; zoom?: Zoom; focus?: string; onMove?: (id: string, before: string | null) => void; onBlank?: () => void; onBreak?: (id: string, kind: PaperBreak | null) => void }) {
   const blocks = useMemo(() => [...tasks, ...(parts.code ? [{ id: CODE_ID, html: parts.code }] : []), ...(parts.credits ?? []).map((html, i) => ({ id: CREDITS_ID + i, html }))] as SheetBlock[], [parts.code, parts.credits, tasks]);
-  const css = useShadowCss(parts.css);
+  const css = useShadowCss(parts.css), phone = usePhone();
   // Young learner pages say “(continued)” after a split exercise's line; the others “(cont.)” after its number.
   const young = parts.css.includes('.ex-cont {');
   // Where things go on the page: the same numbers as the print (sheetLayout in worksheetHtml.ts).
@@ -140,7 +142,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
     const fit = () => {
       const w = (el.clientWidth - 32) / PAGE.w;
       const h = (el.clientHeight - 32) / PAGE.h;
-      setScale(Math.max(0.25, Math.min(1.6, zoom === 'page' ? Math.min(w, h) : w)));
+      setScale(Math.max(0.25, Math.min(1.6, zoom === 'large' ? 1 : zoom === 'page' ? Math.min(w, h) : w)));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -157,9 +159,9 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
       const r = el.getBoundingClientRect();
       const dr = d.getBoundingClientRect();
       if (r.top < dr.top + 8 || r.top > dr.bottom - 80) d.scrollTo({ top: d.scrollTop + r.top - dr.top - 24, behavior: 'smooth' });
-    }, 120);
+    }, phone ? 700 : 120); // a phone's page has just opened, and is still being laid out
     return () => window.clearTimeout(t);
-  }, [focus]);
+  }, [focus, phone]);
   // The task you click stays where it was on screen while the page around it settles: the one you
   // leave shrinks back to its printed size, which would otherwise move everything below it.
   const anchor = useRef<{ id: string; top: number } | null>(null);
@@ -494,14 +496,20 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
     if (!onBreak) return;
     const j = blocks[i]?.heading ? i + 1 : i;
     const b = blocks[j];
-    if (!b || b.heading || !b.onClick) return;
+    const own = blocks[i], last = tasks.length - 1;
+    // On a phone a tap opens this menu, with everything the margin's buttons and the task itself do on a computer.
+    const first: MenuItem[] = phone && own?.onClick ? [{ label: 'Edit this task', icon: 'edit', onClick: own.onClick }, 'sep'] : [];
+    const then: MenuItem[] = phone && own ? ['sep', ...(onMove ? [{ label: 'Move up', icon: 'moveUp', disabled: i === 0, onClick: () => moveTo(own.id, i - 1) }, { label: 'Move down', icon: 'moveDown', disabled: i >= last, onClick: () => moveTo(own.id, i + 2) }] as MenuItem[] : []), ...(own.onDelete ? [{ label: own.heading ? 'Remove the heading' : 'Delete the task', icon: 'trash', danger: true, onClick: own.onDelete }] as MenuItem[] : [])] : [];
+    if (!b || b.heading || !b.onClick) return void (first.length + then.length && openMenu(e, [...first, ...then]));
     const now = b.breakBefore ?? null;
     openMenu(e, [
+      ...first,
       { label: 'Start in the next column', icon: now === 'column' ? 'check' : 'columnBreak', hint: hintOf('columnBreak'), onClick: () => onBreak(b.id, now === 'column' ? null : 'column') },
       { label: 'Start on a new page', icon: now === 'page' ? 'check' : 'pageBreak', hint: hintOf('pageBreak'), onClick: () => onBreak(b.id, now === 'page' ? null : 'page') },
       ...(now ? (['sep', { label: 'Remove break', icon: 'trash', onClick: () => onBreak(b.id, null) }] as MenuItem[]) : []),
       ...(b.place && !b.place.cut && onPlace ? (['sep', { label: placeLabel(b.place.on), icon: b.place.on === 'sheet' ? 'back' : 'page', onClick: () => onPlace(b.id, b.place!.on === 'sheet' ? 'lesson' : 'sheet') }] as MenuItem[]) : []),
       ...(onPrint ? (['sep', { label: 'Print…', icon: 'print', onClick: onPrint }] as MenuItem[]) : []),
+      ...then,
     ]);
   };
 
@@ -531,14 +539,14 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
           {blocks.map((b, i) => (
             <div
               key={b.id}
-              data-b={b.id}
+              data-b={b.id} data-called={b.title || undefined}
               className={'sh-block' + (b.on ? ' on' : '') + (b.heading ? ' is-heading' : '') + (b.onClick ? ' pick' : '')}
               style={{ width: G.colW }}
               onContextMenu={onBreak ? (e) => breakMenu(e, i) : undefined}
               data-drop={drag && drop === i ? 'before' : drag && drop === tasks.length && i === tasks.length - 1 ? 'after' : undefined}
               data-dragging={drag === b.id ? '' : undefined}
             >
-              {!isEnd(b.id) && (onMove || b.onDelete) && (
+              {!phone && !isEnd(b.id) && (onMove || b.onDelete) && (
                 <span className="sh-tools">
                   {onMove && (
                     <button
@@ -595,7 +603,7 @@ export function SheetView({ parts, blocks: tasks, after, zoom = 'width', focus, 
               )}
               <div
                 className="sh-hit"
-                onClick={b.onClick ? () => (keep(b.id), b.onClick?.()) : undefined}
+                onClick={phone && onBreak && !isEnd(b.id) ? (e) => breakMenu(e, i) : b.onClick ? () => (keep(b.id), b.onClick?.()) : undefined}
                 onKeyDown={b.onClick ? (e) => e.key === 'Enter' && e.target === e.currentTarget && (keep(b.id), b.onClick?.()) : undefined}
                 role={b.onClick ? 'button' : undefined}
                 tabIndex={b.onClick ? 0 : undefined}

@@ -79,16 +79,14 @@ async function corrects(s, BASE) {
   assert.ok(!JSON.stringify(await x.task()).includes('"fix"'), 'where the lines are went into the task');
   // The letter still tries the answer, as for a learner.
   await f.locator('.mcq-q .opt .letter').first().tap(); assert.ok(await f.locator('.mcq-q input').first().isChecked()); assert.equal(await sheet.count(), 0);
-  // What a phone leaves alone says so, and opens nothing.
-  for (const [text, why, name] of [['been to Japan.', 'This line has answers in it. Use a computer to make this change.', '4-on-a-computer'], ['gone', 'This line is in a table. Use a computer to make this change.']]) {
-    await holdOn(f, text); await x.undo.getByText(why).waitFor(); assert.equal(await sheet.count(), 0); if (name) await pic(f, name); await x.undo.getByRole('button', { name: 'Got it' }).tap(); await x.undo.waitFor({ state: 'detached' });
+  // What isn't plain words says so, and offers to edit the whole task instead.
+  for (const [text, why, name] of [['been to Japan.', 'This line has answers in it.', '4-on-a-computer'], ['gone', 'This line is in a table.']]) {
+    await holdOn(f, text); await x.undo.getByText(why).waitFor(); assert.equal(await sheet.count(), 0); if (name) await pic(f, name); await x.undo.getByRole('button', { name: 'Edit this task' }).tap(); await f.locator('.wbar').waitFor(); await f.getByRole('button', { name: 'Done', exact: true }).tap(); await f.locator('.wbar').waitFor({ state: 'detached' });
   }
   // The other way in: “Correct words” in the task's •••, then one tap. Cancel and Back leave it, and a tap is the task's again.
   const choose = async () => { await f.locator('.task-more button').tap(); await f.getByRole('menuitem', { name: 'Correct words' }).tap(); await f.getByText('Tap the words to correct').waitFor(); }, asks = f.locator('.fix-pick');
   await choose(); await pic(f, '5-correct-words'); await asks.getByRole('button', { name: 'Cancel' }).tap(); await asks.waitFor({ state: 'detached' }); await choose(); await f.goBack(); await asks.waitFor({ state: 'detached' }); assert.ok(f.url().includes('/lesson/'));
   await choose(); const was = await f.locator('.mcq-q input').first().isChecked(); await f.locator('.mcq-q .opt').nth(1).getByText('the', { exact: true }).tap(); await sheet.waitFor(); assert.equal(await sheet.getByRole('textbox').inputValue(), 'the'); assert.equal(await f.locator('.mcq-q input').first().isChecked(), was, 'the tap also chooses the option'); await asks.waitFor({ state: 'detached' }); await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
-  // The lesson's ••• says it, beside Teach live.
-  await f.locator('.suite-topbar').getByRole('button', { name: /^More/ }).tap(); await f.getByText('On a phone you can correct words: hold them. To change tasks, use a tablet or a computer.').waitFor(); await f.waitForTimeout(400); await pic(f, '5-more'); await f.goBack(); await f.getByRole('dialog', { name: 'More' }).waitFor({ state: 'detached' });
   // Cancel, and a tap beside it: only words nobody has changed go away.
   await holdOn(f, 'talk about experiences'); await f.touchscreen.tap(200, 300); await sheet.waitFor({ state: 'detached' });
   await holdOn(f, 'talk about experiences'); await sheet.getByRole('textbox').fill('typed'); await f.touchscreen.tap(200, 300); assert.equal(await sheet.getByRole('textbox').inputValue(), 'typed');

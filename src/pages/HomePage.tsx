@@ -34,7 +34,6 @@ import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
 import { isLive } from '../lib/live';
-import { lessonNeedsRoom } from '../lib/lessonRoom';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
 import { fetchClassPage, fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
@@ -154,7 +153,7 @@ export function HomePage() {
   const rows = useHomeRows(uid, user?.displayName || 'Teacher');
   const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid }); fetchFilePage(); } };
   const make = (k: DocKind, mode?: LessonMode) => {
-    if (!user || (k === 'lesson' && lessonNeedsRoom())) return;
+    if (!user) return;
     void makeFile(makingFile(k, mode), () => newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, k, '', '', { ...(mode ? { mode } : {}), toOpen: true }));
   };
 

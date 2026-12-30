@@ -11,10 +11,10 @@ type Source = 'new'|'ai'|'import'|'own'|'classes'|'hub'|'search';
 // The ways have the same names here, under an empty task (editor/LessonStart.tsx) and in the Tools menu.
 // Search finds a task in every lesson of the teacher's classes and in the Resource Hub; From another lesson
 // lists them class by class. Both show the chosen task beside the list before it is added.
-export function TaskInsert({label,text,onChoose,onFound,ai=true,ownAi=false,hub=false,classes=false,here,open,onOpenChange}:{label:string;text?:string;onChoose:(kind:InsertKind,placement:'here'|'end')=>void;onFound?:(found:FoundTask,placement:'here'|'end')=>Promise<void>;ai?:boolean;/** They may bring an answer back from the AI chat they use. */ownAi?:boolean;hub?:boolean;classes?:boolean;here?:{classId:string;itemId:string};open:boolean;onOpenChange:(open:boolean)=>void}) {
+export function TaskInsert({label,text,onChoose,onFound,ai=true,ownAi=false,hub=false,classes=false,here,first='new',open,onOpenChange}:{/** The place it opens at. */ first?:Source;label:string;text?:string;onChoose:(kind:InsertKind,placement:'here'|'end')=>void;onFound?:(found:FoundTask,placement:'here'|'end')=>Promise<void>;ai?:boolean;/** They may bring an answer back from the AI chat they use. */ownAi?:boolean;hub?:boolean;classes?:boolean;here?:{classId:string;itemId:string};open:boolean;onOpenChange:(open:boolean)=>void}) {
   const ref = useRef<HTMLDetailsElement>(null);
   const uid = useId();
-  const [source,setSource] = useState<Source>('new');
+  const [source,setSource] = useState<Source>(first);
   const [placement,setPlacement] = useState<'here'|'end'>('here');
   const [found,setFound] = useState<FoundTask|null>(null);
   const [busy,setBusy] = useState(false);

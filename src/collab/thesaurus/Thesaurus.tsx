@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import { yUndoPluginKey } from 'y-prosemirror';
-import { WinCloseIcon } from '../../components/Window';
+import { onPhone } from '../../lib/useMedia';
+import { backToText, SideWindow } from '../SideWindow';
 import { articleFor, caseLike } from './forms';
 import type { Meaning } from './lookup';
 import './thesaurus.css';
@@ -51,7 +52,7 @@ export function useThesaurus(editor: Editor | null, canWrite: () => boolean) {
   return {
     open: () => { if (editor) setAt(wordAt(editor) ?? 'none'); },
     close,
-    panel: at && editor && <ThesaurusPane key={at === 'none' ? '' : at.from + at.word} editor={editor} first={at === 'none' ? null : at} canWrite={canWrite} onClose={() => { close(); editor.commands.focus(); }} />,
+    panel: at && editor && <ThesaurusPane key={at === 'none' ? '' : at.from + at.word} editor={editor} first={at === 'none' ? null : at} canWrite={canWrite} onClose={() => { close(); backToText(editor); }} />,
   };
 }
 
@@ -72,18 +73,18 @@ function ThesaurusPane({ editor, first, canWrite, onClose }: { editor: Editor; f
     list.current?.scrollTo(0, 0);
     return () => { on = false; };
   }, [word, again]);
-  useEffect(() => { box.current?.querySelector<HTMLElement>('input')?.focus(); }, []);
+  const toBox = () => { if (!onPhone()) box.current?.querySelector<HTMLElement>('input')?.focus(); };
+  useEffect(toBox, []);
   // Its button goes with the old list: the keys carry on in the box.
-  const look = (w: string) => { setTyped(w); setWord(w); box.current?.querySelector<HTMLElement>('input')?.focus(); };
+  const look = (w: string) => { setTyped(w); setWord(w); toBox(); };
   const put = (w: string) => { if (!canWrite()) return; const a = at ?? wordAt(editor); if (a && swap(editor, a, w)) onClose(); else { setAt(null); } };
   const chips = (label: string, words: string[]) => words.length > 0 && <div className="th-row"><span className="th-label">{label}</span><div className="th-words">{words.map((w) => (
     <span className="th-word" key={w}><button type="button" className="th-put" disabled={!canWrite() || !at} aria-label={at ? `Use ${w}` : w} onClick={() => put(w)}>{w}</button><button type="button" className="th-look" aria-label={`Synonyms for ${w}`} data-tip={`Synonyms for ${w}`} onClick={() => look(w)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button></span>
   ))}</div></div>;
   return (
-    <section ref={box} className="document-find th-pane" role="dialog" aria-label="Synonyms" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
-      <div className="document-find-heading"><strong>Synonyms</strong><button type="button" className="win-x" aria-label="Close synonyms" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
+    <SideWindow ref={box} editor={editor} title="Synonyms" close="Close synonyms" className="th-pane" onClose={onClose} onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
       <form className="th-find" onSubmit={(e) => { e.preventDefault(); look(typed.trim()); }}><input aria-label="Word" value={typed} maxLength={60} placeholder="Type a word" onChange={(e) => setTyped(e.target.value)} /><button type="submit" className="btn">Find</button></form>
-      <p className="th-note" role="status">{found === null ? 'One moment…' : found === 'failed' ? 'We couldn’t get the synonyms. Check your connection and try again.' : !word.trim() ? tapWords('Type a word, or click one in the document and open this again.') : !found.length ? `We have no synonyms for “${word}”.` : at ? `Choose a word to replace “${at.word}”.` : ''}</p>
+      <p className="th-note" role="status">{found === null ? 'One moment…' : found === 'failed' ? 'We couldn’t get the synonyms. Check your connection and try again.' : !word.trim() ? onPhone() ? 'Type a word to see its synonyms.' : tapWords('Type a word, or click one in the document and open this again.') : !found.length ? `We have no synonyms for “${word}”.` : at ? `Choose a word to replace “${at.word}”.` : ''}</p>
       {found === 'failed' && <button type="button" className="btn" onClick={() => setAgain((n) => n + 1)}>Try again</button>}
       <div className="th-list" ref={list}>
         {Array.isArray(found) && found.map((m, i) => (
@@ -96,6 +97,6 @@ function ThesaurusPane({ editor, first, canWrite, onClose }: { editor: Editor; f
         ))}
         <p className="th-credit">Words from <a href="https://wordnet.princeton.edu/" target="_blank" rel="noreferrer">WordNet 3.1</a>, © 2011 Princeton University (<a href="/thesaurus/wordnet-license" target="_blank" rel="noreferrer">licence</a>). Check the meaning of a word before you teach it.</p>
       </div>
-    </section>
+    </SideWindow>
   );
 }

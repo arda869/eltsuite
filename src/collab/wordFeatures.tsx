@@ -7,6 +7,10 @@ import { Mark, Node, mergeAttributes, type Editor, type JSONContent } from '@tip
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { onlySuggests } from './suggest';
 import { ParagraphFlow } from './paragraphFlow';
+import { Glyph } from '../components/CommandIcons';
+import { PhoneSheet, SheetRow } from '../components/phone/PhoneSheet';
+import { onPhone, usePhone } from '../lib/useMedia';
+import './doc-sheet.css';
 import './text-pane.css';
 
 // What Word has that Collab didn't: superscript and subscript, footnotes, a table of contents,
@@ -42,7 +46,7 @@ function FootnoteView({ node, updateAttributes, editor, deleteNode }: NodeViewPr
   useEffect(() => { if (typed.current === null) setText(String(node.attrs.text ?? '')); }, [node.attrs.text]);
   useEffect(() => { if (typed.current === null) return; const t = window.setTimeout(() => saveNow.current(), 500); return () => window.clearTimeout(t); }, [text]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || onPhone()) return; // a sheet closes itself
     const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as globalThis.Node)) { saveNow.current(); setOpen(false); } };
     document.addEventListener('pointerdown', away);
     return () => document.removeEventListener('pointerdown', away);
@@ -50,10 +54,18 @@ function FootnoteView({ node, updateAttributes, editor, deleteNode }: NodeViewPr
   const area = useRef<HTMLTextAreaElement>(null);
   // The editor takes focus back after inserting; move it into the box once that has happened.
   useEffect(() => { if (!open || !editor.isEditable) return; const t = window.setTimeout(() => area.current?.focus(), 30); return () => window.clearTimeout(t); }, [open, editor]);
+  const phone = usePhone(), shut = () => { saveNow.current(); setOpen(false); };
   return (
     <NodeViewWrapper as="span" className="doc-fn-wrap" contentEditable={false} ref={ref}>
       <button type="button" className={'doc-fn' + (end ? ' is-end' : '')} title={node.attrs.text || `Empty ${small}`} aria-label={`${what}: ${node.attrs.text || 'empty'}`} onClick={() => setOpen((v) => !v)} />
-      {open && (
+      {open && phone && <PhoneSheet title={what} clear className="note-sheet" onClose={shut}>
+        {can ? <textarea ref={area} value={text} rows={3} placeholder={`Write the ${small}…`} aria-label={`${what} text`} onChange={(e) => { typed.current = e.target.value; setText(e.target.value); }} onBlur={save} /> : <p>{text || 'This note is empty.'}</p>}
+        {can && <div className="note-acts">
+          <SheetRow icon={<Glyph icon="footnote" size={22} />} label={`Make it ${end ? 'a footnote' : 'an endnote'}`} onClick={() => { save(); updateAttributes({ kind: end ? 'foot' : 'end' }); }} />
+          <SheetRow icon="trash" danger label={`Remove ${small}`} onClick={() => { typed.current = null; setOpen(false); deleteNode(); }} />
+        </div>}
+      </PhoneSheet>}
+      {open && !phone && (
         <span className="doc-fn-pop" role="dialog" aria-label={what}>
           <b>{what}</b>
           <textarea ref={area} readOnly={!can} value={text} rows={3} placeholder={`Write the ${small}…`} aria-label={`${what} text`}

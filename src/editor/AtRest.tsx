@@ -4,6 +4,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { undoDepth } from '@tiptap/pm/history';
 import { numberFromDecorations, type NumberSpec } from './questionNumbering';
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
+import { onPhone } from '../lib/useMedia';
 import { createPortal } from 'react-dom';
 import { useElementForm } from './elementTab';
 import { useElementAct } from './elementKinds';
@@ -277,7 +278,8 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
       // what is chosen, not on whatever was used last (the list of tasks, whose Delete is for the whole task).
       p.editor.view.focus();
     };
-    const nothing = lesson && ownPanel ? empty?.(p.node) : '';
+    // On a phone every empty one says so: its settings cover the page while they are open.
+    const nothing = lesson && (ownPanel || onPhone()) ? empty?.(p.node) : '';
     return (
       <NodeViewWrapper className={'ar-rest' + (lesson ? ' ar-lesson' : '')} contentEditable={false} data-drag-handle="">
         <div
