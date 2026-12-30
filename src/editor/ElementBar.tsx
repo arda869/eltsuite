@@ -17,6 +17,7 @@ import { chooseElement, elementTab, frontElementTab, setElementForm, useElementT
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';
+import { drawOnLook } from '../typing/later';
 
 // The name inside a sentence: “Move gap”, but “Move IPA”.
 const inSentence = (name: string) => name.split(' ').map((w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
@@ -259,7 +260,6 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       // though the last click was in the window that added it.
       const sel = transaction.selection;
       if (transaction.docChanged && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
-      redraw();
     };
     // A card of an activity has an editor of its own, with its bar over the card: this bar steps aside,
     // so the two never show at once. An element's own field (an option, say) puts its bar in the task's
@@ -347,6 +347,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       view.focus();
     };
     editor.on('transaction', onTr);
+    const stop = drawOnLook(editor, redraw);
     editor.on('focus', redraw);
     document.addEventListener('mousedown', down, true);
     const up = () => window.setTimeout(() => setPressing(false), 0);
@@ -362,6 +363,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       window.removeEventListener(ELEMENT_STATE, redraw);
       window.removeEventListener('pointermove', moved);
       editor.off('transaction', onTr);
+      stop();
       editor.off('focus', redraw);
       document.removeEventListener('mousedown', down, true);
       window.removeEventListener('mouseup', up, true);

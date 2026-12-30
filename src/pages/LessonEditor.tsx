@@ -2,6 +2,9 @@ import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { useClassHere } from '../media/soundReady';
 import { MissedInTask } from '../media/CaughtUi';
 import { OwnScreen } from '../media/HearAlike';
+import { TitleField } from '../predict/TitleField';
+import { onlyMine, onlyMyClass, questionIn } from '../predict/reading';
+import { useOwnTasks } from '../predict/useOwnTasks';
 import { tapWords } from '../lib/tapWords';
 import { MoreButton } from '../components/MoreButton';
 import { learnersLinkRow } from '../lib/shareLink';
@@ -60,7 +63,7 @@ import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
 import { Loader } from '../components/Loader';
 import { Opening } from '../components/Opening';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
@@ -173,6 +176,10 @@ import { ToolRowContext } from '../editor/toolRow';
 import { CHECK_KEYS, LessonMenus } from '../editor/LessonMenus';
 import { useDocumentTools } from '../collab/DocumentEditingTools';
 import { wordCount } from '../collab/documentStats';
+import { useNoCalm } from '../typing/calm';
+import { sameParts } from '../typing/look';
+import { afterDrawn } from '../typing/after';
+import { typing, useAheadState } from '../typing/later';
 import { INSTR_PICTURES } from '../editor/Picture';
 import { showToast } from '../components/Window';
 import { useLessonPaste } from '../things/paste';
@@ -359,7 +366,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Who sees this and Versions: small windows from the Teach menu.
   const [taskDialog, setTaskDialog] = useState<'who' | 'versions' | null>(null);
   const [selected, setSelected] = useState<string>('');
-  const [draft, setDraft] = useState<Draft | null>(null);
+  // The words of the open task. `draftRef` has the newest; a letter among others shows in the page around it when the typing pauses (typing/later.ts).
+  const { shown: draft, now: draftRef, set: setDraft, soon: setDraftSoon, next: setDraftNext } = useAheadState<Draft | null>(null);
   const [editorKey, setEditorKey] = useState('');
   const [status, setStatus] = useState<'saved' | 'unsaved' | 'saving' | 'waiting' | 'error'>('saved');
   const [preview, setPreview] = useState(false);
@@ -965,6 +973,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const callScreenOn = useLessonScreen() !== false;
   const [callFailed, setCallFailed] = useState(false);
   const callOpen = useOpenCall();
+  useNoCalm(teachingHere);
   const [callPane, setCallPane] = useState<HTMLElement | null>(null);
   const [callWindow, setCallWindow] = useState<HTMLElement | null>(null);
   const [callCenter, setCallCenter] = useState<HTMLElement | null>(null);
@@ -1308,7 +1317,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       if (left && knew && (unsaved(task.id) || (task.save !== knew.save && olderSaves.current.get(task.id)?.has(task.save)))) {
         seenSave.current.set(task.id, { save: knew.save, at: 0 });
         setDraft(left);
-        draftRef.current = left;
         setEditorKey(task.id + ':' + Date.now());
         return;
       }
@@ -1327,7 +1335,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       known.current.set(task.id, recovered && from?.content ? { words: from, first: from, print: '' } : read);
       const next = recovered ?? fromServer;
       setDraft(next);
-      draftRef.current = next;
       if (recovered) {
         // Written before the page was closed and not kept then: it goes in now, beside anything a colleague has changed since.
         // Without the task as it was then, that can't be told apart, so the teacher is asked to save it.
@@ -1393,8 +1400,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }, [editorKey]);
 
   const lastVersion = useRef<Record<string, number>>({});
-  const draftRef = useRef<Draft | null>(null);
-  draftRef.current = draft;
   // Another teacher can be changing the same task (saveTogether.ts): what this page last read or saved of each.
   const known = useRef(new Map<string, Known>());
   const undecided = useRef(new Set<string>()); // tasks with two ways of having one part, closed without choosing
@@ -1416,7 +1421,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const editor = here ? openEditor() : null, norm = asWritten();
     const next: Words = { ...(printOf(now) === printOf(sent) ? words : mergeTask(sent, now, words, norm).mine) };
     if (editor && printOf(norm(next.content)) !== printOf(norm(now.content))) next.content = bringIn(editor, next.content);
-    if (here) { draftRef.current = next; setDraft(next); }
+    if (here) setDraft(next);
     lastHere.current.set(taskId, next);
     if (p) for (const k of Object.keys(p) as (keyof Draft)[]) Object.assign(p, { [k]: next[k] });
   };
@@ -1629,8 +1634,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const named = patch.content && patch.title === undefined ? titleFromActivity(was.title, was.content, patch.content) : undefined;
     if (named) patch = { ...patch, title: named };
     const next = { ...was, ...patch };
-    setDraft(next);
-    draftRef.current = next;
+    const letters = patch.title === undefined && !('content' in patch && !sameParts(was.content, patch.content)) && !('instrDoc' in patch && !sameParts(was.instrDoc, patch.instrDoc)) && !was.instructions === !next.instructions;
+    // A plain box, such as the title, has its own words from here, so it has them at once.
+    const after = patch.title === undefined && ('content' in patch || 'instrDoc' in patch) && typing();
+    (letters ? setDraftSoon : after ? setDraftNext : setDraft)(next);
     lastHere.current.set(task.id, next);
     if (pending.current.has(task.id)) reworded &&= !!onlyWords.current.get(task.id);
     onlyWords.current.set(task.id, reworded);
@@ -1645,7 +1652,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const also = editingNow.others.map((o) => task.id + o.id).join(' ');
     if (also && toldOf.current !== also) { toldOf.current = also; showToast(`${editingSaid(editingNow.others)} too. Your changes are put together. If you both change the same part, you choose which one to keep.`); }
     window.clearTimeout(timer.current);
-    showStatus();
+    // Said once the letter is there to see.
+    if (letters || after) { if (status !== 'unsaved') afterDrawn(() => startTransition(showStatus)); } else showStatus();
     if (undecided.current.has(task.id)) return; // it asks again when they save, not while they write
     timer.current = window.setTimeout(() => void flush(true), 700);
   }
@@ -2284,6 +2292,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const printLesson = canPrint(lessonMode) && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
   usePagePrint(printLesson);
 
+  // Predictive typing in the title, the instruction and the task's own text (src/predict). It learns how they write from
+  // the lessons of their own that they open.
+  const mayPredict = !!user && !viewer, ownLesson = !!user && (isFile ? !!file && onlyMine(user.uid, file) : !!c && onlyMyClass(user.uid, c));
+  const predictIn = (kind: 'title' | 'instruction' | 'text') => { const now = draftRef.current ?? draft; return mayPredict && now ? { uid: user!.uid, names: classmates.map((x) => x.name), about: { topic: kind === 'title' ? '' : now.title, names: [c?.name] }, ctx: { kind, level: c?.level, ...(kind === 'title' ? {} : { prev: kind === 'text' ? now.instructions : now.title, task: questionIn(now.content) }) } } : null; };
+  const instrNow = () => draftRef.current && { doc: draftRef.current.instrDoc, text: draftRef.current.instructions };
+  const predictInstr = () => predictIn('instruction'), predictText = () => predictIn('text');
+  useOwnTasks(mayPredict && ownLesson ? user!.uid : '', itemId, rawTasks, c?.level, classmates.map((x) => x.name));
+
   // The task being edited, in the digital view or on its worksheet page.
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? (
               <div className="frame-inner" data-spelling-editor="true" ref={frameInner} onKeyDown={headingKeys}>
@@ -2298,7 +2314,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {/* The title's box is as wide as its words: a click in the empty part of its line puts the cursor in it too. */}
                   <div className="task-title-row" onMouseDown={e => { if (e.button || e.target !== e.currentTarget) return; e.preventDefault(); const input = e.currentTarget.querySelector<HTMLInputElement>('.task-title'); input?.focus(); input?.setSelectionRange(input.value.length, input.value.length); }}>
                     {lessonStyleOf(c) === 'young' && taskNo > 0 && <span className="yl-activity-number" aria-hidden="true">{taskNo}</span>}
-                    <input className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onMouseDown={(e) => { const el = e.currentTarget; if (e.button || !el.value || !untouchedTitle(el.value) || titleClicked.current === selected) return; titleClicked.current = selected; e.preventDefault(); el.focus(); el.select(); }} onChange={(e) => change({ title: e.target.value })} onPaste={(e) => { const text = e.clipboardData.getData('text/plain'); if (text.trim().includes('\n') && takeTasks(text, e.clipboardData.getData('text/html'), true)) e.preventDefault(); }} />
+                    <TitleField writer={() => predictIn('title')} className="task-title input" value={draft.title} placeholder="Task title" aria-label="Task title" onMouseDown={(e) => { const el = e.currentTarget; if (e.button || !el.value || !untouchedTitle(el.value) || titleClicked.current === selected) return; titleClicked.current = selected; e.preventDefault(); el.focus(); el.select(); }} onChange={(e) => change({ title: e.target.value })} onPaste={(e) => { const text = e.clipboardData.getData('text/plain'); if (text.trim().includes('\n') && takeTasks(text, e.clipboardData.getData('text/html'), true)) e.preventDefault(); }} />
                     <div className="aid-row">
                       {task.identity ? <IdentityMark identity={task.identity} onClick={viewer ? undefined : () => setIdOpen(true)} /> : !viewer && (
                         <button type="button" className="aid-add" onClick={() => setIdOpen(true)}>
@@ -2310,10 +2326,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
                       <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setFlags(task.id, { ylIcon })} />
-                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} latest={instrNow} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                     </div>
                   ) : (
-                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={draft.instrDoc} text={draft.instructions} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} latest={instrNow} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                   )}
                   {/* A paper instruction saved before tasks had one instruction still prints, so it is shown. Nothing adds one. */}
                   {task.kind !== 'section' && savedPaperInstruction(task.print) !== null && (
@@ -2336,6 +2352,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onHub={() => { replaceBlank.current = task.id; void insertAt(task.id, 'hub'); }}
                   />}><TaskEditor
                     row
+                    predict={predictText}
                     onTasks={task.kind !== 'section' ? takeTasks : undefined}
                     key={editorKey}
                     onApi={setTaskApi}

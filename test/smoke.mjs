@@ -1,3 +1,4 @@
+import { predictJourneys } from './predict-journeys.mjs';
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 // The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
@@ -27,6 +28,7 @@ import { chatPinJourneys } from './chat-pins.mjs';
 import { tagPickJourneys } from './tag-picks.mjs';
 import { sendLaterJourneys } from './send-later.mjs';
 import { messageMotionJourneys } from './message-motion.mjs';
+import {typoJourneys} from './typo-journeys.mjs';
 import { safetyJourneys } from './safety-journeys.mjs';
 import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
@@ -102,6 +104,7 @@ import { stockJourneys } from './stock-pictures.mjs';
 import { clipRowJourneys } from './clip-row-ui.mjs';
 import { pasteThingsJourneys } from './paste-things-ui.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
+import { smoothTypingJourneys } from './smooth-typing.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { afterLessonJourneys } from './after-lesson.mjs';
 import { againJourneys } from './handed-in-again.mjs';
@@ -1675,7 +1678,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -3052,7 +3055,9 @@ const J = {
     if (!has.includes('Print…') || has.includes('Print this page')) throw Error('Print is not the lesson’s own: ' + has.join(', '));
     await menu.getByRole('menuitem', { name: /^Print…/ }).click(); await p.getByRole('dialog').filter({ hasText: /Worksheet|Print/ }).first().waitFor(); await p.keyboard.press('Escape');
     // The instruction has the same suggestions as the task's text.
-    const instr = p.locator('.instr-editor').first(); await instr.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Work with a partnr now');
+    const instr = p.locator('.instr-editor').first(); await instr.click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type('Work with a ');
+    // Put in whole, as a phone or a paste does: typed letter by letter, it would put itself right.
+    await p.keyboard.insertText('partnr'); await p.keyboard.type(' now');
     await p.waitForFunction(() => [...(CSS.highlights?.get('elt-spelling') ?? [])].some((r) => r.toString() === 'partnr'), null, { timeout: 120000 });
     const bad = await p.evaluate(() => { const r = [...CSS.highlights.get('elt-spelling')].find((x) => x.toString() === 'partnr').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await p.mouse.click(bad.x, bad.y, { button: 'right' }); await menu.locator('.ctx-spell').getByRole('menuitem', { name: 'partner', exact: true }).click();
@@ -9584,6 +9589,7 @@ const J = {
     return s;
   },
   'Settings: finding on a phone, a taken shortcut, space not counted yet, Contact us while signed in, and signing out': async (b) => settingsFaults(await session(b), BASE),
+  ...predictJourneys(session, BASE),
   'Task instruction: Tab shows where you are, a click does not': async (b) => instructionFocus(await session(b), BASE),
   'Organisation admin: a co-taught class takes learners, honest counts, Undo for the logo, Enter to invite, and copies from the library': async (b) => schoolFaults(await session(b), BASE),
   'Settings name change retries a failed profile sync before claiming success': async b => {
@@ -12570,6 +12576,7 @@ const J = {
   ...sendLaterJourneys({ session, BASE, axe, found: A11Y_FOUND }),
   ...tagPickJourneys({ session, BASE, axe, found: A11Y_FOUND }),
   ...chatPinJourneys({ session, BASE, axe, found: A11Y_FOUND }),
+  ...typoJourneys({ session, BASE }),
   ...classChatJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...voiceJourneys({ session, BASE, axe, FOUND: A11Y_FOUND }),
   ...goFishJourneys({ session, axe, BASE, found: A11Y_FOUND }),

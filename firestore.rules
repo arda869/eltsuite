@@ -2306,6 +2306,7 @@ service cloud.firestore {
     match /aiWeeklySettingsAudit/{id} { allow read, write: if false; }
     match /aiWeeks/{uid}/weeks/{week} { allow read, write: if false; }
     match /aiWeekHolds/{id} { allow read, write: if false; }
+    match /typingBatches/{uid} { allow read, write: if false; }
     match /aiAdminBudgets/{month} { allow read: if aiAdmin(); }
     match /helpAdminBudgets/{month} { allow read: if aiAdmin(); }
 
