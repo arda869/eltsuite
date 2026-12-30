@@ -218,6 +218,7 @@ async function oneTap(s, BASE) {
   }
   // An answer pressed for itself counts.
   await f.locator('.mini-ask button').first().tap(); await until(f, 'The answer counts', async () => { const k = await now(); return !!(k.r || k.x) || k; });
+  await x.ctx.close();
 }
 export const phoneGamesJourneys = {
   'A minigame on a phone: a tap that chooses a square in Noughts and crosses never answers as well': oneTap,
