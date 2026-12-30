@@ -360,6 +360,8 @@ async function axe(p, name, out) {
     // Measure the page as people see it, not halfway through a dialog fading in or a toast fading out
     // (a toast stays two and a half seconds).
     // One may start while another ends (a tip under the pointer), so look again until nothing moves.
+    // What was tapped stays pressed for a moment after the finger has gone (components/longPress.ts).
+    for (let i = 0; i < 40 && document.querySelector('[data-held]'); i++) await new Promise((r) => setTimeout(r, 50));
     const until = performance.now() + 5000, moving = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity);
     for (let m = moving(); m.length && performance.now() < until; m = moving()) await Promise.race([Promise.allSettled(m.map((a) => a.finished)), new Promise((r) => setTimeout(r, 3000))]);
     const res = await window.axe.run(document, { resultTypes: ['violations'], runOnly: ['wcag2a', 'wcag2aa'] });
