@@ -1,5 +1,6 @@
 import { byTouch } from '../lib/touch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePhone } from '../lib/useMedia';
 import { useAuth, type Reading, type TextSize } from '../lib/auth';
 import { IconBtn } from './UiIcon';
 
@@ -40,7 +41,7 @@ export function TextSizes() {
 // Settings, so your menu has only the sizes.
 export function TextSizePanel({ inline = false, more }: { inline?: boolean; more?: ReactNode }) {
   const { profile, setReading } = useAuth();
-  const r: Reading = profile?.reading ?? {};
+  const r: Reading = profile?.reading ?? {}, phone = usePhone();
   return (
         <span className={'ts-pop' + (inline ? ' ts-inline' : '')} role={inline ? 'group' : 'dialog'} aria-label="Text size and reading">
           <span className="rd-title">Text size for tasks</span>
@@ -48,15 +49,15 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
           {more ?? <span className="rd-opts">
             <span className="rd-title">Reading comfort</span>
             <label className="pop-check">
-              <input type="checkbox" checked={r.font === 'clear'} onChange={() => setReading({ font: r.font === 'clear' ? 'default' : 'clear' })} />
+              <input type="checkbox" className={phone ? 'switch' : undefined} checked={r.font === 'clear'} onChange={() => setReading({ font: r.font === 'clear' ? 'default' : 'clear' })} />
               Clearer font (dyslexia-friendly)
             </label>
             <label className="pop-check">
-              <input type="checkbox" checked={!!r.focus} onChange={() => setReading({ focus: !r.focus })} />
+              <input type="checkbox" className={phone ? 'switch' : undefined} checked={!!r.focus} onChange={() => setReading({ focus: !r.focus })} />
               Line focus (dims everything but the paragraph you {byTouch() ? 'tap' : 'point at'})
             </label>
             <label className="pop-check">
-              <input type="checkbox" checked={!!r.contrast} onChange={() => setReading({ contrast: !r.contrast })} />
+              <input type="checkbox" className={phone ? 'switch' : undefined} checked={!!r.contrast} onChange={() => setReading({ contrast: !r.contrast })} />
               High contrast
             </label>
             <span className="rd-row">
