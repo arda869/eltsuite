@@ -5260,7 +5260,7 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
   .ctx-two .ctx-item { width: 100%; }
   .ctx-two > .ctx-group { display: block; }
   .ctx-two > .ctx-col { break-before: column; }
-  .ctx-two > :has(+ .ctx-col) { display: none; }
+  .ctx-two > .ctx-sep:has(+ .ctx-col) { display: none; }
 }
 .ctx-item { display: flex; flex: none; align-items: center; gap: 9px; min-height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .ctx-item:disabled { opacity: .45; cursor: default; }
