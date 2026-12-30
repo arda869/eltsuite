@@ -4,6 +4,7 @@
 // Pure: worksheet.ts, worksheetHtml.ts and the tests use it without React.
 import type { FormItem } from './worksheet';
 import type { SurveyQ } from './survey';
+import { choicesOf } from '../../functions/surveys/model.js';
 import { cleanProfiles, optionsOf, rangeText, scoreKey } from './surveyScore';
 
 export type FormScore = { key: { n: number; text: string }[]; ranges: { range: string; name: string; text: string }[] };
@@ -21,6 +22,19 @@ export function scoredForm(attrs: { questions?: unknown; profiles?: unknown }): 
   });
   const ranges = cleanProfiles(attrs.profiles).map((p) => ({ range: rangeText(p), name: p.name.trim(), text: p.text.trim() }));
   return { items, score: { key, ranges } };
+}
+
+const LESSON_TYPE: Record<string, FormItem['type']> = { scale: 'scale', emoji: 'faces', thumbs: 'thumbs', single: 'choice', multi: 'checklist', rank: 'rank', yesno: 'choice', nps: 'choice', picture: 'choice', grid: 'choice' };
+/** A survey from the Surveys app, as it prints in a lesson: each statement of a grid is a line of its own, and a question only some people get says when. */
+export function lessonSurveyForm(attrs: { form?: unknown; when?: unknown }): FormItem[] {
+  const form = attrs.form as { sections?: { questions?: SurveyQ[] }[] } | null, when = (attrs.when ?? {}) as Record<string, string>;
+  return (form?.sections ?? []).flatMap((s) => s.questions ?? []).flatMap((q): FormItem[] => {
+    const prompt = String(q.prompt ?? '') + (when[q.id] ? ` (${when[q.id]})` : ''), one = { type: LESSON_TYPE[q.type] ?? ('text' as const), prompt, low: q.low, high: q.high };
+    if (q.type === 'grid') return (q.rows ?? []).map((row) => ({ ...one, prompt: `${prompt.replace(/[:.]$/, '')}${/[?!]$/.test(prompt) ? '' : ':'} ${row}`, options: q.options ?? [], low: undefined, high: undefined }));
+    if (q.type === 'scale' || q.type === 'emoji') return [{ ...one, points: q.type === 'emoji' ? 5 : q.max ?? 5 }];
+    if (one.type === 'text' || q.type === 'thumbs') return [one];
+    return [{ ...one, options: q.other && q.type !== 'picture' ? [...choicesOf({ ...q, other: false }), 'Other: ____________'] : choicesOf(q) }];
+  });
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

@@ -56,6 +56,8 @@ import { SHAPE_DEFAULT, shapeHtml, type ShapeAttrs } from '../collab/objects/sha
 import { listLabel } from '../lib/listLabel';
 import { BankLinkCard } from '../editor/BankLink';
 import { SurveyBlock } from './Survey';
+import { LessonSurvey } from '../surveys/LessonSurvey';
+import type { LessonSurvey as HeldSurvey } from '../surveys/inLesson';
 import { splitFeedback } from '../feedback/written';
 import { CriteriaList, FeedbackBand, TaskTip, TryNext, shortMark } from '../feedback/Given';
 import { criteriaOf, guideOf, outOf, genreLabel } from '../lib/rubric';
@@ -1535,6 +1537,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       }
       case 'flashDeck':
         return <DeckPlayer key={key} deck={(node.attrs?.deck ?? null) as never} use={(node.attrs?.use ?? null) as never} deckKey={'n_' + String(node.attrs?.id ?? key)} classId={boardMe?.classId ?? classId} itemId={boardMe?.itemId ?? itemId} teacher={teacher || !!boardMe?.teacher} />;
+      case 'askSurvey':
+        return <LessonSurvey key={key} attrs={node.attrs as HeldSurvey} classId={boardMe?.classId ?? classId} teacher={!!boardMe?.teacher} me={boardMe && !boardMe.teacher ? { uid: boardMe.uid, learnerId: boardMe.selfId ?? '', name: boardMe.name } : undefined} />;
       case 'survey':
         return (
           <SurveyBlock

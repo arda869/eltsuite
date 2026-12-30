@@ -1,5 +1,5 @@
 import '../collab/phone-file.css';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { brokenRules, enough, questionsOf, readySurvey, refused, resultFor, sameShape, unreachable, type SurveyForm } from '../../functions/surveys/model.js';
@@ -27,6 +27,7 @@ import { desk, openNow, roundNow, useSurveyState, whyNot } from './store';
 // A survey's page: the survey in the middle, written as people will see it, and its settings on the right. It saves on its
 // own. Sharing it asks people to answer; the file itself is shared with colleagues from the same window.
 
+const AddToLesson = lazy(() => import('../tools/AddToLesson').then((m) => ({ default: m.AddToLesson })));
 type Tab = 'question' | 'survey';
 type Page = 'questions' | 'answers' | 'dashboard';
 const PAGES: [Page, string][] = [['questions', 'Questions'], ['answers', 'Answers'], ['dashboard', 'Dashboard']];
@@ -38,7 +39,7 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
   const kept = useMemo(() => (d.survey ? surveyOf(d.survey) : undefined), [d.survey]);
   const { value: survey, change, status, save } = useKept<SurveyForm>(d.id, 'survey', kept, blankSurvey);
   const state = useSurveyState(d.id, mine), org = useMyOrg(), phone = usePhone(), panels = usePanels('ll.surveyPanels', 1100);
-  const [tab, setTab] = useState<Tab>('question'), [sel, setSel] = useState<Sel>(() => { const q = questionsOf(survey)[0]; return q ? { q: q.id } : null; }), [trying, setTrying] = useState(false), [note, setNote] = useState('');
+  const [tab, setTab] = useState<Tab>('question'), [sel, setSel] = useState<Sel>(() => { const q = questionsOf(survey)[0]; return q ? { q: q.id } : null; }), [trying, setTrying] = useState(false), [placing, setPlacing] = useState(false), [note, setNote] = useState('');
   const anonymous = state?.locked ? state.anonymous : survey.anonymous, round = roundNow(state), open = openNow(round), space = 'doc:' + d.id;
   const load = useCallback((m: string) => audioUrl(space, m), [space]);
   const about = { title, by: d.ownerName ?? '', org: mine ? org?.name ?? '' : '', logo: mine ? org?.brand?.wide || org?.brand?.logo || '' : '', colour: survey.colour ?? '', anonymous };
@@ -93,7 +94,8 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
       </PhoneFoot>}
       {trying && createPortal(tried(() => setTrying(false)), document.body)}
       {sharing && page === 'dashboard' && mine && <DashShare id={d.id} title={title} state={state ?? null} uid={d.owner} onAsk={() => go('questions')} onClose={onShared} />}
-      {sharing && page !== 'dashboard' && sure && mine && <ShareSurvey id={d.id} title={title} state={state ?? null} anonymous={anonymous} uid={d.owner} before={save} onColleague={onColleague} onClose={onShared} />}
+      {sharing && page !== 'dashboard' && sure && mine && <ShareSurvey id={d.id} title={title} state={state ?? null} anonymous={anonymous} uid={d.owner} before={save} onColleague={onColleague} onLesson={() => { onShared(); void save().then(() => setPlacing(true)); }} onClose={onShared} />}
+      {placing && <Suspense fallback={null}><AddToLesson d={{ ...d, title, survey }} onClose={() => setPlacing(false)} /></Suspense>}
     </div>
   );
 }

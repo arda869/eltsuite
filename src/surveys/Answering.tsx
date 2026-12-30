@@ -38,10 +38,11 @@ type Props = {
   /** The maker is trying it: a bar over it says so, and closes it. */ preview?: { onClose?: () => void };
   /** Somebody signed in goes back to where they were. */ done?: { label: string; go: () => void };
   /** Under a page anyone can open: who to tell. */ foot?: ReactNode;
+  /** Opened over a lesson: back to it without sending, with the answers so far, and those when it is opened again. */ leave?: (answers: SurveyAnswers) => void; kept?: SurveyAnswers;
 };
 
-export function Answering({ survey, about, load, onSend, asksName, mine, preview, done, foot }: Props) {
-  const [answers, setAnswers] = useState<SurveyAnswers>(mine ?? {}), [at, setAt] = useState<'cover' | 'end' | string>('cover'), [way, setWay] = useState<1 | -1>(1);
+export function Answering({ survey, about, load, onSend, asksName, mine, preview, done, foot, leave, kept }: Props) {
+  const [answers, setAnswers] = useState<SurveyAnswers>(kept ?? mine ?? {}), [at, setAt] = useState<'cover' | 'end' | string>('cover'), [way, setWay] = useState<1 | -1>(1);
   const [name, setName] = useState(''), [wrong, setWrong] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState(''), [sent, setSent] = useState<Sent | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const steps = useMemo(() => stepsOf(survey, answers), [survey, answers]), i = steps.findIndex((s) => s.key === at), step = steps[i], all = questionsOf(survey);
@@ -109,6 +110,7 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
               {about.ai && <p className="svy-ai">AI may help to sort what people write. Names are taken out first.</p>}
               {asksName && <label className="svy-name"><span>Your name</span><input className="svq-field" autoComplete="name" maxLength={60} value={name} aria-invalid={!!wrong.name || undefined} aria-describedby="svy-name-wrong" onChange={(e) => { setName(e.target.value); setWrong({}); }} /><small id="svy-name-wrong" className="svy-problem" role="alert">{wrong.name}</small></label>}
               <button type="submit" className="svy-go" disabled={!steps.length}>{mine ? 'Change my answers' : 'Start'}</button>
+              {leave && <button type="button" className="svy-back svy-leave" onClick={() => leave(answers)}>Not now</button>}
               <p className="svy-long">{all.length === 1 ? '1 question' : `${all.length} questions`} · about {minutes(survey) === 1 ? '1 minute' : `${minutes(survey)} minutes`}</p>
               {foot && <div className="svy-foot">{foot}</div>}
             </form>

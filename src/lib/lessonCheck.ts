@@ -86,6 +86,7 @@ export function checkTasks(tasks: CheckTask[], exam?: { minutes: number | null }
         if (needs.length) add(own + ':ready', 'An activity isn’t ready to play', needs[0].message, at);
       }
       if (node.type === 'miniGame' && node.attrs?.mini) { const needs = miniNeeds(node.attrs.mini); if (needs) add(own + ':ready', 'A minigame isn’t ready to play', needs, at); }
+      if (node.type === 'askSurvey' && !node.attrs?.survey) add(own + ':ready', 'No survey has been chosen', 'Choose one of your surveys in the settings, or delete it.', at);
       if (node.type === 'flashDeck' && !(node.attrs?.deck?.cards ?? []).length) add(own + ':ready', 'A flashcard set has no cards', 'Choose a set, or add cards.', at);
     });
   }

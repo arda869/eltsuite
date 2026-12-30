@@ -1262,6 +1262,12 @@ export const CARD_DATA: AddCardData[] = [
     "key": "survey-scored",
     "name": "Scored questionnaire",
     "line": "Answers have points and each learner gets a result."
+   },
+   {
+    "key": "survey-file",
+    "name": "Survey from Surveys",
+    "line": "A survey you made in Surveys, with its dashboard.",
+    "onPaper": "A form. An anonymous survey isn’t printed."
    }
   ]
  },

@@ -469,6 +469,12 @@ const PREVIEW: Record<string, () => ReactNode> = {
       </span>
     </span>
   ),
+  'survey-file': () => (
+    <span className="gl-col">
+      <Sent><b>End of course</b></Sent>
+      <span className="gl-row"><Chip on>Answer the survey</Chip></span>
+    </span>
+  ),
   'survey-scored': () => (
     <span className="gl-col">
       <span className="gl-row">

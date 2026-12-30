@@ -376,7 +376,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || d?.kind === 'minigame') ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => setPlacing(d) }] : []),
+      ...(own && withClasses && (extra || d?.kind === 'minigame' || d?.kind === 'survey') ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => setPlacing(d) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },

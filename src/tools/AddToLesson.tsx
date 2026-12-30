@@ -38,13 +38,14 @@ const day = (at: number) => {
 };
 type Rows = { items: Item[]; topics: Record<string, string>; units: Topic[]; when: Record<string, number> };
 
-type Kind = ToolKind | 'task' | 'flash' | 'minigame' | 'pdf' | 'recording' | 'video';
+type Kind = ToolKind | 'task' | 'flash' | 'minigame' | 'survey' | 'pdf' | 'recording' | 'video';
 const NOTE: Partial<Record<Kind, string>> = {
   write: 'You get a writing task in the lesson. When learners hand in, you’ll find their texts here and in the lesson.',
   say: 'The lesson gets the practice, with your examples. When learners send their recordings, you’ll find them here and in the lesson.',
   flash: 'The lesson gets a copy of the cards. You choose in the lesson how learners practise the cards.',
   talk: 'Learners can start talking when they open the lesson.',
   minigame: 'The lesson gets a copy of the game, with the pictures and sounds. When you change the game here later, the lesson stays as it was.',
+  survey: 'Learners answer the survey in the lesson. You see their answers here, in Surveys.',
   pdf: 'The lesson gets the learner’s copy: the gaps are empty, and your answers and notes are left out. When you change the PDF later, the lesson stays as it was.',
   recording: 'The lesson gets the recording, with the script. When you change the recording later, the lesson changes only when you choose Update lessons.',
   task: 'The task goes at the end of the lesson. Learners can do the task when they can see the lesson.',
@@ -145,11 +146,11 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
     try {
       const item = rows?.items.find((x) => x.id === to);
       const place: Place = { classId, className: picked.name, item: item ? { id: item.id, title: item.title } : null };
-      const { itemId, ready } = put ? { ...await put(place, d.title), ready: true } : await addToLesson(media ? { media, uid: user!.uid } : { ...file!, title: d.title }, media ? 'media' : kind as ToolKind | 'flash' | 'minigame', tool, place, way);
+      const { itemId, ready } = put ? { ...await put(place, d.title), ready: true } : await addToLesson(media ? { media, uid: user!.uid } : { ...file!, title: d.title }, media ? 'media' : kind as ToolKind | 'flash' | 'minigame' | 'survey', tool, place, way);
       if (!task) try { localStorage.setItem(LAST, classId); } catch { /* fine */ }
       onClose(); onAdded?.();
       const name = item?.title ?? d.title;
-      showDone(ready ? `Added to “${name}”.` : `Added to “${name}”. Learners can’t start yet. Open the lesson and choose “Let learners start”.`, 'Open the lesson', () => navigate(`/class/${classId}/lesson/${itemId}`, { state: { from: here } }));
+      showDone(ready ? `Added to “${name}”.` : `Added to “${name}”. Learners can’t start yet. Open the lesson and choose “${kind === 'survey' ? 'Ask this class' : 'Let learners start'}”.`, 'Open the lesson', () => navigate(`/class/${classId}/lesson/${itemId}`, { state: { from: here } }));
     } catch (e) {
       console.error(e);
       setError((e as { said?: string }).said || `We couldn’t add “${d.title}”. Check your connection and try again. Your work here is safe.`);
@@ -157,7 +158,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
     }
   };
   // A PDF can’t be pasted: only the server makes the learner’s copy.
-  const copied: Thing | null = kind === 'pdf' || kind === 'task' ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
+  const copied: Thing | null = kind === 'pdf' || kind === 'task' || kind === 'survey' ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
   const line = (x: Item) => [kindLabel(x), rows!.when[x.id] ? day(rows!.when[x.id]) : x.topicId ? rows!.topics[x.topicId] : '', x.hidden ? 'hidden from learners' : ''].filter(Boolean).join(' · ');
   return (
     <Window title={canStand ? 'Add to a class' : 'Add to a lesson'} sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"

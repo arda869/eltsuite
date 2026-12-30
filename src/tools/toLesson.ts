@@ -16,6 +16,8 @@ import { NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { gameForLesson } from '../minigames/fromFile';
 import { mediaIn, type ArchiveItem } from '../lib/archive';
 import { miniName } from '../minigames/model';
+import { surveyNode, takeSurvey } from '../surveys/inLesson';
+import { openNow, roundNow, type SurveyState } from '../surveys/store';
 import { figureNode, figureTask, gameNode, mediaNode, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
@@ -85,6 +87,12 @@ export async function mediaTask(item: ArchiveItem, uid: string, space: string) {
     content: { type: 'doc', content: [mediaNode(item, id), { type: 'paragraph' }] } as JSONContent };
 }
 
+/** A survey's task: which survey it is. Its answers stay with it. Whether the class can answer it yet. */
+export async function surveyTask(d: SharedDoc, classId: string) {
+  const node = surveyNode(await takeSurvey(d.id)), s = (await getDoc(doc(db, 'surveys', d.id)).catch(() => null))?.data() as SurveyState | undefined;
+  return { title: d.title, instructions: 'Answer the survey.', content: { type: 'doc', content: [node, { type: 'paragraph' }] } as JSONContent, nodeId: node.attrs.id, ready: !!s?.to.classes[classId] && openNow(roundNow(s)) };
+}
+
 /** On its own in a class: under this topic, with this due date. Learners see it at once. */
 export type Alone = { topicId: string | null; due: number | null; /** Flashcards: how learners practise. */ use?: DeckUse };
 /** A set given to a class can be practised every way there is until the teacher chooses. */
@@ -95,7 +103,7 @@ export type Place = { classId: string; className: string; /** null: a new lesson
 const aloneAsks = (kind: string, asks: string) => (kind === 'say' ? asks : '');
 /** Puts a copy in a lesson, on its own in the class, or in a new one, and notes on the file where it went. `ready` is false when learners can't start
  *  the conversation yet. */
-export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: string }, kind: ToolKind | 'flash' | 'minigame' | 'media', tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
+export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: string }, kind: ToolKind | 'flash' | 'minigame' | 'survey' | 'media', tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
   const { classId } = place;
   const d = 'media' in from ? null : from, title = 'media' in from ? from.media.name : from.title;
   // Only its owner sees where a file is used.
@@ -106,7 +114,7 @@ export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: s
     await note({ classId, className: place.className, itemId, lesson: title, taskId: itemId, nodeId: '', at: Date.now() }, itemId);
     return { itemId, taskId: itemId, ready: true };
   }
-  const { nodeId: made, ...task } = 'media' in from ? await mediaTask(from.media, from.uid, classId) : kind === 'minigame' ? await gameTask(from, classId) : kind === 'flash' ? await cardsTask(from) : await taskFrom(kind as ToolKind, from.title, tool, way, (src) => pictureInto(classId, 'doc:' + d!.id, src), (s) => soundsInto(classId, 'doc:' + d!.id, s));
+  const { nodeId: made, ready: can = true, ...task }: { title: string; instructions: string; content: JSONContent; nodeId: string; ready?: boolean } = 'media' in from ? await mediaTask(from.media, from.uid, classId) : kind === 'minigame' ? await gameTask(from, classId) : kind === 'flash' ? await cardsTask(from) : kind === 'survey' ? await surveyTask(from, classId) : await taskFrom(kind as ToolKind, from.title, tool, way, (src) => pictureInto(classId, 'doc:' + d!.id, src), (s) => soundsInto(classId, 'doc:' + d!.id, s));
   let itemId = place.item?.id ?? '';
   let taskId = '', nodeId = made;
   if (itemId) {
@@ -122,7 +130,7 @@ export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: s
     const kindOf = task.content.content!.find((n) => n.attrs?.id === made)?.type;
     nodeId = ((t?.data().content as JSONContent | undefined)?.content?.find((n) => n.type === kindOf && n.attrs?.id)?.attrs?.id as string | undefined) ?? made;
   }
-  let ready = true;
+  let ready = can;
   if (kind === 'talk') {
     const node = task.content.content!.find((n) => n.type === 'speakingPractice')!;
     ready = await speakingCall({ action: 'configure', classId, activityId: nodeId, config: { ...node.attrs, lessonId: itemId }, enabled: true }).then(() => true, () => false);

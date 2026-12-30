@@ -45,6 +45,10 @@ export const doorPicture = (door: Door) => (media: string) => call<{ data: strin
 export const whyNot = (e: unknown, plain: string) => (/(permission-denied|failed-precondition|invalid-argument|resource-exhausted)/.test(String((e as { code?: string })?.code)) ? (e as Error).message : plain);
 export const reasonOf = (e: unknown) => String((e as { details?: { reason?: string } })?.details?.reason ?? '');
 
+/** Sends what somebody wrote on the page they opened (`look`). `once`: a number of this page's own, so sending twice counts once. */
+export const sendTo = (door: Door, look: Look & { open: true }, once: string) => (answers: SurveyAnswers, name: string) => send(door, { answers, anonymous: look.about.anonymous, round: look.about.round, form: look.form, once, ...(name ? { name } : {}) })
+  .catch((e): never => { throw new Error(whyNot(e, 'We couldn’t send your answers. Check your connection and try again. Your answers are still here.'), { cause: reasonOf(e) }); });
+
 export const linkTo = (token: string) => `${learnOrigin()}/survey/${token}`;
 export const dashboardLink = (token: string) => `${learnOrigin()}/dashboard/${token}`;
 export const answerPath = (id: string, classId?: string) => `/surveys/${id}/answer${classId ? `?c=${encodeURIComponent(classId)}` : ''}`;
