@@ -31,10 +31,6 @@ async function phoneStill(s, BASE) {
       window.goesDown = box; return box.scrollHeight - box.clientHeight;
     });
     assert.ok(tall > 300, `Home doesn't go down (${tall}).`);
-    // Nothing small is under Make here, so it has no reason to step aside (phone-thumb.mjs has the pages where it does).
-    // It may have stood beside “All classes” until now, so it is back in its corner before anything is measured.
-    await p.evaluate(() => { for (const x of window.goesDown.children) x.style.visibility = 'hidden'; window.dispatchEvent(new Event('resize')); });
-    await p.waitForFunction(() => { const el = document.querySelector('.pho-main'); return !el.style.translate && !el.getAnimations({ subtree: true }).length && Math.abs(el.getBoundingClientRect().right - (innerWidth - 16)) < 1; });
     const wide = (await make.boundingBox()).width;
     // The moment it starts to fold it is held, and measured at each tenth of the way, however few frames a busy computer draws.
     const widths = (to) => p.evaluate((y) => new Promise((done, fail) => {
@@ -55,6 +51,9 @@ async function phoneStill(s, BASE) {
     assert.ok(Math.abs(up.at(-1)[0] - wide) < 1, 'Going up, Make has its word again.');
     assert.ok(up.some(([w]) => w > small + 4 && w < wide - 4), 'Make opened in one jump.');
     assert.ok([...down, ...up].every(([, r]) => Math.abs(r - down[0][1]) < 1), 'The right edge of Make moved.');
+    // Small moves change nothing: a finger that wavers, or a page that springs back at its end.
+    const isSmall = (y) => p.evaluate(async (y) => { window.goesDown.scrollTop = y; await new Promise((r) => setTimeout(r, 150)); return document.querySelector('.pho-main').classList.contains('is-small'); }, y);
+    assert.deepEqual([await isSmall(206), await isSmall(260), await isSmall(230), await isSmall(262), await isSmall(200)], [false, true, true, true, false], 'Make answers to small moves.');
     assert.equal(await make.getAttribute('aria-label'), 'Make');
   } finally { await c.close(); }
 }
