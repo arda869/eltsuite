@@ -127,9 +127,12 @@ What is different from an organisation's account:
   Certificates and keys stay with you. ([Apple: users](https://developer.apple.com/help/app-store-connect/manage-your-team/add-and-edit-users/))
 - **In the EU**, if you are a trader, Apple shows an address or a P.O. Box, a phone number and an email address on the app's page. An individual writes them in and proves
   the phone and the email. An app that is somebody's business is usually a trader's: ask the lawyer. ([Apple: trader status](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/))
-- **Rule 5.1.1(ix)** says apps in highly regulated fields, or that need sensitive information about people, should come from a legal entity and not from an individual. Schools aren't
-  in Apple's list of fields, but our learners can be children, so a reviewer may ask. ([Apple: the rules](https://developer.apple.com/app-store/review/guidelines/#5.1.1))
-- **Our Trust pages** name the company behind ELT Suite, and the App Store will name a person. Ask the lawyer whether that needs a line in either place.
+- **Rule 5.1.1(ix):** “Apps that provide services in highly regulated fields (such as banking and financial services, healthcare, gambling, legal cannabis use, air travel
+  and crypto exchanges) or that require sensitive user information should be submitted by a legal entity that provides the services, and not by an individual developer.”
+  Teaching isn't in that list. Whether learners' work counts as sensitive information is for the reviewer to say, most of all in the learners' app. So the choice is to go on
+  as an individual and move the account if Apple says no, or to join as an organisation from the start. ([Apple: the rules](https://developer.apple.com/app-store/review/guidelines/#5.1.1))
+- **Our website** says that ELT Suite is the name to write to, with a postal address (`src/public/company.ts`), and the App Store will name a person.
+  Ask the lawyer whether that needs a line in either place.
 - **Later** you can ask Apple to change the account to an organisation's. That needs a D-U-N-S Number, and you must be a founder.
   ([Apple: changing the account](https://developer.apple.com/help/account/membership/updating-your-account-information/))
 
