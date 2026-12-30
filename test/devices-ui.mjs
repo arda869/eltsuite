@@ -139,11 +139,14 @@ try {
 
   step = 'some of the app doesn’t arrive: the device is opened again, then it says so';
   let lost = 0, most = 1;
+  // The browser may keep a file it has just had and not ask for it again, and then nothing is lost: each time it starts with none.
+  const cdp = await page.context().newCDPSession(page), forget = async () => { await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled', { cacheDisabled: false }); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true }); };
+  await forget();
   await page.route('**/src/main.tsx*', (r) => (lost < most ? (lost++, r.abort()) : r.continue()));
   await page.getByRole('button', { name: 'Start again' }).click();
   await device(0).getByText('0 of 5 tasks are done').waitFor({ timeout: 90000 });
   assert.equal(lost, 1);
-  most = 99;
+  most = 99; await forget();
   await page.getByRole('button', { name: 'Start again' }).click();
   await page.getByText('We couldn’t open this device. Check your connection.').first().waitFor({ timeout: 90000 });
   most = 0;

@@ -6036,7 +6036,8 @@ const J = {
     await start.click();
     // AI wrote feedback, and the learner is told that their teacher checks it first. None of it is on their screen.
     await see(s.p,'.speak-held:has-text("Your teacher will check your feedback first")','the learner told that their teacher checks first',15000);
-    await s.p.getByText('Your conversation · 1 speaking turns').click();
+    // It is already open to read again, over the scene.
+    await see(s.p,'.tk-end .speak-transcript','the conversation to read again');
     await see(s.p,'text=That sounds good. See you then!','their own conversation');
     if(await s.p.getByText('You gave a reason for your choice',{exact:false}).count())throw Error('A learner saw feedback their teacher had not checked');
     await s.p.goto(BASE+'/language-feedback/conversations/speech-class/speaking-check?as=teacher');
@@ -6053,6 +6054,46 @@ const J = {
     await s.p.locator('.speak-learner').filter({hasText:'Needs help'}).first().click();
     await see(s.p,'.speak-review','the teacher transcript');
     await axe(s.p,'Teacher speaking monitor',A11Y_FOUND);
+    return s;
+  },
+  'Speech: a talk with a partner, who can be interrupted, waits, survives a lost line and says goodbye': async (b) => {
+    const s=await session(b),p=s.p,open=async(q)=>{await p.goto(`${BASE}/test/speech/fixture.html?as=Mia&mode=learner&focus=choice&fakeRtc=hand&talkFor=${q}`);await p.getByRole('radio',{name:'Giving reasons',exact:true}).check();await p.getByRole('button',{name:/^(Start speaking|Practise again)$/}).click();await p.waitForFunction(()=>window.__talk);};
+    const phase=(x,what)=>p.waitForFunction((x)=>document.querySelector('.tk')?.dataset.phase===x,x,{timeout:9000}).catch(()=>{throw Error(`Expected ${what}, not “${x}”.`);}),talk=(f,...a)=>p.evaluate(([f,a])=>window.__talk[f](...a),[f,a]);
+    const saved=()=>p.evaluate(async()=>{const {getDoc,doc}=await import('/test/mock/firestore.ts');return (await getDoc(doc({},'classes','speech-class','speakingActivities','speaking-check','sessions','test-session'))).data();});
+    // A learner checks their microphone first: the page says it, and no conversation has begun.
+    await p.goto(BASE+'/test/speech/fixture.html?as=Mia&mode=learner&focus=choice&fakeRtc=hand&talkFor=60');await p.getByRole('button',{name:'Check your microphone',exact:true}).click();await see(p,'text=Say hello…','the microphone check');
+    if(await p.evaluate(()=>!!window.__talk))throw Error('Checking the microphone started a conversation');
+    await open(60);
+    await phase('speaking','the partner’s hello');await phase('yours','the learner’s turn');
+    if(await p.locator('.tk-talk').count())throw Error('The words are on the screen with speech bubbles off');
+    await axe(p,'Talking, bubbles off',A11Y_FOUND);
+    // The situation is one press away, and Escape closes that before it asks anything.
+    await p.getByRole('button',{name:'Make a plan together'}).click();await p.keyboard.press('Escape');if(await p.getByRole('alertdialog').count())throw Error('Escape asked to finish while the situation was open');
+    // Long silence: a kind way on. Then a pause in the middle of a sentence is only that.
+    await see(p,'text=Not sure what to say?','some help after a silence',12000);
+    await talk('begin');await phase('hearing','the partner listening');await see(p,'.tk-now:has-text("Take your time")','time to think',6000);if(await p.locator('.tk').getAttribute('data-phase')!=='hearing')throw Error('A pause ended the learner’s turn');
+    await talk('end','I think we should go to the park.');await phase('thinking','the partner thinking');
+    // Interrupting: the voice and the mouth stop at once, before the service has answered, and only what was heard was said.
+    await talk('say','The park sounds nice, but it might rain later, and I have a new umbrella that I really want to show you. What about the museum?',9000);await phase('speaking','the partner answering');await p.waitForTimeout(1500);
+    const quick=await p.evaluate(()=>{window.__talk.begin();return {muted:document.querySelector('audio').muted};});if(!quick.muted)throw Error('The partner’s voice went on after the learner started to talk');
+    await phase('hearing','the partner listening after being interrupted');await p.waitForTimeout(250);const mouth=await p.locator('[data-m="mouth"]').evaluate((e)=>+e.style.opacity);if(mouth>0.2)throw Error('The mouth went on moving: '+mouth);
+    await p.waitForTimeout(300);await phase('hearing','still the learner’s turn when the service has stopped');await talk('end','Sorry, do you mean the art museum?');await p.waitForTimeout(200);
+    const cut=(await saved()).turns,part=cut.filter(t=>t.role==='partner').at(-1).text;if(!/^The park sounds/.test(part)||/museum/.test(part)||!part.endsWith('…'))throw Error('Not what was heard: '+part);
+    if(cut.at(-1).text!=='Sorry, do you mean the art museum?')throw Error('The turns are in the wrong order: '+JSON.stringify(cut));
+    await talk('say','Yes, the art museum, near the river.',500);if(await p.locator('audio').evaluate((e)=>e.muted))throw Error('The next answer has no sound');await phase('yours','the learner’s turn again');
+    // A cough: nothing was said, so nothing is kept.
+    await talk('begin');await talk('end','');await talk('say','Shall we meet at two?',300);await phase('yours','the learner’s turn after a cough');if((await saved()).turns.some(t=>!t.text.trim()))throw Error('A cough was kept as a turn');
+    // The line drops and comes back.
+    await talk('line','disconnected');await see(p,'.tk-now:has-text("We lost the connection")','the lost line');await talk('line','connected');await phase('yours','the conversation going on');
+    // Then it goes for good: what was said is safe, and the page says what happened.
+    await talk('line','failed');await see(p,'.tk-end:has-text("The connection stopped")','what happened');await see(p,'.tk-end .speak-held:has-text("Your teacher will check")','the next step');
+    for(const w of ['I think we should go to the park.','Yes, the art museum, near the river.'])await see(p,`.tk-end :text("${w}")`,'a turn that was said');
+    await axe(p,'After the conversation',A11Y_FOUND);
+    // A whole one, to its end: the partner says goodbye, and the learner's last word is still heard.
+    await open(9);await phase('yours','the learner’s turn');await talk('begin');await talk('end','Let’s go on Saturday.');await talk('say','Saturday is perfect.',300);
+    await phase('closing','the goodbye');const sent=await p.evaluate(()=>window.__talk.sent);if(!sent.some(e=>/still a friend|still /.test(e.item?.content?.[0]?.text??'')))throw Error('The partner lost their role for the goodbye');if(sent.some(e=>e.response?.instructions))throw Error('The goodbye replaced the partner’s instructions');
+    await see(p,'.tk-end:has-text("Well done")','the end',15000);await see(p,'.tk-end :text("See you on Saturday!")','the whole goodbye');
+    await p.keyboard.press('Escape');await p.locator('.tk').waitFor({state:'detached'});await see(p,'.speak-card .speak-held','the same on the card');
     return s;
   },
   'Flashcards: one of the Extra tools, with a start page, ready-made sets and Add to a class, for learners too': async (b) => {

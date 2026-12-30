@@ -240,6 +240,9 @@ export const stockJourneys = ({ session, BASE, blankTask, newFile, axe }) => {
       await axe(p, 'Stock videos, results at 390');
       await shot(p, 'stock-7-videos-390');
       await p.setViewportSize({ width: 1440, height: 900 });
+      // A phone has an editor of its own, so the computer's window is opened again.
+      await p.waitForTimeout(800);
+      if (!await tiles.first().isVisible()) { if (!await win.isVisible()) await openAdd(); if (!await box.isVisible()) await win.getByText('Stock videos and pictures', { exact: true }).click(); await box.fill('rain'); await box.press('Enter'); await tiles.nth(11).waitFor(); }
       // No room: the reason shows, the window stays and nothing is added.
       await p.evaluate(() => localStorage.setItem('mockStockCopy', 'space'));
       await tiles.first().click();

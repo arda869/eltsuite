@@ -39,10 +39,11 @@ export async function backgroundSongAudit(s,base,out,axe) {
   await axe(p,'Non-blocking lyric progress',out);await mkdir('outputs/cohesion',{recursive:true});await p.screenshot({path:'outputs/cohesion/ai-working-corner.jpg'});
   await reviewAi(p,'Your song');await d.getByRole('textbox',{name:'Lyrics',exact:true}).waitFor();assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')).name),'recordingLyrics','The words are read before anything is sung');
   await p.setViewportSize({width:390,height:844});await p.evaluate(()=>document.documentElement.dataset.theme='dark');
-  await main(d,'Make the song').click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
+  await main(d,'Make the song').click();await d.getByRole('button',{name:'Carry on in the background',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
   assert.equal(await dock.evaluate(el=>el.getBoundingClientRect().right<=innerWidth),true);await axe(p,'Non-blocking music progress on phone',out);
   await reviewAi(p,'Your song');await d.locator('.mp-play').waitFor();await plays(p,d);
-  await d.getByRole('button',{name:'Sing-along',exact:true}).waitFor();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByText('Ready to review.',{exact:true}).waitFor();await reviewAi(p,'Your song');
+  // On a phone the song's window has no corner to go to once it is ready; on a computer it has.
+  await d.getByRole('button',{name:'Sing-along',exact:true}).waitFor();await p.setViewportSize({width:1300,height:900});await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByText('Ready to review.',{exact:true}).waitFor();await reviewAi(p,'Your song');await p.setViewportSize({width:390,height:844});
   await main(d,'Add to the recording').click();await p.getByRole('button',{name:'Mute Vocals'}).waitFor();assert.equal(await p.getByLabel('Name',{exact:true}).inputValue(),'My ongoing edit','Reviewing an AI result must preserve edits made during generation');
   await p.setViewportSize({width:1300,height:900});await axe(p,'Background song returned to timeline',out);
 }

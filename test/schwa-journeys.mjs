@@ -346,20 +346,22 @@ async function wakes({ p }, BASE) {
       if (performance.now() - from < ms) requestAnimationFrame(look); else ok(all);
     }; look();
   }), [sel, ms]);
+  /** Its eyes are open at the end of the film; the very last picture may be a blink. */
+  const awake = (f) => f.filter((x) => x.t > f.at(-1).t - 500).some((x) => x.open === 1);
   const turns = (f) => { let n = 0, way = 0, last = f[0].top; for (const { top } of f) { if (Math.abs(top - last) < 6) continue; const w = Math.sign(top - last); if (way && w !== way) n++; way = w; last = top; } return n; };
   await open(p, url); await settled(p); await open(p, url); await away(); await p.waitForTimeout(1200);
   // Passing over does nothing; resting does.
   await on(); await p.waitForTimeout(40); await away(); await p.waitForTimeout(700); must(!(await live.count()), 'Schwa woke when the pointer only passed over it');
   const before = await at(); await p.evaluate(() => import('/src/schwa/wave.ts')); await on(); await live.waitFor({ timeout: 5000 });
   const wave = await film('.sw-live', 2600); // twice its time: a busy machine shows fewer frames
-  must(turns(wave) >= 3, `Its tail did not wave: ${turns(wave)}`); must(wave.at(-1).open === 1, 'Its eyes were not open'); must((await at()) === before, 'Something in the bar moved');
+  must(turns(wave) >= 3, `Its tail did not wave: ${turns(wave)}`); must(awake(wave), 'Its eyes were not open'); must((await at()) === before, 'Something in the bar moved');
   const after = await film('.sw-live', 900); must(turns(after) < 2, 'It waved on and on');
   await away(); await gone(); must((await btn(p).locator('.sw-body').evaluate((e) => getComputedStyle(e).visibility)) === 'visible', 'The sleeping picture did not come back');
   // Asleep, nothing runs.
   const runs = await p.evaluate(() => new Promise((ok) => { const was = requestAnimationFrame, who = []; window.requestAnimationFrame = (f) => { const at = new Error().stack; if (/schwa/.test(at)) who.push(at); return was(f); }; setTimeout(() => { window.requestAnimationFrame = was; ok({ who: who.slice(0, 1), moving: document.querySelector('.sw-spot').getAnimations({ subtree: true }).length }); }, 900); }));
   must(!runs.who.length && !runs.moving, 'Something of Schwa’s ran while it was asleep: ' + JSON.stringify(runs));
   // Back soon after: its eyes open and nothing more.
-  await on(); await live.waitFor(); const again = await film('.sw-live', 900); must(again.at(-1).open === 1 && turns(again) < 2 && Math.min(...again.map((x) => x.top)) > -245, 'It waved again at once'); await away(); await gone();
+  await on(); await live.waitFor(); const again = await film('.sw-live', 900); must(awake(again) && turns(again) < 2 && Math.min(...again.map((x) => x.top)) > -245, 'It waved again at once'); await away(); await gone();
   // Left half-way: back to sleep with no jump.
   await open(p, url); await away(); await p.waitForTimeout(1000); await on(); await live.waitFor(); const half = film('.sw-live', 2200); await p.waitForTimeout(420); await away(); const f = await half; await gone();
   const jump = f.slice(1).reduce((n, x, i) => Math.max(n, Math.abs(x.lean - f[i].lean) / Math.max(1, (x.t - f[i].t) / 17)), 0); must(jump < 5, `It jumped as the pointer left: ${jump}`);

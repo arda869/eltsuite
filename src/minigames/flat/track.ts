@@ -17,7 +17,7 @@ type Course = { i: number; from: number; leg: Leg; things: Item[]; coins: Star[]
 export function track(s: Sheet): World {
   const { api } = s, { calm } = api, pics = picsOf(api);
   let now = 0, seen = 0, now3: Steer3 | null = null, steered = 0, key3 = '', course: Course | null = null, ahead: Course | null = null, old: Course | null = null;
-  let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, told = false, asked = false;
+  let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, waits: Parameters<typeof steer3>[3] | null = null, told = false, asked = false;
   let far = 0, speed = 0, stride = 0, stars = 0, hurt = 9, joy = 9, camX = 0, lean = 0, bodyY = 0, through: Lane = 1, step = 0, here: Lane = 1, dust: { t: number; x: number; far: number }[] = [], boards: { x: number; y: number; s: number }[] = [];
 
   let botZ = NaN, botMood: Mood = 'ready', botAt = 0;
@@ -34,7 +34,7 @@ export function track(s: Sheet): World {
     const p = play(); if (!p) return null; const leg = legOf(api.game, p, linesIn(api.game, api.seed)[i], i, from); if (calm) return { i, from, leg: { ...leg, ask: 0, rows: [], coins: [] }, things: [], coins: [], born: now };
     return { i, from, leg, born: now, things: leg.rows.flatMap((r) => r.on.flatMap((kind, l) => (kind ? [{ kind, lane: l as Lane, t: from + r.t, hit: -1 }] : []))), coins: leg.coins.map((c) => ({ c, t: from + c.t, got: -1 })) };
   };
-  const send = (to: Parameters<typeof steer3>[3]) => { if (owed) return; const v = steer3(now3, steered, api.now()?.g ?? now, to); if (!v) return; api.sound(to === 'up' ? 'hop' : 'tap'); api.steer(v); };
+  const send = (to: Parameters<typeof steer3>[3]) => { if (owed) { waits = to; return; } const v = steer3(now3, steered, api.now()?.g ?? now, to); if (!v) return; api.sound(to === 'up' ? 'hop' : 'tap'); api.steer(v); };
   const settle = (l: Lane) => { told = true; through = l; api.reply(`g:${l}:${stars}`); };
   /** With nothing moving by itself: it goes to that track, and through. */
   const go = (l: Lane) => { if (over || told || !answers[l]) return; const v = steer3(now3, steered, api.now()?.g ?? now, l); if (v) api.steer(v); settle(l); };
@@ -102,11 +102,12 @@ export function track(s: Sheet): World {
     load: (i, from, mark) => {
       const p = play(); if (!p) return; now = seen = Math.max(from, api.now()?.g ?? from); old = null;
       if (ahead && ahead.i === i && Math.abs(ahead.from - from) < 0.06) { old = course; course = ahead; ahead = null; } else { ahead = null; course = build(i, from); }
-      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; told = false; asked = false; stars = 0; api.tally(0);
+      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; waits = null; told = false; asked = false; stars = 0; api.tally(0);
       const it = linesIn(api.game, api.seed)[i]; answers = gatesOf(api.game, it, keyOf(api.seed, i, from)); right = questionOf(it).right; hits();
     },
     change: (mark: MiniMark, before: MiniMark) => {
       if (over || (mark.t === before.t && !mark.r) || !course) return; over = true; won = !!mark.r; overAt = now; owed = null; told = true; stars = 0; api.tally(0); if (!calm) through = pose(now).lane;
+      if (waits) { const to = waits; waits = null; send(to); } // a swipe made while the answer was on its way still counts
       if (won) { api.sound('word'); joy = 0; } else { api.sound('wrong'); if (answers[through]) hurt = 0; } hits();
       // The next run can already be seen coming.
       const p = play(), next = p && momentOf(api.game, p, now + 9); if (!calm && next && !next.ended) ahead = build(next.i, next.from);
