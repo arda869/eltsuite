@@ -85,9 +85,9 @@ html:root .dp-bar .dp-acts > .dp-slot:empty { display: none; }
 }
 /* Add to a lesson, the main button of every app that makes something. On a phone it is in the file's menu. */
 html:root .dp-bar .dp-add > svg { display: none; }
-html:root[data-phone] .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
+html:root[data-phone] .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
 @media (max-width: 640px) {
-  html:root .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
+  html:root .dp:is(.k-doc, .k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
 }
 
 /* A lesson file: Saved, Actions, ••• in that order */

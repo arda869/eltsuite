@@ -146,7 +146,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   useEffect(() => {
     if (!active || !me || !chats || lastChats.current === chatKey) return;
     lastChats.current = chatKey;
-    let live = true;
+    let live = true, found = false;
     work('messages', true);
     const out: Entry[] = [];
     void each(chats, 4, async (c) => {
@@ -154,8 +154,9 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
       // With one other person, their name says it all; what I wrote says so.
       const from = (name: string) => isSelf(c) ? 'Notes to self' : c.kind === 'dm' ? (name === c.names[me] ? `You to ${title}` : title) : name ? `${name} in ${title}` : title;
       for (const r of await chatMessages(me, c)) out.push({ key: `msg:${c.id}:${r.id}`, group: 'Messages', title: from(r.name), ...(c.shut ? { sub: 'Past class' } : {}), text: r.text, to: `/people?c=${encodeURIComponent(c.id)}&m=${encodeURIComponent(r.id)}`, at: r.at, icon: 'message' });
-    }).then(() => { if (live) { setMsgEntries(out); work('messages', false); } });
-    return () => { live = false; work('messages', false); };
+    }).then(() => { if (live) { found = true; setMsgEntries(out); work('messages', false); } });
+    // Stopped before the words came: they are still to be fetched.
+    return () => { live = false; if (!found) lastChats.current = ''; work('messages', false); };
   }, [active, me, chatKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Words inside Collab documents and scanned PDFs.
@@ -165,11 +166,11 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
   useEffect(() => {
     if (!active || !docs.mine || lastDocs.current === docKey) return;
     lastDocs.current = docKey;
-    let live = true;
+    let live = true, found = false;
     work('documents', true);
     const next: Record<string, string> = {};
-    void each(allDocs.filter((d) => d.kind === 'doc' || d.kind === 'pdf'), 6, async (d) => { next[d.id] = await docText(d); }).then(() => { if (live) { setTextOf(next); work('documents', false); } });
-    return () => { live = false; work('documents', false); };
+    void each(allDocs.filter((d) => d.kind === 'doc' || d.kind === 'pdf'), 6, async (d) => { next[d.id] = await docText(d); }).then(() => { if (live) { found = true; setTextOf(next); work('documents', false); } });
+    return () => { live = false; if (!found) lastDocs.current = ''; work('documents', false); };
   }, [active, docKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scripts kept with a class's sound or video (mediaScripts), and the words in video projects.
