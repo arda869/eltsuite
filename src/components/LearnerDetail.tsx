@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { nearDay } from '../lib/days';
 import { tell } from '../lib/ask';
 import { useMemo, useState } from 'react';
@@ -38,9 +39,9 @@ const KIND: Record<Activity['kind'], { icon: string; label: string }> = {
 };
 const FILTERS = ['All', 'Work', 'Live', 'Discussion', 'Files'];
 const dayOf = (at: number) => {
-  return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return nearDay(at) || said(at, { weekday: 'long', day: 'numeric', month: 'long' });
 };
-const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+const clock = (at: number) => said(at, { hour: 'numeric', minute: '2-digit' });
 
 export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = false, onPortfolio, onBack, from = '', onInside, work, onMessage }: { /** On a phone (LearnersTab): the tab they were opened from, what the bar says, a lesson's answers, and a message. */ from?: string; onInside?: (x: Inside | null) => void; work?: (item: Item) => (() => void) | undefined; onMessage?: () => void; c: ClassDoc; learner: Learner; items: Item[]; pin?: string; /** The class they were moved to: this page is their work from before. */ movedTo?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
   const uid = learner.authUid;

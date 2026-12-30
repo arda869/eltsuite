@@ -1,3 +1,4 @@
+import { said } from '../../lib/said';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { msgsCol, unreadIn, type Chat } from '../../lib/chat';
@@ -60,15 +61,15 @@ export function around(text: string, q: string) {
   return '…' + text.slice(Math.max(0, from) + 1, at + 100);
 }
 
-const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const clock = (at: number) => said(at, { hour: '2-digit', minute: '2-digit' });
 // When a chat last moved: the time today, yesterday, the day this week, or the date.
 export function rowTime(at: number) {
   const day = (x: number) => new Date(new Date(x).toDateString()).getTime();
   const d = Math.round((day(Date.now()) - day(at)) / 864e5);
   if (d <= 0) return clock(at);
   if (d === 1) return 'Yesterday';
-  if (d < 7) return new Date(at).toLocaleDateString('en-GB', { weekday: 'short' });
-  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  if (d < 7) return said(at, { weekday: 'short' });
+  return said(at, { day: 'numeric', month: 'short' });
 }
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];

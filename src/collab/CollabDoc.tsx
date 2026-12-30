@@ -2,7 +2,8 @@ import { PictureCredits } from '../components/PictureCredits';
 import { fetchDocumentWindows, fetchNextPage } from '../lib/fetchAhead';
 import { later } from '../components/later';
 import { WritingCredits } from './WritingCredits';
-import { useWaiting } from '../components/Opening';
+import { useDrawn, useWaiting } from '../components/Opening';
+import { waiting as waitCover } from '../lib/waiting';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { SaveState } from '../components/SaveState';
 import { FoldTop } from '../components/FoldTop';
@@ -620,6 +621,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setLinkOpen(true);
     return true;
   });
+
+  // The words can be here before the rest has come (the copy this device keeps): the cover goes in the same frame as they come.
+  useLayoutEffect(() => {
+    if (!editor || !page) return;
+    const text = session.doc.getXmlFragment('default'), look = () => { if (text.length) waitCover.drawn(); };
+    text.observe(look); look();
+    return () => { try { text.unobserve(look); } catch { /* let go already */ } };
+  }, [editor, page, session]);
+  useDrawn(!!page && synced);
 
   // Sync, the starting text, and who is here.
   useEffect(() => {

@@ -2,6 +2,7 @@ import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import { get, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, onValue, push, ref, remove, runTransaction, serverTimestamp, set, update, type DatabaseReference } from 'firebase/database';
 import { rtdb } from '../lib/firebase';
+import { collabRef } from './place';
 import { draftPlace, draftsOf, keepRefused, keptChanged, notIn, wordsIn } from './refused';
 import { saveSuggestions } from './saveSuggestions';
 
@@ -15,9 +16,7 @@ export const b64 = (u: Uint8Array) => {
   return btoa(s);
 };
 export const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-// A page of a class notebook (src/notebook) is kept in a place of its own, with the class's own rules.
-const placeOf = (key: string) => (key.startsWith('notebookPages/') ? key : `collab/${key.replace(/[.#$[\]]/g, '_')}`);
-export const collabRef = (key: string, sub = '') => ref(rtdb, `${placeOf(key)}${sub ? '/' + sub : ''}`);
+export { collabRef };
 
 /** closed: this person can't open the document any more. */
 export type SaveStatus = 'saved' | 'pending' | 'error' | 'refused' | 'closed';
@@ -147,7 +146,17 @@ export class RtdbProvider {
 
   private async start() {
     // The changes first, then the snapshot: if someone folds the changes into it in between, they are in both, never in neither.
-    const list = await get(collabRef(this.key, 'u')), snap = await get(collabRef(this.key, 'snap'));
+    // Both are asked for at once, so that the page waits one trip and not two. That holds only for a snapshot that is still
+    // the one there after the changes came: its time is looked at then, and one folded in between is put in as well.
+    const folded = collabRef(this.key, 'snap'), first = get(folded).then((s) => s, () => null);
+    const list = await get(collabRef(this.key, 'u')), early = await first;
+    if (this.dead) return;
+    let snap = early ?? await get(folded);
+    type Folded = { s?: string; at?: number } | null;
+    const time = early ? get(collabRef(this.key, 'snap/at')).then((t) => (t.val() as number | null) ?? null) : null, newer = async () => ((await time) !== ((early?.val() as Folded)?.at ?? null) ? get(folded) : null);
+    // Nothing in either: a new document, or one folded this very moment. It isn't called empty before that is known.
+    if (time && !snap.val() && !list.val()) snap = (await newer()) ?? snap;
+    else if (time) void newer().then((s) => { const now = s?.val() as Folded; if (now?.s && !this.dead) Y.applyUpdate(this.doc, unb64(now.s), this); }, () => {});
     if (this.dead) return;
     Y.transact(
       this.doc,

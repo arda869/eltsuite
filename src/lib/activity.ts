@@ -1,3 +1,4 @@
+import { said } from './said';
 import { stillLate } from '../../functions/learning/late.js';
 import { dayDiff, daysAgo } from './days';
 import { useEffect, useState } from 'react';
@@ -131,5 +132,5 @@ export function ago(at: number) {
   if (s < 60) return 'just now';
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return dayDiff(at, Date.now()) < 7 ? daysAgo(at) : new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return dayDiff(at, Date.now()) < 7 ? daysAgo(at) : said(at, { day: 'numeric', month: 'short' });
 }

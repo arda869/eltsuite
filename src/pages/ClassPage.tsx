@@ -1,4 +1,5 @@
 import { linkRows } from '../lib/shareLink';
+import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { fetchLessonPage, fetchNextPage } from '../lib/fetchAhead';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
@@ -13,7 +14,7 @@ import { sendKeptNotes } from '../lib/giveNotes';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
 import { canEdit, emailKey, roleIn } from '../lib/coteach';
@@ -52,16 +53,26 @@ const ClassNotebook = lazy(() => import('../notebook/ClassNotebook').then((m) =>
 
 type Tab = 'lessons' | 'learners' | 'notebook' | 'reports' | 'discussion';
 
+// How many rows each list had when it last came whole, by who was looking. The database keeps a copy of them on the device,
+// but can't say whether that copy is the whole list: when it has as many, it is, and a class opened again shows at once.
+const wholeAt = new Map<string, number>();
 function useCollection<T>(path: string[], ready: boolean) {
   const key = path.join('/');
-  const [state, setState] = useState<{ key: string; rows: T[]; loaded: boolean; error: boolean }>({ key, rows: [], loaded: false, error: false });
+  const [state, setState] = useState<{ key: string; rows: T[]; loaded: boolean; error: boolean }>(() => { const rows = ready ? lastKnown<T[]>(`rows ${key}`) : undefined; return { key, rows: rows ?? [], loaded: !!rows, error: false }; });
   useEffect(() => {
     if (!ready) return;
     return onSnapshot(
       collection(db, key),
       { includeMetadataChanges: true },
-      (s) => setState({ key, rows: s.docs.map((d) => ({ id: d.id, ...d.data() }) as T), loaded: !s.metadata.fromCache || !navigator.onLine, error: false }),
-      (e) => { console.error(key, e); setState((current) => ({ key, rows: current.key === key ? current.rows : [], loaded: false, error: true })); },
+      (s) => {
+        const mine = `${auth.currentUser?.uid ?? ''} ${key}`;
+        if (!s.metadata.fromCache) wholeAt.set(mine, s.size);
+        const rows = s.docs.map((d) => ({ id: d.id, ...d.data() }) as T), whole = !s.metadata.fromCache || !navigator.onLine || wholeAt.get(mine) === s.size;
+        // Kept for the next time this class opens. Never the learners' PINs.
+        if (whole && path.at(-1) !== 'secrets') keepKnown(`rows ${key}`, rows);
+        setState((was) => ({ key, rows, loaded: whole || (was.key === key && was.loaded), error: false }));
+      },
+      (e) => { console.error(key, e); keepKnown(`rows ${key}`, undefined); setState((current) => ({ key, rows: current.key === key ? current.rows : [], loaded: false, error: true })); },
     );
   }, [key, ready]);
   return state.key === key ? state : { key, rows: [] as T[], loaded: false, error: false };
@@ -83,7 +94,7 @@ export function ClassPage() {
   useClassTerms(classId);
   useEffect(() => fetchNextPage(fetchLessonPage), []);
   const navigate = useNavigate();
-  const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
+  const [c, setC] = useState<ClassDoc | null | undefined>(() => lastKnown(`class ${classId}`));
   const roster = useClassmates(c?.classCode ?? undefined);
   const [params] = useSearchParams();
   const wanted = params.get('tab');
@@ -131,13 +142,15 @@ export function ClassPage() {
     const stop = onSnapshot(
       doc(db, 'classes', classId),
       (s) => {
-        if (s.exists()) return setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }), setWhy((w) => ({ ...w, code: '' }));
+        if (s.exists()) return setC(keepKnown(`class ${classId}`, { id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) })), setWhy((w) => ({ ...w, code: '' }));
         if (s.metadata.fromCache) return; // wait for the server before saying it is gone
+        keepKnown(`class ${classId}`, undefined);
         setWhy((w) => ({ ...w, code: 'deleted' }));
         setC(null);
       },
       (e: { code?: string }) => {
         console.error('class', classId, e);
+        keepKnown(`class ${classId}`, undefined);
         if (why.attempt < 3) timer = window.setTimeout(() => setWhy((w) => ({ code: '', attempt: w.attempt + 1 })), 900 * (why.attempt + 1));
         else setWhy((w) => ({ ...w, code: e.code ?? 'error' })), setC(null);
       },

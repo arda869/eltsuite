@@ -1,10 +1,10 @@
-// The waiting screen: nothing for a quick wait, long enough to read once it is there, and one screen however many hold it.
+// The waiting screen: nothing for a quick wait, one screen however many hold it, and gone the moment what was waited for is drawn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { waitingStore } from '../src/lib/waiting.ts';
 
 const rest = (ms) => new Promise((r) => setTimeout(r, ms));
-const T = { show: 40, least: 150, slow: 400, gap: 25 };
+const T = { show: 40, slow: 400, gap: 25 };
 const set = () => { const s = waitingStore(T), seen = []; s.watch(() => { const w = s.now(); seen.push(w ? `${w.kind}${w.shown ? ' shown' : ''}${w.slow ? ' slow' : ''}` : '-'); }); return { s, seen }; };
 const look = { kind: 'minigame', line: 'Making your minigame…' };
 
@@ -12,9 +12,17 @@ test('a quick wait shows nothing', async () => {
   const { s, seen } = set(); s.hold(look)(); await rest(90);
   assert.deepEqual(seen, ['minigame', '-']);
 });
-test('once shown it stays long enough to read', async () => {
-  const { s } = set(), done = s.hold(look); await rest(60); assert.ok(s.now().shown);
-  done(); await rest(60); assert.ok(s.now(), 'too short to read'); await rest(130); assert.equal(s.now(), null);
+test('it goes the moment what was waited for is drawn, whoever still holds it, and nothing brings it back', async () => {
+  const { s, seen } = set(); s.hold(look); s.hold(null); await rest(60); assert.ok(s.now().shown);
+  s.drawn(); assert.equal(s.now(), null); s.hold(null); await rest(60);
+  assert.deepEqual(seen, ['minigame', 'minigame shown', '-']);
+});
+test('drawn before it had come: it never does, not in the moment between two pages either', async () => {
+  const { s, seen } = set(); s.hold(look); await rest(30); s.drawn(); await rest(60); assert.deepEqual(seen, ['minigame', '-']);
+  const t = set(), done = t.s.hold(look); await rest(30); done(); await rest(60); assert.deepEqual(t.seen, ['minigame', '-']);
+});
+test('a file being made keeps its screen over the page it is made from', async () => {
+  const { s } = set(), done = s.hold(look, true); await rest(60); s.drawn(); assert.ok(s.now().shown); done(); assert.equal(s.now(), null);
 });
 test('making, fetching and opening are one screen with the first words', async () => {
   const { s, seen } = set(), making = s.hold(look); await rest(60);

@@ -1,3 +1,4 @@
+import { keepKnown, lastKnown } from './lastKnown';
 import { hasTeacher } from '../../functions/orgs/no-teacher.js';
 import { currentOrg } from './admin';
 import { shownName, type MessagingMode } from './classes';
@@ -23,18 +24,20 @@ const teacherDirectoryCache = new Map<string, { groups: Directory['groups']; at:
 
 export function useDirectory(): Directory | null {
   const { user, profile } = useAuth();
-  const [dir, setDir] = useState<Directory | null>(null);
+  const known = `directory ${profile?.role === 'learner' ? profile.classId : ''}`;
+  const [dir, setDir] = useState<Directory | null>(() => lastKnown(known) ?? null);
   // The typo fixer leaves the names of the people you write to alone.
+  useEffect(() => { if (dir && !dir.loading) keepKnown(known, dir); }, [dir]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (dir) knowNames([dir.me, ...dir.groups.flatMap((g) => g.people)]); }, [dir]);
   const [attempt, setAttempt] = useState(0);
   // The learners of a class that was archived or deleted here leave with it.
   useEffect(() => {
-    const again = () => { teacherDirectoryCache.clear(); setAttempt((a) => a + 1); };
+    const again = () => { teacherDirectoryCache.clear(); keepKnown(known, undefined); setAttempt((a) => a + 1); };
     window.addEventListener(CLASS_SHUT, again);
     return () => window.removeEventListener(CLASS_SHUT, again);
-  }, []);
+  }, [known]);
   useEffect(() => {
-    setDir(null);
+    setDir(lastKnown<Directory>(known) ?? null);
     if (!user || !profile) return;
     let dead = false;
     (async () => {
@@ -74,7 +77,13 @@ export function useDirectory(): Directory | null {
       if (!dead) setDir({ me, groups: freshCache ? cached.groups : [], loading: true });
       const groups = new Map<string, Directory['groups'][number]>(freshCache ? cached.groups.map((g) => [g.id, g]) : []);
       let classOrder: string[] = freshCache ? cached.groups.filter((g) => g.id !== 'colleagues').map((g) => g.id) : [];
+      // Each class answers on its own: the page is told of several together, and of nothing when it has them all already.
+      let soon = 0;
       const publish = (loading: boolean, error?: string) => {
+        if (!loading) return (window.clearTimeout(soon), tell(false, error));
+        if (!freshCache && !soon) soon = window.setTimeout(() => { soon = 0; tell(true); }, 150);
+      };
+      const tell = (loading: boolean, error?: string) => {
         if (dead) return;
         const ordered = ['colleagues', ...classOrder].map((id) => groups.get(id)).filter((g): g is Directory['groups'][number] => !!g);
         setDir({ me, groups: ordered, loading, ...(error ? { error, retry: () => setAttempt((a) => a + 1) } : {}) });

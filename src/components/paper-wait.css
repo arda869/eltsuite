@@ -1,0 +1,2 @@
+/* A page of paper whose picture is still coming: soft paper with its lines, darker in the dark, never a white slab. */
+.paper-wait, .paper-wait[class] { --pw-line: color-mix(in srgb, var(--ink) 11%, transparent); background: linear-gradient(var(--pw-line), var(--pw-line)) 12% 7% / 46% 3.2% no-repeat, repeating-linear-gradient(transparent 0 3.6%, var(--pw-line) 3.6% 4.6%, transparent 4.6% 5.4%) 50% 90% / 76% 78% no-repeat, color-mix(in srgb, var(--paper) 92%, var(--ink)); }

@@ -1,3 +1,4 @@
+import { allKnown, keepKnown } from '../lib/lastKnown';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -28,10 +29,10 @@ export function useChecks<D, E>(classId: string, taskKey: string): { checks: Fee
 /** What waits for this teacher in each class, one line for each task. */
 export type Waiting = { key: string; itemId?: string; title: string; link: string; n: number };
 export function useWaitingChecks(classIds: string[]): Record<string, Waiting[]> {
-  const [by, setBy] = useState<Record<string, FeedbackCheck[]>>({}), ids = classIds.join(' ');
+  const [by, setBy] = useState<Record<string, FeedbackCheck[]>>(() => allKnown('checks', classIds)), ids = classIds.join(' ');
   useEffect(() => {
-    setBy({});
-    const stops = ids.split(' ').filter(Boolean).map((id) => onSnapshot(query(all(id), where('state', '==', 'waiting')), (s) => setBy((m) => ({ ...m, [id]: s.docs.map((d) => ({ ...(d.data() as FeedbackCheck), id: d.id })) })), () => {}));
+    setBy(allKnown('checks', classIds));
+    const stops = ids.split(' ').filter(Boolean).map((id) => onSnapshot(query(all(id), where('state', '==', 'waiting')), (s) => setBy((m) => ({ ...m, [id]: keepKnown(`checks ${id}`, s.docs.map((d) => ({ ...(d.data() as FeedbackCheck), id: d.id }))) })), () => {}));
     return () => stops.forEach((f) => f());
   }, [ids]);
   return useMemo(() => Object.fromEntries(Object.entries(by).map(([id, rows]) => [id, waitingOf(rows)])), [by]);

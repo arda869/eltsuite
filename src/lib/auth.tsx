@@ -5,6 +5,8 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
+import { keptProfile, sameProfile } from './keptProfile';
+import { knownFor } from './lastKnown';
 import { ensureProfile, retryProfile, NotInvited, profileLoadErrorMessage, withSetupTimeout, type Profile, type TextSize, type Reading } from './teacherProfile';
 import { openTemporaryFirestore, usingTemporaryFirestore } from './firestoreRecovery';
 import { draftsOf } from './drafts';
@@ -48,6 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { await signOut(auth); } catch (e) { leftFrom = ''; throw e; }
   };
 
+  // After the pages of the person before have gone: a parent’s effect runs when what was under it has been let go.
+  useEffect(() => { knownFor(user?.uid ?? ''); }, [user]);
   useEffect(() => {
     let generation = 0;
     let disposed = false;
@@ -63,14 +67,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTemporaryConnectionError(false);
         setProfile(null);
         setReady(!u);
-        let p: Profile | null = null;
+        let p: Profile | null = null, kept = false, told = false;
         if (u) {
+          // What this device has of it opens the page at once. The profile itself is still read, and has the last word.
+          void keptProfile(u.uid).then((had) => { if (!had || told || !active()) return; kept = true; setProfile(had); setReady(true); });
           // Wait for a real profile before opening teacher tools. Slow setup gets a retry screen.
           const load = ensureProfile(u);
           try {
             p = await withSetupTimeout(load);
+            told = true;
           } catch (e) {
+            told = true;
             if (!active()) return;
+            const slow = ['deadline-exceeded', 'unavailable', 'network-request-failed'].includes((e as { code?: string })?.code ?? '');
+            // Only the connection is slow, and the page is open with what the device has: it is put right when the answer comes.
+            if (kept && slow) { void load.then((late) => { if (active() && late) setProfile((was) => (sameProfile(was, late) ? was : late)); }, () => {}); return; }
             if (e instanceof NotInvited) {
               setNotInvited(u.email ?? '');
               setNotInvitedWhy(e.say ? e.message : '');
@@ -80,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
             p = null;
             setProfileError(profileLoadErrorMessage(e));
-            setProfileConnectionError(['deadline-exceeded', 'unavailable', 'network-request-failed'].includes((e as { code?: string })?.code ?? ''));
+            setProfileConnectionError(slow);
             void load
               .then((late) => { if (active() && late) { setProfile(late); setProfileError(''); setReady(true); } })
               .catch((late) => {
@@ -94,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!active()) return;
         if (u) setNotInvited('');
         setUser(u);
-        setProfile(p);
+        setProfile((was) => (sameProfile(was, p) ? was : p));
         setReady(true);
       });
     return () => {

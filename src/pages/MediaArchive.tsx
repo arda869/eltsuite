@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { hasTabs } from '../lib/useMedia';
 import { fileLinkRows } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
@@ -111,8 +112,8 @@ type Sort = 'new' | 'name' | 'size' | 'type';
 type Group = 'none' | 'type';
 type View = 'icons' | 'list' | 'time';
 const MOVE = 'application/x-ll-media';
-const monthOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Earlier');
-const dayOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+const monthOf = (t: number) => (t ? said(t, { month: 'long', year: 'numeric' }) : 'Earlier');
+const dayOf = (t: number) => (t ? said(t, { day: 'numeric', month: 'short' }) : '');
 const nItems = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 const kindName = (k: string) => ({ game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal' })[k] ?? 'File';
 const ORDER: Record<Kind, number> = { game: 4.5, minigame: 4.6, write: 4.7, map: 4.8, chart: 4.85, talk: 4.9, say: 4.95, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11 };
@@ -1738,7 +1739,7 @@ function Detail({ uid, item, folders, shared, onOpen, onShare, onClose }: { onSh
           </>
         )}
         <dt>Added</dt>
-        <dd>{new Date(item.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
+        <dd>{said(item.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
         {item.link && (
           <>
             <dt>Address</dt>

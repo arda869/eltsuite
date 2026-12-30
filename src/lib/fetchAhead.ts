@@ -1,3 +1,4 @@
+import { AppFiles, ClassPage, DocPage, HomePage, LearnerHome, LearnerLesson, LearnerNotebookPage, LessonEditor, MediaArchive, PeoplePage, ResourceHubPage, TeacherHome, TimetablePage } from './pages';
 import { quietly } from './quietly';
 import type { DocKind } from './sharedDocs';
 export { fetchingAhead } from './quietly';
@@ -6,7 +7,7 @@ export { fetchingAhead } from './quietly';
 // there when the file is. When it can't be fetched nothing is said and nothing reloads: opening the file sees to that.
 
 const PART: Partial<Record<DocKind, () => Promise<unknown>>> = {
-  lesson: () => import('../pages/LessonEditor'),
+  lesson: () => LessonEditor.fetch(),
   pdf: () => import('../pdf/PdfFile'), flash: () => import('../flash/FlashSet'),
   minigame: () => import('../minigames/MiniFile'),
   map: () => import('../tools/ToolFile'), chart: () => import('../tools/ToolFile'),
@@ -15,7 +16,7 @@ const PART: Partial<Record<DocKind, () => Promise<unknown>>> = {
   say: () => Promise.all([import('../tools/ToolFile'), import('../tools/SayFile')]),
 };
 export function fetchFilePage(kind?: DocKind) {
-  quietly(() => import('../pages/DocPage'));
+  quietly(() => DocPage.fetch());
   const part = kind && PART[kind];
   if (part) quietly(part);
 }
@@ -25,32 +26,53 @@ export const fetchLessonWindows = () => quietly(() => Promise.all([
   import('../components/rooms/LessonCall'), import('../editor/MiniGameSetup'), import('../communicative/ActivityPanel'), import('../media/MediaDialog'), import('../lessons/useSheet').then((m) => m.fetchSheetEngine()), import('../lessons/PaperPane'),
 ]));
 export const fetchDocumentWindows = () => quietly(() => Promise.all([import('../editor/InsertGallery'), import('../editor/PictureDialog'), import('../media/MediaDialog'), import('../collab/export')]));
-export const fetchClassPage = () => quietly(() => import('../pages/ClassPage'));
+export const fetchClassPage = () => quietly(ClassPage.fetch);
 export const fetchHubPreview = () => quietly(() => import('../resourceHub/ResourceDetail'));
 export const fetchChats = () => quietly(() => import('../pages/MessagesPage'));
-export const fetchLessonPage = () => quietly(() => import('../pages/LessonEditor'));
+export const fetchLessonPage = () => quietly(LessonEditor.fetch);
 
 // A teacher's pages by their address. Read as soon as it is known who is signed in: the page's code comes while their
 // profile is read, not after it.
-const PAGES: [RegExp, () => Promise<unknown>][] = [
-  [/^\/$/, () => import('../pages/HomePage')],
-  [/^\/classes\/?$/, () => import('../pages/TeacherHome')],
-  [/^\/class\/[^/]+\/lesson\//, () => import('../pages/LessonEditor')],
-  [/^\/class\/[^/]+\/?$/, () => import('../pages/ClassPage')],
-  [/^\/my-files\/?$/, () => import('../pages/MediaArchive')],
-  [/^\/(lessons|flashcards|language-feedback|minigames|collab|reading|pdf|media)\/?$/, () => import('../pages/AppFiles')],
-  [/^\/doc\//, () => import('../pages/DocPage')],
-  [/^\/timetable\/?$/, () => import('../pages/TimetablePage')],
-  [/^\/people\/?$/, () => import('../pages/people/PeoplePage')],
-  [/^\/resource-hub\/?$/, () => import('../resourceHub/ResourceHubPage')],
+const PAGES: [RegExp, { fetch: () => Promise<unknown> }][] = [
+  [/^\/$/, HomePage],
+  [/^\/classes\/?$/, TeacherHome],
+  [/^\/class\/[^/]+\/lesson\//, LessonEditor],
+  [/^\/class\/[^/]+\/?$/, ClassPage],
+  [/^\/my-files\/?$/, MediaArchive],
+  [/^\/(lessons|flashcards|language-feedback|minigames|collab|reading|pdf|media)\/?$/, AppFiles],
+  [/^\/doc\//, DocPage],
+  [/^\/timetable\/?$/, TimetablePage],
+  [/^\/people\/?$/, PeoplePage],
+  [/^\/resource-hub\/?$/, ResourceHubPage],
 ];
-export function fetchPageAt(pathname: string) {
-  const page = PAGES.find(([at]) => at.test(pathname));
-  if (page) quietly(page[1]);
+// A learner's: their class, a lesson in it, their notebook and their messages.
+const LEARNER_PAGES: typeof PAGES = [
+  [/^\/$/, LearnerHome],
+  [/^\/learn\/[^/]+\/?$/, LearnerLesson],
+  [/^\/notebook\/?$/, LearnerNotebookPage],
+  [/^\/people\/?$/, PeoplePage],
+];
+export function fetchPageAt(pathname: string, teacher = true) {
+  const page = (teacher ? PAGES : LEARNER_PAGES).find(([at]) => at.test(pathname));
+  if (page) quietly(page[1].fetch);
 }
 /** Where a teacher most likely goes next, once this page has been still for a moment. Not on a connection that saves data. */
 export function fetchNextPage(get: () => void, still = 2000) {
   if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return () => {};
-  const t = window.setTimeout(get, still);
-  return () => window.clearTimeout(t);
+  // Code that comes takes the phone a moment too: only while nothing else is being done.
+  let on = true;
+  const t = window.setTimeout(() => idly(() => { if (on) get(); }), still);
+  return () => { on = false; window.clearTimeout(t); };
 }
+/** The places along the bottom of a phone, one at a time and only while nothing else is being done. */
+export function fetchPlaces(teacher: boolean) {
+  const left = teacher ? [HomePage, TeacherHome, ClassPage, PeoplePage, TimetablePage, LessonEditor, MediaArchive] : [LearnerHome, LearnerLesson, PeoplePage, LearnerNotebookPage];
+  let on = true;
+  const next = () => {
+    const p = on && left.shift();
+    if (p) idly(() => { if (on) quietly(() => p.fetch().finally(next)); });
+  };
+  const stop = fetchNextPage(next);
+  return () => { on = false; stop(); };
+}
+const idly = (run: () => void) => void ('requestIdleCallback' in window ? window.requestIdleCallback(run, { timeout: 4000 }) : (window as Window).setTimeout(run, 300));

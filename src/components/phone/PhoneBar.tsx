@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { placeOf, rememberPlace } from '../../lib/phoneWay';
 import { usePhone } from '../../lib/useMedia';
@@ -26,18 +26,28 @@ export function PhoneBar({ places, on, label = 'Main', style }: { places: PhoneP
   // A place opens where it was left on this visit; pressed again there, its start.
   const who = useAuth().user?.uid ?? '', { pathname, search } = useLocation();
   useEffect(() => { if (phone && on) rememberPlace(who, on, pathname + search); }, [phone, who, on, pathname, search]);
+  // The place pressed is lit at once, before its page is drawn: that takes a slower phone a moment, and nothing else can be drawn in it.
+  const [going, setGoing] = useState<string | null>(null), navigate = useNavigate();
+  useEffect(() => setGoing(null), [on, pathname]);
+  const go = (e: MouseEvent, k: string, to: string) => {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (going) return;
+    setGoing(k);
+    requestAnimationFrame(() => window.setTimeout(() => navigate(to), 0));
+  };
   if (!phone) return null;
   return createPortal(
-    <nav className="pho-bar" aria-label={label} style={style}>
+    <nav className="pho-bar" aria-label={label} style={style} onContextMenu={(e) => e.preventDefault()}>
       {places.map((p) => {
         const here = p.k === on, count = here ? 0 : p.count ?? 0, inside = <>
           <UiIcon name={p.icon} size={22} />
           <span className="pho-word">{p.label}</span>
           {count > 0 && <span className="pho-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
         </>;
-        const all = { className: 'pho-place' + (here ? ' on' : ''), 'aria-label': count ? `${p.label}, ${count} new` : undefined };
+        const all = { className: 'pho-place' + (p.k === (going ?? on) ? ' on' : ''), 'aria-label': count ? `${p.label}, ${count} new` : undefined };
         return p.to
-          ? <Link key={p.k} to={here ? p.to : placeOf(who, p.k) ?? p.to} {...all} aria-current={here ? 'page' : undefined}>{inside}</Link>
+          ? <Link key={p.k} to={here ? p.to : placeOf(who, p.k) ?? p.to} onClick={here ? undefined : (e) => go(e, p.k, placeOf(who, p.k) ?? p.to!)} {...all} aria-current={here ? 'page' : undefined}>{inside}</Link>
           : <button key={p.k} type="button" {...all} aria-haspopup="dialog" aria-expanded={!!p.open} onClick={p.onClick}>{inside}</button>;
       })}
     </nav>,
