@@ -37,7 +37,7 @@ import { localZone } from '../../lib/tz';
 import { unshare, useFolders, useMyDocs } from '../../lib/sharedDocs';
 import { setShareAccess, useColleagues, useMyLinks, useMyShares, useSharedWithMe } from '../../lib/sharing';
 import { statusOf, useStatus } from '../../lib/status';
-import { useMedia } from '../../lib/useMedia';
+import { PHONE, useMedia } from '../../lib/useMedia';
 import { MsgSettings, PrivateMessages } from './MsgSettings';
 import '../../components/message-windows.css';
 import './chat.css';
@@ -64,7 +64,7 @@ const NewChat = later(() => import('../MessagesPage').then((m) => m.NewChat));
 // to the home page), &tab=shared (what is shared with them, beside the chat) and ?show=colleagues, learners or groups. /messages and /colleagues lead here
 // with everything they were given.
 
-const ONE_PANE = '(max-width: 820px)';
+const ONE_PANE = '(max-width: 820px), ' + PHONE, ON_SIDE = '(max-width: 950px) and (max-height: 500px) and (pointer: coarse)';
 const THREE_PANES = '(min-width: 1180px)';
 const SHOWS = ['all', 'colleagues', 'learners', 'groups'] as const;
 type Show = (typeof SHOWS)[number];
@@ -162,9 +162,12 @@ function People() {
   const mate: Mate | undefined = person?.role === 'teacher' ? byId.get(person.key) ?? { id: person.key, name: person.name, first: firstOf(person.name), title: '', inOrg: false } : undefined;
   // What else there is of them, beside the chat. A link to a message is always the chat.
   // Learners have the same two tabs in a chat they are in, without Share.
+  // A phone on its side has no room for their line: Shared materials is in More there.
+  const onSide = useMedia(ON_SIDE);
   const tabbed = !!(cur ? !isSelf(cur) : teacher && person);
   const tab: PersonTab = tabbed && params.get('tab') === 'shared' && !params.has('m') ? 'shared' : 'chat';
   const onTab = (t: PersonTab) => goto({ ...(cur ? { c: cur.id } : { p: pid }), ...(t === 'shared' ? { tab: 'shared' } : {}) }, show, true);
+  const tabsInMore = onSide && tab === 'chat';
   // A phone's Back from the second tab is the chat, then the list.
   useBackCloses(onePane && tab === 'shared', () => onTab('chat'));
   const inviting = canInvite && params.has('invite');
@@ -405,7 +408,7 @@ function People() {
   const hasPane = teacher && !cur?.shut && ((!!person && (person.role === 'teacher' || !!cls)) || cur?.kind === 'group');
   const paneName = cur?.kind === 'group' ? 'About this group' : `About ${firstOf(person?.name ?? '')}`;
   const betweenUs = person && uid && tabbed ? between(src, uid, mate ?? { id: person.key, name: person.name, first: firstOf(person.name), title: '', inOrg: false }, (s) => setShareAccess(s.id, s.mode, (s.people ?? []).filter((x) => x !== person.key)), (d) => unshare(d, person.key)) : undefined;
-  const tabs = tabbed ? <PersonTabs tab={tab} label={person ? firstOf(person.name) : 'This group'} onTab={onTab} /> : undefined;
+  const tabs = tabbed && !tabsInMore ? <PersonTabs tab={tab} label={person ? firstOf(person.name) : 'This group'} onTab={onTab} /> : undefined;
   const shared = tab === 'shared' ? <SharedMaterials c={cur} me={me!} first={person && firstOf(person.name)} them={person?.key} between={betweenUs} onMessage={(m) => cur && goto({ c: cur.id, m })} onShare={teacher && withChats && !cur?.shut ? () => void give() : undefined} learner={!teacher && (person?.role === 'teacher' ? 'teacher' : 'others')} /> : undefined;
   const aside = !hasPane ? null : cur?.kind === 'group' ? (
     <GroupPane key={cur.id} c={cur} me={me!.key} dir={dir!} cls={classOf(cur.classId)} st={st} onPerson={openP} onLeft={back} onClose={closePane} />
@@ -416,6 +419,7 @@ function People() {
   );
   const more = (c: Chat): MenuItem[] => ([
     ...(hasPane && !wide ? [{ label: paneName, icon: 'info', onClick: () => setPane(true) } as MenuItem] : []),
+    ...(tabsInMore && tabbed ? [{ label: 'Shared materials', icon: 'folder', onClick: () => onTab('shared') } as MenuItem] : []),
     ...(!onePane ? [{ label: 'Keep in a small window', icon: 'smallWindow', onClick: () => (dockOpen(c.id), (kept.current = true), window.history.length > 1 ? navigate(-1) : navigate('/')) } as MenuItem] : []),
     ...pin(c),
     ...dmSafety(c),

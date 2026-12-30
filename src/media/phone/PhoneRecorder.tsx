@@ -1,3 +1,4 @@
+import { useStaysAwake } from '../../lib/stayAwake';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PhoneSheet } from '../../components/phone';
@@ -177,13 +178,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     void start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The screen stays on while it records: a phone that locks itself lets the microphone go.
-  useEffect(() => {
-    if (step !== 'on' || !navigator.wakeLock) return;
-    let live = true, held: WakeLockSentinel | null = null;
-    const hold = () => { if (document.visibilityState === 'visible') void navigator.wakeLock.request('screen').then((l) => { if (live) held = l; else void l.release(); }).catch(() => {}); };
-    hold(); document.addEventListener('visibilitychange', hold);
-    return () => { live = false; document.removeEventListener('visibilitychange', hold); void held?.release().catch(() => {}); };
-  }, [step]);
+  useStaysAwake(step === 'on');
 
   // Cancel, the arrow and Back ask first. It waits meanwhile, and goes on if the answer is no.
   const askFirst = (go: (() => void) | null) => {

@@ -403,11 +403,11 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     // Measured once the window has opened: it comes in from 98% of its size.
     const fit = async (what) => { const m = await l.evaluate(async () => { const el = document.querySelector('.kp-window'); await Promise.all(el.getAnimations().map((a) => a.finished)); const w = el.getBoundingClientRect(), g = document.querySelector('.kp-go').getBoundingClientRect(), b = document.querySelector('.kp-window .wn-body'); return { size: `${Math.round(w.width)}×${Math.round(w.height)}`, top: w.top, low: w.bottom <= innerHeight + 1, go: innerHeight - g.bottom, tall: g.height, scrolls: b.scrollHeight - b.clientHeight }; }); need(m.top >= 0 && m.low && m.scrolls <= 1 && Math.round(m.tall) >= 44, `${what}: the preview doesn’t fit (${JSON.stringify(m)})`); return m; };
     const usual = await fit('Phone'); need(usual.go < 90, 'Join is out of a thumb’s reach'); await axe(l, 'Rooms: the preview on a phone', out);
-    await look.getByRole('button', { name: 'More' }).click(); await look.getByRole('menuitemradio', { name: 'Headset' }).waitFor(); await look.getByRole('menuitemradio', { name: 'Front camera' }).waitFor();
-    await look.getByRole('menuitemradio', { name: 'Blur' }).click(); await look.locator('.ks-bg.is-blur[aria-checked=true]').waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out); await l.keyboard.press('Escape');
+    const sheet = l.locator('.pho-sheet:not([data-leaving] *)');
+    await look.getByRole('button', { name: 'More' }).click(); await sheet.getByRole('button', { name: 'Microphone Headset' }).waitFor(); await sheet.getByRole('button', { name: 'Camera Front camera' }).waitFor(); await axe(l, 'Rooms: the preview’s More on a phone', out);
+    await sheet.getByRole('button', { name: 'Background None' }).click(); await sheet.getByRole('heading', { name: 'Background' }).waitFor(); await sheet.locator('.ks-bg.is-blur').click(); await axe(l, 'Rooms: the backgrounds on a phone', out); await l.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' });
     // Closing it, or the phone's Back, joins nothing and lets the camera go.
     const gone = async (how) => { await look.waitFor({ state: 'detached' }); await until(async () => { const x = await stats(l); return x.destroyed === x.made; }, how + ': the camera is still on'); need(!(await stats(l)).joins.length && await ask.isVisible(), how + ' joined the call'); };
-    if (await look.locator('.ks-menu').count()) await look.getByRole('button', { name: 'More' }).click();
     await look.getByRole('button', { name: 'Close' }).click(); await gone('Close');
     await ask.click(); await look.locator('video').waitFor(); await l.goBack(); await gone('Back');
     // What is chosen is what she joins with: microphone on, camera off.
@@ -649,10 +649,10 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     need(await leo.getByRole('button').count() === 2 && !(await leo.getByRole('img', { name: /Microphone|Camera/ }).count()), 'Each person should have one microphone and one camera'); await leo.getByRole('button', { name: 'Ask Leo Wong to turn on their microphone' }).waitFor();
     await leo.getByRole('button', { name: 'Turn off Leo Wong’s camera' }).click(); await leo.getByRole('button', { name: 'Ask Leo Wong to turn on their camera' }).waitFor(); await axe(p, 'Calls: people in a call', out);
     await list.getByRole('button', { name: 'Close' }).click(); await ks.getByRole('button', { name: 'More', exact: true }).click(); await ks.getByRole('menuitem', { name: 'Open in a separate tab' }).waitFor(); await p.keyboard.press('Escape');
-    // On a phone: whole heads in two columns, one button at the top, and the small call over the bottom bar.
+    // On a phone: whole heads in two columns, one button at the top, and the small call along the top, with the page under it.
     await ks.getByRole('button', { name: 'Shrink to the corner' }).click(); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(600);
     const mini = p.locator('.ks-mini'), open = mini.getByRole('button', { name: /^Open the call/ }); await axe(p, 'Calls: the small call on a phone', out);
-    const box = await mini.boundingBox(), bar = await p.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll('.pho-bar')].map((x) => x.getBoundingClientRect().top))); need(bar < 844 && box.y + box.height <= bar, `The small call covers the bottom bar (${box.y + box.height} over ${bar})`);
+    const box = await mini.boundingBox(), bar = await p.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll('.pho-bar')].map((x) => x.getBoundingClientRect().top))); need(bar < 844 && box.y === 0 && box.width === 390, `The small call isn’t along the top (${JSON.stringify(box)})`); need(await p.evaluate((low) => document.querySelector('.topbar, .pho-top, main').getBoundingClientRect().top >= low - 1, box.height), 'The small call covers the page');
     await open.click(); await p.locator('.ks-full').waitFor(); need(await p.locator('.ks-head button').count() === 1, 'A phone should have one button at the top');
     const tiles = await p.locator('.ks-grid > .ks-tile').evaluateAll((x) => x.map((e) => e.getBoundingClientRect()).map((r) => r.height / r.width)); need(tiles.length === 5 && tiles.every((x) => x > 0.9 && x < 1.35), 'The tiles have the wrong shape: ' + tiles); await axe(p, 'Calls: a group on a phone', out);
     // By voice: the person, their name and the time, with no small “You”; a camera turned on shows the tiles again.

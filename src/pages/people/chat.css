@@ -37,7 +37,7 @@
 .pp .chat-in .icon-btn { width: 36px; height: 36px; border-radius: 10px; }
 .pp .chat-box .chat-plus { width: 36px; height: 36px; border-radius: 10px; }
 .pp .chat-box.tall .chat-plus, .pp .chat-box.tall .chat-in { bottom: 6px; }
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .pp .chat-head { gap: 8px; padding: 0 12px 0 8px; }
   .pp .chat-acts { gap: 4px; }
   .pp .chat-body { padding: 16px; }
@@ -71,3 +71,11 @@ html[data-phone] .pp :is(.pp-search, .pp-plus, .pp-chips button, .pp-tabs button
 html[data-phone] .pp :is(.pp-plus, .pp-pan-x, .pp-reach .icon-btn) { width: 44px; }
 html[data-phone] .pp .pp-chips button { min-width: 44px; border-radius: 22px; }
 html[data-phone] .pp-bar .msg-set > button:first-child { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+
+/* On its side a phone's height goes to the messages: a lower line at the top, and the chat's own tabs are in More. */
+@media (max-height: 500px) {
+  html[data-phone] .pp .chat-head { height: 52px; }
+  html[data-phone] .pp .msg-main .chat-compose, html[data-phone] .pp .chat-compose { padding-block: 4px max(6px, env(safe-area-inset-bottom)); }
+  html[data-phone] .msg.has-chat > .pp-main { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+  html[data-phone] .pp .bub { max-width: min(520px, 76%); }
+}

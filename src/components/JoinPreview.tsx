@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { leaveCall, openCall, useOpenCall, type OpenCall } from '../lib/calls';
 import { callMe, retryPreview, startPreview, stopPreview, toggleCam, toggleMic, useEngine } from '../lib/callEngine';
 import { useDismiss } from '../lib/useDismiss';
+import { usePhone } from '../lib/useMedia';
 import { Avatar } from './avatars';
 import { I, MoreMenu, Video } from './CallScreen';
 import { UiIcon } from './UiIcon';
@@ -36,8 +37,8 @@ export function usePreview(call: OpenCall) {
 
 export function PreviewPicture({ p, name, go = 'Join' }: { p: Preview; name?: string; go?: string }) {
   const { s, call, mic, cam } = p, me = callMe(), track = s.tiles.find((t) => t.local)?.videoTrack;
-  const [more, setMore] = useState(false);
-  const moreRef = useDismiss<HTMLSpanElement>(more, () => setMore(false));
+  const [more, setMore] = useState(false), phone = usePhone();
+  const moreRef = useDismiss<HTMLSpanElement>(more && !phone, () => setMore(false));
   const blocked = [s.camBlocked && 'camera', s.micBlocked && 'microphone'].filter(Boolean).join(' and ');
   return (
     <div className={'kp-look' + (blocked ? ' blocked' : '')}>

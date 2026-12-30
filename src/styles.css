@@ -4394,7 +4394,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 /* Messages */
 .nav-badge { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 5px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 10.5px var(--sans); vertical-align: 1px; }
 .msg { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 0; height: calc(100vh - 86px); min-height: 480px; margin-top: 12px; border-radius: 18px; overflow: hidden; background: var(--card, #fff); box-shadow: 0 0 0 1px var(--hair), 0 2px 12px rgba(51, 48, 44, .05); }
-@media (max-width: 820px) { .msg { grid-template-columns: 1fr; } .msg.has-chat .msg-side { display: none; } .msg:not(.has-chat) .msg-main { display: none; } }
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { .msg { grid-template-columns: 1fr; } .msg.has-chat .msg-side { display: none; } .msg:not(.has-chat) .msg-main { display: none; } }
 .msg-side { display: flex; flex-direction: column; gap: 10px; padding: 16px 12px; border-right: 1px solid var(--hair); min-height: 0; background: var(--page, #f8f6f3); }
 .msg-side-top { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; } .msg-side-top .page-title { margin: 0; font-size: 24px; }
 .msg-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
@@ -4418,7 +4418,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .msg-pick-h { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 2px; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--hair); background: linear-gradient(180deg, var(--tint), var(--card, #fff)); }
-.chat-back { display: none; } @media (max-width: 820px) { .chat-back { display: grid; } }
+.chat-back { display: none; } @media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { .chat-back { display: grid; } }
 .chat-head-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .chat-head-t b { font: 600 16px var(--serif); } .chat-head-t .hint { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-note { padding: 6px 16px; font-size: 12px; background: var(--surface); border-bottom: 1px solid var(--hair); }
 .chat-settings { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--hair); background: var(--page, #f8f6f3); }
@@ -4517,7 +4517,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .chat-big { width: 32px; height: 32px; } .chat-big[aria-pressed='true'] { color: var(--accent-text); }
 
 /* Messages on a phone: an open chat fills the screen like a messaging app, the composer stays slim */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .msg { height: calc(100dvh - 150px); margin-top: 8px; border-radius: 14px; }
   .msg.has-chat { position: fixed; inset: 0; z-index: 60; height: 100dvh; margin: 0; border-radius: 0; }
   .msg.has-chat .chat-head { padding: calc(8px + env(safe-area-inset-top)) 10px 8px; gap: 8px; }
@@ -5051,7 +5051,7 @@ html[data-standalone], html[data-standalone] body { overflow-x: clip; }
   .task-list button, .task-pick { font-size: 12.5px; padding: 5px 11px; }
   .ld-card, .lh-card, .item-card, .class-card { border-radius: 14px; }
 }
-@media (max-width: 640px) { body:has(.wn-back:not(.wn-hidden)) .main-nav, body:has(.msg.has-chat) .main-nav, body:has(.sp-window) .main-nav { display: none !important; } }
+@media (max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { body:has(.wn-back:not(.wn-hidden)) .main-nav, body:has(.msg.has-chat) .main-nav, body:has(.sp-window) .main-nav { display: none !important; } }
 .task-body > .para:last-child:has(> p:empty) { display: none; }
 
 /* A part chosen with "Select" (six dots) shows that it is selected */
@@ -7768,7 +7768,7 @@ html { touch-action: manipulation; }
 
 /* Typing on a phone: an open chat fills what you can see, so the box you type in sits just above the
    keyboard (see lib/viewport.ts), and text fields are 16px so the phone does not zoom in on them. */
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .msg.has-chat { position: fixed; left: 0; right: 0; top: max(var(--vv-top, 0px), var(--proxy-h, 0px)); bottom: auto; z-index: 60; height: calc(var(--vv-h, 100dvh) - max(0px, var(--proxy-h, 0px) - var(--vv-top, 0px))); min-height: 0; margin: 0; border-radius: 0; box-shadow: none; }
   .msg.has-chat .msg-main { height: 100%; }
   .msg.has-chat .chat-compose { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
@@ -8458,7 +8458,7 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .bub.mine .bub-doc:not(.has-blocks) .para:last-child > p::after, .bub.mine .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: calc(84px + var(--edited, 0px)); }
 .bub-meta .bub-ticks { margin-left: 5px; }
 /* Messages on a phone: the list fits the screen; long names and last messages are cut short with … */
-@media (max-width: 820px) { .msg { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { .msg { grid-template-columns: minmax(0, 1fr); } }
 .msg-side, .msg-list, .msg-row { min-width: 0; }
 .msg-list { overflow-x: hidden; }
 .msg-row { width: 100%; }
@@ -8560,7 +8560,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
   touch-action: pan-y;
 }
 .msg-main .chat-compose, .dock-chat .chat-compose { flex: 0 0 auto; }
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .msg.has-chat { min-height: 0; }
   .msg-main .chat-compose { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .msg-main .chat-editor { max-height: min(35dvh, 240px); }
