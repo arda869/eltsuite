@@ -67,8 +67,8 @@ export const adminDb = {
   doc: docRef,
   collection: colRef,
   // Every collection of this name, wherever it is.
-  collectionGroup: (name: string) => ({ where: (f: string, _op: '==', v: unknown) => ({ get: async () => {
-    const docs = await Promise.all(Object.entries(JSON.parse(localStorage.getItem('mockfs') ?? '{}') as Record<string, Data>).filter(([k, d]) => k.split('/').at(-2) === name && k.split('/').length % 2 === 0 && field(d, f) === v).map(([k]) => snap(k)));
+  collectionGroup: (name: string) => ({ where: (f: string, op: '==' | 'array-contains', v: unknown) => ({ get: async () => {
+    const docs = await Promise.all(Object.entries(JSON.parse(localStorage.getItem('mockfs') ?? '{}') as Record<string, Data>).filter(([k, d]) => k.split('/').at(-2) === name && k.split('/').length % 2 === 0 && (op === '==' ? field(d, f) === v : (field(d, f) as unknown[] | undefined)?.includes?.(v))).map(([k]) => snap(k)));
     return { docs };
   } }) }),
   recursiveDelete: async (r: { path: string }) => {

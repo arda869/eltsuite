@@ -38,6 +38,14 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "packs",
+      "fieldPath": "uids",
+      "indexes": [
+        { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION" },
+        { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
       "collectionGroup": "resourceLessonCodes",
       "fieldPath": "deleteAt",
       "ttl": true,

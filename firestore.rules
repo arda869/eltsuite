@@ -1608,7 +1608,7 @@ service cloud.firestore {
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['density'])
           || request.resource.data.get('density', 'cozy') in ['cozy', 'dense'])
         && (resource.data.owner == request.auth.uid
-        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'mini', 'tool', 'used', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
+        || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'mini', 'survey', 'tool', 'used', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
         // in an organisation's shared drive, its admins decide who has the files
         || (resource.data.get('folder', null) is string && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
             && get(/databases/$(database)/documents/sharedFolders/$(resource.data.folder)).data.get('org', null) is string
@@ -1652,6 +1652,18 @@ service cloud.firestore {
         allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
+    }
+    // The Surveys app. Only the server (functions/surveys/core.js) writes any of it. The maker's page follows whether the
+    // survey is open and how many have answered; answers, totals and who has answered are never read from a browser.
+    match /surveys/{id} {
+      allow read: if signedIn() && !learnerAccount() && resource.data.owner == request.auth.uid;
+      allow write: if false;
+      match /{part}/{rowId} {
+        allow read, write: if false;
+      }
+    }
+    match /surveyLimits/{id} {
+      allow read, write: if false;
     }
     match /sharedFolders/{id} {
       allow read: if signedIn() && (resource.data.owner == request.auth.uid || request.auth.uid in resource.data.memberIds || (resource.data.get('org', null) is string && adminOfOrg(resource.data.org)));

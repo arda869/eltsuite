@@ -1,0 +1,202 @@
+// The Surveys app against the emulator: who can open, answer and see what (firestore.rules and functions/surveys/core.js),
+// what is kept with an anonymous answer, links, limits, rounds, and that everything goes when it should.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { MOST_ASKED, clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys, surveyDeskFor, surveyDoorFor, surveyPolicy, tidySurveyRecords } from '../functions/surveys/core.js';
+import { purgeFileBin } from '../scripts/file-bin-cleanup.mjs';
+
+if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
+const projectId = process.env.GCLOUD_PROJECT || 'demo-ai-access';
+const env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
+await env.clearFirestore();
+const deps = createRequire(new URL('../functions/package.json', import.meta.url));
+const { initializeApp, deleteApp } = deps('firebase-admin/app'), { getFirestore } = deps('firebase-admin/firestore');
+const app = initializeApp({ projectId }, 'surveys'), db = getFirestore(app);
+const T = 'sv-teacher', OTHER = 'sv-other', CO = 'sv-co', PAUSED = 'sv-paused', NOW = Date.now(), DAY = 864e5;
+const fails = (code, promise, reason) => assert.rejects(promise, e => e?.code === code && (!reason || e.details?.reason === reason), `should be refused as ${code} ${reason ?? ''}`);
+const desk = (uid, what, more = {}, id = 'sv', now) => surveyDeskFor({ db, caller: uid && { uid, token: {} }, data: { do: what, id, ...more }, now });
+const door = (uid, data, now, ip = '') => surveyDoorFor({ db, uid, data, now, ip });
+let turn = 0;
+const once = () => `answer-number-${String(++turn).padStart(6, '0')}`;
+const look = async (uid, data, now) => door(uid, { do: 'look', ...data }, now);
+async function answer(uid, where, answers, more = {}, now) { const l = await look(uid, where, now); return door(uid, { do: 'send', ...where, answers, anonymous: l.about?.anonymous, round: l.about?.round, form: l.form, once: once(), ...more }, now); }
+const state = async (id = 'sv') => (await db.doc(`surveys/${id}`).get()).data();
+const Q = [{ id: 'a', type: 'yesno', prompt: 'Did you enjoy it?', needed: true }, { id: 'b', type: 'text', prompt: 'Why not?', showIf: { rules: [{ q: 'a', is: 'is', a: 1 }] } }, { id: 'c', type: 'single', prompt: 'Which part?', options: ['Songs', 'Games', 'Reading'], points: [1, 2, 3] }];
+const file = (owner, more = {}, anonymous = false) => ({ owner, ownerName: 'T', kind: 'survey', title: 'After the lesson', members: {}, memberIds: [], survey: { intro: 'Hello', anonymous, sections: [{ id: 's1', questions: Q }], score: { on: true, show: false, profiles: [{ id: 'p', from: 1, to: 3, name: 'Private range', text: 'x' }] }, note: 'PRIVATE NOTE' }, ...more });
+
+try {
+  for (const [uid, role] of [[T, 'teacher'], [OTHER, 'teacher'], [CO, 'teacher'], [PAUSED, 'teacher']]) await db.doc(`users/${uid}`).set({ role, displayName: uid === T ? 'Pat Maker' : `Name of ${uid}`, email: `${uid}@private.example` });
+  await db.doc(`accounts/${PAUSED}`).set({ suspended: true });
+  const klass = async (id, n, more = {}) => { await db.doc(`classes/${id}`).set({ name: `Class ${id}`, teacherId: T, status: 'active', themeColor: 'teal', coTeachers: { [CO]: { role: 'co' }, [PAUSED]: { role: 'co' } }, ...more }); for (let i = 0; i < n; i++) { await db.doc(`classes/${id}/members/${id}-l${i}`).set({ learnerId: `x${i}`, name: `Learner ${i}` }); await db.doc(`users/${id}-l${i}`).set({ role: 'learner', classId: id, displayName: `Learner ${i}` }); } };
+  await klass('k1', 14); await klass('k2', 8); await klass('small', 4); await klass('theirs', 6, { teacherId: OTHER, coTeachers: {} });
+  await db.doc('sharedDocs/sv').set(file(T)); await db.doc('sharedDocs/anon').set(file(T, {}, true));
+
+  // ---- whose it is
+  await fails('unauthenticated', desk(null, 'start'));
+  for (const uid of [OTHER, CO, PAUSED, 'k1-l0']) for (const what of ['start', 'stop', 'results', 'table', 'sheet', 'link', 'to']) await fails('permission-denied', desk(uid, what, { on: true, classes: [] }));
+  await fails('permission-denied', surveyDeskFor({ db, caller: { uid: T, token: { proxyBy: 'x' } }, data: { do: 'start', id: 'sv' } }));
+  await fails('failed-precondition', desk(T, 'results'), 'none');
+  assert.deepEqual(await look(T, { id: 'sv' }), { open: false, why: 'gone' }, 'nothing to answer before it is opened');
+  await desk(T, 'start');
+  await fails('permission-denied', desk(T, 'to', { classes: ['theirs'] }));
+  await fails('invalid-argument', desk(T, 'to', { people: ['k1-l0'] }));
+  await desk(T, 'to', { classes: ['k1', 'small'] });
+
+  // ---- what the rules say, whatever the server does
+  const as = uid => env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore(), nobody = env.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(as(T), 'surveys/sv')));
+  await assertSucceeds(getDocs(query(collection(as(T), 'surveys'), where('owner', '==', T))));
+  for (const d of [as(OTHER), as(CO), as(PAUSED), as('k1-l0'), nobody]) { await assertFails(getDoc(doc(d, 'surveys/sv'))); await assertFails(getDocs(collection(d, 'surveys'))); }
+  await answer('k1-l0', { id: 'sv' }, { a: 0, c: 1 });
+  for (const d of [as(T), as(OTHER), as(CO), as(PAUSED), as('k1-l0'), nobody]) {
+    for (const p of ['forms', 'packs', 'given', 'views', 'private']) { await assertFails(getDocs(collection(d, `surveys/sv/${p}`))); await assertFails(setDoc(doc(d, `surveys/sv/${p}/x`), { a: 1 })); }
+    await assertFails(getDocs(query(collectionGroup(d, 'packs'), where('uids', 'array-contains', T))));
+    await assertFails(updateDoc(doc(d, 'surveys/sv'), { anonymous: true })); await assertFails(deleteDoc(doc(d, 'surveys/sv'))); await assertFails(setDoc(doc(d, 'surveys/new'), { owner: T }));
+    await assertFails(getDocs(collection(d, 'surveyLimits')));
+  }
+  // The questions are a file like any other: learners who only answer never read it, and an editor can write them but not see answers.
+  for (const d of [as('k1-l0'), as(OTHER), nobody]) await assertFails(getDoc(doc(d, 'sharedDocs/sv')));
+  await db.doc('sharedDocs/sv').update({ members: { [OTHER]: { role: 'edit' } }, memberIds: [OTHER] });
+  await assertSucceeds(updateDoc(doc(as(OTHER), 'sharedDocs/sv'), { survey: file(T).survey }));
+  await assertFails(updateDoc(doc(as(OTHER), 'sharedDocs/sv'), { owner: OTHER }));
+  await fails('permission-denied', desk(OTHER, 'results'));
+
+  // ---- what somebody answering gets
+  const seen = await look('k1-l1', { id: 'sv' }), said = JSON.stringify(seen);
+  assert.equal(seen.open, true); assert.equal(seen.about.anonymous, false); assert.equal(seen.about.by, 'Pat Maker'); assert.equal(seen.asksName, false);
+  assert.ok(!/PRIVATE|Private range|points|score|private\.example|sv-teacher"/.test(said), said);
+  for (const uid of ['k2-l0', OTHER, null, 'theirs-l0']) assert.equal((await look(uid, { id: 'sv' })).why, 'gone', String(uid));
+  assert.equal((await look(T, { id: 'sv' })).why, 'yours');
+  await db.doc('classes/k1').update({ status: 'archived' }); assert.equal((await look('k1-l1', { id: 'sv' })).why, 'gone'); await db.doc('classes/k1').update({ status: 'active' });
+
+  // ---- an answer
+  await fails('invalid-argument', answer('k1-l1', { id: 'sv' }, { c: 1 }), 'missing');
+  await fails('invalid-argument', answer('k1-l1', { id: 'sv' }, 'x'));
+  await fails('failed-precondition', answer('k1-l1', { id: 'sv' }, { a: 0 }, { anonymous: true }), 'changed');
+  await fails('failed-precondition', answer('k1-l1', { id: 'sv' }, { a: 0 }, { form: 9 }), 'changed');
+  await fails('failed-precondition', door('k2-l0', { do: 'send', id: 'sv', answers: { a: 0 }, anonymous: false, round: 1, form: 1, once: once() }));
+  await answer('k1-l1', { id: 'sv' }, { a: 0, b: 'they were never asked this', c: 2, hacked: { x: 1 } });
+  let t = await desk(T, 'table'); assert.equal(t.n, 2); assert.deepEqual(t.rows.find(r => r.name === 'Learner 1').answers, { a: 0, c: 2 });
+  assert.deepEqual((await look('k1-l1', { id: 'sv' })).mine, { a: 0, c: 2 }, 'their own answers come back to them');
+  assert.equal((await answer('k1-l1', { id: 'sv' }, { a: 1, b: 'Too long' })).changed, true);
+  t = await desk(T, 'table'); assert.equal(t.n, 2, 'changed, not counted twice'); assert.equal((await state()).rounds[0].count, 2);
+  assert.match((await desk(T, 'sheet')).text, /Learner 1,Class k1/);
+  // Named: any filter, also of one person.
+  assert.equal((await desk(T, 'results', { where: [{ by: 'q:a', keys: ['1'] }] })).view.n, 1);
+  assert.equal((await desk(T, 'results', { by: 'from' })).view.groups[0].n, 2);
+  await desk(T, 'drop', { answer: t.rows.find(r => r.name === 'Learner 0').id }); assert.equal((await desk(T, 'results')).view.n, 1); assert.equal((await state()).rounds[0].by.k1, 1);
+
+  // ---- with names or anonymous is decided for good by the first answer
+  await db.doc('sharedDocs/sv').update({ 'survey.anonymous': true });
+  assert.equal((await desk(T, 'start')).anonymous, false); assert.equal((await look('k1-l2', { id: 'sv' })).about.anonymous, false);
+
+  // ---- when it closes
+  await desk(T, 'when', { closesAt: NOW + 3600e3 }); assert.equal((await look('k1-l2', { id: 'sv' }, NOW + 7200e3)).why, 'date');
+  await fails('failed-precondition', door('k1-l2', { do: 'send', id: 'sv', answers: { a: 0 }, anonymous: false, round: 1, form: (await state()).rounds[0].form, once: once() }, NOW + 7200e3), 'date');
+  await desk(T, 'when', { closesAt: null, most: 3 });
+  const rush = await Promise.allSettled([2, 3, 4, 5, 6].map(i => answer(`k1-l${i}`, { id: 'sv' }, { a: 0 })));
+  assert.equal(rush.filter(x => x.status === 'fulfilled').length, 2, 'five at once, and only the two places left are filled'); assert.equal((await state()).rounds[0].count, 3);
+  assert.equal((await look('k1-l7', { id: 'sv' })).why, 'full');
+  await fails('invalid-argument', desk(T, 'when', { closesAt: NOW - 1 })); await fails('invalid-argument', desk(T, 'when', { most: 0 }));
+  await desk(T, 'stop'); assert.equal((await look('k1-l7', { id: 'sv' })).why, 'closed');
+
+  // ---- a new round, and a question that changed
+  await db.doc('sharedDocs/sv').update({ 'survey.sections': [{ id: 's1', questions: [Q[0], { ...Q[2], options: ['Songs', 'Films'] }] }] });
+  await desk(T, 'again'); await answer('k1-l0', { id: 'sv' }, { a: 0, c: 1 });
+  const [r1, r2] = [await desk(T, 'results', { round: 1 }), await desk(T, 'results', { round: 2 })];
+  assert.equal(r1.sigs.a, r2.sigs.a); assert.notEqual(r1.sigs.c, r2.sigs.c); assert.equal(r1.view.n, 3); assert.equal(r2.view.n, 1);
+  await fails('failed-precondition', desk(T, 'results', { round: 7 }));
+
+  // ---- anonymous: what is kept
+  await desk(T, 'start', {}, 'anon');
+  await fails('failed-precondition', desk(T, 'to', { classes: ['small'] }, 'anon'), 'small');
+  await fails('failed-precondition', desk(T, 'to', { people: [OTHER, CO] }, 'anon'), 'small');
+  await desk(T, 'to', { classes: ['k1', 'k2'] }, 'anon');
+  assert.equal((await look('k1-l0', { id: 'anon' })).about.anonymous, true);
+  const send = i => answer(`k1-l${i}`, { id: 'anon' }, { a: i % 2, b: `Words ${i}`, c: i % 3 }); // half of them are asked b
+  for (let i = 0; i < 4; i++) await send(i);
+  assert.equal((await answer('k1-l0', { id: 'anon' }, { a: 1 }, { anonymous: true, round: 1, form: 1 }).catch(e => e)).already, true, 'one answer each'); assert.equal((await state('anon')).rounds[0].count, 4);
+  assert.equal((await look('k1-l0', { id: 'anon' })).why, 'done');
+  const everything = async id => { const out = []; for (const c of await db.doc(`surveys/${id}`).listCollections()) for (const d of (await c.get()).docs) out.push([d.ref.path, d.data()]); return out; };
+  const packs = (await everything('anon')).filter(([p]) => p.includes('/packs/')), rows = packs.flatMap(([, d]) => JSON.parse(d.rows));
+  assert.equal(rows.length, 4);
+  for (const r of rows) { assert.deepEqual(Object.keys(r).sort(), ['a', 'd', 'f']); assert.match(r.d, /^\d{4}-\d\d-\d\d$/); }
+  assert.ok(!/k1-l\d|Learner|private\.example/.test(JSON.stringify(await everything('anon'))), 'no name, no account, anywhere under the survey');
+  assert.ok(packs.every(([, d]) => !('uids' in d)));
+  // ---- anonymous: what shows
+  let v = await desk(T, 'results', {}, 'anon'); assert.equal(v.view, null); assert.equal(v.waiting, 4);
+  assert.equal((await desk(T, 'sheet', {}, 'anon')).text, '');
+  await send(4); v = await desk(T, 'results', {}, 'anon'); assert.equal(v.view.n, 5); assert.equal(v.waiting, 0);
+  // One more answer never shows by itself: that would be the difference between two looks.
+  for (let i = 5; i < 9; i++) { await send(i); v = await desk(T, 'results', {}, 'anon'); assert.equal(v.view.n, 5); assert.equal(v.waiting, i - 4); }
+  assert.equal(v.view.questions.b.few, true, 'only two of the five were asked why');
+  for (const w of ['table', 'drop']) await fails('permission-denied', desk(T, w, { answer: 'a'.repeat(16) }, 'anon'), 'anonymous');
+  await fails('invalid-argument', desk(T, 'results', { where: [{ by: 'from', keys: ['k1'] }] }, 'anon'));
+  assert.equal((await desk(T, 'results', { by: 'from' }, 'anon')).why, 'open', 'no comparing while a group can still grow');
+  await send(9); for (let i = 0; i < 8; i++) await answer(`k2-l${i}`, { id: 'anon' }, { a: 0, c: 0 });
+  await desk(T, 'results', {}, 'anon'); await desk(T, 'stop', {}, 'anon');
+  assert.equal((await desk(T, 'results', { by: 'day' }, 'anon')).why, 'small', 'everyone answered on one day, so there is nothing to compare');
+  const g = await desk(T, 'results', { by: 'from' }, 'anon'); assert.deepEqual(g.view.groups.map(x => [x.key, x.n]), [['k1', 10], ['k2', 8]]);
+  const ways = await desk(T, 'splits', { ways: ['from', 'q:a', 'q:c', 'q:b'] }, 'anon');
+  for (const by of ['q:a', 'q:c', 'q:b']) if (!ways.ways.includes(by)) assert.equal((await desk(T, 'results', { by }, 'anon')).why, 'small');
+  assert.ok(!ways.ways.includes('q:c'), 'class and part together would make groups under five');
+  await fails('failed-precondition', desk(T, 'start', {}, 'anon'), 'final'); await desk(T, 'when', { most: 40 }, 'anon'); assert.equal((await look('k1-l12', { id: 'anon' })).why, 'closed', 'a round whose groups were seen never opens again');
+  const csv = (await desk(T, 'sheet', {}, 'anon')).text; assert.ok(/^Question,Answer/.test(csv) && !/Learner|Class k1|20\d\d-/.test(csv));
+
+  // ---- a link
+  await desk(T, 'link', { on: true }); const { link } = await state(), token = link.token; assert.match(token, /^[\w-]{43}$/);
+  assert.equal((await look(null, { token })).asksName, true);
+  assert.ok(!said.includes(token));
+  for (const bad of ['', 'x'.repeat(43), token.slice(1), null, { a: 1 }]) assert.equal((await look(null, { token: bad })).why, 'gone');
+  await fails('invalid-argument', answer(null, { token }, { a: 0 }), 'name');
+  const again = once(); for (let i = 0; i < 2; i++) await answer(null, { token }, { a: 0 }, { name: ' Mia\u202e ', once: again });
+  t = await desk(T, 'table'); assert.equal(t.rows.filter(r => r.name === 'Mia' && r.from === 'link').length, 1, 'sent twice, it counts once');
+  // Somebody signed in who comes with the link is nobody in particular too.
+  await answer('k2-l0', { token }, { a: 0 }, { name: 'Zed' }); assert.ok(!JSON.stringify(await everything('sv')).includes('k2-l0'));
+  await desk(T, 'link', { on: false }); assert.equal((await look(null, { token })).why, 'gone');
+  await desk(T, 'link', { on: true }); assert.notEqual((await state()).link.token, token, 'on again, it is a new one'); assert.equal((await look(null, { token })).why, 'gone');
+  const t2 = (await state()).link.token;
+  await db.doc('surveys/sv').update({ link: { ...(await state()).link, day: new Date(NOW).toISOString().slice(0, 10), dayN: 1000 } });
+  await fails('resource-exhausted', answer(null, { token: t2 }, { a: 0 }, { name: 'Late' }, NOW));
+  // Answers from a link are never the ones that hide somebody who signed in.
+  await db.doc('sharedDocs/mix').set(file(T, {}, true)); await desk(T, 'start', {}, 'mix'); await desk(T, 'to', { classes: ['k1'] }, 'mix'); await desk(T, 'link', { on: true }, 'mix');
+  const mix = (await state('mix')).link.token; for (let i = 0; i < 4; i++) await answer(null, { token: mix }, { a: 1 }); await answer('k1-l0', { id: 'mix' }, { a: 0 });
+  v = await desk(T, 'results', {}, 'mix'); assert.equal(v.view, null, 'four of the maker’s own and one learner’s don’t open the results'); assert.equal(v.waiting, 5);
+  await answer(null, { token: mix }, { a: 1 }); v = await desk(T, 'results', {}, 'mix'); assert.deepEqual(v.view.questions.a.counts, [0, 5]); assert.equal(v.waiting, 1);
+  // Too many from one connection.
+  let stopped = 0; for (let i = 0; i < MOST_ASKED.send + 60; i++) { const r = await door(null, { do: 'send', token: t2, answers: { a: 0 }, once: once() }, NOW, '203.0.113.9').catch(e => e); if (r.code === 'resource-exhausted' && /connection/.test(r.message)) stopped++; }
+  assert.ok(stopped > 0); const limits = (await db.collection('surveyLimits').get()).docs; assert.ok(limits.length && !JSON.stringify(limits.map(d => [d.id, d.data()])).includes('203.0'), 'the address itself is never written down');
+
+  // ---- what an organisation allows
+  assert.deepEqual([{}, { outside: 'org' }, { policy: { docLinks: 'org' } }, { policy: { surveys: 'class' } }, { outside: 'org', policy: { surveys: 'anyone' } }].map(surveyPolicy), ['anyone', 'org', 'org', 'class', 'anyone']);
+  await db.doc('orgs/o1').set({ name: 'North School', teachers: { [T]: {}, [CO]: {} }, policy: { docLinks: 'org' }, adminEmails: ['x@x.x'] }); for (const u of [T, CO]) await db.doc(`accounts/${u}`).set({ org: 'o1' });
+  assert.equal((await look(null, { token: t2 })).why, 'gone', 'the link stops when the organisation says so');
+  await fails('permission-denied', desk(T, 'link', { on: true }), 'policy');
+  await fails('permission-denied', desk(T, 'to', { people: [OTHER] }), 'policy');
+  await desk(T, 'to', { org: true }); assert.equal((await look(CO, { id: 'sv' })).open, true); assert.equal((await look(OTHER, { id: 'sv' })).why, 'gone');
+  await answer(CO, { id: 'sv' }, { a: 0 });
+  await db.doc('orgs/o1').update({ 'policy.surveys': 'class' }); assert.equal((await look(CO, { id: 'sv' })).why, 'gone'); await fails('permission-denied', desk(T, 'to', { org: true }), 'policy');
+  await db.doc('orgs/o1').update({ 'policy.surveys': 'org' });
+
+  // ---- a paused maker, a file in the bin
+  await db.doc(`accounts/${T}`).set({ org: 'o1', suspended: true }); assert.equal((await look('k1-l9', { id: 'sv' })).why, 'gone'); await fails('permission-denied', desk(T, 'start')); assert.ok((await desk(T, 'results')).view, 'a paused teacher still reads what is theirs'); await db.doc(`accounts/${T}`).set({ org: 'o1' });
+  await db.doc('sharedDocs/sv').update({ deletedAt: NOW }); assert.equal((await look('k1-l9', { id: 'sv' })).why, 'gone'); await fails('permission-denied', desk(T, 'results')); await db.doc('sharedDocs/sv').update({ deletedAt: 0 }); assert.equal((await look('k1-l9', { id: 'sv' })).open, true);
+
+  // ---- asks for something it shouldn’t
+  await db.doc('sharedDocs/bad').set(file(T, { survey: { sections: [{ id: 's', questions: [{ id: 'p', type: 'short', prompt: 'Type your password' }] }] } })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'secret');
+  await db.doc('sharedDocs/bad').set(file(T, { survey: { anonymous: true, sections: [{ id: 's', questions: [{ id: 'p', type: 'short', prompt: 'What is your name?' }] }] } })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'who');
+  await db.doc('sharedDocs/bad').set(file(T, { survey: {} })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'empty');
+
+  // ---- everything goes
+  const names = async id => (await db.collection(`surveys/${id}/packs`).get()).docs.flatMap(d => JSON.parse(d.get('rows'))).map(r => r.n);
+  assert.ok((await names('sv')).includes(`Name of ${CO}`)); await clearPersonsAnswers(db, CO); assert.ok(!(await names('sv')).includes(`Name of ${CO}`)); assert.ok((await names('sv')).length > 0);
+  const before = (await names('anon')).length; await clearClassSurveys(db, 'k1'); assert.ok(!(await names('sv')).some(n => /Learner/.test(n))); assert.equal((await names('anon')).length, before, 'an anonymous answer can’t be found, so it stays'); assert.deepEqual((await state()).classIds, ['small']);
+  await db.doc('sharedDocs/anon').update({ deletedAt: NOW - 31 * DAY }); await purgeFileBin(db, {});
+  assert.equal((await db.doc('surveys/anon').get()).exists, false); assert.deepEqual(await everything('anon'), [], 'deleted for good, nothing of it is left');
+  await db.doc('surveys/lost').set({ owner: T, rounds: [], to: { classes: {} }, classIds: [] }); await db.doc('surveys/lost/packs/x').set({ rows: '[]' }); assert.equal((await tidySurveyRecords(db, NOW + DAY)).gone >= 1, true); assert.deepEqual(await everything('lost'), []); assert.equal((await db.collection('surveyLimits').get()).size, 0);
+  await clearTeacherSurveys(db, T); for (const id of ['sv', 'mix']) assert.deepEqual(await everything(id), []);
+  console.log('Surveys: access, answers, anonymity, links, rounds and deletion checked');
+} finally { await env.cleanup(); await deleteApp(app); }

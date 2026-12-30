@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase } from 'firebase-admin/database';
 import { clearLeftClasses } from './delete.js';
+import { clearClassSurveys, clearPersonsAnswers } from '../surveys/core.js';
 import { eraseClassChats } from '../messaging/class-shut.js';
 
 // Removes a class for good. It runs here, not in the browser, because some of what a class holds is
@@ -33,6 +34,7 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
     try { await identities.deleteUser(uid); }
     catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
     await clearLeftClasses(db, profile, uid);
+    await clearPersonsAnswers(db, uid);
     await db.recursiveDelete(profile.ref);
   }
   for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers', 'notebookAccess', 'notebookFlags', 'notebookPages', 'notebookPoint']) await realtime.ref(`${root}/${classId}`).remove();
@@ -43,6 +45,7 @@ export async function deleteClassForGood(db, identities, realtime, auth, data) {
   }
   // Who was invited to its lessons, and who came to the video with a link.
   for (const kind of ['sessionInvites', 'visitorPasses']) for (const d of (await db.collection(kind).where('classId', '==', classId).get()).docs) await d.ref.delete();
+  await clearClassSurveys(db, classId);
   await ref.delete();
   return { deleted: true };
 }

@@ -6,6 +6,7 @@ import { app, db } from './firebase';
 import { newId } from './tasks';
 import { shownQuestions, surveyAnswers, surveyCounts } from './keptPlaces';
 import { FACES, THUMBS, isScoredType, optionsOf, profileCounts, profileFor, surveyScore, type SurveyProfile } from './surveyScore';
+import { summarise, type LessonSurveyType, type QResult, type Summary, type SurveyAnswer, type SurveyQ, type SurveyType } from '../../functions/surveys/model.js';
 
 // Class surveys and live polls. No right answers and no scores.
 // Answers go to surveyResponses. An anonymous answer has no name, no learner id and a random
@@ -14,10 +15,9 @@ import { FACES, THUMBS, isScoredType, optionsOf, profileCounts, profileFor, surv
 // A scored questionnaire (mode "scored") adds points to answers and a description to each score range
 // (surveyScore.ts). Still no right answers: the total only chooses the learner's profile.
 
-export type SurveyType = 'scale' | 'emoji' | 'thumbs' | 'single' | 'multi' | 'rank' | 'text';
-/** points: scored questionnaires only, one number for each choice, in the order of the teacher's list. */
-export type SurveyQ = { id: string; type: SurveyType; prompt: string; options?: string[]; max?: number; low?: string; high?: string; points?: number[] };
-export type SurveyAnswer = number | number[] | string | null;
+// Questions, answers, points and counts are one model, shared with the Surveys app (functions/surveys/model.js).
+export type { QResult, Summary, SurveyAnswer, SurveyQ, SurveyType };
+export { summarise };
 export type SurveyResponse = { id: string; surveyId: string; itemId?: string; taskId?: string; answers: Record<string, SurveyAnswer>; name?: string; learnerId?: string; uid?: string; /** The task it is in has questions too. */ more?: boolean; at?: unknown };
 
 export const TYPE_LABELS: Record<SurveyType, string> = {
@@ -28,7 +28,16 @@ export const TYPE_LABELS: Record<SurveyType, string> = {
   multi: 'Several choices',
   rank: 'Ranking',
   text: 'Open answer',
+  short: 'Short answer',
+  number: 'Number',
+  date: 'Date',
+  grid: 'Statements',
+  nps: '0 to 10',
+  yesno: 'Yes or no',
+  picture: 'Picture choice',
 };
+/** The kinds a Class survey in a lesson offers. */
+export const LESSON_LABELS = Object.fromEntries((['scale', 'emoji', 'thumbs', 'single', 'multi', 'rank', 'text'] as LessonSurveyType[]).map((k) => [k, TYPE_LABELS[k]])) as Record<LessonSurveyType, string>;
 export { FACES, THUMBS, optionsOf };
 
 export const newQ = (type: SurveyType = 'scale', prompt = ''): SurveyQ => ({
@@ -157,30 +166,8 @@ export function useLessonResponses(classId: string, itemId: string) {
   return list;
 }
 
-export type QResult = { counts?: number[]; avgRank?: number[]; texts?: string[]; n: number; mean?: number };
-export type Summary = Record<string, QResult>;
 /** In a shared summary of a scored questionnaire: how many learners fall in each score range. Counts only. */
 export const PROFILE_KEY = '_profiles';
-
-export function summarise(questions: SurveyQ[], responses: { answers: Record<string, SurveyAnswer> }[]): Summary {
-  const out: Summary = {};
-  for (const q of questions) {
-    const vals = responses.map((r) => r.answers?.[q.id]).filter((v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length));
-    const opts = optionsOf(q);
-    if (q.type === 'text') out[q.id] = { texts: vals.map((v) => String(v).trim()).filter(Boolean), n: vals.length };
-    else if (q.type === 'rank') {
-      const sums = opts.map(() => 0);
-      vals.forEach((v) => (v as number[]).forEach((opt, pos) => (sums[opt] += pos + 1)));
-      out[q.id] = { avgRank: sums.map((x) => (vals.length ? x / vals.length : 0)), n: vals.length };
-    } else {
-      const counts = opts.map(() => 0);
-      vals.forEach((v) => (Array.isArray(v) ? v : [v]).forEach((x) => typeof x === 'number' && counts[x] !== undefined && counts[x]++));
-      const mean = q.type === 'scale' && vals.length ? vals.reduce<number>((s, v) => s + (v as number) + 1, 0) / vals.length : undefined;
-      out[q.id] = { counts, n: vals.length, ...(mean !== undefined ? { mean } : {}) };
-    }
-  }
-  return out;
-}
 
 /** Answers as they are saved, turned to the questions' choices as they are shown (keptPlaces.ts). */
 export const shownResponses = <R extends { answers: Record<string, SurveyAnswer> }>(questions: SurveyQ[], responses: R[]): R[] => responses.map((r) => ({ ...r, answers: surveyAnswers(questions, r.answers, 'shown') }));

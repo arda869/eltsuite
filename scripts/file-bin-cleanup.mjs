@@ -1,5 +1,6 @@
 // Shared by scheduled storage accounting and tests. Metadata remains until all payloads are gone.
 import { placesOf } from '../functions/media/places.js';
+import { clearSurvey } from '../functions/surveys/clear.js';
 import { mayDelete, noteTracks } from './recording-tracks.mjs';
 import { ownsWords } from '../functions/collab/owner.js';
 import { UNDO_MS } from '../functions/collab/deleted-core.js';
@@ -34,6 +35,8 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
         const key = data.docKey.replace(/[.#$[\]]/g, '_');
         if (await ownsWords(db, rtdb, key, { id: row.id, owner: data.owner, createTime: row.createTime })) await rtdb.ref('collab/' + key).remove();
       }
+      // A survey's answers, totals and rounds go with its questions.
+      if (!uid && data.kind === 'survey') await clearSurvey(db, row.id);
       await db.recursiveDelete(row.ref);
       removed++;
     } catch (e) {
