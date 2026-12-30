@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { ask } from '../lib/ask';
+import { usePhone } from '../lib/useMedia';
 import { askAiYes } from '../lib/aiYes';
 import { app } from '../lib/firebase';
 import { saveTyping, useTyping } from './on';
@@ -21,7 +22,7 @@ function AiRow({ on, save, Row, Toggle }: Parts & { on: boolean; save: (on: bool
 }
 /** Settings → Writing lessons: the switch for predictive typing, and clearing what it has learned. */
 export function TypingSettings({ uid, Row, Toggle }: Parts & { uid: string }) {
-  const v = useTyping(uid), [said, setSaid] = useState('');
+  const phone = usePhone(), v = useTyping(uid), [said, setSaid] = useState('');
   const save = (p: Parameters<typeof saveTyping>[1]) => { setSaid(''); void saveTyping(uid, p).catch(() => setSaid('We couldn’t save that. Check your connection and try again.')); };
   const clear = async () => {
     if (!(await ask('Clear what predictive typing has learned? The sentences it has learned from you on this device go. Your lessons and documents stay as they are. You can’t undo this.', { ok: 'Clear what it has learned', danger: true }))) return;
@@ -29,13 +30,13 @@ export function TypingSettings({ uid, Row, Toggle }: Parts & { uid: string }) {
     setSaid('Cleared. Predictive typing starts again from common classroom instructions, and learns as you write.');
   };
   return <>
-    <Row title="Predictive typing" hint="Suggests the rest of a word or sentence as you write titles, instructions, tasks and Collab documents. Press Tab to use a suggestion, or Esc to hide it. It learns from what you write, and from your own recent lessons and Collab documents. What it learns stays on this device.">
+    <Row title="Predictive typing" hint={phone ? 'On a computer, suggests the rest of a word or sentence as you write titles, instructions, tasks and Collab documents. It learns from what you write there, and from your own recent lessons and Collab documents.' : 'Suggests the rest of a word or sentence as you write titles, instructions, tasks and Collab documents. Press Tab to use a suggestion, or Esc to hide it. It learns from what you write, and from your own recent lessons and Collab documents. What it learns stays on this device.'}>
       <Toggle label="Predictive typing" on={v.on !== false} onChange={(on) => save({ on })} />
     </Row>
     {v.on !== false && <AiRow on={v.ai === true} save={(ai) => save({ ai })} Row={Row} Toggle={Toggle} />}
-    <Row title="What it has learned" hint="The sentences predictive typing has learned from you on this device">
+    {!phone && <Row title="What it has learned" hint="The sentences predictive typing has learned from you on this device">
       <button type="button" className="btn small-btn" onClick={() => void clear()}>Clear what it has learned</button>
-    </Row>
+    </Row>}
     {said && <p role="status" className="hint set-foot-note">{said}</p>}
   </>;
 }

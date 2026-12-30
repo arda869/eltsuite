@@ -1,3 +1,4 @@
+import { usePhone } from '../lib/useMedia';
 import { searchOpened, useSchwaSearch } from '../schwa/hooks';
 import { useBackCloses } from '../lib/touch';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -58,7 +59,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
   // What the open page can do, as in its menus.
   const [here] = useState(() => commandsHere().map((c, i) => indexed({ key: 'here:' + i, group: 'This lesson', title: c.title, sub: c.sub, keys: c.keys, icon: c.icon, to: '', run: c.run })));
   const entries = useMemo(() => (here.length ? [...here, ...found] : found), [here, found]);
-  const { profile } = useAuth();
+  const { profile } = useAuth(), phone = usePhone();
   const teacher = profile?.role === 'teacher';
   // Admin is there for those who have something in it.
   const admin = useMemo(() => entries.some((e) => e.group === 'Admin'), [entries]);
@@ -128,12 +129,13 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
             role="combobox"
             aria-expanded={flat.length > 0}
             aria-controls="sp-results"
-            aria-activedescendant={flat[sel] ? `sp-${sel}` : undefined}
+            aria-activedescendant={!phone && flat[sel] ? `sp-${sel}` : undefined}
             autoComplete="off"
             spellCheck={false}
           />
           <kbd className="sp-esc">Esc</kbd>
-          <button type="button" className="icon-btn sp-x" aria-label="Close search" onClick={onClose}><WinCloseIcon /></button>
+          {phone && q && <button type="button" className="icon-btn sp-x" aria-label="Clear the search" onClick={() => { setQ(''); input.current?.focus(); }}><WinCloseIcon /></button>}
+          <button type="button" className="sp-cancel" onClick={onClose}>Cancel</button>
         </div>
         <div className="sp-filters" role="group" aria-label="Look in">
           {filters.map((f) => <button key={f.k} type="button" aria-pressed={filter === f.k} onClick={() => { setFilter(f.k); input.current?.focus(); }}>{f.label}</button>)}
@@ -150,7 +152,7 @@ export function SearchPalette({ onClose, initial = '' }: { onClose: () => void; 
                 n += 1;
                 const i = n;
                 return (
-                  <div key={h.e.key} id={`sp-${i}`} role="option" aria-selected={sel === i} className="sp-row" onMouseMove={() => sel !== i && setSel(i)} onClick={(e) => go(h, e)} onAuxClick={(e) => e.button === 1 && go(h, e)}>
+                  <div key={h.e.key} id={`sp-${i}`} role="option" aria-selected={!phone && sel === i} className="sp-row" onMouseMove={() => !phone && sel !== i && setSel(i)} onClick={(e) => go(h, e)} onAuxClick={(e) => e.button === 1 && go(h, e)}>
                     <span className={'sp-ico' + (h.e.file ? ' is-file' : '')} aria-hidden="true" data-icon={h.e.icon}>{h.e.file ? <FileIcon kind={h.e.file.kind} sub={h.e.file.sub} size={24} /> : APP_KEYS.has(h.e.icon) && (h.e.group === 'Apps' || h.e.group === 'Resource Hub') ? <AppLogo k={h.e.icon} size={26} /> : <UiIcon name={h.e.run ? h.e.icon : ICON[h.e.icon] ?? 'archive'} size={16} />}</span>
                     <span className="sp-main">
                       <span className="sp-title"><Mark text={h.e.title} q={words} />{MODE_SAID[h.e.icon] && <span className="sr-only">{MODE_SAID[h.e.icon]}</span>}</span>

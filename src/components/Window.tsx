@@ -6,6 +6,7 @@ import { onPhone } from '../lib/useMedia';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
 import { keepPlace } from './windowPlace';
+import { Chevron } from './Chevron';
 import { useLeaving } from '../lib/leaving';
 import { makeWay } from './UndoToast';
 
@@ -175,7 +176,7 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
 // The one header every ELT Suite window uses, on the tint: the title, a small line above it only where
 // it says something the title doesn't (the class, the lesson), any window buttons (minimise, pop out)
 // and Close. No icons, and no app names: the window opens in the app and has its colour.
-export function WinHead({ id, title, kicker, sub, onClose, closeDisabled, onPointerDown, children }: {
+export function WinHead({ id, title, kicker, sub, onClose, closeDisabled, onPointerDown, up, children }: {
   id: string;
   title: ReactNode;
   kicker?: ReactNode;
@@ -184,11 +185,13 @@ export function WinHead({ id, title, kicker, sub, onClose, closeDisabled, onPoin
   closeDisabled?: boolean;
   /** For a window that can be dragged by its header (Calendar). */
   onPointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
+  up?: () => void;
   children?: ReactNode;
 }) {
   return (
     <header className={'win-head' + (onPointerDown ? ' can-drag' : '')} onPointerDown={onPointerDown}>
       <span className="pho-grab" aria-hidden="true" />
+      {up && <button type="button" className="pho-x pho-up" aria-label="Back" onClick={up}><Chevron side size={22} /></button>}
       <span className="win-titles">
         {kicker && <span className="win-kicker">{kicker}</span>}
         <h2 id={id}>{title}</h2>
@@ -245,6 +248,8 @@ export function CreditNote({ credits, after = 'nothing changes until you apply' 
 
 export type WinSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 export type WindowProps = {
+  /** What is shown was opened from a list in this window (on a phone): Back and an arrow at the top go up to that list. */
+  up?: () => void;
   title: ReactNode;
   kicker?: ReactNode;
   sub?: ReactNode;
@@ -297,7 +302,7 @@ export type WindowProps = {
   children?: ReactNode;
 };
 
-export function Window({ title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
+export function Window({ up, title, kicker, sub, label, onClose, closeDisabled, size = 'md', steady, note, actions, footer, head, headActions, initial, hidden, outsideCloses = true, onOutsideClick, onSubmit, onPaste, bare, role = 'dialog', contained, onHeadPointerDown, box: more, className = '', backClassName = '', bodyClassName = '', children }: WindowProps) {
   const box = useRef<HTMLElement | null>(null);
   const fromChat = useContext(FromChat);
   const back = useRef<HTMLDivElement>(null);
@@ -305,7 +310,7 @@ export function Window({ title, kicker, sub, label, onClose, closeDisabled, size
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const id = useId();
   const close = () => { if (!closeDisabled) onClose(); };
-  const onKeyDown = useWindowKeys(box, close, { initial, enabled: !hidden });
+  const onKeyDown = useWindowKeys(box, close, { initial, enabled: !hidden, back: up });
   const { ref: boxRef, ...rest } = more ?? {};
   const props = {
     ...rest,
@@ -322,7 +327,7 @@ export function Window({ title, kicker, sub, label, onClose, closeDisabled, size
   } as const;
   const inner = (
     <>
-      <WinHead id={id + 't'} title={title} kicker={kicker} sub={sub} onClose={close} closeDisabled={closeDisabled} onPointerDown={onHeadPointerDown}>{headActions}</WinHead>
+      <WinHead id={id + 't'} title={title} kicker={kicker} sub={sub} onClose={close} closeDisabled={closeDisabled} onPointerDown={onHeadPointerDown} up={up}>{headActions}</WinHead>
       {head && <div className="wn-head-more">{head}</div>}
       {!bare && <FootSlot.Provider value={slot}><div className={'wn-body ' + bodyClassName}>{children}</div></FootSlot.Provider>}
       {footer ?? ((note || actions) && <WinFoot note={note}>{actions}</WinFoot>)}
