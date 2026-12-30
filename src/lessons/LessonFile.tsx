@@ -119,7 +119,7 @@ export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideS
 // `onItems`: the lesson's menus show these rows (Teach and Format), so there's no ••• button; the
 // windows still open from here.
 export type FileMenuRows = { teach: DocumentMenuItem[]; format: DocumentMenuItem[] };
-export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false, ai = [], onPhonePicture }: { /** On a phone: take a picture of a page and import a task from it. */ onPhonePicture?: () => void; /** On a phone the bar keeps the lesson's name: what stood in it is here, with what AI can do. */ phone?: boolean; ai?: ActionTile[]; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
+export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, onItems, phone = false, ai = [], onPhonePicture, undo }: { /** The last task moved or deleted, while it can be taken back. */ undo?: { label: string; back: () => Promise<void> } | null; /** On a phone: take a picture of a page and import a task from it. */ onPhonePicture?: () => void; /** On a phone the bar keeps the lesson's name: what stood in it is here, with what AI can do. */ phone?: boolean; ai?: ActionTile[]; d: SharedDoc; canEdit: boolean; hasTasks: boolean; beforeLive: () => Promise<boolean>; onWorksheet?: () => void; onItems?: (rows: FileMenuRows) => void }) {
   const navigate = useNavigate(), { user } = useAuth();
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveError, setLiveError] = useState('');
@@ -148,14 +148,17 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
     setParams(current => { const next = new URLSearchParams(current); next.delete('teach'); return next; }, { replace: true });
     void startLive();
   }, [teachNow, standaloneLive, hasTasks]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Teach live and its history. On a phone they come last, with where a lesson starts.
+  const teach: MenuItem[] = standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Teach live', icon: 'present', hint: phone ? 'On a computer or tablet' : 'Learners join with a code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }] : [];
   const rows: MenuItem[] = [
+      ...(undo ? [{ label: 'Undo', icon: 'undo', hint: undo.label, onClick: () => void undo.back() }, 'sep' as const] : []),
       ...(onPhonePicture ? [{ label: 'Take a picture to import a task…', icon: 'camera', hint: 'A page from a book or a worksheet', onClick: onPhonePicture }, 'sep' as const] : []),
       // Online or face-to-face is switched under the lesson's title, in the editor (one control).
-      ...(standaloneLive && canTeachLive(modeOfItem(d)) ? [{ label: liveBusy ? 'Starting…' : 'Teach live', icon: 'present', hint: 'Learners join with a code', disabled: liveBusy || !hasTasks, onClick: () => void startLive() }, { label: 'Teaching history', icon: 'history', onClick: () => navigate(`/lesson-file/${encodeURIComponent(d.id)}/history`) }, 'sep' as const] : []),
+      ...(!phone && teach.length ? [...teach, 'sep' as const] : []),
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       ...(ai.length ? ['sep' as const, ...ai.map((t) => ({ label: t.name, icon: t.id === 'resume' ? 'history' : 'ai', disabled: t.disabled, onClick: () => t.onClick() }))] : []),
-      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, ...(d.owner === user?.uid ? [{ label: 'Make a copy', icon: 'copyall', onClick: copy }] : []), ...fileLinkRows(d), 'sep' as const, { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }] : []),
+      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, ...(d.owner === user?.uid ? [{ label: 'Make a copy', icon: 'copyall', onClick: copy }] : []), ...fileLinkRows(d), ...(teach.length ? ['sep' as const, ...teach] : [])] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
   const report = useRef(onItems); report.current = onItems;

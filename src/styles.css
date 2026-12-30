@@ -9391,3 +9391,35 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
 .ma-renaming { position: relative; display: block; flex: 1; min-width: 0; }
 .ma-bad-name { position: absolute; left: 0; top: calc(100% + 4px); z-index: 6; width: max-content; max-width: 240px; box-sizing: border-box; padding: 4px 8px; border-radius: 8px; background: var(--wrong); color: var(--paper); font: 500 12.5px/1.35 var(--sans); text-align: left; white-space: normal; }
 .ma-rename[aria-invalid] { border-color: var(--wrong); }
+
+/* Groups: under each other, and everything a finger's size. */
+html[data-phone] .gd-body { display: flex; flex-direction: column; }
+html:root[data-phone] .gd-sets { flex-flow: row wrap; gap: 8px; }
+html[data-phone] .gd-set { min-height: 44px; } html:root[data-phone] .gd-sets .btn.dashed { min-height: 44px; margin: 0; }
+html[data-phone] .gd-main { overflow: visible; }
+html[data-phone] .gd-groups { grid-template-columns: minmax(0, 1fr); }
+html[data-phone] .gd-group { min-height: 0; padding: 4px 12px 12px; } html[data-phone] .gd-add { min-height: 48px; font-size: 16px; }
+html:root[data-phone] .gd-group-head > .icon-btn { width: 44px; height: 44px; margin-right: -8px; }
+html[data-phone] .gd-members { gap: 8px; } html[data-phone] .gd-chip { min-height: 44px; padding: 0 16px 0 12px; font-size: 16px; } html[data-phone] .gd-loose .gd-chip { padding-left: 16px; }
+html[data-phone] .gd-role { width: 24px; height: 24px; font-size: 13px; } html[data-phone] .gd-edit .hint { font-size: 14px; }
+html:root[data-phone] .gd-edit-head > .btn { min-height: 44px; padding-inline: 12px; } html[data-phone] .gd-name { flex: 1 1 100%; min-height: 44px; }
+/* A learner is chosen: the whole group takes the tap, its name and its cross too. */
+html[data-phone] .can-drop > .gd-group-head { pointer-events: none; }
+html[data-phone] .gd-group.can-drop, html[data-phone] .gd-loose.can-drop { border-color: var(--accent); }
+
+/* From another lesson: one list at a time. */
+.it-back { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 0; border: 0; background: none; color: var(--accent-text); font: 600 16px/1.3 var(--sans); text-align: left; }
+html[data-phone] .it-list { max-height: none; } html[data-phone] .it-row { min-height: 44px; box-sizing: border-box; font-size: 16px; } html[data-phone] .it-all { font-size: 14px; }
+html:root[data-phone] .it-row input { width: 20px; height: 20px; flex: none; }
+
+/* Comments on the lesson, in a sheet. */
+.fcm-sheet > .fcm-list { padding: 4px 4px 12px; overflow: visible; }
+
+/* The worksheet's window: choices with room for a finger, and what is on or off is a switch, as in a sheet. */
+html[data-phone] .ws-tick { align-items: center; gap: 16px; min-height: 48px; font-size: 16px; } html[data-phone] .ws-tick small { font-size: 14px; }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox'] { appearance: none; position: relative; order: 2; flex: none; width: 52px; height: 32px; min-height: 32px; max-height: 32px; margin: 0 0 0 auto; border: 0; border-radius: 16px; background: var(--hair-strong); transition: background-color var(--t-move) var(--e-move); }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: translate var(--t-move) var(--e-move); }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']:checked { background: var(--accent-strong, #9c6644) none; } html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']:checked::after { translate: 20px 0; }
+html[data-phone] :is(.ws-row, .ws-set .density-ctl) { flex-wrap: wrap; min-height: 48px; font-size: 16px; }
+html:root[data-phone] .ws-set .sh-switch button { height: 44px; min-height: 44px; font-size: 14px; }
+html[data-phone] .ws-dialog .prv-bar { gap: 0; height: 52px; padding-inline: 4px; } html[data-phone] .ws-dialog .prv-z { display: none; } html:root[data-phone] .ws-dialog .prv-bar .icon-btn { width: 44px; height: 44px; } html:root[data-phone] .ws-dialog .prv-bar .btn { height: 44px; min-height: 44px; flex: none; }

@@ -216,6 +216,9 @@ html:root[data-still-page] { touch-action:pan-x pan-y; }
   border-radius:12px; box-shadow:0 12px 40px #0004; padding:12px;
 }
 :root :is(.classes-shell, .side-pane-shell) .compact-panels > .task-list { left:12px; }
+/* Over the page it is a list again, whatever the width: under 900 px the list beside a task is a row (styles.css). */
+:root .classes-shell .compact-panels > .task-list { flex-direction:column; flex-wrap:nowrap; box-sizing:border-box; overflow:hidden auto; }
+:root .classes-shell .compact-panels > .task-list > * { flex:none; }
 :root :is(.classes-shell, .side-pane-shell) .compact-panels > .task-side { right:12px; }
 :root :is(.classes-shell, .side-pane-shell) .compact-panels .panel-toggle { z-index:75; }
 .compact-panel-close { align-self:flex-end; margin-bottom:12px; }

@@ -35,8 +35,8 @@ function same(what, wide, narrow, onlyWide = []) {
 }
 
 // Writing a lesson and laying it out are for a computer or a tablet. So is starting to teach it: the phone has the row, and it says so (test/rooms-journeys.mjs).
-const WRITING = ['New task', 'Lesson type', 'Rename lesson', 'Delete lesson', 'Earlier versions of this task…', 'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Paste without formatting', 'Select all', 'Find…', 'Copy as text', 'Editing', 'Paper view', 'Density',
-  'Task list', 'Task settings', 'Teacher’s notes', 'Full screen', 'Make Version B', 'After checking', 'Make a task with AI…', 'Edit with AI…', 'Fill in the answer key…', 'Suggest next task…', 'Use your own AI…', 'Check accessibility…', 'Check this lesson…', 'Word count',
+const WRITING = ['New task', 'Lesson type', 'Delete lesson', 'Earlier versions of this task…', 'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Paste without formatting', 'Select all', 'Find…', 'Copy as text', 'Editing', 'Paper view', 'Density',
+  'Task list', 'Task settings', 'Teacher’s notes', 'Full screen', 'Make Version B', 'After checking', 'Use your own AI…', 'Check accessibility…', 'Check this lesson…', 'Word count',
   'Search the menus', 'Keyboard shortcuts', 'Make flashcards from this lesson…', 'Make a copy of this lesson'];
 // Rename, type and delete are in the lesson’s menu in its class. The rest has another name on a phone, or another place.
 const NAMED = { 'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', Download: 'Worksheet…', Print: 'Worksheet…', 'As a learner': 'As a learner' };
@@ -142,7 +142,8 @@ async function tasks(s, BASE) {
   const first = await d.locator('[data-open-task-id]').first().getAttribute('data-open-task-id'), name = await title(), one = async () => (await list()).find((t) => t.id === first), place = async () => (await list()).findIndex((t) => t.id === first), was = await place();
   await act('Hide from learners'); await until(d, 'the task isn’t hidden', async () => (await one()).hidden); await d.locator('.task-more').getByText('Hidden').waitFor(); await inReach(d, '.task-more', 'the task’s ••• at 360 px'); await pic(d, 'task-hidden');
   await act('Show to learners'); await until(d, 'the task stays hidden', async () => !(await one()).hidden); await act('Lock'); await until(d, 'the task isn’t locked', async () => (await one()).locked); await act('Unlock');
-  await act('Move down'); await until(d, 'the task didn’t move', async () => (await place()) === was + 1); await d.getByText(/^Moved “.*” down$/).waitFor(); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await place()) === was);
+  await act('Move down'); await until(d, 'the task didn’t move', async () => (await place()) === was + 1); await d.getByText(/^“.*” is now task \d+ of \d+/).waitFor(); await d.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(d, 'Undo doesn’t put the task back', async () => (await place()) === was);
+  await act('Move down'); await until(d, 'the task didn’t move again', async () => (await place()) === was + 1); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await place()) === was);
   await act('Delete'); await until(d, 'the task is still open', async () => (await title()) !== name); await d.getByRole('button', { name: 'Undo' }).tap(); await until(d, 'Undo doesn’t bring the task back', async () => (await list()).some((t) => t.id === first) && (await title()) === name);
   await d.context().close();
 }

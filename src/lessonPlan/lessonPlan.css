@@ -105,3 +105,10 @@
   .lplan .lplan-steps td.c-time { font-size: 16px; }
   .lplan :is(textarea, input), .lplan-steps .notes-body .ProseMirror { font-size: 16px; }
 }
+
+/* The lesson plan: 44 px for what is pressed. The bar's arrow goes back to the lesson. */
+html[data-phone] .lplan-back { display: none; }
+html:root[data-phone] .lplan-bar .btn { height: 44px; min-height: 44px; }
+html:root[data-phone] .lplan-focus button { height: 44px; padding: 0 16px; font-size: 15px; }
+html:root[data-phone] .lplan button.lplan-way { min-width: 44px; min-height: 44px; font-size: 14px; text-align: center; }
+html:root[data-phone] .lplan-min { min-height: 44px; } html:root[data-phone] .lplan-min input { width: 44px; height: 44px; text-align: center; }

@@ -13,7 +13,7 @@ import { dayAndTime } from '../lib/days';
 import { useAppOn } from '../lib/admin';
 import { comingUp, FROM_LIST, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
 import { NextBanner } from './NextBanner';
-import { ask, tell } from '../lib/ask';
+import { ask, askText, tell } from '../lib/ask';
 import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
 import { isLive, liveRef, type LiveState } from '../lib/live';
@@ -46,6 +46,7 @@ import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
+import { onPhone } from '../lib/useMedia';
 import { PhoneMain, RowSwipe, usePhone } from './phone';
 import './class-page.css';
 import { later } from './later';
@@ -132,6 +133,8 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
     ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     'sep',
+    // On a computer the name is changed in the open lesson, in its bar.
+    ...(onPhone() ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); }) }] : []),
     { label: 'Copy…', icon: 'copyall', onClick: further(b, [
       { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
       { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
