@@ -5,6 +5,7 @@ import type { Signal } from '../lib/session';
 import { serverNow } from '../lib/serverTime';
 import { useSwipe } from '../lib/touch';
 import type { ClassTool } from './ClassTools';
+import { usePhoneLessonChat } from '../messages/classChat/LessonChat';
 import { PhoneSheet, SheetRow } from './phone';
 import { usePhoneBar } from './phone/PhoneBar';
 import { UiIcon } from './UiIcon';
@@ -13,7 +14,7 @@ import './phone-teach.css';
 // Teaching live from a phone: the bar under the thumb, the notes over it, and the sheets they open. The page keeps what
 // each one does (LessonEditor.tsx); here is only where it is on a phone.
 
-export type TeachSheet = 'need' | 'notes' | 'tools' | 'answers' | 'timer' | 'poll' | 'more';
+export type TeachSheet = 'need' | 'notes' | 'tools' | 'answers' | 'timer' | 'poll' | 'more' | 'chat';
 export type Answers = { shown: number; total: number; some: boolean; onShow: (n: number) => void; onHide: () => void };
 
 const Chev = ({ d }: { d: string }) => <svg className="ui-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
@@ -34,6 +35,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
   waiting: (Signal & { id: string })[]; onLower: (id: string) => void; onSee?: (id: string) => void; where: (id: string) => string;
 }) {
   usePhoneBar(true);
+  const chat = usePhoneLessonChat();
   useLayoutEffect(() => { document.documentElement.setAttribute('data-phone-teach', ''); return () => document.documentElement.removeAttribute('data-phone-teach'); }, []);
   const [one, setOne] = useState(false), [writing, setWriting] = useState(false);
   const strip = useRef<HTMLButtonElement>(null), close = () => setSheet(null), toTools = () => setSheet('tools');
@@ -54,7 +56,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
         <button type="button" aria-expanded={classOpen} onClick={onClass}><UiIcon name="groups" size={22} />Your class</button>
         <button type="button" className={hides ? 'is-on' : ''} disabled={!a} onClick={answer}><UiIcon name={hides ? 'hideAnswers' : 'eye'} size={22} />{hides ? 'Hide answers' : step && a!.shown > 0 ? 'Next answer' : 'Show answers'}</button>
         <button type="button" className="is-notes" disabled={!notes} aria-haspopup="dialog" onClick={() => setSheet('notes')}><UiIcon name="notebook" size={22} />Notes{notes?.first && <i className="pt-dot" aria-hidden="true" />}</button>
-        <button type="button" aria-label={toolsNote ? 'Tools. A timer is on' : undefined} aria-haspopup="dialog" onClick={() => setSheet('tools')}><UiIcon name="viewGrid" size={22} />{toolsNote ?? 'Tools'}</button>
+        <button type="button" aria-label={toolsNote || chat?.count ? ['Tools', toolsNote && 'A timer is on', chat?.count && `${chat.count} new in the class chat`].filter(Boolean).join('. ') : undefined} aria-haspopup="dialog" onClick={() => setSheet('tools')}><UiIcon name="viewGrid" size={22} />{toolsNote ?? 'Tools'}{!!chat?.count && <i className="pt-dot" aria-hidden="true" />}</button>
         <button type="button" className="is-next" disabled={!onNext} onClick={onNext}><Chev d="m9 5 7 7-7 7" />Next</button>
       </div>, document.body)}
     {sheet === 'need' && waiting.length > 0 && (
@@ -79,6 +81,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
         {video}
         <SheetRow icon="followMe" label="Follow me" hint="Everyone moves to your task" checked={follow} onClick={onFollow} />
         {who}
+        {chat && <SheetRow icon="message" label="Class chat" hint={chat.count ? `${chat.count} new` : 'With everybody in this lesson'} end={<Chev d="m9 6 6 6-6 6" />} onClick={() => setSheet('chat')} />}
         {a && a.total > 1 && <SheetRow icon="eye" label="How to show answers" hint={one ? 'One at a time' : 'All at once'} end={<Chev d="m9 6 6 6-6 6" />} onClick={() => setSheet('answers')} />}
         <div className="pt-tiles">
           {tools.map((t) => <button key={t.id} type="button" className={t.on ? 'is-on' : ''} aria-label={t.name ?? t.label} onClick={press(t)}><UiIcon name={t.icon} size={22} /><span>{(t.id === 'timer' && toolsNote) || t.label}</span></button>)}
@@ -86,6 +89,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
         <SheetRow icon="more" label="More" hint="Groups, the lesson plan, a PDF" end={<Chev d="m9 6 6 6-6 6" />} onClick={() => setSheet('more')} />
       </PhoneSheet>
     )}
+    {sheet === 'chat' && chat && <PhoneSheet title="Class chat" onClose={close} back={toTools} style={look} className="lc-sheet">{chat.node}</PhoneSheet>}
     {sheet === 'answers' && a && (
       <PhoneSheet title="How to show answers" onClose={close} back={toTools} style={look} className="pt-sheet">
         <div role="radiogroup" aria-label="How to show answers">

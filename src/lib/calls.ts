@@ -181,7 +181,9 @@ export function useOpenCall() {
 }
 
 // A lesson that shows its class's call inside the page: the floating window steps aside for it.
-let docked = '';
+let docked = '', undocked = 0;
+/** The call has just come out of the lesson it was in: on a phone it goes on small, over the page they went to. */
+export const outOfLesson = () => Date.now() - undocked < 2000;
 const dsubs = new Set<(id: string) => void>();
 export function useDocked() {
   const [d, setD] = useState(docked);
@@ -197,7 +199,7 @@ export function useDockCall(classId: string, on: boolean) {
     if (!on || !classId) return;
     const say = (v: string) => ((docked = v), dsubs.forEach((f) => f(v)));
     say(classId);
-    return () => say('');
+    return () => { undocked = Date.now(); say(''); };
   }, [classId, on]);
 }
 

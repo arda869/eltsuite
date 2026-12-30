@@ -672,6 +672,14 @@ export function raiseHand(up: boolean) {
   else delete h[me.id];
   emit({ hands: h });
 }
+/** A phone's other camera, the one that looks the other way. Nothing where there is only one. */
+export function otherCamera(): string | undefined {
+  const cams = st.devices.filter((d) => d.kind === 'videoinput'), track = st.tiles.find((t) => t.local)?.videoTrack, is = track?.getSettings?.();
+  if (cams.length < 2) return undefined;
+  const away = /back|rear|environment|world/i, now = Math.max(0, cams.findIndex((d) => d.id === (st.cams ?? is?.deviceId)));
+  const back = is?.facingMode ? is.facingMode === 'environment' : away.test(cams[now].label), rest = cams.filter((_, i) => i !== now);
+  return (rest.find((d) => away.test(d.label) !== back) ?? rest[0]).id;
+}
 export async function useDevice(kind: 'audioinput' | 'videoinput', id: string) {
   if (!co) return;
   if (kind === 'videoinput') await changeCamera(id);

@@ -1,3 +1,4 @@
+import { onPhone } from '../lib/useMedia';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { PersonFace } from '../components/avatars';
 import { apart } from '../lib/tagPicks';
@@ -109,7 +110,9 @@ export function MentionMenu({ menu }: { menu: ReturnType<typeof useMentionMenu> 
   // Below the @, or above it when there is no room below.
   // Rows can be taller (a second line, a finger's room), so above it stands on the line being written.
   const h = 34 + first.current.n * 46;
-  const place = menu.state.top + h > window.innerHeight - 8 ? { bottom: window.innerHeight - menu.state.top + 30 } : { top: menu.state.top };
+  // On a phone above whenever a few names fit there: what is below can be behind the keyboard, which the window's height doesn't know of.
+  const up = menu.state.top - 38, phone = onPhone();
+  const place = (phone && up > 140) || menu.state.top + h > (window.visualViewport?.height ?? window.innerHeight) - 8 ? { bottom: window.innerHeight - menu.state.top + 30, ...(phone ? { maxHeight: up, overflowY: 'auto' as const, boxSizing: 'border-box' as const } : {}) } : { top: menu.state.top };
   return (
     <div ref={list} className="mention-menu" id="mention-list" style={{ position: 'fixed', ...place, left: Math.max(8, Math.min(menu.state.left, window.innerWidth - 238)) }} role="listbox" aria-label="Tag someone" onMouseMove={() => (mouse.current = true)}>
       <span className="slash-group" aria-hidden="true">Tag someone</span>
