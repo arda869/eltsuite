@@ -85,7 +85,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
       ['mistakes to practise again', String(mistakes.length)],
     ],
     columns: ['Item', 'Type', 'Status', 'Score', 'Percent'],
-    rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], statusText(r) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
+    rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], statusText(r, i) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
     sheets: [
       {
         title: 'Activity',
@@ -112,7 +112,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
       <PhoneLearner classId={c.id} activity={timeline} lost={lost} empty={`${first} hasn’t done anything here yet.`}
         filters={FILTERS} kindOf={(a) => KIND[a.kind].label} now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : lastAt ? `Last active ${ago(lastAt)}` : 'Hasn’t signed in yet'}
         stats={[[avg === null ? '–' : `${avg}%`, 'average'], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise'], [String(attendance.length), attendance.length === 1 ? 'live lesson' : 'live lessons'], [String(minutes), 'minutes live'], [!timeline ? '…' : missing.includes('discussion posts') ? '–' : String(posts), posts === 1 ? 'discussion post' : 'discussion posts']]}
-        work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i.type)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
+        work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i.type)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r, i), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
           tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
       {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
         <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline} onClick={() => setSheet('report')} />
@@ -201,7 +201,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
               <span className="ld-item-top">
                 <span className="rp-type">{GROUP_ONE[groupOf(i.type)]}</span>
                 <span className="ld-item-t">{i.title}</span>
-                <span className="ld-item-pct">{r.pct === null ? statusText(r) : `${r.pct}%`}</span>
+                <span className="ld-item-pct">{r.pct === null ? statusText(r, i) : `${r.pct}%`}</span>
               </span>
               <span className="ld-bar" aria-hidden="true">
                 <i style={{ width: `${r.tasksTotal ? Math.round((r.tasksDone / r.tasksTotal) * 100) : 0}%` }} />

@@ -17,7 +17,9 @@ import { db } from '../lib/firebase';
 import { kindLabel } from '../lib/itemKind';
 import { placeOf } from '../lib/openFile';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { isTool, mapOf, chartOf, shownName, standsAlone, toolMissing, type Into, type ToolContent, type ToolKind } from './model';
+import { playsAlone } from '../lib/playWays';
+import { miniName } from '../minigames/model';
+import { addName, isTool, mapOf, chartOf, NEEDS_LESSON, shownName, standsAlone, toolMissing, type Into, type ToolContent, type ToolKind } from './model';
 import { chartQuestions, lettersOn, type Way } from './nodes';
 import { addToLesson, CLASS_USE, type Place } from './toLesson';
 import type { ArchiveItem } from '../lib/archive';
@@ -56,6 +58,7 @@ const NOTE_ALONE: Partial<Record<Kind, string>> = {
   say: 'Learners open the practice from the class. When they send their recordings, you’ll find them here and in the class.',
   flash: 'Learners get a copy of the cards. When you change the set later, their copy stays as it was.',
   talk: 'Learners open the conversation from the class and can start talking.',
+  minigame: 'Learners open the game from the class and play on their own. When you change the game here later, their copy stays as it was.',
 };
 
 export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, lack: missing = '', named, put, into, onClose }: { into?: Into; d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** A task just made for one class, in place of a file: the class is known, and the lesson it came from is left out. With `put`. */ task?: { title: string; classId: string; not: string }; onAdded?: () => void; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
@@ -71,7 +74,8 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
   const [rows, setRows] = useState<Rows | null>(null);
   const [to, setTo] = useState('');
   const [way, setWay] = useState<Way>('look');
-  const canStand = !task && !media && standsAlone(kind);
+  // Hot potato needs somebody to pass it to.
+  const forGroups = kind === 'minigame' && !!file?.mini && !playsAlone(file.mini.game), canStand = !task && !media && standsAlone(kind) && !forGroups;
   const [alone, setAlone] = useState(canStand), [ids, setIds] = useState<string[]>([]);
   const [topicId, setTopicId] = useState(into?.topicId ?? ''), [due, setDue] = useState(into?.at ?? '');
   const [use, setUse] = useState(CLASS_USE);
@@ -112,7 +116,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
   ] : [];
   const lack = missing || (isTool(kind) ? toolMissing(kind, tool) : '');
   const picked = classes?.find((c) => c.id === classId);
-  const note = NOTE[kind] ?? (way === 'questions' ? (map ? 'The letters are added as questions. Write the answers in the lesson, so learners’ work can be checked.' : 'We make the questions from your figures. You can change the questions in the lesson.') : '');
+  const note = (forGroups ? `${NEEDS_LESSON(miniName(file!.mini!.game)).replace('Add it in', 'It goes in')} ` : '') + (NOTE[kind] ?? (way === 'questions' ? (map ? 'The letters are added as questions. Write the answers in the lesson, so learners’ work can be checked.' : 'We make the questions from your figures. You can change the questions in the lesson.') : ''));
   // On its own: in one class or several. A topic can be chosen when there is one class.
   const chosen = ids.flatMap((id) => classes?.find((c) => c.id === id) ?? []), said = chosen.length === 1 ? chosen[0].name : `${chosen.length} classes`;
   const pickClass = (id: string) => { const l = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]; setIds(l); setTopicId(''); if (l.length === 1) setClassId(l[0]); };
@@ -124,7 +128,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
     try {
       let last = '', ready = true;
       for (const c of chosen) {
-        const got = await addToLesson({ ...file!, title: d.title }, kind as ToolKind | 'flash', tool, { classId: c.id, className: c.name, item: null, alone: { topicId: units.some((t) => t.id === topicId) ? topicId : null, due: due ? new Date(due).getTime() : null, ...(kind === 'flash' ? { use } : {}) } }, 'look');
+        const got = await addToLesson({ ...file!, title: d.title }, kind as ToolKind | 'flash' | 'minigame', tool, { classId: c.id, className: c.name, item: null, alone: { topicId: units.some((t) => t.id === topicId) ? topicId : null, due: due ? new Date(due).getTime() : null, ...(kind === 'flash' ? { use } : {}) } }, 'look');
         last = got.itemId; ready &&= got.ready; left.shift();
       }
       try { localStorage.setItem(LAST, chosen[0].id); } catch { /* fine */ }
@@ -160,7 +164,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
   const copied: Thing | null = kind === 'pdf' || kind === 'task' ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
   const line = (x: Item) => [kindLabel(x), rows!.when[x.id] ? day(rows!.when[x.id]) : x.topicId ? rows!.topics[x.topicId] : '', x.hidden ? 'hidden from learners' : ''].filter(Boolean).join(' · ');
   return (
-    <Window title={canStand ? 'Add to a class' : 'Add to a lesson'} sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
+    <Window title={task || media ? 'Add to a lesson' : addName(kind)} sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
       note={lack ? undefined : copied ? <CopyLater thing={copied} disabled={busy} error={error} onCopied={onClose} /> : error ? <span className="xt-err" role="alert">{error}</span> : undefined}
       actions={alone ? <button type="button" className="btn primary" disabled={busy || !!lack || !chosen.length} onClick={() => void give()}>{busy ? 'Adding…' : chosen.length ? `Add to ${said}` : 'Add to a class'}</button>
         : <button type="button" className="btn primary" disabled={busy || !!lack || !picked || !to} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to lesson'}</button>}>

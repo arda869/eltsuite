@@ -1,5 +1,5 @@
 import type { JSONContent } from '@tiptap/core';
-import { createContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import { leaveTo, pageBefore } from '../../lib/backStep';
 import type { Task } from '../../lib/tasks';
 import { lookOf, miniName, type MiniGame, type MiniKind, type MiniLook } from '../model';
@@ -29,10 +29,16 @@ export const askFor = (item: string, game: string) => { wanted = { item, game };
 export type Flow = { open: string; /** It is open. */ here: () => void; left: () => void; missed: () => void; next: (id: string) => Next | null };
 export const MiniFlow = createContext<Flow | null>(null);
 
-/** `on`: the learner is on their own here. In a lesson taught live the teacher says what comes next. */
-export function useLessonGames(item: string, tasks: Task[], look: MiniLook, on: boolean, go: (task: string) => void): Flow | null {
+/** `on`: the learner is on their own here. In a lesson taught live the teacher says what comes next. `alone`: the lesson is one game
+ * on its own in the class, which opens as it does from the shelf, and leaving it leaves the page. */
+export function useLessonGames(item: string, tasks: Task[], look: MiniLook, on: boolean, go: (task: string) => void, alone = false): Flow | null {
   const [phone] = useState(onGamePhone), [open, setOpen] = useState(''), [came, setCame] = useState(false);
   const list = useMemo(() => (phone && on ? gamesOf(tasks, look) : []), [phone, on, tasks, look]);
+  const begun = useRef('');
+  useEffect(() => {
+    if (!alone || wanted?.item === item || list.length !== 1 || begun.current === item) return;
+    begun.current = item; setCame(true); setOpen(list[0].id);
+  }, [alone, item, list]);
   useEffect(() => {
     if (!wanted || wanted.item !== item || !tasks.length) return;
     const g = list.find((x) => x.id === wanted!.game);
@@ -46,11 +52,11 @@ export function useLessonGames(item: string, tasks: Task[], look: MiniLook, on: 
     open,
     here: () => { wanted = null; },
     // Leaving a game that was opened from the shelf goes back to the shelf.
-    left: () => { setOpen(''); if (came && /[?&]part=games/.test(pageBefore() ?? '')) leaveTo(); setCame(false); },
+    left: () => { setOpen(''); const before = pageBefore(); if (came && before && (alone || /[?&]part=games/.test(before))) leaveTo(); setCame(false); },
     missed: () => { wanted = null; setOpen(''); setCame(false); arrived(); },
     next: (id) => {
       const g = list[list.findIndex((x) => x.id === id) + 1];
       return g && list.some((x) => x.id === id) ? { name: g.name, game: g.game, look: g.look, go: () => { cross(pictureOf(g.game, g.look)); setOpen(g.id); go(g.task); } } : null;
     },
-  }), [phone, open, came, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [phone, open, came, list, alone]); // eslint-disable-line react-hooks/exhaustive-deps
 }

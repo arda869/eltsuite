@@ -14,7 +14,7 @@ import { UiIcon } from './UiIcon';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
-import { GROUP_LABEL, GROUP_ONE, groupOf, type Group } from '../lib/itemKind';
+import { GROUP_LABEL, GROUP_ONE, groupOf, toolOf, type Group } from '../lib/itemKind';
 import { hasReports, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
 import { answersToRead, namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
@@ -52,11 +52,11 @@ const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { d
 // Work still in progress has a last answer, never a day it was handed in.
 const handedIn = (r: ItemResult) => (isIn(r.status) && when(r.submittedAt)) || '–';
 
-function StatusTag({ r }: { r: ItemResult }) {
+function StatusTag({ r, item }: { r: ItemResult; item: Item }) {
   const { status: s, late } = r;
   return (
     <span className={'rp-status s-' + s}>
-      {statusText(r)}
+      {statusText(r, item)}
       {late ? ' · late' : ''}
     </span>
   );
@@ -108,7 +108,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const answersIn = (item: Item, learner: Learner): Piece[] => (canMark ? answersToRead(kept, item, learner) : []);
   const result = (item: Item, learner: Learner, r: ItemResult, words: ReactNode, game = '') => {
     const pieces = answersIn(item, learner);
-    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? [statusText(r), isIn(r.status) && !r.toMark && game].filter(Boolean).join(', ') : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
+    return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? [statusText(r, item), isIn(r.status) && !r.toMark && game].filter(Boolean).join(', ') : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
   };
   const inClass = (uid: string) => timeInClass(attendance, uid);
   const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
@@ -132,7 +132,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       const rs = list.map((i) => itemResult(i, byLearner(l.authUid), l.id));
       const att = inClass(l.authUid);
       const a = avg(l.authUid);
-      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r) => (r.pct === null ? statusText(r) : `${r.pct}%${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
+      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r, n) => (r.pct === null ? statusText(r, list[n]) : `${r.pct}%${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
     }),
     note: 'Scores are percentages, so you can compare tasks of different lengths.',
   });
@@ -152,7 +152,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
       rows: list.map((i) => {
         const r = itemResult(i, byLearner(uid));
-        return [i.title, typeName(i), statusText(r) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)];
+        return [i.title, typeName(i), statusText(r, i) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)];
       }),
     };
   };
@@ -168,7 +168,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
         ...(item.due ? ([['late', String(rs.filter((x) => x.r.late).length)]] as [string, string][]) : []),
       ],
       columns: [tr('Learner'), 'Status', 'Tasks done', 'Score', 'Percent', 'Handed in'],
-      rows: rs.map(({ l, r }) => [l.displayName, statusText(r) + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
+      rows: rs.map(({ l, r }) => [l.displayName, statusText(r, item) + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
     };
   };
   const attendanceReport = (): Report => ({
@@ -274,7 +274,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
           <p className="rp-sum">{classLine}{month_}</p>
           <div className="pc-line"><span className="seg pc-by" role="radiogroup" aria-label="Show">{([['learners', tr('Learners')], ['lessons', 'Lessons']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={by === k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{l}</button>)}</span>{types}</div>
           {by === 'lessons' ? <PhoneLessons onOpen={openItem} rows={list.map((i) => { const rs = roster.map((l) => itemResult(i, byLearner(l.authUid), l.id)), n = rs.filter((r) => isIn(r.status)).length, on = rs.filter((r) => r.status !== 'not-started').length;
-            return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} handed in` : 'Nobody has started yet', avg: itemAverage(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
+            return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
           : <PhoneResults rows={[...roster, ...gone].map((l) => ({ learner: l, moved: gone.includes(l), avg: avg(l.authUid), last: lastOf(l) }))} faces={faces} onOpen={(l) => openLearner(l.authUid)} />}
         </>
       )}
@@ -382,7 +382,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                           <span className="rp-type">{typeName(i)}</span> <button type="button" className="rp-name" onClick={() => openItem(i.id)}>{i.title}</button>
                         </td>
                         <td>
-                          {result(i, everyone.find((l) => l.authUid === learnerId)!, r, <StatusTag r={r} />)}
+                          {result(i, everyone.find((l) => l.authUid === learnerId)!, r, <StatusTag r={r} item={i} />)}
                         </td>
                         <td>{r.pct === null ? <span className="hint">–</span> : result(i, everyone.find((l) => l.authUid === learnerId)!, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
                         <td className="hint">{handedIn(r)}</td>
@@ -410,24 +410,25 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                 <>
                   <span className="rp-summary">
                     <span>
-                      <strong>{done}</strong> of {roster.length} handed in {item.type === 'exam' ? 'the exam' : 'every task'}
+                      <strong>{done}</strong> of {roster.length} {toolOf(item) === 'minigame' ? 'played' : `handed in ${item.type === 'exam' ? 'the exam' : 'every task'}`}
                     </span>
                     {item.due && (
                       <span>
                         Due <strong>{new Date(item.due).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</strong> · {rs.filter((x) => x.r.late).length} late
                       </span>
                     )}
-                    <span>
+                    {toolOf(item) !== 'minigame' && <span>
                       Class average <strong>{mean === null ? '–' : `${mean}%`}</strong>
-                    </span>
+                    </span>}
                     {canMark && !c.session && canRemind(item) && <RemindLearners key={item.id} classId={c.id} about={aboutItem(item.id)} closed={whyShut(item, topics)}
                       people={rs.filter(({ l, r }) => r.status === 'not-started' && learnerCount(item, answers, l.id)?.of !== 0).map(({ l }) => ({ id: l.id, name: l.displayName }))}
                       text={reminderText(item.title, item.due, serverNow())} link={location.protocol === 'https:' ? `${location.origin}/learn/${item.id}` : ''} />}
                   </span>
                   {canMark && !c.session && <PractiseAgain key={item.id} c={c} item={item} learners={roster} answers={kept} early={mistakes} ready={markedFor} />}
-                  {phone ? <PhonePeople label={tr('Learners')} rows={[...rs, ...gone.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => x.r.tasksDone > 0 || isIn(x.r.status))].map(({ l, r }) => {
+                  {/* A game's own table, with the scores, is under this one. */}
+                  {toolOf(item) === 'minigame' && canMark ? null : phone ? <PhonePeople label={tr('Learners')} rows={[...rs, ...gone.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => x.r.tasksDone > 0 || isIn(x.r.status))].map(({ l, r }) => {
                     const work = answersIn(item, l);
-                    return { id: l.id, name: l.displayName, face: faces[l.id], line: [statusText(r) + (r.late ? ', late' : ''), r.status !== 'not-started' && `${r.tasksDone} of ${r.tasksTotal} tasks`, handedIn(r) !== '–' && handedIn(r), gone.includes(l) && 'moved'].filter(Boolean).join(' · '),
+                    return { id: l.id, name: l.displayName, face: faces[l.id], line: [statusText(r, item) + (r.late ? ', late' : ''), r.status !== 'not-started' && `${r.tasksDone} of ${r.tasksTotal} tasks`, handedIn(r) !== '–' && handedIn(r), gone.includes(l) && 'moved'].filter(Boolean).join(' · '),
                       end: r.pct === null ? (r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : null) : <><b>{r.pct}%</b><small>{r.score} of {r.total}</small></>, onOpen: () => (work.length ? setReading(work) : openLearner(l.authUid)),
                       under: item.type === 'exam' && canMark && isIn(r.status) && l.authUid ? <div className="pc-under"><ReopenExam small classId={c.id} scope={examScope(item, undefined)!} itemId={item.id} uid={l.authUid} name={l.displayName.split(' ')[0]} /></div> : undefined };
                   })} /> : <table className="rp-table">
@@ -445,7 +446,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                         <tr key={l.id}>
                           <td><button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button>{gone.includes(l) && <span className="hint"> · moved</span>}</td>
                           <td>
-                            {result(item, l, r, <StatusTag r={r} />)}
+                            {result(item, l, r, <StatusTag r={r} item={item} />)}
                           </td>
                           <td className="hint">
                             {r.tasksDone} of {r.tasksTotal}

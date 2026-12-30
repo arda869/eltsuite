@@ -85,10 +85,12 @@ export const TOOL: Record<ToolKind, { app: 'feedback' | 'files'; name: string; t
 };
 
 /** What can stand beside a class's lessons, on its own: the things that are for learners to do and need no lesson around them. */
-const ALONE_KINDS = ['flash', 'write', 'talk', 'say'];
+const ALONE_KINDS = ['flash', 'write', 'talk', 'say', 'minigame'];
 /** Whether it can stand on its own in a class, so its button is “Add to a class”. */
 export const standsAlone = (kind: unknown) => ALONE_KINDS.includes(kind as string);
 export const addName = (kind: unknown) => (standsAlone(kind) ? 'Add to a class' : 'Add to a lesson');
+/** A game for groups can only be in a lesson (`playsAlone`). */
+export const NEEDS_LESSON = (game: string) => `${game} is for groups. Add it in a lesson.`;
 /** The class it was made for, from that class's Add menu: chosen already. */
 export type Into = { classId: string; topicId: string; at: string };
 

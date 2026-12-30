@@ -17,11 +17,12 @@ import { Window } from './Window';
 import { later } from './later';
 const DeckSetup = later(() => import('../flash/DeckPlayer').then((m) => m.DeckSetup), true);
 
+const MinigameToClass = later(() => import('../tools/MinigameToClass').then((m) => m.MinigameToClass), true);
 const FeedbackToClass = later(() => import('../tools/FeedbackToClass').then((m) => m.FeedbackToClass), true);
 
-export type Adding = { what: LessonMode | 'self' | 'flash' | 'feedback' | 'topic'; topicId: string | null };
+export type Adding = { what: LessonMode | 'self' | 'flash' | 'minigame' | 'feedback' | 'topic'; topicId: string | null };
 
-// + Add: the three lesson types, self-practice, what the apps make that can stand on its own in a class (Flashcards and
+// + Add: the three lesson types, self-practice, what the apps make that can stand on its own in a class (Flashcards, Minigame and
 // AI Language Feedback), a topic, or a lesson from the Resource Hub. With a
 // topic (from its own menu), what is added goes there.
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
@@ -30,6 +31,7 @@ export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null
     ...kinds,
     'sep',
     { label: 'Flashcards', tone: 'flash', drawn: <KindTile kind="flash" size="sm" />, onClick: () => start({ what: 'flash', topicId }) },
+    { label: 'Minigame', tone: 'minigame', drawn: <KindTile kind="minigame" size="sm" />, onClick: () => start({ what: 'minigame', topicId }) },
     { label: 'AI Language Feedback', tone: 'write', drawn: <span className="kind-tile small" style={{ ['--app' as string]: TOOL_COLOURS.feedback }} aria-hidden="true"><Shape icon="languagefeedback" size={18} /></span>, onClick: () => start({ what: 'feedback', topicId }) },
     'sep',
     ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
@@ -42,7 +44,10 @@ const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list
 const FAILED = 'Something went wrong. Check your connection and try again. What you typed is still here.';
 
 type AddProps = { c: ClassDoc; adding: Adding; topics: Topic[]; items: Item[]; onClose: () => void; onAdded: (id: string, topicId: string | null, opens: boolean) => void };
-export const AddToClassWindow = (p: AddProps) => (p.adding.what === 'feedback' ? <FeedbackToClass c={p.c} topicId={p.adding.topicId} topics={p.topics} onClose={p.onClose} onAdded={p.onAdded} /> : <AddWindow {...p} />);
+export function AddToClassWindow(p: AddProps) {
+  const One = p.adding.what === 'feedback' ? FeedbackToClass : p.adding.what === 'minigame' ? MinigameToClass : null;
+  return One ? <One c={p.c} topicId={p.adding.topicId} topics={p.topics} onClose={p.onClose} onAdded={p.onAdded} /> : <AddWindow {...p} />;
+}
 
 function AddWindow({ c, adding, topics, items, onClose, onAdded }: AddProps) {
   const { what } = adding;

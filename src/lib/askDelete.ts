@@ -9,6 +9,7 @@ import { hasNotes } from './privateNotes';
 export async function askDelete(classId: string, item: Pick<Item, 'id' | 'title' | 'type' | 'tool'>, uid?: string) {
   const cards = item.type === 'flashcards', notes = uid ? await hasNotes(classId, item.id, uid) : false;
   const mine = notes === true ? 'your notes to yourself' : notes === null ? 'any notes to yourself' : '';
-  const goes = cards ? (mine ? `Your learners’ work on these cards and ${mine}` : 'Your learners’ work on these cards') : `${toolOf(item) ? 'The task' : 'The tasks'}${mine ? `, your learners’ answers and ${mine}` : ' and your learners’ answers'}`;
+  const game = toolOf(item) === 'minigame';
+  const goes = game ? `Your learners’ scores${mine ? ` and ${mine}` : ''}` : cards ? (mine ? `Your learners’ work on these cards and ${mine}` : 'Your learners’ work on these cards') : `${toolOf(item) ? 'The task' : 'The tasks'}${mine ? `, your learners’ answers and ${mine}` : ' and your learners’ answers'}`;
   return ask(`Delete “${item.title}”? ${goes} will be deleted too. You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${isAlone(item) ? kindNoun(item) : GROUP_ONE[groupOf(item.type)].toLowerCase()}` });
 }

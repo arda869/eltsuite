@@ -43,7 +43,7 @@ import { AnnouncementCards } from '../components/LiveExtras';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
-import { GROUP_LABEL, groupOf, isAlone, isSelfPractice, kindLabel, type Group } from '../lib/itemKind';
+import { GROUP_LABEL, groupOf, isAlone, isSelfPractice, kindLine, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { useOf } from '../flash/deck';
 import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
@@ -248,7 +248,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             </Link>
                           )}
                           <span className="status">
-                            {isAlone(i) ? kindLabel(i) : ''}
+                            {isAlone(i) ? kindLine(i) : ''}
                             {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {isAlone(i) && ((i.type === 'practice' && r.pct !== null) || (inWords(i) && r.status !== 'not-started')) ? ' · ' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}

@@ -15,13 +15,13 @@ import './tools.css';
 // writing tasks. A copy is taken, so the file stays as it is.
 
 type Kinds = ToolKind[];
-export function useSavedFiles(kinds: Kinds): SharedDoc[] | null | 'error' {
+export function useSavedFiles(kinds: SharedDoc['kind'][]): SharedDoc[] | null | 'error' {
   const { user } = useAuth();
   const [list, setList] = useState<SharedDoc[] | null | 'error'>(null);
   useEffect(() => {
     if (!user) return;
     let on = true;
-    void getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', user.uid))).then((s) => on && setList(s.docs.map((x) => ({ ...(x.data() as SharedDoc), id: x.id })).filter((x) => kinds.includes(x.kind as ToolKind) && !x.deletedAt)
+    void getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', user.uid))).then((s) => on && setList(s.docs.map((x) => ({ ...(x.data() as SharedDoc), id: x.id })).filter((x) => kinds.includes(x.kind) && !x.deletedAt)
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))), () => on && setList('error'));
     return () => void (on = false);
   }, [user?.uid, kinds.join()]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -32,8 +32,8 @@ async function whichClass({ p, demo }, BASE, axe) {
   await row(marta, 'Copy a lesson'); await marta.click(); assert.equal(await marta.getAttribute('aria-pressed'), 'true'); await copy.getByText('Copy to Marta', { exact: true }).waitFor(); await axe(p, 'Which class: copy a lesson'); await pic(p, 'class-copy');
   // Where there is less room: the same rows in a drop-down, and the keys work.
   await p.goto(`${BASE}/minigames`); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//);
-  await p.locator('.dp-add').click(); const yes = p.getByRole('button', { name: 'Add it', exact: true }); await yes.or(p.getByRole('dialog', { name: 'Add to a lesson' })).first().waitFor(); if (await yes.isVisible()) await yes.click();
-  const add = p.getByRole('dialog', { name: 'Add to a lesson' }), box = add.getByRole('button', { name: 'Class', exact: true }); await box.click();
+  await p.locator('.dp-add').click(); const yes = p.getByRole('button', { name: 'Add it', exact: true }); await yes.or(p.getByRole('dialog', { name: 'Add to a class' })).first().waitFor(); if (await yes.isVisible()) await yes.click();
+  const add = p.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click(); const box = add.getByRole('button', { name: 'Class', exact: true }); await box.click();
   const options = p.getByRole('option'); await options.first().waitFor(); await row(options.filter({ hasText: 'Marta' }), 'Add to a lesson');
   await p.waitForTimeout(300); await axe(p, 'Which class: the drop-down'); await pic(p, 'class-list');
   await p.keyboard.press('Home'); const first = (await options.first().locator('.sel-t').innerText()).split('\n')[0]; await p.keyboard.press('Enter'); await options.first().waitFor({ state: 'detached' });
@@ -123,7 +123,7 @@ const barOf = (p) => p.evaluate(() => {
 });
 const add = (p, name = 'Add to a lesson') => p.getByRole('dialog', { name });
 // What can stand on its own in a class says so on its button.
-const addName = (name) => (['writing', 'pronunciation', 'conversation', 'flashcards'].includes(name) ? 'Add to a class' : 'Add to a lesson');
+const addName = (name) => (['writing', 'pronunciation', 'conversation', 'flashcards', 'minigame'].includes(name) ? 'Add to a class' : 'Add to a lesson');
 const filesOf = (p, BASE) => {
   const make = async (at) => { await p.goto(BASE + at); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//); };
   // Maps and charts are made in a lesson now. The files made before still open, with the same bar.
@@ -159,7 +159,7 @@ async function intoALesson({ p, demo }, BASE, axe) {
   await seed(p, demo); await p.setViewportSize({ width: 1300, height: 860 });
   // Into a new lesson of Marta’s class, then the task as it is kept there.
   const put = async (title) => {
-    await p.locator('.dp-add, .sx-tools .primary').click(); const w = add(p), yes = p.getByRole('button', { name: 'Add it', exact: true }); await w.or(yes).first().waitFor(); if (await yes.isVisible()) { await axe(p, 'Add a game with sample words'); await yes.click(); } await w.waitFor(); await w.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Marta' }).click();
+    await p.locator('.dp-add, .sx-tools .primary').click(); const alone = title === 'Minigame', w = add(p, alone ? 'Add to a class' : undefined), yes = p.getByRole('button', { name: 'Add it', exact: true }); await w.or(yes).first().waitFor(); if (await yes.isVisible()) { await axe(p, 'Add a game with sample words'); await yes.click(); } await w.waitFor(); if (alone) await w.getByRole('radio', { name: 'In a lesson' }).click(); await w.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Marta' }).click();
     await w.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, `Add to a lesson: ${title}`);
     // What can be pasted can be copied for later here. A PDF can’t: the server makes the learner’s copy.
     assert.equal(await w.getByRole('button', { name: 'Copy to paste later' }).count(), title === 'PDF' ? 0 : 1, title); await pic(p, `add-${title.toLowerCase().replace(/\W+/g, '-')}`);

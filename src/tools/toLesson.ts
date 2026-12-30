@@ -9,13 +9,13 @@ import { addTask, newId } from '../lib/tasks';
 import { createLessonFromImport } from '../lib/transfer';
 import { speakingCall } from '../speaking/api';
 import { sayAsks, sayNode, type SaySound } from '../pronunciation/model';
-import { sayIn, talkOf, writeOf, type FeedbackKind, type ToolContent, type ToolKind, type UsedIn } from './model';
+import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
 import { NEW_USE, takeDeck, useOf, type DeckUse } from '../flash/deck';
 import { addItem } from '../lib/classes';
-import { NEW_SELF_PRACTICE } from '../lib/itemKind';
+import { NEW_SELF_PRACTICE, type ToolAlone } from '../lib/itemKind';
 import { gameForLesson } from '../minigames/fromFile';
 import { mediaIn, type ArchiveItem } from '../lib/archive';
-import { miniName } from '../minigames/model';
+import { miniName, type MiniGame } from '../minigames/model';
 import { figureNode, figureTask, gameNode, mediaNode, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
@@ -91,7 +91,7 @@ export type Alone = { topicId: string | null; due: number | null; /** Flashcards
 export const CLASS_USE = useOf({ ways: ['flashcards', 'learn', 'match', 'write', 'spell'], who: 'individual', ask: 'back' });
 
 export type Place = { classId: string; className: string; /** null: a new lesson. */ item: { id: string; title: string } | null; /** In place of a lesson. */ alone?: Alone };
-/** On its own, a conversation and a writing task say what to do themselves. */
+/** On its own, a conversation, a writing task and a game say what to do themselves. */
 const aloneAsks = (kind: string, asks: string) => (kind === 'say' ? asks : '');
 /** Puts a copy in a lesson, on its own in the class, or in a new one, and notes on the file where it went. `ready` is false when learners can't start
  *  the conversation yet. */
@@ -115,7 +115,7 @@ export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: s
     taskId = await addTask(classId, itemId, order, 'task', task);
   } else {
     const { alone } = place, tasks = [{ kind: 'task', ...task, ...(alone ? { instructions: aloneAsks(kind, task.instructions) } : {}) }] as Parameters<typeof createLessonFromImport>[3];
-    itemId = await createLessonFromImport(classId, alone?.topicId ?? null, title, tasks, alone ? { type: NEW_SELF_PRACTICE, tool: kind as FeedbackKind, hidden: false, ...(alone.due ? { due: alone.due } : {}) } : {});
+    itemId = await createLessonFromImport(classId, alone?.topicId ?? null, title, tasks, alone ? { type: NEW_SELF_PRACTICE, tool: kind as ToolAlone, hidden: false, ...(kind === 'minigame' ? { game: (task.content.content![0].attrs!.mini as MiniGame).game } : {}), ...(alone.due ? { due: alone.due } : {}) } : {});
     const t = (await getDocs(collection(db, 'classes', classId, 'items', itemId, 'tasks'))).docs[0];
     taskId = t?.id ?? '';
     // A new lesson gives everything in its tasks an id of its own: that one is started, and counted.

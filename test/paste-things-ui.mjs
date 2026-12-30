@@ -39,10 +39,10 @@ export const pasteThingsJourneys = ({ session, BASE, axe }) => ({
     const write = (t) => p.evaluate((t) => navigator.clipboard.writeText(t), t);
 
     // Copied from the window that asks for a class and a lesson.
-    await p.reload(); await p.getByText('Travel words').first().waitFor(); await p.waitForTimeout(1500); await p.getByText('Travel words').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
-    const win = p.getByRole('dialog', { name: /Add to a lesson/ }), later = win.getByRole('button', { name: 'Copy to paste later' });
+    await p.reload(); await p.getByText('Travel words').first().waitFor(); await p.waitForTimeout(1500); await p.getByText('Travel words').first().click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Add to a class…' }).click();
+    const win = p.getByRole('dialog', { name: /Add to a class/ }), later = win.getByRole('button', { name: 'Copy to paste later' }); await win.getByRole('radio', { name: 'In a lesson' }).click();
     await win.getByText('You can also paste the minigame’s link into a task.', { exact: true }).waitFor(); await win.getByRole('radio', { name: /New lesson/ }).waitFor();
-    await axe(p, 'Add to a lesson, with Copy to paste later'); await pic('window');
+    await axe(p, 'Add to a class, with Copy to paste later'); await pic('window');
     await later.click(); await win.waitFor({ state: 'detached' }); await toast('Minigame copied. Paste into any task.'); await pic('copied');
     const held = await p.evaluate(async () => { const i = (await navigator.clipboard.read())[0]; return { text: await (await i.getType('text/plain')).text(), html: await (await i.getType('text/html')).text() }; });
     assert.equal(held.text, 'Travel words', 'another program gets the name'); assert.ok(!/suitcase|http/.test(held.html + Buffer.from(/data-elt-thing="([^"]+)"/.exec(held.html)[1], 'base64')), 'nothing of the game is on the clipboard');

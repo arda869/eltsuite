@@ -70,7 +70,7 @@ async function newOne({ p, demo, errors }, BASE, axe) {
   await p.waitForURL(new RegExp(`/class/${c}$`)); const say = await found(p, c, (x) => x.tool === 'say'); await p.locator(`#item-${say.id}`).getByText('Pronunciation practice').waitFor();
   // On a phone: the same two rows.
   await p.setViewportSize(phone); await p.goto(`${BASE}/class/${c}`); await p.getByRole('button', { name: /^Add$/ }).first().click();
-  for (const n of ['Flashcards', 'AI Language Feedback']) await p.getByRole('menuitem', { name: n, exact: true }).waitFor(); assert.ok(await wide(p) <= 1); await axe(p, 'Add to a class on a phone'); await pic(p, 'phone-add');
+  for (const n of ['Flashcards', 'Minigame', 'AI Language Feedback']) await p.getByRole('menuitem', { name: n, exact: true }).waitFor(); assert.ok(await wide(p) <= 1); await axe(p, 'Add to a class on a phone'); await pic(p, 'phone-add');
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
@@ -94,8 +94,78 @@ async function mapsAndCharts({ p, demo, errors }, BASE, axe) {
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
+/** A learner's own page, signed in as Mia. */
+const asMia = async (ctx, BASE) => { const l = await ctx.newPage(); await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); return l; };
+/** One minigame of each kind in My Files, with its words to play with. Answers with the file of each. */
+const seedGames = (p, only) => p.evaluate(async (only) => {
+  const [{ newSharedDoc }, { MINI_GAMES }, { sampleSet }, { newMini }] = await Promise.all(['/src/lib/sharedDocs.ts', '/src/minigames/model.ts', '/src/startPages/wordSets.ts', '/src/minigames/model.ts'].map((x) => import(x))), out = {};
+  for (const { k, name } of MINI_GAMES) if (!only || only.includes(k)) { const t = sampleSet(k), g = newMini(k); out[k] = await newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'minigame', `My ${name}`, '', { mini: { ...g, items: t.items, settings: { ...g.settings, ...t.settings } } }); }
+  return out;
+}, only);
+
+async function minigames({ p, ctx, demo, errors }, BASE, axe) {
+  await ctx.addInitScript(() => { window.__miniQuality = 0; window.__miniIntro = false; });
+  const c = demo.classId, home = `${BASE}/class/${c}`, row = (id) => p.locator(`#item-${id}`), files = await seedGames(p, ['bridge', 'double', 'potato']);
+  await p.goto(home); await p.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: 'Minigame', exact: true }).click();
+  const w = p.getByRole('dialog', { name: 'Minigame' }), potato = w.getByRole('radio', { name: /My Hot potato/ }); await potato.waitFor();
+  assert.ok(await potato.isDisabled(), 'nobody passes a potato to themselves'); assert.match(await potato.innerText(), /Hot potato is for groups\. Add it in a lesson\./);
+  await w.getByRole('radio', { name: /My Double or nothing/ }).click(); await axe(p, 'Add a minigame to a class'); await pic(p, 'game-window');
+  await w.getByRole('button', { name: 'Add minigame', exact: true }).click(); await w.waitFor({ state: 'detached' });
+  const game = await found(p, c, (x) => x.tool === 'minigame'); assert.equal(game.type, 'practice'); assert.equal(game.game, 'double'); assert.ok(!game.hidden);
+  await row(game.id).getByText('Double or nothing', { exact: true }).waitFor(); await pic(p, 'game-class');
+
+  // From its own page: on its own is chosen already. Hot potato goes in a lesson, and the window says why.
+  await p.goto(`${BASE}/doc/${files.bridge}`); await p.locator('.dp-add').click(); const win = p.getByRole('dialog', { name: 'Add to a class' }); await win.getByRole('checkbox').first().waitFor(); await axe(p, 'Add a minigame from its page'); await pic(p, 'game-from-page');
+  await p.keyboard.press('Escape'); await p.goto(`${BASE}/doc/${files.potato}`); await p.locator('.dp-add').click(); await win.getByText(/Hot potato is for groups/).waitFor(); assert.equal(await win.getByRole('radio', { name: 'On its own in the class' }).count(), 0); await win.getByRole('radio', { name: /New lesson/ }).waitFor();
+
+  // A learner plays it, and it is never a mark or something to check.
+  const l = await asMia(ctx, BASE); await l.goto(`${BASE}/learn/${game.id}`); const go = l.locator('.task-frame .mini-go'); await go.waitFor({ timeout: 60000 }); await l.waitForTimeout(500);
+  assert.equal(await l.locator('.frame-foot').count(), 0, 'nothing to check or finish'); await axe(l, 'A minigame on its own, as a learner'); await pic(l, 'game-learner'); await go.click(); await l.locator('.mini-quiz-answers button').first().waitFor({ timeout: 60000 }); await l.close();
+  await p.evaluate(async ({ c, w }) => {
+    const { doc, setDoc } = await import('/test/mock/firestore.ts'), fs = JSON.parse(localStorage.mockfs), at = Object.keys(fs).find((k) => k.startsWith(`classes/${c}/items/${w}/tasks/`)), taskId = at.split('/').pop();
+    const q = fs[at].content.content.find((n) => n.attrs?.id).attrs.id, [k, v] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${c}/learners/`) && v.authUid && v.displayName.startsWith('Mia'));
+    await setDoc(doc({}, 'classes', c, 'answers', `${taskId}_${v.authUid}`), { itemId: w, taskId, learnerId: k.split('/').pop(), learnerUid: v.authUid, checked: false, responses: { [q]: { mini: { k: 'x', go: 1, t: 1, a: {}, d: 2, bs: 200 } } } });
+  }, { c, w: game.id });
+
+  // The teacher: the class's list says who has played, the item has the game, who has played and Play in class.
+  await p.goto(home); await row(game.id).getByText(/^\d+ of \d+ played$/).waitFor({ timeout: 20000 }); assert.doesNotMatch(await row(game.id).innerText(), /mark|check/i);
+  await row(game.id).locator('.title').click(); await p.waitForURL(/\/lesson\//); await p.getByRole('button', { name: 'Play in class' }).waitFor({ timeout: 60000 }); await axe(p, 'A minigame on its own, as its teacher'); await pic(p, 'game-teacher');
+  await p.getByRole('button', { name: 'Play in class' }).click(); const big = p.getByRole('dialog', { name: /played in class/ }); await big.locator('.mini-quiz-answers button').first().waitFor({ timeout: 60000 }); await axe(p, 'Play in class'); await pic(p, 'game-in-class'); await big.getByRole('button', { name: 'Close', exact: true }).click(); await big.waitFor({ state: 'detached' });
+  await p.getByRole('link', { name: 'Who has played' }).click(); await p.getByText('These scores don’t count as marks.').waitFor({ timeout: 30000 }); await p.locator('.rp-game').getByText('Mia').first().waitFor();
+  assert.doesNotMatch(await p.locator('.rp-summary').innerText(), /average|handed in|mark/i); await axe(p, 'Who has played'); await pic(p, 'game-results');
+
+  // On a phone: opened from the class it has the whole screen at once, and leaving it is the class again. It is in Games once.
+  const { learner } = await import('./phone-learner.mjs'), { f } = await learner({ p, ctx, demo, errors }, BASE, {});
+  await f.goto(`${BASE}/?show=lessons`); await f.locator(`a[href="/learn/${game.id}"]`).first().waitFor({ timeout: 60000 }); await pic(f, 'game-phone-class'); await f.locator(`a[href="/learn/${game.id}"]`).first().tap();
+  await f.locator('.mini.is-app').waitFor({ timeout: 60000 }); await axe(f, 'A minigame opened from the class on a phone'); await pic(f, 'game-phone');
+  await f.goBack(); await f.locator('.mini.is-app').waitFor({ state: 'detached' }); await f.waitForURL((u) => !u.pathname.startsWith('/learn/'));
+  await f.goto(`${BASE}/?part=games`); await f.locator('.gs-tile').filter({ hasText: 'My Double or nothing' }).first().waitFor({ timeout: 30000 }); assert.equal(await f.locator('.gs-tile').filter({ hasText: 'My Double or nothing' }).count(), 1);
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+
+async function everyGameAlone({ p, ctx, demo, errors }, BASE) {
+  await ctx.addInitScript(() => { window.__miniQuality = 0; window.__miniIntro = false; });
+  const c = demo.classId, files = await seedGames(p), ids = await p.evaluate(async ({ c, files }) => {
+    const [{ addToLesson }, { doc, getDoc }] = await Promise.all(['/src/tools/toLesson.ts', '/test/mock/firestore.ts'].map((x) => import(x))), out = {};
+    for (const [k, id] of Object.entries(files)) if (k !== 'potato') out[k] = (await addToLesson({ ...(await getDoc(doc({}, 'sharedDocs', id))).data(), id }, 'minigame', undefined, { classId: c, className: 'Demo class', item: null, alone: { topicId: null, due: null } }, 'look')).itemId;
+    return out;
+  }, { c, files });
+  assert.equal(Object.keys(ids).length, 17);
+  const l = await asMia(ctx, BASE), wrong = [];
+  for (const [k, id] of Object.entries(ids)) {
+    await l.goto(`${BASE}/learn/${id}`); const mini = l.locator('.task-frame .mini'), go = l.locator('.task-frame .mini-go');
+    try {
+      await go.first().waitFor({ timeout: 60000 }); await go.first().click(); await l.waitForFunction(() => { const m = document.querySelector('.task-frame .mini'); return m && !m.querySelector('.mini-go') && m.querySelector('.mini-count, .mini-pill, .mini-plate, .mini-tell'); }, null, { timeout: 60000 }); await l.waitForTimeout(600);
+      assert.doesNotMatch(await mini.innerText(), /wait(ing)? for|partner|somebody else/i, 'waits for somebody'); await pic(l, `alone-${k}`);
+    } catch (e) { wrong.push(`${k}: ${e.message.split('\n')[0]}`); }
+  }
+  assert.deepEqual(wrong, [], 'every game plays for one learner'); assert.equal(errors.length, 0, errors.join('; '));
+}
+
 export const aloneInClassJourneys = {
   'Flashcards and AI Language Feedback stand beside the lessons in a class: added, copied, opened by a learner, checked': besideTheLessons,
   'A new activity from the class’s Add goes back into that class, and the phone has the same rows': newOne,
+  'A minigame stands beside the lessons in a class: chosen, played by a learner and on a phone, and never a mark': minigames,
+  'Every minigame plays for one learner on their own in a class, but Hot potato, which goes in a lesson': everyGameAlone,
   'Maps and charts are made in a lesson: old addresses, old files, and what a chart’s settings add': mapsAndCharts,
 };

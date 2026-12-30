@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { isAlone, kindLabel, toolOf, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
+import { feedbackOf, isAlone, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import type { LessonMode } from '../lib/lessonMode';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
@@ -169,17 +169,17 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
     : talk ? <Link className="cw-note wait" data-note="wait" to={talk.link}>{waitingWords(talk.n)}</Link>
-    : data.edits && (need.mark || need.corrections || need.exams) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{toolOf(item) ? waitingWords(need.mark + need.corrections) : needsLabels(need)[0].text}</Link>
+    : data.edits && (need.mark || need.corrections || need.exams) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{feedbackOf(item) ? waitingWords(need.mark + need.corrections) : needsLabels(need)[0].text}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
-    : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
+    : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} {kind === 'minigame' ? 'played' : 'done'}</span>
     : null;
   const date = dateOnRow(item);
   return (
     <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row onPointerDown={data.edits ? (e) => carryRow(e, { name: item.title, onto: '.cw-row, .cw-topic-head', within: e.currentTarget.closest('.lessons'), drop: putAt }) : undefined}>
       <ItemTile item={item} label={!alone} />
       <span className="cw-what">
-        {alone ? <span className="cw-named"><Link to={open} className="title">{item.title}</Link><small>{KIND_LABEL[kind]}</small></span> : <Link to={open} className="title">{item.title}</Link>}
+        {alone ? <span className="cw-named"><Link to={open} className="title">{item.title}</Link><small>{kindLine(item)}</small></span> : <Link to={open} className="title">{item.title}</Link>}
         {note}
         {msg && <span className="cw-msg" role="status">{msg}</span>}
       </span>
