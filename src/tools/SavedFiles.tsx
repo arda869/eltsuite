@@ -15,13 +15,13 @@ import './tools.css';
 // writing tasks. A copy is taken, so the file stays as it is.
 
 type Kinds = ToolKind[];
-export function useSavedFiles(kinds: Kinds): SharedDoc[] | null | 'error' {
+export function useSavedFiles(kinds: SharedDoc['kind'][]): SharedDoc[] | null | 'error' {
   const { user } = useAuth();
   const [list, setList] = useState<SharedDoc[] | null | 'error'>(null);
   useEffect(() => {
     if (!user) return;
     let on = true;
-    void getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', user.uid))).then((s) => on && setList(s.docs.map((x) => ({ ...(x.data() as SharedDoc), id: x.id })).filter((x) => kinds.includes(x.kind as ToolKind) && !x.deletedAt)
+    void getDocs(query(collection(db, 'sharedDocs'), where('owner', '==', user.uid))).then((s) => on && setList(s.docs.map((x) => ({ ...(x.data() as SharedDoc), id: x.id })).filter((x) => kinds.includes(x.kind) && !x.deletedAt)
       .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))), () => on && setList('error'));
     return () => void (on = false);
   }, [user?.uid, kinds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -37,7 +37,7 @@ export function SavedFiles({ kinds, title, onPick, onClose }: { kinds: Kinds; ti
   return (
     <Window title={title} size="md" steady onClose={onClose} actions={<button type="button" className="btn primary" disabled={!d} onClick={() => d && onPick(d)}>Use this one</button>}>
       {list === null ? <p className="xt-wait" role="status">One moment…</p> : list === 'error' ? <p className="xt-lack" role="alert">We couldn’t open your files. Check your connection and try again.</p>
-        : !list.length ? <p className="xt-lack">No {kinds.map((k) => things[k]).join(' or ')} yet. Make one in {kinds.map((k) => TOOL[k].name).join(' or ')}, under Extra tools.</p>
+        : !list.length ? <p className="xt-lack">No {kinds.map((k) => things[k]).join(' or ')} {TOOL[kinds[0]].app === 'files' ? 'in My Files. Close this, then draw your own or start from a ready-made one.' : `yet. Make one in ${TOOL[kinds[0]].name}, under Extra tools.`}</p>
         : <div className="xt-lessons xt-saved" role="radiogroup" aria-label={title}>{list.map((x) => {
             const lack = toolMissing(x.kind as ToolKind, x.tool) || ((x.kind === 'map' || x.kind === 'chart') && !x.tool?.figure ? 'Nothing on it yet' : '');
             return <button key={x.id} type="button" role="radio" aria-checked={chosen === x.id} disabled={!!lack} onClick={() => setChosen(x.id)}>

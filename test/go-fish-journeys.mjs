@@ -3,6 +3,7 @@
 // the teacher's own changes, and the cards on paper. Speech is a stand-in: what the learner "says" is `window.__say`.
 import { HEARD } from './heard.mjs';
 import assert from 'node:assert/strict';
+import { tabs } from './tabs.mjs';
 
 const NAMES = ['Mia', 'Leo', 'Sara'];
 /** A browser with a stand-in for listening, which notes what is said aloud. `hears`: 'yes', 'refused' or 'no'. */
@@ -54,11 +55,12 @@ async function fits(p, name) {
 }
 
 async function group(s, BASE, axe) {
-  const d = await lesson(s, 'groups'); await openLesson(s, BASE, d);
+  const d = await lesson(s, 'groups'); await s.p.addInitScript(() => { window.__miniQuality = 0; }); await openLesson(s, BASE, d);
   const P = { Mia: await learner(s, BASE, d, 'Mia', [speech('no')]), Leo: await learner(s, BASE, d, 'Leo', [speech('no'), FLAT]), Sara: await learner(s, BASE, d, 'Sara', [speech('no'), FLAT], { width: 390, height: 844 }) };
-  await s.p.bringToFront(); await teach(s.p);
+  // One page is in front at a time, and only that one draws its 3D table.
+  tabs([s.p, ...Object.values(P)]); await s.p.bringToFront(); await teach(s.p);
   await until(s.p, 'the cards are dealt', f => f.step === 'ask');
-  await P.Mia.locator('.gft[data-ready]').waitFor({ timeout: 120000 }); await P.Leo.locator('.gf-hand').waitFor();
+  await P.Mia.bringToFront(); await P.Mia.locator('.gft[data-ready]').waitFor({ timeout: 120000 }); await P.Leo.locator('.gf-hand').waitFor();
   assert.equal(await P.Leo.locator('.gft').count(), 0, 'a device with no 3D has the plain table');
   assert.equal(await P.Mia.locator('.talk-btn').count(), 0, 'people asking each other need no microphone');
   const nameOf = Object.fromEntries(Object.entries(d.uids).map(([n, uid]) => [uid, n]));
@@ -80,7 +82,8 @@ async function group(s, BASE, axe) {
     if (f.step === 'ask') {
       const need = items.filter(i => !hand.includes(i.id) && hold(i.match)).sort((a, b) => (hold(b.match) - hold(a.match)) * (swaps ? 1 : -1))[0], has = f.seats.find(x => f.hands[x.id].includes(need.id)).id, to = noes ? has : f.seats.find(x => x.id !== me && x.id !== has).id;
       const mine = of(hand.find(id => fam(id) === need.match)).title, box = p.locator(flat ? '.gf-hand' : '.gft-hand');
-      await press(p, 'button', mine, box); const small = p.locator(flat ? '.gf-choices' : '.gft-choices').getByRole('button', { name: need.title, exact: true }); await small.waitFor(); if (await small.getAttribute('aria-pressed') !== 'true') await small.click();
+      const small = p.locator(flat ? '.gf-choices' : '.gft-choices').getByRole('button', { name: need.title, exact: true }), pick = async (timeout) => { if (await box.getByRole('button', { name: mine, exact: true }).first().getAttribute('aria-pressed') !== 'true') await press(p, 'button', mine, box); await small.waitFor({ timeout }); if (await small.getAttribute('aria-pressed', { timeout }) !== 'true') await small.click({ timeout }); };
+      await pick(15000).catch(() => pick(60000)); /* a page that was behind the others may deal its new turn after the first press, and the card is chosen again */
       await press(p, 'button', `Ask ${nameOf[to]}`); await p.locator(flat ? '.gf-go' : '.gft-acts .mini-go').first().click(); if (to !== has) noes++;
     } else if (f.step === 'answer') {
       // The wrong answer is not taken: the learner is told to look again.

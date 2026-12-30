@@ -66,8 +66,11 @@
 
 @media (max-width: 1180px) { .editing-text .pdff-rail { display: none; } }
 @media (max-width: 900px) { .pte-panel { flex-basis: 232px; padding: 12px; } }
-/* A phone shows the changes; making them needs more room. */
-@media (max-width: 700px) { .pdf-tb.edit, .pte-panel, .pte-layer { display: none; } }
+/* A narrow window shows the changes; making them needs more room. A phone has the settings in a sheet. */
+@media (max-width: 700px) { html:not([data-phone]) :is(.pdf-tb.edit, .pte-panel, .pte-layer) { display: none; } }
+html[data-phone] .pte-panel { position: static; flex: 1; max-height: none; min-height: 0; padding: 0 16px 16px; border: 0; border-radius: 16px 16px 0 0; }
+html[data-phone] .pte-panel :is(button, select) { min-height: 44px; min-width: 44px; } html[data-phone] .pte-panel :is(input, select) { font-size: 16px; }
+html[data-phone] .pte-move { width: 44px; height: 44px; background: none; } html[data-phone] .pte-move > svg { box-sizing: border-box; width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 72%, #000); } html[data-phone] .pte-wide { right: -34px; width: 44px; } html[data-phone] .pte-corner { width: 44px; height: 44px; margin: -22px; }
 /* The bar's own buttons keep their size; the word on what to do gives way first. */
 .pdff-bar > .pdff-grp { flex: none; }
 .pdff-ctx-t { overflow: hidden; text-overflow: ellipsis; }

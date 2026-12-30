@@ -27,11 +27,15 @@ const SHAPES = {
   chartmaker: '<rect x="5" y="24" width="10" height="18" rx="3" class="l"/><rect x="19" y="6" width="10" height="36" rx="3" class="d"/><rect x="33" y="15" width="10" height="27" rx="3" class="l"/>',
   aitalk: '<path d="M22 17h17a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5h-2v5l-6.5-5H22a5 5 0 0 1-5-5V22a5 5 0 0 1 5-5z" class="l"/><path d="M9 4h22a5.5 5.5 0 0 1 5.5 5.5v14A5.5 5.5 0 0 1 31 29H19l-8 6.5V29H9a5.5 5.5 0 0 1-5.5-5.5v-14A5.5 5.5 0 0 1 9 4z" class="do"/><path d="M12.5 14v5M20 10.500v12M27.5 14v5" class="sw"/>',
   pronounce: '<path d="M24 5c11 0 19 7.500 19 16.500S35 38 24 38c-2.200 0-4.300-.300-6.200-.900L8.500 43l1.700-9.300C7 30.700 5 26.300 5 21.500 5 12.500 13 5 24 5z" class="d"/><rect x="11.500" y="18" width="4" height="7" rx="2" class="l"/><rect x="18" y="15" width="4" height="13" rx="2" class="l"/><rect x="24.500" y="9.500" width="4.500" height="24" rx="2.250" class="w"/><rect x="31.500" y="16" width="4" height="11" rx="2" class="l"/>',
+  languagefeedback: '<rect x="4" y="4" width="28" height="36" rx="5" class="d"/><rect x="10" y="11" width="16" height="3.8" rx="1.9" class="w"/><rect x="10" y="18.5" width="7" height="3.8" rx="1.9" class="w"/><path d="M24 19h15a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-1.500v5.500L30.500 40H24a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z" class="lo"/><rect x="23.5" y="26.5" width="3.8" height="6" rx="1.9" class="d"/><rect x="29.6" y="23.5" width="3.8" height="12" rx="1.9" class="d"/><rect x="35.7" y="26" width="3.8" height="7" rx="1.9" class="d"/>',
   task: '<rect x="6" y="5" width="36" height="38" rx="6" class="d"/><path d="M12.5 16l3 3 5-6" class="sw"/><rect x="25" y="14" width="11" height="3.8" rx="1.9" class="w"/><path d="M12.5 31l3 3 5-6" class="sl2"/><rect x="25" y="29" width="11" height="3.8" rx="1.9" class="l"/>',
   slides: '<rect x="4" y="7" width="40" height="27" rx="5" class="d"/><rect x="11" y="14" width="15" height="3.8" rx="1.9" class="w"/><rect x="11" y="21.5" width="10" height="3.8" rx="1.9" class="w"/><rect x="31" y="14" width="7" height="13" rx="2" class="l"/><rect x="14" y="38" width="20" height="4" rx="2" class="l"/>',
   storyboard: '<rect x="4" y="6" width="19" height="16" rx="4" class="d"/><rect x="26" y="6" width="18" height="16" rx="4" class="l"/><rect x="4" y="26" width="19" height="16" rx="4" class="l"/><rect x="26" y="26" width="18" height="16" rx="4" class="d"/>',
   file: '<rect x="7" y="9" width="34" height="5.5" rx="2.75" class="d"/><rect x="7" y="21" width="34" height="5.5" rx="2.75" class="l"/><rect x="7" y="33" width="20" height="5.5" rx="2.75" class="d"/>',
   link: '<path d="M20 28.5l8-9" class="sd"/><path d="M21.5 14l4-4.2a8.8 8.8 0 0 1 12.6 12.4l-4 4.2" class="sl3"/><path d="M26.5 34l-4 4.2A8.8 8.8 0 0 1 9.9 25.8l4-4.2" class="sd"/>',
+  folder: '<path d="M5 13a5 5 0 0 1 5-5h9a4 4 0 0 1 3 1.4L24.5 12.5H38a5 5 0 0 1 5 5V24H5z" class="l"/><path d="M5 20h38v15a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z" class="d"/>',
+  note: '<path d="M11 5h26a5 5 0 0 1 5 5v21L30 43H11a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" class="d"/><path d="M42 31 30 43v-7a5 5 0 0 1 5-5z" class="l"/><rect x="13" y="14" width="21" height="3.8" rx="1.9" class="w"/><rect x="13" y="22" width="14" height="3.8" rx="1.9" class="w"/>',
+  ask: '<rect x="5" y="6" width="38" height="10" rx="5" class="d"/><rect x="5" y="19" width="26" height="10" rx="5" class="l"/><rect x="5" y="32" width="33" height="10" rx="5" class="d"/><circle cx="10.5" cy="11" r="2.4" class="w"/><circle cx="10.5" cy="24" r="2.4" class="w"/><circle cx="10.5" cy="37" r="2.4" class="w"/>',
   flash: '<g transform="rotate(9 28 22)"><rect x="14" y="5" width="26" height="33" rx="5" class="l"/></g><g transform="rotate(-5 20 26)"><rect x="7" y="10" width="26" height="33" rx="5" class="do"/></g><path d="M13.5 33 19 18.5h2.6L27 33" class="sw"/><path d="M15.6 28.3h9" class="sw"/>',
   reading: '<path d="M24 12c-5-4-11-5.5-19-5.5V37c8 0 14 1.5 19 5.5z" class="d"/><path d="M24 12c5-4 11-5.5 19-5.5V37c-8 0-14 1.5-19 5.5z" class="l"/><rect x="10" y="16.5" width="9" height="3.4" rx="1.7" class="w"/><rect x="10" y="23.5" width="9" height="3.4" rx="1.7" class="w"/>',
   picture: '<rect x="5" y="8" width="38" height="32" rx="6" class="l"/><circle cx="16" cy="18.5" r="4.5" class="w"/><path d="M5 34l10.5-8.5a3 3 0 0 1 3.9.1L25 31l6-6.5a3 3 0 0 1 4.3-.1L43 32v2a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z" class="d"/>',
@@ -85,7 +89,7 @@ export const APP_COLOURS = {
 } as const;
 
 // The Extra tools' colours. They are smaller things than apps, so they borrow an app's colour where it fits.
-export const TOOL_COLOURS = { flashcards: '#8a4f9e', writing: '#a8553c', maps: '#3f7a50', charts: '#8a6414', talks: '#2f7d6b', pronunciation: '#4a62a8' } as const;
+export const TOOL_COLOURS = { flashcards: '#8a4f9e', feedback: '#2f7d6b', maps: '#3f7a50', charts: '#8a6414' } as const;
 
 // What a file looks like: its shape, in the colour of the app that makes it. Kinds no app owns have their own.
 const A = APP_COLOURS;
@@ -111,12 +115,15 @@ export const FILE_LOOK: Record<string, FileLook> = {
   minigame: { icon: 'minigames', colour: A.minigames },
   map: { icon: 'mapmaker', colour: TOOL_COLOURS.maps },
   chart: { icon: 'chartmaker', colour: TOOL_COLOURS.charts },
-  talk: { icon: 'aitalk', colour: TOOL_COLOURS.talks },
-  say: { icon: 'pronounce', colour: TOOL_COLOURS.pronunciation },
-  write: { icon: 'writefeedback', colour: TOOL_COLOURS.writing },
+  talk: { icon: 'aitalk', colour: TOOL_COLOURS.feedback },
+  say: { icon: 'pronounce', colour: TOOL_COLOURS.feedback },
+  write: { icon: 'writefeedback', colour: TOOL_COLOURS.feedback },
   game: { icon: 'game', colour: '#996525' },
   slides: { icon: 'slides', colour: '#b7791f' },
   storyboard: { icon: 'storyboard', colour: '#4f7a55' },
   link: { icon: 'link', colour: '#66615b' },
   file: { icon: 'file', colour: '#5d6b7a' },
+  folder: { icon: 'folder', colour: A.files },
+  note: { icon: 'note', colour: '#66615b' },
+  ask: { icon: 'ask', colour: A.classes },
 };

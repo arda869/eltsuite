@@ -3,7 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {MediaPlayer,type ScriptMode} from '../src/media/Player';
 import '../src/styles.css';
 import {doc,setDoc} from './mock/firestore';
-const lines=[{t:0,e:.4,who:'A',text:'Could you help me?'},{t:.5,e:.9,who:'B',text:'Of course.'}];
+// The first line is said for most of the recording, so a slow computer still sees it.
+const lines=[{t:0,e:2.9,who:'A',text:'Could you help me?'},{t:3,e:3.8,who:'B',text:'Of course.'}];
 const bytes=new Uint8Array(192044),view=new DataView(bytes.buffer);const str=(at:number,s:string)=>[...s].forEach((c,i)=>bytes[at+i]=c.charCodeAt(0));str(0,'RIFF');view.setUint32(4,192036,true);str(8,'WAVEfmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,24000,true);view.setUint32(28,48000,true);view.setUint16(32,2,true);view.setUint16(34,16,true);str(36,'data');view.setUint32(40,192000,true);
 const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));
 await setDoc(doc({},'classes','script-fixture','media','spoken'),{kind:'link',url,duration:4,size:0,title:'Two speakers',public:true});

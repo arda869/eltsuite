@@ -2,18 +2,21 @@ import type { JSONContent } from '@tiptap/react';
 import { collection, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import type { ChartFigure, MapFigure } from '../figures/figures';
 import { cloneFigure } from '../figures/figureTemplates';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { mediaCol, mediaDoc } from '../lib/media';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { addTask, newId } from '../lib/tasks';
+import { addTask, newId, type Task } from '../lib/tasks';
 import { createLessonFromImport } from '../lib/transfer';
 import { speakingCall } from '../speaking/api';
 import { sayAsks, sayNode, type SaySound } from '../pronunciation/model';
 import { sayIn, talkOf, writeOf, type ToolContent, type ToolKind, type UsedIn } from './model';
-import { NEW_USE, takeDeck } from '../flash/deck';
+import { NEW_USE, takeDeck, useOf, type DeckUse } from '../flash/deck';
+import { addItem, updateItem } from '../lib/classes';
+import { NEW_SELF_PRACTICE, type ToolAlone } from '../lib/itemKind';
+import { lessonWork } from '../lib/lessonWork';
 import { gameForLesson } from '../minigames/fromFile';
 import { mediaIn, type ArchiveItem } from '../lib/archive';
-import { miniName } from '../minigames/model';
+import { miniName, type MiniGame } from '../minigames/model';
 import { figureNode, figureTask, gameNode, mediaNode, talkNode, writingNode, type Way } from './nodes';
 
 // Adding a tool's file to a lesson: a copy goes in as an ordinary task, with the item lessons already have for it.
@@ -83,22 +86,45 @@ export async function mediaTask(item: ArchiveItem, uid: string, space: string) {
     content: { type: 'doc', content: [mediaNode(item, id), { type: 'paragraph' }] } as JSONContent };
 }
 
-export type Place = { classId: string; className: string; item: { id: string; title: string } | null };
-/** Puts a copy in a lesson, or in a new one, and notes on the file where it went. `ready` is false when learners can't start
+/** On its own in a class: under this topic, with this due date. Learners see it at once. */
+export type Alone = { topicId: string | null; due: number | null; /** Flashcards: how learners practise. */ use?: DeckUse };
+/** A set given to a class can be practised every way there is until the teacher chooses. */
+export const CLASS_USE = useOf({ ways: ['flashcards', 'learn', 'match', 'write', 'spell'], who: 'individual', ask: 'back' });
+
+export type Place = { classId: string; className: string; /** null: a new lesson. */ item: { id: string; title: string } | null; /** In place of a lesson. */ alone?: Alone };
+/** On its own, a conversation, a writing task and a game say what to do themselves. */
+const aloneAsks = (kind: string, asks: string) => (kind === 'say' ? asks : '');
+/** Puts a copy in a lesson, on its own in the class, or in a new one, and notes on the file where it went. `ready` is false when learners can't start
  *  the conversation yet. */
 export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: string }, kind: ToolKind | 'flash' | 'minigame' | 'media', tool: ToolContent | undefined, place: Place, way: Way): Promise<{ itemId: string; taskId: string; ready: boolean }> {
   const { classId } = place;
   const d = 'media' in from ? null : from, title = 'media' in from ? from.media.name : from.title;
-  const { nodeId, ...task } = 'media' in from ? await mediaTask(from.media, from.uid, classId) : kind === 'minigame' ? await gameTask(from, classId) : kind === 'flash' ? await cardsTask(from) : await taskFrom(kind as ToolKind, from.title, tool, way, (src) => pictureInto(classId, 'doc:' + d!.id, src), (s) => soundsInto(classId, 'doc:' + d!.id, s));
+  // Only its owner sees where a file is used.
+  const note = async (use: UsedIn, key: string) => { if (d && d.owner === auth.currentUser?.uid) await updateDoc(doc(db, 'sharedDocs', d.id), { [`used.${key}`]: use }).catch(() => {}); };
+  if (place.alone && d && kind === 'flash') {
+    const { topicId, due } = place.alone, deck = await takeDeck(d.id), items = (await getDocs(collection(db, 'classes', classId, 'items'))).docs;
+    const itemId = await addItem(classId, topicId, title || 'Flashcards', items.reduce((m, x) => Math.max(m, (x.data().order as number) ?? 0), -1) + 1, 'flashcards', due, { deck, deckUse: place.alone.use ?? CLASS_USE });
+    await note({ classId, className: place.className, itemId, lesson: title, taskId: itemId, nodeId: '', at: Date.now() }, itemId);
+    return { itemId, taskId: itemId, ready: true };
+  }
+  const { nodeId: made, ...task } = 'media' in from ? await mediaTask(from.media, from.uid, classId) : kind === 'minigame' ? await gameTask(from, classId) : kind === 'flash' ? await cardsTask(from) : await taskFrom(kind as ToolKind, from.title, tool, way, (src) => pictureInto(classId, 'doc:' + d!.id, src), (s) => soundsInto(classId, 'doc:' + d!.id, s));
   let itemId = place.item?.id ?? '';
-  let taskId = '';
+  let taskId = '', nodeId = made;
   if (itemId) {
     const there = await getDocs(collection(db, 'classes', classId, 'items', itemId, 'tasks'));
     const order = there.docs.reduce((m, t) => Math.max(m, (t.data().order as number) ?? 0), -1) + 1;
     taskId = await addTask(classId, itemId, order, 'task', task);
   } else {
-    itemId = await createLessonFromImport(classId, null, title, [{ kind: 'task', ...task }] as Parameters<typeof createLessonFromImport>[3]);
-    taskId = (await getDocs(collection(db, 'classes', classId, 'items', itemId, 'tasks'))).docs[0]?.id ?? '';
+    const { alone } = place, tasks = [{ kind: 'task', ...task, ...(alone ? { instructions: aloneAsks(kind, task.instructions) } : {}) }] as Parameters<typeof createLessonFromImport>[3];
+    itemId = await createLessonFromImport(classId, alone?.topicId ?? null, title, tasks, alone ? { type: NEW_SELF_PRACTICE, tool: kind as ToolAlone, hidden: false, ...(kind === 'minigame' ? { game: (task.content.content![0].attrs!.mini as MiniGame).game } : {}), ...(alone.due ? { due: alone.due } : {}) } : {});
+    const t = (await getDocs(collection(db, 'classes', classId, 'items', itemId, 'tasks'))).docs[0];
+    taskId = t?.id ?? '';
+    // What there is to do in it is known from the start, so it counts as done before its teacher has ever opened it.
+    const work = alone && t && lessonWork(itemId, 1, [{ id: t.id, ...t.data() } as Task]);
+    if (work) await updateItem(classId, itemId, { work }).catch(() => {});
+    // A new lesson gives everything in its tasks an id of its own: that one is started, and counted.
+    const kindOf = task.content.content!.find((n) => n.attrs?.id === made)?.type;
+    nodeId = ((t?.data().content as JSONContent | undefined)?.content?.find((n) => n.type === kindOf && n.attrs?.id)?.attrs?.id as string | undefined) ?? made;
   }
   let ready = true;
   if (kind === 'talk') {
@@ -107,6 +133,6 @@ export async function addToLesson(from: SharedDoc | { media: ArchiveItem; uid: s
   }
   const use: UsedIn = { classId, className: place.className, itemId, lesson: place.item?.title ?? title, taskId, nodeId, at: Date.now() };
   // The copy is in the lesson whether or not this is noted.
-  if (d && kind !== 'minigame') await updateDoc(doc(db, 'sharedDocs', d.id), { [`used.${taskId}`]: use }).catch(() => {});
+  if (d && kind !== 'minigame') await note(use, taskId);
   return { itemId, taskId, ready };
 }

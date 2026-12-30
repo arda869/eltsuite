@@ -1,7 +1,10 @@
 import { keyed } from '../minigames/together';
 import { GapInput } from './GapInput';
 import { BrokenLine, Marked, TheAnswer } from './TheAnswer';
-import { carry } from '../lib/touch';
+import { byTouch, carry, mayCarry, useBackCloses } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
+import { PhoneHead } from './phone/PhoneHead';
+import { UiIcon } from './UiIcon';
 import { AttrWords, attrParts, ListWords, RichInline } from '../communicative/richText';
 import { Fragment, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { diffWords, highlightGroups, packAnswerText, packWant, packWordRange, NO_SOUND, scorePack, unheard, spaceBefore, wordSearchFound, wordSearchLines, type PackKey, type PackKind, type Placed } from '../lib/pack';
@@ -77,7 +80,7 @@ export function PackQuestion(p: Props) {
       case 'pairs':
         return <Pairs {...p} />;
       case 'crossword':
-        return <Crossword {...p} />;
+        return <Crossword {...p} fills />;
       case 'wordsearch':
         return <WordSearch {...p} />;
       case 'snake':
@@ -280,7 +283,7 @@ function Sentences({ id, data, value, onChange, result, locked, num, hideAnswers
         {num(id)}
         <span className="hint">Put the sentences in the right order.</span>
       </span>
-      <ol className="pq-sent-list">
+      <ol className="pq-sent-list" ref={mayCarry}>
         {order.map((it, pos) => {
           const st = result && theirs ? (want[pos] === it ? ' right' : ' wrong') : '', place = want.indexOf(it) + 1;
           return (
@@ -292,6 +295,7 @@ function Sentences({ id, data, value, onChange, result, locked, num, hideAnswers
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => drag !== null && (move(drag, pos), setDrag(null))}
               onDragEnd={() => setDrag(null)}
+              onPointerDown={(e) => !locked && !(e.target as Element).closest('button') && carry(e, { hold: (e.target as Element).closest('.pq-sent-n') ? 0 : 200, onto: '.pq-sent', within: e.currentTarget.parentElement, drop: (to) => to && move(pos, [...to.parentElement!.children].indexOf(to)) })}
             >
               <span className="pq-sent-n">{pos + 1}</span>
               <span className="pq-sent-text"><ListWords attrs={attrs} list="item" text={items[it] ?? ''} classId={classId} /></span>
@@ -391,6 +395,7 @@ function Odd({ id, data, value, onChange, result, locked, num, hideAnswers, attr
           );
         })}
       </span>
+      {!locked && <span className="hint pq-odd-hint">Tap the one that is different.</span>}
       {data.reason && (
         <input className="pq-reason" value={v.reason ?? ''} disabled={locked} placeholder="Why? (your teacher reads this)" onChange={(e) => onChange?.({ ...v, reason: e.target.value })} />
       )}
@@ -448,7 +453,7 @@ function Gapped({ id, data, value, onChange, result, locked, num, hideAnswers, a
           </p>
         ))}
       </div>
-      <ol className="pq-options">
+      <ol className="pq-options" ref={mayCarry}>
         {opts.map((o, i) => (
           <li key={i}>
             <button
@@ -705,12 +710,16 @@ function Pairs({ id, data, value, onChange, result, locked, num, hideAnswers }: 
 
 // Crossword: the clues, and a grid to type letters into.
 // Also the paired crossword's grid (src/communicative): there `given` holds the letters a learner's own words put in the grid.
-export function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers, given }: Pick<Props, 'id' | 'data' | 'value' | 'onChange' | 'result' | 'locked' | 'num' | 'hideAnswers'> & { given?: Record<string, string> }) {
+export function Crossword({ id, data, value, onChange, result, locked, num, hideAnswers, given, fills }: Pick<Props, 'id' | 'data' | 'value' | 'onChange' | 'result' | 'locked' | 'num' | 'hideAnswers'> & { given?: Record<string, string>; /** On a phone it may take the whole screen. */ fills?: boolean }) {
   const rows: number = data.rows ?? 0;
   const cols: number = data.cols ?? 0;
   const clues: { n: number; dir: string; row: number; col: number; len: number; clue: ReactNode }[] = data.clues ?? [];
   const cells: Record<string, string> = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const [active, setActive] = useState<number | null>(null);
+  // On a phone it fills the screen while it is being done: squares a finger can hit, and the clue above the keyboard.
+  const phone = usePhone(), may = !!fills && phone && !result && !locked, [wide, setWide] = useState(false), full = may && wide, was = useRef(false);
+  const shut = () => { (document.activeElement as HTMLElement | null)?.blur(); setWide(false); };
+  useBackCloses(full, shut);
   const inGrid = new Map<string, { n?: number; clues: number[] }>();
   clues.forEach((c, ci) => {
     for (let i = 0; i < c.len; i++) {
@@ -736,11 +745,20 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
       }
     }
   };
+  const goTo = (i: number) => {
+    const c = clues[i], at = Array.from({ length: c.len }, (_, n) => (c.dir === 'across' ? `${c.row},${c.col + n}` : `${c.row + n},${c.col}`)).filter((k) => !given?.[k]);
+    setActive(i);
+    document.querySelector<HTMLInputElement>(`[data-cw="${id}"] input[data-rc="${at.find((k) => !cells[k]) ?? at[0]}"]`)?.focus();
+  };
+  // The clues in the order they are read: across, then down.
+  const order = clues.map((_, i) => i).sort((a, b) => clues[a].dir.localeCompare(clues[b].dir) || clues[a].n - clues[b].n), step = (d: number) => goTo(order[(order.indexOf(active ?? order[0]) + d + order.length) % order.length]);
+  const hold = (e: { preventDefault: () => void }) => e.preventDefault(); // the keyboard stays open
   return (
-    <div className="pq-cw" data-cw={id}>
+    <div className={'pq-cw' + (full ? ' is-full' : '')} data-cw={id} role={full ? 'dialog' : undefined} aria-label={full ? 'Crossword' : undefined}>
+      {full && <PhoneHead back={{ label: 'the task', onClick: shut }} title="Crossword"><span className="pq-cw-done">{[...inGrid.keys()].filter((k) => cells[k] || given?.[k]).length} of {inGrid.size} letters</span></PhoneHead>}
       <span className="pq-cw-head">{num(id)}</span>
       <div className="pq-cw-wrap">
-        <div className="pq-cw-grid" style={{ gridTemplateColumns: `repeat(${cols}, var(--cw-cell, 32px))` }}>
+        <div className="pq-cw-grid" style={{ ['--cw-n' as string]: cols, gridTemplateColumns: `repeat(${cols}, var(--cw-cell, 32px))` }}>
           {Array.from({ length: rows * cols }, (_, i) => {
             const r = Math.floor(i / cols);
             const c = i % cols;
@@ -761,8 +779,10 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
                     value={cells[k] ?? ''}
                     disabled={locked}
                     aria-label={`Row ${r + 1}, column ${c + 1}`}
-                    onFocus={(e) => { setActive(g.clues.includes(active ?? -1) ? active : g.clues[0]); e.target.select(); }}
-                    onClick={(e) => e.currentTarget.select()}
+                    autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint={may ? 'next' : undefined}
+                    onFocus={(e) => { setActive((now) => (g.clues.includes(now ?? -1) ? now : g.clues[0])); e.target.select(); if (may) setWide(true); }}
+                    onPointerDown={(e) => { was.current = document.activeElement === e.currentTarget; }}
+                    onClick={(e) => { e.currentTarget.select(); if (may && was.current && g.clues.length > 1) setActive(g.clues.find((x) => x !== active) ?? active); }}
                     onChange={(e) => {
                       // A letter typed beside the one that is there takes its place, whichever side the cursor was.
                       const typed = e.target.value.toUpperCase(), old = cells[k] ?? '', ch = old && typed.length > 1 ? typed.replace(old, '').slice(-1) : typed.slice(-1);
@@ -773,6 +793,7 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
                       // The letter a crossing word already put there: on to the next square.
                       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && cells[k] && e.key.toUpperCase() === cells[k]) { e.preventDefault(); move(r, c, dir, 1); }
                       if (e.key === 'Backspace' && !cells[k]) move(r, c, dir, -1);
+                      if (may && e.key === 'Enter') { e.preventDefault(); step(1); }
                       if (e.key === 'ArrowRight') move(r, c, 'across', 1);
                       if (e.key === 'ArrowLeft') move(r, c, 'across', -1);
                       if (e.key === 'ArrowDown') move(r, c, 'down', 1);
@@ -796,7 +817,7 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
                 <ol className="pq-cw-list">
                   {list.map(({ c, i }) => (
                     <li key={i} className={active === i ? 'on' : ''}>
-                      <button type="button" onClick={() => (setActive(i), document.querySelector<HTMLInputElement>(`[data-cw="${id}"] input[data-rc="${c.row},${c.col}"]`)?.focus())}>
+                      <button type="button" onClick={() => (may ? goTo(i) : (setActive(i), document.querySelector<HTMLInputElement>(`[data-cw="${id}"] input[data-rc="${c.row},${c.col}"]`)?.focus()))}>
                         <b>{c.n}</b> {c.clue || '…'} <span className="hint">({c.len})</span>
                       </button>
                     </li>
@@ -807,6 +828,11 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
           })}
         </div>
       </div>
+      {full && active !== null && <div className="pq-cw-now" role="status">
+        <button type="button" className="pho-tool" aria-label="The clue before" onPointerDown={hold} onMouseDown={hold} onClick={() => step(-1)}><UiIcon name="prev" size={22} /></button>
+        <span><small>{clues[active].n} {clues[active].dir}</small>{clues[active].clue || '…'} <span className="hint">({clues[active].len})</span></span>
+        <button type="button" className="pho-tool" aria-label="The next clue" onPointerDown={hold} onMouseDown={hold} onClick={() => step(1)}><UiIcon name="next" size={22} /></button>
+      </div>}
     </div>
   );
 }
@@ -894,7 +920,7 @@ function WordSearch({ id, data, value, onChange, result, locked, num, hideAnswer
           className="pq-ws-grid"
           role="group"
           aria-label="Word search"
-          style={{ gridTemplateColumns: `repeat(${size}, var(--cw-cell, 30px))` }}
+          style={{ ['--cw-n' as string]: size, gridTemplateColumns: `repeat(${size}, var(--cw-cell, 30px))` }}
           onPointerLeave={() => !tapped.current && start !== null && (setStart(null), setHover(null))}
         >
           {grid.map((ch, i) => {
@@ -927,7 +953,7 @@ function WordSearch({ id, data, value, onChange, result, locked, num, hideAnswer
         </ol>
       </div>
       {[...toShow].some((i) => !good.has(i)) && <BrokenLine>The answers</BrokenLine>}
-      {!done && <p className="hint pq-help" role="status">{start !== null ? 'Now tap the last letter of the word.' : 'Drag along a word, or tap its first letter and then its last. Do the same again to remove the mark.'}</p>}
+      {!done && <p className="hint pq-help" role="status">{start !== null ? 'Now tap the last letter of the word.' : `${byTouch() ? 'Slide' : 'Drag'} along a word, or tap its first letter and then its last. Do the same again to remove the mark.`}</p>}
       {found.length > 0 && !done && (
         <button type="button" className="btn link small" onClick={() => onChange?.([])}>
           Clear marks

@@ -35,7 +35,7 @@ try {
    await p.mouse.click(at.x+at.width/2,at.y+at.height/2);await box.waitFor();assert.equal(await box.inputValue(),'0:30');const after=await node.locator('.ca-typing-look').boundingBox();
    assert.ok(Math.abs(before.x-after.x)<=1&&Math.abs(before.y-after.y)<=2.5&&Math.abs(before.width-after.width)<=1&&Math.abs(before.height-after.height)<=1,'speaking: the look moved or changed size when editing began: '+JSON.stringify({before,after}));
    await box.fill('1:15');await box.press('Escape');await box.waitFor({state:'detached'});assert.ok((await doc()).includes('"seconds":75'),'speaking: the typed time is not in the lesson');await shows('1:15');
-   await win.waitFor();const parts=await win.locator('.el-sec').evaluateAll(list=>list.map(sec=>sec.getAttribute('aria-label')??''));assert.equal(parts[0],'The whole activity');assert.equal(parts[1],'More settings');for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
+   await win.waitFor();const parts=await win.locator('.el-sec').evaluateAll(list=>list.map(sec=>sec.getAttribute('aria-label')??''));assert.equal(parts[0],'The whole activity');assert.equal(parts[1],'More settings');for(const name of ['As a learner','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
    await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await node.locator('.ca-typing-look').filter({hasText:'0:30'}).waitFor();assert.ok(!(await doc()).includes('"seconds":75'),'speaking: undo did not take the typing back');
    console.log('PASS speaking looks the same at rest and while editing; its time is typed where it is, and undone');continue;
   }
@@ -56,7 +56,7 @@ try {
    await p.waitForTimeout(700); // a change of its own to undo: quick ones in a row are undone together
    await win.getByRole('button',{name:/^Fit and print/}).first().click();await win.getByRole('radio',{name:'Show the whole picture',exact:true}).click();await p.waitForTimeout(200);assert.equal((await marks()).length,0,'spot: another fit clears the marks');
    await p.locator('.task-editor .ProseMirror').first().focus();await p.keyboard.press(UNDO);await p.waitForTimeout(300);assert.equal((await marks()).length,2,'spot: undo brings the marks back');
-   for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
+   for(const name of ['As a learner','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1);
    console.log('PASS spot looks the same at rest and while editing; differences are marked, named, removed and undone at the right');continue;
   }
   const noun=d.nouns[kind],one=d.oneCard.includes(kind);let word=d.words[kind][one?0:1];
@@ -101,7 +101,7 @@ try {
   assert.ok(w.x>=0&&w.y>=0&&w.x+w.width<=view.width&&w.y+w.height<=view.height,kind+': the edit window leaves the screen: '+JSON.stringify(w));
   // Where there is room beside the activity (a pane next to the task), the window stands there and not on the activity.
   if(view.width-(editing.x+editing.width)>=312)assert.ok(w.x>=editing.x+editing.width-1,kind+': the edit window covers the activity: '+JSON.stringify({w,editing}));
-  for(const name of ['Try it','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1,kind+': the edit window has no “'+name+'”');
+  for(const name of ['As a learner','See it on paper'])assert.equal(await win.getByRole('button',{name,exact:true}).count(),1,kind+': the edit window has no “'+name+'”');
   const sections=await win.locator('.el-sec').evaluateAll(list=>list.map(sec=>sec.getAttribute('aria-label')??sec.querySelector('.el-more-toggle')?.textContent?.trim()??''));
   assert.equal(sections[0],'This '+noun,kind+': the chosen part is not first: '+sections.join(' | '));assert.equal(sections[1],'The whole activity');assert.equal(sections[2],'More settings');assert.match(sections[3]??'',/as a list$/,kind+': no list');
   assert.equal(await win.getByText(/Only you (can )?see this/).count(),0,kind+': the edit window says “Only you see this”');

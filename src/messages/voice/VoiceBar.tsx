@@ -8,6 +8,7 @@ import type { Chat, Msg, Person } from '../../lib/chat';
 import { chime } from '../../lib/chat';
 import { tell } from '../../lib/ask';
 import { whyRefused } from '../../lib/safety';
+import { claimSound, releaseSound } from '../../lib/oneSound';
 import { fmtTime, peaks } from '../../lib/sound';
 import { lessMotion } from '../../lib/motion';
 import { wavOf } from '../../../functions/pronunciation/measure.js';
@@ -46,9 +47,10 @@ export function useVoiceNote(c: Chat, me: Person, reply: () => Msg['replyTo'], a
       r.sent(take);
       after();
     } catch (e) {
-      console.error(e); r.failed();
-      const other = c.kind === 'dm' ? c.members.find((k) => k !== me.key) : undefined, why = await whyRefused(e, '', other ? c.names[other] : '');
-      if (why) void tell(why.replace('Your message', 'Your voice note'));
+      console.error(e);
+      // One line above the bar says why, as for a written message: no window over the note, and Send works again at once.
+      const other = c.kind === 'dm' ? c.members.find((k) => k !== me.key) : undefined, why = await whyRefused(e, '', other ? c.names[other].split(' ')[0] : '');
+      r.failed(why?.replace('Your message', 'Your voice note'));
     }
   };
   const sendSoon = async () => {
@@ -127,7 +129,7 @@ export function VoiceAbove({ v }: { v: VoiceNoteMaker }) {
         </span>
       )}
       {t && !v.busy && (
-        <span className="chat-replying vn-kept">
+        <span className="chat-replying vn-kept is-old">
           <span><b><UiIcon name="mic" size={13} /> You have a voice note you haven’t sent</b><span className="hint"> {whenKept(t.at)}</span></span>
           <button type="button" className="btn link small" onClick={() => void v.open(t)}>Open</button>
           <button type="button" className="btn link small" onClick={() => v.discard(t)}>Delete</button>
@@ -170,13 +172,11 @@ function Listen({ sound, rate }: { sound: Float32Array; rate: number }) {
     const url = URL.createObjectURL(new Blob([wavOf(sound, rate)], { type: 'audio/wav' })), a = new Audio(url);
     let frame = 0;
     const tick = () => { setTime(a.currentTime); frame = requestAnimationFrame(tick); };
-    a.onplay = () => { window.dispatchEvent(new CustomEvent('elt:sound', { detail: 'draft' })); setOn(true); frame = requestAnimationFrame(tick); };
-    a.onpause = () => { cancelAnimationFrame(frame); setOn(false); };
+    a.onplay = () => { claimSound(a, () => a.pause()); setOn(true); frame = requestAnimationFrame(tick); };
+    a.onpause = () => { releaseSound(a); cancelAnimationFrame(frame); setOn(false); };
     a.onended = () => { a.currentTime = 0; setTime(0); };
-    const other = (e: Event) => { if ((e as CustomEvent).detail !== 'draft') a.pause(); };
-    window.addEventListener('elt:sound', other);
     el.current = a; setTime(0);
-    return () => { a.pause(); cancelAnimationFrame(frame); window.removeEventListener('elt:sound', other); URL.revokeObjectURL(url); };
+    return () => { a.pause(); cancelAnimationFrame(frame); releaseSound(a); URL.revokeObjectURL(url); };
   }, [sound, rate]);
   return (
     <>

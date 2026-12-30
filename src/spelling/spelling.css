@@ -3,6 +3,20 @@
 
 /* Red underlines, and the suggestions at the top of the right-click menu. */
 ::highlight(elt-spelling){text-decoration:underline wavy #d23c2f;text-decoration-thickness:1.5px;text-underline-offset:3px}
+/* A word just put right: a soft line and tint for a few seconds. In a box, where words can't be marked, it is laid over it. */
+::highlight(elt-fixed){background-color:color-mix(in srgb,var(--accent,#3d62a8) 12%,transparent);text-decoration:underline 1.5px color-mix(in srgb,var(--accent,#3d62a8) 70%,transparent);text-underline-offset:3px}
+.typo-mark{position:fixed;z-index:960;pointer-events:none;border-bottom:1.5px solid color-mix(in srgb,var(--accent,#3d62a8) 70%,transparent);border-radius:2px;background:color-mix(in srgb,var(--accent,#3d62a8) 12%,transparent)}
+.typo-offer{position:fixed;z-index:961;min-height:36px;max-width:calc(100vw - 16px);padding:0 12px;border:1px solid var(--hair,var(--line));border-radius:8px;background:var(--paper);color:var(--ink);font:600 14px var(--sans);overflow-wrap:anywhere;box-shadow:0 4px 16px rgba(0,0,0,.16);cursor:pointer}
+@media (pointer:coarse){.typo-offer{min-height:44px;font-size:16px}}
+.kept-words{display:grid;gap:12px;padding:12px 0 16px}
+.kept-words+.set-foot-note{margin-top:12px}
+.kept-words ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.kept-words li{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding-left:12px;border:1px solid var(--hair,var(--line));border-radius:8px;font:500 14px var(--sans);overflow-wrap:anywhere}
+.kept-words li button{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+@media (pointer:coarse){.kept-words li button{width:44px;height:44px}}
+.kept-words form{display:flex;gap:8px}
+.kept-words form input{flex:1;min-width:0;max-width:280px;height:36px;box-sizing:border-box}
+.kept-words form .btn{height:36px}
 .spelling-toast{position:fixed;left:50%;bottom:22px;z-index:950;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:99px;background:var(--ink);color:var(--paper);font:500 13px var(--sans);box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .ctx-spell{display:flex;flex:none;flex-direction:column;gap:4px;padding-bottom:4px;margin-bottom:4px;border-bottom:1px solid var(--hair,var(--line))}
 .ctx-spell-words{display:flex;flex-wrap:wrap;gap:4px;padding:4px 4px 0}

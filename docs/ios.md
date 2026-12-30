@@ -1,4 +1,90 @@
-# The iPhone and iPad apps: the day at the Mac
+# The iPhone and iPad apps
+
+
+## The shortest way: the teachers' app on your own iPhone
+
+For somebody who has never used Terminal or Xcode. It costs nothing and needs no Apple membership. Do the steps in order. Each says what you
+should see. If you see something else, stop and send us the last lines of the window.
+
+**It can wait until later, and nothing below needs it:** the learners' app, notifications, Sign in with Apple and Google, links that open the app,
+the Apple Developer Program, TestFlight and the App Store.
+
+You need: a MacBook, Xcode, Node 24 (nodejs.org), your iPhone and its cable, and about an hour. Most of it is waiting.
+
+**Once, in the browser: Firebase's file**
+
+1. Open console.firebase.google.com and choose the ELT Suite project.
+2. Press the gear at the top left, then **Project settings**. Go down to **Your apps**.
+3. Press **Add app**, then the **iOS** sign (an apple).
+4. In **Apple bundle ID** write exactly `com.eltsuite.app`. Leave the other boxes empty. Press **Register app**.
+5. Press **Download GoogleService-Info.plist**. Leave the file in Downloads. Press **Next** until the end, and do nothing of what the pages say:
+   that is done already.
+
+**Once, in Xcode: your Apple Account**
+
+6. Open Xcode. If it asks which platforms you want, choose **iOS** and wait until it has finished.
+7. In the menu at the top: Xcode → **Settings** → **Accounts** (or **Apple Accounts**) → **+** → sign in with your Apple Account. Close the window.
+
+**In Terminal**
+
+8. Open **Terminal**: press ⌘ and the space bar, write Terminal, press Return. A window opens where you write a line and press Return.
+   While a line is working, nothing new can be written. It has finished when a line that ends in `%` comes back.
+9. Copy each of these lines, one at a time: paste it with ⌘V, press Return, and wait for the `%`.
+
+```sh
+node --version
+```
+
+It must say v24 or a higher number. If it says “command not found”, install Node 24 from nodejs.org, close Terminal and open it again.
+
+```sh
+git clone --depth 1 https://github.com/arda869/eltsuite.git ~/eltsuite
+```
+
+If a window asks to install the command line developer tools, press **Install**, wait, and do this line again.
+
+```sh
+cd ~/eltsuite && npm ci
+```
+
+A few minutes. Yellow lines that say “warn” are fine. A red line that says “ERR!” isn't.
+
+```sh
+cd ~/eltsuite/ios-app && npm ci --legacy-peer-deps
+```
+
+```sh
+npm run first
+```
+
+This finds Firebase's file in Downloads, builds the site and opens Xcode. It takes several minutes, and the Mac may be slow. Close other programs first.
+
+**In Xcode**
+
+10. Wait until nothing is loading in the bar at the top. The first time, Xcode fetches Firebase's parts, which can take ten minutes.
+11. At the left, press the blue **App** at the very top. In the middle, under **TARGETS**, press **App**, then **Signing & Capabilities**.
+12. Under **Team**, choose your name with **(Personal Team)**. The red text goes after a moment.
+    If you are in the Apple Developer Program already, choose the Personal Team all the same: this first app is only a try.
+13. Connect the iPhone with the cable. On the phone, press **Trust** and write its code.
+14. On the phone: Settings → Privacy & Security → **Developer Mode** (near the end) → on. The phone starts again. Press **Turn On**.
+15. In Xcode, in the middle of the top bar, choose **App**, and beside it your iPhone.
+16. Press the triangle (**Run**). The first time takes 10 to 20 minutes. If the Mac asks for a password for the keychain, it is the Mac's own: write it
+    and press **Always Allow**.
+17. If the phone says **Untrusted Developer**: Settings → General → **VPN & Device Management** → your name → **Trust**. Press the triangle again.
+18. ELT Suite opens on the phone, on its sign-in page. Sign in with your email and password.
+
+**Good to know**
+
+- This first app is its own app (`com.eltsuite.app.first`), so it never uses up the real app's id. Delete it when you have the real one.
+- With a free account the app stops opening after 7 days. Connect the phone and press the triangle again.
+  ([Apple: a free account's limits](https://developer.apple.com/support/compare-memberships/))
+- A free account can't have notifications, links that open the app or Sign in with Apple, so this app doesn't ask for them.
+  ([Apple: what each account can have](https://developer.apple.com/help/account/reference/supported-capabilities-ios/))
+- To get what is new: in Terminal, `cd ~/eltsuite && git checkout -- ios-app && git pull && npm ci && cd ios-app && npm run first`, then choose the team again (steps 11 and 12)
+  and press the triangle.
+- Never send us, or put in the repository, your Apple Account, a password or a file that ends in `.plist` or `.p8`.
+
+## About the two apps
 
 There are two apps, made from one project: **ELT Suite** for teachers and **ELT Suite Learner**. Each is the website, packed inside an
 app with Capacitor. `src/lib/native.ts` says what is different in the apps, `src/native/` holds the phone's parts, and `ios-app/` is
@@ -17,21 +103,41 @@ settings (`APP_NAME`, `APP_KIND`, `GOOGLE_RETURN`, the id, the icon, the entitle
 the page loads (`window.ELT_APP`, read by `whichApp()`). Someone who signs in to the wrong app is told which app they need.
 A saved notification address says which app it came from (`app` on `pushTokens`).
 
-Nothing in `ios-app/ios` has been compiled yet: it was prepared on Linux. Expect to fix small things in Xcode the first time.
+The project was prepared on Linux. `.github/workflows/ios-build.yml` builds both apps on a Mac of GitHub's and opens each in a simulator: start it by
+hand in Actions, or look at its last run. It never signs, uploads or deploys anything.
+
+**The teachers' app goes first.** The learners' one starts when Apple has approved it, and nothing of the teachers' app waits for it.
 
 **Written for a MacBook Air with the M1 chip.** It can do all of this. Memory (perhaps 8 GB) and free space are the limits.
 
-## 1. Before you sit down
+## 1. The Apple Developer Program
 
-These take days, not minutes. Start them first.
+For the App Store, TestFlight, notifications and links. The owner joins **as an individual**, and the App Store shows their own legal name as the seller.
 
-1. **Apple Developer Program**, as an organisation: the legal name, a D-U-N-S Number, a work email and a website at the
-   organisation's own domain, and somebody who may sign for the organisation. The legal name is shown as the seller.
-2. **The two ids**, `com.eltsuite.app` and `com.eltsuite.learner`. They can't be changed after the first upload, so say yes to them now.
-   They are in the project, in `ios-app/scripts/setup.mjs` and in `ios-app/capacitor.config.json` (the teachers' only).
-   `node --test test/native-app.test.mjs` checks the project.
-3. **Reporting, blocking, the word list and the AI question live on the website.** Apple's rules (1.2 and 5.1.2) need them.
-   The word list must have words in it. TestFlight with your own team can come before them. The App Store can't.
+1. You need an Apple Account with two-factor authentication, and to be an adult where you live. Join in the Apple Developer app or on developer.apple.com.
+   It is US$99 a year, in your own currency. ([Apple: enrolling](https://developer.apple.com/help/account/membership/program-enrollment))
+2. Write your legal name exactly as it is in your documents: not a nickname and not a company's name, or approval takes longer.
+   Pay with your own card: with somebody else's, Apple asks for your ID.
+3. An individual needs **no D-U-N-S Number**, and Apple's page asks for no work email and no website. Those are for organisations.
+
+What is different from an organisation's account:
+
+- **The seller's name** on the App Store is your legal name, not ELT Suite.
+- **Other people** can't be in your developer team. You can give up to 50 people access to App Store Connect, for the texts, the pictures and TestFlight.
+  Certificates and keys stay with you. ([Apple: users](https://developer.apple.com/help/app-store-connect/manage-your-team/add-and-edit-users/))
+- **In the EU**, if you are a trader, Apple shows an address or a P.O. Box, a phone number and an email address on the app's page. An individual writes them in and proves
+  the phone and the email. An app that is somebody's business is usually a trader's: ask the lawyer. ([Apple: trader status](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/))
+- **Rule 5.1.1(ix)** says apps in highly regulated fields, or that need sensitive information about people, should come from a legal entity and not from an individual. Schools aren't
+  in Apple's list of fields, but our learners can be children, so a reviewer may ask. ([Apple: the rules](https://developer.apple.com/app-store/review/guidelines/#5.1.1))
+- **Our Trust pages** name the company behind ELT Suite, and the App Store will name a person. Ask the lawyer whether that needs a line in either place.
+- **Later** you can ask Apple to change the account to an organisation's. That needs a D-U-N-S Number, and you must be a founder.
+  ([Apple: changing the account](https://developer.apple.com/help/account/membership/updating-your-account-information/))
+
+**The teachers' id is `com.eltsuite.app`.** It can't be changed after the first upload. The learners' is `com.eltsuite.learner`: say yes to it when that app starts.
+`node --test test/native-app.test.mjs` checks the project.
+
+**Before the App Store**, reporting, blocking, the word list and the AI question must be on the live website, and the word list must have words in it: Apple's rules 1.2 and
+5.1.2 need them. TestFlight with your own people can come before.
 
 ## 2. What to install
 
@@ -55,15 +161,14 @@ build is slow, because it builds Firebase. Later ones are much shorter.
 
 ## 3. Accounts and keys
 
-Never put a key or an Apple ID in the repository: it's public.
+Never put a key, a password or Firebase's file in the repository: it's public. Do the teachers' app now. For the learners' app, do steps 1, 2 and 3 again with its own id when it starts.
 
-1. **Apple** (developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → +): two App IDs, with the ids from step 1.
-   In each, turn on Push Notifications, Sign in with Apple and Associated Domains.
-2. **Firebase** (Project settings → Your apps → Add app → iOS): add two apps, one for each id. Each has a file called
-   `GoogleService-Info.plist`. The teachers' goes in `ios-app/ios/App/App/`, the learners' in `ios-app/ios/App/Learner/`.
-   **Without its file an app doesn't build, or closes as soon as it opens.** Git ignores both.
+1. **Apple** (developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → +): an App ID, `com.eltsuite.app`. Turn on Push Notifications,
+   Sign in with Apple and Associated Domains.
+2. **Firebase's file:** the one from the first build, `GoogleService-Info.plist` for `com.eltsuite.app`. `npm run first` has put it in `ios-app/ios/App/App/` already.
+   The learners' goes in `ios-app/ios/App/Learner/`. **Without its file an app doesn't build.** Git ignores both.
 3. **Notifications:** in Apple's Keys, make a key with Apple Push Notifications service. It downloads once: keep it somewhere safe.
-   Upload it in Firebase → Project settings → Cloud Messaging → Apple app configuration, **for both apps**. It's the same key.
+   Upload it in Firebase → Project settings → Cloud Messaging → Apple app configuration, under the app. Both apps use the same key.
 4. **Sign in with Apple:** in Firebase → Authentication → Sign-in method, turn on Apple. For the website too, Apple also needs a Services ID
    (return address `https://<the Firebase auth domain>/__/auth/handler`) and a key with Sign in with Apple.
    Put the Team ID, the Key ID and the key in Firebase.
@@ -78,35 +183,38 @@ Update the Trust pages in the same change: Apple is a new service, for sign-in a
 
 ## 4. The commands, in order
 
+After the shortest way above, and with a Team ID (developer.apple.com → Account → Membership details):
+
 ```sh
-git clone <this repository> eltsuite && cd eltsuite
-npm ci
-cd ios-app
-npm ci --legacy-peer-deps
-# both GoogleService-Info.plist files are in their folders by now
-npm run setup -- <your Team ID>   # the team, Google's return addresses and the file for links
-npm run sync                      # builds the site into dist-ios and copies it in, for both apps
+cd ~/eltsuite && git checkout -- ios-app && git pull && npm ci
+cd ios-app && npm ci --legacy-peer-deps
+npm run setup -- <your Team ID>   # the real app's id, your team and the file for links
+npm run sync                      # builds the site into dist-ios and copies it in
 npm run open                      # opens Xcode
 ```
 
 `--legacy-peer-deps` is right: the Firebase parts ask for a newer Firebase than the site uses, but we use only their iPhone half.
 npm 12 may ask before it runs a package's own scripts: allow them in the first `npm ci`.
 
-`npm run setup` changes `firebase.json`, `public/apple-app-site-association` and the project. Commit those: the Team ID isn't a secret.
-Links open the app only after the website with that file is live.
+`npm run setup` needs only the teachers' Firebase file. Without the learners' one it says so and leaves that app alone: run it again when the file is there.
+Your team and Google's return addresses go in `ios-app/ios/App/Mac.xcconfig`, which git ignores. Don't commit what Xcode changes in `App.xcodeproj` when you choose a team.
 
-After any change to the site: `npm run sync`, then press Run again. After pulling a change to `ios-app/package.json`: `npm ci --legacy-peer-deps` first.
+**Links that open the app** need two more files on the live website, which `setup` writes: `firebase.json` and `public/apple-app-site-association`. Apple needs the
+second one to have the Team ID in it, where anybody can read it. That is how these links work for every app, and a Team ID opens nothing. Commit the two
+files only when the owner has said yes to that. Until then everything else works, and links open the website.
+
+After any change to the site: `npm run sync`, then press Run again.
 
 **Kept in git:** everything in `ios-app/` that we wrote or changed. **Made again each time:** `dist-ios`, `ios/App/App/public`,
-`capacitor.config.json` inside `ios/`, and `node_modules`. `CapApp-SPM/Package.swift` is written by `sync` but is kept.
+`capacitor.config.json` inside `ios/`, `Mac.xcconfig` and `node_modules`. `CapApp-SPM/Package.swift` is written by `sync` but is kept.
 
 ## 5. In Xcode
 
 1. Wait until the packages have loaded (the bar at the top).
 2. Click **App** at the top left, then the App target → **Signing & Capabilities**. “Automatically manage signing” is on. Choose your team.
-   Do the same for the **Learner** target. In each you should see Push Notifications, Sign in with Apple and Associated Domains, with no red text.
+   (Later, do the same for the **Learner** target.) You should see Push Notifications, Sign in with Apple and Associated Domains, with no red text.
 3. Connect your iPhone by cable and tap Trust. On the phone, turn on Settings → Privacy & Security → Developer Mode. It restarts.
-4. At the top, choose the app (**App** or **Learner**), then your iPhone, then press Run (the triangle). Do App first. Both can be on one phone.
+4. At the top, choose the app (**App** or **Learner**), then your iPhone, then press Run (the triangle). Both can be on one phone.
 5. If something doesn't compile, look first at our own files: `PaperPlugin.swift`, `SuiteViewController.swift`, `App.swift` and `AppDelegate.swift`.
 6. To see the page's own errors: on the phone, Settings → Apps → Safari → Advanced → Web Inspector. On the Mac, Safari → Develop → your iPhone.
 
@@ -156,7 +264,13 @@ Nothing here is proven yet. The first five decide whether the app works at all.
 - [ ] On an iPad: both ways up, half the screen, Teach live with AirPlay to a screen, and a keyboard.
 - [ ] VoiceOver and larger text on the sign-in page and in a lesson.
 - [ ] Delete an account that was made with Apple. ELT Suite is gone from Settings → your name → Sign in with Apple.
-- [ ] Nobody sees prices, or a link to them.
+- [ ] Nobody sees prices, or a link to them: also in Settings → Plan and usage, in the menu under your picture, and when you ask Schwa what ELT Suite costs.
+- [ ] As a learner: the devices open and work, side by side on an iPad and one at a time on a phone.
+- [ ] An AI conversation: the partner is heard, hears you, and stops when you leave the page.
+- [ ] In a class, open a file, a web link and a video. The link opens in the phone's browser.
+- [ ] Words are suggested as you write, and the suggestion is where the cursor is.
+- [ ] Share in another app… opens the phone's own window with the website's address.
+- [ ] Every page without the bar along the bottom has a way back.
 
 **Feel the vibration.** Both apps have the phone's own vibration (`@capacitor/haptics`, called by `src/lib/buzz.ts`). A simulator can't show it, so
 use the iPhone. Settings → Sounds & Haptics → System Haptics must be on.
@@ -173,13 +287,13 @@ what ELT Suite is and costs aren't there; an incoming call is an ordinary notifi
 
 ## 7. TestFlight
 
-1. In App Store Connect → Apps → +, make both apps: the name (ELT Suite, ELT Suite Learner), British English, the id and a private code
+1. In App Store Connect → Apps → +, make the app: its name (ELT Suite; later ELT Suite Learner), British English, its id and a private code
    of your own (SKU).
-2. In Xcode choose the app and **Any iOS Device (arm64)** at the top, then Product → Archive. Do steps 2 and 3 again for the other app. On an M1 with 8 GB this takes a while: close everything else.
+2. In Xcode choose the app and **Any iOS Device (arm64)** at the top, then Product → Archive. On an M1 with 8 GB this takes a while: close everything else.
 3. In the Organizer: Distribute App → App Store Connect → Upload.
 4. App Store Connect asks about encryption. The app uses only the phone's and the web's usual encryption (HTTPS). Read the question before you answer.
 5. TestFlight → Internal Testing: add your own team (no review). Outside testers need a short review by Apple first.
-6. For the next upload, raise **Build** in both targets → General. Each upload needs a new number.
+6. For the next upload, raise **Build** in the target → General. Each upload needs a new number.
 
 Notifications from TestFlight and the App Store use Apple's live service. Xcode changes that by itself when it uploads.
 
@@ -195,8 +309,9 @@ learners' one: it asks harder questions, because its users can be children.
 4. Give Apple a demo teacher and a demo learner that always work, in a class with made-up learners. Put the passwords only in App Store Connect.
 5. Don't choose the Kids Category, and don't write “for kids” or “for children” anywhere in either listing (rule 2.3.8).
 6. No iPhone picture or sentence shows starting a live lesson.
-7. For the EU, Apple needs your trader status, with an address and a phone number it shows to people.
-8. Add the screenshots, choose the build and send it for review.
+7. For the EU, Apple needs your trader status first (step 1). Without it the app isn't sold in the EU.
+8. **Every country:** App Store Connect → the app → Pricing and Availability → Availability → all countries or regions. Price: free.
+9. Add the screenshots, choose the build and send it for review.
 
 ### Why the learners' app isn't in the Kids Category
 

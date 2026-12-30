@@ -1,6 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import nodemailer from 'nodemailer';
@@ -39,7 +39,7 @@ export const sessionChanged = onDocumentWritten({ document: 'sessions/{id}', reg
 });
 
 /** Every night: addresses of people invited, 30 days after the session, and visitors' names, a day after the lesson. */
-export const tidyInvitedPeople = onSchedule({ schedule: '20 3 * * *', region: 'us-central1', maxInstances: 1, timeoutSeconds: 540 }, async () => {
+export const tidyInvitedPeople = onSchedule('Tidying: people invited to lessons', { schedule: '20 3 * * *', region: 'us-central1', maxInstances: 1, timeoutSeconds: 540 }, async () => {
   const db = getFirestore();
   console.log('Invited people cleared:', await tidySessionInvitations({ db }), 'visitors:', await tidyVisitors({ db }));
 });

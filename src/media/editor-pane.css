@@ -54,3 +54,9 @@
 .sx-pane .sx-lineof :is(textarea, input):hover { background: var(--menu-hover); }
 .sx-pane .sx-lineof :is(textarea, input):focus { background: var(--paper); outline: 2px solid var(--accent); }
 .sx-lineof.effect input { font-style: italic; }
+/* Tidy up, and what it does to this recording. */
+.sx-tidy { display: grid; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
+.sx-tidy .btn { justify-content: center; }
+@media (pointer: coarse) {
+  .sx-lineof > header, .sx-playline { height: 44px; }
+}

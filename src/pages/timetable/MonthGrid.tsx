@@ -1,10 +1,14 @@
+import { said } from '../../lib/said';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
+import { carry, mayCarry } from '../../lib/touch';
+import { heldMenu, LIFT, liftCard } from './liftCard';
 import { addDays, atMinutes, clock, isToday, minutesOf, startOfDay } from './dates';
 
 // The Month view: six weeks at most, each day with its sessions as short lines. A session can
 // be dragged to another day and keeps its time; a click on empty space adds one that day.
+// With a finger, a session held for a moment is lifted and moved; held still, it opens its menu.
 
 const ROW = 22;
 
@@ -22,7 +26,21 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
     return () => ro.disconnect();
   }, []);
   const m = new Date(month).getMonth();
-  const begin = (e: React.PointerEvent, ev: GridEv) => {
+  const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv) => {
+    const at = minutesOf(ev.o.start), from = startOfDay(ev.o.start), when = (day: number) => `${said(day, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(day, at))}`;
+    const { card, say } = liftCard(ev, when(from)), dayOf = (el: HTMLElement | null) => (el ? Number(el.dataset.day) : null);
+    carry(e, {
+      hold: LIFT,
+      card,
+      menu: heldMenu(e.currentTarget),
+      // Its menu may still be closing over the days.
+      onto: (x, y) => document.elementsFromPoint(x, y).map((el) => el.closest<HTMLElement>('[data-day]')).find(Boolean) ?? null,
+      move: (place) => { const day = dayOf(place); setDrag((d) => (d?.ev === ev && d.day === day ? d : { ev, day })); say(when(day ?? from)); },
+      drop: (place) => { const day = dayOf(place); setDrag(null); if (day != null && day !== from) onMove(ev, atMinutes(day, at)); },
+    });
+  };
+  const begin = (e: React.PointerEvent<HTMLElement>, ev: GridEv) => {
+    if (e.pointerType === 'touch' && ev.edit) return lift(e, ev);
     if (e.button !== 0 || e.pointerType === 'touch' || !ev.edit) return;
     const x0 = e.clientX;
     const y0 = e.clientY;
@@ -46,10 +64,10 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
     window.addEventListener('pointerup', up);
   };
   return (
-    <div className={'ttb-month' + (drag ? ' dragging' : '')}>
+    <div className={'ttb-month' + (drag ? ' dragging' : '')} ref={mayCarry}>
       <div className="ttb-month-wk" aria-hidden="true">
         {days.slice(0, 7).map((d) => (
-          <span key={d}>{new Date(d).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+          <span key={d}>{said(d, { weekday: 'short' })}</span>
         ))}
       </div>
       <div className="ttb-month-days ttb-slide" key={month} data-dir={dir} style={{ gridTemplateRows: `repeat(${days.length / 7}, minmax(0, 1fr))` }}>
@@ -70,14 +88,15 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
               }}
               onContextMenu={(e) => !(e.target as HTMLElement).closest('button') && onEmptyMenu(e, d, e.currentTarget.getBoundingClientRect())}
             >
-              <button type="button" className="ttb-mnum" onClick={() => onDay(d)} aria-label={new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
-                {new Date(d).getDate() === 1 ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : new Date(d).getDate()}
+              <button type="button" className="ttb-mnum" onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
+                {new Date(d).getDate() === 1 ? said(d, { day: 'numeric', month: 'short' }) : new Date(d).getDate()}
               </button>
               {shown.map((ev) => (
                 <button
                   key={ev.key}
                   type="button"
                   data-occ={ev.key}
+                  data-called={`${ev.title}, ${clock(ev.o.start)}`}
                   className={'ttb-chip' + (picked === ev.key ? ' picked' : '') + (drag?.ev.key === ev.key ? ' lifted' : '') + (ev.o.end < Date.now() ? ' past' : '') + (ev.edit ? ' can' : '')}
                   style={{ ['--ev' as string]: ev.color } as CSSProperties}
                   onPointerDown={(e) => begin(e, ev)}

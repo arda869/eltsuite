@@ -9,6 +9,10 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Kit } from './kit';
 import { Stage } from './stage';
 import { bend, going, HELD, type Struck } from '../impact';
+import { APART, whenSeen } from '../seen';
+import { lookOf } from './lookOf';
+import { DEEP, Pace } from '../pace';
+import { onGamePhone } from '../phone/phone';
 
 // Draws a world. The world decides what is in the picture; the engine owns the drawing: its size, how fine it is
 // on this device, when to draw at all, and giving everything back at the end.
@@ -45,6 +49,9 @@ function firstLevel(): Level {
 export async function openWorld<A extends { calm: boolean; /** Asked between the long parts of the start; false: stop, nobody waits for it any more. */ rest?: () => Promise<boolean> }, W extends Drawn>(canvas: HTMLCanvasElement, file: Light & { make: (stage: Stage<A>) => W; look: 'young' | 'adult' }, api: A, room: Room, now: () => number, onLost: () => void): Promise<Engine<W>> {
   const font = await loadFont();
   let level = firstLevel();
+  // A phone goes down in small steps, by how long its pictures take (pace.ts).
+  const pace = asked() === undefined && onGamePhone() ? new Pace(DEEP, level ? undefined : DEEP.findIndex((x) => !x.shadow)) : null;
+  if (pace) level = pace.step.shadow ? 1 : 0;
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.shadowMap.enabled = level > 0; gl.shadowMap.type = T.PCFSoftShadowMap;
   gl.toneMapping = T.NeutralToneMapping;
@@ -66,7 +73,7 @@ export async function openWorld<A extends { calm: boolean; /** Asked between the
   let comp: EffectComposer | null = null;
   const dropComposer = () => { comp?.passes.forEach((p) => p.dispose()); comp?.dispose(); comp = null; };
   const size = () => {
-    const { w, h } = at, ratio = Math.min(window.devicePixelRatio || 1, [1, 1.75, 2][level]);
+    const { w, h } = at, ratio = Math.min(window.devicePixelRatio || 1, pace?.step.ratio ?? [1, 1.75, 2][level]);
     gl.setPixelRatio(ratio); gl.setSize(w, h, false);
     dropComposer();
     if (level === 2) {
@@ -74,7 +81,7 @@ export async function openWorld<A extends { calm: boolean; /** Asked between the
       comp.setPixelRatio(1); comp.setSize(w * ratio, h * ratio);
       comp.addPass(new RenderPass(stage.scene, lens)); comp.addPass(new UnrealBloomPass(new T.Vector2((w * ratio) / 2, (h * ratio) / 2), ...file.glow)); comp.addPass(new OutputPass());
     }
-    canvas.dataset.quality = String(level);
+    canvas.dataset.quality = String(level); if (pace) canvas.dataset.step = String(pace.at);
   };
   // Where the frame stands now. It goes to its place in a moment when only that changes (answers opened under it).
   let box = { ...room.frame };
@@ -90,6 +97,13 @@ export async function openWorld<A extends { calm: boolean; /** Asked between the
     level = (level - 1) as Level;
     if (!level) { gl.shadowMap.enabled = false; stage.scene.traverse((o) => { if (o instanceof T.Mesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }); }
     size();
+  };
+  // The shadows are drawn for every second picture, and at last fade away.
+  let turn = 0, dark = 1;
+  const shade = (gap: number) => {
+    if (!pace || !gl.shadowMap.enabled) return;
+    const how = pace.step.shadow, map = gl.shadowMap; map.autoUpdate = how === 1; if (how === 2) map.needsUpdate = turn++ % 2 === 0;
+    if (!how && dark > 0) { dark = Math.max(0, dark - gap * 1.5); map.needsUpdate = turn++ % 2 === 0; stage.scene.traverse((o) => { if (o instanceof T.DirectionalLight) o.shadow.intensity = dark; }); }
   };
   let raf = 0, last = 0, slow = 0, seen = 0, gone = false;
   // What was struck is drawn squashed or pushed, and put back as its world had it.
@@ -113,32 +127,41 @@ export async function openWorld<A extends { calm: boolean; /** Asked between the
     if (comp) comp.render(); else gl.render(stage.scene, lens);
     undo?.();
   };
+  let shown = 0, drawn = 0;
+  const asNew = (ms: number) => { const k = lookOf(stage.scene, [box.x, box.y, box.w, box.h, at.w, at.h, stage.cam.fov, ...stage.cam.matrix.elements]); if (k === shown && ms - drawn < 250) return false; shown = k; drawn = ms; return true; };
   const step = (ms: number) => {
     if (!on || gone) return;
     raf = requestAnimationFrame(step);
+    if (last && ms - last < APART) return;
     // At the moment of contact the drawn scene stands still for a few hundredths of a second.
     if (ms < held) { last = ms; return; }
     const gap = last ? (ms - last) / 1000 : 0.016; last = ms;
     // A device that can't keep up gets a lighter picture, one level at a time. The first pictures are always slow.
-    if (asked() === undefined && level && ++seen > 8) {
+    if (pace) { if (pace.frame(gap)) size(); shade(gap); }
+    else if (asked() === undefined && level && ++seen > 8) {
       slow = gap > 0.034 ? slow + 1 : Math.max(0, slow - 0.5);
       if (slow > 24 || (gap > 0.15 && slow > 4)) { slow = seen = 0; lighter(); }
     }
     const k = 1 - Math.exp(-Math.min(gap, 0.1) * 9); for (const x of ['x', 'y', 'w', 'h'] as const) box[x] = Math.abs(at.frame[x] - box[x]) < 0.5 ? at.frame[x] : box[x] + (at.frame[x] - box[x]) * k;
     world.tick(Math.min(gap, 0.1), now());
-    if (!gone) draw(ms);
+    // With less motion most pictures are the same as the one before: only a new one is drawn, or one every quarter of a second.
+    if (!gone && (!api.calm || struck.length || asNew(ms))) draw(ms);
   };
   const lost = (e: Event) => { e.preventDefault(); if (!gone) onLost(); };
+  // It runs when the game asks for it and somebody can see it.
+  let wanted = false, seenNow = true;
+  const go = () => { const v = wanted && seenNow; if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); };
+  const unseen = whenSeen(canvas, (v) => { seenNow = v; go(); });
   canvas.addEventListener('webglcontextlost', lost);
   setRoom(room);
   return {
     world,
     // A screen that is turned is drawn again at once, so what can be pressed is never where it was before.
     resize: (r) => { if (gone) return; const other = r.w !== at.w || r.h !== at.h; setRoom(r); if (!on || other) { world.tick(0, now()); if (!gone) draw(); } },
-    run: (v) => { if (v === on || gone) return; on = v; last = 0; cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(step); },
+    run: (v) => { wanted = v; go(); },
     strike: (list) => { const ms = performance.now(); struck = going(struck, list, ms); const long = Math.max(0, ...list.map((s) => HELD[s.how] ?? 0)); if (long && on) { world.tick(0, now()); if (!gone) draw(ms); held = ms + long * 1000; struck.forEach((s) => { s.at += long * 1000; }); } },
     dispose: () => {
-      gone = true; on = false; cancelAnimationFrame(raf); canvas.removeEventListener('webglcontextlost', lost);
+      gone = true; on = false; unseen(); cancelAnimationFrame(raf); canvas.removeEventListener('webglcontextlost', lost);
       world.dispose?.(); dropComposer(); kit.dispose(); env.dispose();
       stage.scene.traverse((o) => { if (o instanceof T.DirectionalLight) o.shadow.map?.dispose(); });
       // Every sprite of three.js shares one shape, and that shape remembers each renderer that drew it: without this, a game that

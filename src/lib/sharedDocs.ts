@@ -1,5 +1,7 @@
 import { siteOrigin } from './site';
+import { keepKnown, lastKnown } from './lastKnown';
 import { forgetNames, writeNamedFile } from './fileNames';
+import { looksOf } from './looks';
 import { permissionUid } from './shareIdentity';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, Timestamp } from 'firebase/firestore';
@@ -108,28 +110,27 @@ function justMade(id: string, data: Record<string, unknown>) {
   follow(id, { got: () => {}, no: () => {} }, { ...data, id, createdAt: now, updatedAt: now } as unknown as SharedDoc)();
 }
 
-// What kind of file each one in a list is, so that it opens with its own icon before it has been read.
-export const looksOf = new Map<string, { kind: DocKind; sub?: string }>();
+export { looksOf };
 const seen = (d: SharedDoc) => { looksOf.set(d.id, { kind: d.kind, sub: d.kind === 'lesson' ? d.mode ?? d.ltype : undefined }); return d; };
 
 export function useMyDocs(uid?: string, includeDeleted = false) {
-  const [mine, setMine] = useState<SharedDoc[] | null>(null);
-  const [withMe, setWithMe] = useState<SharedDoc[] | null>(null);
+  const [mine, setMine] = useState<SharedDoc[] | null>(() => lastKnown(`files own ${uid}`) ?? null);
+  const [withMe, setWithMe] = useState<SharedDoc[] | null>(() => lastKnown(`files shared ${uid}`) ?? null);
   // The list couldn't be read: say so and offer to try again, rather than show an empty one.
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
   useEffect(() => {
-    setMine(null);
-    setWithMe(null);
+    setMine(lastKnown(`files own ${uid}`) ?? null);
+    setWithMe(lastKnown(`files shared ${uid}`) ?? null);
     setFailed(false);
     if (!uid) return;
     const map = (s: { docs: { id: string; data: () => unknown }[] }) => s.docs.map((d) => seen({ id: d.id, ...(d.data() as Omit<SharedDoc, 'id'>) })).sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
     const a = onSnapshot(query(col, where('owner', '==', uid)), { includeMetadataChanges: true }, (s) => {
-      if (!s.empty || !s.metadata.fromCache) setMine(map(s));
-    }, () => (setMine([]), setFailed(true)));
+      if (!s.empty || !s.metadata.fromCache) setMine(keepKnown(`files own ${uid}`, map(s)));
+    }, () => (keepKnown(`files own ${uid}`, undefined), setMine([]), setFailed(true)));
     const b = onSnapshot(query(col, where('memberIds', 'array-contains', uid)), { includeMetadataChanges: true }, (s) => {
-      if (!s.empty || !s.metadata.fromCache) setWithMe(map(s));
-    }, () => (setWithMe([]), setFailed(true)));
+      if (!s.empty || !s.metadata.fromCache) setWithMe(keepKnown(`files shared ${uid}`, map(s)));
+    }, () => (keepKnown(`files shared ${uid}`, undefined), setWithMe([]), setFailed(true)));
     return () => (a(), b());
   }, [uid, round]);
   const retry = useCallback(() => setRound((n) => n + 1), []);

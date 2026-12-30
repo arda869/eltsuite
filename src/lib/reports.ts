@@ -1,3 +1,4 @@
+import { keepKnown, lastKnown } from './lastKnown';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { stillLate } from '../../functions/learning/late.js';
 import { localDay } from './days';
@@ -10,6 +11,7 @@ import type { AnswerDoc } from './tasks';
 import { useWithExamMarks } from './examMarks';
 import { useSurveyWork } from './survey';
 import { withSurveyWork } from './surveyWork';
+import { toolOf } from './itemKind';
 import { workDone } from './lessonWork';
 import { answerNeeds } from './needs';
 import { asHandedIn } from './versions';
@@ -41,23 +43,27 @@ export function useMyAnswers(classId: string, uid?: string, teacher = false) {
   return useMyAnswersState(classId, uid, teacher).list;
 }
 /** `itemId`: only the answers to one lesson. */
-export function useMyAnswersState(classId: string, uid?: string, teacher = false, itemId = '') {
-  const [list, setList] = useState<AnswerDoc[]>([]);
-  const [loaded, setLoaded] = useState(false);
+export function useMyAnswersState(classId: string, uid?: string, teacher = false, itemId = '', /** Back on this page, what it last knew shows at once. Never where a lesson or an exam ends: that waits for what was handed in. */ keep = false) {
+  const known = `my answers ${classId} ${uid} ${teacher} ${itemId}`, had = () => (keep && classId && uid ? lastKnown<AnswerDoc[]>(known) : undefined);
+  const [list, setList] = useState<AnswerDoc[]>(() => had() ?? []);
+  const [loaded, setLoaded] = useState(() => !!had());
   const [error, setError] = useState(false);
   useEffect(() => {
-    setList([]);
-    setLoaded(false);
+    setList(had() ?? []);
+    setLoaded(!!had());
     setError(false);
     if (!classId || !uid) return;
     return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid), ...(itemId ? [where('itemId', '==', itemId)] : [])), (s) => {
-      setList(s.docs.map((d) => (teacher ? asHandedIn(d.data() as AnswerDoc) : d.data() as AnswerDoc)));
+      const now = s.docs.map((d) => (teacher ? asHandedIn(d.data() as AnswerDoc) : d.data() as AnswerDoc));
+      if (keep) keepKnown(known, now);
+      setList(now);
       setLoaded(true);
     }, () => {
+      keepKnown(known, undefined);
       setError(true);
       setLoaded(true);
     });
-  }, [classId, uid, teacher, itemId]);
+  }, [classId, uid, teacher, itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   const surveys = useSurveyWork(classId, !!uid, uid), marked = useWithExamMarks(classId, list, teacher && !!uid, uid);
   return { list: useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]), loaded, error };
 }
@@ -85,7 +91,9 @@ export type Status = 'not-started' | 'in-progress' | 'submitted' | 'marked';
 export const STATUS_LABEL: Record<Status, string> = { 'not-started': 'Not started', 'in-progress': 'In progress', submitted: 'Handed in', marked: 'Marked' };
 
 /** A result in words, for teachers. An exam with writing or files still to mark isn't “Marked” and has no total yet. */
-export const statusText = (r: Pick<ItemResult, 'status' | 'toMark' | 'again'>) => (r.again ? 'Opened again' : r.toMark ? `Marking not finished · ${r.toMark} to mark` : STATUS_LABEL[r.status]);
+/** A minigame on its own is played, never handed in. */
+const PLAYED: Record<Status, string> = { 'not-started': 'Not played yet', 'in-progress': 'Started', submitted: 'Played', marked: 'Played' };
+export const statusText = (r: Pick<ItemResult, 'status' | 'toMark' | 'again'>, item?: Pick<Item, 'type' | 'tool'>) => (item && toolOf(item) === 'minigame' ? PLAYED[r.status] : r.again ? 'Opened again' : r.toMark ? `Marking not finished · ${r.toMark} to mark` : STATUS_LABEL[r.status]);
 /** The same for the learner. Before the results are shared they only know it is handed in. */
 export const learnerStatusText = (i: Pick<Item, 'type' | 'examReleased'>, r: Pick<ItemResult, 'status' | 'toMark' | 'again' | 'held'>) =>
   r.again ? 'Open again' : i.type !== 'exam' || !isIn(r.status) ? STATUS_LABEL[r.status] : !i.examReleased || r.held ? STATUS_LABEL.submitted : r.toMark ? 'Part of it is still being marked' : 'Results ready';

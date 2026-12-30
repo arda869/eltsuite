@@ -3,6 +3,7 @@ import type { World } from '../world';
 import { face } from './classic';
 import { group, mesh, type Kit } from './kit';
 import type { Stage } from './stage';
+import { rivalBot } from './rivalBot';
 import { trackWorld, WIDE, type Dress } from './track';
 
 // Track dash for young learners: our fox runs along three wooden paths, from one floating island to the next.
@@ -98,7 +99,7 @@ export function islandsTrack(stage: Stage): World {
   const flap = (c: string) => { const g = group(mesh(kit.box(0.88, 1.75, 0.1, 0.05), kit.toy(c), 0, 0, 0)); for (const y of [-0.55, 0.55]) g.add(mesh(kit.box(0.88, 0.14, 0.14, 0.04), kit.mat('#ffffff', { rough: 0.6 }), 0, y, 0)); return kit.bake(g); };
 
   const dress: Dress = {
-    runner: foxRunner(kit), long: LONG, stretches: [0, 1, 2, 3, 4].map(stretch), size: [2, 0.92], top: 3.05, puff: kit.mat('#fff3d6', { rough: 1, coat: 0, opacity: 0.45 }),
+    runner: foxRunner(kit), long: LONG, stretches: [0, 1, 2, 3, 4].map(stretch), size: [2, 0.92], top: 3.05, bot: () => rivalBot(kit, 'young'), puff: kit.mat('#fff3d6', { rough: 1, coat: 0, opacity: 0.45 }),
     thing: (k, n) => (k === 'low' ? (n % 2 ? shrooms() : log()) : k === 'high' ? branch() : n % 2 ? stump() : boulder()),
     coin: () => kit.star(0.3, '#ffd23e', 0.55),
     gate: (l) => {

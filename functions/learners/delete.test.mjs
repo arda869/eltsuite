@@ -21,15 +21,16 @@ test('class teacher can delete the matching learner identity', async () => {
   const f = fixture();
   assert.deepEqual(await deleteLearnerIdentityForClass(f.db, f.identities, f.request, f.data), { deleted: true });
   assert.deepEqual(f.deleted, ['learner-uid']);
-  assert.deepEqual(f.counts, ['writingStops/learner', 'reportUse/learner', 'spokenWordUse/learner-uid', 'aiAgreements/learner-uid'], 'how many sounds they asked for today, their answer about AI and the like go too');
+  assert.deepEqual(f.counts, ['chatPins/learner', 'writingStops/learner', 'reportUse/learner', 'spokenWordUse/learner-uid', 'aiAgreements/learner-uid'], 'how many sounds they asked for today, their answer about AI and the like go too');
 });
 
-test('their voice recordings and what was suggested about them go too, and nobody else’s', async () => {
+test('their voice recordings, what they marked in recordings and what was suggested about them go too, and nobody else’s', async () => {
   const f = fixture({ kept: [
     { in: 'classes/class/files', id: 'voice', owner: 'learner-uid', use: 'say' }, { in: 'classes/class/files', id: 'essay', owner: 'learner-uid' }, { in: 'classes/class/files', id: 'other', owner: 'someone', use: 'say' },
-    { in: 'classes/class/sayChecks', id: 'check', learnerUid: 'learner-uid' }, { in: 'classes/class/sayChecks', id: 'theirs', learnerUid: 'someone' }, { in: 'classes/class/feedbackChecks', id: 'talk', uid: 'learner-uid' }, { in: 'classes/class/feedbackChecks', id: 'their talk', uid: 'someone' }] });
+    { in: 'classes/class/sayChecks', id: 'check', learnerUid: 'learner-uid' }, { in: 'classes/class/sayChecks', id: 'theirs', learnerUid: 'someone' }, { in: 'classes/class/feedbackChecks', id: 'talk', uid: 'learner-uid' }, { in: 'classes/class/feedbackChecks', id: 'their talk', uid: 'someone' },
+    { in: 'classes/class/caught', id: 'marked', uid: 'learner-uid' }, { in: 'classes/class/caught', id: 'their marks', uid: 'someone' }, { in: 'classes/class/plays', id: 'played', uid: 'learner-uid' }] });
   await deleteLearnerIdentityForClass(f.db, f.identities, f.request, f.data);
-  assert.deepEqual(f.gone.sort(), ['check', 'talk', 'voice']);
+  assert.deepEqual(f.gone.sort(), ['check', 'marked', 'played', 'talk', 'voice']);
 });
 
 test('a co-teacher can remove a learner in their class', async () => {

@@ -1,3 +1,5 @@
+import { plainSelectors } from './scripts/plain-selectors.mjs';
+
 // What looks the same in every lesson style: communicative activities, and every box but a
 // reading text (information box, plain box, exam box, sticky note, email, web page, notebook, message, bubble). The styles' rules are written as if they covered the whole task; here each one
 // is told to leave these alone, so a new rule in a style can never change them. Reading texts are not in the
@@ -16,4 +18,4 @@ export const leaveAlone = (selector) => {
 const plugin = { postcssPlugin: 'same-in-every-style', OnceExit: (root) => root.walkRules((rule) => {
   if (STYLE.test(rule.selector) && !/keyframes/.test(rule.parent?.name ?? '')) rule.selectors = rule.selectors.map(leaveAlone);
 }) };
-export default { plugins: [plugin] };
+export default { plugins: [plugin, plainSelectors] };

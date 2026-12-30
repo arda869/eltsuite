@@ -1,7 +1,7 @@
 // A teacher's phone screens: the places along the bottom, teaching with one thumb, a class's page. Real touches.
 // Journeys of test/smoke.mjs.
 import assert from 'node:assert/strict';
-import { device, teachOnPhone } from './phone-teacher.mjs';
+import { calendarDates, device, onCalendarDays, teachOnPhone } from './phone-teacher.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
 const until = async (p, what, f, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(150)) if (await f().catch(() => false)) return; assert.fail(what); };
@@ -48,7 +48,8 @@ async function places(s, BASE, axe) {
   await place('Calendar').tap(); await f.locator('.ttb-title').waitFor(); await pic(f, 'calendar'); await axe(f, 'Calendar on a teacher’s phone');
   for (const [w, h] of [[390, 844], [360, 640]]) {
     await f.setViewportSize({ width: w, height: h }); await f.waitForTimeout(300); await roomy(f, `Calendar at ${w}`, '.ttb-bar button, .pho-bar > *, .pho-main');
-    const t = await f.locator('.ttb-title').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(), box = e.closest('.ttb-bar').getBoundingClientRect(); return [b.height < 30, b.right <= box.right]; }); assert.deepEqual(t, [true, true], `the dates at ${w}`);
+    const said = []; await onCalendarDays(f, async (day) => { const t = await calendarDates(f); said.push(t.say.replace(/\s/g, ' ')); assert.deepEqual([t.high < 30, t.lines, t.out], [true, 1, false], `the dates at ${w} on ${day}: ${t.say}`); });
+    for (const range of ['28 Sept – 25 Oct', '29 Dec – 25 Jan']) assert.ok(said.includes(range), `${range} wasn’t looked at: ${said}`);
   }
   await f.getByRole('button', { name: 'Add', exact: true }).tap(); await f.getByRole('dialog').first().waitFor(); await back(f);
   // On its side: the bar is lower, and everything still has room.
@@ -139,7 +140,7 @@ async function classPage(s, BASE, axe) {
   // One learner, over the reports: the arrow and the phone's Back both go back to them.
   await row(first).tap(); await where(`${name} · Reports`, first); assert.equal(await f.locator('.cw-tabs').isVisible(), false); await f.getByText('average', { exact: true }).waitFor(); await f.getByRole('list', { name: 'Activity' }).getByText('Handed in Words to know').waitFor();
   assert.match(await f.getByRole('list', { name: 'Lessons and self-practice' }).locator('li').first().innerText(), /Words to know\s+Self-practice · 1 of 1 task\s+Needs help\s+25%/); await pic(f, 'one-learner'); await axe(f, 'One learner on a phone'); await roomy(f, 'One learner', '.pc-row, .suite-topbar button');
-  const more = press(`More for ${first}`), one = first.split(' ')[0]; await more.tap(); await sheet(first).waitFor(); assert.deepEqual((await sheet(first).locator('.pho-row').allInnerTexts()).map((t) => t.split('\n')[0]), ['Download the report', 'As a learner', 'Portfolio', `Message ${one}`]); await pic(f, 'one-learner-menu'); await axe(f, 'A learner’s menu on a phone');
+  const more = press(`More for ${first}`); await more.tap(); await sheet(first).waitFor(); assert.deepEqual((await sheet(first).locator('.pho-row').allInnerTexts()).map((t) => t.split('\n')[0]), ['Download the report', 'As a learner', 'Portfolio', 'Message']); await pic(f, 'one-learner-menu'); await axe(f, 'A learner’s menu on a phone');
   await sheet(first).getByRole('button', { name: /^Download the report/ }).tap(); await sheet('Download the report').getByRole('button', { name: /^PDF/ }).waitFor(); await back(f); assert.equal(await f.locator('.pho-sheet').count(), 0); await where(`${name} · Reports`, first);
   await more.tap(); await sheet(first).getByRole('button', { name: /^Portfolio/ }).tap(); await where(`${name} · ${first}`, 'Portfolio'); await press(`Back to ${first}`).tap(); await where(`${name} · Reports`, first);
   await f.getByRole('list', { name: 'Lessons and self-practice' }).getByRole('button', { name: /^Words to know/ }).tap(); await f.getByRole('dialog').first().waitFor(); await back(f); await f.getByRole('dialog').waitFor({ state: 'detached' }); await where(`${name} · Reports`, first);

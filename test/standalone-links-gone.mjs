@@ -128,7 +128,7 @@ export async function standaloneLinksGone(s, base) {
     await shown(p, t.sentence, `Shared copy, ${t.title}`);
   }
 
-  // Search still finds the lesson, and opens it on its first task.
+  // Search still finds the lesson. It is still being taught, so it opens on the task the class is on.
   const lesson = (await read(`classes/${classId}/items/${itemId}`))?.title;
   if (!lesson) throw Error('The demo lesson has no title to search for.');
   await p.goto(`${base}/class/${classId}`);
@@ -139,5 +139,5 @@ export async function standaloneLinksGone(s, base) {
   catch { throw Error(`Search: the lesson “${lesson}” is not found.`); }
   await found.click();
   await p.waitForURL(`**/class/${classId}/lesson/${itemId}**`, { timeout: 20000 });
-  await shown(p, TASKS[0].sentence, 'Opened from search');
+  await shown(p, TASKS.at(-1).sentence, 'Opened from search');
 }

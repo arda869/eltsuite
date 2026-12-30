@@ -14,14 +14,15 @@ const felt = (f) => f.evaluate(() => window.felt.splice(0)).then((l) => { for (l
 const middle = async (l) => { await l.scrollIntoViewIfNeeded(); const r = await l.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
 /** One finger through these places; `rest` ms first, and `at(i)` once it is at each of them. */
 async function finger(f, places, { rest = 0, at } = {}) {
-  const c = await f.context().newCDPSession(f), send = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
+  // Each touch says when it was, so a busy computer doesn't turn a quick swipe into a finger that rested.
+  let clock = Date.now() / 1000; const c = await f.context().newCDPSession(f), send = (type, touchPoints, later = 0) => c.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: (clock += later / 1000) });
   let [x, y] = places[0]; await send('touchStart', [{ x, y, id: 0 }]); if (rest) await f.waitForTimeout(rest); await at?.(0);
   for (const [i, to] of places.slice(1).entries()) {
     const [a, b] = [x, y];
-    for (let k = 1; k <= 8; k++) { x = a + ((to[0] - a) * k) / 8; y = b + ((to[1] - b) * k) / 8; await send('touchMove', [{ x, y, id: 0 }]); await f.waitForTimeout(20); }
+    for (let k = 1; k <= 8; k++) { x = a + ((to[0] - a) * k) / 8; y = b + ((to[1] - b) * k) / 8; await send('touchMove', [{ x, y, id: 0 }], k === 1 ? 20 + (i ? 150 : rest) : 20); await f.waitForTimeout(20); }
     await f.waitForTimeout(150); await at?.(i + 1);
   }
-  await send('touchEnd', []); await c.detach(); await f.waitForTimeout(450);
+  await send('touchEnd', [], 150); await c.detach(); await f.waitForTimeout(450);
 }
 
 async function holdsAndSwipes(s, BASE) {
@@ -76,7 +77,7 @@ async function answers(s, BASE) {
     await x.open('words'); await f.locator('.task-frame .task-title').tap(); await felt(f);
     await putWords(x, swap); assert.deepEqual(await felt(f), ['pick', 'tick', 'tick', 'pick', 'tick', 'tick'], 'picked up, over the gap, put down');
     const w = f.locator('.bank-word').filter({ hasText: 'cliff' }).first(), from = await middle(w); await finger(f, [from, [from[0], from[1] + 14]]); assert.deepEqual(await felt(f), ['pick'], 'let go on no place, it goes back');
-    await f.locator('.foot-acts .btn.primary').tap(); await f.locator('.frame-foot .big').waitFor(); await f.waitForTimeout(500); assert.deepEqual(await felt(f), [last]);
+    await f.locator('.foot-acts .btn.primary').tap(); await f.locator('.frame-foot .score', { hasText: swap ? '0 of 2 right' : 'Both right' }).waitFor(); await f.waitForTimeout(500); assert.deepEqual(await felt(f), [last]);
     // Opened again, a task that was checked says nothing.
     await x.open('words'); await f.locator('.task-frame .task-title').tap(); await f.waitForTimeout(400); assert.deepEqual(await felt(f), []);
     await x.ctx.close();

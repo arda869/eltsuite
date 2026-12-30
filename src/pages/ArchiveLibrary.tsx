@@ -1,5 +1,5 @@
 import { siteOrigin } from '../lib/site';
-import { hasTabs } from '../lib/useMedia';
+import { hasTabs, usePhone } from '../lib/useMedia';
 import { copyLink } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { rowsWillMove } from '../lib/rowMotion';
@@ -184,7 +184,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
 
 // Documents, slides, flashcards and reading in the teacher's own files, and shared folders.
 function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid: string; from: string; folders?: SharedFolder[]; heading?: ReactNode }) {
-  const open = useOpenFile(from);
+  const open = useOpenFile(from), phone = usePhone();
   const [moving, setMoving] = useState<SharedDoc | null>(null);
   // What the move changed for the people in the folder, with Undo.
   const move = (d: SharedDoc, to: SharedFolder | null) => (rowsWillMove('[data-sel]'), void moveToFolder(d, to).then(() => showUndo(movedWords(d, folders?.find((f) => f.id === d.folder) ?? null, to), () => moveBack(d)), () => tell(`We couldn’t move “${d.title}”. It’s still where it was. Check your connection and try again.`)));
@@ -192,7 +192,7 @@ function DocGrid({ docs, uid, from, folders, heading }: { docs: SharedDoc[]; uid
     const shared = d.owner !== uid;
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) open(`/doc/${d.id}`); } },
-      ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
+      ...(!phone && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
       { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${siteOrigin()}/doc/${d.id}`) },
       'sep',
       ...(!shared && folders?.some((f) => f.id !== d.folder) ? [{ label: 'Move to…', icon: 'folder', onClick: () => setMoving(d) } as MenuItem] : []),
@@ -301,7 +301,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
   const [qs, setQs] = useSearchParams();
   const byMe = qs.get('by') === 'me';
   const openId = qs.get('folder') ?? '';
-  const go = useOpenFile('Shared');
+  const go = useOpenFile('Shared'), phone = usePhone();
   const [managing, setManaging] = useState<Share | null>(null);
   const [sharing, setSharing] = useState<SharedDoc | null>(null);
   // The organisation's folders live in the Organisation library app, not here.
@@ -334,9 +334,9 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
       open: (e?: Click) => { if (!openDocPicture(d, docs, e)) go(`/doc/${d.id}`, e); },
       menu: (): MenuItem[] => [
         { label: 'Open', icon: 'fullscreen', onClick: () => { if (!openDocPicture(d, docs)) go(`/doc/${d.id}`); } },
-        ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
+        ...(!phone && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/doc/${d.id}`, '_blank', 'noopener') }] : []),
         { label: 'Copy the link', icon: 'link', onClick: () => void copyLink(`${siteOrigin()}/doc/${d.id}`) },
-        ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setSharing(d) } as MenuItem] : []),
+        ...(byMe ? [{ label: 'Who can open it…', icon: 'person', swipe: 'Share', onClick: () => setSharing(d) } as MenuItem] : []),
       ],
     })),
     ...shares.map((x) => {
@@ -350,9 +350,9 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
         open: (e?: Click) => go(`/s/${x.id}`, e),
         menu: (): MenuItem[] => [
           { label: 'Open', icon: 'fullscreen', onClick: () => go(`/s/${x.id}`) },
-          ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/s/${x.id}`, '_blank', 'noopener') }] : []),
+          ...(!phone && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(`/s/${x.id}`, '_blank', 'noopener') }] : []),
           ...(!byMe ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => go(`/s/${x.id}?copy`) } as MenuItem] : []),
-          ...(byMe ? [{ label: 'Who can open it…', icon: 'person', onClick: () => setManaging(x as Share) } as MenuItem] : (x as Share).people?.includes(uid) ? [] : [{ label: 'Remove from this list', icon: 'close', onClick: () => void forgetShare(uid, x.id) } as MenuItem]),
+          ...(byMe ? [{ label: 'Who can open it…', icon: 'person', swipe: 'Share', onClick: () => setManaging(x as Share) } as MenuItem] : (x as Share).people?.includes(uid) ? [] : [{ label: 'Remove from this list', icon: 'close', onClick: () => void forgetShare(uid, x.id) } as MenuItem]),
         ],
       };
     }),
@@ -378,7 +378,7 @@ export function SharedPlace({ uid, lessons, onOpenLesson }: { uid: string; lesso
             <span className="hint">{byMe ? 'Open a file and press Share, or make a shared folder for a team.' : 'When a colleague shares something with you, it’ll be here.'}</span>
           </div>
         ) : (<>
-          {shown.length > 0 && <section className="ma-group" aria-label="Folders"><h2 className="fh-kick">Folders</h2><div className="ftile-folders">{shown.map((f) => <FolderTile key={f.id} id={f.id} name={f.name} picks={picks} note={byMe ? (Object.keys(f.members ?? {}).length ? withWhom(Object.values(f.members ?? {}).map((m) => m.name.split(' ')[0])) : 'Only you') : `From ${f.ownerName}`} menu={() => [{ label: 'Open', icon: 'fullscreen', onClick: () => setOpen(f.id) }]} />)}</div></section>}
+          {shown.length > 0 && <section className="ma-group" aria-label="Folders"><h2 className="fh-kick">Folders</h2><div className={'ftile-folders' + (phone ? ' is-rows' : '')}>{shown.map((f) => <FolderTile key={f.id} id={f.id} name={f.name} picks={picks} note={byMe ? (Object.keys(f.members ?? {}).length ? withWhom(Object.values(f.members ?? {}).map((m) => m.name.split(' ')[0])) : 'Only you') : `From ${f.ownerName}`} menu={() => [{ label: 'Open', icon: 'fullscreen', onClick: () => setOpen(f.id) }]} />)}</div></section>}
           {items.length > 0 && <section className="ma-group" aria-label="Files"><TileGrid from="Shared" heading={<h2 className="fh-kick">Files</h2>} items={items} /></section>}
         </>)}
       </div>

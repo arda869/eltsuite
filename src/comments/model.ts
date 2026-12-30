@@ -1,4 +1,5 @@
 import type { ShortcutId } from '../lib/shortcuts';
+import { namedWhole } from '../lib/tagPicks';
 import type { ReactNode } from 'react';
 import type { Box } from './placing';
 
@@ -66,7 +67,7 @@ export const keepUnsent = (place: Pick<Place, 'key'>, id: string, text: string) 
 /** One list of people from several, the first saying who somebody is. */
 export const mergePeople = (...lists: Who[][]): Who[] => lists.flat().reduce<Who[]>((out, p) => (p.name && !out.some((x) => x.id === p.id || x.name === p.name) ? [...out, p] : out), []);
 /** The people named with @ in a comment, not counting its writer. */
-export const namedIn = (text: string, people: Who[], me: string) => { const t = text.toLowerCase(); return people.filter((p) => p.id !== me && p.name && t.includes('@' + p.name.toLowerCase())); };
+export const namedIn = (text: string, people: Who[], me: string) => namedWhole(text, people.filter((p) => p.id !== me), (p) => p.id);
 
 /** The comment an address asks for (?comment=), and an address that asks for one. */
 export const askedComment = () => { try { return new URLSearchParams(location.search).get('comment'); } catch { return null; } };

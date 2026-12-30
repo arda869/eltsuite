@@ -6,6 +6,8 @@ import { I, MoreMenu, useSeen, Video } from '../CallScreen';
 import { answerLabel, nodesById } from '../LivePanel';
 import { Chevron } from '../Chevron';
 import { useDismiss } from '../../lib/useDismiss';
+import type { MoreRow } from '../callPhone';
+import { usePhone } from '../../lib/useMedia';
 import { isOwnClass, makeLarger, toggleCam, toggleMic, toggleShare, type EngineState, type Tile } from '../../lib/callEngine';
 import type { OpenCall } from '../../lib/calls';
 import { isAnswered, questionIds, scoreQuestion, type AnswerKey, type Responses } from '../../lib/questions';
@@ -93,9 +95,9 @@ export function RTile({ t, name, s, hand, sheet, face = 36, over, children }: { 
 // Microphone, camera, share, more and leave: at the foot of the teacher's pane, and small in a strip.
 // `record`: the place for lesson recording's button and its notice (src/components/LessonRecording.tsx).
 // `plain`: only the microphone and the camera.
-export function CallControls({ s, call, small, plain, record, more, canShare = true, extra }: { s: EngineState; call: OpenCall; small?: boolean; plain?: boolean; record?: ReactNode; more?: ReactNode; canShare?: boolean; extra?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+export function CallControls({ s, call, small, plain, record, more, rows, canShare = true, extra, last }: { s: EngineState; call: OpenCall; small?: boolean; plain?: boolean; record?: ReactNode; more?: ReactNode; canShare?: boolean; extra?: ReactNode; /** What `more` has, for a phone's sheet. */ rows?: MoreRow[]; /** After More. */ last?: ReactNode }) {
+  const [open, setOpen] = useState(false), phone = usePhone();
+  const ref = useDismiss<HTMLSpanElement>(open && !phone, () => setOpen(false));
   const z = small ? 17 : 19;
   const share = canShare && !small && !!navigator.mediaDevices?.getDisplayMedia;
   return (
@@ -108,8 +110,9 @@ export function CallControls({ s, call, small, plain, record, more, canShare = t
       {record}
       {!plain && <span className="rm-more ks-light" ref={ref}>
         <button type="button" className={open ? 'on' : ''} aria-haspopup="menu" aria-expanded={open} aria-label="More" data-tip="More" onClick={() => setOpen((o) => !o)}><Ic n="more" s={z} /></button>
-        {open && <MoreMenu s={s} call={call} close={() => setOpen(false)}>{more}</MoreMenu>}
+        {open && <MoreMenu s={s} call={call} close={() => setOpen(false)} rows={rows}>{more}</MoreMenu>}
       </span>}
+      {last}
     </div>
   );
 }

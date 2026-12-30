@@ -1,3 +1,5 @@
+import { said } from './said';
+import { allKnown, keepKnown, lastKnown } from './lastKnown';
 import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { isSupportTab } from './proxy';
 import type { JSONContent } from '@tiptap/react';
@@ -307,14 +309,14 @@ export const isNow = (o: Occurrence, early = 10) => Date.now() >= o.start - earl
 export const useTeacherSessions = (uid?: string, classIds: string[] = []) => useTeacherSessionsState(uid, classIds).sessions;
 /** The same, with whether every part has answered (one that can't be read counts as empty). */
 export function useTeacherSessionsState(uid?: string, classIds: string[] = []) {
-  const [parts, setParts] = useState<Record<string, Session[]>>({});
-  const key = classIds.slice().sort().join(',');
+  const key = classIds.slice().sort().join(','), names = () => ['own', 'invited', ...(key ? key.split(',').map((id) => 'c:' + id) : [])];
+  const [parts, setParts] = useState<Record<string, Session[]>>(() => (uid ? allKnown('sessions', names()) : {}));
   useEffect(() => {
-    setParts({});
+    setParts(uid ? allKnown('sessions', names()) : {});
     if (!uid) return;
     const offs: Unsubscribe[] = [];
     const on = (name: string, q: ReturnType<typeof query>) =>
-      offs.push(onSnapshot(q, (s) => setParts((p) => ({ ...p, [name]: s.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id })) })), () => setParts((p) => ({ ...p, [name]: [] }))));
+      offs.push(onSnapshot(q, (s) => { const list = keepKnown(`sessions ${name}`, s.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id }))); setParts((p) => ({ ...p, [name]: list })); }, () => { keepKnown(`sessions ${name}`, undefined); setParts((p) => ({ ...p, [name]: [] })); }));
     on('own', query(col, where('owner', '==', uid)));
     on('invited', query(col, where('attendees', 'array-contains', uid)));
     const ids = key ? key.split(',') : [];
@@ -336,16 +338,22 @@ export function useClassSessions(classId?: string) {
   return useClassSessionsState(classId) ?? NONE;
 }
 const NONE: Session[] = [];
+/** When a class has its next session in the Calendar: “Next lesson” in the date boxes (DateField.tsx). */
+export const nextLessonAt = (sessions: Session[], now = Date.now()) => occurrences(sessions, now, now + 60 * DAY).filter((o) => o.s.kind === 'class' && o.start > now).sort((a, b) => a.start - b.start)[0]?.start;
+export function useNextLesson(classId?: string) {
+  const sessions = useClassSessions(classId);
+  return useMemo(() => nextLessonAt(sessions), [sessions]);
+}
 /** The same, null until they are in (none, when they can't be read). */
 export function useClassSessionsState(classId?: string) {
-  const [list, setList] = useState<Session[] | null>(null);
+  const [list, setList] = useState<Session[] | null>(() => (classId ? lastKnown(`class sessions ${classId}`) ?? null : null));
   useEffect(() => {
-    setList(null);
+    setList(classId ? lastKnown(`class sessions ${classId}`) ?? null : null);
     if (!classId) return;
     return onSnapshot(
       query(col, where('classId', '==', classId)),
-      (s) => setList(s.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id })).filter((x) => !x.cancelled)),
-      () => setList([]),
+      (s) => setList(keepKnown(`class sessions ${classId}`, s.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id })).filter((x) => !x.cancelled))),
+      () => (keepKnown(`class sessions ${classId}`, undefined), setList([])),
     );
   }, [classId]);
   return list;
@@ -356,9 +364,9 @@ export function useClassTopics(classId?: string) {
   const [of, setOf] = useState<{ id: string; list: Topic[] } | null>(null);
   useEffect(() => {
     if (!classId) return;
-    return onSnapshot(collection(db, 'classes', classId, 'topics'), (s) => setOf({ id: classId, list: s.docs.map((d) => ({ ...(d.data() as Topic), id: d.id })) }), () => setOf({ id: classId, list: [] }));
+    return onSnapshot(collection(db, 'classes', classId, 'topics'), (s) => setOf({ id: classId, list: keepKnown(`topics ${classId}`, s.docs.map((d) => ({ ...(d.data() as Topic), id: d.id }))) }), () => setOf({ id: classId, list: [] }));
   }, [classId]);
-  return classId && of?.id === classId ? of.list : null;
+  return classId ? (of?.id === classId ? of.list : lastKnown<Topic[]>(`topics ${classId}`) ?? null) : null;
 }
 /** A lesson was given another date, or none: a single session it was chosen for lets it go, so it is in one place. */
 export async function letGo(sessions: Session[], itemId: string, at: number | null) {
@@ -367,7 +375,7 @@ export async function letGo(sessions: Session[], itemId: string, at: number | nu
 }
 
 export const dayKey = (t: number) => new Date(t).toDateString();
-export const timeText = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+export const timeText = (t: number) => said(t, { hour: 'numeric', minute: '2-digit' });
 export const whenText = (t: number) => dayAndTime(t);
 
 // Each teacher's time zone, kept on their profile and in zones/{uid}, which colleagues can read

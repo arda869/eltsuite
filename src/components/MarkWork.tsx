@@ -20,6 +20,7 @@ import { ReopenExam } from './ReopenExam';
 import { Loader } from './Loader';
 import { Window } from './Window';
 import { usePhone } from './phone';
+import { onPhone } from '../lib/useMedia';
 
 type Opened = { id: string; title: string; asks: string; content: JSONContent; key: AnswerKey; exam: Pick<Task, 'exam' | 'examReleased'> };
 async function readPiece(classId: string, piece: Piece): Promise<Opened> {
@@ -39,6 +40,8 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   useEffect(() => { if (to) navigate(to); }, [to]); // eslint-disable-line react-hooks/exhaustive-deps
   const [list, setList] = useState(() => (reading ? pieces : pieces.filter((p) => !onlySay(p.answer))));
   const [at, setAt] = useState(() => Math.max(0, start && !alone ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
+  // Opened while the class's work was still coming in: what arrives later joins the end.
+  useEffect(() => { if (!reading) setList((l) => { const more = pieces.filter((p) => !onlySay(p.answer) && !l.some((x) => pieceId(x) === pieceId(p))); return more.length ? [...l, ...more] : l; }); }, [pieces, reading]);
   // One learner's answers in a lesson are read in the lesson's order, first task first.
   const [sorting, setSorting] = useState(!!reading && list.length > 1);
   useEffect(() => {
@@ -86,7 +89,7 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   const move = (send: () => void, unmarked = false) => (list.length > 1 ? <>
     {reopen}
     <button type="button" className="btn" disabled={at === 0} onClick={press(() => setAt(at - 1))}>Back</button>
-    <button type="button" className="btn primary" onClick={press(() => { send(); if (at + 1 < list.length) setAt(at + 1); else onClose(); })}>{at + 1 === list.length ? 'Done' : skips(unmarked) ? 'Skip' : 'Next'}</button>
+    <button type="button" className={skips(unmarked) && onPhone() ? 'btn' : 'btn primary'} onClick={press(() => { send(); if (at + 1 < list.length) setAt(at + 1); else onClose(); })}>{at + 1 === list.length ? 'Done' : skips(unmarked) ? 'Skip' : 'Next'}</button>
   </> : <>{reopen}<button type="button" className="btn primary" onClick={() => { send(); onClose(); }}>Done</button></>);
   const next = list.length > 1 && at + 1 < list.length ? 'Next' : 'Done';
   const here = loaded?.id === piece.taskId ? loaded.content : null, what = seesWhat(!!here && questionIds(here).some(isMarkedByHand), c.kind === 'training' && trainerForms(here).length > 0);

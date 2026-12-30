@@ -9,6 +9,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 
 import { isKey } from './pairs.js';
+import { NO_TEACHER } from '../orgs/no-teacher.js';
 import { classOfLearner, isSuper, lower, orgOf, OWNER, teachersOf, whoIs } from './people.js';
 
 export const REPORT_DAYS = 90;
@@ -118,14 +119,17 @@ async function look(db, me, data) {
 }
 
 /** Whose admins read it. The ELT Suite team does when there is no organisation, when the person isn't in it, when they are
- *  one of its admins, or when nobody but the reporter could answer. */
-export async function audience(db, me, about, email = '') {
+ *  one of its admins, or when nobody but the reporter could answer. `waits`: it comes from a class of theirs that has no
+ *  teacher. Its admins look after that class, so they read it too, also about the teacher who left. */
+export async function audience(db, me, about, email = '', waits = false) {
   const org = me.org ? await db.doc(`orgs/${me.org}`).get() : null;
   if (!org?.exists) return { org: null, orgName: '', suite: true };
   const name = words(org.get('name'), 120), theirs = await orgOf(db, about), admins = (org.get('adminEmails') ?? []).map(lower);
   const theirEmail = about.role === 'teacher' ? lower(org.get('teachers')?.[about.key]?.email ?? (await db.doc(`users/${about.key}`).get()).get('email')) : '';
   const outside = theirs !== me.org, admin = !!theirEmail && admins.includes(theirEmail);
-  if (outside || admin || !admins.some((a) => a !== lower(email))) return { org: null, orgName: name, suite: true };
+  const others = admins.some((a) => a !== lower(email));
+  if (waits && outside && !admin && others) return { org: me.org, orgName: name, suite: true };
+  if (outside || admin || !others) return { org: null, orgName: name, suite: true };
   return { org: me.org, orgName: name, suite: false };
 }
 
@@ -177,12 +181,12 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
   const what = [me.key, data.kind, about.key, ...Object.values(seen.where), ...(['person', 'call'].includes(data.kind) ? [new Date(now).toISOString().slice(0, 10)] : [])].join('|');
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(what)));
   const id = [...hash.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join(''), ref = db.doc(`reports/${id}`);
-  const to = await audience(db, me, about, auth.token?.email), inside = seen.classId ?? me.classId;
-  const c = isKey(inside) ? await db.doc(`classes/${inside}`).get() : null, mine = me.classId && me.classId !== inside ? await db.doc(`classes/${me.classId}`).get() : c;
+  const inside = seen.classId ?? me.classId, c = isKey(inside) ? await db.doc(`classes/${inside}`).get() : null;
+  const to = await audience(db, me, about, auth.token?.email, c?.get('teacherId') === NO_TEACHER && c.get('org') === me.org), mine = me.classId && me.classId !== inside ? await db.doc(`classes/${me.classId}`).get() : c;
   // The class's teachers read a report about a learner. About one of them, they don't, and aren't told.
   const own = mine?.exists ? teachersOf(mine.data()) : [], teachers = own.includes(about.key) ? [] : readersOf(mine?.data()).filter((t) => t !== me.uid);
   const read = about.role === 'learner' ? teachers : [];
-  const who = [...(read.length ? [me.role === 'learner' ? 'your teacher' : 'the class’s teachers'] : []), to.org ? to.orgName || 'your school' : 'the ELT Suite team'].join(' and '), done = { sent: true, to: who };
+  const who = [...(read.length ? [me.role === 'learner' ? 'your teacher' : 'the class’s teachers'] : []), ...(to.org ? [to.orgName || 'your school'] : []), ...(to.suite ? ['the ELT Suite team'] : [])].join(' and '), done = { sent: true, to: who };
   if (asking) return { to: done.to, name: about.name, young: me.role === 'learner' && (mine?.get('lessonStyle') === 'young' || mine?.get('learningProfile')?.ageGroup === 'Young learners') };
   if ((await ref.get()).exists) return done;
   const day = new Date(now).toISOString().slice(0, 10), use = db.doc(`reportUse/${me.key}`);
@@ -273,7 +277,7 @@ export async function clearSafety(db, key) {
 }
 
 // ---- every five minutes, with the invitations (functions/notifications/invitations.js)
-const superEmails = async (db) => [...new Set([OWNER, ...(await db.collection('superAdmins').get()).docs.map((d) => lower(d.id))])];
+export const superEmails = async (db) => [...new Set([OWNER, ...(await db.collection('superAdmins').get()).docs.map((d) => lower(d.id))])];
 
 /** Reports nobody answered in a day go to the ELT Suite team too; closed ones are deleted after REPORT_DAYS. */
 export async function reportsRound(db, now = Date.now()) {
@@ -296,7 +300,9 @@ export async function mailReports(db, send, now = Date.now()) {
     const r = d.data(), toSuite = r.suite === true;
     const claimed = await db.runTransaction(async (tx) => { if ((await tx.get(d.ref)).get('mail') !== 'waiting') return false; tx.update(d.ref, { mail: 'sending', mailAt: now }); return true; });
     if (!claimed) continue;
-    const admins = (toSuite ? await superEmails(db) : (await db.doc(`orgs/${r.org}`).get()).get('adminEmails') ?? []).map(lower), to = admins.map((email) => [email, toSuite ? 'suite' : 'org']);
+    // One that waited a day has been to the organisation's admins already. One for both of them goes to both.
+    const ours = r.org && !r.late ? ((await db.doc(`orgs/${r.org}`).get()).get('adminEmails') ?? []).map(lower) : [], team = toSuite ? (await superEmails(db)).filter((e) => !ours.includes(e)) : [];
+    const admins = [...ours, ...team], to = [...ours.map((email) => [email, 'org']), ...team.map((email) => [email, 'suite'])];
     // The class's teachers get theirs when the report is new. One who is an admin too gets one email.
     if (!r.late) for (const t of r.teachers ?? []) { const email = lower((await db.doc(`users/${t}`).get()).get('email')); if (email && !admins.includes(email)) to.push([email, 'class']); }
     try {

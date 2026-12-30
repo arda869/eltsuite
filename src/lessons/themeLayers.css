@@ -12,9 +12,9 @@
 }
 /* Timeline: thicker, bigger labels, NOW as a sun tag */
 [data-lesson-style='young'] .tl-svg .tl-line { stroke-width: 3.5px; }
-[data-lesson-style='young'] .tl-svg .tl-label { font: 800 26px Karla, sans-serif; }
-[data-lesson-style='young'] .tl-svg .tl-end { font: 800 17px Karla, sans-serif; }
-[data-lesson-style='young'] .tl-svg .tl-now text { font: 800 20px Karla, sans-serif; fill: #6b4a00; paint-order: stroke; stroke: var(--yl-sun); stroke-width: 14px; stroke-linejoin: round; }
+[data-lesson-style='young'] .tl-svg .tl-label { font: 800 calc(19px * var(--tl-u, 1.45)) Karla, sans-serif; }
+[data-lesson-style='young'] .tl-svg .tl-end { font: 800 calc(12px * var(--tl-u, 1.45)) Karla, sans-serif; }
+[data-lesson-style='young'] .tl-svg .tl-now text { font: 800 calc(13px * var(--tl-u, 1.45)) Karla, sans-serif; fill: #6b4a00; paint-order: stroke; stroke: var(--yl-sun); stroke-width: calc(9px * var(--tl-u, 1.45)); stroke-linejoin: round; }
 [data-lesson-style='young'] .tl-title { font: 800 20px Karla, sans-serif; }
 [data-lesson-style='young'] .tl-sentence { font-size: 17px; }
 /* Word stress: syllable tiles, the strong one big and sunny */
@@ -82,6 +82,8 @@
 .task-frame[data-lesson-style='exam'] .gap-input:focus { background: var(--x-wash) !important; border-bottom: 2px solid var(--x-accent) !important; outline: none; }
 .task-frame[data-lesson-style='exam'] .gap-result .fix { font-weight: 700; color: var(--x-ink); margin-left: 4px; }
 .task-frame[data-lesson-style='exam'] .gap-result .fix::before { content: '→ '; font-weight: 400; }
+.task-frame[data-lesson-style='exam'] .match-item > .gap-result > .fix::before { content: none; }
+.task-frame[data-lesson-style='exam'] .match-item > .gap-result > .fix { margin: 0; }
 /* Letter gaps: joined capital-letter boxes (Part 2 style) */
 .task-frame[data-lesson-style='exam'] :is(.lg-slot, .lg-given) { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 17px var(--exam-face) !important; text-transform: uppercase; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
 .task-frame[data-lesson-style='exam'] .lg-given { background: var(--x-soft) !important; }
@@ -129,6 +131,7 @@
 .task-frame[data-lesson-style='exam'] .match-slot { border: 1px solid var(--x-ink) !important; border-radius: 0 !important; background: #fff !important; font: 700 16px var(--exam-face) !important; text-transform: uppercase; display: inline-flex; align-items: center; justify-content: center; }
 .task-frame[data-lesson-style='exam'] .match-left > li > .q-num { display: inline-flex; align-items: center; justify-content: center; background: var(--x-cell); }
 .task-frame[data-lesson-style='exam'] .match-left > li { display: flex; align-items: center; }
+.task-frame.task-frame[data-lesson-style='exam'] .match-q.is-done > .match-left > li { align-items: baseline; }
 .task-frame[data-lesson-style='exam'] .match-item.active { box-shadow: inset 3px 0 var(--x-accent); background: var(--x-wash); }
 .task-frame[data-lesson-style='exam'] .match-right { border: 1px solid var(--x-ink); padding: calc(8px * var(--dn-space, 1)) 14px !important; }
 .task-frame[data-lesson-style='exam'] .match-right .match-item { border-radius: 0; }
@@ -216,7 +219,7 @@
 .task-frame[data-lesson-style='exam'] .word-count { font: 700 13px var(--exam-face); color: var(--x-ink); }
 /* Speaking, audio, frame foot */
 .task-frame[data-lesson-style='exam'] .pq-clock { font: 700 22px var(--exam-face); border: 1px solid var(--x-ink); padding: 2px 12px; }
-.task-frame[data-lesson-style='exam'] .mp { border-radius: 0 !important; border: 1px solid var(--x-ink) !important; background: #fff !important; }
+.task-frame[data-lesson-style='exam'] .mp { border-radius: 0 !important; box-shadow: 0 0 0 1px var(--x-ink) !important; background: #fff !important; }
 .task-frame[data-lesson-style='exam'] .frame-foot { border-top: 1px solid #bdbdbd; }
 .task-frame[data-lesson-style='exam'] .btn:not(.task-tools .btn) { border-radius: 2px !important; }
 .task-frame[data-lesson-style='exam'] .btn.primary:not(:disabled) { background: var(--x-ink) !important; border-color: var(--x-ink) !important; color: #fff !important; }
@@ -408,8 +411,9 @@
 .task-frame[data-lesson-style='exam'] .mcq-q legend { font-weight: 400; }
 /* Two or three options (True, False, Not given) stand in one row under the statement, in columns that
    line up from question to question; four or more stay in a list. */
-.task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) { display: grid; grid-template-columns: repeat(3, minmax(116px, auto)); justify-content: start; gap: 0 4px; max-width: var(--x-w); }
-.task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) > :not(.opt) { grid-column: 1 / -1; }
+.task-frame[data-lesson-style='exam'] .stacked-choice .stack { --stack-across: auto; }
+.task-frame[data-lesson-style='exam'] .stacked-choice .stack:not(:has(> .opt:nth-of-type(4))) { --stack-across: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(116px, auto)); justify-content: start; gap: 0 4px; max-width: var(--x-w); }
+.task-frame[data-lesson-style='exam'] .stacked-choice .stack > :not(.opt) { grid-column: var(--stack-across); }
 /* Gaps on screen: a boxed answer field, the number in front. */
 .task-frame[data-lesson-style='exam'] .gap-input { border: 1.5px solid var(--x-ink) !important; border-radius: 0 !important; vertical-align: middle; }
 .task-frame[data-lesson-style='exam'] .gap-input:focus { border-color: var(--x-strong) !important; }

@@ -1,3 +1,4 @@
+import { said } from './said';
 // Days as the person reading sees them, on their own clock. A day is not always 24 hours: when the clocks change
 // it has 23 or 25. So days are counted from midnight to midnight, never by taking hours off.
 
@@ -14,9 +15,9 @@ export const nearDay = (t: number, now = Date.now()) => ({ 0: 'Today', 1: 'Yeste
 /** The day of a lesson or a deadline: “Today”, “Tomorrow”, “Yesterday”, or “Wed 10 March” (the year only when it could be mistaken). */
 export function dayName(t: number, now = Date.now()) {
   const near = ({ [-1]: 'Yesterday', 0: 'Today', 1: 'Tomorrow' } as Record<number, string>)[dayDiff(now, t)];
-  return near ?? new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', ...(Math.abs(t - now) > 250 * 86400000 ? { year: 'numeric' } : {}) }).replace(',', '');
+  return near ?? said(t, { weekday: 'short', day: 'numeric', month: 'long', ...(Math.abs(t - now) > 250 * 86400000 ? { year: 'numeric' } : {}) }).replace(',', '');
 }
-export const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const time = (t: number) => said(t, { hour: '2-digit', minute: '2-digit' });
 /** “Today, 18:00”, “Wed 10 March, 18:00”: how every page says when something is. */
 export const dayAndTime = (t: number, now = Date.now()) => `${dayName(t, now)}, ${time(t)}`;
 /** “yesterday” or “3 days ago”, for a moment at least a day old. 47 hours can be the day before yesterday. */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { addDoc, arrayUnion, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type Timestamp } from 'firebase/firestore';
+import { addDoc, arrayUnion, collection, deleteDoc, doc, getDoc, onSnapshot, query, serverTimestamp, updateDoc, where, writeBatch, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { examAt } from './tasks';
 import { deleteComment, useDeleted } from '../comments/deleting';
@@ -37,6 +37,12 @@ export async function addAnnotation(classId: string, { learnerUid, ...note }: Om
   const held = !!learnerUid && !!itemId && note.target === 'answer' && (await examAt(classId, itemId, note.taskId, learnerUid).catch(() => ({ held: false }))).held;
   const a = { ...note, ...(held ? { heldFor: learnerUid, visibility: 'held' as const } : learnerUid ? { learnerUid } : {}) };
   return addDoc(col(classId), { replies: [], ...a, at: serverTimestamp() });
+}
+/** Notes sent together with the marks, all of them or none (giveNotes.ts). One that is in already stays as it is, with its replies. */
+export async function putAnnotations(classId: string, all: { id: string; held: boolean; note: Omit<Annotation, 'id' | 'at' | 'heldFor'> }[]) {
+  const there = await Promise.all(all.map((x) => getDoc(doc(col(classId), x.id)))), batch = writeBatch(db);
+  all.forEach(({ id, held, note: { learnerUid, ...note } }, i) => { if (!there[i].exists()) batch.set(doc(col(classId), id), { ...note, ...(held ? { heldFor: learnerUid, visibility: 'held' as const } : { learnerUid }), at: serverTimestamp() }); });
+  return batch.commit();
 }
 export const updateAnnotation = (classId: string, id: string, patch: Partial<Pick<Annotation, 'color' | 'visibility' | 'kind'>>) => updateDoc(doc(col(classId), id), patch);
 /** Without a word: marks that are put in again as others (ReadWriting.tsx). A teacher deleting one: removeMark. */

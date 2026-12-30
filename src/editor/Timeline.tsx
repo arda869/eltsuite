@@ -1,7 +1,7 @@
-import { Enlarge } from '../components/Enlarge';
+import { tapWords } from '../lib/tapWords';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { newId } from '../lib/tasks';
 import { elementAct, registerElement, useElementAct, type ElementProps } from './elementKinds';
@@ -22,7 +22,6 @@ export type TlItem = { id: string; kind: TlKind; x: number; x2?: number; label?:
 export type TlAttrs = { id: string; title: string; sentence: string; now: number; showNow: boolean; ends: boolean; items: TlItem[] };
 
 const W = 1000;
-const H = 230;
 const Y = 120; // the line
 const COLORS = ['accent', '#2b2a28', '#3d6fb6', '#7a5cb8', '#c7772f'];
 // Black is the ink of the page, so it can be seen in dark mode; on paper it stays ink (--tl-ink is set on screen only).
@@ -55,6 +54,7 @@ const PRESETS: Preset[] = [
 ];
 export const newTimeline = () => ({ type: 'timeline', attrs: { id: newId(), title: '', sentence: '', now: 600, showNow: true, ends: true, items: [] } });
 
+const cross = (x: number, r: number) => `M${x - r} ${Y - r}L${x + r} ${Y + r}M${x + r} ${Y - r}L${x - r} ${Y + r}`;
 function wave(x1: number, x2: number, y: number) {
   const n = Math.max(2, Math.round((x2 - x1) / 22));
   const step = (x2 - x1) / n;
@@ -63,19 +63,51 @@ function wave(x1: number, x2: number, y: number) {
   return d;
 }
 
+/** Where every word goes. The drawing is as wide as its place, so its words are sized in the reader's pixels: `u` is how
+ *  many units of the drawing one of those pixels is. Words that would touch others go further from the line. */
+function placeWords(a: TlAttrs, u: number) {
+  const letter = 9.8 * u, line = 21 * u, gap = 3 * u, most = Math.max(8, Math.floor(600 / letter));
+  type Box = { x1: number; x2: number; y1: number; y2: number };
+  const below: Box[] = [], above: Box[] = [], under = Y + 26;
+  if (a.showNow) { const w = 27 * u; below.push({ x1: a.now - w, x2: a.now + w, y1: Y, y2: under + 21 * u }); above.push({ x1: a.now - 4, x2: a.now + 4, y1: Y - 26, y2: Y }); }
+  if (a.ends) below.push({ x1: 0, x2: 34 + 48 * u, y1: Y, y2: Y + 12 + 18 * u }, { x1: W - 34 - 70 * u, x2: W, y1: Y, y2: Y + 12 + 18 * u });
+  const words: Record<string, { x: number; ys: number[]; lines: string[] }> = {};
+  for (const it of a.items ?? []) {
+    const text = it.label?.trim(); if (!text) continue;
+    const lines: string[] = [];
+    for (const word of text.split(/\s+/)) { const last = lines[lines.length - 1]; if (last && (last + ' ' + word).length <= most) lines[lines.length - 1] = last + ' ' + word; else lines.push(word); }
+    const half = (Math.max(...lines.map((l) => l.length)) * letter) / 2, high = lines.length * line;
+    const at = two(it.kind) ? (it.x + (it.x2 ?? it.x + 150)) / 2 : it.x, x = half * 2 > W - 20 ? W / 2 : Math.max(half + 10, Math.min(W - half - 10, at));
+    const down = it.side === 'below', off = it.kind === 'arrow' ? 24 : it.kind === 'wave' && !down ? 6 : it.kind === 'question' ? 4 * u : 0, side = down ? below : above;
+    let top = down ? Y + 24 + off : Y - 30 - off - high;
+    for (let i = 0; i < 40; i++) {
+      const hit = side.find((b) => x - half < b.x2 + 6 * u && x + half > b.x1 - 6 * u && top < b.y2 && top + high > b.y1);
+      if (!hit) break;
+      top = down ? hit.y2 + gap : hit.y1 - gap - high;
+    }
+    side.push({ x1: x - half, x2: x + half, y1: top, y2: top + high });
+    words[it.id] = { x, lines, ys: lines.map((_, i) => top + i * line + 16 * u) };
+  }
+  return { words, top: Math.min(Y - 74, ...above.map((b) => b.y1)) - 6, bottom: Math.max(Y + 74, ...below.map((b) => b.y2)) + 8 };
+}
+
+/** The timeline at the size it is shown: it measures its place, so its words are never too small to read. */
+export function TimelineFit(props: Omit<Parameters<typeof TimelineSvg>[0], 'u'>) {
+  const box = useRef<HTMLDivElement>(null), [u, setU] = useState(1.45);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const see = () => { const w = el.querySelector('svg')?.clientWidth || Math.min(860, el.clientWidth); if (w) setU(Math.round((W / Math.min(w, W)) * 50) / 50); };
+    see(); const ro = new ResizeObserver(see); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return <div className="tl-fit" ref={box}><TimelineSvg {...props} u={u} /></div>;
+}
+
 // The drawing, for the editor, for learners, and for print.
-export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: string | null; onDown?: (e: React.PointerEvent, id: string, part: 'x' | 'x2' | 'now') => void; editing?: boolean }) {
-  const items = a.items ?? [];
-  // Words under the line that would run into NOW go a line lower (measured for the largest lettering, Young learner's).
-  const lower = (x: number, text: string, offset: number) => (a.showNow && !offset && Math.abs(x - a.now) < text.length * 6.5 + 34 ? 30 : 0);
-  const lbl = (x: number, side: string | undefined, text: string | undefined, c: string, offset = 0) =>
-    text ? (
-      <text x={x} y={side === 'below' ? Y + 48 + offset + lower(x, text, offset) : Y - 38 - offset} textAnchor="middle" className="tl-label" fill={c}>
-        {text}
-      </text>
-    ) : null;
+export function TimelineSvg({ a, sel, onDown, editing, u = 1.45 }: { a: TlAttrs; sel?: string | null; onDown?: (e: React.PointerEvent, id: string, part: 'x' | 'x2' | 'now') => void; editing?: boolean; /** Units of the drawing in one of the reader's pixels. */ u?: number }) {
+  const items = a.items ?? [], { words, top, bottom } = placeWords(a, u);
+  const m = Math.max(1, Math.min(1.7, u / 1.45)); // the marks, a little larger in a narrow place
   return (
-    <svg className="tl-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={a.title || 'Timeline'}>
+    <svg className="tl-svg" viewBox={`0 ${top.toFixed(1)} ${W} ${(bottom - top).toFixed(1)}`} style={{ '--tl-u': u, '--tl-m': m.toFixed(2) } as React.CSSProperties} role="img" aria-label={a.title || 'Timeline'}>
       <defs>
         <marker id={`tl-ah-${a.id}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0 0L10 5L0 10z" fill="currentColor" />
@@ -85,14 +117,14 @@ export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: str
       <line x1={30} y1={Y} x2={W - 30} y2={Y} className="tl-line" markerStart={a.ends ? `url(#tl-ah-${a.id})` : undefined} markerEnd={`url(#tl-ah-${a.id})`} />
       {a.ends && (
         <>
-          <text x={34} y={Y + 30} className="tl-end">PAST</text>
-          <text x={W - 34} y={Y + 30} className="tl-end" textAnchor="end">FUTURE</text>
+          <text x={34} y={Y + 12 + 13 * u} className="tl-end">PAST</text>
+          <text x={W - 34} y={Y + 12 + 13 * u} className="tl-end" textAnchor="end">FUTURE</text>
         </>
       )}
       {a.showNow && (
         <g className={'tl-now' + (editing ? ' can' : '')} onPointerDown={onDown ? (e) => onDown(e, '', 'now') : undefined}>
           <line x1={a.now} y1={Y - 26} x2={a.now} y2={Y + 26} />
-          <text x={a.now} y={Y + 44} textAnchor="middle">NOW</text>
+          <text x={a.now} y={Y + 28 + 14 * u} textAnchor="middle">NOW</text>
           {editing && <rect x={a.now - 12} y={Y - 30} width={24} height={80} fill="transparent" />}
         </g>
       )}
@@ -100,18 +132,18 @@ export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: str
         const c = col(it.color);
         const on = sel === it.id;
         const x2 = it.x2 ?? it.x + 150;
-        const hit = (x: number, part: 'x' | 'x2') => (editing ? <circle cx={x} cy={Y} r={on ? 11 : 15} className={'tl-hit' + (on ? ' on' : '')} onPointerDown={(e) => onDown?.(e, it.id, part)} /> : null);
+        const hit = (x: number, part: 'x' | 'x2') => (editing ? <circle cx={x} cy={Y} r={(on ? 11 : 15) * m} className={'tl-hit' + (on ? ' on' : '')} onPointerDown={(e) => onDown?.(e, it.id, part)} /> : null);
         let shape: React.ReactNode = null;
         if (it.kind === 'event')
           shape = (
             <g stroke={c} strokeWidth="4" strokeLinecap="round">
-              <path d={`M${it.x - 10} ${Y - 10}L${it.x + 10} ${Y + 10}M${it.x + 10} ${Y - 10}L${it.x - 10} ${Y + 10}`} />
+              <path d={cross(it.x, 10 * m)} />
             </g>
           );
-        else if (it.kind === 'point') shape = <circle cx={it.x} cy={Y} r={8} fill={c} />;
+        else if (it.kind === 'point') shape = <circle cx={it.x} cy={Y} r={8 * m} fill={c} />;
         else if (it.kind === 'question')
           shape = (
-            <text x={it.x} y={Y + 10} textAnchor="middle" className="tl-q" fill={c}>
+            <text x={it.x} y={Y + 11 * m} textAnchor="middle" className="tl-q" fill={c}>
               ?
             </text>
           );
@@ -126,7 +158,7 @@ export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: str
             <g stroke={c} strokeWidth="3.5" strokeLinecap="round">
               {Array.from({ length: n }, (_, i) => {
                 const x = it.x + ((x2 - it.x) * i) / (n - 1);
-                return <path key={i} d={`M${x - 8} ${Y - 8}L${x + 8} ${Y + 8}M${x + 8} ${Y - 8}L${x - 8} ${Y + 8}`} />;
+                return <path key={i} d={cross(x, 8 * Math.min(m, Math.max(1, Math.abs(x2 - it.x) / (n - 1) / 26)))} />;
               })}
             </g>
           );
@@ -145,12 +177,11 @@ export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: str
             </>
           );
         }
-        const lx = two(it.kind) ? (it.x + x2) / 2 : it.x;
-        const off = it.kind === 'arrow' ? 22 : it.kind === 'wave' && it.side !== 'below' ? 6 : 0;
+        const w = words[it.id];
         return (
           <g key={it.id} className={'tl-item' + (on ? ' on' : '')} style={{ color: c }}>
             {shape}
-            {lbl(lx, it.side, it.label, c, off)}
+            {w && <text textAnchor="middle" className="tl-label" fill={c}>{w.lines.map((l, i) => <tspan key={i} x={w.x} y={w.ys[i]}>{l}</tspan>)}</text>}
             {hit(it.x, 'x')}
             {two(it.kind) && hit(x2, 'x2')}
           </g>
@@ -160,13 +191,14 @@ export function TimelineSvg({ a, sel, onDown, editing }: { a: TlAttrs; sel?: str
   );
 }
 
-export const timelineSvgString = (a: TlAttrs, accent = '#d98f63') => renderToStaticMarkup(<TimelineSvg a={a} />).replace(/var\(--tl-accent, #d98f63\)/g, accent).replace(/var\(--tl-ink, (#2b2a28)\)/g, '$1');
+/** For paper: `wide` is the room for it, in mm. Its words print at the size of the text around them. */
+export const timelineSvgString = (a: TlAttrs, accent = '#d98f63', wide = 168) => renderToStaticMarkup(<TimelineSvg a={a} u={Math.round((W / (wide * 3.78)) * 80) / 100} />).replace(/var\(--tl-accent, #d98f63\)/g, accent).replace(/var\(--tl-ink, (#2b2a28)\)/g, '$1');
 
 export function TimelineFigure({ a }: { a: TlAttrs }) {
   return (
     <figure className="tl">
       {a.title && <figcaption className="tl-title"><AttrWords attrs={a} field="title" text={a.title} /></figcaption>}
-      <Enlarge name={a.title || 'Timeline'} view={<div className="enlarge-paper"><TimelineSvg a={a} /></div>}><TimelineSvg a={a} /></Enlarge>
+      <TimelineFit a={a} />
       {a.sentence && <p className="tl-sentence"><AttrWords attrs={a} field="sentence" text={a.sentence} /></p>}
     </figure>
   );
@@ -219,7 +251,7 @@ function TimelineView({ node, updateAttributes, selected, getPos }: NodeViewProp
     <NodeViewWrapper className={'block-node tl-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <RichAttrField attrs={node.attrs} field="title" update={updateAttributes} className="tl-title-in" label="Title" name="timeline title" placeholder="Title, for example: Present perfect" />
       <div className="tl-canvas" ref={svgWrap} onPointerDown={(e) => (e.target as Element).tagName === 'svg' && setSel(null)}>
-        <TimelineSvg a={cur} sel={sel} onDown={onDown} editing />
+        <TimelineFit a={cur} sel={sel} onDown={onDown} editing />
       </div>
       {it ? (
         <div className="tl-edit">
@@ -247,7 +279,7 @@ function TimelineView({ node, updateAttributes, selected, getPos }: NodeViewProp
           </button>
         </div>
       ) : (
-        <span className="hint tl-hint">{cur.items.length ? 'Click a mark to label it. Drag a mark, or the ends of a line, along the timeline. Drag NOW to move it.' : 'No marks yet. Choose Add a mark, or start from a tense.'}</span>
+        <span className="hint tl-hint">{cur.items.length ? tapWords('Click a mark to label it. Drag a mark, or the ends of a line, along the timeline. Drag NOW to move it.') : 'No marks yet. Choose Add a mark, or start from a tense.'}</span>
       )}
       <RichAttrField attrs={node.attrs} field="sentence" update={updateAttributes} className="tl-sentence-in" label="Example sentence" placeholder="Example sentence, for example: I have been to Japan." />
     </NodeViewWrapper>

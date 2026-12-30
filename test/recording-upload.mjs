@@ -55,7 +55,7 @@ try {
   await studio.getByRole('dialog', { name: 'Save the recording' }).getByRole('button', { name: 'Save', exact: true }).click();
   await studio.getByText('Go back to your lesson to see the recording and its script.').waitFor();
   // The recording's own actions are in its settings, which show when it is clicked (or from Settings on its small bar).
-  await lesson.locator('.md-node .mp-bar').first().waitFor();
+  await lesson.locator('.md-node .mp-row').first().waitFor();
   await lesson.locator('.md-node').first().click({ position: { x: 8, y: 8 } });
   await elementSettings(lesson);
   await lesson.locator('.el-win').getByRole('button', { name: 'Edit in Media Editor' }).waitFor();

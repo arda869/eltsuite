@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { E, T, lessMotion } from '../lib/motion';
 import { justPasted } from './justPasted';
 import { withRest } from './AtRest';
@@ -465,7 +466,7 @@ function McqView({ node, updateAttributes, selected }: NodeViewProps) {
             {i === correct && <span className="right-note">correct</span>}
           </div>
         ))}
-        <span className="hint">Enter adds an option · click a letter to mark it correct</span>
+        <span className="hint">{tapWords('Enter adds an option · click a letter to mark it correct')}</span>
       </div>
     </NodeViewWrapper>
   );
@@ -554,8 +555,11 @@ function ChoiceView(p: NodeViewProps) {
     if (!open) return;
     // The options are editors of their own and can take a moment to be there: wait for them, for a second at most.
     let t = 0, tries = 0;
+    const words = () => { const { $from } = p.editor.state.selection; return `${$from.pos} ${$from.parent.textContent}`; }, began = words();
     const go = () => {
       if (!fresh && !clicked.current) return;
+      // A teacher who has gone on writing somewhere else keeps the cursor: empty options that have just loaded never take it.
+      if (!clicked.current && p.editor.view.hasFocus() && words() !== began) { setFresh(false); return; }
       const el = field(opening.current) ?? field(0);
       if (!el) { if (++tries < 30) t = window.setTimeout(go, 30); return; }
       clicked.current = false;
@@ -700,7 +704,7 @@ export function ChoicePanel({ editor, node, update }: ElementProps) {
     <ElementPanel
       answer={
         <>
-          {!(asking && node.attrs.display === 'radio') && <PHint>{node.attrs.noCorrectAnswer ? 'Type the options here. Press Enter for the next one.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options here. Press Enter for the next one. Choose the right one with Mark the answer.' : 'Type the options here. Press Enter for the next one. Click ' + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>}
+          {!(asking && node.attrs.display === 'radio') && <PHint>{node.attrs.noCorrectAnswer ? 'Type the options here. Press Enter for the next one.' : (node.attrs.display ?? 'letters') === 'dropdown' ? 'Type the options here. Press Enter for the next one. Choose the right one with Mark the answer.' : tapWords('Type the options here. Press Enter for the next one. Click ') + (node.attrs.display === 'radio' && !editor.view.dom.closest('[data-lesson-style="exam"]') ? 'the circle' : 'the letter') + ' beside the right one to mark it correct.'}</PHint>}
           <PCheck on={multi} set={() => update(multi ? { multi: false, correct: correctList[0] ?? -1 } : { multi: true, correct: correctList })}>More than one correct answer</PCheck>
           {!node.attrs.noCorrectAnswer && correctList.length === 0 && filled.length > 0 && <span className="error small">Mark the correct option.</span>}
         </>

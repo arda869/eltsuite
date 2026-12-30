@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { useEffect, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Window } from '../components/Window';
 import { Select } from '../components/Select';
@@ -235,7 +236,7 @@ export function MazeMaker({ start, where, mode, onAdd, onCancel }: { start: Maze
           {!trying && edit}
           {!trying && <ul className="mm-checks" aria-label="Checks">{CHECKS.map(({ check, label: say }) => { const s = checkState(check); return <li key={check} className={s}><Tick state={s} /><span>{say(draft)}</span><span className="sr-only">{s === 'ok' ? ': passed' : s === 'no' ? ': not yet' : ''}</span></li>; })}</ul>}
           {!trying && started && firstProblem && <div className="mm-problem" role="alert"><p>{firstProblem}</p>{good && <button type="button" className="btn small-btn" onClick={goBack}>Go back to the last working maze</button>}</div>}
-          {!trying && ok && <p className="hint">To change a square, click it. You can change its word or open a wall. The maze is checked again after every change.</p>}
+          {!trying && ok && <p className="hint">{tapWords('To change a square, click it. You can change its word or open a wall. The maze is checked again after every change.')}</p>}
         </section>
   </Window>;
 }

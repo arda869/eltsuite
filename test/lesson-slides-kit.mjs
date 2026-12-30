@@ -1,6 +1,7 @@
 // A lesson's slides made in plain Node, for test/lesson-slides.test.mjs: the app's own code, with drawings and
 // sounds stood in for (in the browser they are drawn from the page).
 import { build } from 'esbuild';
+import { withoutDesk } from '../scripts/device-layer.mjs';
 import { unlink, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -21,7 +22,7 @@ const built = await build({
     export { extraElements } from './test/element-look-extra.mjs';` },
   bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, logLevel: 'error', resolveExtensions: ['.ts', '.tsx', '.mjs', '.js', '.json'], loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'empty' }, jsx: 'automatic',
   // The fixtures name the app's files as the page does, and nothing here signs in.
-  plugins: [{ name: 'app', setup(b) {
+  plugins: [withoutDesk(), { name: 'app', setup(b) {
     // What the app loads only when it's needed is its editors and pages, and none of them is needed here.
     b.onResolve({ filter: /^\./ }, (a) => (a.kind === 'dynamic-import' ? { path: a.path, external: true } : undefined));
     // The three makers of new elements live beside their editors, which need a page: their plain shapes are enough.

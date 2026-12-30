@@ -1,0 +1,47 @@
+/* AI Language Feedback's start page (FeedbackStart.tsx): Writing and Speaking, and what waits to be checked. */
+.fbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.fbs > section { display: flex; align-items: center; gap: 24px; min-width: 0; padding: 24px; border: 1px solid color-mix(in srgb, var(--app) 24%, var(--hair)); border-radius: 16px; background: color-mix(in srgb, var(--app) 7%, var(--paper)); }
+/* Its size here follows the screen, so it is not the tile's own. */
+.fbs .fbs-pic { flex: none; width: 96px !important; height: 96px !important; border-radius: 24px; }
+.fbs section > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; align-self: stretch; }
+.fbs h2 { margin: 0; font: 600 24px/32px var(--serif); color: var(--ink); }
+.fbs p { margin: 4px 0 16px; font: 400 15px/24px var(--sans); color: var(--ink); text-wrap: pretty; }
+.fbs .btn { margin-top: auto; }
+/* The app’s green in dark mode too, as on the task’s own page. */
+.fbs .btn.primary { border-color: transparent !important; background: color-mix(in srgb, var(--app) 85%, #000) !important; color: #fff !important; }
+.fbs .btn.primary:hover { background: color-mix(in srgb, var(--app) 75%, #000) !important; }
+
+.fbs-due { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 24px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); }
+/* As high as its button, which comes with the counts. */
+.fbs-due h2 { flex: none; display: flex; align-items: center; min-height: 36px; margin: 0; font: 600 16px/24px var(--sans); }
+.fbs-due p { flex: 1; min-width: 0; margin: 0; font: 400 15px/24px var(--sans); }
+.fbs-due p.quiet { color: var(--muted); }
+.fbs-due .btn { flex: none; min-height: 36px; height: 36px; padding-block: 0; }
+/* The choice, with room at its end for what came since the last visit */
+.fbs-show { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* As high as the choice, so the row doesn’t grow */
+.fbs-show .btn { flex: none; min-height: 30px; height: 30px; padding-block: 0; }
+
+/* How many wait, in a task's row */
+.fbs-n { flex: none; padding: 0 8px; border-radius: 10px; background: color-mix(in srgb, var(--app) 85%, #000); color: #fff; font: 600 12px/20px var(--sans); white-space: nowrap; }
+.af-t .fbs-n { margin-right: 8px; font-size: 12px; line-height: 20px; color: #fff; }
+
+@media (max-width: 1100px) { .fbs .fbs-pic { width: 64px !important; height: 64px !important; border-radius: 16px; } .fbs > section { gap: 16px; align-items: flex-start; } }
+@media (max-width: 720px) {
+  .fbs { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /* The picture beside the name, and the words under both */
+  .fbs > section { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 16px; }
+  .fbs section > div { display: contents; }
+  .fbs .fbs-pic { width: 48px !important; height: 48px !important; border-radius: 12px; }
+  .fbs section > div > :not(h2) { grid-column: 1 / -1; }
+  .fbs p { margin: 0 0 4px; }
+  .fbs .btn { justify-self: stretch; justify-content: center; }
+  .fbs-due { flex-wrap: wrap; padding: 12px 16px; }
+  /* On one line at 360 px up to 99 of each, so the row is as high before the counts come: long words may reach into its edge */
+  .fbs-due p { flex: 1 0 calc(100% + 14px); order: 1; margin-right: -14px; font-size: 14px; }
+  .fbs-due h2 { flex: 1; }
+}
+html[data-phone] .fbs .btn, html[data-phone] .fbs-due .btn, html[data-phone] .fbs-show .btn, html[data-phone] .fbs-due h2 { min-height: 44px; }
+html:root[data-phone] .af .fbs-show .af-show { width: fit-content; } html:root[data-phone] .af .fbs-show .af-show > button { flex: none; }
+html[data-phone] .af-table.is-tasks { --af-cols: minmax(0, 1fr) auto; }
+html[data-phone] .is-tasks .af-open { height: 84px; }

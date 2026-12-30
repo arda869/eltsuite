@@ -15,7 +15,7 @@ export class Timestamp {
   // As in Firebase: read as a number it is seconds since the year 1, never milliseconds, so use toMillis().
   valueOf() { return `${String(this.seconds + 62135596800).padStart(12, '0')}.${String(this.nanoseconds).padStart(9, '0')}`; }
 }
-const SENT = '__mock';
+const SENT = '__op';
 export const serverTimestamp = () => ({ [SENT]: 'ts' });
 export const arrayUnion = (...v: unknown[]) => ({ [SENT]: 'union', v });
 export const arrayRemove = (...v: unknown[]) => ({ [SENT]: 'remove', v });
@@ -172,11 +172,13 @@ async function trip(op: string, path: string) {
 }
 async function beforeOperation(op: string, path: string, far = true) {
   if (far) await trip(op, path);
-  const faults = JSON.parse(sessionStorage.getItem('mockfs-faults') || '[]') as { op: string; path: string; count: number; delay?: number; code?: string }[];
+  const faults = JSON.parse(sessionStorage.getItem('mockfs-faults') || '[]') as { op: string; path: string; count: number; delay?: number; code?: string; hold?: boolean }[];
   const fault = faults.find((f) => f.op === op && path.startsWith(f.path) && f.count > 0);
   if (!fault) return;
   fault.count--;
   sessionStorage.setItem('mockfs-faults', JSON.stringify(faults));
+  // Held until the test lets it go: 'mockfs-held' is there while it waits, and the test takes it away.
+  if (fault.hold) { sessionStorage.setItem('mockfs-held', path); while (sessionStorage.getItem('mockfs-held')) await new Promise((r) => setTimeout(r, 20)); }
   if (fault.delay) await new Promise((r) => setTimeout(r, fault.delay));
   if (fault.code) throw Object.assign(new Error(fault.code), { code: fault.code });
 }
@@ -184,7 +186,17 @@ export async function getDoc(r: DocRef) { await beforeOperation('get', r.path); 
 export async function getDocs(q: Q | CollRef) { await beforeOperation('query', q.path); await overNet(q.path); return runQuery(q); }
 export const getCountFromServer = async (q: Q | CollRef) => { const count = (await getDocs(q)).size; return { data: () => ({ count }) }; };
 export const getDocFromServer = getDoc;
-export const getDocFromCache = async (r: DocRef) => snapDoc(r.path, all()[r.path]);
+// Nothing of a list is on this device yet, as on a teacher's first day.
+export const getDocsFromCache = async (_q: Q | CollRef) => ({ docs: [] as ReturnType<typeof snapDoc>[], empty: true, size: 0 });
+// 'mockfs-device' in the tab: this device has been here before and has a copy of everything, as the real database keeps one.
+// A listener then tells what it has at once, and again after its trip only when that differs (or when metadata is asked for).
+const onDevice = () => !!sessionStorage.getItem('mockfs-device');
+export const getDocFromCache = async (r: DocRef) => {
+  if (r.path.startsWith('users/') && !onDevice()) throw Object.assign(new Error('Failed to get document from cache.'), { code: 'unavailable' });
+  return snapDoc(r.path, all()[r.path]);
+};
+// As the real one: a second listener to the same thing shares the first one's trip, and what has come already it hears at once.
+const shared = new Map<string, { n: number; trip: Promise<void> }>();
 export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   const fns = args.filter((a) => typeof a === 'function') as ((s: unknown) => void)[];
   const next = fns[0];
@@ -194,39 +206,56 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
   let last = '';
   let ready = false;
   let active = true;
+  const wantsAll = args.some((a) => !!a && typeof a === 'object' && !!(a as { includeMetadataChanges?: boolean }).includeMetadataChanges);
+  if (onDevice()) setTimeout(() => {
+    if (!active || ready) return;
+    const s = target.type === 'document' ? snapDoc(target.path, kept(target.path)) : runQuery(target);
+    if (target.type === 'document' ? !(s as ReturnType<typeof snapDoc>).exists() : (s as ReturnType<typeof runQuery>).empty) return;
+    if (!wantsAll) last = keyOf(s);
+    next({ ...s, metadata: { ...s.metadata, fromCache: true } });
+  }, 0);
+  const keyOf = (s: unknown) => target.type === 'document' ? JSON.stringify(kept(target.path) ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
   const fire = () => {
     if (!ready || !active) return;
     const s = target.type === 'document' ? snapDoc(target.path, kept(target.path)) : runQuery(target);
-    const key = target.type === 'document' ? JSON.stringify(kept(target.path) ?? null) : JSON.stringify((s as ReturnType<typeof runQuery>).docs.map((d) => [d.id, d.data(), d.metadata.hasPendingWrites]));
+    const key = keyOf(s);
     if (key === last) return;
     last = key;
     next(s);
   };
-  setTimeout(() => { if (!active) return; void beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path, !(target.type === 'document' && near.has(target.path)))
+  const same = target.type + target.path + JSON.stringify('cons' in target ? freeze(target.cons) : ''), line = lag() ? shared.get(same) ?? { n: 0, trip: trip('listen', target.path) } : null;
+  if (line) { line.n++; shared.set(same, line); if (target.type === 'document' && near.has(target.path)) line.trip = Promise.resolve(); }
+  setTimeout(() => { if (!active) return; void (line?.trip ?? Promise.resolve()).then(() => beforeOperation(target.type === 'collection' && target.path === 'orgs' ? 'listen-orgs-all' : 'listen', target.path, false))
     .then(() => {
       // The rules let a learner look only at an exam of their own that has started, and a refused listener never tells again.
       if (target.type === 'document' && /\/examRuns\//.test(target.path) && !all()[target.path]) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
       ready = true; fire();
     })
     .catch((error) => { if (active) onError?.(error); }); }, 0);
-  const unsubscribe = subscribe(fire, KEY);
-  return () => { active = false; unsubscribe(); };
+  const unsubscribe = subscribe(fire, KEY, target.path + ('cons' in target ? ' ' + JSON.stringify(freeze(target.cons)) : ''));
+  return () => { if (active && line && !--line.n) shared.delete(same); active = false; unsubscribe(); };
 }
 
 function write(ops: ((s: Record<string, Data>) => void)[]) {
   const keys = (s: Record<string, Data>) => Object.keys(s).filter((k) => k.endsWith('/private/key'));
   const classesOf = (s: Record<string, Data>) => new Map(Object.keys(s).filter((k) => /^classes\/[^/]+$/.test(k)).map((k) => [k, { said: [s[k].status, s[k].name].join(), teachers: [String(s[k].teacherId ?? ''), ...Object.keys((s[k].coTeachers as Data) ?? {})] }]));
+  const asked = (s: Record<string, Data>) => Object.keys(s).filter((k) => /^classes\/[^/]+\/(surveyResponses|items)\/[^/]+$/.test(k) && (k.includes('/surveyResponses/') || s[k].ask || s[k].type === 'material' || s[k].tool === 'doc'));
+  let told: [string, Data, boolean][] = [];
   let changed: string[] = [], spoken: string[] = [], shut: [string, string[]][] = [];
   mutate(KEY, (s) => {
     const all = s as Record<string, Data>, before = new Map(keys(all).map((k) => [k, JSON.stringify(all[k])]));
-    const was = classesOf(all);
+    const was = classesOf(all), had = new Map(asked(all).map((k) => [k, all[k]]));
     ops.forEach((o) => o(all));
     const now = classesOf(all);
     shut = [...was].filter(([k, v]) => JSON.stringify(now.get(k)) !== JSON.stringify(v)).map(([k, v]) => [k.slice(8), v.teachers]);
+    told = [...asked(all).filter((k) => k.includes('/surveyResponses/') && JSON.stringify(had.get(k)) !== JSON.stringify(all[k])).map((k): [string, Data, boolean] => [k, all[k], false]), ...[...had].filter(([k]) => k.includes('/items/') && !all[k]).map(([k, v]): [string, Data, boolean] => [k, v, true])];
     changed = keys(all).filter((k) => JSON.stringify(all[k]) !== before.get(k));
     // A voice note nobody has written down yet (voice.ts).
     spoken = Object.keys(all).filter((k) => /^chats\/[^/]+\/msgs\//.test(k) && all[k].voice && !all[k.replace('/msgs/', '/voice/')]);
   });
+  // The server hears that a quick question was answered, or that something beside the lessons was deleted.
+  const beside = '/test/mock/beside.ts';
+  if (told.length) void import(/* @vite-ignore */ beside).then((m) => told.forEach(([k, d, gone]) => (gone ? m.itemGone(k, d) : m.answered(k, d))), () => {});
   const voice = '/test/mock/voice.ts';
   if (spoken.length) void import(/* @vite-ignore */ voice).then((m) => spoken.forEach(m.noteSent), () => {});
   // The server hears that a class was archived, deleted, restored or renamed (functions/messaging/class-chat.js).

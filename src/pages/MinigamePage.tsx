@@ -8,6 +8,8 @@ import { MiniPlayer } from '../minigames/MiniPlayer';
 import { lookOf, MINI_SETTINGS, miniName, type MiniGame, type MiniResult } from '../minigames/model';
 import { checkNickname, guestSounds, openGuest, sendResult } from '../minigames/share';
 import { pictureOf } from '../minigames/worlds';
+import { onGamePhone } from '../minigames/phone/phone';
+import type { MiniPlay } from '../minigames/rules';
 import '../minigames/mini-file.css';
 import './minigame-page.css';
 
@@ -42,10 +44,14 @@ export function MinigamePage() {
   const enter = async (e: FormEvent) => {
     e.preventDefault();
     if (!typed.trim()) return setWrong('Type a nickname.');
-    setBusy(true); setWrong('');
+    setBusy(true); setWrong(''); from.current = door.current?.getBoundingClientRect() ?? null;
     try { setName(await checkNickname(typed)); } catch (x) { setWrong(codeOf(x).includes('invalid-argument') ? (x as Error).message : 'We couldn’t start. Check your connection and try again.'); }
     setBusy(false);
   };
+
+  // On a phone the game grows out of this door and goes back to it. A game left half way carries on.
+  const [phone] = useState(onGamePhone), door = useRef<HTMLDivElement>(null), from = useRef<DOMRect | null>(null), [play, setPlay] = useState<MiniPlay | null>(null);
+  const onPhone = phone ? { saved: play, onPlay: setPlay, opened: { from: from.current, leave: () => { if (play?.d) setPlay(null); setName(''); } } } : {};
 
   // ---- the score goes to the teacher once for each game, and again if it couldn't
   const [sent, setSent] = useState<'' | 'sending' | 'yes' | 'full' | 'closed' | 'no'>('');
@@ -70,7 +76,7 @@ export function MinigamePage() {
       <main className="mini-guest is-playing">
         <h1 className="sr-only">{game.title || miniName(game.game)}</h1>
         <div className="mini-room"><div className="mini-stage">
-          <MiniPlayer game={game} fill learner load={load} onDone={done} aside={<div className="mini-sent" role="status">{said}{sent === 'no' && <button type="button" className="btn small-btn" onClick={() => void send()}>Try again</button>}</div>} />
+          <MiniPlayer {...onPhone} game={game} fill learner load={load} onDone={done} aside={<div className="mini-sent" role="status">{said}{sent === 'no' && <button type="button" className="btn small-btn" onClick={() => void send()}>Try again</button>}</div>} />
         </div></div>
       </main>
     );
@@ -79,7 +85,7 @@ export function MinigamePage() {
   return (
     <main className={'mini-guest' + (game ? '' : ' no-game')}>
       {game && <img className="mini-behind" src={pictureOf(game.game, lookOf(game))} alt="" />}
-      <div className="mini-door">
+      <div ref={door} className="mini-door">
         <Wordmark />
         {!game ? <p role="status">One moment…</p> : (
           <form onSubmit={(e) => void enter(e)} noValidate>

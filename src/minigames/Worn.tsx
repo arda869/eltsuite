@@ -24,7 +24,7 @@ export function WornPic({ src, alt, onLook }: { src: string; alt: string; /** It
 /** These words, dressed like this. `plain`: how they are written without their marks. */
 export function Dressed({ text, d, plain, pale, onLook }: { text: string; d: Dress; plain?: ReactNode; pale?: boolean; onLook?: (url: string, alt: string) => void }) {
   const words = d.only && d.pic ? null : d.nodes ? <Suspense fallback={plain ?? text}><Words nodes={d.nodes as JSONContent[]} pale={pale} /></Suspense> : plain ?? text;
-  return <span className="mini-worn">{d.pic && <WornPic src={d.pic} alt={altOf(d, text)} onLook={onLook} />}{words}</span>;
+  return <span className={'mini-worn' + (d.pic && !words ? ' is-only' : '')}>{d.pic && <WornPic src={d.pic} alt={altOf(d, text)} onLook={onLook} />}{words}</span>;
 }
 /** A word, an answer or a sentence. over: it is all over, so what would have given it away can be seen. pic: the game itself says which picture is
  * seen here now (Odd one out, What’s missing), so its own is never shown when that isn't given. */

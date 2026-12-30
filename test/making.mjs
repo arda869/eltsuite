@@ -19,7 +19,8 @@ export async function makingThings(s, base) {
     };
     f();
   });
-  const looks = () => p.evaluate(() => window.__made);
+  // The watch looks once a frame: let the last frame be seen.
+  const looks = () => p.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return window.__made; });
   const card = (name) => p.locator('.mk-cards').getByRole('button', { name });
 
   await p.goto(base + '/flashcards'); await card(/^Blank set/).waitFor(); await p.waitForTimeout(900);
@@ -63,7 +64,7 @@ export async function makingThings(s, base) {
   await screen.getByText('Making your lesson…').waitFor(); await p.waitForURL(/\/lesson\//); await screen.waitFor({ state: 'detached' });
   assert.deepEqual(await looks(), ['-', 'Making your lesson…', '-']);
   // With less motion nothing moves, and on a phone in the dark it is whole.
-  await slow(0); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(base + '/map-maker'); await p.getByRole('button', { name: 'Make', exact: true }).click(); await p.locator('.mks-first').waitFor(); await slow(900);
+  await slow(0); await p.emulateMedia({ reducedMotion: 'reduce' }); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(base + '/collab'); await p.getByRole('button', { name: 'Make', exact: true }).click(); await p.locator('.mks-first').waitFor(); await slow(900);
   await p.locator('.mks-first').click(); await screen.waitFor();
   const still = await screen.evaluate((e) => ({ moves: e.getAnimations({ subtree: true }).length, wide: document.documentElement.scrollWidth > innerWidth, in: [...e.querySelectorAll('.waiting-ic, b')].every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 60; }) }));
   assert.deepEqual(still, { moves: 0, wide: false, in: true });

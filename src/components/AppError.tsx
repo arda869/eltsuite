@@ -1,5 +1,6 @@
 import { fetchingAhead } from '../lib/fetchAhead';
 import { Component, type ReactNode } from 'react';
+import { tellFault } from '../lib/faults';
 import { Wordmark } from './Mark';
 
 // When a part of the app fails to load (often: a new version was published while the tab was
@@ -37,6 +38,7 @@ export class OverPage extends Component<{ children: ReactNode; onFail?: () => vo
   componentDidCatch(err: unknown) {
     console.error(err);
     if (isChunkError(err) && reloadOnce()) return;
+    tellFault('part', err);
     this.props.onFail?.();
   }
   render() { return this.state.off ? null : this.props.children; }
@@ -49,7 +51,8 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
   }
   componentDidCatch(err: unknown) {
     console.error(err);
-    if (isChunkError(err)) reloadOnce();
+    if (isChunkError(err) && reloadOnce()) return;
+    tellFault('screen', err);
   }
   // Back online, the page they asked for opens by itself. Going back shows the page they came from, which is still here.
   online = () => { if (isChunkError(this.state.err)) window.location.reload(); };

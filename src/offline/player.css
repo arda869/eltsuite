@@ -75,3 +75,5 @@ html[data-theme='dark'] .offline-credit { box-shadow: 0 18px 48px rgba(0, 0, 0, 
   .offline-shell > .topbar, .offline-shell .task-list, .offline-shell .panel-toggles, .offline-shell .pane-resizer, .offline-shell .mobile-task-toggle, .offline-shell .frame-foot, .offline-credit, .timer-card { display: none !important; }
   .offline-shell, .offline-shell .offline-layout, .offline-shell .center-col, .offline-shell .task-frame, .offline-shell .frame-inner, .offline-shell .frame-body { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; }
 }
+/* A recording that goes on has a bar on the foot: the learner’s name waits above it. */
+.offline-shell:has(.sf) .offline-credit, .offline-shell:has(.sf) ~ .offline-credit { bottom: 132px; }

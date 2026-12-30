@@ -1,3 +1,4 @@
+import { settingsWords } from '../lib/useMedia';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
@@ -12,7 +13,7 @@ import { registerElement, type ElementProps } from './elementKinds';
 function PronunciationView({ node, selected }: NodeViewProps) {
   const { classId } = useEditorClass(), lack = sayMissing(sayOf(node.attrs));
   return <NodeViewWrapper className={'block-node sy-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
-    {lack ? <section className="sy"><h3 className="sy-title">{node.attrs.title || 'Pronunciation'}</h3><p className="sy-note">{lack} The settings are on the right.</p></section> : <SayActivity attrs={node.attrs} classId="" space={classId ?? ''} teacher disabled />}
+    {lack ? <section className="sy"><h3 className="sy-title">{node.attrs.title || 'Pronunciation'}</h3><p className="sy-note">{lack} {settingsWords('The settings are on the right.')}</p></section> : <SayActivity attrs={node.attrs} classId="" space={classId ?? ''} teacher disabled />}
   </NodeViewWrapper>;
 }
 export const PronunciationBlock = Node.create({

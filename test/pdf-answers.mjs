@@ -111,9 +111,10 @@ export async function learnersOnPdf(s, base) {
   await f.nth(2).fill('has been to that very old city with his family and two friends'); assert.ok(await whole(f.nth(2)), 'a long answer is never cut off'); await shot(mia, 'pdf-answers-long');
   await f.nth(2).fill('has been'); assert.ok(await inside(mia.locator('.pdf-box.is-answer').nth(2), f.nth(2)), 'a short one is in its box again');
   await shot(mia, 'pdf-answers-learner');
-  // On a phone the page stays large enough to write on, and the screen itself doesn't move sideways.
+  // On a phone the page fits the lesson, a box that is pressed is large enough to write in, and the screen itself doesn't move sideways.
   await mia.setViewportSize({ width: 390, height: 800 }); await mia.waitForTimeout(600);
-  assert.ok((await f.first().boundingBox()).height >= 17); assert.ok(await mia.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await shot(mia, 'pdf-answers-phone');
+  assert.ok(await mia.locator('.pdf-box').evaluateAll((l) => l.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), 'every box is on the screen');
+  await f.first().click(); await until(async () => (await f.first().boundingBox()).height >= 17 && await f.first().evaluate((x) => parseFloat(getComputedStyle(x).fontSize) * x.getBoundingClientRect().width / x.offsetWidth >= 15.9), 'a box that is pressed is large enough'); assert.ok(await mia.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await shot(mia, 'pdf-answers-phone');
   await mia.setViewportSize({ width: 1366, height: 1300 });
   // Saved while she types: it is there when she comes back. Leo's copy is his own.
   await mia.waitForTimeout(2500); await mia.reload(); await f.nth(5).waitFor({ timeout: 60000 }); await until(async () => (await f.nth(5).inputValue()) === long, 'her writing is there again');
@@ -148,8 +149,8 @@ export async function gapsToLesson(s, base) {
   await tool(p, 'Make a gap: station').first().click({ timeout: 60000 });
   await until(async () => (await records(p, id)).some((e) => e.gaps?.length), 'the gap is saved');
   await tool(p, 'Copies for learners').click(); await p.locator('.cps canvas[data-drawn]').nth(1).waitFor({ timeout: 60000 });
-  await p.locator('.pds-side').getByRole('button', { name: 'Add to a lesson' }).click();
-  const win = p.getByRole('dialog', { name: 'Add to a lesson' }); assert.equal(await win.getByLabel('Task title').inputValue(), 'My worksheet');
+  await p.locator('.pds-side').getByRole('button', { name: 'Add to a class' }).click();
+  const win = p.getByRole('dialog', { name: 'Add to a class' }); await win.getByRole('radio', { name: 'In a lesson' }).click(); assert.equal(await win.getByLabel('Task title').inputValue(), 'My worksheet');
   await win.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Demo class' }).click();
   await win.getByRole('radio', { name: /^Present perfect: experiences/ }).click(); await win.getByRole('button', { name: 'Add to lesson', exact: true }).click();
   await p.getByText('Added to “Present perfect: experiences”.').waitFor({ timeout: 60000 });

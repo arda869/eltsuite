@@ -2,6 +2,7 @@ import { Window } from './Window';
 import { NSelect } from './Select';
 import { UiIcon } from './UiIcon';
 import { ask } from '../lib/ask';
+import { byTouch } from '../lib/touch';
 import { tr } from '../lib/terms';
 import { useEffect, useState } from 'react';
 import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, hereOr, newGroup, saveGroupSet, ROLE_NAMES, type Group, type GroupSet } from '../lib/groups';
@@ -96,7 +97,7 @@ function NewSet({ classId, roster, here, count, onMade }: { classId: string; ros
           [
             ['size', 'Random groups of', 'If learners are left over, they join one of the groups.'],
             ['level', 'Level groups', 'Learners with similar scores work together.'],
-            ['empty', 'I’ll choose the groups', 'Start with two empty groups and drag learners into them.'],
+            ['empty', 'I’ll choose the groups', byTouch() ? 'Start with two empty groups and put learners in them.' : 'Start with two empty groups and drag learners into them.'],
           ] as const
         ).map(([k, label, hint]) => (
           <label key={k} className={'gd-opt' + (how === k ? ' on' : '')}>
@@ -191,7 +192,8 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
         e.stopPropagation();
         setPicked(picked === lid ? null : lid);
       }}
-      title="Drag to another group, or click and then click a group"
+      aria-pressed={picked === lid}
+      title={byTouch() ? undefined : 'Drag to another group, or click and then click a group'}
     >
       {gid && <span className="gd-role">{ROLE_NAMES[i % ROLE_NAMES.length]}</span>}
       {nameOf(lid)}
@@ -235,7 +237,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
           Delete groups
         </button>
       </div>
-      <span className="hint">Drag learners between groups. Their order in the group decides their role cards (A, B, C…).</span>
+      <span className="hint" role="status">{!byTouch() ? 'Drag learners between groups.' : picked ? `Now tap the group for ${nameOf(picked)}.` : 'Tap a learner, then tap a group.'} Their order in the group decides their role cards (A, B, C…).</span>
       <div className="gd-groups">
         {groups.map((g) =>
           zone(
@@ -256,7 +258,7 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
               </span>
               <span className="gd-members">
                 {g.members.map((m, i) => chip(m, g.id, i))}
-                {!g.members.length && <span className="hint gd-empty">Drop learners here</span>}
+                {!g.members.length && <span className="hint gd-empty">{byTouch() ? 'No learners yet' : 'Drop learners here'}</span>}
               </span>
             </>,
             'gd-group',

@@ -1,19 +1,21 @@
 import { learnersLinkRow } from '../lib/shareLink';
 import { rowsWillMove } from '../lib/rowMotion';
-import { byTouch } from '../lib/touch';
+import { byTouch, mayCarry } from '../lib/touch';
 import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
-import { canPrint, canSendPdf, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { GROUP_ONE, groupOf, kindLabel, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
+import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
+import { feedbackOf, isAlone, isMaterial, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE, toolOf } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
+import type { LessonMode } from '../lib/lessonMode';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
 import { dayAndTime } from '../lib/days';
 import { useAppOn } from '../lib/admin';
 import { comingUp, FROM_LIST, suggested, useClassSessionsState, whenNext, type Session } from '../lib/sessions';
 import { NextBanner } from './NextBanner';
-import { ask, tell } from '../lib/ask';
+import { ask, askText, tell } from '../lib/ask';
+import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
@@ -32,39 +34,54 @@ import { useWaitingInStep } from '../lib/waitingSync';
 import type { AnswerDoc } from '../lib/tasks';
 import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
 import { Chevron } from './Chevron';
-import { openMenuAt, type MenuItem } from './ContextMenu';
+import { openSecond, type MenuItem } from './ContextMenu';
 import { canEdit } from '../lib/coteach';
-import { useWaitingChecks, type Waiting } from '../feedback/checks';
+import { useWaitingChecks, waitingWords, type Waiting } from '../feedback/checks';
 import { CopyDialog } from './CopyDialog';
 import { ItemDateWindow } from './ItemDate';
+import { LastTime } from './LastTime';
+import { lastTime } from '../lib/lastTime';
 import { ItemTile, kindChoices } from './LessonModeSwitch';
 import { RecapDialog } from './Recap';
 import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
+import { onPhone } from '../lib/useMedia';
 import { PhoneMain, RowSwipe, usePhone } from './phone';
+import { carryRow, ordersAt } from './phone/carryRow';
 import './class-page.css';
 import { later } from './later';
+import { useResponses } from '../lib/survey';
+import { hostOf } from '../editor/linkUrl';
+import { NoteText, noteTitle } from '../beside/noteText';
+import { giveNote } from '../beside/give';
+import '../beside/beside.css';
+const NoteBox = lazy(() => import('../beside/NoteBox'));
+const ChangeLink = later(() => import('../beside/Change').then((m) => m.ChangeLink), true);
+const ChangeAsk = later(() => import('../beside/Change').then((m) => m.ChangeAsk), true);
 const WorksheetDialog = later(() => import('./WorksheetDialog').then((m) => m.WorksheetDialog));
 export { MoreButton };
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
-type RowData = { edits: boolean; sessions: Session[]; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[] };
+type RowData = { edits: boolean; sessions: Session[]; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[]; talks?: Waiting[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 // What moves when a teacher moves, adds or deletes something here (src/lib/rowMotion.ts).
 const LIST = '.cw-topic, .cw-row';
 const failed = (what: string) => void tell(`We couldn’t ${what}. Check your connection and try again. Nothing has changed.`);
 
 // A choice in a ⋯ that opens a second list in the same place.
-const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
+const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openSecond(button, items); };
 
 function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDoc; item: Item; list: Item[]; items: Item[]; topics: Topic[]; onResults?: (item: Item) => void; data: RowData }) {
-  const [win, setWin] = useState<'' | 'date' | 'copy' | 'share' | 'recap' | 'print'>('');
+  const { user } = useAuth();
+  const [win, setWin] = useState<'' | 'date' | 'copy' | 'share' | 'recap' | 'print' | 'link' | 'ask' | 'note'>('');
   const [msg, setMsg] = useState('');
   const busy = useRef(false);
-  const mode = modeOfItem(item), kind = kindOfItem(item);
+  const mode = modeOfItem(item), kind = kindOfItem(item), alone = isAlone(item), tool = toolOf(item), given = isMaterial(item);
+  // A page of another website opens from the list itself, and nothing of the class goes with it.
+  const away = tool === 'link' && !item.video ? item.link?.url : undefined, results = !given && item.type !== 'flashcards' && hasReports(modeOfItem(item));
   const at = list.findIndex((x) => x.id === item.id);
   const open = `/class/${c.id}/lesson/${item.id}`;
   const say = (text: string) => { setMsg(text); };
@@ -94,47 +111,65 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     rowsWillMove(LIST);
     save({ topicId: id, order: there.length ? Math.max(...there.map((i) => i.order)) + 1 : 0 }, 'move it');
   };
+  // Carried with a finger to another place, in this topic or another.
+  const putAt = (place: HTMLElement, after: boolean) => {
+    const head = place.dataset.topic, next = items.find((i) => 'item-' + i.id === place.id);
+    if (next?.id === item.id || (head === undefined && !next)) return;
+    const known = (id?: string | null) => (id && topics.some((t) => t.id === id) ? id : null), topicId = known(head ?? next!.topicId);
+    const there = items.filter((i) => i.id !== item.id && known(i.topicId) === topicId).sort((a, b) => a.order - b.order);
+    const { order, others } = ordersAt(there, head !== undefined ? 0 : there.findIndex((i) => i.id === next!.id) + (after ? 1 : 0));
+    const was = [item, ...others.map((o) => items.find((i) => i.id === o.id)!)].map((i) => ({ id: i.id, patch: { order: i.order, ...(i.id === item.id ? { topicId: item.topicId ?? null } : {}) } }));
+    rowsWillMove(LIST);
+    void Promise.all([updateItem(c.id, item.id, { topicId, order }), ...others.map((o) => updateItem(c.id, o.id, { order: o.order }))])
+      .then(() => showUndo(`“${item.title}” is in its new place.`, () => (rowsWillMove(LIST), Promise.all(was.map((w) => updateItem(c.id, w.id, w.patch))))), () => failed('move it'));
+  };
   // A copy is never an exam: an old exam's copy is self-practice.
-  const copyAs = async (to: ReturnType<typeof kindOfItem>, title: string, done: string) => {
+  const copyAs = async (to: LessonMode | 'self' | 'exam' | 'same', title: string, done: string) => {
     if (busy.current) return;
     busy.current = true;
     say('Copying…');
-    const made = await copying(item.title, (at) => copyLesson(c.id, item.id, c.id, { title, at, ...(to === kind && kind !== 'exam' ? {} : to === 'self' || to === 'exam' ? { type: NEW_SELF_PRACTICE } : { type: 'lesson', mode: to }) }), () => say(`${done}. The copy is hidden until you show it.`), NOT_COPIED);
+    const made = await copying(item.title, (at) => copyLesson(c.id, item.id, c.id, { title, at, ...(to === 'same' ? {} : to === 'self' || to === 'exam' ? { type: NEW_SELF_PRACTICE } : { type: 'lesson', mode: to }) }), () => say(`${done}. The copy is hidden until you show it.`), NOT_COPIED);
     if (!made) say(''); // the panel says why, with Try again
     busy.current = false;
   };
-  const remove = () => void ask(`Delete “${item.title}”? ${item.type === 'flashcards' ? 'Your learners’ work on these cards will be deleted too.' : 'The tasks and your learners’ answers will be deleted too.'} You can’t undo this.`, { ok: item.type === 'lesson' ? 'Delete lesson' : `Delete ${GROUP_ONE[groupOf(item.type)].toLowerCase()}` })
+  const remove = () => void askDelete(c.id, item, user?.uid)
     .then((ok) => { if (ok) rowsWillMove(LIST), void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
   const lookMenu = (): MenuItem[] => [
-    ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
-    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
+    ...(results ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
+    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
   ];
   const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
-    { label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') },
+    ...(tool === 'note' ? [{ label: 'Change the note', icon: 'edit', onClick: () => setWin('note') }] : []),
+    ...(away ? [{ label: 'Change the link…', icon: 'link', onClick: () => setWin('link') }] : []),
+    ...(item.ask ? [{ label: 'Change the question…', icon: 'edit', onClick: () => setWin('ask') }, { label: item.ask.closed ? 'Open the question again' : 'Close the question', icon: item.ask.closed ? 'unlock' : 'done', hint: item.ask.closed ? undefined : 'No more answers, and none can change', onClick: () => save({ ask: { ...item.ask!, closed: !item.ask!.closed } }, 'change it') }] : []),
+    ...(given ? [] : [{ label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') }]),
     // An exam is shown from the ••• only: nobody is shown one by a slip.
     { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', swipe: item.type === 'exam' ? undefined : item.hidden ? 'Show' : 'Hide', onClick: () => void (byTouch() ? hideOrShow() : close({ hidden: !item.hidden })) },
-    { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => void close({ locked: !item.locked }) },
+    ...(tool === 'note' ? [] : [{ label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => void close({ locked: !item.locked }) }]),
     'sep',
     ...(topics.length ? [{ label: 'Move to topic…', icon: 'folder', onClick: further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]) }] : []),
     { label: 'Move up', icon: 'moveUp', disabled: at <= 0, onClick: () => move(-1) },
     { label: 'Move down', icon: 'moveDown', disabled: at < 0 || at >= list.length - 1, onClick: () => move(1) },
     'sep',
-    // A flashcard set is always self-practice.
-    ...(item.type !== 'flashcards' ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
-    ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
+    // What an app made has no lesson type.
+    ...(!alone ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
+    ...(results ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
-    ...(item.type === 'lesson' && (canPrint(mode) || canSendPdf(mode)) ? [{ label: canPrint(mode) ? 'Print…' : 'PDF to send…', icon: canPrint(mode) ? 'print' : 'download', onClick: () => setWin('print') }] : []),
+    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     'sep',
+    // On a computer the name is changed in the open lesson, in its bar.
+    ...(onPhone() && !['note', 'ask'].includes(tool ?? '') || (given && !['note', 'ask', 'link'].includes(tool ?? '')) ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); }) }] : []),
     { label: 'Copy…', icon: 'copyall', onClick: further(b, [
-      { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind, `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
+      { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind === 'exam' ? 'exam' : 'same', `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
       { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
-      ...(item.type !== 'flashcards' ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
+      ...(!alone ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
     ]) },
-    { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') },
-    learnersLinkRow(item, topics),
+    // A material is a file of the teacher’s: it is shared from there.
+    ...(given || tool === 'doc' ? [] : [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') }]),
+    ...(tool === 'note' ? [] : [learnersLinkRow(item, topics)]),
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
   ];
@@ -143,20 +178,25 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   // learners see it, then how far they are.
   const need = itemNeeds(data.answers, item);
   const here = canTrack(mode) ? data.online.filter((p) => p.itemId === item.id) : [];
-  const progress = item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
+  const progress = given || item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
+  const talk = kind === 'talk' ? data.talks?.find((t) => t.itemId === item.id) : undefined;
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
-    : data.edits && (need.mark || need.corrections || need.exams) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{needsLabels(need)[0].text}</Link>
+    : talk ? <Link className="cw-note wait" data-note="wait" to={talk.link}>{waitingWords(talk.n)}</Link>
+    : data.edits && (need.mark || need.corrections || need.exams) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{feedbackOf(item) ? waitingWords(need.mark + need.corrections) : needsLabels(need)[0].text}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
-    : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} done</span>
+    : item.ask ? <AskNote classId={c.id} item={item} of={data.learnerIds.length} />
+    : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} {kind === 'minigame' ? 'played' : 'done'}</span>
     : null;
   const date = dateOnRow(item);
   return (
-    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
-      <ItemTile item={item} label />
+    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row onPointerDown={data.edits ? (e) => carryRow(e, { name: item.title, onto: '.cw-row, .cw-topic-head', within: e.currentTarget.closest('.lessons'), drop: putAt }) : undefined}>
+      <ItemTile item={item} label={!alone} />
       <span className="cw-what">
-        <Link to={open} className="title">{item.title}</Link>
+        {tool === 'note' ? win === 'note' ? <Suspense fallback={null}><NoteBox value={item.note} onClose={() => setWin('')} onSave={(n) => updateItem(c.id, item.id, { note: n, title: noteTitle(n) })} /></Suspense> : <NoteText note={item.note} />
+          : away ? <span className="cw-named"><a href={away} target="_blank" rel="noopener noreferrer" className="title">{item.title}</a><small>{kindLine(item)} · {hostOf(away)}, leaves ELT Suite</small>{item.link?.about && <small>{item.link.about}</small>}</span>
+          : alone ? <span className="cw-named"><Link to={open} className="title">{item.title}</Link><small>{kindLine(item)}</small></span> : <Link to={open} className="title">{item.title}</Link>}
         {note}
         {msg && <span className="cw-msg" role="status">{msg}</span>}
       </span>
@@ -166,9 +206,17 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       {win === 'copy' && <CopyDialog kind="lesson" fromClass={c.id} itemId={item.id} title={item.title} onClose={() => setWin('')} onDone={say} />}
       {win === 'share' && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId: c.id, itemId: item.id }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setWin('')} />}
       {win === 'recap' && <RecapDialog c={c} item={item} items={list} onClose={() => setWin('')} />}
+      {win === 'link' && <ChangeLink classId={c.id} item={item} onClose={() => setWin('')} />}
+      {win === 'ask' && <ChangeAsk classId={c.id} item={item} onClose={() => setWin('')} />}
       {win === 'print' && <WorksheetDialog classId={c.id} itemId={item.id} onClose={() => setWin('')} />}
     </li>
   );
+}
+
+/** How many have answered a quick question. */
+function AskNote({ classId, item, of }: { classId: string; item: Item; of: number }) {
+  const n = new Set(useResponses(classId, item.ask!.id).map((r) => r.uid)).size;
+  return <span className="cw-note" data-note="done">{item.ask!.closed && 'Closed. '}{of ? `${n} of ${of} answered` : ''}</span>;
 }
 
 // What the teacher folded or opened is remembered. Until then, a topic whose lessons are all taught
@@ -189,7 +237,7 @@ function useFolds(classId: string) {
   return { isFolded: (id: string, taught: boolean) => folds.folded.has(id) || (taught && !folds.opened.has(id)), set };
 }
 
-function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc; t: Topic; list: Item[]; folded: boolean; onFold: () => void; menu?: (b: HTMLElement, rename: () => void) => MenuItem[]; taught: number }) {
+function TopicHead({ onCarry, c, t, list, folded, onFold, menu, taught }: { /** Put before or after another topic. */ onCarry?: (place: HTMLElement, after: boolean) => void; c: ClassDoc; t: Topic; list: Item[]; folded: boolean; onFold: () => void; menu?: (b: HTMLElement, rename: () => void) => MenuItem[]; taught: number }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(t.name);
   const done = useRef(false);
@@ -202,7 +250,7 @@ function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc;
   };
   const note = [t.hidden ? 'Hidden' : '', t.locked ? 'Locked' : ''].filter(Boolean).join(', ');
   return (
-    <div className="cw-topic-head" data-menu-row>
+    <div className="cw-topic-head" data-menu-row data-called={t.name} data-topic={t.id} onPointerDown={onCarry && !editing ? (e) => carryRow(e, { name: t.name, onto: '.cw-topic[data-of]', within: e.currentTarget.closest('.lessons'), drop: onCarry }) : undefined}>
       {editing ? (
         <input className="topic-input" autoFocus aria-label="Topic name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => save(true)} onKeyDown={(e) => { if (e.key === 'Enter') save(true); if (e.key === 'Escape') { e.stopPropagation(); save(false); } }} />
       ) : (
@@ -233,6 +281,17 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     const other = sortedTopics[sortedTopics.findIndex((x) => x.id === t.id) + d];
     if (other) rowsWillMove(LIST), void Promise.all([updateTopic(c.id, t.id, { order: other.order }), updateTopic(c.id, other.id, { order: t.order === other.order ? t.order + d : t.order })]).catch(() => failed('move the topic'));
   };
+  const putTopic = (t: Topic) => (place: HTMLElement, after: boolean) => {
+    if (place.dataset.of === t.id) return;
+    const rest = sortedTopics.filter((x) => x.id !== t.id), { order, others } = ordersAt(rest, rest.findIndex((x) => x.id === place.dataset.of) + (after ? 1 : 0));
+    const was = [t, ...others.map((o) => topics.find((x) => x.id === o.id)!)].map((x) => ({ id: x.id, order: x.order }));
+    rowsWillMove(LIST);
+    void Promise.all([{ id: t.id, order }, ...others].map((x) => updateTopic(c.id, x.id, { order: x.order })))
+      .then(() => showUndo(`“${t.name}” is in its new place.`, () => (rowsWillMove(LIST), Promise.all(was.map((x) => updateTopic(c.id, x.id, { order: x.order }))))), () => failed('move the topic'));
+  };
+  // The lesson being taught, and once it is over, the last one that was.
+  const [live, setLive] = useState<LiveState | null>(null);
+  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   // Learners' answers and who is here now, for each row and the line that says what waits.
   const { user } = useAuth();
   const answers = useClassAnswers(c.id);
@@ -253,7 +312,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // Work to mark opens in a window of its own, for the teachers who can mark in this class.
   const pieces = useMemo(() => (teaches ? piecesToMark(answers, items, learners ?? []) : []), [teaches, answers, items, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
-  const data = useMemo<RowData>(() => ({ ...work, edits: teaches, sessions: sessions ?? [], online, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, sessions]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo<RowData>(() => ({ ...work, edits: teaches, sessions: sessions ?? [], online, talks, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, sessions, talks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length), setAdding, navigate, topicId !== undefined);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
@@ -285,13 +344,18 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     ];
   };
   const rows = (list: Item[]) => list.map((i) => <ItemRow key={i.id} c={c} item={i} list={list} items={items} topics={sortedTopics} onResults={onResults} data={data} />);
-  const nothing = !items.length && !topics.length;
+  // A note is written where it will stand: at the end of its topic, or of what is in no topic.
+  const writing = adding?.what === 'note' ? adding : null, noteIn = writing && topics.some((t) => t.id === writing.topicId) ? writing.topicId : null;
+  const draft = writing && <li className="cw-row" data-kind="note"><span className="cw-what"><Suspense fallback={null}><NoteBox onClose={() => setAdding(null)} onSave={(n) => giveNote(n, { classId: c.id, className: c.name, topicId: noteIn }).then((id) => added(id, noteIn, false))} /></Suspense></span></li>;
+  const nothing = !items.length && !topics.length && !writing;
+  // What waits to be marked is said once: under the last lesson when there is one.
+  const last = lastTime(live, isLive(live), items, user?.uid), needs = teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />;
   return (
-    <div className="lessons">
+    <div className="lessons" ref={mayCarry}>
       {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
-      <NextLesson c={c} items={items} topics={topics} sessions={sessions} edits={teaches} />
-      {teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />}
+      <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
+      {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last}>{needs}</LastTime> : needs}
       {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (
@@ -301,25 +365,25 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             {teaches && (phone ? <PhoneMain label="Add" onClick={(e) => add(e.currentTarget)} /> : <AddButton onOpen={add} />)}
           </div>
           {sortedTopics.map((t) => {
-            const list = byTopic(t.id), shut = folded(t);
+            const list = byTopic(t.id), here = noteIn === t.id, shut = folded(t) && !here;
             return (
-              <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
+              <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name} data-of={t.id}>
                 {teaches && byTouch() && <RowSwipe />}
-                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST, true), folds.set(t.id, !shut))} menu={teaches ? topicMenu(t, list) : undefined} />
-                {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
+                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST, true), folds.set(t.id, !shut))} onCarry={teaches ? putTopic(t) : undefined} menu={teaches ? topicMenu(t, list) : undefined} />
+                {!shut && (list.length || here ? <ul className="cw-items">{rows(list)}{here && draft}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
               </section>
             );
           })}
-          {loose.length > 0 && (
+          {(loose.length > 0 || (writing && !noteIn)) && (
             <section className="cw-topic" aria-label={sortedTopics.length ? 'Not in a topic' : 'Lessons'}>
               {teaches && byTouch() && <RowSwipe />}
-              {sortedTopics.length > 0 && <div className="cw-topic-head"><span className="topic-name">Not in a topic</span></div>}
-              <ul className="cw-items">{rows(loose)}</ul>
+              {sortedTopics.length > 0 && <div className="cw-topic-head" data-topic=""><span className="topic-name">Not in a topic</span></div>}
+              <ul className="cw-items">{rows(loose)}{!noteIn && draft}</ul>
             </section>
           )}
         </>
       )}
-      {adding && <AddToClassWindow c={c} adding={adding} topics={sortedTopics} items={items} onClose={() => setAdding(null)} onAdded={added} />}
+      {adding && !writing && <AddToClassWindow c={c} adding={adding} topics={sortedTopics} items={items} onClose={() => setAdding(null)} onAdded={added} />}
     </div>
   );
 }
@@ -352,10 +416,8 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
 
 // The next lesson on the class's cover: what it is and the way straight into it. A time without a lesson, or a list with no
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
-function NextLesson({ c, items, topics, sessions, edits }: { c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
+function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
-  const [live, setLive] = useState<LiveState | null>(null);
-  useEffect(() => onSnapshot(liveRef(c.id), (s) => setLive((s.data() as LiveState | undefined) ?? null), () => setLive(null)), [c.id]);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;

@@ -1,3 +1,4 @@
+import { tapWords } from '../lib/tapWords';
 import { noLinesNow, setNoLines } from './word/PageExtras';
 import type { ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
@@ -33,7 +34,7 @@ const cm = (px: number) => Math.round((px / PX_PER_CM) * 100) / 100;
 export function TextPane({ editor, layout, setLayout, canEdit, running, paged, styles, onPickRef }: { /** Choose what a cross-reference points to. */ onPickRef: () => void;  editor: Editor; layout: Layout; setLayout: (p: Partial<Layout>) => void; /** Can change the whole document (not suggesting). */ canEdit: boolean; /** A header or footer is being written. */ running: boolean; paged: boolean; styles: StyleActions }) {
   const now = paragraphNow(editor, layout.styles);
   if (selectedNode(editor, 'crossRef', 'indexEntry', 'footnote', 'toc')) return <div className="el-win in-tab text-pane"><div className="el-win-body"><div className="el-panel"><div className="el-panel-in tp-panel"><RefPane editor={editor} onPick={onPickRef} /></div></div></div></div>;
-  if (!now) return <div className="el-win in-tab text-pane"><p className="hint text-pane-none">Click in some text to change its style.</p></div>;
+  if (!now) return <div className="el-win in-tab text-pane"><p className="hint text-pane-none">{tapWords('Click in some text to change its style.')}</p></div>;
   const tool = (id: EditorCommandId, run: () => void, on?: boolean) => <ToolButton key={id} label={commandName(id)} tip={commandTip(id)} on={on} onClick={run}><Glyph icon={EDITOR_COMMANDS[id].icon} /></ToolButton>;
   const mark = (id: 'bold' | 'italic' | 'underline' | 'strike' | 'superscript' | 'subscript') => tool(id, () => { editor.chain().focus().toggleMark(id).run(); }, editor.isActive(id));
   const size = editor.state.selection;

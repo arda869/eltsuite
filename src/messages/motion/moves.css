@@ -1,0 +1,17 @@
+/* A chat's small movements that need no measuring; the rest are in moves.tsx. */
+.chat-replying:not(.vn-kept, .aq-waits) { animation: chat-quote var(--t-move) var(--e-out); }
+@keyframes chat-quote { from { opacity: 0; transform: translateY(8px); } }
+/* The room kept while a message is on its way: what is left of the box stays at the foot. */
+.chat-compose { position: relative; box-sizing: border-box; }
+.chat-compose[data-keeps] { justify-content: flex-end; }
+.chat-compose .ProseMirror p.is-editor-empty::before { transition: opacity var(--t-show) var(--e-move); }
+.chat-compose[data-keeps] .ProseMirror p.is-editor-empty::before { opacity: 0 !important; }
+/* Send and the microphone take each other's place. */
+.chat-in.swaps > .chat-send > svg { animation: chat-swap var(--t-show) var(--e-out); }
+@keyframes chat-swap { from { opacity: .3; scale: .8; } }
+/* Said when sending takes more than a moment, in the line above the box, so nothing makes room for it. */
+.chat-sending { position: absolute; right: 18px; bottom: 100%; line-height: 20px; animation: suite-fade-in var(--t-show) var(--e-out) calc(var(--t-pane) * 4) backwards; }
+.chat-types { display: inline-flex; align-items: center; gap: 8px; animation: suite-fade-in var(--t-show) var(--e-out); }
+.bub-ticks { transition: color var(--t-pane) var(--e-move); }
+.bub-ticks.is-moved svg { animation: suite-fade-in var(--t-move) var(--e-move); }
+.bub-react b { display: inline-block; }

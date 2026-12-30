@@ -68,6 +68,16 @@
       "indexes": []
     },
     {
+      "collectionGroup": "givenFiles",
+      "fieldPath": "owner",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "posts",
       "fieldPath": "learnerId",
       "indexes": [
@@ -133,6 +143,24 @@
     },
     {
       "collectionGroup": "stockTeacherUse",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "appErrors",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "appErrorPeople",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "appErrorDays",
       "fieldPath": "expiresAt",
       "ttl": true,
       "indexes": []

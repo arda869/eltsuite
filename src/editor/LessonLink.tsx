@@ -103,7 +103,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
     if (!open) return;
     // A web address typed but not added yet is kept when the panel closes.
     const keepWeb = () => { if (tab === 'web' && url && url !== (editor.getAttributes('link').href ?? '')) web(); };
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list') && (keepWeb(), onClose());
+    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list, .pick-over') && (keepWeb(), onClose());
     // Escape closes this panel only, keeps the address, and the cursor goes back to the text.
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), keepWeb(), onClose(), editor.commands.focus());
     document.addEventListener('mousedown', down);
@@ -145,7 +145,8 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
       <div className="seg small-seg" role="tablist" aria-label="Link to">
         {tabs.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => toTab(k)}>{name}</button>)}
       </div>
-      <form className="link-body" role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]} onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); enter(); }}>
+      {/* Not a form: the notes of a session stand in the form of its window, and Enter there would add the session. */}
+      <div className="link-body" role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]} onKeyDown={(e) => { if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement) || e.nativeEvent.isComposing) return; e.preventDefault(); e.stopPropagation(); enter(); }}>
         {(tab === 'task' || tab === 'web' || tab === 'notebook') && (
           <input ref={boxRef} className="link-search" aria-label={boxName} type="text" inputMode={tab === 'web' ? 'url' : undefined} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint={tab === 'web' ? 'go' : 'search'} value={q} placeholder={tab === 'web' ? 'For example, bbc.co.uk/learningenglish' : tab === 'notebook' ? 'Find a page, or paste a web address' : 'Find a task, or paste a web address'} onChange={(e) => type(e.target.value)} />
         )}
@@ -183,7 +184,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
             {own && <input className="link-search" aria-label="Words to show" value={words} placeholder="Link text (optional)" onChange={(e) => setWords(e.target.value)} />}
             {/^http:/i.test(q.trim()) && <span className="error">Use an address that starts with https://</span>}
             <span className="link-acts">
-              <button type="submit" className="btn small-btn primary" disabled={!url}>Add link</button>
+              <button type="button" className="btn small-btn primary" disabled={!url} onClick={enter}>Add link</button>
               {editor.isActive('link') && remove('link')}
             </span>
           </>
@@ -200,7 +201,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
           </div>
         )}
         {tab === 'suite' && <InternalLinks onPick={(url, title) => { const chain = (inLesson ? editor.chain().focus().unsetMark('lessonLink') : editor.chain().focus()).setLink({ href: url }); if (editor.state.selection.empty) chain.insertContent(title); chain.run(); onClose(); }} />}
-      </form>
+      </div>
       {existing && (tab === 'task' || tab === 'notebook') && remove('lessonLink')}
     </div>
   );

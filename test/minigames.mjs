@@ -21,6 +21,16 @@ export async function minigamesHome(s, base, axe, found) {
   const groups = await p.evaluate(async () => (await import('/src/minigames/model.ts')).miniGroups().map((g) => ({ name: g.name, games: g.games.map((x) => x.name) })));
   for (const [width, height] of SIZES) {
     await p.setViewportSize({ width, height }); await p.waitForTimeout(150); await sideways(p, `Minigames at ${width} by ${height}`);
+    // On a phone they are in the sheet that Make opens, one group under the other.
+    if (await p.locator('.pho-main').count()) {
+      if (!await p.locator('.pho-sheet').count()) await p.locator('.pho-main').click(); const sheet = p.locator('.pho-sheet'); await sheet.waitFor();
+      for (const g of groups) {
+        const cards = sheet.getByRole('region', { name: g.name, exact: true }).locator('li'); await p.waitForFunction((n) => [...document.querySelectorAll('.pho-sheet section')].find((x) => x.getAttribute('aria-label') === n)?.querySelectorAll('img').length, g.name);
+        for (const li of await cards.all()) await li.scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
+        const seen = await cards.evaluateAll((l) => l.map((e) => ({ name: e.querySelector('b').textContent, pic: e.querySelector('img')?.naturalWidth ?? 0 }))); if (seen.map((t) => t.name).join() !== g.games.join() || seen.some((t) => !t.pic)) throw Error(`At ${width} px the sheet should have the games, with their pictures: ${JSON.stringify(seen)}`);
+      }
+      await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); continue;
+    }
     for (const g of groups) {
     if (groups.length > 1) await p.getByRole('group', { name: 'Kinds of game' }).getByRole('button', { name: g.name, exact: true }).click();
     const games = g.games;
@@ -89,9 +99,10 @@ export async function minigameFile(s, base, axe, found) {
     const r = await p.evaluate(() => { const b = document.querySelector('.mini-stage').getBoundingClientRect(), bar = document.querySelector('.dp-bar').getBoundingClientRect(); return { w: b.width, h: b.height, off: b.left < 0 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1 || b.top < bar.bottom - 1, bar: bar.height, spill: [...document.querySelectorAll('.dp-bar *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length }; });
     if (r.off || r.spill || r.bar > 66 || r.w * r.h < (width > 1100 ? 0.35 : 0.7) * width * (height - r.bar)) throw Error(`The game at ${width} by ${height}: ${JSON.stringify(r)}`);
     if (width <= 1100) {
-      await p.getByRole('button', { name: 'Show the game settings', exact: true }).click(); const w = p.getByLabel('Word 1', { exact: true }); await w.waitFor(); await p.waitForTimeout(350);
-      const pane = await p.locator('.task-side.folds').boundingBox(); if (pane.x < 0 || pane.x + pane.width > width + 1 || pane.y + pane.height > height + 1) throw Error(`The settings at ${width} by ${height} run off the screen: ${JSON.stringify(pane)}`);
-      await axe(p, `A minigame’s words, ${width} by ${height}`, found); await p.getByRole('button', { name: 'Close game settings', exact: true }).click();
+      // On a phone they are a sheet from the button at the foot; wider, a pane from the handle at the edge.
+      const phone = width <= 640; await p.getByRole('button', { name: phone ? 'Game settings' : 'Show the game settings', exact: true }).click(); const w = p.getByLabel('Word 1', { exact: true }); await w.waitFor(); await p.waitForTimeout(350);
+      const pane = await p.locator(phone ? '.side-sheet' : '.task-side.folds').boundingBox(); if (pane.x < 0 || pane.x + pane.width > width + 1 || pane.y + pane.height > height + 1) throw Error(`The settings at ${width} by ${height} run off the screen: ${JSON.stringify(pane)}`);
+      await axe(p, `A minigame’s words, ${width} by ${height}`, found); await p.getByRole('button', { name: phone ? 'Close' : 'Close game settings', exact: true }).click();
     }
   }
   s.errors.splice(0, s.errors.length, ...s.errors.filter((e) => !/unavailable/.test(e)));

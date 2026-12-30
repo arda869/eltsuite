@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/core';
@@ -14,6 +15,8 @@ import { boxWords, exercisesOf, titleOf, type Exercise } from './exercises';
 import { usePageWords, type Setup } from './setup';
 import { Ic, Panel, Seg, Switch, apart, useStack } from './ui';
 import { toView } from '../toView';
+import { onPhone } from '../../lib/useMedia';
+import { PhoneSheet, SheetRow } from '../../components/phone';
 
 // Make gaps: click a word and it is a gap. The word leaves the page itself, so a copy for learners never
 // holds it, and the key is filled from what was there.
@@ -111,7 +114,7 @@ export function GapsPanel({ gaps, cur, show, setShow, setup, put, onClose, copie
   const many = new Set(mine.map((e) => e.page)).size > 1, here = gaps.words[cur], scan = here?.kind === 'scan';
   return (
     <Panel icon="gap" title="Make gaps" onClose={onClose} foot={mine.length > 0 && <button type="button" className="btn primary pds-big" onClick={copies}><Ic n="copies" /> Make the two copies</button>}>
-      <p className="pds-lead">{scan ? 'This page is a picture, so you can’t make gaps in its words. You can still add a gap box.' : here && !here.blocks.length ? 'There are no words on this page.' : 'Click a word to make a gap. Click a gap to change or remove it.'}</p>
+      <p className="pds-lead">{scan ? 'This page is a picture, so you can’t make gaps in its words. You can still add a gap box.' : here && !here.blocks.length ? 'There are no words on this page.' : tapWords('Click a word to make a gap. Click a gap to change or remove it.')}</p>
       {gaps.notes.map((n) => <p key={n.id} className="pte-warn" role="status">{n.text} Remove a gap, or shorten it with Edit text.</p>)}
       {scan && addGap && <button type="button" className="btn pds-big" onClick={addGap}><Ic n="gap" /> Add a gap box</button>}
       {(!scan || mine.length > 0) && <><Switch label="Show the answers" hint="Turn this setting off to see the page as a learner" on={show} set={setShow} />
@@ -171,7 +174,18 @@ export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: Page
     stack,
   );
 }
-function GapPop({ n, g, right, close, save, remove }: { n: number; g: GapBox; right: boolean; close: () => void; save: (m: Partial<Gap>) => void; remove: () => void }) {
+function GapPop(p: Parameters<typeof GapCard>[0]) { return onPhone() ? <GapSheet {...p} /> : <GapCard {...p} />; }
+/** On a phone, a sheet under the page: the first letter, another right answer, and the way back. */
+function GapSheet({ n, g, close, save, remove }: Parameters<typeof GapCard>[0]) {
+  const [also, setAlso] = useState((g.also ?? []).join(', '));
+  const keep = () => { const list = [...new Set(also.split(/[,/]/).map((x) => x.trim()).filter((x) => x && x !== g.answer))]; if (list.join() !== (g.also ?? []).join()) save({ also: list }); };
+  return <PhoneSheet title={`Gap ${n}`} sub={`Answer: ${g.answer}`} clear className="gap-sheet" onClose={() => { keep(); close(); }}>
+    <label className="pds-f"><span>Also right</span><input value={also} placeholder="Add another answer" enterKeyHint="done" onChange={(e) => setAlso(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { keep(); close(); } }} /></label>
+    <SheetRow label="Show the first letter" checked={!!g.first} onClick={() => save({ first: !g.first })} />
+    <SheetRow icon="trash" label="Remove the gap" hint="The word goes back on the page" danger onClick={remove} />
+  </PhoneSheet>;
+}
+function GapCard({ n, g, right, close, save, remove }: { n: number; g: GapBox; right: boolean; close: () => void; save: (m: Partial<Gap>) => void; remove: () => void }) {
   const [also, setAlso] = useState((g.also ?? []).join(', ')), box = useRef<HTMLInputElement>(null), ref = useRef<HTMLSpanElement>(null);
   const [shift, setShift] = useState(0), [low, setLow] = useState(false);
   // Inside the window, whatever size the page is.

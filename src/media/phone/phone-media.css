@@ -18,6 +18,7 @@
 .pm-big:active > i::before { scale: .94; }
 
 /* The start page */
+html:root .pm-home .pm-else { display: flex; width: fit-content; height: 48px; margin: 16px auto 0; padding: 0 24px; border-radius: 14px; font-size: 16px; }
 .pm-home { padding: 8px 0 24px; }
 .pm-home .kept-takes { margin: 20px 0 0; }
 .pm-head { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; } .pm-head h2 { margin: 0; font: 600 21px/1.3 var(--serif); }
@@ -51,18 +52,15 @@
 .pm-name input { box-sizing: border-box; width: 100%; height: 52px; padding: 0 14px; border: 1px solid var(--pm-text); border-radius: 14px; background: var(--paper); color: var(--ink); font: 600 18px/1.3 var(--serif); }
 .pm-name input:focus-visible { outline: 2px solid var(--pm-text); outline-offset: 0; }
 .pm-card { padding: 20px; border: 1px solid var(--hair); border-radius: 18px; background: var(--paper); }
+.pm-player { --accent: #3f7a50; --accent-text: var(--pm-text); } .pm-player .mp { max-width: none; }
 .pm-failed { display: grid; justify-items: start; gap: 12px; font: 16px/1.5 var(--sans); } .pm-failed .btn { height: 44px; }
-.pm-wave { position: relative; display: flex; align-items: center; justify-content: space-between; height: 72px; }
-.pm-wave i { width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 26%, var(--paper)); } .pm-wave i.on { background: var(--pm-text); }
-.pm-wave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y; } .pm-wave:has(input:focus-visible) { outline: 2px solid var(--pm-text); outline-offset: 4px; border-radius: 8px; }
-.pm-times { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font: 14px/1.4 var(--sans); font-variant-numeric: tabular-nums; }
-.pm-play { display: flex; align-items: center; justify-content: center; gap: 36px; margin-top: 8px; }
-.pm-play button { display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; } .pm-skip { width: 52px; height: 52px; background: none; color: var(--ink); } .pm-go { width: 70px; height: 70px; background: var(--pm); color: #fff; } .pm-play button:disabled { opacity: .5; }
 .pm-script h2 { margin-bottom: 8px; font: 600 15px/1.3 var(--sans); } .pm-script p { margin-top: 6px; font: 16.5px/1.5 var(--serif); } .pm-script b { color: var(--pm-text); } .pm-script .pm-writing { color: var(--muted); font: 15px/1.5 var(--sans); }
+.pm-tidy { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; } .pm-tidy p { margin: 0; font: 16px/1.4 var(--sans); } .pm-tidy .btn { flex: none; min-width: 96px; height: 44px; justify-content: center; }
+.pm-line { display: flex; align-items: flex-start; gap: 8px; } .pm-line p { flex: 1; min-width: 0; padding: 4px 0; } .pm-line .sx-sayagain { flex: none; margin: -4px -12px 0 0; }
 .pm-note { padding: 0 12px; color: var(--muted); font: 15px/1.5 var(--sans); text-align: center; }
 .pm-foot { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 12px max(24px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: var(--page, var(--bg)); }
 html[data-keyboard] .pm-foot { display: none; }
-html:root :is(.pm-foot, .pm-ask) .btn { height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; } html:root[data-phone][data-phone] body :is(.pm-foot, .pm-ready, .pm-ask) .btn.primary { border-color: #2f6b3f; background: #2f6b3f; color: #fff; }
+html:root :is(.pm-foot, .pm-ask) .btn { min-width: 0; padding: 0 8px; height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; } html:root[data-phone][data-phone] body :is(.pm-foot, .pm-ready, .pm-ask) .btn.primary { border-color: #2f6b3f; background: #2f6b3f; color: #fff; }
 
 /* The question before a recording is thrown away, and Add to a lesson */
 .pm-ask p { margin: 0; font: 16.5px/1.6 var(--sans); } .pm-ask > div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; } .pm-ask .btn.pm-del { color: var(--wrong); }
@@ -71,7 +69,11 @@ html:root :is(.pm-foot, .pm-ask) .btn { height: 52px; justify-content: center; b
 @media (orientation: landscape) and (max-height: 500px) {
   .pm-rec { display: grid; grid-template: auto 1fr / 1fr 1fr; align-items: center; justify-items: center; gap: 8px 24px; padding: 12px 24px calc(16px + env(safe-area-inset-bottom)); }
   .pm-acts { grid-area: 1 / 2 / 3 / 3; } .pm-time { font-size: 44px; } .pm-top p { min-height: 24px; margin-top: 4px; }
-  .pm-home { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 24px; } .pm-home > * { grid-column: 2; } .pm-home > .pm-big { grid-area: 1 / 1 / 5 / 2; align-self: start; margin-top: 12px; } .pm-head { margin-top: 0; }
+  .pm-home { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 24px; } .pm-home > * { grid-column: 2; } .pm-home > .pm-big { grid-area: 1 / 1 / 5 / 2; align-self: start; margin-top: 12px; } html:root .pm-home > .pm-else { grid-column: 1; grid-row: 5; margin-top: 0; } .pm-head { margin-top: 0; }
   .pm-listen { max-width: 760px; } .pm-foot { position: static; max-width: 760px; }
 }
 @media (prefers-reduced-motion: reduce) { .pm-big > i::before { transition: none; } }
+/* The script that is read */
+.pm-ready > .btn { margin-top: 16px; }
+.pm-read { width: 100%; max-width: 420px; display: grid; gap: 12px; } .pm-read .sx-prompter { position: static; box-sizing: border-box; width: 100%; max-width: none; margin: 0; } html:root .pm-read .btn { height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; }
+.pm-rec:has(.pm-read) { padding-top: 16px; gap: 12px; } .pm-rec:has(.pm-read) .pm-live { height: 36px; } .pm-rec:has(.pm-read) .pm-time { font-size: 36px; } .pm-rec:has(.pm-read) .pm-top p { min-height: 24px; margin-top: 4px; }

@@ -103,11 +103,12 @@ try {
     await axe(t, `.ca-editor-node.ca-editing-${k.kind}`, `${k.label}: the look`);
     await axe(t, '.el-win', `${k.label}: the edit window`);
 
-    // Try it opens the same window as Preview did, on screen; See it on paper, on paper.
-    for (const name of ['Try it', 'See it on paper']) {
+    // See it on paper opens a window; As a learner is the lesson's devices (devices-ui.mjs).
+    assert.equal(await win.getByRole('button', { name: 'As a learner', exact: true }).count(), 1);
+    for (const name of ['See it on paper']) {
       if ((await win.count()) === 0) { await node.locator('.ca-part').first().click(); await win.waitFor(); }
       await win.getByRole('button', { name, exact: true }).click();
-      const preview = t.getByRole('dialog', { name: `Preview: ${k.label}` });
+      const preview = t.getByRole('dialog', { name: `On paper: ${k.label}` });
       await preview.waitFor();
       await preview.getByRole('button', { name: 'Close', exact: true }).click();
       await preview.waitFor({ state: 'detached' });

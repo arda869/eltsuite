@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useStaysAwake } from '../../lib/stayAwake';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PhoneSheet } from '../../components/phone';
 import { archiveGet, type ArchiveItem, type ScriptLine } from '../../lib/archive';
@@ -13,10 +14,19 @@ import { encodeAhead } from '../encodeAhead';
 import { downloadTake } from '../keptTakes';
 import { makeKeeper, type Why } from '../keeper';
 import { letGo, micError, openMic } from '../TakeCheck';
-import { NOT_KEPT } from '../unsavedWork';
+import { NOT_KEPT, useUnloadWarning } from '../unsavedWork';
 import { ListenView, PhoneMediaBar, SoundCard } from './ListenView';
 import { clock, everyMs, spoken } from './takeTimes';
-import { holdTake, keepSound, makeSound, nameSound, today, LEFT, WHERE, writeScript, type Kept, type Made } from './takes';
+import { holdTake, keepSound, firstShape, makeSound, readProject, nameSound, LEFT, WHERE, writeProject, type Kept, type Made } from './takes';
+import { showToast } from '../../components/Window';
+import { parseLine, splitScript } from '../ScriptEditor';
+import { Prompter } from '../TakeCheck';
+import { Acts } from './parts';
+import { PhoneEdit } from './PhoneEdit';
+import { askLeaveChange, IN_FILES, NOT_SENT, useChanges } from './useChanges';
+import type { Project } from '../../lib/mix';
+import { recordingScript } from '../../lib/recordingScript';
+import { dayName, firstWords } from '../../lib/recordingName';
 import { useRecordingMenu } from './useRecordingMenu';
 
 // Recording on a phone: Record, Pause, Stop, and it is in My Files. There is no Save.
@@ -35,6 +45,13 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   const [leaving, setLeaving] = useState<{ go: (() => void) | null; wasOn: boolean } | null>(null);
   const now = useRef<Now | null>(null), alive = useRef(true);
   const [unsafe, setUnsafe] = useState(false);
+
+  // Read from a script: the lines, and when each one was started.
+  const [reading, setReading] = useState<string | null>(null), [text, setText] = useState(''), [line, setLine] = useState(0), cues = useRef<number[]>([]), secsNow = useRef(0);
+  // Every sentence of a speaker's line is theirs.
+  const toRead = useMemo(() => text.split(/\n+/).flatMap((row) => { const { who, text: said } = parseLine(row); return splitScript(said).map((x) => ({ who, text: x })); }).map((l, i) => ({ id: String(i), ...l })), [text]), toReadNow = useRef(toRead);
+  toReadNow.current = toRead;
+  const next = () => { cues.current.push(secsNow.current); setLine((n) => n + 1); };
 
   // ------------------------------------------------------------ while it records
   const write = async (n: Now, ask = false) => {
@@ -57,7 +74,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), ctx = new AudioContext();
       void ctx.resume();
       const ears = ctx.createAnalyser(), buf = new Float32Array((ears.fftSize = 1024)); ctx.createMediaStreamSource(stream).connect(ears);
-      const id = newId(), n: Now = { rec, stream, ctx, parts: [], take: { id, uid, where: WHERE, at: Date.now(), name: today(), blob: new Blob() }, free: holdTake(id), timer: 0, thrown: false, written: performance.now(), safe: false, ahead: () => {} };
+      const id = newId(), n: Now = { rec, stream, ctx, parts: [], take: { id, uid, where: WHERE, at: Date.now(), name: dayName(), blob: new Blob() }, free: holdTake(id), timer: 0, thrown: false, written: performance.now(), safe: false, ahead: () => {} };
       now.current = n;
       let heard = 0, last = performance.now(), size = 0; const list: number[] = [];
       rec.ondataavailable = (e) => {
@@ -75,11 +92,12 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       track.onmute = () => { if (rec.state === 'recording') { rec.pause(); setTaken(true); void write(n, true); } };
       n.timer = window.setInterval(() => {
         const t = performance.now(), on = rec.state === 'recording';
-        if (on) { heard += (t - last) / 1000; ears.getFloatTimeDomainData(buf); let top = 0; for (const v of buf) top = Math.max(top, Math.abs(v)); list.push(top); if (alive.current) { setSecs(heard); setBars(list.slice(-BARS)); } }
+        if (on) { heard += (t - last) / 1000; secsNow.current = heard; ears.getFloatTimeDomainData(buf); let top = 0; for (const v of buf) top = Math.max(top, Math.abs(v)); list.push(top); if (alive.current) { setSecs(heard); setBars(list.slice(-BARS)); } }
         last = t;
       }, 100);
       n.ahead = encodeAhead(() => new Blob(n.parts, { type: rec.mimeType || 'audio/webm' }), () => heard, (x, rate, off) => encodeSoFar(x, rate, savedQ(), off));
       rec.start(1000);
+      cues.current = [0]; secsNow.current = 0; setLine(0);
       setSecs(0); setBars([]); setPaused(false); setTaken(false); setUnsafe(false); setStep('on');
     } catch (e) {
       letGo(stream);
@@ -91,8 +109,10 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   const throwAway = (n: Now) => { n.thrown = true; now.current = null; if (n.rec.state !== 'inactive') n.rec.stop(); shut(n); void drafts.dropTake(n.take).catch(() => {}).then(n.free); };
 
   // ------------------------------------------------------------ what was said, in My Files
-  const made = useRef<Made | null>(null), file = useRef<Kept | null>(null), named = useRef(''), lines = useRef<ScriptLine[]>([]);
+  const made = useRef<Made | null>(null), file = useRef<Kept | null>(null), named = useRef(''), lines = useRef<ScriptLine[]>([]), typed = useRef(false); // typed: the teacher chose the name
   const [url, setUrl] = useState<string | null>(null), [name, setName] = useState(''), [script, setScript] = useState<ScriptLine[]>([]), [writing, setWriting] = useState(''), [stuck, setStuck] = useState<Why | null>(null), [item, setItem] = useState<ArchiveItem | null>(null);
+  // What the teacher changes here, once the script is there: Tidy up, and a sentence recorded again.
+  const changes = useChanges((x) => { setScript(recordingScript(x.p)); setUrl((was) => { if (was) URL.revokeObjectURL(was); return URL.createObjectURL(x.blob); }); }, () => void keeper.flush());
   const keepNow = useRef<() => Promise<void>>(async () => {});
   keepNow.current = async () => {
     const n = now.current!, want = named.current;
@@ -105,12 +125,18 @@ export function PhoneRecorder({ uid }: { uid: string }) {
         if (named.current === want && file.current.name !== want) { named.current = file.current.name; setName(file.current.name); }
       }
     }
-    if (file.current.name !== named.current) { const to = named.current; await nameSound(uid, file.current.archiveId, to); file.current.name = to; }
+    if (file.current.name !== named.current) {
+      const to = named.current, is = await nameSound(uid, file.current.archiveId, to, !typed.current);
+      file.current.name = is;
+      if (named.current === to && is !== to) { named.current = is; if (alive.current) setName(is); }
+    }
     if (lines.current.length) { await saveScript(uid, 'user:' + uid, file.current.mediaId, file.current.archiveId, lines.current); lines.current = []; }
+    await changes.put(uid, file.current.archiveId);
     const row = await archiveGet(uid, file.current.archiveId).catch(() => null);
     if (alive.current && row) setItem(row);
   };
-  const [keeper] = useState(() => makeKeeper({ keep: () => keepNow.current(), dirty: () => !!made.current && (!file.current || file.current.name !== named.current || !!lines.current.length), settle: () => 200, told: (w) => alive.current && setStuck(w) }));
+  const [keeper] = useState(() => makeKeeper({ keep: () => keepNow.current(), dirty: () => !!made.current && (!file.current || file.current.name !== named.current || !!lines.current.length || changes.dirty()), settle: () => 200, told: (w) => alive.current && setStuck(w) }));
+  const begin = (p?: Project) => changes.begin(firstShape(made.current!, p), { rate: made.current!.rate, tracks: new Map() });
   const finish = async (n: Now) => {
     shut(n);
     if (n.thrown) return;
@@ -132,11 +158,14 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     void keeper.flush();
     setWriting('Writing the script…');
     try {
-      const said = await writeScript(made.current);
-      if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); }
+      const lines0 = toReadNow.current, heard = lines0.length && cues.current.length === lines0.length ? readProject(made.current, lines0, cues.current) : await writeProject(made.current), said = recordingScript(heard);
+      if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); begin(heard); }
       lines.current = said;
+      // Named after its first words, unless the teacher has named it.
+      const words = firstWords(said);
+      if (words && !typed.current) { named.current = words; if (alive.current) setName(words); }
       if (said.length) void keeper.flush();
-    } catch { if (alive.current) setWriting('We couldn’t write the script. Your recording is safe.'); }
+    } catch { if (alive.current) { setWriting('We couldn’t write the script. Your recording is safe.'); begin(); } }
   };
 
   // ------------------------------------------------------------ the page
@@ -162,13 +191,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     void start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The screen stays on while it records: a phone that locks itself lets the microphone go.
-  useEffect(() => {
-    if (step !== 'on' || !navigator.wakeLock) return;
-    let live = true, held: WakeLockSentinel | null = null;
-    const hold = () => { if (document.visibilityState === 'visible') void navigator.wakeLock.request('screen').then((l) => { if (live) held = l; else void l.release(); }).catch(() => {}); };
-    hold(); document.addEventListener('visibilitychange', hold);
-    return () => { live = false; document.removeEventListener('visibilitychange', hold); void held?.release().catch(() => {}); };
-  }, [step]);
+  useStaysAwake(step === 'on');
 
   // Cancel, the arrow and Back ask first. It waits meanwhile, and goes on if the answer is no.
   const askFirst = (go: (() => void) | null) => {
@@ -178,19 +201,28 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     if (wasOn) n.rec.pause();
     setLeaving({ go, wasOn });
   };
-  useLeaveGuard(step === 'on', (go) => askFirst(go));
+  // A change that isn’t in My Files yet asks as well.
+  const unsent = step === 'done' && !!stuck && !!file.current && changes.dirty();
+  useLeaveGuard(step === 'on' || unsent, (go) => (step === 'on' ? askFirst(go) : void askLeaveChange(go)));
+  useUnloadWarning(unsent);
   const carryOn = () => { const n = now.current, was = leaving; setLeaving(null); if (was?.wasOn && n?.rec.state === 'paused') n.rec.resume(); };
   const drop = () => { const n = now.current, go = leaving?.go; setLeaving(null); if (n) throwAway(n); setStep('ready'); if (go) go(); else navigate(back.to, { state: back.state, replace: true }); };
   const another = () => navigate('/media/recording/new', { replace: true, state: { from: sent?.from, record: true } });
   const extra = useRecordingMenu(uid, item, () => navigate(back.to, { state: back.state }));
 
+  const [editing, setEditing] = useState(false);
+  const opened = (k: Kept) => { showToast(`“${k.name}” is in My Files.`); navigate(recordingEditorUrl('user:' + uid, k.mediaId, k.archiveId), { state: { from: sent?.from, quiet: true } }); };
+  if (step === 'done' && editing) return <><PhoneEdit changes={changes} name={name} uid={uid} onOpen={opened} onClose={() => setEditing(false)} />{changes.window}</>;
   if (step === 'done') return (
     <>
-      <ListenView name={name} onName={(to) => { named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
-        card={<SoundCard url={url} length={made.current?.duration ?? 0} />} script={script} writing={writing}
-        note={stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? 'This recording is in My Files. To cut the recording or add sounds, use a computer.' : 'One moment…'}
-        onMenu={item ? extra.open : undefined} back={back} onAnother={another} onAdd={item ? extra.add : undefined} />
+      <ListenView name={name} onName={(to) => { typed.current = true; named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
+        card={<SoundCard title={name} url={url} length={changes.shape?.duration ?? made.current?.duration ?? 0} />}
+        changes={changes.cards} onEdit={changes.can ? () => setEditing(true) : undefined} lineAt={changes.can ? changes.lineAt : undefined} onAgain={changes.onAgain}
+        script={script} writing={writing}
+        note={changes.stopped || (unsent ? NOT_SENT : '') || (stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? IN_FILES : 'One moment…')}
+        onMenu={item ? extra.open : undefined} back={back} onBack={unsent ? () => void askLeaveChange(() => navigate(back.to, { state: back.state })) : undefined} onAnother={another} onAdd={item ? extra.add : undefined} />
       {extra.windows}
+      {changes.window}
     </>
   );
   if (step === 'unread') return (
@@ -206,6 +238,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       {step === 'ready' ? (
         <main className="pm-ready">
           <button type="button" className="pm-big" onClick={() => void start()}><i aria-hidden="true" /><span>Record</span></button>
+          <button type="button" className="btn" onClick={() => setReading(text)}>{toRead.length ? `Your script: ${toRead.length} ${toRead.length === 1 ? 'line' : 'lines'}` : 'Read from a script'}</button>
           {error && <p className="pm-err" role="alert">{error}</p>}
         </main>
       ) : (
@@ -214,6 +247,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
             <strong className="pm-time" role="timer">{clock(secs)}</strong>
             <p role="status">{!on ? 'One moment…' : taken ? 'Paused. Something else needed the microphone. What you’ve said is saved.' : paused && !leaving ? 'Paused.' : unsafe ? 'This browser couldn’t keep a copy. Press Stop before you leave this page.' : 'Keep this page open while you talk.'}</p>
           </div>
+          {toRead.length > 0 && <div className="pm-read"><Prompter lines={toRead} now={line} note={line < toRead.length - 1 ? '' : 'Last line. Press Stop when you’re done.'} />{line < toRead.length - 1 && <button type="button" className="btn" disabled={!on || paused} onClick={next}>Next line</button>}</div>}
           <div className={'pm-live' + (paused ? ' is-paused' : '')} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} style={{ height: `${Math.max(5, Math.min(1, (bars[i - (BARS - bars.length)] ?? 0) * 1.6) * 100)}%` }} />)}</div>
           <div className="pm-acts">
             <button type="button" disabled={!on} onClick={() => askFirst(null)}><i><UiX /></i>Cancel</button>
@@ -222,6 +256,10 @@ export function PhoneRecorder({ uid }: { uid: string }) {
           </div>
         </main>
       )}
+      {reading !== null && <PhoneSheet title="Read from a script" onClose={() => setReading(null)} className="pe-sheet">
+        <label className="pe-field"><span>One sentence to a line</span><textarea rows={7} value={reading} onChange={(e) => setReading(e.target.value)} placeholder={'Anna: A table for two, please.\nWaiter: Of course. Inside or outside?'} /></label>
+        <Acts>{toRead.length > 0 && <button type="button" className="btn" onClick={() => { setText(''); setReading(null); }}>Take out</button>}<button type="button" className="btn primary" disabled={!reading.trim()} onClick={() => { setText(reading); setReading(null); }}>Use this script</button></Acts>
+      </PhoneSheet>}
       {leaving && <PhoneSheet title="Delete this recording?" onClose={carryOn} className="pm-ask">
         <p>The {spoken(secs)} you’ve recorded will be deleted. You can’t undo this.</p>
         <div><button type="button" className="btn pm-del" onClick={drop}>Delete recording</button><button type="button" className="btn primary" onClick={carryOn}>Keep recording</button></div>

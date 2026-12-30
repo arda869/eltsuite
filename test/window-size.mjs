@@ -88,7 +88,7 @@ export function openers({ p, B, demo, menu }) {
       for (let i = 0; i < 14; i++) await setDoc(doc({}, `sharedDocs/setsize/cards/c${i}`), { order: i, f: { word: 'word ' + i, meaning: 'its meaning ' + i, example: '' } });
       return 'setsize';
     });
-    await go(`${B}/doc/${set}`); await p.locator('.fl-tools').waitFor({ timeout: 30000 }); if (p.viewportSize().width < 700) { await p.getByRole('menuitem', { name: 'Menu', exact: true }).or(p.getByRole('button', { name: 'Menu', exact: true })).first().click(); await p.getByRole('menuitem', { name: top, exact: true }).last().click(); await p.getByRole('menuitem', { name: item }).last().click(); } else await menu(top, item); if (sub) await p.getByRole('menuitem', { name: sub }).last().click(); await wn().waitFor(); return wn();
+    await go(`${B}/doc/${set}`); await p.locator('.fl-main').waitFor({ timeout: 30000 }); if (p.viewportSize().width < 700) { await p.getByRole('button', { name: 'More', exact: true }).first().click(); await p.getByRole('menuitem', { name: item }).last().click(); } else await menu(top, item); if (sub) await p.getByRole('menuitem', { name: sub }).last().click(); await wn().waitFor(); return wn();
   };
   return {
     'Add to task': () => add(),
@@ -140,7 +140,7 @@ export function openers({ p, B, demo, menu }) {
     'Flashcards: import': () => cards('File', /^Import cards/),
     'Flashcards: ask AI': () => cards('Insert', /^Make cards with AI/),
     'Flashcards: fill with AI': () => cards('Insert', /^Fill what/),
-    'Flashcards: share with a class': () => cards('File', 'Share', /^With a class/),
+    'Flashcards: add to a class': () => cards('File', /^Add to a class/),
     'Link to': async () => { await editor(); await p.locator('.task-editor .ProseMirror li').first().dblclick({ position: { x: 12, y: 10 } }); await p.keyboard.press('Control+k'); const d = p.getByRole('dialog', { name: 'Link', exact: true }); await d.waitFor(); return d; },
     'GIFs': async () => { await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'admin', 'gif'), { giphyKey: 'test-giphy-web-sdk-key' }); });
       await p.route('https://api.giphy.com/**', (r) => { const none = /zzqx/.test(r.request().url()), few = /pre/.test(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: none ? [] : Array.from({ length: few ? 2 : 24 }, (_, i) => ({ id: 'cat' + i, title: 'Happy cat', alt_text: 'Happy cat', images: { downsized: { url: 'https://media.giphy.com/media/cat-one/giphy.gif' }, fixed_width_small: { url: 'https://media.giphy.com/media/cat-one/giphy.gif' } } })) }) }); });
@@ -149,8 +149,10 @@ export function openers({ p, B, demo, menu }) {
   };
 }
 
-/** The journey: each of these windows, by name; throws with what moved it. A window that won't open fails too. */
-export async function keepsSize({ p, B, demo, names, max = 14 }) {
+/** The journey: each of these windows, by name; throws with what moved it. A window that won't open fails too.
+    `grows`: on a phone a window is as tall as what is in it. It may get taller, with its foot where it was, never shorter. */
+export async function keepsSize({ p, B, demo, names, max = 14, grows = false }) {
+  const taller = ({ from: [x, y, w, h], to: [x2, y2, w2, h2] }) => grows && x === x2 && w === w2 && h2 > h && Math.abs(y + h - y2 - h2) <= 1;
   await p.goto(B + '/dev.html?colleagues&as=teacher'); await p.waitForFunction(() => localStorage.mockcolleagues === '1', null, { timeout: 60000 });
   const menu = async (top, item) => { await p.getByRole('menuitem', { name: top, exact: true }).click(); await p.locator('.document-menu-popup').getByRole('menuitem', { name: item }).first().click(); };
   const all = openers({ p, B, demo, menu }), wrong = [];
@@ -158,7 +160,7 @@ export async function keepsSize({ p, B, demo, names, max = 14 }) {
     if (!all[name]) throw Error('No such window: ' + name);
     const r = await poke(p, await all[name](), { max });
     if (r.closedBy) wrong.push(`${name} closed at “${r.closedBy}”`);
-    for (const m of r.moved) wrong.push(`${name}, ${m.did}: ${m.from.join(' ')} to ${m.to.join(' ')}`);
+    for (const m of r.moved) if (!taller(m)) wrong.push(`${name}, ${m.did}: ${m.from.join(' ')} to ${m.to.join(' ')}`);
   }
   if (wrong.length) throw Error('A window changed its size or place while it was open: ' + wrong.join('; '));
 }

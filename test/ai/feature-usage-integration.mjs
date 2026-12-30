@@ -7,6 +7,7 @@ if(!process.env.FIRESTORE_EMULATOR_HOST||!process.env.FIREBASE_AUTH_EMULATOR_HOS
 const {initializeApp}=require('firebase-admin/app'),{getFirestore}=require('firebase-admin/firestore'),{getAuth}=require('firebase-admin/auth');
 const projectId='demo-ai-allowances';initializeApp({projectId});const db=getFirestore(),auth=getAuth();
 const {AI_FEATURES,usageContext,chargeFeature,reserveFeature}=await import('../../functions/ai/feature-usage.js');
+const {weekId}=await import('../../functions/ai/weekly.js');
 const {adminAiUsage}=await import('../../functions/ai/admin-usage.js');
 const {reserveSpeech}=await import('../../functions/speech/access.js');
 const {recordingSong,recordingLyrics,recordingSongResult}=await import('../../functions/songs/index.js');
@@ -15,7 +16,34 @@ const {videoStudio}=await import('../../functions/video/index.js');
 const person=(uid,email,verified=true)=>({uid,token:{email,email_verified:verified}});
 const owner=person('owner','ardanurioglu@gmail.com'),teacher=person('teacher','teacher@example.test'),learner=person('learner','learner@example.test'),superUser=person('super','super@example.test');
 for(const p of [owner,teacher,learner,superUser]){try{await auth.deleteUser(p.uid);}catch{}await auth.createUser({uid:p.uid,email:p.token.email,emailVerified:true});await db.doc('users/'+p.uid).set({role:p===learner?'learner':'teacher'});await db.doc('aiAgreements/'+p.uid).set({answer:'yes'});}
+// A learner's class teacher answers for them about AI (functions/ai/permission.js), so this one is in a class.
+await db.doc('classes/usage-class').set({teacherId:'teacher'});await db.doc('users/learner').update({classId:'usage-class'});
 await db.doc('superAdmins/super@example.test').set({name:'Super'});
+// A task's picture keeps back the most it could cost, and gives back the rest at the end, with the weekly allowance off too.
+async function mediaCosts({db,auth,month,day,prepareLessonMedia}){
+ const uid='media-teacher',shared=db.doc('aiBudgets/'+month),before=globalThis.fetch,left=async()=>(await shared.get()).get('committedMicroUsd');
+ try{await auth.deleteUser(uid);}catch{}await auth.createUser({uid,email:'media@example.test',emailVerified:true});
+ await Promise.all([db.doc('users/'+uid).set({role:'teacher'}),db.doc('accounts/'+uid).set({}),db.doc('aiAgreements/'+uid).set({answer:'yes'}),db.doc('aiPilot/'+uid).set({enabled:true}),db.doc('aiAllowances/'+uid).set({limits:{lessonImage:20}}),db.doc('classes/media-class').set({teacherId:uid})]);
+ assert.notEqual((await db.doc('aiWeeklySettings/control').get()).get('on'),true,'the weekly allowance is off here');
+ const picture=Buffer.concat([Buffer.from([255,216]),Buffer.alloc(200)]).toString('base64');let kept=0,answer=null,refused=0;
+ globalThis.fetch=async(url,opts)=>{if(!String(url).includes('api.openai.com/v1/images/'))return before(url,opts);kept=await left();return answer();};
+ const go=async(id,times=1)=>{const ref=db.doc(`aiPrivate/${uid}/jobs/costs/media/${id}`);for(let i=0;i<times;i++){await ref.set({status:'queued',kind:'image',classId:'media-class',title:'A picture',prompt:'A bridge'},{merge:true});await prepareLessonMedia.run({data:{after:await ref.get()},params:{uid,jobId:'costs',assetId:id}});}return (await ref.get()).data();};
+ const usage={input_tokens:40,output_tokens:272,input_tokens_details:{text_tokens:40,image_tokens:0}},cost=40*5+272*30;
+ const good=body=>()=>({ok:true,status:200,headers:new Headers(),json:async()=>({data:[{b64_json:picture}],...body})});
+ await shared.set({committedMicroUsd:1000000});
+ answer=good({usage});let made=await go('known');
+ assert.equal(made.status,'ready');assert.equal(kept,1100000,'the most it could cost is kept back while it is made');
+ assert.equal(await left(),1000000+cost,'and only its real cost stays');assert.equal(made.reservedMicroUsd,cost);
+ // The same picture asked for again after it failed: each go counts once, by its own calls.
+ answer=()=>({ok:true,status:200,headers:new Headers(),json:async()=>({data:[{b64_json:'bm8='}],usage})});made=await go('again');assert.equal(made.status,'failed');
+ assert.equal(await left(),1000000+2*cost,'one that came to nothing still cost us');
+ answer=good({usage});made=await go('again');assert.equal(made.status,'ready');assert.equal(await left(),1000000+3*cost);
+ // Nobody knows what it cost: what was kept back stays.
+ answer=good({});await go('unknown');assert.equal(await left(),1000000+3*cost+100000);
+ // Stopped before anything was sent: all of it comes back.
+ await db.doc('aiCostSettings/control').set({paused:true},{merge:true});answer=()=>{refused++;return {ok:false};};made=await go('stopped');await db.doc('aiCostSettings/control').delete();
+ assert.equal(made.status,'failed');assert.equal(refused,0);assert.equal(await left(),1000000+3*cost+100000);
+}
 const day=new Date().toISOString().slice(0,10),call=(who,data)=>adminAiUsage.run({auth:who,data});
 await assert.rejects(call(teacher,{action:'get',uid:'teacher'}),{code:'permission-denied'});
 await assert.rejects(call({...owner,token:{...owner.token,email_verified:false}},{action:'get',uid:'teacher'}),{code:'permission-denied'});
@@ -122,6 +150,7 @@ try{
  const media=db.doc('aiPrivate/owner/jobs/admin-media/media/picture');await media.set({status:'queued',kind:'image',classId:'allowance-class',title:'Test image',prompt:'An original cartoon robot'});
  await prepareLessonMedia.run({data:{after:await media.get()},params:{uid:'owner',jobId:'admin-media',assetId:'picture'}});
  assert.equal((await media.get()).get('status'),'ready');
+ await mediaCosts({db,auth,month,day,prepareLessonMedia});
 }finally{globalThis.fetch=originalFetch;}
 // Client rules: even an admin cannot forge usage or bypass the audited callable to write policy.
 const rules=await import(process.env.AI_RULES_MODULE||'@firebase/rules-unit-testing');
@@ -133,6 +162,18 @@ try{
   await rules.assertFails(client.setDoc(client.doc(c,'aiAllowances',who.uid),{limits:{song:null}}));
   await rules.assertFails(client.setDoc(client.doc(c,'aiFeatureReleases','settings'),{states:{song:'live'}}));
   await rules.assertFails(client.setDoc(client.doc(c,'aiFeatureUsage',who.uid,'days',day),{counts:{song:0}}));
+  // The weekly allowance: nobody writes their amount, their use or the week from a browser, and nobody reads it in money.
+  const week=weekId();
+  await rules.assertFails(client.setDoc(client.doc(c,'aiAllowances',who.uid),{limits:{},weeklyMicroUsd:900000000}));
+  await rules.assertFails(client.updateDoc(client.doc(c,'aiAllowances','teacher'),{weeklyMicroUsd:900000000}));
+  for(const [path,value] of [[['aiWeeklySettings','control'],{on:false}],[['aiWeeks',who.uid,'weeks',week],{usedMicroUsd:0,heldMicroUsd:0}],[['aiWeeks',who.uid,'weeks','2099-01-05'],{usedMicroUsd:0}],[['aiWeekHolds','mine'],{uid:who.uid,status:'released'}],[['aiWeeklySettingsAudit','x'],{on:true}],[['aiWeekUse','someone'],{percent:0}]]){
+   const ref=client.doc(c,...path);
+   await rules.assertFails(client.setDoc(ref,value));await rules.assertFails(client.setDoc(ref,value,{merge:true}));await rules.assertFails(client.deleteDoc(ref));await rules.assertFails(client.getDoc(ref));
+  }
+  await rules.assertSucceeds(client.getDoc(client.doc(c,'aiWeekUse',who.uid)));await rules.assertFails(client.setDoc(client.doc(c,'aiWeekUse',who.uid),{week,percent:0}));
+  await rules.assertFails(client.getDocs(client.collection(c,'aiWeekUse')));
+  await rules.assertSucceeds(client.getDoc(client.doc(c,'publicSettings','aiWeek')));await rules.assertFails(client.setDoc(client.doc(c,'publicSettings','aiWeek'),{on:false}));
+  await rules.assertFails(client.getDocs(client.query(client.collection(c,'aiWeekHolds'),client.where('uid','==',who.uid))));
   if(who===owner)await rules.assertSucceeds(client.getDoc(client.doc(c,'aiAllowances','teacher')));
   else await rules.assertFails(client.getDoc(client.doc(c,'aiAllowances','teacher')));
  }

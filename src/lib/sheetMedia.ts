@@ -2,6 +2,7 @@ import { isActivityPicture, resolveActivityPicture } from '../communicative/priv
 import { learnOrigin } from './site';
 import { collectMedia, collectPictures, mediaNumbers, type MediaInfo, type MediaMap, type WsItem } from './worksheet';
 import { loadTeacherManifest } from './archive';
+import { linesIn, placeOfKey } from './recordingPart';
 import { audioUrl } from './media';
 import { shapeInner } from '../pdf/shapeDraw';
 import type { Art } from '../pdf/Art';
@@ -119,13 +120,13 @@ export async function sheetSounds(classId: string, items: WsItem[], accentHex = 
   const out: Record<string, MediaInfo> = {};
   await Promise.all(
     list.map(async ({ id, mode }) => {
-      const m = await loadTeacherManifest(classId, id).catch(() => null);
+      const { media, part } = placeOfKey(id), m = await loadTeacherManifest(classId, media).catch(() => null);
       if (!m) return;
-      const info: MediaInfo = { url: '', svg: '', png: '', title: m.title || 'Listening', video: !!m.video, script: (m.script ?? []).filter(l => l.text.trim()).map(l => l.who?.trim() ? `${l.who.trim()}: ${l.text.trim()}` : l.text.trim()) };
+      const info: MediaInfo = { url: '', svg: '', png: '', title: m.title || 'Listening', video: !!m.video, script: linesIn(m.script ?? [], part, m.duration).filter(l => l.text.trim()).map(l => l.who?.trim() ? `${l.who.trim()}: ${l.text.trim()}` : l.text.trim()) };
       if (codes) {
         const QR = await import('qrcode');
-        const params = new URLSearchParams({c:accent,...(mode !== 'karaoke'?{s:mode}:{})});
-        info.url = `${learnOrigin()}/play/${classId}/${id}?${params}`;
+        const params = new URLSearchParams({c:accent,...(mode !== 'karaoke'?{s:mode}:{}),...(part?{p:`${part.a}-${part.b}`}:{})});
+        info.url = `${learnOrigin()}/play/${classId}/${media}?${params}`;
         const look = { margin: 0, errorCorrectionLevel: 'M' as const, color: { dark: '#000000', light: '#ffffff' } };
         [info.svg, info.png] = await Promise.all([QR.toString(info.url, { ...look, type: 'svg' }), QR.toDataURL(info.url, { ...look, margin: 1, width: 320 })]);
       }

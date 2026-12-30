@@ -16,10 +16,12 @@ const ALLOWED = [
   // Follows: karaoke lines, sound levels, other people’s pointers.
   ['src/styles.css', /\.kl-line|\.kw|\.rs-meter|\.wb-cur|\.daw-meter|\.ss-av/], ['src/media/session-window.css', /\.rt-face/], ['src/collab/dictation/dictation.css', /\.dic-mic/],
   // Says: a mention, a reaction, what was looked for, the learner’s chosen answer drawn in, someone’s name, pointing at a word.
-  ['src/styles.css', /\.mention\.me|\.burst-item|\.nav-arrow\.pulse|\.block-node\.flash|\.pen-(fill|slash)|slash-opt/], ['src/search/search.css', /\.bub-found/],
+  ['src/styles.css', /\.mention\.me|\.burst-item|\.nav-arrow\.pulse|\.block-node\.flash|\.pen-(fill|slash)|slash-opt/], ['src/search/search.css', /\.bub-found/], ['src/pages/learner-lesson-phone.css', /\.look-here/],
   ['src/notebook/notebook.css', /\.cnb-caret/], ['src/components/pointing.css', /\.pt-/], ['src/start/start.css', /\.gs-ring/],
   // Waits before it starts, so a passing pointer or a quick save shows nothing.
   ['src/cohesion.css', /\.row-actions/], ['src/windows.css', /\.cd-save-status|\.wn-toast/], ['src/styles.css', /\.frame-veil|\.bub-tools/], ['src/pages/timetable.css', /\.ttb-nothing/], ['src/components/later.css', /\.later-wait/],
+  // The timer's last minute: a slow change of colour, so nobody is startled. Nothing moves.
+  ['src/styles.css', /\.timer-fill\.minute|^\.timer-card$/],
 ];
 const TIME = /(?<![\w.#-])\d*\.?\d+m?s\b/g;
 const quiet = (t) => parseFloat(t) === 0;

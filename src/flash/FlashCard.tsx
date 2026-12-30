@@ -1,3 +1,4 @@
+import { playShort } from '../lib/oneSound';
 import type { JSONContent } from '@tiptap/react';
 import { TaskRenderer } from '../components/TaskRenderer';
 import { plainOf, tagsOf, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
@@ -13,7 +14,7 @@ export function Value({ field, v, big }: { field: Field; v: CardValue; big?: boo
   if (field.type === 'image') return typeof v === 'string' ? <img className="fc-img" src={v} alt="" draggable={false} /> : null;
   if (field.type === 'audio')
     return typeof v === 'string' ? (
-      <button type="button" className="fc-audio" onClick={(e) => (e.stopPropagation(), void new Audio(v).play().catch(() => {}))} aria-label="Listen">
+      <button type="button" className="fc-audio" onClick={(e) => (e.stopPropagation(), void playShort(new Audio(v)).catch(() => {}))} aria-label="Listen">
         <svg width={big ? 20 : 15} height={big ? 20 : 15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 9v6h4l5 4V5L8 9H4z" />
           <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />

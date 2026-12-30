@@ -24,15 +24,7 @@ button.pl-item:active { transform: scale(.99); }
 .pl-back:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .pl-one { display: flex; flex-direction: column; gap: 4px; }
 .pl-one .play-note, .pl-one .mp { margin-top: 20px; }
-.pl .mp { padding: 16px; border-radius: 16px; }
-.pl .mp-head[hidden], .pl .vs-title { display: none; } /* its name is above the player */
+.pl .vs-title { display: none; } /* its name is above the player */
 .pl .vs:has(> .vs-big) > .vs-cap { visibility: hidden; } /* the first words wait until it plays */
-.pl .mp-play { width: 52px; height: 52px; }
-.pl .mp-rate { height: 36px; min-width: 44px; }
 .pl-foot { width: 100%; max-width: 640px; margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--hair-strong); font-size: 13px; line-height: 1.5; color: var(--muted); }
 .pl-foot p { margin: 0; } .pl-foot b { display: block; margin-bottom: 2px; color: var(--ink); font-weight: 700; }
-@media (max-width: 560px) {
-  .pl .mp-bar { flex-wrap: wrap; row-gap: 8px; }
-  .pl .mp-wave { flex: 1 1 calc(100% - 72px); }
-  .pl .mp-time { margin-right: auto; }
-}

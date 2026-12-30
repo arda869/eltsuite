@@ -3,6 +3,7 @@
 //   BASE_URL=http://localhost:5197 node test/minigame-play.mjs [part of a name…]
 //   MINI_SHOTS=dir saves pictures at twice the size.
 import assert from 'node:assert/strict';
+import { onDevice } from './as-learner.mjs';
 import { pathToFileURL } from 'node:url';
 
 export const until = async (p, what, f, ms = 40000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (await f().catch(() => false)) return; await p.waitForTimeout(80); } assert.fail(what); };
@@ -297,7 +298,7 @@ export async function inTheEditor({ ctx, p: T, demo: d }, BASE, { shots } = {}) 
   assert.equal(paper, 'You can only play Word bridge on screen.');
   // As a learner it is there to play.
   await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /As a learner/ }).first().click();
-  await T.locator('.mini-go').first().waitFor(); await fits(T, 'as a learner, under a line of text');
+  const device = await onDevice(T); await device.locator('.mini-go').first().waitFor(); await fits(device, 'as a learner, under a line of text');
   if (shots) await T.screenshot({ path: `${shots}/editor-as-learner.png` });
 }
 

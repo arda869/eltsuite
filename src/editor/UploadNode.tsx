@@ -15,17 +15,27 @@ import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 import { withRest } from './AtRest';
 import { buzz } from '../lib/buzz';
+import { byTouch } from '../lib/touch';
 import './element-bar.css';
 import './element-tab.css';
 
 // "File upload": learners hand in files (a photo of their notes, a Word document, a recording,
 // a short video). The teacher chooses which kinds, how large and how many.
 
-export type UploadAttrs = { id: string; kinds: FileKind[]; maxMB: number; maxFiles: number; shrink: boolean; note: string };
+export type UploadAttrs = { /** What is handed in is the document in the same task (src/beside/DocHandIn.tsx). */ doc?: boolean; id: string; kinds: FileKind[]; maxMB: number; maxFiles: number; shrink: boolean; note: string };
 export type UploadAnswer = { files: SentFile[] };
 const KIND_ICON: Record<ReturnType<typeof kindOf>, string> = { pdf: 'task', doc: 'task', slides: 'present', sheet: 'answers', picture: 'picture', sound: 'music', video: 'video', file: 'archive' };
 const KIND_LABEL: Record<ReturnType<typeof kindOf>, string> = { pdf: 'PDF', doc: 'Document', slides: 'Slides', sheet: 'Spreadsheet', picture: 'Picture', sound: 'Sound', video: 'Video', file: 'File' };
 
+function DocRow({ classId, f }: { classId: string; f: SentFile }) {
+  return (
+    <li className="up-file">
+      <span className="up-icon k-doc"><UiIcon name="task" size={18} /></span>
+      <span className="up-text"><span className="up-name">{f.name}</span><span className="up-meta">Collab document</span></span>
+      <span className="up-actions"><button type="button" className="btn small-btn" onClick={() => void import('../collab/CollabTask').then((m) => m.openDocTab({ docKey: f.doc!, title: f.name, classId, modes: ['edit', 'suggest', 'comment'] }))}>Open the document</button></span>
+    </li>
+  );
+}
 function FileRow({ classId, f, onRemove }: { classId: string; f: SentFile; onRemove?: () => void }) {
   const k = kindOf(f);
   const [thumb, setThumb] = useState('');
@@ -153,7 +163,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
           <span className="up-drop-icon">
             <UiIcon name="upload" size={20} />
           </span>
-          <strong>{files.length ? 'Add another file' : 'Drop files here, or choose them'}</strong>
+          <strong>{files.length ? 'Add another file' : byTouch() ? pics ? 'Choose a photo or a file' : 'Choose a file' : 'Drop files here, or choose them'}</strong>
           <span className="hint">
             {what} · up to {a.maxMB || 5} MB each · {max === 1 ? 'one file' : `up to ${max} files`}
           </span>
@@ -168,7 +178,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
       )}
       {(files.length > 0 || busy.length > 0) && (
         <ul className="up-list">
-          {files.map((f) => (
+          {files.map((f) => f.doc ? <DocRow key={f.id} classId={classId} f={f} /> : (
             <FileRow key={f.id} classId={classId} f={f} onRemove={!disabled && onChange ? () => remove(f) : undefined} />
           ))}
           {busy.map((b) => (
@@ -194,6 +204,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
 
 function UploadView({ node, updateAttributes, selected }: NodeViewProps) {
   const a = node.attrs as UploadAttrs;
+  if (a.doc) return <NodeViewWrapper className={'block-node up-node' + (selected ? ' is-selected' : '')} contentEditable={false}><p className="hint">Learners press “Hand in” when they finish the document.</p></NodeViewWrapper>;
   return (
     <NodeViewWrapper className={'block-node up-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <div className="up-settings">
@@ -219,6 +230,7 @@ export const UploadBlock = Node.create({
     maxFiles: { default: 1 },
     shrink: { default: true },
     note: { default: '' },
+    doc: { default: false, renderHTML: () => ({}) },
   }),
   parseHTML: () => [{ tag: 'div[data-upload]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-upload': '' })],

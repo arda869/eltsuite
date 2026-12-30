@@ -1,3 +1,4 @@
+import { lastCaught } from '../lib/caughtChoice';
 import type { JSONContent } from '@tiptap/react';
 import type { ChartFigure, Figure, MapFigure } from '../figures/figures';
 import { cloneFigure } from '../figures/figureTemplates';
@@ -5,6 +6,7 @@ import type { FeedbackChoice } from '../../functions/ai/feedback-choice.js';
 import type { ArchiveItem } from '../lib/archive';
 import type { MiniGame } from '../minigames/model';
 import type { TalkContent, WriteContent } from './model';
+import { partnerOf } from '../../functions/speaking/partners.js';
 
 // What a file is inside a task: the items lessons already have, filled in. No app or database here, so it can be tested alone.
 
@@ -26,13 +28,13 @@ export function feedbackAttrs(f?: FeedbackChoice | null): Record<string, unknown
 /** What the partner makes room for while they talk. */
 export const talkFocus = (f: FeedbackChoice) => (f.kind === 'areas' && f.areas.length ? f.areas.join(', ') : 'Take part in the conversation and say as much as you can.');
 export const talkNode = (title: string, t: TalkContent): Made => ({ type: 'speakingPractice', attrs: {
-  id: id(), title: title.slice(0, 120), scenario: t.scenario, learnerRole: t.learnerRole, partnerRole: t.partnerRole, level: t.level, seconds: t.seconds,
+  id: id(), title: title.slice(0, 120), scenario: t.scenario, learnerRole: t.learnerRole, partnerRole: t.partnerRole, level: t.level, seconds: t.seconds, bubbles: t.bubbles === true, partner: t.partner || partnerOf(null),
   feedbackMode: 'task', focus: talkFocus(t.feedback), feedback: t.feedback,
 } });
 
 /** A minigame, and a recording or a video, as the lesson editor makes them (MiniGameNode, MediaNode). */
 export const gameNode = (game: MiniGame): Made => ({ type: 'miniGame', attrs: { id: 'm' + id(), mini: game, board: false } });
-export const mediaNode = (item: Pick<ArchiveItem, 'id' | 'kind' | 'name'>, media: string): JSONContent => ({ type: 'media', attrs: { media, archiveId: item.id, kind: item.kind === 'video' ? 'video' : 'audio', title: item.name, scriptMode: 'karaoke', plays: 0 } });
+export const mediaNode = (item: Pick<ArchiveItem, 'id' | 'kind' | 'name'>, media: string): JSONContent => ({ type: 'media', attrs: { media, archiveId: item.id, kind: item.kind === 'video' ? 'video' : 'audio', title: item.name, scriptMode: 'karaoke', plays: 0, ...(item.kind !== 'video' && lastCaught() ? { caught: true } : {}) } });
 
 /** The letters on a map, in order: what learners can name. */
 export const lettersOn = (f: MapFigure) => [...new Set(f.items.filter((i) => i.kind === 'marker' && /^[A-Z]$/.test((i.label ?? '').trim())).map((i) => i.label!.trim()))].sort();
@@ -63,15 +65,20 @@ export function chartQuestions(f: ChartFigure): JSONContent[] {
   return out;
 }
 
+/** What learners answer about a map or a chart: what is at each letter, or the chart's own questions. */
+export const figureQuestions = (f: Figure): JSONContent[] => {
+  if (f.kind === 'chart') return chartQuestions(f);
+  const letters = lettersOn(f as MapFigure);
+  // A question to choose from numbers itself; the others are lines of a numbered list.
+  return letters.length ? [numbered(letters.map((l) => [para(text(`${l} `), gap([]))]))] : [];
+};
+
 /** A task with a map or a chart, for each thing learners can do with it. */
 export function figureTask(f: ChartFigure | MapFigure, way: Way): { instructions: string; content: JSONContent[]; nodeId: string } {
   const node = figureNode(f), map = f.kind === 'map', it = map ? 'map' : f.chart === 'table' ? 'table' : 'chart';
   const pair = f.kind === 'map' && !!f.panels?.length;
   if (way === 'questions') {
-    const asks = f.kind === 'map' ? lettersOn(f).map((l) => [para(text(`${l} `), gap([]))]) : chartQuestions(f).map((q) => [q]);
-    // A question to choose from numbers itself; the others are lines of a numbered list.
-    const body = f.kind === 'map' ? [numbered(asks)] : asks.flat();
-    return { instructions: map ? 'Look at the map. What is at each letter?' : `Look at the ${it} and answer the questions.`, content: [node, ...body], nodeId: node.attrs.id };
+    return { instructions: map ? 'Look at the map. What is at each letter?' : `Look at the ${it} and answer the questions.`, content: [node, ...figureQuestions(f)], nodeId: node.attrs.id };
   }
   if (way === 'write') return { instructions: pair ? 'Look at the two maps. Describe what changed, and what stayed the same.' : `Look at the ${it}. Describe the main points${map ? '' : ', and make comparisons'}.`, content: [node, writingNode({ minWords: 150 })], nodeId: node.attrs.id };
   return { instructions: `Look at the ${it}.`, content: [node], nodeId: node.attrs.id };

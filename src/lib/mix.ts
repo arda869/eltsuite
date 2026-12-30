@@ -27,7 +27,7 @@ export type Overlap = 'full' | 'less' | 'off';
 export type Spoken = { src: string; voice: string; accent: string; direction: string; way: Way; words: string; said: string;
   /** How it starts, in a Fast and messy script. */ begins?: Begins;
   /** The line it was before the talk was made messy (n: its place), so the first words can come back. */ from?: { n: number; who: string; words: string } };
-export type Line = { id: string; text: string; who?: string; a: number; b: number; track?: string; ai?: Spoken }; // track: the recording it is the script of
+export type Line = { id: string; text: string; who?: string; a: number; b: number; track?: string; ai?: Spoken; /** Nobody knows when it is said: its time is a guess, shared out by the number of lines. */ untimed?: boolean }; // track: the recording it is the script of
 // A named moment. A pause point (pause) also stops the learner’s player: ask is its question, wait the seconds it
 // waits (none: until they press Play on), answer whether learners write one.
 export type Marker = { id: string; t: number; name: string; pause?: boolean; ask?: string; wait?: number; answer?: boolean };

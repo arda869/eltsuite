@@ -1,3 +1,4 @@
+import { useWeekOn, type AiUse } from '../../ai/week';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AiLive } from '../../ai/live/AiLive';
@@ -27,7 +28,7 @@ import type { SoundSource } from '../SoundEditor';
 import { short } from '../Timeline';
 import { WayChoice } from '../WayChoice';
 import { Field, Head, More, Rule } from './bits';
-import { lines as nLines, voices as nVoices } from './cost';
+import { lines as nLines, songUse, voices as nVoices } from './cost';
 import { useKeptWork } from './kept';
 import { LinePane, Script, VoicesPane } from './ListeningWords';
 import { closeMaker, makerShown, type Maker } from './maker';
@@ -49,6 +50,7 @@ import './make.css';
 
 type Kept = { work: ListeningWork | SongWork; who: Who };
 export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /** Opens it in Media Editor, with its tracks. */ onEdit: (source: SoundSource) => void }) {
+  const weekOn = useWeekOn();
   const { kind, place } = maker, song = kind === 'song', thing = song ? 'song' : 'listening', title = song ? 'Make a song' : 'Make a listening';
   const navigate = useNavigate(), phone = usePhone(), narrow = useMedia('(max-width: 860px)') || phone;
   const keep = useKeptWork(uid, kind);
@@ -155,7 +157,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       return doneWith();
     }
     const it = send();
-    if (place.into !== 'files') { place.onPick(it.picked); showToast(`“${it.picked.title}” is in your ${place.into}.`); }
+    if (place.into !== 'files') { place.onPick(it.picked); showToast(`“${it.picked.title}” is in ${place.into === 'class' ? 'My Files' : `your ${place.into}`}.`); }
     doneWith(it);
   };
   const toEditor = async () => { setFailed(''); try { const b = await build(); await keep.flush(); onEdit(editorSource(b, called)); closeMaker(kind); } catch (e) { console.error(e); setFailed('We couldn’t open Media Editor. Try again.'); } };
@@ -175,6 +177,10 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   const run = l.run, detail = song ? (s.making === 'lyrics' ? 'Writing the lyrics…' : s.busy ? 'Making the song…' : 'Making the sing-along…') : run ? `Making the voices… ${Math.min(run.done + 1, run.ids.length)} of ${run.ids.length}` : 'Writing the script…';
   const activity = useAiActivity({ inWindow: true, active: working, title: song ? 'Your song' : 'Your listening', detail, error, progress: run ? run.done / run.ids.length : song && s.separating && !s.busy ? s.stems?.progress : undefined, enabled: true });
   useEffect(() => { makerShown(kind, !activity.minimised); }, [kind, activity.minimised]);
+  // Its recording was closed while this carried on out of sight: it goes in My Files without being asked for again.
+  // Fast and messy is heard first, so that one waits in the corner.
+  const arrives = place.into === 'files' && !!place.alone && activity.minimised && !working && !failed && !error && step === 2 && !!out && !listenFirst && (!song || !!s.version?.asOne || s.stems?.status === 'complete');
+  useEffect(() => { if (arrives) void finish(); }, [arrives]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (activity.minimised) activity.restore(); }, [maker.asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = async () => {
     if (busy) return activity.minimise();
@@ -199,21 +205,23 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
 
   const main = step === 0
     ? own === null
-      ? <AiButton type="button" className="btn primary mks-main" credits={1} disabled={!writeOk} onClick={write}>{song ? 'Write the lyrics' : 'Write the script'}</AiButton>
+      ? <AiButton type="button" className="btn primary mks-main" credits={1} uses={song ? 'lyrics' : 'dialogue'} disabled={!writeOk} onClick={write}>{song ? 'Write the lyrics' : 'Write the script'}</AiButton>
       : <button type="button" className="btn primary mks-main" disabled={off || song && !own.trim()} onClick={useOwn}>{song ? 'Use these lyrics' : own.trim() ? 'Use this script' : 'Start with an empty script'}</button>
     : step === 1
       ? song
-        ? s.current ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button> : <AiButton type="button" className="btn primary mks-main" credits={1} disabled={off || !s.wordsReady} onClick={() => void s.run('song')}>Make the song</AiButton>
+        ? s.current ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button> : <AiButton type="button" className="btn primary mks-main" credits={1} uses={songUse(s.work.brief)} disabled={off || !s.wordsReady} onClick={() => void s.run('song')}>Make the song</AiButton>
         : l.ready ? <button type="button" className="btn primary mks-main" disabled={off} onClick={() => go(2)}>Listen to it</button>
-          : <AiButton type="button" className="btn primary mks-main" credits={l.need.length || undefined} disabled={off || l.noVoices || !l.need.length || l.work.people.some((p) => !p.name.trim())} onClick={() => void voices()}>{l.need.length === written(l.work.lines).length || !l.need.length ? 'Make the voices' : `Make ${nVoices(l.need.length)}`}</AiButton>
+          : <AiButton type="button" className="btn primary mks-main" credits={l.need.length || undefined} uses={l.need.map((x): AiUse => ['speech', x.text.length])} disabled={off || l.noVoices || !l.need.length || l.work.people.some((p) => !p.name.trim())} onClick={() => void voices()}>{l.need.length === written(l.work.lines).length || !l.need.length ? 'Make the voices' : `Make ${nVoices(l.need.length)}`}</AiButton>
       : listenFirst ? <button type="button" className="btn primary mks-main" disabled={off || !out} onClick={() => setPress((n) => n + 1)}>Listen to it</button>
         : <button type="button" className="btn primary mks-main" disabled={off || !out || song && !s.version?.asOne && s.stems?.status !== 'complete'} onClick={() => void finish()}>{place.into === 'files' ? 'Save to My Files' : `Add to the ${place.into}`}</button>;
 
   const said = written(l.work.lines).length, problem = failed || mixing || error;
-  const tell = problem ? '' : busy ? (song ? 'You can minimise this window and carry on.' : run ? 'You can minimise this window and carry on. Finished lines are kept.' : 'You can minimise this window and carry on.')
-    : step === 0 ? own !== null ? 'Free. You can change the words in the next step.' : hasWords ? 'The new words replace your current ones. You can restore the old words.' : song ? 'You read the lyrics first. The song then costs 1 credit.' : 'You read the script first. Voices then cost 1 credit a line.'
+  // On a phone the window has no corner to go to: a button at the foot says what it does.
+  const carry = phone ? 'You can do something else while we make this.' : 'You can minimise this window and carry on.';
+  const tell = problem ? '' : busy ? (song ? carry : run ? `${carry} Finished lines are kept.` : carry)
+    : step === 0 ? own !== null ? 'Free. You can change the words in the next step.' : hasWords ? 'The new words replace your current ones. You can restore the old words.' : song ? `You read the lyrics first. ${weekOn ? 'Making the song is a separate step.' : 'The song then costs 1 credit.'}` : `You read the script first. ${weekOn ? 'Making the voices is a separate step.' : 'Voices then cost 1 credit a line.'}`
     : step === 1 ? song ? (s.current ? 'This is your current song.' : 'Change anything. The song uses these words.')
-      : l.voiceState !== 'ready' && l.voiceState !== 'loading' ? 'We couldn’t get the voices. Try again under Voices.' : !said ? 'Write a line first.' : l.work.people.some((p) => !p.name.trim()) ? 'Give everyone a name first.' : l.ready ? 'Every line has its voice.' : l.need.length < said ? `${nLines(l.need.length)} ${l.need.length === 1 ? 'needs' : 'need'} a voice, 1 credit each.` : `${nLines(said)}, 1 credit each.`
+      : l.voiceState !== 'ready' && l.voiceState !== 'loading' ? 'We couldn’t get the voices. Try again under Voices.' : !said ? 'Write a line first.' : l.work.people.some((p) => !p.name.trim()) ? 'Give everyone a name first.' : l.ready ? 'Every line has its voice.' : l.need.length < said ? `${nLines(l.need.length)} ${l.need.length === 1 ? 'needs' : 'need'} a voice${weekOn ? '.' : ', 1 credit each.'}` : `${nLines(said)}, 1 credit each.`
     : l.note && !song ? l.note : listenFirst ? 'Fast and messy is different every time, so listen before you add it.' : song && s.separating ? 'Wait for the sing-along, or go on without it.' : song ? 'Listen before your learners do.' : 'Press a line to hear it again.';
   const steps = <nav className="mks-steps" aria-label="Steps">{STEPS.map((label, i) => <button type="button" key={label} className={i < step ? 'done' : ''} aria-label={`${label}${i < step ? ', done' : ''}`} aria-current={i === step ? 'step' : undefined} disabled={off || i !== step && (i === 1 ? !hasWords : i === 2 ? !(song ? s.version : l.ready) : false)} onClick={() => go(i as Step)}><span aria-hidden="true">{i < step ? '✓' : i + 1}</span><b>{label}</b></button>)}</nav>;
 
@@ -227,13 +235,13 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       <WayChoice value={l.work.way} onChange={(way) => l.recast({ way })} disabled={off} />
       <Field label="Length"><NSelect aria-label="Length" disabled={off} value={l.work.turns} onChange={(e) => l.patch({ turns: Number(e.target.value) })}>{[6, 12, 20].map((n) => <option key={n} value={n}>{n} lines</option>)}</NSelect></Field>
       <More>{moreWho}</More></> : <WayChoice value={l.work.way} onChange={(way) => l.recast({ way })} disabled={off} />}</>
-    : step === 1 ? song ? <><Head>Settings</Head><SongSettings brief={s.work.brief} edit={s.edit} disabled={off} />{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write again</AiButton>}</>
-      : at ? <LinePane l={l} line={at} onAll={() => setLine('')} /> : <VoicesPane l={l}>{again && <AiButton type="button" className="btn" credits={1} disabled={!writeOk} onClick={write}>Write again</AiButton>}</VoicesPane>
+    : step === 1 ? song ? <><Head>Settings</Head><SongSettings brief={s.work.brief} edit={s.edit} disabled={off} />{again && <AiButton type="button" className="btn" credits={1} uses={song ? 'lyrics' : 'dialogue'} disabled={!writeOk} onClick={write}>Write again</AiButton>}</>
+      : at ? <LinePane l={l} line={at} onAll={() => setLine('')} /> : <VoicesPane l={l}>{again && <AiButton type="button" className="btn" credits={1} uses={song ? 'lyrics' : 'dialogue'} disabled={!writeOk} onClick={write}>Write again</AiButton>}</VoicesPane>
     : <><Head>{`This ${thing}`}</Head>
       <Field label="Name"><input value={song ? s.version?.brief.title ?? '' : l.work.title} maxLength={100} disabled={off} onChange={(e) => { const t = e.target.value; if (!song) return l.patch({ title: t }); s.patch({ brief: { ...s.work.brief, title: t }, versions: s.work.versions.map((v, i) => (i === s.work.at ? { ...v, brief: { ...v.brief, title: t } } : v)) }); }} /></Field>
       {song && <Versions s={s} />}
       {song && !s.current && <button type="button" className="mks-link" disabled={off} onClick={() => s.choose(s.work.at)}>Use this song’s words and settings again</button>}
-      {head !== null && <fieldset className="mks-where" disabled={off}><legend>Position</legend>{([['head', `At the playhead · ${short(head)}`], ['end', 'At the end']] as const).map(([k, label]) => <label key={k}><input type="radio" name={'mks-where-' + kind} checked={where === k} onChange={() => setWhere(k)} />{label}</label>)}</fieldset>}
+      {head !== null && <fieldset className="mks-where" disabled={off}><legend>Position</legend>{([['head', `At the ${phone ? 'line' : 'playhead'} · ${short(head)}`], ['end', 'At the end']] as const).map(([k, label]) => <label key={k}><input type="radio" name={'mks-where-' + kind} checked={where === k} onChange={() => setWhere(k)} />{label}</label>)}</fieldset>}
       <div className="mks-stack">
         {place.into !== 'recording' && place.into !== 'files' && <button type="button" className="btn" disabled={off || !out || listenFirst || stored?.key === savedIs} onClick={send}>{stored?.key === savedIs ? 'In My Files' : 'Save to My Files'}</button>}
         {place.into !== 'recording' && !phone && <button type="button" className="btn" disabled={off || !out} onClick={() => void toEditor()}>Open in Media Editor</button>}
@@ -266,9 +274,9 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       // The second click of a double click never spends: the button may already be asking for something else.
       onClickCapture: (e) => { if (e.detail > 1 && (e.target as Element).closest('.ai-button')) { e.preventDefault(); e.stopPropagation(); } },
       onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mks-main:not(:disabled)')?.click(); } if (e.key === ' ' && step === 2 && !(e.target as Element).closest('button, input, textarea, select, a, [role="slider"]')) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mp-play')?.click(); } } }}
-    headActions={<button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" title="Minimise to the corner while you work"><WinMinimiseIcon /></button>}
+    headActions={phone ? undefined : <button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" title="Minimise to the corner while you work"><WinMinimiseIcon /></button>}
     note={problem ? <span className="mks-problem" role="alert">{problem}</span> : <span role="status">{tell}</span>}
-    actions={<>{step > 0 && !busy && <button type="button" className="btn" disabled={off} onClick={() => go((step - 1) as Step)}>Back</button>}{!(busy && step !== 0) && <span className="mks-go" data-tip={phone ? undefined : keyLabel('Ctrl+Enter')}>{main}</span>}</>}>
+    actions={<>{phone && busy && <button type="button" className="btn" onClick={activity.minimise}>Carry on in the background</button>}{step > 0 && !busy && <button type="button" className="btn" disabled={off} onClick={() => go((step - 1) as Step)}>Back</button>}{!(busy && (phone || step !== 0)) && <span className="mks-go" data-tip={phone ? undefined : keyLabel('Ctrl+Enter')}>{main}</span>}</>}>
     {steps}
     <div className="mks-two">
       <div className="mks-left">{left}</div>

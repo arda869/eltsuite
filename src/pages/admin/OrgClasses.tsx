@@ -1,4 +1,6 @@
+import { DateField } from '../../components/DateField';
 import { WinActions } from '../../components/Window';
+import { usePhone } from '../../lib/useMedia';
 import { copyText } from '../../lib/copyText';
 import { useEffect, useState } from 'react';
 import { LimitError } from '../../lib/limitError';
@@ -12,8 +14,10 @@ import type { Learner } from '../../lib/learners';
 import { AgesField, type Ages } from '../../components/ClassAges';
 import { createClass, type ClassDoc } from '../../lib/classes';
 import { classDefaults, levelsFor, type OrgClass } from '../../lib/admin';
-import { BulkBar, Check, Empty, PageHead, Pills, Search, Sheet, Who, dateStr, millis, plural, useNote, useSelection } from './ui';
-import { classEnded } from './attention';
+import { BulkBar, Check, PhoneRows, Empty, PageHead, Pills, Search, Sheet, Who, dateStr, millis, plural, useNote, useSelection } from './ui';
+import { giveClassTo, saidBy } from '../../lib/leaveOrg';
+import { classEnded, noTeacher, teacherOf } from './attention';
+import './leave-window.css';
 import { saveOrgWorkbook } from './sheets';
 import type { Go, OrgData } from './types';
 
@@ -24,14 +28,14 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
   const [q, setQ] = useState('');
   const [who, setWho] = useState('');
   const [level, setLevel] = useState('');
-  const [toast, say] = useNote();
+  const [toast, say] = useNote(), phone = usePhone();
   const f = params.get('f') || 'active';
   const open = params.get('c') || '';
   const making = params.get('new') === '1';
   const cur = classes.find((c) => c.id === open);
-  const nameOf = (uid: string) => org.teachers[uid]?.name || org.teachers[uid]?.email || 'A teacher';
   const FILTERS: Record<string, (c: OrgClass) => boolean> = {
     active: (c) => c.status === 'active',
+    noteacher: noTeacher,
     empty: (c) => c.status === 'active' && !c.learnerCount,
     ended: classEnded,
     training: (c) => c.status === 'active' && c.kind === 'training',
@@ -40,6 +44,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
   };
   const pills = [
     { v: 'active', label: 'Active' },
+    ...(classes.some(noTeacher) || f === 'noteacher' ? [{ v: 'noteacher', label: 'Without a teacher' }] : []),
     { v: 'empty', label: 'Without learners' },
     { v: 'ended', label: 'Past their finish date' },
     ...(classes.some((c) => c.kind === 'training') ? [{ v: 'training', label: 'Teacher training' }] : []),
@@ -47,30 +52,29 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
     { v: 'all', label: 'All' },
   ].map((p) => ({ ...p, n: classes.filter(FILTERS[p.v]).length }));
   const s = q.trim().toLowerCase();
-  const shown = classes.filter((c) => (FILTERS[f] ?? FILTERS.active)(c) && (!who || c.teacherId === who || c.coTeachers?.[who]?.role === 'co') && (!level || c.level === level) && (!s || `${c.name} ${c.classCode} ${nameOf(c.teacherId)} ${c.level}`.toLowerCase().includes(s)));
+  const shown = classes.filter((c) => (FILTERS[f] ?? FILTERS.active)(c) && (!who || c.teacherId === who || c.coTeachers?.[who]?.role === 'co') && (!level || c.level === level) && (!s || `${c.name} ${c.classCode} ${teacherOf(org, c)} ${c.level}`.toLowerCase().includes(s)));
   const sel = useSelection(shown.map((c) => c.id));
   const chosen = classes.filter((c) => sel.has(c.id));
   const levels = [...new Set(classes.map((c) => c.level).filter(Boolean))].sort();
   const teacherOpts = Object.entries(org.teachers).filter(([uid]) => classes.some((c) => c.teacherId === uid || c.coTeachers?.[uid])).map(([uid, t]) => ({ v: uid, label: t.name || t.email }));
   if (cur) return <ClassView d={d} c={cur} onBack={() => go({ tab: 'classes', f: f === 'active' ? '' : f })} />;
-  const copyCodes = () => {
-    const txt = chosen.map((c) => `${c.name}: ${c.classCode}`).join('\n');
-    void copyText(txt).then(() => say(`${plural(chosen.length, 'class code')} copied.`));
+  const copyCodes = (list = chosen) => {
+    const txt = list.length === 1 ? list[0].classCode : list.map((c) => `${c.name}: ${c.classCode}`).join('\n');
+    void copyText(txt).then(() => say(`${plural(list.length, 'class code')} copied.`));
   };
+  const exportThem = (ids?: string[]) => void saveOrgWorkbook(org, classes, d.accounts, d.invites, 'classes', ids);
+  const openRow = (id: string) => go({ tab: 'classes', f: f === 'active' ? '' : f, c: id });
   return (
     <div className="hq-page">
       <PageHead
         title="Classes"
         lede={org.policy?.createClasses === false ? `Your teachers don’t make their own classes, so make them here.` : `Your teachers make their own classes. You can also make one for a teacher here.`}
+        main={{ label: 'Make a class', onClick: () => go({ tab: 'classes', f: f === 'active' ? '' : f, new: '1', replace: phone }) }}
+        more={[{ label: 'Download the list for Excel', icon: 'export', disabled: !classes.length, onClick: () => exportThem() }]}
         actions={
-          <>
-            <button type="button" className="btn" disabled={!classes.length} onClick={() => void saveOrgWorkbook(org, classes, d.accounts, d.invites, 'classes')}>
+            <button type="button" className="btn" disabled={!classes.length} onClick={() => exportThem()}>
               <UiIcon name="export" size={15} /> Export
             </button>
-            <button type="button" className="btn primary" onClick={() => go({ tab: 'classes', f: f === 'active' ? '' : f, new: '1' })}>
-              <UiIcon name="plus" size={15} /> Make a class
-            </button>
-          </>
         }
       />
       <div className="hq-tools">
@@ -87,6 +91,13 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
         <Empty title="No classes yet" text={org.policy?.createClasses === false ? 'Make a class for one of your teachers.' : 'Your teachers’ classes will be here, with their learners.'} action={<button type="button" className="btn primary" onClick={() => go({ tab: 'classes', new: '1' })}>Make a class</button>} />
       ) : !shown.length ? (
         <Empty title="No class here" text="No class matches. Try another filter or search." action={<button type="button" className="btn" onClick={() => (setQ(''), setWho(''), setLevel(''), go({ tab: 'classes', replace: true }))}>Show active classes</button>} />
+      ) : phone ? (
+        <PhoneRows label="Classes" sel={sel} rows={shown.map((c) => ({
+          id: c.id, name: c.name, open: () => openRow(c.id),
+          line: [noTeacher(c) ? '' : teacherOf(org, c), c.level, c.learnerCount ? plural(c.learnerCount, 'learner') : 'No learners'].filter(Boolean).join(' · '),
+          chips: [...(noTeacher(c) ? [{ label: 'No teacher', late: true }] : []), ...(c.status === 'archived' ? [{ label: 'Archived' }] : []), ...(c.kind === 'training' ? [{ label: 'Teacher training' }] : []), ...(classEnded(c) ? [{ label: `Finished ${fmtDay(c.dates?.end)}`, late: true }] : [])],
+          menu: () => [{ label: 'Copy the class code', icon: 'copyall', hint: c.classCode, onClick: () => copyCodes([c]) }],
+        }))} />
       ) : (
         <div className="hq-table-wrap">
           <table className="hq-table">
@@ -125,7 +136,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
                       </span>
                     </td>
                     <td data-label="Teacher">
-                      <Who name={nameOf(c.teacherId)} sub={cos.length ? `with ${cos.map(([, x]) => x.name).join(', ')}` : undefined} pic={pics[c.teacherId]} size={28} />
+                      {noTeacher(c) ? <span className="hq-late">No teacher</span> : <Who name={teacherOf(org, c)} sub={cos.length ? `with ${cos.map(([, x]) => x.name).join(', ')}` : undefined} pic={pics[c.teacherId]} size={28} />}
                     </td>
                     <td data-label="Level">{c.level}</td>
                     <td className="hq-n" data-label="Learners">
@@ -142,11 +153,11 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
           </table>
         </div>
       )}
-      <BulkBar n={chosen.length} what={['class', 'classes']} onClear={sel.clear}>
-        <button type="button" className="btn small-btn" onClick={copyCodes}>
+      <BulkBar n={chosen.length} what={['class', 'classes']} onClear={sel.clear} onAll={() => sel.all(true)} menu={() => [{ label: 'Copy the class codes', icon: 'copyall', onClick: () => copyCodes() }, { label: 'Download for Excel', icon: 'export', onClick: () => exportThem(chosen.map((c) => c.id)) }]}>
+        <button type="button" className="btn small-btn" onClick={() => copyCodes()}>
           Copy class codes
         </button>
-        <button type="button" className="btn small-btn" onClick={() => void saveOrgWorkbook(org, classes, d.accounts, d.invites, 'classes', chosen.map((c) => c.id))}>
+        <button type="button" className="btn small-btn" onClick={() => exportThem(chosen.map((c) => c.id))}>
           Export
         </button>
       </BulkBar>
@@ -221,7 +232,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
       <div className="hq-form">
         <label className="field">
           <span>Class name</span>
-          <input className="hq-in" value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'training' ? 'For example: CELTA October' : 'For example: Monday B1 evening'} maxLength={80} />
+          <input className="hq-in" value={name} autoCapitalize="words" enterKeyHint="next" onChange={(e) => setName(e.target.value)} placeholder={kind === 'training' ? 'For example: CELTA October' : 'For example: Monday B1 evening'} maxLength={80} />
         </label>
         <div className="field">
           <span>{kind === 'training' ? 'Teacher trainer' : 'Teacher'}</span>
@@ -244,11 +255,11 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
         )}
         <label className="field">
           <span>Starts</span>
-          <input className="hq-in" type="date" value={start} max={end || undefined} onChange={(e) => setStart(e.target.value)} />
+          <DateField label="Starts" quick="today" value={start} max={end || undefined} onChange={setStart} />
         </label>
         <label className="field">
           <span>Finishes</span>
-          <input className="hq-in" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+          <DateField label="Finishes" quick="none" value={end} min={start || undefined} onChange={setEnd} />
         </label>
       </div>
       {kind === 'language' && <AgesField value={ages} org={org} onChange={setAges} admin />}
@@ -278,10 +289,9 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
   }, [c.id]);
   const pins = Object.fromEntries(secrets.filter((s) => !s.own).map((s) => [s.id, s.pin ?? '']));
   const own = Object.fromEntries(secrets.filter((s) => s.own).map((s) => [s.id, s.kind === 'password' ? 'password' : 'PIN']));
-  const teacher = org.teachers[c.teacherId];
   const cos = Object.values(c.coTeachers ?? {}).filter((x) => x.role === 'co');
   const facts: [string, string][] = [
-    ['Teacher', teacher?.name || teacher?.email || 'A teacher'],
+    ['Teacher', teacherOf(org, c)],
     ...(cos.length ? ([['Co-teachers', cos.map((x) => x.name).join(', ')]] as [string, string][]) : []),
     [c.kind === 'training' ? 'Course' : 'Level', c.level],
     ['Class code', c.classCode],
@@ -301,6 +311,7 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
         title={c.name}
         lede="You can add learners, give new PINs and print their sign-in cards. You can’t see lessons or answers unless the teacher shares them."
       />
+      {noTeacher(c) && <GiveClass d={d} c={c} />}
       <dl className="hq-facts">
         {facts.map(([k, v]) => (
           <div key={k}>
@@ -313,5 +324,39 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
         <LearnersTab c={c as unknown as ClassDoc} learners={learners} pins={pins} own={own} manage />
       </div>
     </div>
+  );
+}
+
+// A class whose teacher left, with nobody else to take it: an admin chooses who teaches it now.
+function GiveClass({ d, c }: { d: OrgData; c: OrgClass }) {
+  const [who, setWho] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const teachers = Object.entries(d.org.teachers).map(([uid, t]) => ({ v: uid, label: t.name || t.email, hint: t.title })).sort((a, b) => a.label.localeCompare(b.label));
+  const give = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await giveClassTo(d.org.id, c.id, who, d.me.name);
+    } catch (e) {
+      console.error(e);
+      setError(saidBy(e) || 'We couldn’t give this class a teacher. Check your connection and try again.');
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="lv-none" aria-label="This class has no teacher">
+      <h2>This class has no teacher</h2>
+      <p>{teachers.length ? `The lessons and learners’ work are all still here. Choose who teaches ${c.name} now.` : `The lessons and learners’ work are all still here. Nobody is a teacher in ${d.org.name} yet. Invite one, then choose who teaches ${c.name} here.`}</p>
+      {teachers.length > 0 && (
+        <div className="lv-pick">
+          <Select value={who} placeholder="Choose a teacher" options={teachers} onChange={setWho} label={`Teacher for ${c.name}`} disabled={busy} />
+          <button type="button" className="btn primary" disabled={!who || busy} onClick={() => void give()}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      )}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }

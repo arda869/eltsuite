@@ -29,7 +29,7 @@ async function look(style) {
   const m = await c.newPage(); m.setDefaultTimeout(60000);
   await m.goto(B + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle');
   for (const x of all) {
-      const there = m.locator('.task-body :is(.ca, .one-look)').first(); await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor().catch(async () => { await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor(); }); /* a page that hung while loading is opened once more */ if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') await m.locator('.task-body .ca[data-fit]').first().waitFor({ timeout: 30000 }); /* the frame it plays in, which a slow computer gives late; Speaking has none */
+      const there = m.locator('.task-body :is(.ca, .one-look)').first(); await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor().catch(async () => { await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor(); }); /* a page that hung while loading is opened once more */ if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') { const frame = m.locator('.task-body .ca[data-fit]').first(); await frame.waitFor({ timeout: 30000 }).catch(async () => { await m.goto(`${B}/learn/${id}?task=${x.id}`); await frame.waitFor(); }); } /* the frame it plays in, which a slow computer gives late (opened once more, as above); Speaking has none */
       if (/^ca-(?!board$|speaking$|goFish$|ships$|secretPicture$)/.test(x.id)) /* those five aren't fitted */ await m.locator('.task-body .fb-on').first().waitFor({ timeout: 25000 }).catch(() => console.log(`  ${x.id}, ${style}: not fitted to its frame`)); /* fitted to its frame */ await m.waitForTimeout(700);
       // A part that arrives late can start the fitting again: measured once it is back in its frame.
       if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') await m.locator('.task-body .ca[data-fit]').first().waitFor({ timeout: 60000 }).catch(async (e) => { throw new Error(`${x.id}, ${style}: ${e.message}\n${await m.evaluate(() => [...document.querySelectorAll('.task-body, .task-body .ca, .frame-body')].map((n) => `${n.className} ${n.clientWidth}x${n.clientHeight} ${n.getAttribute('style') ?? ''} ${getComputedStyle(n).overflowY}`).join('\n'))}`); });
@@ -47,8 +47,9 @@ async function look(style) {
         }
         return { looks, head: `title ${at('.task-title').split(' ')[0]}, instruction ${at('.task-instr').split(' ')[0]}, head ${at('.frame-head')}, task ${at('.frame-body').split(' ')[0]}` };
       }, style);
-      // Until two looks at the page agree: a frame still being fitted has another height, and with it another size of card.
-      for (let n = 0, was = ''; n < 12; n++) { seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]); if (now === was) break; was = now; await m.waitForTimeout(500); }
+      // Until three looks at the page agree: a frame still being fitted has another height, and with it another size of card.
+      const isPlaced = async () => !x.id.startsWith('ca-') || x.id === 'ca-speaking' || await m.locator('.task-body .ca[data-fit]').count() > 0;
+      for (let n = 0, was = '', same = 0; n < 20; n++) { const before = await isPlaced() /* fitted when it was measured, not only just after */; seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]), placed = before && await isPlaced(); same = now === was && placed ? same + 1 : 0; if (same === 2) break; /* between two fittings an activity has no frame for a moment */ was = now; await m.waitForTimeout(500); }
   }
   await c.close();
 }

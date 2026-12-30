@@ -60,6 +60,7 @@
 		E17500000000000000000007 /* Learner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Learner.entitlements; sourceTree = "<group>"; };
 		E17500000000000000000008 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		E17500000000000000000009 /* LearnerIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = LearnerIcon.icon; sourceTree = "<group>"; };
+		E17500000000000000000012 /* Apps.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Apps.xcconfig; sourceTree = "<group>"; };
 		E17500000000000000000010 /* Learner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Learner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -88,6 +89,7 @@
 			children = (
 				504EC3061FED79650016851F /* App */,
 				E17500000000000000000011 /* Learner */,
+				E17500000000000000000012 /* Apps.xcconfig */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -405,14 +407,15 @@
 		};
 		504EC3171FED79650016851F /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = E17500000000000000000012 /* Apps.xcconfig */;
 			buildSettings = {
 				APP_KIND = teacher;
 				APP_NAME = "ELT Suite";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "App/App$(FIRST).entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GOOGLE_RETURN = GOOGLE_REVERSED_CLIENT_ID;
+				GOOGLE_RETURN = "$(GOOGLE_RETURN_TEACHER)";
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -421,7 +424,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
-				PRODUCT_BUNDLE_IDENTIFIER = com.eltsuite.app;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.eltsuite.app$(FIRST)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_VERSION = 5.0;
@@ -431,14 +434,15 @@
 		};
 		504EC3181FED79650016851F /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = E17500000000000000000012 /* Apps.xcconfig */;
 			buildSettings = {
 				APP_KIND = teacher;
 				APP_NAME = "ELT Suite";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				CODE_SIGN_ENTITLEMENTS = "App/App$(FIRST).entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GOOGLE_RETURN = GOOGLE_REVERSED_CLIENT_ID;
+				GOOGLE_RETURN = "$(GOOGLE_RETURN_TEACHER)";
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -446,7 +450,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.eltsuite.app;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.eltsuite.app$(FIRST)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
@@ -456,6 +460,7 @@
 		};
 		E17500000000000000000306 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = E17500000000000000000012 /* Apps.xcconfig */;
 			buildSettings = {
 				APP_KIND = learner;
 				APP_NAME = "ELT Learner";
@@ -463,7 +468,7 @@
 				CODE_SIGN_ENTITLEMENTS = Learner/Learner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GOOGLE_RETURN = GOOGLE_REVERSED_CLIENT_ID;
+				GOOGLE_RETURN = "$(GOOGLE_RETURN_LEARNER)";
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -482,6 +487,7 @@
 		};
 		E17500000000000000000307 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = E17500000000000000000012 /* Apps.xcconfig */;
 			buildSettings = {
 				APP_KIND = learner;
 				APP_NAME = "ELT Learner";
@@ -489,7 +495,7 @@
 				CODE_SIGN_ENTITLEMENTS = Learner/Learner.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				GOOGLE_RETURN = GOOGLE_REVERSED_CLIENT_ID;
+				GOOGLE_RETURN = "$(GOOGLE_RETURN_LEARNER)";
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (

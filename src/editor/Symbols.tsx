@@ -1,3 +1,5 @@
+import { PhoneTool } from '../components/phone/PhoneTool';
+import { usePhone } from '../lib/useMedia';
 import { Mark, mergeAttributes, Node } from '@tiptap/core';
 import { Glyph } from '../components/CommandIcons';
 import '../lib/extras.css';
@@ -6,6 +8,7 @@ import { usePopPos } from './usePopPos';
 import { registerElement } from './elementKinds';
 import { ElementPanel } from './ElementPanel';
 import { OPEN_MARK } from './markClicks';
+import { ToolSheet } from '../components/phone/ToolSheet';
 import { useEffect, useRef, useState } from 'react';
 
 // Small marks used in language teaching: + − ? in a box, parts of speech in a circle, etc.
@@ -274,8 +277,13 @@ registerElement('sym', {
 });
 
 // One icon button, the same in a lesson's tools and in Collab's (the tag icon), named “Grammar” for screen readers.
-export function SymbolTool({ editor }: { editor: Editor }) {
-  const [open, setOpen] = useState(false);
+/** `sheet`: on a phone, only what the button opens, as a sheet, and what closes it. */
+export function SymbolTool({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
+  const phone = usePhone();
+  return phone && !sheet ? <PhoneTool editor={editor} label="Grammar" icon="labels" on={editor.isActive('glabel')}>{(close) => <SymbolPanel editor={editor} sheet={close} />}</PhoneTool> : <SymbolPanel editor={editor} sheet={sheet} />;
+}
+function SymbolPanel({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
+  const [popped, setPopped] = useState(false), open = !!sheet || popped, setOpen = (on: boolean) => (sheet ? !on && sheet() : setPopped(on));
   const [at, setAt] = useState<'above' | 'below' | 'inline'>(() => {
     try {
       const v = localStorage.getItem('ll.labelAt');
@@ -289,6 +297,7 @@ export function SymbolTool({ editor }: { editor: Editor }) {
   const popStyle = usePopPos(ref, open, 480);
   // Clicking labelled words opens this panel for their label (MarkClicks).
   useEffect(() => {
+    if (sheet) return;
     const dom = editor.view.dom;
     const show = (e: Event) => (e as CustomEvent<string>).detail === 'glabel' && setOpen(true);
     dom.addEventListener(OPEN_MARK, show);
@@ -296,7 +305,7 @@ export function SymbolTool({ editor }: { editor: Editor }) {
   }, [editor]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
+    const close = (e: MouseEvent) => !sheet && ref.current && !ref.current.contains(e.target as globalThis.Node) && setOpen(false);
     const sel = () => tick((x) => x + 1);
     document.addEventListener('mousedown', close);
     editor.on('selectionUpdate', sel);
@@ -316,13 +325,7 @@ export function SymbolTool({ editor }: { editor: Editor }) {
     }
     if (editor.isActive('glabel')) editor.chain().focus().extendMarkRange('glabel').updateAttributes('glabel', { at: v }).run();
   };
-  return (
-    <span className="hl-tool" ref={ref}>
-      <button type="button" className={'tool' + (editor.isActive('glabel') ? ' on' : '')} data-tip="Grammar: signs, word classes, verb forms and substitution slots" aria-label="Grammar" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
-        <Glyph icon="labels" />
-      </button>
-      {open && (
-        <span className="hl-pop sym-pop" style={popStyle}>
+  const body = <>
           {labelling ? (
             <span className="sym-label-head">
               <span>
@@ -352,8 +355,14 @@ export function SymbolTool({ editor }: { editor: Editor }) {
             onClose={() => setOpen(false)}
             onSubst={editor.schema.nodes.subst && !editor.view.dom.hasAttribute('data-one-line') && editor.isEditable ? () => editor.chain().focus().insertContent({ type: 'subst', attrs: { options: [] } }).run() : null}
           />
-        </span>
-      )}
+  </>;
+  if (sheet) return <ToolSheet editor={editor} title="Symbols and grammar labels" onClose={sheet}>{body}</ToolSheet>;
+  return (
+    <span className="hl-tool" ref={ref}>
+      <button type="button" className={'tool' + (editor.isActive('glabel') ? ' on' : '')} data-tip="Grammar: signs, word classes, verb forms and substitution slots" aria-label="Grammar" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>
+        <Glyph icon="labels" />
+      </button>
+      {open && <span className="hl-pop sym-pop" style={popStyle}>{body}</span>}
     </span>
   );
 }

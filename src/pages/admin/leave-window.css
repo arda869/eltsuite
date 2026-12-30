@@ -1,0 +1,22 @@
+/* Before a teacher leaves an organisation (LeaveWindow.tsx): what goes, and who takes over each class. */
+.lv { display: flex; flex-direction: column; gap: 24px; }
+.lv p, .lv h3 { margin: 0; }
+.lv h3 { font-size: 15px; }
+.lv-say { font-size: 15px; line-height: 1.5; }
+.lv-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lv-list { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--hair); }
+.lv-list li { display: flex; align-items: center; gap: 16px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+.lv-list .sel { flex: none; width: 260px; }
+.lv-c { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.lv-c > span { color: var(--muted); font-size: 13px; }
+.lv-none { padding: 16px; border-radius: 12px; background: color-mix(in srgb, #c07a12 12%, var(--paper)); }
+.lv-none h2 { margin: 0; color: var(--ink); font: 600 15px var(--serif); }
+.lv-none p { margin-top: 4px; line-height: 1.5; }
+.lv-none .lv-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.lv-facts { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--muted); line-height: 1.5; }
+.lv-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lv-pick .sel { width: 260px; max-width: 100%; }
+@media (max-width: 640px) {
+  .lv-list li { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+  .lv-list .sel, .lv-h .sel, .lv-pick .sel { width: 100%; }
+}

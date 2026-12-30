@@ -114,7 +114,7 @@ export async function toTheEnd(s, BASE, axe) {
     else { const tile = p.locator('.dm-in-hand.can').nth(move.n); await tile.waitFor(); await tile.focus(); await p.keyboard.press('Enter'); await p.getByRole('button', { name: `Put your tile at the ${move.end} of the line` }).and(p.locator(':enabled')).click(); }
     x = await moved(`a move for ${now.name}`, x.seq);
   }
-  assert.deepEqual(await p.evaluate(() => { const f = document.querySelector('.dm-felt').getBoundingClientRect(); return [...document.querySelectorAll('.dm-on-table')].map(t => t.getBoundingClientRect()).filter(r => r.left < f.left || r.right > f.right).length; }), 0, 'every tile is on the table, whole');
+  await until(p, 'every tile is on the table, whole', () => p.evaluate(() => { const f = document.querySelector('.dm-felt').getBoundingClientRect(); return [...document.querySelectorAll('.dm-on-table')].map(t => t.getBoundingClientRect()).filter(r => r.left < f.left || r.right > f.right).length; }), (n) => n === 0); // the last tile is drawn, then the line fits itself
   assert.equal(x.phase, 'revealed'); await p.getByText('The line is complete.', { exact: false }).waitFor(); await axe(p, 'Teams: the end of Dominoes'); await fits(p, 'Dominoes');
 
   x = await begin('counters', 'adult'); let first = true;

@@ -1,3 +1,5 @@
+import { isHere } from './whichApp';
+
 // A teacher who is a learner in someone else's class opens that class in the same tab. While it is open, this tab is
 // signed in as the learner and nothing of the teacher's is in it: everything the tab had kept for the teacher is put
 // aside under one key, and put back on the way out. The teacher's own sign-in is not in the tab's storage, so it is
@@ -44,8 +46,9 @@ export function handBack() {
   for (const [k, v] of Object.entries(kept)) sessionStorage.setItem(k, v);
 }
 
-if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
-  try { boot(); } catch { /* storage or history is blocked: the tab stays the teacher's */ }
+if (typeof window !== 'undefined') {
+  // Where storage is blocked, even asking what it is throws, and would stop everything that is loaded with this.
+  try { if (typeof sessionStorage !== 'undefined') boot(); } catch { /* storage or history is blocked: the tab stays the teacher's */ }
 }
 function boot() {
   const marked = (s: unknown) => (s as { learning?: string } | null)?.learning ?? '';
@@ -65,7 +68,7 @@ function boot() {
     // A page of the class opened in another tab: that tab has to be signed in to the class too.
     const inNewTab = (e: MouseEvent) => {
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-      if (!a || e.defaultPrevented || a.origin !== location.origin || a.hasAttribute('download')) return;
+      if (!a || e.defaultPrevented || !isHere(a) || a.hasAttribute('download')) return;
       if (e.button === 0 && !(e.ctrlKey || e.metaKey || e.shiftKey) && a.target !== '_blank') return;
       if (e.button > 1 || !/^\/($|(learn|recap|discuss|notebook|people|messages|settings|doc)(\/|$))/.test(a.pathname)) return;
       e.preventDefault();

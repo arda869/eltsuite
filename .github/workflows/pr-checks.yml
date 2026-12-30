@@ -9,6 +9,10 @@ on:
         description: Only this screen journey (part of its name), five times over
         required: false
         default: ''
+      check:
+        description: Only this release check (part of its name), five times over
+        required: false
+        default: ''
       screens:
         description: Every screen journey, a quarter on each of four machines, as a release runs them
         type: boolean
@@ -50,6 +54,30 @@ jobs:
         run: |
           failed=0
           for n in 1 2 3 4 5; do node test/smoke.mjs --a11y "--only=$JOURNEY" || failed=$((failed+1)); done
+          echo "$failed of 5 runs failed"
+          test "$failed" = 0
+
+  # One of the other checks by itself, for the same reason.
+  check:
+    name: One release check, five times
+    if: ${{ inputs.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm --prefix functions ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: The check
+        env:
+          CHECK: ${{ inputs.check }}
+        run: |
+          failed=0
+          for n in 1 2 3 4 5; do python3 scripts/release-checks.py "--only=$CHECK" || failed=$((failed+1)); done
           echo "$failed of 5 runs failed"
           test "$failed" = 0
 
@@ -112,14 +140,14 @@ jobs:
 
   # Every journey before a release starts, the same way the release runs them (deploy.yml), so a fault doesn't stop it.
   screens:
-    name: Screens (${{ matrix.lane }} of 6)
+    name: Screens (${{ matrix.lane }} of 10)
     if: ${{ inputs.screens }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        lane: [1, 2, 3, 4, 5, 6]
+        lane: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -135,18 +163,23 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Smoke and accessibility tests
         env:
-          SMOKE_LANE: ${{ matrix.lane }}/6
+          SMOKE_LANE: ${{ matrix.lane }}/10
         run: npm run a11y
+      - name: As a learner, its devices and nothing that gets out of them (Firebase simulated)
+        timeout-minutes: 15
+        run: |
+          node --test test/devices.test.mjs
+          node test/devices-ui.mjs
       - name: Every game played with only the keyboard (Firebase simulated)
         if: always()
         timeout-minutes: 20
         run: |
-          case ${{ matrix.lane }} in 1) only=choose;; 2) only=tap,table;; 3) only=lesson,adult;; 4) only=young;; 5) only=move,type;; 6) only=page,plain;; esac
+          case ${{ matrix.lane }} in 1) only=choose;; 2) only=tap;; 3) only=table;; 4) only=lesson;; 5) only=adult;; 6) only=young;; 7) only=move;; 8) only=type;; 9) only=page;; 10) only=plain;; esac
           ONLY=$only TRIES=2 node test/games-by-keyboard.mjs
 
   verify:
     name: Build, smoke and accessibility
-    if: ${{ !inputs.journey && !inputs.screens && !inputs.release && !inputs.calls }}
+    if: ${{ !inputs.journey && !inputs.check && !inputs.screens && !inputs.release && !inputs.calls }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -182,7 +215,7 @@ jobs:
       - name: Account deletion permission and cleanup checks
         run: |
           node --test functions/accounts/security.test.mjs
-          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-account-deletion "node functions/accounts/integration.mjs"
+          npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-account-deletion "node functions/accounts/integration.mjs && node test/teacher-notes-move.mjs"
       - name: Verify AI access security rules
         run: |
           npm install --prefix functions --no-package-lock --no-audit --no-fund
@@ -244,7 +277,7 @@ jobs:
       - name: Applied Linguistics privacy and reuse journeys
         run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-linguistics "node functions/linguistics/integration.mjs"
       - name: Video editor and storyboard checks
-        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs
+        run: node --test test/video-model.test.mjs test/video-provider.test.mjs test/video-inline.test.mjs test/video-row.test.mjs
       - name: Recording edits, the zoom, the effects search and the mix
         run: node --test test/recording-everyday.test.mjs test/recording-listening.test.mjs test/recording-keeper.test.mjs test/recording-drafts.test.mjs test/mp3-parts.test.mjs test/phone-takes.test.mjs
       - name: What a page fetches before it shows, and that everything on it has its styles
@@ -360,7 +393,7 @@ jobs:
       - name: All versions in one PDF and searchable PDF exports
         run: node test/worksheet-all-versions.mjs
       - name: Spelling and scoped teaching controls
-        run: node --test test/spelling.test.mjs
+        run: node --test test/spelling.test.mjs test/typos.test.mjs
       - name: Classes show what needs the teacher (work to mark, corrections)
         run: node --test test/class-needs.test.mjs test/kept-places.test.mjs test/steady-keys.test.mjs && node scripts/sync-learning-core.mjs --check
       - name: Classes list counts and class page rows (Firebase simulated)

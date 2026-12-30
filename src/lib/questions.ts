@@ -5,6 +5,7 @@ import { calAnswered, calAttrs, calKeyOf, scoreCalendar, type CalKey, type CalSl
 import { hasFinished, hasPlayed } from '../minigames/saved';
 import { normaliseTime, scoreClock, type ClockKey } from './clock';
 import { splitRichWords } from './richWordsKey';
+import { heardOf, type HeardAt } from './recordingPart';
 import { givesMark } from '../../functions/ai/feedback-choice.js';
 import { asksTrainee } from '../training/whoFills';
 import { keepPlaces, shownByEntry, shownContent, shownEntry, shownKey, type Kept } from './keptPlaces';
@@ -22,7 +23,7 @@ export type KeyEntry = (
   | PackKey
   | CalKey
   | ClockKey
-) & { feedback?: string; hint?: string; ungraded?: boolean; /** Read by the teacher, who gives feedback with no mark. */ practise?: boolean; richWords?: Record<string, JSONContent>; kept?: Kept }; // richWords: the key's fields with their marks (src/editor/richWords.ts); kept: where its parts are saved (keptPlaces.ts)
+) & { feedback?: string; hint?: string; ungraded?: boolean; /** Read by the teacher, who gives feedback with no mark. */ practise?: boolean; richWords?: Record<string, JSONContent>; kept?: Kept; /** Where its answer is said in a recording of the task. */ heard?: HeardAt }; // richWords: the key's fields with their marks (src/editor/richWords.ts); kept: where its parts are saved (keptPlaces.ts)
 export type AnswerKey = Record<string, KeyEntry>;
 export type Response = string | number | number[] | JSONContent | null | undefined;
 export type Responses = Record<string, Response>;
@@ -201,6 +202,8 @@ export function splitKey(content: JSONContent, keepActivities = false, before?: 
         if (a.spellingOverride === true) out.attrs = { ...out.attrs, spellingOverride: true };
         if (a.feedback?.trim()) key[id].feedback = a.feedback.trim();
         if (a.hint?.trim()) key[id].hint = a.hint.trim();
+        const heard = heardOf(a.heard);
+        if (heard) key[id].heard = heard;
         // Fields with their marks: the key's own (hint, feedback, model) stay with the key; the rest stay
         // in the task (matching keeps its sides' marks), unless the task's copy is made afresh (word order), when all stay in the key.
         if (a.richWords && typeof a.richWords === 'object') {
@@ -214,9 +217,10 @@ export function splitKey(content: JSONContent, keepActivities = false, before?: 
           }
         }
         if (out.attrs) {
-          const { feedback: _f, hint: _h, ...rest } = out.attrs as Record<string, unknown>;
+          const { feedback: _f, hint: _h, heard: _at, ...rest } = out.attrs as Record<string, unknown>;
           void _f;
           void _h;
+          void _at;
           out.attrs = rest;
         }
       }
@@ -299,7 +303,7 @@ export function mergeKey(saved: JSONContent, savedKey: AnswerKey): JSONContent {
       if (n.type === 'calendar' && k.kind === 'calendar') out.attrs = { ...a, slots: ((a.slots ?? []) as CalSlot[]).map((x) => (k.examples?.[x.id] ? { ...x, ...k.examples[x.id] } : k.slots[x.id] ? { ...x, answers: k.slots[x.id] } : x)), expect: k.expect, review: k.review };
       if (n.type === 'clock' && k.kind === 'clock') out.attrs = { ...a, answer: k.answer };
       if (n.type === 'pq' && k.kind === 'pack') out.attrs = { id: a.id, kind: a.kind, data: mergePack(a.kind as PackKind, a.data ?? {}, k.k) };
-      out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '' };
+      out.attrs = { ...out.attrs, feedback: k.feedback ?? '', hint: k.hint ?? '', ...(k.heard ? { heard: k.heard } : {}) };
       // The task's own marks (a matching side, a word to sort) and the key's (hint, feedback, model).
       const richWords = { ...((a.richWords as Record<string, JSONContent> | undefined) ?? {}), ...(k.richWords ?? {}) };
       if (Object.keys(richWords).length) out.attrs.richWords = richWords;
@@ -491,12 +495,16 @@ export function scoreTask(qs: QRef[], key: AnswerKey, responses: Responses) {
 
 /** A piece of writing that is clearly shorter than its teacher asked for (under four fifths), if there is one. */
 export function shortWriting(content: JSONContent | null | undefined, responses: Record<string, Response>): { words: number; min: number } | null {
+  return wordsShort(content, responses, 0.8);
+}
+/** The first piece of writing with some words, but fewer than `part` of what the teacher asked for. */
+export function wordsShort(content: JSONContent | null | undefined, responses: Record<string, Response>, part = 1): { words: number; min: number } | null {
   let found: { words: number; min: number } | null = null;
   const walk = (n: JSONContent) => {
     const min = Number(n.attrs?.minWords) || 0;
     if (!found && n.type === 'writing' && min) {
       const words = countWords(textOf(responses[n.attrs!.id as string]));
-      if (words && words < min * 0.8) found = { words, min };
+      if (words && words < min * part) found = { words, min };
     }
     n.content?.forEach(walk);
   };

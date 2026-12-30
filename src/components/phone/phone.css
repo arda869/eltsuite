@@ -50,7 +50,7 @@ html:root .pho-seg > button[aria-pressed='true'] { background: var(--paper); box
 
 /* The main button */
 .pho-main { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); z-index: 45; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 56px; height: 56px; padding: 0 22px 0 18px; border: 0; border-radius: 18px; background: var(--pho-main, var(--app-deep, var(--accent-strong, #9c6644))); color: #fff; font: 600 16px/1 var(--sans); box-shadow: 0 6px 18px rgba(60, 40, 20, .24); cursor: pointer; }
-.pho-main { transition: padding var(--t-move) var(--e-move), translate var(--t-move) var(--e-move); }
+.pho-main { transition: padding var(--t-move) var(--e-move); }
 /* The word closes up into the icon and opens out of it again. Its column goes from its own width to nothing. */
 .pho-main > span { display: grid; grid-template-columns: 1fr; max-width: 200px; margin-left: 8px; line-height: 1.3; transition: grid-template-columns var(--t-move) var(--e-move), margin-left var(--t-move) var(--e-move), opacity var(--t-move) var(--e-move); }
 .pho-main > span > b { min-width: 0; overflow: hidden; font: inherit; white-space: nowrap; }
@@ -64,12 +64,20 @@ html[data-keyboard] .pho-main { display: none; }
 html[data-keyboard] .pho-sheet { bottom: var(--kb, 0px); max-height: calc(var(--vv-h, 100%) - 24px); }
 @media (orientation: landscape) and (max-height: 500px) { .pho-sheet { max-height: calc(100% - 12px); } }
 html:root body .pho-sheet:focus-visible { outline: none; }
+/* There is more below: the end of what shows fades, with an arrow. A sheet's own buttons at its foot stay in front. */
+.pho-end, .pho-more { flex: none; display: block; height: 0; margin: 0; }
+.pho-more { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); z-index: 0; pointer-events: none; }
+.pho-more::before { content: ''; position: absolute; inset: auto -16px 0; height: 72px; background: linear-gradient(transparent, var(--paper) 72%); opacity: 0; transition: opacity var(--t-show) var(--e-out); }
+.pho-more > svg { position: absolute; bottom: 8px; left: calc(50% - 9px); color: var(--muted); opacity: 0; transition: opacity var(--t-show) var(--e-out); }
+.pho-more[data-more]::before, .pho-more[data-more] > svg { opacity: 1; }
+.mks-sheet > :is(.pho-end, .pho-more) { margin-top: -16px; } /* its own space between parts */
 .pho-sheet > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 0 0 4px; padding-top: 13px; background: var(--paper); }
 .pho-grab { position: absolute; top: 8px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--hair-strong); }
 .pho-sheet h2 { margin: 0; font: 600 20px/1.3 var(--serif); }
 .pho-sheet > header p { margin: 2px 0 8px; color: var(--muted); font: 14px/1.4 var(--sans); }
 .pho-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; }
 .pho-x svg { width: 22px; height: 22px; }
+.pho-up { margin: 0 -8px 0 -12px; } .ui-chevron.is-side:is(.pho-up > *) { transform: rotate(90deg); } .pho-up + :is(div, .win-titles) { flex: 1; min-width: 0; }
 .pho-row { display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; cursor: pointer; }
 .pho-row > svg { flex: none; color: var(--muted); } .pho-row > span { flex: 1; min-width: 0; } .pho-row small { display: block; color: var(--muted); font: 14px/1.4 var(--sans); }
 .pho-row:active { background: var(--menu-hover); } .pho-row:disabled { opacity: .5; } .pho-row.danger, .pho-row.danger > svg { color: var(--wrong); }
@@ -90,25 +98,38 @@ html:root .account-sheet .seg.seg { display: flex; width: auto; height: auto; }
 html:root .account-sheet .seg.seg > button { flex: 1 1 0; width: auto; min-width: 0; height: 44px; justify-content: center; padding: 0 4px; font-size: 14px; text-align: center; }
 html:root .account-sheet .theme-choice { flex-wrap: wrap; min-height: 48px; padding: 8px; }
 html:root .account-sheet .theme-choice.theme-choice > .hint { flex: 1 1 100%; display: inline-flex; align-items: center; gap: 14px; padding: 4px 0; color: var(--ink); font: 500 16px/1.35 var(--sans); }
+html:root .account-sheet .theme-choice > .hint > svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
 html:root .account-sheet .theme-choice > .seg { flex: 1; }
 .account-sheet .menu-legal { padding: 8px; font-size: 14px; } .account-sheet .menu-legal a { display: inline-block; padding: 14px 4px; }
 /* What opens from a sheet is above it. */
 html:root body:has(> .pho-over) :is(.sel-list, .ctx-scrim, .ctx-menu) { z-index: 1470; }
+
+/* The buttons at the foot of a file, and its settings in a sheet with the file in sight above it (SidePane.tsx). */
+.phone-foot { flex: none; display: flex; gap: 12px; box-sizing: border-box; padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); }
+html:root .phone-foot > .btn { flex: 1 1 0; height: 48px; min-height: 48px; justify-content: center; gap: 8px; padding: 0 12px; border-radius: 12px; font: 600 16px/1.2 var(--sans); }
+html:root .phone-foot > .btn > svg { width: 20px; height: 20px; }
+html[data-keyboard] .phone-foot { display: none; }
+.pho-sheet.side-sheet { height: var(--sheet-h, 68dvh); }
+.side-sheet > .side-tabs { position: sticky; top: 52px; z-index: 1; gap: 20px; margin: 0 -16px; padding: 0 16px; background: var(--paper); } html:root .side-sheet > .side-tabs button { min-width: 44px; min-height: 44px; font: 600 16px/1.2 var(--sans); }
+.side-sheet > .lesson-settings__panel { padding: 16px 0 0; overflow: visible; } html:root .side-sheet > .lesson-settings__panel .btn { min-height: 44px; }
+@media (orientation: landscape) and (max-height: 500px) { .phone-foot { padding-block: 8px calc(8px + env(safe-area-inset-bottom)); } .pho-sheet.side-sheet { height: auto; } }
+/* The text's tools, on top of the keyboard while there is one: over the page or over its settings. */
+html:root[data-phone] .lesson-tools-row:is(.mini-tools-row, .fl-tools) { display: none; }
+html:root[data-phone][data-keyboard] .lesson-tools-row:is(.mini-tools-row, .fl-tools) { position: fixed; inset: auto 0 var(--kb, 0px); z-index: 1445; display: flex; height: 52px; margin: 0; padding: 4px 8px; overflow-x: auto; scrollbar-width: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: var(--paper); box-shadow: none; }
+html:root[data-phone][data-keyboard] .lesson-tools-row:is(.mini-tools-row, .fl-tools) .tool { flex: none; min-width: 44px; height: 44px; }
+html[data-keyboard]:has(.mini-tools-row, .fl-tools) .pho-sheet.side-sheet { bottom: calc(var(--kb, 0px) + 52px); height: auto; max-height: calc(var(--vv-h, 100%) - 76px); }
+/* Looking for a word: only the field, where the tools are on a computer. */
+html:root[data-phone]:not([data-keyboard]:not(:has(.fl-tools .fl-find input:focus))) .lesson-tools-row.fl-tools:has(.fl-find) { position: relative; inset: auto; z-index: auto; display: flex; height: auto; margin: 8px 16px 0; padding: 0; border: 0; background: none; } html:root[data-phone]:not([data-keyboard]:not(:has(.fl-tools .fl-find input:focus))) .fl-tools.is-finding > :is(.tool, .tool-sep, .pro-tool, .fl-sp) { display: none; }
+html:root[data-phone] .fl-tools > .fl-find { flex: 1; height: 44px; } html:root[data-phone] .fl-tools > .fl-find input { font-size: 16px; }
 
 /* Every other app */
 .pho-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 4px; padding: 8px 0 20px; }
 .pho-apps > a { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; border-radius: 12px; color: var(--ink); font: 500 13px/1.25 var(--sans); text-align: center; text-decoration: none; }
 .pho-apps > a[aria-current] { font-weight: 700; } .pho-apps > a:active { background: var(--menu-hover); }
 .pho-apps-h { margin: 0; padding: 14px 12px 6px; border-top: 1px solid var(--hair-strong); color: var(--muted); font: 600 13px/20px var(--sans); }
-/* A recording: every control is 44 px to press. Play, its line and the time are one row, and the rest is under them. */
-html:root[data-phone] .mp-bar { flex-wrap: wrap; gap: 8px; } html:root[data-phone] .mp-bar .mp-wave { flex: 1 1 calc(100% - 180px); }
-html:root[data-phone] .mp-play { width: 48px; height: 48px; }
-html:root[data-phone] .mp-rate { box-sizing: border-box; height: 44px; min-width: 44px; font-size: 14px; }
-html:root[data-phone] .mp-spk, html:root[data-phone] .mp-script-btn, html:root[data-phone] .mp-bar .btn { min-height: 44px; font-size: 14px; }
-html:root[data-phone] .mp-speed-menu button { min-height: 44px; font-size: 16px; }
-html:root[data-phone] .mp-vol-row input { height: 44px; } html:root[data-phone] .pp-write input { height: 44px; }
+html:root[data-phone] .pp-write input { height: 44px; }
 /* Nothing on a phone is smaller than 12 px, apart from the raised numbers and pictures of a page inside a task. */
-html[data-phone] :is(.menu-label, .rd-title, .av-label, .tm-lab, .mp-speed-head, .tt-count, .avatar-fallback:not(.dock-face *)) { font-size: 12px; }
+html[data-phone] :is(.menu-label, .rd-title, .av-label, .tm-lab, .tt-count, .avatar-fallback:not(.dock-face *)) { font-size: 12px; }
 @keyframes pho-fade { from { opacity: 0; } }
 @keyframes pho-rise { from { transform: translateY(100%); } }
 @media print { .pho-bar, .pho-main, .pho-over { display: none; } }
@@ -118,5 +139,4 @@ html[data-phone] :is(.menu-label, .rd-title, .av-label, .tm-lab, .mp-speed-head,
 .mode-list.is-sheet button:not(.mode-switch) { min-height: 48px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; }
 .mode-list.is-sheet .mode-row { padding-inline: 8px; }
 .mode-list.is-sheet .mode-text { display: grid; } .mode-list.is-sheet .mode-text .hint { font: 14px/1.4 var(--sans); }
-.mode-list.is-sheet .mode-as { min-height: 44px; padding: 0 16px !important; font-size: 14px !important; }
 .mode-list.is-sheet .va-list { max-height: none; padding: 4px 0 8px; } .mode-list.is-sheet .va-list button { font-size: 15px; }

@@ -1,7 +1,9 @@
 // The iPhone app is the website inside an app (src/lib/native.ts, src/native/, ios-app/). These check that the website never
 // carries the app's parts, and the plain logic of the app's own parts.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { build } from 'esbuild';
@@ -128,10 +130,16 @@ test('the project makes both apps from one site, and agrees with itself', () => 
   // Every setting that differs is in the project, twice for each app (Debug and Release), and Info.plist reads it from there.
   const blocks = [...project.matchAll(/buildSettings = \{[\s\S]*?\n\t\t\t\};/g)].map((m) => m[0]).filter((b) => b.includes('PRODUCT_BUNDLE_IDENTIFIER'));
   const told = blocks.map((b) => ['PRODUCT_BUNDLE_IDENTIFIER', 'APP_KIND', 'APP_NAME', 'ASSETCATALOG_COMPILER_APPICON_NAME', 'CODE_SIGN_ENTITLEMENTS', 'INFOPLIST_FILE'].map((k) => new RegExp(`\\t${k} = "?([^";]+)"?;`).exec(b)?.[1]).join(' | '));
-  const teachers = 'com.eltsuite.app | teacher | ELT Suite | AppIcon | App/App.entitlements | App/Info.plist', learners = 'com.eltsuite.learner | learner | ELT Learner | LearnerIcon | Learner/Learner.entitlements | App/Info.plist';
+  const teachers = 'com.eltsuite.app$(FIRST) | teacher | ELT Suite | AppIcon | App/App$(FIRST).entitlements | App/Info.plist', learners = 'com.eltsuite.learner | learner | ELT Learner | LearnerIcon | Learner/Learner.entitlements | App/Info.plist';
   assert.deepEqual(told, [teachers, teachers, learners, learners]);
   for (const k of ['$(APP_NAME)', '$(APP_KIND)', '$(GOOGLE_RETURN)', 'NSMicrophoneUsageDescription', 'NSCameraUsageDescription', 'NSSpeechRecognitionUsageDescription']) assert.ok(info.includes(k), k);
   assert.match(read(at + 'App/SuiteViewController.swift'), /window\.ELT_APP/);
+  // What belongs to one Mac is in a file of its own, never in the project.
+  assert.doesNotMatch(project, /DEVELOPMENT_TEAM/);
+  assert.equal(project.match(/baseConfigurationReference = \w+ \/\* Apps\.xcconfig/g).length, 4);
+  assert.match(read(at + 'Apps.xcconfig'), /^FIRST =$[\s\S]*^#include\? "Mac\.xcconfig"$/m);
+  assert.match(read('ios-app/ios/.gitignore'), /^App\/Mac\.xcconfig$/m);
+  assert.match(read(at + 'App/App.first.entitlements'), /<dict\/>/, 'the first build asks Apple for nothing');
   // Each opens its own side's links.
   const links = (f) => [...read(at + f).matchAll(/applinks:([^<]+)/g)].map((m) => m[1]);
   assert.deepEqual([links('App/App.entitlements'), links('Learner/Learner.entitlements')], [['eltsuite.com'], ['learn.eltsuite.com']]);
@@ -155,4 +163,30 @@ test('the project makes both apps from one site, and agrees with itself', () => 
   const web = JSON.parse(read('package.json')).dependencies['@capacitor/core'], app = JSON.parse(read('ios-app/package.json')).dependencies;
   assert.equal(web, app['@capacitor/core']);
   assert.equal(web, app['@capacitor/ios']);
+});
+
+test('a Mac is set up with the teachers’ file alone, first with no team and then with one', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'mac-')), mac = path.join(dir, 'ios-app/ios/App/Mac.xcconfig');
+  const run = (...a) => spawnSync(process.execPath, [path.join(dir, 'ios-app/scripts/setup.mjs'), ...a], { encoding: 'utf8', env: { ...process.env, HOME: dir, NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent("Object.defineProperty(process,'versions',{value:{...process.versions,node:'24.0.0'}})")}` } });
+  const google = (id) => `<dict><key>BUNDLE_ID</key>\n<string>${id}</string><key>REVERSED_CLIENT_ID</key><string>back.${id}</string></dict>`;
+  try {
+    for (const f of ['ios-app/scripts/setup.mjs', 'ios-app/ios/App/App.xcodeproj/project.pbxproj', 'firebase.json']) { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); cpSync(path.join(root, f), path.join(dir, f)); }
+    mkdirSync(path.join(dir, 'public')); mkdirSync(path.join(dir, 'Downloads'));
+    assert.match(run('first').stderr, /isn’t here yet/);
+    writeFileSync(path.join(dir, 'Downloads/GoogleService-Info (1).plist'), google('com.eltsuite.app'));
+    assert.equal(run('first').status, 0);
+    assert.match(readFileSync(mac, 'utf8'), /^FIRST = \.first$/m);
+    assert.ok(!existsSync(path.join(dir, 'public/apple-app-site-association')), 'the website hears nothing of a first build');
+    const project = readFileSync(path.join(dir, 'ios-app/ios/App/App.xcodeproj/project.pbxproj'), 'utf8');
+    const real = run('ABCDE12345'), links = () => JSON.parse(readFileSync(path.join(dir, 'public/apple-app-site-association'), 'utf8')).webcredentials.apps;
+    assert.equal(real.status, 0, real.stderr);
+    assert.match(real.stdout, /The learners’ app isn’t set up/);
+    assert.doesNotMatch(readFileSync(mac, 'utf8'), /FIRST|LEARNER/);
+    assert.match(readFileSync(mac, 'utf8'), /^DEVELOPMENT_TEAM = ABCDE12345\nGOOGLE_RETURN_TEACHER = back\.com\.eltsuite\.app$/m);
+    assert.deepEqual(links(), ['ABCDE12345.com.eltsuite.app']);
+    assert.equal(readFileSync(path.join(dir, 'ios-app/ios/App/App.xcodeproj/project.pbxproj'), 'utf8'), project);
+    writeFileSync(path.join(dir, 'Downloads/GoogleService-Info.plist'), google('com.eltsuite.learner'));
+    assert.equal(run('ABCDE12345').status, 0);
+    assert.equal(links().length, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

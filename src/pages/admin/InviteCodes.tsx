@@ -9,7 +9,7 @@ import { useAuth } from '../../lib/auth';
 import { ask } from '../../lib/ask';
 import { Chevron } from '../../components/Chevron';
 import { Select } from '../../components/Select';
-import { limitMessage, orgHasRoom, PLANS, type Org } from '../../lib/admin';
+import { limitMessage, orgHasRoom, planOf, TEACHER_PLANS, type Org } from '../../lib/admin';
 import { codeLink, codeState, deleteCode, makeCode, resendCode, setCodeOff, updateCodeAccess, useCodes, useCodeUses, type InviteAccess, type InviteCode } from '../../lib/codes';
 import { Empty, PageHead, Panel, Setting, Switch, ago, dateStr, plural, useNote } from './ui';
 import { setSignUpOpen, useSignUp } from '../../lib/signup';
@@ -39,8 +39,8 @@ function InvitePermissions({ access, orgName, onChange }: {
       {orgName ? <span className="hint">{orgName} sets their plan.</span> : (
         <Select
           value={access.plan ?? 'free'}
-          options={PLANS.filter(p => p.k !== 'school').map(p => ({ v: p.k, label: p.label, hint: p.about }))}
-          onChange={plan => onChange({ ...access, plan: plan === 'teacher' ? 'teacher' : 'free' })}
+          options={TEACHER_PLANS.map(p => ({ v: p.k as InviteAccess['plan'] & string, label: p.label, hint: p.about }))}
+          onChange={plan => onChange({ ...access, plan })}
           label="Invitation plan"
         />
       )}
@@ -166,15 +166,15 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
   const table = (codes: InviteCode[]) => (
     <div className="hq-table-wrap ic-table">
       <table className="hq-table">
-        <thead><tr><th>Code</th><th>Which learners?</th><th>Used</th><th>Until</th><th><span className="hq-sr">Actions</span></th></tr></thead>
+        <thead><tr><th>Code</th><th>Teacher</th><th>Used</th><th>Until</th><th><span className="hq-sr">Actions</span></th></tr></thead>
         <tbody>
           {codes.map((c) => {
             const st = codeState(c), people = Object.entries(c.usedBy ?? {}).map(([uid, old]) => { const x = codeUses.find((u) => u.code === c.code && u.uid === uid) ?? old; return x.name || x.email || ''; }).filter(Boolean);
-            const gives = [superView && c.orgName ? `Joins ${c.orgName}` : '', superView && !c.org ? (c.plan === 'teacher' ? 'Teacher plan' : 'Free plan') : '', c.aiAccess ? 'AI features' : '', c.teacherTrainer ? 'Teacher training' : ''].filter(Boolean).join(' · ');
+            const gives = [superView && c.orgName ? `Joins ${c.orgName}` : '', superView && !c.org ? `${planOf(c.plan).label} plan` : '', c.aiAccess ? 'AI features' : '', c.teacherTrainer ? 'Teacher training' : ''].filter(Boolean).join(' · ');
             return (
               <tr key={c.code} className="still">
                 <td data-label="Code"><code className="ic-code">{c.code}</code></td>
-                <td data-label="Which learners?"><span className="ic-t">{c.name || c.email || 'Anyone with the code'}</span>{(gives || (c.name && c.email)) && <span className="ic-s">{[c.name ? c.email : '', gives].filter(Boolean).join(' · ')}</span>}</td>
+                <td data-label="Teacher"><span className="ic-t">{c.name || c.email || 'Anyone with the code'}</span>{(gives || (c.name && c.email)) && <span className="ic-s">{[c.name ? c.email : '', gives].filter(Boolean).join(' · ')}</span>}</td>
                 <td data-label="Used"><span className="ic-t">{`${c.uses ?? 0} of ${c.maxUses}`}</span>{people.length > 0 && <span className="ic-s">{new Intl.ListFormat('en-GB').format(people.length > 2 ? [people[0], plural(people.length - 1, 'other')] : people)}</span>}</td>
                 <td data-label="Until"><span className="ic-t">{st === 'off' ? 'Turned off' : st === 'used' ? 'Used up' : c.expires ? dateStr(c.expires) : 'No end'}</span>{st === 'expired' && <span className="ic-s">Expired</span>}</td>
                 <td className="hq-acts" data-label="">
@@ -253,7 +253,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
   if (org) return <>{way}{body}</>;
   return (
     <div className="hq-page">
-      <PageHead title="Invitations" lede={signUp?.open ? 'Anyone can sign up at the moment. Codes still work.' : 'New teachers need an invitation. Send them a code, or its link.'} actions={makeButton} />
+      <PageHead title="Invitations" lede={signUp?.open ? 'Anyone can sign up at the moment. Codes still work.' : 'New teachers need an invitation. Send them a code, or its link.'} main={{ label: 'Make a code', onClick: () => setMaking(true) }} />
       {body}
     </div>
   );

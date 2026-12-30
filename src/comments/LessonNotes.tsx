@@ -62,6 +62,7 @@ export function LessonNotes({ talk, notes, lesson, open, setOpen }: { talk: File
       setChosen(line ? { quote, nth, line } : null);
     };
     document.addEventListener('selectionchange', f);
+    f(); // words chosen before the comments were ready
     return () => document.removeEventListener('selectionchange', f);
   }, [frame, talk.canWrite]);
   const begin = () => { if (chosen && task) { setDraft({ n: Date.now(), quote: chosen.quote, nth: chosen.nth, task }); setOpen(null); } };

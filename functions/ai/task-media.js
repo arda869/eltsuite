@@ -1,5 +1,7 @@
 // Only teacher-authored media from the current class and pictures in the caller's own Resources.
+import { fixedText } from './cached-text.js';
 import { sameWords } from './media-contract.js';
+import { linesIn, partsIn } from '../media/recording-part.js';
 const validId = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 // The native picture store accepts a single small raster. Do not send file bytes to the model.
@@ -38,7 +40,8 @@ export async function taskMediaContext({db, uid, cls, tasks, direction, title}) 
   const recordings = candidateAudio
     .map(s=>{
       const source=s.get('script')?.length?s.get('script'):privateScripts.get(s.id);
-      const lines = (Array.isArray(source) ? source : []).map(line=>{
+      // A task that uses only a part of it is about that part.
+      const lines = (Array.isArray(source) ? linesIn(source.filter(Boolean), tasks.flatMap(t=>partsIn(t.content,s.id))) : []).map(line=>{
         const words = clean(line?.text, 1500), speaker = clean(line?.who ?? line?.speaker, 60);
         return words && (speaker ? speaker + ': ' + words : words);
       }).filter(Boolean);
@@ -160,3 +163,5 @@ export async function prepareActivityAssets(tx,env,requests){
     return {...request,...entry.asset,status:'ready'};
   });
 }
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(taskMediaGuidance);

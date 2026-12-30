@@ -77,6 +77,8 @@ export function pickField(z?: Zones): PickField {
 }
 /** The part of a word that can be pressed: none of it past the foot or the top of the picture, where a word comes in or goes out. */
 export const within = (top: number, foot: number, f: { y: number; h: number }) => { const t = Math.max(top, f.y), b = Math.min(foot, f.y + f.h); return { y: (t + b) / 2, h: b - t }; };
+/** The same from side to side: a word that comes in or goes out there. */
+export const across = (left: number, right: number, f: { x: number; w: number }) => { const l = Math.max(left, f.x), r = Math.min(right, f.x + f.w); return { x: (l + r) / 2, w: r - l }; };
 const USUAL = pickField();
 /** Where a sign is: its middle, how near the viewer, how it leans, and its size. */
 export type Place = { x: number; y: number; z: number; lean: number; size: number };

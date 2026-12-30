@@ -1,0 +1,53 @@
+/* Calls on a phone: the whole screen, clear of the notch, or a strip along the top; and its sheets (callPhone.tsx). */
+.ks-sheet.is-dark { --paper: #242220; --ink: #f3efe8; --muted: rgba(243, 239, 232, 0.72); --soft: var(--muted); --hair: rgba(255, 255, 255, 0.1); --hair-strong: rgba(255, 255, 255, 0.28); --menu-hover: rgba(255, 255, 255, 0.08); --pho-on-text: #f3efe8; --wrong: #f0a294; --ks-line: var(--hair); --ks-text: var(--ink); --ks-soft: var(--muted); --ks-btn: rgba(255, 255, 255, 0.1); --ks-btn-h: rgba(255, 255, 255, 0.16); color-scheme: dark; }
+.ks-sheet { --ks-line: var(--hair); --ks-text: var(--ink); --ks-soft: var(--muted); --ks-btn: var(--selected); --ks-btn-h: var(--selected); }
+.ks-sheet > .pho-row > .ui-chevron, .ks-sheet > .pho-row > svg:last-child { flex: none; color: var(--muted); }
+.ks-sheet .avatar-fallback { background: color-mix(in srgb, var(--accent) 60%, #1b1a18); color: #fff; }
+.ks-sheet h3 { margin: 0; padding: 16px 4px 4px; border-top: 1px solid var(--hair); color: var(--muted); font: 600 14px/1.4 var(--sans); }
+.ks-people-sheet div.pho-row { cursor: default; }
+.ks-people-sheet .pho-row > span.person-sw { flex: none; width: 24px; height: 24px; }
+.ks-people-sheet .ks-p-face { flex: none; }
+.ks-people-sheet .door { padding: 0 0 8px; border: 0; }
+.ks-people-sheet .ks-nothere { max-height: none; padding: 8px 0 0; overflow: visible; }
+.ks-people-sheet .ks-nothere .ks-k { color: var(--muted); font: 600 14px/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
+.ks-people-sheet .ks-nothere li { min-height: 56px; padding: 0; opacity: 1; font-size: 16px; }
+.ks-people-sheet .ks-nothere .ks-p-t b { font-size: 16px; } .ks-people-sheet .ks-nothere .hint { font-size: 14px; }
+.ks-people-sheet :is(.ks-nh-all, .ks-nh-call, .door .btn) { height: 44px; padding: 0 16px; font-size: 14px; }
+.ks-people-sheet .ks-nh-all { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.ks-back-sheet .ks-k { display: block; padding: 8px 4px 4px; color: var(--muted); font: 600 14px/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
+.ks-back-sheet .ks-bg { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px; border: 0; border-radius: 9px; background: none; color: inherit; text-align: center; cursor: pointer; }
+.ks-back-sheet .ks-bg-n { font-size: 13px; }
+/* The preview is a window; what opens from it is over it. */
+body:has(> .wn-back .kp-preview) > .pho-over:has(> .ks-sheet) { z-index: 1460; }
+
+html[data-phone] .ks-full, html[data-phone] .kp-in .ks-page { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
+html[data-phone] .ks-h { width: 44px; height: 44px; }
+html[data-phone] .ks-full .ks-head, html[data-phone] .ks-page .ks-head { min-height: 48px; box-sizing: border-box; padding-block: 2px; }
+html[data-phone] .ks-ctrl { gap: 6px; padding-inline: 8px; }
+html[data-phone] .ks-b { height: 46px; min-width: 46px; padding: 0 11px; }
+html[data-phone] .ks-leave { margin-left: 0; } html[data-phone] .ks-leave span { display: none; }
+html[data-phone] .ks-title span, html[data-phone] .ks-rec { font-size: 13px; } html[data-phone] .ks-name { font-size: 13px; }
+html[data-phone] .ks-pill { height: 44px; font-size: 14px; }
+html[data-phone] .ks-ask { bottom: calc(92px + env(safe-area-inset-bottom)); width: calc(100% - 24px); box-sizing: border-box; }
+html[data-phone] .ks-note { top: calc(58px + env(safe-area-inset-top)); width: max-content; font-size: 14px; }
+@media (max-width: 350px) { html[data-phone] .ks-ctrl { gap: 4px; } html[data-phone] .ks-b { min-width: 44px; padding: 0 10px; } }
+
+/* On its side: the buttons are a column at the right, and the pictures have the height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-phone] .ks-full, html[data-phone] .kp-in .ks-page { padding-right: calc(62px + env(safe-area-inset-right)); }
+  html[data-phone] :is(.ks-full, .ks-page) > .ks-ctrl { position: absolute; z-index: 3; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) auto; flex-flow: column nowrap; gap: 6px; width: 62px; padding: 4px 8px; }
+  html[data-phone] :is(.ks-full, .ks-page) > .ks-ctrl .ks-b { width: 46px; min-height: 0; flex: 0 1 46px; padding: 0; }
+  html[data-phone] :is(.ks-full, .ks-page) .ks-moreanchor { flex: 0 1 46px; display: flex; }
+  html[data-phone] .ks-rec { margin: 0; padding-block: 2px 4px; }
+  html[data-phone] .ks-ask { bottom: 28px; }
+  html[data-phone] .ks-pip { width: min(24%, 160px); }
+}
+
+/* Small: a strip along the top. The page starts under it, --proxy-h being what every page leaves free there. */
+html[data-phone] .ks-mini { inset: 0 0 auto; width: auto; border-radius: 0; padding-top: env(safe-area-inset-top); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+html[data-phone] .ks-minibar { box-sizing: border-box; min-height: 56px; padding: 6px max(8px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left)); }
+html[data-phone] .ks-minibar .ks-b { height: 44px; min-width: 44px; }
+html[data-phone] .ks-mini-t b { font-size: 16px; } html[data-phone] .ks-mini-t span { font-size: 13px; }
+html[data-call-strip] body { box-sizing: border-box; padding-top: var(--proxy-h, 0px); }
+html[data-call-strip] .shell.wide:has(> .lesson-layout.learner) > .topbar { top: var(--proxy-h, 0px); }
+html[data-phone] .ks :is(.ks-role, .ks-net) { font-size: 13px; letter-spacing: 0; text-transform: none; }

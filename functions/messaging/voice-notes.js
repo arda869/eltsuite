@@ -4,8 +4,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, withCosts } from '../costs/callable.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
-import { readProviderSecret } from '../ai/provider-secrets.js';
-import { transcribeAudio } from '../speech/transcribe.js';
+import { transcribeWithAny } from '../speech/transcribe.js';
 import { saidYes } from '../ai/permission.js';
 import { blankWords, patternNow } from '../safety/words.js';
 import { checkMessage } from './class-check.js';
@@ -24,7 +23,6 @@ import { fromSegments, fromWords, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST } from 
 const CLAIM = 6 * 60e3; // a claim older than this was left by a server that stopped
 const TRIES = 5;
 export const UNDO_WAIT = 75e3; // a deleted message can come back for a minute (UNDO_MS in src/lib/chat.ts)
-const FALLBACK = 'gpt-4o-transcribe-diarize';
 const okId = (x) => typeof x === 'string' && x.length > 0 && x.length <= 200 && !x.includes('/') && !/^\.\.?$/.test(x);
 
 /** A sound's own parts, and what is in them. Only the sound that was sent with this very message. */
@@ -51,11 +49,10 @@ async function wordsAllowed(db, chat, msg) {
   return policy.voiceNotes !== false && policy.voiceWords !== false;
 }
 
-/** The real service: the one chosen for voice notes, or the other when it has no saved key. */
-export async function writeWords(bytes, secs) {
-  let model = await liveMediaModelFor('voice_note_transcription'), key;
-  if (model.startsWith('scribe_')) key = await readProviderSecret('elevenlabs').catch(() => { model = FALLBACK; return undefined; });
-  const said = await transcribeAudio(key, bytes, secs, { model, allowEmpty: true, language: 'en', costMetadata: { action: 'voice_note_transcription' }, timeout: 150000 });
+/** The real service: the one chosen for voice notes, or another when it can't answer or has no saved key. */
+export async function writeWords(bytes, secs, options = {}) {
+  const chosen = await liveMediaModelFor('voice_note_transcription');
+  const said = await transcribeWithAny(bytes, secs, { chosen, language: 'en', costMetadata: { action: 'voice_note_transcription' }, timeout: 150_000, within: 210_000, ...options });
   return said.words ? fromWords(said.words, secs) : fromSegments(said.segments, secs);
 }
 

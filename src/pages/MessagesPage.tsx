@@ -1,5 +1,12 @@
+import { onPhone } from '../lib/useMedia';
+import { said } from '../lib/said';
+import { Chevron } from '../components/Chevron';
+import { lessMotion } from '../lib/motion';
+import { addPictureFiles } from '../editor/Picture';
 import { PictureCredits } from '../components/PictureCredits';
 import { madeNow } from '../lib/motion';
+import { BeforeChange, endOf, Rolling, useChanged, useMoves } from '../messages/motion/moves';
+import { useFadeAway } from '../lib/leaving';
 import { leaveTheGroup, renameTheGroup } from '../lib/groupActions';
 import { nearDay } from '../lib/days';
 import { classLine } from '../components/ClassPick';
@@ -25,18 +32,21 @@ import { ChatGame } from '../minigames/inChat';
 import type { MiniGame } from '../minigames/model';
 import { NSelect } from '../components/Select';
 import { whoLine } from '../lib/directory';
+import { changeLater, keepForLater, ONLY_WORDS, onlyWords, sendLaterNow, useLater, type Later } from '../messages/later/later';
+import { LaterWindow } from '../messages/later/LaterWindow';
+import { Waiting } from '../messages/later/Waiting';
 import { closeUnlessTyped, tell } from '../lib/ask';
 import { useBackCloses } from '../lib/touch';
 import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { collection, getDocs, type DocumentData } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import { messageBox, writeAtEnd } from '../lib/chatCursor';
+import { emptyBox, hearSelection, messageBox, writeAtEnd } from '../lib/chatCursor';
 import { chatDraft } from '../lib/drafts';
 import { later } from '../components/later';
 import { QuestionFoot } from '../messages/ask/QuestionFoot';
@@ -82,14 +92,15 @@ import { askToBlock, openReport } from '../components/ReportWindow';
 // symbols, pictures and whole task elements), with @tags, replies and quick reactions.
 
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
-const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+const clock = (at: number) => said(at, { hour: 'numeric', minute: '2-digit' });
 const dayOf = (at: number) => {
-  return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return nearDay(at) || said(at, { weekday: 'long', day: 'numeric', month: 'long' });
 };
 
 // Choosing people to write to: the shared people picker (board 08, rows 27 and 31), with each class
 // as a group (Everyone or None beside its name) and the role and class under each name.
 export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { dir: Directory; picked: Person[]; onToggle: (p: Person) => void; exclude?: string[]; single?: boolean }) {
+  const phone = usePhone(); // the list first, not the keyboard
   const byKey = new Map<string, Person>();
   const options: PersonOption[] = [];
   // A learner is in each of their classes, so a whole class can be chosen; a teacher is there once.
@@ -109,7 +120,7 @@ export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { di
         picked={single ? [] : chosen}
         single={single}
         groupToggle={{ only: (o) => byKey.get(o.key)?.role === 'learner', label: 'All learners' }}
-        autoFocus
+        autoFocus={!phone}
         loading={dir.loading}
         onPick={(o) => { const p = byKey.get(o.key); if (p && !picked.some((x) => x.key === p.key)) onToggle(p); }}
         onUnpick={(k) => { const p = picked.find((x) => x.key === k); if (p) onToggle(p); }}
@@ -124,6 +135,7 @@ export function ChatPeople({ dir, picked, onToggle, exclude = [], single }: { di
 const ONE_CLASS = 'A group can only have learners from one class.';
 // New chat: pressing a person opens the chat with them. New group: tick two or more, and name it.
 export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir: Directory; onClose: () => void; onOpen: (id: string) => void; group?: boolean }) {
+  const phone = usePhone();
   const [group, setGroup] = useState(asGroup);
   const [picked, setPicked] = useState<Person[]>([]);
   const [title, setTitle] = useState('');
@@ -156,6 +168,7 @@ export function NewChat({ dir, onClose, onOpen, group: asGroup = false }: { dir:
       size="md"
       steady
       className="msg-new-win"
+      initial={phone ? 'window' : undefined}
       note={busy ? <span role="status">Opening the chat…</span> : group ? (picked.length > 1 ? `${picked.length} people and you` : 'Choose at least two people') : undefined}
       actions={group ? <>
         <button type="button" className="btn" onClick={asGroup ? onClose : () => (setGroup(false), setPicked([]))}>{asGroup ? 'Cancel' : 'Back'}</button>
@@ -197,9 +210,12 @@ const AskQuestion = later(() => Promise.all([import('../messages/ask/AskQuestion
 const EachAnswer = later(() => import('../messages/ask/EachAnswer').then((m) => m.EachAnswer));
 
 const KIND_WORDS: Record<Kind, string> = { pictures: 'pictures', gifs: 'GIFs', voice: 'voice notes', questions: 'questions', files: 'files', links: 'links' };
+/** How many messages fill a phone's screen, and more. */
+const FEW = 24;
 /** `lesson`: beside an online lesson. Its line at the top takes the place of the chat's own. */
 export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Chat; me: Person; dir: Directory; teacher: boolean; onBack: () => void; page?: ChatPage; lesson?: { top?: ReactNode } }) {
-  const talk = useTalk(c), filePick = useRef<HTMLInputElement>(null);
+  const talk = useTalk(c), filePick = useRef<HTMLInputElement>(null), photoTake = useRef<HTMLInputElement>(null), photoPick = useRef<HTMLInputElement>(null);
+  const phone = usePhone();
   const { msgs, hasOlder, loadOlder } = useMessageHistory(c.id);
   // From search: go to the message found, and show it for a moment.
   const found = useRef('');
@@ -259,18 +275,29 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   }, [edKey]);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), [onWay, setOnWay] = useState(0); // busy: an edit or a file. Messages never wait for each other.
   const [addingTo, setAddingTo] = useState(false);
   const [sharing, setSharing] = useState(false), [gaming, setGaming] = useState(false);
   const [copying, setCopying] = useState<Msg | null>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null), moves = useMoves(() => end.current);
   const historyRestore = useRef<{ height: number; top: number; count: number } | null>(null);
   const previousMessages = useRef<{ chatId: string } | null>(null);
   const nearBottom = useRef(true), wasAt = useRef(0);
+  // Reading further up: since when, for the button that goes back to the newest message.
+  const [upSince, setUpSince] = useState(0);
   // On another tab the messages aren't on the page. Coming back is to the newest ones.
   const away = !!page?.instead;
   if (away) nearBottom.current = true;
-  const people = c.members.filter((k) => k !== me.key).map((k) => ({ id: k, name: c.names[k] ?? 'Someone' }));
+  // Two people with the same name: what each wrote last tells them apart, or whether one is a teacher.
+  const people = useMemo(() => {
+    const all = c.members.filter((k) => k !== me.key).map((k) => ({ id: k, name: c.names[k] ?? 'Someone' }));
+    return all.map((p) => {
+      const twins = all.filter((x) => x.name.toLowerCase() === p.name.toLowerCase());
+      if (twins.length < 2) return p;
+      const said = msgs && [...msgs].reverse().find((m) => m.by === p.id && !m.deleted && m.text)?.text;
+      return { ...p, note: twins.some((x) => c.roles[x.id] !== c.roles[p.id]) ? (c.roles[p.id] === 'teacher' ? 'Teacher' : 'Learner') : said ? `Wrote “${said.slice(0, 40)}”` : 'Hasn’t written here lately' };
+    });
+  }, [c.members, c.names, c.roles, me.key, msgs]);
   const colleaguesHere = c.members.filter((k) => k !== me.key && c.roles[k] === 'teacher');
   // The class teacher decides whether learners may send task elements.
   const elementsOk = teacher || talk.can('questions');
@@ -292,23 +319,36 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   }, [c.lastAt, tells, away]); // eslint-disable-line react-hooks/exhaustive-deps
   const [forwarding, setForwarding] = useState<Msg | null>(null);
   const [info, setInfo] = useState<Msg | null>(null);
+  const barUp = !!(replyTo || editing);
+  // On a phone a long chat opens with its newest messages, which are the ones on the screen, and the rest join above them
+  // a moment later, when nothing moves. Not when a message further up is asked for.
+  const [few, setFew] = useState(() => onPhone() && !new URLSearchParams(window.location.search).get('m')), long = few && (msgs?.length ?? 0) > FEW + 8;
+  useEffect(() => {
+    if (!long) return;
+    const t = window.setTimeout(() => startTransition(() => setFew(false)), 450);
+    return () => window.clearTimeout(t);
+  }, [long]);
   useLayoutEffect(() => {
     const scroller = end.current?.closest<HTMLElement>('.chat-body');
     if (!scroller || !msgs) return;
+    moves.settle();
     if (historyRestore.current && (msgs.length > historyRestore.current.count || !hasOlder)) {
       const { height, top } = historyRestore.current;
       scroller.scrollTop = top + scroller.scrollHeight - height;
       historyRestore.current = null;
     } else if (previousMessages.current?.chatId !== c.id || nearBottom.current) {
-      scroller.scrollTop = scroller.scrollHeight;
+      scroller.scrollTop = endOf(scroller, end.current);
     }
     previousMessages.current = { chatId: c.id };
-  }, [c.id, msgs, hasOlder, away]);
+    moves.play(me.key, nearBottom.current);
+  }, [c.id, msgs, hasOlder, away, barUp, long]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sent, setSent] = useState(0);
+  useLayoutEffect(() => moves.emptied(), [sent, moves]);
   // Less room (a smaller window, the video opened above): whoever was at the newest message stays there.
   useEffect(() => {
     const scroller = end.current?.closest<HTMLElement>('.chat-body');
     if (!scroller || away) return;
-    const o = new ResizeObserver(() => { if (nearBottom.current) scroller.scrollTop = scroller.scrollHeight; });
+    const o = new ResizeObserver(() => { if (nearBottom.current) scroller.scrollTop = endOf(scroller, end.current); });
     o.observe(scroller);
     return () => o.disconnect();
   }, [c.id, away]);
@@ -331,7 +371,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   // A phone's Back takes away the reply, or the message being changed, before it leaves the chat.
   const changed = !!editing && plainOf(content) !== plainOf(editing.content ? mergeKey(editing.content, editing.key ?? {}) : EMPTY);
   useBackCloses(!!(replyTo || editing), () => (editing ? void closeUnlessTyped(changed, putBack) : setReplyTo(null)));
-  const reset = () => (keepDraft(null), setContent(EMPTY), setRich(false), setEdKey((k) => k + 1), setReplyTo(null), setTyping(c.id, me.key, false));
+  const written = useRef(content);
+  written.current = content;
+  const reset = () => (keepDraft(null), setContent(EMPTY), setRich(false), setTall(false), emptyBox(messageBox(boxRef.current)) || setEdKey((k) => k + 1), setSent((n) => n + 1), setReplyTo(null), setTyping(c.id, me.key, false));
   // Others see that I am typing (sent at most every few seconds).
   const typedAt = useRef(0);
   // One line until the words reach the buttons (or there is a second line); empty, one line again.
@@ -362,6 +404,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const maySpeak = useMaySpeak(teacher, dir) && (teacher || talk.can('voice'));
   const voice = useVoiceNote(c, me, quote, () => { setReplyTo(null); nearBottom.current = true; if (matchMedia('(hover: hover)').matches) write(); });
   useVoiceList(c.id, me.key, msgs);
+  useLayoutEffect(() => { if (voice.state === 'working') moves.speaking(); }, [voice.state, moves]);
   // Why a message can't go, or '': the same for the box and the question window.
   const cantSend = (content: JSONContent): string => {
     const hasLiveActivity = (node: JSONContent): boolean => node.type === 'communicativeActivity' || !!node.content?.some(hasLiveActivity);
@@ -403,22 +446,23 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     const no = cantSend(content);
     if (no) return setErr(no);
     setErr('');
-    setBusy(true);
+    if (editing) setBusy(true); else setOnWay((n) => n + 1);
     try {
-      const m = messageOf(content, shareAns, editing?.content ?? undefined);
+      const m = messageOf(withShapes(content, boxRef.current), shareAns, editing?.content ?? undefined);
       // The box clears at once (the reply bar too); if sending fails, what was written comes back.
       const was = { content, replyTo, editing, before: before.current };
       const reply = quote();
       focusAfterSend.current = keepFocus;
-      if (!editing) nearBottom.current = true; // back down to what was just sent
+      if (!editing) nearBottom.current = true, moves.sending(m.text); // back down to what was just sent
       if (editing) putBack();
       else reset();
+      // Not sent: the words return, above anything written since.
+      const joined = (now: JSONContent | null): JSONContent => (!now || isEmptyContent(now) ? was.content : { type: 'doc', content: [...(was.content.content ?? []), ...(now.content ?? [])] });
       try {
         if (was.editing) await editMsg(c, was.editing, m);
         else await voice.flush(), chime('out'), await sendMsg(c, me, { ...m, replyTo: reply }, (e) => {
-          // Written without a connection and refused once it was back: the words return, above anything written since.
+          // Written without a connection and refused once it was back.
           console.error(e);
-          const joined = (now: JSONContent | null): JSONContent => (!now || isEmptyContent(now) ? was.content : { type: 'doc', content: [...(was.content.content ?? []), ...(now.content ?? [])] });
           setContent(joined);
           draft.write(JSON.stringify(joined(JSON.parse(draft.read() ?? 'null')))); // also when another chat is open by now
           setEdKey((k) => k + 1);
@@ -426,19 +470,60 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         });
       } catch (e) {
         console.error(e);
-        setContent(was.content);
+        moves.release();
+        const back = was.editing ? was.content : joined(written.current);
+        setContent(back);
         setEdKey((k) => k + 1);
         setReplyTo(was.replyTo);
         setEditing(was.editing);
         before.current = was.before;
-        if (!was.editing) keepDraft(was.content);
+        if (!was.editing) keepDraft(back);
         const usual = 'We couldn’t send your message. Check your connection and try again. What you wrote is still here.';
         const why = await whyRefused(e, m.text, other ? title.split(' ')[0] : '');
         setErr(why ?? usual);
       }
     } finally {
-      setBusy(false);
+      if (editing) setBusy(false); else setOnWay((n) => n - 1);
     }
+  };
+  // Send later: what is in the box, or new words, waits where only its writer sees it (src/messages/later).
+  const waiting = useLater(me.key).filter((l) => l.chat === c.id);
+  const [putOff, setPutOff] = useState<Later | true | null>(null);
+  const openLater = () => {
+    if (editing) return;
+    const no = isEmptyContent(content) ? '' : cantSend(content) || (onlyWords(content) ? '' : ONLY_WORDS);
+    setErr(no);
+    if (!no) setPutOff(true);
+  };
+  // Written without a connection and refused once it was back. A new one goes back to the box; a change leaves the message as it was.
+  const notKept = (words: JSONContent, back = false) => (e: unknown) => {
+    console.error(e);
+    if (back) {
+      const now = written.current, both = isEmptyContent(now) ? words : { type: 'doc', content: [...(words.content ?? []), ...(now.content ?? [])] };
+      setContent(both); keepDraft(both); setEdKey((k) => k + 1);
+    }
+    void whyRefused(e, plainOf(words)).then((why) => tell(why ?? (back ? 'We couldn’t save your message to send later. Your words are back in the box.' : 'We couldn’t change your message. It goes as it was.')));
+  };
+  const keepLater = async (words: JSONContent, at: number): Promise<string> => {
+    const was = putOff === true ? null : putOff, fromBox = !was && !isEmptyContent(content);
+    try {
+      if (was) await changeLater(me, was, words, at, notKept(words));
+      else {
+        await keepForLater(c, me, words, at, quote(), notKept(words, true)); // it shows at the foot of the chat, with Change and Delete
+        if (fromBox) reset();
+        else setReplyTo(null);
+      }
+      setPutOff(null);
+      return '';
+    } catch (e) {
+      console.error(e);
+      return (await whyRefused(e, plainOf(words), other ? title.split(' ')[0] : '')) ?? 'We couldn’t save your message. Check your connection and try again. Your words are still here.';
+    }
+  };
+  const goNow = (l: Later) => {
+    nearBottom.current = true;
+    const failed = (e: unknown) => { console.error(e); void whyRefused(e, l.text).then((why) => tell(why ?? 'We couldn’t send your message. It still waits below the chat.')); };
+    void sendLaterNow(c, me, l, failed).then(() => chime('out'), failed);
   };
   const sendOne = async (f: File) => {
     const stop = fileStop(f);
@@ -456,13 +541,25 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     setEdKey((k) => k + 1);
   };
 
+  // What a message can ask for: always the newest of these, so a message is drawn again only when it has changed, and not
+  // with every letter that is typed under it.
+  const acts = useRef<BubbleActs>(null!);
+  acts.current = {
+    onReply: (m) => (editing && putBack(), setReplyTo(m), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus()),
+    onForward: setForwarding, onInfo: setInfo, onEdit: startEdit, onCopy: setCopying, onOpenShare: (id) => setOpenShare(id),
+  };
+  const [bubActs] = useState<BubbleActs>(() => ({
+    onReply: (m) => acts.current.onReply(m), onForward: (m) => acts.current.onForward(m), onInfo: (m) => acts.current.onInfo(m),
+    onEdit: (m) => acts.current.onEdit(m), onCopy: (m) => acts.current.onCopy(m), onOpenShare: (id) => acts.current.onOpenShare(id),
+  }));
   const days: [string, Msg[]][] = [];
-  for (const m of msgs ?? []) {
+  for (const m of (long ? msgs!.slice(-FEW) : msgs) ?? []) {
     if (m.at <= (c.hidden?.[me.key] ?? 0)) continue; // deleted from my side
     const d = dayOf(m.at);
     if (days[days.length - 1]?.[0] !== d) days.push([d, []]);
     days[days.length - 1][1].push(m);
   }
+  const newer = upSince ? (msgs ?? []).filter((m) => m.by !== me.key && !m.deleted && m.at > upSince).length : 0;
   const title = chatTitle(c, me.key);
   const ofClass = isClassChat(c), since = talk.lesson?.since ?? 0;
   const hint = isSelf(c) ? 'Write a note…' : ofClass ? 'Write to the class…' : c.kind === 'group' ? 'Write to the group…' : `Write to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}…`;
@@ -480,6 +577,11 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: unknown }>('.ProseMirror')?.editor;
     if (editor) window.dispatchEvent(new CustomEvent('ll:add-picture', { detail: editor }));
   };
+  // Straight from the phone: they go in the box, ready to send, as a pasted picture does.
+  const addPhotos = (files: File[]) => {
+    const editor = boxRef.current?.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor;
+    if (editor && files.length) void addPictureFiles(editor, 'chat:' + c.id, files);
+  };
   const addGame = (g: MiniGame) => {
     setGaming(false);
     const editor = boxRef.current?.querySelector<HTMLElement & { editor?: Editor }>('.ProseMirror')?.editor;
@@ -487,20 +589,27 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   };
   const write = () => window.setTimeout(() => boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus(), 60);
   const adds: MenuItem[] = [
-    ...(teacher || talk.can('pictures') ? [{ label: 'Picture…', icon: 'picture', onClick: () => inBox() } as MenuItem] : []),
+    ...(!(teacher || talk.can('pictures')) ? [] : !phone ? [{ label: 'Picture…', icon: 'picture', onClick: () => inBox() }] : [
+      { label: 'Take a photo', icon: 'camera', onClick: () => photoTake.current?.click() },
+      { label: 'Photos from this phone', icon: 'picture', onClick: () => photoPick.current?.click() },
+      teacher ? { label: 'More pictures…', icon: 'search', onClick: () => inBox() } : { label: 'Picture from My Files…', icon: 'folder', onClick: () => inBox() },
+    ]) as MenuItem[],
     ...(!teacher && talk.can('files') ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
     ...(teacher ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
     ...(teacher && colleaguesHere.length ? [{ label: 'Record together…', icon: 'mic', onClick: () => void startSessionWith(me, colleaguesHere.map((k) => ({ key: k, name: c.names[k] ?? 'Colleague', role: 'teacher' as const })), '', c) } as MenuItem] : []),
+    ...(editing ? [] : [{ label: 'Send later…', icon: 'timer', onClick: () => (plus(), openLater()) } as MenuItem]),
     'sep',
     { label: 'Show formatting', icon: 'textSize', checked: rich, onClick: () => (setRich(!rich), write()) },
   ];
   const firstOfLesson = since > 0 ? msgs?.find((m) => m.at >= since && m.at > (c.hidden?.[me.key] ?? 0))?.id : undefined;
+  const mic = maySpeak && !editing && !busy && isEmptyContent(content), swaps = useChanged(mic ? 'mic' : 'send');
   // On a phone the name at the top opens About, so nothing else there has to.
-  const phone = usePhone(), byName = phone && !!page?.about, Head = byName ? 'button' : 'span';
+  const byName = phone && !!page?.about, Head = byName ? 'button' : 'span';
   return (
     <div className={'chat' + (c.kind === 'dm' ? ' is-dm' : '')}>
+      <BeforeChange moves={moves} look={{ on: !away, msgs, chat: c.id, bar: barUp, typing }} />
       {lesson?.top ?? <header className="chat-head">
         {phone ? <PhoneBack label="all chats" onClick={onBack} /> : <button type="button" className="icon-btn chat-back" onClick={onBack} aria-label="All chats" data-tip="All chats">
           <UiIcon name="prev" size={18} />
@@ -531,16 +640,18 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       <div className="chat-body" tabIndex={0} role="region" aria-label="Message history" onScroll={(event) => {
         const el = event.currentTarget;
         // Only going up leaves the end: a picture that loads late makes the chat longer without anyone moving.
-        nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100 || (nearBottom.current && el.scrollTop >= wasAt.current);
+        nearBottom.current = endOf(el, end.current) - el.scrollTop < 100 || (nearBottom.current && el.scrollTop >= wasAt.current);
         wasAt.current = el.scrollTop;
+        setUpSince((t) => (nearBottom.current ? 0 : t || Date.now()));
       }} onLoadCapture={(event) => {
         // A picture or GIF takes its room once it has loaded: at the end of the chat, stay at the end.
-        if (nearBottom.current) event.currentTarget.scrollTop = event.currentTarget.scrollHeight;
+        if (nearBottom.current) event.currentTarget.scrollTop = endOf(event.currentTarget, end.current);
+        moves.loaded(event.target);
       }}>
         {msgs === null && <Loader label="Opening the chat" />}
-        {msgs && hasOlder && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
+        {msgs && hasOlder && !long && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
         {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
-        {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.</span>}
+        {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">{teacher ? 'Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.' : ofClass ? 'Say hello. Your messages go to everyone in the class.' : c.kind === 'group' ? 'Say hello. Your messages go to everyone in the group.' : isSelf(c) ? 'Write notes for yourself here.' : 'Say hello. Write your first message below.'}</span>}
         {days.map(([d, list]) => (
           <div key={d} className="chat-day">
             {list[0].id !== firstOfLesson && <span className="chat-day-h">{d}</span>}
@@ -556,13 +667,8 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
                 teacher={teacher}
                 folded={!!blocked[m.by]}
                 own={me.role === 'learner' && m.role === 'teacher'}
-                onReply={() => (editing && putBack(), setReplyTo(m), boxRef.current?.querySelector<HTMLElement>('.ProseMirror')?.focus())}
-                onForward={() => setForwarding(m)}
-                onInfo={() => setInfo(m)}
                 receipts={receipts}
-                onEdit={() => startEdit(m)}
-                onCopy={() => setCopying(m)}
-                onOpenShare={(id) => setOpenShare(id)}
+                {...bubActs}
               />
               </Fragment>
             ))}
@@ -571,16 +677,21 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {since > 0 && msgs && !firstOfLesson && <span className="chat-day-h chat-today">Today’s lesson</span>}
         <div ref={end} />
       </div>
+      {upSince > 0 && !!msgs?.length && <div className="chat-down"><button type="button" aria-label={newer ? `Go to the newest message. ${newer} new` : 'Go to the newest message'} data-tip={newer ? undefined : 'Go to the newest message'} onClick={() => {
+        const el = end.current?.closest<HTMLElement>('.chat-body');
+        el?.scrollTo({ top: endOf(el, end.current), behavior: lessMotion(el) ? 'auto' : 'smooth' });
+      }}><Chevron />{newer > 0 && <i aria-hidden="true">{newer > 99 ? '99+' : newer}</i>}</button></div>}
+      <Waiting list={waiting} may={!c.shut && !shut && !talk.words && (!stopped || isSelf(c))} onChange={setPutOff} onNow={goNow} />
       <div className="chat-typing" aria-live="polite">
         {typing.length > 0 && (
-          <>
+          <Typing>
             <span className="typing-dots" aria-hidden="true">
               <i />
               <i />
               <i />
             </span>
             {typing.length === 1 ? `${(c.names[typing[0]] ?? 'Someone').split(' ')[0]} is typing…` : typing.length === 2 ? `${typing.map((k) => (c.names[k] ?? '').split(' ')[0]).join(' and ')} are typing…` : 'Several people are typing…'}
-          </>
+          </Typing>
         )}
       </div>
       {(shut || (!!stopped && !isSelf(c))) && !c.shut ? (
@@ -607,14 +718,14 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         }}
       >
         {(replyTo || editing) && (
-          <span className="chat-replying">
+          <span className="chat-replying is-now">
             <span>
               <b><UiIcon name={editing ? 'edit' : 'reply'} size={13} /> {editing ? 'Editing your message' : `Replying to ${replyTo!.name.split(' ')[0]}`}</b>
-              {editing && <span className="hint"> {editing.text.slice(0, 90)}</span>}
+              {editing && !phone && <span className="hint"> {editing.text.slice(0, 90)}</span>}
               {replyTo && <span className="hint"> {replyTo.text.slice(0, 90) || (replyTo.blocks ? 'A task element' : '')}</span>}
             </span>
-            <button type="button" className="btn link small" onClick={() => (editing ? putBack() : setReplyTo(null), write())}>
-              Cancel
+            <button type="button" className={phone ? 'icon-btn' : 'btn link small'} aria-label={!phone ? undefined : editing ? 'Stop editing' : 'Don’t reply to this message'} onMouseDown={(e) => e.preventDefault() /* the cursor stays in the box */} onClick={() => (editing ? (putBack(), write()) : (setReplyTo(null), messageBox(boxRef.current)?.focus()))}>
+              {phone ? <UiIcon name="close" size={18} /> : 'Cancel'}
             </button>
           </span>
         )}
@@ -626,28 +737,29 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
           </span>
         )}
         {err && <span className="error">{err}</span>}
-        {busy && <span className="hint" role="status">Sending your message…</span>}
+        {(busy || onWay > 0) && <span className="hint chat-sending" role="status">Sending your message…</span>}
         <VoiceAbove v={voice} />
+        {phone && [photoTake, photoPick].map((r, i) => <input key={i} ref={r} type="file" accept="image/*" {...(i ? { multiple: true } : { capture: 'environment' as const })} hidden aria-hidden="true" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; addPhotos(f); }} />)}
         {!teacher && <input ref={filePick} type="file" accept={FILE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendOne(f); }} />}
         {/* The writing box starts as one line, with its buttons at the right. When the words reach
             them, the box grows and the buttons move under the words, as in Teams. */}
-        {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt) => (setGifOpen(false), (nearBottom.current = true), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '' } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
+        {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt, shape) => (setGifOpen(false), (nearBottom.current = true), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '', ...shape } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
         <div className={'chat-box' + (voice.busy ? ' speaking' : tall || rich ? ' tall' : '')} ref={boxRef}>
-          <div className={'chat-editor' + (elementsOk ? '' : ' text-only') + (rich ? '' : ' plain')}>
+          <div className={'chat-editor' + (elementsOk ? '' : ' text-only') + (rich ? '' : ' plain')} onKeyDownCapture={() => hearSelection(messageBox(boxRef.current))}>
             <TaskEditor handles={false} compact key={edKey} content={content} onChange={onType} label="Message" enterHint={enterSends && !rich ? 'send' : 'enter'} classmates={people} classId={'chat:' + c.id} placeholder={hint} />
           </div>
           <button type="button" className={'icon-btn chat-plus' + (rich ? ' on' : '')} aria-label="Add" data-tip="Add" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, adds)}>
             <UiIcon name="plus" size={18} />
           </button>
-          <span className="chat-in">
+          <span className={'chat-in' + (swaps ? ' swaps' : '')}>
             <button ref={emojiBtn} type="button" className={'icon-btn chat-emoji' + (emojiOpen ? ' on' : '')} onMouseDown={(e) => emojiOpen && e.stopPropagation()} onClick={() => (setGifOpen(false), setEmojiOpen((v) => !v))} aria-label="Emoji" aria-haspopup="dialog" aria-expanded={emojiOpen} data-tip="Emoji">
               <Glyph icon="emoji" />
             </button>
-            {emojiOpen && <EmojiWindow anchor={emojiBtn} onClose={() => setEmojiOpen(false)} onPick={(emoji) => { const ed = (boxRef.current?.querySelector('.ProseMirror') as (Element & { editor?: Editor }) | null)?.editor; if (ed) insertEmoji(ed, emoji); write(); }} />}
+            {emojiOpen && <EmojiWindow stay anchor={emojiBtn} onClose={() => setEmojiOpen(false)} onPick={(emoji) => { const ed = (boxRef.current?.querySelector('.ProseMirror') as (Element & { editor?: Editor }) | null)?.editor; if (ed) insertEmoji(ed, emoji, phone); if (!phone) write(); }} />}
             {(teacher || talk.can('gifs')) && <button type="button" className={'icon-btn chat-gif' + (gifOpen ? ' on' : '')} onClick={() => (setEmojiOpen(false), setGifOpen((v) => !v))} aria-label="GIF" aria-expanded={gifOpen} data-tip="Send a GIF">
               GIF
             </button>}
-            {maySpeak && !editing && !busy && isEmptyContent(content) ? <MicButton v={voice} /> : <button type="button" className="chat-send" disabled={busy || isEmptyContent(content)} onClick={() => void send()} aria-label={editing ? 'Save' : 'Send'} data-tip={editing ? 'Save' : 'Send'}>
+            {mic ? <MicButton v={voice} /> : <button type="button" className="chat-send" disabled={busy || isEmptyContent(content)} onMouseDown={(e) => e.preventDefault() /* the cursor, and a phone’s keyboard, stay */} onClick={() => void send()} data-hold={editing ? undefined : ''} onContextMenu={editing ? undefined : (e) => (e.preventDefault(), openLater())} aria-label={editing ? 'Save' : 'Send'} data-tip={editing ? 'Save' : 'Send. Hold or right-click to send it later'}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 {editing ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />}
               </svg>
@@ -671,6 +783,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
           sendLabel={isSelf(c) ? 'Add to your notes' : c.kind === 'group' ? 'Send to the group' : `Send to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}`}
           group={c.members.length < 3 ? null : c.members.some((k) => k !== me.key && c.roles[k] === 'learner') ? 'learners' : 'people'} />
       )}
+      {putOff && <LaterWindow words={putOff === true && !isEmptyContent(content) ? content : null} was={putOff === true ? undefined : putOff} people={people} space={'chat:' + c.id} onKeep={keepLater} onClose={() => setPutOff(null)} />}
       {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
       {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
       {gaming && <GamePicker uid={me.key} space={'chat:' + c.id} onClose={() => setGaming(false)} onPick={addGame} />}
@@ -682,10 +795,30 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   );
 }
 
+/** The pictures in the writing box have loaded, so their shape goes with them: the chat keeps their place. */
+function withShapes(doc: JSONContent, box: HTMLElement | null): JSONContent {
+  const shown = [...(box?.querySelectorAll('.ProseMirror .pic-node') ?? [])].map((x) => x.querySelector('img'));
+  let n = 0;
+  const go = (x: JSONContent): JSONContent => {
+    if (x.type === 'picture') { const i = shown[n++]; return i?.naturalHeight && !x.attrs?.crop && !x.attrs?.ar ? { ...x, attrs: { ...x.attrs, ar: Math.round((i.naturalWidth / i.naturalHeight) * 1000) / 1000 } } : x; }
+    return x.content ? { ...x, content: x.content.map(go) } : x;
+  };
+  return shown.length ? go(doc) : doc;
+}
+
+/** Who is writing: it goes with a short fade, as their message takes its place. */
+function Typing({ children }: { children: ReactNode }) {
+  const it = useRef<HTMLSpanElement>(null);
+  useFadeAway(it);
+  return <span ref={it} className="chat-types">{children}</span>;
+}
+
 /** A minigame in it: it is played in a card, and its scores are kept apart from the answers. */
 const gameIn = (n?: JSONContent | null) => !!n && questionIds(n).some((q) => q.type === 'miniGame');
 
-function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, onCopy, onOpenShare, onForward, onInfo, receipts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; /** From someone they blocked. */ folded: boolean; /** From a learner's teacher, who can't be blocked. */ own: boolean; onReply: () => void; onEdit: () => void; onCopy: () => void; onOpenShare: (id: string) => void; onForward: () => void; onInfo: () => void; receipts: boolean }) {
+type BubbleActs = { onReply: (m: Msg) => void; onEdit: (m: Msg) => void; onCopy: (m: Msg) => void; onOpenShare: (id: string) => void; onForward: (m: Msg) => void; onInfo: (m: Msg) => void };
+const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, own, onOpenShare, receipts, ...acts }: { m: Msg; c: Chat; me: Person; first: boolean; last?: boolean; teacher: boolean; /** From someone they blocked. */ folded: boolean; /** From a learner's teacher, who can't be blocked. */ own: boolean; receipts: boolean } & BubbleActs) {
+  const onReply = () => acts.onReply(m), onEdit = () => acts.onEdit(m), onCopy = () => acts.onCopy(m), onForward = () => acts.onForward(m), onInfo = () => acts.onInfo(m);
   const mine = m.by === me.key, past = !!c.shut; // only to read
   const who = c.names[m.by] ?? m.name; // as the class shows it
   const [responses, setResponses] = useState<Responses>({});
@@ -725,6 +858,8 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
   };
   const first1 = (n: string) => n.split(' ')[0];
   const tagged = m.mentions?.includes(me.key);
+  // The reactions that were there when the message was first shown: any other one pops in.
+  const before = useRef(new Set(Object.keys(m.reactions ?? {})));
   // On a phone, as in WhatsApp: swipe a message right to reply; swipe your own left for when it
   // was sent, delivered and read.
   const [swipe, setSwipe] = useState<{ dx: number }>({ dx: 0 });
@@ -785,7 +920,7 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
     ...(!past && !callOf(m) && !m.att && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
-    ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'import', onClick: onCopy } as MenuItem] : []),
+    ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: onCopy } as MenuItem] : []),
     ...(!past && mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
     ...(!mine ? ['sep', { label: callOf(m) ? 'Report this call…' : 'Report this message…', icon: 'flag', onClick: () => openReport({
       of: callOf(m) ? { kind: 'call', chatId: c.id, key: m.by, at: m.at } : { kind: 'message', chatId: c.id, msgId: m.id },
@@ -796,7 +931,8 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
   ];
   // On a phone all of it is in a sheet from below, by holding the message or tapping it.
   const phone = usePhone(), [acting, setActing] = useState(false), done = (f: () => void) => () => (setActing(false), f());
-  const act = () => { if (past && !rows.length) return; buzz('tick'); setActing(true); }; // in a past class there may be nothing to do with it
+  const reacted = Object.entries(m.reactions ?? {}).filter(([, l]) => l.length);
+  const act = () => { if (past && !rows.length && !reacted.length) return; buzz('tick'); setActing(true); }; // in a past class there may be nothing to do with it
   if (folded && !unfolded && !m.deleted) return (
     <div data-mid={m.id} id={'m-' + m.id} className={'bub theirs' + (first ? ' first' : '') + (last ? ' last' : '')}>
       <span className="bub-av-space" />
@@ -893,16 +1029,16 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
             {mine && !m.deleted && !isSelf(c) && <Ticks t={tickOf(c, m, me.key, receipts)} />}
           </span>
         </div>
-        {!m.deleted && m.reactions && Object.values(m.reactions).some((l) => l.length) && (
+        {!m.deleted && reacted.length > 0 && (
           <span className="bub-reacts">
-            {Object.entries(m.reactions).filter(([, l]) => l.length).map(([k, l]) => (
-              <button key={k} type="button" disabled={past} className={'bub-react' + (l.includes(me.key) ? ' on' : '') + madeNow(m.id + k)} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
-                {oldIcon(k) ? <Icon name={k} size="17" /> : isEmoji(k) ? <Emoji char={k} label={k} size="17" /> : WORD_REACTS[k] ?? k} <b>{l.length}</b>
+            {reacted.map(([k, l]) => (
+              <button key={k} type="button" disabled={past} className={'bub-react' + (l.includes(me.key) ? ' on' : '') + (before.current.has(k) ? madeNow(m.id + k) : ' is-new')} onClick={() => react(c, m, k, me.key)} title={l.map((x) => (x === me.key ? 'You' : c.names[x] ?? '')).join(', ')}>
+                <ReactFace k={k} size="17" /> <Rolling n={l.length} />
               </button>
             ))}
           </span>
         )}
-        {phone && !m.deleted && (!past || rows.length > 0) && <button type="button" className="sr-only" aria-haspopup="dialog" onClick={act}>More for this message</button>}
+        {phone && !m.deleted && (!past || rows.length > 0 || reacted.length > 0) && <button type="button" className="sr-only" aria-haspopup="dialog" onClick={act}>More for this message</button>}
         {!phone && !m.deleted && !past && (
           <span className={'bub-tools is-few' + (facing ? ' is-open' : '')}>
             {facing ? (
@@ -926,19 +1062,21 @@ function Bubble({ m, c, me, first, last, teacher, folded, own, onReply, onEdit, 
       </div>
       {acting && (
         <PhoneSheet title={mine ? 'Your message' : `Message from ${who.split(' ')[0]}`} sub={(m.text ?? '').slice(0, 80) || undefined} onClose={() => setActing(false)} className="bub-sheet">
-          {!past && <><span className="bub-emo" role="group" aria-label="React">
+          {!past && <span className="bub-emo" role="group" aria-label="React">
             {QUICK_REACTS.map((k) => <button key={k} type="button" className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} aria-pressed={(m.reactions?.[k] ?? []).includes(me.key)} onClick={done(() => react(c, m, k, me.key))} aria-label={oldIcon(k)?.[1]}><Icon name={k} size="26" /></button>)}
             <MoreReacts onPick={(k) => done(() => react(c, m, k, me.key))()} />
-          </span>
-          <SheetRow icon="reply" label="Reply" onClick={done(onReply)} /></>}
+          </span>}
+          {reacted.length > 0 && <ul className="bub-by" aria-label="Reactions">{reacted.map(([k, l]) => <li key={k}><ReactFace k={k} size="22" /><span>{l.map((x) => (x === me.key ? 'You' : c.names[x] ?? 'Someone')).join(', ')}</span></li>)}</ul>}
+          {!past && <SheetRow icon="reply" label="Reply" onClick={done(onReply)} />}
           {rows.map((r) => r !== 'sep' && <SheetRow key={r.label} icon={r.drawn ?? r.icon} label={r.label} danger={r.danger} disabled={r.disabled} onClick={done(r.onClick)} />)}
         </PhoneSheet>
       )}
     </div>
   );
-}
+});
 
 export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClose: () => void }) {
+  const phone = usePhone();
   const [picked, setPicked] = useState<Person[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -957,7 +1095,7 @@ export function AddToGroup({ c, dir, onClose }: { c: Chat; dir: Directory; onClo
     }
   };
   return (
-    <Window title="Add people" sub={chatTitle(c, '')} size="md" steady className="msg-new-win" onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They’ll see all earlier messages'}
+    <Window title="Add people" sub={chatTitle(c, '')} size="md" steady className="msg-new-win" initial={phone ? 'window' : undefined} onClose={onClose} closeDisabled={busy} note={err || mixed ? <span className="error" role="alert">{err || ONE_CLASS}</span> : 'They’ll see all earlier messages'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!picked.length || busy || mixed} onClick={() => void go()}>{picked.length > 1 ? `Add ${picked.length} people` : 'Add'}</button>
@@ -1025,6 +1163,7 @@ function CopyElement({ c, m, onClose }: { c: Chat; m: Msg; onClose: () => void }
   );
 }
 
+const ReactFace = ({ k, size }: { k: string; size: string }) => (oldIcon(k) ? <Icon name={k} size={size} /> : isEmoji(k) ? <Emoji char={k} label={k} size={size} /> : <>{WORD_REACTS[k] ?? k}</>);
 function MoreReacts({ onPick }: { onPick: (k: string) => void }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -1044,16 +1183,17 @@ const ForwardIcon = () => (
   </svg>
 );
 const dayText = (t: number) => {
-  return nearDay(t).toLowerCase() || new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return nearDay(t).toLowerCase() || said(t, { day: 'numeric', month: 'short' });
 };
 
 // Waiting for a connection (a clock), sent (one grey tick), delivered (two grey), read (two in colour).
 function Ticks({ t }: { t: Tick }) {
   const label = t === 'read' ? 'Read' : t === 'got' ? 'Delivered' : t === 'waiting' ? 'Waiting to send' : 'Sent';
-  if (t === 'waiting') return <span className="bub-ticks t-waiting" role="img" aria-label={label} title={label}><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.8" /><path d="M6 3.4V6l1.8 1.2" /></svg></span>;
+  const moved = useChanged(t) ? ' is-moved' : '';
+  if (t === 'waiting') return <span className={'bub-ticks t-waiting' + moved} role="img" aria-label={label} title={label}><svg key="waiting" width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="6" cy="6" r="4.8" /><path d="M6 3.4V6l1.8 1.2" /></svg></span>;
   return (
-    <span className={'bub-ticks t-' + t} role="img" aria-label={label} title={label}>
-      <svg width={t === 'sent' ? 12 : 16} height="10" viewBox={t === 'sent' ? '0 0 12 10' : '0 0 16 10'} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <span className={'bub-ticks t-' + t + moved} role="img" aria-label={label} title={label}>
+      <svg key={t === 'sent' ? 'sent' : 'got'} width={t === 'sent' ? 12 : 16} height="10" viewBox={t === 'sent' ? '0 0 12 10' : '0 0 16 10'} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M1 5.5 4 8.5 10.5 1.5" />
         {t !== 'sent' && <path d="M7.5 8 8 8.5 14.5 1.5" />}
       </svg>
@@ -1063,7 +1203,7 @@ function Ticks({ t }: { t: Tick }) {
 
 // Your message: when it was sent, and when each person got it and read it.
 function MsgInfo({ m, c, me, receipts, onClose }: { m: Msg; c: Chat; me: Person; receipts: boolean; onClose: () => void }) {
-  const others = c.members.filter((k) => k !== me.key);
+  const others = c.members.filter((k) => k !== me.key), phone = usePhone();
   const when = (t: number) => `${dayText(t)}, ${clock(t)}`;
   const row = (k: string) => {
     const read = receipts && (c.read?.[k] ?? 0) >= m.at ? c.read![k] : 0;
@@ -1079,19 +1219,20 @@ function MsgInfo({ m, c, me, receipts, onClose }: { m: Msg; c: Chat; me: Person;
       </li>
     );
   };
-  return (
-    <Window steady title="Message info" label="Message info" size="sm" className="mi-dialog" onClose={onClose} contained>
+  const all = (
+    <>
       <p className="mi-text">{m.text || (m.file ? m.file.title : m.share ? m.share.title : 'A task element')}</p>
         <p className="hint">Sent {when(m.at)}</p>
         <ul className="mi-list">{others.map(row)}</ul>
         {!receipts && <p className="hint">Your read receipts are off, so you don’t see when others read your messages. Turn them on in Message settings, under the bell.</p>}
-    </Window>
+    </>
   );
+  return phone ? <PhoneSheet title="Message info" className="mi-sheet" onClose={onClose}>{all}</PhoneSheet> : <Window steady title="Message info" label="Message info" size="sm" className="mi-dialog" onClose={onClose} contained>{all}</Window>;
 }
 
 // Forward a message to other chats: it arrives in a frame saying who sent it first, and when.
 function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Person; onClose: () => void }) {
-  const chats = useChats(me.key);
+  const chats = useChats(me.key), phone = usePhone();
   const dirAll = useDirectory();
   const list = useMemo(() => withShownNames(chats, dirAll?.nameFor) ?? [], [chats, dirAll]);
   const [note,setNote] = useState('');
@@ -1137,7 +1278,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
     }
   };
   return (
-    <Window title="Forward to…" label="Forward" onClose={onClose} closeDisabled={busy} size="md" steady className="fw-win"
+    <Window title="Forward to…" label="Forward" onClose={onClose} closeDisabled={busy} size="md" steady className="fw-win" initial={phone ? 'window' : undefined}
       note={picked.length ? `${picked.length} chosen` : 'Choose one or more chats'}
       actions={<>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -1146,7 +1287,7 @@ function ForwardDialog({ m, from, me, onClose }: { m: Msg; from: Chat; me: Perso
       <PeoplePicker
         label="Find a chat"
         placeholder="Find a chat…"
-        autoFocus
+        autoFocus={!phone}
         options={shown.map((x) => {
           const other = x.kind === 'dm' ? x.members.find((k) => k !== me.key) : undefined;
           return { key: x.id, name: chatTitle(x, me.key), sub: x.kind === 'dm' ? 'Chat' : 'Group chat', kind: other ? 'person' : 'chat', face: other ? <PersonFace id={other} name={chatTitle(x, me.key)} size={28} /> : undefined } satisfies PersonOption;

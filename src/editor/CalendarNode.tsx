@@ -1,3 +1,5 @@
+import { DateField } from '../components/DateField';
+import { tapWords } from '../lib/tapWords';
 import { localDay } from '../lib/days';
 import { learnerHtml } from '../lib/identity';
 import { mergeAttributes, Node } from '@tiptap/core';
@@ -86,7 +88,7 @@ function CalendarSlots({ attrs, value, onChange, disabled, result, hideAnswers, 
   return (
     <div className={'cal-q cal-mode-' + a.mode}>
       {(a.title || num) && <div className="cal-title">{num}{a.title && <strong><AttrWords attrs={attrs} field="title" text={a.title} /></strong>}</div>}
-      {a.mode !== 'read' && <p className="cal-how">{a.mode === 'slots' ? 'Fill in the empty slots.' : shared ? 'Add the events you agree. Your group sees them too.' : 'Click a time to add an event.'}</p>}
+      {a.mode !== 'read' && <p className="cal-how">{a.mode === 'slots' ? 'Fill in the empty slots.' : shared ? 'Add the events you agree. Your group sees them too.' : tapWords('Click a time to add an event.')}</p>}
       <Grid a={a} renderCell={cell} />
       {result && !hideAnswers && result.expect.length > 0 && !result.review && <p className="cal-keyline">Agreed: {result.expect.filter(ex => !result.off?.includes(ex.id)).map(ex => ex.at.filter(at => onCalendar(a, at, true)).map(at => slotLabel(a, at.day, at.time)).join(' or ')).join('; ')}</p>}
     </div>
@@ -137,7 +139,7 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
       <div className="cal-settings">
         <label>View<NSelect value={a.view} onChange={e => set({ view: e.target.value as CalView })}><option value="day">Day</option><option value="week">Week</option>{!pair && <option value="month">Month</option>}</NSelect></label>
         <label>Dates<NSelect value={a.start ? 'dated' : 'undated'} onChange={e => set({ start: e.target.value === 'dated' ? localDay() : '' })}><option value="undated">{a.view === 'month' ? 'Undated (five weeks)' : 'Undated practice week'}</option><option value="dated">Real dates</option></NSelect></label>
-        {a.start && <label>{a.view === 'month' ? 'Month of' : 'Starts on'}<input type="date" value={a.start} onChange={e => set({ start: e.target.value })} onKeyDown={stop} /></label>}
+        {a.start && <label>{a.view === 'month' ? 'Month of' : 'Starts on'}<DateField label={a.view === 'month' ? 'Month of' : 'Starts on'} required quick="today" value={a.start} onChange={d => d && set({ start: d })} onKeyDown={stop} /></label>}
         {pair && <label className="cal-pair-len">Meeting<span>{pairLength(a.step)}, one slot</span></label>}
         {a.view === 'week' && <label>Days<NSelect value={String(a.days)} onChange={e => set({ days: Number(e.target.value) })}><option value="5">Five (Monday to Friday)</option><option value="7">Seven</option></NSelect></label>}
         {a.view === 'day' && !a.start && <label>Day<NSelect value={String(a.weekday)} onChange={e => set({ weekday: Number(e.target.value) })}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</NSelect></label>}
@@ -189,10 +191,10 @@ function CalendarView({ node, updateAttributes, selected }: NodeViewProps) {
               <button type="button" className="btn link small" onClick={() => set({ expect: a.expect.filter(x => x.id !== ex.id) })}>Delete</button>
             </div>
           )) : null}
-          <span className="hint" role="status">{orAt ? 'Now click + at the other time. Learners can agree on either one.' : 'Click + at each time learners should agree on. To accept one of two times, press “Or another time”, then + at the other one.'}</span>
+          <span className="hint" role="status">{orAt ? tapWords('Now click + at the other time. Learners can agree on either one.') : tapWords('Click + at each time learners should agree on. To accept one of two times, press “Or another time”, then + at the other one.')}</span>
         </div>
       ) : (
-        <span className="hint cal-hint">{a.mode === 'read' ? 'Click + to add an event. Learners can see the calendar but not change it.' : a.mode === 'slots' ? 'Click + to add an event or a blank. Blanks can accept more than one answer, or offer choices.' : 'Click + to add a locked example. Learners add their own events at any time.'}</span>
+        <span className="hint cal-hint">{a.mode === 'read' ? tapWords('Click + to add an event. Learners can see the calendar but not change it.') : a.mode === 'slots' ? tapWords('Click + to add an event or a blank. Blanks can accept more than one answer, or offer choices.') : tapWords('Click + to add a locked example. Learners add their own events at any time.')}</span>
       )}
       </>}
     </NodeViewWrapper>
@@ -204,7 +206,7 @@ function PairSetup({ a, onChange }: { a: CalAttrs; onChange: (free: { A: string[
   const free = pairFree(a), issues = pairIssues(a, free), shared = pairShared(free);
   return (
     <>
-      <span className="hint cal-hint">Click a time to make it free or busy for each learner. Leave exactly one time when both are free. Each learner sees only their own week. They’ve finished when both confirm the same time.</span>
+      <span className="hint cal-hint">{tapWords('Click a time to make it free or busy for each learner. Leave exactly one time when both are free. Each learner sees only their own week. They’ve finished when both confirm the same time.')}</span>
       <PairWeeks a={a} onChange={onChange} />
       <p className={'cal-pair-check' + (issues.length ? ' issue' : '')} role="status">{issues.length ? issues[0] : `Both learners are free on ${pairSlotLabel(a, shared[0])}. This time is the answer.`}</p>
     </>

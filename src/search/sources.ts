@@ -21,7 +21,7 @@ import { scanEdits, textNow } from '../pdf/edit/scan';
 import { classScriptText, needsClassScript } from '../lib/classScripts';
 import { indexed, type Entry, type Indexed } from './engine';
 import { learnersOpenIt, MODE_ICON, modeOfItem, type LessonMode } from '../lib/lessonMode';
-import { isSelfPractice, KIND_ICON } from '../lib/itemKind';
+import { groupOf, isAlone, isSelfPractice, KIND_ICON, kindLabel, kindOfItem } from '../lib/itemKind';
 import { onModeChange } from '../lib/lessonModeSwitch';
 import type { FileKind } from '../components/FileIcon';
 import { useAppOn } from '../lib/admin';
@@ -37,21 +37,22 @@ import { canBuzz } from '../lib/buzz';
 const ms = (t: unknown) => (t && typeof (t as { toMillis?: () => number }).toMillis === 'function' ? (t as { toMillis: () => number }).toMillis() : typeof t === 'number' ? t : 0);
 // A lesson shows its type, and self-practice its book. The type's name also finds it (“face-to-face”,
 // “self-practice”) without being shown.
-const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown }, otherwise: string) => {
+const lessonIcon = (x: { type?: unknown; ltype?: unknown; mode?: unknown; tool?: unknown }, otherwise: string) => {
   const m = modeOfItem(x as { type?: string; ltype?: string; mode?: unknown });
-  return m ? MODE_ICON[m] : isSelfPractice(x.type ?? x.ltype) ? KIND_ICON.self : otherwise;
+  return m ? MODE_ICON[m] : isSelfPractice(x.type ?? x.ltype) ? KIND_ICON[kindOfItem(x)] : otherwise;
 };
 const modeKeys = (icon: string) => (icon === MODE_ICON.online ? 'online lesson' : icon === MODE_ICON.devices ? 'face-to-face f2f devices' : icon === MODE_ICON.printouts ? 'face-to-face f2f printouts paper' : icon === KIND_ICON.self ? 'self-practice homework practice' : undefined);
 // Names an app had before, or goes by elsewhere: searching for one still finds it.
-const OLD_NAMES: Record<string, string> = { timetable: 'Timetable Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', minigames: 'Games Play Word bridge Pop-ups Maze run Hangman Top prize Double or nothing Quiz', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
+const OLD_NAMES: Record<string, string> = { feedback: 'Writing feedback Speaking feedback Pronunciation feedback AI conversation', timetable: 'Timetable Rooms Room Video rooms Video call Audio call Phone call someone Calendar Schedule', collab: 'Document Documents Docs', files: 'Personal files Archive Resources library', resourcehub: 'Hub', minigames: 'Games Play Word bridge Pop-ups Maze run Hangman Top prize Double or nothing Quiz', media: 'Recordings Recording Sound editor Videos Video editor Video studio Record together', orgadmin: 'Organisation', people: 'Messages Colleagues chats' };
 const APP_OF_KIND: Record<string, string> = { doc: 'collab', pdf: 'pdf', lesson: 'lessons', minigame: 'minigames' };
-const DOC_ICON: Record<string, string> = { map: 'maps', chart: 'charts', talk: 'talks', write: 'writing', say: 'pronunciation', doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', file: 'archive' };
+const DOC_ICON: Record<string, string> = { map: 'files', chart: 'files', talk: 'feedback', write: 'feedback', say: 'feedback', doc: 'collab', flash: 'cards', pd: 'reading', lesson: 'classes', pdf: 'pdf', game: 'games', minigame: 'minigames', file: 'archive' };
 // Each setting, opening straight to its part of Settings.
 const SETTINGS: [string, string, string][] = [
   ['Settings', '/settings', 'Your name, picture, password, appearance, notifications and more'],
   ['Change your name', '/settings#set-profile', 'Name profile rename'],
   ['Change your picture', '/settings#set-profile', 'Picture avatar photo profile'],
   ['Your profile', '/settings#set-group-you', 'About me, languages, teaching since, what colleagues see'],
+  ['Plan and usage', '/settings#set-group-plan', 'My plan, usage, limits, space, storage, video, AI this week, how much AI is left, allowance, percent'],
   ['Password', '/settings#set-sign-in-and-security', 'Add a password, change password, sign in, security'],
   ['Sign out', '/settings#set-account', 'Log out leave'],
   ['Join an organisation', '/settings#set-account', 'Invitation code, school, admin'],
@@ -68,7 +69,7 @@ const SETTINGS: [string, string, string][] = [
   ['Text toolbar', '/settings#set-text-toolbar', 'Formatting tools, toolbar order'],
   ['Spelling', '/settings#set-spelling', 'British, American, spelling rules for answers'],
   ['Calendar', '/settings#set-calendar', 'Calendar feed, time zone'],
-  ['Picture quality and storage', '/settings#set-pictures-and-storage', 'Pictures, space, storage, quality'],
+  ['Picture quality', '/settings#set-pictures', 'Pictures, quality, size'],
   ['Sound effects', '/settings#set-sounds', 'Your own sound effects'],
   ['Sound recordings', '/settings#set-sounds', 'Accents, phonemic chart recordings, British, American'],
   ['Schwa', '/settings#set-schwa', 'Tips, help, assistant, speaks first, hide, turn off, bar'],
@@ -78,7 +79,7 @@ const SETTINGS: [string, string, string][] = [
   ['Message sounds', '/settings#set-messages', 'Message settings, chime'],
   ['Email me about unread messages', '/settings#set-messages', 'Message settings, notifications, emails'],
 ];
-const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['Reports', 'reports', 'Reported messages, words we don’t allow'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
+const SUPER_PAGES: [string, string, string][] = [['Overview', 'overview', 'Super Admin'], ['Teachers', 'teachers', 'All teachers'], ['Invitation codes', 'codes', 'Invite teachers'], ['Organisations', 'orgs', 'Schools'], ['Reports', 'reports', 'Reported messages, words we don’t allow'], ['Errors', 'errors', 'What broke for teachers and learners, faults bugs alerts'], ['AI costs', 'ai-costs', 'Costs credits cost intelligence'], ['AI routing lab', 'ai-routing', 'Models providers keys'], ['AI usage and access', 'ai', 'Allowances weekly allowance percent'], ['Use of video', 'video-use', 'Group and one-to-one hours, and what they cost'], ['Apps', 'apps', 'Turn apps on or off, recording online lessons'], ['Sounds for everyone', 'defaults', 'Voice samples, sound effects, recording limit'], ['Keys', 'keys', 'GIF GIPHY key API Stock pictures videos Pexels Pixabay safe search'], ['Activity', 'activity', 'What happened'], ['Super admins', 'supers', 'Who runs ELT Suite'], ['Brand kit', 'brand', 'Logo colours']];
 const ORG_PAGES: [string, string, string][] = [['Overview', 'overview', ''], ['Activity', 'activity', ''], ['Teachers', 'teachers', ''], ['Invitations', 'invites', 'Invite teachers, invitation codes'], ['Reports', 'reports', 'Reported messages, posts and people'], ['Admins', 'admins', ''], ['Classes', 'classes', ''], ['Library', 'library', 'Shared files'], ['Rules', 'rules', 'Policies, levels, learner emails, document links, recording lessons'], ['Branding', 'brand', 'Logo'], ['Plan and limits', 'space', 'Space, limits, call minutes']];
 
 type TextCache = { u: number; text: string };
@@ -215,7 +216,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
         const x = it.data();
         if (x.deletedAt || x.kind === 'topic') continue;
         const outline = Array.isArray(x.lockedTaskOutlines) ? x.lockedTaskOutlines.map((o: { title?: string }) => o.title ?? '').join(' · ') : '';
-        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', x.type === 'practice' ? 'Self-practice' : x.type === 'exam' ? 'Exam' : ''].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
+        out.push({ key: `lesson:${c.id}:${it.id}`, group: 'Lessons', title: String(x.title || 'Lesson'), sub: [cls.name, topicName.get(x.topicId) ?? '', groupOf(x.type) === 'lesson' && !isAlone(x) ? '' : kindLabel(x)].filter(Boolean).join(' · '), text: outline, to: `/class/${c.id}/lesson/${it.id}`, at: ms(x.updatedAt) || ms(x.createdAt) || undefined, icon: lessonIcon(x, 'lesson'), file: { kind: 'lesson', sub: modeOfItem(x) ?? String(x.type ?? '') }, keys: modeKeys(lessonIcon(x, 'lesson')) });
       }
       for (const l of learners?.docs ?? []) {
         const x = l.data();

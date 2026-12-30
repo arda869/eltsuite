@@ -41,3 +41,40 @@
   .fcp .st-table > .st-meter { grid-column: 1 / -1; } .fcp .st-fc-card { grid-row: 2 / 4; width: auto; margin: 14px 8px 12px; } .fcp .st-say-line { align-self: end; padding: 0; } .fcp .st-table > .st-sort { flex-direction: column; align-items: stretch; margin-bottom: 12px; } .fcp .st-sort > * { flex: none; height: 48px; }
   .fcp .fc.big.size-m { font-size: 26px; }
 }
+
+/* The finger's size wherever cards are practised, shown or set. */
+html[data-phone] .fl-full-h > .fl-ic { flex: none; width: 44px; height: 44px; }
+html[data-phone] .fl-wsay { width: 44px; height: 44px; } html[data-phone] .fl-wall-a .btn { height: 44px; }
+html[data-phone] .fl-pane .btn, html[data-phone] .fl-pane .fl-take, html[data-phone] .fl-offer .btn { min-height: 44px; font-size: 15px; }
+html:root[data-phone] .fl-pane .fs-def :is(input, select, .sel, .nsel) { height: 44px; min-height: 44px; font-size: 16px; }
+html[data-phone] .fl-pane .fs-def { grid-template-columns: minmax(0, 1fr) 44px; } html[data-phone] .fl-pane .fs-x { grid-area: 1 / 2; width: 44px; height: 44px; } html[data-phone] .fl-pane .fs-def > :nth-child(2), html[data-phone] .fl-pane .fs-def > .fs-sides { grid-column: 1 / -1; grid-row: auto; justify-self: stretch; }
+html:root[data-phone] .fl-pane .fs-ask :is(select, .sel, .nsel) { height: 44px; min-height: 44px; font-size: 16px; } html[data-phone] .fl-pane .fs-ask-notes { font-size: 14px; } html[data-phone] .fl-pane .fs-style > span:last-child { font-size: 13px; } html[data-phone] .fl-pane .fs-ce-alts label { font-size: 14px; }
+html[data-phone] .fl-pane .seg { width: 100%; } html[data-phone] .fl-pane .seg button { height: 40px; font-size: 15px; }
+html[data-phone] .fl-pane .fs-look-row { display: grid; gap: 4px; }
+html[data-phone] .fl-pane .fs-ce-alts .fs-in { height: 44px; font-size: 16px; } html[data-phone] .fl-pane .fs-chip { min-height: 40px; font-size: 15px; } html[data-phone] .fl-pane .fs-chip button { width: 40px; height: 40px; }
+html[data-phone] .fl-pane :is(.hint, .fl-hint) { font-size: 14px; }
+html[data-phone] .fl-full :is(.st-star, .st-say) { width: 44px; height: 44px; }
+
+/* A card carried to another place: a line where it goes. */
+.fl-row[data-over]:not([data-lifted]) { box-shadow: inset 0 3px 0 var(--accent); } [data-lifted] ~ .fl-row[data-over] { box-shadow: inset 0 -3px 0 var(--accent); }
+.fl-row.is-carried { list-style: none; border-radius: 12px; background: var(--paper); box-shadow: 0 12px 32px -8px rgba(40, 34, 28, .4); }
+html[data-phone] .fl-row[data-row] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } html[data-phone] .fl-row .ProseMirror { -webkit-user-select: text; user-select: text; }
+
+/* Import cards: the box, what was found, and how it is split when that was wrong. */
+html[data-phone] .fi-dialog .fi-text { font-size: 16px; } html[data-phone] .fi-wrong { align-self: flex-start; min-height: 44px; font-size: 15px; }
+html[data-phone] .fi-seps .st-check { display: flex; align-items: center; min-height: 44px; font-size: 16px; } html[data-phone] .fi-seps .st-check input { width: 20px; height: 20px; } html[data-phone] .fi-custom { height: 44px; font-size: 16px; }
+html[data-phone] .fi-preview :is(.st-k, th, td) { font-size: 14px; letter-spacing: 0; text-transform: none; }
+/* Test, Match and Review: the same top row, the words scroll under it, and the main button is at the foot. */
+.fcp.is-long .fl-full-b { display: block; overflow: auto; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.fcp.is-long :is(.st-setup, .st-done) { padding: 0; background: none; box-shadow: none; } .fcp.is-long .st-done { min-height: 100%; box-sizing: border-box; justify-content: center; }
+.fcp.is-long .st-setup { align-items: stretch; } .fcp.is-long .st-row { font-size: 16px; } .fcp.is-long .st-row legend { font-size: 16px; margin: 0; } .fcp.is-long .st-row input[type='range'] { flex: 1; width: auto; min-width: 0; height: 44px; }
+.fcp.is-long .st-row > .st-check { flex: 1 1 100%; flex-direction: row-reverse; justify-content: space-between; min-height: 52px; border-top: 1px solid var(--hair); font-size: 16px; }
+.fcp.is-long fieldset.st-row { gap: 0; } .fcp.is-long fieldset.st-row legend { padding-bottom: 8px; }
+.fcp.is-long .st-check input.switch { width: 42px; height: 24px; }
+.fcp.is-long .st-tq { padding: 16px; } .fcp.is-long .st-tq .seg { display: flex; width: 100%; height: auto; box-sizing: border-box; } .fcp.is-long .st-tq .seg button { flex: 1; height: 44px; font-size: 16px; }
+.fcp.is-long :is(.st-k, .st-test .hint, .st-match-top .hint) { font-size: 14px; } .fcp.is-long .st-opt { font-size: 16px; } .fcp.is-long :is(.st-say, .st-star)::after { display: none; }
+.fcp.is-long :is(.st-tmatch .nsel, .st-tmatch .sel-btn, .st-tmatch .nsel > button) { width: 100%; min-height: 44px; font-size: 16px; }
+.fcp.is-long .st-match { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100%; gap: 12px; } .fcp.is-long .st-tiles { flex: 1; grid-auto-rows: minmax(48px, 1fr); } .fcp.is-long .st-tile { min-height: 48px; max-height: 120px; font-size: 16px; }
+.fcp.is-long .st-rate-b { min-height: 64px; } .fcp.is-long .st-rate-b kbd { display: none; }
+.fcp.is-long .st-rate-b :is(.st-rate-m, .st-rate-w) { font-size: 13px; }
+@media (orientation: landscape) and (max-height: 500px) { .fcp.is-long .st-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

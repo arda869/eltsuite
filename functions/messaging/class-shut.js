@@ -1,4 +1,6 @@
 import { isClassChat, shutState } from './class-rules.js';
+import { clearLater } from './later-clear.js';
+import { hasTeacher } from '../orgs/no-teacher.js';
 
 // The chats that belong to a class: its class chat, the groups with its learners, and the chats of one teacher and one
 // learner. They follow the class. `shut` on a chat says that people can only read it, and why:
@@ -12,7 +14,8 @@ const learnersIn = (d) => (d.get('members') ?? []).filter((k) => d.get('roles')?
 const past = (d) => d.get('was') ?? [];
 /** Notes to self have one member, and no teacher who left. */
 const ofClass = (d) => isClassChat(d.data()) || ((d.get('members')?.length > 1 || past(d).length > 0) && learnersIn(d).length > 0);
-export const teachersIn = (c) => (c ? [c.teacherId, ...Object.keys(c.coTeachers ?? {})].filter(Boolean) : []);
+/** A class that waits for a teacher (functions/orgs/leave-core.js) has none here. */
+export const teachersIn = (c) => (c ? [...(hasTeacher(c) ? [c.teacherId] : []), ...Object.keys(c.coTeachers ?? {})] : []);
 const chatsOf = async (db, classId) => (await db.collection('chats').where('classId', '==', classId).get()).docs.filter(ofClass);
 const shutWith = (why, c, d) => ({
   why, name: String(c?.name ?? d.get('shut')?.name ?? d.get('className') ?? ''),
@@ -81,6 +84,7 @@ export async function messagesKeptForReports(_db, _chatId) { return []; }
 /** Erases a chat with everything in it: messages, answers, scores, pictures, files, voice notes and their words. A
  *  message kept for a report stays, with its sound or file, where nobody in the chat can open it. Safe to run again. */
 export async function eraseChat(db, ref) {
+  await clearLater(db, 'chat', ref.id); // what waits to be sent there goes with it
   const kept = await messagesKeptForReports(db, ref.id);
   // The chat itself goes last, so a run that stopped half way finds it again.
   if (!kept.length) {

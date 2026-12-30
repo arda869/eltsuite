@@ -1,3 +1,4 @@
+import { said } from './said';
 import { isLate } from '../../functions/learning/late.js';
 import { dayDiff } from './days';
 import type { Item, Topic } from './classes';
@@ -9,22 +10,31 @@ import type { Item, Topic } from './classes';
 export const inShownTopic = (topics: Topic[], i: Pick<Item, 'topicId'>) => !i.topicId || topics.some((t) => t.id === i.topicId);
 export const shownItems = (items: Item[], topics: Topic[]) => items.filter((i) => !i.hidden && inShownTopic(topics, i));
 
-/** What a learner's Home offers to carry on with: work that is late first, the oldest first, then what they were doing
- *  last. Never work that is handed in, finished or closed to them. */
-export function carryOnOf<T extends { due?: number | null; status: string; at: number }>(work: T[], now: number): T | undefined {
+/** What a learner's Home offers next: what is due soonest (late work is first), then what they were doing last, then the
+ *  newest they haven't started. Never work that is handed in or finished. `at`: when they last worked on it. `made`: when
+ *  it was given to them. The page leaves out what is closed to them, and says first when a lesson is being taught. */
+export function whatNext<T extends { due?: number | null; status: string; at: number; made: number }>(work: T[]): T | undefined {
   const open = work.filter((w) => w.status !== 'submitted' && w.status !== 'marked');
-  return open.filter((w) => isLate(now, w.due)).sort((a, b) => a.due! - b.due!)[0] ?? open.filter((w) => w.status === 'in-progress').sort((a, b) => b.at - a.at)[0];
+  return open.filter((w) => w.due).sort((a, b) => a.due! - b.due!)[0]
+    ?? open.filter((w) => w.status === 'in-progress').sort((a, b) => b.at - a.at)[0]
+    ?? open.sort((a, b) => b.made - a.made)[0];
 }
 
 export type Shut = '' | 'hidden' | 'locked';
 /** What a lesson's topic, as the database gave it (null when it wouldn't), does to the lesson. */
 export const shutBy = (topic: Pick<Topic, 'hidden' | 'locked'> | null | undefined): Shut => (!topic || topic.hidden ? 'hidden' : topic.locked ? 'locked' : '');
 
+/** Why learners can't open this now, for their teacher, or nothing when they can. */
+export function whyShut(i: Pick<Item, 'hidden' | 'locked' | 'topicId'>, topics: Pick<Topic, 'id' | 'hidden' | 'locked'>[]): string | undefined {
+  const t = topics.find((x) => x.id === i.topicId);
+  return i.hidden || t?.hidden ? 'Learners can’t see this. Show it first, then send a reminder.' : i.locked || t?.locked ? 'This is locked. Unlock it first, then send a reminder.' : undefined;
+}
+
 // The time is always said: 23:59 for the teacher can be the middle of the next morning for a learner.
 export function dueText(ms: number, now = Date.now()) {
-  const time = new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), days = dayDiff(now, ms);
+  const time = said(ms, { hour: '2-digit', minute: '2-digit' }), days = dayDiff(now, ms);
   if (days === 0) return `${isLate(now, ms) ? 'Was due' : 'Due'} today ${time}`;
   if (days === 1) return `Due tomorrow ${time}`;
-  if (days < 0) return `Was due ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
-  return `Due ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
+  if (days < 0) return `Was due ${said(ms, { day: 'numeric', month: 'short' })}`;
+  return `Due ${said(ms, { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}`;
 }

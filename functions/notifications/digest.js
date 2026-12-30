@@ -1,4 +1,4 @@
-import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
@@ -12,7 +12,7 @@ const SITE = 'https://eltsuite.com';
 const FALLBACK_FROM = 'ELT Suite <hello@eltsuite.com>';
 
 // Cloud Scheduler runs this independently of GitHub Actions, whose scheduled runs can arrive late.
-export const sendUnreadMessageSummaries = onSchedule({
+export const sendUnreadMessageSummaries = onSchedule('Email: unread messages', {
   schedule: 'every 15 minutes',
   region: 'us-central1',
   maxInstances: 1,

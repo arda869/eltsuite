@@ -1,19 +1,22 @@
+import { hasTeacher } from '../../functions/orgs/no-teacher.js';
 import { copyText } from '../lib/copyText';
 import { ShareOut } from './ShareOut';
+import { onPhone, usePhone } from '../lib/useMedia';
 import { useBackCloses } from '../lib/touch';
-import { showToast } from './Window';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { pressed, tipOf, useShortcutPlace } from '../lib/shortcuts';
 import { createPortal } from 'react-dom';
 import { ask, tell } from '../lib/ask';
-import { callLinkUrl, leaveCall, moveToSpareRoom, popOutCall, RING_MS, ringPerson, useOpenCall, type ChatCall, type OpenCall } from '../lib/calls';
+import { callLinkUrl, leaveCall, moveToSpareRoom, outOfLesson, popOutCall, RING_MS, ringPerson, useOpenCall, type ChatCall, type OpenCall } from '../lib/calls';
 import { collection, doc, getDoc, getDocs, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { BACKGROUNDS, callMe, clearAsk, clearError, host, isOwn, isOwnClass, pictureAt, raiseHand, removeOther, setBackground, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
+import { callMe, clearAsk, clearError, host, isOwn, isOwnClass, pictureAt, raiseHand, removeOther, setNoise, toggleCam, toggleMic, toggleShare, turnOn, useDevice, useEngine, type EngineState, type HostCmd, type Tile } from '../lib/callEngine';
 import { Avatar } from './avatars';
+import { Backgrounds } from './Backgrounds';
 import { useDismiss } from '../lib/useDismiss';
 import { RecordButton, RecordingNotice } from './LessonRecording';
 import { DoorList } from './DoorList';
+import { MoreSheet, PeopleSheet, type MoreRow } from './callPhone';
 import './call.css';
 
 // Calls: our own call screen. A window you can move and size anywhere, a small strip in the
@@ -25,7 +28,6 @@ type Rect = { x: number; y: number; w: number; h: number };
 const RECT_KEY = 'll.callRect';
 const MIN_W = 320;
 const MIN_H = 240;
-const phoneNow = () => window.innerWidth < 700;
 const clampRect = (r: Rect): Rect => {
   const w = Math.min(Math.max(MIN_W, r.w), window.innerWidth - 16);
   const h = Math.min(Math.max(MIN_H, r.h), window.innerHeight - 16);
@@ -62,6 +64,9 @@ const P: Record<string, ReactNode> = {
   chev: <path d="M7 10l5 5 5-5" />,
   blur: <><circle cx="12" cy="9" r="3.5" /><path d="M5.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5" /><path d="M2.5 6v2M2.5 12v2M21.5 6v2M21.5 12v2" /></>,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  turn: <><path d="M4 8.500h3l1.500-2.500h7L17 8.500h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1z" /><path d="M8.500 13.500a3.500 3.500 0 0 1 6-2.300M15.500 13.500a3.500 3.500 0 0 1-6 2.300M14.700 9.500v1.900h-1.900M9.300 17.500v-1.900h1.900" /></>,
+  noise: <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3" />,
+  grid: <><rect x="4" y="5" width="7" height="6" rx="1.5" /><rect x="13" y="5" width="7" height="6" rx="1.5" /><rect x="4" y="13" width="7" height="6" rx="1.5" /><rect x="13" y="13" width="7" height="6" rx="1.5" /></>,
 };
 export const I = ({ n, s = 20 }: { n: string; s?: number }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -76,7 +81,7 @@ const clock = (ms: number) => {
   return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(s % 60).padStart(2, '0')}`;
 };
 
-// A video track, drawn. Our own camera is mirrored, as in a mirror; a shared screen is not.
+// A video track, drawn. Our own camera is mirrored, as in a mirror; a shared screen, or a phone's camera turned to the room, is not.
 export function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTrack; mirror?: boolean; fit?: 'cover' | 'contain' }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -85,7 +90,7 @@ export function Video({ track, mirror, fit = 'cover' }: { track?: MediaStreamTra
     v.srcObject = track ? new MediaStream([track]) : null;
     if (track) void v.play().catch(() => {});
   }, [track]);
-  return <video ref={ref} className={'ks-v' + (mirror ? ' mirror' : '')} style={{ objectFit: fit }} autoPlay playsInline muted />;
+  return <video ref={ref} className={'ks-v' + (mirror && track?.getSettings?.().facingMode !== 'environment' ? ' mirror' : '')} style={{ objectFit: fit }} autoPlay playsInline muted />;
 }
 // Where someone's tile is, so the call sends their picture in the size it is drawn here, or not at all when it isn't.
 export function useSeen<T extends HTMLElement>(t: Tile) {
@@ -118,7 +123,7 @@ function Voice({ track }: { track: MediaStreamTrack }) {
 function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?: boolean; teacher: boolean; small?: boolean }) {
   const [menu, setMenu] = useState(false);
   const menuRef = useDismiss<HTMLSpanElement>(menu, () => setMenu(false));
-  const box = useSeen<HTMLDivElement>(t);
+  const box = useSeen<HTMLDivElement>(t), phone = usePhone(); // on a phone these are in People
   const hand = !!s.hands[t.id];
   const speaking = s.speaker === t.id && t.audio && !t.local;
   return (
@@ -140,7 +145,7 @@ function TileView({ t, s, big, teacher, small }: { t: Tile; s: EngineState; big?
         </span>
       )}
       {t.network === 'bad' && <span className="ks-net">Weak connection</span>}
-      {teacher && !t.local && (
+      {teacher && !t.local && !phone && (
         <span className="ks-tmenu" ref={menuRef}>
           <button type="button" className="ks-tbtn" aria-label={`Options for ${t.name}`} onClick={() => setMenu((m) => !m)}>
             <I n="more" s={16} />
@@ -167,33 +172,19 @@ function Face({ t, big }: { t: Tile; big?: boolean }) {
     </span>
   );
 }
+/** What a teacher can do with one person: a menu on their picture, and on a phone a sheet from People. */
+export function hostRows(t: Tile): { icon: string; label: string; danger?: boolean; go: () => void }[] {
+  const go = (cmd: HostCmd) => () => host(cmd, t.id);
+  return [
+    t.audio ? { icon: 'micOff', label: 'Turn off their microphone', go: go('mute') } : { icon: 'mic', label: 'Ask them to turn on their microphone', go: go('askMic') },
+    t.video ? { icon: 'camOff', label: 'Turn off their camera', go: go('camOff') } : { icon: 'cam', label: 'Ask them to turn on their camera', go: go('askCam') },
+    ...(callMeIsOwner() ? [{ icon: 'leave', label: 'Remove from the call', danger: true, go: () => void removeOther(t.id) }] : []),
+  ];
+}
 function HostMenu({ t, close }: { t: Tile; close: () => void }) {
-  const go = (cmd: HostCmd) => (host(cmd, t.id), close());
   return (
     <span className="ks-menu" role="menu">
-      {t.audio ? (
-        <button role="menuitem" onClick={() => go('mute')}>
-          <I n="micOff" s={16} /> Turn off their microphone
-        </button>
-      ) : (
-        <button role="menuitem" onClick={() => go('askMic')}>
-          <I n="mic" s={16} /> Ask them to turn on their microphone
-        </button>
-      )}
-      {t.video ? (
-        <button role="menuitem" onClick={() => go('camOff')}>
-          <I n="camOff" s={16} /> Turn off their camera
-        </button>
-      ) : (
-        <button role="menuitem" onClick={() => go('askCam')}>
-          <I n="cam" s={16} /> Ask them to turn on their camera
-        </button>
-      )}
-      {callMeIsOwner() && (
-        <button role="menuitem" onClick={() => (removeOther(t.id), close())}>
-          <I n="leave" s={16} /> Remove from the call
-        </button>
-      )}
+      {hostRows(t).map((r) => <button key={r.label} role="menuitem" onClick={() => (r.go(), close())}><I n={r.icon} s={16} /> {r.label}</button>)}
     </span>
   );
 }
@@ -262,9 +253,9 @@ function Stage({ s, teacher, compact, waiting, voice }: { s: EngineState; teache
       const w = Math.min(size.w / cols, ((size.h / rows) * 16) / 9);
       if (w * w > best.area) best = { cols, area: w * w };
     }
-    // On a phone held upright: two beside each other, between a square and a portrait so heads stay whole. More scroll.
+    // On a phone held upright: two beside each other, from a portrait down to a low picture, so everybody is seen whole. More than ten scroll.
     const tall = size.w < 600 && size.h > size.w, w = (size.w - 8) / 2, rows = Math.ceil(n / 2);
-    const h = Math.min(w * 1.3, Math.max(w * 0.95, (size.h - (rows - 1) * 8) / rows));
+    const h = Math.min(w * 1.3, Math.max(w * 0.7, (size.h - (rows - 1) * 8) / rows));
     if (tall) best = { cols: 2, area: 0 };
     body = (
       <div className={'ks-grid' + (tall && h * rows + (rows - 1) * 8 > size.h ? ' scrolls' : '')} style={{ ['--cols' as string]: best.cols, ['--rows' as string]: Math.ceil(n / best.cols), ...(tall && { ['--tile-h' as string]: `${h}px` }) }}>
@@ -304,7 +295,7 @@ function useClassMembers(classId?: string, on = true) {
       const c = (await getDoc(doc(db, 'classes', classId)).catch(() => null))?.data() ?? {};
       const ls = await getDocs(collection(db, 'classes', classId, 'learners')).catch(() => null);
       const teachers: Member[] = [
-        ...(c.teacherId ? [{ key: String(c.teacherId), name: String(c.teacherName ?? 'Class teacher'), role: 'teacher' as const }] : []),
+        ...(hasTeacher(c) ? [{ key: String(c.teacherId), name: String(c.teacherName ?? 'Class teacher'), role: 'teacher' as const }] : []),
         ...Object.entries((c.coTeachers ?? {}) as Record<string, { name?: string; role?: string }>).filter(([, t]) => t.role === 'co').map(([k, t]) => ({ key: k, name: t.name || 'Co-teacher', role: 'teacher' as const })),
       ];
       const learners: Member[] = (ls?.docs ?? []).map((d) => ({ key: d.id, name: String(d.data().displayName ?? 'Learner'), role: 'learner' as const })).sort((a, b) => a.name.localeCompare(b.name));
@@ -314,7 +305,7 @@ function useClassMembers(classId?: string, on = true) {
   }, [classId, on]);
   return list;
 }
-function NotHere({ s, call }: { s: EngineState; call: OpenCall }) {
+export function NotHere({ s, call }: { s: EngineState; call: OpenCall }) {
   const members = useClassMembers(call.classId);
   const [rang, setRang] = useState<Record<string, number>>({});
   const [, tick] = useState(0);
@@ -417,12 +408,12 @@ function People({ s, teacher, onClose, call }: { s: EngineState; teacher: boolea
 
 // Devices, noise, backgrounds and the call's link: the same menu in the call window and inside a lesson.
 // The teacher's way out when the class's call on our own tool is bad: its Daily room is always ready beside it.
-async function moveClass() {
+export async function moveClass() {
   if (!(await ask('Move everyone to the class’s other video room? The call stops for a moment and starts again by itself. Your lesson and its answers stay open. The class uses the other room for the rest of this lesson.', { ok: 'Move the class' }))) return;
   await moveToSpareRoom().catch(() => tell('We couldn’t move the class just now. Check your connection and try again. Your lesson is safe.'));
 }
-export function MoreMenu({ s, call, close, children }: { s: EngineState; call: OpenCall; close: () => void; children?: ReactNode }) {
-  const ownRef = useRef<HTMLInputElement>(null);
+export function MoreMenu({ s, call, close, children, dark, rows }: { s: EngineState; call: OpenCall; close: () => void; children?: ReactNode; /** On a phone: over the call itself, and what the screen adds. */ dark?: boolean; rows?: MoreRow[] }) {
+  if (usePhone()) return <MoreSheet s={s} call={call} close={close} dark={dark} rows={rows} />;
   const mics = s.devices.filter((d) => d.kind === 'audioinput');
   const cams = s.devices.filter((d) => d.kind === 'videoinput');
   return (
@@ -447,35 +438,7 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
         <span className="ks-tick">{s.noise && <I n="check" s={14} />}</span>
         Reduce background noise
       </button>
-      {!isOwn(call.url) && <>
-      <span className="ks-k">Background</span>
-      <div className="ks-bgs" role="group" aria-label="Background">
-        <button type="button" role="menuitemradio" aria-checked={s.bg === 'none'} className={'ks-bg none' + (s.bg === 'none' ? ' on' : '')} onClick={() => void setBackground('none')} data-tip="No background">
-          <span>None</span>
-        </button>
-        <button type="button" role="menuitemradio" aria-checked={s.bg === 'blur'} className={'ks-bg blur' + (s.bg === 'blur' ? ' on' : '')} onClick={() => void setBackground('blur')} data-tip="Blur">
-          <span>Blur</span>
-        </button>
-        {BACKGROUNDS.map((b) => (
-          <button key={b.k} type="button" role="menuitemradio" aria-checked={s.bg === b.k} aria-label={b.label} data-tip={b.label} className={'ks-bg' + (s.bg === b.k ? ' on' : '')} style={{ backgroundImage: `url(/backgrounds/${b.k}.jpg)` }} onClick={() => void setBackground(b.k)} />
-        ))}
-        <button type="button" role="menuitemradio" aria-checked={s.bg === 'own'} className={'ks-bg own' + (s.bg === 'own' ? ' on' : '')} onClick={() => ownRef.current?.click()} data-tip="Your own picture">
-          <span>+</span>
-        </button>
-        <input
-          ref={ownRef}
-          type="file"
-          accept="image/jpeg,image/png"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (f) void f.arrayBuffer().then((buf) => setBackground('own', buf));
-          }}
-        />
-      </div>
-      {!s.cam && <span className="ks-bg-hint">Turn on your camera to see it.</span>}
-      </>}
+      {!isOwn(call.url) && <Backgrounds s={s} call={call} close={close} />}
       {isOwnClass(call.url) && !call.group && s.tiles.some((t) => t.local && t.owner) && (
         <>
           <span className="ks-k">If the call isn’t working well</span>
@@ -502,11 +465,11 @@ export function MoreMenu({ s, call, close, children }: { s: EngineState; call: O
 }
 
 function Controls({ s, call, people, setPeople, compact, page }: { page?: boolean; s: EngineState; call: OpenCall; people: boolean; setPeople: (v: boolean) => void; compact?: boolean }) {
-  const [more, setMore] = useState(false);
-  const moreRef = useDismiss<HTMLSpanElement>(more, () => setMore(false));
+  const [more, setMore] = useState(false), phone = usePhone();
+  const moreRef = useDismiss<HTMLSpanElement>(more && !phone, () => setMore(false));
   const me = s.tiles.find((t) => t.local);
   const hand = !!(me && s.hands[me.id]);
-  const canShare = !!navigator.mediaDevices?.getDisplayMedia && !phoneNow();
+  const canShare = !!navigator.mediaDevices?.getDisplayMedia && !phone;
   return (
     <div className="ks-ctrl" role="toolbar" aria-label="Call controls">
       <button type="button" className={'ks-b' + (s.mic ? '' : ' off')} onClick={toggleMic} aria-label={s.mic ? 'Turn off your microphone' : 'Turn on your microphone'} data-tip={s.mic ? tipOf('Microphone off', 'mute') : 'Microphone on'}>
@@ -537,8 +500,8 @@ function Controls({ s, call, people, setPeople, compact, page }: { page?: boolea
             <I n="more" />
           </button>
           {more && (
-            <MoreMenu s={s} call={call} close={() => setMore(false)}>
-              {!page && !phoneNow() && <button type="button" role="menuitem" onClick={() => (setMore(false), popOutCall())}><span className="ks-tick"><I n="tab" s={14} /></span>Open in a separate tab</button>}
+            <MoreMenu s={s} call={call} close={() => setMore(false)} dark>
+              {!page && <button type="button" role="menuitem" onClick={() => (setMore(false), popOutCall())}><span className="ks-tick"><I n="tab" s={14} /></span>Open in a separate tab</button>}
             </MoreMenu>
           )}
         </span>
@@ -604,13 +567,32 @@ export function CallScreen({ page, recorded }: { page?: boolean; /** A visitor's
   const s = useEngine();
   const teacher = callMe().role === 'teacher';
   ownerNow = !!s.tiles.find((t) => t.local)?.owner;
-  const [mode, setMode] = useState<Mode>(() => (phoneNow() ? 'full' : 'float'));
+  const [mode, setMode] = useState<Mode>(() => (!onPhone() ? 'float' : outOfLesson() ? 'mini' : 'full'));
   const [rect, setRect] = useState<Rect>(savedRect);
+  // On a phone the call is the whole screen, or a strip along the top that the page under it makes room for.
+  const phone = usePhone(), strip = !!call && !page && phone && mode === 'mini', bar = useRef<HTMLDivElement>(null);
+  if (phone && !page && mode === 'float') setMode('full');
+  useLayoutEffect(() => {
+    const el = bar.current, root = document.documentElement;
+    if (!strip || !el) return;
+    const under = root.style.getPropertyValue('--proxy-h');
+    const fit = () => root.style.setProperty('--proxy-h', `${(parseFloat(under) || 0) + el.offsetHeight}px`);
+    const ro = new ResizeObserver(fit);
+    root.setAttribute('data-call-strip', '');
+    fit(); ro.observe(el);
+    return () => { ro.disconnect(); root.removeAttribute('data-call-strip'); if (under) root.style.setProperty('--proxy-h', under); else root.style.removeProperty('--proxy-h'); };
+  }, [strip]);
   // Back never ends a call. Over the app it makes it small; on a page of its own it asks for a second press.
   useBackCloses(!!call && !page && mode === 'full', () => setMode('mini'));
-  useBackCloses(!!call && !!page, () => showToast('Press Back again to leave this page.'), 3000);
+  const [backAgain, setBackAgain] = useState(false);
+  useBackCloses(!!call && !!page, () => setBackAgain(true), 3000);
+  useEffect(() => {
+    if (!backAgain) return;
+    const t = window.setTimeout(() => setBackAgain(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [backAgain]);
   // A teacher opening a class's room sees who is not there yet, to call them in.
-  const [people, setPeople] = useState(() => teacher && !!call?.classId && !phoneNow());
+  const [people, setPeople] = useState(() => teacher && !!call?.classId && !onPhone());
   const [now, setNow] = useState(Date.now());
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -667,7 +649,6 @@ export function CallScreen({ page, recorded }: { page?: boolean; /** A visitor's
     const t = window.setTimeout(leaveCall, ALONE_MS);
     return () => window.clearTimeout(t);
   }, [calling.left, stay]);
-  const phone = phoneNow();
   if (!call) return null;
   const sub = s.status === 'joining' ? 'Joining…' : s.status === 'error' ? 'Not connected' : people_ < 2 && calling.waiting ? calling.waiting : `${people_} ${people_ === 1 ? 'person' : 'people'}${calling.since ? ' · ' + clock(now - calling.since) : ''}`;
   const copy = () => {
@@ -680,7 +661,7 @@ export function CallScreen({ page, recorded }: { page?: boolean; /** A visitor's
   const style = m === 'float' ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h } : undefined;
   const speaker = s.tiles.find((t) => t.id === s.speaker && !t.local);
   const ui = (
-    <div className={'ks ks-' + m + (people && m !== 'mini' ? ' with-people' : '')} style={style} role="dialog" aria-label={`Call: ${call.title}`}>
+    <div ref={bar} className={'ks ks-' + m + (people && m !== 'mini' ? ' with-people' : '')} style={style} role="dialog" aria-label={`Call: ${call.title}`}>
       <Voices tiles={s.tiles} />
       <RecordingNotice call={call} recorded={recorded} />
       {m === 'mini' ? (
@@ -717,7 +698,7 @@ export function CallScreen({ page, recorded }: { page?: boolean; /** A visitor's
                 {!phone && <button type="button" className="ks-h" onClick={() => setMode(mode === 'full' ? 'float' : 'full')} aria-label={mode === 'full' ? 'Smaller window' : 'Whole screen'} data-tip={mode === 'full' ? 'Smaller window' : 'Whole screen'}>
                   <I n={mode === 'full' ? 'float' : 'full'} s={17} />
                 </button>}
-                <button type="button" className="ks-h" onClick={() => setMode('mini')} aria-label="Shrink to the corner" data-tip="Shrink to the corner">
+                <button type="button" className="ks-h" onClick={() => setMode('mini')} aria-label={phone ? 'Make the call small' : 'Shrink to the corner'} data-tip="Shrink to the corner">
                   <I n="mini" s={17} />
                 </button>
               </>
@@ -725,7 +706,8 @@ export function CallScreen({ page, recorded }: { page?: boolean; /** A visitor's
           </header>
           <div className="ks-body">
             <Stage s={s} teacher={teacher} waiting={calling.waiting} voice={call.kind === 'audio' ? { name: call.title, line: people_ < 2 ? calling.waiting ?? 'Waiting for others to join' : calling.since ? clock(now - calling.since) : '' } : undefined} />
-            {people && <People s={s} teacher={teacher} call={call} onClose={() => setPeople(false)} />}
+            {people && phone && <PeopleSheet s={s} teacher={teacher} call={call} onClose={() => setPeople(false)} />}
+            {people && !phone && <People s={s} teacher={teacher} call={call} onClose={() => setPeople(false)} />}
           </div>
           {s.ask && (
             <div className="ks-ask" role="alertdialog" aria-label="A request from your teacher">
@@ -746,7 +728,8 @@ export function CallScreen({ page, recorded }: { page?: boolean; /** A visitor's
               <button type="button" className="ks-pill primary" onClick={() => setStay(true)}>Stay</button>
             </div>
           )}
-          {(note || (s.error && s.status === 'joined')) && (
+          {backAgain && <div className="ks-note" role="status">Press Back again to leave this page.</div>}
+          {!backAgain && (note || (s.error && s.status === 'joined')) && (
             <div className="ks-note" role="status" onClick={() => (clearAsk(), clearError())}>
               {note || s.error}
             </div>

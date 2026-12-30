@@ -34,12 +34,11 @@ function same(what, wide, narrow, onlyWide = []) {
   assert.deepEqual(onlyWide.filter((x) => narrow.includes(x)), [], `${what}: named as only on a computer, and the phone has them`);
 }
 
-// Writing a lesson, laying it out and starting to teach it are for a computer or a tablet: the phone shows the lesson, and says so.
-const WRITING = ['New task', 'Lesson type', 'Rename lesson', 'Delete lesson', 'Earlier versions of this task…', 'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Paste without formatting', 'Select all', 'Find…', 'Copy as text', 'Editing', 'Paper view', 'Density',
-  'Task list', 'Task settings', 'Teacher’s notes', 'Full screen', 'Teach live', 'Make Version B', 'After checking', 'Make a task with AI…', 'Edit with AI…', 'Fill in the answer key…', 'Suggest next task…', 'Use your own AI…', 'Check accessibility…', 'Word count',
-  'Search the menus', 'Keyboard shortcuts', 'Make flashcards from this lesson…', 'Make a copy of this lesson'];
+// A phone has no keyboard shortcuts, and its page fills the screen already. Editing is its Edit button, and its list of tasks is “2 of 6”. Starting to
+// teach is for a computer or a tablet: the phone has the row, and it says so (test/rooms-journeys.mjs).
+const WIDE_ONLY = ['Editing', 'Task list', 'Full screen', 'Keyboard shortcuts'];
 // Rename, type and delete are in the lesson’s menu in its class. The rest has another name on a phone, or another place.
-const NAMED = { 'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', Download: 'Worksheet…', Print: 'Worksheet…', 'As a learner': 'As a learner' };
+const NAMED = { 'Teacher’s notes': 'Your notes',  'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', Download: 'Worksheet…', Print: 'Worksheet…', 'As a learner': 'As a learner' };
 
 async function menus(s, BASE) {
   const { p, demo: { classId, itemId } } = s, me = { uid: 'teacher1', name: 'Arda' };
@@ -53,7 +52,7 @@ async function menus(s, BASE) {
   const more = (name) => (x) => x.getByRole('button', { name: `More for ${name}`, exact: true }).first();
   // Files, in their own app and in My Files. A computer has the address bar for the link.
   for (const [what, path, name] of [['A document', '/collab', 'A document'], ['Flashcards', '/flashcards', 'A set of cards'], ['A lesson file', '/lessons', 'A lesson of mine']]) {
-    const got = await both(what, path, more(name)); assert.ok(got.includes('Copy link') && got.includes('Share…'), `${what}: no link to copy beside Share on a phone: ${got}`);
+    const got = await both(what, path, more(name), ['Open in a new tab']); // a phone opens one page at a time, and Back returns assert.ok(got.includes('Copy link') && got.includes('Share…'), `${what}: no link to copy beside Share on a phone: ${got}`);
   }
   // The class, its lessons and its learners.
   assert.ok((await both('Class actions', cls, (x) => x.getByRole('button', { name: 'Class actions' }))).includes('Copy link'), 'the class has no link to copy on a phone');
@@ -70,8 +69,13 @@ async function menus(s, BASE) {
   await d.goto(BASE + open); const task = d.locator('.task-more button'); await task.waitFor({ timeout: 60000 }); await d.locator('.wait-cover').waitFor({ state: 'detached' });
   await task.tap(); const narrow = await rows(d); await shutMenu(d); await d.locator('.menu-anchor [aria-haspopup=menu]').first().tap();
   await d.locator('.pho-sheet [role=menuitem]').first().waitFor(); assert.ok(await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.every((b) => !b.offsetWidth || b.offsetHeight >= 48)), 'the lesson’s ••• has rows too small for a finger');
-  narrow.push(...await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => b.childNodes[0].textContent.trim()))); narrow.push('As a learner');
-  same('An open lesson', [...wide].filter((x) => !(NAMED[x] && narrow.includes(NAMED[x]))).filter((x) => !/^Video room|^Slides/.test(x)), narrow, WRITING);
+  narrow.push(...await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => [...b.childNodes].map((n) => n.textContent.trim()).find(Boolean)))); narrow.push('As a learner');
+  await shutMenu(d); await d.goto(BASE + open);
+  // Edit has every menu of a computer in one button, one sheet for each.
+  await d.getByRole('button', { name: 'Edit', exact: true }).tap(); const all = d.getByRole('button', { name: 'Menu', exact: true });
+  await all.tap(); narrow.push(...await rows(d)); await shutMenu(d);
+  for (const menu of ['File', 'Edit', 'View', 'Teach', 'Tools']) { await all.tap(); await d.getByRole('menuitem', { name: menu, exact: true }).tap(); narrow.push(...await rows(d)); await shutMenu(d); }
+  same('An open lesson', [...wide].filter((x) => !(NAMED[x] && narrow.includes(NAMED[x]))).filter((x) => !/^Video room|^Slides/.test(x)), narrow, WIDE_ONLY);
   await d.context().close();
 }
 
@@ -86,7 +90,7 @@ async function links(s, BASE) {
   // A call's link: before joining, and in the call's More.
   const call = await d.evaluate(async () => (await import('/src/lib/calls.ts')).makeCallLink({ url: 'mock:/guest', title: 'Speaking club', kind: 'video', byName: 'Arda' })), sent = async (where) => { await d.evaluate(() => { window.shared = null; }); await d.getByText('Share in another app…', { exact: true }).tap(); assert.ok((await d.evaluate(() => window.shared))?.url.endsWith('/call/' + call), where); };
   await d.goto(`${BASE}/call/${call}`); await d.getByRole('button', { name: 'Join', exact: true }).waitFor(); await sent('The join screen'); await d.getByRole('button', { name: 'Join', exact: true }).tap(); await d.locator('.ks').waitFor(); await d.getByRole('button', { name: 'More', exact: true }).last().tap(); await sent('The call’s More');
-  await d.goto(`${BASE}/people?invite`); await d.getByRole('button', { name: 'Make an invitation link' }).tap(); await d.getByRole('button', { name: 'Share in another app…' }).waitFor(); await d.goto(BASE + cls);
+  await d.goto(`${BASE}/people?invite`); await d.getByRole('button', { name: 'Make an invitation link' }).tap(); await d.getByRole('button', { name: 'Share the link' }).waitFor(); await d.goto(BASE + cls);
   // The lesson’s link for learners, only while they can open the lesson.
   const row = d.locator('.cw-row').filter({ has: d.locator(`a[href$="${itemId}"]`) }).first().locator('[data-more]'), link = d.getByRole('menuitem', { name: 'Copy link for learners' });
   await row.tap(); await link.tap(); await said(/^Link copied\. Learners/); assert.equal(await copied(), `${BASE}/learn/${itemId}`);
@@ -94,6 +98,43 @@ async function links(s, BASE) {
   await d.getByRole('menuitem', { name: 'Show to learners' }).tap();
   // A computer has no sheet to share with.
   assert.equal(await s.p.getByRole('button', { name: 'Share in another app…' }).count(), 0); await d.context().close();
+}
+
+// “Share in another app…” with a call's link and on the class's join screen: closing the phone's sheet says nothing, and a
+// sheet that fails copies the link and says so. Copy link is beside it, and is all there is where the browser has no sheet.
+async function shareOut(s, BASE) {
+  const { demo: { classId } } = s, FAILED = 'We couldn’t share the link, so we copied it. You can paste it in a message.';
+  const call = await s.p.evaluate(async () => (await import('/src/lib/calls.ts')).makeCallLink({ url: 'mock:/guest', title: 'Speaking club', kind: 'video', byName: 'Arda' }));
+  for (const [width, height, sheet] of [[390, 844, true], [320, 568, true], [320, 568, false]]) {
+    const d = await phone(s, width, height), out = d.getByRole('button', { name: 'Share in another app…' });
+    await d.context().addInitScript((sheet) => {
+      if (sheet) navigator.share = async (what) => { window.shared = what; if (window.fails) throw new DOMException('', window.fails); }; else Object.defineProperty(navigator, 'share', { value: undefined });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copied = t; } } });
+    }, sheet);
+    const has = (k) => d.evaluate((k) => window[k] ?? null, k), when = (fails) => d.evaluate((x) => { window.fails = x; window.shared = window.copied = null; }, fails);
+    const ways = async (what, link, copy, title) => {
+      await copy.waitFor(); if (!sheet) return assert.equal(await out.count(), 0, `${what}: a button for a sheet the phone hasn’t got`);
+      const box = await Promise.all([copy, out].map((b) => b.boundingBox())); assert.ok(box.every((r) => r.x >= 0 && r.x + r.width <= width && r.height >= 36) && Math.abs(box[0].y - box[1].y) < 80, `${what}: Copy link isn’t beside it`);
+      await when(''); await out.tap(); await until(d, `${what}: nothing is shared`, async () => !!(await has('shared'))); const got = await has('shared'); assert.match(got.url, link); assert.equal(got.title, title);
+      await when('AbortError'); await out.tap(); await until(d, `${what}: the sheet`, async () => !!(await has('shared'))); await d.waitForTimeout(500);
+      assert.equal(await has('copied'), null, `${what}: closing the sheet copies the link`); assert.equal(await d.getByText(/We couldn’t|copied/).count(), 0, `${what}: closing the sheet says something`); assert.ok(await out.isEnabled());
+      for (const why of ['DataError', 'NotAllowedError']) {
+        await when(why); await out.tap(); const said = d.getByText(FAILED); await said.waitFor(); assert.match(await has('copied'), link);
+        assert.ok(await said.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }), `${what}: the words are off the screen`);
+        if (why === 'DataError') await pic(d, `share-failed-${what}-${width}`);
+      }
+    };
+    await d.goto(`${BASE}/call/${call}`); await d.getByRole('button', { name: 'Join', exact: true }).waitFor();
+    await ways('call', new RegExp(`/call/${call}$`), d.getByRole('button', { name: 'Copy link', exact: true }), 'Speaking club');
+    await when(''); await d.getByRole('button', { name: 'Copy link', exact: true }).tap(); await d.getByText('Link copied', { exact: true }).waitFor(); assert.match(await has('copied'), new RegExp(`/call/${call}$`));
+    await d.goto(`${BASE}/class/${classId}`); await d.getByRole('button', { name: 'Class actions' }).tap(); await d.getByRole('menuitem', { name: 'Invite learners' }).tap(); await d.getByRole('button', { name: 'Show the QR code' }).tap();
+    const join = d.locator('.join-projector'); await join.locator('img').waitFor(); await d.waitForTimeout(500); await wide(d, 'the class’s join screen'); assert.ok(await join.evaluate((e) => e.querySelector('header').getBoundingClientRect().bottom <= e.querySelector('.join-projector-qr').getBoundingClientRect().top), 'the QR code covers the class’s name'); await pic(d, `join-screen-${width}${sheet ? '' : '-no-sheet'}`);
+    await ways('join-screen', /\/join\?code=/, join.getByRole('button', { name: 'Copy join link' }), (await s.p.evaluate((k) => JSON.parse(localStorage.mockfs)[k].name, `classes/${classId}`)));
+    await d.context().close();
+  }
+  // A computer keeps its join page and join screen as they were.
+  await s.p.goto(`${BASE}/call/${call}`); await s.p.getByRole('button', { name: 'Join', exact: true }).waitFor();
+  assert.equal(await s.p.getByRole('button', { name: /^(Copy link|Share in another app…)$/ }).count(), 0);
 }
 
 // A task on a phone: hide, lock, move, delete and Undo, with the words of a computer.
@@ -105,7 +146,8 @@ async function tasks(s, BASE) {
   const first = await d.locator('[data-open-task-id]').first().getAttribute('data-open-task-id'), name = await title(), one = async () => (await list()).find((t) => t.id === first), place = async () => (await list()).findIndex((t) => t.id === first), was = await place();
   await act('Hide from learners'); await until(d, 'the task isn’t hidden', async () => (await one()).hidden); await d.locator('.task-more').getByText('Hidden').waitFor(); await inReach(d, '.task-more', 'the task’s ••• at 360 px'); await pic(d, 'task-hidden');
   await act('Show to learners'); await until(d, 'the task stays hidden', async () => !(await one()).hidden); await act('Lock'); await until(d, 'the task isn’t locked', async () => (await one()).locked); await act('Unlock');
-  await act('Move down'); await until(d, 'the task didn’t move', async () => (await place()) === was + 1); await d.getByText(/^Moved “.*” down$/).waitFor(); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await place()) === was);
+  await act('Move down'); await until(d, 'the task didn’t move', async () => (await place()) === was + 1); await d.getByText(/^“.*” is now task \d+ of \d+/).waitFor(); await d.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(d, 'Undo doesn’t put the task back', async () => (await place()) === was);
+  await act('Move down'); await until(d, 'the task didn’t move again', async () => (await place()) === was + 1); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await place()) === was);
   await act('Delete'); await until(d, 'the task is still open', async () => (await title()) !== name); await d.getByRole('button', { name: 'Undo' }).tap(); await until(d, 'Undo doesn’t bring the task back', async () => (await list()).some((t) => t.id === first) && (await title()) === name);
   await d.context().close();
 }
@@ -131,7 +173,7 @@ async function larger(s, BASE) {
   await inReach(d, '.dp-bar', 'the chart’s bar at 360 px'); await wide(d, 'the chart'); await open.tap();
   const view = d.locator('.picture-viewer'), size = () => view.locator('.picture-viewer-art').evaluate((e) => e.offsetWidth); await view.waitFor(); const was = await size(); assert.ok(was > 360, `the chart opens no larger than the page: ${was}`);
   await view.getByRole('button', { name: 'Zoom in' }).tap(); await until(d, 'Zoom in does nothing', async () => (await size()) > was); await view.getByRole('button', { name: 'Fit' }).tap(); await until(d, 'Fit does nothing', async () => (await size()) <= 360); await pic(d, 'chart-larger');
-  await d.goBack(); await view.waitFor({ state: 'detached' }); assert.ok(d.url().endsWith(id), 'Back left the chart'); await d.locator('.cw-more').first().tap(); await d.getByRole('menuitem', { name: 'Download' }).waitFor(); await shutMenu(d);
+  await d.goBack(); await view.waitFor({ state: 'detached' }); assert.ok(d.url().endsWith(id), 'Back left the chart'); await d.getByRole('button', { name: 'More', exact: true }).tap(); await d.getByRole('menuitem', { name: 'Download' }).waitFor(); await shutMenu(d);
   // The lesson is on: the teacher started it on a computer.
   const task = await d.evaluate(async ([c, i]) => { const [k] = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => new RegExp(`^classes/${c}/items/${i}/tasks/[^/]+$`).test(k)).sort((a, b) => a[1].order - b[1].order)[0]; const taskId = k.split('/').at(-1);
     await (await import('/src/lib/live.ts')).setLive(c, { teaching: true, itemId: i, taskId, teacherUid: 'teacher1', teacherName: 'Arda' }); return k; }, [classId, itemId]);
@@ -148,6 +190,7 @@ export const phoneParityJourneys = () => ({
   'Phone parity: every button of a lesson’s bar is on the screen, whatever its name': (s, BASE) => lessonBar(s, BASE),
   'Phone parity: the menus of files, a class, its lessons and its learners have what a computer’s have': (s, BASE) => menus(s, BASE),
   'Phone parity: links are copied, said and shared, and learners get one only for a lesson they can open': (s, BASE) => links(s, BASE),
+  'Phone parity: a call’s link and the class’s join screen go to the phone’s own share sheet, or are copied': (s, BASE) => shareOut(s, BASE),
   'Phone parity: a task is hidden, locked, moved and deleted from its own menu, with Undo': (s, BASE) => tasks(s, BASE),
   'Phone parity: a message’s menu has what a computer’s has': (s, BASE) => messages(s, BASE),
   'Phone parity: a chart opens larger, and a task is hidden during a lesson started on a computer': (s, BASE) => larger(s, BASE),

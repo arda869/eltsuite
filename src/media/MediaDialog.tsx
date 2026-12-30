@@ -2,6 +2,8 @@ import { useReturnFocus } from './returnFocus';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { archiveAdd, mediaIn, resourceFolderForClass, saveLink, youTubeId, type ArchiveItem, type ScriptLine } from '../lib/archive';
+import { useEditorClass } from '../editor/context';
+import { placeName } from '../lib/recordingName';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { decodeSound } from '../lib/sound';
@@ -24,8 +26,8 @@ export type MediaTab = 'record' | 'video' | 'upload' | 'archive' | 'link' | Make
 export type Picked = { mediaId: string; archiveId: string; kind: 'audio' | 'video'; title: string };
 const MAX_MIN = 20;
 
-export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures, into = 'task', source: given, onMake }: { /** A recording that was made elsewhere, open in the editor. */ source?: SoundSource; /** Offers Make a listening and Make a song. */ onMake?: (kind: MakeKind) => void; classId: string; /** Where it goes, in words. */ into?: 'task' | 'lesson' | 'page' | 'message'; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
-  const { user } = useAuth();
+export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures, into = 'task', source: given, onMake, about }: { /** The page or place a new recording is for: its name until it has words. */ about?: string; /** A recording that was made elsewhere, open in the editor. */ source?: SoundSource; /** Offers Make a listening and Make a song. */ onMake?: (kind: MakeKind) => void; classId: string; /** Where it goes, in words. */ into?: 'task' | 'lesson' | 'page' | 'message' | 'class'; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
+  const { user } = useAuth(), { taskTitle, lessonTitle } = useEditorClass();
   useReturnFocus();
   const [tab, setTab] = useState<MediaTab>(start);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -119,6 +121,7 @@ export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, f
           source={source}
           classId={classId}
           folder={folder}
+          about={placeName(taskTitle, about, lessonTitle)}
           backLabel={noArchive ? 'Back to My Files' : 'Go back without adding'}
           add={noArchive ? undefined : `Add to the ${into}`}
           /* Opened straight on this sound: leaving it goes back to where the teacher was, not to a window they never opened. */

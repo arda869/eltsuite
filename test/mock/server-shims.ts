@@ -18,5 +18,6 @@ export const getDatabase = () => null;
 export const getDatabaseWithUrl = () => null;
 export const getFirestore = () => null;
 export const getAuth = () => null;
+export const onDocumentDeleted = (_o: unknown, run: unknown) => run;
 export const onDocumentWritten = (_options: unknown, handler: unknown) => handler;
 export const onDocumentUpdated = onDocumentWritten;

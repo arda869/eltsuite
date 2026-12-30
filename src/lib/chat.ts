@@ -1,4 +1,5 @@
 import { asShut, CLASS_SHUT } from '../messages/classChat/shut';
+import { keepKnown, lastKnown } from './lastKnown';
 import { justMade } from './motion';
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
@@ -122,18 +123,18 @@ export function useEveryChat(me?: string) {
   return useMemo(() => (key && me && all ? all.map((c) => (takenBack(c, me) && !news[backKey(c, me)] ? { ...c, nothingNew: true } : c)) : all), [all, key, news, me]);
 }
 function useChatList(me?: string) {
-  const [list, setList] = useState<Chat[] | null>(null);
+  const [list, setList] = useState<Chat[] | null>(() => lastKnown(`chats ${me}`) ?? null);
   useEffect(() => {
-    setList(null);
+    setList(lastKnown(`chats ${me}`) ?? null);
     if (!me) return;
     return onSnapshot(
       query(col, where('members', 'array-contains', me)),
       { includeMetadataChanges: true },
       (s) => {
         if (s.empty && s.metadata.fromCache) return;
-        setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me)).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt));
+        setList(keepKnown(`chats ${me}`, s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me)).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt)));
       },
-      () => setList([]),
+      () => (keepKnown(`chats ${me}`, undefined), setList([])),
     );
   }, [me]);
   useEffect(() => {
@@ -160,17 +161,22 @@ export function useUnread(me?: string) {
 }
 
 export function useMessageHistory(chatId?: string) {
-  const [list, setList] = useState<Msg[] | null>(null);
+  const [list, setList] = useState<Msg[] | null>(() => (chatId ? lastKnown(`messages ${chatId}`) ?? null : null));
   const [pageSize, setPageSize] = useState(200);
   const [hasOlder, setHasOlder] = useState(false);
-  useEffect(() => { setList(null); setPageSize(200); setHasOlder(false); }, [chatId]);
+  useEffect(() => { setList(chatId ? lastKnown(`messages ${chatId}`) ?? null : null); setPageSize(200); setHasOlder(false); }, [chatId]);
   useEffect(() => {
     if (!chatId) return;
     return onSnapshot(query(msgsCol(chatId), orderBy('at', 'desc'), limit(pageSize)), { includeMetadataChanges: true }, (s) => {
       if (s.empty && s.metadata.fromCache) return;
       setHasOlder(s.docs.length === pageSize);
-      setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>), ...(d.metadata.hasPendingWrites ? { waiting: true } : {}) })).reverse());
-    }, () => { setList([]); setHasOlder(false); });
+      const now = s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>), ...(d.metadata.hasPendingWrites ? { waiting: true } : {}) })).reverse();
+      // One that is as it was stays the same thing, so it isn't drawn again when another comes.
+      const had = new Map((lastKnown<Msg[]>(`messages ${chatId}`) ?? []).map((m) => [m.id, m]));
+      now.forEach((m, i) => { const was = had.get(m.id); if (was && JSON.stringify(was) === JSON.stringify(m)) now[i] = was; });
+      keepKnown(`messages ${chatId}`, now.slice(-200));
+      setList(now);
+    }, () => { keepKnown(`messages ${chatId}`, undefined); setList([]); setHasOlder(false); });
   }, [chatId, pageSize]);
   return { msgs: list, hasOlder, loadOlder: () => setPageSize((size) => size + 200) };
 }

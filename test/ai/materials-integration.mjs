@@ -24,7 +24,7 @@ globalThis.fetch=async(url,options)=>{
  }
  if(endpoint.endsWith('/images/edits')){
   imageCalls++;assert.equal(body.images[0].image_url,jpeg);assert.ok(body.prompt.includes('x=10%'));assert.equal(body.output_format,'jpeg');
-  return {ok:true,json:async()=>({data:[{b64_json:jpeg.split(',')[1]}]})};
+  return {ok:true,json:async()=>({data:[{b64_json:jpeg.split(',')[1]}],usage:{input_tokens:600,output_tokens:272,input_tokens_details:{text_tokens:100,image_tokens:500}}})};
  }
  calls++;assert.equal(body.store,false);if(body.text.format.name==='rebuild')assert.ok(body.instructions.includes('Do not guess unreadable content'));if(body.text.format.name==='rebuild')generations++;
  const input=typeof body.input==='string'?JSON.parse(body.input):JSON.parse(body.input[0].content[0].text);if(body.text.format.name==='importPictureCheck')imageChecks++;
@@ -80,7 +80,11 @@ try{
  const countsBeforePicture=tokenCounts;
  const pictureImport=await call({...base,requestId:'source_picture',source:{...source,images:[jpeg]}});assert.equal(pictureImport.checks[0].status,'needsReview');
  assert.ok(tokenCounts>countsBeforePicture,'source-image imports must run the non-billable input-token preflight');
+ const sharedBudget=db.doc('aiBudgets/'+new Date().toISOString().slice(0,7)),beforePicture=(await sharedBudget.get()).get('committedMicroUsd');
  const picture=await call({action:'rebuildPicture',requestId:'source_picture',picture:importElements.picture.data});assert.equal(picture.status,'ready');assert.equal(picture.qualityPassed,true);assert.equal(imageCalls,2,'one bounded correction after source comparison');assert.equal(imageChecks,2);
+ // Two pictures and two checks: what they cost stays in the month's budget, and the rest of what was kept back is given back.
+ const madeTwice=2*(100*5+500*8+272*30),checkedTwice=2*(1000*2+1000*10);assert.equal((await sharedBudget.get()).get('committedMicroUsd')-beforePicture,madeTwice+checkedTwice);
+ assert.equal((await db.collection('aiPrivate/'+uid+'/jobs/source_picture/pictures').get()).docs[0].get('reservedMicroUsd'),madeTwice);
  const pictureAgain=await call({action:'rebuildPicture',requestId:'source_picture',picture:importElements.picture.data});assert.deepEqual(pictureAgain,picture);assert.equal(imageCalls,2,'cached picture is not generated or billed again');
  pictureImport.rebuilt.tasks[0].inlineElements[0].data.asset=picture.pictureId;
  const pictureReview=await call({action:'importCreate',requestId:'source_picture',scope:'item',reviewed:true,rebuilt:pictureImport.rebuilt});assert.equal(pictureReview.needsReview,true);assert.equal(pictureReview.checks[0].status,'passed');

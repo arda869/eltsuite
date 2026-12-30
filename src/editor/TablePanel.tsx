@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { onPhone } from '../lib/useMedia';
 import { Select } from '../components/Select';
 import { TEXT_COLORS } from '../lib/textColours';
 import { textColorsOf } from './TextColor';
@@ -35,10 +36,12 @@ function Cm({ label, px, set, disabled, least = 0.2 }: { label: string; px: numb
   const [v, setV] = useState(shown), [typing, setTyping] = useState(false);
   useEffect(() => { if (!typing) setV(shown); }, [shown, typing]);
   const keep = () => { setTyping(false); const n = Number(v.replace(',', '.')); if (v !== shown && Number.isFinite(n) && n >= least) set(n * CM); else setV(shown); };
+  // On a phone a finger makes it larger or smaller, half a centimetre at a time.
+  const steps = onPhone(), step = (by: number) => <button type="button" className="btn" aria-label={`${label}: ${by < 0 ? 'smaller' : 'larger'}`} disabled={disabled || px === null || toCm(px) + by < least} onClick={(e) => { e.preventDefault(); set((toCm(px!) + by) * CM); }}>{by < 0 ? '−' : '+'}</button>;
   return (
     <label className="el-field">
-      <span className="el-label">{label}</span>
-      <span className="tp-cm"><input inputMode="decimal" value={v} disabled={disabled} placeholder="Mixed" onFocus={(e) => { setTyping(true); e.target.select(); }} onChange={(e) => setV(e.target.value)} onBlur={keep} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} /><i>cm</i></span>
+      <span className="el-label">{label}{steps && ' (cm)'}</span>
+      <span className={'tp-cm' + (steps ? ' has-steps' : '')}>{steps && step(-0.5)}<input inputMode="decimal" value={v} disabled={disabled} placeholder="Mixed" onFocus={(e) => { setTyping(true); e.target.select(); }} onChange={(e) => setV(e.target.value)} onBlur={keep} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />{steps ? step(0.5) : <i>cm</i>}</span>
     </label>
   );
 }

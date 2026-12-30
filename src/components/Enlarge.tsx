@@ -5,7 +5,7 @@ import { PictureViewer } from './PictureViewer';
 import { UiIcon } from './UiIcon';
 import './enlarge.css';
 
-// Something drawn for a page and too small to read on a phone (a chart, a map, a timeline, a printed page): a press on
+// Something drawn for a page and too small to read on a phone (a chart, a map, a printed page): a press on
 // it opens it in the shared viewer (PictureViewer), where it can be pinched, tapped twice, or made larger with the
 // buttons. On a computer and on paper nothing changes.
 

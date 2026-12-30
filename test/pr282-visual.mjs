@@ -1,5 +1,6 @@
 // Visual acceptance fixture for question numbering across all lesson styles.
 // Run against test/vite.config.ts on port 5186 after starting the test server.
+import { onDevice } from './as-learner.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -73,10 +74,11 @@ try {
       await page.locator('.task-editor').waitFor({ timeout: 30000 });
       await page.locator('.mode-btn').click();
       await page.getByRole('menuitemradio', { name: /^As a learner/ }).click();
-      await page.locator('.task-frame').waitFor();
-      await page.setViewportSize({ width, height: 900 });
-      await page.screenshot({ path: `${out}/${style}-${width}-learner.png`, fullPage: true });
-      const learner = await page.evaluate(() => {
+      let device = await onDevice(page);
+      if (width === 390) { await page.getByRole('button', { name: /Change the device$/ }).first().click(); await page.getByRole('menu').getByText('Phone', { exact: true }).click(); await page.locator('.dv-body.is-phone').waitFor(); device = await onDevice(page); }
+      await device.locator('.task-frame [data-qid="label"] img').first().waitFor();
+      await page.screenshot({ path: `${out}/${style}-${width}-learner.png` });
+      const learner = await device.evaluate(() => {
         const root = document.querySelector('.task-frame');
         const matching = [...root.querySelectorAll('.pq-mm-row')].map(row => {
           const text = row.querySelector('.pq-mm-text')?.getBoundingClientRect();
@@ -97,7 +99,7 @@ try {
       assert.equal(learner.horizontalOverflow, false, `${style} ${width}: horizontal overflow`);
       assert.ok(learner.labelPicture && learner.labelSize && learner.speakingPicture, `${style} ${width}: picture or chosen size is missing`);
       assert.ok(learner.matching.every(({ text, opts }) => Math.abs(text.y - opts.y) < 45), `${style} ${width}: statement matching choices drift from statements`);
-      await page.locator('.pq-mm-q').scrollIntoViewIfNeeded();
+      await device.locator('.pq-mm-q').first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${out}/${style}-${width}-matching.png` });
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.locator('.mode-btn').click();

@@ -1,3 +1,4 @@
+import { usePhone } from '../../lib/useMedia';
 import { useEffect, useMemo, useState } from 'react';
 import '../../components/add-window.css';
 import './share-files.css';
@@ -25,6 +26,7 @@ const MEDIA: Record<string, string> = { image: 'Picture', audio: 'Recording', vi
 type Row = { id: string; title: string; what: string; folder: string; at: number; icon: FileKind; sub?: string; thumb?: string; send: () => Promise<void> };
 
 export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: () => void }) {
+  const phone = usePhone(); // the files first, not the keyboard
   const { user } = useAuth();
   const uid = user?.uid;
   const { docs, folders, ready } = useThings(uid);
@@ -92,7 +94,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
   };
   const note = learners ? `${first} can open ${picked.length > 1 ? 'them' : 'it'}. Only you can change ${picked.length > 1 ? 'them' : 'it'}.` : `${first} can open ${picked.length > 1 ? 'them' : 'it'} and make a copy. Yours stays as it is.`;
   return (
-    <Window steady title="Share a file" size="lg" className="sf-win" onClose={onClose} closeDisabled={busy}
+    <Window steady initial={phone ? 'window' : undefined} title="Share a file" size="lg" className="sf-win" onClose={onClose} closeDisabled={busy}
       note={error ? <span className="error" role="alert">{error}</span> : picked.length ? note : 'Choose one file or more'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
@@ -112,7 +114,7 @@ export function ShareFiles({ c, me, onClose }: { c: Chat; me: Person; onClose: (
           </nav>
           <span className="fb-search">
             <UiIcon name="search" size={15} />
-            <input type="search" data-autofocus="" aria-label="Search your files and lessons" enterKeyHint="search" value={q} placeholder="Search files and lessons" onChange={(e) => setQ(e.target.value)} />
+            <input type="search" data-autofocus={phone ? undefined : ''} aria-label="Search your files and lessons" enterKeyHint="search" value={q} placeholder="Search files and lessons" onChange={(e) => setQ(e.target.value)} />
           </span>
         </div>
         <div className="fb-scroll">

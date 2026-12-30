@@ -1,6 +1,9 @@
+import { MORE } from './more.js';
+
 // What Schwa knows: every answer about ELT Suite, written by us. The app matches a question to one on the
-// teacher's device (src/schwa/match.ts); when none fits, the server may choose one of these, never write one
-// (index.js). One answer is [id, question, other words for it, answer, where it is].
+// teacher's device (match.js); when it isn't sure, the server chooses one, or writes a short answer from these and from
+// what Schwa knows of the app's own lists (known.js, reply.js). One answer is [id, question, other words for it, answer,
+// where it is]. More are in more.js, and the few words a teacher in a hurry types are in short.js.
 //
 // Where it is: a place first, then one press at a time. test/schwa-journeys.mjs walks them all in the practice app,
 // so rename a button there and here together.
@@ -8,40 +11,41 @@
 //   menu:File    a menu above a lesson or a file
 //   item:Share…  a row in an open menu
 //   button:Add   a button, tab, link or choice. * at the end: the name goes on
+//   type:timeline   what to type in the Add window, then add:Timeline, the thing to choose there
 //   …  | words   what Schwa says there, in place of “Press Share.”
 const A = [
   // Finding the way
   ['apps', 'Where are all the apps?', 'grid nine dots menu open app navigate find way around home', 'Press All apps at the top right. Every app opens from there.', ['button:All apps']],
   ['search', 'How do I search for something?', 'find look for file message learner lesson ctrl k lost', 'Press Search at the top, or Ctrl+K (⌘K on a Mac), and type a few letters. It finds lessons, files, learners and messages.', ['@home', 'button:Search ELT Suite']],
   ['dark', 'How do I turn on dark mode?', 'theme light night black colours screen appearance', 'Open Settings, then Appearance. Choose Light, Dark or the same as your device.', ['@settings', 'button:Appearance']],
-  ['text-size', 'How do I make the text bigger?', 'size font larger small read dyslexia clearer reading screen', 'Open your account menu at the top right and choose Text size and reading.', ['button:Account | Open your account menu.', 'item:Text size and reading']],
+  ['text-size', 'How do I make the text bigger?', 'size font larger small read dyslexia clearer reading screen text', 'Open your account menu at the top right and choose Text size and reading.', ['button:Account | Open your account menu.', 'item:Text size and reading']],
   ['notifications', 'How do I change my notifications?', 'emails sounds alerts reminders turn off settings tips', 'Open Settings, then Notifications and tips.', ['@settings', 'button:Notifications and tips']],
   ['shortcuts', 'What keyboard shortcuts are there?', 'keys keyboard ctrl hotkeys quick', 'Press ? when you’re not writing to see the shortcuts for this page. Settings has them too, under Keyboard shortcuts.', ['@settings', 'button:Keyboard shortcuts', 'button:See every shortcut']],
-  ['account', 'How do I change my password?', 'sign in login email account google delete my account name picture photo', 'Open Settings, then Sign-in and account.', ['@settings', 'button:Sign-in and account']],
+  ['account', 'How do I change my password?', 'sign in login email account google delete my account name picture photo forgot password new', 'Open Settings, then Sign-in and account.', ['@settings', 'button:Sign-in and account']],
   ['status', 'How do I show that I’m busy?', 'status away offline do not disturb online hide available', 'Open your account menu at the top right, press Status and choose one.', ['button:Account | Open your account menu.', 'item:Status*']],
   ['contact', 'How do I contact ELT Suite?', 'support help team problem bug report email talk to a person human', 'Open your account menu at the top right and choose Contact us.', ['button:Account | Open your account menu.', 'item:Contact us']],
   ['schwa', 'How do I turn Schwa off?', 'hide put away stop tips assistant helper schwa speak first quiet', 'Open Settings, then Notifications and tips. You can put me away there, or only stop me speaking first.', ['@settings', 'button:Notifications and tips']],
 
   // Classes
-  ['class-make', 'How do I make a class?', 'new class add create group set up course', 'Open Classes and press Make a class. Give it a name and a level.', ['@classes', 'button:Make a class']],
+  ['class-make', 'How do I make a class?', 'new class add create group set up course', 'Open Classes and press Make a class. Give the class a name and a level, and say how old your learners are.', ['@classes', 'button:Make a class']],
   ['learners-add', 'How do I add learners?', 'students pupils names list new learner put in class enrol', 'Open the class, then Learners, and press Add learners. Write one name on each line. Each learner gets a PIN.', ['@class', 'button:Learners*', 'button:Add learners']],
-  ['learners-join', 'How do learners join my class?', 'students sign in code log in get in enter access class code', 'Each learner needs the class code and their own PIN. The class code is at the top of the class.', ['@class', 'button:Class code*']],
+  ['learners-join', 'How do learners join my class?', 'students sign in code log in get in enter access class code register', 'Each learner needs the class code and their own PIN. The class code is at the top of the class.', ['@class', 'button:Class code*']],
   ['learner-pin', 'A learner forgot their PIN. Where is it?', 'student password lost forgotten sign in number see pin', 'Open the class, then Learners. The button beside each name shows that learner’s PIN.', ['@class', 'button:Learners*', 'button:Show *PIN']],
   ['pin-cards', 'How do I print PIN cards?', 'cards sign in slips passwords hand out students codes', 'Open the class, then Learners, and press Print PIN cards. There is a card for each learner.', ['@class', 'button:Learners*', 'button:Print PIN cards']],
   ['announcement', 'How do I send an announcement?', 'tell everyone notice news message whole class post', 'Open the class, then Class actions, and choose Send an announcement.', ['@class', 'button:Class actions', 'item:Send an announcement']],
-  ['message-class', 'How do I message the whole class?', 'chat write to students learners group everyone', 'Open the class, then Class actions, and choose Message the class.', ['@class', 'button:Class actions', 'item:Message the class']],
+  ['message-class', 'How do I message the whole class?', 'chat write to students learners group everyone whole class class chat', 'Open the class, then Class actions, and choose Message the class. The class chat opens, and everyone in the class is in it.', ['@class', 'button:Class actions', 'item:Message the class']],
   ['message-learner', 'How do I message one learner?', 'chat write to a student private', 'Open the class, then Learners. The message button is beside each name.', ['@class', 'button:Learners*', 'button:Message *']],
   ['class-look', 'How do I change my class’s colour?', 'picture cover theme look young learner exam prep style', 'Open the class, then Class actions, Class settings and Looks.', ['@class', 'button:Class actions', 'item:Class settings', 'button:Looks']],
   ['meeting-link', 'How do I add a Zoom or Teams link to a class?', 'meeting google meet video call url online', 'Open the class, then Class actions, Class settings and Meeting link.', ['@class', 'button:Class actions', 'item:Class settings', 'button:Meeting link']],
   ['co-teacher', 'How do I add another teacher to my class?', 'colleague share class co-teacher people access assistant', 'Open the class, then Class actions, Class settings and People.', ['@class', 'button:Class actions', 'item:Class settings', 'button:People']],
   ['class-archive', 'How do I archive a class?', 'finish end term close old hide delete remove class', 'Open the class, then Class actions, and choose Archive class. Archiving keeps everything. Delete class is in the same menu.', ['@class', 'button:Class actions', 'item:Archive class']],
   ['notebook', 'Where is the class notebook?', 'board notes write whiteboard page', 'Open the class and press Class notebook.', ['@class', 'button:Class notebook']],
-  ['discussion', 'How do I start a discussion?', 'forum topic debate post class talk online', 'Open the class, then Discussion, and press Start a discussion.', ['@class', 'button:Discussion', 'button:Start a discussion']],
+  ['discussion', 'How do I start a discussion?', 'forum topic debate post class talk online discussion board', 'Open the class, then Discussion, and press Start a discussion.', ['@class', 'button:Discussion', 'button:Start a discussion']],
   ['results', 'Where are my learners’ results?', 'scores marks grades answers report progress check how did students do', 'Open the class, then Reports. Results shows each lesson and each learner.', ['@class', 'button:Reports', 'button:Results']],
-  ['to-mark', 'Where is the work I need to mark?', 'marking correct writing check feedback homework grade waiting', 'Open the class, then Reports and To mark.', ['@class', 'button:Reports', 'button:To mark*']],
-  ['attendance', 'How do I take attendance?', 'register present absent late roll', 'Open the class, then Reports and Attendance.', ['@class', 'button:Reports', 'button:Attendance']],
-  ['mistakes', 'What does my class get wrong?', 'common mistakes errors difficult weak problem areas revise', 'Open the class, then Reports and Common mistakes.', ['@class', 'button:Reports', 'button:Common mistakes']],
-  ['report-download', 'How do I download the results?', 'export report spreadsheet excel csv save marks', 'Open the class, then Reports, and press Download.', ['@class', 'button:Reports', 'button:Download']],
+  ['to-mark', 'Where is the work I need to mark?', 'marking correct writing check feedback homework grade waiting to mark', 'Open the class, then Reports and To mark.', ['@class', 'button:Reports', 'button:To mark*']],
+  ['attendance', 'How do I take attendance?', 'register present absent late roll who came', 'Open the class, then Reports and Attendance.', ['@class', 'button:Reports', 'button:Attendance']],
+  ['mistakes', 'What does my class get wrong?', 'common mistakes errors difficult weak problem areas revise typical class', 'Open the class, then Reports and Common mistakes.', ['@class', 'button:Reports', 'button:Common mistakes']],
+  ['report-download', 'How do I download the results?', 'export report spreadsheet excel csv save marks download', 'Open the class, then Reports, and press Download.', ['@class', 'button:Reports', 'button:Download']],
 
   // Lessons in a class
   ['lesson-make', 'How do I make a lesson?', 'new lesson create add plan write start blank', 'Open the class, press Add and choose the type of lesson.', ['@class', 'button:Lessons*', 'button:Add', 'item:Online lesson | Choose the type of lesson.']],
@@ -51,32 +55,32 @@ const A = [
   ['lesson-lock', 'How do I lock a lesson?', 'close stop open prevent answers finished', 'Open the class. The menu beside a lesson has Lock. Learners still see the lesson but can’t open it.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Lock|Unlock']],
   ['lesson-date', 'How do I set a date for a lesson?', 'due deadline schedule when day plan', 'Open the class. The menu beside a lesson has Set a date.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Set a date|Change the date|Set a due date|Change the due date']],
   ['lesson-delete', 'How do I delete a lesson?', 'remove bin get rid', 'Open the class. Delete is in the menu beside the lesson.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Delete']],
-  ['recap', 'How do I send a lesson recap?', 'summary parents after lesson learners send words homework review', 'Open the class. The menu beside a lesson has Lesson recap. You check each recap before it’s sent.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Lesson recap…']],
-  ['pdf-send', 'How do I send learners a PDF of the lesson?', 'email file worksheet online lesson share pdf', 'Open the class. The menu beside an online lesson has PDF to send.', ['@class', 'button:Lessons*', 'lesson:More', 'item:PDF to send…']],
+  ['recap', 'How do I send a lesson recap?', 'summary parents after lesson learners send words homework review of the absent', 'Open the class. The menu beside a lesson has Lesson recap. You check each recap before it’s sent.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Lesson recap…']],
+  ['pdf-send', 'How do I send learners a PDF of the lesson?', 'email file worksheet online lesson share pdf send', 'Open the class. The menu beside the lesson has Print. Choose PDF there, then send the file.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Print…']],
 
   // Writing a lesson
-  ['lesson-copy', 'How do I copy this lesson?', 'duplicate another class reuse move lesson use again same', 'Open the lesson, then File, and choose Copy to another class. The copy is hidden until you show it.', ['@lesson', 'menu:File', 'item:Copy to another class…']],
-  ['lesson-share', 'How do I share a lesson with a colleague?', 'teacher send give link share lesson', 'Open the lesson, then File, and choose Share.', ['@lesson', 'menu:File', 'item:Share…']],
+  ['lesson-copy', 'How do I copy this lesson?', 'duplicate another class reuse move lesson use again same two classes 2', 'Open the lesson, then File, and choose Copy to another class. The copy is hidden until you show it.', ['@lesson', 'menu:File', 'item:Copy to another class…']],
+  ['lesson-share', 'How do I share a lesson with a colleague?', 'teacher send give link share lesson other colleague', 'Open the lesson, then File, and choose Share.', ['@lesson', 'menu:File', 'item:Share…']],
   ['lesson-type', 'How do I change the type of lesson?', 'online face-to-face printouts devices self-practice switch mode', 'Open the lesson, then File, Lesson type.', ['@lesson', 'menu:File', 'item:Lesson type']],
   ['print', 'How do I print a lesson?', 'worksheet paper pdf word handout photocopy answer key', 'Open the lesson, then File, Print and Worksheet. You can print the worksheet there, or save it as a PDF or a Word file.', ['@lesson', 'menu:File', 'item:Print', 'item:Worksheet…']],
   ['density', 'How do I fit more on a page?', 'dense cozy less paper smaller columns fewer pages save paper', 'Open the lesson, then View, Density, and choose Dense. The same choice is on the Print screen.', ['@lesson', 'menu:View', 'item:Density', 'item:Dense']],
   ['plan', 'Where is the lesson plan?', 'aims stages timing observation print plan', 'Open the lesson, then View, and choose Lesson plan. To print it, use File, Print.', ['@lesson', 'menu:View', 'item:Lesson plan']],
   ['powerpoint', 'How do I download a lesson as PowerPoint?', 'slides ppt pptx export presentation', 'Open the lesson, then File, Download and PowerPoint.', ['@lesson', 'menu:File', 'item:Download', 'item:PowerPoint…']],
-  ['offline', 'Can I teach a lesson without the internet?', 'offline no wifi connection download', 'Yes. Open the lesson, then File, Download and Offline lesson. You get a file that opens in a browser.', ['@lesson', 'menu:File', 'item:Download', 'item:Offline lesson']],
-  ['versions', 'How do I go back to an earlier version of a task?', 'undo history restore old lost changes recover before', 'Open the task, then File, and choose Earlier versions of this task.', ['@lesson', 'menu:File', 'item:Earlier versions of this task…']],
-  ['add-task', 'How do I add a question to a lesson?', 'task exercise activity insert gap fill multiple choice matching new true false', 'Open the lesson and press Add to task. Everything a task can have is there.', ['@lesson', 'button:Add to task']],
-  ['task-several', 'How do I move several tasks at once?', 'many tasks together choose select reorder drag hide duplicate delete multiple order', 'Open the lesson. In the task list, tick the box beside each task you want. Then drag them together, or use the bar under the list to hide, duplicate or delete them.', ['@lesson', 'task: | Point to a task and tick its box.']],
-  ['task-back', 'How do I get back a task I deleted?', 'undo restore recover question section lost', 'Before you leave the lesson, open Edit and choose Undo. The task is restored with your learners’ answers. The Recycle bin doesn’t keep single tasks.', ['@lesson', 'menu:Edit', 'item:Undo*']],
-  ['games', 'How do I add a game or a speaking activity?', 'communicative bingo cue cards find someone who board game roleplay warmer', 'Open the lesson, press Add to task and look under Communicative activities or Games and puzzles.', ['@lesson', 'button:Add to task', 'button:Communicative activities']],
-  ['easier', 'How do I make an easier version?', 'differentiate mixed ability level harder version b support weaker stronger adapt', 'Open the task, then Teach, and choose Make Version B. Change the copy, then choose who gets it.', ['@lesson', 'menu:Teach', 'item:Make Version B|Versions…']],
-  ['who-sees', 'How do I give a task to only some learners?', 'who sees group individual different students certain hide task', 'Open the task, then Teach, and choose Who sees this.', ['@lesson', 'menu:Teach', 'item:Who sees this…']],
-  ['groups', 'Where are the learner groups?', 'pairs teams split sort breakout make groups students', 'Open the lesson, then Teach, and choose Groups. Groups you make belong to the class.', ['@lesson', 'menu:Teach', 'item:Groups…']],
+  ['offline', 'Can I teach a lesson without the internet?', 'offline no wifi connection download lesson internet', 'Yes. Open the lesson, then File, Download and Offline lesson. You get a file that opens in a browser.', ['@lesson', 'menu:File', 'item:Download', 'item:Offline lesson']],
+  ['versions', 'How do I go back to an earlier version of a task?', 'undo history restore old lost changes recover before version lesson', 'Open the task, then File, and choose Earlier versions of this task.', ['@lesson', 'menu:File', 'item:Earlier versions of this task…']],
+  ['add-task', 'How do I add a question to a lesson?', 'task exercise activity insert element new', 'Open the lesson and press Add to task. Everything a task can have is there.', ['@lesson', 'button:Add to task']],
+  ['task-several', 'How do I move several tasks at once?', 'many tasks together choose select reorder drag hide duplicate delete multiple order move task up change', 'Open the lesson. In the task list, tick the box beside each task you want. Then drag them together, or use the bar under the list to hide, duplicate or delete them.', ['@lesson', 'task: | Point to a task and tick its box.']],
+  ['task-back', 'How do I get back a task I deleted?', 'undo restore recover question section lost by mistake accident delete task', 'Before you leave the lesson, open Edit and choose Undo. The task is restored with your learners’ answers. The Recycle bin doesn’t keep single tasks.', ['@lesson', 'menu:Edit', 'item:Undo*']],
+  ['games', 'How do I add a game or a speaking activity?', 'communicative warmer pair work group work fun', 'Open the lesson, press Add to task and look under Communicative activities or Games and puzzles.', ['@lesson', 'button:Add to task', 'button:Communicative activities']],
+  ['easier', 'How do I make an easier version?', 'differentiate mixed ability level harder version b support weaker stronger adapt students versions differentiation', 'Open the task, then Teach, and choose Make Version B. Change the copy, then choose who gets it.', ['@lesson', 'menu:Teach', 'item:Make Version B|Versions…']],
+  ['who-sees', 'How do I give a task to only some learners?', 'who sees group individual different students certain hide task can see this', 'Open the task, then Teach, and choose Who sees this.', ['@lesson', 'menu:Teach', 'item:Who sees this…']],
+  ['groups', 'Where are the learner groups?', 'pairs teams split sort breakout make groups students in class random', 'Open the lesson, then Teach, and choose Groups. Groups you make belong to the class.', ['@lesson', 'menu:Teach', 'item:Groups…']],
   ['after-checking', 'How do I stop learners seeing the answers?', 'show answers check checking try again hide correct key', 'Open the task, then Teach and After checking. Choose Show answers, Try again or No checking.', ['@lesson', 'menu:Teach', 'item:After checking']],
-  ['teach', 'How do I teach a lesson live?', 'start present class screen board follow go live show projector', 'Open the lesson and press Teach live. In an online lesson, the class video starts with it. Learners who join follow the task you choose.', ['@lesson', 'button:Teach live']],
+  ['teach', 'How do I teach a lesson live?', 'start present class screen board follow go live show projector lesson with', 'Open the lesson and press Teach live. In an online lesson, the class video starts with it. Learners follow the task you choose. You need a computer or a tablet to start.', ['@lesson', 'button:Teach live']],
   ['as-learner', 'How do I see what learners see?', 'preview student view try test lesson eye', 'Open the lesson and press As a learner. Press As a learner again to go back to editing.', ['@lesson', 'button:As a learner']],
-  ['notes', 'Where do I write notes for myself?', 'teacher’s notes private reminder comments teaching', 'Open the lesson, then View, and choose Teacher’s notes. Learners never see them.', ['@lesson', 'menu:View', 'item:Teacher’s notes']],
-  ['picture', 'How do I add a picture?', 'image photo insert upload illustration drawing', 'Open the lesson, then Insert, and choose Picture. You can use My Files, your device or Wikimedia Commons.', ['@lesson', 'menu:Insert', 'item:Picture…']],
-  ['sound', 'How do I add a listening or a video?', 'audio sound mp3 youtube recording insert music', 'Open the lesson, then Insert, and choose Sound or video.', ['@lesson', 'menu:Insert', 'item:Sound or video…']],
+  ['notes', 'Where do I write notes for myself?', 'teacher’s notes private reminder comments teaching only me for', 'Open the lesson, then View, and choose Teacher’s notes. Learners never see them.', ['@lesson', 'menu:View', 'item:Teacher’s notes']],
+  ['picture', 'How do I add a picture?', 'image photo insert upload illustration drawing', 'Open the lesson, then Insert, and choose Picture. Take one from My Files or your device, or choose Find a picture to search for one.', ['@lesson', 'menu:Insert', 'item:Picture…']],
+  ['sound', 'How do I add a listening or a video?', 'audio sound mp3 youtube recording insert music upload listening file in lesson', 'Open the lesson, then Insert, and choose Sound or video.', ['@lesson', 'menu:Insert', 'item:Sound or video…']],
   ['definition', 'How do I add a definition to a word?', 'glossary meaning vocabulary explain', 'Select the word in your lesson, then open Insert and choose Definition.', ['@lesson', 'menu:Insert', 'item:Definition…']],
   ['ipa', 'How do I type phonemic symbols?', 'ipa phonetic pronunciation symbols transcription sounds schwa', 'Open the lesson, then Language, and choose Phonemic symbols (IPA).', ['@lesson', 'menu:Language', 'item:Phonemic symbols (IPA)']],
   ['stress', 'How do I mark word stress?', 'syllable stress pronunciation dots', 'Select the word, then open Language and choose Word stress.', ['@lesson', 'menu:Language', 'item:Word stress']],
@@ -89,19 +93,19 @@ const A = [
   ['word-count', 'How do I count the words?', 'word count length how many', 'Open the lesson or document, then Tools, and choose Word count.', ['@lesson', 'menu:Tools', 'item:Word count']],
 
   // My Files
-  ['bin', 'How do I get back something I deleted?', 'recycle bin restore recover find deleted file files document lost undo trash', 'Open My Files, then Recycle bin. Deleted files stay there for 30 days.', ['@files', 'button:Recycle bin']],
+  ['bin', 'How do I get back something I deleted?', 'recycle bin restore recover find deleted file files document lost undo trash by mistake accident', 'Open My Files, then Recycle bin. Deleted files stay there for 30 days.', ['@files', 'button:Recycle bin']],
   ['upload', 'How do I upload a file?', 'add import from computer device put drag', 'Open My Files, press New and choose Upload files. You can also drop files on the page.', ['@files', 'button:+ New', 'item:Upload files…']],
   ['file-move', 'How do I move a file to a folder?', 'put files in folder drag organise tidy another place', 'Open My Files. The menu on each file has Move to…. You can also drag a file to a folder.', ['@files', 'css:.ftile-file .ftile-acts button[aria-haspopup] | Open the menu on a file and choose Move to….']],
   ['folder', 'How do I make a folder?', 'organise files tidy sort new folder', 'Open My Files and press New folder.', ['@files', 'button:New folder']],
-  ['space', 'How much space have I used?', 'storage full limit gigabytes files size', 'Open My Files and press See what uses space.', ['@files', 'button:See what uses space']],
-  ['shared', 'Where are files colleagues shared with me?', 'shared documents sent given access', 'Open My Files, then Shared.', ['@files', 'button:Shared']],
+  ['space', 'How much space have I used?', 'storage full limit gigabytes files size', 'Open Settings, then Plan and usage. In My Files, See what uses space shows which files are the largest.', ['@settings', 'button:Plan and usage']],
+  ['shared', 'Where are files colleagues shared with me?', 'shared documents sent given access with me', 'Open My Files, then Shared.', ['@files', 'button:Shared']],
 
   // Collab documents
   ['doc-make', 'How do I write a document with colleagues?', 'collab new document google docs word write together blank', 'Open Collab and press New document. Then use Share to invite people.', ['@collab', 'button:+ New document']],
   ['doc-share', 'How do I share a document?', 'collab link invite people edit access send', 'Open the document and press Share.', ['@doc', 'button:Share']],
   ['doc-suggest', 'How do I suggest changes in a document?', 'track changes suggesting viewing editing mode comment review', 'Open the document. Press the button that says Editing, then choose Suggesting or Viewing.', ['@doc', 'css:.cd-mode button | This button changes between Editing, Suggesting and Viewing.']],
   ['doc-history', 'How do I see earlier versions of a document?', 'version history restore undo changes old who changed', 'Open the document, then File, and choose Version history.', ['@doc', 'menu:File', 'item:Version history…']],
-  ['doc-tabs', 'How do I move a document tab?', 'tabs order reorder drag up down outline add tab', 'Open the document. In the list of tabs on the left, drag the tab to its place. The menu beside it has Move up and Move down too.', ['@doc', 'css:.dn-tab-btn | Drag a tab from here, or open the menu beside it.']],
+  ['doc-tabs', 'How do I move a document tab?', 'tabs order reorder drag up down outline add tab in document', 'Open the document. In the list of tabs on the left, drag the tab to its place. The menu beside it has Move up and Move down too.', ['@doc', 'css:.dn-tab-btn | Drag a tab from here, or open the menu beside it.']],
   ['comment-back', 'How do I get back a comment I deleted?', 'undo restore recover reply lost', 'Press Undo in the notice as soon as you delete it. The comment is restored with its replies. Once the notice has gone, you can’t restore the comment.', ['@doc', 'css:.cd-cmt | Your comments are here.']],
   ['doc-page', 'How do I change the margins or paper size?', 'page setup a4 letter landscape portrait margin document', 'Open the document, then File, and choose Page setup.', ['@doc', 'menu:File', 'item:Page setup…']],
   ['doc-header', 'How do I add page numbers?', 'header footer top bottom number pages document', 'Open the document, then Insert, and choose Header and footer.', ['@doc', 'menu:Insert', 'item:Header and footer']],
@@ -114,13 +118,13 @@ const A = [
   // Flashcards
   ['cards-make', 'How do I make flashcards?', 'new set vocabulary words cards quizlet', 'Open Flashcards and press Blank set. Type a word and press Enter for the next one.', ['@flashcards', 'button:Blank set*']],
   ['cards-import', 'How do I add a list of words to flashcards?', 'import paste spreadsheet excel quizlet many cards at once', 'Open the set, then File, and choose Import cards. A list or two columns from a spreadsheet will do.', ['@cards', 'menu:File', 'item:Import cards…']],
-  ['cards-class', 'How do I show flashcards in class?', 'big screen projector present wall practise together', 'Open the set, then Practise, and choose Show in class. The set needs at least one card.', ['@cards', 'menu:Practise', 'item:Show in class']],
+  ['cards-class', 'How do I show flashcards in class?', 'big screen projector present wall practise together flashcards for class', 'Open the set, then Practise, and choose Show in class. The set needs at least one card.', ['@cards', 'menu:Practise', 'item:Show in class']],
   ['cards-print', 'How do I print flashcards?', 'cut-out cards word list paper', 'Open the set, then File and Print. Choose Cut-out cards or Word list. The set needs at least one card.', ['@cards', 'menu:File', 'item:Print']],
   ['cards-sound', 'How do I add pronunciation to flashcards?', 'ipa symbols voice accent british american hear cards', 'Open the set, then Language. Pronunciation adds the symbols, and the voices are in the same menu.', ['@cards', 'menu:Language', 'item:Pronunciation']],
 
   // Calendar and People
   ['session', 'How do I add a lesson to my calendar?', 'timetable session schedule meeting event plan time book', 'Open Calendar and press New. Choose a class, a day and a time.', ['@calendar', 'button:New']],
-  ['repeat', 'How do I make a session repeat every week?', 'weekly recurring timetable regular same time', 'Open Calendar and press New. In the session, open Repeat and choose Every week.', ['@calendar', 'button:New', 'button:Repeat']],
+  ['repeat', 'How do I make a session repeat every week?', 'weekly recurring timetable regular same time class', 'Open Calendar and press New. In the session, open Repeat and choose Every week.', ['@calendar', 'button:New', 'button:Repeat']],
   ['call', 'How do I call a learner or a colleague?', 'video call phone ring audio talk online', 'Open Calendar and press Call a colleague or learner.', ['@calendar', 'button:Call a colleague or learner']],
   ['calendar-sync', 'Can I see my timetable in Google Calendar?', 'sync google outlook apple subscribe connect', 'Yes. Open Settings, then Calendar.', ['@settings', 'button:Calendar']],
   ['invite', 'How do I invite a colleague?', 'add teacher friend invitation link connect', 'Open People and press Invite a colleague.', ['@people', 'button:Invite a colleague*']],
@@ -137,12 +141,12 @@ const A = [
   // Ready-made and other things to make
   ['hub', 'Where can I find ready-made lessons?', 'resource hub materials download free library topic level', 'Open the Resource Hub from All apps. You can copy a lesson into your class.', ['@hub']],
   ['minigame', 'How do I make a minigame?', 'game play words maze balloon fun', 'Open Minigames and press New minigame.', ['@minigames', 'button:+ New minigame']],
-  ['pronunciation', 'How do I set pronunciation practice?', 'speak sounds record learners listen say accent', 'Open Pronunciation and press Your own words, or choose a ready-made one.', ['@pronunciation', 'button:Your own words*']],
-  ['ai-talk', 'Can learners practise talking with AI?', 'conversation ai speaking partner chat roleplay', 'Yes. Open AI conversation and choose a situation, or write your own.', ['@ai-conversation', 'button:Your own situation*']],
-  ['writing-task', 'How do I set a writing task?', 'essay letter email feedback composition mark', 'Open Writing feedback and press Your own task.', ['@writing', 'button:Your own task*']],
-  ['map', 'How do I draw a map?', 'directions town plan streets', 'Open Map maker and press Blank map, or choose one to change.', ['@map', 'button:Blank map*']],
-  ['chart', 'How do I make a chart?', 'graph bar pie line ielts data table', 'Open Chart maker and press Blank chart, or choose one to change.', ['@chart', 'button:Blank chart*']],
+  ['pronunciation', 'How do I set pronunciation practice?', 'speak sounds record learners listen say accent', 'Open AI Language Feedback, press Make a speaking task and choose Pronunciation.', ['@feedback', 'button:Make a speaking task', 'button:Pronunciation*']],
+  ['ai-talk', 'Can learners practise talking with AI?', 'conversation ai speaking partner chat roleplay robot chatbot students speak', 'Yes. Open AI Language Feedback, press Make a speaking task and choose A conversation.', ['@feedback', 'button:Make a speaking task', 'button:A conversation*']],
+  ['writing-task', 'How do I set a writing task?', 'essay letter email feedback composition mark', 'Open AI Language Feedback and press Make a writing task.', ['@feedback', 'button:Make a writing task']],
+  ['map', 'How do I draw a map?', 'directions town plan streets', 'Open the lesson, press Add to task and choose Map. You can start from a ready-made map or draw your own.', ['@lesson', 'button:Add to task']],
+  ['chart', 'How do I make a chart?', 'graph bar pie line ielts data table', 'Open the lesson, press Add to task and choose Chart. Type your own figures, or start from a ready-made chart.', ['@lesson', 'button:Add to task']],
 ];
 
-export const ANSWERS = A.map(([id, q, keys, a, show]) => ({ id, q, keys, a, show }));
+export const ANSWERS = [...A, ...MORE].map(([id, q, keys, a, show]) => ({ id, q, keys, a, show }));
 export const answerOf = (id) => ANSWERS.find((x) => x.id === id) ?? null;

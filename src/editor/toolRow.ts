@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useReducer, useSyncExternalStore } from 'react';
 import type { Editor } from '@tiptap/react';
+import { onPhone } from '../lib/useMedia';
+import { drawOnLook } from '../typing/later';
 
 // The lesson's one row of text tools (under its menus, above the task list, the task and the settings).
 // The task's own editor puts its formatting bar there (TaskEditor with `row`), and it stays put while you
@@ -51,6 +53,8 @@ export function fieldUsesRow(wrap: HTMLElement | null): boolean {
   if (o.contains(wrap)) return !wrap.closest('.ca-editor-node, .pick-node');
   // The words of a minigame are typed in its settings, beside the task (src/minigames/MiniFields.tsx).
   if (wrap.closest('.mini-words')) return true;
+  // On a phone there is room for one bar over the keyboard: a card's settings (src/flash/fields.tsx) use the set's.
+  if (onPhone() && wrap.closest('.fs-marked')) return true;
   return !!wrap.closest('.frame-head') && !!wrap.closest('.frame-inner')?.contains(o);
 }
 
@@ -78,8 +82,7 @@ export function useRowField(): RowField | null {
   useEffect(() => {
     if (!f) return;
     const ed = f.editor;
-    ed.on('transaction', tick);
-    return () => void ed.off('transaction', tick);
+    return drawOnLook(ed, tick);
   }, [f?.editor]); // eslint-disable-line react-hooks/exhaustive-deps
   return f;
 }

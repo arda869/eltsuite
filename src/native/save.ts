@@ -22,7 +22,15 @@ export async function shareFile(blob: Blob, name: string) {
   await Share.share({ files: [uri] }).catch((e) => { if (!/cancel/i.test(String((e as Error)?.message))) throw e; });
 }
 
+// The phone's share window for a link. Closing it is an answer, as it is in a browser.
+type Sends = { title?: string; text?: string; url?: string };
+const shareLink = async ({ title, text, url }: Sends) => {
+  try { await Share.share({ ...(title ? { title } : {}), ...(text ? { text } : {}), ...(url ? { url } : {}) }); }
+  catch (e) { throw /cancel/i.test(String((e as Error)?.message)) ? new DOMException('Closed', 'AbortError') : e; }
+};
+
 export function startSaving() {
+  Object.defineProperty(navigator, 'share', { value: shareLink, configurable: true });
   // Our code often lets go of an address as soon as it has pressed the link: the file is kept here a little longer.
   const kept = new Map<string, Blob>(), make = URL.createObjectURL.bind(URL), drop = URL.revokeObjectURL.bind(URL);
   URL.createObjectURL = (b: Blob | MediaSource) => { const u = make(b); if (b instanceof Blob) kept.set(u, b); return u; };

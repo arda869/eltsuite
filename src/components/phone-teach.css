@@ -67,7 +67,9 @@ html:root[data-phone-teach] .frame-head.has-tools:not(:has(.tp-vs)):has(.cp-way)
 .pt-notes .notes-tools { display: none; }
 .pt-notes .ProseMirror { min-height: 0; } .pt-notes .pn-editor { min-height: 120px; }
 .pt-more-list > button { display: block; box-sizing: border-box; width: 100%; min-height: 52px; padding: 10px 4px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; cursor: pointer; } .pt-more-list .hint { font-size: 14px; }
-.pt-more-list > .menu-label { display: block; padding: 16px 4px 4px; } .pt-more-list > .menu-sep { display: none; }
+.pt-more-list > button:has(> :is(.ui-icon, .ai-mark)) { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 14px; align-items: center; align-content: center; min-height: 48px; padding-block: 6px; border-top: 0; } .pt-more-list > button > :is(.ui-icon, .ai-mark) { grid-row: 1 / span 2; color: var(--muted); } .pt-more-list > button > .hint { grid-column: 2; }
+.pt-more-list > .menu-label { display: block; padding: 16px 4px 4px; } .pt-more-list > .menu-sep { display: block; height: 1px; margin: 4px; background: var(--hair); } .pt-more-list > .menu-sep:has(+ :is(.menu-sep, .menu-label)) { display: none; }
+.pt-more-list > .pt-more-say { display: block; padding: 0 4px 8px; font-size: 14px; line-height: 1.45; }
 .pt-sheet .timer-menu { position: static; box-sizing: border-box; width: 100%; min-width: 0; border: 0; padding: 0; background: none; box-shadow: none; } .pt-sheet .poll-pane { padding: 0; border: 0; background: none; font-size: 15px; }
 
 /* Room for a finger in what the sheets hold. */

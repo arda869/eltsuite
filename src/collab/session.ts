@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
+import { afterDrawn } from '../typing/after';
 import * as Y from 'yjs';
 import { RtdbProvider } from './provider';
 
@@ -6,7 +7,19 @@ export type CollabSession = { doc: Y.Doc; provider: RtdbProvider; pud: Y.Permane
 
 export function useCollabSaveStatus(provider: RtdbProvider) {
   const [status, setStatus] = useState(provider.saveStatus);
-  useEffect(() => provider.watchSave(setStatus), [provider]);
+  // While somebody writes, each few letters are sent and saved: the page says “saved” once they pause, not in between, and no letter waits for it.
+  useEffect(() => {
+    let soon = 0, call = () => {};
+    const stop = provider.watchSave((now) => {
+      window.clearTimeout(soon); call();
+      const say = () => startTransition(() => setStatus(now));
+      if (now === 'saved') soon = window.setTimeout(say, 400); else if (now === 'pending') call = afterDrawn(say); else setStatus(now);
+    });
+    // Closing asks from the first letter that isn't saved, drawn or not.
+    const closing = (e: BeforeUnloadEvent) => { if (provider.saveStatus === 'pending') { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', closing);
+    return () => { stop(); window.clearTimeout(soon); call(); window.removeEventListener('beforeunload', closing); };
+  }, [provider]);
   return status;
 }
 

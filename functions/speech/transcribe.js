@@ -5,6 +5,7 @@ import { liveStage } from '../ai/live.js';
 import { authorizeTeacher, reserveSpeech } from './access.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { readProviderSecret, resolveProviderKey } from '../ai/provider-secrets.js';
+import { isClosing } from '../ai/model-closings.js';
 export const TRANSCRIPTION_MODELS = ['gpt-4o-transcribe-diarize', 'scribe_v2', 'scribe_v3'];
 export function validateAudio(data) {
   if (typeof data?.audio !== 'string' || data.audio.length < 100 || data.audio.length > 8_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data.audio)) throw Error('Choose a recording of up to 20 minutes.');
@@ -64,6 +65,24 @@ export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o
   return { segments, ...(eleven && language ? { words: data.words } : {}) };
 }
 
+/** Who can write a recording down, in the order to ask: the chosen one, the other Scribe, then OpenAI's until it closes. */
+export const listeners = (chosen, now = Date.now()) => [...new Set([chosen, 'scribe_v2', 'scribe_v3', 'gpt-4o-transcribe-diarize'])].filter(model => !isClosing(model, now));
+/** Writes sound down with the first of `listeners` that answers. `within` is the time for all of them together: another one
+ *  isn't asked when too little of it is left. Sound with no words in it is an answer. */
+export async function transcribeWithAny(bytes, duration, { chosen, readSecret = readProviderSecret, timeout, within = timeout, now = Date.now, ...options }) {
+  const end = now() + within;
+  let last;
+  for (const model of listeners(chosen, now())) {
+    const left = end - now();
+    if (last && left < 15_000) break;
+    try {
+      const key = model.startsWith('scribe_') ? await readSecret('elevenlabs') : undefined;
+      return await transcribeAudio(key, bytes, duration, { ...options, model, allowEmpty: true, timeout: Math.min(timeout, left) });
+    } catch (error) { last = error; }
+  }
+  throw last ?? Error('The transcription service is not configured.');
+}
+
 export async function checkTranscriptionModel(model, { key, fetchImpl = trackedFetch, timeout = 45000 } = {}) {
   // A locally constructed 1.5-second silent WAV contains no user audio and is
   // never persisted. An empty but correctly shaped transcript is a valid check.
@@ -74,7 +93,7 @@ export async function checkTranscriptionModel(model, { key, fetchImpl = trackedF
   // Live learner conversations need plain text ASR rather than the recording
   // editor's timed speaker segments. Check their model access without putting
   // them in the incompatible recording-transcription allowlist.
-  if (['gpt-4o-mini-transcribe', 'gpt-4o-transcribe'].includes(model)) {
+  if (['gpt-4o-mini-transcribe', 'gpt-4o-transcribe', 'gpt-transcribe'].includes(model)) {
     if (!key) throw Error('The transcription service is not configured.');
     const body = new FormData(); body.set('file', new Blob([wav], { type: 'audio/wav' }), 'check.wav');
     body.set('model', model); body.set('response_format', 'json');
@@ -91,11 +110,12 @@ export const recordingTranscript = onCall({ region: 'us-central1', secrets: [], 
   let bytes;
   try { bytes = validateAudio(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
   liveStage('read');
-  await reserveSpeech(req.auth, 'transcription');
+  await reserveSpeech(req.auth, 'transcription', { size: req.data.duration });
   try {
-    const model = await liveMediaModelFor('recording_transcription', 'gpt-4o-transcribe-diarize');
-    const apiKey = model.startsWith('scribe_') ? await readProviderSecret('elevenlabs') : undefined;
+    const chosen = await liveMediaModelFor('recording_transcription');
     liveStage('write');
-    return await transcribeAudio(apiKey, bytes, req.data.duration, { model });
+    const said = await transcribeWithAny(bytes, req.data.duration, { chosen, timeout: 270_000 });
+    if (!said.segments.length) throw Error('No speech heard. Your recording is still here.');
+    return said;
   } catch (e) { throw new HttpsError('unavailable', e.name === 'TimeoutError' ? 'This clip took too long to turn into text. Try a shorter one. Your recording is safe.' : e.message); }
 });

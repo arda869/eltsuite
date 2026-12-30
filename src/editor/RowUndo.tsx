@@ -5,6 +5,7 @@ import { Glyph } from '../components/CommandIcons';
 import { ToolButton } from '../components/ToolButton';
 import { commandTip } from '../lib/editorCommands';
 import { useRowField } from './toolRow';
+import { drawOnLook } from '../typing/later';
 import { undoesItself, undoKeyOf } from './undoKey';
 
 // Undo and Redo, first in the lesson's row of tools. They act on the text the row is acting on: an
@@ -18,9 +19,10 @@ export function RowUndo({ editor: task, task: whole }: { editor: Editor | null; 
   const typedAt = useRef(0);
   useEffect(() => {
     if (!ed) return;
-    const seen = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged) typedAt.current = Date.now(); tick(); };
+    const seen = ({ transaction }: { transaction: Transaction }) => { if (transaction.docChanged) typedAt.current = Date.now(); };
     ed.on('transaction', seen);
-    return () => void ed.off('transaction', seen);
+    const stop = drawOnLook(ed, tick);
+    return () => { ed.off('transaction', seen); stop(); };
   }, [ed]);
   const can = (what: 'undo' | 'redo') => { try { return !!ed?.isEditable && ed.can()[what](); } catch { return false; } };
   const run = (what: 'undo' | 'redo') => { if (!ed) return; const c = ed.chain().focus(); void (what === 'undo' ? c.undo() : c.redo()).run(); };

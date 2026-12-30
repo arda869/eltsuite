@@ -6,11 +6,13 @@ import assert from 'node:assert/strict';
 const BROWSE = (d) => [['/', '.hm'], ['/classes', '.home'], [`/class/${d.classId}`, '.cw-page'], ['/lessons', '.af'], ['/collab', '.af'], ['/pdf', '.af'], ['/minigames', '.af'], ['/media', '.af'], ['/reading', '.af'],
   ['/my-files', '.lib-shell > .ma'], ['/resource-hub', '.hb-frame'], ['/resource-hub/admin', '.rhe-main'], ['/timetable', '.ttb-shell > main'], ['/timetable?history', '.ttc-shell > main'], ['/people', '.shell > .msg'], ['/people?show=colleagues', '.shell > .msg'], ['/admin', '.page-frame']];
 const READ = [['/settings', '.page-frame']];
+// On a phone the list of People is the page itself, from edge to edge: what lines up with the other pages is what is in it.
+const PHONE_EDGE = { '/people': '.pp-find > .pp-search', '/people?show=colleagues': '.pp-find > .pp-search' };
 
 // The clear space at both sides of what the page shows. A frame without a panel has it as padding, inside its scroll bar.
-const sides = (sel) => {
-  const el = document.querySelector(sel), r = el.getBoundingClientRect(), c = getComputedStyle(el), w = innerWidth;
-  const padded = !el.matches('.is-panel, .msg');
+const sides = ([sel, box]) => {
+  const el = document.querySelector(box ?? sel), r = el.getBoundingClientRect(), c = getComputedStyle(el), w = innerWidth;
+  const padded = !box && !el.matches('.is-panel, .msg');
   const left = r.left + (padded ? parseFloat(c.paddingLeft) : 0);
   const right = padded ? w - (r.left + el.clientLeft + el.clientWidth - parseFloat(c.paddingRight)) : w - r.right;
   const bar = document.querySelector('.topbar').getBoundingClientRect(), icon = document.querySelector('.topbar .app-logo, .topbar .suite-mark')?.getBoundingClientRect();
@@ -27,13 +29,10 @@ export async function pageWidths(s, BASE) {
     const gutter = width > 1024 ? 32 : 16, bars = new Map();
     for (const [path, sel] of [...BROWSE(s.demo), ...READ]) {
       await clear(); await p.goto(BASE + path);
-      // Super Admin asks for a bigger screen first on a phone.
-      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
-      await p.locator(sel).or(anyway).first().waitFor({ timeout: 60000 });
-      if (await anyway.count()) { await anyway.click(); await p.locator(sel).first().waitFor(); }
+      await p.locator(sel).first().waitFor({ timeout: 60000 });
       // Let the page finish loading, so moving on doesn’t cut its parts short.
       await p.waitForLoadState('networkidle');
-      const m = await p.evaluate(sides, sel), side = READ.some(([r]) => r === path) ? Math.max(gutter, (width - 1080) / 2) : gutter;
+      const m = await p.evaluate(sides, [sel, width < 700 ? PHONE_EDGE[path] : undefined]), side = READ.some(([r]) => r === path) ? Math.max(gutter, (width - 1080) / 2) : gutter;
       seen.push(`${width} ${path}: ${m.left} and ${m.right}, bar ${m.bar}`);
       bars.set(m.bar, path);
       assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1, `The sides of ${path} at ${width} should both be ${side} px.\n${seen.join('\n')}`);
@@ -52,7 +51,7 @@ export async function pageWidths(s, BASE) {
   await p.waitForLoadState('networkidle');
   for (const width of [1440, 390]) for (const path of ['/', '/discuss']) {
     await p.setViewportSize({ width, height: 900 }); await clear(); await p.goto(BASE + path); await p.locator('.page-frame.is-read').waitFor({ timeout: 60000 });
-    const m = await p.evaluate(sides, '.page-frame'), side = Math.max(16, (width - 1080) / 2);
+    const m = await p.evaluate(sides, ['.page-frame']), side = Math.max(16, (width - 1080) / 2);
     assert.ok(Math.abs(m.left - side) <= 1 && Math.abs(m.right - side) <= 1 && m.wide <= 0, `The learner’s ${path} at ${width}: ${m.left} and ${m.right}, should be ${side}.`);
     if (process.env.WIDTH_SHOTS) await p.screenshot({ path: `${process.env.WIDTH_SHOTS}/learner${path.replace('/', '-')}-${width}.jpg`, type: 'jpeg' });
     // As above: the page finishes loading before the next one opens.

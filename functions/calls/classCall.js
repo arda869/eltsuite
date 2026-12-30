@@ -12,6 +12,7 @@
 //     on/{uid}/{kind}        what each person sends now, as a short name that changes when they start again
 //     sfu/{uid}/…            their sessions and tracks at Cloudflare (nobody can read it)
 import { CALL_MS, caller, CallRefused, ENDED, finishOwnCall, live, newId, num, OWN, okId, PASS_SECONDS, read, refuse } from './own-core.js';
+import { mayStartVideo } from './week-limit.js';
 
 export const MOST = 15;
 export const BACK_AFTER = 3 * 3600e3; // a class that moved to Daily in a lesson is back on ours for the next one
@@ -52,6 +53,7 @@ export async function joinClassCall({ db, rtdb, sfu, turn, uid, data, now = Date
   const room = await read(db, `ownRooms/${classId}`);
   if (cls.video?.own && now - num(room?.out?.[me.key]) < OUT) refuse('permission-denied', NOT_AGAIN);
   if (group) return joinGroup({ db, rtdb, sfu, turn, uid, cls, classId, group, room, me, host, now });
+  await mayStartVideo({ db, classId, cls, learner: me.user.role === 'learner', now });
   if (cls.video?.own !== roomOf(classId)) return { moved: cls.video?.url ?? refuse('failed-precondition', 'This class’s video room is closed.') };
   if (!sfu || !(await classOnOwn(db, classId, cls))) return { moved: await classToDaily({ db, rtdb, classId, now }) };
   const org = cls.org ?? (await read(db, `accounts/${cls.teacherId}`))?.org ?? null;
@@ -233,12 +235,19 @@ export async function classRemove({ db, rtdb, sfu, uid, data, now = Date.now() }
   if (!other || other.host) refuse('invalid-argument', 'That person isn’t in this call.');
   const c = await read(db, `ownCalls/${data.call}`);
   await db.doc(`ownRooms/${c.classId}`).set({ out: { [other.key]: now } }, { merge: true });
-  const x = (await live(rtdb, data.call, `sfu/${data.who}`).get()).val();
-  const k = data.who;
-  await live(rtdb, data.call).update({ [`who/${k}`]: null, [`here/${k}`]: null, [`sig/${k}`]: null, [`on/${k}`]: null, [`sfu/${k}`]: null, [`gone/${k}`]: true });
-  const shut = (s, mids) => (s && mids.length ? sfu.close(s, mids).catch((e) => console.error('Someone removed could not be cut off.', e?.message)) : null);
-  await Promise.all([shut(x?.send?.s, Object.values(x?.send?.tracks ?? {}).map((t) => t.mid)), shut(x?.take?.s, Object.keys(x?.take?.mids ?? {}).map((m) => m.slice(1)))]);
+  await cutOff(rtdb, sfu, data.call, data.who);
   return { done: true };
+}
+async function cutOff(rtdb, sfu, call, k) {
+  const x = (await live(rtdb, call, `sfu/${k}`).get()).val();
+  await live(rtdb, call).update({ [`who/${k}`]: null, [`here/${k}`]: null, [`sig/${k}`]: null, [`on/${k}`]: null, [`sfu/${k}`]: null, [`gone/${k}`]: true });
+  const shut = (s, mids) => (s && sfu && mids.length ? sfu.close(s, mids).catch((e) => console.error('Someone removed could not be cut off.', e?.message)) : null);
+  await Promise.all([shut(x?.send?.s, Object.values(x?.send?.tracks ?? {}).map((t) => t.mid)), shut(x?.take?.s, Object.keys(x?.take?.mids ?? {}).map((m) => m.slice(1)))]);
+}
+/** A teacher stopped teaching the class (functions/orgs/leave-core.js): out of its room and its groups' rooms, if they are in one. */
+export async function putOut({ db, rtdb, sfu, classId, uid }) {
+  const room = await read(db, `ownRooms/${classId}`);
+  for (const id of [room?.call, ...Object.values(room?.groups ?? {})]) if (okId(id) && (await live(rtdb, id, `who/${uid}`).get()).exists()) await cutOff(rtdb, sfu, id, uid);
 }
 
 /** The class goes on in its Daily room: everyone in the call, and everyone who comes after, for this lesson. */
@@ -267,7 +276,7 @@ export async function leaveClassCall({ db, rtdb, sfu, uid, data, now = Date.now(
   if (Object.entries((await live(rtdb, s.id, 'who').get()).val() ?? {}).some(([k, w]) => k !== uid && now - num(w.at) < 20000)) return { over: false };
   if (here.some(([k, x]) => k !== uid || (data.sid && x.sid !== data.sid))) return { over: false };
   await finishOwnCall({ db, rtdb, id: s.id, now });
-  if (!group) await db.doc(`ownRooms/${classId}`).set({ call: null }, { merge: true });
+  if (!group) await db.doc(`ownRooms/${classId}`).set({ call: null, overAt: now }, { merge: true });
   return { over: true };
 }
 

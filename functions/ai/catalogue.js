@@ -1,4 +1,5 @@
 // Snapshot of the element descriptions (src/editor/elementAbout.ts); the catalogue drift test keeps this complete.
+import { fixedText } from './cached-text.js';
 export const taskCatalogue = [
   {
     "key": "activity-languageMaze",
@@ -588,3 +589,5 @@ export const taskCatalogue = [
 export const catalogueInstructions = "AVAILABLE EDITOR CATALOGUE (consider every relevant tool; never maximise variety for its own sake):\n"+taskCatalogue.map(t=>t.key+": "+t.description).join("\n")+"\nGeneration must use only the structured schema adapters. Tools needing external files, live rooms or teacher setup cannot be invented. Choose a supported equivalent when the resource is absent. Native timelines, diagrams, highlighting, sorting and sentence ordering are available. Explain choices through the concrete activity description, not a generic promise.";
 
 export const catalogueReviewInstructions='Review meaningful use of the available native tools, not a variety quota: '+taskCatalogue.map(t=>t.key).join(', ')+'. Only structured adapters and genuinely available media may be used. Check that the chosen format creates a useful learner action.';
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(catalogueInstructions, catalogueReviewInstructions);

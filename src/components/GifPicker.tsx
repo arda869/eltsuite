@@ -1,3 +1,4 @@
+import { PhoneSheet, usePhone } from './phone';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GiphyFetch } from '@giphy/js-fetch-api';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -12,7 +13,10 @@ import { UiIcon } from './UiIcon';
 
 // The picker opens at one size and keeps it: while a new search runs, the GIFs from before stay, dimmed.
 
-type Gif = { id: string; alt: string; full: string; tiny: string; w: number; h: number };
+type Gif = { id: string; alt: string; full: string; tiny: string; w: number; h: number; /** How wide the whole GIF is, when they say. */ wide?: number };
+/** Its size, so a chat keeps its place before it has loaded. */
+export type GifShape = { w: number; ar: number };
+const shapeOf = (w: number, h: number): GifShape | undefined => (w > 0 && h > 0 ? { w: Math.round(Math.min(w, 240 * (w / h))), ar: Math.round((w / h) * 1000) / 1000 } : undefined);
 
 const PAGE = 24;
 async function search(key: string, q: string, offset = 0): Promise<Gif[]> {
@@ -21,7 +25,7 @@ async function search(key: string, q: string, offset = 0): Promise<Gif[]> {
     ? await gf.search(q.trim().slice(0, 50), { limit: PAGE, offset, rating: 'g', lang: 'en' })
     : await gf.trending({ limit: PAGE, offset, rating: 'g' });
   return data.filter((x) => x.images?.downsized?.url && x.images?.fixed_width?.url)
-    .map((x) => ({ id: String(x.id), alt: x.alt_text || x.title || 'GIF', full: x.images.downsized.url, tiny: x.images.fixed_width.url, w: x.images.fixed_width.width || 200, h: x.images.fixed_width.height || 200 }));
+    .map((x) => ({ id: String(x.id), alt: x.alt_text || x.title || 'GIF', full: x.images.downsized.url, tiny: x.images.fixed_width.url, w: x.images.fixed_width.width || 200, h: x.images.fixed_width.height || 200, wide: Number(x.images.downsized.width) || undefined }));
 }
 
 /** Checks a GIPHY key with one search, then keeps it for everyone. Also used in Super Admin → Keys. */
@@ -76,7 +80,7 @@ function columnsOf(list: Gif[], n: number) {
   return cols.map((c) => c.gifs);
 }
 
-export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (src: string, alt: string) => void; onClose: () => void }) {
+export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (src: string, alt: string, shape?: GifShape) => void; onClose: () => void }) {
   const isSuper = useSuper();
   const [key, setKey] = useState<string | null>(null);
   const [oldKey, setOldKey] = useState('');
@@ -94,7 +98,7 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
   const [editingKey, setEditingKey] = useState(false);
   const [retry, setRetry] = useState(0);
   const file = useRef<HTMLInputElement>(null);
-  const ref = useDismiss<HTMLDivElement>(true, onClose);
+  const phone = usePhone(), ref = useDismiss<HTMLDivElement>(!phone, onClose);
   const height = useRoom(ref);
   const cols = (ref.current?.offsetWidth ?? 0) >= 460 ? 3 : 2;
   const provider = key ? 'giphy' : oldKey ? 'tenor' : '';
@@ -140,7 +144,8 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
     if (f.size > 600 * 1024) return setErr('That GIF is over 600 KB. Choose a smaller one, or search for one above.');
     setBusy(true);
     try {
-      onPick('media:' + (await saveImage(space, f)), f.name.replace(/\.gif$/i, ''));
+      const size = await createImageBitmap(f).catch(() => null);
+      onPick('media:' + (await saveImage(space, f)), f.name.replace(/\.gif$/i, ''), size ? shapeOf(size.width, size.height) : undefined);
     } catch {
       setErr('We couldn’t upload the GIF. Check your connection and try again.');
     } finally {
@@ -159,18 +164,18 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
       setErr('This GIPHY key couldn’t load GIFs. Check that it’s a Web SDK key and try again.');
     } finally { setBusy(false); }
   };
-  return (
-    <div className={'gif-pop' + (provider && !editingKey ? ' has-grid' : '')} ref={ref} role="dialog" aria-label="GIFs" style={provider && !editingKey ? { height } : undefined}>
+  const all = (
+    <div className={(phone ? 'gif-in' : 'gif-pop') + (provider && !editingKey ? ' has-grid' : '')} ref={ref} {...(phone ? {} : { role: 'dialog', 'aria-label': 'GIFs', style: provider && !editingKey ? { height } : undefined })}>
       {provider && !editingKey ? (
         <>
           <span className="gif-find">
             <UiIcon name="search" size={16} />
-            <input ref={input} className="gif-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a GIF" aria-label="Search for a GIF" autoFocus enterKeyHint="search" autoComplete="off" />
+            <input ref={input} className="gif-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a GIF" aria-label="Search for a GIF" autoFocus={!phone} enterKeyHint="search" autoComplete="off" />
             {looking && list && <span className="gif-wait" aria-hidden="true" />}
           </span>
           <span className="gif-quick" role="group" aria-label="Quick searches">
             {QUICK.map((w) => (
-              <button key={w} type="button" aria-pressed={q === w} className={q === w ? 'on' : ''} onClick={() => (setQ(q === w ? '' : w), input.current?.focus())}>{w}</button>
+              <button key={w} type="button" aria-pressed={q === w} className={q === w ? 'on' : ''} onClick={() => (setQ(q === w ? '' : w), phone || input.current?.focus())}>{w}</button>
             ))}
           </span>
         </>
@@ -201,7 +206,7 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
             : columnsOf(list, cols).map((gifs, c) => (
                 <span key={c} className="gif-col">
                   {gifs.map((g) => (
-                    <button key={g.id} type="button" className="gif-i" onClick={() => onPick(g.full, g.alt)} aria-label={g.alt} style={{ aspectRatio: `${g.w} / ${g.h}` }}>
+                    <button key={g.id} type="button" className="gif-i" onClick={() => onPick(g.full, g.alt, g.wide ? shapeOf(g.wide, (g.wide * g.h) / g.w) : undefined)} aria-label={g.alt} style={{ aspectRatio: `${g.w} / ${g.h}` }}>
                       <img src={g.tiny} alt="" loading="lazy" />
                     </button>
                   ))}
@@ -222,4 +227,5 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
       </div>
     </div>
   );
+  return phone ? <PhoneSheet title="GIFs" className="gif-sheet" onClose={onClose}>{all}</PhoneSheet> : all;
 }

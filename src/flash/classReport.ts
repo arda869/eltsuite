@@ -25,7 +25,8 @@ export const testNeeds = (cards: number) => Math.min(cards, 10);
 // asked about, and when.
 export type TestScore = { best: number; last: number; n: number; at: number };
 // One learner's record on a deck, as it is saved (classes/{class}/deckProgress).
-export type LearnerRecord = { cards: Progress; firstAt?: number; lastAt?: number; time?: number; test?: TestScore | null };
+// A set that was only opened has no `cards` yet.
+export type LearnerRecord = { cards?: Progress; firstAt?: number; lastAt?: number; time?: number; test?: TestScore | null };
 
 // A finished test, added to the scores kept: its score as a percentage, and how many of the set's
 // cards it asked about. A test on too few of the cards is kept as the latest score but can't be the
@@ -54,7 +55,7 @@ export function isDone(rule: DoneRule, rec: LearnerRecord | null | undefined, id
   if (!rec) return false;
   if (rule.k === 'opened') return true;
   if (rule.k === 'test') return (rec.test?.best ?? -1) >= rule.pct;
-  return ids.length > 0 && ids.every((id) => known(rec.cards[id]));
+  return ids.length > 0 && ids.every((id) => known(rec.cards?.[id]));
 }
 export type LearnerStatus = 'not started' | 'started' | 'done';
 export const learnerStatus = (rule: DoneRule, rec: LearnerRecord | null | undefined, ids: string[]): LearnerStatus => (!rec ? 'not started' : isDone(rule, rec, ids) ? 'done' : 'started');
@@ -67,7 +68,7 @@ export function leftToDo(rule: DoneRule, rec: LearnerRecord | null | undefined, 
     const best = rec?.test?.best;
     return `To finish, get ${rule.pct}% or more in Test.${typeof best === 'number' ? ` Your best is ${best}%.` : ''}`;
   }
-  const left = ids.filter((id) => !known(rec?.cards[id])).length;
+  const left = ids.filter((id) => !known(rec?.cards?.[id])).length;
   return `To finish, answer each card right twice. ${left === 1 ? '1 card' : `${left} cards`} to go.`;
 }
 
@@ -102,7 +103,7 @@ export function wordStats(records: LearnerRecord[], ids: string[]): WordStat[] {
   return ids.map((id) => {
     let tried = 0, missed = 0, k = 0, sum = 0;
     for (const r of records) {
-      const p = r.cards[id];
+      const p = r.cards?.[id];
       const first = firstAnswer(p);
       if (first) tried++;
       if (first === 'missed') missed++;

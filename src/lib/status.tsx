@@ -1,3 +1,4 @@
+import { afterDrawn } from '../typing/after';
 import { useAuth } from './auth';
 import { useEffect, useState } from 'react';
 import { onDisconnect, onValue, ref, serverTimestamp, set, update } from 'firebase/database';
@@ -102,7 +103,8 @@ export function startStatus(uid: string) {
   const active = () => {
     if (tabState === 'online' && Date.now() - last < 30_000) return awake();
     last = Date.now();
-    put({ state: 'online' });
+    // Said again now and then: no key waits for it.
+    if (tabState === 'online') afterDrawn(() => { if (me === uid && tabState === 'online') put({ state: 'online' }); }); else put({ state: 'online' });
     awake();
   };
   const vis = () => (document.hidden ? (window.clearTimeout(idle), (idle = window.setTimeout(() => put({ state: 'away' }), 60_000))) : active());

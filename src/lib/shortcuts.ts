@@ -97,11 +97,13 @@ export type Keys = Record<string, string>;
 const localKey = (uid: string) => `ll.keys.${uid}`, localLetters = (uid: string) => `ll.keys.letters.${uid}`;
 let activeUid = '', mine: Keys = {}, lettersOn = true;
 const listeners = new Set<() => void>();
+let worked: ReturnType<typeof choices> | null = null; // what they come to, until they change
 const publish = () => {
+  worked = null;
   try { if (activeUid) { localStorage.setItem(localKey(activeUid), JSON.stringify(mine)); localStorage.setItem(localLetters(activeUid), lettersOn ? '1' : '0'); } } catch { /* fine */ }
   listeners.forEach((f) => f());
 };
-export const choicesNow = () => choices(mine, isMac);
+export const choicesNow = () => (worked ??= choices(mine, isMac));
 export const keyFor = (id: CmdId) => choicesNow().combo[id] ?? '';
 /** The saved keys and what they mean, kept up to date. */
 export function useKeys() {

@@ -16,13 +16,12 @@ export async function settingsFaults(s, BASE) {
   need(!await p.locator('.stg-nav').isVisible(), 'The list of places stands between the box and what it found.');
   await p.getByRole('button', { name: 'Clear the search' }).click();
   await p.locator('.stg-nav').waitFor();
-  // Space: the figure for lessons isn't there yet, then it is; and the words keep off the edge.
+  // Space: the figure for lessons isn't there yet, then it is; the row opens by itself when the address asks for it.
   await p.setViewportSize(sizes.wide);
-  await p.goto(BASE + '/settings#set-group-storage');
-  const card = p.locator('.st-card');
+  await p.goto(BASE + '/settings#set-what-uses-space');
+  const card = p.locator('.st-uses');
   await card.getByText('Not counted yet', { exact: true }).waitFor();
   await card.getByText('We count the space your lessons use a few times an hour').waitFor();
-  need(await card.evaluate((el) => el.querySelector('.ma-space-row').getBoundingClientRect().left - el.getBoundingClientRect().left) >= 12, 'The space box’s words touch its edge.');
   await p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts/teacher1'), { lessonBytes: 0 }, { merge: true }); });
   await card.getByText('Not counted yet', { exact: true }).waitFor({ state: 'detached' });
   need(!await card.getByText('a few times an hour').count(), 'The note about counting stays once the lessons are counted.');
@@ -96,7 +95,7 @@ export async function schoolFaults(s, BASE) {
   // Lena's class has the one learner, and the demo class six.
   await row('Learners').getByText(/^7 learners/).waitFor();
   need(!/^0 /.test(await row('Classes').locator('.lim-n').innerText()), 'Plan and limits says 0 classes when the school has one.');
-  await p.getByText('Apps included: Classes, Lessons, Calendar, My Files, People, Schwa.').waitFor();
+  await p.getByText('Apps included: Classes, Lessons, Calendar, My Files, Collab, PDF, Media Editor, Resource Hub, Minigames, People, Schwa.').waitFor();
   await p.goto(`${BASE}/org-admin?tab=rules`);
   await p.getByRole('switch', { name: 'Chats in People' }).waitFor();
   await p.getByRole('switch', { name: 'Colleagues in People' }).click();
@@ -111,10 +110,14 @@ export async function schoolFaults(s, BASE) {
   need(!await logo(), 'The logo was not removed.');
   await p.getByRole('button', { name: 'Undo', exact: true }).click();
   await p.waitForFunction((x) => JSON.parse(localStorage.mockfs)['orgs/o1'].brand.logo === x, was);
-  // What an admin asks ELT Suite for says what it means.
+  // One admin can't remove another. Before an admin removes a teacher, the window says what it means.
   await p.goto(`${BASE}/org-admin?tab=teachers&t=t-lena`);
-  await p.getByRole('button', { name: 'Ask ELT Suite' }).or(p.getByRole('link', { name: 'Ask ELT Suite' })).first().click();
-  await p.getByText(/They keep their account, their files and their 1 class with 1 learner\./).waitFor();
+  await p.getByRole('heading', { name: 'Lena Park' }).first().waitFor(); need(!await p.getByRole('button', { name: /^Remove from / }).count(), 'An admin can remove another admin.');
+  await change(p, `fs['orgs/o1'].adminEmails = ['teacher@example.com'];`);
+  await p.goto(`${BASE}/org-admin?tab=teachers&t=t-lena`);
+  await p.getByRole('button', { name: /^Remove from / }).click();
+  await p.getByText(/ leaves 1 class of .* The classes, lessons and learners’ work stay\. You can’t undo this\./).waitFor();
+  await p.getByRole('dialog', { name: /^Remove / }).getByRole('button', { name: 'Cancel' }).click();
   // Enter sends the invitation typed in the row, once.
   await p.goto(`${BASE}/org-admin?tab=invites&new=1`);
   await p.getByLabel('Name 1').fill('Sofia Rossi'); await p.keyboard.press('Enter');

@@ -1,0 +1,12 @@
+/* Predictive typing: the rest of the sentence after the cursor. It has no width of its own, so no line moves for it. */
+.pt-ghost { display: inline-block; width: 0; overflow: visible; white-space: pre !important; pointer-events: none; user-select: none; vertical-align: baseline; text-indent: 0; }
+.pt-ghost[data-none], .ProseMirror:not(.ProseMirror-focused) .pt-ghost { visibility: hidden; }
+.pt-rest { display: inline-block; white-space: pre !important; font: inherit; }
+.pt-rest::before { content: attr(data-rest); color: var(--pt-grey, var(--soft)); -webkit-text-fill-color: currentColor; }
+.pt-rest[data-key]::after { content: attr(data-key); display: inline-block; margin-left: 8px; padding: 0 5px; border: 1px solid var(--hair-strong); border-radius: 4px; color: var(--muted); font: 600 10px/15px var(--sans); letter-spacing: 0; text-transform: none; font-style: normal; vertical-align: 0.12em; }
+/* Over the title's own box, letter for letter. */
+:is(.task-title-row, .frame-head):has(> .pt-over) { position: relative; }
+.pt-over { position: absolute; left: 0; top: 0; display: flex; align-items: center; pointer-events: none; white-space: pre; border-color: transparent; }
+.pt-over .pt-same { visibility: hidden; }
+@media print { .pt-ghost, .pt-over { display: none; } }
+@media (forced-colors: active) { .pt-rest::before { color: GrayText; } }

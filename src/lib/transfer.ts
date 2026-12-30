@@ -47,7 +47,7 @@ export function download(name: string, text: string) {
 }
 
 // Creates a new lesson from imported tasks. It is hidden unless `more` says otherwise.
-export async function createLessonFromImport(classId: string, topicId: string | null, title: string, tasks: ImportedTask[], more: { hidden?: boolean; schedule?: { at: number } } = {}, at?: (part: number) => void) {
+export async function createLessonFromImport(classId: string, topicId: string | null, title: string, tasks: ImportedTask[], more: Partial<Pick<import('./classes').Item, 'hidden' | 'schedule' | 'type' | 'tool' | 'game' | 'due'>> = {}, at?: (part: number) => void) {
   const items = await getDocs(collection(db, 'classes', classId, 'items'));
   const order = items.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const itemRef = doc(collection(db, 'classes', classId, 'items'));

@@ -19,13 +19,21 @@ if (!process.env.BASE_URL) {
   server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
   for (let i = 0; ; i++) { try { if ((await fetch(`${BASE}/test/minigames.html`)).ok) break; } catch { /* not up yet */ } if (i > 120) { server.kill(); throw new Error('The test server did not start'); } await wait(500); }
 }
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const checks = [], check = (group, name, run) => checks.push({ name: `${group}: ${name}`, run });
+// WebGL in software, for the 3D looks. The 2D canvas of the simple look is drawn by the processor, as Chrome does on a computer with no graphics card:
+// on the software card its pictures stop for up to a minute at a time, while the game's clock and the keys go on.
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-rasterization', '--disable-accelerated-2d-canvas'] });
+/** Whether the learner plays against the computer in the check that runs. Every minigame that has it is played both ways, with the same keys:
+ * to its end in the simple look, and in the other looks and in words the two that show it most. */
+let versus = false;
+const RIVALS = /^(bridge|popup|maze|balloon|fruit|sort|track|ladder|double|safari|drums|train|bugs|echo|odd|missing)$/;
+const checks = [], check = (group, name, run) => { checks.push({ name: `${group}: ${name}`, run }); if (RIVALS.test(name) && (!['young', 'adult', 'plain'].includes(group) || ['track', 'ladder'].includes(name))) checks.push({ name: `${group}: ${name} against the computer`, run: () => { versus = true; return run(); } }); };
 
 // ---------------------------------------------------------------- what every check needs
 /** Everything a live region has said, in order. */
 const heard = (p) => p.evaluate(() => window.__heard ?? []), count = async (p) => (await heard(p)).length;
 const until = async (p, f, what, ms = 45000) => { for (const end = Date.now() + ms; ;) { const r = await f(); if (r) return r; if (Date.now() > end) throw Error(`Waited for: ${what}. It last said “${(await heard(p)).slice(-4).join(' / ')}”.`); await p.waitForTimeout(50); } };
+/** What happened when, one line for each thing. */
+const notes = (p) => p.evaluate(() => window.__notes.map((x) => `${x.s.toFixed(1)} s ${x.w}${x.n > 1 ? ` × ${x.n}` : ''} (${x.f} pictures)`).join('\n'));
 const says = (p, words, from = 0) => until(p, async () => (await heard(p)).slice(from).some((x) => (words instanceof RegExp ? words.test(x) : x.includes(words))), `it to say “${words}”`, 15000);
 const axe = async (p, where) => {
   if (!(await p.evaluate(() => !!window.axe))) await p.evaluate(axeSource);
@@ -50,10 +58,14 @@ const open = async (path, { look, calm = false, plain = false, size = [1000, 760
     for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, k, { configurable: true, value: undefined });
     window.__keyed = []; addEventListener('mini-keyed', (e) => window.__keyed.push(e.target.dataset?.point ?? e.target.className), true);
     // What is said: every change of the words in a live region.
+    // What happened when, for a check that waits in vain: what was said, the keys, and how many pictures were drawn since the note before.
+    let frames = 0; const notes = (window.__notes = []), note = (w) => { const l = notes.at(-1); if (l?.w === w) { l.n++; l.f += frames; } else notes.push({ s: performance.now() / 1000, w, n: 1, f: frames }); frames = 0; }, turn = () => { frames++; raf(turn); }, raf = requestAnimationFrame.bind(window); raf(turn);
+    addEventListener('keydown', (e) => { const v = window.miniPlay?.()?.m?.v; note(`key ${e.key} on ${document.activeElement?.className || document.activeElement?.tagName}${v ? ' ' + JSON.stringify(v) : ''}`); }, true);
     const said = (window.__heard = []), last = new WeakMap();
-    const look = () => document.querySelectorAll('[aria-live]:not([aria-live=off]), [role=status], [role=alert]').forEach((e) => { const t = e.textContent.replace(/\s+/g, ' ').trim(); if (t && last.get(e) !== t) said.push(t); last.set(e, t); });
+    const look = () => document.querySelectorAll('[aria-live]:not([aria-live=off]), [role=status], [role=alert]').forEach((e) => { const t = e.textContent.replace(/\s+/g, ' ').trim(); if (t && last.get(e) !== t) { said.push(t); note(`“${t}”`); } last.set(e, t); });
     new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true });
   }, [plain]);
+  if (versus) { const [page, q] = path.split('?'), all = new URLSearchParams(q); all.set('keep', JSON.stringify({ ...JSON.parse(all.get('keep') ?? '{}'), computer: true, level: 2 })); path = `${page}?${all}`; }
   await p.goto(`${BASE}/test/${path}${look ? `&look=${look}` : ''}`); return p;
 };
 const press = async (p, ...keys) => { for (const k of keys) await p.keyboard.press(k); };
@@ -70,9 +82,11 @@ const done = (p) => p.getByRole('dialog', { name: 'Your result' }), isOver = asy
 const begin = async (p) => { await p.locator('.mini-go').first().waitFor({ timeout: 90000 }); await tabTo(p, 'Play'); await held(p, 'the start'); await press(p, 'Enter'); await p.locator('.mini.is-on').waitFor(); };
 /** The end: said, and the keyboard is on Play again, which begins it again. */
 const finish = async (p, end = /^(Finished|The end)\./) => {
+  // Against the computer: who has won, both scores, and the computer is there again when the game begins again.
+  if (versus) end = /^(You win|The computer wins|A draw)\. You [\d,]+, the computer [\d,]+( coins)?\. \d+ of \d+ right\.$/; const rival = p.locator('.riv-card');
   await until(p, () => isOver(p), 'the result', 60000); const f = await held(p, 'the result'); assert.match(f.what, /Play again/, 'the keyboard is not on Play again');
-  await says(p, end); await axe(p, 'the result');
-  await press(p, 'Space'); await until(p, async () => !(await isOver(p)) && (await p.locator('.mini.is-on').count()) > 0, 'the game to begin again'); await held(p, 'Play again');
+  await says(p, end); await axe(p, 'the result'); if (versus) assert.match(await p.locator('.riv-end').getAttribute('aria-label'), /^You [\d,]+, the computer [\d,]+/);
+  await press(p, 'Space'); await until(p, async () => !(await isOver(p)) && (await p.locator('.mini.is-on').count()) > 0, 'the game to begin again'); await held(p, 'Play again'); assert.equal(await rival.count(), versus ? 1 : 0, 'the computer'); if (versus) assert.match(await rival.getAttribute('aria-label'), /^The computer has \d+$/);
 };
 /** Esc stops the game and Enter goes on, with the keyboard still in it. */
 const paused = (p) => p.getByRole('dialog', { name: 'Paused' });
@@ -162,7 +176,9 @@ check('move', 'track', async () => {
   const spot = () => p.evaluate(() => JSON.stringify(window.miniPlay?.()?.m?.v ?? null));
   for (const k of ['ArrowLeft', 'ArrowRight', 'a', 'd', 'w']) { const was = await spot(); await press(p, k); await until(p, async () => (await spot()) !== was, `${k} to steer`, 4000); await p.waitForTimeout(700); } await held(p, 'running');
   // The question and its answers are read at one go: the runner is at the gates a few seconds after they come up, and a machine that draws slowly takes a second for each look.
-  await until(p, async () => { const { ask, list } = await p.evaluate(() => ({ ask: document.querySelector('.mini-plate > span')?.innerText ?? '', list: [...document.querySelectorAll('.mini-hit')].map((e) => ({ name: e.getAttribute('aria-label'), key: e.getAttribute('aria-keyshortcuts') ?? '' })) })); if (!list.length) return isOver(p); const at = list.find((x) => x.name === WORD[ask]); if (at) await press(p, at.key.split(' ')[0] || String(list.indexOf(at) + 1)); await p.waitForTimeout(120); return false; }, 'the end of the run', 120000);
+  await until(p, async () => { const { ask, list } = await p.evaluate(() => ({ ask: document.querySelector('.mini-plate > span')?.innerText ?? '', list: [...document.querySelectorAll('.mini-hit')].map((e) => ({ name: e.getAttribute('aria-label'), key: e.getAttribute('aria-keyshortcuts') ?? '' })) })); if (!list.length) return isOver(p); const at = list.find((x) => x.name === WORD[ask]); if (at) await press(p, at.key.split(' ')[0] || String(list.indexOf(at) + 1)); await p.waitForTimeout(120); return false; }, 'the end of the run', 120000).catch(async (e) => { throw Error(`${e.message}\n${await notes(p)}`); });
+  // Three questions take about forty seconds. Longer: some were asked again, and the log says why.
+  const long = await p.evaluate(() => performance.now() / 1000); if (long > 75) console.log(`The run took ${Math.round(long)} s:\n${await notes(p)}`);
   assert.match(await done(p).innerText(), /3 of 3 right/); await says(p, /is right/); await finish(p); return p;
 });
 
@@ -279,7 +295,7 @@ for (const play of ['solo', 'hands']) check('lesson', `dominoes ${play}`, async 
     if (!(await left())) return true; const before = await left(), move = await game(p, (g) => { const ids = g.c.items.map((i) => i.id), line = g.s.lines?.[g.who] ?? g.s.line, hand = g.s.hands[g.who]; for (let k = 0; k < hand.length; k++) { const at = ids.indexOf(hand[k]); if (!line.length || at === (ids.indexOf(line.at(-1)) + 1) % ids.length) return [k, 'end']; if ((at + 1) % ids.length === ids.indexOf(line[0])) return [k, 'start']; } return null; });
     if (!move) { await tabTo(p, 'No tile fits'); await press(p, 'Enter'); await p.waitForTimeout(200); return false; }
     if (!n++) { await press(p, '1'); await until(p, async () => (await onName(p)).includes('of the line'), 'an end of the line to have the keyboard', 4000); await held(p, 'an end'); await press(p, 'Escape'); assert.equal(await p.locator('.dm-in-hand.picked').count(), 0, 'Escape puts the tile back'); await held(p, 'a tile put back'); }
-    await press(p, n % 2 ? String(move[0] + 1) : 'abcdefgh'[move[0]]); await until(p, async () => (await p.locator('.dm-in-hand.picked').count()) > 0, 'a tile to be picked', 4000);
+    await press(p, n % 2 ? String(move[0] + 1) : 'abcdefgh'[move[0]]); await until(p, async () => (await p.locator('.dm-in-hand.picked').count()) > 0, 'a tile to be picked', 4000); assert.match(await onName(p), /of the line/, 'a tile is picked and the keyboard is not on the line yet');
     if (n % 2) await press(p, move[1] === 'start' ? '1' : '2'); else { for (let i = 0; i < 6 && !(await onName(p)).includes(move[1] === 'start' ? 'at the start' : 'at the end'); i++) await press(p, 'ArrowRight'); await held(p, 'an end'); await press(p, 'Enter'); }
     await until(p, async () => (await left()) < before, 'the tile to be on the table', 6000); await held(p, 'a tile placed'); return false;
   }, 'every tile to be on the table', 90000); await said(p, /line is complete|finished their line/); return p;
@@ -333,7 +349,9 @@ for (const plain of [false, true]) {
       if (f.step === 'ask') {
         // A card and what goes with it by number, then who (there is only one here), then Space to ask.
         await press(p, String(1 + (n % 3))); await until(p, async () => (await on('.gft-choices button:not([disabled]), .gf-choice, [data-next]')) > 0, 'what goes with the card', 5000); await p.waitForTimeout(200); await held(p, 'a card chosen'); // Only one left to ask for is chosen by itself, and “Ask Leo” has the keyboard a moment later.
-        await press(p, n % 2 ? '1' : 'a'); await until(p, async () => (await p.getByRole('button', { name: /^Ask \w+$/ }).last().count()) > 0 && (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the Ask button', 5000); await p.waitForTimeout(200); await held(p, 'what to ask for'); await press(p, n % 2 ? 'Enter' : 'Space'); await next();
+        // One the learner already has can't be asked for: the first that can, by its own number or letter.
+        const free = await p.evaluate(() => { const all = [...document.querySelectorAll('.gft-choices button, .gf-choice')]; return Math.max(0, all.findIndex((x) => !x.disabled)); });
+        await press(p, n % 2 ? String(free + 1) : 'abc'[free]); await until(p, async () => (await p.getByRole('button', { name: /^Ask \w+$/ }).last().count()) > 0 && (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the Ask button', 5000); await p.waitForTimeout(200); await held(p, 'what to ask for'); await press(p, n % 2 ? 'Enter' : 'Space'); await next();
       } else if (f.step === 'answer') { const has = await game(p, (g) => g.s.fish.hands[g.s.fish.ask.to].includes(g.s.fish.ask.card)); await until(p, async () => (await on('[aria-keyshortcuts^=Y]:enabled')) > 0, 'the answers', 5000); await press(p, has ? (n % 2 ? '1' : 'y') : n % 2 ? '2' : 'n'); await next(); }
       else if (f.step === 'please') { await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'the polite question', 5000); await press(p, 'Space'); await next(); }
       else if (f.step === 'give') { await press(p, '1'); await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'Give this card', 5000).catch(async () => { await press(p, '2'); await until(p, async () => (await on('[aria-keyshortcuts=Space]:enabled')) > 0, 'Give this card', 5000); }); await p.waitForTimeout(200); await held(p, 'a card to give'); await press(p, 'Space'); await next(); }
@@ -418,11 +436,11 @@ let failed = 0, ran = 0; const began = Date.now();
 { const p = await open(url('popup', W), { look: 'simple' }); await p.getByRole('button', { name: 'Play', exact: true }).waitFor({ timeout: 240000 }); await p.context().close(); }
 for (const c of checks) {
   if (ONLY.length && !ONLY.some((o) => c.name.toLowerCase().includes(o))) continue;
-  ran++;
+  ran++; versus = false;
   // TRIES=2 (the workflows): a check that fails is run once more, and the log says so. A busy machine draws slowly.
-  for (let left = Number(process.env.TRIES ?? 1); left > 0; left--) { const at = Date.now(); let ok = true;
+  for (let left = Number(process.env.TRIES ?? 1); left > 0; left--) { const at = Date.now(); let ok = true; versus = false;
   try { const p = await c.run(); assert.deepEqual(p.errors, [], 'errors in the page'); console.log(`✓ ${c.name} (${Math.round((Date.now() - at) / 1000)} s)`); }
-  catch (e) { ok = false; if (left === 1) failed++; console.log(`${left > 1 ? 'Once more:' : '✗'} ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 5).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
+  catch (e) { ok = false; if (left === 1) failed++; console.log(`${left > 1 ? 'Once more:' : '✗'} ${c.name} (${Math.round((Date.now() - at) / 1000)} s)\n   ${String(e.stack ?? e).split('\n').slice(0, 80).join('\n   ')}`); if (process.env.FAILED) for (const [i, x] of browser.contexts().flatMap((y) => y.pages()).entries()) await x.screenshot({ path: `${process.env.FAILED}/failed-${c.name.replace(/\W+/g, '-')}-${i}.png` }).catch(() => {}); }
   for (const x of browser.contexts()) await x.close().catch(() => {});
   if (ok) break; }
 }

@@ -9,11 +9,17 @@ export type ToolKind = 'map' | 'chart' | 'talk' | 'write' | 'say';
 export const TOOL_KINDS: ToolKind[] = ['write', 'map', 'chart', 'talk', 'say'];
 export const isTool = (k: unknown): k is ToolKind => TOOL_KINDS.includes(k as ToolKind);
 
-export type TalkContent = { /** What learners get back. */ feedback: FeedbackChoice; scenario: string; learnerRole: string; partnerRole: string; level: string; seconds: number };
+export type TalkContent = { /** What learners get back. */ feedback: FeedbackChoice; scenario: string; learnerRole: string; partnerRole: string; level: string; seconds: number; /** Learners read the words while they talk. */ bubbles?: boolean; /** Who they talk to. */ partner?: string };
 export type WriteContent = { /** What learners get back. */ feedback: FeedbackChoice; prompt: string; minWords: number | null; level: string; /** “media:<id>” kept with the file, or a web address. */ picture?: string; pictureAlt?: string; pictureCredit?: string; figure?: Figure };
 export type ToolContent = { figure?: Figure; talk?: TalkContent; write?: WriteContent; say?: Omit<SayAttrs, 'id'> };
 /** A lesson that has a copy of this file. */
 export type UsedIn = { classId: string; className: string; itemId: string; lesson: string; taskId: string; nodeId: string; at: number };
+
+/** The kinds that AI Language Feedback makes: learners write, talk with an AI partner, or record words and sentences. */
+export type FeedbackKind = 'write' | 'talk' | 'say';
+export const isFeedback = (k: unknown): k is FeedbackKind => k === 'write' || k === 'talk' || k === 'say';
+/** What each is called inside the app: exactly the words teachers choose from there. */
+export const FEEDBACK_WORD: Record<FeedbackKind, string> = { write: 'Writing', talk: 'Speaking · Conversation', say: 'Speaking · Pronunciation' };
 
 export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 export const TALK_SECONDS = [60, 120, 180, 240, 300];
@@ -24,6 +30,8 @@ export const newWrite = (): WriteContent => ({ feedback: newFeedback(), prompt: 
 export const talkOf = (t?: ToolContent | null): TalkContent => ({ ...newTalk(), ...t?.talk, feedback: cleanFeedback(t?.talk?.feedback) ?? newFeedback() });
 export const writeOf = (t?: ToolContent | null): WriteContent => ({ ...newWrite(), ...t?.write, feedback: cleanFeedback(t?.write?.feedback) ?? newFeedback() });
 export const sayIn = (t?: ToolContent | null): SayAttrs => (t?.say ? sayOf(t.say) : { ...newSay(), id: '' });
+/** A pronunciation practice on the same situation: learners talk about it after they record. */
+export const sayFromTalk = (t: TalkContent): Omit<SayAttrs, 'id'> => ({ ...newSay(), level: t.level === 'C2' ? 'C1' : t.level, talk: t.scenario.replace(/\s+/g, ' ').trim().slice(0, 200) });
 export const chartOf = (t?: ToolContent | null) => (t?.figure?.kind === 'chart' ? (t.figure as ChartFigure) : null);
 export const mapOf = (t?: ToolContent | null) => (t?.figure?.kind === 'map' ? (t.figure as MapFigure) : null);
 
@@ -67,13 +75,26 @@ export function usedLine(used?: Record<string, UsedIn>): string {
   return `${all[0].className}, ${all[0].lesson}${rest ? ` and ${rest} more` : ''}`;
 }
 
-export const TOOL: Record<ToolKind, { app: 'writing' | 'maps' | 'charts' | 'talks' | 'pronunciation'; name: string; to: string; thing: string }> = {
-  write: { app: 'writing', name: 'Writing feedback', to: '/writing-feedback', thing: 'writing task' },
-  map: { app: 'maps', name: 'Map maker', to: '/map-maker', thing: 'map' },
-  chart: { app: 'charts', name: 'Chart maker', to: '/chart-maker', thing: 'chart' },
-  talk: { app: 'talks', name: 'AI conversation', to: '/ai-conversation', thing: 'conversation' },
-  say: { app: 'pronunciation', name: 'Pronunciation', to: '/pronunciation', thing: 'pronunciation practice' },
+export const TOOL: Record<ToolKind, { app: 'feedback' | 'files'; name: string; to: string; thing: string }> = {
+  write: { app: 'feedback', name: 'AI Language Feedback', to: '/language-feedback', thing: 'writing task' },
+  // Maps and charts are made in a lesson. One kept as a file, from when they had apps, still opens and can go in a lesson.
+  map: { app: 'files', name: 'My Files', to: '/my-files', thing: 'map' },
+  chart: { app: 'files', name: 'My Files', to: '/my-files', thing: 'chart' },
+  talk: { app: 'feedback', name: 'AI Language Feedback', to: '/language-feedback', thing: 'conversation' },
+  say: { app: 'feedback', name: 'AI Language Feedback', to: '/language-feedback', thing: 'pronunciation practice' },
 };
+
+/** What can stand beside a class's lessons, on its own: the things that are for learners to do and need no lesson around them. */
+const ALONE_KINDS = ['flash', 'write', 'talk', 'say', 'minigame', 'doc', 'pdf', 'recording', 'video'];
+/** Whether it can stand on its own in a class, so its button is “Add to a class”. */
+export const standsAlone = (kind: unknown) => ALONE_KINDS.includes(kind as string);
+export const addName = (kind: unknown) => (standsAlone(kind) ? 'Add to a class' : 'Add to a lesson');
+/** A game for groups can only be in a lesson (`playsAlone`). */
+export const NEEDS_LESSON = (game: string) => `${game} is for groups. Add it in a lesson.`;
+/** The class it was made for, from that class's Add menu: chosen already. */
+export type Into = { classId: string; topicId: string; at: string };
+/** The address of a file that is to go in a class: its Add to a class is open, with this class, topic and date. */
+export const addAddress = (id: string, at: { classId: string; topicId?: string | null; due?: number | null }) => `/doc/${id}?${new URLSearchParams({ for: at.classId, ...(at.topicId ? { topic: at.topicId } : {}), ...(at.due ? { due: String(at.due) } : {}), add: '1' })}`;
 
 /** Areas to comment on, offered first. The last choice is always the teacher's own words. */
 export const AREAS = {

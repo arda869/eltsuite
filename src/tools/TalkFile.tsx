@@ -3,10 +3,13 @@ import { FileName } from '../components/FileName';
 import { NSelect } from '../components/Select';
 import { LocalActivityMode } from '../communicative/LocalActivity';
 import { FeedbackChoice } from '../feedback/FeedbackChoice';
-import type { SharedDoc } from '../lib/sharedDocs';
+import { useAuth } from '../lib/auth';
+import { newSharedDoc, type SharedDoc } from '../lib/sharedDocs';
+import { makingFile, useMakeFile } from '../lib/useMaking';
 import { SpeakingActivity, TalkFeedback } from '../speaking/SpeakingActivity';
 import type { ChoiceFeedback } from '../speaking/types';
-import { AREAS, LEVELS, TALK_SECONDS, noName, ownName, talkOf, type TalkContent, type ToolContent } from './model';
+import { TalkLook } from '../speaking/talk/TalkLook';
+import { AREAS, LEVELS, TALK_SECONDS, noName, ownName, sayFromTalk, talkOf, type TalkContent, type ToolContent } from './model';
 import { talkNode } from './nodes';
 import { ToolPage } from './ToolPage';
 import './tools.css';
@@ -31,9 +34,12 @@ const sample = (t: TalkContent): ChoiceFeedback => {
   return { ...f, crit, why: {}, ...((f.kind === 'areas' && SAID[f.areas[0]]) || SAID['']) };
 };
 
-export default function TalkFile({ title, tool, canEdit, onChange, onTitle, onRename }: HalfProps) {
+export default function TalkFile({ d, title, tool, canEdit, onChange, onTitle, onRename }: HalfProps) {
   const t = talkOf(tool), set = (p: Partial<TalkContent>) => onChange({ ...tool, talk: { ...t, ...p } });
   const [back, setBack] = useState(false);
+  const { user } = useAuth(), makeFile = useMakeFile();
+  // The same name, level and situation. The teacher writes what learners record, as a situation has no sentences to say.
+  const makeSay = async () => { if (user) await makeFile(makingFile('say'), () => newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, 'say', noName(title) ? '' : `${title} (pronunciation)`, d.path ?? '', { tool: { say: sayFromTalk(t) }, toOpen: true })); };
   const field = (label: string, key: 'learnerRole' | 'partnerRole', placeholder: string) => <label className="field"><span>{label}</span><input value={t[key]} maxLength={200} placeholder={placeholder} onChange={(e) => set({ [key]: e.target.value })} /></label>;
   const form = !canEdit ? null : <>
     <NameField {...{ title, onTitle, onRename }} own={() => ownName('talk', tool)} />
@@ -43,10 +49,15 @@ export default function TalkFile({ title, tool, canEdit, onChange, onTitle, onRe
       <label className="field"><span>Level</span><NSelect aria-label="Level" value={t.level} onChange={(e) => set({ level: e.target.value })}>{LEVELS.map((x) => <option key={x}>{x}</option>)}</NSelect></label>
       <label className="field"><span>How long</span><NSelect aria-label="How long" value={String(t.seconds)} onChange={(e) => set({ seconds: Number(e.target.value) })}>{TALK_SECONDS.map((n) => <option key={n} value={n}>{n === 60 ? '1 minute' : `${n / 60} minutes`}</option>)}</NSelect></label>
     </div>
-    <FeedbackChoice kind="talk" areas={AREAS.talk} value={t.feedback} onChange={(feedback) => { set({ feedback }); setBack(true); }} />
+    <TalkLook value={t} set={set} />
+  </>;
+  const feedback = <>
+    <FeedbackChoice headed kind="talk" areas={AREAS.talk} value={t.feedback} onChange={(next) => { set({ feedback: next }); setBack(true); }} />
+    <p className="xt-say">AI suggests the feedback. You check each conversation before learners see anything.</p>
+    <div className="xt-aside"><p>To give feedback on pronunciation, you need a recording. A pronunciation task has one.</p><button type="button" className="btn small-btn" onClick={() => void makeSay()}>Make a pronunciation task</button></div>
   </>;
   return (
-    <ToolPage app="talk" label="Conversation settings" title="What happens" form={form} modes={['They talk', 'They get back']} back={back} setBack={setBack}>
+    <ToolPage app="talk" d={d} task={form} feedback={feedback} back={back} setBack={setBack}>
       {back ? <article className="xt-task"><h3>{title}</h3><p>{t.scenario}</p><TalkFeedback value={sample(t)} example /></article>
         : <LocalActivityMode.Provider value={true}><SpeakingActivity teacher classId="" config={{ ...talkNode(title, t).attrs, id: '' } as never} /></LocalActivityMode.Provider>}
     </ToolPage>

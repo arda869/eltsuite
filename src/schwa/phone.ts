@@ -1,4 +1,5 @@
 import type { Answer } from '../../functions/schwa/answers.js';
+import type { Known } from './match';
 
 // On a phone Schwa is on the start pages only and never speaks first. “Show me” is there for an answer whose
 // buttons a phone has too; test/schwa-journeys.mjs walks these on a phone. Lessons and documents are written on a
@@ -13,11 +14,13 @@ export const PHONE_SHOWS = new Set([
 const OTHER: Record<string, Pick<Answer, 'a' | 'show'>> = {
   apps: { a: 'Home, Classes, Calendar and People are along the bottom. Press Apps there for every other app.', show: ['button:Apps'] },
   search: { a: 'Press Search at the top and type a few letters. Search finds lessons, files, learners and messages.', show: ['@home', 'button:Search ELT Suite'] },
+  'learner-pin': { a: 'Open the class, then Learners. Press the three dots beside the learner, then Show PIN.', show: ['@class', 'button:Learners*', 'css:.lr-row [aria-label^="More for"] | Open the menu beside a learner.', 'item:Show PIN'] },
+  'message-learner': { a: 'Open the class, then Learners. Press the three dots beside the learner, then Message.', show: ['@class', 'button:Learners*', 'css:.lr-row [aria-label^="More for"] | Open the menu beside a learner.', 'item:Message'] },
   'learners-join': { a: 'Open the class, press the three dots at the top, then Invite learners. The class code, a link and a QR code are there.', show: ['@class', 'button:Class actions', 'item:Invite learners'] },
   notebook: { a: 'Open the class, then Notebook.', show: ['@class', 'button:Notebook'] },
   'report-download': { a: 'Open the class, then Reports. Press Download the report, under the learners.', show: ['@class', 'button:Reports', 'button:Download the report'] },
   session: { a: 'Open Calendar and press Add.', show: ['@calendar', 'button:Add'] },
 };
-export const onPhone = (a: Answer): Answer => ({ ...a, ...OTHER[a.id] });
+export const onPhone = (a: Known): Known => ({ ...a, ...OTHER[a.id] });
 /** Its place is a menu above a lesson or a file, which only a computer or a tablet has. */
-export const needsWide = (a: Answer) => a.show.some((s) => /^(menu:|@(lesson|doc|cards)\b)/.test(s));
+export const needsWide = (a: Known) => a.show.some((s) => /^(menu:|@(lesson|doc|cards|pdffile)\b)/.test(s));

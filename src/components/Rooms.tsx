@@ -1,3 +1,5 @@
+import { useStaysAwake } from '../lib/stayAwake';
+import { usePhone } from '../lib/useMedia';
 import { useBlocked } from '../lib/safety';
 import { useMayCall } from '../messages/classChat/useTalk';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -15,6 +17,7 @@ import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import type { ClassDoc } from '../lib/classes';
+import { OwnBackground } from './Backgrounds';
 import { JoinVideo } from './JoinPreview';
 import { askToJoin, joinLiveLesson, previewClassVideo, useJoinAsk } from './VideoCall';
 import { quietNow } from '../lib/status';
@@ -50,6 +53,7 @@ function Calls() {
   // tab, in the main room or a group's, and as soon as a page that was offline hears of it.
   useLessonEnds(open?.classId ?? (learner ? joining?.call.classId : undefined), user?.uid, () => (askToJoin(null), leaveCall()));
   const docked = useDocked();
+  useStaysAwake(usePhone() && !!open);
   // A call in a chat has just ended here (not one that moved to another tab): a way to report it, for ten seconds.
   const was = useRef(open);
   useEffect(() => {
@@ -109,6 +113,7 @@ function Calls() {
       {open?.classId && !open.group && !learner && <Doorkeeper classId={open.classId} />}
       {!open && <CallElsewhere />}
       {joining && <JoinVideo key={joining.call.url} ask={joining} onClose={() => askToJoin(null)} />}
+      <OwnBackground />
       {rung && me && <Ring by={rung.by} name={rung.byName} about={rung.title} kind={rung.kind} yes="Join" no="Not now" onYes={() => void joinRung(rung)} onNo={() => void clearRing(me)} />}
       {meetings.slice(0, 1).map((x) => (
         <Ring key={x.id} by={x.live!.by} name={x.live!.byName} about={x.title} kind="video" yes="Join" no="Not now" onNo={() => setWaved((w) => [...w, x.id + x.live!.at])}

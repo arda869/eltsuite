@@ -1,11 +1,11 @@
 import type { Ctx, KindRules, Panel } from './kinds';
 import { playable, type MiniGame, type MiniItem } from './model';
 import {
-  agreed, alone, answerOf, asksFrom, besideOf, bonusFor, boardOf, BY, COMPUTER, computerGo, computerScore, computersTurn, joined, matchOf, mayAnswer, namesThing, promptAt, QUESTION, reasonsFor, roundsOf,
+  agreed, alone, answerOf, asksFrom, besideOf, bonusFor, boardOf, BY, COMPUTER, computerGo, computersTurn, joined, matchOf, mayAnswer, namesThing, promptAt, QUESTION, reasonsFor, roundsOf,
   sameWords, sentenceFor, setOf, setTime, shownSet, sideOf, SIDES, streakOf, trayAt, trayChoices, votesOf, whyOf, winnerOf, type Here, type Side, type Tray,
 } from './classicRules';
 import { chance } from './soundRules';
-import { answerRight, answerWrong, lostTurn, markOf, noted, rightCount, scoreOf, seedOf, type MiniPlay } from './rules';
+import { answerRight, answerWrong, lostTurn, markOf, noted, rightCount, seedOf, type MiniPlay } from './rules';
 
 // How the three classroom games are played, in the words the rest of the minigames know them by (kinds.ts). What a learner does is
 // one short text (`reply`), and what comes of it is worked out here, on the play: nothing in it depends on one screen.
@@ -148,15 +148,7 @@ export const ODD: Partial<KindRules> = {
   // Somebody left, and the rest agree already.
   auto: (c) => settleVotes(c, c.play),
   note: (c) => { const { k, found } = oddNow(c); return many(c) && !c.ended && !found ? agree(votesOf(k, crowd(c.people)).length, c) : ''; },
-  facts: (c) => {
-    const n = streakOf(c.play);
-    return [...(n > 1 ? [{ text: `${n} in a row` }] : []), ...(c.game.settings.computer && !many(c) ? [{ text: `Computer ${computerScore(c.game, c.play)}` }] : [])];
-  },
-  result: (c) => {
-    if (!c.game.settings.computer || many(c)) return null;
-    const mine = scoreOf(c.play), theirs = computerScore(c.game, c.play);
-    return { title: mine > theirs ? 'You win' : mine === theirs ? 'A draw' : 'The computer wins', line: `You ${mine}, the computer ${theirs}`, stars: undefined };
-  },
+  facts: (c) => { const n = streakOf(c.play); return n > 1 ? [{ text: `${n} in a row` }] : []; },
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const agree = (n: number, c: Ctx) => (n ? `${n} of ${crowd(c.people).length} have chosen. Agree on one.` : 'Choose together. Most of you need to agree.');

@@ -109,7 +109,7 @@ test('cells pasted into a chart fill it from there, and a figure that can’t be
   assert.deepEqual(f.series[0].values, [1, 2], 'the chart itself is not changed');
 });
 
-test('“They get back” shows a text of the kind the task asks for, with its marks on its own words', () => {
+test('“Feedback” shows a text of the kind the task asks for, with its marks on its own words', () => {
   const E = m.WRITE_EXAMPLES;
   for (const t of m.WRITE_TEMPLATES) assert.equal(m.exampleFor(t.write), E[t.id], t.id);
   assert.equal(m.exampleFor({ prompt: 'Write an email to your teacher about a story you read.' }), E.email);

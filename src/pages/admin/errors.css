@@ -1,0 +1,17 @@
+.er-n { display: block; }
+.er-more { margin-top: 8px; }
+.er-page .hq-set { align-items: flex-start; }
+.er-more summary { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; list-style: none; }
+.er-more summary::-webkit-details-marker { display: none; }
+.er-more[open] > summary svg { transform: rotate(180deg); }
+.er-more dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 8px 0 0; }
+.er-more dt { font-weight: 700; }
+.er-more dd { margin: 0; min-width: 0; }
+.er-more code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+@media (max-width: 640px) { .er-more dl { grid-template-columns: minmax(0, 1fr); gap: 4px; } .er-more dd { margin-bottom: 8px; } }
+/* On a phone an error is as wide as the screen, with what you can do about it under it. */
+html[data-phone] .er-page .hq-set { flex-direction: column; align-items: stretch; gap: 12px; }
+html[data-phone] .er-page .hq-set-c { max-width: 100%; }
+html[data-phone] .er-page .hq-set-c > .btn { flex: 1; justify-content: center; }
+html[data-phone] .er-more code { font-size: 13px; }
+html[data-phone] .er-more summary { min-height: 44px; }

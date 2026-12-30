@@ -3,7 +3,7 @@ import { isGuestTab } from '../lib/proxy';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Item } from '../lib/classes';
-import { isSelfPractice } from '../lib/itemKind';
+import { isSelfPractice, kindNoun, toolOf } from '../lib/itemKind';
 import { loadMyRun } from '../lib/exam';
 import { endLabel, taskEnd, tidy } from '../lib/lessonEnd';
 import { lessonWork, tasksDone, tasksSay, unitDone } from '../lib/lessonWork';
@@ -61,7 +61,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
   const { done, of } = count;
   const all = !todo.length;
   const first = name.trim().split(' ')[0];
-  const noun = isSelfPractice(item.type) ? 'self-practice' : 'lesson';
+  const alone = toolOf(item), noun = alone ? kindNoun(item) : isSelfPractice(item.type) ? 'self-practice' : 'lesson';
   const view = ready ? 'ready' : saved === 'no' || error ? 'stuck' : 'wait';
   const todoFirst = view === 'ready' && !over ? todo[0]?.t : undefined;
   const row = (t: Task, says: string) => ({ id: t.id, says, label: t.title.trim() || `Task ${tasks.filter((x) => x.kind !== 'section').indexOf(t) + 1}`, to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` });
@@ -77,7 +77,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
               : view === 'stuck' ? <p>{saved === 'no' ? 'Your answers are saved on this device. Check your internet, then try again.' : 'Your work is safe. Check your internet, then try again.'}</p>
                 : <p>
                     {all && !over ? `You’ve finished this ${noun}.` : ''}
-                    {of > 0 && ` ${tasksSay(count)}.`}
+                    {of > 0 && !alone && ` ${tasksSay(count)}.`}
                     {answered && ' Your answers are saved.'}
                     {over && !of && 'Thank you for coming.'}
                   </p>}
@@ -91,7 +91,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
             {view === 'stuck' && <button type="button" className="btn primary" onClick={() => (error ? window.location.reload() : setTurn((n) => n + 1))}>Try again</button>}
             {todoFirst && <Link className="btn primary le-next" to={row(todoFirst, '').to}>Go to {todoFirst.title.trim() ? `“${todoFirst.title.trim()}”` : row(todoFirst, '').label}</Link>}
             {view !== 'wait' && !isGuestTab() && <Link className={'btn' + (view === 'ready' && !todoFirst ? ' primary' : '')} to="/">Back to my class</Link>}
-            <button type="button" className={'btn' + (isGuestTab() && view === 'ready' && !todoFirst ? ' primary' : '')} onClick={onBack}>Look at the tasks again</button>
+            <button type="button" className={'btn' + (isGuestTab() && view === 'ready' && !todoFirst ? ' primary' : '')} onClick={onBack}>{alone ? `Look at the ${noun} again` : 'Look at the tasks again'}</button>
           </>} />
       </div>
     </div>

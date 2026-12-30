@@ -1,0 +1,42 @@
+/* The video editor on a phone (PhoneVideo.tsx). The row, its line and the sheets are a recording's (phone-edit.css). */
+.phv .pe-main { gap: 0; padding: 0; }
+.phv-screen { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: clamp(150px, 30dvh, 280px); padding: 8px 16px; }
+.phv-screen canvas { display: block; width: auto; max-width: 100%; height: auto; max-height: 100%; border-radius: 12px; box-shadow: 0 0 0 1px var(--hair); }
+html:root .phv-screen .btn { position: absolute; height: 48px; padding: 0 20px; border-radius: 14px; font-size: 16px; }
+.phv .pe-say { min-height: 24px; overflow: hidden; } .phv .pe-play { gap: 8px; } .phv .pe-play .pe-go { width: 56px; height: 56px; margin: 0 8px; }
+.phv-time { flex: none; padding-bottom: 8px; color: var(--muted); font: 15px/1.3 var(--sans); font-variant-numeric: tabular-nums; text-align: center; } .phv-time strong { color: var(--ink); font-size: 17px; }
+html:root .phv-finish { flex: none; height: 44px; margin: 0 4px 0 0; padding: 0 16px; border-radius: 12px; font-size: 16px; }
+html:root .phv-finish:disabled { opacity: .45; }
+html:root[data-phone] body .phv-finish { border-color: transparent; background: var(--pm); color: #fff; }
+
+.phv .pe-lane { height: 64px; } .phv .pe-track { margin-bottom: 0; } .phv .pe-clip { top: 0; height: 60px; padding: 0; } .phv .pe-clip:disabled { opacity: 1; }
+.pe-clip .clip-film, .phv .pe-clip .clip-film { display: flex; height: 100%; overflow: visible; }
+.phv .is-caption .pe-lane { height: 48px; } .phv .is-caption .pe-clip { height: 44px; padding: 0 8px; border-color: var(--hair-strong); background: var(--surface); } .phv .is-caption .pe-clip span { font: 500 14px/1.3 var(--serif); }
+.phv .is-audio .pe-clip { color: var(--pm-text); }
+.phv-gap { position: absolute; top: -4px; bottom: 0; z-index: 2; width: 4px; margin-left: -3px; border-radius: 2px; background: var(--pm-text); pointer-events: none; }
+.phv-take { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); font: 16px/1.4 var(--sans); } .phv-take b { font-variant-numeric: tabular-nums; }
+html:root .phv-take .btn { display: flex; gap: 10px; height: 52px; padding: 0 24px; border-radius: 14px; font-size: 16px; } .phv-take .btn i { width: 16px; height: 16px; border-radius: 4px; background: var(--pm-red); }
+
+/* A clip's sheets leave the video in sight */
+.phv-over .phv-sheet { max-height: calc(100dvh - var(--phv-low, 300px) - 8px); } html[data-keyboard] .phv-over .phv-sheet { max-height: calc(var(--vv-h, 100dvh) - 24px); }
+.phv-trim { height: 56px; border-radius: 8px; background: var(--surface); color: var(--pm-text); } .phv-trim .clip-film, .phv-trim .clip-wave { overflow: hidden; width: 100%; border-radius: 8px; }
+.phv-trim > i { position: absolute; top: 0; bottom: 0; left: 0; background: color-mix(in srgb, var(--paper) 72%, transparent); } .phv-trim.is-whole { background: var(--pm-soft); }
+.phv-colour { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 4px; border-top: 1px solid var(--hair); font: 16px/1.4 var(--sans); } .phv-colour b { font-weight: 500; } .phv-colour input { width: 64px; height: 44px; padding: 4px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); }
+
+/* A new video */
+.phv-start { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; max-width: 480px; margin: 0 auto; padding: 32px 24px calc(24px + env(safe-area-inset-bottom)); text-align: center; font: 16px/1.5 var(--sans); }
+.phv-start > i { display: block; width: 184px; overflow: hidden; border-radius: 16px; } .phv-start > i svg { display: block; width: 100%; height: auto; } .phv-start h2 { font: 600 24px/1.3 var(--serif); } .phv-start p { color: var(--muted); text-wrap: balance; }
+html:root[data-phone] body .phv-start > .btn.primary { border-color: transparent; background: var(--pm); color: #fff; }
+html:root .phv-start > .btn { width: 100%; height: 52px; justify-content: center; border-radius: 14px; font-size: 17px; } .phv-start > div { width: 100%; text-align: left; }
+
+.phv .kept-takes, .pm > .kept-takes { margin: 8px 16px; }
+@media (max-height: 700px) and (orientation: portrait) { .phv-screen { height: 150px; } .phv .pe-name { height: 36px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .phv .pe-main { grid-template: minmax(0, 1fr) auto auto auto / 42% minmax(0, 1fr); } .phv-screen { grid-area: 1 / 1; height: 100%; min-height: 0; } .phv .pe-say { grid-area: 2 / 1; padding-block: 0; font-size: 13px; } .phv .pe-play { grid-area: 3 / 1; align-self: auto; } .phv-time { grid-area: 4 / 1; padding-bottom: 4px; } .phv .pe-desk { grid-area: 1 / 2 / 5 / 3; }
+  .phv .pe-play .pe-go { width: 44px; height: 44px; } .phv .pe-play button { width: 44px; height: 44px; }
+  .phv-over .phv-sheet { width: 58%; max-width: none; max-height: calc(100% - 12px); margin: 0 0 0 auto; }
+  .phv-start > i { display: none; }
+}
+
+/* Finish on a phone */
+html:root[data-phone] .vf { --accent: #3f7a50; --accent-text: #2b6139; --app-deep: #2f6b3f; .btn.primary { border-color: transparent; background: #2f6b3f; color: #fff; } .vf-choice small, .vf-uses, .vf-warn, .vf-now { font-size: 14px; } .vf-choice { font-size: 16px; } .vf-choice input { width: 20px; height: 20px; } .vf-list > h3, .vf-two label { font-size: 15px; } .nsel > .sel, .sel { min-height: 48px; } }

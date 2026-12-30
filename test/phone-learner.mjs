@@ -36,6 +36,7 @@ export async function learner(s, BASE, { width = 390, height = 844, style = 'adu
   const f = await ctx.newPage();
   f.on('pageerror', (e) => s.errors.push('Phone: ' + e.message)); f.setDefaultTimeout(Number(process.env.PHONE_WAIT) || 30000); // PHONE_WAIT: longer, on a busy computer
   await f.goto(`${BASE}/dev.html?as=Mia`); await f.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+  if (Number(process.env.PHONE_SLOW) > 1) await (await ctx.newCDPSession(f)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.PHONE_SLOW) }); // PHONE_SLOW: a slower phone
   const cdp = await ctx.newCDPSession(f), send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   /** Fingers, each from one place to another; `mid` before they are lifted. */
   const touch = async (paths, { ms = 160, n = 8, hold = 0, mid } = {}) => {
@@ -221,7 +222,85 @@ async function notebookAndQuiz(s, BASE, axe) {
   await x.ctx.close();
 }
 
+/** A set that was opened and left before a card was answered doesn't stop Home, and Send in a chat can be seen. */
+async function openedAndSend(s, BASE) {
+  const x = await learner(s, BASE), { f } = x, uid = await f.evaluate(() => sessionStorage.getItem('mockuid'));
+  await f.evaluate(({ classId, uid }) => {
+    const fs = JSON.parse(localStorage.mockfs), C = `classes/${classId}`, now = Date.now();
+    fs[`${C}/items/opened-set`] = { type: 'flashcards', title: 'Words for the sea', order: 701, hidden: false, locked: false, createdAt: now, deck: { title: 'Words for the sea', cards: ['harbour', 'cliff'].map((front, i) => ({ id: `c${i}`, front, back: 'a place' })) } };
+    fs[`${C}/deckProgress/i_opened-set_${uid}`] = { uid, deckKey: 'i_opened-set', itemId: 'opened-set', name: 'Mia', firstAt: now, lastAt: now };
+    localStorage.mockfs = JSON.stringify(fs);
+  }, { classId: s.demo.classId, uid });
+  await f.goto(`${BASE}/?show=lessons`); await f.getByRole('button', { name: 'Later', exact: true }).tap({ timeout: 8000 }).catch(() => {}); await f.getByText(/^Self-practice/).first().tap(); await f.getByText('Words for the sea').first().waitFor(); await f.waitForTimeout(800);
+  assert.equal(await f.getByText('We couldn’t open this page').count(), 0, 'a set that was only opened doesn’t stop the page'); assert(await f.getByText('Words for the sea').first().isVisible());
+  await f.goto(`${BASE}/people`); await f.locator('.pp-row').filter({ hasText: 'Demo class' }).first().tap(); await f.locator('.chat-compose [contenteditable="true"]').first().tap(); await f.keyboard.type('I will'); await pic(f, 'learner-send');
+  const seen = await f.locator('.pp .chat-send').first().evaluate((e) => getComputedStyle(e).backgroundColor); assert(!/transparent|, 0\)$|\/ 0\)/.test(seen), `Send has its colour: ${seen}`);
+  await x.ctx.close();
+}
+
+// The list of tasks in a sheet, answers as wide as the text, a gap a finger only just missed, and a crossword over the whole screen.
+async function easyToHit(s, BASE) {
+  const x = await learner(s, BASE, { seed: () => {
+    const fs = JSON.parse(localStorage.mockfs), d = JSON.parse(localStorage.mockdemo), at = `classes/${d.classId}/items/phone-lesson/tasks/`;
+    const task = (id, order, content, key) => { fs[at + id] = { kind: 'task', title: id, instructions: '', order, hidden: false, locked: false, content: { type: 'doc', content } }; fs[`${at + id}/private/key`] = key; };
+    task('choose', 20, [{ type: 'mcq', attrs: { id: 'q1', prompt: 'She ___ home.', options: ['went', 'goes', 'gone'] } }], { q1: { kind: 'mcq', correct: 0 } });
+    task('across', 21, [{ type: 'pq', attrs: { id: 'x1', kind: 'crossword', data: { rows: 3, cols: 3, clues: [{ n: 1, dir: 'across', row: 0, col: 0, len: 3, clue: 'It says meow.' }, { n: 1, dir: 'down', row: 0, col: 0, len: 3, clue: 'A place for cows.' }] } } }], { x1: { kind: 'crossword', words: ['CAT', 'COW'] } });
+    localStorage.mockfs = JSON.stringify(fs);
+  } }), { f } = x, here = () => new URL(f.url()).pathname, active = () => f.evaluate(() => document.activeElement.dataset.rc);
+  await x.open('gaps'); const g = await f.locator('.gap-input').first().boundingBox();
+  await x.tap(g.x + g.width / 2, g.y - 8); await until(f, 'a tap just above a gap is a tap on it', () => f.evaluate(() => document.activeElement.matches('.gap-input')));
+  await f.evaluate(() => document.activeElement.blur()); await f.getByRole('button', { name: /^Task 1/ }).first().tap(); const sheet = f.getByRole('dialog', { name: 'Tasks' }); await sheet.waitFor(); await pic(f, 'tasks-sheet');
+  for (const b of await sheet.locator('.task-pick').all()) assert.ok((await b.boundingBox()).height >= 44, 'a row of the list is easy to hit');
+  await f.goBack(); await sheet.waitFor({ state: 'detached' }); assert.equal(here(), '/learn/phone-lesson', 'Back closes the list, not the lesson');
+  await x.open('choose'); const o = await f.locator('.task-body .opt').nth(1).boundingBox(); assert.ok(o.height >= 44 && o.width > 250, JSON.stringify(o));
+  await x.tap(o.x + o.width - 10, o.y + o.height / 2); await until(f, 'the whole line of an answer chooses it', async () => (await f.locator('.task-body input:checked').count()) === 1);
+  await x.open('across'); const cell = (k) => f.locator(`input[data-rc="${k}"]`), full = f.locator('.pq-cw.is-full'), now = f.locator('.pq-cw-now');
+  assert.ok((await f.locator('.pq-cw-cell').first().boundingBox()).width >= 36); await cell('0,0').tap(); await full.waitFor(); await pic(f, 'crossword');
+  assert.ok((await f.locator('.pq-cw-cell').first().boundingBox()).width >= 43); assert.match(await now.innerText(), /1 across[\s\S]*meow/);
+  await cell('0,0').tap(); assert.match(await now.innerText(), /1 down[\s\S]*cows/, 'the square again is the other word'); await f.keyboard.type('cow'); assert.equal(await active(), '2,0');
+  await now.getByRole('button', { name: 'The next clue' }).tap(); assert.match(await now.innerText(), /1 across/); assert.equal(await active(), '0,1', 'the first empty square of the next word');
+  assert.equal(await full.locator('.right, .wrong').count(), 0); await f.goBack(); await full.waitFor({ state: 'detached' }); assert.equal(here(), '/learn/phone-lesson', 'Back closes the crossword, not the lesson'); assert.equal(await cell('1,0').inputValue(), 'O');
+  await x.ctx.close();
+  const e = await learner(s, BASE, { exam: true }); await e.f.goto(`${BASE}/learn/phone-exam`); await e.f.getByRole('button', { name: 'Start the exam' }).tap(); await e.f.locator('.gap-input').first().waitFor(); await e.f.waitForTimeout(500);
+  const leave = e.f.getByRole('dialog', { name: 'Leave the exam?' }), at = () => new URL(e.f.url()).pathname, messages = e.f.getByRole('link', { name: /Messages/ }).first();
+  await messages.tap(); await leave.waitFor(); await pic(e.f, 'exam-leave'); await leave.getByRole('button', { name: 'Stay' }).tap(); await leave.waitFor({ state: 'detached' }); assert.equal(at(), '/learn/phone-exam');
+  await messages.tap(); await leave.getByRole('button', { name: 'Leave the exam' }).tap(); await until(e.f, 'Leave the exam goes there', async () => at() !== '/learn/phone-exam'); await e.ctx.close();
+}
+
+// The words of a shared document are read in the task, and written on a page of their own.
+async function sharedDocument(s, BASE) {
+  const x = await learner(s, BASE, { seed: () => {
+    const fs = JSON.parse(localStorage.mockfs), d = JSON.parse(localStorage.mockdemo);
+    fs[`classes/${d.classId}/items/phone-lesson/tasks/story`] = { kind: 'task', title: 'Our story', instructions: '', order: 20, hidden: false, locked: false, content: { type: 'doc', content: [{ type: 'collab', attrs: { id: 'co1', docKey: 'phone-story', kind: 'doc', title: 'Our story', scope: 'class', modes: ['edit'], display: 'expand', download: false, start: null } }] } };
+    localStorage.mockfs = JSON.stringify(fs);
+  } }), { f } = x, page = f.locator('.cd-overlay'), bar = f.getByRole('toolbar', { name: 'Writing tools' });
+  await x.open('story'); const write = f.getByRole('button', { name: 'Write', exact: true }); await write.waitFor(); assert.equal(await f.locator('.cd-bar, .co-tab:visible').count(), 0, 'no computer toolbar in the task'); await pic(f, 'story');
+  await write.tap(); await page.waitFor(); await until(f, 'the cursor is in the words', () => f.evaluate(() => !!document.activeElement.closest('.cd-overlay .ProseMirror'))); await f.keyboard.type('Once upon a time'); await bar.waitFor(); await pic(f, 'story-writing');
+  assert.equal(await f.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await f.goBack(); await page.waitFor({ state: 'detached' }); assert.equal(new URL(f.url()).pathname, '/learn/phone-lesson', 'Back closes the page, not the lesson'); await f.locator('.co-open').getByText('Once upon a time').waitFor(); assert.equal(await bar.count(), 0);
+  await write.tap(); await page.getByRole('button', { name: 'Done' }).tap(); await page.waitFor({ state: 'detached' }); await f.locator('.co-open').getByText('Once upon a time').waitFor(); await x.ctx.close();
+}
+
+// Home has the three newest lessons, a whole row opens one, and Discussion and Settings are behind the learner’s picture.
+async function homeAndAccount(s, BASE) {
+  const x = await learner(s, BASE, { seed: () => {
+    const fs = JSON.parse(localStorage.mockfs), d = JSON.parse(localStorage.mockdemo);
+    for (let i = 0; i < 6; i++) fs[`classes/${d.classId}/items/more${i}`] = { type: 'lesson', title: `Lesson ${i}`, order: 800 + i, hidden: false, locked: false, mode: 'online', taskCount: 1, createdAt: Date.now() - (9 - i) * 1000 };
+    localStorage.mockfs = JSON.stringify(fs);
+  } }), { f } = x, at = () => { const u = new URL(f.url()); return u.pathname + u.search; }, account = f.getByRole('button', { name: 'Account' });
+  await f.evaluate(() => sessionStorage.setItem('ll.pictureLater:' + sessionStorage.mockuid, '1')); // the picture to choose has its own journey
+  await f.goto(`${BASE}/`); const rows = f.locator('.lh-newest .item'); await rows.first().waitFor(); assert.equal(await rows.count(), 3); await rows.last().scrollIntoViewIfNeeded(); await f.waitForTimeout(800); await pic(f, 'home');
+  const b = await rows.nth(1).boundingBox(); await x.tap(b.x + b.width - 6, b.y + b.height / 2); await until(f, 'the end of a row opens its lesson', async () => at().startsWith('/learn/') || at());
+  await f.goto(`${BASE}/`); await f.getByRole('link', { name: 'All lessons' }).tap(); await until(f, 'All lessons', async () => at() === '/?show=lessons' || at()); assert.ok(await f.locator('.lh .item').count() > 3);
+  await account.tap(); await f.getByRole('menuitem', { name: /^Discussion/ }).tap(); await until(f, 'Discussion', async () => at() === '/discuss' || at());
+  await account.tap(); await pic(f, 'account'); await f.getByRole('menuitem', { name: 'Settings' }).tap(); await until(f, 'Settings', async () => at().startsWith('/settings') || at()); await x.ctx.close();
+}
+
 export const phoneLearnerJourneys = {
+  'A learner’s phone: everything in a task is easy to hit, a crossword has the whole screen, and leaving an exam asks first': easyToHit,
+  'A learner’s phone: a shared document in a task is read there and written on a page of its own': sharedDocument,
+  'A learner’s phone: Home has the newest lessons, and Discussion and Settings are easy to find': homeAndAccount,
+  'A learner’s phone: a set that was only opened doesn’t stop their lessons, and Send in a chat can be seen': openedAndSend,
   'A learner’s phone: four places along the bottom, away in a task and while typing': places,
   'A learner’s phone: Check says what is missing, the right words keep the line, and Next task takes its place': checking,
   'A learner’s phone: a picture is pinched, moved, swiped and pulled closed, and Back closes it': pictures,

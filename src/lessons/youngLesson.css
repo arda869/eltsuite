@@ -383,8 +383,14 @@
 [data-lesson-style='young'] .task-body .tick { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: 0 4px 0 -2px; border-radius: 50%; background: var(--yl-ok-line); color: #fff; vertical-align: middle; animation: yl-pop .45s var(--yl-ease) both; }
 [data-lesson-style='young'] .task-body .tick svg { width: 15px; height: 15px; }
 [data-lesson-style='young'] .task-body .tick svg * { stroke-width: 3; }
-[data-lesson-style='young'] .task-body .match-item .gap-result .ans { min-height: 34px; min-width: 34px; padding: 2px 10px; justify-content: center; }
-[data-lesson-style='young'] .task-body .match-item .gap-result .fix { min-height: 34px; padding: 2px 10px; }
+/* A row of matching: the marks are in their own column, so the pills are as wide as their words. */
+[data-lesson-style='young'] .task-body .match-item > .gap-result { grid-template-columns: 24px minmax(0, 1fr); gap: 6px 8px; align-items: center; }
+[data-lesson-style='young'] .task-body .match-item > .gap-result > :is(.ans, .fix) { min-height: 34px; padding: 4px 12px; margin: 0; border-radius: 17px; }
+[data-lesson-style='young'] .task-body .match-item > .gap-result > .ans.none { min-height: 0; padding: 0; }
+[data-lesson-style='young'] .task-body .match-item > .gap-result > :is(.ans, .fix)::before { display: none; }
+[data-lesson-style='young'] .task-body .match-item > .gap-result > .tick, [data-lesson-style='young'] .task-body .match-item > .gap-result:has(> .wrong)::before { width: 24px; height: 24px; margin: 0; padding: 5px; background-color: var(--yl-ok-line); }
+[data-lesson-style='young'] .task-body .match-item > .gap-result:has(> .wrong)::before { background-color: var(--yl-no); }
+[data-lesson-style='young'] .task-body .match-q.is-done .match-left .match-item { gap: 8px; } [data-lesson-style='young'] .task-body .match-q.is-done > .match-left > li { align-items: flex-start; } [data-lesson-style='young'] .task-body .match-q.is-done > .match-left > li > .q-num { margin-top: 10px; }
 [data-lesson-style='young'] .task-body .order-q:has(> .ans) { align-items: center; gap: calc(6px * var(--dn-space, 1)) 6px; }
 
 /* A note after marking: a hint from the teacher in a soft yellow bubble with a bulb. */

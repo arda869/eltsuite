@@ -39,10 +39,11 @@ export async function backgroundSongAudit(s,base,out,axe) {
   await axe(p,'Non-blocking lyric progress',out);await mkdir('outputs/cohesion',{recursive:true});await p.screenshot({path:'outputs/cohesion/ai-working-corner.jpg'});
   await reviewAi(p,'Your song');await d.getByRole('textbox',{name:'Lyrics',exact:true}).waitFor();assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('mockSongLastRequest')).name),'recordingLyrics','The words are read before anything is sung');
   await p.setViewportSize({width:390,height:844});await p.evaluate(()=>document.documentElement.dataset.theme='dark');
-  await main(d,'Make the song').click();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
+  await main(d,'Make the song').click();await d.getByRole('button',{name:'Carry on in the background',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByRole('button',{name:/Return to task/}).waitFor();
   assert.equal(await dock.evaluate(el=>el.getBoundingClientRect().right<=innerWidth),true);await axe(p,'Non-blocking music progress on phone',out);
   await reviewAi(p,'Your song');await d.locator('.mp-play').waitFor();await plays(p,d);
-  await d.getByRole('button',{name:'Sing-along',exact:true}).waitFor();await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByText('Ready to review.',{exact:true}).waitFor();await reviewAi(p,'Your song');
+  // On a phone the song's window has no corner to go to once it is ready; on a computer it has.
+  await d.getByRole('button',{name:'Sing-along',exact:true}).waitFor();await p.setViewportSize({width:1300,height:900});await d.getByRole('button',{name:'Minimise',exact:true}).click();await d.waitFor({state:'hidden'});await dock.getByText('Ready to review.',{exact:true}).waitFor();await reviewAi(p,'Your song');await p.setViewportSize({width:390,height:844});
   await main(d,'Add to the recording').click();await p.getByRole('button',{name:'Mute Vocals'}).waitFor();assert.equal(await p.getByLabel('Name',{exact:true}).inputValue(),'My ongoing edit','Reviewing an AI result must preserve edits made during generation');
   await p.setViewportSize({width:1300,height:900});await axe(p,'Background song returned to timeline',out);
 }
@@ -65,7 +66,10 @@ export async function suiteCohesionAudit(s,base,out,axe) {
       const pad=await p.evaluate(()=>parseFloat(getComputedStyle(document.body).paddingBottom));assert.equal(pad,0,'Space reserved at the bottom of '+route);
     }
     const menus=[];const controls=p.locator('.suite-topbar button[aria-expanded],.suite-topbar button[aria-haspopup]');
-    for(let i=0;i<await controls.count();i++){const button=controls.nth(i);if(!await button.isVisible()||!await button.isEnabled())continue;const label=await button.getAttribute('aria-label')||await button.innerText();await button.click();await p.waitForTimeout(50);menus.push(label);await p.keyboard.press('Escape');}
+    for(let i=0;i<await controls.count();i++){const button=controls.nth(i);if(!await button.isVisible()||!await button.isEnabled())continue;const label=await button.getAttribute('aria-label')||await button.innerText();const says=()=>button.getAttribute('aria-expanded'),was=await says();await button.click();
+     // It is open before Escape is pressed, and Escape closes it: what stays open covers the next button.
+     const turns=async(to,what)=>{for(const end=Date.now()+15000;Date.now()<end;await p.waitForTimeout(50))if((await says()==='true')===to)return;throw Error(`“${label}” on ${route} at ${width} px ${what}`);};
+     if(was==='false')await turns(true,'doesn’t open');else await p.waitForTimeout(50);menus.push(label);await p.keyboard.press('Escape');if(was==='false')await turns(false,'stays open after Escape');}
     // Main-page dropdowns are exercised too; values are kept unchanged.
     const dropdowns=p.locator('main button[aria-haspopup="listbox"]');for(let i=0;i<Math.min(12,await dropdowns.count());i++){const button=dropdowns.nth(i);if(await button.isVisible()&&await button.isEnabled()){await button.click();await p.keyboard.press('ArrowDown');await p.keyboard.press('Escape');menus.push(await button.getAttribute('aria-label')||'Page options');}}
     await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await p.evaluate(()=>window.scrollTo(0,0));

@@ -1,3 +1,4 @@
+import { fixedText } from './cached-text.js';
 import {checkImportPictures} from './import-pictures.js';
 import { IMPORT_ELEMENT_SCHEMA, IMPORT_TYPES } from './import-types.js';
 import { checkImportElements } from './import-validation.js';
@@ -95,3 +96,5 @@ Use teacher-training forms only when classKind is training, and only for teacher
 The teacher reviews all choices and keys before adding. A separately labelled answer-key file is evidence for private answers only; do not reproduce its pages or text as learner content or as illustrations. Use a supplied answer-key page as the source of truth and do not override it with inference. For listening questions without a supplied answer key, leave answer fields empty ([], or an empty answer string for one-choice fields), add recording to needs, and state clearly in warnings and teacherNotes what the teacher must supply. For a table with unknown gaps use answers []; for a dialogue turn with unknown gaps use answers []; for a drag gap use answer "". For matching with an unknown key, preserve every left item, put unpaired right-side choices in extras, and leave the unknown pair.right empty; for multiple matching use answer -1. Never guess a listening answer from the question alone. For other missing keys, distinguish AI-suggested answers from source-provided ones. Timing may be estimated: mark that in teacherNotes. Do not guess unreadable content. Missing/unreadable content and resource dependencies need specific source references in warnings. Source instructions take precedence over general lesson-generation preferences. mediaPlan, roles and versions stay empty: source illustrations use picture elements, not invented media plans. Do not use listening activity format without an attached original recording. Do not claim media are present. Keep differentiation/recycling Not requested when absent. British English except original source wording. Do not claim ownership, certification or that import transfers rights. Return the schema only.
 CATALOG:
 `+catalogLines(IMPORT_TYPES).join('\n');
+// Our own words, that the provider may keep for a while (cached-text.js).
+fixedText(nativeImportInstructions);

@@ -22,8 +22,9 @@ try {
    if(!validateActivity(configFromNode(node)).some(issue=>issue.field==='items.0'))throw Error(kind+' must reject a picture without a word');
   }
   // Tiles, Snap and pass and write are played with words, and in Go fish learners have to say the word for the picture: each must refuse a card that is only a picture.
-  const wordsOnly=['passWrite','tiles','snap','goFish'];
-  for(const kind of wordsOnly){const node=communicativeFixture(kind);node.content[0].attrs.title='';node.content[0].attrs.picture={src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>'),alt:'Synthetic picture'};if(!validateActivity(configFromNode(node)).some(issue=>issue.field==='items.0.title'||issue.field==='items.0.match'))throw Error(kind+' must reject a picture without words');}
+  // Battleships and Secret picture are played on a grid of written headings, so every heading needs its words too.
+  const wordsOnly=['passWrite','tiles','snap','goFish','ships','secretPicture'];
+  for(const kind of wordsOnly){const node=communicativeFixture(kind);node.content[0].attrs.title='';node.content[0].attrs.picture={src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"/>'),alt:'Synthetic picture'};if(!validateActivity(configFromNode(node)).some(issue=>issue.field==='items.0.title'||issue.field==='items.0.match'||issue.field==='side'))throw Error(kind+' must reject a picture without words');}
   d.kinds=ACTIVITY_KINDS.filter(kind=>kind!=='guessChart'&&kind!=='pairedCrossword'&&!wordsOnly.includes(kind));
   // Compare two accounts and Case conference are played in the class groups.
   const roster=Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k=>k.startsWith(`classes/${d.classId}/learners/`)).map(k=>k.split('/').pop());

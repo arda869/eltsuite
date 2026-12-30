@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { clearJobs, jobsTitle, running, useJobs, type Job } from '../lib/fileJobs';
 import { Chevron } from './Chevron';
+import { usePhone } from '../lib/useMedia';
 import { useCloseGuard } from './SaveState';
 import { UiIcon } from './UiIcon';
 import './file-jobs.css';
@@ -28,24 +29,27 @@ function Mark({ j }: { j: Job }) {
 export function FileJobs() {
   const jobs = useJobs(), [small, setSmall] = useState(false), [near, setNear] = useState(false);
   const busy = jobs.some(running), bad = jobs.some((j) => j.state === 'failed');
+  // On a phone it lies over the list, so once everything worked it is one short line, and soon gone.
+  const line = usePhone() && !busy && !bad, last = jobs.length === 1 ? jobs[0] : undefined;
   // A file still on its way up would be lost with the window: the browser asks first.
   useCloseGuard(jobs.some((j) => j.way === 'up' && (running(j) || !!j.unkept)));
   useEffect(() => { if (bad) setSmall(false); }, [bad]);
   useEffect(() => {
     if (!jobs.length || busy || bad || near) return;
-    const t = window.setTimeout(clearJobs, jobs.some((j) => j.way === 'copy' && j.open) ? 12000 : 6000); // longer to read, and there is something to press
+    const t = window.setTimeout(clearJobs, jobs.some((j) => j.way === 'copy' && j.open) ? (line ? 8000 : 12000) : line ? 3500 : 6000); // longer to read, and there is something to press
     return () => window.clearTimeout(t);
-  }, [jobs, busy, bad, near]);
+  }, [jobs, busy, bad, near, line]);
   if (!jobs.length) return null;
   const title = jobsTitle(jobs);
   return (
     <section className="fj" aria-label="Uploads and downloads" onPointerEnter={() => setNear(true)} onPointerLeave={() => setNear(false)} onFocus={() => setNear(true)} onBlur={() => setNear(false)}>
       <header>
         <b role="status">{title}</b>
-        <button type="button" className="fj-btn" aria-label={small ? 'Show the files' : 'Hide the files'} aria-expanded={!small} onClick={() => setSmall(!small)}><Chevron size={16} open={small} /></button>
+        {line && last?.open && <button type="button" className="fj-act" onClick={last.open} aria-label={`Open ${last.name}`}>Open</button>}
+        {!line && <button type="button" className="fj-btn" aria-label={small ? 'Show the files' : 'Hide the files'} aria-expanded={!small} onClick={() => setSmall(!small)}><Chevron size={16} open={small} /></button>}
         {!busy && <button type="button" className="fj-btn" aria-label="Close" onClick={() => (clearJobs(), setNear(false))}><UiIcon name="close" size={14} /></button>}
       </header>
-      {!small && (
+      {!small && !line && (
         <ul>
           {jobs.map((j) => (
             <li key={j.id} data-state={j.state}>

@@ -1,0 +1,10 @@
+import type { Answer } from './answers.js';
+import type { Entry } from './known.js';
+export type Known = Answer & Partial<Entry>;
+export type Found = { kind: 'answer'; answer: Known } | { kind: 'near'; near: Known[] };
+export const wordsOf: (text: string) => string[];
+export const leans: (question: string) => boolean;
+export const match: (question: string, more?: { after?: boolean }) => Found;
+export const facts: (question: string, before?: string, most?: number) => Known[];
+export const related: (id: string, most?: number) => Known[];
+export const look: (question: string) => string;

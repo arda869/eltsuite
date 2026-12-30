@@ -1,14 +1,15 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { clearBlocks } from '../safety/block.js';
+import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
 import { clearChecks } from '../learning/feedback-checks.js';
 import { getAuth } from 'firebase-admin/auth';
 
-/** Their recordings from Pronunciation, and what was suggested about them. A voice doesn't outlast the learner's place in the class. */
+/** Their recordings from Pronunciation, and what was suggested about them; what they marked in recordings, and how often they played them. A voice doesn't outlast the learner's place in the class. */
 export async function clearVoices(db, classId, uid) {
   const root = `classes/${classId}/`;
-  for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid)])
+  for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid), ...['caught', 'plays'].map((x) => db.collection(root + x).where('uid', '==', uid))])
     for (const d of (await q.get()).docs) await d.ref.delete();
 }
 
@@ -43,6 +44,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   await clearVoices(db, classId, uid);
   await clearLeftClasses(db, profile, uid);
   await clearBlocks(db, learnerId);
+  await clearOwnChats(db, learnerId);
   await clearSafety(db, learnerId);
   for (const root of ['spokenWordUse', 'aiAgreements']) await db.doc(`${root}/${uid}`).delete();
   return { deleted: true };

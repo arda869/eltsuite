@@ -1,4 +1,7 @@
 import { AttrWords } from '../communicative/richText';
+import { PersonFace } from './avatars';
+import { apart, picked, picksSent } from '../lib/tagPicks';
+import { usePicks } from '../lib/usePicks';
 import { ask, tell } from '../lib/ask';
 import { whyRefused } from '../lib/safety';
 import { openReport } from './ReportWindow';
@@ -6,6 +9,7 @@ import { useDraft } from '../lib/drafts';
 import { useMemo, useRef, useState } from 'react';
 import { addPost, boardKey, react, removePost, usePosts, type Post } from '../lib/boards';
 import { Icon } from '../editor/Icons';
+import { UiIcon } from './UiIcon';
 import { Avatar } from './avatars';
 import { useClassAvatars } from '../lib/avatars';
 import { findMentions, notify, type Person } from '../lib/notices';
@@ -14,16 +18,17 @@ const TEACHER: Person = { id: 'teacher', name: 'Teacher' };
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Message text with @tags highlighted; your own tag stands out.
-function Tagged({ text, people, meId }: { text: string; people: Person[]; meId?: string }) {
+// `tagged` says who it is for; a message from before that means everyone with the name.
+function Tagged({ text, people, meId, tagged }: { text: string; people: Person[]; meId?: string; tagged?: string[] }) {
   if (!people.length || !text.includes('@')) return <>{text}</>;
   const sorted = [...people].sort((a, b) => b.name.length - a.name.length);
   const re = new RegExp('(@(?:' + sorted.map((p) => escapeRe(p.name)).join('|') + '))', 'gi');
   return (
     <>
       {text.split(re).map((part, i) => {
-        const p = part.startsWith('@') ? sorted.find((x) => '@' + x.name.toLowerCase() === part.toLowerCase()) : undefined;
-        return p ? (
-          <span key={i} className={'mention' + (p.id === meId ? ' me' : '')}>
+        const who = part.startsWith('@') ? sorted.filter((x) => '@' + x.name.toLowerCase() === part.toLowerCase()) : [];
+        return who.length ? (
+          <span key={i} className={'mention' + (who.some((x) => x.id === meId) && (!tagged || tagged.includes(meId!)) ? ' me' : '')}>
             {part}
           </span>
         ) : (
@@ -37,12 +42,14 @@ function Tagged({ text, people, meId }: { text: string; people: Person[]; meId?:
 // Suggestions while typing @ in a message.
 function useTagInput(people: Person[], value: string, setValue: (v: string) => void, enabled: boolean) {
   const [caret, setCaret] = useState(0);
+  usePicks(value);
   const before = value.slice(0, caret);
   const m = enabled ? /(?:^|\s)@([\p{L}' ]{0,24})$/u.exec(before) : null;
   const q = m ? m[1].toLowerCase() : '';
   const items = m ? people.filter((p) => p.name.toLowerCase().startsWith(q) || p.name.toLowerCase().split(' ').some((w) => w.startsWith(q))).slice(0, 6) : [];
   const choose = (p: Person, el?: HTMLTextAreaElement | HTMLInputElement | null) => {
     if (!m) return;
+    picked(p.name, p.id);
     const start = caret - m[1].length - 1;
     const next = value.slice(0, start) + '@' + p.name + ' ' + value.slice(caret);
     setValue(next);
@@ -54,13 +61,13 @@ function useTagInput(people: Person[], value: string, setValue: (v: string) => v
   return { items, choose, track };
 }
 
-function TagList({ items, onPick }: { items: Person[]; onPick: (p: Person) => void }) {
+function TagList({ items, all, onPick }: { items: Person[]; /** The class list. */ all: Person[]; onPick: (p: Person) => void }) {
   if (!items.length) return null;
   return (
     <span className="bd-tags" role="listbox">
       {items.map((p) => (
         <button key={p.id} type="button" className="bd-tag-opt" onMouseDown={(e) => (e.preventDefault(), onPick(p))}>
-          @{p.name}
+          {p.id !== 'teacher' && <PersonFace id={p.id} name={p.name} size={20} />}@{p.name}{apart(p, all) && <small>{apart(p, all)}</small>}
         </button>
       ))}
     </span>
@@ -133,8 +140,10 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
     const t = (parentId ? replyText : text).trim();
     if (!me || !t || busy) return;
     setBusy(true);
+    const tagged = tagging ? findMentions(t, people) : [];
     try {
       await addPost(me.classId, key, {
+        ...(tagged.length ? { tagged: tagged.map((p) => p.id) } : {}),
         ...(me.itemId ? { itemId: me.itemId } : {}),
         text: t,
         byUid: me.uid,
@@ -145,8 +154,9 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
         ...(parentId ? { parentId } : {}),
       });
       // Tell everyone who was tagged.
-      if (tagging) {
-        for (const p of findMentions(t, people)) {
+      picksSent(t);
+      if (tagged.length) {
+        for (const p of tagged) {
           notify(me.classId, {
             to: p.id,
             fromName: attrs.anonymous && !me.teacher ? 'Someone' : me.name.split(' ')[0],
@@ -220,7 +230,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
       >
         <span className="bd-reply-wrap">
           <input aria-label={tagging ? 'Write a reply. Type @ to tag someone' : 'Write a reply'} ref={replyRef} autoFocus enterKeyHint="send" value={replyText} maxLength={500} placeholder={tagging ? 'Write a reply. Type @ to tag someone' : 'Write a reply'} onChange={(e) => (setReplyText(e.target.value), tagReply.track(e))} onKeyUp={tagReply.track} onClick={tagReply.track} />
-          <TagList items={tagReply.items} onPick={(p) => tagReply.choose(p, replyRef.current)} />
+          <TagList items={tagReply.items} all={me?.people ?? []} onPick={(p) => tagReply.choose(p, replyRef.current)} />
         </span>
         <button type="submit" className="btn small-btn primary" disabled={!replyText.trim() || busy}>
           Reply
@@ -245,7 +255,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
               )}
               {reportIt(r)}
             </span>
-            <span className="bd-reply-text"><Tagged text={r.text} people={allPeople} meId={meTagId} /></span>
+            <span className="bd-reply-text"><Tagged text={r.text} tagged={r.tagged} people={allPeople} meId={meTagId} /></span>
           </span>
         ))}
       </span>
@@ -255,7 +265,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
     <section className={'bd ' + (isNotes ? 'bd-notes' : 'bd-board')}>
       <div className="bd-head">
         <span className="bd-eyebrow">
-          <Icon name={isNotes ? 'pen' : 'speak'} size="14" />
+          <UiIcon name={isNotes ? 'pen' : 'chat'} size={14} />
           {isNotes ? 'Post-it wall' : 'Message board'}
           {attrs.anonymous && <span className="bd-anon">Anonymous</span>}
         </span>
@@ -289,7 +299,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
               send();
             }}
           />
-          <TagList items={tagMain.items} onPick={(p) => tagMain.choose(p, composeRef.current)} />
+          <TagList items={tagMain.items} all={me?.people ?? []} onPick={(p) => tagMain.choose(p, composeRef.current)} />
           <span className="bd-compose-foot">
             {isNotes && (
               <span className="bd-colors" role="radiogroup" aria-label="Note colour">
@@ -317,7 +327,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
             return (
               <div key={p.id} className={'bd-note' + (fresh(p.id) ? ' fresh' : '')} style={{ ['--note' as string]: c.bg, ['--edge' as string]: c.edge, ['--tilt' as string]: `${tilt(p.id)}deg` }}>
                 <span className="bd-tape" aria-hidden="true" />
-                <span className="bd-note-text"><Tagged text={p.text} people={allPeople} meId={meTagId} /></span>
+                <span className="bd-note-text"><Tagged text={p.text} tagged={p.tagged} people={allPeople} meId={meTagId} /></span>
                 <span className="bd-note-foot">
                   <span className="bd-note-by">{who(p)}</span>
                   {tools(p)}
@@ -340,7 +350,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
                   {p.teacher && <span className="bd-teacher">Teacher</span>}
                   <span className="bd-time">{ago(p)}</span>
                 </span>
-                <p className="bd-text"><Tagged text={p.text} people={allPeople} meId={meTagId} /></p>
+                <p className="bd-text"><Tagged text={p.text} tagged={p.tagged} people={allPeople} meId={meTagId} /></p>
                 <span className="bd-msg-foot">
                   {reactionsRow(p)}
                   {tools(p)}

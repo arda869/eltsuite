@@ -1,6 +1,7 @@
 // “Write it for paper”: turns a task's screen instruction into the one printed on the worksheet.
 // The job sees only the instruction, the kinds of element in the task and the level. It never
 // sees the task's text, the class, learners or anything the teacher has not chosen to send.
+import { monthBudget, monthCap } from './month-budget.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { onCall } from '../costs/callable.js';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -96,10 +97,10 @@ export async function writePaperInstruction(req, { db = getFirestore(), generate
   const model = JOB_MODEL.paper_instruction;
   checkModel(model);
   const policy = await usageContext(db, req.auth);
-  const budget = db.doc(`${policy.isAdmin ? 'paperInstructionAdminBudgets' : 'paperInstructionBudgets'}/${policy.day.slice(0, 7)}`);
+  const budget = monthBudget(db, policy, policy.isAdmin ? 'paperInstructionAdminBudgets' : 'paperInstructionBudgets');
   const reservation = await db.runTransaction(async (tx) => {
     const b = await tx.get(budget);
-    const r = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, policy.isAdmin);
+    const r = reserveBudget(b.get('committedMicroUsd') ?? 0, 1, policy.isAdmin, await monthCap(tx, db, policy));
     await chargeFeature(tx, db, policy, 'paperInstructions');
     tx.set(budget, { committedMicroUsd: r.balance }, { merge: true });
     return r;

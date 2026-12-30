@@ -1,6 +1,10 @@
+import { tapWords } from '../lib/tapWords';
 import { WinActions, Window } from '../components/Window';
 import { NSelect } from '../components/Select';
 import { useEffect, useRef, useState } from 'react';
+import { UiIcon } from '../components/UiIcon';
+import { usePhone } from '../lib/useMedia';
+import './script-phone.css';
 import type { Manifest, ScriptLine } from '../lib/archive';
 import { Karaoke, Transport, useEngine, useWave, Wave } from './Player';
 
@@ -39,6 +43,7 @@ export function spreadEvenly(lines: ScriptLine[], duration: number, from = 0): S
 }
 
 export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClose, embedded = false }: { embedded?: boolean; classId: string; mediaId: string; manifest?: Manifest | null; title?: string; onSave: (lines: ScriptLine[]) => void | Promise<void>; onClose: () => void }) {
+  const phone = usePhone();
   const e = useEngine(classId, mediaId, manifest);
   const wave = useWave(classId, mediaId, e.m);
   const [lines, setLines] = useState<ScriptLine[] | null>(null);
@@ -146,7 +151,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
         {bulk ? (
           <div className="field">
             <span>The script, one line for each sentence or speaker turn</span>
-            <textarea aria-label="Script, one line per sentence" className="se-bulk" value={text} autoFocus placeholder={'Paste or type the script here.\nEach line lights up as it’s spoken.'} onChange={(ev) => setText(ev.target.value)} />
+            <textarea aria-label="Script, one line per sentence" className="se-bulk" value={text} autoFocus={!phone} placeholder={'Paste or type the script here.\nEach line lights up as it’s spoken.'} onChange={(ev) => setText(ev.target.value)} />
             <span className="hint">More than one speaker? Start lines with a name or a letter, like “A: Hello” or “Anna: Hello”.</span>
             <span className="se-tools">
               <button type="button" className="btn small-btn" disabled={!text.trim()} onClick={() => setText(splitScript(text).join('\n'))}>
@@ -167,7 +172,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
                 </button>
               ) : (
                 <button type="button" className="btn small-btn primary se-tap" onClick={tapNext}>
-                  Line {tap + 1} starts now <kbd>Space</kbd>
+                  Line {tap + 1} starts now {!phone && <kbd>Space</kbd>}
                 </button>
               )}
               <button type="button" className="btn small-btn" disabled={!L.length || !duration} onClick={() => setLines(spreadEvenly(L, duration))}>
@@ -217,7 +222,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
                 </span>
               )}
             </div>
-            <span className="hint">{tap !== null ? 'Press Space (or the button) as each line begins. Press Escape to stop.' : 'Click a time to set it to now. Click a line number to play from there.'}</span>
+            <span className="hint">{tap !== null ? phone ? 'Tap the button as each line begins.' : 'Press Space (or the button) as each line begins. Press Escape to stop.' : tapWords('Click a time to set it to now. Click a line number to play from there.')}</span>
             <div className="se-rows" ref={rows}>
               {L.map((l, i) => (
                 <div key={i} className={'se-row' + (tap === i ? ' tapping' : '')}>
@@ -234,7 +239,8 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
                       ))}
                     </NSelect>
                   )}
-                  <input className="se-text" value={l.text} onChange={(ev) => set(i, { text: ev.target.value })} aria-label={`Line ${i + 1}`} />
+                  {phone ? <textarea className="se-text" rows={Math.max(1, Math.ceil(l.text.length / 32))} value={l.text} onChange={(ev) => set(i, { text: ev.target.value.replace(/\n/g, ' ') })} aria-label={`Line ${i + 1}`} />
+                    : <input className="se-text" value={l.text} onChange={(ev) => set(i, { text: ev.target.value })} aria-label={`Line ${i + 1}`} />}
                   <button type="button" className="se-x" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(L.filter((_, k) => k !== i))}>
                     ×
                   </button>
@@ -277,7 +283,7 @@ export function ScriptEditor({ classId, mediaId, manifest, title, onSave, onClos
 }
 
 function TimeField({ value, onSet, now }: { value: number | null; onSet: (t: number | null) => void; now: number }) {
-  const [edit, setEdit] = useState<string | null>(null);
+  const [edit, setEdit] = useState<string | null>(null), phone = usePhone();
   if (edit !== null)
     return (
       <input
@@ -296,7 +302,7 @@ function TimeField({ value, onSet, now }: { value: number | null; onSet: (t: num
         {fmt(value)}
       </button>
       <button type="button" className="se-time-edit" onClick={() => setEdit(value === null ? '' : fmt(value))} aria-label="Type a time">
-        ✎
+        {phone ? <UiIcon name="edit" size={18} /> : '✎'}
       </button>
     </span>
   );

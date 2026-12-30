@@ -53,8 +53,6 @@ html:root .mk-make-h .mk-more:hover { border-color: var(--app-deep, var(--app));
 .mk-tile:has(> .mk-world) { padding: 0; }
 .mk-world, .mk-world img { display: block; width: 100%; height: 100%; }
 .mk-world img { object-fit: cover; }
-.mk-figure { display: grid; padding: 90px 28px 0; }
-.mk-figure canvas { display: block; width: 100%; height: auto; }
 .mk-begin { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; width: 100%; height: 770px; padding: 70px 70px 56px; background: color-mix(in srgb, var(--app) 14%, #fff); color: #262420; text-align: left; }
 .mk-begin i { align-self: flex-start; padding: 0 32px; border-radius: 40px; background: #fff; font: 600 48px/80px var(--sans); }
 .mk-begin b { font: 600 72px/1.4 var(--serif); }
@@ -134,3 +132,6 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 :root[data-theme='dark'] .mk-media { --mk-deep: color-mix(in srgb, var(--app) 80%, #fff); }
 .mk-begin.is-pronunciation b { font-size: 104px; line-height: 1.3; white-space: pre-line; }
 .mk-begin.is-pronunciation u { text-decoration-color: var(--app); text-decoration-thickness: 10px; text-underline-offset: 16px; }
+/* A phone's sizes (src/phone-type.css): the start pages' own names stay in this file. */
+html:root[data-phone][data-phone] body .mk-make-h .btn:not(.primary) { font-size: var(--t14); }
+html:root[data-phone][data-phone] body .mk-about { font-size: var(--t13); }

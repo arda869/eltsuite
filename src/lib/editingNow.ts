@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { deleteField, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 import { serverNow } from './serverTime';
+import { afterDrawn } from '../typing/after';
 import { lessonBase, newId } from './tasks';
 
 // Who is changing which task of a lesson, for the other teachers with the lesson open. It is kept beside the lesson,
@@ -23,7 +24,11 @@ export function useEditingNow(classId: string, itemId: string, taskId: string | 
   useEffect(() => {
     setRows({});
     if (!on) return;
-    const off = onSnapshot(place(classId, itemId), (s) => setRows((s.data() ?? {}) as Record<string, Row>), () => {});
+    const off = onSnapshot(place(classId, itemId), (s) => {
+      // This tab's own row says nothing new here.
+      const { [TAB]: _mine, ...now } = (s.data() ?? {}) as Record<string, Row>;
+      setRows((was) => (Object.keys(was).length || Object.keys(now).length ? now : was));
+    }, () => {});
     const t = window.setInterval(() => { if (Object.keys(rowsNow.current).some((k) => k !== TAB)) tick((n) => n + 1); }, 15_000);
     return () => { off(); window.clearInterval(t); };
   }, [classId, itemId, on]);
@@ -38,7 +43,10 @@ export function useEditingNow(classId: string, itemId: string, taskId: string | 
     if (!me || !taskId || (said.current?.taskId === taskId && Date.now() - said.current.at < SAY_AGAIN)) return;
     said.current = { taskId, at: Date.now() };
     const old = Object.entries(rowsNow.current).filter(([k, r]) => k !== TAB && age(r) > OLD).map(([k]) => [k, deleteField()]);
-    void setDoc(place(classId, itemId), { ...Object.fromEntries(old), [TAB]: { uid: me.uid, name: me.name, ...(me.avatar ? { avatar: me.avatar } : {}), taskId, at: serverTimestamp() } }, { merge: true }).catch(() => {});
+    const row = { ...Object.fromEntries(old), [TAB]: { uid: me.uid, name: me.name, ...(me.avatar ? { avatar: me.avatar } : {}), taskId, at: serverTimestamp() } };
+    // The first letter doesn't wait for it.
+    const lesson = place(classId, itemId);
+    afterDrawn(() => { if (said.current?.taskId === taskId) void setDoc(lesson, row, { merge: true }).catch(() => {}); });
   };
   const others: Editing[] = Object.entries(rows).filter(([k, r]) => k !== TAB && r?.taskId === taskId && age(r) < STILL)
     .map(([k, r]) => ({ id: k, uid: r.uid, name: r.name || 'Another teacher', avatar: r.avatar, you: r.uid === me?.uid }))

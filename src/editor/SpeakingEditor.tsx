@@ -10,6 +10,7 @@ import { Window } from '../components/Window';
 import { cleanFeedback, feedbackLine, feedbackMissing, newFeedback } from '../../functions/ai/feedback-choice.js';
 import { FeedbackChoice } from '../feedback/FeedbackChoice';
 import { SavedFiles } from '../tools/SavedFiles';
+import { TalkLook } from '../speaking/talk/TalkLook';
 import { AREAS, talkOf } from '../tools/model';
 import { talkFocus, talkNode } from '../tools/nodes';
 import { PFold, PHint, PRich, PRow, PRows, PSelect } from './ElementPanel';
@@ -54,7 +55,7 @@ export function useSpeakingStart(p: NodeViewProps) {
 }
 
 // What learners start with, to tell whether what the class has is what the teacher sees here.
-const same = (a: SpeakingConfig) => JSON.stringify([a.title, a.scenario, a.learnerRole, a.partnerRole, a.level, a.seconds, a.feedbackMode || 'task', cleanFeedback(a.feedback) ?? '', a.feedbackMode === 'learner' ? (a.focusOptions ?? []).map((x) => x.trim()) : (a.focus ?? '').trim()]);
+const same = (a: SpeakingConfig) => JSON.stringify([a.title, a.scenario, a.learnerRole, a.partnerRole, a.level, a.seconds, a.feedbackMode || 'task', cleanFeedback(a.feedback) ?? '', a.feedbackMode === 'learner' ? (a.focusOptions ?? []).map((x) => x.trim()) : (a.focus ?? '').trim(), a.bubbles === true, a.partner ?? '']);
 /** What is still to write before learners can start, in words; '' when it is ready. */
 const missing = (a: SpeakingConfig) => (!a.title?.trim() ? 'Write a title first.' : !a.scenario?.trim() ? 'Write the situation first.' : !a.learnerRole?.trim() || !a.partnerRole?.trim() ? 'Say who the two people are first.'
   : a.feedback ? feedbackMissing(a.feedback)
@@ -102,6 +103,7 @@ export function SpeakingSettings({ attrs, update }: { attrs: Record<string, unkn
           <PSelect label="Level" aria="Speaking level" value={a.level} options={LEVELS.map((l) => [l, l] as const)} set={(level) => change({ level })} />
           <PSelect label="Time" aria="Speaking time" value={a.seconds} options={[60, 120, 180, 240, 300].map((n) => [n, n === 60 ? '1 minute' : `${n / 60} minutes`] as const)} set={(seconds) => change({ seconds })} />
         </div>
+        <TalkLook value={a} set={change} />
       </div></section>
       {choice ? <PFold title="Feedback" now={feedbackLine(choice)}><FeedbackChoice kind="talk" areas={AREAS.talk} value={choice} onChange={(feedback) => change({ feedback, focus: talkFocus(feedback), feedbackMode: 'task', richWords: withRichWords(attrs, 'focus', null) })} /></PFold>
       : <PFold title="Feedback" now={mode === 'learner' ? 'Learners choose' : mode === 'lesson' ? 'The lesson’s focus' : 'On this task'}>

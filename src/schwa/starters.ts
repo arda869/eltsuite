@@ -20,18 +20,14 @@ export const STARTERS: Record<string, string[]> = {
   cards: ['cards-import', 'cards-class', 'cards-print'],
   media: ['record', 'speech', 'video'],
   minigames: ['minigame', 'games', 'hub'],
-  pronunciation: ['pronunciation', 'ipa', 'stress'],
-  'ai-conversation': ['ai-talk', 'pronunciation', 'ai-task'],
-  writing: ['writing-task', 'to-mark', 'ai-task'],
-  map: ['map', 'chart', 'picture'],
-  chart: ['chart', 'map', 'picture'],
+  feedback: ['writing-task', 'ai-talk', 'pronunciation'],
   settings: ['dark', 'text-size', 'account'],
 };
 // An open file says what it is (useShortcutPlace); a page is known by its address.
 const OPEN: Partial<Record<PlaceId, string>> = { lesson: 'lesson', collab: 'doc', pdf: 'pdf', media: 'media', flashset: 'cards', flashcards: 'cards' };
 const PAGES: Record<string, string> = {
   '/': 'home', '/classes': 'classes', '/lessons': 'lesson', '/my-files': 'files', '/collab': 'collab', '/pdf': 'pdf', '/timetable': 'calendar', '/people': 'people', '/resource-hub': 'hub', '/flashcards': 'flashcards',
-  '/media': 'media', '/minigames': 'minigames', '/pronunciation': 'pronunciation', '/ai-conversation': 'ai-conversation', '/writing-feedback': 'writing', '/map-maker': 'map', '/chart-maker': 'chart', '/settings': 'settings',
+  '/media': 'media', '/minigames': 'minigames', '/language-feedback': 'feedback', '/settings': 'settings',
 };
 /** The three for this page: `path` is its address, `at` what the page says it is. */
 export function startersFor(path: string, at: PlaceId[] = []): string[] {

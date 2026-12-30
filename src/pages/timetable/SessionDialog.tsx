@@ -1,3 +1,6 @@
+import { usePhone } from '../../lib/useMedia';
+import { Chevron } from '../../components/Chevron';
+import { DateField } from '../../components/DateField';
 import { ClassSelect } from '../../components/ClassPick';
 import { notice } from '../../schwa/store';
 import { Window } from '../../components/Window';
@@ -17,7 +20,7 @@ import { Select, MultiSelect } from '../../components/Select';
 import { useDirectory } from '../../lib/directory';
 import { closeUnlessTyped, tell } from '../../lib/ask';
 import type { ClassDoc, Item } from '../../lib/classes';
-import { clock, lengthText, niceStart, shortDay } from './dates';
+import { clock, lengthText, MINS, niceStart, shortDay } from './dates';
 import { cleanUrl, defaultVideo, looksZoom, makeTeamsMeeting, prepareMicrosoft, saveVideoPrefs, useVideoPrefs, VIDEO_KINDS, warmTeams, type VideoKind } from '../../lib/meetings';
 import { useGcalSetting } from '../../lib/gcal';
 import { useMove } from './Pop';
@@ -29,7 +32,6 @@ const wallText = (hm: string) => {
   const [h, m] = hm.split(':').map(Number);
   return new Date(Date.UTC(2020, 0, 1, h || 0, m || 0)).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 };
-const MINS = [15, 30, 45, 60, 75, 90, 120, 150, 180];
 
 // of: a repeating session being changed, opened on one of its times: that one on its own, or all of them.
 // startFor: for a new one with no time chosen, the time to offer for a class. It follows the class until the teacher sets one.
@@ -52,6 +54,8 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
     setDate(v);
     if (v && rep?.freq === 'week' && week.days?.length) setRepNow({ ...rep, days: followDay(week.days, week.date, v) });
   };
+  // On a phone: what is asked for most first, the rest a tap away.
+  const phone = usePhone(), [rest, setRest] = useState(!!init.notes || (!!init.tz && !sameClock(init.tz, localZone(), init.start ?? Date.now())));
   const [timed, setTimed] = useState(false); // the day or time was set by the teacher
   const pickClass = (v: string) => {
     set({ classId: v, itemId: null });
@@ -215,7 +219,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               <span>Lesson to teach</span>
               <Select label="Lesson" value={s.itemId ?? ''} options={[{ v: '', label: 'Choose later' }, ...lessons.map((l) => ({ v: l.id, label: l.title }))]} onChange={(v) => set({ itemId: v || null })} />
             </div>
-            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : 'If you choose a lesson, learners see the time and Start teaching opens the lesson live.'}</span>
+            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : `If you choose a lesson, learners see the time${phone ? '.' : ' and Start teaching opens the lesson live.'}`}</span>
           </div>
         ) : (
           <div className="field">
@@ -227,12 +231,12 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
         )}
         <label className="field">
           <span>Title{s.kind === 'class' ? ' (optional)' : ''}</span>
-          <input value={s.title ?? ''} onChange={(e) => set({ title: e.target.value })} placeholder={s.kind === 'class' ? title || 'The lesson or class name' : 'For example: Team planning'} maxLength={90} autoFocus />
+          <input value={s.title ?? ''} onChange={(e) => set({ title: e.target.value })} placeholder={s.kind === 'class' ? title || 'The lesson or class name' : 'For example: Team planning'} maxLength={90} autoFocus={!phone} />
         </label>
         <div className="ttb-when">
           <label className="field">
             <span>Day</span>
-            <input type="date" value={date} onChange={(e) => (setTimed(true), pickDate(e.target.value))} required />
+            <DateField label="Day" value={date} onChange={(d) => (setTimed(true), pickDate(d))} required />
           </label>
           <label className="field">
             <span>Starts</span>
@@ -244,7 +248,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
           </div>
         </div>
         {of?.which === 'one' ? <span className="hint">Only this session changes.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
-        <div className="field ttb-tzf">
+        {(!phone || rest) && <div className="field ttb-tzf">
           <span>Time zone</span>
           <Select label="Time zone" value={tz} options={zones} onChange={setTz} search />
           {Number.isFinite(at) && (away || theirs.length > 0) && (
@@ -253,7 +257,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
             </span>
           )}
           {rep && <span className="hint">The session is always at {wallText(time)} on this clock, even when the clocks change.</span>}
-        </div>
+        </div>}
         <div className="field">
           <span>Where</span>
           <span className="seg small-seg" role="radiogroup" aria-label="Where">
@@ -299,11 +303,12 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
             <input value={s.place ?? ''} onChange={(e) => set({ place: e.target.value })} placeholder="Room 4, or the address" aria-label="Where" />
           )}
         </div>
-        <div className="field">
+        {phone && !rest && <button type="button" className="ttb-rest" onClick={() => setRest(true)}><span>Time zone and notes</span><Chevron side size={16} /></button>}
+        {(!phone || rest) && <div className="field">
           <span>Notes (optional)</span>
           <NotesEditor className="ttb-notes-in" doc={s.notesDoc} text={s.notes ?? ''} placeholder="What to bring, or what you’ll talk about" onChange={(doc) => { const text = notesText(doc); set({ notes: text, notesDoc: text ? doc : null }); }} />
           {outside && <label className="ttb-tick"><input type="checkbox" checked={showNotes} onChange={(e) => setShowNotes(e.target.checked)} /> Show visitors these notes</label>}
-        </div>
+        </div>}
     </Window>
   );
 }
@@ -402,7 +407,7 @@ function RepeatField({ rep, onChange, date, time, tz }: { rep: Repeat | null; on
                 <input type="number" min={2} max={730} value={rep.count ?? 10} onChange={(e) => set({ count: Math.max(2, Math.min(730, Number(e.target.value) || 2)) })} aria-label="How many times" /> times
               </>
             )}
-            {rep.end === 'until' && <input type="date" value={rep.until ?? ''} min={date} onChange={(e) => set({ until: e.target.value })} aria-label="The last day" />}
+            {rep.end === 'until' && <DateField label="The last day" quick="none" value={rep.until ?? ''} min={date} onChange={(d) => set({ until: d })} />}
           </span>
           {Number.isFinite(at) && <span className="hint">{repeatText({ start: at, repeat: rep }, tz)}.{rep.end === 'never' ? ' Sessions show for the next two years.' : ''}</span>}
         </div>
@@ -419,7 +424,7 @@ const plusMonths = (date: string, n: number) => {
 // People from outside, by email: they get the link and a calendar invitation.
 const MOST_GUESTS = 30; // as on the server (session-invitations-logic.js)
 function GuestsField({ guests, onChange, label = 'Guests from outside', hint = 'They get an email with the link and a calendar invitation. If you change or cancel the session, they get another email.' }: { guests: Guest[]; onChange: (g: Guest[]) => void; label?: string; hint?: string }) {
-  const [text, setText] = useState('');
+  const phone = usePhone(), [text, setText] = useState('');
   const [err, setErr] = useState('');
   const add = () => {
     const list = text.split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -446,17 +451,17 @@ function GuestsField({ guests, onChange, label = 'Guests from outside', hint = '
           ))}
         </span>
       )}
-      <input
+      <span className="ttb-guest-in"><input
         value={text}
         onChange={(e) => (setText(e.target.value), setErr(''))}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ',') && (e.preventDefault(), add())}
         onBlur={add}
-        placeholder="Their email, then Enter"
+        placeholder={phone ? 'Their email' : 'Their email, then Enter'}
         aria-label="A guest’s email"
         inputMode="email"
         autoComplete="off"
         spellCheck={false}
-      />
+      />{phone && <button type="button" className="btn" disabled={!text.trim()} onMouseDown={(e) => e.preventDefault()} onClick={add}>Add</button>}</span>
       {err ? <span className="error">{err}</span> : <span className="hint">{hint}</span>}
     </div>
   );

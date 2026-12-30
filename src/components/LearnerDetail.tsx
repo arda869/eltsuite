@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { nearDay } from '../lib/days';
 import { tell } from '../lib/ask';
 import { useMemo, useState } from 'react';
@@ -16,7 +17,7 @@ import { Avatar } from './avatars';
 import { UiIcon } from './UiIcon';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
-import { GROUP_ONE, groupOf } from '../lib/itemKind';
+import { GROUP_ONE, groupOf, isWork } from '../lib/itemKind';
 import { hasReports, modeOfItem } from '../lib/lessonMode';
 import { LearnerPortfolioPage } from './Portfolio';
 import { theme } from '../lib/themes';
@@ -38,9 +39,9 @@ const KIND: Record<Activity['kind'], { icon: string; label: string }> = {
 };
 const FILTERS = ['All', 'Work', 'Live', 'Discussion', 'Files'];
 const dayOf = (at: number) => {
-  return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return nearDay(at) || said(at, { weekday: 'long', day: 'numeric', month: 'long' });
 };
-const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+const clock = (at: number) => said(at, { hour: 'numeric', minute: '2-digit' });
 
 export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = false, onPortfolio, onBack, from = '', onInside, work, onMessage }: { /** On a phone (LearnersTab): the tab they were opened from, what the bar says, a lesson's answers, and a message. */ from?: string; onInside?: (x: Inside | null) => void; work?: (item: Item) => (() => void) | undefined; onMessage?: () => void; c: ClassDoc; learner: Learner; items: Item[]; pin?: string; /** The class they were moved to: this page is their work from before. */ movedTo?: string; portfolio?: boolean; onPortfolio?: (on: boolean) => void; onBack: () => void }) {
   const uid = learner.authUid;
@@ -57,7 +58,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
 
   const sortedItems = useMemo(() => [...items].sort((a, b) => a.order - b.order), [items]);
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
-  const results = sortedItems.map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
+  const results = sortedItems.filter(isWork).map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
   const scored = results.filter((x) => x.r.pct !== null);
   const avg = scored.length ? Math.round(scored.reduce((s, x) => s + (x.r.pct ?? 0), 0) / scored.length) : null;
   const handedIn = results.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
@@ -85,7 +86,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
       ['mistakes to practise again', String(mistakes.length)],
     ],
     columns: ['Item', 'Type', 'Status', 'Score', 'Percent'],
-    rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], statusText(r) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
+    rows: results.map(({ i, r }) => [i.title, GROUP_ONE[groupOf(i.type)], statusText(r, i) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`]),
     sheets: [
       {
         title: 'Activity',
@@ -110,15 +111,15 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
     const mayAct = movedTo === undefined, close = () => setSheet('');
     return <>
       <PhoneLearner classId={c.id} activity={timeline} lost={lost} empty={`${first} hasn’t done anything here yet.`}
-        now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : undefined}
-        stats={[[avg === null ? '–' : `${avg}%`, 'average'], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise']]}
-        work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i.type)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
+        filters={FILTERS} kindOf={(a) => KIND[a.kind].label} now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : lastAt ? `Last active ${ago(lastAt)}` : 'Hasn’t signed in yet'}
+        stats={[[avg === null ? '–' : `${avg}%`, 'average'], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise'], [String(attendance.length), attendance.length === 1 ? 'live lesson' : 'live lessons'], [String(minutes), 'minutes live'], [!timeline ? '…' : missing.includes('discussion posts') ? '–' : String(posts), posts === 1 ? 'discussion post' : 'discussion posts']]}
+        work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i.type)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r, i), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
           tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
       {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
         <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline} onClick={() => setSheet('report')} />
         {mayAct && canEdit(c, user?.uid) && <SheetRow icon="eye" label="As a learner" hint={pin ? `See the class as ${first} does` : `Only ${first} knows the PIN`} disabled={!pin} onClick={() => { close(); asThem(); }} />}
         <SheetRow icon="folder" label="Portfolio" hint={`The work ${first} has kept`} onClick={() => { close(); onPortfolio?.(true); }} />
-        {onMessage && <SheetRow icon="message" label={`Message ${first}`} onClick={() => { close(); onMessage(); }} />}
+        {onMessage && <SheetRow icon="message" label="Message" onClick={() => { close(); onMessage(); }} />}
       </PhoneSheet>}
       {sheet === 'report' && <ReportSheet make={report} accent={theme(c.themeColor).accent} onClose={close} />}
     </>;
@@ -201,7 +202,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
               <span className="ld-item-top">
                 <span className="rp-type">{GROUP_ONE[groupOf(i.type)]}</span>
                 <span className="ld-item-t">{i.title}</span>
-                <span className="ld-item-pct">{r.pct === null ? statusText(r) : `${r.pct}%`}</span>
+                <span className="ld-item-pct">{r.pct === null ? statusText(r, i) : `${r.pct}%`}</span>
               </span>
               <span className="ld-bar" aria-hidden="true">
                 <i style={{ width: `${r.tasksTotal ? Math.round((r.tasksDone / r.tasksTotal) * 100) : 0}%` }} />

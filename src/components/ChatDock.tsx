@@ -1,4 +1,5 @@
 import { listLine } from '../lib/chatLast';
+import { pinItem, usePins } from '../messages/pins';
 import { lineOf } from '../lib/chatLast';
 import { leaveHere, useLeaving } from '../lib/leaving';
 import { E, T } from '../lib/motion';
@@ -495,6 +496,7 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const words = q.trim().toLowerCase();
+  const pins = usePins(me);
   const row = (c: Chat): Row => ({
     key: c.id,
     name: chatTitle(c, me),
@@ -503,7 +505,9 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     time: c.last ? rowTime(c.lastAt) : undefined,
     face: face(c, 40),
     fresh: unreadIn(c, me) ? fresh[c.id] || true : undefined,
+    pinned: pins.includes(c.id),
     open: () => onOpen(c.id),
+    menu: () => pinItem(c, me, pins, chats),
   });
   const start = async (p: Person) => {
     if (!dir || busy) return;
@@ -526,8 +530,10 @@ function DockList({ me, chats, onOpen, onNew }: { me: string; chats: Chat[]; onO
     add('chats', 'Chats', hits.map(row));
     add('people', 'Start a chat', people.map(({ p, g }) => ({ key: 'p' + p.key, name: p.name, sub: busy === p.key ? 'Opening the chat…' : p.role === 'teacher' ? 'Teacher' : g.label, face: <Face m={{ id: p.key, name: p.name }} size={40} />, busy: busy === p.key, open: () => void start(p) })));
   } else {
-    add('wait', teacher ? 'Waiting for you' : 'New', chats.filter((c) => unreadIn(c, me)).map(row));
-    add('recent', teacher ? 'Recent' : 'Chats', chats.filter((c) => !unreadIn(c, me)).map(row));
+    const rest = chats.filter((c) => !pins.includes(c.id));
+    add('pinned', 'Pinned', chats.filter((c) => pins.includes(c.id)).map(row));
+    add('wait', teacher ? 'Waiting for you' : 'New', rest.filter((c) => unreadIn(c, me)).map(row));
+    add('recent', teacher ? 'Recent' : 'Chats', rest.filter((c) => !unreadIn(c, me)).map(row));
   }
   return (
     <div className="dock-list">

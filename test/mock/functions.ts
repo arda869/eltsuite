@@ -4,7 +4,10 @@ import { suggestStore } from './suggest';
 import { deletedComments } from '../../functions/collab/deleted-core.js';
 import { commentStore } from './deleted';
 import { AI_FEATURES } from '../../functions/ai/features.js';
-import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS } from '../../functions/ai/models.js';
+import { JOB_RATES } from '../../functions/ai/weekly-estimates.js';
+import { nextMonth } from '../../functions/ai/month-budget.js';
+import { AI_ACTIONS, AI_ACTION_GROUPS, ALL_MODELS, actionsNow, closingSoon } from '../../functions/ai/models.js';
+import { closingOf, isClosing } from '../../functions/ai/model-closings.js';
 import { addDoc, collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, runTransaction } from 'firebase/firestore';
 import { ref, set } from 'firebase/database';
 import { streamOf } from './live';
@@ -115,10 +118,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const cloudChecked = model.provider === 'Google Cloud' && model.modality === 'text' && state.cloudReady;
       const verified = !state.failedModels?.[id] && (!!state.checkedModels?.[id] || cloudChecked);
       const ready = keyReady && (!model.requiresCheck || verified);
-      return [id, { ...model, requiredKey, ready, canCheck: true, checkedAt: state.modelCheckedAt?.[id] || (cloudChecked ? state.checkedAt : null), checkStatus: state.failedModels?.[id] ? 'unavailable' : verified ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
+      return [id, { ...model, ...closingOf(id), requiredKey, ready, canCheck: true, checkedAt: state.modelCheckedAt?.[id] || (cloudChecked ? state.checkedAt : null), checkStatus: state.failedModels?.[id] ? 'unavailable' : verified ? 'verified' : 'not_checked', message: state.failedModels?.[id] ? 'The provider could not complete this sample request.' : undefined, status: !keyReady ? 'key_required' : ready ? 'verified' : 'not_checked' }];
     }));
     const googleCloud = { project: 'lesson-lit', region: 'global', authentication: 'service_account', status: state.cloudReady ? 'verified' : 'not_checked', checkedAt: state.checkedAt || null, models: {} };
-    const routes = { ...Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.defaultModel])), ...state.routes };
+    const mockNow = Number(localStorage.getItem('mockAiNow')) || Date.now(), shown = actionsNow(state.routes, mockNow);
+    const routes = { ...Object.fromEntries(shown.map(action => [action.id, action.defaultModel])), ...Object.fromEntries(Object.entries(state.routes).filter(([, model]) => !isClosing(model as string, mockNow))) } as Record<string,string>;
     const effectiveThinking = (selectedRoutes: Record<string,string>, overrides: Record<string,string> = {}) => Object.fromEntries(AI_ACTIONS.flatMap(action => {
       const model = models[selectedRoutes[action.id]], allowed = model?.reasoningEfforts || [];
       if (!allowed.length) return [];
@@ -126,7 +130,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       return [[action.id, effort]];
     }));
     if (d.action === 'status') return { data: {
-      groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, models, routes, thinking: effectiveThinking(routes, state.thinking),
+      groups: AI_ACTION_GROUPS, actions: shown, models, routes, thinking: effectiveThinking(routes, state.thinking),
       version: state.version, updatedAt: state.updatedAt, credentials: state.credentials, googleCloud,
       nonRoutable: [
         { id: 'video_render', label: 'Video rendering', model: 'Runway Gen 4.5', detail: 'The existing video integration uses a fixed rendering model.' },
@@ -148,6 +152,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       }
       state.routes = { ...state.routes, ...d.routes }; state.thinking = nextThinking; state.version++; state.updatedAt = Date.now(); persist();
       return { data: { routes: nextRoutes, thinking: effectiveThinking(nextRoutes, nextThinking), version: state.version, updatedAt: state.updatedAt } };
+    }
+    if (d.action === 'forgetClosed') {
+      if (!isClosing(state.routes[d.id], mockNow)) throw Error('This job has no closed model to take away. Reload the page.');
+      delete state.routes[d.id]; state.version++; state.updatedAt = Date.now(); persist();
+      return { data: { version: state.version, updatedAt: state.updatedAt } };
     }
     if (d.action === 'checkGoogleCloud') {
       state.cloudReady = true; state.checkedAt = Date.now(); persist();
@@ -400,6 +409,17 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     return (await import('./recordings')).lessonRecording(getAuth().currentUser?.uid, d);
   }
+  if (name === 'adminVideoUse') {
+    if (localStorage.getItem('mockVideoUseDown')) throw Error('internal');
+    // @ts-expect-error the server's own file, without types
+    return { data: await (await import('../../functions/calls/use-core.js')).videoUseReport((await import('./quiz-admin')).adminDb, d.month) };
+  }
+  if (name === 'teacherVideoUse') {
+    if (localStorage.getItem('mockVideoUseDown')) throw Error('internal');
+    const { getAuth } = await import('./auth'), me = getAuth().currentUser?.uid ?? '';
+    // @ts-expect-error the server's own file, without types
+    return { data: await (await import('../../functions/calls/use-core.js')).videoUseOf((await import('./quiz-admin')).adminDb, d.uid ?? me) };
+  }
   if (name === 'ownCall') return { data: await (await import('./own-calls')).ownCall(d) };
   if (name === 'startCallRoom') {
     const own = d.forWhats?.length ? null : await (await import('./own-calls')).startOwn(String(d.forWhat));
@@ -428,10 +448,43 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     return { data: { requested: true } };
   }
   if (name === 'requestAccountEmail') return { data: { accepted: true } };
+  if (name === 'reportError' || name === 'answerError') {
+    // The real check and the real record (functions/errors), on this database.
+    const { faultOf, keyOf, nextRecord } = await import('../../functions/errors/clean.js');
+    if (name === 'answerError') { await updateDoc(doc(db, 'appErrors', d.id), { state: d.state, back: false, ...(d.state === 'fixed' ? { fixedAt: Date.now(), fixedBuild: 1e13 } : {}) }); return { data: { done: true } }; }
+    const f = faultOf(d);
+    if (!f) return { data: { kept: false } };
+    const at = doc(db, 'appErrors', keyOf(f).replace(/[^a-z0-9]+/g, '-').slice(0, 100)), was = (await getDoc(at)).data();
+    await setDoc(at, nextRecord((was as never) ?? null, f, Date.now(), !was));
+    return { data: { kept: true } };
+  }
   if (name === 'askSchwa') {
-    // A stand-in for the model: it knows one more way to ask, and nothing else.
+    // A stand-in for the model, with the real choice of facts and the real check of its reply (functions/schwa/reply.js).
+    const { checkReply, factsFor, lastOf } = await import('../../functions/schwa/reply.js');
+    const q = String(d.question), last = lastOf(d, (t) => t), sent = factsFor(q, last), before = last && sent.find((e) => e.id === last.ids[0]);
     localStorage.setItem('mockSchwa', JSON.stringify(d));
-    return { data: /limit/.test(String(d.question)) ? { kind: 'limit' } : /register/.test(String(d.question)) ? { kind: 'answer', id: 'attendance' } : { kind: 'none' } };
+    if (/limit/.test(q)) return { data: { kind: 'limit' } };
+    if (/no connection/.test(q)) throw new Error('unavailable');
+    const near = (...ids: string[]) => ({ kind: 'off', near: ids });
+    const value = /register/.test(q) ? { kind: 'answer', id: 'attendance' }
+      : /football|capital of|weather/.test(q) ? near()
+      : /present perfect/.test(q) ? near('definition', 'ai-task', 'games')
+      : /on paper/.test(q) && before ? { kind: 'write', text: before.more?.replace(/^In the group [^.]+\. /, '') || before.a, uses: [before.id], id: 'print' }
+      : /colour of the gaps/.test(q) ? { kind: 'write', text: 'Open the Paint panel and choose a colour.', uses: ['paint-panel'], id: '' } // made up: never shown
+      : { kind: 'unsure', near: [] };
+    return { data: checkReply(value, sent) };
+  }
+  if (name === 'typingSuggestion') {
+    // A stand-in for the model, with the real choice of what is taken and the real trimming. Everything sent is kept, in order.
+    const typing = (await getDoc(doc(db, 'users', sessionStorage.getItem('mockuid')!))).data()?.typing;
+    if (d.check) return { data: { can: localStorage.getItem('mockTypingCan') ?? 'yes', hundred: 0.65 } };
+    localStorage.setItem('mockTyping', JSON.stringify([...JSON.parse(localStorage.getItem('mockTyping') ?? '[]'), d]));
+    const refuse = (code: string) => { throw Object.assign(new Error('No.'), { code: 'functions/' + code }); };
+    if (typing?.ai !== true || typing.on === false) refuse('permission-denied');
+    if (localStorage.getItem('mockTypingOut')) refuse('resource-exhausted');
+    const { fitNext, typingInput } = await import('../../functions/ai/typing-core.js'), input = typingInput(d);
+    await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockTypingWait') ?? 60)));
+    return { data: { next: input && !/zebra/.test(input.text) ? fitNext('where they would most like to live and why.', input.text) : null } };
   }
   if (name === 'paperInstruction') {
     // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.
@@ -504,6 +557,14 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const [{ learningClassService }, { adminDb }, { getAuth, mockIdentities }] = await Promise.all([import('../../functions/learning/learning-core.js'), import('./quiz-admin'), import('./auth')]);
     const u = getAuth().currentUser;
     try { return { data: await learningClassService(adminDb as never, mockIdentities as never, (u ? { uid: u.uid, token: { email: u.email } } : null) as never, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
+  }
+  // Out of an organisation and its classes: the real service, against the mock databases. `mockLeaverDown`: no answer from it.
+  if (name === 'organisationTeacher') {
+    if (sessionStorage.getItem('mockLeaverDown')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ organisationTeacherService }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/orgs/leave-core.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await organisationTeacherService({ db: adminDb, rtdb: null, tools: {} } as never, (u ? { uid: u.uid, token: { email: u.email, email_verified: true } } : null) as never, d) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
   }
   if (name === 'resolveLearnerSignIn') {
@@ -584,6 +645,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const [{ givePdf }, { readPdfWith }, { adminDb }, { getAuth }, pdf, { fromBase64 }] = await Promise.all([import('../../functions/learning/give-pdf-core.js'), import('../../functions/learning/read-pdf.js'), import('./quiz-admin'), import('./auth'), import('../../src/pdf/pdfData'), import('../../src/pdf/pdfData')]);
     const readPdf = async (chunks: string[]) => { const parts = chunks.map((c) => fromBase64(c)), all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } return readPdfWith(await pdf.pdfjs(), all); };
     try { return { data: await givePdf({ db: adminDb, uid: getAuth().currentUser?.uid, token: {}, data: d, readPdf } as never) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: 'functions/' + code }); }
+  }
+  if (name === 'classFiles') {
+    const [{ classFilesCall }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/class-files-core.js'), import('./quiz-admin'), import('./auth')]);
+    try { return { data: await classFilesCall({ db: adminDb, uid: getAuth().currentUser?.uid, token: {}, data: d } as never) }; }
     catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: 'functions/' + code }); }
   }
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
@@ -758,16 +824,36 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const {fields}=await import('../../functions/definitions/contract.js');
     return {data:{requestId:d.requestId,picture,illustration:{useful:true,prompt:'A grassy bank beside a river.',alt:'A grassy bank beside a river.',reason:'A picture makes this meaning clear.'},data:{...Object.fromEntries(fields.map(k=>[k,''])),pos:'noun',meaning:'The land at the side of a river.',example:'We sat on the river bank.',ipa:'/bæŋk/',collocations:'river bank',mistakes:'Here, bank is land beside water, not a place for money.'},translations:[],needsContext:false,note:'The river context selects the land meaning; wording is kept simple for A1.',level:'A1',ageGroup:'Young learners'}};
   }
+  // The weekly allowance (functions/ai/weekly.js), off unless a test turns it on. `mockWeek` in localStorage: { amount,
+  // used } in millionths of a dollar, `shared` or `noLimit`. The estimates are the real ones.
+  if (name === 'aiWeek') {
+    const set = (await getDoc(doc(db, 'aiWeeklySettings', 'control'))).data();
+    if (!set?.on) return { data: { on: false } };
+    const m = { amount: set.plans.teacher, used: 0, ...JSON.parse(localStorage.getItem('mockWeek') ?? '{}') }, share = (n: number) => (m.amount ? (n / m.amount) * 100 : 0);
+    if (m.noLimit) return { data: { on: true, noLimit: true } };
+    return { data: { on: true, noLimit: false, none: !m.amount, shared: !!m.shared, startsAgainAt: Date.now() + 3 * 864e5, ...(m.monthOut ? { monthOut: true, monthStartsAgainAt: nextMonth() } : {}), usedPercent: Math.min(100, share(m.used)), jobs: Object.fromEntries(Object.entries(JOB_RATES).map(([k, r]) => [k, [share(r.base), share(r.unit)]])) } };
+  }
   if (name === 'adminAiUsage') {
+    const START = 1150000, control = doc(db, 'aiWeeklySettings', 'control'), worth = { task: JOB_RATES.taskMake.base, picture: JOB_RATES.picture.base, plan: JOB_RATES.lessonPlan.base };
+    const week = { on: false, plans: { free: START, teacher: START, ai: START, video: START, school: START }, version: 0, monthCapMicroUsd: 20000000, ...((await getDoc(control)).data() ?? {}) } as { on: boolean; plans: Record<string, number>; version: number; monthCapMicroUsd: number };
+    if (d.action === 'weekSave') {
+      if (d.version !== week.version) throw Error('Another super admin changed the weekly allowance. Reload it before saving.');
+      await setDoc(doc(db, 'publicSettings', 'aiWeek'), { on: d.on });
+      const cap = d.on ? { monthCapMicroUsd: week.on ? d.monthCapMicroUsd ?? week.monthCapMicroUsd : 100000000 } : {};
+      await setDoc(control, { on: d.on, plans: d.plans, version: week.version + 1, ...cap });
+      Object.assign(week, { on: d.on, plans: d.plans, version: week.version + 1, monthCapMicroUsd: 20000000, ...cap });
+    }
+    if (d.action === 'weekGet' || d.action === 'weekSave') return { data: { ...week, worth, startMicroUsd: START, capBeforeMicroUsd: 20000000, capOnMicroUsd: 100000000, ...((n) => ({ monthUsedMicroUsd: n, sharedUsedMicroUsd: n, monthOut: week.monthCapMicroUsd - n < 440000, monthStartsAgainAt: nextMonth(), pricesGoodUntil: Date.now() + Number(localStorage.getItem('mockPriceDays') ?? 90) * 864e5, modelsClosing: closingSoon(JSON.parse(localStorage.getItem('mockAiRouting') || '{}').routes ?? {}, Number(localStorage.getItem('mockAiNow')) || Date.parse('2026-12-29T12:00:00Z')) }))(Number(localStorage.getItem('mockMonthUsed') ?? 6240000)) } };
+    if (d.action === 'weekLookBack') return { data: { complete: true, unknown: 2, weeks: [['2026-11-30', 6, 0, 910000, 240000], ['2026-12-07', 9, 1, 1480000, 310000], ['2026-12-14', 8, 1, 1220000, 290000], ['2026-12-21', 3, 0, 400000, 120000]].map(([week, teachers, over, highestMicroUsd, typicalMicroUsd]) => ({ week, teachers, over, highestMicroUsd, typicalMicroUsd })) } };
     if(d.action==='releaseGet'||d.action==='releaseSave'){const r=doc(db,'aiFeatureReleases','settings');const prev=(await getDoc(r)).data()??{};if(d.action==='releaseSave')await setDoc(r,{states:d.states,version:(prev.version??0)+1});const value=(await getDoc(r)).data()??{};return {data:{features:AI_FEATURES,states:value.states??{},version:value.version??0}};}
 
     const ref=doc(db,'aiAllowances',d.uid),old=(await getDoc(ref)).data()??{};
     if(d.action==='save'){
       if(d.limits.song===999)throw Error('Test save unavailable. Your changes have not been saved.');
-      await setDoc(ref,{limits:d.limits,testingAccess:d.testingAccess??[],version:(old.version??0)+1});
+      await setDoc(ref,{limits:d.limits,testingAccess:d.testingAccess??[],version:(old.version??0)+1,weeklyMicroUsd:d.weeklyMicroUsd??null});
     }
     const current=(await getDoc(ref)).data()??{};
-    return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1'}};
+    return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1',week:{worth,on:week.on,plan:'teacher',planMicroUsd:week.plans.teacher,ownMicroUsd:current.weeklyMicroUsd??null,amountMicroUsd:current.weeklyMicroUsd??week.plans.teacher,usedMicroUsd:week.on?460000:0,heldMicroUsd:0,kinds:week.on?[{kind:'Lesson plans',microUsd:300000},{kind:'Pictures',microUsd:160000}]:[],startsAgainAt:Date.now()+3*864e5}}};
   }
   // The AI voice (functions/speech/spoken-words.js): a short tone for everything, already made unless a test says so.
   // `mockSpoken` in localStorage: 'down' never answers with a sound, 'new' has nothing ready, a number is how long a new
@@ -900,10 +986,12 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'speakingTask') {
     const {setDoc,doc,getDoc}=await import('./firestore');
     if(d.action==='configure'){await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId),{...d.config,enabled:d.enabled!==false});return {data:{saved:true}};}
+    if(d.action==='wake')return {data:{awake:true}};
+    if(d.action==='start'&&localStorage.getItem('mockTeachersAiUsed'))throw Object.assign(Error('Your teacher’s AI help has run out for this week. Your work is safe. Your teacher can tell you what to do next.'),{code:'functions/resource-exhausted',details:{weekly:true,learner:true}});
     if(d.action==='start'){
       const config=(await getDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId))).data();
       const focus=config.feedbackMode==='learner'?config.focusOptions[d.focusChoice]:config.focus;
-      const deadline=Date.now()+(new URLSearchParams(location.search).has('fakeRtc')?4000:config.seconds*1000);
+      const deadline=Date.now()+(new URLSearchParams(location.search).has('fakeRtc')?(Number(new URLSearchParams(location.search).get('talkFor'))||4)*1000:config.seconds*1000);
       const {getAuth}=await import('./auth');const uid=getAuth().currentUser?.uid;
       await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions','test-session'),{uid,name:'Mia',preview:d.preview===true,config:{...config,focus},startedAt:Date.now(),deadline,status:'connecting',turns:[]});
       return {data:{sdp:'test-answer',sessionId:'test-session',deadline,seconds:config.seconds,focus}};

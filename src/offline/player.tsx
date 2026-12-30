@@ -1,3 +1,6 @@
+import { SoundTask } from '../media/HearAlike';
+import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
+import { tapWords } from '../lib/tapWords';
 import { PictureCredits } from '../components/PictureCredits';
 import { creditedIn } from '../lib/pictureCredits';
 import { isMac } from '../lib/keys';
@@ -30,6 +33,7 @@ import { ActivityHalfContext } from '../communicative/wayContext';
 import { AppLogo } from '../components/AppGrid';
 import { Chevron } from '../components/Chevron';
 import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
+import { OVER_FOR, moreTime } from '../lib/liveTimer';
 import { TimerChip, TimerMenu } from '../components/LiveExtras';
 import { PaneResizer, usePaneWidths } from '../components/PaneResizer';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
@@ -103,6 +107,7 @@ function Player({ data }: { data: OfflinePackage }) {
     setSelected((same ?? to).id);
     setListOpen(false);
   }, [steps, letter, familyOf]);
+  useLessonSounds('file', steps.map((t) => t.id));
   const go = (by: 1 | -1) => {
     if (letter === 'A' || !first) return void (steps[at + by] && select(steps[at + by].id, true));
     const next = main[main.indexOf(first) + by];
@@ -119,11 +124,11 @@ function Player({ data }: { data: OfflinePackage }) {
     if (id) change((s) => ({ singles: s.singles.includes(id) ? s.singles.filter((x) => x !== id) : [...s.singles, id] }));
   };
 
-  const startTimer = (secs: number) => { setTimer({ endsAt: Date.now() + secs * 1000, startedAt: Date.now() } as LiveState['timer']); setTimerOpen(false); };
+  const startTimer = (secs: number) => { setTimer({ endsAt: Date.now() + secs * 1000, total: secs } as LiveState['timer']); setTimerOpen(false); };
   const countUp = () => { setTimer({ endsAt: 0, up: true, startedAt: Date.now() } as LiveState['timer']); setTimerOpen(false); };
-  const addMinute = () => setTimer((t) => (t && !t.up ? { ...t, endsAt: Math.max(t.endsAt, Date.now()) + 60000 } : t));
+  const addMinute = () => setTimer((t) => (t && !t.up ? moreTime(t, 60, Date.now()) : t));
   const stopTimer = () => { setTimer(undefined); setTimerOpen(false); };
-  const timerOn = !!timer && (!!timer.up || timer.endsAt > Date.now());
+  const timerOn = !!timer && (!!timer.up || timer.endsAt > Date.now() - OVER_FOR);
 
   const fullScreen = (on: boolean) => {
     setFull(on);
@@ -243,18 +248,19 @@ function Player({ data }: { data: OfflinePackage }) {
                 <TimerChip timer={timer} onStop={stopTimer} onAdd={timer?.up ? undefined : addMinute} />
                 <div ref={body} tabIndex={0} className="frame-body teach-view" onClick={showOne}>
                   <LocalActivityMode.Provider value={true}><ActivityHalfContext.Provider value={halves(steps[at]) ? half : undefined}><MiniStyle.Provider value={miniLookOf(data)}><OfflineAnswers.Provider value={together}><RefsContext.Provider value={refs}>
-                    <TaskRenderer
+                    <SoundTask.Provider value={{ itemId: 'file', taskId: task.id }}><TaskRenderer
                       content={content} responses={{}} disabled teacher classId={classId} layout={task.layout ?? 'single'} colScroll={task.colScroll ?? 'separate'} gaps={task.gaps}
                       revealed={revealedSubset(key, questions, now.n, now.singles)} onOpenTask={open} taskState={missing}
                       shared={now.picks} pickTogether
                       onSharedDraw={(id, next, seq) => change((s) => ({ picks: { ...s.picks, [id]: { taskId: task.id, pickId: id, h: next.h, b: next.b, seq, by: '' } } }))}
                       onSharedReset={(id) => change((s) => ({ picks: { ...s.picks, [id]: { taskId: task.id, pickId: id, h: [], b: [], seq: (s.picks[id]?.seq ?? 0) + 1, by: '' } } }))}
-                    />
+                    /></SoundTask.Provider>
                   </RefsContext.Provider></OfflineAnswers.Provider></MiniStyle.Provider></ActivityHalfContext.Provider></LocalActivityMode.Provider>
                   {!canGo(1) && <PictureCredits contents={creditedIn(steps)} />}
                 </div>
                 <div className="frame-foot">
-                  <span className="hint">{count > 0 ? 'Teaching · click a question to show its answer to the class' : ''}</span>
+                  <SoundFoot itemId="file" onOpen={(id) => id !== selected && open(id)} />
+                  <span className="hint">{count > 0 ? tapWords('Teaching · click a question to show its answer to the class') : ''}</span>
                   <span className="foot-acts">
                     {count > 0 && (
                       <span className="reveal-ctl foot-reveal" role="group" aria-label="Answers">

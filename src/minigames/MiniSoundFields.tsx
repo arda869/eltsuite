@@ -29,7 +29,7 @@ function Syllables({ game, onChange }: { game: MiniGame; onChange: (g: MiniGame)
   const empty = game.items.filter((i) => i.w.trim() && !i.c.trim()), wrong = game.items.map((i) => ({ w: i.w.trim(), what: beatsProblem(i) })).filter((x) => x.what);
   const fill = async () => {
     setBusy(true); setSaid('');
-    // From our own word lists, in the browser: nothing is sent anywhere, and no AI credits are used.
+    // From our own word lists, in the browser: nothing is sent anywhere, and no AI is used.
     const found = new Map<string, string>(), unknown: string[] = [];
     for (const w of new Set(empty.map((i) => i.w.trim()))) { const c = beatsFrom(w, (await noteFor(w)).ipa ?? ''); if (c) found.set(w, c); else unknown.push(w); }
     onChange({ ...game, items: game.items.map((i) => (i.c.trim() ? i : { ...i, c: found.get(i.w.trim()) ?? i.c })) });

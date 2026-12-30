@@ -83,15 +83,11 @@ html:root .dp-bar .dp-acts > .dp-slot:empty { display: none; }
   html:root .dp:is(.k-tool, .k-flash) > .dp-bar .fcm-toggle .tbar-label { display: none; }
   html:root .dp.k-flash > .dp-bar .dp-share { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
 }
-/* Add to a lesson, the main button of every app that makes something. On a phone a set and a PDF have it in their menu,
-   and a minigame shows it as a plus. */
+/* Add to a lesson, the main button of every app that makes something. On a phone it is in the file's menu. */
 html:root .dp-bar .dp-add > svg { display: none; }
 html:root[data-phone] .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
 @media (max-width: 640px) {
   html:root .dp:is(.k-pdf, .k-flash) > .dp-bar .dp-add { display: none; }
-  html:root .dp.k-minigame > .dp-bar .dp-add { width: 36px; padding: 0; justify-content: center; }
-  html:root .dp.k-minigame > .dp-bar .dp-add > svg { display: block; }
-  html:root .dp.k-minigame > .dp-bar .dp-add > span { display: none; }
 }
 
 /* A lesson file: Saved, Actions, ••• in that order */
@@ -276,7 +272,7 @@ html:root .suite-menus .document-menu-trigger:is(:hover, .on) { background: var(
   html:root .suite-menu-row.suite-menu-row .document-menu-trigger { height: 24px; min-height: 24px; padding: 0 7px; border-radius: 6px; line-height: 24px; }
   html:root[data-top-tall]:has(.suite-mark.has-menus) { --suite-header-height: 70px; }
   html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) { align-items: flex-start; }
-  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar):has(> .suite-mark.has-menus) > :not(.suite-menu-row) { margin-top: 5px; }
+  html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus:not(.suite-menu-row), html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus ~ :not(.suite-menu-row) { margin-top: 5px; }
   html:root[data-top-tall] :is(.topbar.suite-topbar, .dp-bar) > .suite-mark.has-menus.has-menus.has-menus { align-self: flex-start; height: 36px; }
   html:root[data-top-tall] .suite-mark.has-menus > .suite-names { align-self: flex-end; padding-top: 0; }
 }
@@ -383,8 +379,8 @@ html:root :is(.wn, .tip-float, .sp-back > .sp, .rll-invite-dialog, dialog) { --p
 html:root .tip-float.below { --pop-from: -4px; }
 html:root .wn-back { animation: suite-fade-in var(--t-show) var(--e-out) backwards; }
 @keyframes suite-fade-in { from { opacity: 0; } }
-/* A phone's action sheet keeps its own rise from the bottom edge. */
-html:root .ctx-menu.ctx-sheet { animation: ctx-rise var(--t-move) var(--e-out); }
+/* A menu's sheet on a phone rises from the bottom edge, as every sheet does. */
+html:root .ctx-menu.ctx-sheet { animation: pho-rise var(--t-pane) var(--e-out); } html:root .ctx-rows[role='menu'] { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   html:root :is(.menu, .ctx-menu, .block-menu, .hl-pop, .el-win, .lesson-support-actions, .apps-pop, .sel-list, [role='menu'], .wn, .def-pop, .def-card, .dx-pop, .doc-fn-pop, .tip-float, .wn-back, .slash-float, .sm-list, .mention-menu, .mention-picker, .cd-person, .tp-menu, .wpp-pop, .ts-pop:not(.ts-inline), .lang-pop, .timer-menu, .fs-colmenu, .lr-menu, .sp-back > .sp, .document-find, .rll-invite-dialog, dialog.ms-dialog), html:root .ctx-menu.ctx-sheet { animation: none; }
 }
@@ -400,7 +396,7 @@ html:root :is(
   .menu :is(button, a, [role^='menuitem']),
   :is(.ctx-menu, .sx-menu, .fm-menu, .lt-menu, .document-menu-popup, .block-menu) [role^='menuitem'],
   .ctx-item, .sel-o, .slash-item, .mention-item, .sp-row[aria-selected='true'], .ms-hit, .add-result, .wpp-opt, .sm-o,
-  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .mp-speed-menu, .cd-dl-menu, .sl-menu) button,
+  :is(.ks-menu, .vs-menu, .timer-menu, .lb-menu, .cd-dl-menu, .sl-menu) button,
   .ma-add-menu > button, .tour-menu a
 ):is(:hover, :focus-visible, .ctx-item:focus, .ctx-sub.open, .hi, .sel-o.on:not(:has(.sel-box)), .sm-o.on, .menu-status > .on, .slash-item.on, .mention-item.on, .ms-hit.on, .add-result.on, [aria-selected='true']:is(.sp-row, .ms-hit, .slash-item, .mention-item, .add-result)):not(:disabled, [aria-disabled='true'], .off) {
   background: var(--menu-hover); border-radius: 8px; box-shadow: none; outline: none;
@@ -424,6 +420,9 @@ html:root[data-phone] .suite-topbar.is-start .sp-pill { width: 44px; height: 44p
 html:root[data-phone] .suite-topbar.is-start .sp-pill > .ui-icon { width: 20px; height: 20px; color: var(--ink); }
 html:root[data-phone] .suite-topbar.is-start :is(.sw-spot, .sw-btn) { width: 44px; height: 44px; }
 html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar { margin: 4px; }
-html:root[data-phone] .suite-topbar.is-start .account-anchor > .avatar::before { content: ''; position: absolute; inset: -4px; }
 html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon { position: relative; }
 html:root[data-phone] .suite-topbar.is-start .suite-mark > .suite-icon::before { content: ''; position: absolute; inset: -8px; }
+
+/* In every other bar of a phone ••• and you are drawn 36 px, and take 44: the room between them is theirs. */
+html:root[data-phone] .suite-topbar :is(.account-anchor > .avatar, .menu-anchor > .icon-tool)::before { content: ''; position: absolute; inset: -4px; }
+html:root[data-phone] .suite-topbar .menu-anchor > .icon-tool::before { inset: -5px; } /* past its border too */

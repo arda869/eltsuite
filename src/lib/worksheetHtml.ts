@@ -82,6 +82,8 @@ export function sheetLayout(opts: Pick<Options, 'density' | 'paper' | 'lessonSty
   return { dense: false, cols, side: small ? 10 : 13, band: 30, pad: small ? 5 : 7, foot: small ? 11 : 14, gap: cols === 2 ? (small ? 6 : 9) : 0, unitGap: small ? 3.5 : 5, sectionGap: small ? 2 : 3 };
 }
 
+/** The width of a task's text in its column, in mm: a task's text is set in under its number. */
+const textWide = (opts: Parameters<typeof sheetLayout>[0]) => { const L = sheetLayout(opts), [w] = SIZES[opts.paper ?? 'A4'] ?? SIZES.A4; return (w - 2 * L.side - (L.cols - 1) * L.gap) / L.cols - 8; };
 // Dense: the same elements, placed closer. Body text 9.6pt with line spacing 1.3 (Young learner keeps
 // its own sizes; Exam Prep keeps its exam type), writing lines 6.8mm apart, smaller QR codes and a
 // lower header band with the same contents.
@@ -344,7 +346,7 @@ function block(b: Block): string {
       return `<figure class="ws-fig ws-fig-${b.figure.kind}">${src ? `<img src="${src}" alt="${esc(b.figure.title || (b.figure.kind === 'chart' ? 'Chart' : 'Map'))}">` : ''}${b.caption ? `<figcaption>${b.rich?.caption ? runs(b.rich.caption) : esc(b.caption)}</figcaption>` : ''}</figure>`;
     }
     case 'timeline':
-      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${b.rich?.title ? runs(b.rich.title) : esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a, 'var(--accent, #a6463a)')}${b.a.sentence ? `<p class="tl-sentence">${b.rich?.sentence ? runs(b.rich.sentence) : esc(b.a.sentence)}</p>` : ''}</figure>`;
+      return `<figure class="tl">${b.a.title ? `<figcaption class="tl-title">${b.rich?.title ? runs(b.rich.title) : esc(b.a.title)}</figcaption>` : ''}${timelineSvgString(b.a, 'var(--accent, #a6463a)', SHEET_WIDE)}${b.a.sentence ? `<p class="tl-sentence">${b.rich?.sentence ? runs(b.rich.sentence) : esc(b.a.sentence)}</p>` : ''}</figure>`;
     case 'note':
       return `<p class="note">${esc(b.text.replace(/^\[|\]$/g, ''))}</p>`;
     case 'box':
@@ -406,12 +408,20 @@ function sideBySide(t: WsTask): { at: number; wide: boolean } | null {
 // A table with a crossword, a calendar, a clock or another drawing in a cell: half a page is too narrow for it.
 const drawnInCells = (blocks: Block[]): boolean => blocks.some((b) => b.kind === 'subtask' || b.kind === 'callout' || b.kind === 'live' ? drawnInCells(b.blocks) : b.kind === 'table' && !!b.cellBlocks?.some((r) => r.some((c) => c?.some((x) => !['p', 'box', 'lines', 'note'].includes(x.kind)))));
 
+// The whole phonemic chart is as tall as a column when it stands in one. Across the page its vowels stand side by side
+// and its consonants in eights, so it takes half a page and stays whole. On A5 the consonants alone need the width too.
+const hasWholeChart = (x: unknown): boolean => {
+  if (!x || typeof x !== 'object') return false;
+  const phon = (x as { phon?: { type?: string; a?: { part?: unknown } } }).phon;
+  return (phon?.type === 'phonChart' && ['all', SMALL ? 'cons' : 'all'].includes(String(phon.a?.part ?? 'all'))) || Object.values(x).some(hasWholeChart);
+};
+
 // lead: what stands first under the instruction (which worksheet to take); more: what comes last.
 // attrs: data-wide (it needs the width of the page, also in Dense) and data-flow (several parts: it may go on to
 // the next page between two of them, and is never made smaller).
 function taskUnit(t: WsTask, num: number, marks: boolean, lead = '', more = '', attrs = '') {
   const cols = sideBySide(t);
-  if ((cols || drawnInCells(t.blocks)) && !attrs.includes('data-wide')) attrs += ' data-wide="1"';
+  if ((cols || drawnInCells(t.blocks) || hasWholeChart(t.blocks)) && !attrs.includes('data-wide')) attrs += ' data-wide="1"';
   const componentId = t.id || `task-${num}`;
   const measuredBlock = (b: Block, i: number) => block(b).replace(/^<([a-z][a-z0-9]*)(?=[\s>])/i, `<$1 data-component-id="${esc(componentId)}-block-${i + 1}"`);
   const head = t.instructions?.trim() || t.title;
@@ -642,8 +652,11 @@ let ROW_LETTERS = 60;
 // Exam Prep’s option letters are capitals on the page, so they are in the answer key too.
 const keyText = (a: WsTask['answers'][number]) => (a.letters && STYLE === 'exam' ? a.text.toUpperCase() : a.text);
 let SHEET_COLS = 1;
+/** How wide a column's text is, in mm. */
+let SHEET_WIDE = 168;
 // Printing in black and white: pictures with a black-and-white version use it.
 let MONO = false;
+let SMALL = false; // A5
 // Printing one activity on its own, from its own menu.
 let ALONE = false;
 // The number of each recording and video (mediaNumbers in worksheet.ts).
@@ -695,7 +708,11 @@ ${readingCss.replaceAll("url('/fonts/", `url('${opts.origin ?? ''}/fonts/`)}
 ${extrasCss}
 ${identityCss}
 .dcut { break-inside: avoid; } .dcut-wrap { break-inside: avoid; }
-${opts.size && opts.size !== 'standard' ? `.cols .unit { zoom: ${opts.size === 'xl' ? 1.4 : 1.2}; } .cols .unit .unit { zoom: 1; } .cols { --cut-z: ${opts.size === 'xl' ? 1.4 : 1.2}; } .cut-grid > .cut-card > * { zoom: var(--cut-z); } .tcalls { zoom: ${(1 / (opts.size === 'xl' ? 1.4 : 1.2)).toFixed(3)}; }` : ''}
+${small ? `/* A5: the phonemic chart keeps its rows as they are across the page, a little smaller, so it stays whole and every word fits its tile. */
+.ph-chart.ph-chart { padding-inline: 10px; } .ph-chart.part-all .ph-top > .ph-sec { flex-basis: 150px; }
+.ph-chart.ph-chart .ph-tile .ph-ex { font-size: 9.5px; letter-spacing: 0; } .ph-chart .g-cons .ph-tile { min-height: 56px !important; }
+@container (min-width: 370px) { .ph-chart.ph-chart .g-cons { --ph-cols: 8; } .ph-chart.ph-chart .g-mono .ph-ex, .ph-chart.ph-chart .g-diph .ph-ex { font-size: 11px; } }
+` : ''}${opts.size && opts.size !== 'standard' ? `.cols .unit { zoom: ${opts.size === 'xl' ? 1.4 : 1.2}; } .cols .unit .unit { zoom: 1; } .cols { --cut-z: ${opts.size === 'xl' ? 1.4 : 1.2}; } .cut-grid > .cut-card > * { zoom: var(--cut-z); } .tcalls { zoom: ${(1 / (opts.size === 'xl' ? 1.4 : 1.2)).toFixed(3)}; }` : ''}
 ${opts.clear ? `.cols, .cols :not(svg, svg *) { font-family: 'Atkinson Hyperlegible', Verdana, sans-serif !important; } .cols { --serif: 'Atkinson Hyperlegible', Verdana, sans-serif; --sans: 'Atkinson Hyperlegible', Verdana, sans-serif; letter-spacing: .02em; } .cols p { line-height: 1.65; }` : ''}
 .sbw-p { margin: calc(2mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); } .sbw-s { position: relative; } .sbw-n { position: absolute; left: 1.6mm; top: 1.6mm; min-width: 4.6mm; height: 4.6mm; padding: 0 1.2mm; border-radius: 2.3mm; background: var(--accent); color: #fff; font: 800 6.8pt/4.6mm Karla, sans-serif; text-align: center; box-sizing: border-box; } .sbw-c { margin: 1.4mm 0 0; font-size: 9pt; line-height: 1.35; } .sbw-t { font: 800 7.5pt Karla, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 2mm; } .dgw { margin: calc(3mm * var(--dn-space, 1)) 0 calc(4mm * var(--dn-space, 1)); break-inside: avoid; color: #2b2a28; } .dgw-t { font-weight: 600; font-size: 10pt; margin-bottom: calc(2mm * var(--dn-space, 1)); text-align: center; } .dgw-s { position: relative; } .dgw-l { display: block; font: 700 7.5pt/1.2 Karla, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 1mm; } .dgw-c p { margin: 0; } .dgw-svg { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--accent); stroke: var(--accent); stroke-width: 1.4; fill: none; z-index: 0; } .dgw-grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, minmax(16mm, auto)); align-items: center; justify-items: center; } .k-mind .dgw-c, .k-cycle .dgw-c, .k-flow .dgw-c, .k-tree .dgw-c { background: #fff; border: 1.2pt solid var(--accent); border-radius: 3mm; padding: calc(2mm * var(--dn-space, 1)) 3.5mm; text-align: center; max-width: 48mm; } .dgw-c.main { background: color-mix(in srgb, var(--accent) 14%, #fff); font-weight: 600; } .dgw-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(2mm * var(--dn-space, 1)) 3mm; } .dgw-ar { color: var(--accent); font-size: 14pt; } .dgw-root { display: flex; justify-content: center; padding-bottom: calc(4mm * var(--dn-space, 1)); } .dgw-tree, .dgw-tree ul { display: flex; justify-content: center; margin: 0; padding: calc(4mm * var(--dn-space, 1)) 0 0; list-style: none; position: relative; } .dgw-tree { padding-top: 0; } .dgw-tree li { position: relative; padding: calc(4mm * var(--dn-space, 1)) 1mm 0; display: flex; flex-direction: column; align-items: center; } .dgw-tree > li { padding-top: 0; } .dgw-tree li::before, .dgw-tree li::after { content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: 4mm; border-top: 1.2pt solid var(--accent); } .dgw-tree li::after { right: auto; left: 50%; border-left: 1.2pt solid var(--accent); } .dgw-tree > li::before, .dgw-tree > li::after, .dgw-tree li:only-child::before { display: none; } .dgw-tree li:only-child::after { border-top: 0; } .dgw-tree li:first-child::before, .dgw-tree li:last-child::after { border-top: 0; } .dgw-tree li:last-child::before { border-right: 1.2pt solid var(--accent); } .dgw-tree li:last-child:not(:only-child)::after { border: 0; } .dgw-tree ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 4mm; border-left: 1.2pt solid var(--accent); } .dgw-tree .dgw-c { max-width: 40mm; } .dgw-kids { display: grid; gap: calc(3mm * var(--dn-space, 1)) 3mm; justify-items: center; border-top: 1.2pt solid var(--accent); padding-top: calc(4mm * var(--dn-space, 1)); } .dgw-cols { display: grid; gap: calc(3mm * var(--dn-space, 1)) 3mm; } .k-venn .dgw-s { padding: calc(6mm * var(--dn-space, 1)) 7%; } .k-venn .dgw-s::before, .k-venn .dgw-s::after { content: ''; position: absolute; top: 0; bottom: 0; width: 64%; border: 1.2pt solid var(--accent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 7%, transparent); } .k-venn .dgw-s::before { left: 2%; } .k-venn .dgw-s::after { right: 2%; } .k-venn .dgw-cols { position: relative; z-index: 1; align-items: center; min-height: 34mm; text-align: center; } .k-compare .dgw-c { border-left: 1.2pt solid var(--accent); padding: 0 3mm; } .k-compare .dgw-c.c0 { border-left: 0; } .k-compare .dgw-l { font: 600 10pt Fraunces, serif; letter-spacing: 0; text-transform: none; color: #2b2a28; border-bottom: 1.2pt solid var(--accent); padding-bottom: 1mm; margin-bottom: calc(2mm * var(--dn-space, 1)); } .dgw-scale { display: flex; align-items: center; gap: calc(2mm * var(--dn-space, 1)) 2mm; font: 600 8pt Karla, sans-serif; color: #6f6a64; margin-bottom: calc(2mm * var(--dn-space, 1)); } .dgw-scale i { flex: 1; height: 0; border-top: 1.2pt solid var(--accent); position: relative; } .dgw-scale i::before, .dgw-scale i::after { position: absolute; top: -6pt; color: var(--accent); font-style: normal; font-size: 9pt; } .dgw-scale i::before { content: '◀'; left: -3pt; } .dgw-scale i::after { content: '▶'; right: -3pt; } .k-cline .dgw-c { text-align: center; background: color-mix(in srgb, var(--accent) 8%, #fff); border-radius: 2mm; padding: calc(1.5mm * var(--dn-space, 1)) 1.5mm; } .k-quad .dgw-s { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: '. t .' 'l q r' '. b .'; gap: calc(1.5mm * var(--dn-space, 1)) 2mm; align-items: center; } .dgw-ax { font: 600 8pt Karla, sans-serif; color: #6f6a64; text-align: center; } .dgw-ax.x0 { grid-area: t; } .dgw-ax.x1 { grid-area: b; } .dgw-ax.x2 { grid-area: l; } .dgw-ax.x3 { grid-area: r; } .dgw-q { grid-area: q; display: grid; grid-template-columns: 1fr 1fr; } .dgw-q .dgw-c { padding: calc(3mm * var(--dn-space, 1)) 3mm; min-height: 14mm; text-align: center; } .dgw-q .c0, .dgw-q .c1 { border-bottom: 1.2pt solid var(--accent); } .dgw-q .c0, .dgw-q .c2 { border-right: 1.2pt solid var(--accent); } ${CUE_PAPER_CSS}
 ${PANELS_PAPER_CSS}
@@ -1182,12 +1199,13 @@ const CREDITS_TOGETHER = 8;
 export function sheetParts(title: string, items: WsItem[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
+  SMALL = opts.paper === 'A5';
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
   LIFTED = new Set();
   STYLE = opts.lessonStyle ?? 'adult';
   ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
-  SHEET_COLS = sheetLayout(opts).cols;
+  SHEET_COLS = sheetLayout(opts).cols; SHEET_WIDE = textWide(opts);
   const marks = !!opts.marks;
   MEDIA_NO = mediaNumbers(items);
   const numbers = taskNumbers(items), sheets = worksheetsOf(items);
@@ -1318,13 +1336,14 @@ function teacherUnits(items: WsItem[], numOf: Map<WsTask, number>, opts: Options
 function sheetDocument(docTitle: string, parts: { title: string; items: WsItem[]; sfx: string; letter?: string; /** What this part prints, when it isn't the same as the others. */ own?: Options }[], opts: Options) {
   MEDIA = opts.media ?? {};
   MONO = !!opts.mono;
+  SMALL = opts.paper === 'A5';
   SOUNDS = opts.sounds ?? {};
   QR_ON = opts.qr !== false;
   LIFTED = new Set();
   MEDIA_NO = mediaNumbers(parts.flatMap((x) => x.items));
   STYLE = opts.lessonStyle ?? 'adult';
   ROW_LETTERS = opts.paper === 'A5' ? 42 : 60;
-  SHEET_COLS = sheetLayout(opts).cols;
+  SHEET_COLS = sheetLayout(opts).cols; SHEET_WIDE = textWide(opts);
   // An organisation's teachers print with its logo and colour.
   const org = opts.ownBrand === false ? undefined : currentOrg();
   const brandLogo = org?.brand?.wide || org?.brand?.logo || '';
@@ -1521,6 +1540,24 @@ ${templates}
   // full, going inside the last part when it is too tall on its own. Pictures, tables and drawings
   // are never cut.
   var SOLID = 'svg, img, table, figure, .ws-snk, .cuew-card, .qr-block, .tl, .dgw, .dcut-wrap, .wordbox, .sbw-p, .ws-lines, .pa-piece, p, li${opts.lessonStyle === 'young' ? ', .ws-box, .ws-side' : ''}';
+  // A phonemic chart in a line that is taller than a whole column: what stands after the chart goes on first, then the
+  // chart itself if there is something before it. Only a chart taller than the column on its own is cut, between two of its rows.
+  function cutChart(col, line, restEl) {
+    var rest = line.cloneNode(false);
+    while (over(col) && line.childNodes.length > 1) rest.insertBefore(line.lastChild, rest.firstChild);
+    if (rest.childNodes.length) restEl.insertBefore(rest, restEl.firstChild);
+    if (!over(col)) return true;
+    var chart = line.querySelector('.ph-chart');
+    if (!chart) return false;
+    var more = line.cloneNode(true), left = chart.querySelectorAll('.ph-row').length, n = left;
+    var tidy = function (c) { [].forEach.call(c.querySelectorAll('.ph-sec, .ph-top'), function (s) { if (!s.querySelector('.ph-row')) s.remove(); }); };
+    while (over(col) && left > 1) { chart.querySelectorAll('.ph-row')[--left].remove(); tidy(chart); }
+    if (left === n) return true;
+    [].slice.call(more.querySelectorAll('.ph-row'), 0, left).forEach(function (r) { r.remove(); });
+    tidy(more);
+    restEl.insertBefore(more, restEl.firstChild);
+    return true;
+  }
   function cut(col, el, restEl) {
     ${opts.lessonStyle === 'young' ? `// Keep normal-sized blocks whole. Recurse only when a single block exceeds a page.
     while (over(col) && el.children.length > 1) {
@@ -1543,7 +1580,8 @@ ${templates}
         if (rows.children.length) restEl.insertBefore(tail, restEl.firstChild);
         return;
       }
-      if (el.children.length === 1 && last.matches('p, li') && last.textContent.length > 1) {
+      if (el.children.length === 1 && last.matches('p, li') && last.querySelector('.ph-chart') && cutChart(col, last, restEl)) return;
+      if (el.children.length === 1 && last.matches('p, li') && !last.querySelector('.ph-chart') && last.textContent.length > 1) {
         // Keep the inline formatting on both sides of the printed page break.
         var walker = document.createTreeWalker(last, NodeFilter.SHOW_TEXT);
         var nodes = [], length = 0, node;

@@ -55,8 +55,9 @@ async function finish(s, BASE, axe) {
   // Writing goes to the teacher only when the learner says so.
   await lesson(T, d, 'fin-w', [{ id: 'w', title: 'A story', content: [WRITE], key: { w: { kind: 'writing', model: '' } } }], { type: 'practice' });
   const M = await asLearner(ctx, BASE, 'Mia'); await M.goto(`${BASE}/learn/fin-w`); await M.locator('.writing-q textarea').fill('We went to the harbour.'); await M.waitForTimeout(1200);
-  await M.getByRole('button', { name: 'Finish', exact: true }).click(); await M.getByRole('dialog').getByRole('button', { name: 'Go back' }).click(); assert.ok(!(await answer(M, d, 'fin-w-w')).checked);
-  await M.getByRole('button', { name: 'Finish', exact: true }).click(); await M.getByRole('dialog').getByRole('button', { name: 'Hand in and finish' }).click();
+  // One button at a time: Finish comes once the work is handed in.
+  const done = M.getByRole('button', { name: 'Finish', exact: true }); assert.equal(await done.count(), 0, 'Hand in stands alone'); assert.ok(!(await answer(M, d, 'fin-w-w'))?.checked);
+  await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await done.click();
   await head(M, 'Well done, Mia').waitFor(); await until(M, 'It is handed in', async () => { const l = await rows(M, 'Your answers'); return l[0] === 'A story · Handed in' || l; });
   await M.close();
 }
@@ -75,12 +76,12 @@ async function exam(s, BASE, axe) {
   // It opens the part with the empty gap, with the cursor in it. Handing in as it is stays a choice.
   await until(M, 'The cursor is in the empty gap', async () => M.evaluate(() => { const l = [...document.querySelectorAll('.task-frame .gap-input')]; return l.length === 3 && document.activeElement === l[2]; }));
   await part.click(); await M.locator('.writing-q').waitFor(); await M.waitForTimeout(400); await M.getByRole('button', { name: 'Hand in the exam' }).click(); await M.locator('.ask').getByRole('button', { name: 'Hand in anyway' }).click();
-  await head(M, 'Handed in, Mia').waitFor(); await M.getByText('Your teacher has your exam. When your teacher shares the results, you will see them here.').waitFor();
+  await head(M, 'Your exam is handed in, Mia').waitFor(); await M.getByText('Your teacher has your exam. When your teacher shares the results, you will see them here.').waitFor();
   assert.equal(await M.locator('.le-todo').count(), 0, 'nothing about right or wrong before the results'); assert.ok(await fits(M)); await pic(M, 'exam-in'); await axe(M, 'An exam handed in');
   // The tasks can be looked at, and never changed. Coming back, the page is there again.
   await M.getByRole('button', { name: 'Look at the tasks again' }).click(); await M.locator('.writing-q').waitFor(); assert.equal(await M.locator('.writing-q textarea:not([disabled]):not([readonly])').count(), 0);
   await M.getByText('Handed in. Your teacher will share the results soon.').waitFor();
-  await M.reload(); await head(M, 'Handed in, Mia').waitFor({ timeout: 60000 });
+  await M.reload(); await head(M, 'Your exam is handed in, Mia').waitFor({ timeout: 60000 });
   // The teacher shares the results before the writing is marked.
   await T.goto(`${BASE}/class/${d.classId}/lesson/${id}`); await T.getByRole('button', { name: /^Release/ }).first().click({ timeout: 60000 });
   const sure = T.locator('.ask button').filter({ hasNotText: 'Cancel' }).last(); await sure.click({ timeout: 3000 }).catch(() => {});

@@ -1,4 +1,8 @@
-import { ClassSelect } from './ClassPick';
+import { ClassRows, ClassSelect } from './ClassPick';
+import { usePhone } from '../lib/useMedia';
+import { useBackCloses } from '../lib/touch';
+import { UiIcon } from './UiIcon';
+import { DestinationPicker } from './WorkWindows';
 import { WinActions, Window } from './Window';
 import { GROUP_ONE, groupOf } from '../lib/itemKind';
 import { NSelect } from './Select';
@@ -33,6 +37,10 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
   const [picked, setPicked] = useState<string[]>([]);
   const [collab, setCollab] = useState<CollabCopy>('copy');
   const [err, setErr] = useState('');
+  // On a phone one thing is chosen at a time: the class, its lesson, then the tasks.
+  const phone = usePhone(), [step, setStep] = useState<'class' | 'lesson' | 'tasks'>('class');
+  const stepBack = () => setStep(step === 'tasks' ? 'lesson' : 'class');
+  useBackCloses(phone && step !== 'class' && step, stepBack);
 
   // From a message there is no class to start in: the first one.
   const show = (all: ClassDoc[]) => { setClasses(all); setFromClass((c) => c || (all[0]?.id ?? '')); if (!all.length) setLooked(true); };
@@ -47,7 +55,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
     if (!fromClass) return;
     getDocs(collection(db, 'classes', fromClass, 'items'))
       .then((s) => {
-        const list = s.docs.map((d) => ({ id: d.id, title: String(d.data().title ?? 'Untitled'), type: String(d.data().type ?? 'lesson'), order: Number(d.data().order ?? 0) })).sort((a, b) => a.order - b.order);
+        const list = s.docs.filter((d) => d.data().type !== 'material').map((d) => ({ id: d.id, title: String(d.data().title ?? 'Untitled'), type: String(d.data().type ?? 'lesson'), order: Number(d.data().order ?? 0) })).sort((a, b) => a.order - b.order);
         setLessons(list);
         setLooked(true);
         setFromItem(list.find((l) => l.id !== itemId)?.id ?? list[0]?.id ?? '');
@@ -87,7 +95,11 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
   return (
     <Window steady title="From another lesson" label="From another lesson" size="md" className="it-dialog" onClose={onClose} contained>
       <span className="hint">{take?.hint ?? 'Copy tasks from any lesson or self-practice in your classes. Their pictures, sounds and answer keys come too.'}</span>
-        <div className="it-pick">
+        {phone && step !== 'class' && <button type="button" className="it-back" onClick={stepBack}><UiIcon name="back" size={18} /><span>{step === 'tasks' ? lessons.find((l) => l.id === fromItem)?.title : classes.find((c) => c.id === fromClass)?.name}</span></button>}
+        {phone && step === 'class' && <ClassRows classes={classes} picked={[]} label="Classes" onPick={(id) => { setFromClass(id); setStep('lesson'); }} />}
+        {phone && step === 'class' && looked && !classes.length && <span className="hint">No classes yet. Make a class and its lessons will be here.</span>}
+        {phone && step === 'lesson' && <DestinationPicker opens label="Lessons" loading={!looked} empty="No lessons in this class yet." selected="" items={lessons.map((l) => ({ id: l.id, label: l.title, icon: 'lessonF2f', detail: GROUP_ONE[groupOf(l.type)] + (l.id === itemId && fromClass === classId ? ' · this lesson' : '') }))} onSelect={(id) => { setFromItem(id); setStep('tasks'); }} />}
+        {!phone && <div className="it-pick">
           <label className="field">
             Class
             <ClassSelect value={fromClass} classes={classes} note={(c) => (c.id === classId ? 'this class' : undefined)} onChange={setFromClass} />
@@ -103,10 +115,10 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
               ))}
             </NSelect>
           </label>
-        </div>
-        <div className="it-list" style={{ ['--accent' as string]: theme(classes.find((c) => c.id === fromClass)?.themeColor).accent }}>
+        </div>}
+        {(!phone || step === 'tasks') && <div className="it-list" style={{ ['--accent' as string]: theme(classes.find((c) => c.id === fromClass)?.themeColor).accent }}>
           {tasks === null ? (
-            <span className="hint">{lessons.length || !looked ? 'Reading the tasks…' : 'No lessons in this class.'}</span>
+            <span className="hint">{!classes.some((c) => c.id === fromClass) ? 'Choose a class first.' : lessons.length || !looked ? 'Reading the tasks…' : 'No lessons in this class.'}</span>
           ) : tasks.length === 0 ? (
             <span className="hint">{take?.empty ?? 'This lesson has no tasks yet.'}</span>
           ) : (
@@ -129,7 +141,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
               ))}
             </>
           )}
-        </div>
+        </div>}
         {withCollab && !take && <CollabChoice value={collab} onChange={setCollab} />}
         {err && <span className="error">{err}</span>}
         <WinActions>

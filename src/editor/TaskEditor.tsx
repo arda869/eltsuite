@@ -1,3 +1,6 @@
+import { Predict } from '../predict/ghost';
+import { onPhone } from '../lib/useMedia';
+import type { Writer } from '../predict/live';
 import { AddIcon } from './AddIcon';
 import { later } from '../components/later';
 import { Toast } from '../components/Window';
@@ -19,6 +22,7 @@ import { isOldScript, readOldScript } from '../lib/oldScript';
 import { asText, hasElement, pasteAnswer, pastePlain } from './plainPaste';
 import { Extension } from '@tiptap/core';
 import {QUESTION_TYPES} from '../lib/questions';
+import { heardOf } from '../lib/recordingPart';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Selection } from '@tiptap/pm/state';
 import { tell } from '../lib/ask';
@@ -44,6 +48,8 @@ import { carryMedia, remap } from '../lib/fullcopy';
 import { getHTMLFromFragment } from '@tiptap/core';
 import type { EditorView } from '@tiptap/pm/view';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLook } from '../typing/later';
+import { useSmoothTyping } from '../typing/smooth';
 import { rowOwner, setRowField, setRowOwner, useRowField, useRowVersion, useToolRow, type RowField } from './toolRow';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -99,8 +105,9 @@ import { Glyph } from '../components/CommandIcons';
 import { ADD_TIP, commandTip } from '../lib/editorCommands';
 import { TextColor, TextColorTool } from './TextColor';
 import { IconNode } from './Icons';
-import { EmojiTool } from '../emoji/EmojiPicker';
-import { EmojiText } from '../emoji/EmojiText';
+import { EmojiPicker, EmojiTool } from '../emoji/EmojiPicker';
+import { ToolSheet } from '../components/phone/ToolSheet';
+import { EmojiText, insertEmoji } from '../emoji/EmojiText';
 import { SymNode, SymbolTool } from './Symbols';
 import { BoardNode, newBoard } from './BoardNode';
 import { DrawBoardNode, newDrawBoard } from './DrawBoard';
@@ -189,6 +196,8 @@ function addAndShow(e: Editor, c: Cmd) {
   if (at < 0) return;
   show(at);
   if (elementTab().host) openElementSettings(e, at);
+  // A phone has no pane: the item is chosen, so its bar has its settings, and one that is filled in there opens them.
+  else if (onPhone() && NodeSelection.isSelectable(doc.nodeAt(at)!)) { e.commands.setNodeSelection(at); window.setTimeout(() => { if (!e.isDestroyed && /in the settings/.test(e.view.nodeDOM(at)?.textContent ?? '')) openElementSettings(e, at); }, 300); }
 }
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
@@ -825,7 +834,7 @@ function copied(sel: Selection): Slice {
 // Ctrl+Shift+V pastes the text as it is, brackets and all.
 const textOnlyPaste = (view: EditorView) => { const input = (view as unknown as { input?: { shiftKey?: boolean; lastKeyCode?: number } }).input; return !!input?.shiftKey && input.lastKeyCode !== 45; };
 
-export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, asking = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false }: { /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; /** One question by itself (the question window of Messages): its settings stay at the right, and the bar has only what a question needs. */ asking?: boolean; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
+export function TaskEditor({ row = false, upgradeOld = false, content, onChange, places = [], classmates = [], classId = '', lessonId = '', taskContext = '', taskTitle = '', lessonTitle = '', games, onNotebook, onFlashcards, placeholder, handles = true, compact = false, textOnly = false, asking = false, enterHint, label = 'Task', onTasks, onApi, paperKeys = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null; /** A lesson task: its bar is the lesson's one row of tools, under the menus. */ row?: boolean; /** The lesson's menus use the open task's editor and its tools through this. */ onApi?: (api: TaskEditorApi | null) => void; /** A lesson task: Ctrl+Enter puts in a page break (paper). */ paperKeys?: boolean; /** A lesson opened for editing: older multiple-choice blocks become today's (oldChoice.ts). */ upgradeOld?: boolean; label?: string; enterHint?: 'send' | 'enter' | 'done'; /** One question by itself (the question window of Messages): its settings stay at the right, and the bar has only what a question needs. */ asking?: boolean; textOnly?: boolean; compact?: boolean; handles?: boolean; placeholder?: string; content: JSONContent; onChange: (c: JSONContent) => void; places?: LinkPlace[]; classmates?: { id: string; name: string }[]; classId?: string; lessonId?: string; taskContext?: string; taskTitle?: string; lessonTitle?: string; games?: EditorClass['games']; onNotebook?: (word: string, sentence: string) => void; /** Make flashcards from the selection: its words, the selected part of the task and the paragraph it is in. */ onFlashcards?: (sel: { text: string; slice: JSONContent; block: JSONContent; near: number }) => void; /** Whole tasks pasted here (a # title and what is under it). True when the lesson takes them. */ onTasks?: (text: string, html: string) => boolean }) {
   // “Use your own AI” from the right-click menu: a lesson opens its own window; elsewhere it opens for this text.
   const [ownAi, setOwnAi] = useState(false);
   const [copyToast, setCopyToast] = useState('');
@@ -835,11 +844,15 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   changeRef.current = onChange;
   const tasksRef = useRef(onTasks);
   tasksRef.current = onTasks;
+  const predictRef = useRef(predict);
+  predictRef.current = predict;
 
   const editor = useEditor({
     extensions: [
       Extension.create({name:'questionSpellingOverride',addGlobalAttributes(){return [{types:[...QUESTION_TYPES],attributes:{spellingOverride:{default:false,parseHTML:(el:HTMLElement)=>el.hasAttribute('data-spelling-override'),renderHTML:(attrs:Record<string,unknown>)=>attrs.spellingOverride?{'data-spelling-override':''}:{}}}}];}}),
       Extension.create({name:'questionNoCorrectAnswer',addGlobalAttributes(){return [{types:[...QUESTION_TYPES],attributes:{noCorrectAnswer:{default:false,parseHTML:(el:HTMLElement)=>el.hasAttribute('data-no-correct-answer'),renderHTML:(attrs:Record<string,unknown>)=>attrs.noCorrectAnswer?{'data-no-correct-answer':''}:{}}}}];}}),
+      // Where its answer is said (src/lib/recordingPart.ts).
+      Extension.create({ name: 'questionHeard', addGlobalAttributes: () => [{ types: [...QUESTION_TYPES], attributes: { heard: { default: null, parseHTML: (el: HTMLElement) => { try { return heardOf(JSON.parse(el.getAttribute('data-heard') ?? 'null')); } catch { return null; } }, renderHTML: (a: Record<string, unknown>) => (a.heard ? { 'data-heard': JSON.stringify(a.heard) } : {}) } } }] }),
       StarterKit.configure({ heading: { levels: [3] }, orderedList: false, listItem: false }),
       HeadingSigns,
       // A list item may start with a dialogue (1. A: … B: …) as well as a paragraph.
@@ -884,6 +897,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       TextColor,
       IconNode,
       EmojiText,
+      ...(predict ? [Predict.configure({ writer: () => (teacherRef.current ? predictRef.current?.() ?? null : null) })] : []),
       SymNode,
       BoardNode,
       DrawBoardNode,
@@ -930,10 +944,11 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(Reflect, 'div', 'data-reflect'),
       FreshIds,
       PasteAfter,
-      Placeholder.configure({ showOnlyCurrent: !asking, placeholder: greyWords(placeholder ?? 'Write the task. Type / for a question, list or picture.') }),
+      Placeholder.configure({ showOnlyCurrent: !asking, placeholder: greyWords(placeholder ?? (onPhone() ? 'Write the task. Tap + for a question, list or picture.' : 'Write the task. Type / for a question, list or picture.')) }),
     ],
     content: (handles ? withLastLine : (n: JSONContent) => n)(withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content))),
     onUpdate: ({ editor }) => changeRef.current(editor.getJSON()),
+    shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, ...(enterHint ? { enterkeyhint: enterHint } : {}) },
       // Word and Outlook: real lists and paragraphs, without Office markup or empty lines.
@@ -982,6 +997,8 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       },
     },
   });
+  useLook(editor);
+  useSmoothTyping(editor);
   const classRef = useRef(classId);
   classRef.current = classId;
   const editorRef = useRef<Editor | null>(null);
@@ -1111,6 +1128,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [toolSheet, setToolSheet] = useState(''); // on a phone, what a tool of the toolbar opens
   const mention = useMentionMenu(editor, classmates, !classId.startsWith('chat:'));
   useMarkPanels(editor, setDefOpen, setLinkOpen);
   // Editor shortcuts: ⌘K link, Alt+↑/↓ move the current block (the same in shared documents).
@@ -1119,7 +1137,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     setLinkOpen(true);
     return true;
   });
-  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle, games, asking }), [classmates, classId, lessonId, taskContext, taskTitle, games, asking]);
+  const classCtx = useMemo(() => ({ classmates, classId, lessonId, taskContext, taskTitle, lessonTitle, games, asking }), [classmates, classId, lessonId, taskContext, taskTitle, lessonTitle, games, asking]);
 
   // The lesson's menus reach this task's text and its toolbar's own windows (Add, link, definition, the tools' panels).
   const apiRef = useRef<TaskEditorApi | null>(null);
@@ -1130,6 +1148,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     link: () => setLinkOpen(true),
     definition: () => { if (takeWord(editor)) setDefOpen(true); else showToast(NO_WORD); },
     tool: (label) => {
+      if (onPhone() && ['Pronunciation', 'Grammar', 'Emoji'].includes(label)) return setToolSheet(label);
       const find = () => tbRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
       const hit = find();
       if (hit) return hit.click();
@@ -1258,6 +1277,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         {handles && <TableHandles editor={editor} host={host} />}
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
         <MentionMenu menu={mention} />
+        {toolSheet === 'Pronunciation' && <ProsodyTool editor={editor} sheet={() => setToolSheet('')} />}
+        {toolSheet === 'Grammar' && <SymbolTool editor={editor} sheet={() => setToolSheet('')} />}
+        {toolSheet === 'Emoji' && <ToolSheet editor={editor} title="Emoji" className="emoji-sheet" onClose={() => setToolSheet('')}><EmojiPicker onPick={(emoji) => { insertEmoji(editor, emoji); setToolSheet(''); }} /></ToolSheet>}
         <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />
         <EditorContextMenu
           editor={editor}

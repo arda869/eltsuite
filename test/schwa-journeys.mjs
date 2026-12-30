@@ -1,6 +1,8 @@
 // Schwa: every written “Show me” walked in the practice app, asking, a tip, Not now, and when it is quiet.
 import { fillNewClass } from './make-class.mjs';
 import { ANSWERS } from '../functions/schwa/answers.js';
+import { KNOWN } from '../functions/schwa/known.js';
+import { PDFDocument } from 'pdf-lib';
 import { device } from './phone-teacher.mjs';
 
 const say = (p) => p.locator('.sw-line .sw-says').innerText({ timeout: 5000 }).catch(() => '');
@@ -15,6 +17,8 @@ const still = (p, ms = 25_000) => wait(p, async () => { const a = await ring(p);
 export async function follow(p, steps, title) {
   await start(p, steps, title);
   const last = steps.filter((s) => !s.startsWith('@')).at(-1);
+  // Only a place: it opens and that is all, or Schwa points at what to open there.
+  if (!last) return (await wait(p, async () => (await ring(p)) || (await state(p)) === 'doze', 25_000)) ? '' : 'did not get to the place';
   for (let n = 0; n < 9; n++) {
     const at = await still(p), line = await say(p);
     if (!at) { if (!last && (await state(p)) === 'doze') return ''; return `pointed at nothing (${line || (await state(p))})`; }
@@ -23,10 +27,10 @@ export async function follow(p, steps, title) {
     const [, i, of] = line.match(/(\d+) of (\d+)/) ?? [0, 1, 1];
     if (i === of) {
       // The page may still be settling (a bar filling as a file opens): it has a few seconds to be right.
-      const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option):(.*)$/)?.[2], words = want?.split('|').map((w) => w.split('*')[0].replace(/…$/, '').trim().toLowerCase());
+      const want = last.replace(/ \| .*/, '').match(/^(item|button|menu|option|add):(.*)$/)?.[2], words = want?.split('|').map((w) => w.split('*')[0].replace(/…$/, '').trim().toLowerCase());
       let named = '';
       const right = await wait(p, async () => {
-        named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at);
+        named = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y)?.closest('button, a, summary, [role=option], [role=menuitem], [role=menuitemradio], [role=tab], textarea, .task-row, .gap-node'); return e ? (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ') : ''; }, (await ring(p)) ?? at);
         return !!named && (!words || words.some((w) => named.toLowerCase().includes(w)));
       }, 4000);
       if (!right) return named ? `points at “${named.slice(0, 60)}”, not ${want}` : 'the last step is covered or is not a control';
@@ -34,7 +38,7 @@ export async function follow(p, steps, title) {
     }
     // Pressed only while Schwa still points for this step. With nothing to point at, the page is opening: waiting for
     // something to press then would press the next step, and the last one ends the Show me.
-    const press = async (else_) => { const to = (await still(p, 1000)) ?? else_; if (!to || (await say(p)) !== line) return; if (/Double-click/.test(line)) await p.mouse.dblclick(to.x, to.y); else await p.mouse.click(to.x, to.y); };
+    const press = async (else_) => { const to = (await still(p, 1000)) ?? else_; if (!to || (await say(p)) !== line) return; if (/Double-click/.test(line)) await p.mouse.dblclick(to.x, to.y); else await p.mouse.click(to.x, to.y); const word = line.match(/Type “(.*)”/)?.[1]; if (word) await p.keyboard.type(word); };
     await press(at);
     const on = (ms) => wait(p, async () => (await say(p)) !== line, ms);
     if (!(await on(6000))) { await press(); if (!(await on(20_000))) return `stuck at “${line}”`; }
@@ -48,8 +52,16 @@ export async function rested(p) {
 }
 export async function everyPlace(p, only) {
   const wrong = [];
+  // AI is on for this teacher, and there is a PDF to open.
+  await p.evaluate(async () => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'aiPilot', 'teacher1'), { enabled: true }); });
+  if (ANSWERS.some((a) => a.show[0] === '@pdffile' && (!only || only.includes(a.id)))) {
+    const pdf = await PDFDocument.create(); pdf.addPage([595, 842]).drawText('The weather in Oslo', { x: 60, y: 760 });
+    const at = new URL(p.url()).origin; await p.goto(`${at}/pdf`);
+    await p.getByLabel('Upload a PDF', { exact: true }).last().setInputFiles({ name: 'Weather.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
+    await p.getByRole('menubar', { name: 'PDF menus' }).waitFor({ timeout: 60_000 }); await open(p, `${at}/`);
+  }
   for (const a of ANSWERS) {
-    if (only && !only.includes(a.id)) continue;
+    if ((only && !only.includes(a.id)) || !a.show.length) continue;
     const at = Date.now(), why = await follow(p, a.show, a.q).catch((e) => String(e.message).slice(0, 200));
     if (why) wrong.push(`${a.id}: ${why}`);
     if (process.env.TALK) console.log(why ? 'NO ' : 'ok ', a.id, Date.now() - at, why);
@@ -83,9 +95,8 @@ async function asks({ p }, BASE, { axe }) {
   await win(p).getByText('Open My Files, then Recycle bin.').waitFor();
   must((await size()) === was, 'The window changed size');
   await axe(p, 'Schwa’s answer');
-  await ask(p, 'who won the football');
-  await win(p).getByText('I only know ELT Suite').waitFor();
-  must(!(await p.evaluate(() => localStorage.getItem('mockSchwa'))), 'A question that isn’t about ELT Suite was sent');
+  // The two nearest questions are under the answer, when there is room.
+  await win(p).getByRole('list', { name: 'Related questions' }).getByRole('button').first().waitFor();
   await ask(p, 'can I send the register to moodle');
   await wait(p, async () => /attendance/i.test(await win(p).innerText()), 6000) ?? must(false, 'The server’s choice of answer was not shown');
   await p.keyboard.press('Escape');
@@ -113,6 +124,47 @@ async function asks({ p }, BASE, { axe }) {
   await wait(p, async () => /can’t show the next step here/.test(await say(p)), 20_000) ?? must(false, 'A missing button was not explained');
   must(!(await ring(p)), 'Schwa pointed at nothing');
   await p.keyboard.press('Escape');
+}
+
+/** The owner's own question, then what the server answers: written words, a question that goes on, off, not sure, no connection. */
+async function knows({ p, demo }, BASE, { axe }) {
+  const sent = () => p.evaluate(() => JSON.parse(localStorage.getItem('mockSchwa') ?? 'null')), has = (words) => win(p).getByText(words).first().waitFor({ timeout: 8000 });
+  await open(p, `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.waitForTimeout(800); await btn(p).click();
+  await ask(p, 'how do I add a timeline');
+  await has('type “timeline” and choose Timeline.');
+  must(!(await sent()), 'A question with a sure answer was sent');
+  // “and on paper?” goes with the question before it, and nothing else does.
+  await ask(p, 'and on paper?'); await has('A timeline prints the way learners see it on the screen.');
+  must(JSON.stringify((await sent()).last) === JSON.stringify({ question: 'how do I add a timeline', ids: ['add:timeline'] }), `The question before was not sent: ${JSON.stringify(await sent())}`);
+  await axe(p, 'An answer the server wrote');
+  await ask(p, 'what is the capital of France'); await has('I only know ELT Suite');
+  must((await win(p).locator('.sw-near').count()) === 3, 'No questions to ask in place of one about something else');
+  await ask(p, 'explain present perfect'); await has('These may help:'); await win(p).getByRole('button', { name: /definition/i }).waitFor();
+  // Words with no fact of ours behind them are never shown.
+  await ask(p, 'can I change the colour of the gaps in the sky'); await has('I’m not sure about that yet.'); must(!/Paint panel/.test(await win(p).innerText()), 'A made-up answer was shown');
+  await axe(p, 'Not sure');
+  await win(p).getByRole('button', { name: 'How do I contact ELT Suite?' }).click(); await has('choose Contact us');
+  await ask(p, 'no connection zebra'); await has('I couldn’t look that up.');
+  // Closed and opened again, it has forgotten the last question.
+  await p.keyboard.press('Escape'); await win(p).waitFor({ state: 'detached' }); await btn(p).click();
+  await ask(p, 'and on paper?'); await has(/not sure/); must(!(await sent()).last, 'The last question was kept after the window closed');
+  await ask(p, 'how do I add a timeline'); await win(p).getByRole('button', { name: 'Show me' }).click();
+  const why = await follow(p, ['button:Add to task', 'type:timeline', 'add:Timeline'], 'timeline'); must(!why, `Show me for a timeline: ${why}`);
+  await rested(p);
+}
+/** Every element: typed in the Add window, it is there to be pointed at. One window for all of them. */
+async function everyElement({ p, demo }, BASE) {
+  await open(p, `${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.getByRole('button', { name: 'Add to task', exact: true }).first().click(); const box = p.locator('.add-bar input'); await box.waitFor();
+  const lost = [];
+  for (const e of KNOWN.filter((e) => e.id.startsWith('add:') && e.show[0] === '@lesson')) {
+    const [type, pick] = e.show.slice(-2);
+    await box.fill(type.slice(5));
+    const there = await wait(p, () => p.evaluate(async (step) => { const m = await import('/src/schwa/places.ts'); return !!m.find(m.readStep(step)); }, pick), 1500, 40);
+    if (!there) lost.push(`${e.id}: ${type} ${pick}`);
+  }
+  must(!lost.length, `Typed in the Add window and not found:\n${lost.join('\n')}`);
 }
 
 /** Waits for a tip and says which it was. */
@@ -199,6 +251,8 @@ async function onPhone(s, BASE, { axe }) {
   must(!wrong.length, `Show me went wrong on a phone:\n${wrong.join('\n')}`);
   // Not in a lesson, not while teaching; and away when it is put away in Settings.
   const lesson = `${cls}/lesson/${demo.itemId}`; await f.goto(lesson); await f.locator('.pho-back').waitFor(); await f.waitForTimeout(1500); must(!(await btn(f).count()), 'Schwa was in a lesson on a phone');
+  // A lesson started on a computer, opened on the phone.
+  await f.evaluate(async ([c, itemId]) => { const { setLive } = await import('/src/lib/live.ts'); await setLive(c, { teaching: true, itemId, taskId: 'read', teacherUid: 'teacher1', teacherName: 'Arda' }); }, [demo.classId, demo.itemId]);
   await f.goto(`${lesson}?teach=1`); await f.getByRole('button', { name: 'End the lesson' }).waitFor(); must(!(await btn(f).count()), 'Schwa was there while teaching on a phone');
   await f.goto(`${BASE}/settings#set-schwa`); await btn(f).waitFor(); await f.getByRole('switch', { name: 'Schwa in the bar' }).tap(); await btn(f).waitFor({ state: 'detached', timeout: 5000 });
   await f.context().close();
@@ -220,11 +274,6 @@ async function moments({ p, demo }, BASE) {
   await p.locator('.task-frame .ProseMirror, .ProseMirror').first().click();
   for (let i = 0; i < 2; i++) { await p.getByRole('menuitem', { name: 'Format', exact: true }).click(); const b = await p.getByRole('menuitem', { name: /^Apply text formatting/ }).boundingBox(); await p.mouse.click(b.x + 40, b.y + b.height / 2); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); }
   await tip(p, 'copy-look', 'Applying a look before one was copied');
-  // The title, pressed in As a learner.
-  await fresh(lesson);
-  await p.locator('.as-learner-btn').click(); await p.waitForTimeout(800);
-  for (let i = 0; i < 3; i++) { await p.locator('.task-instr, .frame-head, .task-title').first().click({ position: { x: 8, y: 8 } }); await p.waitForTimeout(250); }
-  await tip(p, 'as-learner', 'Pressing the title as a learner');
   // One task, moved down and up from its menu four times.
   await fresh(lesson);
   for (const way of ['Move down', 'Move down', 'Move up', 'Move up']) { await p.locator('.task-row', { hasText: 'Talk about it' }).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: new RegExp('^' + way) }).click(); await p.waitForTimeout(500); }
@@ -281,6 +330,8 @@ export async function tipPlaces(p, BASE, demo) {
   }
   if (wrong.length) throw Error(`A tip’s Show me went wrong:\n${wrong.join('\n')}`);
 }
+// Many answers share their steps: each way there is walked once.
+const PARTS = 12, WALKED = new Set(), ONCE = ANSWERS.filter((a) => a.show.length && !WALKED.has(a.show.join()) && WALKED.add(a.show.join()));
 /** The pointer comes to rest on Schwa asleep: it wakes and waves, and sleeps again. Awake and waiting, its eyes follow. */
 async function wakes({ p }, BASE) {
   const live = p.locator('.sw-live'), url = `${BASE}/my-files`, away = () => p.mouse.move(420, 640);
@@ -295,20 +346,22 @@ async function wakes({ p }, BASE) {
       if (performance.now() - from < ms) requestAnimationFrame(look); else ok(all);
     }; look();
   }), [sel, ms]);
+  /** Its eyes are open at the end of the film; the very last picture may be a blink. */
+  const awake = (f) => f.filter((x) => x.t > f.at(-1).t - 500).some((x) => x.open === 1);
   const turns = (f) => { let n = 0, way = 0, last = f[0].top; for (const { top } of f) { if (Math.abs(top - last) < 6) continue; const w = Math.sign(top - last); if (way && w !== way) n++; way = w; last = top; } return n; };
   await open(p, url); await settled(p); await open(p, url); await away(); await p.waitForTimeout(1200);
   // Passing over does nothing; resting does.
   await on(); await p.waitForTimeout(40); await away(); await p.waitForTimeout(700); must(!(await live.count()), 'Schwa woke when the pointer only passed over it');
   const before = await at(); await p.evaluate(() => import('/src/schwa/wave.ts')); await on(); await live.waitFor({ timeout: 5000 });
   const wave = await film('.sw-live', 2600); // twice its time: a busy machine shows fewer frames
-  must(turns(wave) >= 3, `Its tail did not wave: ${turns(wave)}`); must(wave.at(-1).open === 1, 'Its eyes were not open'); must((await at()) === before, 'Something in the bar moved');
+  must(turns(wave) >= 3, `Its tail did not wave: ${turns(wave)}`); must(awake(wave), 'Its eyes were not open'); must((await at()) === before, 'Something in the bar moved');
   const after = await film('.sw-live', 900); must(turns(after) < 2, 'It waved on and on');
   await away(); await gone(); must((await btn(p).locator('.sw-body').evaluate((e) => getComputedStyle(e).visibility)) === 'visible', 'The sleeping picture did not come back');
   // Asleep, nothing runs.
   const runs = await p.evaluate(() => new Promise((ok) => { const was = requestAnimationFrame, who = []; window.requestAnimationFrame = (f) => { const at = new Error().stack; if (/schwa/.test(at)) who.push(at); return was(f); }; setTimeout(() => { window.requestAnimationFrame = was; ok({ who: who.slice(0, 1), moving: document.querySelector('.sw-spot').getAnimations({ subtree: true }).length }); }, 900); }));
   must(!runs.who.length && !runs.moving, 'Something of Schwa’s ran while it was asleep: ' + JSON.stringify(runs));
   // Back soon after: its eyes open and nothing more.
-  await on(); await live.waitFor(); const again = await film('.sw-live', 900); must(again.at(-1).open === 1 && turns(again) < 2 && Math.min(...again.map((x) => x.top)) > -245, 'It waved again at once'); await away(); await gone();
+  await on(); await live.waitFor(); const again = await film('.sw-live', 900); must(awake(again) && turns(again) < 2 && Math.min(...again.map((x) => x.top)) > -245, 'It waved again at once'); await away(); await gone();
   // Left half-way: back to sleep with no jump.
   await open(p, url); await away(); await p.waitForTimeout(1000); await on(); await live.waitFor(); const half = film('.sw-live', 2200); await p.waitForTimeout(420); await away(); const f = await half; await gone();
   const jump = f.slice(1).reduce((n, x, i) => Math.max(n, Math.abs(x.lean - f[i].lean) / Math.max(1, (x.t - f[i].t) / 17)), 0); must(jump < 5, `It jumped as the pointer left: ${jump}`);
@@ -331,6 +384,8 @@ async function wakes({ p }, BASE) {
   const one = await calm(); await p.waitForTimeout(700); must(JSON.stringify(await calm()) === JSON.stringify(one) && one[2] === '1' && /rotate\(-15 0 -84\)/.test(one[1]), 'It moved, with less motion asked for: ' + one.slice(1)); await away(); await gone();
 }
 export const schwaJourneys = (axe) => ({
+  'Schwa knows the app: a timeline, and on paper, what isn’t about ELT Suite, and what it isn’t sure about': (s, B) => knows(s, B, { axe }),
+  'Schwa: every element is found in the Add window by the words it says': everyElement,
   'Schwa wakes and waves when the pointer rests on it, sleeps again when it leaves, and follows the pointer while it waits': wakes,
   'Schwa: asked with the keyboard, answers from the list, says what it doesn’t know, and shows the real button': (s, B) => asks(s, B, { axe }),
   'Schwa speaks first: a tip in the bar, Show me, Not now, and its two settings': (s, B) => speaks(s, B, { axe }),
@@ -338,7 +393,7 @@ export const schwaJourneys = (axe) => ({
   'Schwa on a phone: on the start pages, never first to speak, and it answers and shows what a phone has': (s, B) => onPhone(s, B, { axe }),
   'Schwa’s moments on the real screens: searches, a look, as a learner, moving a task, adding learners': moments,
   // In parts, so no one part is long.
-  ...Object.fromEntries([0, 1, 2].map((n) => [`Schwa: every written “Show me” leads to a real button, part ${n + 1}`, async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p, ANSWERS.filter((_, i) => i % 3 === n).map((a) => a.id)); }])),
+  ...Object.fromEntries(Array.from({ length: PARTS }, (_, n) => [`Schwa: every written “Show me” leads to a real button, part ${n + 1}`, async (s, B) => { await open(s.p, `${B}/`); await everyPlace(s.p, ONCE.filter((_, i) => i % PARTS === n).map((a) => a.id)); }])),
   'Schwa on a slow computer: it waits for a page that is still opening, and says it can’t find something only when it can’t': (s, B) => slowPage(s, B),
   'Schwa: every tip’s “Show me” leads to a real button': async (s, B) => { await open(s.p, `${B}/`); await tipPlaces(s.p, B, s.demo); },
 });

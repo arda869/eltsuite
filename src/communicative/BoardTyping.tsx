@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityStage } from './ActivityStage';
 import { initialActivity } from './state';
+import { LOOK_PEOPLE } from './activityParts';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
 import { uploadActivityPicture } from '../lib/uploadPicture';
 import { SquarePart } from './boardSquarePart';
@@ -198,9 +199,8 @@ export function BoardTyping({ c, people, classId, active, wake, select, onText, 
   );
 }
 
-const SEATS = [{ id: 'preview-a', name: 'Learner A' }, { id: 'preview-b', name: 'Learner B' }];
 const nothing = () => {};
 /** The same board while the task is at rest in the lesson editor: nothing can be clicked or typed. */
 export function BoardAtRest({ c, classId }: { c: ActivityConfig; classId: string }) {
-  return <div className="ca ca-board-typed"><BoardTyping c={c} people={SEATS} classId={classId} active={false} select={nothing} onText={nothing} onSquare={nothing} onPicture={nothing} /></div>;
+  return <div className="ca ca-board-typed"><BoardTyping c={c} people={LOOK_PEOPLE} classId={classId} active={false} select={nothing} onText={nothing} onSquare={nothing} onPicture={nothing} /></div>;
 }

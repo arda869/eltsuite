@@ -1,4 +1,6 @@
 import { googleHere } from '../lib/native';
+import { Select } from '../components/Select';
+import { TypingSettings } from '../predict/TypingSettings';
 import { byTouch } from '../lib/touch';
 import { usePhone } from '../lib/useMedia';
 import { SchwaSettings } from '../schwa/SchwaSettings';
@@ -46,7 +48,7 @@ import { HighlightTool } from '../editor/Highlight';
 import { EmojiTool } from '../emoji/EmojiPicker';
 import { SymbolTool } from '../editor/Symbols';
 import { ProsodyTool } from '../editor/Prosody';
-import { StorageCard } from '../components/StorageCard';
+import { MyPlan } from '../components/MyPlan';
 import { TOOLS, resetTools, setToolPlace, useToolbarPrefs, type ToolPlace } from '../lib/toolbarPrefs';
 import { BlockedPeople } from '../components/BlockedPeople';
 import { AiYesSettings } from '../components/AiYes';
@@ -66,18 +68,19 @@ const SearchCtx = createContext('');
 type Group = { k: string; label: string; icon: string; first?: boolean };
 const GROUPS: Group[] = [
   { k: 'you', label: 'You', icon: 'person' },
+  { k: 'plan', label: 'Plan and usage', icon: 'board' },
   { k: 'look', label: 'Appearance', icon: 'design', first: true },
   { k: 'messages', label: 'Notifications and tips', icon: 'announce' },
   { k: 'lessons', label: 'Writing lessons', icon: 'edit', first: true },
   { k: 'spelling', label: 'Spelling', icon: 'check' },
   { k: 'calendar', label: 'Calendar', icon: 'calendar' },
-  { k: 'storage', label: 'Pictures and storage', icon: 'picture' },
+  { k: 'storage', label: 'Pictures', icon: 'picture' },
   { k: 'sounds', label: 'Sounds', icon: 'mic' },
   { k: 'keys', label: 'Keyboard shortcuts', icon: 'keyboard' },
   { k: 'ai', label: 'AI', icon: 'board' },
   { k: 'account', label: 'Sign-in and account', icon: 'lock', first: true },
 ];
-const TEACHER_ONLY = ['lessons', 'calendar', 'storage', 'sounds', 'keys'];
+const TEACHER_ONLY = ['plan', 'lessons', 'calendar', 'storage', 'sounds', 'keys'];
 const useGroups = () => {
   const phone = usePhone(); // a phone has no keys to press
   const teacher = useAuth().profile?.role === 'teacher';
@@ -85,6 +88,7 @@ const useGroups = () => {
 };
 const groupOf = (title: string) =>
   /^(Profile|Your profile)/.test(title) ? 'you'
+  : /^Plan/.test(title) ? 'plan'
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
   : /^(Schwa|Messages|Home)/.test(title) ? 'messages'
@@ -96,7 +100,7 @@ const groupOf = (title: string) =>
   : /^Keyboard/.test(title) ? 'keys'
   : 'lessons';
 // The first part of a place needs no heading of its own: the place's name says it.
-const PLAIN = /^(Profile|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard|AI$)/;
+const PLAIN = /^(Profile|Plan|Appearance|Editing|Spelling|Calendar|Pictures|Sound|Keyboard|AI$)/;
 const GroupCtx = createContext('');
 function Section({ title, id = slug(title), children }: { icon?: string; title: string; id?: string; children: ReactNode }) {
   const q = useContext(SearchCtx);
@@ -276,6 +280,8 @@ export function SettingsPage() {
           </div>
         </Section>
 
+        {teacher && user && <Section icon="board" title="Plan and usage"><MyPlan uid={user.uid} /></Section>}
+
         <Section icon="design" title="Appearance and this device">
           <Row title="Light or dark" hint="Or the same as your device">
             <ThemeChoice />
@@ -296,6 +302,7 @@ export function SettingsPage() {
 
         {teacher && user && <OrgProfile uid={user.uid} />}
 
+        {teacher && user && <Section icon="edit" title="Predictive typing"><TypingSettings uid={user.uid} Row={Row} Toggle={Toggle} /></Section>}
         {teacher && <Section icon="task" title="Editing">
           <Row title="Ways to start a blank lesson" hint="Show ideas under task 1 of a new lesson: make a task with AI, import one, or use an activity from the Resource Hub">
             <Toggle label="Ways to start a blank lesson" on={!lessonStartHidden} onChange={(v) => setLessonStartHidden(!v)} />
@@ -358,7 +365,7 @@ export function SettingsPage() {
           </Section>
         )}
         {teacher && user && (
-          <Section icon="picture" title="Pictures and storage">
+          <Section icon="picture" title="Pictures">
             <Row title="Picture quality" hint={PIC_QUALITY.find((p) => p.k === quality)?.about}>
               <span className="seg small-seg">
                 {PIC_QUALITY.map((p) => (
@@ -368,7 +375,6 @@ export function SettingsPage() {
                 ))}
               </span>
             </Row>
-            <StorageCard uid={user.uid} />
           </Section>
         )}
 
@@ -476,7 +482,7 @@ function ReadingRows() {
 // Which tools the text toolbar shows, which wait behind the › arrow, and which are hidden.
 // The real toolbar, drawn with the real buttons: drag a tool between the bar, the › tray and the shelf.
 function ToolbarSettings() {
-  const place = useToolbarPrefs();
+  const place = useToolbarPrefs(), phone = usePhone();
   const ed = useEditor({ extensions: [StarterKit], content: '', editable: false });
   const face = (k: string) =>
     !ed ? null : k === 'color' ? <TextColorTool editor={ed} /> : k === 'highlight' ? <HighlightTool editor={ed} /> : k === 'icons' ? <EmojiTool editor={ed} /> : k === 'symbols' ? <SymbolTool editor={ed} /> : k === 'pron' ? <ProsodyTool editor={ed} /> : <span className="tool">{TOOL_FACE[k]}</span>;
@@ -540,6 +546,17 @@ function ToolbarSettings() {
   const of = (z: ToolPlace) => TOOLS.filter((t) => place(t.k) === z);
   const more = of('more');
   const hidden = of('hide');
+  // On a phone: a line for each tool, and where it is chosen from a sheet.
+  if (phone) return (
+    <Section icon="settings" title="Text toolbar">
+      <span className="hint set-tb-intro">Choose where each tool is while you write. You can still find everything in + Add.</span>
+      <ul className="tbs-rows">
+        {TOOLS.map((t) => <li key={t.k}><span className="tbs-face" aria-hidden="true" {...{ inert: '' }}>{face(t.k)}</span><b>{t.label}</b>
+          <Select label={`Where ${t.label} is`} value={place(t.k)} options={[{ v: 'show', label: 'On the toolbar' }, { v: 'more', label: 'With more tools', hint: 'Behind the arrow at the end' }, { v: 'hide', label: 'Not shown' }]} onChange={(v) => setToolPlace(t.k, v)} /></li>)}
+      </ul>
+      <div className="tbs-foot"><button type="button" className="btn small-btn" onClick={resetTools}>Back to the default</button></div>
+    </Section>
+  );
   return (
     <Section icon="settings" title="Text toolbar">
       <span className="hint set-tb-intro">Drag tools onto the toolbar, into the › tray, or onto the shelf to hide them. You can still find everything in + Add and the / menu.</span>

@@ -1,11 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
-// On the website, not in the iPhone app.
-const source = readFileSync(new URL('../src/lib/site.ts', import.meta.url), 'utf8').replace(/import \{ inApp, whichApp \} from '.\/whichApp';/, "const inApp = () => false, whichApp = () => '';");
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const compiled = (await build({ entryPoints: [fileURLToPath(new URL('../src/lib/site.ts', import.meta.url))], bundle: true, write: false, format: 'esm', target: 'es2022', define: { 'import.meta.env': '{}' } })).outputFiles[0].text;
 const stored = new Map();
 globalThis.localStorage = { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) };
 globalThis.sessionStorage = { getItem: () => null, setItem: () => {} };

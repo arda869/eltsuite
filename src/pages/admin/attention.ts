@@ -1,5 +1,8 @@
+import type { AiMonth, ModelClosing } from './AiWeek';
 import { localDay } from '../../lib/days';
-import { PLANS, type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
+import { spaceOf } from '../../lib/plans';
+import { type Account, type Org, type OrgClass, type OrgInvite, type Teacher } from '../../lib/admin';
+import { hasTeacher } from '../../../functions/orgs/no-teacher.js';
 import { GB, daysSince, millis, plural } from './ui';
 
 // What needs an admin's attention, worked out from what is already there: nothing extra is stored.
@@ -7,10 +10,14 @@ import { GB, daysSince, millis, plural } from './ui';
 export type Attention = { k: string; n: number; title: string; text: string; go: { tab: string; f?: string }; act: string; low?: boolean };
 
 export const WAIT_DAYS = 7;
+const PRICES_WARN_DAYS = 21;
 const names = (l: string[]) => (l.length <= 2 ? l.join(' and ') : `${l.slice(0, 2).join(', ')} and ${plural(l.length - 2, 'other')}`);
 
 // A teacher's classes: the ones they own and the ones they co-teach.
 export const teachesIn = (c: OrgClass, uid: string) => c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co';
+/** Its teacher left, and nobody else could take it. The admins choose one (OrgClasses.tsx). */
+export const noTeacher = (c: OrgClass) => !hasTeacher(c);
+export const teacherOf = (org: Org, c: OrgClass) => (noTeacher(c) ? 'No teacher' : org.teachers[c.teacherId]?.name || org.teachers[c.teacherId]?.email || 'A teacher');
 export const orgGbOf = (org: Org, uid: string) => org.teachers[uid]?.gb ?? org.perTeacherGb ?? 1;
 export const givenGb = (org: Org) => Object.keys(org.teachers).reduce((n, uid) => n + orgGbOf(org, uid), 0) + Object.values(org.drives ?? {}).reduce((n, d) => n + (d.quotaGb ?? 0), 0);
 export const classEnded = (c: OrgClass) => c.status === 'active' && !!c.dates?.end && c.dates.end < localDay();
@@ -19,6 +26,8 @@ export function orgAttention(org: Org, classes: OrgClass[], accounts: Record<str
   const out: Attention[] = [];
   const active = classes.filter((c) => c.status === 'active');
   const nameOf = (uid: string) => org.teachers[uid]?.name || org.teachers[uid]?.email || 'A teacher';
+  const waiting = classes.filter(noTeacher);
+  if (waiting.length) out.push({ k: 'noteacher', n: waiting.length, title: waiting.length === 1 ? 'class without a teacher' : 'classes without a teacher', text: `${names(waiting.map((c) => c.name))}. Choose who takes over.`, go: { tab: 'classes', f: 'noteacher' }, act: 'See classes' });
   const old = invites.filter((i) => i.status === 'pending' && daysSince(i.at) >= WAIT_DAYS);
   if (old.length) out.push({ k: 'invites', n: old.length, title: old.length === 1 ? 'invitation waiting more than a week' : 'invitations waiting more than a week', text: names(old.map((i) => i.name || i.email)), go: { tab: 'invites', f: 'old' }, act: 'See invitations' });
   const full = Object.keys(org.teachers).filter((uid) => accounts[uid]?.over || (accounts[uid]?.usedBytes ?? 0) >= orgGbOf(org, uid) * GB * 0.9);
@@ -50,15 +59,39 @@ export function orgSetup(org: Org, folders: number, invites: OrgInvite[]) {
 export function limitGbOf(a: Account | undefined, orgs: Org[], uid: string) {
   const o = orgs.find((x) => x.id === a?.org);
   if (o) return orgGbOf(o, uid);
-  return a?.limitGb ?? PLANS.find((p) => p.k === (a?.plan ?? 'free'))?.gb ?? 1;
+  return spaceOf(a);
 }
 // An account someone paused, and one whose teacher asked for it to go or a super admin deleted (it stays listed until it is gone).
 export const beingDeleted = (a: Account | undefined) => !!a?.deletionRequested || !!a?.deleted;
 export const isPaused = (a: Account | undefined) => !!a?.suspended && !beingDeleted(a);
 export const usedOf = (a: Account | undefined, t?: Teacher) => a?.usedBytes ?? t?.usedBytes ?? 0;
 
-export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = []): Attention[] {
+export function superAttention(teachers: Teacher[], accounts: Record<string, Account>, orgs: Org[], classes: OrgClass[], invites: OrgInvite[], asking: { name: string; email: string }[] = [], aiMonth: AiMonth | null = null, aiPricesUntil: number | null = null, aiClosing: ModelClosing[] = [], errors = 0): Attention[] {
   const out: Attention[] = [];
+  // Our server stops most AI when nobody has checked what the AI companies charge by a set day. Told three weeks before.
+  const days = aiPricesUntil === null ? Infinity : Math.ceil((aiPricesUntil - Date.now()) / 864e5);
+  const stops = new Date(aiPricesUntil ?? 0).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  if (days <= 0) out.push({ k: 'aiprices', n: 0, title: 'Most AI has stopped until its prices are checked', text: `Our list of what the AI companies charge was good until ${stops}. Teachers can’t make tasks, lessons or pictures with AI until the prices are checked and a new day is set.`, go: { tab: 'ai' }, act: 'See AI' });
+  else if (days <= PRICES_WARN_DAYS) out.push({ k: 'aiprices', n: days, title: `${days === 1 ? 'day' : 'days'} until most AI stops`, text: `On ${stops}, making tasks, lessons and pictures with AI stops for everyone unless our list of what the AI companies charge has been checked. Ask for the prices to be checked and a new day set.`, go: { tab: 'ai' }, act: 'See AI' });
+  // An AI model in use that its company closes. Told a month before: which job, whether somebody chose the model, and what
+  // our server does by itself.
+  if (aiClosing.length) {
+    const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const first = aiClosing[0], left = Math.max(0, Math.ceil(((first.closesAt ?? first.promisedUntil)! - Date.now()) / 864e5)), sure = first.closesAt !== null;
+    const text = aiClosing.map((m) => {
+      const mine = m.jobs.filter((j) => j.saved), jobs = names((mine.length ? mine : m.jobs).map((j) => `“${j.label}”`)), next = m.jobs[0].next;
+      const chosen = mine.length ? `You chose it for ${jobs}. Choose another model there.` : `It’s used for ${jobs}.`;
+      if (m.closesAt === null) return `${m.label} is only promised until ${day(m.promisedUntil!)}, and may stop after that. ${chosen}`;
+      const gone = m.closesAt <= Date.now(), then = next ? `${m.stopsUsingAt! <= Date.now() ? 'We now use' : `From ${day(m.stopsUsingAt!)} we use`} ${next} instead.` : 'Choose another model for it before then, or it stops working.';
+      return `${m.label} ${gone ? 'closed' : 'closes'} on ${day(m.closesAt)}. ${chosen} ${then}`;
+    }).join(' ');
+    out.push({ k: 'aiclosing', n: left, title: left ? `${left === 1 ? 'day' : 'days'} until an AI model ${sure ? 'closes' : 'may stop'}` : sure ? 'An AI model has closed' : 'An AI model may stop at any time', text, go: { tab: 'ai-routing' }, act: 'See AI models' });
+  }
+  // The month's limit of AI for all teachers together, from 80% (AiWeek.tsx).
+  if (aiMonth?.out && aiMonth.on) out.push({ k: 'aimonth', n: 100, title: '% of this month’s AI limit is used', text: `Making things with AI has stopped for every teacher until ${aiMonth.starts}.`, go: { tab: 'ai' }, act: 'Raise the limit' });
+  else if (aiMonth) out.push({ k: 'aimonth', n: aiMonth.percent, title: '% of this month’s AI limit is used', text: `When it runs out, making ${aiMonth.on ? 'things' : 'tasks, lessons and imports'} with AI stops for every teacher until ${aiMonth.starts}.`, go: { tab: 'ai' }, act: 'See the limit' });
+  // Something broke for somebody, and nobody has answered it yet (Errors.tsx).
+  if (errors) out.push({ k: 'errors', n: errors, title: errors === 1 ? 'error to fix' : 'errors to fix', text: 'Something broke for a teacher or a learner.', go: { tab: 'errors' }, act: 'See errors' });
   // People who asked for an invitation on the public site, and have had no answer yet.
   if (asking.length) out.push({ k: 'asking', n: asking.length, title: asking.length === 1 ? 'person asked for an invitation' : 'people asked for an invitation', text: names(asking.map((r) => r.name || r.email)), go: { tab: 'codes' }, act: 'See invitations' });
   const nm = (t: Teacher) => t.name || t.email;

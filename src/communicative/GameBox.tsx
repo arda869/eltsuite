@@ -3,6 +3,8 @@ import type { ActivityColours, ActivityKind, ActivityConfig } from './model';
 import { ACTIVITY_LABELS } from './model';
 import { WAY_NAME_LEARNER, wayOfSettings } from './way';
 import './gameBox.css';
+import { Guide, type TableKind } from '../minigames/guide/Guide';
+import { TABLE_GAMES } from '../offline/tableGames';
 import { PAIR_ART, PAIR_GAME_BOXES } from './pairGameBox';
 import type { PairKind } from './pairModel';
 
@@ -167,6 +169,7 @@ export function GameBox({ config, children, note }: { config: ActivityConfig; ch
   return (
     <div ref={ref} className="gb-table">
       <div className="gb-box" dangerouslySetInnerHTML={{ __html: boxSvg(uid, config.kind, lineFor(config), colour) }} />
+      {TABLE_GAMES[config.kind] && <Guide game={config.kind as TableKind}>{TABLE_GAMES[config.kind].how}</Guide>}
       {children}
       {note && <p className="gb-note">{note}</p>}
     </div>

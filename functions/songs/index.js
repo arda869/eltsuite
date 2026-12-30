@@ -28,7 +28,7 @@ async function reserve(uid, kind, jobId, brief, auth) {
     // the emulator, especially when two requests reuse the same job ID.
     const a=await tx.get(own),b=await tx.get(all),c=await tx.get(lock);
     if(c.get('busyUntil')>Date.now())throw new HttpsError('resource-exhausted','We’re already making a song or lyrics for you. Open your last request before you start another.');
-    await chargeFeature(tx,db,context,kind);
+    await chargeFeature(tx,db,context,kind,{job:kind==='song'&&brief.duration===30?'songShort':kind});
     tx.set(own,{[kind]:(a.get(kind)??0)+1},{merge:true});tx.set(all,{[kind]:(b.get(kind)??0)+1},{merge:true});
     tx.set(lock,{jobId,busyUntil:Date.now()+540000});
     tx.set(ref,{kind,brief,status:'working',createdAt:Date.now(),expiresAt:Date.now()+86400000});

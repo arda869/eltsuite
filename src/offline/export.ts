@@ -27,6 +27,7 @@ import { CantDownload, dataUrl, face, FACE, fetched, fileNameOf, holder, inside,
 import { gameOfFile, type GameSource } from './gameSource';
 import { type OfflineGap, type OfflinePackage, type OfflineTask } from './package';
 import { voicesFor } from './voices';
+import { linesIn, partOf } from '../lib/recordingPart';
 import { offlineLearnerScript, offlineMediaModes } from './scriptPolicy';
 
 // Makes a lesson into one file that opens without the internet: its tasks and answers, every picture and
@@ -85,8 +86,8 @@ export async function makeOfflineFile(source: OfflineSource): Promise<OfflineFil
         if (mode === 'after') gaps.push({ task: here, what: `Script: ${title || 'Recording'}`, say: 'In ELT Suite, learners see the script after they listen. Here, they can play the recording without the script.' });
         const src = await embed(m.kind === 'link' ? m.url || '' : await soundUrl(where, id, m), where);
         return { type: 'offlineMedia', attrs: {
-          src, video: !!m.video, title: title || 'Recording', duration: m.duration || 0,
-          script: offlineLearnerScript(mode, shown ? (await loadTeacherManifestStrict(where, id))?.script || [] : []), scriptMode: mode === 'after' ? 'none' : mode,
+          media: id, ...(partOf(a) ? { part: partOf(a) } : {}),          src, video: !!m.video, title: title || 'Recording', duration: m.duration || 0,
+          script: offlineLearnerScript(mode, shown ? linesIn((await loadTeacherManifestStrict(where, id))?.script || [], partOf(a), m.duration) : []), scriptMode: mode === 'after' ? 'none' : mode,
           inline, size: a.size, mute: a.mute || [], ...(m.pauses?.length ? { pauses: m.pauses } : {}),
         } };
       } catch (e) {

@@ -16,3 +16,6 @@ App/App/config.xml
 App/App/GoogleService-Info.plist
 App/Learner/GoogleService-Info.plist
 App/CapApp-SPM/symlinks
+
+# This Mac's own team and return addresses (npm run first, npm run setup)
+App/Mac.xcconfig

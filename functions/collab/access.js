@@ -3,7 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { isDeepStrictEqual } from 'node:util';
 import { syncNotebookAccess } from './notebook.js';
-import { documentKey, ownerOf, teachersOf } from './owner.js';
+import { documentKey, linkCounts, ownerOf, stillTheirs, teachersOf } from './owner.js';
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const safeKey = key => typeof key === 'string' && /^[A-Za-z0-9_~-]{1,150}$/.test(key);
@@ -52,7 +52,7 @@ async function writeAccess(realtime, baseKey, entries, revision) {
   const claimed = await indexRef.transaction(current => {
     if (current?.version > version) return undefined;
     previous = current?.keys ?? {};
-    return { ...(current?.owner ? { owner: current.owner, links: current.links ?? null } : {}), keys: Object.fromEntries(Object.keys(entries).map(key => [key, true])), version };
+    return { ...(current?.owner ? { owner: current.owner, links: current.links ?? null, kept: current.kept ?? null } : {}), keys: Object.fromEntries(Object.keys(entries).map(key => [key, true])), version };
   });
   if (claimed?.committed === false) return { skipped: true };
   const keys = new Set([...Object.keys(previous), ...Object.keys(entries)]);
@@ -172,10 +172,10 @@ export async function syncInlineDocumentAccess(db, realtime, classId, baseKey, c
 async function classDocumentAccess(db, realtime, baseKey, kept, classId) {
   const home = kept.owner.record.slice(8), links = kept.links ?? {}, entries = {};
   const owner = (await db.doc(`classes/${home}`).get()).data();
-  const there = owner?.teacherId === kept.owner.by, teachers = there ? teachersOf(owner) : [];
+  const there = stillTheirs(kept, owner);
   for (const id of new Set([home, ...Object.keys(links), classId])) {
     const uid = (await db.doc(`classes/${id}`).get()).data()?.teacherId ?? null;
-    const counts = !!uid && (id === home ? there : there ? teachers.includes(uid) : links[id] === uid);
+    const counts = !!uid && (id === home ? there : linkCounts(kept, owner, id, uid));
     if (id !== home && there && (links[id] ?? null) !== (counts ? uid : null)) await realtime.ref(`collabAccessIndex/${baseKey}/links/${id}`).set(counts ? uid : null);
     const registry = counts && await db.doc(`classes/${id}/collabs/${baseKey}`).get();
     if (registry && registry.exists) addGrants(entries, await inlineDocumentAccess(db, id, { ...registry.data(), docKey: baseKey }));

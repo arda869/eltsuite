@@ -1,3 +1,4 @@
+import { keepKnown, lastKnown } from './lastKnown';
 import { useEffect, useMemo, useState } from 'react';
 import { arrayRemove, arrayUnion, collection, deleteField, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -63,13 +64,13 @@ export async function syncLiveTeachers(c: ClassDoc) {
 
 // Every class a teacher can open: their own, plus the ones they were added to.
 export function useTeacherClasses(uid?: string | null) {
-  const [own, setOwn] = useState<ClassDoc[] | null>(null);
-  const [shared, setShared] = useState<ClassDoc[] | null>(null);
+  const [own, setOwn] = useState<ClassDoc[] | null>(() => lastKnown(`classes own ${uid}`) ?? null);
+  const [shared, setShared] = useState<ClassDoc[] | null>(() => lastKnown(`classes shared ${uid}`) ?? null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    setOwn(null);
-    setShared(null);
+    setOwn(lastKnown(`classes own ${uid}`) ?? null);
+    setShared(lastKnown(`classes shared ${uid}`) ?? null);
     if (!uid) return;
     let timer = 0;
     const slow = window.setTimeout(() => setError((e) => e || 'Your classes are taking longer than expected to load. Check your connection and try again.'), 15000);
@@ -80,7 +81,7 @@ export function useTeacherClasses(uid?: string | null) {
         // An empty local cache is not proof that this account has no classes.
         if (s.empty && s.metadata.fromCache) return;
         clearTimeout(slow);
-        setOwn(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })).filter(notSession));
+        setOwn(keepKnown(`classes own ${uid}`, s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })).filter(notSession)));
         setError('');
       },
       (e) => {
@@ -92,8 +93,8 @@ export function useTeacherClasses(uid?: string | null) {
     );
     const u2 = onSnapshot(query(collection(db, 'classes'), where('teacherIds', 'array-contains', uid)), { includeMetadataChanges: true }, (s) => {
       if (s.empty && s.metadata.fromCache) return;
-      setShared(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })).filter(notSession));
-    }, () => setShared([]));
+      setShared(keepKnown(`classes shared ${uid}`, s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) })).filter(notSession)));
+    }, () => (keepKnown(`classes shared ${uid}`, undefined), setShared([])));
     return () => (u1(), u2(), clearTimeout(timer), clearTimeout(slow));
   }, [uid, attempt]);
   const retry = () => (setError(''), setOwn(null), setShared(null), setAttempt((a) => a >= 3 ? 0 : a + 1));

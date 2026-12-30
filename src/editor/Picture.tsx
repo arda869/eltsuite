@@ -1,4 +1,5 @@
 import { BriefDialog } from './MediaBrief';
+import { onPhone } from '../lib/useMedia';
 import { briefOf } from '../lib/mediaBrief';
 import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { zoomOf } from '../lib/zoom';
@@ -98,7 +99,9 @@ export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, f
   // Covered pictures must keep their hidden content hidden in teaching and learner views.
   const canEnlarge = !!enlarge && !!url && !cover && !tagEdit;
   const cs = cropStyles(crop, ar);
-  const img = url ? <img src={url} alt={alt ?? ''} draggable={false} style={{ ...cs.img, filter: filterCss(filter) }} /> : <span className="pic-wait" />;
+  // Its shape is known (one sent in a chat): its place is kept until it has loaded.
+  const kept = !cs.box && !h && ar ? { width: '100%', aspectRatio: `auto ${ar}` } : undefined;
+  const img = url ? <img src={url} alt={alt ?? ''} draggable={false} style={{ ...cs.img, ...kept, filter: filterCss(filter) }} /> : <span className="pic-wait" style={kept && { aspectRatio: String(ar) }} />;
   const inner = (
     <>
       {cs.box ? (
@@ -115,7 +118,7 @@ export function PicFrame({ tagAttrs, src, alt, size, label, classId, crop, ar, f
   );
   const tagged = !!(tags?.length || tagEdit);
   return (
-    <span ref={opener} className={'pic pic-' + (w ? 'w' : size || 'm') + (h ? ' pic-fixed-h' : '') + (cover ? ' has-cover' : '') + (tagged ? ' has-tags' : '') + (canEnlarge ? ' can-enlarge' : '')} style={w || h ? { ...(w ? { width: w } : {}), ...(h ? { height: h } : {}) } : undefined} role={canEnlarge ? 'button' : undefined} tabIndex={canEnlarge ? 0 : undefined} aria-label={canEnlarge ? `Enlarge ${alt || 'picture'}` : undefined} title={canEnlarge ? 'View picture larger' : undefined} onClick={canEnlarge ? (e) => { if ((e.target as HTMLElement).closest('a, button, input')) return; setViewerOpen(true); } : undefined} onKeyDown={canEnlarge ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewerOpen(true); } } : undefined}>
+    <span ref={opener} className={'pic pic-' + (w ? 'w' : size || 'm') + (h ? ' pic-fixed-h' : '') + (w && parseFloat(String(w)) > (String(w).endsWith('%') ? 50 : 180) ? ' pic-wide' : '') + (cover ? ' has-cover' : '') + (tagged ? ' has-tags' : '') + (canEnlarge ? ' can-enlarge' : '')} style={w || h ? { ...(w ? { width: w } : {}), ...(h ? { height: h } : {}) } : undefined} role={canEnlarge ? 'button' : undefined} tabIndex={canEnlarge ? 0 : undefined} aria-label={canEnlarge ? `Enlarge ${alt || 'picture'}` : undefined} title={canEnlarge ? 'View picture larger' : undefined} onClick={canEnlarge ? (e) => { if ((e.target as HTMLElement).closest('a, button, input')) return; setViewerOpen(true); } : undefined} onKeyDown={canEnlarge ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViewerOpen(true); } } : undefined}>
       {tagged ? <span className="pic-clip">{inner}</span> : inner}
       {(tags ?? []).map((t) => (tagEdit ? <EditTag key={t.id} t={t} edit={tagEdit} /> : <span key={t.id} className="pic-tag" style={{ left: `${t.x}%`, top: `${t.y}%` }}><AttrWords attrs={tagAttrs} field={`tags.${t.id}`} text={t.text} /></span>))}
       {canEnlarge && <span className="pic-enlarge-cue" aria-hidden="true"><UiIcon name="zoomIn" size={17} /><span>View larger</span></span>}
@@ -456,7 +459,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
               </span>
             </div>
           )}
-          <PSeg label="Cover" value={a.cover || ''} options={opts(COVERS)} set={(k) => update({ cover: k, pid: a.pid || newId() })} />
+          <PSeg label="Cover" value={a.cover || ''} options={opts(onPhone() ? COVERS.map((o) => (o.k === 'tap' ? { ...o, label: 'Until tapped' } : o)) : COVERS)} set={(k) => update({ cover: k, pid: a.pid || newId() })} />
           {a.cover === 'grid' && <PSeg label="Boxes" value={String(a.grid || 3)} options={opts(GRIDS)} set={(k) => update({ grid: Number(k) })} />}
           {a.cover && (
             <PSeg

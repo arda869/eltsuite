@@ -88,3 +88,11 @@
 .ai-answer-tick > span { flex: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .ai-answer-tick b { font: 500 16px/1.5 var(--serif); color: var(--ink); }
 .ai-answer-tick small { flex: none; max-width: 40%; font: 13px/1.4 var(--sans); color: var(--muted); }
+.ai-practise { flex: 1 1 100%; font: 400 15px/24px var(--sans); color: var(--ink); }
+.ai-practise ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.ai-practise li { padding: 8px 0; border-top: 1px solid var(--hair); font-family: var(--serif); overflow-wrap: anywhere; }
+.ai-practise small { display: block; color: var(--muted); font: 400 13px/20px var(--sans); }
+
+/* AI's ideas for what to ask. */
+html[data-phone] .ai-ask-ideas button { min-height: 44px; }
+html:root[data-phone] .ai-asked-change { min-height: 44px; }

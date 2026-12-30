@@ -1,6 +1,7 @@
 // A young learners' lesson in the real teacher editor and learner page, against the Firebase stand-ins.
 // Start Vite with test/vite.config.ts first. YL_OUT chooses the screenshot folder.
 import { chromium } from 'playwright';
+import { onDevice } from './as-learner.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 const BASE = process.env.STYLE_BASE || 'http://localhost:5184';
@@ -65,14 +66,15 @@ try {
   await p.locator('.task-frame').screenshot({ path: `${OUT}/editor-edit.png` });
   ok('Teacher editor opens in a young class');
   await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.locator('.document-menu-popup').getByText('As a learner', { exact: true }).click();
-  await p.locator('.task-frame .task-body .opt').first().waitFor();
-  await p.locator('.task-frame .task-body .opt').nth(1).click();
+  const device = await onDevice(p);
+  await device.locator('.task-frame .task-body .opt').first().waitFor();
+  await device.locator('.task-frame .task-body .opt').nth(1).click();
   await p.waitForTimeout(300);
-  await p.locator('.task-frame').screenshot({ path: `${OUT}/editor-preview.png` });
-  await p.getByRole('button', { name: 'Check answers', exact: true }).click();
-  await p.locator('.task-frame .opt:is(.right, .missed)').first().waitFor();
+  await device.locator('.task-frame').screenshot({ path: `${OUT}/editor-preview.png` });
+  await device.getByRole('button', { name: /^Check/ }).first().click();
+  await device.locator('.task-frame .opt:is(.right, .missed)').first().waitFor();
   await p.waitForTimeout(900);
-  await p.locator('.task-frame').screenshot({ path: `${OUT}/editor-preview-checked.png` });
+  await device.locator('.task-frame').screenshot({ path: `${OUT}/editor-preview-checked.png` });
   ok('Teacher preview: choose, check and see the result');
 
   // Learner page

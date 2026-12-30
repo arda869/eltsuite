@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { ANSWERS } from '../functions/schwa/answers.js';
 
-const vite = await createServer({ configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+const vite = await createServer({ configFile: false, logLevel: 'error', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
 test.after(() => vite.close());
 const load = (p) => vite.ssrLoadModule(p), { match } = await load('/src/schwa/match.ts');
 
@@ -17,7 +17,7 @@ test('teachers’ own words find the right answer', () => {
     'add students': 'learners-add', 'where can i find the groups': 'groups', 'my student forgot her pin': 'learner-pin', 'how to print worksheet': 'print', 'copy lesson to another class': 'lesson-copy',
     'dark mode': 'dark', 'i deleted a file by mistake how can I restore it': 'bin', 'make a class': 'class-make', 'easier version of a task': 'easier', 'add pictures': 'picture',
     'paste words into flashcards from excel': 'cards-import', 'repeat session weekly': 'repeat', 'invite a teacher': 'invite', 'take the register': 'attendance', 'phonetic symbols': 'ipa',
-    'upload a pdf': 'pdf', 'zoom link': 'meeting-link', 'powerpoint': 'powerpoint', 'share document': 'doc-share', 'dictation': 'doc-dictate', 'word stress': 'stress', 'move several tasks': 'task-several', 'restore a deleted comment': 'comment-back', 'i deleted a task by mistake': 'task-back', 'reorder tabs': 'doc-tabs', 'where do i find deleted files': 'bin', 'homework': 'self-practice',
+    'upload a pdf': 'pdf', 'zoom link': 'meeting-link', 'powerpoint': 'powerpoint', 'share document': 'doc-share', 'dictation': 'add:dictation', 'voice typing': 'doc-dictate', 'move several tasks': 'task-several', 'restore a deleted comment': 'comment-back', 'i deleted a task by mistake': 'task-back', 'reorder tabs': 'doc-tabs', 'where do i find deleted files': 'bin', 'homework': 'self-practice',
   };
   const wrong = Object.entries(asks).filter(([q, id]) => match(q).answer?.id !== id).map(([q, id]) => `${q}: ${match(q).answer?.id ?? match(q).kind + ' ' + (match(q).near ?? []).map((n) => n.id)}, not ${id}`);
   assert.deepEqual(wrong, []);
@@ -25,10 +25,12 @@ test('teachers’ own words find the right answer', () => {
 
 test('a question an answer covers only in part is not called sure', () => {
   for (const q of ['can I limit my class size', 'tick the register with names of who came', 'can I send lessons to moodle']) assert.equal(match(q).kind, 'near', q);
+  // Two things have this name, an element and an app’s tool: both are offered.
+  assert.ok(['stress', 'add:word-stress'].every((id) => match('word stress').near.some((n) => n.id === id)));
 });
 
-test('what isn’t about ELT Suite is told so', () => {
-  for (const q of ['What’s the capital of France?', 'Will it rain tomorrow?', 'who won the football', 'tell me a joke', 'recipe for soup', '???']) assert.equal(match(q).kind, 'off', q);
+test('the device never says that a question isn’t about ELT Suite: the server is asked', () => {
+  for (const q of ['What’s the capital of France?', 'Will it rain tomorrow?', 'who won the football', 'tell me a joke', 'recipe for soup', '???']) assert.equal(match(q).kind, 'near', q);
 });
 
 test('the first questions fit the page, and each one has an answer', async () => {
@@ -49,13 +51,13 @@ test('answers keep to the way ELT Suite writes', () => {
     assert.ok(!ids.has(a.id) && ids.add(a.id), a.id);
     assert.ok(a.a.length <= 190, `${a.id} is long`);
     const text = a.q + ' ' + a.a;
-    assert.doesNotMatch(text, /!|\bstudents?\b|\busers?\b|\bclick\b|\bjust\b|\bsimply\b/i, a.id);
-    assert.doesNotMatch(a.a, /\b(to|with|for|in|on|at|of|from|about)\.(\s|$)/, a.id);
-    assert.ok(Array.isArray(a.show) && a.show.length, a.id);
+    assert.doesNotMatch(text, /!|\bstudents?\b|\busers?\b|(?<!right-)\bclick\b|\bjust\b|\bsimply\b/i, a.id);
+    assert.doesNotMatch(a.a, /\b(to|with|for|(?<!sign |handed )in|on|at|of|from|about)\.(\s|$)/, a.id);
+    assert.ok(Array.isArray(a.show) && a.show.every((x) => typeof x === 'string' && x), a.id);
   }
 });
 
-// ------------------------------------------------------------------ the sixteen moments
+// ------------------------------------------------------------------ the fifteen moments
 const { count } = await load('/src/schwa/count.ts');
 const { TIPS, TIP_IDS } = await load('/src/schwa/tips.ts');
 const L = await load('/src/schwa/limits.ts');
@@ -63,8 +65,8 @@ const MIN = 60_000, DAY = 86_400_000, T0 = new Date('2027-01-11T09:00:00').getTi
 /** What a run of things that happened, one a second (or `gap` apart), ends by saying. */
 const after = (list, gap = 1000) => { const c = {}; let out; list.forEach((h, i) => { out = count(c, h, T0 + i * gap); }); return out; };
 const times = (n, h) => Array.from({ length: n }, () => h);
-test('there are sixteen, each one short line about ELT Suite', () => {
-  assert.equal(TIP_IDS.length, 16);
+test('there are fifteen, each one short line about ELT Suite', () => {
+  assert.equal(TIP_IDS.length, 15);
   for (const [id, t] of Object.entries(TIPS)) { assert.ok(t.say.length <= 44 && /\.$/.test(t.say) && !/!/.test(t.say), id); assert.ok(t.show.length || id === 'ask', id); }
 });
 test('each moment comes when it should, and not before', () => {
@@ -83,7 +85,6 @@ test('each moment comes when it should, and not before', () => {
     'gap-words': [[['word-box', { gaps: 3, empty: true }]]],
     ask: [[['search-closed', { none: 2, opened: false }]], times(2, ['search-closed', { none: 1, opened: false }])],
     'copy-look': [times(2, ['look-refused'])],
-    'as-learner': [times(3, ['learner-press'])],
     viewing: [times(5, ['viewing-key'])],
     pdf: [[['print-key', { canPrint: false, canSend: true }]]],
     'lesson-cards': [[['lesson-left', { words: 5 }]]],

@@ -27,7 +27,7 @@
 
 .gv-give { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--hair-strong); border-radius: 12px; }
 .gv-give .field { display: flex; flex-direction: column; gap: 4px; }
-.gv-give input[type='date'] { max-width: 200px; height: 36px; }
+.gv-give .df { max-width: 220px; }
 
 .gv-learners { display: flex; flex-direction: column; gap: 12px; }
 .gv-cls { margin: 0 0 4px; font-size: 16px; }
@@ -44,7 +44,7 @@
 
 .gv-over { position: absolute; inset: 0; z-index: 8; display: flex; background: #ecebe8; border-radius: inherit; }
 [data-theme='dark'] .gv-over { background: var(--bg); }
-.gv-over > .gv-page { flex: 1; overflow: auto; }
+.gv-over .gv-page { flex: 1; overflow: auto; }
 .gv-over .pdf-block { max-width: 860px; margin: 0 auto 64px; }
 .gv-pill { position: absolute; left: 50%; bottom: 16px; translate: -50% 0; z-index: 10; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 8px 8px 8px 16px; border-radius: 12px; background: #2b2925; color: #fff; font-size: 14px; }
 .gv-pill button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: #4d4a45; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -65,17 +65,11 @@ html[data-phone] .gv-say { flex: none; margin: 8px 16px; }
 html[data-phone] .gv-page { flex: 1; min-height: 0; padding: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; background: #ecebe8; }
 html[data-phone][data-theme='dark'] .gv-page { background: var(--bg); }
 html[data-phone] .gv-page:not([data-larger]) { overflow-x: hidden; }
-.gv-zoom { transform-origin: 0 0; }
 html[data-phone] .gv-zoom .pdf-block.answers { overflow: visible; }
 html[data-phone] .gv-zoom .pdf-block.answers > .pdf-stack { width: 100%; }
 html[data-phone] .gv-zoom .pdf-stack { overflow: visible; border-radius: 0; }
 /* What is under the pages keeps to the screen, however large they are. */
 html[data-phone] .gv-zoom .pdf-block > :not(.pdf-stack), html[data-phone] .gv-zoom .task-body > :not(.pdf-block) { position: sticky; left: 0; box-sizing: border-box; max-width: 100vw; padding-inline: 16px; }
-/* A place to write as wide as the page: its words are 16 px, and it is tall enough for some lines of them. */
-.pdf-box[data-grown] { z-index: 7; min-height: calc(144px / var(--pdf-k, 1)) !important; background: #fff; }
-.pdf-box[data-grown] :is(.pdf-ans-in, .pdf-ans-said) { font-size: calc(16px / var(--pdf-k, 1)) !important; }
-/* A field that can’t be written in any more takes no taps; its box does. */
-html[data-phone] .gv-zoom .pdf-box:not([data-grown]) .pdf-ans-in:disabled { pointer-events: none; }
 html[data-phone] .gv-dock { flex: none; padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); }
 html[data-phone][data-keyboard] .gv-dock { display: none; }
 html[data-phone] .gv-dock-row { display: flex; align-items: center; gap: 8px; }

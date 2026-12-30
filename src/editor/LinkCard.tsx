@@ -3,32 +3,22 @@ import { withRest } from './AtRest';
 import { AttrWords } from '../communicative/richText';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import { SoundPlayer } from '../media/Player';
 import { registerElement } from './elementKinds';
+import { hostOf as host, safeUrl, youtubeId } from './linkUrl';
 
 // A web link shown as a card: YouTube videos with their picture, audio files with a player,
 // anything else as a page card. Opens in a new tab.
 
-export const youtubeId = (u: string) => /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/.exec(u)?.[1];
 const isAudio = (u: string) => /\.(mp3|m4a|wav|ogg|aac)(\?|$)/i.test(u) || /soundcloud\.com/.test(u);
-const host = (u: string) => {
-  try {
-    return new URL(u).hostname.replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-};
-export const safeUrl = (u: string) => (/^https:\/\//i.test(u.trim()) ? u.trim() : '');
-
 export function LinkCardView({ url, title, note, attrs }: { url: string; title: string; note?: string; attrs?: Record<string, unknown> }) {
   const u = safeUrl(url);
   if (!u) return null; // no link yet: the editor says so, learners see nothing
   const yt = youtubeId(u);
   if (isAudio(u) && !/soundcloud/.test(u))
     return (
-      <div className="lc lc-audio">
-        <span className="lc-kind">Audio</span>
-        <span className="lc-title">{title || host(u)}</span>
-        <audio controls preload="none" src={u} />
+      <div className="lc-audio">
+        <SoundPlayer url={u} title={title || host(u)} />
         {note && <span className="lc-note"><AttrWords attrs={attrs} field="note" text={note} /></span>}
       </div>
     );

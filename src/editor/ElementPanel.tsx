@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { tapWords } from '../lib/tapWords';
+import { Children, useEffect, useState, type ReactNode } from 'react';
 import { Chevron } from '../components/Chevron';
 import { NSelect } from '../components/Select';
 import { RowRemove } from './rowKeys';
@@ -207,5 +208,5 @@ export function PNotes({ attrs, update }: { attrs: Record<string, unknown>; upda
 }
 
 export function PHint({ children }: { children: ReactNode }) {
-  return <p className="el-hint">{children}</p>;
+  return <p className="el-hint">{Children.map(children, (c) => (typeof c === 'string' ? tapWords(c) : c))}</p>;
 }

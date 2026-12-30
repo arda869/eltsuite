@@ -2,6 +2,8 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 // @ts-expect-error a plain script, shared with the scripts that build the app
 import { emojiWords } from './scripts/emoji-vite.mjs';
+// @ts-expect-error a plain script
+import { deviceLayer } from './scripts/device-layer.mjs';
 
 // Each build gets an id; the app checks /version.json to offer a refresh after a deploy.
 const BUILD = String(Date.now());
@@ -18,13 +20,15 @@ const APP = process.env.ELT_APP === 'ios';
 const FACES: [string, string, string][] = [['Fraunces', '100 900', 'Fraunces.ttf'], ['Karla', '200 800', 'Karla.ttf'], ['Kalam', '400', 'kalam/kalam-latin-400-normal.woff2'], ['Atkinson Hyperlegible', '400', 'atkinson/Regular.ttf'], ['Atkinson Hyperlegible', '700', 'atkinson/Bold.ttf'], ['Noto Sans', '400', 'noto/noto-sans-latin-400-normal.woff2']];
 const appFonts = (): Plugin => ({
   name: 'app-fonts',
-  transformIndexHtml: (html) => html.replace(/\s*<link rel="preconnect"[^>]*>/g, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]+>/, `<style>${FACES.map(([name, weight, file]) => `@font-face{font-family:"${name}";font-weight:${weight};font-display:swap;src:url(/fonts/${file})}`).join('')}</style>`),
+  // “'self'” may not cover the app's own address, so what a device on the desk may reach (device.html) names it too.
+  transformIndexHtml: (html) => html.replace(/(connect|worker|frame)-src 'self'/g, "$& capacitor://localhost").replace(/\s*<link rel="preconnect"[^>]*>/g, '').replace(/<link rel="stylesheet" href="https:\/\/fonts[^>]+>/, `<style>${FACES.map(([name, weight, file]) => `@font-face{font-family:"${name}";font-weight:${weight};font-display:swap;src:url(/fonts/${file})}`).join('')}</style>`),
 });
 
 export default defineConfig({
-  build: { outDir: APP ? 'dist-ios' : 'dist' },
-  plugins: [emojiWords(), react(), versionFile(), ...(APP ? [appFonts()] : [])],
+  plugins: [deviceLayer(), emojiWords(), react(), versionFile(), ...(APP ? [appFonts()] : [])],
   // The check of suggestions (functions/collab) is shared with the server, which has a Yjs of its own.
   resolve: { dedupe: ['yjs'] },
   define: { __BUILD__: JSON.stringify(BUILD) },
+  // device.html: a device on the desk of “As a learner” (src/devices).
+  build: { outDir: APP ? 'dist-ios' : 'dist', rollupOptions: { input: ['index.html', 'device.html'] } },
 });

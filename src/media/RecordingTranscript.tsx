@@ -1,17 +1,19 @@
+import { tapWords } from '../lib/tapWords';
 import { NSelect } from '../components/Select';
 import { PlayIcon } from './Timeline';
+import type { ReactNode } from 'react';
 import type { Project, Line, Clip } from '../lib/mix';
 
 // The script in the pane: who speaks, what they say, and the sound cues between, in the order they are heard.
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function RecordingTranscript({ project, onLine, onEffect, onSeek, onAdd }: { project: Project; onLine: (id: string, patch: Partial<Line>) => void; onEffect: (track: string, id: string, patch: Partial<Clip>) => void; onSeek: (at: number) => void; onAdd: () => void }) {
+export function RecordingTranscript({ project, onLine, onEffect, onSeek, onAdd, tool }: { project: Project; onLine: (id: string, patch: Partial<Line>) => void; onEffect: (track: string, id: string, patch: Partial<Clip>) => void; onSeek: (at: number) => void; onAdd: () => void; /** What a line can do besides being played. */ tool?: (l: Line) => ReactNode }) {
   const voices = project.tracks.filter((t) => t.kind === 'voice');
   const rows = [
     ...project.lines.map((l) => ({ at: l.a, id: l.id, line: l as Line | null, effect: null as null | { track: string; clip: Clip } })),
     ...project.tracks.filter((t) => t.kind === 'sfx').flatMap((t) => t.clips.filter((c) => c.caption).map((c) => ({ at: c.at, id: c.id, line: null, effect: { track: t.id, clip: c } }))),
   ].sort((a, b) => a.at - b.at);
-  if (!rows.length) return <div className="sx-script-empty"><p>No script yet. Click a clip and choose Write a script from this clip, or type it yourself.</p><button type="button" className="btn" onClick={onAdd}>Add a line</button></div>;
+  if (!rows.length) return <div className="sx-script-empty"><p>{tapWords('No script yet. Click a clip and choose Write a script from this clip, or type it yourself.')}</p><button type="button" className="btn" onClick={onAdd}>Add a line</button></div>;
   return (
     <div className="sx-lines" aria-label="Recording script" role="group">
       {rows.map((row) => (
@@ -23,6 +25,7 @@ export function RecordingTranscript({ project, onLine, onEffect, onSeek, onAdd }
                 : <b>{voices[0]?.name}</b>
               : <b>Sound effect</b>}
             <button type="button" className="sx-playline" onClick={() => onSeek(row.at)} aria-label={`Play from ${clock(row.at)}`}><PlayIcon size={11} />{clock(row.at)}</button>
+            {row.line && tool?.(row.line)}
           </header>
           {row.line
             ? <textarea aria-label={`Script at ${clock(row.at)}`} value={row.line.text} rows={1} onChange={(e) => onLine(row.id, { text: e.target.value })} />

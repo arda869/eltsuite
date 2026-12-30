@@ -1,3 +1,4 @@
+import { PhoneHead, SheetRow, usePhone } from '../../components/phone';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -14,6 +15,7 @@ import { leaveTheGroup, renameTheGroup } from '../../lib/groupActions';
 import { later } from '../../components/later';
 import type { ClassDoc, Item } from '../../lib/classes';
 import { db } from '../../lib/firebase';
+import { isWork } from '../../lib/itemKind';
 import { hasReports, modeOfItem } from '../../lib/lessonMode';
 import { itemResult, statusText, useMyAnswersState } from '../../lib/reports';
 import { removeColleague } from '../../lib/sharing';
@@ -30,17 +32,25 @@ const AddToGroup = later(() => import('../MessagesPage').then((m) => m.AddToGrou
 
 export type Between = { theirs: Thing[]; mineTo: Thing[]; classes: Thing[]; loading: boolean };
 
+/** Something to do with this person or group: a small link on a computer, a row with its icon on a phone. */
+function Act({ icon, label, danger, to, onClick, className = '' }: { icon: string; label: string; danger?: boolean; to?: string; onClick?: () => void; className?: string }) {
+  const phone = usePhone();
+  if (!phone) return to ? <Link className={'pp-link' + className} to={to}>{label}</Link> : <button type="button" className={'pp-link' + className} onClick={onClick}>{label}</button>;
+  return to ? <Link className="pho-row" to={to}><UiIcon name={icon} size={20} /><span>{label}</span></Link> : <SheetRow icon={icon} label={label} danger={danger} onClick={onClick!} />;
+}
+
 function Pane({ label, face, name, edit, lines, safety, onClose, children }: { /** Block and Report, at the foot. */ safety?: MenuItem[]; label: string; face: ReactNode; name: string; edit?: ReactNode; lines: string[]; onClose: () => void; children: ReactNode }) {
+  const phone = usePhone();
   return (
     <>
-      <button type="button" className="icon-btn pp-pan-x" onClick={onClose} aria-label={`Close: ${label}`} data-tip="Close"><UiIcon name="close" size={18} /></button>
+      {phone ? <PhoneHead back={{ label: 'the chat', onClick: onClose }} title={label} /> : <button type="button" className="icon-btn pp-pan-x" onClick={onClose} aria-label={`Close: ${label}`} data-tip="Close"><UiIcon name="close" size={18} /></button>}
       <header className="pp-who">
         {face}
         {edit ? <div className="pp-rename"><h2>{name}</h2>{edit}</div> : <h2>{name}</h2>}
         {lines.filter(Boolean).map((l) => <span key={l}>{l}</span>)}
       </header>
       {children}
-      {!!safety?.length && <div className="pp-safety">{safety.map((r) => typeof r === 'object' && 'label' in r && <button key={String(r.label)} type="button" className="pp-link" onClick={() => r.onClick?.()}>{r.label}</button>)}</div>}
+      {!!safety?.length && <div className="pp-safety">{safety.map((r) => typeof r === 'object' && 'label' in r && <Act key={String(r.label)} icon={r.icon ?? 'flag'} label={String(r.label)} danger={r.danger || /^Block/.test(String(r.label))} onClick={() => r.onClick?.()} />)}</div>}
     </>
   );
 }
@@ -84,7 +94,7 @@ export function ColleaguePane({ m, st, known, org, uid, classes, safety, onGone,
           {known && !m.inOrg && (
             <>
               <p className="pp-text">{m.since ? `Your colleague since ${since(m.since)}, through an invitation link.` : 'Your colleague through an invitation link.'}{m.email && <span>{m.email}</span>}</p>
-              <button type="button" className="pp-link" onClick={() => void remove()}>Remove from colleagues</button>
+              <Act icon="signOut" danger label="Remove from colleagues" onClick={() => void remove()} />
             </>
           )}
         </section>
@@ -112,7 +122,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
   }, [classId]);
   // Work they have started or handed in, the newest first, then what is due next.
   const work = useMemo(() => {
-    const list = (items ?? []).filter((i) => !i.hidden && !(i as { deletedAt?: unknown }).deletedAt && i.type !== 'flashcards' && hasReports(modeOfItem(i))).map((i) => ({ i, r: itemResult(i, answers.list, answers.list[0]?.learnerId) }));
+    const list = (items ?? []).filter((i) => isWork(i) && !i.hidden && !(i as { deletedAt?: unknown }).deletedAt && i.type !== 'flashcards' && hasReports(modeOfItem(i))).map((i) => ({ i, r: itemResult(i, answers.list, answers.list[0]?.learnerId) }));
     const last = (id: string) => Math.max(0, ...answers.list.filter((a) => a.itemId === id).map((a) => (a.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0));
     const done = list.filter((x) => x.r.status !== 'not-started').map((x) => ({ ...x, at: x.r.submittedAt || last(x.i.id) })).sort((a, b) => b.at - a.at);
     const due = list.filter((x) => x.r.status === 'not-started' && x.i.due && x.i.due > Date.now() - 7 * 864e5).sort((a, b) => a.i.due! - b.i.due!).map((x) => ({ ...x, at: 0 }));
@@ -134,7 +144,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
                 <li key={i.id} className="pp-thing">
                   <Link to={`/class/${classId}/lesson/${i.id}`} className="pp-thing-main">
                     <span className="pp-thing-ic"><FileIcon kind="lesson" sub={i.type} size={26} /></span>
-                    <span className="pp-thing-t"><b>{i.title}</b><span className="pp-thing-meta">{r.status === 'not-started' ? dueLine(i.due!) : [statusText(r), r.total && !r.toMark ? `${r.score} of ${r.total}` : '', r.late ? 'late' : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span className="pp-thing-t"><b>{i.title}</b><span className="pp-thing-meta">{r.status === 'not-started' ? dueLine(i.due!) : [statusText(r, i), r.total && !r.toMark ? `${r.score} of ${r.total}` : '', r.late ? 'late' : ''].filter(Boolean).join(' · ')}</span></span>
                   </Link>
                 </li>
               ))}
@@ -142,7 +152,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
           ) : (
             <p className="pp-none">{p.authUid ? `Nothing yet. You’ll see ${first}’s work here when they start it.` : `${first} hasn’t signed in yet. When they do, their work will be here.`}</p>
           )}
-          <Link className="pp-link" to={`/class/${classId}?learner=${encodeURIComponent(p.key)}`}>Open {first} in {cls.name}</Link>
+          <Act icon="classes" to={`/class/${classId}?learner=${encodeURIComponent(p.key)}`} label={`Open ${first} in ${cls.name}`} />
         </section>
       )}
     </Pane>
@@ -185,8 +195,8 @@ export function GroupPane({ c, me, dir, cls, st, onPerson, onLeft, onClose }: { 
             </li>
           ))}
         </ul>
-        {cls && <Link className="pp-link" to={`/class/${cls.id}`}>Open {cls.name}</Link>}
-        {ofClass ? <p className="hint">Everyone in the class is in this chat. People join and leave with the class. To change the chat’s name, rename the class.</p> : <button type="button" className="pp-link pp-leave" onClick={() => void leaveTheGroup(c, me).then((gone) => gone && onLeft())}>Leave the group</button>}
+        {cls && <Act icon="classes" to={`/class/${cls.id}`} label={`Open ${cls.name}`} />}
+        {ofClass ? <p className="hint">Everyone in the class is in this chat. People join and leave with the class. To change the chat’s name, rename the class.</p> : <Act className=" pp-leave" icon="signOut" danger label="Leave the group" onClick={() => void leaveTheGroup(c, me).then((gone) => gone && onLeft())} />}
       </section>
       {adding && <AddToGroup c={c} dir={dir} onClose={() => setAdding(false)} />}
     </Pane>

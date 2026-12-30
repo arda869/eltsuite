@@ -68,11 +68,12 @@ const foot = (p) => p.locator('.task-frame .frame-foot').innerText().then((s) =>
 /** Where the buttons of the foot stand: left to right, then the button that comes last. */
 const footOrder = (p) => p.locator('.task-frame .frame-foot').evaluate((f) => [...f.querySelectorAll('button')].map((b) => ({ n: b.textContent.trim() || b.getAttribute('aria-label'), r: b.getBoundingClientRect() })).sort((a, b) => (Math.abs(a.r.top + a.r.height / 2 - b.r.top - b.r.height / 2) > 24 ? a.r.top - b.r.top : a.r.left - b.r.left)).map((b) => b.n));
 
-/** The foot's line, size and buttons: the same places in every style. */
+/** The foot's line, size and buttons: the same places in every style. The numbers in “Look at numbers 2 and 4” are words of a
+ *  sentence, so they stand where the letters (and Young learner's owl and star) put them: for them it is the line they stand on. */
 const footPlaces = (p) => p.locator('.task-frame .frame-foot').evaluate((f) => { const card = f.closest('.task-frame').getBoundingClientRect(), foot = f.getBoundingClientRect(), n = Math.round, first = f.querySelector('.hint, .score, .exam-clock');
   // On an upright phone the words are in the middle, where a bolder clock starts a little earlier: there their middle is compared.
   const words = () => { if (!first) return 'words from '; const r = first.getBoundingClientRect(); return getComputedStyle(first).textAlign === 'center' ? `words around ${n(r.x + r.width / 2 - foot.x)}` : `words from ${n(r.x - foot.x)}`; };
-  return [`foot ${n(foot.x - card.x)} ${n(foot.width)} ${n(foot.height)}, line ${getComputedStyle(f).borderTopWidth}`, words(), ...[...f.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return `${b.textContent.trim() || b.getAttribute('aria-label')} ${n(r.x - foot.x)} ${n(r.y - foot.y)} ${n(r.width)} ${n(r.height)}`; })]; });
+  return [`foot ${n(foot.x - card.x)} ${n(foot.width)} ${n(foot.height)}, line ${getComputedStyle(f).borderTopWidth}`, words(), ...[...f.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); if (b.matches('.score .foot-num')) return `${b.textContent.trim()} in the words, ${Math.abs(r.y + r.height / 2 - foot.y - foot.height / 2) <= 6 ? 'on the foot’s line' : `at ${n(r.y - foot.y)}`}`; return `${b.textContent.trim() || b.getAttribute('aria-label')} ${n(r.x - foot.x)} ${n(r.y - foot.y)} ${n(r.width)} ${n(r.height)}`; })]; });
 
 /** One run in one style: everything that must be the same in the others. */
 async function lesson(style) {
@@ -95,6 +96,8 @@ async function lesson(style) {
   for (const [i, v] of ['come', 'meet', 'forget'].entries()) await m.locator('.task-frame .gap-input').nth(i).fill(v);
   await m.keyboard.press('Tab'); await rest(500); await say('gaps written');
   await m.locator('.frame-foot').getByRole('button', { name: /^Check/ }).click(); await m.locator('.task-frame .gap-result').first().waitFor(); await rest(600); await say('gaps checked');
+  // A number in the result goes to its question, the same one in every style.
+  await m.locator('.frame-foot .foot-num').first().click(); await rest(500); out.controls['a number in the result goes to'] = [await m.evaluate(() => document.activeElement?.dataset.qid ?? 'nothing')];
   // Every other kind of question: the same controls in the same order.
   for (const x of ['d3', 'd6', 'd7']) { await m.goto(`${BASE}/learn/${id}?task=${x}`); await m.locator('.task-frame .task-body').first().waitFor(); await rest(1200); await say(x); }
   await m.goto(`${BASE}/learn/${id}?task=d3`); await m.locator('.task-frame .bank-word').first().waitFor(); await rest(600);
@@ -143,7 +146,7 @@ async function exam(style) {
   await m.setViewportSize({ width: 1440, height: 900 }); await rest(600);
   await m.getByRole('button', { name: 'Hand in the exam' }).click(); await rest(600);
   const sure = m.locator('dialog[open], [role=dialog], [role=alertdialog]').getByRole('button', { name: /Hand in/ }); if (await sure.count()) await sure.first().click();
-  await m.getByRole('heading', { level: 1, name: /^Handed in, / }).waitFor(); await rest(800); out.handedIn = (await m.locator('.le').innerText()).replace(/\s+/g, ' '); await m.getByRole('button', { name: 'Look at the tasks again' }).click();
+  await m.getByRole('heading', { level: 1, name: /^Your exam is handed in, / }).waitFor(); await rest(800); out.handedIn = (await m.locator('.le').innerText()).replace(/\s+/g, ' '); await m.getByRole('button', { name: 'Look at the tasks again' }).click();
   await m.getByText('Handed in.').first().waitFor(); await rest(800); out.done = await foot(m); out.saved = await saved(m, d.classId, id);
   await ctx.close(); return out;
 }
@@ -168,7 +171,7 @@ try {
     same(`${s}: where the keyboard is`, runs[s].focus, A.focus); same(`${s}: what is saved`, Object.entries(runs[s].saved), Object.entries(A.saved));
     say(n, `${s}: answering, checking and moving on say and save the same, and the foot’s buttons keep their places`);
   }
-  assert.ok(Object.keys(A.saved).some((k) => k.includes('/answers/')), 'answers were saved'); assert.match(A.foot.checked, /of \d+ correct/);
+  assert.ok(Object.keys(A.saved).some((k) => k.includes('/answers/')), 'answers were saved'); assert.match(A.foot.checked, /of \d+ right/);
   const exams = {}; for (const s of STYLES) exams[s] = await exam(s);
   for (const s of ['young', 'exam']) { const n = wrong.length; for (const k of Object.keys(exams.adult)) same(`${s}: an exam made before, ${k}`, k === 'saved' ? Object.entries(exams[s][k]) : exams[s][k], k === 'saved' ? Object.entries(exams.adult[k]) : exams.adult[k]); say(n, `${s}: an exam made before has the same foot, timer and Hand in`); }
   assert.deepEqual(wrong, [], wrong.join('\n\n')); assert.deepEqual(errors, []); ok('No page errors');

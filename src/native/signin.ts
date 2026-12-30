@@ -4,6 +4,7 @@
 import { GoogleAuthProvider, OAuthProvider, linkWithCredential, reauthenticateWithCredential, signInWithCredential, type User } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { firebaseConfig } from '../lib/firebaseConfig';
+import { onDevice } from '../devices/base/where';
 import { keepName } from '../lib/codes';
 import { Auth } from './plugins';
 
@@ -29,6 +30,7 @@ export async function signInWithApple() {
 
 /** Before an account that signs in with Apple is deleted, Apple wants the sign-in taken back too. Apple asks once more, for a fresh code. */
 export async function takeBackApple(user: User) {
+  if (onDevice) throw new Error('Not on a device.');
   const { credential } = await asked(() => Auth.signInWithApple({ skipNativeAuth: true }));
   const idToken = await user.getIdToken();
   const r = await fetch(`https://identitytoolkit.googleapis.com/v2/accounts:revokeToken?key=${firebaseConfig.apiKey}`, {

@@ -1,6 +1,8 @@
 import { emojiHtml } from '../emoji/pictures';
 import { Window } from '../components/Window';
 import { useMemo, useState } from 'react';
+import { usePhone } from '../components/phone';
+import { Chevron } from '../components/Chevron';
 import { addRows, plainOf, type Card, type CardValue, type FlashConfig } from '../lib/flash';
 import { closeUnlessTyped } from '../lib/ask';
 import type { JSONContent } from '@tiptap/react';
@@ -48,9 +50,14 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
   const [customCard, setCustomCard] = useState('');
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
+  // On a phone: only the box, then what was found. How it is split is a question only when the guess was wrong.
+  const phone = usePhone(), [splits, setSplits] = useState(false);
   const rows = useMemo(() => parseImport(text, sep, cardSep, customSep, customCard), [text, sep, cardSep, customSep, customCard]);
   // Columns go to the front fields, then the back fields, then the rest, in the set's order.
+  const late = (id: string) => ['ipa', 'tag'].includes(cfg.fields.find((f) => f.id === id)?.type ?? '');
   const order = [...cfg.front, ...cfg.back, ...cfg.fields.map((f) => f.id)].filter((id, i, a) => a.indexOf(id) === i).filter((id) => ['text', 'rich', 'ipa', 'tag'].includes(cfg.fields.find((f) => f.id === id)?.type ?? ''));
+  // The words before what is made of them: a second column is a meaning, not a pronunciation.
+  order.sort((a, b) => Number(late(a)) - Number(late(b)));
   const names = order.map((id) => cfg.fields.find((f) => f.id === id)?.name ?? '');
   const paste = (t: string) => { setText(t); if (!touched) { const g = guess(t); setSep(g.sep); setCardSep(g.card); if (g.cut) setCustomCard(g.cut); } };
   const add = async () => {
@@ -61,6 +68,16 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
     onClose();
   };
   const close = () => void closeUnlessTyped(!!text.trim(), onClose);
+  const found = (
+    <div className="fi-preview" aria-live="polite">
+          <span className="st-k">{rows.length ? `${rows.length} ${rows.length === 1 ? 'card' : 'cards'} to add` : 'Nothing to add yet'}</span>
+          {rows.length > 0 && (
+            <table className="fi-table"><thead><tr>{names.slice(0, Math.max(2, Math.min(names.length, Math.max(...rows.map((r) => r.length))))).map((n, i) => <th key={i}>{n}</th>)}</tr></thead>
+              <tbody>{rows.slice(0, 5).map((r, i) => <tr key={i}>{names.slice(0, Math.max(2, Math.min(names.length, Math.max(...rows.map((x) => x.length))))).map((_, j) => <td key={j}>{r[j] ?? ''}</td>)}</tr>)}</tbody></table>
+          )}
+          {rows.length > 5 && <span className="hint">and {rows.length - 5} more</span>}
+    </div>
+  );
   return (
     <Window steady title={quizlet ? 'Bring a Quizlet set' : 'Import cards'} size="md" className="fi-dialog" onClose={close}
       actions={<>
@@ -69,9 +86,10 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
       </>}
     >
       {quizlet && <ol className="fi-steps"><li>In Quizlet, open your set and choose Export.</li><li>Keep “Between term and definition” as Tab and “Between rows” as New line.</li><li>Copy the text, then paste it below.</li></ol>}
-        {!quizlet && <p className="hint">Paste a list from a spreadsheet, a document or another flashcard site. Put each card on a new line, with a tab, comma or dash between the front and the back.</p>}
-        <textarea className="fs-in fi-text" value={text} onChange={(e) => paste(e.target.value)} placeholder={'take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later'} aria-label="Cards to import" autoFocus rows={8} spellCheck={false} />
-        <div className="fi-seps">
+        {!quizlet && phone ? <p className="hint">Paste a list from a message, a document or a spreadsheet.</p> : !quizlet && <p className="hint">Paste a list from a spreadsheet, a document or another flashcard site. Put each card on a new line, with a tab, comma or dash between the front and the back.</p>}
+        <textarea className="fs-in fi-text" value={text} onChange={(e) => paste(e.target.value)} placeholder={'take off\tleave the ground\nlook after\ttake care of\nput off\tmake something happen later'} aria-label="Cards to import" autoFocus={!phone} rows={phone ? 5 : 8} spellCheck={false} />
+        {phone && !!text.trim() && <>{found}<button type="button" className="btn fi-wrong" aria-expanded={splits} onClick={() => setSplits((x) => !x)}>Not right? Change how it’s split <Chevron open={splits} /></button></>}
+        {(!phone || splits) && <div className="fi-seps">
           <fieldset><legend>Between the front and the back</legend>
             {SEPS.map(([k, l]) => <label key={k} className="st-check"><input type="radio" name="fi-sep" checked={sep === k} onChange={() => (setSep(k), setTouched(true))} /> {l}</label>)}
             {sep === 'custom' && <input className="fs-in fi-custom" value={customSep} onChange={(e) => setCustomSep(e.target.value)} aria-label="Your separator" placeholder="=" />}
@@ -80,15 +98,8 @@ export function ImportCards({ set, cfg, count, onClose, quizlet }: { set: string
             {CARD_SEPS.map(([k, l]) => <label key={k} className="st-check"><input type="radio" name="fi-card" checked={cardSep === k} onChange={() => (setCardSep(k), setTouched(true))} /> {l}</label>)}
             {cardSep === 'custom' && <input className="fs-in fi-custom" value={customCard} onChange={(e) => setCustomCard(e.target.value)} aria-label="Your card separator" placeholder="|" />}
           </fieldset>
-        </div>
-        <div className="fi-preview" aria-live="polite">
-          <span className="st-k">{rows.length ? `${rows.length} ${rows.length === 1 ? 'card' : 'cards'} to add` : 'Nothing to add yet'}</span>
-          {rows.length > 0 && (
-            <table className="fi-table"><thead><tr>{names.slice(0, Math.max(2, Math.min(names.length, Math.max(...rows.map((r) => r.length))))).map((n, i) => <th key={i}>{n}</th>)}</tr></thead>
-              <tbody>{rows.slice(0, 5).map((r, i) => <tr key={i}>{names.slice(0, Math.max(2, Math.min(names.length, Math.max(...rows.map((x) => x.length))))).map((_, j) => <td key={j}>{r[j] ?? ''}</td>)}</tr>)}</tbody></table>
-          )}
-          {rows.length > 5 && <span className="hint">and {rows.length - 5} more</span>}
-        </div>
+        </div>}
+        {!phone && found}
     </Window>
   );
 }

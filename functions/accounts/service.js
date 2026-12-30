@@ -5,6 +5,7 @@ import { closeAllOf } from '../media/public-media.js';
 import { clearTeacherMinigames } from '../minigames/link.js';
 import { clearLeftClasses } from '../learners/delete.js';
 import { clearBlocks } from '../safety/block.js';
+import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
 const OWNER = 'ardanurioglu@gmail.com';
 const lower = value => String(value || '').trim().toLowerCase();
@@ -81,6 +82,7 @@ export async function processDeletion(db, identities, realtime, uid) {
             await ignoreMissing(() => identities.deleteUser(learnerUid));
             await clearLeftClasses(db, p, learnerUid);
             await clearBlocks(db, learner.id);
+            await clearOwnChats(db, learner.id);
             await clearSafety(db, learner.id);
             await db.doc(`aiAgreements/${learnerUid}`).delete();
             await purge(p.ref);
@@ -115,12 +117,17 @@ export async function processDeletion(db, identities, realtime, uid) {
     await closeAllOf(db, uid);
     await clearTeacherMinigames(db, uid);
     for (const c of (await db.collection('classes').where('teacherIds', 'array-contains', uid).get()).docs) {
+      // Their quick notes to themselves in a class that stays.
+      for (const note of (await c.ref.collection('privateNotes').where('uid', '==', uid).get()).docs) await note.ref.delete();
       await c.ref.update(new FieldPath('coTeachers', uid), FieldValue.delete(), 'teacherIds', FieldValue.arrayRemove(uid));
       await realtime.ref(`classTeachers/${c.id}/${uid}`).remove();
     }
     await clearBlocks(db, uid);
+    await clearOwnChats(db, uid);
     await clearSafety(db, uid);
-    for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiPilot', 'spokenWordUse', 'photos', 'zones']) await purge(db.doc(`${root}/${uid}`));
+    for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes']) await purge(db.doc(`${root}/${uid}`));
+    await db.doc(`typingBatches/${uid}`).delete();
+    for (const hold of (await db.collection('aiWeekHolds').where('uid', '==', uid).get()).docs) await hold.ref.delete();
     for (const token of (await db.collection('pushTokens').where('key', '==', uid).get()).docs) await token.ref.delete();
     await realtime.ref(`presence/${uid}`).remove();
     await ignoreMissing(() => identities.deleteUser(uid));

@@ -2,6 +2,7 @@ import type { Dresser } from './dressDraw';
 import type { MiniGame } from './model';
 import type { Ctx } from './kinds';
 import type { Zones } from './playPlan';
+import type { Mood } from './rival';
 import type { MiniMark, MiniSteer } from './rules';
 import type { Sound } from './sound';
 
@@ -77,6 +78,8 @@ export type WorldApi = {
   zones: () => Zones;
   /** Plays the sound of the item being asked. */
   listen: () => void;
+  /** The computer, where the learner plays against it (rival.ts), for a game that draws it: how far it is ahead, and how it did. */
+  rival: () => { lead: number; mood: Mood } | null;
   /** Points gathered since the last answer, shown with the score until they are in it. */
   tally: (n: number) => void;
   /** A key is about to press this hit, chosen by a letter: the others in the copy see it as they see a click. Before the press. */

@@ -102,8 +102,8 @@
 .cf.st-instr-input .instr-editor p, .cf.reveal-label-input .instr-editor p { margin: 0; font: inherit; }
 /* A timeline's title and sentence: the same dashed line as before. */
 .cf.tl-title-in, .cf.tl-sentence-in { padding: 4px 0; border-bottom: 1px dashed var(--hair-strong); }
-.cf.tl-title-in .cf-words.task-instr { font: 600 14px/1.4 var(--sans); }
-.cf.tl-sentence-in .cf-words.task-instr { font: italic 15px/1.4 var(--serif); text-align: center; }
+.cf.tl-title-in .cf-words.task-instr { font: 600 16px/1.4 var(--sans); }
+.cf.tl-sentence-in .cf-words.task-instr { font: italic 17px/1.4 var(--serif); text-align: center; }
 .cf.tl-title-in .instr-editor p, .cf.tl-sentence-in .instr-editor p { margin: 0; font: inherit; text-align: inherit; }
 /* A diagram's title, end labels and box labels: the words keep the look of the field they replaced. */
 .cf.dg-cell-label .cf-words.task-instr, .cf.dg-end-in .cf-words.task-instr, .cf.dg-title-in .cf-words.task-instr { font: inherit; line-height: 1.35; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; }

@@ -3,10 +3,12 @@ import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'fire
 import { db } from '../../lib/firebase';
 import type { ActEv, Visit } from '../../lib/usage';
 import type { Teacher } from '../../lib/admin';
+import { usePhone } from '../../lib/useMedia';
+import { PhoneSheet } from '../../components/phone';
 import { Empty, PageHead, Pills, Search, Who, ago } from './ui';
 
 // Super Admin → Activity: who came when, and, for teachers, every page they opened and everything
-// they clicked. Learners: only when they came. Kept 90 days.
+// they pressed. Learners: only when they came. Kept 90 days.
 
 type Sum = { uid: string; last: number; visits: number; role: 'teacher' | 'learner' };
 
@@ -100,6 +102,7 @@ export function SuperUsage({ teachers }: { teachers: Teacher[] }) {
   const words = q.trim().toLowerCase();
   const list = (sums ?? []).filter((s) => s.role === who && (!words || `${nameOf(s)} ${byUid.get(s.uid)?.email ?? ''}`.toLowerCase().includes(words)));
   const cur = (sums ?? []).find((s) => s.uid === sel) ?? null;
+  const phone = usePhone();
   const today = (sums ?? []).filter((s) => Date.now() - s.last < 864e5);
   return (
     <div className="hq-page">
@@ -107,7 +110,7 @@ export function SuperUsage({ teachers }: { teachers: Teacher[] }) {
         title="Activity"
         lede={
           <>
-            What people do in ELT Suite. For teachers, we keep every visit, page and click, but never what they type. For learners, we only keep the times of their visits. We delete these records after 90 days. {today.length ? `${today.length} people came in the last 24 hours.` : ''}
+            What people do in ELT Suite. For teachers, we keep every visit, every page and every button pressed, but never what they type. For learners, we only keep the times of their visits. We delete these records after 90 days. {today.length ? `${today.length} people came in the last 24 hours.` : ''}
           </>
         }
       />
@@ -127,17 +130,17 @@ export function SuperUsage({ teachers }: { teachers: Teacher[] }) {
             {list.map((s) => (
               <li key={s.uid}>
                 <button type="button" className={'us-person' + (sel === s.uid ? ' on' : '')} onClick={() => setSel(s.uid)}>
-                  <Who name={nameOf(s)} pic={byUid.get(s.uid)?.avatar} sub={`${ago(s.last)} · ${s.visits} ${s.visits === 1 ? 'visit' : 'visits'}`} size={30} />
-                  {Date.now() - s.last < 5 * 60000 && <span className="us-live" data-tip="Here now" aria-label="Here now" />}
+                  <Who name={nameOf(s)} pic={byUid.get(s.uid)?.avatar} sub={`${phone && Date.now() - s.last < 5 * 60000 ? 'Here now' : ago(s.last)} · ${s.visits} ${s.visits === 1 ? 'visit' : 'visits'}`} size={30} />
+                  {Date.now() - s.last < 5 * 60000 && <span className="us-live" data-tip="Here now" {...(phone ? { 'aria-hidden': true } : { 'aria-label': 'Here now' })} />}
                 </button>
               </li>
             ))}
             {sums && !list.length && <li className="hint us-none">{words ? 'Nobody matches.' : 'Nobody yet. Activity shows here from the next visit.'}</li>}
           </ul>
         </aside>
-        <section className="us-main" aria-label="Their visits">
+        {phone ? cur && <PhoneSheet title={nameOf(cur)} sub="Visits, newest first" onClose={() => setSel(null)}><div className="us-sheet"><Visits uid={cur.uid} name={nameOf(cur)} role={cur.role} /></div></PhoneSheet> : <section className="us-main" aria-label="Their visits">
           {cur ? <Visits uid={cur.uid} name={nameOf(cur)} role={cur.role} /> : <Empty title="Choose someone" text="Their visits will show here, newest first, with what they did." />}
-        </section>
+        </section>}
       </div>
     </div>
   );
@@ -165,7 +168,7 @@ function Visits({ uid, name, role }: { uid: string; name: string; role: 'teacher
               </span>
               <span className="hint">
                 {mins(v.start, v.last)} · {v.device}
-                {role === 'teacher' ? ` · ${pages + 1} ${pages ? 'pages' : 'page'}, ${clicks} ${clicks === 1 ? 'click' : 'clicks'}` : ''}
+                {role === 'teacher' ? ` · ${pages + 1} ${pages ? 'pages' : 'page'}, ${clicks} ${clicks === 1 ? 'press' : 'presses'}` : ''}
               </span>
             </button>
             {isOpen && <Timeline events={v.events} />}
@@ -194,7 +197,7 @@ function Timeline({ events }: { events: ActEv[] }) {
               </>
             ) : (
               <>
-                Clicked <q>{e.l}</q>
+                Pressed <q>{e.l}</q>
                 <span className="hint"> · {pageName(e.p)}</span>
               </>
             )}

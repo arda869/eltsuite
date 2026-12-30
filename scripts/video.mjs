@@ -4,6 +4,10 @@
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { tidyRecordings } from '../functions/learning/recording-core.js';
+import { hasTeacher } from '../functions/orgs/no-teacher.js';
+import { lessonOn, renewRoom, ROOM } from '../functions/learning/class-room.js';
+import { groupCount, keepGroupCounts, tidyGroupCounts } from '../functions/calls/use-core.js';
+import { BACK_IN, tidyWeekLimit } from '../functions/calls/week-limit.js';
 
 const KEY = process.env.DAILY_API_KEY;
 if (!KEY) {
@@ -35,12 +39,18 @@ for (const c of classes.docs) {
     const u = await api('/rooms/' + v.room, { properties: { enable_chat: false } });
     if (u.ok) await c.ref.set({ video: { ...v, noChat: true } }, { merge: true });
   }
+  // A teacher stopped teaching the class: it gets a new room, once no lesson is on in the old one.
+  if (v.url && v.renew) {
+    const live = (await c.ref.collection('live').doc('state').get()).data();
+    if (!lessonOn(live, Date.now())) await renewRoom({ db, api, classId: c.id }).then(() => made++, (e) => console.log('The room could not be changed for', c.id, e?.message));
+    continue;
+  }
   // Visitors were let into this room (functions/learning/visitors-core.js). Once the lesson is over the class gets a new
   // room, so nobody from outside keeps a link that works.
   const was = v.visited && v.room && (await lessonOver(c, v)) ? v.room : null;
   if (v.url && fresh && !was) continue;
-  const name = ('c-' + c.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50) + (was ? '-n' + randomPart(8) : /-n[a-z2-9]{8}$/.exec(v.room ?? '')?.[0] ?? '');
-  let room = await api('/rooms', { name, privacy: 'public', properties: { enable_screenshare: true, enable_chat: false, enable_prejoin_ui: true, start_video_off: true, start_audio_off: true, max_participants: 40, enable_people_ui: true } });
+  const name = was || !v.room ? ('c-' + c.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50) + (was ? '-n' + randomPart(8) : '') : v.room;
+  let room = await api('/rooms', { name, privacy: 'public', properties: ROOM });
   if (!room.ok) room = await api('/rooms/' + name);
   if (!room.ok) {
     console.log('A room could not be made for', c.id, room.status);
@@ -58,7 +68,7 @@ for (const c of classes.docs) {
   if (was) {
     // Its minutes still count for the organisation this month.
     const org = c.data().org || (await db.collection('accounts').doc(c.data().teacherId).get()).data()?.org;
-    if (org) await db.collection('callUse').doc(was).set({ org, by: c.data().teacherId, at: Date.now() }, { merge: true });
+    if (org) await db.collection('callUse').doc(was).set({ org, by: hasTeacher(c.data()) ? c.data().teacherId : null, at: Date.now() }, { merge: true });
     await api('/rooms/' + was, undefined, 'DELETE');
   }
 }
@@ -94,6 +104,7 @@ try {
   const accounts = new Map((await db.collection('accounts').get()).docs.map((d) => [d.id, d.data()]));
   const orgs = new Map((await db.collection('orgs').get()).docs.map((d) => [d.id, d]));
   const roomOrg = new Map();
+  const groupBy = new Map(), groupCounts = []; // a group's room → its teacher
   const classRooms = new Map(); // org → [class doc]
   for (const c of classes.docs) {
     const d = c.data();
@@ -106,11 +117,16 @@ try {
     const x = r.data();
     const org = x.by ? accounts.get(x.by)?.org : null;
     // Finished rooms too: groups in a lesson are often over between two runs of this job.
-    if ((x.state === 'used' || x.state === 'finished') && org) await db.collection('callUse').doc(r.id).set({ org, by: x.by, at: x.usedAt ?? Date.now() }, { merge: true });
+    // A room for a group in a lesson is remembered without an organisation too: Super Admin's Use of video counts it.
+    const group = !!x.by && String(x.for ?? '').startsWith('breakout:');
+    if ((x.state === 'used' || x.state === 'finished') && (org || group)) await db.collection('callUse').doc(r.id).set({ org: org ?? null, by: x.by, at: x.usedAt ?? Date.now(), ...(group ? { group } : {}) }, { merge: true });
   }
   for (const u of (await db.collection('callUse').get()).docs) {
     if (Date.now() - (u.data().at ?? 0) > 40 * DAY) await u.ref.delete();
-    else roomOrg.set(u.id, u.data().org);
+    else {
+      roomOrg.set(u.id, u.data().org);
+      if (u.data().group) groupBy.set(u.id, u.data().by);
+    }
   }
   const now = new Date();
   const month = now.toISOString().slice(0, 7);
@@ -122,6 +138,7 @@ try {
     const r = await api(`/meetings?timeframe_start=${start}&limit=100${after ? `&starting_after=${after}` : ''}`);
     const list = r.ok ? r.j.data ?? [] : [];
     for (const m of list) {
+      if (groupBy.has(m.room) && !m.ongoing) groupCounts.push(groupCount(m, groupBy.get(m.room)));
       const org = roomOrg.get(m.room);
       if (!org) continue;
       const secs = m.ongoing ? Math.max(Number(m.duration) || 0, Date.now() / 1000 - Number(m.start_time || 0)) : Number(m.duration) || 0;
@@ -130,6 +147,8 @@ try {
     if (list.length < 100) break;
     after = list[list.length - 1].id;
   }
+  // One part that fails never stops the limits below.
+  await keepGroupCounts(db, groupCounts).then(() => tidyGroupCounts(db)).catch((e) => console.error('Group rooms could not be counted', e?.message));
   // Calls on our own tool, counted as they end (functions/calls/own-core.js).
   const ours = (await db.doc(`ownCallUse/${month}`).get()).data()?.orgs ?? {};
   for (const [id, od] of orgs) {
@@ -140,7 +159,7 @@ try {
     const limit = o.limits?.callMinutes;
     const over = typeof limit === 'number' && used >= limit;
     for (const c of classRooms.get(id) ?? []) {
-      const v = c.data().video ?? {};
+      const v = (await c.ref.get()).data()?.video ?? {};
       if (!!v.paused === over) continue;
       const u = await api('/rooms/' + v.room, { properties: { nbf: over ? next : null } });
       if (u.ok) await c.ref.set({ video: { ...v, paused: over } }, { merge: true });
@@ -149,6 +168,27 @@ try {
   console.log(`Call minutes counted for ${orgs.size} organisations.`);
 } catch (e) {
   console.error('Call minutes could not be counted', e?.message);
+}
+
+// ------------------------------------------------------------------ the week's video, for teachers on the plan with video
+// Off until a super admin turns it on (functions/calls/week-limit.js). A room with a lesson in it, or one that ended a
+// moment ago, is left alone. When Daily doesn't say who is where, no room is closed.
+try {
+  const busy = new Set();
+  let known = true;
+  for (let page = 0, after = ''; page < 50; page++) {
+    const r = await api(`/meetings?timeframe_start=${Math.floor((Date.now() - 12 * 3600e3) / 1000)}&limit=100${after ? `&starting_after=${after}` : ''}`);
+    if (!r.ok) { known = false; break; }
+    const list = r.j.data ?? [];
+    for (const m of list) if (m.ongoing || (Number(m.start_time || 0) + Number(m.duration || 0)) * 1000 > Date.now() - BACK_IN) busy.add(m.room);
+    if (list.length < 100) break;
+    after = list[list.length - 1].id;
+  }
+  const accounts = new Map((await db.collection('accounts').where('plan', '==', 'video').get()).docs.map((d) => [d.id, d.data()]));
+  const r = await tidyWeekLimit({ db, classes: classes.docs, accounts, busy: known ? busy : { has: () => true }, setRoom: async (name, properties) => (await api('/rooms/' + name, { properties })).ok });
+  if (r.stopped || r.opened) console.log(`The week's video: ${r.stopped} rooms closed until Monday, ${r.opened} open again.`);
+} catch (e) {
+  console.error('The week’s video could not be checked', e?.message);
 }
 
 let gone = 0;

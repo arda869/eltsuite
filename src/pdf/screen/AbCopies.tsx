@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { openMenuAt } from '../../components/ContextMenu';
@@ -46,12 +47,12 @@ export function AbPanel({ s, cur, title, onClose }: { s: AbState; cur: number; t
     </> : <button type="button" className="btn primary pds-big" disabled={!s.some || !!s.empty.length} onClick={() => s.setSee(true)}><Ic n="copies" /> See both copies</button>}>
       <p className="pds-lead">Mark the parts only one learner gets. Everything else goes to both.</p>
       {s.see ? <p className="hint">Print each copy by itself. Neither copy has the other learner’s part. Where a part is removed, the page becomes a picture, so nothing is hidden underneath.</p> : <>
-        <div className="pds-f"><span>The next part is for</span><Seg label="The next part is for" value={s.who} set={s.setWho} options={WHO} /><small>Click an exercise, or drag round a part of the page.</small></div>
+        <div className="pds-f"><span>The next part is for</span><Seg label="The next part is for" value={s.who} set={s.setWho} options={WHO} /><small>{tapWords('Click an exercise, or drag round a part of the page.')}</small></div>
         <div className="pds-f"><span>All of page {cur + 1}</span><Seg label={`All of page ${cur + 1}`} value={s.page(cur)} set={(w) => s.setPage(cur, w)} options={[{ k: 'both', label: 'Both' }, ...WHO]} /></div>
       </>}
       {s.empty.map((w) => <p key={w} className="pte-warn" role="status">{learnerName(w)} has no pages. Choose Both or {learnerName(w)} for a page.</p>)}
       <h3>Marked parts</h3>
-      {!parts.length && <p className="hint">No parts yet. Drag round a part of the page to mark it.</p>}
+      {!parts.length && <p className="hint">{tapWords('No parts yet. Drag round a part of the page to mark it.')}</p>}
       <ul className="ab-list">{parts.map((p, i) => <li key={p.id}><button type="button" className="ab-go" onClick={() => { s.setSee(false); window.setTimeout(() => toView(`[data-ab="${p.id}"]`), 60); }}><i className={'ab-' + p.who} aria-hidden="true">{p.who.toUpperCase()}</i><span>Part {i + 1}<small>{learnerName(p.who)} · page {p.page + 1}</small></span></button><button type="button" className="pds-ib" aria-label={`Give part ${i + 1} to ${learnerName(p.who === 'a' ? 'b' : 'a')}`} data-tip={`Give the copy to ${learnerName(p.who === 'a' ? 'b' : 'a')}`} onClick={() => s.change(p.id, p.who === 'a' ? 'b' : 'a')}><Ic n="swap" size={17} /></button><button type="button" className="pds-ib" aria-label={`Remove the mark on part ${i + 1}`} data-tip="Remove the mark" onClick={() => s.remove(p.id)}><Ic n="bin" size={17} /></button></li>)}</ul>
     </Panel>
   );

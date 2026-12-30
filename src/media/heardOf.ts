@@ -2,7 +2,7 @@ import { evenGain } from '../lib/loudness';
 import type { Clip, Project, Track } from '../lib/mix';
 import { reduceEcho } from '../lib/sound';
 import { cleanNoise, type Mixer } from '../lib/soundJobs';
-import { canEven } from './ListeningTools';
+import { canEven } from '../lib/listening';
 
 /** A project as it is heard, without an open editor: each track cleaned, each voice evened out. `raw` holds the sounds as
  *  recorded; the cleaned ones are added to `sounds`. */

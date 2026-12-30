@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Learner } from '../lib/learners';
@@ -31,13 +32,13 @@ const LOW = 50; // as the red of a low result in the tables (Reports.tsx)
 /** “today”, “yesterday”, “Friday”, “3 Dec”: inside a line. */
 export const dayWord = (t: number, now = Date.now()) => {
   const d = dayDiff(t, now);
-  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', d < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : said(t, d < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
 };
 const Go = () => <UiIcon name="next" size={16} />;
 const Help = () => <span className="pc-chip">Needs help</span>;
 
-function Row({ onClick, to, state, children }: { onClick?: () => void; to?: string; state?: unknown; children: ReactNode }) {
-  return <li>{to ? <Link className="pc-row" to={to} state={state}>{children}<Go /></Link> : onClick ? <button type="button" className="pc-row" onClick={onClick}>{children}<Go /></button> : <span className="pc-row">{children}</span>}</li>;
+function Row({ onClick, to, state, under, children }: { under?: ReactNode; onClick?: () => void; to?: string; state?: unknown; children: ReactNode }) {
+  return <li>{to ? <Link className="pc-row" to={to} state={state}>{children}<Go /></Link> : onClick ? <button type="button" className="pc-row" onClick={onClick}>{children}<Go /></button> : <span className="pc-row">{children}</span>}{under}</li>;
 }
 
 export type ResultRow = { learner: Learner; moved?: boolean; avg: number | null; last: string };
@@ -56,14 +57,46 @@ export function PhoneResults({ rows, faces, onOpen }: { rows: ResultRow[]; faces
   );
 }
 
+export type LessonRow = { id: string; title: string; type: string; line: string; avg: number | null; toMark: number };
+/** Every lesson, with how many have done it and the class's average. */
+export function PhoneLessons({ rows, onOpen }: { rows: LessonRow[]; onOpen: (id: string) => void }) {
+  return (
+    <ul className="cw-topic pc-list" aria-label="Lessons">
+      {rows.map((r) => (
+        <Row key={r.id} onClick={() => onOpen(r.id)}>
+          <span className="pc-what"><b>{r.title}</b><small>{r.type} · {r.line}</small></span>
+          {r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : <span className="pc-n">{r.avg === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">No average yet</span></> : <><b>{r.avg}%</b><small>average</small></>}</span>}
+        </Row>
+      ))}
+    </ul>
+  );
+}
+
+export type PersonRow = { id: string; name: string; face?: string; line: ReactNode; end?: ReactNode; under?: ReactNode; onOpen?: () => void };
+/** Learners, each with one line and one figure: who did a lesson, who came, whose mistakes, who posted. */
+export function PhonePeople({ rows, label }: { rows: PersonRow[]; label: string }) {
+  return (
+    <ul className="cw-topic pc-list" aria-label={label}>
+      {rows.map((r) => (
+        <Row key={r.id} onClick={r.onOpen} under={r.under}>
+          <span className="pc-face"><Avatar k={r.face} name={r.name} size={40} /></span>
+          <span className="pc-what"><b>{r.name}</b><small>{r.line}</small></span>
+          {r.end != null && <span className="pc-n">{r.end}</span>}
+        </Row>
+      ))}
+    </ul>
+  );
+}
+
 /** Rows that lead to another part: Common mistakes, Discussion. */
 export function PhoneMore({ rows }: { rows: { label: string; onClick: () => void }[] }) {
   return <ul className="cw-topic pc-list is-more">{rows.map((r) => <Row key={r.label} onClick={r.onClick}><span className="pc-what"><b>{r.label}</b></span></Row>)}</ul>;
 }
 
 export type WorkRow = { id: string; title: string; type: string; tasks: string; pct: number | null; toMark: number; started: boolean; status: string; to: string; onOpen?: () => void };
-/** One learner: three numbers, every lesson, and what they did. */
-export function PhoneLearner({ now, stats, work, activity, empty, lost, classId }: { now?: ReactNode; stats: [string, string][]; work: WorkRow[]; activity: Activity[] | null; /** Said when there is no activity. */ empty: string; lost?: ReactNode; classId: string }) {
+/** One learner: six numbers, every lesson, and what they did. */
+export function PhoneLearner({ now, stats, work, activity: all, empty, lost, classId, filters, kindOf }: { /** The kinds of activity it can show alone. */ filters: string[]; kindOf: (a: Activity) => string; now?: ReactNode; stats: [string, string][]; work: WorkRow[]; activity: Activity[] | null; /** Said when there is no activity. */ empty: string; lost?: ReactNode; classId: string }) {
+  const [only, setOnly] = useState(filters[0]), activity = only === filters[0] ? all : all && all.filter((a) => kindOf(a) === only);
   const [every, setEvery] = useState(false), few = every || !activity || activity.length <= FEW + 2 ? activity : activity.slice(0, FEW);
   // What waits for the teacher first, then what went badly, then the rest from the newest; what isn't started is last.
   const rank = (w: WorkRow) => (w.toMark ? 0 : w.pct !== null && w.pct < LOW ? 1 : w.started ? 2 : 3);
@@ -87,6 +120,7 @@ export function PhoneLearner({ now, stats, work, activity, empty, lost, classId 
         ))}
       </ul> : <p className="cw-topic rp-empty">Nothing in this class yet.</p>}
       <h2>Activity</h2>
+      {!!all?.length && <div className="pc-only" role="radiogroup" aria-label="What to show">{filters.map((f) => <button key={f} type="button" role="radio" aria-checked={only === f} onClick={() => setOnly(f)}>{f}</button>)}</div>}
       {lost}
       {activity === null ? <p className="cw-topic rp-empty" role="status">One moment…</p> : activity.length ? <ul className="cw-topic pc-list" aria-label="Activity">
         {few!.map((a, k) => (
@@ -96,7 +130,7 @@ export function PhoneLearner({ now, stats, work, activity, empty, lost, classId 
           </Row>
         ))}
         {few !== activity && <li><button type="button" className="rp-more" onClick={() => setEvery(true)}>Show all {activity.length}</button></li>}
-      </ul> : !lost && <p className="cw-topic rp-empty">{empty}</p>}
+      </ul> : !lost && <p className="cw-topic rp-empty">{all?.length ? 'Nothing of this kind yet.' : empty}</p>}
     </div>
   );
 }

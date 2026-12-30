@@ -20,8 +20,9 @@ async function starts(s, BASE, axe) {
     const swipe = async (t) => { await row(t).evaluate((x) => x.scrollIntoView({ block: 'center' })); const b = await row(t).boundingBox(); await drag(d, [w - 70, w - 250], b.y + b.height / 2, b.y + b.height / 2); await d.waitForTimeout(250); };
     await swipe('Term plan'); const act = (n) => d.locator('.row-swipe').getByRole('button', { name: n }); await act('Delete').waitFor(); await fingers(d, '.row-swipe', `Share and Delete ${at}`); await pic(d, `swipe-${w}`);
     // The finger goes where the row is: moving the page to it first would put the open row back by itself.
-    const next = await row('Book list').locator('.af-open').boundingBox(), spot = [next.x + 24, next.y + next.height / 2];
-    assert.ok(await d.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.af-row'), spot), `the row beside the open one is out of reach ${at}`);
+    // Measured until the list is still: it may be in the middle of a movement.
+    let spot, there; for (let n = 0; n < 20; n++) { const next = await row('Book list').locator('.af-open').boundingBox(); spot = [next.x + 24, next.y + next.height / 2]; there = await d.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.closest('.af-row') ? '' : `${e?.className || e?.tagName || 'nothing'} at ${Math.round(y)} of ${innerHeight}`; }, spot); if (!there) break; await d.waitForTimeout(150); }
+    assert.equal(there, '', `the row beside the open one is out of reach ${at}`);
     await d.touchscreen.tap(...spot); await act('Delete').waitFor({ state: 'detached' }); await d.waitForTimeout(300); assert.match(d.url(), /\/collab$/, `closing the row opened a file ${at}`);
     await swipe('Term plan'); await act('Share').tap(); await d.locator('.wn').first().waitFor(); await d.goBack(); await d.locator('.wn').first().waitFor({ state: 'detached' });
     await swipe('Term plan'); await act('Delete').tap(); await row('Term plan').waitFor({ state: 'detached' }); await d.getByRole('button', { name: 'Undo' }).tap(); await row('Term plan').waitFor();
@@ -40,7 +41,7 @@ async function starts(s, BASE, axe) {
   // A computer has its row of templates, its stars and no phone parts.
   await s.p.goto(`${BASE}/collab`); await s.p.locator('.mk-make').waitFor(); await s.p.locator('.af-star').first().waitFor(); assert.equal(await s.p.locator('.pho-main, .row-swipe').count(), 0);
 }
-async function hold(p, x, y) { const cdp = await p.context().newCDPSession(p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(650); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+async function hold(p, x, y) { await p.locator('.wait-cover').waitFor({ state: 'detached' }); const cdp = await p.context().newCDPSession(p); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(650); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
 
 async function hub(s, BASE, axe) {
   await s.p.evaluate(() => {

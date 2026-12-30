@@ -1,14 +1,17 @@
+import { said } from '../../lib/said';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Occurrence } from '../../lib/sessions';
-import { byTouch, pinch } from '../../lib/touch';
+import { byTouch, carry, mayCarry, pinch } from '../../lib/touch';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import { addDays, atMinutes, clock, clockRange, hourLabel, isToday, lengthText, minutesOf, snap, snapDown, SNAP, startOfDay } from './dates';
-import { within } from '../../lib/buzz';
+import { buzz, within } from '../../lib/buzz';
+import { heldMenu, LIFT, liftCard } from './liftCard';
 
 // The Day and Week views: hours down the side, a column a day. Drag across empty time to add a
 // session over it; drag a session to move it, or its lower edge to make it longer or shorter.
-// Everything snaps to 15 minutes and shows where it will land while you drag.
+// Everything snaps to 15 minutes and shows where it will land while you drag. With a finger, a session
+// held for a moment is lifted and moved; held still, it opens its menu.
 
 export const HOUR = 48; // px an hour is tall, until two fingers make it taller or shorter
 export const HOURS_FROM = 32, HOURS_TO = 112;
@@ -19,7 +22,7 @@ const LEAN = 4; // px a pointer moves before a press becomes a drag
 export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
 type Drag =
   | { kind: 'create'; day: number; a: number; b: number; moved: boolean }
-  | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean }
+  | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean; finger?: boolean }
   | { kind: 'resize'; ev: GridEv; mins: number; moved: boolean };
 
 export function TimeGrid({
@@ -54,7 +57,7 @@ export function TimeGrid({
   onHour?: (px: number) => void;
 }) {
   const PX = hour / 60;
-  const scroll = useRef<HTMLDivElement>(null);
+  const scroll = useRef<HTMLDivElement | null>(null);
   const cols = useRef<(HTMLDivElement | null)[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -191,8 +194,7 @@ export function TimeGrid({
       window.setTimeout(() => (eat.current = false), 0);
       const o = last.ev.o;
       if (last.kind === 'move') {
-        const st = Math.max(0, Math.min(1440 - SNAP, minutesOf(o.start) + last.dm));
-        const start = atMinutes(addDays(startOfDay(o.start), last.dd), st);
+        const start = startOf(last);
         if (start !== o.start) onChange(last.ev, start, Math.round((o.end - o.start) / 60000));
       } else if (last.mins !== Math.round((o.end - o.start) / 60000)) onChange(last.ev, o.start, last.mins);
     };
@@ -211,6 +213,31 @@ export function TimeGrid({
     if (touch) window.addEventListener('contextmenu', cancel, { once: true, capture: true });
   };
 
+  // Where a session that is moved would start.
+  const startOf = (d: Extract<Drag, { kind: 'move' }>) => atMinutes(addDays(startOfDay(d.ev.o.start), d.dd), Math.max(0, Math.min(1440 - SNAP, minutesOf(d.ev.o.start) + d.dm)));
+  const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv, col: number) => {
+    const el = e.currentTarget, box = scroll.current!, o = ev.o, long = o.end - o.start, m0 = minsAt(col, e.clientY);
+    const when = (start: number) => `${days.length > 1 ? said(start, { weekday: 'short' }) + ', ' : ''}${clockRange(start, start + long)}`;
+    const { card, say } = liftCard(ev, when(o.start));
+    let start = o.start;
+    carry(e, {
+      hold: LIFT,
+      card,
+      rise: Math.min(120, Math.max(14, e.clientY - el.getBoundingClientRect().top + 10)), // above the place it would take
+      menu: heldMenu(el),
+      onto: (x, y) => { const r = box.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? box : null; },
+      move: (place, x, y) => {
+        const c = colAt(x), d = { kind: 'move' as const, ev, dd: c - col, dm: snap(minsAt(c, y) - m0), moved: true, finger: true }, now = place ? startOf(d) : o.start;
+        set(place ? d : null);
+        if (now === start) return;
+        start = now;
+        say(when(now));
+        buzz('tick');
+      },
+      drop: (place) => { set(null); if (place && start !== o.start) onChange(ev, start, Math.round(long / 60000)); },
+    });
+  };
+
   // While "This one, or every week?" is asked, the session waits where it was dropped.
   const placed = hold ? evs.map((e) => (e.key === hold.key ? { ...e, o: { ...e.o, start: hold.start, end: hold.start + hold.mins * 60000 } } : e)) : evs;
   const cs = { gridTemplateColumns: `56px repeat(${days.length}, minmax(0, 1fr))` };
@@ -223,13 +250,13 @@ export function TimeGrid({
       <div className="ttb-heads" style={{ ...cs, paddingRight: sbw }}>
         <span className="ttb-tz" />
         {days.map((d) => (
-          <button key={d} type="button" data-dir={dir} className={'ttb-head-day ttb-slide' + (isToday(d) ? ' today' : '') + (d < startOfDay(now) ? ' past' : '')} onClick={() => onDay(d)} aria-label={new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
-            <b>{new Date(d).toLocaleDateString('en-GB', { weekday: 'short' })}</b>
+          <button key={d} type="button" data-dir={dir} className={'ttb-head-day ttb-slide' + (isToday(d) ? ' today' : '') + (d < startOfDay(now) ? ' past' : '')} onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
+            <b>{said(d, { weekday: 'short' })}</b>
             <i>{new Date(d).getDate()}</i>
           </button>
         ))}
       </div>
-      <div className="ttb-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Calendar times">
+      <div className="ttb-scroll" ref={(el) => { scroll.current = el; mayCarry(el); }} tabIndex={0} role="region" aria-label="Calendar times">
         <div className="ttb-body" style={{ ...cs, height: 24 * hour, ['--hour' as string]: `${hour}px` }}>
           <div className="ttb-hours" aria-hidden="true">
             {Array.from({ length: 23 }, (_, i) => (
@@ -260,6 +287,7 @@ export function TimeGrid({
                 onContextMenu={(e) => {
                   if ((e.target as HTMLElement).closest('.ttb-ev')) return;
                   const a = snapDown(minsAt(col, e.clientY)), b = Math.min(1440, a + 60);
+                  e.currentTarget.dataset.called = `${said(d, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, a))}`;
                   onEmptyMenu(e, atMinutes(d, a), atMinutes(d, b), anchorFor(col, a, b));
                 }}
                 onPointerDown={(e) => {
@@ -277,14 +305,14 @@ export function TimeGrid({
                   const st = on ? 0 : minutesOf(o.start);
                   const style = { top: st * PX, height: Math.max(LEAST, mins * PX - 2), left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
                   const lifted = moving?.ev.key === ev.key;
-                  return <Block key={ev.key} ev={ev} on={on} style={style} mins={mins} start={o.start} cls={(lifted ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, col)} onClick={(el) => !eat.current && onPick(ev, el)} />;
+                  return <Block key={ev.key} ev={ev} on={on} style={style} mins={mins} start={o.start} cls={(lifted ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && (e.pointerType === 'touch' ? lift(e, ev, col) : begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, col))} onClick={(el) => !eat.current && onPick(ev, el)} />;
                 })}
                 {landing && (() => {
                   const o = landing.ev.o;
                   const mins = (o.end - o.start) / 60000;
                   const st = Math.max(0, Math.min(1440 - SNAP, minutesOf(o.start) + landing.dm));
                   const start = atMinutes(d, st);
-                  return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(LEAST, Math.min(mins, 1440 - st) * PX - 2), left: '2px', width: 'calc(100% - 8px)', ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls=" landing" />;
+                  return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(LEAST, Math.min(mins, 1440 - st) * PX - 2), left: '2px', width: 'calc(100% - 8px)', ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls={' landing' + (landing.finger ? ' by-finger' : '')} />;
                 })()}
                 {over?.day === d && !drag && !pending && !picked && (
                   <div className="ttb-slot" style={{ top: over.a * PX, height: Math.min(60, 1440 - over.a) * PX - 2 }} aria-hidden="true">
@@ -308,13 +336,13 @@ export function TimeGrid({
 }
 const dayIndex = (days: number[], t: number) => days.indexOf(startOfDay(t));
 
-function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { ev: GridEv; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; on?: boolean; onDown?: (e: React.PointerEvent, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
+function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { ev: GridEv; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; on?: boolean; onDown?: (e: React.PointerEvent<HTMLElement>, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
   const o = ev.o;
   const short = mins <= 35, tight = mins <= 20 ? ' tight' : '';
   const end = start + mins * 60000;
   const when = clockRange(start, preview || cls.includes('sizing') ? end : o.end);
   const time = on ? `Until ${clock(o.end)}` : clock(start);
-  const label = `${ev.title}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
+  const label = `${ev.title}, ${said(start, { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
   const body = (
     <>
       {short ? (
@@ -344,6 +372,7 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
       className={'ttb-ev' + cls + tight + (ev.deep ? ' deep' : '') + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (ev.online && !short ? ' ic' : '')}
       style={ev.deep ? ({ ...style, ['--evd' as string]: ev.deep } as CSSProperties) : style}
       data-occ={ev.key}
+      data-called={`${ev.title}, ${clock(o.start)}`}
       aria-label={label}
       onPointerDown={(e) => onDown?.(e, 'move')}
       onClick={(e) => onClick?.(e.currentTarget.getBoundingClientRect())}
@@ -355,6 +384,7 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
           className="ttb-ev-grip"
           aria-hidden="true"
           onPointerDown={(e) => {
+            if (e.pointerType === 'touch') return; // a finger moves it, wherever it is held
             e.stopPropagation();
             onDown?.(e, 'resize');
           }}

@@ -150,3 +150,18 @@ test('Balloon pop and Fruit catch: nothing to press reaches past the screen, on 
     for (let i = 0; i < 4; i++) for (let t = 20; t < 45; t += 0.05) { const p = at(t, i, false, f); if (!p) continue; const y = 0.5 - p.y / m.FIELD.h; if (y - H / 2 < z.y - H * 0.12 || y + H / 2 > z.y + z.h + H * 0.12) continue; const b = m.within(y - H / 2, y + H / 2, z), top = s.frame.y + (b.y - b.h / 2) * s.frame.h, foot = s.frame.y + (b.y + b.h / 2) * s.frame.h; assert.ok(top >= -0.5 && foot <= h + 0.5, `${game} at ${w} by ${h}: ${top} to ${foot}`); }
   }
 });
+
+const pickBundle = await build({ stdin: { contents: "export { hitOf } from './src/minigames/three/pick.ts'; export { Vector3 } from 'three';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+const { hitOf, Vector3 } = await import('data:text/javascript;base64,' + Buffer.from(pickBundle.outputFiles[0].text).toString('base64'));
+test('a parcel that comes in or goes out can be pressed only where it is in the picture, and not at all with part of its word outside', () => {
+  for (const field of [{ x: 0, y: 0, w: 1, h: 1 }, { x: 0.05, y: 0.2, w: 0.9, h: 0.75 }]) {
+    const stage = { api: { zones: () => ({ field }) }, place: (v) => ({ x: 0.5 + v.x / m.FIELD.w, y: 0.5 - v.y / m.FIELD.h }) }, W = 6.2, w = W / m.FIELD.w; let shown = 0, cut = 0, gone = 0;
+    for (let x = -10; x <= 10; x += 0.01) {
+      const h = hitOf(stage, new Vector3(x, 0, 0), W, 1.84), l = 0.5 + x / m.FIELD.w - w / 2, over = Math.max(field.x - l, l + w - field.x - field.w);
+      if (!h) { assert.ok(over > w * 0.039, `at ${x} it can't be pressed though all of its word is in the picture`); gone++; continue; }
+      assert.ok(h.x - h.w / 2 >= field.x - 1e-9 && h.x + h.w / 2 <= field.x + field.w + 1e-9, `at ${x} it can be pressed past the edge`);
+      assert.ok(over <= w * 0.041, `at ${x} part of the word is outside`); assert.ok(h.w > w * 0.95); if (over > 0) cut++; else assert.ok(Math.abs(h.w - w) < 1e-9); shown++;
+    }
+    assert.ok(shown && cut && gone);
+  }
+});

@@ -39,12 +39,12 @@ try {
   await teacher.waitForFunction(() => !!localStorage.getItem('mockdemo'));
 
   // Start page, and a practice from a card.
-  await go(teacher, '/pronunciation');
-  await teacher.getByRole('heading', { name: 'Make a pronunciation practice' }).waitFor();
+  await go(teacher, '/language-feedback?show=speaking');
+  await teacher.getByRole('heading', { name: 'Ready-made tasks' }).waitFor();
   await teacher.getByText('Long and short vowels', { exact: true }).first().waitFor(); await teacher.waitForTimeout(800);
   await shot(teacher, 'start page');
   await teacher.getByRole('button', { name: /Long and short vowels/ }).first().click();
-  const form = teacher.locator('.sy-form'); await form.waitFor();
+  const form = teacher.locator('.xt-form'); await form.waitFor();
   assert.equal(await form.getByLabel('What learners record').inputValue(), 'They live near the station, but they leave early.');
   // Feedback for learners: three choices, general first.
   const kinds = form.getByRole('radiogroup', { name: 'Feedback for learners' }).getByRole('radio');
@@ -57,10 +57,10 @@ try {
     await form.getByRole('button', { name: `Record ${w} yourself` }).click(); await form.getByRole('button', { name: 'Stop recording' }).waitFor(); await teacher.waitForTimeout(4700); await form.getByRole('button', { name: 'Stop recording' }).click();
     await form.getByRole('button', { name: `Remove the example of ${w}` }).waitFor();
   }
-  await teacher.getByRole('radio', { name: 'They practise' }).click(); await shot(teacher, 'practice');
+  await teacher.getByRole('radio', { name: 'Task', exact: true }).click(); await shot(teacher, 'practice');
   await teacher.waitForTimeout(1500);
-  await teacher.getByRole('button', { name: 'Add to a lesson' }).click();
-  const add = teacher.getByRole('dialog', { name: 'Add to a lesson' }); await add.getByRole('radio', { name: /New lesson/ }).waitFor(); await add.getByRole('radio', { name: /New lesson/ }).click();
+  await teacher.getByRole('button', { name: 'Add to a class' }).click();
+  const add = teacher.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click(); await add.getByRole('radio', { name: /New lesson/ }).waitFor(); await add.getByRole('radio', { name: /New lesson/ }).click();
   await add.getByRole('button', { name: 'Add to lesson' }).click(); await add.waitFor({ state: 'detached' });
   const at = await teacher.evaluate(async () => {
     const { updateDoc, doc } = await import('/test/mock/firestore.ts');
@@ -96,7 +96,7 @@ try {
   got = await handed(); assert.deepEqual([got.files, got.checked], [2, true], 'handed in, with both');
 
   // The teacher, with no speech service: listens, types what they heard, writes and sends.
-  await go(teacher, `/pronunciation/check/${at.classId}/${at.itemId}/${at.taskId}/${at.nodeId}`);
+  await go(teacher, `/language-feedback/recordings/${at.classId}/${at.itemId}/${at.taskId}/${at.nodeId}`);
   const page = teacher.locator('.k-check'), list = page.locator('.chq-list'), openMia = () => list.getByRole('button', { name: /Mia Chan/ }).click(), toList = page.getByRole('button', { name: 'All recordings', exact: true });
   await page.getByRole('region', { name: 'Not heard yet' }).getByText('A recording', { exact: false }).waitFor(); await list.getByText(/Not recorded yet: Ana Silva/).waitFor(); await shot(teacher, 'the list, no suggestions', { fullPage: true });
   await openMia(); await page.getByRole('heading', { name: 'What we heard' }).waitFor();
@@ -143,9 +143,9 @@ try {
   await page.getByRole('button', { name: 'Send again' }).click(); await say.getByText('1 of 2').waitFor(); await shot(learner, 'learner, a mark', { fullPage: true });
   await list.getByText('1 of 2').waitFor(); await openMia(); await words.getByRole('group', { name: 'leave', exact: true }).getByRole('button', { name: 'Not said' }).click(); await page.getByRole('button', { name: 'Send again' }).click(); await say.getByText('1 of 1').waitFor(); await openMia();
   // In the lesson's own answers, on the start page and on paper.
-  const file = await ctx.newPage(); watch(file); file.setDefaultTimeout(30000); await file.goto(base + '/dev.html?as=teacher'); await ready(file); await go(file, '/pronunciation');
+  const file = await ctx.newPage(); watch(file); file.setDefaultTimeout(30000); await file.goto(base + '/dev.html?as=teacher'); await ready(file); await go(file, '/language-feedback?show=speaking');
   await file.getByText(/, all sent back/).waitFor(); await shot(file, 'my practices', { fullPage: true });
-  await file.getByText('Live or leave?', { exact: true }).last().dblclick(); await file.locator('.sy-form').waitFor();
+  await file.getByText('Live or leave?', { exact: true }).last().dblclick(); await file.locator('.xt-form').waitFor();
   const [paper] = await Promise.all([ctx.waitForEvent('page'), file.getByRole('button', { name: 'Print', exact: true }).click()]); await paper.waitForFunction(() => /near the station/.test(document.body?.innerText ?? '')); await paper.waitForTimeout(1500);
   const printed = await paper.evaluate(() => document.body.innerText); assert.match(printed, /live/); assert.doesNotMatch(printed, /[ˈ‿ɪ]/); await shot(paper, 'on paper', { fullPage: true }); await paper.close(); await file.close();
 

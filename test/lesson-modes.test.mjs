@@ -131,7 +131,7 @@ test('homework, exams and practice have no mode and keep every option', () => {
 test('each type offers its own options, and changing back brings them back', () => {
   const table = (mode) => Object.fromEntries(['plansOnPaper', 'canTryAsLearner', 'canPrint', 'canSendPdf', 'canTeachLive', 'canTrack', 'canInteract', 'hasVideoRoom', 'playsOnScreen', 'checksAnswers', 'hasReports', 'learnersOpenIt'].filter((f) => m[f](mode)).map((f) => [f, true]));
   const screen = { canTryAsLearner: true, canSendPdf: true, canTeachLive: true, canTrack: true, canInteract: true, playsOnScreen: true, checksAnswers: true, hasReports: true, learnersOpenIt: true };
-  assert.deepEqual(table('online'), { ...screen, hasVideoRoom: true }, 'online: a PDF to send, no Print');
+  assert.deepEqual(table('online'), { ...screen, canPrint: true, hasVideoRoom: true }, 'online: live, printed, and the only one with a video room');
   assert.deepEqual(table('devices'), { ...screen, canPrint: true }, 'devices: live and printed, no video room');
   assert.deepEqual(table('printouts'), { plansOnPaper: true, canPrint: true, canSendPdf: true }, 'printouts: paper only, nothing live');
   assert.deepEqual(table(null), { ...screen, canPrint: true }, 'self-practice and older exams keep every option but video');
@@ -143,13 +143,13 @@ test('names, icons and the changed message follow the house style', () => {
   assert.deepEqual(m.MODE_ICON, { online: 'lessonOnline', devices: 'lessonDevices', printouts: 'lessonF2f' });
   assert.match(m.switchedMessage('printouts'), /with printouts now\. You can print it as a worksheet\.$/);
   assert.match(m.switchedMessage('devices'), /with devices now\. You can teach it live or print it\.$/);
-  assert.match(m.switchedMessage('online'), /online lesson now\. You can teach it live\.$/);
+  assert.match(m.switchedMessage('online'), /online lesson now\. You can teach it live or print it\.$/);
   for (const to of m.MODES) assert.doesNotMatch(m.switchedMessage(to), /!|student|user/i);
 });
 
 test('homework, practice and flashcards are self-practice; an older exam stays an exam', () => {
   for (const type of ['homework', 'practice', 'flashcards']) {
-    assert.equal(k.kindLabel({ type }), 'Self-practice');
+    assert.equal(k.kindLabel({ type }), type === 'flashcards' ? 'Flashcards' : 'Self-practice');
     assert.equal(k.groupOf(type), 'self');
   }
   assert.equal(k.kindLabel({ type: 'exam' }), 'Exam');

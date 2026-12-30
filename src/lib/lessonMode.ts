@@ -9,6 +9,8 @@
 // which starts as the file's when it is copied in and can be changed for that class.
 // Nothing is written to a lesson until the teacher changes its type, and changing it writes only the
 // mode: tasks, paper settings, versions, notes and answers stay, so changing back loses nothing.
+import { onDevice } from '../devices/base/where';
+
 export type LessonMode = 'online' | 'devices' | 'printouts';
 
 export const DEFAULT_MODE: LessonMode = 'online';
@@ -49,7 +51,7 @@ export const modeOfItem = (x: { type?: unknown; ltype?: unknown; mode?: unknown 
 type Can = {
   plan: 'screen' | 'paper'; // the view the teacher plans in
   tryAsLearner: boolean;
-  print: boolean; // Print, cut-out cards, the answer key and offline HTML
+  print: boolean; // the teacher's Print, cut-out cards, the answer key and offline HTML
   pdf: boolean; // a PDF to send or save
   teachLive: boolean; // Teach live, and leading the class to a task
   track: boolean; // answers and progress as they work
@@ -61,7 +63,7 @@ type Can = {
   learnersOpen: boolean; // learners open the tasks (otherwise they only see the name and date)
 };
 const CAN: Record<LessonMode | 'own', Can> = {
-  online: { plan: 'screen', tryAsLearner: true, print: false, pdf: true, teachLive: true, track: true, interact: true, video: true, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
+  online: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: true, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
   devices: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: false, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
   printouts: { plan: 'paper', tryAsLearner: false, print: true, pdf: true, teachLive: false, track: false, interact: false, video: false, playOnScreen: false, checks: false, reports: false, learnersOpen: false },
   own: { plan: 'screen', tryAsLearner: true, print: true, pdf: true, teachLive: true, track: true, interact: true, video: false, playOnScreen: true, checks: true, reports: true, learnersOpen: true },
@@ -70,7 +72,7 @@ type M = LessonMode | null; // null: not a lesson (self-practice, an exam)
 // A value straight from a saved lesson is read first, so an older 'f2f' can never miss the table.
 const can = (m: M) => CAN[m == null ? 'own' : modeOrDefault(m)];
 export const plansOnPaper = (m: M) => can(m).plan === 'paper';
-export const canTryAsLearner = (m: M) => can(m).tryAsLearner;
+export const canTryAsLearner = (m: M) => !onDevice && can(m).tryAsLearner; // never a preview inside the preview (src/devices)
 export const canPrint = (m: M) => can(m).print;
 export const canSendPdf = (m: M) => can(m).pdf;
 export const canTeachLive = (m: M) => can(m).teachLive;
@@ -86,4 +88,4 @@ export const learnersOpenIt = (m: M) => can(m).learnersOpen;
 export const switchedMessage = (to: LessonMode) =>
   to === 'printouts' ? 'This is a face-to-face lesson with printouts now. You can print it as a worksheet.'
     : to === 'devices' ? 'This is a face-to-face lesson with devices now. You can teach it live or print it.'
-      : 'This is an online lesson now. You can teach it live.';
+      : 'This is an online lesson now. You can teach it live or print it.';

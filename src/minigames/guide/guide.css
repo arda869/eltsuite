@@ -1,0 +1,91 @@
+/* How a game is played, in moving pictures (Guide.tsx). One look in every game, whatever the game's own look is. */
+.gd-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px 18px; max-width: 100%; margin: 0; }
+.gd-step { position: relative; flex: 0 1 132px; min-width: 0; }
+.gd { display: block; width: 100%; height: auto; border-radius: 12px; background: #1d4a63; overflow: hidden; }
+.gd-next { position: absolute; right: calc(100% + 5px); top: calc(50% - 7px); width: 8px; height: 14px; fill: none; stroke: #ffd44a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.mini[data-look='simple'] .mini-tells .gd-next { stroke: #17334a; }
+.mini .is-board .gd-next { stroke: currentColor; }
+.gd :is(.gd-star, .gd-dot, .gd-tri) { stroke: none; } .gd-star { fill: #d9820f; } .gd-dot { fill: #2f6fb5; } .gd-tri { fill: #a03c78; }
+.gd-tile { fill: #fff8e6; stroke: #0f2f42; stroke-width: 1.500; } .gd-card { fill: #ffd44a; stroke: #0f2f42; stroke-width: 1.500; } .gd-card ~ .gd-star { fill: #9a4d00; }
+.gd-slot { fill: #ffffff1f; stroke: #fff; stroke-width: 1.500; stroke-dasharray: 4 3; }
+.gd-line, .gd-body, .gd-lanes, .gd-look, .gd-words, .gd-legs, .gd-arc, .gd-wave, .gd-arrow, .gd-x, .gd-lock, .gd-win, .gd-path, .gd-stairs, .gd-wheels { fill: none; stroke: #fff; stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
+.gd-lanes { opacity: .4; } .gd-look, .gd-words, .gd-legs { stroke: #17334a; } .gd-lock { stroke: #17334a; stroke-width: 4; } .gd-arc { opacity: .5; stroke-dasharray: 3 5; }
+.gd-path { stroke: #ffffff38; stroke-width: 20; } .gd-wheels { stroke-width: 7; } .gd-stairs { stroke-width: 3; } .gd-win { stroke: #ffd44a; stroke-width: 4; }
+.gd-arrow { stroke: #ffd44a; stroke-width: 4; } .gd-cab { fill: #9fc3d6; stroke: #0f2f42; stroke-width: 1.500; }
+.gd-n { font: 700 15px Karla, sans-serif; letter-spacing: 0; text-anchor: middle; fill: #17334a; }
+.gd-head { fill: #ffd9b8; } .gd-body { stroke: #ff8a4c; stroke-width: 5; } .gd-dot-run { fill: #ffd44a; stroke: #0f2f42; stroke-width: 1.500; } .gd-chaser { fill: #e0492f; }
+.gd-block { fill: #e0492f; } .gd-speaker { fill: #fff; } .gd-wave { stroke: #ffd44a; stroke-width: 3; }
+.gd-coin { fill: #ffd44a; stroke: #b07a00; stroke-width: 2; } .gd-none { fill: none; stroke: #ffffff80; stroke-width: 2; stroke-dasharray: 3 3; }
+.gd-no { fill: #c93a2a; } .gd-face { fill: #ffd9b8; } .gd-potato { fill: #b9793f; stroke: #5d3714; stroke-width: 1.500; } .gd-chest { fill: #b9793f; stroke: #5d3714; stroke-width: 2; }
+.gd-drum { fill: #c93a2a; } .gd-skin { fill: #fff8e6; } .gd-beat { fill: #ffd44a; } .gd-bug { fill: #e0492f; } .gd-legs { stroke: #fff; stroke-width: 1.800; }
+.gd-o { fill: none; stroke: #1b62b8; stroke-width: 3.500; } .gd-eye { fill: #fff; } .gd-pupil { fill: #17334a; }
+.gd-sea { fill: #5fa3c7; stroke: #0f2f42; } .gd-ship { fill: #e8e3d8; stroke: #0f2f42; stroke-width: 1.500; stroke-linejoin: round; } .gd-hit, .gd-draw { fill: none; stroke: #e0492f; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .gd-draw { stroke: #ffd44a; stroke-dasharray: 160; } .gd-point { fill: #fff; } .gd-point.is-on { fill: #ffd44a; } .gd-look.is-ask { stroke-width: 3; }
+.gd-tick circle { fill: #1c7d43; stroke: #fff; stroke-width: 1.500; } .gd-tick:not(.is-bare) path { fill: none; stroke: #fff; stroke-width: 2.800; stroke-linecap: round; stroke-linejoin: round; }
+.gd-ok { fill: #a8e0b4; }
+.gd-hand > path { fill: #fff; stroke: #17334a; stroke-width: 3; stroke-linejoin: round; } .gd-touch { fill: none; stroke: #fff; stroke-width: 2.500; opacity: 0; }
+.gd-key rect { fill: #fff8e6; stroke: #0f2f42; stroke-width: 1.500; } .gd-key path { fill: none; stroke: #17334a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: none) and (pointer: coarse) { .gd-step.is-keys { display: none; } }
+
+/* Where it stands: on the start card, and in the two boards for a pause. */
+.mini .mini-foot .mini-tells:has(> .gd-row) { padding: 8px; }
+.mini .is-board .gd-row { width: 100%; max-width: 520px; margin: 12px auto; }
+.mini.is-app .gd-step { flex-basis: 156px; }
+.mini .mini-tells:not(:has(> :not(.gd-row))) { background: none; }
+
+/* Where each thing is at the end: what is seen when nothing moves. */
+.gd-hand.is-tap { transform: translate(var(--x), var(--y)); } .gd-hand.is-three { transform: translate(var(--x3), var(--y3)); } .gd-hand.is-carry, .gd-carry, .gd-put { transform: translate(var(--tx), var(--ty)); }
+.gd-dot-run { transform: translate(78px, 26px); } .gd-chaser { transform: translate(40px, 66px); } .gd-climb { transform: translate(96px, 22px); } .gd-save { transform: translate(48px, 32px); } .gd-save.is-2 { transform: translate(72px, 32px); }
+.gd-block.is-low { transform: translateX(78px); } .gd-block.is-high { transform: translateX(24px); } .gd-pass { transform: translate(98px, 60px); } .gd-gone { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .gd :is(.gd-hand, .gd-touch, .gd-ok, .gd-tick, .gd-put, .gd-carry, .gd-run, .gd-dot-run, .gd-chaser, .gd-block, .gd-climb, .gd-save, .gd-pass, .gd-gone, .gd-beat, .gd-more, .gd-coin.is-more, .gd-talk, .gd-said, .gd-pupil, .gd-arrow, .gd-key) { animation: 3.600s ease-in-out infinite; }
+  .gd-hand.is-tap { animation-name: gd-tap; } .gd-hand.is-tap .gd-touch { animation-name: gd-touch; }
+  .gd-ok { animation-name: gd-ok; } .gd-ok.is-late { animation-name: gd-ok-late; } .gd-tick { animation-name: gd-tick; } .gd-tick.is-late { animation-name: gd-tick-late; }
+  .gd-hand.is-three { animation-name: gd-three; } .gd-put.is-1 { animation-name: gd-put-1; } .gd-put.is-2 { animation-name: gd-put-2; } .gd-put.is-3 { animation-name: gd-put-3; }
+  .gd-beat.is-1 { animation-name: gd-beat-1; } .gd-beat.is-2 { animation-name: gd-beat-2; } .gd-beat.is-3 { animation-name: gd-beat-3; }
+  .gd-hand.is-carry, .gd-carry { animation-name: gd-carry; }
+  .gd-hand.is-side { animation-name: gd-swipe-side; } .gd-run.is-side { animation-name: gd-run-side; }
+  .gd-hand.is-updown { animation-name: gd-swipe-up; } .gd-run.is-hop { animation-name: gd-run-hop; } .gd-run.is-through { animation-name: gd-run-through; }
+  .gd-block.is-low { animation-name: gd-block-low; animation-timing-function: linear; } .gd-block.is-high { animation-name: gd-block-high; animation-timing-function: linear; }
+  .gd-hand.is-four { animation-name: gd-four; } .gd-arrow.is-first { animation-name: gd-first; } .gd-arrow.is-second { animation-name: gd-second; }
+  .gd :is(.gd-arrow, .gd-key).is-left { animation-name: gd-on-1; } .gd :is(.gd-arrow, .gd-key).is-up { animation-name: gd-on-2; } .gd :is(.gd-arrow, .gd-key).is-right { animation-name: gd-on-3; } .gd :is(.gd-arrow, .gd-key).is-down { animation-name: gd-on-4; }
+  .gd-dot-run { animation-name: gd-maze; } .gd-chaser { animation-name: gd-chase; } .gd-climb { animation-name: gd-climb; } .gd-save.is-1 { animation-name: gd-save-1; } .gd-save.is-2 { animation-name: gd-save-2; }
+  .gd-pass { animation-name: gd-pass; } .gd-gone { animation-name: gd-gone; } .gd-coin.is-more { animation-name: gd-tick; } .gd-talk, .gd-said { animation-name: gd-talk; } .gd-pupil { animation-name: gd-look; }
+  .gd-draw { animation: gd-draw 3.600s ease-in-out infinite; } .gd-point.is-on { animation: gd-tick 3.600s infinite; }
+  .gd-wave { animation: gd-wave 1.200s ease-out infinite; } .gd-wave.is-2 { animation-delay: .2s; }
+  .gd-float { animation: gd-float 3.600s ease-in-out infinite alternate; } .gd-float.is-1, .gd-fall.is-1 { animation-delay: -1.200s; } .gd-fall { animation: gd-float 2.400s ease-in-out infinite alternate; }
+}
+@keyframes gd-tap { 0%, 10%, 100% { transform: translate(calc(var(--x) + 26px), calc(var(--y) + 22px)); } 34%, 46%, 84% { transform: translate(var(--x), var(--y)); } 40% { transform: translate(var(--x), var(--y)) scale(.84); } }
+@keyframes gd-touch { 0%, 38% { opacity: 0; transform: scale(.4); } 42% { opacity: 1; } 58%, 100% { opacity: 0; transform: scale(1.900); } }
+@keyframes gd-ok { 0%, 39%, 98%, 100% { fill: #fff8e6; } 43%, 90% { fill: #a8e0b4; } }
+@keyframes gd-ok-late { 0%, 60%, 98%, 100% { fill: #fff8e6; } 64%, 90% { fill: #a8e0b4; } }
+@keyframes gd-tick { 0%, 42%, 98%, 100% { opacity: 0; } 50%, 90% { opacity: 1; } }
+@keyframes gd-tick-late { 0%, 62%, 98%, 100% { opacity: 0; } 68%, 90% { opacity: 1; } }
+@keyframes gd-three { 0%, 10%, 18%, 100% { transform: translate(var(--x1), var(--y1)); } 14% { transform: translate(var(--x1), var(--y1)) scale(.84); } 32%, 40% { transform: translate(var(--x2), var(--y2)); } 36% { transform: translate(var(--x2), var(--y2)) scale(.84); } 54%, 62%, 90% { transform: translate(var(--x3), var(--y3)); } 58% { transform: translate(var(--x3), var(--y3)) scale(.84); } }
+@keyframes gd-put-1 { 0%, 15% { transform: translate(var(--x), var(--y)); } 26%, 90% { transform: translate(var(--tx), var(--ty)); opacity: 1; } 95% { transform: translate(var(--tx), var(--ty)); opacity: 0; } 96% { transform: translate(var(--x), var(--y)); opacity: 0; } 100% { transform: translate(var(--x), var(--y)); opacity: 1; } }
+@keyframes gd-put-2 { 0%, 37% { transform: translate(var(--x), var(--y)); } 48%, 90% { transform: translate(var(--tx), var(--ty)); opacity: 1; } 95% { transform: translate(var(--tx), var(--ty)); opacity: 0; } 96% { transform: translate(var(--x), var(--y)); opacity: 0; } 100% { transform: translate(var(--x), var(--y)); opacity: 1; } }
+@keyframes gd-put-3 { 0%, 59% { transform: translate(var(--x), var(--y)); } 70%, 90% { transform: translate(var(--tx), var(--ty)); opacity: 1; } 95% { transform: translate(var(--tx), var(--ty)); opacity: 0; } 96% { transform: translate(var(--x), var(--y)); opacity: 0; } 100% { transform: translate(var(--x), var(--y)); opacity: 1; } }
+@keyframes gd-beat-1 { 0%, 12%, 100% { opacity: .35; } 15%, 92% { opacity: 1; } } @keyframes gd-beat-2 { 0%, 34%, 100% { opacity: .35; } 37%, 92% { opacity: 1; } } @keyframes gd-beat-3 { 0%, 56%, 100% { opacity: .35; } 59%, 92% { opacity: 1; } }
+@keyframes gd-carry { 0%, 18% { transform: translate(var(--x), var(--y)); } 58%, 90% { transform: translate(var(--tx), var(--ty)); opacity: 1; } 95% { transform: translate(var(--tx), var(--ty)); opacity: 0; } 96% { transform: translate(var(--x), var(--y)); opacity: 0; } 100% { transform: translate(var(--x), var(--y)); opacity: 1; } }
+@keyframes gd-swipe-side { 0%, 10% { transform: translateX(14px); opacity: 1; } 24%, 38% { transform: translateX(-20px); opacity: 1; } 44%, 50% { transform: translateX(-20px); } 64%, 90% { transform: translateX(14px); opacity: 1; } 100% { transform: translateX(14px); } }
+@keyframes gd-run-side { 0%, 14%, 68%, 100% { transform: none; } 28%, 54% { transform: translateX(-24px); } }
+@keyframes gd-first { 0%, 8%, 40%, 100% { opacity: .3; } 14%, 32% { opacity: 1; } } @keyframes gd-second { 0%, 48%, 82%, 100% { opacity: .3; } 54%, 72% { opacity: 1; } }
+@keyframes gd-swipe-up { 0%, 10% { transform: translateY(10px); } 22%, 48% { transform: translateY(-14px); } 62%, 100% { transform: translateY(10px); } }
+@keyframes gd-run-hop { 0%, 14%, 42%, 58%, 86%, 100% { transform: none; } 28% { transform: translateY(-26px); } 64%, 80% { transform: translateY(5px) scaleY(.5); } }
+@keyframes gd-block-low { 0% { transform: translateX(134px); } 50%, 100% { transform: translateX(-14px); } } @keyframes gd-block-high { 0%, 45% { transform: translateX(134px); } 95%, 100% { transform: translateX(-14px); } }
+@keyframes gd-run-through { 0%, 12% { transform: none; opacity: 1; } 42% { transform: translateY(-18px) scale(.8); opacity: 1; } 50%, 96% { transform: translateY(-26px) scale(.7); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes gd-four { 0%, 4%, 24%, 28%, 48%, 52%, 72%, 76%, 98%, 100% { transform: none; } 16% { transform: translateX(-22px); } 40% { transform: translateY(-18px); } 64% { transform: translateX(22px); } 88% { transform: translateY(16px); } }
+@keyframes gd-on-1 { 0%, 2%, 26%, 100% { opacity: .4; } 8%, 20% { opacity: 1; } } @keyframes gd-on-2 { 0%, 26%, 50%, 100% { opacity: .4; } 32%, 44% { opacity: 1; } } @keyframes gd-on-3 { 0%, 50%, 74%, 100% { opacity: .4; } 56%, 68% { opacity: 1; } } @keyframes gd-on-4 { 0%, 74%, 98%, 100% { opacity: .4; } 80%, 92% { opacity: 1; } }
+@keyframes gd-maze { 0%, 6% { transform: translate(34px, 66px); } 22% { transform: translate(62px, 66px); } 40% { transform: translate(62px, 26px); } 58%, 92% { transform: translate(100px, 26px); opacity: 1; } 96% { transform: translate(100px, 26px); opacity: 0; } 97% { transform: translate(34px, 66px); opacity: 0; } 100% { transform: translate(34px, 66px); opacity: 1; } }
+@keyframes gd-chase { 0%, 6% { transform: translate(14px, 66px); } 34% { transform: translate(62px, 66px); } 56%, 92% { transform: translate(62px, 40px); opacity: 1; } 96% { transform: translate(62px, 40px); opacity: 0; } 97% { transform: translate(14px, 66px); opacity: 0; } 100% { transform: translate(14px, 66px); opacity: 1; } }
+@keyframes gd-climb { 0%, 12% { transform: translate(22px, 64px); } 28%, 34% { transform: translate(46px, 50px); } 50%, 56% { transform: translate(70px, 36px); } 72%, 92% { transform: translate(96px, 22px); } 100% { transform: translate(22px, 64px); } }
+@keyframes gd-save-1 { 0%, 42% { transform: translate(48px, 18px); opacity: 1; } 58% { transform: translate(54px, 46px); opacity: 1; } 62%, 94% { transform: translate(54px, 46px); opacity: 0; } 95% { transform: translate(48px, 18px); opacity: 0; } 100% { transform: translate(48px, 18px); opacity: 1; } }
+@keyframes gd-save-2 { 0%, 46% { transform: translate(70px, 18px); opacity: 1; } 62% { transform: translate(66px, 46px); opacity: 1; } 66%, 94% { transform: translate(66px, 46px); opacity: 0; } 95% { transform: translate(70px, 18px); opacity: 0; } 100% { transform: translate(70px, 18px); opacity: 1; } }
+@keyframes gd-pass { 0%, 42% { transform: translate(22px, 58px); } 52% { transform: translate(60px, 24px); } 64%, 92% { transform: translate(98px, 58px); opacity: 1; } 96% { transform: translate(98px, 58px); opacity: 0; } 97% { transform: translate(22px, 58px); opacity: 0; } 100% { transform: translate(22px, 58px); opacity: 1; } }
+@keyframes gd-gone { 0%, 30%, 100% { opacity: 1; } 42%, 94% { opacity: 0; } } @keyframes gd-talk { 0%, 10%, 100% { opacity: 0; } 24%, 88% { opacity: 1; } } @keyframes gd-look { 0%, 10%, 100% { transform: none; } 24%, 36% { transform: translateX(-9px); } 60%, 72% { transform: translateX(9px); } }
+@keyframes gd-wave { 0%, 100% { opacity: .2; } 40% { opacity: 1; } } @keyframes gd-float { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+@keyframes gd-draw { 0%, 16% { stroke-dashoffset: 160; } 36% { stroke-dashoffset: 107; } 58% { stroke-dashoffset: 54; } 70%, 100% { stroke-dashoffset: 0; } }
+/* Before a game round a table: under its box in a lesson, or on the card of a downloaded one. */
+.gb-table > .gd-row { flex-wrap: wrap; max-width: 620px; } .gb-table .gd-next { stroke: var(--ink); } .mini.is-table .gd-row { flex-wrap: wrap; margin: 12px 0; } .mini.is-table .gd-next { stroke: #17334a; }
+:is(.gb-table, .mini.is-table) .gd-step { flex: 0 1 132px; min-width: 104px; }
+.gd-row > .gd-alt { position: absolute !important; width: 1px; height: 1px; margin: -1px !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

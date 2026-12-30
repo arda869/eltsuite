@@ -2,7 +2,8 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { isGenerationAdmin } from './allowance.js';
 import { randomUUID } from 'node:crypto';
-import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL, reasoningFor, mediaModelFor, provenRouting } from './models.js';
+import { AI_ACTIONS, AI_ACTION_GROUPS, TEXT_MODELS, ALL_MODELS, JOB_MODEL, reasoningFor, mediaModelFor, provenRouting, actionsNow } from './models.js';
+import { closingOf, isClosing } from './model-closings.js';
 import { LIVE_ROUTING_DOCUMENT } from './live-routing.js';
 import { checkGoogleModel } from './google-provider.js';
 import { withCosts } from '../costs/callable.js';
@@ -20,7 +21,7 @@ const PROVIDERS = {
 const JOBS = {
   tasks: { live: 'openai:gpt-6.1-sol', candidates: ['deepseek:deepseek-v4-pro', 'deepseek:deepseek-flash'] },
   narration: { live: 'openai:gpt-realtime-2.1-mini', candidates: ['elevenlabs:eleven_v4', 'elevenlabs:eleven_v4_turbo'] },
-  transcription: { live: 'openai:gpt-4o-transcribe-diarize', candidates: ['elevenlabs:scribe_v3'] },
+  transcription: { live: 'elevenlabs:scribe_v2', candidates: ['elevenlabs:scribe_v3'] },
   music: { live: 'google:lyria-3.5', candidates: ['elevenlabs:music'] },
   images: { live: 'openai:gpt-image-2.5-flare', candidates: ['google:gemini-3.1-flash-image'] },
 };
@@ -105,7 +106,7 @@ async function modelAvailability(db) {
     const sameKey = !requiredKey || (credential && check?.keyRevision === keyRevision(credential));
     const ready = keyReady && (!needsCheck || (check?.status === 'verified' && sameKey));
     const status = !keyReady ? 'key_required' : !needsCheck ? 'configured' : !sameKey ? 'not_checked' : check?.status || 'not_checked';
-    return [id, { ...model, ...(requiredKey ? { requiredKey } : {}), id, label: model.label || id, provider: model.provider || 'OpenAI', ready: !!ready, status,
+    return [id, { ...model, ...closingOf(id), ...(requiredKey ? { requiredKey } : {}), id, label: model.label || id, provider: model.provider || 'OpenAI', ready: !!ready, status,
       canCheck: canCheckModel(id, model), checkStatus: sameKey ? check?.status || 'not_checked' : 'not_checked', checkedAt: check?.checkedAt || null,
       checkFailureCode: sameKey ? check?.failureCode || null : null,
       message: !keyReady ? 'Save a provider key before checking this model.' : !sameKey ? 'Check this model with the current saved key.' : check?.message || '' }];
@@ -262,7 +263,7 @@ async function trialTaskModel(route, key, fetchImpl = fetch) {
 }
 
 function effectiveRoutes(saved = {}) {
-  return Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.id === 'lesson_speech' ? mediaModelFor(action.id, undefined, saved)
+  return Object.fromEntries(AI_ACTIONS.map(action => [action.id, action.id === 'lesson_speech' || isClosing(saved[action.id]) ? mediaModelFor(action.id, undefined, saved)
     : typeof saved[action.id] === 'string' ? saved[action.id] : action.defaultModel || JOB_MODEL[action.id]]));
 }
 function effectiveThinking(routes, saved = {}) {
@@ -286,7 +287,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     // Show what really runs: a gated job's unproven saved route is set aside.
     const saved = provenRouting({ routes: liveSnap.get('routes') || {}, thinking: liveSnap.get('thinking') || {} });
     const routes = effectiveRoutes(saved.routes);
-    return { groups: AI_ACTION_GROUPS, actions: AI_ACTIONS, ...availability, routes, thinking: effectiveThinking(routes, saved.thinking),
+    return { groups: AI_ACTION_GROUPS, actions: actionsNow(liveSnap.get('routes') || {}), ...availability, routes, thinking: effectiveThinking(routes, saved.thinking),
       version: liveSnap.get('version') || 0, updatedAt: liveSnap.get('updatedAt') || null,
       nonRoutable: NON_ROUTABLE,
       // Keep the original private trial API available without confusing it with production routing.
@@ -301,6 +302,7 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     for (const [id, model] of Object.entries(routePatch)) {
       if (!inventory.has(id) || typeof model !== 'string' || !Object.hasOwn(ALL_MODELS, model) || !inventory.get(id).models.includes(model))
         throw new HttpsError('invalid-argument', 'Choose a supported model for every AI action.');
+      if (isClosing(model)) throw new HttpsError('failed-precondition', `${ALL_MODELS[model].label} is about to close. Choose another model.`, { model });
     }
     for (const [id, effort] of Object.entries(thinkingPatch)) {
       if (inventory.get(id)?.modality !== 'text' || effort !== null && typeof effort !== 'string')
@@ -343,6 +345,20 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
       transaction.set(ref, next);
       transaction.set(db.doc('aiRoutingLabAudit/' + randomUUID()), { action: 'saveRoutes', routes: routePatch, ...(Object.keys(preservedRoutes).length ? { preservedRoutes } : {}), thinking: thinkingPatch, version: next.version, at: updatedAt, by: auth.uid });
       return { routes: effective, thinking: effectiveThinking(effective, proven.thinking), version: next.version, updatedAt };
+    });
+  }
+  // Forgets a saved choice our server has set aside because its model closes, so the job simply uses its default.
+  if (action === 'forgetClosed') {
+    const ref = db.doc(LIVE_ROUTING_DOCUMENT), updatedAt = Date.now();
+    return db.runTransaction(async transaction => {
+      const snap = await transaction.get(ref), version = snap.get('version') || 0, routes = { ...(snap.get('routes') || {}) }, thinking = { ...(snap.get('thinking') || {}) };
+      if (typeof data.id !== 'string' || !Object.hasOwn(routes, data.id) || !isClosing(routes[data.id])) throw new HttpsError('failed-precondition', 'This job has no closed model to take away. Reload the page.');
+      if (version !== data.version) throw new HttpsError('aborted', 'The AI settings changed in another session. Reload them before you save.', { conflict: true, version });
+      const closed = routes[data.id];
+      delete routes[data.id]; delete thinking[data.id];
+      transaction.set(ref, { routes, thinking, version: version + 1, updatedAt, updatedBy: auth.uid });
+      transaction.set(db.doc('aiRoutingLabAudit/' + randomUUID()), { action: 'forgetClosed', id: data.id, model: closed, version: version + 1, at: updatedAt, by: auth.uid });
+      return { version: version + 1, updatedAt };
     });
   }
   if (action === 'checkGoogleCloud' || action === 'checkModel') {

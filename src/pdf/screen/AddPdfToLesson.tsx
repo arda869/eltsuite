@@ -1,16 +1,22 @@
+import { useState } from 'react';
+import { PdfHow, type PdfWay } from '../../beside/ways';
 import type { SharedDoc } from '../../lib/sharedDocs';
 import { AddToLesson } from '../../tools/AddToLesson';
+import type { Into } from '../../tools/model';
 import type { Place } from '../../tools/toLesson';
-import { canGive, ownWords, putInLesson } from '../given/given';
+import { canGive, giveToClass, ownWords, putInLesson } from '../given/given';
 
-// Add to a lesson, for a PDF: learners get the learner’s copy, made from the PDF as it is now, with a box to write in on
-// each gap. It goes the way a PDF given to a class goes: the server takes the answers out and looks through the copy
-// before it is in the lesson. The window is up at once, and Add waits until the pages are read.
-export function AddPdfToLesson({ d, onClose }: { d: SharedDoc; onClose: () => void }) {
-  const put = async (place: Place, title: string) => {
+// Add to a class, for a PDF: on its own there, to read or with a copy for each learner to write on, or in a lesson. Learners
+// get the learner’s copy, made from the PDF as it is now, with a box to write in on each gap (none in a PDF to read). It goes
+// the way a PDF given to a class goes: the server takes the answers out and looks through the copy before it is in the class.
+// The window is up at once, and Add waits until the pages are read.
+export function AddPdfToLesson({ d, into, onClose }: { d: SharedDoc; into?: Into; onClose: () => void }) {
+  const [way, setWay] = useState<PdfWay>('read'), title = d.title || 'PDF';
+  const made = async <T,>(run: () => Promise<T>) => {
     for (let k = 0; k < 300 && !canGive(d.id); k++) await new Promise((ok) => window.setTimeout(ok, 200));
-    try { return await putInLesson(d.id, place.classId, place.item?.id ?? '', title); }
+    try { return await run(); }
     catch (e) { throw Object.assign(e as Error, { said: ownWords(e) }); }
   };
-  return <AddToLesson d={{ ...d, title: d.title || 'PDF' }} named put={put} onClose={onClose} />;
+  return <AddToLesson d={{ ...d, title }} named into={into} onClose={onClose} put={(place: Place, name) => made(() => putInLesson(d.id, place.classId, place.item?.id ?? '', name))}
+    stand={{ dated: way === 'copy', more: <PdfHow way={way} set={setWay} />, give: async (at) => (await made(() => giveToClass(d.id, at.classId, { title: at.title || title, say: '', due: at.due, topicId: at.topicId, read: way === 'read' }))).itemId }} />;
 }

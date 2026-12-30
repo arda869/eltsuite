@@ -1,3 +1,4 @@
+import { said } from '../../lib/said';
 import type { ShortcutId } from '../../lib/shortcutTable';
 // Dates for the timetable, in the viewer's own clock. Days start at midnight; minutes are set
 // with setHours so a day with a clock change still lands on the right wall-clock time.
@@ -86,7 +87,9 @@ export function step(view: View, anchor: number, dir: number) {
   if (view === 'month') return addMonths(anchor, dir);
   return addDays(anchor, SCHEDULE_DAYS * dir);
 }
-const f = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString('en-GB', o);
+const f = (t: number, o: Intl.DateTimeFormatOptions) => said(t, o);
+// On the smallest phones a range is on two lines, and only between its dates: a day stays with its month, and the dash with the first.
+const whole = (range: string) => range.replace(/(\d) (?=\p{L})/gu, '$1\u00a0').replace(/\s–/, '\u00a0–');
 // The heading for what is on screen.
 export function spanTitle(view: View, anchor: number, short = false) {
   const { from, to } = span(view, anchor);
@@ -96,8 +99,8 @@ export function spanTitle(view: View, anchor: number, short = false) {
   if (view === 'month') return f(anchor, { month: 'long', year: 'numeric' });
   const last = addDays(to, -1);
   // Nor for two years: the days under it say which.
-  if (short && new Date(from).getFullYear() !== new Date(last).getFullYear()) return `${f(from, { day: 'numeric', month: 'short' })} – ${f(last, { day: 'numeric', month: 'short' })}`;
-  if (short) return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).formatRange(new Date(from), new Date(last)) + far;
+  if (short && new Date(from).getFullYear() !== new Date(last).getFullYear()) return whole(`${f(from, { day: 'numeric', month: 'short' })} – ${f(last, { day: 'numeric', month: 'short' })}`);
+  if (short) return whole(new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).formatRange(new Date(from), new Date(last))) + far;
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).formatRange(new Date(from), new Date(last));
 }
 export const longDay = (t: number) => f(t, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -106,7 +109,7 @@ const tf = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit'
 export const clock = (t: number) => tf.format(new Date(t));
 // Past midnight only the times: the browser would put both dates in, in figures.
 export const clockRange = (a: number, b: number) => (sameDay(a, b) ? tf.formatRange(new Date(a), new Date(b)) : `${tf.format(new Date(a))}–${tf.format(new Date(b))}`);
-export const hourLabel = (h: number) => new Date(2020, 0, 1, h).toLocaleTimeString('en-GB', { hour: 'numeric' });
+export const hourLabel = (h: number) => said(new Date(2020, 0, 1, h), { hour: 'numeric' });
 export function lengthText(mins: number) {
   if (mins < 60) return `${mins} min`;
   return mins % 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins / 60} h`;
@@ -136,3 +139,5 @@ export function niceStart(day: number, usual: (day: number) => number | undefine
   const next = addDays(startOfDay(day), 1);
   return atMinutes(next, usual(next) ?? 9 * 60);
 }
+/** The lengths a session can be given. */
+export const MINS = [15, 30, 45, 60, 75, 90, 120, 150, 180];

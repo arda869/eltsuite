@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import { ClassSelect } from '../../components/ClassPick';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
@@ -7,7 +8,8 @@ import * as Y from 'yjs';
 import { db } from '../../lib/firebase';
 import { nameChoicesOf, type OrgPolicy } from '../../lib/admin';
 import { useTeacherClasses } from '../../lib/coteach';
-import { WinCloseIcon } from '../../components/Window';
+import { onPhone } from '../../lib/useMedia';
+import { backToText, SideWindow } from '../SideWindow';
 import { Chevron } from '../../components/Chevron';
 import { fieldsIn, fillAll } from './fill';
 import { insertField, lookAt } from './Field';
@@ -20,7 +22,7 @@ type Props = { editor: Editor; doc: Y.Doc; fileId: string; title: string; me: { 
 
 export function useMailMerge(on: boolean, p: Omit<Props, 'editor' | 'onClose'> & { editor: Editor | null }) {
   const [open, setOpen] = useState(false);
-  return { open: () => setOpen(true), close: () => setOpen(false), panel: open && on && p.editor && <MailMerge {...p} editor={p.editor} onClose={() => { setOpen(false); p.editor?.commands.focus(); }} /> };
+  return { open: () => setOpen(true), close: () => setOpen(false), panel: open && on && p.editor && <MailMerge {...p} editor={p.editor} onClose={() => { setOpen(false); backToText(p.editor); }} /> };
 }
 
 function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf, onClose }: Props) {
@@ -31,7 +33,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
   const { classes, error, retry } = useTeacherClasses(me.uid);
   // Your own classes, and those you teach with someone. Not one you can only look at.
   const mine = useMemo(() => classes?.filter((c) => c.status === 'active' && (c.teacherId === me.uid || c.coTeachers?.[me.uid]?.role === 'co')) ?? null, [classes, me.uid]);
-  useEffect(() => { box.current?.querySelector<HTMLElement>('.mm-source button')?.focus(); }, []);
+  useEffect(() => { if (!onPhone()) box.current?.querySelector<HTMLElement>('.mm-source button')?.focus(); }, []);
   useEffect(() => { const f = () => redraw((n) => n + 1); editor.on('update', f); return () => { editor.off('update', f); }; }, [editor]);
 
   const chosen = useMemo(() => people?.rows.filter((_, i) => !out.has(i)) ?? [], [people, out]);
@@ -83,8 +85,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
   const step = (by: number) => { setShowing(true); setAt((now + by + n) % n); };
 
   return (
-    <section ref={box} className="document-find mm-pane" role="dialog" aria-label="Mail merge" onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onClose(); } }}>
-      <div className="document-find-heading"><strong>Mail merge</strong><button type="button" className="win-x" aria-label="Close mail merge" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
+    <SideWindow ref={box} editor={editor} title="Mail merge" close="Close mail merge" className="mm-pane" onClose={onClose} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onClose(); } }}>
       <div className="mm-body">
         <section className="mm-part">
           <h3>Which learners?</h3>
@@ -107,7 +108,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
         </section>
         {people && <section className="mm-part">
           <h3>Fields</h3>
-          <p className="mm-note">{canWrite ? 'Click in the document where you want the field, then choose it here.' : 'To add fields, switch to Editing.'}</p>
+          <p className="mm-note">{canWrite ? tapWords('Click in the document where you want the field, then choose it here.') : 'To add fields, switch to Editing.'}</p>
           <div className="mm-fields">{people.fields.map((f) => <button key={f} type="button" className="mm-field" disabled={!canWrite} aria-label={`Add ${f}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(editor, f)}>{f}</button>)}</div>
           {missing.length > 0 && <p className="mm-note mm-warn" role="status">{`${missing.map((f) => `«${f}»`).join(', ')} ${missing.length === 1 ? 'isn’t' : 'aren’t'} in this ${source === 'class' ? 'class’s fields' : 'table'}, so ${missing.length === 1 ? 'it stays' : 'they stay'} as ${missing.length === 1 ? 'it is' : 'they are'}. Remove ${missing.length === 1 ? 'it' : 'them'} or add the right field.`}</p>}
         </section>}
@@ -126,6 +127,6 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
         {!made && <p className="mm-note" role="status">{busy || (!people ? 'Each person gets a separate page. No emails are sent.' : !used.length ? 'Add a field to the document first.' : !n ? 'Choose at least one person.' : `${who}, each starting on a new page.${tabs ? ' Only this tab is used.' : ''} No emails are sent.`)}</p>}
         <div className="mm-row"><button type="button" className="btn primary" disabled={!ready} onClick={() => void make('doc')}>Make a document</button><button type="button" className="btn" disabled={!ready} onClick={() => void make('pdf')}>Make a PDF</button></div>
       </footer>
-    </section>
+    </SideWindow>
   );
 }

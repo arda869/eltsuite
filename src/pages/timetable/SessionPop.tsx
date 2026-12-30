@@ -9,6 +9,7 @@ import { isNow, useZones, zoneOf, type Occurrence, type Session } from '../../li
 import { localZone } from '../../lib/tz';
 import { isSeries, repeatOf, repeatText } from '../../lib/repeat';
 import { external, joinText, joinUrl, videoLabel } from '../../lib/meetings';
+import { noVideoUntil, startsAgain, VIDEO_USED } from '../../lib/videoStop';
 import { IconBtn, UiIcon } from '../../components/UiIcon';
 import { tell } from '../../lib/ask';
 import { callLinkUrl, guestLink } from '../../lib/calls';
@@ -85,6 +86,7 @@ type Props = {
 // A session, beside where it was clicked. A class: its lesson, its groups, who is waiting in the
 // video room when it is online, and Start teaching. A meeting: who is coming, and Join or Start.
 export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId, learners, mine, onClose, onStart, onOpenLesson, onGroups, onLesson, onEdit, onDelete }: Props) {
+  const noVideo = noVideoUntil(c);
   const s = o.s;
   const isClass = s.kind === 'class';
   const people = isClass ? [] : [s.owner, ...(s.attendees ?? [])].filter((k) => k && k !== uid);
@@ -105,7 +107,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
     <div className="ttb-card">
       <div className="ttb-card-top" data-swiped="">
         <div>
-          <h2>{title}</h2>
+          {!phone && <h2>{title}</h2>}
           {own && <span className="ttb-card-own">{own}</span>}
           <span className="ttb-card-when">
             {isToday(o.start) ? 'Today' : longDay(o.start)}, {clock(o.start)} to {clock(o.end)}
@@ -113,16 +115,16 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
             {isSeries(s) && repeatOf(s)?.end === 'count' ? ` · this is ${o.week + 1} of ${repeatOf(s)?.count}` : ''}
           </span>
         </div>
-        <div className="ttb-card-tools">
+        {!phone && <div className="ttb-card-tools">
           {mine && !lone && <IconBtn icon="trash" label="Remove (Delete)" onClick={onDelete} />}
           <IconBtn icon="close" label="Close (Esc)" onClick={onClose} />
-        </div>
+        </div>}
       </div>
       <ul className="ttb-lines">
         {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act="Open" actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
         {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
         {isClass && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
-        {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
+        {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : noVideo ? VIDEO_USED : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : noVideo ? `${startsAgain(noVideo)}. You can teach this lesson without video.` : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
         {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}
         {online && external(s) && (
           <Line
@@ -164,6 +166,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
               Edit
             </button>
           )}
+          {phone && mine && !lone && <button type="button" className="btn" onClick={onDelete}>Remove</button>}
         </div>
       )}
     </div>

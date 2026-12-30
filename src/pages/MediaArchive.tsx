@@ -1,9 +1,10 @@
+import { said } from '../lib/said';
 import { hasTabs } from '../lib/useMedia';
 import { fileLinkRows } from '../lib/shareLink';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
 import { notice } from '../schwa/store';
-import { justMade, madeNow } from '../lib/motion';
+import { justMade, lessMotion, madeNow } from '../lib/motion';
 import { rowsWillMove } from '../lib/rowMotion';
 import { WAY_NAMES } from '../../functions/speech/ways.js';
 import { hintOf, pressed, useNewHere, useShortcutPlace } from '../lib/shortcuts';
@@ -25,12 +26,13 @@ import { SharePeople } from '../components/SharePeople';
 import { copiesOfLesson } from '../lib/emailCopies';
 import { shareLesson, sendLessonInChat, unshareLesson, useClassLessons, useHandIns, type ClassLesson, type HandIn } from '../lib/classFiles';
 import { useDirectory } from '../lib/directory';
-import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
+import { PhoneMain, PhoneSheet, RowSwipe, usePhone } from '../components/phone';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveDocs, SharedPlace, downloadTask } from './ArchiveLibrary';
 import { type LibTask } from '../lib/libtasks';
 import { ChainIcon, FolderDetail } from './FolderDetail';
 import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
+import { standsAlone } from '../tools/model';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { newTab, useOpenFile, type Click } from '../lib/openFile';
 import { TopBar, initials } from '../components/TopBar';
@@ -67,7 +69,7 @@ import type { MediaTab } from '../media/MediaDialog';
 import { openMaker } from '../media/make/maker';
 import { MAX_FILE, downloadAnyFile, extOf, saveStart, type InLine } from '../lib/fileStore';
 import { FileIcon, FolderIcon } from '../components/FileIcon';
-import { ask, tell } from '../lib/ask';
+import { ask, askText, tell } from '../lib/ask';
 import { dismissUndo, showUndo } from '../components/UndoToast';
 import { kindLabel } from '../lib/itemKind';
 import { canPrint, modeOfItem, storedModeOf, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
@@ -90,6 +92,7 @@ const TaskDetail = later(() => import('./LibraryParts').then((m) => m.TaskDetail
 const TaskWindow = later(() => import('./LibraryParts').then((m) => m.TaskWindow));
 const WorksheetDialog = later(() => import('../components/WorksheetDialog').then((m) => m.WorksheetDialog));
 
+const AddFile = lazy(() => import('../beside/Adds').then((m) => ({ default: m.AddFile })));
 const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
 
@@ -109,8 +112,8 @@ type Sort = 'new' | 'name' | 'size' | 'type';
 type Group = 'none' | 'type';
 type View = 'icons' | 'list' | 'time';
 const MOVE = 'application/x-ll-media';
-const monthOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : 'Earlier');
-const dayOf = (t: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+const monthOf = (t: number) => (t ? said(t, { month: 'long', year: 'numeric' }) : 'Earlier');
+const dayOf = (t: number) => (t ? said(t, { day: 'numeric', month: 'short' }) : '');
 const nItems = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 const kindName = (k: string) => ({ game: 'Game', minigame: 'Minigame', map: 'Map', chart: 'Chart', talk: 'AI conversation', write: 'Writing task', say: 'Pronunciation practice', image: 'Picture', video: 'Video', task: 'Task', audio: 'Recording', lesson: 'Lesson', doc: 'Collab document', pdf: 'PDF', slides: 'Slides', flash: 'Flashcards', pd: 'Reading Journal' })[k] ?? 'File';
 const ORDER: Record<Kind, number> = { game: 4.5, minigame: 4.6, write: 4.7, map: 4.8, chart: 4.85, talk: 4.9, say: 4.95, lesson: 0, task: 1, doc: 2, slides: 3, flash: 4, pd: 5, pdf: 6, storyboard: 7, image: 8, audio: 9, video: 10, file: 11 };
@@ -251,8 +254,10 @@ export function MediaArchive() {
   // Phones always show a list, like Drive: each row has ⋮ for its actions (an action sheet).
   const view: View = phone ? 'list' : viewChosen;
   const setView = (v: View) => (setViewS(v), store('ll.maView2', v));
-  const [details, setDetailsS] = useState(() => stored('ll.maDetails', false));
+  const [detailsKept, setDetailsS] = useState(() => stored('ll.maDetails', false)), details = detailsKept && !phone;
   const setDetails = (v: boolean) => (setDetailsS(v), store('ll.maDetails', v));
+  // On a phone Details is a sheet about one thing. Nothing is chosen for it, so nothing else comes with it.
+  const [about, setAbout] = useState('');
   const [dialog, setDialog] = useState<{ tab: MediaTab; file?: File } | null>(null);
   const [over, setOver] = useState(false);
   const [moving, setMoving] = useState<{ list: Entry[]; folders: string[] } | null>(null);
@@ -358,11 +363,11 @@ export function MediaArchive() {
   const pool = useMemo(() => [...entries, ...foreignDocs], [entries, foreignDocs]);
   const starred = useMemo(() => [...new Set([...starredHere, ...entries.filter((e) => appStars[appStar(e)]).map((e) => e.key)])], [starredHere, entries, appStars]);
   const withClasses = useAppOn()('classes');
-  const [addingTo, setAddingTo] = useState<SharedDoc | null>(null);
+  const [addingTo, setAddingTo] = useState<SharedDoc | null>(null), [placing, setPlacing] = useState<{ d?: SharedDoc; media?: ArchiveItem } | null>(null);
   const [sharingLesson, setSharingLesson] = useState<ClassLesson | null>(null);
   const [exporting, setExporting] = useState<ClassLesson | null>(null);
   const [lessonWarned, setLessonWarned] = useState(false);
-  const [sharing, setSharing] = useState<SharedDoc | null>(null);
+  const [sharing, setSharing] = useState<SharedDoc | null>(null), [sharingMedia, setSharingMedia] = useState<ArchiveItem | null>(null);
   // Every folder, with the folders above it.
   const allFolders = useMemo(() => {
     const set = new Set<string>();
@@ -478,7 +483,14 @@ export function MediaArchive() {
     catch { await tell('We couldn’t make the folder. Check your connection and try again.'); return; }
     if (!path) return;
     if (inside !== folder) openFolder(inside);
-    if (section === 'media') setSel(new Set(['f:' + path]));
+    if (section !== 'media') return;
+    if (!phone) return setSel(new Set(['f:' + path]));
+    // On a phone the page goes to it and it lights up for a moment, and New stays where it was.
+    const made = 'f:' + path, show = (tries: number) => {
+      const row = document.querySelector<HTMLElement>(`[data-sel="${CSS.escape(made)}"]`);
+      if (row) { row.scrollIntoView({ block: 'nearest' }); row.setAttribute('data-flash', ''); window.setTimeout(() => row.removeAttribute('data-flash'), 1600); } else if (tries) window.setTimeout(() => show(tries - 1), 100);
+    };
+    window.setTimeout(() => show(20), 60);
   };
   // Where an entry is kept, for the changes made together (placeNamedFiles).
   const refOf = (e: Entry) => (e.item ? itemRef(uid!, e.item.id) : fsDoc(db, 'sharedDocs', e.doc!.id));
@@ -495,6 +507,15 @@ export function MediaArchive() {
   };
   const insideOf = (f: string) => entries.filter((e) => inTree(e.folder, f) && !fixed(e));
   const [badName, setBadName] = useState('');
+  const nameTaken = (key: string, name: string): string => {
+    const n = name.trim();
+    if (key.startsWith('f:')) {
+      const f = key.slice(2), leaf = n.replace(/\//g, '-'), to = parentOf(f) ? `${parentOf(f)}/${leaf}` : leaf;
+      return allFolders.some((x) => x !== f && x.toLocaleLowerCase() === to.toLocaleLowerCase()) ? 'There’s already a folder with this name here.' : '';
+    }
+    const e = entries.find((x) => x.key === key);
+    return e && entries.some((x) => x.key !== key && !fixed(x) && x.folder === e.folder && normalFileName(x.name) === normalFileName(n)) ? 'There’s already a file with this name here.' : '';
+  };
   /** Keeps a new name. When the folder has that name already, says so and leaves the box open. */
   const doRename = async (key: string, name: string): Promise<boolean> => {
     const n = name.trim(), done = () => { setBadName(''); setRenaming(null); return true; };
@@ -503,12 +524,12 @@ export function MediaArchive() {
       const f = key.slice(2), leaf = n.replace(/\//g, '-');
       if (leaf === leafOf(f)) return done();
       const to = parentOf(f) ? `${parentOf(f)}/${leaf}` : leaf;
-      if (allFolders.some((x) => x !== f && x.toLocaleLowerCase() === to.toLocaleLowerCase())) return setBadName('There’s already a folder with this name here.'), false;
+      if (nameTaken(key, n)) return setBadName(nameTaken(key, n)), false;
       done();
       const inside = insideOf(f), folders = allFolders;
       const kept = instant.run({ folders: [[f, to]] }, () => placeFolder(f, to, inside, folders));
       if (inTree(folder, f)) setFolder(to + folder.slice(f.length), true);
-      setSel(new Set(['f:' + to]));
+      if (!phone) setSel(new Set(['f:' + to]));
       await kept.catch(() => {
         if (inTree(at.current.folder, to)) setFolder(f + at.current.folder.slice(to.length), true);
         void tell(`We couldn’t rename “${leafOf(f)}”. Check your connection and try again.`);
@@ -517,10 +538,17 @@ export function MediaArchive() {
     }
     const e = entries.find((x) => x.key === key);
     if (!e || n === e.name || fixed(e)) return done();
-    if (entries.some((x) => x.key !== key && !fixed(x) && x.folder === e.folder && normalFileName(x.name) === normalFileName(n))) return setBadName('There’s already a file with this name here.'), false;
+    if (nameTaken(key, n)) return setBadName(nameTaken(key, n)), false;
     done();
     await instant.run({ files: { [key]: { name: n } } }, async () => { if (e.item) await archiveUpdate(uid, e.item, { name: n }); else if (e.doc) await renameDoc(e.doc.id, n); }).catch((x) => void tell(nameFailed(x)));
     return true;
+  };
+  /** Renaming starts: in a box on its row, or on a phone in the window New folder has, where the whole name shows. */
+  const askName = async (key: string) => {
+    if (!phone) return setRenaming(key);
+    const folderKey = key.startsWith('f:'), was = folderKey ? leafOf(key.slice(2)) : entries.find((x) => x.key === key)?.name ?? '';
+    const n = await askText(folderKey ? 'Rename the folder' : 'Rename the file', was, { ok: 'Save', check: (v) => (v.trim() ? nameTaken(key, v) : 'Type a name.') });
+    if (n !== null) void doRename(key, n);
   };
   // Deleting works like a drive: files and documents go to the recycle bin (a folder's
   // contents too, keeping their place, so a restore brings the folder back); library
@@ -714,6 +742,7 @@ export function MediaArchive() {
     if (en.item?.kind === 'video' && en.item.home && !en.item.link) return open(`/media/video/file-${en.item.id}`, e);
     if (en.item?.kind === 'audio' && en.item.home && !en.item.link) return open(`/media/recording/${en.item.id}`, e);
     // Nothing opens it: Details shows and plays it.
+    if (phone) return setAbout(en.key);
     if (section === 'home') goTo({ section: 'media', folder: en.folder });
     setDetails(true);
     window.setTimeout(() => setSel(new Set([en.key])));
@@ -748,9 +777,9 @@ export function MediaArchive() {
     const base = entryMenuBase(en);
     if (en.foreign) return base;
     const star = starRow([en.key]);
-    const tab: MenuItem[] = en.item || !hasTabs() ? [] : [{ label: 'Open in a new tab', icon: 'open', onClick: () => (en.hand ? openHand(en.hand) : openE(en, { ctrlKey: true, metaKey: true, button: 0 })) }];
-    const about: MenuItem[] = section === 'media' ? [{ label: 'Details', icon: 'info', onClick: () => (setDetails(true), setSel(new Set([en.key]))) }] : [];
-    return [base[0], ...tab, star, ...about, ...(base.length > 1 ? ['sep' as const] : []), ...base.slice(1)];
+    const tab: MenuItem[] = en.item || phone || !hasTabs() ? [] : [{ label: 'Open in a new tab', icon: 'open', onClick: () => (en.hand ? openHand(en.hand) : openE(en, { ctrlKey: true, metaKey: true, button: 0 })) }];
+    const facts: MenuItem[] = phone ? (en.key === about ? [] : [{ label: 'Details', icon: 'info', onClick: () => setAbout(en.key) }]) : section === 'media' ? [{ label: 'Details', icon: 'info', onClick: () => (setDetails(true), setSel(new Set([en.key]))) }] : [];
+    return [base[0], ...tab, star, ...facts, ...(base.length > 1 ? ['sep' as const] : []), ...base.slice(1)];
   };
   const entryMenuBase = (en: Entry): MenuItem[] => {
     if (en.hand || en.project || en.foreign)
@@ -775,10 +804,11 @@ export function MediaArchive() {
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
         { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharing(en.doc!) },
         ...fileLinkRows(en.doc),
-        { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
+        { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void askName(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
+        ...(withClasses && en.doc.owner === uid && standsAlone(en.doc.kind) ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => (en.doc!.kind === 'pdf' ? navigate(`/doc/${en.doc!.id}?add=1`) : setPlacing({ d: en.doc! })) } as MenuItem] : []),
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void downloadAll([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
@@ -786,8 +816,10 @@ export function MediaArchive() {
       ];
     return [
       { label: en.task ? 'Edit' : 'Open', icon: en.task ? 'edit' : 'fullscreen', onClick: () => openE(en) },
-      { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => setRenaming(en.key) },
+      ...(en.item ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharingMedia(en.item!) } as MenuItem] : []),
+      { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void askName(en.key) },
       { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
+      ...(withClasses && en.item && !en.item.link && (en.item.kind === 'audio' || en.item.kind === 'video') ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setPlacing({ media: en.item! }) } as MenuItem] : []),
       en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void downloadAll([en]) },
       'sep',
       { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void removeE([en]) },
@@ -796,7 +828,7 @@ export function MediaArchive() {
   // Folders in Classes follow the classes: renaming one means renaming the class or topic there.
   const classOfFolder = (f: string) => entries.find((e) => e.cls && e.cls.className === f.split('/')[1])?.cls;
   const renameF = async (f: string) => {
-    if (!inClasses(f)) return setSel(new Set(['f:' + f])), setRenaming('f:' + f);
+    if (!inClasses(f)) return void (phone || setSel(new Set(['f:' + f])), askName('f:' + f));
     const parts = f.split('/'), cls = classOfFolder(f);
     if (parts.length < 2 || !cls) return void (await ask('The Classes folder follows your classes, so you can’t rename it here. Rename the class or topic instead.', { ok: 'Got it', cancel: '' }));
     const what = parts.length === 2 ? `the class “${parts[1]}”` : `the topic “${parts[parts.length - 1]}” in ${parts[1]}`;
@@ -806,9 +838,10 @@ export function MediaArchive() {
     { label: 'Open', icon: 'fullscreen', onClick: () => openFolder(f) },
     { label: 'New folder inside', icon: 'plus', onClick: () => void newFolder(f) },
     ...(cutIds.length?[{label:'Paste items here',icon:'folder',onClick:()=>void pasteCut(f)} as MenuItem]:[]),
-    { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => (openFolder(parentOf(f)), startRename('f:' + f)) },
+    { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => (phone ? void askName('f:' + f) : (openFolder(parentOf(f)), startRename('f:' + f))) },
     { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [], folders: [f] }) },
     { label: 'Download everything in it', icon: 'import', disabled: !countIn(f), onClick: () => void downloadAll([], [f]) },
+    ...(phone && about !== 'f:' + f ? [{ label: 'Details', icon: 'info', onClick: () => setAbout('f:' + f) } as MenuItem] : []),
     'sep',
     { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void deleteF(f) },
   ];
@@ -903,6 +936,7 @@ export function MediaArchive() {
   });
   // A folder is renamed where it is kept; from the Start page that is another place.
   const startRename = (key: string) => {
+    if (phone) return void askName(key);
     if (key.startsWith('f:') && section === 'home') setFolder(parentOf(key.slice(2)));
     window.setTimeout(() => (setSel(new Set([key])), setRenaming(key)));
   };
@@ -956,9 +990,14 @@ export function MediaArchive() {
 
   const editTask = tasks.find((t) => t.id === editing) ?? null;
   // The pane on the right: whatever is selected (one thing).
+  const seen = phone ? about : one; // what Details is about
   const oneEntry = one && !one.startsWith('f:') ? pool.find((e) => e.key === one) ?? null : null;
   const oneFolder = one?.startsWith('f:') ? one.slice(2) : null;
-  const pane = section === 'media' && uid && details && (oneEntry || oneFolder);
+  const seenEntry = phone ? (about && !about.startsWith('f:') ? pool.find((e) => e.key === about) ?? null : null) : oneEntry, seenFolder = seen?.startsWith('f:') ? seen.slice(2) : null;
+  const pane = !!uid && (phone ? !!about : section === 'media' && details) && !!(seenEntry || seenFolder), shutPane = () => (phone ? setAbout('') : setDetails(false));
+  const leave = (then: () => void) => { if (phone) setAbout(''); then(); }; // the sheet makes way for what it opens
+  // Deleted, or moved out of reach: its sheet doesn't come back with it.
+  useEffect(() => { if (about && libraryReady && !seenEntry && !seenFolder) setAbout(''); }, [about, libraryReady, !seenEntry && !seenFolder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------------------------------------------------------- Home and the shared tools row
   // + New: the same menu on Home and in My Files (a round + on phones). Class folders hold what the classes have.
@@ -1090,6 +1129,12 @@ export function MediaArchive() {
     { k: 'starred', label: 'Starred', icon: 'star', on: section === 'media' && starredView, count: starred.length || null, go: () => goTo({ section: 'media', folder: '', recent: false, starred: true }) },
     { k: 'bin', label: 'Recycle bin', icon: 'trash', on: section === 'bin', go: () => pick('bin') },
   ];
+  // The places are one row on a phone: the one you are in is always in sight.
+  const placesRow = useRef<HTMLElement>(null), placeOn = PLACES.find((x) => x.on)?.k;
+  useEffect(() => {
+    const row = placesRow.current, on = phone ? row?.querySelector<HTMLElement>('[aria-current="page"]') : null;
+    if (row && on) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: lessMotion() ? 'auto' : 'smooth' });
+  }, [placeOn, phone]);
   // The short space summary: lessons, recordings, pictures and other files; the full breakdown is in Settings.
   const spaceShown = [
     { label: 'Lessons', bytes: uses.lessons, colour: '#c8764a' },
@@ -1200,7 +1245,7 @@ export function MediaArchive() {
         {over && <div className="ma-drop">Drop files here to add them{folder ? ` to ${leafOf(folder)}` : ''}</div>}
         <aside className="ma-side fh-side">
           <div className="fh-panel">
-            <nav className="ma-nav ma-places" aria-label="My Files">
+            <nav ref={placesRow} className="ma-nav ma-places" aria-label="My Files">
               {PLACES.map((x) => (
                 <button key={x.k} type="button" className={x.on ? 'on' : ''} aria-current={x.on ? 'page' : undefined} onClick={x.go} {...(x.drop ?? {})}>
                   <UiIcon name={x.icon} size={16} />
@@ -1377,44 +1422,46 @@ export function MediaArchive() {
           </main>
         )}
 
-        {pane && oneEntry?.item && <Detail key={oneEntry.key} uid={uid!} item={oneEntry.item} folders={allFolders} shared={sharedIds.has(oneEntry.item.id)} onOpen={open} onClose={() => setDetails(false)} />}
-        {pane && oneEntry?.cls && (
-          <FileFacts key={oneEntry.key} icon={<FileIcon kind="lesson" size={40} sub={subOf(oneEntry)} />} title={oneEntry.cls.title} kind={kindOf(oneEntry)} changed={oneEntry.at}
-            where={['Classes', oneEntry.cls.className, oneEntry.cls.topic].filter(Boolean).join(' › ')} onWhere={() => open(`/class/${oneEntry.cls!.classId}`)}
-            people={Object.entries(oneEntry.cls.editors ?? {}).map(([id, name]) => ({ id, name: String(name), can: 'Can edit' }))} owner={uid ? { id: uid, name: 'You' } : undefined}
-            onOpen={() => openE(oneEntry)} onShare={() => (setLessonWarned(false), setSharingLesson(oneEntry.cls!))} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)}
+        {pane && <Facts phone={phone} onClose={shutPane}>
+        {seenEntry?.item && <Detail key={seenEntry.key} onShare={phone ? () => leave(() => setSharingMedia(seenEntry.item!)) : undefined} uid={uid!} item={seenEntry.item} folders={allFolders} shared={sharedIds.has(seenEntry.item.id)} onOpen={open} onClose={() => shutPane()} />}
+        {seenEntry?.cls && (
+          <FileFacts key={seenEntry.key} icon={<FileIcon kind="lesson" size={40} sub={subOf(seenEntry)} />} title={seenEntry.cls.title} kind={kindOf(seenEntry)} changed={seenEntry.at}
+            where={['Classes', seenEntry.cls.className, seenEntry.cls.topic].filter(Boolean).join(' › ')} onWhere={() => open(`/class/${seenEntry.cls!.classId}`)}
+            people={Object.entries(seenEntry.cls.editors ?? {}).map(([id, name]) => ({ id, name: String(name), can: 'Can edit' }))} owner={uid ? { id: uid, name: 'You' } : undefined}
+            onOpen={() => leave(() => openE(seenEntry))} onShare={() => leave(() => (setLessonWarned(false), setSharingLesson(seenEntry.cls!)))} menu={() => entryMenu(seenEntry)} onClose={() => shutPane()}
             note="To move or rename this lesson, open its class." />
         )}
-        {pane && oneEntry?.doc && (
-          <FileFacts key={oneEntry.key} icon={<FileIcon kind={oneEntry.kind} size={40} sub={subOf(oneEntry)} />} title={oneEntry.doc.title} kind={kindOf(oneEntry)} changed={oneEntry.at} made={oneEntry.doc.createdAt?.toMillis?.()}
-            where={placeOf(oneEntry.folder)} onWhere={() => openFolder(oneEntry.folder)} size={oneEntry.size > 0 ? formatBytes(oneEntry.size) : undefined}
+        {seenEntry?.doc && (
+          <FileFacts key={seenEntry.key} icon={<FileIcon kind={seenEntry.kind} size={40} sub={subOf(seenEntry)} />} title={seenEntry.doc.title} kind={kindOf(seenEntry)} changed={seenEntry.at} made={seenEntry.doc.createdAt?.toMillis?.()}
+            where={placeOf(seenEntry.folder)} onWhere={() => leave(() => openFolder(seenEntry.folder))} size={seenEntry.size > 0 ? formatBytes(seenEntry.size) : undefined}
             people={[
-              ...Object.entries(oneEntry.doc.members ?? {}).map(([id, m]) => ({ id, name: m.name, can: ROLES.find((r) => r.k === m.role)?.label })),
-              ...Object.entries(oneEntry.doc.classes ?? {}).map(([id, c]) => ({ id, name: c.name, can: 'The whole class' })),
-            ]} owner={{ id: oneEntry.doc.owner, name: oneEntry.doc.owner === uid ? 'You' : oneEntry.doc.ownerName }}
-            onOpen={() => openE(oneEntry)} onShare={notWhole(oneEntry) ? undefined : () => setSharing(oneEntry.doc!)} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)} />
+              ...Object.entries(seenEntry.doc.members ?? {}).map(([id, m]) => ({ id, name: m.name, can: ROLES.find((r) => r.k === m.role)?.label })),
+              ...Object.entries(seenEntry.doc.classes ?? {}).map(([id, c]) => ({ id, name: c.name, can: 'The whole class' })),
+            ]} owner={{ id: seenEntry.doc.owner, name: seenEntry.doc.owner === uid ? 'You' : seenEntry.doc.ownerName }}
+            onOpen={() => leave(() => openE(seenEntry))} onShare={notWhole(seenEntry) ? undefined : () => leave(() => setSharing(seenEntry.doc!))} menu={() => entryMenu(seenEntry)} onClose={() => shutPane()} />
         )}
-        {pane && oneEntry?.task && <TaskDetail key={oneEntry.key} task={oneEntry.task} onOpen={() => openE(oneEntry)} onDownload={() => downloadTask(oneEntry.task!)} onRemove={() => void removeE([oneEntry])} onClose={() => setDetails(false)} />}
-        {pane && oneEntry && (oneEntry.hand || oneEntry.project) && (
-          <FileFacts key={oneEntry.key} icon={<FileIcon kind={oneEntry.kind} size={40} />} title={oneEntry.name} kind={kindOf(oneEntry)} changed={oneEntry.at}
-            where={oneEntry.hand ? `Classes › ${oneEntry.hand.className} › Handed in` : 'Media Editor'} onOpen={() => openE(oneEntry)} menu={() => entryMenu(oneEntry)} onClose={() => setDetails(false)}
-            note={oneEntry.hand ? `${oneEntry.hand.learner} handed it in.` : 'You haven’t finished this video. Open it to carry on.'} />
+        {seenEntry?.task && <TaskDetail key={seenEntry.key} task={seenEntry.task} onOpen={() => leave(() => openE(seenEntry))} onDownload={() => downloadTask(seenEntry.task!)} onRemove={() => void removeE([seenEntry])} onClose={() => shutPane()} />}
+        {seenEntry && (seenEntry.hand || seenEntry.project) && (
+          <FileFacts key={seenEntry.key} icon={<FileIcon kind={seenEntry.kind} size={40} />} title={seenEntry.name} kind={kindOf(seenEntry)} changed={seenEntry.at}
+            where={seenEntry.hand ? `Classes › ${seenEntry.hand.className} › Handed in` : 'Media Editor'} onOpen={() => leave(() => openE(seenEntry))} menu={() => entryMenu(seenEntry)} onClose={() => shutPane()}
+            note={seenEntry.hand ? `${seenEntry.hand.learner} handed it in.` : 'You haven’t finished this video. Open it to carry on.'} />
         )}
-        {pane && oneFolder && (
+        {seenFolder && (
           <FolderDetail
-            key={oneFolder}
-            locked={inClasses(oneFolder)}
-            path={oneFolder}
-            items={all.filter((i) => inTree(i.folder, oneFolder))}
-            tasks={tasks.filter((t) => inTree(t.folder, oneFolder))}
-            folders={allFolders.filter((f) => f.startsWith(oneFolder + '/'))}
-            onOpen={() => setFolder(oneFolder)}
-            onRename={() => void renameF(oneFolder)}
-            onDownload={() => void downloadAll([], [oneFolder])}
-            onDelete={() => void deleteF(oneFolder)}
-            onClose={() => setDetails(false)}
+            key={seenFolder}
+            locked={inClasses(seenFolder)}
+            path={seenFolder}
+            items={all.filter((i) => inTree(i.folder, seenFolder))}
+            tasks={tasks.filter((t) => inTree(t.folder, seenFolder))}
+            folders={allFolders.filter((f) => f.startsWith(seenFolder + '/'))}
+            onOpen={() => leave(() => setFolder(seenFolder))}
+            onRename={() => leave(() => void renameF(seenFolder))}
+            onDownload={() => void downloadAll([], [seenFolder])}
+            onDelete={() => void deleteF(seenFolder)}
+            onClose={() => shutPane()}
           />
         )}
+        </Facts>}
         {section === 'media' && details && uid && !oneEntry && !oneFolder && (
           <FolderDetail
             key={'here-' + folder}
@@ -1481,6 +1528,7 @@ export function MediaArchive() {
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
           onMove={(to) => (void (moving.folders.length ? relocate([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
+        {placing && <Suspense fallback={null}><AddFile {...placing} onClose={() => setPlacing(null)} /></Suspense>}
         {addingTo && <Suspense fallback={null}><CopyToClass docId={addingTo.id} title={addingTo.title} type={addingTo.ltype} mode={storedModeOf(addingTo)} onClose={() => setAddingTo(null)} /></Suspense>}
         {sharingLesson && !lessonWarned && (
         <Window title={<>Share “{sharingLesson.title}”</>} label="Share the lesson" size="sm" role="alertdialog" onClose={() => setSharingLesson(null)}
@@ -1515,6 +1563,7 @@ export function MediaArchive() {
           onClose={() => setSharingLesson(null)}
         />
       )}
+      {sharingMedia && <ShareDialog what={shareOfMedia(sharingMedia)} onClose={() => setSharingMedia(null)} />}
       {sharing && <DocShareDialog d={sharing} onClose={() => setSharing(null)} />}
       {together && <RecordTogether onClose={() => setTogether(false)} />}
         {editTask && uid && <TaskWindow uid={uid} task={editTask} onClose={() => setEditing(null)} />}
@@ -1522,6 +1571,9 @@ export function MediaArchive() {
     </div>
   );
 }
+
+/** Details: beside the files on a computer, in the usual sheet on a phone. */
+const Facts = ({ phone, onClose, children }: { phone: boolean; onClose: () => void; children: React.ReactNode }) => (phone ? <PhoneSheet title="Details" className="ma-facts-sheet" onClose={onClose}>{children}</PhoneSheet> : <>{children}</>);
 
 function SharedMark() {
   return (
@@ -1546,14 +1598,13 @@ function BigPicture({ item }: { item: ArchiveItem }) {
   return url ? <img className="ma-big" src={url} alt="" /> : <span className="pic-wait" />;
 }
 
-function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; item: ArchiveItem; folders: string[]; shared: boolean; onOpen: (to: string, e?: Click) => void; onClose: () => void }) {
+function Detail({ uid, item, folders, shared, onOpen, onShare, onClose }: { onShare?: () => void; uid: string; item: ArchiveItem; folders: string[]; shared: boolean; onOpen: (to: string, e?: Click) => void; onClose: () => void }) {
   const [uses, setUses] = useState<Awaited<ReturnType<typeof findUses>> | 'loading' | null>(null);
   const [name, setName] = useState(item.name);
   const [tagText, setTagText] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [dl, setDl] = useState('');
   const [sharing, setSharing] = useState(false);
-  const phone = usePhone();
 
   const save = (patch: Parameters<typeof archiveUpdate>[2]) => archiveUpdate(uid, item, patch).catch(() => {});
   const addTag = () => {
@@ -1631,12 +1682,12 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
         >
           <UiIcon name={item.link ? 'link' : 'import'} size={14} /> {item.link ? 'Open the link' : 'Download'}
         </button>
-        {item.kind !== 'image' && !item.link && item.home && !phone && (
+        {item.kind !== 'image' && !item.link && item.home && (
           <button type="button" className="btn small-btn" onClick={(e) => onOpen(item.kind === 'video' ? `/media/video/file-${item.id}` : `/media/recording/${item.id}`, e)}>
             <UiIcon name="edit" size={14} /> Open in Media Editor
           </button>
         )}
-        <button type="button" className="btn small-btn" onClick={() => setSharing(true)}>
+        <button type="button" className="btn small-btn" onClick={onShare ?? (() => setSharing(true))}>
           <UiIcon name="link" size={14} /> Share…
         </button>
       </span>
@@ -1688,7 +1739,7 @@ function Detail({ uid, item, folders, shared, onOpen, onClose }: { uid: string; 
           </>
         )}
         <dt>Added</dt>
-        <dd>{new Date(item.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
+        <dd>{said(item.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
         {item.link && (
           <>
             <dt>Address</dt>

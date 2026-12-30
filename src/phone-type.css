@@ -1,0 +1,76 @@
+/* The words on a phone come in seven sizes, for every app: 28 a page's name, 22 its parts, 18 the name of a card, a
+   sheet or what is open, 16 rows, buttons, fields and what is read, 14 the second line, 13 labels, and 12 only along
+   the bottom of the screen and for a small number. What is in a task, a document, a game or on paper has its own. A
+   new part of a phone screen goes in the list of its size here. The computer never sees any of it. */
+html:root[data-phone][data-phone] { --t28: 28px; --t22: 22px; --t18: 18px; --t16: 16px; --t14: 14px; --t13: 13px; --t12: 12px; }
+
+html:root[data-phone][data-phone] body :is(.hm-hello h1, .ch-head .page-title, .lh-hello .page-title, .hb-head h1, .pp-home > header h2) { font-size: var(--t28); line-height: 1.2; }
+html:root[data-phone][data-phone] body :is(.hm-h h2, .hm-desk h2, .ch-next-text h2, .hb-row .hb-row-head h2.hb-kicker, .ttb-sday-d > i, .fbs h2) { font-size: var(--t22); line-height: 1.25; }
+html:root[data-phone][data-phone] body :is(.suite-mark .suite-title, .pho-names h2, .chat-head-t > b, .pho-sheet > header h2, .ch-card-text h2, .ch-act h2, .lh-card h2, .lh-carry-title, .hb-card-body h3, .ttb-sched-m, .win-titles h2, .rq-h h2) { font-size: var(--t18); }
+html:root[data-phone][data-phone] body :is(.btn:not(.small-btn), .ttb-title, .hm-later b, .hm-two > b, .pp-row-t > b, .ttb-srow b, .cw-items .title, .cw-row .title, .lh .title, .pc-name b, .pc-what > b, .topic-name, .fh-table .ftile-name, .hb-phone button, .ma-tool, .hb-link, .bub-doc, .bub-doc :is(p, li), .menu-you strong, .fl-t.is-meaning, .fbs p, .af-show > button, .af-tabs > button, .fbs-due .btn, .nm-words > strong, .pp-fold > b, .rq-text, .rq-why, .set-row-t > b, .wk-top > b, .st-uses > summary, .pp-home > header p, .pp-box-t > b, .pp-card-main > b, .ask-rest, .rn-one .btn):not(.dp-bar *, .task-body *, .lesson-layout.learner *) { font-size: var(--t16); }
+html:root[data-phone][data-phone] body :is(.btn.small-btn:not(.pho-picks-acts *), .gs-line .btn, .win-sub, .hm-hello p, .hm-said > p, .ch-head p, .ch-what, .ch-what span, .ch-card-text p, .ch-card-text p b, .ma-fname, .ftile-folder .ftile-name, .hb-head p, .pp-tohome span, .pp-row-t > span, .pp-tabs > button, .ttb-gcal, .fl-t.is-example, .fl-t.is-example b, .fl-ipa, .fbs-due p, .nm-words > span, .rpw-note > span, .rn-one p, .rq-sub, .hq-pill, .wk-top > span, .wk-left, .wk-when, .pp-box-t > span, .pp-card-main > span, .pp-back):not(.dp-bar *, .task-body *, .lesson-layout.learner *) { font-size: var(--t14); }
+html:root[data-phone][data-phone] body :is(.lh .eyebrow, .lh .todo-due, .lh .count, .av-label, .suite-k, .suite-k *, .lesson-layout:not(.learner) .foot-short, .fh-kick, .ftile-note, .fh-why, .pp-k, .menu-label, .ttb-sday-d > span, .ttb-srow-t, .pp-row-m time, .chat-head-t .hint, .chat-day-h, .bub-meta, .chat-gif, .fl-kind, .fl-tab, .pp-fold > span, .stg-k, .rq-by, .rq-by b, .rq-state, .hq-pill-n) { font-size: var(--t13); }
+html:root[data-phone][data-phone] body :is(.pho-word, .af-n, .pho-picks-acts > .btn) { font-size: var(--t12); }
+/* A label is words, not capitals. */
+html:root[data-phone][data-phone] body :is(.lh .eyebrow, .hm-kick, .fh-kick, .pp-k, .menu-label, .stg-k, .ttb-sday-d > span) { letter-spacing: 0; text-transform: none; }
+
+/* Each app has one colour for its main buttons: the one its round button has, in the light and in the dark. */
+html:root[data-phone][data-phone][data-app-bar] body :is(.btn, .hb-btn).primary:not(:disabled, .danger-btn, .dp-share, .task-body *, .lesson-layout.learner *), html:root[data-phone][data-phone] body .hm-shell .btn.primary:not(:disabled) { background: var(--pho-main, var(--app-deep, #9c6644)); border-color: transparent; color: #fff; }
+html:root[data-phone][data-phone] .pp .chat-send:not(:disabled) { background-color: var(--pho-main, var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000))); }
+/* One main button on a screen: the arrows beside Check answers are quieter. (A learner's lesson: learner-lesson-phone.css.) */
+html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .nav-arrow { border-color: var(--hair-strong); background: var(--paper); color: var(--ink); }
+html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .nav-arrow:disabled { color: var(--faint); }
+html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts { flex: 1; gap: 4px; }
+html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .btn.primary { flex: none; margin-left: auto; padding-inline: 16px; }
+html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-short { white-space: normal; line-height: 1.25; }
+
+/* The larger words have their room. */
+@media (max-width: 640px) {
+  html:root[data-phone][data-phone] .ch-head { flex-wrap: wrap; }
+  html:root[data-phone][data-phone] .ch-head > div:first-child { flex: 1 1 100%; }
+  html:root[data-phone][data-phone] .ch-head .ch-acts { flex: 1; }
+  html:root[data-phone][data-phone] .ch-head .ch-acts > .btn { flex: 1 1 auto; }
+}
+html:root[data-phone][data-phone] :is(.ch-head .ch-acts, .lesson-layout:not(.learner) .foot-acts) > .btn { height: 44px; min-height: 44px; }
+html:root[data-phone][data-phone] .hm-desk > *, html:root[data-phone][data-phone] .hm-later > li, html:root[data-phone][data-phone] .hm-later a { min-width: 0; }
+html:root[data-phone][data-phone] .hm-later a > :not(b, svg) { min-width: 0; overflow-wrap: anywhere; }
+/* Get started: its × is beside its words, so the round button has a free corner beside the other two. */
+@media (max-width: 560px) {
+  html:root[data-phone][data-phone] .gs-line { position: relative; }
+  html:root[data-phone][data-phone] .gs-line .btn { height: 44px; }
+  html:root[data-phone][data-phone] .gs-line > span { box-sizing: border-box; min-height: 32px; padding-right: 40px; }
+  html:root[data-phone][data-phone] .gs-line .btn.gs-line-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; }
+}
+@media (max-width: 350px) { html:root[data-phone][data-phone] .gs-line .btn:not(.gs-line-x) { flex: 1 0 100%; margin-right: 8px; } }
+/* Reports and the plan: a finger's room, and long words that have the whole line. */
+html[data-phone] .rq-mine .hq-pill { height: 44px; }
+html[data-phone] .rn-one .btn { height: 44px; }
+html[data-phone] .af-show > button { min-width: 44px; }
+html[data-phone] .rn-one .icon-btn { width: 44px; height: 44px; margin: -4px 0; }
+html[data-phone] .rq-acts > .btn { flex: 1 1 auto; }
+html[data-phone] .set-row:has(> .set-row-c > a[href='/pricing']) { flex-wrap: wrap; }
+html[data-phone] .set-row:has(> .set-row-c > a[href='/pricing']) > .set-row-t { flex: 1 1 100%; }
+@media (max-width: 380px) { html:root[data-phone][data-phone]:has(.fbs, .stg) body .suite-mark .suite-title { font-size: var(--t16); } } /* the longest names */
+html[data-phone] .pp-nudge .pp-box-t > b { white-space: normal; }
+
+/* A finger's room for what a computer draws small: choices side by side, small buttons and boxes to tick, in windows, sheets
+   and the pages of Classes, Calendar and Settings. */
+html:root[data-phone][data-phone] body :is(.wn, .stg, .class-page, .ch, .ttb-shell, .ttc-shell) .seg:not(.task-body *, .dp-bar *) { height: auto; }
+html:root[data-phone][data-phone] body :is(.wn, .stg, .class-page, .ch, .ttb-shell, .ttc-shell) :is(.seg button, .sh-switch button, .btn.small-btn, .ap-chip):not(.task-body *, .dp-bar *) { min-height: 44px; font-size: var(--t14); }
+html:root[data-phone][data-phone] body :is(.wn, .stg) .sel:not(.task-body *) { min-height: 44px; font-size: var(--t16); }
+html:root[data-phone][data-phone] body .stg .btn:not(.link) { min-height: 44px; }
+html:root[data-phone][data-phone] body .wn label:not(.switch-row):has(> input[type='checkbox'], > input[type='radio']) { min-height: 44px; }
+html:root[data-phone][data-phone] body :is(.wn, .stg) input:is([type='checkbox'], [type='radio']):not([class], [role], .switch-row *, .task-body *) { flex: 0 0 22px; width: 22px; height: 22px; min-height: 22px; max-height: 22px; }
+html:root[data-phone] .level-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; } html:root[data-phone] .level-pick button { min-width: 0; height: 44px; padding: 0 4px; font-size: 15px; }
+html:root[data-phone] .wn .ws-tick { align-items: center; }
+
+/* Settings: where each writing tool is, a line each. */
+.tbs-rows { margin: 0; padding: 0; list-style: none; } .tbs-rows > li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 0; border-top: 1px solid var(--hair); }
+.tbs-rows .tbs-face { flex: none; justify-content: center; width: 32px; } .tbs-rows .hl-more { display: none; } .tbs-rows b { flex: 1; min-width: 0; font: 500 16px/1.3 var(--sans); } .tbs-rows .sel { flex: none; max-width: 170px; } .tbs-rows ~ .tbs-foot { padding: 12px 0 0; }
+/* The rest of what was too small for a finger, or to read. */
+html:root[data-phone] .stg .set-toggle { position: relative; } html:root[data-phone] .stg .set-toggle::before { content: ''; position: absolute; inset: -9px -8px; }
+html:root[data-phone] .stg .set-sizes { width: 100%; } html:root[data-phone] .stg .set-sizes .ts-sizes button { height: 44px; }
+html:root[data-phone] .class-page .rp-bars button { min-height: 44px; }
+html:root[data-phone] .ttb-grid .ttb-head-day b { font-size: 13px; letter-spacing: 0; } html:root[data-phone] .ttb-grid .ttb-ev { font-size: 13px; }
+html:root[data-phone] .wn:has(.s2-list) :is(h3, .wn-label, small, .hint) { font-size: 13px; }
+html:root[data-phone] .ch a.cw-note.wait { position: relative; } html:root[data-phone] .ch a.cw-note.wait::before { content: ""; position: absolute; inset: -8px -4px; }

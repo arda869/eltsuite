@@ -59,6 +59,19 @@ export const giveUp = (o: { up: boolean; ever: boolean; downFor: number }) => !o
 /** Whose connection is gone. The other's page tells us it is there every few seconds: when that stops too, it is theirs. */
 export const whoseFault = (o: { online: boolean; heardAgo: number }): 'mine' | 'theirs' => (o.online && o.heardAgo > 16_000 ? 'theirs' : 'mine');
 
+/** How much has come on a connection, from what the browser says of it, and whether it came through the relay: only that costs. */
+export function whatCame(all: Record<string, unknown>[]) {
+  const t = all.find((r) => r.type === 'transport'), pair = all.find((r) => r.id === t?.selectedCandidatePairId) ?? all.find((r) => r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded');
+  return { got: Number(t?.bytesReceived ?? pair?.bytesReceived) || 0, relay: all.find((r) => r.id === pair?.localCandidateId)?.candidateType === 'relay', pair };
+}
+/** Ends a connection, and says how much came through the relay (`direct`: or any other way) after `seen`. A browser forgets its
+ *  figures when a connection is closed, so they are read first; it is closed a third of a second later at most. */
+export async function closeCounted(pc: Pick<RTCPeerConnection, 'getStats' | 'close'>, seen: number, direct = false) {
+  const all = await Promise.race([pc.getStats().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 300))]);
+  pc.close();
+  const { got, relay } = whatCame(all ? [...all.values()] as Record<string, unknown>[] : []);
+  return relay || direct ? Math.max(0, got - seen) : 0;
+}
 export const quality = (lossShare: number, roundTripMs: number): 'good' | 'warning' | 'bad' => (lossShare > 0.12 || roundTripMs > 900 ? 'bad' : lossShare > 0.04 || roundTripMs > 450 ? 'warning' : 'good');
 
 /** Turned off by the teacher, and not turned on again by its owner since. */

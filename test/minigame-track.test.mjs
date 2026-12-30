@@ -100,3 +100,33 @@ test('on paper: answers to circle, and the key', () => {
   const { blocks, count, answers } = m.minigameOnPaper({ mini: mini() }, 2); assert.equal(count, 4); assert.deepEqual(answers.map((a) => [a.n, a.text]), [[3, 'is'], [4, 'are'], [5, 'am'], [6, 'is']]);
   assert.equal(blocks[0].runs[0].t, 'Circle the right answer.'); assert.deepEqual([...blocks[1].runs.at(-1).options].sort(), ['am', 'are', 'is']); assert.equal(blocks[4].runs.at(-1).options.length, 2);
 });
+
+/** The whole game in the simple look with nothing drawn: the play, the clock and the keys, as MiniPlayer keeps them. step: seconds between two pictures.
+ * press: which key, asked every tenth of a second between the pictures. Gives what was judged at each gate. */
+async function run(seed, step, press) {
+  const { outputFiles: [o] } = drawn ??= await build({ stdin: { contents: "export { track } from './src/minigames/flat/track.ts';", resolveDir: '.', loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' });
+  globalThis.document ??= { createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 10 }) }) }) };
+  const { track } = await import('data:text/javascript;base64,' + Buffer.from(o.text).toString('base64')), any = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 1 : any()), apply: any, set: () => true });
+  const g = mini([['station', 'Trains stop here.'], ['ticket', 'You need one.'], ['coffee', 'You drink it.']].map(([w, c]) => ({ w, c }))), judged = []; let p = m.newPlay(seed, 0), now = 0, hits = [], key = '', mark = '';
+  const c = () => { const x = at(g, p, now); return x && !x.ended ? x : null; }, line = (x) => m.linesIn(g, m.seedOf(p))[x.i], gates = (x) => m.gatesOf(g, line(x), m.keyOf(m.seedOf(p), x.i, x.from)), gateAt = (x) => x.from + m.legOf(g, p, line(x), x.i, x.from).gate;
+  const world = track(new Proxy({ w: 1000, h: 750, tall: false, all: { l: 0, t: 0, r: 1000, b: 750 }, fit: () => ({ size: 30 }), api: { game: g, seed: m.seedOf(p), calm: false, me: 'me', now: () => ({ play: p, game: g, g: now, ended: m.momentOf(g, p, now)?.ended }), mine: () => true, rival: () => null, tally() {}, sound() {}, say() {}, hits: (h) => { hits = h; }, zones: () => ({ field: { x: 0, y: 0.1, w: 1, h: 0.3 } }),
+    steer: (v) => { if (c()) { p = m.steered(p, v, now, 'me'); follow(); } }, reply: (v) => { const x = c(); if (!x) return; judged.push({ said: gates(x)[Number(v.split(':')[1])].w, right: line(x).w }); p = m.replied(g, p, v, now, 'me', []); follow(); } } }, { get: (s, k) => (k in s ? s[k] : any()) }));
+  function follow() { const q = m.momentOf(g, p, now); if (!q) return; const is = m.markOf(p, q.i), k = `${q.i}:${q.from}`, was = k === key && mark; mark = JSON.stringify(is); if (k !== key) { key = k; world.load(q.i, q.from, is); } world.steer(p.m ?? null); if (was && was !== mark) world.change(is, JSON.parse(was)); }
+  follow();
+  for (let n = 0; m.momentOf(g, p, now) && now < 300; n++) {
+    const next = now + step * (0.7 + 0.6 * Math.abs(Math.sin(n * 7 + step)));
+    for (let k = now + 0.1; k < next; k += 0.1) { now = k; follow(); const x = c(), to = x && press({ x, now, gate: gateAt(x), lane: (w) => String(gates(x).findIndex((a) => a.w === w) + 1), right: line(x).w, asked: hits.length > 0 }); if (to) world.key(to); }
+    now = next; world.tick(Math.min(step, 0.1), now); follow();
+  }
+  assert.ok(now < 300, `${seed}, ${step} s: the run never ends`); return judged;
+}
+let drawn;
+test('on a slow machine a key counts for the gate it was pressed for, and one after the gate for the next', async () => {
+  for (const step of [0.2, 0.35, 0.5, 1.2]) for (const seed of seeds.slice(0, 25)) {
+    // Pressed as soon as the answers are seen: right each time, and nothing is asked twice.
+    const good = await run(seed, step, (s) => (s.asked ? s.lane(s.right) : '')); assert.deepEqual(good.map((x) => x.said === x.right), [true, true, true], `${seed}, ${step} s`);
+    // On a wrong track at the gate, and then the right key before the picture that shows it: the gate was the wrong one.
+    let late = 0, first = true; const slips = await run(seed, step, (s) => { if (s.x.i !== 0 || !first) return s.asked ? s.lane(s.right) : ''; if (s.now < s.gate) return s.asked ? s.lane(s.right === 'ticket' ? 'coffee' : 'ticket') : ''; late++; first = false; return s.lane(s.right); });
+    if (late) assert.ok(slips[0].said !== slips[0].right, `${seed}, ${step} s: a key after the gate changed it`);
+  }
+});

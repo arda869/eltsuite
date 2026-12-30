@@ -1,3 +1,4 @@
+import { tr } from '../lib/terms';
 import { useState, type ReactNode } from 'react';
 import { Chevron } from '../components/Chevron';
 import { NSelect } from '../components/Select';
@@ -199,7 +200,7 @@ function ActivityPanel({ editor, node, pos, update }: ElementProps) {
         <div className="el-sec-body"><OfflineGame alone game={() => ({ title: taskTitle ?? '', space: classId, table: node.toJSON() })} /></div>
       </section>}
       <div className="ca-panel-foot">
-        {choice('Try it')}
+        {choice(tr('As a learner'))}
         {choice('See it on paper')}
         {ideaCount > 0 && <button type="button" className="ne-btn ca-panel-ideas" aria-haspopup="dialog" onClick={() => askActivity(editor, pos, 'ideas')}>Ideas from the Resource Hub ({ideaCount})</button>}
       </div>

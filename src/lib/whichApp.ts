@@ -11,3 +11,6 @@ export const inApp = () => {
 /** Two apps, one site: ELT Suite for teachers and ELT Suite Learner. The app says which it is before any of our code runs
     (SuiteViewController.swift). '' on the website. */
 export const whichApp = (): '' | 'teacher' | 'learner' => (!inApp() ? '' : (globalThis as { ELT_APP?: string }).ELT_APP === 'learner' ? 'learner' : 'teacher');
+
+/** Is this address on the site that is open? Compared by its parts: the app's own address may have no origin to compare. */
+export const isHere = (u: { protocol: string; host: string }) => u.protocol === location.protocol && u.host === location.host;

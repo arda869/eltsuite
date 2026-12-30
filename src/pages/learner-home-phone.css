@@ -1,0 +1,16 @@
+/* A learner's Home and Lessons on a phone (LearnerHome.tsx). The whole of a row opens its lesson. */
+html[data-phone] .lh :is(.item, .todo-item) { position: relative; }
+html[data-phone] .lh .item { min-height: 52px; box-sizing: border-box; }
+html[data-phone] .lh :is(.item, .todo-item) > a.title::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
+html[data-phone] .lh :is(.item, .todo-item) > a.title:active::after { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+html[data-phone] .lh .home-tabs button { min-height: 44px; }
+html[data-phone] .lh .lh-card :is(.lh-sets, .lh-past, .lh-threads, .recap-list) a { min-height: 44px; box-sizing: border-box; }
+html[data-phone] .lh :is(.lh-words-due .btn, .row-between > .btn) { min-height: 44px; font-size: 15px; }
+html[data-phone] .lh-newest .item { padding: 8px 0; } html[data-phone] .lh-newest .item:last-child { border-bottom: 0; }
+/* On its side there is no room for the class's picture. */
+@media (orientation: landscape) and (max-height: 500px) { html[data-phone] .lh .lh-cover { display: none; } html[data-phone] .lh .lh-hero { grid-template-columns: 1fr; } }
+/* Words and mistakes to practise have the whole screen. */
+.lh-full > .fl-full-b { padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.lh-full .np-pr > .seg { display: flex; width: 100% !important; height: auto; box-sizing: border-box; } .lh-full .np-pr > .seg button { flex: 1; height: 44px; font-size: 15px; }
+.lh-full .fc-acts .btn { flex: 1; height: 48px; font-size: 16px; } .lh-full .fc-acts > .icon-btn { width: 48px; height: 48px; }
+.lh-full .np-pr :is(.hint, p) { font-size: 14px; } .lh-full .np-pr .btn { min-height: 44px; }

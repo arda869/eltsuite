@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { sendDevices, webpushFor } from '../functions/push-delivery.js';
+import * as classRules from '../functions/messaging/class-rules.js';
 import * as preview from '../functions/messaging/preview.js';
 import * as pairs from '../functions/safety/pairs.js';
 const shutOut = new Set(); // who has blocked the writer, or is blocked by them
@@ -133,7 +134,9 @@ for (const fails of [true, false]) {
     if (name === 'firebase-admin/firestore') return { getFirestore: () => db };
     if (name === 'firebase-admin/messaging') return { getMessaging: () => fcm };
     if (name === './messaging/preview.js') return preview;
+    if (name === './messaging/class-rules.js') return classRules;
     if (name === './safety/pairs.js') return { ...pairs, whoBlocked: async (_db, keys) => new Set(keys.filter((k) => shutOut.has(k))) };
+    if (name === './messaging/later-job.js') return { laterJob: () => () => {} };
     if (name === './push-delivery.js') return { sendDevices: (a,b,c,d) => sendDevices(a,b,c,{ ...d, log() {} }) };
     return {};
   } });
@@ -159,6 +162,6 @@ for (const fails of [true,false]) {
   assert.equal(updates.length,fails?0:2,'scheduled sender must leave failed chat and announcement eligible');
 }
 { // A message taken back before the scheduled run sends nothing.
-  assert.match(scriptSource, /d\.last\.deleted\) continue/);
+  assert.match(scriptSource, /d\.last\.deleted \|\| d\.shut\) continue/);
 }
 console.log('Real-time and scheduled sender acknowledgement integration tests passed.');

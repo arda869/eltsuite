@@ -115,7 +115,7 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await teacher.getByText(/^“At the hotel” didn’t arrive\. Check your connection and try again\./).waitFor(); await teacher.getByRole('button', { name: 'Try again', exact: true }).waitFor(); await mia.getByText('This sound isn’t ready yet. Ask your teacher.', { exact: true }).waitFor();
       await mine.getByRole('button', { name: 'Try again', exact: true }).click(); await added(p); await mine.waitFor({ state: 'detached' });
       // It arrives for everyone without a reload.
-      await teacher.locator('.task-editor .mp-play').waitFor(); await mia.locator('.mp-play').first().waitFor(); await teacher.locator('.task-editor .mp', { hasText: 'Reception' }).waitFor();
+      await teacher.locator('.task-editor .mp-play').waitFor(); await mia.locator('.mp-play').first().waitFor(); await teacher.locator('.task-editor .mp').getByRole('button', { name: 'Show the script' }).click(); await teacher.locator('.task-editor .mp', { hasText: 'Reception' }).waitFor();
       assert.equal((await recordings(p)).filter((x) => x.name === 'At the hotel').length, 1); assert.equal(await calls(p), 4); assert(!Object.values(await db(p)).some((v) => v.coming), 'the mark goes');
       // A mark nobody can finish, from another device: the teacher is told what to do.
       const [k, v] = Object.entries(await db(p)).find(([k, v]) => k.includes('/media/') && v.title === 'At the hotel' && v.parts); await p.evaluate(([k, v]) => { const all = JSON.parse(localStorage.getItem('mockfs')); all[k] = { kind: 'audio', title: v.title, size: 0, public: true, coming: Date.now() - 11 * 60000 }; localStorage.setItem('mockfs', JSON.stringify(all)); }, [k, v]);
@@ -157,7 +157,16 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await d.getByRole('alert').filter({ hasText: 'This change needs 2 new voices.' }).waitFor(); await main(d, 'Go back to the voices you had').click(); await main(d, 'Listen to it').waitFor();
       assert.equal(await calls(p), 4, 'changing your mind costs nothing');
       // A tablet folds the settings into the row, and they open over the window.
-      await p.setViewportSize({ width: 820, height: 1100 }); await fits(d, 'Words on a tablet'); await d.getByRole('button', { name: 'Voices and settings', exact: true }).click(); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).getByRole('radio', { name: 'Natural', exact: true }).waitFor(); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 900 });
+      await p.setViewportSize({ width: 820, height: 1100 }); await fits(d, 'Words on a tablet');
+      // Escape at once, before the settings have focus, closes the settings and never the window behind.
+      const quick = await d.getByRole('button', { name: 'Voices and settings', exact: true }).evaluate(async (b) => {
+        b.focus(); b.click(); for (let i = 0; i < 5; i++) await Promise.resolve();
+        const open = !!document.querySelector('.mks-sheet'), here = document.activeElement === b;
+        b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        return { open, here };
+      });
+      assert.deepEqual(quick, { open: true, here: true }); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).waitFor({ state: 'detached' }); await d.waitFor();
+      await d.getByRole('button', { name: 'Voices and settings', exact: true }).click(); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).getByRole('radio', { name: 'Natural', exact: true }).waitFor(); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 900 });
       await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await axe(p, 'Make a listening: words in the dark'); await p.evaluate(() => { delete document.documentElement.dataset.theme; });
       // Fast and messy is heard before it is saved.
       await d.getByRole('radio', { name: 'Fast and messy', exact: true }).click(); await main(d, 'Make the voices').click(); await listening(d); assert.equal(await calls(p), 8);

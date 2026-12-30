@@ -24,6 +24,8 @@ html:root body:has(.fix-sheet) .wn-toast-wrap { top: calc(64px + env(safe-area-i
   border-radius: 20px 20px 0 0; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 -16px 40px -16px rgba(40, 30, 20, .4); animation: fix-rise var(--t-move) var(--e-out);
 }
 html[data-keyboard] .fix-sheet { padding-bottom: 16px; }
+/* A small phone with its keyboard open: the line that is corrected needs the room more. */
+@media (max-height: 600px) { html[data-keyboard] .fix-sheet { gap: 8px; padding-top: 12px; padding-bottom: 8px; } }
 @keyframes fix-rise { from { transform: translateY(100%); } }
 html:root .fix-sheet > h2 { margin: 0; font: 600 20px/28px var(--serif); }
 .fix-field { box-sizing: border-box; width: 100%; min-height: 44px; max-height: 40dvh; flex: none; padding: 10px 12px; border: 1px solid var(--accent-text); border-radius: 12px; background: var(--paper); color: var(--ink); font: 16px/1.4 var(--sans); resize: none; }
@@ -31,6 +33,11 @@ html:root .fix-sheet > h2 { margin: 0; font: 600 20px/28px var(--serif); }
 .fix-gone { margin: 0; font-size: 14px; line-height: 1.4; color: var(--wrong); }
 .fix-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .fix-acts .btn { height: 44px; padding: 0 16px; }
+/* A small phone: less room around the title, so the line being corrected is still in sight above the sheet. */
+@media (max-height: 640px) and (orientation: portrait) {
+  .fix-sheet { gap: 8px; padding-top: 8px; }
+  html:root .fix-sheet > h2 { font-size: 16px; line-height: 20px; }
+}
 /* A phone on its side has little left above the keyboard: one row. */
 @media (max-height: 460px) and (orientation: landscape) {
   .fix-sheet { flex-flow: row wrap; align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }

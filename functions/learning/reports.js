@@ -1,7 +1,8 @@
+import { monthCap } from '../ai/month-budget.js';
 import {withCosts} from '../costs/callable.js';
 import {markCostFailure} from '../costs/context.js';
 import {onDocumentCreated,onDocumentWritten} from 'firebase-functions/v2/firestore';
-import {onSchedule} from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 import {defineString} from 'firebase-functions/params';
 import {getFirestore,Timestamp} from 'firebase-admin/firestore';
 import {getDatabaseWithUrl} from 'firebase-admin/database';
@@ -15,10 +16,13 @@ import {generate} from '../ai/provider.js';
 import {canPlan} from '../ai/contract.js';
 import {reserveBudget,settleBudget} from '../ai/budget.js';
 import {usageContext,chargeFeature} from '../ai/feature-usage.js';
+import {generationOf,settleGeneration} from '../ai/weekly.js';
 import {saidYes} from '../ai/permission.js';
 import {activityInstructions} from '../ai/activities.js';
 import {contentReviewStandard} from '../ai/pedagogy.js';
 const model=defineString('ELT_AI_MODEL',{default:'gpt-6.1-sol'});
+// One name for a report the teacher asked for: asking holds part of their week, and the function that writes it settles that.
+const reportOperation=path=>'learning-report:'+path;
 const id=s=>typeof s==='string'&&/^[\w-]{1,100}$/.test(s);
 const str={type:'string',maxLength:1400};
 const obj=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -30,7 +34,7 @@ export async function requestReadiness(req,{db,uid,cls}) {
  if(!(await cls.ref.collection('items').doc(d.itemId).get()).exists)throw new HttpsError('not-found','We couldn’t find this lesson. It may have been deleted.');
  let retry=null;if(d.sourceReportId){if(!id(d.sourceReportId))throw new HttpsError('invalid-argument','Choose a saved report.');const prior=await cls.ref.collection('learningReports').doc(d.sourceReportId).get();if(!prior.exists||prior.get('itemId')!==d.itemId||prior.get('status')!=='completed')throw new HttpsError('failed-precondition','Wait for this report to finish.');retry=prior.data();}
  const ref=cls.ref.collection('learningReports').doc(d.requestId),context=await usageContext(db,req.auth);
- await db.runTransaction(async tx=>{if((await tx.get(ref)).exists)return;await chargeFeature(tx,db,context,'coach');tx.create(ref,{kind:retry?.kind??'readiness',itemId:d.itemId,taskId:retry?.taskId??d.taskId??'',...(retry?.sessionStart?{sessionStart:retry.sessionStart,sessionEnd:retry.sessionEnd}:{}),teacherUid:uid,status:'queued',createdAt:Timestamp.now()});});
+ await db.runTransaction(async tx=>{if((await tx.get(ref)).exists)return;await chargeFeature(tx,db,context,'coach',{later:reportOperation(ref.path)});tx.create(ref,{kind:retry?.kind??'readiness',itemId:d.itemId,taskId:retry?.taskId??d.taskId??'',...(retry?.sessionStart?{sessionStart:retry.sessionStart,sessionEnd:retry.sessionEnd}:{}),teacherUid:uid,status:'queued',createdAt:Timestamp.now()});});
  return {reportId:ref.id};
 }
 export async function queueProgress(db,classId,live,endedAt) {
@@ -63,7 +67,7 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
    for(let offset=0;offset<eligible.length;offset+=5){
     const batch=eligible.slice(offset,offset+5),input={kind:job.kind,classProfile:cls.get('learningProfile')??{},targets:data.targets,learners:batch.map(({code,summary,records})=>({code,summary,records}))};
     if(Buffer.byteLength(JSON.stringify(input))>45000){aiStatus='partial';continue;}
-    const reserved=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin);tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});return r.reserved;});
+    const reserved=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,await monthCap(tx, db, context));tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});return r.reserved;});
     const generated=await generateImpl({apiKey,model,schema,name:'learningReport',input,instructions});
     const seen=new Set();for(const result of generated.value.learners){const learner=batch.find(l=>l.code===result.code);if(!learner||seen.has(result.code))throw Error('Invalid learner reference');seen.add(result.code);const allowed=new Set(learner.records.map(r=>r.id));for(const r of [...result.evidenceIds,...result.suggestions.flatMap(s=>s.evidenceIds)])if(!allowed.has(r))throw Error('Unsupported evidence reference');if(!result.evidenceIds.length||result.suggestions.some(s=>!s.evidenceIds.length))throw Error('Missing evidence reference');Object.assign(reports.find(r=>r.code===result.code),result);}
     if(seen.size!==batch.length)throw Error('Incomplete learner report');
@@ -79,7 +83,12 @@ const RTDB='https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app
 const noCopies=()=>!!process.env.FIRESTORE_EMULATOR_HOST&&!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 // `endedAt` is asked for after that: the report takes in only what was saved by then.
 const lessonOver=async(db,classId,live,endedAt)=>{const kept=id(live.itemId)&&!noCopies()?await keepSharedAnswers(db,getDatabaseWithUrl(RTDB),classId,live.itemId):0;await queueProgress(db,classId,live,kept?Date.now():endedAt());};
-export const buildLearningReport=onDocumentCreated({document:'classes/{classId}/learningReports/{reportId}',region:'us-central1',secrets:[],timeoutSeconds:540,maxInstances:2},event=>withCosts({uid:event.data.get('teacherUid'),classId:event.params.classId,feature:'coach'},()=>prepareLearningReport(getFirestore(),event.data.ref,{apiKey:undefined,model:model.value()})));
+export const buildLearningReport=onDocumentCreated({document:'classes/{classId}/learningReports/{reportId}',region:'us-central1',secrets:[],timeoutSeconds:540,maxInstances:2},async event=>{
+ const operationId=reportOperation(event.data.ref.path);
+ await withCosts({uid:event.data.get('teacherUid'),classId:event.params.classId,feature:'coach',operationId},()=>prepareLearningReport(getFirestore(),event.data.ref,{apiKey:undefined,model:model.value()}));
+ // Settled only by calls that worked, so a report with no advice in it takes nothing.
+ await settleGeneration(getFirestore(),generationOf(operationId,'coach'),(await event.data.ref.get()).get('aiStatus')!=='unavailable').catch(()=>console.error('ai_week_settlement_failed'));
+});
 export const reportEndedLesson=onDocumentWritten({document:'classes/{classId}/live/state',region:'us-central1',maxInstances:2,timeoutSeconds:300,retry:true},async event=>{
  const db=getFirestore(),before=event.data?.before.data(),after=event.data?.after.data(),classId=event.params.classId;
  const active=db.collection('learningLiveSessions').doc(classId);
@@ -87,7 +96,7 @@ export const reportEndedLesson=onDocumentWritten({document:'classes/{classId}/li
  const restarted=before?.startedAt?.toMillis?.()!==after?.startedAt?.toMillis?.();
  if(before?.teaching&&(!after?.teaching||before.itemId!==after.itemId||restarted))await lessonOver(db,classId,before,()=>Math.min(Date.now(),(before.updatedAt?.toMillis?.()??Date.now())+10*60000));
 });
-export const reportInactiveLessons=onSchedule({schedule:'every 15 minutes',region:'us-central1',maxInstances:1},async()=>{
+export const reportInactiveLessons=onSchedule('Lesson reports', {schedule:'every 15 minutes',region:'us-central1',maxInstances:1},async()=>{
  const db=getFirestore(),sessions=await db.collection('learningLiveSessions').where('teaching','==',true).get();
  for(const s of sessions.docs){const last=s.get('updatedAt')?.toMillis?.();if(last&&Date.now()-last>10*60000){try{await lessonOver(db,s.id,s.data(),Date.now);await s.ref.delete();}catch(e){console.error('Could not close a lesson that stopped',e);}}}
  const stale=await db.collection('learningReportJobs').where('status','==','running').get();

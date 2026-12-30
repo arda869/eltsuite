@@ -1,5 +1,7 @@
-import { gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
+import { runs } from '../phone/spot';
+import { BESIDE_SIZE, besideAt, besideX, gatesOf, hitsIt, isSteer3, keyOf, legOf, linesIn, poseAt, questionOf, steer3, takes, TRACKS, type Coin, type Lane, type Leg, type Pose, type Steer3, type Thing3 } from '../dashRules';
 import { momentOf, type MiniMark, type MiniSteer } from '../rules';
+import type { Mood } from '../rival';
 import type { World } from '../world';
 import { house, WALLS } from './parts';
 import { C, clamp, ease, picsOf, scatter, type Cutter, type Sheet } from './sheet';
@@ -15,8 +17,10 @@ type Course = { i: number; from: number; leg: Leg; things: Item[]; coins: Star[]
 export function track(s: Sheet): World {
   const { api } = s, { calm } = api, pics = picsOf(api);
   let now = 0, seen = 0, now3: Steer3 | null = null, steered = 0, key3 = '', course: Course | null = null, ahead: Course | null = null, old: Course | null = null;
-  let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, told = false, asked = false;
+  let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, waits: Parameters<typeof steer3>[3] | null = null, told = false, asked = false;
   let far = 0, speed = 0, stride = 0, stars = 0, hurt = 9, joy = 9, camX = 0, lean = 0, bodyY = 0, through: Lane = 1, step = 0, here: Lane = 1, dust: { t: number; x: number; far: number }[] = [], boards: { x: number; y: number; s: number }[] = [];
+
+  let botZ = NaN, botMood: Mood = 'ready', botAt = 0;
 
   // Looking along the street from behind the runner: where a point of it is on the sheet, and how large a metre is there.
   const see = (x: number, y: number, z: number): [number, number, number] => {
@@ -30,7 +34,7 @@ export function track(s: Sheet): World {
     const p = play(); if (!p) return null; const leg = legOf(api.game, p, linesIn(api.game, api.seed)[i], i, from); if (calm) return { i, from, leg: { ...leg, ask: 0, rows: [], coins: [] }, things: [], coins: [], born: now };
     return { i, from, leg, born: now, things: leg.rows.flatMap((r) => r.on.flatMap((kind, l) => (kind ? [{ kind, lane: l as Lane, t: from + r.t, hit: -1 }] : []))), coins: leg.coins.map((c) => ({ c, t: from + c.t, got: -1 })) };
   };
-  const send = (to: Parameters<typeof steer3>[3]) => { if (owed) return; const v = steer3(now3, steered, api.now()?.g ?? now, to); if (!v) return; api.sound(to === 'up' ? 'hop' : 'tap'); api.steer(v); };
+  const send = (to: Parameters<typeof steer3>[3]) => { if (owed) { waits = to; return; } const v = steer3(now3, steered, api.now()?.g ?? now, to); if (!v) return; api.sound(to === 'up' ? 'hop' : 'tap'); api.steer(v); };
   const settle = (l: Lane) => { told = true; through = l; api.reply(`g:${l}:${stars}`); };
   /** With nothing moving by itself: it goes to that track, and through. */
   const go = (l: Lane) => { if (over || told || !answers[l]) return; const v = steer3(now3, steered, api.now()?.g ?? now, l); if (v) api.steer(v); settle(l); };
@@ -81,15 +85,30 @@ export function track(s: Sheet): World {
       if (off > 0) for (let i = 0; i < 3; i++) { const a = now * 7 + i * 2.09; s.put(star(), Math.cos(a) * 66, -262 * low + Math.sin(a) * 14, { size: 0.42 }); }
     }, { size: k, turn: lean * 0.1 + off * 0.2 * (through - 1 || 1) });
   };
+  /** The computer, a paper robot that flies over the pavement (../rival.ts): as far in front as its score is. */
+  const robot = (dt: number, g: number, list: Up[]) => {
+    const foe = api.rival(); if (!foe) return; if (foe.mood !== botMood) { botMood = foe.mood; botAt = g; }
+    const goes = besideAt(foe.lead, api.zones().how === 'tall'), X = besideX(camX); botZ = calm || Number.isNaN(botZ) ? goes : botZ + (goes - botZ) * Math.min(1, dt * 1.6);
+    const t = g - botAt, glad = botMood === 'right' && !calm && t < 1.1 ? Math.sin((t / 1.1) * Math.PI) : 0, sad = botMood === 'missed' && !calm && t < 1.2 ? Math.sin((t / 1.2) * Math.PI) : 0, shut = botMood === 'missed' && t < 1.6, z = botZ, y = 0.5 + (calm ? 0 : Math.sin(g * 2.6) * 0.1) + glad * 0.5 - sad * 0.3;
+    // In front of the trees it goes by, so it is always seen.
+    list.push({ z: z + 2.99, draw: () => stand(s.piece('botshade', [-50, -12, 50, 12], (c) => { c.g.globalAlpha = 0.2; c.disc(0, 0, 44, C.ink, 0, 10); c.g.globalAlpha = 1; }), X, 0, z, { size: BESIDE_SIZE }) });
+    list.push({ z: z + 3, draw: () => stand(s.piece('bot' + (shut ? 1 : 0), [-74, -170, 74, 34], (c) => {
+      c.cut('M-14-4Q0 40 14-4Z', C.yellow, 1).rect(-62, -58, 18, 44, C.clay, 9, 1).rect(44, -58, 18, 44, C.clay, 9, 1).rect(-40, -66, 80, 66, C.off, 26, 2).rect(-22, -46, 44, 26, C.slate, 8, 1).disc(0, -33, 7, C.yellow, 0);
+      c.rect(-4, -156, 8, 22, C.slate, 2, 1).disc(0, -156, 9, C.red, 1).rect(-50, -138, 100, 76, C.off, 24, 2).rect(-38, -124, 76, 48, C.slate, 16, 0);
+      if (shut) c.rect(-26, -103, 18, 6, C.cream, 3, 0).rect(8, -103, 18, 6, C.cream, 3, 0); else c.disc(-17, -101, 8, C.cream, 0).disc(17, -101, 8, C.cream, 0);
+    }), X, y, z, { size: BESIDE_SIZE, turn: sad * Math.sin(g * 22) * 0.1 + glad * 0.18 }) });
+  };
   return {
     load: (i, from, mark) => {
       const p = play(); if (!p) return; now = seen = Math.max(from, api.now()?.g ?? from); old = null;
       if (ahead && ahead.i === i && Math.abs(ahead.from - from) < 0.06) { old = course; course = ahead; ahead = null; } else { ahead = null; course = build(i, from); }
       over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; told = false; asked = false; stars = 0; api.tally(0);
       const it = linesIn(api.game, api.seed)[i]; answers = gatesOf(api.game, it, keyOf(api.seed, i, from)); right = questionOf(it).right; hits();
+      if (waits) { const to = waits; waits = null; send(to); }
     },
     change: (mark: MiniMark, before: MiniMark) => {
       if (over || (mark.t === before.t && !mark.r) || !course) return; over = true; won = !!mark.r; overAt = now; owed = null; told = true; stars = 0; api.tally(0); if (!calm) through = pose(now).lane;
+      if (waits) { const to = waits; waits = null; send(to); } // a swipe made while the answer was on its way still counts
       if (won) { api.sound('word'); joy = 0; } else { api.sound('wrong'); if (answers[through]) hurt = 0; } hits();
       // The next run can already be seen coming.
       const p = play(), next = p && momentOf(api.game, p, now + 9); if (!calm && next && !next.ended) ahead = build(next.i, next.from);
@@ -113,7 +132,7 @@ export function track(s: Sheet): World {
       const slow = hurt < 0.9 ? 1 - Math.sin((hurt / 0.9) * Math.PI) * 0.55 : 1, quick = joy < 1.3 ? 1 + Math.sin((joy / 1.3) * Math.PI) * 0.35 : 1, sofar = g - overAt, want = calm ? (over && sofar < 1 ? 11 : 0) : leg.v * slow * quick; speed += (want - speed) * Math.min(1, dt * 7); far += speed * dt; stride += (speed * dt) / 3.1;
       const lagging = hurt < 0.9 ? Math.sin((hurt / 0.9) * Math.PI) * 1.1 : 0, zAt = (t: number) => (t - g) * -leg.v - lagging, X = (at.x - 1) * WIDE; bodyY = at.jump === null && bodyY > at.y ? Math.max(at.y, bodyY - dt * 9) : at.y;
       const turn = now3 && !calm ? clamp((now3.l - at.x) * 1.2, -1, 1) : 0; lean += (turn - lean) * Math.min(1, dt * 14); camX += (X * 0.62 - camX) * Math.min(1, dt * 7);
-      ground(); const list: Up[] = []; sides(list);
+      ground(); const list: Up[] = []; sides(list); robot(dt, g, list);
       for (const q of [old, c, ahead]) if (q) {
         const born = calm ? 1 : ease((g - q.born) / 0.45), at0 = (t: number) => (q === ahead ? (t - g) * -q.leg.v : zAt(t));
         for (const x of q.things) {
@@ -143,6 +162,7 @@ export function track(s: Sheet): World {
         }
         return { x, y, s: size };
       });
+      { const [x0, y0] = see(X - 0.55, 2, 0), [x1, y1] = see(X + 0.55, 0, 0); runs.row = row; runs.at = { x: x0 / s.w, y: y0 / s.h, w: (x1 - x0) / s.w, h: (y1 - y0) / s.h }; }
       if (asked || was) hits();
       if (over && won) { const [x, y] = see((through - 1) * WIDE, 1.6, -1.5); s.bits(x, y, sofar, { n: 34, r: 330 }); }
     },

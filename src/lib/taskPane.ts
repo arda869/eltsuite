@@ -1,6 +1,7 @@
 // What the task pane beside a lesson's task shows, and the versions each learner or pair gets.
 // No tabs: the pane's parts follow where the teacher is (a lesson taught live, homework, the Paper view)
 // and what the task holds. Everything here is worked out from the task, so the editor and its tests agree.
+import { recordingsIn } from './caughtParts';
 import { spacesIn } from './followWay';
 import type { JSONContent } from '@tiptap/core';
 import { questionAcceptsTypedAnswer, questionIds, scoreQuestion, splitKey } from './questions';
@@ -34,7 +35,7 @@ export const typedQuestions = (content: JSONContent | null | undefined) => quest
 const hasPick = (n: JSONContent | null | undefined): boolean => !!n && (n.type === 'randomPick' || !!n.content?.some(hasPick));
 export const offersInteraction = (content: JSONContent | null | undefined) => questionIds(content ?? null).length > 0 || communicativeIn(content).length > 0 || hasPick(content) || spacesIn(content).length > 0;
 
-export type PaneParts = { interaction: boolean; versions: boolean; checking: boolean; spelling: boolean; exam: boolean; /** How it prints: every task has it, in both views. */ paper: boolean; any: boolean };
+export type PaneParts = { interaction: boolean; versions: boolean; checking: boolean; spelling: boolean; exam: boolean; /** How it prints: every task has it, in both views. */ paper: boolean; /** It has a recording. */ listening?: boolean; any: boolean };
 /**
  * The parts of the task pane.
  * live: a lesson that is taught live (a class lesson or a lesson file), so it has a Teach live part.
@@ -50,7 +51,8 @@ export function paneParts(o: { live: boolean; paper: boolean; content: JSONConte
   const versions = o.live && o.versions > 1;
   const checking = o.checks !== false && hasCorrectAnswer(o.content);
   const spelling = o.checks !== false && typedQuestions(o.content).length > 0;
-  return { interaction, versions, checking, spelling, exam: o.exam, paper, any: interaction || versions || checking || spelling || o.exam };
+  const listening = o.live && !o.exam && recordingsIn(o.content).length > 0;
+  return { interaction, versions, checking, spelling, exam: o.exam, paper, listening, any: interaction || versions || checking || spelling || listening || o.exam };
 }
 
 // Versions ----------------------------------------------------------------------------------------

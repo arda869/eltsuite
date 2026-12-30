@@ -17,7 +17,9 @@ const fetchSuccess = calls => async (url, options) => {
 
 test('per-action default thinking preserves existing low and medium jobs across compatible models', () => {
   const medium = new Set(['review', 'editorial_repair', 'lesson_revision', 'research_review', 'importSenseCheck', 'importPictureCheck']);
-  for (const action of TEXT_ACTIONS) {
+  // Typing suggestions have to be quick, so they start with no thinking where the model allows it.
+  assert.equal(TEXT_ACTIONS.find(a => a.id === 'typing_suggestion').defaultReasoningEffort, 'none');
+  for (const action of TEXT_ACTIONS.filter(a => a.id !== 'typing_suggestion')) {
     const expected = medium.has(action.id) ? 'medium' : 'low';
     assert.equal(action.defaultReasoningEffort, expected);
     assert.equal(reasoningFor(action.id, action.defaultModel), expected);

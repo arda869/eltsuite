@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE ?? 'http://127.0.0.1:5184', SHOTS = process.env.SHOTS;
 const browser = await chromium.launch();
 const phone = () => {
+  if (window !== window.top) return; // Capacitor's bridge is on the app's own page, not on a page inside it
   const said = (window.__phone = { calls: [], heard: {}, answers: {}, outside: [] });
   const names = { FirebaseAuthentication: ['signInWithGoogle', 'signInWithApple'], FirebaseMessaging: ['checkPermissions', 'requestPermissions', 'getToken', 'deleteToken'], App: ['getLaunchUrl'], Filesystem: ['writeFile', 'appendFile', 'rmdir'], Share: ['share'], SystemBars: ['setStyle'], Paper: ['print', 'clock'] };
   window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
@@ -45,7 +46,7 @@ await step('the app opens on signing in, and never on the website’s pages or p
   assert.equal(await p.getByRole('button', { name: /Google|Apple/ }).count(), 0, 'what is not set up is not shown');
   assert.equal(await p.getByText('Pricing').count(), 0);
   await shot(p, 'start');
-  await p.getByRole('link', { name: 'Learner? Join a class' }).filter({ visible: true }).first().click();
+  await p.locator('form').getByRole('link', { name: 'I’m a learner' }).click();
   await p.waitForURL(BASE + '/join');
   await p.getByRole('heading', { name: 'This app is for teachers' }).waitFor();
   assert.equal(await p.getByRole('link', { name: 'Open ELT Suite Learner' }).getAttribute('href'), 'https://learn.eltsuite.com/join');
@@ -149,6 +150,47 @@ await step('a new tab becomes a page here, the phone’s browser, or a sheet to 
 await step('links we send people are the website’s, never the app’s own address', async () => {
   const links = await p.evaluate(async () => { const m = await import('/src/lib/site.ts'), s = await import('/src/lib/sharing.ts'); return [m.classJoinLink('AB12'), m.siteOrigin(), s.shareLink('x')]; });
   assert.deepEqual(links, ['https://learn.eltsuite.com/join?code=AB12', 'https://eltsuite.com', 'https://eltsuite.com/s/x']);
+});
+
+await step('Plan and usage, and Schwa, say no price and lead to none', async () => {
+  await p.goto(BASE + '/settings#set-group-plan');
+  await p.getByText('What uses space').first().waitFor();
+  const none = async (where) => assert.deepEqual([await p.locator('a[href*="pricing"]').count(), (await p.locator('body').innerText()).includes('£')], [0, false], where);
+  await none('Settings');
+  // A teacher on their own has a plan, which the website compares with the others.
+  const org = await p.evaluate(async () => { const f = await import('/test/mock/firestore.ts'), at = f.doc({}, 'accounts', 'teacher1'), was = (await f.getDoc(at)).data(); await f.setDoc(at, { plan: 'video' }); return was; });
+  await p.getByText('Teacher with video').first().waitFor();
+  await none('Settings, on a plan');
+  await shot(p, 'plan-and-usage');
+  await p.evaluate(async (was) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'accounts', 'teacher1'), was ?? {}); }, org);
+  await p.goto(BASE + '/');
+  await p.locator('.sw-btn').tap();
+  const sheet = p.locator('.sw-sheet');
+  await sheet.getByRole('textbox').fill('How much does ELT Suite cost?');
+  await sheet.getByRole('textbox').press('Enter');
+  await sheet.getByText('Your plan, and what it gives you, is in Settings, under Plan and usage.').waitFor();
+  await none('Schwa');
+  await shot(p, 'schwa-plan');
+});
+
+await step('a link is shared with the phone’s own window, and nothing offers another tab', async () => {
+  assert.equal(await p.evaluate(async () => (await import('/src/lib/useMedia.ts')).hasTabs()), false);
+  await p.evaluate(() => { window.__phone.calls.length = 0; return navigator.share({ title: 'Unit 3', url: 'https://eltsuite.com/s/x' }); });
+  assert.deepEqual(await calls(p, 'Share.share'), [{ title: 'Unit 3', url: 'https://eltsuite.com/s/x' }]);
+  assert.equal(await p.evaluate(async () => { window.__phone.answers.share = { fail: 'Share canceled' }; try { await navigator.share({ url: 'https://eltsuite.com' }); } catch (e) { return e.name; } }), 'AbortError');
+  assert.equal(await p.evaluate(async () => (await import('/src/lib/site.ts')).lessonLink('x')), 'https://eltsuite.com/learn/x');
+});
+
+await step('As a learner opens a device, and Back closes it', async () => {
+  const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo')));
+  await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
+  await p.getByRole('button', { name: /^More/ }).first().click();
+  await p.waitForTimeout(1500);
+  await p.getByRole('menuitem', { name: 'As a learner' }).click();
+  await p.frameLocator('.dv-one:not([hidden]) iframe').locator('h1.task-title').waitFor({ timeout: 90000 });
+  await shot(p, 'as-a-learner');
+  await p.goBack();
+  await p.locator('.dv-phone').waitFor({ state: 'detached' });
 });
 
 await step('the learners’ app opens on a code, and tells a teacher which app they need', async () => {

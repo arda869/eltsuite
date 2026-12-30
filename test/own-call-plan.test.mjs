@@ -43,8 +43,8 @@ test('Daily is what every call uses until a super admin chooses otherwise, and a
 });
 test('what a call used: its length, everyone’s minutes and the data, never more than is possible', () => {
   const s = 1e12, m = 60000;
-  assert.deepEqual(usedBy({ a: { x: { from: s, to: s + 10 * m, got: 5e6 } }, b: { y: { from: s + 2 * m, to: s + 10 * m, got: 6e6 } } }, s, s + 11 * m), { length: 10, minutes: 18, bytes: 11e6 });
-  assert.deepEqual(usedBy(null, s, s), { length: 0, minutes: 0, bytes: 0 });
+  assert.deepEqual(usedBy({ a: { x: { from: s, to: s + 10 * m, got: 5e6 } }, b: { y: { from: s + 2 * m, to: s + 10 * m, got: 6e6 } } }, s, s + 11 * m), { from: s, length: 10, minutes: 18, bytes: 11e6 });
+  assert.deepEqual(usedBy(null, s, s), { from: 0, length: 0, minutes: 0, bytes: 0 });
   const wild = usedBy({ a: { x: { from: 1, to: s * 9, got: 1e15 } } }, s, s + m);
   assert.equal(wild.length, 1); assert.ok(wild.bytes < 6e7);
   assert.equal(usedBy({ a: { x: { from: 'a', to: NaN, got: -1 } } }, s, s + CALL_MS).minutes, 0);
@@ -128,4 +128,16 @@ test('a connection still being made is not thrown away because something about t
   assert.equal(P.giveUp({ up: false, ever: false, downFor: 9000 }), true); // it won't come
   assert.deepEqual([500, 3000].map((downFor) => P.giveUp({ up: false, ever: true, downFor })), [false, true]); // it was up, and broke
   assert.equal(P.giveUp({ up: true, ever: true, downFor: 60000 }), false);
+});
+test('what came through the relay is told from what came directly', () => {
+  const stats = (type) => [{ id: 'T', type: 'transport', bytesReceived: 5000, selectedCandidatePairId: 'P' }, { id: 'P', type: 'candidate-pair', localCandidateId: 'L', bytesReceived: 4000 }, { id: 'L', type: 'local-candidate', candidateType: type }];
+  assert.deepEqual(['relay', 'host', 'srflx'].map((t) => { const { got, relay } = P.whatCame(stats(t)); return [got, relay]; }), [[5000, true], [5000, false], [5000, false]]);
+  assert.deepEqual([P.whatCame([]).got, P.whatCame([]).relay], [0, false]);
+});
+test('a connection’s figures are read before it is closed, and it is closed also when they never come', async () => {
+  let open = true; const stats = (n) => new Map([['T', { id: 'T', type: 'transport', bytesReceived: n, selectedCandidatePairId: 'P' }], ['P', { id: 'P', type: 'candidate-pair', localCandidateId: 'L' }], ['L', { id: 'L', candidateType: 'relay' }]]);
+  // As a browser does: nothing is left of the figures once it is closed.
+  const pc = { getStats: async () => { await new Promise((r) => setTimeout(r, 20)); return open ? stats(9000) : new Map(); }, close: () => { open = false; } };
+  assert.equal(await P.closeCounted(pc, 4000), 5000); assert.equal(open, false);
+  open = true; assert.equal(await P.closeCounted({ ...pc, getStats: () => new Promise(() => {}) }, 4000), 0); assert.equal(open, false);
 });

@@ -30,7 +30,7 @@ export const Files = registerPlugin<{
   rmdir(o: { path: string; directory: 'CACHE'; recursive: boolean }): Promise<void>;
 }>('Filesystem');
 
-export const Share = registerPlugin<{ share(o: { files?: string[]; title?: string; url?: string }): Promise<unknown> }>('Share');
+export const Share = registerPlugin<{ share(o: { files?: string[]; title?: string; text?: string; url?: string }): Promise<unknown> }>('Share');
 export const Bars = registerPlugin<{ setStyle(o: { style: 'DARK' | 'LIGHT' }): Promise<void> }>('SystemBars');
 
 /** Our own (ios-app/ios/App/App/PaperPlugin.swift): pages already laid out go to the iPhone's print window, and

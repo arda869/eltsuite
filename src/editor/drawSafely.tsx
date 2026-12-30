@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { Node, type Editor, type Extensions } from '@tiptap/core';
 import { isChunkError, reloadOnce } from '../components/AppError';
+import { tellFault } from '../lib/faults';
 
 // A file opens whatever is in it. An item that can't be drawn says so in its own place; everything else
 // shows, and the item itself is untouched in the file.
@@ -12,7 +13,7 @@ export class Guard extends Component<P, { failed: boolean; what: unknown }> {
   static getDerivedStateFromError = () => ({ failed: true });
   // The item has changed (or a change was undone): it is drawn again.
   static getDerivedStateFromProps = (p: P, s: { what: unknown }) => (p.what === s.what ? null : { failed: false, what: p.what });
-  componentDidCatch(e: unknown) { console.warn('An item couldn’t be drawn', e); if (isChunkError(e)) reloadOnce(); }
+  componentDidCatch(e: unknown) { console.warn('An item couldn’t be drawn', e); if (isChunkError(e) && reloadOnce()) return; tellFault('part', e); }
   render() {
     if (this.state.failed && this.props.quiet) return null;
     const Tag = this.props.inline ? 'span' : 'div';
@@ -30,6 +31,7 @@ export const safeNodes = (list: Extensions): Extensions => list.map((ext) => {
       return (props) => {
         try { return make(props); } catch (e) {
           console.warn('An item couldn’t be drawn', e);
+          tellFault('part', e);
           const dom = document.createElement(props.node.isInline ? 'span' : 'div');
           dom.className = 'item-undrawn'; dom.contentEditable = 'false'; dom.textContent = SAY;
           return { dom, ignoreMutation: () => true };

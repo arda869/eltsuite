@@ -1,3 +1,4 @@
+import { HeardFold } from './HeardFold';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Editor } from '@tiptap/react';
@@ -11,11 +12,14 @@ import { BlockMenu } from './BlockMenu';
 import { PCheck } from './ElementPanel';
 import { DOTS, dragInline } from './nodes';
 import { dragBlock, nodeAtSafe } from './liftDrag';
+import { onPhone, usePhone } from '../lib/useMedia';
+import { openTableRows } from './tableMenu';
 import { BAR_EDITORS, ELEMENT_STATE, ElementChoices, elementKind, elementName, kindFlag, OPEN_SETTINGS, placeKit, quickChoices, type BarChoice, type ElementProps } from './elementKinds';
 import { chooseElement, elementTab, frontElementTab, setElementForm, useElementTab } from './elementTab';
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';
+import { drawOnLook } from '../typing/later';
 
 // The name inside a sentence: “Move gap”, but “Move IPA”.
 const inSentence = (name: string) => name.split(' ').map((w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase())).join(' ');
@@ -120,7 +124,7 @@ function questionAt(editor: Editor): number | null {
   return at;
 }
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
+const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .pick-over, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
 
 // The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
 // itself and nobody else's edits take it away.
@@ -163,7 +167,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
   // The element last clicked or focused in the page (an answer box inside matching, say), which the
   // editor's own selection doesn't follow.
   const focusEl = useRef<Node | null>(null);
-  const [away, setAway] = useState(true);
+  const phone = usePhone(), [away, setAway] = useState(true);
   const [pressing, setPressing] = useState(false);
   const [panel, setPanel] = useState<number | null>(null);
   const [menu, setMenu] = useState<DOMRect | null>(null);
@@ -257,8 +261,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       // An element just added here (from Add to the task, say) is selected: show its bar, even
       // though the last click was in the window that added it.
       const sel = transaction.selection;
-      if (transaction.docChanged && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
-      redraw();
+      if ((transaction.docChanged || onPhone()) && transaction.selectionSet && !transaction.getMeta('y-sync$') && sel instanceof NodeSelection && hasElementBar(sel.node.type.name, skip)) setAway(false);
     };
     // A card of an activity has an editor of its own, with its bar over the card: this bar steps aside,
     // so the two never show at once. An element's own field (an option, say) puts its bar in the task's
@@ -346,11 +349,13 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       view.focus();
     };
     editor.on('transaction', onTr);
+    const stop = drawOnLook(editor, redraw);
     editor.on('focus', redraw);
     document.addEventListener('mousedown', down, true);
     const up = () => window.setTimeout(() => setPressing(false), 0);
     const moved = () => setTyping(false);
     window.addEventListener('pointermove', moved);
+    window.addEventListener('pointerdown', moved, true); // a finger that taps never moves
     window.addEventListener('mouseup', up, true);
     window.addEventListener('pointercancel', up, true);
     document.addEventListener('focusin', focus);
@@ -360,7 +365,9 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
     return () => {
       window.removeEventListener(ELEMENT_STATE, redraw);
       window.removeEventListener('pointermove', moved);
+      window.removeEventListener('pointerdown', moved, true);
       editor.off('transaction', onTr);
+      stop();
       editor.off('focus', redraw);
       document.removeEventListener('mousedown', down, true);
       window.removeEventListener('mouseup', up, true);
@@ -718,6 +725,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
           <div className="el-panel" role="group" aria-label={`${name}: all settings`}>
             <div className="el-panel-in">
               <ElementChoices.Provider value={placed}><Panel key={pos} {...props} /></ElementChoices.Provider>
+              <HeardFold key={`${pos}-heard`} {...props} />
             </div>
           </div>
         )}
@@ -745,6 +753,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
       onMouseDown={keep}
     >
       {quick.map((c, i) => choiceEl(c, i, true))}
+      {phone && node.type.name === 'table' && <button type="button" className="ne-btn" data-called="Rows and columns" aria-haspopup="menu" onClick={(e) => openTableRows(editor, e.currentTarget)}>Rows and columns</button>}
       {!inTab && !sheet && (Panel || row.length > 0 || kind.ownForm) && (
         <button type="button" className="ne-btn el-settings" onClick={openSettings}>
           Settings

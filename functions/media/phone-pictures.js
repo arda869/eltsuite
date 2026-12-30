@@ -11,7 +11,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onSchedule } from '../errors/schedule.js';
 import { sendDevices } from '../push-delivery.js';
 import { cleanJpeg } from './jpeg.js';
 
@@ -157,7 +157,7 @@ export async function tidyPhonePictureSessions(db, now = Date.now()) {
 
 export const phonePictures = onCall({ region: 'us-central1', maxInstances: 20, memory: '512MiB', timeoutSeconds: 60, invoker: 'public' }, req =>
   phonePictureService(getFirestore(), req.auth, req.data, { send: message => getMessaging().send(message) }));
-export const tidyPhonePictures = onSchedule({ schedule: 'every 10 minutes', region: 'us-central1', maxInstances: 1, retryCount: 1 }, async () => {
+export const tidyPhonePictures = onSchedule('Tidying: pictures from phones', { schedule: 'every 10 minutes', region: 'us-central1', maxInstances: 1, retryCount: 1 }, async () => {
   const n = await tidyPhonePictureSessions(getFirestore());
   if (n) console.log('Phone picture sessions tidied', n);
 });

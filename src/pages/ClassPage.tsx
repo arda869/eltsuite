@@ -1,5 +1,6 @@
 import { siteOrigin } from '../lib/site';
 import { linkRows } from '../lib/shareLink';
+import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { fetchLessonPage, fetchNextPage } from '../lib/fetchAhead';
 import { PageFrame } from '../components/PageFrame';
 import { tr, useClassTerms } from '../lib/terms';
@@ -10,10 +11,11 @@ import { messageRules } from '../lib/classRules';
 import { useMyClassChats } from '../messages/classChat/useClassChats';
 import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { sendKeptNotes } from '../lib/giveNotes';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
 import { canEdit, emailKey, roleIn } from '../lib/coteach';
@@ -26,8 +28,10 @@ import { MoreButton } from '../components/MoreButton';
 import type { MenuItem } from '../components/ContextMenu';
 import { InviteLearnersWindow } from '../components/InviteLearners';
 import { joinClassVideo } from '../components/VideoCall';
+import { noVideoUntil, startsAgain, VIDEO_USED } from '../lib/videoStop';
 import { useOpenCall } from '../lib/calls';
 import { usePhone } from '../lib/useMedia';
+import { glide } from '../lib/touch';
 import { useBackCloses } from '../lib/backStep';
 import type { Inside } from '../components/PhoneClass';
 import { UiIcon } from '../components/UiIcon';
@@ -50,19 +54,40 @@ const ClassNotebook = lazy(() => import('../notebook/ClassNotebook').then((m) =>
 
 type Tab = 'lessons' | 'learners' | 'notebook' | 'reports' | 'discussion';
 
+// How many rows each list had when it last came whole, by who was looking. The database keeps a copy of them on the device,
+// but can't say whether that copy is the whole list: when it has as many, it is, and a class opened again shows at once.
+const wholeAt = new Map<string, number>();
 function useCollection<T>(path: string[], ready: boolean) {
   const key = path.join('/');
-  const [state, setState] = useState<{ key: string; rows: T[]; loaded: boolean; error: boolean }>({ key, rows: [], loaded: false, error: false });
+  const [state, setState] = useState<{ key: string; rows: T[]; loaded: boolean; error: boolean }>(() => { const rows = ready ? lastKnown<T[]>(`rows ${key}`) : undefined; return { key, rows: rows ?? [], loaded: !!rows, error: false }; });
   useEffect(() => {
     if (!ready) return;
     return onSnapshot(
       collection(db, key),
       { includeMetadataChanges: true },
-      (s) => setState({ key, rows: s.docs.map((d) => ({ id: d.id, ...d.data() }) as T), loaded: !s.metadata.fromCache || !navigator.onLine, error: false }),
-      (e) => { console.error(key, e); setState((current) => ({ key, rows: current.key === key ? current.rows : [], loaded: false, error: true })); },
+      (s) => {
+        const mine = `${auth.currentUser?.uid ?? ''} ${key}`;
+        if (!s.metadata.fromCache) wholeAt.set(mine, s.size);
+        const rows = s.docs.map((d) => ({ id: d.id, ...d.data() }) as T), whole = !s.metadata.fromCache || !navigator.onLine || wholeAt.get(mine) === s.size;
+        // Kept for the next time this class opens. Never the learners' PINs.
+        if (whole && path.at(-1) !== 'secrets') keepKnown(`rows ${key}`, rows);
+        setState((was) => ({ key, rows, loaded: whole || (was.key === key && was.loaded), error: false }));
+      },
+      (e) => { console.error(key, e); keepKnown(`rows ${key}`, undefined); setState((current) => ({ key, rows: current.key === key ? current.rows : [], loaded: false, error: true })); },
     );
   }, [key, ready]);
   return state.key === key ? state : { key, rows: [] as T[], loaded: false, error: false };
+}
+
+// On a phone the part a tab opens fades in where it stands.
+function TabArrives({ tab }: { tab: string }) {
+  const here = useRef<HTMLSpanElement>(null), was = useRef(tab);
+  useLayoutEffect(() => {
+    if (was.current === tab) return;
+    was.current = tab;
+    for (let el = here.current?.nextElementSibling; el; el = el.nextElementSibling) glide(el as HTMLElement, { from: { opacity: 0 }, to: { opacity: 1 } });
+  }, [tab]);
+  return <span ref={here} hidden />;
 }
 
 export function ClassPage() {
@@ -70,7 +95,7 @@ export function ClassPage() {
   useClassTerms(classId);
   useEffect(() => fetchNextPage(fetchLessonPage), []);
   const navigate = useNavigate();
-  const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
+  const [c, setC] = useState<ClassDoc | null | undefined>(() => lastKnown(`class ${classId}`));
   const roster = useClassmates(c?.classCode ?? undefined);
   const [params] = useSearchParams();
   const wanted = params.get('tab');
@@ -83,7 +108,7 @@ export function ClassPage() {
   const visit = useLocation().key;
   useEffect(() => { if (wanted === 'notebook') setTab('notebook'); }, [visit, wanted]);
   // Marks given without a connection, in a page closed since, go in now.
-  useEffect(() => { void sendKeptMarks(); }, []);
+  useEffect(() => { void sendKeptMarks(); void sendKeptNotes(); }, []);
   const [addNow, setAddNow] = useState(params.get('add') === '1');
   const [learnerOpen, setLearnerOpen] = useState(params.get('learner') ?? '');
   const [thread, setThread] = useState<string | null>(params.get('thread'));
@@ -92,14 +117,14 @@ export function ClassPage() {
   const [inviting, setInviting] = useState(false);
   const phone = usePhone();
   // On a phone a learner, one lesson's results and the like open over the tabs, with the arrow (and the phone's Back) to close them.
-  const [inside, setInside] = useState<Inside | null>(null), over = phone ? inside : null;
+  const [inside, setInside] = useState<Inside | null>(null);
+  const over: Inside | null = !phone ? null : tab === 'discussion' && thread ? { title: 'Discussion', under: 'Discussion', close: () => setThread(null) } : inside;
   const [cameFrom, setCameFrom] = useState<'learners' | 'reports'>('learners');
   // Classes, along the bottom, opens this tab again on this visit.
   const uid = useAuth().user?.uid ?? '', { search } = useLocation();
   useEffect(() => { if (phone) rememberPlace(uid, 'classes', `/class/${classId}${tab === 'lessons' ? '' : `?tab=${tab}`}`); }, [phone, uid, classId, tab, search]);
   // A phone's Back: a discussion to the list, another tab to the first one, then out of the class.
   useBackCloses(phone && tab !== 'lessons', () => setTab('lessons'));
-  useBackCloses(phone && tab === 'discussion' && !!thread, () => setThread(null));
   useBackCloses(!!over, () => over?.close());
   useEffect(() => { if (over) document.querySelector('.page-frame')?.scrollTo(0, 0), window.scrollTo(0, 0); }, [over?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const call = useOpenCall();
@@ -118,13 +143,15 @@ export function ClassPage() {
     const stop = onSnapshot(
       doc(db, 'classes', classId),
       (s) => {
-        if (s.exists()) return setC({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }), setWhy((w) => ({ ...w, code: '' }));
+        if (s.exists()) return setC(keepKnown(`class ${classId}`, { id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) })), setWhy((w) => ({ ...w, code: '' }));
         if (s.metadata.fromCache) return; // wait for the server before saying it is gone
+        keepKnown(`class ${classId}`, undefined);
         setWhy((w) => ({ ...w, code: 'deleted' }));
         setC(null);
       },
       (e: { code?: string }) => {
         console.error('class', classId, e);
+        keepKnown(`class ${classId}`, undefined);
         if (why.attempt < 3) timer = window.setTimeout(() => setWhy((w) => ({ code: '', attempt: w.attempt + 1 })), 900 * (why.attempt + 1));
         else setWhy((w) => ({ ...w, code: e.code ?? 'error' })), setC(null);
       },
@@ -143,6 +170,9 @@ export function ClassPage() {
   const moved = useCollection<MovedLearner>(['classes', classId, 'movedLearners'], ok).rows; // without it only their names are missing
   const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok && edits);
   const topics = topicState.rows, items = itemState.rows, learners = learnerState.rows, secrets = secretState.rows;
+  // One item's results, from the item itself (?item=).
+  const wantsItem = params.get('item') ?? '', found = wantsItem ? items.find((i) => i.id === wantsItem) : undefined;
+  useEffect(() => { if (found) setResultsItem((was) => was ?? found); }, [!!found]); // eslint-disable-line react-hooks/exhaustive-deps
   const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || !edits || secretState.loaded);
   // A phone's row of tabs scrolls: the open one is brought into view.
   const tabRow = useRef<HTMLElement>(null);
@@ -174,7 +204,7 @@ export function ClassPage() {
     ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
     ...(appOn('messages') && k.status === 'active' && learners.length && messageRules(k).chat ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k).then((to) => to && navigate(to))) }] : []),
     k.video?.url
-      ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused, hint: k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
+      ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused || !!noVideoUntil(k), hint: noVideoUntil(k) ? `${VIDEO_USED}. ${startsAgain(noVideoUntil(k)!)}.` : k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
     ...(k.meeting?.url ? [{ label: 'Open the meeting link', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
     ...(!edits ? [] : ['sep' as const, k.status === 'active'
@@ -187,7 +217,7 @@ export function ClassPage() {
   if (c?.session) return <Navigate to={`/lesson-file/${encodeURIComponent(c.session.fileId)}/history`} replace />;
   return (
     <div className="shell classes-shell class-page" style={style}>
-      <TopBar title={over?.title ?? c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }, ...(over ? [{ label: over.under, to: `/class/${classId}` }] : [])]} onUp={over?.close} kicker={over ? <span className="suite-k">{c?.name} · {over.under}</span> : undefined}>
+      <TopBar title={over?.title ?? c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }, ...(over ? [{ label: over.under, to: `/class/${classId}` }] : [])]} onUp={over?.close} kicker={over ? <span className="suite-k">{over.under === over.title ? c?.name : `${c?.name} · ${over.under}`}</span> : undefined}>
         {c && !asked && phone && (!over || over.more) && <span className="cw-bar-more">{over ? <button type="button" className="icon-btn cw-more" aria-label={`More for ${over.title}`} aria-haspopup="dialog" onClick={over.more}><UiIcon name="more" size={18} /></button> : <MoreButton label="Class actions" items={() => actions(c)} />}</span>}
       </TopBar>
 
@@ -198,7 +228,7 @@ export function ClassPage() {
             {why.code === 'deleted'
               ? 'It may have been deleted, or the link may be wrong.'
               : why.code === 'permission-denied'
-                ? tr('Your account doesn’t have access to this class. A co-teacher may have removed you, or the class may belong to another of your accounts.')
+                ? tr('Your account doesn’t have access to this class. You may have left its organisation, a co-teacher may have removed you, or the class may belong to another of your accounts.')
                 : why.code === 'unavailable'
                   ? 'Check your connection and try again.'
                   : 'We couldn’t open it. Try again in a moment.'}
@@ -251,13 +281,14 @@ export function ClassPage() {
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 
+          {phone && <TabArrives tab={tab} />}
           {tab === 'lessons' ? (
             <LessonsTab c={c} topics={topics} items={items} learners={learners} onTab={(t, add) => (t === 'learners' ? goLearners(add) : setTab(t))} onResults={(i) => { setResultsItem(i); setTab('reports'); window.scrollTo(0, 0); }} />
           ) : tab === 'learners' ? (
             <LearnersTab c={c} learners={learners} moved={moved} pins={pins} own={ownSecret} items={items} openId={learnerOpen} onOpen={openLearner} from={cameFrom === 'reports' ? 'Reports' : tr('Learners')} onInside={phone ? setInside : undefined} startAdding={addNow} portfolio={portfolio} onPortfolio={setPortfolio} />
           ) : tab === 'reports' ? (
             <>
-              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
+              <Reports key={resultsItem?.id ?? 'all'} c={c} items={items} topics={topics} learners={learners} moved={moved} initialItem={resultsItem} start={params.get('view') === 'mark' && edits ? 'mark' : undefined} onLearner={(id) => (goLearners(), setLearnerOpen(id), setCameFrom('reports'))} onInside={phone ? setInside : undefined} />
               {!over && <ClassRecordings classId={c.id} />}
             </>
           ) : tab === 'discussion' ? (

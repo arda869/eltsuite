@@ -35,10 +35,10 @@ export async function keepsItself(s, base, axe, out) {
   const { p } = s; await p.setViewportSize({ width: 1440, height: 900 }); await clean(p);
   // Stop, and it is there: a sensible name, its sound and its one track. Nobody pressed anything.
   await fresh(p, base); await record(p); await stopIt(p); await editor(p);
-  const today = `Recording, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
+  const words = 'Could you explain that?'; // its first words, once the script is there
   let [one] = await until(p, (l) => l.length === 1, 'the recording in My Files');
-  assert.equal(one.row.name, today); assert.equal(one.project.sources.length, 1); assert(one.pieces > 0); assert.equal(one.row.kept, true);
-  await p.waitForFunction((n) => document.querySelector('.sx-name').value === n, today);
+  [one] = await until(p, ([x]) => x.row.name === words && x.project?.sources.length === 1, 'its first words as its name'); assert.equal(one.project.sources.length, 1); assert(one.pieces > 0); assert.equal(one.row.kept, true);
+  await p.waitForFunction((n) => document.querySelector('.sx-name').value === n, words);
   await noSave(p); await axe(p, 'Recording editor: a recording that keeps itself', out);
   assert.match(p.url(), new RegExp(`/media/recording/${one.id}`), 'a reload opens this one');
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { namedWhole } from './tagPicks';
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from './firebase';
 
@@ -57,6 +58,5 @@ export function useTags(classIds: string[], to: string, uid?: string) {
 // Names written as @First Last in a message, matched against the class list.
 export type Person = { id: string; name: string };
 export function findMentions(text: string, people: Person[]) {
-  const lower = text.toLowerCase();
-  return people.filter((p) => lower.includes('@' + p.name.toLowerCase()));
+  return namedWhole(text, people, (p) => p.id);
 }

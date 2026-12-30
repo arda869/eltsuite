@@ -1,4 +1,3 @@
-import {chooseSelect} from './select.mjs';
 // Actual UI, file/task persistence and learner display; Firebase/model responses simulated.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
@@ -47,14 +46,15 @@ try {
  // A lesson opens again on the task it was left on, ready to edit or at rest. Pressing the row of a task that is open puts it to rest.
  const row = p.getByRole('navigation',{name:'Tasks',exact:true}).getByRole('button',{name:`2 ${taskTitle}`,exact:true});
  await row.waitFor();await p.locator('.task-title').first().waitFor();await p.waitForLoadState('networkidle');
- if (!await target.isVisible()) await row.click();
+ // On a slow computer it can open by itself just as the row is pressed, which puts it to rest: press again then.
+ for (let i = 0; i < 4 && !await target.waitFor({timeout:8000}).then(()=>true,()=>false); i++) await row.click();
  await target.waitFor();
  assert.equal((await target.textContent()).trim(),sentence);
  console.log('Independent course and language-analysis activity reopened');
  await p.goto(base+'/admin');await p.getByText('Super Admin is only for the super admins of ELT Suite',{exact:true}).waitFor();
  await p.evaluate(()=>{const a=JSON.parse(localStorage.getItem('mockauth'));a.teacher1.email='ardanurioglu@gmail.com';localStorage.setItem('mockauth',JSON.stringify(a));});
  await p.goto(base+'/admin?tab=teachers&f=trainers&t=teacher1');await trainer.click();await isTrainer(false);
- await p.goto(base+'/admin');await p.setViewportSize({width:390,height:844});await p.getByRole('button',{name:'Open it anyway',exact:true}).click();await chooseSelect(p, p.getByRole('button',{name:'Admin section',exact:true}), 'teachers');await p.getByRole('heading',{name:'Teachers',exact:true}).waitFor();assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Admin must fit a phone');
+ await p.goto(base+'/admin');await p.setViewportSize({width:390,height:844});await p.locator('.hq-nav-i',{hasText:'Teachers'}).click();await p.getByRole('heading',{name:'Teachers',exact:true}).waitFor();assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Admin must fit a phone');
  await p.addScriptTag({path:require.resolve('axe-core/axe.min.js')});const violations=await p.evaluate(async()=>{const r=await axe.run(document,{runOnly:['wcag2a','wcag2aa']});return r.violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id);});assert.deepEqual(violations,[]);assert.deepEqual(crashes,[]);
  console.log('PASS: admin search → grant → reload; independent non-admin teacher creates and reopens training course with optional fields blank; revoke; mobile grouped navigation and accessibility. Firebase simulated.');
 } catch(e){console.log((await p?.locator('body').innerText())?.slice(-5000));throw e;}

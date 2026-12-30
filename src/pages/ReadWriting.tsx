@@ -140,8 +140,8 @@ export default function ReadWriting() {
   });
   return (
     <div className="shell k-check">
-      <TopBar app="writing" title={task?.title || 'Texts to read'} path={c ? [{ label: c.name, to: `/class/${classId}` }] : [{ label: 'Writing feedback', to: '/writing-feedback' }]}><MainNav on="" /></TopBar>
-      <PageFrame kind="plain" label="Texts to read">
+      <TopBar app="feedback" title={task?.title || 'Texts to check'} path={c ? [{ label: c.name, to: `/class/${classId}` }] : [{ label: 'AI Language Feedback', to: '/language-feedback' }]}><MainNav on="" /></TopBar>
+      <PageFrame kind="plain" label="Texts to check">
         {failed || noChecks ? <p role="alert">We couldn’t load the texts. Check your connection and open this page again.</p>
           : !node || !checks || !learners ? <p role="status">One moment…</p>
           : <CheckQueue rows={texts.map((t) => rowOf(t, node.choice, node.minWords))} one="text" many="texts" open={now ? open : null} onOpen={go} onSend={send} own

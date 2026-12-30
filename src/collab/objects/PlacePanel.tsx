@@ -1,3 +1,4 @@
+import { byTouch } from '../../lib/touch';
 import type { Editor } from '@tiptap/react';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection } from '@tiptap/pm/state';
@@ -183,7 +184,7 @@ function PlacePanel({ editor, node, pos, update }: ElementProps) {
           <button type="button" className="ne-btn" onClick={() => order('front')}>Bring to front</button>
           <button type="button" className="ne-btn" onClick={() => order('back')}>Send to back</button>
         </span></div>
-        <PHint>{p.wrap === 'behind' ? 'To select the item again, click where there’s no text, or hold Alt and click.' : 'Drag the six dots to move the item.'} On a phone, it’s in line with the text.</PHint>
+        <PHint>{byTouch() ? 'On a phone the item is in line with the text. On paper and on a computer it stands where you place it.' : `${p.wrap === 'behind' ? 'To select the item again, click where there’s no text, or hold Alt and click.' : 'Drag the six dots to move the item.'} On a phone, it’s in line with the text.`}</PHint>
       </>}
     </PSection>
   );

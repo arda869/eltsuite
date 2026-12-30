@@ -1,7 +1,8 @@
+import { said } from './said';
 import { isLate } from '../../functions/learning/late.js';
 import { dayDiff, dayName } from './days';
 import type { Item, Topic } from './classes';
-import { isSelfPractice } from './itemKind';
+import { isMaterial, isSelfPractice } from './itemKind';
 
 // What the class page works out from its lessons: the next lesson, topics that are all taught, and
 // the dates in words. Only types and small helpers here, so it can be tested in Node.
@@ -16,9 +17,9 @@ export const nextLesson = (items: Item[], now = Date.now()): Item | undefined =>
 // What is in a class, on its card when no lesson has a time. Self-practice (and an old exam) is not a lesson, but a class
 // with some isn't empty.
 export function countWords(items: Pick<Item, 'type'>[]): string {
-  const lessons = items.filter((i) => i.type === 'lesson').length, exams = items.filter((i) => i.type === 'exam').length, self = items.length - lessons - exams;
+  const lessons = items.filter((i) => i.type === 'lesson').length, exams = items.filter((i) => i.type === 'exam').length, given = items.filter(isMaterial).length, self = items.length - lessons - exams - given;
   if (lessons) return `${lessons} ${lessons === 1 ? 'lesson' : 'lessons'}, none planned`;
-  return [self && `${self} self-practice`, exams && `${exams} ${exams === 1 ? 'exam' : 'exams'}`].filter(Boolean).join(' · ') || 'No lessons yet';
+  return [self && `${self} self-practice`, exams && `${exams} ${exams === 1 ? 'exam' : 'exams'}`, !self && !exams && given && 'Materials only'].filter(Boolean).join(' · ') || 'No lessons yet';
 }
 
 // How many lessons a finished topic had: every lesson in it is taught and nothing in it is still due.
@@ -42,7 +43,7 @@ export function dateOnRow(i: Pick<Item, 'type' | 'schedule' | 'due'>, now = Date
   if (!i.due) return '';
   const days = dayDiff(now, i.due);
   if (isLate(now, i.due)) return `Was due ${dayName(i.due, now).replace(/^[TY](?=o|e)/, (x) => x.toLowerCase())}`;
-  return 'By ' + (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? new Date(i.due).toLocaleDateString('en-GB', { weekday: 'long' }) : dayName(i.due, now));
+  return 'By ' + (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? said(i.due, { weekday: 'long' }) : dayName(i.due, now));
 }
 
 // This month in numbers, at the top of Reports.

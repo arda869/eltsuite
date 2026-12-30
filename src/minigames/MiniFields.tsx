@@ -4,11 +4,13 @@ import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
 import { changeGame, changeSays, meant, unmeant } from './change';
-import { ClassicOptions, OddMarks, PictureOf, ReadySets } from './ClassicFields';
+import { ClassicOptions, ComputerFields, OddMarks, PictureOf, ReadySets } from './ClassicFields';
 import { docWords, keptDoc, partsIn, pictureIn, shortDoc, UNFAIR, unfair, withWords, type Side } from './dress';
 import { QuizFields } from './QuizFields';
 import { kindOf } from './kinds';
 import { MiniSentenceFields, MiniSentenceNotes } from './MiniSentenceFields';
+import { PlayWays } from '../components/PlayWays';
+import { waysOfMini } from '../lib/playWays';
 import { MINI_GAMES, MINI_LOOKS, miniGroup, miniGroups, miniLabels, playable, type MiniGame, type MiniItem, type MiniLook } from './model';
 import { pastedRows, useOneStep } from './pasted';
 import { cleared, isSample, samplesLeft, theirs, typedOver } from './samples';
@@ -189,7 +191,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
             </div>
           </div>
         ))}
-        <p className="hint" id={line}>{MINI_GAMES.find((g) => g.k === game.game)?.line}</p>
+        <div className="mini-line" id={line}><PlayWays ways={waysOfMini(game.game)} /><p className="hint">{MINI_GAMES.find((g) => g.k === game.game)?.line}</p></div>
       </fieldset>
       {MINI_GAMES.find((g) => g.k === game.game)?.looks && <label className="field"><span>Look</span>
         <NSelect aria-label="Look" value={game.look ?? ''} onChange={(e) => { const { look, ...rest } = game; onChange(e.target.value ? { ...rest, look: e.target.value as MiniLook } : rest); }}><option value="">The same as the class</option>{MINI_LOOKS.map(([k, name]) => <option key={k} value={k}>{name}</option>)}</NSelect>
@@ -204,6 +206,7 @@ export function MiniOptions({ game, onChange, first }: Fields & { first?: ReactN
       {!talk && !hide?.includes('lives') && <label className="field"><span>Lives</span>
         <NSelect aria-label="Lives" value={s.lives} onChange={(e) => set({ lives: Number(e.target.value) })}>{listed(LIVES, s.lives, String).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</NSelect>
       </label>}
+      <ComputerFields game={game} onChange={onChange} />
       <MiniSentenceFields game={game} onChange={onChange} />
       {!hide?.includes('shuffle') && <label className="switch-row"><span>{game.game === 'odd' ? 'Shuffle the sets' : game.game === 'track' || kindOf(game.game).card ? 'Shuffle the questions' : `Shuffle the ${long ? 'sentences' : 'words'}`}</span><input type="checkbox" role="switch" checked={s.shuffle} onChange={(e) => set({ shuffle: e.target.checked })} /></label>}
       <label className="switch-row"><span>Sound</span><input type="checkbox" role="switch" checked={s.sound} onChange={(e) => set({ sound: e.target.checked })} /></label>

@@ -61,14 +61,14 @@ async function marking(s, BASE) {
     await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 30000 });
     await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor();
     if (await f.getByRole('link', { name: 'Read this text' }).count()) { await f.getByRole('dialog').getByRole('button', { name: /^(Next|Skip)$/ }).tap(); await f.getByText('Select words to add a code or a comment.').waitFor(); }
-    await code('have', 'Tense', 'To mark'); await until(f, 'the code is not kept', async () => (await notes()).some((a) => a.code === 'T' && a.quote === 'have'));
+    await code('have', 'Tense', 'To mark'); await f.getByRole('dialog').getByRole('button', { name: /^(Next|Done)$/ }).tap(); await until(f, 'the code is not kept', async () => (await notes()).some((a) => a.code === 'T' && a.quote === 'have'));
     // Teach live
     await teachOnPhone(f, `${BASE}/class/${d.classId}/lesson/${d.itemId}?task=old`);
     await f.getByRole('button', { name: 'Your class', exact: true }).tap();
     await f.locator('.lgrid .lg-name.clickable').filter({ hasText: 'Mia' }).tap(); await f.locator('.wn .am-text').first().waitFor();
     await code('was', 'Agreement (he goes, they go)', 'Teach live');
-    // Writing feedback: choosing a code, and opening one to change it
-    await f.goto(`${BASE}/writing-feedback/read/${d.classId}/${d.itemId}/fresh/x`); await f.locator('.chq-row').first().tap(); await f.locator('.wfr .am-text').waitFor();
+    // AI Language Feedback: choosing a code, and opening one to change it
+    await f.goto(`${BASE}/language-feedback/texts/${d.classId}/${d.itemId}/fresh/x`); await f.locator('.chq-row').first().tap(); await f.locator('.wfr .am-text').waitFor();
     await code('have', 'Tense', 'Writing feedback');
     await f.locator('.am-pick').first().tap(); await inReach(f, f.locator('.wfr-mark'), '.wfr-codes button', `A code opened at ${width} px`); await pic(f, `code-${width}`);
     await f.locator('.wfr-mark').getByRole('button', { name: 'Done', exact: true }).tap();
@@ -77,25 +77,17 @@ async function marking(s, BASE) {
 }
 
 async function lessons(s, BASE) {
-  const files = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => /^sharedDocs\/[^/]+$|^classes\/[^/]+\/items\/[^/]+$/.test(k)).length);
-  const f = await device(s, 390, 844), had = async () => files(f), said = f.getByRole('alertdialog').or(f.getByRole('dialog')).filter({ hasText: 'You need a computer or a tablet to write lessons.' });
-  const told = async (what) => { await said.waitFor({ timeout: 8000 }).catch(() => assert.fail(`${what}: nothing says a phone can’t`)); await pic(f, what.replace(/ /g, '-')); await said.getByRole('button', { name: 'Got it', exact: true }).tap(); await said.waitFor({ state: 'detached' }); assert.equal(await had(), n, `${what} made something`); };
-  const make = f.getByRole('button', { name: 'Make', exact: true }); await f.goto(`${BASE}/`); await make.waitFor(); const n = await had();
-  await make.tap(); await f.getByRole('menuitem', { name: 'Online lesson', exact: true }).tap(); await told('Home, Make');
-  assert.equal(new URL(f.url()).pathname, '/');
-  await f.goto(`${BASE}/my-files?show=files`); await f.getByRole('button', { name: 'New', exact: true }).tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('My Files, New');
-  await f.goto(`${BASE}/lessons`); // + Make opens the ways to start: blank, then the templates, then all of them.
-  const make2 = f.getByRole('button', { name: 'Make', exact: true }), ways = f.locator('.mks'), first = ways.locator('.mks-first');
-  await make2.tap(); await first.tap(); await told('Lessons, blank'); if (!(await ways.count())) await make2.tap(); await ways.locator('.mk-card').first().tap(); await told('Lessons, a template');
-  if (!(await ways.count())) await make2.tap(); await ways.getByRole('button', { name: 'All templates' }).tap(); await f.getByRole('dialog').locator('.mk-card').first().tap(); await f.getByRole('button', { name: 'Make this lesson', exact: true }).first().tap(); await told('More templates');
-  await f.goto(`${BASE}/class/${s.demo.classId}`); const add = f.getByRole('button', { name: /^(\+ )?Add$/ }).first(); await add.tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('A class, Add');
-  // Self-practice is offered with what a phone can make: cards.
-  await add.tap(); await f.getByRole('menuitem', { name: 'Self-practice' }).tap(); await f.getByText('On your phone you can add flashcards.').waitFor(); assert.equal(await f.getByRole('radio', { name: 'Tasks', exact: true }).count(), 0); await pic(f, 'self-practice');
-  // An empty lesson made somewhere else says what to do, and offers no new task.
-  await f.goto(`${BASE}/`);
-  const id = await f.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Test teacher' }, 'lesson', 'Empty', '', { mode: 'online' }));
-  await f.goto(`${BASE}/doc/${id}`); await f.getByRole('heading', { name: 'Nothing here yet' }).waitFor(); await pic(f, 'empty-lesson');
-  assert.equal(await f.getByRole('button', { name: /New task/ }).count(), 0);
+  const f = await device(s, 390, 844), type = f.getByRole('menuitem', { name: 'Online lesson', exact: true }), start = f.getByRole('button', { name: 'Write a task', exact: true });
+  // Every way to make a lesson makes one, and it opens ready to be started.
+  const opens = async (what) => { await f.waitForURL(/\/doc\/|\/lesson\//, { timeout: 20000 }).catch(() => assert.fail(`${what} made no lesson`)); await start.waitFor({ timeout: 30000 }); };
+  await f.goto(`${BASE}/`); await f.getByRole('button', { name: 'Make', exact: true }).tap(); await type.tap(); await opens('Home, Make'); await pic(f, 'empty-lesson');
+  await start.tap(); await f.locator('.wbar').waitFor(); await f.waitForFunction(() => !!document.activeElement?.matches('.task-title')); await f.keyboard.type('Food we like'); await f.getByRole('button', { name: 'Done', exact: true }).tap(); await f.locator('.task-frame').getByText('Food we like').first().waitFor();
+  await f.goto(`${BASE}/my-files?show=files`); await f.getByRole('button', { name: 'New', exact: true }).tap(); await type.tap(); await opens('My Files, New');
+  await f.goto(`${BASE}/lessons`); const make = f.getByRole('button', { name: 'Make', exact: true }), ways = f.locator('.mks'); // + Make opens the ways to start: blank, then the templates, then all of them.
+  await make.tap(); await ways.locator('.mks-first').tap(); await type.tap(); await opens('Lessons, blank');
+  await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await type.tap(); const add = f.getByRole('dialog'); await add.getByRole('textbox').first().fill('A lesson from my phone'); await pic(f, 'add-lesson'); await add.getByRole('button', { name: /^(Add|Make)/ }).last().tap(); await opens('A class, Add');
+  // Cards stand on their own in a class, as on a computer.
+  await f.goto(`${BASE}/class/${s.demo.classId}`); await f.getByRole('button', { name: /^(\+ )?Add$/ }).first().tap(); await f.getByRole('menuitem', { name: 'Flashcards' }).tap(); await f.getByRole('dialog', { name: 'Flashcards', exact: true }).waitFor(); await pic(f, 'flashcards');
   await f.context().close();
   // A tablet writes lessons as before.
   const t = await device(s, 820, 1180);
@@ -119,14 +111,14 @@ async function teaching(s, BASE) {
       const end = await f.locator('.frame-body').evaluate((e) => { e.scrollTop = 1e6; return Math.round(e.scrollHeight - e.clientHeight - e.scrollTop); }); assert.ok(end <= 1, 'the end of the task is out of reach');
       const next = arrows.last(); if (i === 0) await pic(f, `teaching-${width}x${height}`); if (await next.isDisabled()) break; await next.tap();
     }
-    // Coming back to the lesson, by its link or after a reload, is coming back to teaching. As a learner still stays when chosen.
+    // Coming back to the lesson, by its link or after a reload, is coming back to teaching. As a learner is over it, and Back is teaching again.
     if (width < 640) for (const back of ['?teach=1', '']) {
       await f.goto(`${BASE}/`); await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}${back}`);
       await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor({ timeout: 15000 }).catch(() => assert.fail('Back to the lesson on a phone isn’t teaching'));
     }
     if (width < 640) {
-      await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await f.getByRole('dialog', { name: 'Tools', exact: true }).getByRole('button', { name: /^More/ }).tap(); await f.getByRole('dialog', { name: 'More', exact: true }).getByRole('button', { name: /^As a learner/ }).tap(); await f.locator('.lesson-layout.teaching').waitFor({ state: 'detached' });
-      await f.waitForTimeout(800); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 0, 'As a learner, chosen while teaching, went away');
+      await f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: 'Tools', exact: true }).tap(); await f.getByRole('dialog', { name: 'Tools', exact: true }).getByRole('button', { name: /^More/ }).tap(); await f.getByRole('dialog', { name: 'More', exact: true }).getByRole('button', { name: /^As a learner/ }).tap(); await f.locator('.dv-one iframe').waitFor();
+      await f.waitForTimeout(800); await f.getByRole('button', { name: 'Close As a learner', exact: true }).tap(); await f.locator('.dv-phone').waitFor({ state: 'detached' }); assert.equal(await f.getByRole('group', { name: 'Teaching', exact: true }).count(), 1, 'Back from As a learner isn’t teaching');
     }
     await f.context().close();
   }
@@ -147,8 +139,19 @@ async function headings(s, BASE) {
 }
 
 export const phoneTeacherJourneys = {
-  'A teacher marks writing on a phone: the codes open over the keyboard, inside the screen, in To mark, Teach live and Writing feedback': marking,
-  'A phone says lessons are written on a bigger screen before it makes one, everywhere a lesson can be made; a tablet makes it': lessons,
+  'A teacher marks writing on a phone: the codes open over the keyboard, inside the screen, in To mark, Teach live and AI Language Feedback': marking,
+  'A phone makes a lesson everywhere a lesson can be made, and it opens ready to be written; so does a tablet': lessons,
   'Teaching from a phone: Previous and Next stay on the screen in every task': teaching,
   'Teach live: the names of a task’s questions can be read in the narrowest Task pane': headings,
 };
+
+/** Days whose calendar ranges are the hard ones: inside a month, over two months, with the longest names, over two years. */
+export const CALENDAR_DAYS = ['2027-02-01', '2026-09-28', '2026-09-30', '2026-11-28', '2026-12-29', '2027-08-30'];
+/** The calendar opened as if today were each of those days: `look(day)` at each. The clock is the real one again afterwards. */
+export async function onCalendarDays(f, look, days = CALENDAR_DAYS) {
+  const now = Date.now();
+  for (const day of days) { await f.clock.setFixedTime(new Date(`${day}T10:00:00`)); await f.reload(); await f.locator('.ttb-title').waitFor(); await f.waitForTimeout(150); await look(day); }
+  await f.clock.setSystemTime(now); await f.reload(); await f.locator('.ttb-title').waitFor();
+}
+/** The dates over the calendar: their words, their lines, and whether they go over the edge or onto the buttons. */
+export const calendarDates = (f) => f.locator('.ttb-title').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect(), bar = e.closest('.ttb-bar').getBoundingClientRect(), a = e.parentElement.querySelector('.ttb-arrows').getBoundingClientRect(); return { say: e.textContent, high: w.height, lines: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, out: w.right > bar.right + .5 || w.left < a.right - .5 || w.top < bar.top || w.bottom > a.bottom + .5 }; });

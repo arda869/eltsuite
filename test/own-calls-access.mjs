@@ -116,6 +116,48 @@ try {
   assert.equal((await db.doc('ownCallUse/' + core.monthOf(Date.now())).get()).data().kinds.together.bytes, 5e5);
   ok('Record together: the relay for its own people only, as before without it, and its data is counted');
 
+  // Super Admin → Use of video: only a super admin asks, no browser reads the counts, and no learner is named.
+  const { videoUseFor } = await import('../functions/calls/use.js'), { keepGroupCounts, tidyGroupCounts } = await import('../functions/calls/use-core.js');
+  const day = Date.parse('2027-03-10T10:00:00Z'), hour = 3600e3, boss = { uid: 'boss', token: { email: 'boss@example.com', email_verified: true } };
+  await db.doc('superAdmins/boss@example.com').set({ name: 'Boss' });
+  await db.doc('callLogs/v1').set({ kind: 'class', room: 'c-v', startedAt: day, endedAt: day + hour, savedAt: day + hour, readers: ['tea'], people: { tea: { name: 'Tea', role: 'teacher', spans: [{ in: day, out: day + hour }] }, mia: { name: 'Mia', role: 'learner', spans: [{ in: day, out: day + hour }] } } });
+  await keepGroupCounts(db, [{ room: 'r-g', by: 'tom', at: day, to: day + hour, minutes: 120 }]); await keepGroupCounts(db, [{ room: 'r-h', by: 'tom', at: day, to: day + hour, minutes: 60 }]);
+  const seen = await videoUseFor(db, boss, { month: '2027-03' }, day + 2 * hour);
+  assert.deepEqual(Object.fromEntries(seen.teachers.map((t) => [t.uid, t.oneToOne])), { tea: 1, tom: 0 }); assert.equal(seen.week.tea, 0); assert.equal(seen.weekHours, 5); assert.ok(!/mia/i.test(JSON.stringify(seen)));
+  await no(videoUseFor(db, { uid: 'tea', token: { email: 'tea@example.com', email_verified: true } }, { month: '2027-03' }), 'permission-denied');
+  await no(videoUseFor(db, { ...boss, token: { ...boss.token, email_verified: false } }, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, null, { month: '2027-03' }), 'permission-denied'); await no(videoUseFor(db, boss, { month: 'x' }), 'invalid-argument');
+  const bossFs = env.authenticatedContext('boss', { email: 'boss@example.com', email_verified: true }).firestore();
+  for (const f of [who('tea').fs, bossFs]) { await assertFails(getDoc(doc(f, 'videoRoomUse', '2027-03'))); await assertFails(setDoc(doc(f, 'videoRoomUse', '2027-03'), { rooms: {} })); }
+  await assertFails(getDoc(doc(bossFs, 'callLogs', 'v1')));
+  // Settings → Plan and usage: a teacher gets their own week, never anyone else's, and never a list or a name.
+  const { teacherVideoUseFor } = await import('../functions/calls/use.js'), me = (uid) => ({ uid, token: { email: `${uid}@example.com`, email_verified: true } });
+  for (const [uid, role] of [['tea', 'teacher'], ['tom', 'teacher'], ['mia', 'learner']]) await db.doc('users/' + uid).set({ role }, { merge: true });
+  assert.deepEqual(await teacherVideoUseFor(db, me('tea'), {}, day + 2 * hour), { used: 0, oneToOne: 1, calls: 1, next: Date.parse('2027-03-15T00:00:00Z') });
+  assert.equal((await teacherVideoUseFor(db, me('tom'), { uid: 'tom' }, day + 2 * hour)).oneToOne, 0); assert.equal((await teacherVideoUseFor(db, boss, { uid: 'tea' }, day + 2 * hour)).oneToOne, 1);
+  assert.equal((await teacherVideoUseFor(db, me('tea'), null, Date.parse('2027-03-15T00:00:00Z'))).oneToOne, 0); // Monday: a new week
+  await no(teacherVideoUseFor(db, me('tom'), { uid: 'tea' }), 'permission-denied'); await no(teacherVideoUseFor(db, me('mia'), {}), 'permission-denied'); await no(teacherVideoUseFor(db, null, {}), 'unauthenticated'); await no(teacherVideoUseFor(db, me('tea'), { uid: 'a/b' }), 'invalid-argument');
+  ok('plan and usage: a teacher gets only their own week, and a learner none');
+
+  // A plan, space, allowances and notes: only a super admin writes them; codes with a plan are theirs too.
+  await db.doc('accounts/tea').set({ plan: 'free', usedBytes: 5, org: 'orgn' }); await db.doc('orgs/orgn').set({ name: 'N', adminEmails: ['orgadmin@example.com'], teachers: { tea: {} } });
+  const teaFs = env.authenticatedContext('tea', { email: 'tea@example.com', email_verified: true }).firestore();
+  for (const x of [{ plan: 'video' }, { plan: 'ai' }, { limitGb: 99 }, { apps: { schwa: true } }, { teacherTrainer: true }, { usedBytes: 0 }]) { await assertFails(setDoc(doc(teaFs, 'accounts', 'tea'), x, { merge: true })); await assertFails(setDoc(doc(teaFs, 'accounts', 'tom'), x, { merge: true })); }
+  for (const f of [['aiPilot', 'tea'], ['aiAllowances', 'tea'], ['aiFeatureUsage', 'tea', 'days', '2027-03-10'], ['superAdmins', 'tea@example.com']]) await assertFails(setDoc(doc(teaFs, ...f), { on: true, enabled: true }));
+  await assertSucceeds(getDoc(doc(teaFs, 'accounts', 'tea'))); await assertFails(getDoc(doc(teaFs, 'accounts', 'tom')));
+  for (const plan of ['teacher', 'ai', 'video', 'free']) await assertSucceeds(setDoc(doc(bossFs, 'accounts', 'tea'), { plan, limitGb: 20 }, { merge: true }));
+  const planCode = (by, x) => ({ by, uses: 0, usedBy: {}, maxUses: 1, on: true, at: 1, ...x });
+  for (const plan of ['teacher', 'ai', 'video']) { await assertSucceeds(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODE' + plan), planCode('boss', { plan }))); await assertFails(setDoc(doc(teaFs, 'inviteCodes', 'TEACODE1' + plan), planCode('tea', { plan }))); }
+  await assertFails(setDoc(doc(bossFs, 'inviteCodes', 'PLANCODEschool'), planCode('boss', { plan: 'school' })));
+  // A super admin's note: only super admins read or write it.
+  const { serverTimestamp: when, deleteDoc } = await import('firebase/firestore'), said = (by, x) => ({ note: 'Met in Leeds', by, at: when(), ...x });
+  await assertSucceeds(setDoc(doc(bossFs, 'teacherNotes', 'tea'), said('boss'))); await assertSucceeds(getDoc(doc(bossFs, 'teacherNotes', 'tea')));
+  for (const x of [said('tea'), said('boss', { note: 'x'.repeat(5001) }), said('boss', { more: 1 })]) await assertFails(setDoc(doc(bossFs, 'teacherNotes', 'tea'), x));
+  for (const f of [teaFs, who('mia').fs, env.authenticatedContext('orgadmin', { email: 'orgadmin@example.com', email_verified: true }).firestore(), env.unauthenticatedContext().firestore()]) { await assertFails(getDoc(doc(f, 'teacherNotes', 'tea'))); await assertFails(setDoc(doc(f, 'teacherNotes', 'tea'), said('tea'))); await assertFails(deleteDoc(doc(f, 'teacherNotes', 'tea'))); }
+  ok('plans and notes: only a super admin sets a plan, space, apps or a code with a plan');
+
+  await tidyGroupCounts(db, day + 500 * 24 * hour); assert.equal((await db.doc('videoRoomUse/2027-03').get()).exists, false);
+  ok('use of video: only a super admin gets it, with numbers and no learners, and no browser reads the counts');
+
   // ---- a class
   const K = await import('../functions/calls/classCall.js');
   for (const [k, v] of Object.entries({
@@ -173,5 +215,33 @@ try {
   await db.doc('classes/c1').update({ status: 'active' });
   const again = (await K.joinClassCall(cit('tea', { call }))).call; for (let i = 0; i < 15; i++) await rtdb.ref(`ownCalls/${again}/here/p${i}`).set({ sid: 'p' + i, beat: Date.now() }); assert.deepEqual(await K.joinClassCall(cit('u-mia', { call })), { moved: 'https://daily.example/c-1' }, 'The sixteenth takes everyone to Daily');
   ok('the spare room, the next lesson, a paused or closed class, and one person too many');
+  // ---- the week's video is used
+  const W2 = await import('../functions/calls/week-limit.js'), { weekStart } = await import('../functions/calls/use-core.js'), tw = weekStart(Date.now()) + 3 * 864e5, next = weekStart(tw) + 7 * 864e5, H = 3600e3, last = (p, code = 'resource-exhausted') => assert.rejects(p, (e) => (assert.equal(e.code, code), assert.equal(e.details?.weekUntil, next), true));
+  for (const [k, v] of Object.entries({
+    'users/vid': { role: 'teacher', displayName: 'Vid' }, 'accounts/vid': { plan: 'video' }, 'users/u-kai': { role: 'learner', learnerId: 'kai' }, 'classes/v1/members/u-kai': { learnerId: 'kai' },
+    ...Object.fromEntries(['v1', 'v2', 'v3'].map((id) => [`classes/${id}`, { teacherId: 'vid', learnerCount: 3, status: 'active', video: { url: `https://daily.example/${id}`, room: id } }])),
+    'callLogs/w1': { room: 'x', readers: ['vid'], startedAt: tw - 6 * H, endedAt: tw - 3 * H, savedAt: tw - 3 * H, people: Object.fromEntries([['vid', { role: 'teacher', spans: [{ in: tw - 6 * H, out: tw - 3 * H }] }], ...Array.from({ length: 2 }, (_, i) => ['l' + i, { role: 'learner', spans: [{ in: tw - 6 * H, out: tw - 3 * H }] }])]) },
+  })) await db.doc(k).set(v);
+  for (const c of ['v1', 'v2']) await K.chooseClass(cit('', { class: c, on: true }));
+  const vj = (uid, c, now = tw) => K.joinClassCall(cit(uid, { call: 'class-' + c }, { now })), field = async (c) => (await db.doc('classes/' + c).get()).get('video').weekUntil ?? null, log = (n, long = 2) => db.doc('callLogs/w2').set({ room: 'y', readers: ['vid'], startedAt: tw - 2.5 * H, endedAt: tw - (2.5 - long) * H, savedAt: tw - (2.5 - long) * H, people: { vid: { role: 'teacher', spans: [{ in: tw - 2.5 * H, out: tw - (2.5 - long) * H }] }, ...Object.fromEntries(Array.from({ length: n }, (_, i) => ['m' + i, { role: 'learner', spans: [{ in: tw - 2.5 * H, out: tw - (2.5 - long) * H }] }])) } });
+  await log(3); assert.equal(await W2.videoStopsUntil(db, 'vid', tw), next); const on1 = (await vj('vid', 'v1')).call; assert.ok(on1, 'Off: 5 hours used and the lesson still has video'); assert.equal(await field('v1'), null);
+  await db.doc('admin/calls').set({ weekLimit: true }, { merge: true });
+  assert.equal((await vj('u-kai', 'v1')).call, on1, 'A lesson that is on is never stopped, for its learners either'); await K.openGroups(db, { uid: 'vid', classId: 'v1', cls: (await db.doc('classes/v1').get()).data(), groups: ['g1'], now: tw }); assert.ok((await K.joinClassCall(cit('vid', { call: 'class-v1/g1' }, { now: tw }))).call);
+  await last(vj('vid', 'v2')); assert.equal(await field('v2'), next); await core.finishOwnCall({ db, rtdb, id: on1, now: tw + 60000 }); await db.doc('ownRooms/v1').set({ call: null, overAt: tw + 60000 }, { merge: true });
+  assert.ok((await vj('vid', 'v1', tw + 20 * 60000)).call, 'Everyone dropped out: the same lesson goes on'); const on2 = (await db.doc('ownRooms/v1').get()).get('call'); await core.finishOwnCall({ db, rtdb, id: on2, now: tw + 21 * 60000 });
+  await assert.rejects(vj('u-kai', 'v1', tw + 2 * H), (e) => !/\d|week|Monday/.test(e.message) && e.details.weekUntil === next, 'Learners are told nothing about amounts'); await last(vj('vid', 'v1', tw + 2 * H));
+  assert.ok((await vj('vid', 'v2', next + 1000)).call, 'Monday: video again'); await core.finishOwnCall({ db, rtdb, id: (await db.doc('ownRooms/v2').get()).get('call'), now: next + 2000 }); await db.doc('ownRooms/v2').delete();
+  await log(3, 1.9); assert.ok((await vj('vid', 'v2')).call, 'Under 5 hours: there is some left'); await core.finishOwnCall({ db, rtdb, id: (await db.doc('ownRooms/v2').get()).get('call'), now: tw }); await db.doc('ownRooms/v2').delete(); await log(1); assert.equal(await W2.videoStopsUntil(db, 'vid', tw), null, 'One-to-one lessons use nothing'); await log(3);
+  await db.doc('classes/v2').update({ learnerCount: 1 }); assert.ok((await vj('vid', 'v2')).call, 'A one-to-one lesson always has video'); await core.finishOwnCall({ db, rtdb, id: (await db.doc('ownRooms/v2').get()).get('call'), now: tw }); await db.doc('ownRooms/v2').delete(); await db.doc('classes/v2').update({ learnerCount: 3 });
+  for (const [a, why] of [[{ plan: 'ai' }, 'another plan'], [{ plan: 'video', org: 'o1' }, 'an organisation']]) { await db.doc('accounts/vid').set(a); assert.equal(await W2.videoStopsUntil(db, 'vid', tw), null, why); } await db.doc('accounts/vid').set({ plan: 'video' });
+  ok('the week’s video: only a new group lesson is stopped, only on the plan with video, and only while the switch is on');
+
+  const sent = [], tidy = async (busy = [], good = true) => W2.tidyWeekLimit({ db, now: tw + 3 * H, busy: new Set(busy), setRoom: async (n, p) => (sent.push([n, p.nbf]), good), accounts: new Map([['vid', (await db.doc('accounts/vid').get()).data()]]), classes: (await db.collection('classes').where('teacherId', 'in', ['vid', 'out']).get()).docs });
+  await db.doc('classes/v1').update({ 'video.weekUntil': null }); await db.doc('classes/v2').update({ 'video.weekUntil': null });
+  await db.doc('ownRooms/v1').set({ call: null, overAt: tw + 2.9 * H }); await tidy(['v3']); assert.deepEqual([await field('v1'), await field('v2'), await field('v3')], [null, next, null], 'Rooms with a lesson in them stay open'); assert.deepEqual(sent.splice(0), [['v2', next / 1000]]);
+  await db.doc('ownRooms/v1').delete(); await tidy([], false); assert.equal(await field('v3'), null, 'Daily said no: tried again next time'); sent.length = 0; assert.deepEqual(await tidy(), { stopped: 2, opened: 0 }); await tidy(); assert.equal(sent.length, 2, 'Asked once');
+  await db.doc('classes/v3').update({ learnerCount: 1 }); assert.deepEqual(await tidy(), { stopped: 0, opened: 1 }, 'Now one-to-one: open'); await db.doc('classes/v3').update({ learnerCount: 3 }); await tidy();
+  await db.doc('admin/calls').update({ weekLimit: false }); sent.length = 0; assert.deepEqual(await tidy(), { stopped: 0, opened: 3 }); assert.deepEqual(sent.map((x) => x[1]), [null, null, null]); assert.equal(await field('v3'), null);
+  ok('the scheduled job closes Daily rooms until Monday, never one with someone in it, and opens them again');
   console.log(`${n} checks passed.`);
 } catch (e) { console.error(e); process.exitCode = 1; } finally { await env.cleanup(); process.exit(); }

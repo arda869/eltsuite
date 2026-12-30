@@ -1,11 +1,12 @@
+import { spanOf } from './recordingPart';
 import { paperPlacement } from './paperPlacement';
 import type { JSONContent } from '@tiptap/react';
 
 // Presentation settings may travel with a checked file reference. Storage
 // locations, document keys, sharing IDs and class IDs never enter source text.
 const FIELDS: Record<string, readonly string[]> = {
-  media: ['title', 'scriptMode', 'plays', 'mute', 'size', 'notes'],
-  inlineMedia: ['title', 'scriptMode', 'plays', 'mute', 'size', 'notes'],
+  media: ['title', 'scriptMode', 'plays', 'mute', 'size', 'notes', 'part'],
+  inlineMedia: ['title', 'scriptMode', 'plays', 'mute', 'size', 'notes', 'part'],
   picture: ['alt', 'credit', 'size', 'mark', 'crop', 'ar', 'filter', 'cover', 'grid', 'coverBy', 'w', 'tags', 'placement'],
   pdfBlock: ['pages', 'title', 'inLesson', 'first', 'units', 'rev'],
   collab: ['title', 'scope', 'groupSet', 'modes', 'display', 'download', 'start'],
@@ -25,5 +26,6 @@ export function suiteScriptValidMeta(type: string, value: unknown): Record<strin
   if (extra) throw new Error(`Unknown ${type} presentation setting: ${extra}.`);
   const result = { ...value } as Record<string, unknown>;
   if (type === 'picture' && result.placement !== undefined) result.placement = paperPlacement(result.placement);
+  if (result.part !== undefined) result.part = spanOf(result.part);
   return result;
 }

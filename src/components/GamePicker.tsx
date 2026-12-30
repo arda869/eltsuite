@@ -1,3 +1,4 @@
+import { usePhone } from '../lib/useMedia';
 import { useMemo, useState } from 'react';
 import { Window } from './Window';
 import { gameForLesson, gameInFile } from '../minigames/fromFile';
@@ -14,6 +15,7 @@ import './game-card.css';
 type Row = { id: string; title: string; about: string; game: MiniGame; get: () => Promise<MiniGame> };
 
 export function GamePicker({ uid, space, onPick, onClose }: { uid: string; /** “chat:…” */ space: string; onPick: (g: MiniGame) => void; onClose: () => void }) {
+  const phone = usePhone(); // the games first, not the keyboard
   const files = useMyDocs(uid), [q, setQ] = useState(''), [on, setOn] = useState<Row | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const mine = useMemo<Row[]>(() => [...(files.mine ?? [])].filter((d) => d.kind === 'minigame' && d.mini && !d.deletedAt && !miniNeeds(gameInFile(d)))
     .sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0))
@@ -27,13 +29,13 @@ export function GamePicker({ uid, space, onPick, onClose }: { uid: string; /** �
     try { onPick(await on.get()); } catch (e) { console.error(e); setError(`We couldn’t add “${on.title}”. Check your connection and try again.`); setBusy(false); }
   };
   return (
-    <Window title="Add a minigame" size="lg" steady onClose={onClose} closeDisabled={busy}
+    <Window title="Add a minigame" initial={phone ? 'window' : undefined} size="lg" steady onClose={onClose} closeDisabled={busy}
       note={error ? <span className="error" role="alert">{error}</span> : on ? 'Your message gets a copy of the game. If you change the file later, the copy stays the same.' : 'Choose a game'}
       actions={<>
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="button" className="btn primary" disabled={!on || busy} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to the message'}</button>
       </>}>
-      <input type="search" data-autofocus="" aria-label="Search minigames" placeholder="Search minigames" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input type="search" data-autofocus={phone ? undefined : ''} aria-label="Search minigames" placeholder="Search minigames" value={q} onChange={(e) => setQ(e.target.value)} />
       {parts.map(({ h, rows }) => (rows.length > 0 || (h === 'My Files' && !words)) && [
         <h3 key={h} className="gp-h">{h}</h3>,
         rows.length ? <div key={h + 'g'} className="gp-grid" role="group" aria-label={h}>

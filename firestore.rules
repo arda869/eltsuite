@@ -79,6 +79,12 @@ service cloud.firestore {
     function lessonTakes(classId, itemId) {
       return itemId is string && itemId != '' ? learnerMayOpenItem(classId, itemId) : olderPage();
     }
+    // A quick question the teacher has closed takes no more answers, and none are changed. In an archived class it is closed.
+    function askOpen(classId, itemId) {
+      return !(itemId is string) || itemId == '' || !(get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('ask', null) is map)
+        || get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.ask.get('closed', false) != true
+          && classData(classId).get('status', 'active') in ['active', 'session'];
+    }
     function olderPage() { return request.time < timestamp.date(2027, 1, 15); }
     // A super admin: runs accounts, organisations, switches and support (see lib/admin.ts). The
     // app's owner always is one; other super admins are in superAdmins/{email}, by a verified email.
@@ -407,6 +413,8 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 80
+        // a class of an organisation is for one of its teachers
+        && (request.resource.data.get('org', null) == null || request.resource.data.teacherId in orgDoc(request.resource.data.org).get('teachers', {}))
         // within the organisation's limit of classes, counted in the same write
         && countedIn(request.resource.data.get('org', null), 'classes');
       allow update: if active()
@@ -664,9 +672,9 @@ service cloud.firestore {
         allow read: if viewsClass(classId) || (signedIn() && resource.data.get('uid', '') == request.auth.uid);
         allow create: if memberOf(classId) && request.resource.data.uid == request.auth.uid
           && rid == request.resource.data.surveyId + '_' + request.auth.uid
-          && lessonTakes(classId, request.resource.data.get('itemId', null));
+          && lessonTakes(classId, request.resource.data.get('itemId', null)) && askOpen(classId, request.resource.data.get('itemId', null));
         allow update: if memberOf(classId) && resource.data.get('uid', '') == request.auth.uid && request.resource.data.uid == request.auth.uid
-          && lessonTakes(classId, request.resource.data.get('itemId', null));
+          && lessonTakes(classId, request.resource.data.get('itemId', null)) && askOpen(classId, request.resource.data.get('itemId', null));
         allow delete: if teachesClass(classId);
       }
       match /surveyDone/{did} {
@@ -694,7 +702,9 @@ service cloud.firestore {
       }
       // Shared results: counts and texts only
       match /surveyResults/{sid} {
-        allow read: if viewsClass(classId) || memberOf(classId);
+        // A quick question's numbers are for those who have answered it.
+        allow read: if viewsClass(classId) || (memberOf(classId) && (resource == null || resource.data.get('answered', false) != true
+          || exists(/databases/$(database)/documents/classes/$(classId)/surveyDone/$(sid + '_' + request.auth.uid))));
         allow write: if teachesClass(classId);
       }
 
@@ -729,6 +739,15 @@ service cloud.firestore {
           allow create: if teachesClass(classId) || (nbCanAdd() && request.resource.data.by is string);
           allow delete: if teachesClass(classId);
         }
+      }
+      // A teacher's quick notes to themselves while teaching (src/lib/privateNotes.ts): only the teacher who wrote one
+      // reads it. Learners, colleagues, organisation admins and super admins can't.
+      match /privateNotes/{nid} {
+        allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+        allow create: if teachesClass(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'text', 'at']) && request.resource.data.at == request.time
+          && request.resource.data.itemId is string && request.resource.data.itemId.size() < 200
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
       }
       // A learner's private notebook: only they can read or write it
       match /myNotes/{nid} {
@@ -788,6 +807,62 @@ service cloud.firestore {
           && request.resource.data.scope.matches('[it]_.+') && request.resource.data.given is map;
         allow update: if teachesClass(classId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['given']) && request.resource.data.get('given', {}) is map;
+      }
+
+      // How often a learner has played a recording that has a number of plays. They can only add one to their own;
+      // the class's teachers read it and can give one more.
+      match /plays/{pid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+        allow create: if memberOf(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'taskId', 'media', 'n', 'at'])
+          && request.resource.data.itemId is string && request.resource.data.taskId is string && request.resource.data.media is string
+          && pid == request.resource.data.taskId + '_' + request.resource.data.media + '_' + request.auth.uid
+          && request.resource.data.n == 1 && request.resource.data.at == request.time;
+        allow update: if memberOf(classId) && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'at'])
+          && request.resource.data.n == resource.data.n + 1 && request.resource.data.at == request.time;
+        allow update: if teachesClass(classId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['more'])
+          && request.resource.data.more == resource.data.get('more', 0) + 1;
+        allow delete: if teachesClass(classId);
+      }
+
+      // “I didn’t catch that”: the moments a learner marked in a recording. A learner reads, changes and clears only their
+      // own; the class's teachers read them. Nobody can write another person's.
+      match /caught/{cid} {
+        allow read: if viewsClass(classId) || (memberOf(classId) && (resource == null || resource.data.get('uid', '') == request.auth.uid));
+        allow create, update: if memberOf(classId) && request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'itemId', 'taskId', 'media', 'm', 'at'])
+          && request.resource.data.itemId is string && request.resource.data.taskId is string && request.resource.data.media is string
+          && cid == request.resource.data.taskId + '_' + request.resource.data.media + '_' + request.auth.uid
+          && request.resource.data.m is map && request.resource.data.m.size() <= 60 && request.resource.data.at == request.time
+          && (resource == null || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['m', 'at']));
+        allow delete: if teachesClass(classId) || (memberOf(classId) && resource.data.uid == request.auth.uid);
+      }
+
+      // The parts of a recording a class played again: totals, with nothing about who added to them. A learner adds one, for
+      // having played it (`all`) or to the parts named in `now`, eight at most; only the class's teachers read them.
+      match /replays/{rid} {
+        function data() { return request.resource.data; }
+        // Each part named goes up by one, and never past how many learners played the recording.
+        function oneMore(i) {
+          return data().now.size() <= i || (data().n[data().now[i]] == resource.data.get('n', {}).get(data().now[i], 0) + 1 && data().n[data().now[i]] <= resource.data.all);
+        }
+        function sameRecording() {
+          return memberOf(classId) && data().keys().hasOnly(['itemId', 'taskId', 'media', 'v', 'all', 'n', 'now'])
+            && data().itemId is string && data().taskId is string && data().media is string && data().v is int && data().now is list
+            && rid == data().taskId + '_' + data().media + '_' + string(data().v);
+        }
+        allow create: if sameRecording() && data().all == 1 && !('n' in data()) && data().now.size() == 0;
+        allow update: if sameRecording() && data().diff(resource.data).affectedKeys().hasOnly(['all', 'now'])
+          && data().all == resource.data.all + 1 && data().now.size() == 0;
+        allow update: if sameRecording() && data().diff(resource.data).affectedKeys().hasOnly(['n', 'now'])
+          && data().n is map && data().n.size() <= 2000 && data().now.size() > 0 && data().now.size() <= 8
+          && data().now.join('.').matches('[0-9]{1,5}([.][0-9]{1,5})*') && data().now.toSet().size() == data().now.size()
+          && data().n.diff(resource.data.get('n', {})).affectedKeys().hasOnly(data().now)
+          && oneMore(0) && oneMore(1) && oneMore(2) && oneMore(3) && oneMore(4) && oneMore(5) && oneMore(6) && oneMore(7);
+        allow read: if viewsClass(classId);
+        allow delete: if teachesClass(classId);
       }
 
       // The level a learner chose for a task with level versions
@@ -1185,6 +1260,8 @@ service cloud.firestore {
     match /ownRooms/{classId} { allow read, write: if false; }
     match /relayPasses/{id} { allow read, write: if false; }
     match /ownCallUse/{month} { allow read: if isOwner(); allow write: if false; }
+    // How long group rooms were used and by how many, without names: server only (functions/calls/use-core.js).
+    match /videoRoomUse/{month} { allow read, write: if false; }
     // Copies of AI requests for the side-by-side model test: server only (functions/ai/capture.js).
     match /aiCaptures/{id=**} { allow read, write: if false; }
     // A callable controls release of After listening scripts. The session is never
@@ -1689,7 +1766,9 @@ service cloud.firestore {
         && codeData(newTeacherCode(uid)).get('org', null) == null
         && request.resource.data.get('plan', 'free') == codeData(newTeacherCode(uid)).get('plan', 'free')
         && request.resource.data.get('teacherTrainer', false) == codeData(newTeacherCode(uid)).get('teacherTrainer', false);
-      allow update: if isSelf(uid) && active() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org) && placeIn(request.resource.data.org);
+      allow update: if isSelf(uid) && active() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'invite']) && invitedTo(request.resource.data.invite, request.resource.data.org) && placeIn(request.resource.data.org)
+        // a teacher who is in an organisation leaves it first, on the server
+        && (request.resource.data.org == resource.data.get('org', null) || !(resource.data.get('org', null) is string) || !(request.auth.uid in orgDoc(resource.data.org).get('teachers', {})));
       // The same with its invitation code, for a teacher in no organisation yet.
       allow update: if isSelf(uid) && active() && resource.data.get('org', null) == null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['org', 'code'])
@@ -1759,7 +1838,7 @@ service cloud.firestore {
     function validInviteGrants() {
       let data = request.resource.data;
       return data.get('aiAccess', false) is bool && data.get('teacherTrainer', false) is bool
-        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') == 'teacher' && isOwner() && data.get('org', null) == null))
+        && (data.get('plan', 'free') == 'free' || (data.get('plan', 'free') in ['teacher', 'ai', 'video'] && isOwner() && data.get('org', null) == null))
         && (!data.get('aiAccess', false) || aiAdmin())
         && (!data.get('teacherTrainer', false) || (isOwner() && data.get('org', null) == null));
     }
@@ -1851,6 +1930,8 @@ service cloud.firestore {
         && request.resource.data.owner == resource.data.owner && request.resource.data.org == resource.data.org;
       allow delete: if signedIn() && isTeacher() && keeps(resource.data);
     }
+    // A teacher on the way out of an organisation: what is still to do (functions/orgs/leave-core.js). Server only.
+    match /orgLeavers/{id} { allow read, write: if false; }
     // Invitations to join an organisation. The link carries the id, so anyone with it can read it.
     match /orgInvites/{id} {
       allow get: if true;
@@ -1868,8 +1949,10 @@ service cloud.firestore {
       function orgAdmin() { return signedIn() && request.auth.token.get('email', '').lower() in resource.data.adminEmails; }
       allow read: if isOwner() || orgAdmin() || (signedIn() && request.auth.uid in resource.data.get('teachers', {}));
       allow create, delete: if isOwner();
-      // Admins choose the branding and who their teachers may work with.
-      allow update: if isOwner() || (active() && orgAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brand', 'outside', 'policy', 'teachers', 'perTeacherGb', 'drives', 'tags', 'libraryName', 'ttForms']) && request.resource.data.teachers.keys().hasOnly(resource.data.teachers.keys()));
+      // Admins choose the branding and who their teachers may work with. Nobody takes a teacher out from a browser, a
+      // super admin and the teacher included: the server does it, with their classes (functions/orgs/leave-core.js).
+      allow update: if (isOwner() && request.resource.data.get('teachers', {}).keys().hasAll(resource.data.get('teachers', {}).keys()))
+        || (active() && orgAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brand', 'outside', 'policy', 'teachers', 'perTeacherGb', 'drives', 'tags', 'libraryName', 'ttForms']) && request.resource.data.teachers.keys().toSet() == resource.data.teachers.keys().toSet());
       // A teacher saying yes to an invitation, or making their account with the organisation's
       // invitation code, adds themselves, and only themselves, within its limit of teachers.
       allow update: if active() && !(request.auth.uid in resource.data.get('teachers', {}))
@@ -1886,15 +1969,6 @@ service cloud.firestore {
                 || (get(/databases/$(database)/documents/orgInvites/$(request.resource.data.teachers[request.auth.uid].invite)).data.get('admin', false) == true
                     && request.resource.data.adminEmails == resource.data.get('adminEmails', []).concat([request.auth.token.get('email', '').lower()]))))
         );
-      // A teacher moving to another organisation (its invitation, accepted in the same write) takes
-      // themselves out of this one, and out of its admins. Its only admin can't: someone has to run it.
-      allow update: if active() && request.auth.uid in resource.data.get('teachers', {})
-        && !(request.auth.uid in request.resource.data.teachers)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teachers', 'adminEmails'])
-        && request.resource.data.teachers.diff(resource.data.teachers).affectedKeys().hasOnly([request.auth.uid])
-        && request.resource.data.get('adminEmails', []) == resource.data.get('adminEmails', []).removeAll([request.auth.token.get('email', '').lower()])
-        && (!orgAdmin() || request.resource.data.adminEmails.size() > 0)
-        && getAfter(/databases/$(database)/documents/accounts/$(request.auth.uid)).data.get('org', id) != id;
       // Counting a class or learner as it is added (see countedIn): its teachers and admins add one
       // at a time, within the limit. scripts/space.mjs recounts every 15 minutes.
       allow update: if active() && (request.auth.uid in resource.data.get('teachers', {}) || request.auth.token.get('email', '').lower() in resource.data.get('adminEmails', []))
@@ -1927,6 +2001,13 @@ service cloud.firestore {
           && request.resource.data.get('detail', '') is string && request.resource.data.get('detail', '').size() <= 400
           && request.resource.data.get('byName', '') is string && request.resource.data.get('byName', '').size() <= 80;
       }
+    }
+    // A super admin's note on a teacher. Nobody else reads it, the teacher included.
+    match /teacherNotes/{uid} {
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner() && request.resource.data.keys().hasOnly(['note', 'by', 'at'])
+        && request.resource.data.note is string && request.resource.data.note.size() <= 5000
+        && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time;
     }
     // Super admins, by email: each one can see the list and add or remove others. The owner is
     // always a super admin and is never in this list.
@@ -2109,6 +2190,30 @@ service cloud.firestore {
         allow write: if false;
       }
     }
+    // Messages written to go later (functions/messaging/later.js). They are kept apart from the chat, so nobody in it can
+    // find out that one waits: only the person who wrote it reads it. Our server looks again at the time, and sends it once.
+    match /laterMessages/{id} {
+      function mayWait(m) {
+        let c = chatOf(m.chat);
+        return m.keys().hasOnly(['by', 'chat', 'title', 'name', 'role', 'made', 'at', 'due', 'text', 'content', 'mentions', 'replyTo', 'has'])
+          && m.by == chatKey() && m.by in c.members && !c.keys().hasAny(['shut', 'off'])
+          && m.at is number && m.due == m.at && m.at > request.time.toMillis() && m.at < request.time.toMillis() + 366 * 86400000
+          && m.text is string && m.text.size() > 0 && m.text.size() <= 20000
+          && canReach(c) && mayWrite() && chatWords(c, m.text)
+          && (!learnerAccount() || (m.role == 'learner' && learnerMessage(c, m)));
+      }
+      allow read: if signedIn() && resource.data.by == chatKey();
+      allow create: if working() && mayWait(request.resource.data);
+      allow update: if working() && resource.data.by == chatKey() && request.resource.data.chat == resource.data.chat && mayWait(request.resource.data);
+      allow delete: if signedIn() && resource.data.by == chatKey();
+    }
+    // The chats a person keeps at the top of their list (src/messages/pins.ts): theirs alone.
+    match /chatPins/{key} {
+      allow read: if signedIn() && key == chatKey();
+      allow create, update: if working() && key == chatKey() && request.resource.data.keys().hasOnly(['chats'])
+        && request.resource.data.chats is list && request.resource.data.chats.size() <= 5;
+      allow delete: if signedIn() && key == chatKey();
+    }
     // How much of a person's voice notes was written down today: the server's count.
     match /voiceNoteUse/{key} { allow read, write: if false; }
 
@@ -2194,9 +2299,22 @@ service cloud.firestore {
     match /aiCostSettingsAudit/{id} { allow read, write: if false; }
     // Questions Schwa had no answer for: our server writes them, with no name or account, and super admins read them.
     match /schwaQuestions/{id} { allow read: if isOwner(); allow write: if false; }
+    // What broke for somebody: our server writes it, with nothing about who (functions/errors), and super admins read it.
+    match /appErrors/{id} { allow read: if isOwner(); allow write: if false; }
+    match /appErrorPeople/{id} { allow read, write: if false; }
+    match /appErrorDays/{day} { allow read, write: if false; }
     match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }
     match /aiAllowances/{uid} { allow read: if aiAdmin(); }
     match /aiFeatureUsage/{uid}/days/{day} { allow read: if aiAdmin(); }
+    // The weekly allowance of AI: amounts, use and the week itself are our server's alone (functions/ai/weekly.js).
+    // These are in money, so not even a teacher's own can be read. aiWeekUse is what they see: one percentage, their own.
+    match /aiWeekUse/{uid} { allow get: if signedIn() && request.auth.uid == uid; allow list, write: if false; }
+    match /publicSettings/aiWeek { allow get: if signedIn(); allow list, write: if false; }
+    match /aiWeeklySettings/{id} { allow read, write: if false; }
+    match /aiWeeklySettingsAudit/{id} { allow read, write: if false; }
+    match /aiWeeks/{uid}/weeks/{week} { allow read, write: if false; }
+    match /aiWeekHolds/{id} { allow read, write: if false; }
+    match /typingBatches/{uid} { allow read, write: if false; }
     match /aiAdminBudgets/{month} { allow read: if aiAdmin(); }
     match /helpAdminBudgets/{month} { allow read: if aiAdmin(); }
 

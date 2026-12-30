@@ -16,6 +16,7 @@
 // Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-trust.mjs --only=near (cases whose name includes the words)
 import assert from 'node:assert/strict';
+import { onDevice } from './as-learner.mjs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { learnerTab } from './learner-tab.mjs';
@@ -322,8 +323,9 @@ const cases = {
     // The teacher tries the cards as a learner: nobody's record changes.
     await s.p.goto(`${base}/class/${classId}/lesson/${itemId}`);
     await s.p.getByRole('button', { name: 'As a learner', exact: true }).click();
-    assert.match(await legend(s.p), /3 not started/, 'the preview showed somebody’s answers');
-    await writeAll(s.p);
+    const device = await onDevice(s.p);
+    assert.match(await legend(device), /3 not started/, 'the preview showed somebody’s answers');
+    await writeAll(device);
     const after = await records();
     assert.ok(!after.some(([k]) => k.endsWith('_teacher1')), 'the teacher’s preview made a record in the class');
     assert.equal(JSON.stringify(after.find(([k]) => k === own[0][0])?.[1].cards), miaRecord, 'the teacher’s preview changed Mia’s record');
@@ -431,9 +433,9 @@ const cases = {
     const classId = s.demo.classId;
     // Sharing a set: Review is offered, and off until the teacher chooses it.
     await openSet(s, set);
-    await s.p.getByRole('button', { name: 'Share with a class', exact: true }).click();
-    const share = s.p.getByRole('dialog', { name: 'Share “Review in class” with a class' });
-    await share.getByRole('button', { name: /^How it’s used/ }).click();
+    await s.p.locator('.dp-add').click();
+    const share = s.p.getByRole('dialog', { name: 'Add to a class' });
+    await share.getByRole('button', { name: /^How learners practise/ }).click();
     const way = (name) => share.getByRole('button', { name, exact: true });
     assert.equal(await way('Review').getAttribute('aria-pressed'), 'false', 'Review is off by default when sharing');
     assert.equal(await way('Flashcards').getAttribute('aria-pressed'), 'true');

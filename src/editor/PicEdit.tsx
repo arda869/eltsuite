@@ -1,4 +1,5 @@
 import { WinActions, Window } from '../components/Window';
+import { onPhone } from '../lib/useMedia';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { useImageSrc } from '../lib/imageSrc';
 
@@ -170,7 +171,8 @@ export function PictureEditor({ classId, src, crop, filter, onSave, onClose }: {
   useLayoutEffect(() => {
     if (!nat || !stage.current) return;
     const fit = () => {
-      const sw = stage.current?.clientWidth ?? 480;
+      const box = stage.current ? getComputedStyle(stage.current) : null;
+      const sw = (stage.current?.clientWidth ?? 480) - parseFloat(box?.paddingLeft ?? '0') - parseFloat(box?.paddingRight ?? '0');
       const maxH = Math.min(420, window.innerHeight * 0.5);
       const ar = nat.w / nat.h;
       const w = Math.min(sw, maxH * ar);
@@ -269,7 +271,7 @@ export function PictureEditor({ classId, src, crop, filter, onSave, onClose }: {
               </button>
             ))}
           </span>
-          <span className="hint">Drag the corners to crop. Drag the box to move it.</span>
+          <span className="hint">{onPhone() ? 'Move the corners to crop, or the whole box to another part.' : 'Drag the corners to crop. Drag the box to move it.'}</span>
         </div>
         <div className="field" style={{ gap: 6 }}>
           <span>Colour</span>

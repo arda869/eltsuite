@@ -8,7 +8,9 @@ export { deleteLearnerIdentity } from './learners/delete.js';
 export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';
 export { learningClass } from './learning/learning.js';
+export { organisationTeacher, organisationLeaver } from './orgs/index.js';
 export { lessonDeleted } from './learning/lesson-deleted.js';
+export { askAnswered } from './learning/ask.js';
 export { dueDateMoved } from './learning/due-moved.js';
 export { lessonOpenedOrClosed } from './learning/lesson-closed.js';
 export { classroomGameDraft } from './games/index.js';
@@ -24,6 +26,7 @@ export { voiceNoteWritten, voiceNoteWords } from './messaging/voice-notes.js';
 export { learnerDiscussionTimeline } from './learning/discussion-timeline.js';
 export { assessTask, manageExam, resubmitCorrection } from './learning/assessment.js';
 export { givePdfToClass } from './learning/give-pdf.js';
+export { classFiles } from './learning/class-files.js';
 export { answerKeyChanged } from './learning/remark.js';
 export { examMarksApart, examNotesApart } from './learning/exam-given-triggers.js';
 export { claimLiveClass, classTeachingAccessChanged } from './learning/class-access.js';
@@ -41,6 +44,7 @@ export { requestInvitation } from './accounts/invitations.js';
 export { requestAccountEmail, deliverAccountEmail, retryAccountEmails, cleanAccountEmailJobs } from './accounts/auth-email.js';
 export { startCallRoom, endCallRoom } from './learning/call-rooms.js';
 export { ownCall } from './calls/index.js';
+export { adminVideoUse, teacherVideoUse } from './calls/use.js';
 export { lessonRecording } from './learning/recordings.js';
 export { buildLearningReport, reportEndedLesson, reportInactiveLessons } from './learning/reports.js';
 // The one piece of ELT Suite that runs on a server: a super admin signs in as a teacher or a
@@ -57,12 +61,15 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { groupName } from './messaging/group-name.js';
 import { isClassChat } from './messaging/class-rules.js';
 import { saidIn } from './messaging/preview.js';
+import { laterJob } from './messaging/later-job.js';
 import { whoBlocked } from './safety/pairs.js';
 
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
 export { paperInstruction } from './ai/paper-instruction.js';
+export { typingSuggestion } from './ai/typing.js';
 export { askSchwa } from './schwa/index.js';
+export { answerError, reportError } from './errors/index.js';
 export { flashcardDrafts } from './ai/flashcards.js';
 export { lessonPlanDraft } from './ai/lesson-plan.js';
 export { teachingDefinition } from './definitions/index.js';
@@ -184,6 +191,9 @@ export const pushNewMessage = onDocumentUpdated({ document: 'chats/{chatId}', re
   if (Object.keys(patch).length) await event.data.after.ref.update(patch);
 });
 
+// Messages written to go later (functions/messaging/later.js).
+export const sendLaterMessages = laterJob(sendTo);
+
 // Someone is called into a call that's already on (a class's video room): their devices ring too.
 export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', region: 'us-central1', maxInstances: 5 }, async (event) => {
   const r = event.data?.after.data();
@@ -202,6 +212,7 @@ export const pushReportNews = onDocumentWritten({ document: 'reportNews/{id}', r
 export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';
 
 export { adminAiUsage } from './ai/admin-usage.js';
+export { aiWeek } from './ai/week-view.js';
 
 
 export { recordingSongStems } from './songs/stems.js';

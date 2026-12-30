@@ -1,7 +1,7 @@
 // One hand, one thumb: on a phone everything pressed has 44 px, a thumb's slip does nothing that can't be taken back, and
 // nothing covers anything else that is pressed. Real touches, by CDP. Journeys of test/smoke.mjs. PHONE_SHOTS=<folder> keeps pictures.
 import assert from 'node:assert/strict';
-import { device as phone } from './phone-teacher.mjs';
+import { device as phone, teachOnPhone } from './phone-teacher.mjs';
 import { seedPeople } from './people-seed.mjs';
 import { learner as learnersPhone } from './phone-learner.mjs';
 
@@ -16,12 +16,13 @@ const pic = async (p, name) => { if (process.env.PHONE_SHOTS) { await p.waitForT
 const put = (p, docs) => p.evaluate((docs) => { const fs = JSON.parse(localStorage.mockfs); for (const [k, v] of Object.entries(docs)) fs[k] = { ...fs[k], ...v }; localStorage.mockfs = JSON.stringify(fs); }, docs);
 const middle = async (l) => { const b = await l.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 /** A finger rests on something, and is lifted. */
-const hold = async (p, l, ms = 750) => { const [x, y] = await middle(l), c = await p.context().newCDPSession(p), T = (type) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await T('touchStart'); await p.waitForTimeout(ms); await T('touchEnd'); await c.detach(); await p.waitForTimeout(350); };
+const hold = async (p, l, ms = 750) => { await p.locator('.wait-cover').waitFor({ state: 'detached' }); const [x, y] = await middle(l), c = await p.context().newCDPSession(p), T = (type) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await T('touchStart'); await p.waitForTimeout(ms); await T('touchEnd'); await c.detach(); await p.waitForTimeout(350); };
 /** What can't be pressed 21 px from its middle, each way: where a finger lands. Half off the screen or under a bar doesn't count. */
 const small = (p, where) => p.locator(where).evaluateAll((all) => all.flatMap((e) => {
   const r = e.getBoundingClientRect(); if (r.width < 2 || e.disabled || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
   const x = r.left + r.width / 2, y = r.top + r.height / 2, own = (a, b) => { const t = document.elementFromPoint(a, b); return !!t && (e.contains(t) || t.closest('label')?.contains(e)); };
   if (y < 22 || y > innerHeight - 22 || x < 22 || x > innerWidth - 22 || !own(x, y)) return [];
+  const body = e.closest('.wn-body')?.getBoundingClientRect(); if (body && ((y < body.bottom && y > body.bottom - 22) || (y > body.top && y < body.top + 22))) return []; // cut by the edge of the window's scrolling part: seen whole a scroll later
   const w = r.width >= 43.5 || (own(x - 21, y) && own(x + 21, y)), h = r.height >= 43.5 || (own(x, y - 21) && own(x, y + 21));
   return w && h ? [] : [`${(e.getAttribute('aria-label') || e.innerText || e.className).trim().slice(0, 40)} ${Math.round(r.width)}×${Math.round(r.height)}`];
 }));
@@ -37,6 +38,11 @@ async function windows(s, BASE) {
     assert.ok(Math.abs(foot) < 3, `${what}: the main button leaves ${foot} px beside it`);
     await w.locator('.win-x, [aria-label^="Close"]').first().tap(); await w.waitFor({ state: 'detached' });
   };
+  await f.goto(`${BASE}/classes`); await f.getByRole('button', { name: 'Make a class' }).first().tap();
+  // Colour comes after the ages, with no hole between them, and choosing an age moves nothing.
+  const under = () => w.evaluate((e) => { const says = e.querySelector('.ages-says'), t = says.querySelector('#ages-says'), c = e.querySelector('.nc-colours').parentElement, R = (x) => x.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(t); return { hole: Math.round(R(c).top - r.getBoundingClientRect().bottom), at: Math.round(R(c).top - R(says).top), size: [e.offsetWidth, e.offsetHeight] }; });
+  await w.locator('.ages-says').waitFor(); await f.waitForTimeout(450); const before = await under(); assert.ok(before.hole <= 24 + 20, `an empty space of ${before.hole} px before Colour`);
+  for (const age of ['Under 13', '13 to 17', 'Adults']) { await w.getByRole('radio', { name: age }).tap(); const now = await under(); assert.deepEqual([now.at, now.size], [before.at, before.size], `${age} moves what is under it`); await pic(f, `ages-${age.replace(/ /g, '-')}`); }
   await f.goto(`${BASE}/classes`); await f.getByRole('button', { name: 'Make a class' }).first().tap(); await look('Make a class');
   await f.goto(`${BASE}/timetable`); await f.locator('.pho-main').tap(); await look('Add to Calendar');
   await f.goto(`${BASE}/my-files?show=files`); await f.locator('.pho-main').tap(); await f.getByRole('menuitem', { name: /^(New folder|Folder)$/ }).tap(); await look('A new folder');
@@ -77,7 +83,7 @@ async function marks(s, BASE) {
   }, { C, item: d.itemId, long });
   const f = await device(s, 390, 844), w = f.getByRole('dialog'), where = async () => Number((await w.innerText()).match(/(\d) of 4/)?.[1]);
   await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 30000 }); await f.locator('.rp-marks button').first().tap(); await w.locator('.mark-box .am-text').first().waitFor(); await f.waitForTimeout(800);
-  const next = w.locator('.wn-foot .btn.primary'); assert.equal(await where(), 1); assert.equal(await next.innerText(), 'Skip', 'no mark yet: the button says so'); await room(f, '.wn-foot .btn', 'Marking'); await pic(f, 'marking-skip');
+  const next = w.locator('.wn-foot .btn').last(); assert.equal(await where(), 1); assert.equal(await next.innerText(), 'Skip', 'no mark yet: the button says so'); assert.equal(await w.locator('.wn-foot .btn.primary').count(), 0, 'Skip is a plain button'); await room(f, '.wn-foot .btn', 'Marking'); await pic(f, 'marking-skip');
   // Two quick presses: one learner further, not two.
   const [x, y] = await middle(next); await f.touchscreen.tap(x, y); await f.waitForTimeout(120); await f.touchscreen.tap(x, y); await f.waitForTimeout(1200); assert.equal(await where(), 2, 'a double tap jumps over a learner');
   await w.locator('.mark-box input').first().fill('7'); await until(f, 'With a mark it is Next', async () => (await next.innerText()) === 'Next'); await pic(f, 'marking-next');
@@ -87,25 +93,28 @@ async function marks(s, BASE) {
 async function make(s, BASE) {
   const { demo: d } = s, C = `classes/${d.classId}`, docs = {};
   for (let i = 0; i < 14; i++) { docs[`${C}/items/thumb${i}`] = { type: 'lesson', title: `Lesson with a name ${i + 1}`, topicId: null, order: 800 + i, hidden: false, mode: 'online', taskCount: 1, createdAt: Date.now() - i * 1e6 }; docs[`sharedDocs/thumb${i}`] = { ownerUid: 'teacher1', kind: 'doc', title: `A document ${i + 1}`, members: ['teacher1'], createdAt: Date.now() - i * 1e6, updatedAt: Date.now() - i * 1e6 }; }
-  await put(s.p, docs); let stepped = 0;
+  await put(s.p, docs); let rows = 0, folded = 0;
   for (const width of [390, 320, 430]) {
     const f = await device(s, width, width === 320 ? 568 : 844), b = f.locator('.pho-main');
     for (const path of [`/class/${d.classId}`, '/my-files?show=files', '/my-files?show=recent', '/']) {
       await f.goto(BASE + path); await b.waitFor(); await f.waitForTimeout(900);
-      for (let y = 0, last = -1, n = 0; n < 14; n++, y += 53) {
-        const got = await f.evaluate((y) => { const e = [...document.querySelectorAll('.page-frame, .page, body *')].find((x) => x.scrollHeight > x.clientHeight + 60 && /auto|scroll/.test(getComputedStyle(x).overflowY)) ?? document.scrollingElement; e.scrollTop = y; return e.scrollTop; }, y);
-        if (got === last) break; last = got; await f.waitForTimeout(430);
-        const under = await b.evaluate((el) => { const a = el.getBoundingClientRect(); return [...document.querySelectorAll('button, a[href], input, select, [role=button]')].filter((e) => { if (e === el || e.closest('.pho-bar, .suite-topbar') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.width <= 140 && Math.min(a.right, r.right) - Math.max(a.left, r.left) > 1 && Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) > 1; }).map((e) => (e.getAttribute('aria-label') || e.innerText).slice(0, 40)); });
-        assert.deepEqual(under, [], `${path} at ${width} px, ${got} px down: the round button covers it`);
-        const r = await b.boundingBox(); assert.ok(r.x >= 8 && r.x + r.width <= width, 'the round button is on the screen'); if (r.x + r.width < width - 40) { if (!stepped++) await pic(f, `make-aside-${width}`); }
-      }
-      // At the end of the page there is room under the last row: the round button is in its corner, over nothing.
-      const end = await f.evaluate(async () => { const b = document.querySelector('.pho-main'), e = [...document.querySelectorAll('.page-frame, .lib-shell')].find((x) => /auto|scroll/.test(getComputedStyle(x).overflowY)); e.scrollTop = 1e6; await new Promise((r) => setTimeout(r, 700)); const top = b.getBoundingClientRect(), low = Math.max(...[...e.querySelectorAll('button, a, p, li, h2, h3')].map((x) => x.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => r.bottom)); return [Math.round(low) <= Math.round(top.top), Math.round(innerWidth - top.right)]; });
-      assert.deepEqual(end, [true, 16], `${path} at ${width} px: the last row is under the round button`);
+      // Down the page and up again, in steps: whatever comes under it, its right edge and its foot stay where they are.
+      const seen = await f.evaluate(async () => {
+        const b = document.querySelector('.pho-main'), e = [...document.querySelectorAll('.page-frame, .lib-shell')].find((x) => /auto|scroll/.test(getComputedStyle(x).overflowY)), out = [], end = e.scrollHeight - e.clientHeight, ways = [];
+        for (let y = 0; y < end; y += 53) ways.push(y); ways.push(end, ...[...ways].reverse());
+        for (const y of ways) { e.scrollTop = y; for (let n = 0; n < 4; n++) { await new Promise((r) => setTimeout(r, 40)); const r = b.getBoundingClientRect(); out.push([Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom), Math.round(r.width)]); } }
+        return out;
+      });
+      assert.deepEqual([...new Set(seen.map(([x]) => x))], [16], `${path} at ${width} px: the round button left its corner`);
+      assert.equal(new Set(seen.map(([, y]) => y)).size, 1, `${path} at ${width} px: the round button went up or down`);
+      if (seen.some(([, , w]) => w <= 57)) folded++;
+      // At the end of the page there is room under the last row, so every row's own buttons can be brought clear of it.
+      const under = await f.evaluate(async () => { const b = document.querySelector('.pho-main'), e = [...document.querySelectorAll('.page-frame, .lib-shell')].find((x) => /auto|scroll/.test(getComputedStyle(x).overflowY)); e.scrollTop = 1e6; await new Promise((r) => setTimeout(r, 700)); const top = b.getBoundingClientRect().top, all = [...e.querySelectorAll('button, a, p, li, h2, h3')].map((x) => x.getBoundingClientRect()).filter((r) => r.width && r.height); return [all.length, all.filter((r) => Math.round(r.bottom) > Math.round(top)).length]; });
+      rows += under[0]; assert.equal(under[1], 0, `${path} at ${width} px: the last row is under the round button`);
     }
     await f.context().close();
   }
-  assert.ok(stepped, 'the round button never had to step aside: this checks nothing');
+  assert.ok(rows > 100 && folded, 'the pages were too short: this checks nothing');
 }
 
 async function chat(s, BASE) {
@@ -168,7 +177,7 @@ async function yourClass(s, BASE) {
   }, { root, d, content: { type: 'doc', content: [gap('g1', 'went'), gap('g2', 'stayed')] } });
   for (const width of [390, 320]) {
     const f = await device(s, width, width === 320 ? 568 : 844), pane = f.locator('.live-panel'), rows = pane.locator('.lgrid .lg-row');
-    await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?teach=1`); await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
+    await teachOnPhone(f, `${BASE}/class/${d.classId}/lesson/${d.itemId}`); await f.getByRole('group', { name: 'Teaching', exact: true }).waitFor();
     await f.evaluate(async (c) => { const { setSignal } = await import('/src/lib/session.ts'), fs = JSON.parse(localStorage.mockfs), who = fs[`classes/${c}/presence/pt-0`]; await setSignal(c, 'pt-0', { name: who.name, learnerId: who.learnerId, hand: true, handAt: Date.now() - 6e4 }); }, d.classId);
     await f.getByRole('button', { name: 'Your class', exact: true }).tap(); await rows.first().waitFor(); await pane.getByRole('button', { name: /^Seen/ }).waitFor(); await f.waitForTimeout(500); await pic(f, `your-class-${width}`);
     assert.equal(await rows.locator('button, [role=button]').count(), 0, 'a learner’s row is one button'); assert.equal(await rows.first().getAttribute('role'), 'button'); assert.match(await rows.first().getAttribute('aria-label'), /: 0 of 2 answered/);
@@ -180,7 +189,7 @@ async function yourClass(s, BASE) {
 
 async function comeBack(s, BASE) {
   const { demo: d } = s, f = await device(s, 390, 844), url = `${BASE}/class/${d.classId}/lesson/${d.itemId}`, bar = f.getByRole('group', { name: 'Teaching', exact: true }), at = async () => (await f.locator('.suite-topbar').innerText()).match(/Task (\d+) of/)?.[1];
-  await f.goto(`${url}?teach=1`); await bar.waitFor(); await until(f, 'It starts at the first task', async () => (await at()) === '1');
+  await teachOnPhone(f, url); await bar.waitFor(); await until(f, 'It starts at the first task', async () => (await at()) === '1');
   for (const n of ['2', '3']) { await bar.getByRole('button', { name: 'Next', exact: true }).tap(); await until(f, `Task ${n}`, async () => (await at()) === n); } await f.waitForTimeout(600);
   const on = () => f.evaluate((k) => JSON.parse(localStorage.mockfs)[k].taskId, `classes/${d.classId}/live/state`), left = await on();
   await f.goto(`${BASE}/classes`); await f.getByRole('link', { name: 'Back to the lesson' }).first().tap(); await bar.waitFor(); await f.waitForTimeout(1200); await pic(f, 'back-to-lesson'); assert.equal(await at(), '3', 'Back to the lesson opens another task than the one you left');
@@ -214,11 +223,11 @@ async function listening(s, BASE) {
     assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await f.context().close();
   }
   // The teacher's notes while teaching: the field and Done.
-  const f = await device(s, 390, 844); await f.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?teach=1`); await f.locator('.pt-strip').tap(); const notes = f.getByRole('dialog', { name: 'Your notes' }); await notes.waitFor(); await notes.locator('[contenteditable=true]').waitFor(); await f.waitForTimeout(450); await pic(f, 'notes-writing');
+  const f = await device(s, 390, 844); await teachOnPhone(f, `${BASE}/class/${d.classId}/lesson/${d.itemId}`); await f.locator('.pt-strip').tap(); const notes = f.getByRole('dialog', { name: 'Your notes' }); await notes.waitFor(); await notes.locator('[contenteditable=true]').waitFor(); await f.waitForTimeout(450); await pic(f, 'notes-writing');
   assert.deepEqual((await notes.locator('.pt-notes button:visible').allInnerTexts()), ['Done']); const done = await notes.getByRole('button', { name: 'Done' }).boundingBox(); assert.ok(done.width > 300 && done.height >= 44, 'Done is as wide as the sheet');
   // Nothing is written smaller than 12 px, on the screens a teacher opens most.
   const tiny = () => f.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = new Set(); for (let t = w.nextNode(); t; t = w.nextNode()) { const e = t.parentElement; if (!t.data.trim() || e.closest('svg, script, style, sup, .task-body, .sr-only, [aria-hidden=true], .hm-paper, .ws') || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue; const r = e.getBoundingClientRect(), px = parseFloat(getComputedStyle(e).fontSize); if (r.width > 1 && px < 12) out.add(`${e.className || e.tagName} ${px} “${t.data.trim().slice(0, 20)}”`); } return [...out]; });
-  for (const path of ['/', '/classes', `/class/${d.classId}`, `/class/${d.classId}?tab=learners`, `/class/${d.classId}?tab=reports`, `/class/${d.classId}/lesson/${d.itemId}?teach=1`, '/timetable', '/people', '/my-files?show=files']) { await f.goto(BASE + path); await f.waitForTimeout(1500); assert.deepEqual(await tiny(), [], `${path}: words under 12 px`); }
+  for (const path of ['/', '/classes', `/class/${d.classId}`, `/class/${d.classId}?tab=learners`, `/class/${d.classId}?tab=reports`, `/class/${d.classId}/lesson/${d.itemId}`, '/timetable', '/people', '/my-files?show=files', '/lessons', '/language-feedback', '/settings#set-group-plan']) { await f.goto(BASE + path); await f.waitForTimeout(1500); assert.deepEqual(await tiny(), [], `${path}: words under 12 px`); }
   await f.context().close();
 }
 
@@ -226,7 +235,7 @@ export const phoneThumbJourneys = {
   'A thumb on a phone: Close, the buttons at the foot and the choices of a window': seen('windows', windows),
   'A thumb on a phone: a question’s number opens its gap, and the list of tasks says what to look at again': seen('gaps', gaps),
   'A thumb on a phone: marking doesn’t jump over a learner, and Skip says there is no mark': seen('marks', marks),
-  'A thumb on a phone: the round Add button never covers a row’s own button': seen('make', make),
+  'A thumb on a phone: the round Add button stays in its corner, and every row can be brought clear of it': seen('make', make),
   'A thumb on a phone: everything in a chat has room, and Reply, React and More are a sheet from below': seen('chat', chat),
   'A thumb on a phone: a notice at the foot leaves its row in sight, and the next lesson’s buttons are one height': seen('notices', notices),
   'A thumb on a phone: your picture opens a sheet from below, with nothing cut': seen('account', account),

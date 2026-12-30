@@ -1,3 +1,5 @@
+import { byTouch } from '../../lib/touch';
+import { tapWords } from '../../lib/tapWords';
 import type { ReactNode } from 'react';
 import type { Art } from '../Art';
 import { shortLink } from '../shortLink';
@@ -57,8 +59,8 @@ export function CommentsTab({ placing, talk, trail, rev, open, setOpen }: Commen
   const { notes, post } = fileTalk(talk, pdfWhere(trail, rev)), key = 'file:' + talk.d.id;
   return (
     <div className="pds-coms">
-      {placing && <p className="pds-lead" role="status">Click the page to place the comment. Comment stays on until you choose Select.</p>}
-      <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? 'No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.' : 'No comments yet.'} />
+      {placing && <p className="pds-lead" role="status">{tapWords('Click the page to place the comment. Comment stays on until you choose Select.')}</p>}
+      <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? tapWords('No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.') : 'No comments yet.'} />
       {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" /> : <p className="hint">You can only view this PDF. To comment, ask the owner.</p>}
     </div>
   );
@@ -106,14 +108,14 @@ export function BoxPanel({ editor, fmt, sign, onClose }: { editor: Editor; fmt: 
   const words = () => { const n = editor.state.doc.nodeAt(pos)!; return d ? editor.chain().focus() : editor.chain().focus().setTextSelection({ from: pos + 2, to: pos + n.nodeSize - 2 }); };
   return (
     a.art?.kind === 'pic' && a.art.sign ? <Panel icon="sign" title="Signature" onClose={onClose}>
-      <p className="hint">Drag the handle or use the arrow keys to move the signature. Drag the corner to change the size.</p>
+      <p className="hint">{byTouch() ? 'Move the signature with its handle. Pull the corner to change the size.' : 'Drag the handle or use the arrow keys to move the signature. Drag the corner to change the size.'}</p>
       <Switch label="Part of the answer key" hint="Only teachers see this signature. Learners’ copies leave the signature out." on={!!a.key} set={(key) => set({ key })} />
       <h3>Your saved signature</h3>
       <button type="button" className="btn pds-big" onClick={sign.again}>Write a new signature</button>
       <button type="button" className="btn pds-big" onClick={sign.forget}>Delete the saved signature</button>
       <button type="button" className="btn link small pte-del" onMouseDown={hold} onClick={drop}>Remove the signature from this page</button>
     </Panel> : a.art ? <Panel icon={a.art.kind === 'qr' ? 'qr' : 'picture'} title={a.art.kind === 'qr' ? 'QR code' : 'Picture'} onClose={onClose}>
-      <p className="hint">Drag the handle or use the arrow keys to move the {a.art.kind === 'qr' ? 'code' : 'picture'}.{a.art.kind === 'pic' ? ' Drag the corner to change the size.' : ' The code prints 20 mm wide, as in your worksheets.'}</p>
+      <p className="hint">{byTouch() ? 'Use the handle to move' : 'Drag the handle or use the arrow keys to move'} the {a.art.kind === 'qr' ? 'code' : 'picture'}.{a.art.kind === 'pic' ? byTouch() ? ' Pull the corner to change the size.' : ' Drag the corner to change the size.' : ' The code prints 20 mm wide, as in your worksheets.'}</p>
       {a.art.kind === 'qr' ? <label className="pds-f"><span>Title</span><input className="input" defaultValue={a.art.title} key={a.art.url} maxLength={80} onBlur={(e) => { const title = e.target.value.trim(); if (title && title !== (a.art as { title: string }).title) set({ art: { ...a.art, title } as Art }); }} /></label>
         : <label className="pds-f"><span>Description</span><input className="input" defaultValue={a.art.alt} key={a.art.src.length} maxLength={200} placeholder="Description for people who can’t see the picture" onBlur={(e) => set({ art: { ...a.art, alt: e.target.value.trim() } as Art })} /></label>}
       {a.art.kind === 'qr' && <p className="hint">The code opens <a href={a.art.url} target="_blank" rel="noreferrer">{shortLink(a.art.url)}</a></p>}

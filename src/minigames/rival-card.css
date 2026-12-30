@@ -1,0 +1,81 @@
+/* The computer the learner plays against (RivalCard.tsx): a face, a word and its score. Quieter and smaller than the learner's own score. */
+.mini { --riv-tin: #e8eef5; --riv-edge: #9fb2c6; --riv-glass: #17334a; --riv-eye: #8df0ff; --riv-lamp: #ffb43a; }
+.mini[data-look='adult'] { --riv-tin: #d9c39a; --riv-edge: #8f7444; --riv-glass: #1a2028; --riv-eye: #ffdf9e; --riv-lamp: #d98f63; }
+.mini[data-look='simple'] { --riv-tin: #b9cddb; --riv-edge: #6f8ea3; --riv-glass: #33454f; --riv-eye: #fffdf8; --riv-lamp: #e4694a; }
+.riv-face { position: relative; flex: none; display: inline-grid; place-items: center; width: var(--riv, 30px); height: var(--riv, 30px); }
+html:root .mini .riv-face svg { grid-area: 1 / 1; width: 100%; height: 100%; overflow: visible; }
+.riv-head { fill: var(--riv-tin); }
+.riv-glass { fill: var(--riv-glass); }
+.riv-tin { fill: none; stroke: var(--riv-edge); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.riv-lamp { fill: var(--riv-lamp); }
+.riv-eyes { fill: var(--riv-eye); }
+.riv-line { fill: none; stroke: var(--riv-eye); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.riv-face[data-mood='out'] { opacity: 0.6; }
+.riv-face[data-mood='thinks'] .riv-eyes { transform: translate(0.7px, -0.9px); }
+html:root .mini .riv-ring { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); transform: rotate(-90deg); fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.riv-ring circle { stroke: #ffffff2e; }
+.riv-ring circle + circle { stroke: var(--riv-lamp); transition: stroke-dasharray 0.3s; }
+.mini[data-look='simple'] .riv-ring circle:first-child { stroke: var(--m-off); }
+
+.mini .riv-card { gap: 6px; }
+.riv-says { font: 700 13px/1.1 Karla, sans-serif; opacity: 0.92; white-space: nowrap; }
+.riv-says i { font-style: normal; }
+.riv-score { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+/* A card beside the score: its face says how it goes. */
+.mini .riv-card:not(.is-strip) { padding: 0 10px 0 7px; }
+.riv-card:not(.is-strip) .riv-says { display: none; }
+.mini.is-wide .pp-mid.has-riv { justify-content: flex-start; }
+.mini.is-planned .riv-card { --riv: calc(var(--ctl) * 0.72); }
+.mini.is-planned .pp-right .riv-card { order: 3; }
+.mini.is-planned .riv-card:not(.is-strip) { font-size: calc(var(--small) * 1.02); }
+/* A strip of its own, under the bar of a phone held upright. */
+/* On a phone it has a place of its own, so the score and the question keep theirs. */
+.riv-at { position: absolute; z-index: 1; display: flex; }
+.mini[data-look] .riv-at > .riv-card { flex: 1; min-width: 0; height: 100%; margin: 0; border-radius: 11px; }
+.mini .riv-card.is-strip { justify-content: flex-start; padding: 0 12px 0 6px; font-size: 16px; --riv: 24px; }
+.riv-card.is-strip .riv-says { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.riv-card.is-strip .riv-says i { opacity: 0.8; margin-right: 6px; }
+.mini .riv-at > .riv-card:not(.is-strip) { padding: 0 8px 0 5px; justify-content: center; font-size: 15px; --riv: 24px; }
+.mini[data-play]:not([data-look='simple']) .riv-card, .mini.is-quiz:not([data-look='simple']) .riv-card { background: #17334af2; box-shadow: 0 2px 6px #0b1f2e40; color: #fff; }
+.mini[data-play][data-look='adult'] .riv-card, .mini.is-quiz[data-look='adult'] .riv-card { background: #14161ff2; border: 1px solid #ffffff30; }
+/* Top prize: the helps give a little room to the second prize. */
+.mini.riv-on.is-wide .mini-quiz-helps button { flex: 0 1 auto; min-width: 0; padding: 0 calc(var(--ctl) * 0.2); font-size: calc(var(--small) * 0.86); }
+.mini.riv-on.is-wide .pp-right .mini-pill { padding-inline: calc(var(--ctl) * 0.22); }
+/* What it has just done. */
+.mini .riv-card[data-mood='right'] .riv-face, .mini .riv-card[data-mood='later'] .riv-face { animation: riv-hop 0.5s 0.35s cubic-bezier(.3, 1.4, .5, 1); }
+.mini .riv-card[data-mood='missed'] .riv-face { animation: riv-shake 0.45s 0.35s; }
+@keyframes riv-hop { 40% { transform: translateY(-5px) scale(1.12); } }
+@keyframes riv-shake { 25% { transform: translateX(-3px) rotate(-7deg); } 60% { transform: translateX(3px) rotate(7deg); } }
+
+/* Said before the game begins. */
+.mini .riv-first { display: inline-flex; align-items: center; justify-content: center; gap: 6px; --riv: 26px; font-weight: 800; }
+
+/* The end: two cards side by side, the winner's in colour. */
+.riv-end { display: flex; align-items: flex-end; justify-content: center; gap: 12px; margin: 12px 0 0; --riv: 34px; }
+.riv-side { flex: 1 1 0; min-width: 112px; max-width: 168px; display: grid; justify-items: center; gap: 2px; padding: 8px 10px 10px; border-radius: 16px; color: #3f2a22; background: #fff; box-shadow: inset 0 0 0 2px #e6cfa4; font-family: Karla, sans-serif; }
+.riv-side > span:not(.riv-face) { font-size: 15px; font-weight: 700; line-height: 1.2; }
+.riv-side b { display: inline-flex; align-items: center; gap: 5px; font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+html:root .mini .riv-side b .mini-coin { width: 0.7em; height: 0.7em; }
+.riv-end[data-long] .riv-side { max-width: none; }
+.riv-end[data-long] .riv-side b { font-size: 21px; }
+.riv-end[data-long] .riv-side.has-won b { font-size: 25px; }
+.is-tall .riv-end[data-long] { gap: 8px; }
+.is-tall .riv-end[data-long] .riv-side { padding-inline: 5px; }
+.is-tall .riv-end[data-long] .riv-side b, .is-tall .riv-end[data-long] .riv-side.has-won b { font-size: 19px; }
+.riv-star { fill: #ffc53d; }
+.has-won .riv-star { fill: #c97700; }
+.riv-side.has-won { padding-block: 14px 16px; background: #ffe08a; box-shadow: inset 0 0 0 3px #e0a325; }
+.riv-side.has-won b { font-size: 34px; }
+.mini[data-look='adult'] .riv-side { border-radius: 10px; color: #f7ecd6; background: #0e1a22; box-shadow: inset 0 0 0 1px #dcb87c66; }
+.mini[data-look='adult'] .riv-side.has-won { color: #241f1c; background: #f0c27c; box-shadow: none; }
+.mini[data-look='adult'] .riv-star { fill: #f0c27c; }
+.mini[data-look='adult'] .has-won .riv-star { fill: #1f3440; }
+.mini[data-look='simple'] .riv-side { border-radius: 10px; color: var(--m-ink); background: #fbf1df; box-shadow: none; }
+.mini[data-look='simple'] .riv-side.has-won { background: #f7d58d; }
+.mini[data-look='simple'] .riv-star { fill: #c24f33; }
+.mini :is(.is-low, .is-side) .riv-end, .mini:is(.is-low, .is-side) .riv-end { margin-top: 6px; --riv: 24px; }
+.mini:is(.is-low, .is-side) .riv-side { grid-template-columns: auto auto auto; align-items: center; gap: 6px; max-width: 220px; padding: 6px 12px; }
+.mini:is(.is-low, .is-side) .riv-side b { font-size: 20px; }
+.mini:is(.is-low, .is-side) .riv-end[data-long] .riv-side b { font-size: 17px; }
+.mini .is-end .riv-kind { margin-bottom: -4px; color: inherit; }
+@media (prefers-reduced-motion: reduce) { .mini .riv-card .riv-face, .riv-ring circle + circle { animation: none; transition: none; } }

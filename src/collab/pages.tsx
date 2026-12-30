@@ -1,3 +1,4 @@
+import { onPhone } from '../lib/useMedia';
 import { barBottom, barBottomOf } from './barBottom';
 import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -16,6 +17,7 @@ import { keepFont, readLayout, SIZES, type Layout } from './documentLayout';
 export { LAYOUT_DEFAULT, SIZES, MARGINS, type Layout } from './documentLayout';
 import { marginsOf } from './documentLayout';
 import { PAGED } from './word/pageNumbers';
+import { whereTheyAre } from '../typing/lines';
 import { idsAt, marginBoxesCss, NO_IDS, startOf, type RunIds } from './running';
 import { FIRST_RUN, RunningLayer, scrollerOf, type PageRun, type RunHeads } from './RunningHeads';
 import { LineNumberLayer, useSheetSvg } from './word/PageExtras';
@@ -60,7 +62,7 @@ export function useLayout(doc: Y.Doc | undefined) {
 // The page setup button and, on a paged document, the font and size of the selected text.
 export function PageTools({ editor, layout, setLayout, part = 'both', openRequest = 0, onRunning }: { editor: Editor; layout: Layout; setLayout: (p: Partial<Layout>) => void; part?: 'both' | 'setup' | 'fonts'; openRequest?: number; onRunning?: () => void }) {
   const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  const ref = useDismiss<HTMLSpanElement>(open && !onPhone(), () => setOpen(false)); // on a phone it is a sheet, which closes itself
   // Only a new request opens it: not one from before the toolbar was last drawn (Viewing, then Editing).
   const asked = useRef(openRequest);
   useEffect(() => { if (openRequest !== asked.current) { asked.current = openRequest; setOpen(true); } }, [openRequest]);
@@ -91,7 +93,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
         <span className="pg-fonts">
           <NSelect className="pg-sel pg-font tb-box" aria-label="Font" value={cur.family === undefined ? 'mixed' : cur.family ?? ''} onChange={(e) => apply({ family: e.target.value || null })} onMouseDown={(e) => e.stopPropagation()}>
             {cur.family === undefined && <option value="mixed" disabled>Mixed</option>}
-            <option value="">{layout.font}</option>
+            <option value="">{onPhone() ? `As the document (${layout.font})` : layout.font}</option>
             {PAGE_FONTS.map((f) => (
               <option key={f} value={f} style={{ fontFamily: f }}>
                 {f}
@@ -346,7 +348,7 @@ export function Paper({ layout, children, appearance = 'auto', paged = layout.pa
       const list=Array.from({length:count},(_,i):PageRun=>{const run=runs[i]??runs[runs.length-1],b=box(i,run.ids),y=i*stride,header=over(y,y+b.top),footer=over(y+s.h-b.bottom,y+s.h);return header||footer?{...run,under:{header,footer}}:run;});
       if(JSON.stringify(list)!==JSON.stringify(hfRef.current.pages))hfRef.current.setPages(list);});if(scroller.scrollTop!==was)scroller.scrollTop=was;const keep=steady.current;if(keep?.el.isConnected){const r=keep.el.getBoundingClientRect(),off=Math.round(r.top+r.height*keep.part-keep.at);if(off)scroller.scrollTop+=off;}if(placer.on)settle(ro,mo);measuring=false;window.dispatchEvent(new CustomEvent(PAGED));
     };
-    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure);};
+    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>whereTheyAre(measure));};
     const ro=new ResizeObserver(schedule),mo=new MutationObserver(records=>{if(records.some(r=>r.type!=='attributes'||r.attributeName!=='style'))schedule();});
     measure();ro.observe(el);mo.observe(el,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-place']});
     return()=>{cancelAnimationFrame(frame);ro.disconnect();mo.disconnect();mutate(()=>{clearColumns(el);placer.clear();clearFlow(el);});};

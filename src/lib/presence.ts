@@ -3,7 +3,7 @@ import { collection, getCountFromServer, getDocs, limit, onSnapshot, query, Time
 import { db } from './firebase';
 import { serverNow } from './serverTime';
 
-export type Presence = { id: string; name: string; learnerId: string; itemId: string; taskId: string; avatar?: string; at?: Timestamp; video?: boolean };
+export type Presence = { id: string; name: string; learnerId: string; itemId: string; taskId: string; avatar?: string; at?: Timestamp; video?: boolean; /** The recordings that are ready to play on their device, before the teacher starts one (soundReady.tsx). */ sound?: string };
 
 const ONLINE = 75000;
 export const isOnline = (p: Presence) => { const now = serverNow(); return now - (p.at?.toMillis?.() ?? now) < ONLINE; };

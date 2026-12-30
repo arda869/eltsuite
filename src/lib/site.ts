@@ -4,12 +4,14 @@
 // sent. On a test server, ?site=learn shows the learners' site (and ?site=main goes back).
 
 import { inApp, whichApp } from './whichApp';
+import { onDevice } from '../devices/base/where';
 
 export const MAIN = 'https://eltsuite.com';
 export const LEARN = 'https://learn.eltsuite.com';
 
 const host = () => (typeof location === 'undefined' ? '' : location.hostname);
-export const live = () => /(^|\.)eltsuite\.com$/.test(host());
+// A device in the preview (src/devices) stays where it is, whoever has it.
+export const live = () => !onDevice && /(^|\.)eltsuite\.com$/.test(host());
 
 function testSite(): string {
   try {
@@ -55,10 +57,11 @@ export function probeLearn(then?: () => void) {
       }
     });
 }
-/** Is this address on the site that is open? (The app's own address has no origin to compare.) */
-export const isHere = (u: URL) => u.protocol === location.protocol && u.host === location.host;
+export { isHere } from './whichApp';
 /** For links people send each other: in the app they are the website's, never the app's own address. */
 export const siteOrigin = () => (inApp() ? (onLearnSite() ? LEARN : MAIN) : location.origin);
+/** A lesson's address for its learners. '' where the site has no address to send, as on our own computers. */
+export const lessonLink = (itemId: string) => (siteOrigin().startsWith('https:') ? `${siteOrigin()}/learn/${itemId}` : '');
 export const learnOrigin = () => (inApp() ? LEARN : live() ? (learnReady() ? LEARN : MAIN) : location.origin);
 export const mainOrigin = () => (inApp() ? MAIN : live() ? MAIN : location.origin);
 export const classJoinLink = (code: string) => `${learnOrigin()}/join?code=${encodeURIComponent(code)}`;

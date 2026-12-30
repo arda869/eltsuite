@@ -304,7 +304,7 @@ try {
   await classHeight();
   assert.equal(new Set(classHeights).size, 1, 'New class keeps one height: ' + classHeights.join(', '));
   await moreDetails.click();
-  assert.equal(await newClass.getByLabel('Starts', { exact: true }).inputValue(), '2027-01-11', 'The date is kept while More details is closed');
+  assert.equal(await newClass.getByLabel('Starts', { exact: true }).getAttribute('data-day'), '2027-01-11', 'The date is kept while More details is closed');
   assert.equal(await className.inputValue(), 'B1 Evening', 'and so is the name');
   assert.equal(await colours.nth(2).getAttribute('aria-checked'), 'true', 'and the colour');
   await shot(p, '5.03-new-class');
@@ -597,10 +597,10 @@ try {
   await q.getByRole('button', { name: 'Class actions', exact: true }).click();
   await q.getByRole('menuitem', { name: 'Class settings', exact: true }).click();
   const phoneSettings = q.getByRole('dialog', { name: 'Class settings' });
-  await phoneSettings.getByRole('tab').first().waitFor();
+  await phoneSettings.locator('.cs-list button').first().waitFor(); // on a phone its parts are a list
   assert.equal(await fits(phoneSettings), true, 'Class settings fits a phone');
   await shot(q, '5.03-class-settings-phone');
-  await phoneSettings.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await phoneSettings.getByRole('button', { name: 'Close', exact: true }).click();
   await phoneSettings.waitFor({ state: 'detached' });
   await q.getByRole('button', { name: 'Class actions', exact: true }).click();
   await q.getByRole('menuitem', { name: 'Send an announcement', exact: true }).click();

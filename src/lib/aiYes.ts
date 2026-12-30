@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable, type HttpsCallable } from 'firebase/functions';
+import { onDevice } from '../devices/base/where';
 import { app, auth, db } from './firebase';
 
 // Agreeing to AI: the one place every AI action passes. Somebody is asked once, before their words or work first go to
@@ -64,9 +65,12 @@ export class AiNotYet extends Error {
   details = { reason: 'ai-permission' };
   constructor(who?: AiWaits) { super(aiWaitsLine(who)); this.name = 'AiNotYet'; }
 }
+/** On a device of “As a learner” (src/devices) nothing goes to AI, and this is what it says. */
+export const AI_IN_PREVIEW = 'AI doesn’t run in this preview.';
 /** Runs AI work once this person has agreed. `first` asks before anything is called, for a job a press has just started.
  *  Without it the server is asked and the window opens only if it says so: many of these calls only look something up. */
 export async function withAiYes<T>(work: () => Promise<T>, { first = false } = {}): Promise<T> {
+  if (onDevice) return work().catch(() => { throw new Error(AI_IN_PREVIEW); });
   const answer = aiAnswer();
   if (first && !learner && answer !== undefined && answer !== 'yes' && !(await askAiYes())) throw new AiNotYet();
   try { return await work(); } catch (e) {

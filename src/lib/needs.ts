@@ -63,7 +63,7 @@ export function filesWaiting(a: NeedsAnswer): FilesWaiting[] {
   });
 }
 /** Where a recording is listened to and answered: the page for its practice, open at this learner. */
-export const sayPage = (classId: string, a: Pick<NeedsAnswer, 'itemId' | 'taskId'> & { learnerUid?: string }, qid: string) => `/pronunciation/check/${classId}/${a.itemId}/${a.taskId}/${qid}${a.learnerUid ? `?of=${a.learnerUid}` : ''}`;
+export const sayPage = (classId: string, a: Pick<NeedsAnswer, 'itemId' | 'taskId'> & { learnerUid?: string }, qid: string) => `/language-feedback/recordings/${classId}/${a.itemId}/${a.taskId}/${qid}${a.learnerUid ? `?of=${a.learnerUid}` : ''}`;
 /** The practice in this work, when its recordings are all that waits in it. */
 export function onlySay(a: NeedsAnswer): string | null {
   const waits = [...(a.toMark ?? []).filter((id) => !isMarked(a.marks?.[id])), ...Object.keys(a.corrections ?? {}).filter((id) => a.corrections![id]?.status === 'resubmitted')], say = filesWaiting(a).filter((x) => x.say).map((x) => x.qid);

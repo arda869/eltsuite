@@ -226,7 +226,7 @@ try {
   const ph = d;
   await ph.getByRole('button', { name: 'Edit', exact: true }).click(); await ph.getByRole('toolbar', { name: 'Writing tools' }).waitFor();
   assert.ok(await ph.evaluate(() => document.querySelector('.wbar').getBoundingClientRect().top >= document.querySelector('.document-menubar').getBoundingClientRect().bottom - 1), 'phone: the tools never cover the menus');
-  await ph.getByRole('button', { name: 'Menu', exact: true }).click(); await ph.waitForTimeout(400);
+  await ph.getByRole('button', { name: 'Menu', exact: true }).click(); await ph.getByRole('menuitem', { name: 'More', exact: true }).click(); await ph.waitForTimeout(400);
   for (const name of ['File', 'Edit', 'View', 'Insert', 'Format', 'Language', 'Tools', 'Table']) {
     const row = ph.locator('.ctx-sheet').getByRole('menuitem', { name, exact: true }); await row.scrollIntoViewIfNeeded(); const box = await row.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 391 && box.y >= 0 && box.y + box.height <= 845, `phone: ${name} is on the screen`);
