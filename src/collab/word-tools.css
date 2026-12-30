@@ -25,7 +25,7 @@ html:root .pg-text .pg-col-end::before, html:root .pg-text .pg-col-after::after 
 .pg-repeat p { margin: 0; }
 @media print { .pg-repeat, .pg-repeat-mask { display: none; } }
 
-/* Page extras (word/pageExtras.ts): a watermark and border behind the text, and the numbers beside its lines. */
+/* Page extras (word/pageExtrasCore.ts): a watermark and border behind the text, and the numbers beside its lines. */
 .pg-extras { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pg-sheet { overflow: hidden; }
 .pg-lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; }

@@ -50,7 +50,7 @@ for (const [f, t] of files) {
 const PAPER = 'makes HTML for paper, a picture or a download, which carries its own styles';
 const ALLOWED = [
   [/^src\/communicative\/(boardPlan|boardPrint|ladders|mazePrint|pairPrint|print|teamGamePrint|gridgame\/gridPrint)\.ts$/, /./, PAPER],
-  [/^src\/(collab\/(export|paperFace|paperImage|word\/pageExtras|objects\/shapeDraw)|lib\/(worksheetHtml|folderExport|identity)|slides\/gather)\.ts$/, /./, PAPER],
+  [/^src\/(collab\/(export|paperFace|paperImage|word\/pageExtrasCore|objects\/shapeDraw)|lib\/(worksheetHtml|folderExport|identity)|slides\/gather)\.ts$/, /./, PAPER],
   [/^src\/offline\/(OfflineNote\.tsx|cover\.ts)$/, /./, 'only in the offline file, which has its own stylesheet (player.css)'],
   [/^src\/lessons\/young\.tsx$|^src\/lib\/cueCards\.ts$/, /^(yl|cuew)-/, 'only with the Young learner look: every page that shows a lesson brings youngLesson.css'],
   [/^src\/components\/(PackRender|TaskRenderer)\.tsx$/, /^(pq|lg)-/, 'its only rules are for Exam Prep: every page that shows a lesson brings themeLayers.css'],
