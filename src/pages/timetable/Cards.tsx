@@ -6,6 +6,7 @@ import { addSession, useZones, type Session, type SessionKind } from '../../lib/
 import { cityOf, clockIn, localZone, sameClock } from '../../lib/tz';
 import { defaultVideo, makeTeamsMeeting, videoLabel, warmTeams, type VideoPrefs } from '../../lib/meetings';
 import { UiIcon } from '../../components/UiIcon';
+import { usePhone } from '../../lib/useMedia';
 import { tell } from '../../lib/ask';
 import type { ClassDoc } from '../../lib/classes';
 import { clockRange, lengthText, longDay } from './dates';
@@ -137,7 +138,7 @@ export function QuickCreate({ start, end, classes, colleagues, lastClass, me, pr
 export function MoreList({ day, list, onPick }: { day: number; list: GridEv[]; onPick: (ev: GridEv, at: DOMRect) => void }) {
   return (
     <div className="ttb-morelist" data-hold>
-      <b className="ttb-morelist-d">{longDay(day)}</b>
+      {!usePhone() && <b className="ttb-morelist-d">{longDay(day)}</b>}
       {list.map((ev) => (
         <button key={ev.key} type="button" data-occ={ev.key} className="ttb-chip" style={{ ['--ev' as string]: ev.color } as CSSProperties} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
           <i aria-hidden="true" />

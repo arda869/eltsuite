@@ -30,21 +30,23 @@ export function SheetMore() {
 
 // A sheet from the bottom of a phone. Close, a press outside it, a pull down, Escape and the phone's Back all close it
 // (useWindowKeys has the last two, as for every window).
-export function PhoneSheet({ title, sub, onClose, back, children, className = '', style, clear }: {
-  title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties;
+export function PhoneSheet({ title, sub, onClose, back, children, className = '', overClass = '', style, clear }: {
+  title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode; className?: string; /** A class for the whole layer, the page's shade with it. */ overClass?: string; style?: CSSProperties;
   /** Opened from another sheet: the phone's Back opens that one again. */ back?: () => void;
   /** The page behind stays as bright as it was (choosing how the words on it look). */ clear?: boolean;
 }) {
   const box = useRef<HTMLElement>(null), all = useRef<HTMLDivElement>(null), id = useId();
   const keys = useWindowKeys(box, onClose, { initial: 'window', back });
   useLeaving(all, true);
+  // A press on the page behind closes the sheet, when it began there: the end of the tap that opened it doesn't.
+  const began = useRef(false);
   useEffect(() => {
     const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = was; };
   }, []);
   return createPortal(
-    <div ref={all} className={'pho-over' + (clear ? ' is-clear' : '')} style={style} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onClose(); }}>
+    <div ref={all} className={'pho-over' + (clear ? ' is-clear' : '') + (overClass ? ' ' + overClass : '')} style={style} onPointerDown={(e) => { began.current = e.target === e.currentTarget; }} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget && (began.current || !e.detail)) onClose(); }}>
       <section ref={box} className={'pho-sheet ' + className} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={keys}>
         <SheetHead id={id} title={title} sub={sub} onClose={onClose} />
         {children}

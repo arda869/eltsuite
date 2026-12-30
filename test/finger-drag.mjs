@@ -137,7 +137,7 @@ async function calendarDay(s, BASE, axe) {
     if (axe) await axe(f, 'A session in mid-drag'); await pic(f, 'calendar-day-drag');
   } });
   await until(f, 'It is saved where it was left', async () => (await saved(f, 'once')) === at + 11.5 * HOUR || (await saved(f, 'once')));
-  assert.equal(await f.locator('.ttb-pop, .ctx-menu').count(), 0, 'nothing opens after a drag'); assert.equal(await title.innerText(), day); assert.match(await toast.innerText(), /Moved to/); await pic(f, 'calendar-day-dropped');
+  assert.equal(await f.locator('.ttb-pop, .ttb-pop-sheet, .ctx-menu').count(), 0, 'nothing opens after a drag'); assert.equal(await title.innerText(), day); assert.match(await toast.innerText(), /Moved to/); await pic(f, 'calendar-day-dropped');
   await toast.getByRole('button', { name: 'Undo' }).tap(); await until(f, 'Undo puts it back', async () => (await saved(f, 'once')) === at + 10 * HOUR);
   // Cancelled, or let go off the hours: nothing changes. Sideways is no swipe to the next day.
   await finger(f, [from, [from[0], from[1] + 100]], { rest: 520, up: 'touchCancel' }); assert.equal(await saved(f, 'once'), at + 10 * HOUR); assert.equal(await f.locator('.ttb-lift, .ttb-ev.landing').count(), 0);
@@ -146,7 +146,7 @@ async function calendarDay(s, BASE, axe) {
   await finger(f, [here, [here[0] + 180, here[1] + 2]], { rest: 520 }); assert.equal(await title.innerText(), day); assert.equal(await saved(f, 'once'), at + 10 * HOUR);
   // A quick move over a session still scrolls, and a tap still opens it.
   const top = await hours.evaluate((e) => e.scrollTop); await finger(f, [here, [here[0] + 4, here[1] - 150]], { step: 12 }); assert.ok(await hours.evaluate((e) => e.scrollTop) > top + 60, 'the hours scroll'); assert.equal(await saved(f, 'once'), at + 10 * HOUR);
-  await hours.evaluate((e) => { e.scrollTop = 8 * 48; }); await f.waitForTimeout(300); await ev.tap(); await f.locator('.ttb-pop').waitFor(); await f.evaluate(() => history.back()); await f.locator('.ttb-pop').waitFor({ state: 'detached' });
+  await hours.evaluate((e) => { e.scrollTop = 8 * 48; }); await f.waitForTimeout(300); await ev.tap(); await f.locator('.ttb-pop-sheet').waitFor(); await f.evaluate(() => history.back()); await f.locator('.ttb-pop-sheet').waitFor({ state: 'detached' });
   // Held still and lifted, its menu; held on, the menu comes by itself, and moving on then closes it and carries the session.
   const menu = f.locator('.ctx-menu.ctx-sheet'), close = async () => { await menu.getByRole('button', { name: 'Close', exact: true }).tap(); await menu.waitFor({ state: 'detached' }); await f.waitForTimeout(300); };
   await finger(f, [here], { rest: 650 }); await menu.waitFor(); assert.ok((await menu.locator('.ctx-l').allInnerTexts()).includes('Edit')); assert.equal(await f.locator('.ttb-lift').count(), 0); await close();

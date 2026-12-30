@@ -1,11 +1,12 @@
 import { Window } from '../../components/Window';
-import { useBackCloses, usePullDown } from '../../lib/touch';
+import { PhoneSheet } from '../../components/phone';
+import { useBackCloses } from '../../lib/touch';
 import { usePhone } from '../../lib/useMedia';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 // A card that opens beside what was clicked, as in Google Calendar: to the right if there is
-// room, else to the left, else below. On a phone it rises from the bottom.
+// room, else to the left, else below. On a phone it is a sheet, as everything that opens there is.
 
 export type Anchor = { left: number; top: number; right: number; bottom: number };
 export const rectOf = (el: Element | null | undefined): Anchor | null => {
@@ -44,17 +45,21 @@ export function useMove() {
 }
 
 // Clicks in these are not "outside": menus, drop-down lists and tooltips open in their own layer.
-const INSIDE = '.ttb-pop-shade, .sel-list, .ctx-menu, .ctx-scrim, .tip-float, .wn-back';
+const INSIDE = '.sel-list, .pick-over, .ctx-menu, .ctx-scrim, .tip-float, .wn-back';
 
-export function Pop({ at, onClose, label, className = '', children, width = 360 }: { at: Anchor; onClose: () => void; label: string; className?: string; children: ReactNode; width?: number }) {
+type PopProps = { at: Anchor; onClose: () => void; label: string; className?: string; children: ReactNode; width?: number };
+export function Pop(props: PopProps) {
+  return usePhone() ? <PhoneSheet title={props.label} onClose={props.onClose} className={'ttb-pop-sheet ' + (props.className ?? '')}>{props.children}</PhoneSheet> : <Beside {...props} />;
+}
+
+function Beside({ at, onClose, label, className = '', children, width = 360 }: PopProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const mv = useMove(), phone = usePhone();
+  const mv = useMove();
   const back = useRef<HTMLElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
   useBackCloses(true, onClose);
-  usePullDown(ref, onClose);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -87,7 +92,7 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
     };
     const key = (e: KeyboardEvent) => {
       // Escape closes an open drop-down first, then the card.
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.wn-back:not(.wn-hidden), .sel-list, .ctx-menu')) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.wn-back:not(.wn-hidden), .sel-list, .pick-over, .ctx-menu')) return;
       e.preventDefault();
       close.current();
     };
@@ -100,14 +105,10 @@ export function Pop({ at, onClose, label, className = '', children, width = 360 
     };
   }, []);
   return createPortal(
-    <>
-    {/* A phone: the page behind is dimmed, and a tap on it only closes the card. */}
-    {phone && <div className="ttb-pop-shade" aria-hidden="true" onClick={onClose} />}
     <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className={'ttb-pop ' + className + (pos ? ' in' : '')} style={{ width, left: (pos?.left ?? -9999) + mv.off.x, top: (pos?.top ?? 0) + mv.off.y }}>
       <span className="ttb-grip" data-swiped="" onPointerDown={mv.onPointerDown} aria-hidden="true" title="Drag to move" />
       {children}
-    </div>
-    </>,
+    </div>,
     document.body,
   );
 }
