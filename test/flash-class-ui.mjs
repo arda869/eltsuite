@@ -290,7 +290,7 @@ const cases = {
       assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right twice. 4 cards to go.');
       assert.deepEqual((await mia.locator('.st-count').allInnerTexts()).map(clean), ['2 known', '3 still learning', '1 not started']);
       // The count opens the cards behind it.
-      await mia.getByRole('button', { name: 'Practise the 3 you’re still learning', exact: true }).click();
+      await mia.getByRole('button', { name: '3 still learning', exact: true }).click();
       const open = mia.locator('.st-bucket');
       await open.waitFor();
       assert.deepEqual((await open.locator('.st-bucket-f').allInnerTexts()).map(clean), ['customs', 'delay', 'aisle seat']);
