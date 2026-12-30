@@ -72,3 +72,7 @@ html:root :is(.pm-foot, .pm-ask) .btn { height: 52px; justify-content: center; b
   .pm-listen { max-width: 760px; } .pm-foot { position: static; max-width: 760px; }
 }
 @media (prefers-reduced-motion: reduce) { .pm-big > i::before { transition: none; } }
+/* The script that is read */
+.pm-ready > .btn { margin-top: 16px; }
+.pm-read { width: 100%; max-width: 420px; display: grid; gap: 12px; } .pm-read .sx-prompter { position: static; box-sizing: border-box; width: 100%; max-width: none; margin: 0; } html:root .pm-read .btn { height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; }
+.pm-rec:has(.pm-read) { padding-top: 16px; gap: 12px; } .pm-rec:has(.pm-read) .pm-live { height: 36px; } .pm-rec:has(.pm-read) .pm-time { font-size: 36px; } .pm-rec:has(.pm-read) .pm-top p { min-height: 24px; margin-top: 4px; }

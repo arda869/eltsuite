@@ -508,7 +508,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/media/recording/:id" element={<TeacherOnly><RecordingPlace /></TeacherOnly>} />
           <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
           <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
-          <Route path="/media/together/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><StudioSession /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/together/:id" element={<TeacherOnly><StudioSession /></TeacherOnly>} />
           {/* Media Editor's addresses before it was one app. Links kept anywhere open the same thing. */}
           {MEDIA_MOVED.map(([path, to]) => <Route key={path} path={path} element={<MediaMoved to={to} />} />)}
           <Route path="/s/:id" element={<SharedPage />} />

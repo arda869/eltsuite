@@ -6,6 +6,8 @@ import { MAKING_GAME, useOfflineGame } from '../offline/OfflineGame';
 import { gameOfFile } from '../offline/gameSource';
 import { FindBox, ViewSwitch } from '../components/FilesBar';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { showToast } from '../components/Window';
+import { recordingEditorUrl } from '../lib/recordingScript';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { FileLink, useOpenFile, placeOf } from '../lib/openFile';
@@ -41,7 +43,7 @@ import { useSharedWithMe, type Share } from '../lib/sharing';
 import { fmtTime } from '../lib/sound';
 import { NewMedia, type NewKind } from '../media/NewMedia';
 import { backToNew } from '../media/returnFocus';
-import { RecordingArt, SongArt, SpeechArt, TogetherArt, VideoArt } from '../media/startCards';
+import { FilesArt, RecordingArt, SongArt, SpeechArt, TogetherArt, VideoArt } from '../media/startCards';
 import { SHOWS, fileMedia, keepShow, lineOf, projectLength, projectLine, projectWords, showNow, useClassScripts, useVideoProjects, type Show } from '../media/mediaList';
 import { removeProject, saveProject, type SavedProject } from '../video/library';
 import { useLibrary, type LibDoc } from '../lib/library';
@@ -281,6 +283,15 @@ export function AppFiles({ app }: { app: AppKey }) {
 
   const go = useNavigate(), here = useLocation(), record = () => go('/media/recording/new', { state: { from: placeOf(here), record: true } });
 
+  const soundFile = useRef<HTMLInputElement>(null);
+  const uploadSound = async (f: File) => {
+    setMakeOpen(false); showToast(`Putting “${f.name}” in My Files…`);
+    try {
+      const { keepFile } = await import('../media/phone/takes'), k = await keepFile(uid, f);
+      go(recordingEditorUrl('user:' + uid, k.mediaId, k.archiveId), { state: { from: placeOf(here), quiet: true } });
+    } catch (e) { console.warn(e); showToast(`We couldn’t use “${f.name}”. Check that the file has sound in it and try again.`); }
+  };
+
   // The row at the top: blank first, then what is ready to change. Media Editor's are ways to start.
   const starts = app === 'media' || app === 'reading' || app === 'feedback' ? null : app;
   const cards: MakeCard[] = app === 'media' ? [
@@ -288,6 +299,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
     { id: 'speech', name: 'Make a listening', about: 'AI writes a script and reads it aloud', art: <SpeechArt />, onPick: () => openMaker('listening', { into: 'files', classId: `user:${uid}` }) },
     { id: 'song', name: 'Make a song', about: 'AI writes lyrics and sings them', art: <SongArt />, onPick: () => openMaker('song', { into: 'files', classId: `user:${uid}` }) },
+    ...(handheld ? [{ id: 'upload', name: 'Upload a sound', about: 'From this phone, with a script', art: <FilesArt />, onPick: () => soundFile.current?.click() } satisfies MakeCard] : []),
     { id: 'together', name: 'Record together', about: 'On a call with colleagues', art: <TogetherArt />, onPick: () => makeMedia('together') },
   ] : language ? readyMade[part].map((t) => ({ ...starter.card(t), keep: part !== 'all' || everyReady })) : !starts ? [] : tool ? [
     { id: 'new', name: tool.blank[0], about: tool.blank[1], art: <BlankPage />, onPick: () => blankOf(tool.kind) },
@@ -534,7 +546,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         </>}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
-      {sheeted && makeOpen && <MakeSheet title={MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : (app === 'media' ? cards.filter((c) => c.id !== 'video') : cards).slice(0, starts === 'pdf' || app === 'media' ? 5 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
+      {sheeted && makeOpen && <MakeSheet title={MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : (app === 'media' ? cards.filter((c) => c.id !== 'video') : cards).slice(0, starts === 'pdf' ? 5 : app === 'media' ? 6 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
@@ -543,6 +555,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}
+      <input ref={soundFile} type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadSound(f); }} />
       {making === 'together' && <Suspense fallback={null}><RecordTogether onClose={() => setMaking(null)} /></Suspense>}
     </div>
   );

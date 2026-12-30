@@ -1,7 +1,17 @@
 import '../media/session-window.css';
 import { copyText } from '../lib/copyText';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { openMore, type MenuItem } from '../components/ContextMenu';
+import { PhoneSheet, usePhone } from '../components/phone';
+import { onPhone } from '../lib/useMedia';
+import { placeOf } from '../lib/openFile';
+import { stepUp } from '../lib/phoneWay';
+import { recordingEditorUrl } from '../lib/recordingScript';
+import { useScreenOn } from '../lib/screenOn';
+import { openMixer } from '../lib/soundJobs';
+import { PhoneMediaBar } from '../media/phone/ListenView';
+import { keepVoices } from '../media/phone/takes';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
@@ -51,13 +61,15 @@ export function StudioSession() {
   const [micError, setMicError] = useState('');
   const [cam, setCam] = useState<MediaStream | null>(null);
   const [camError, setCamError] = useState('');
-  const [chatOpen, setChatOpen] = useState(true);
+  const phone = usePhone(), here0 = useLocation();
+  const [chatOpen, setChatOpen] = useState(() => !onPhone());
   const offset = useRef(0);
   const [remote, setRemote] = useState<Record<string, MediaStream>>({});
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [status, setStatus] = useState('');
   const [editing, setEditing] = useState<SoundSource | null>(null);
   const [saved, setSaved] = useState(false);
+  const [making, setMaking] = useState(false);
   const [now, setNow] = useState(Date.now());
   const host = !!s && !!me && s.host === me.uid;
 
@@ -82,6 +94,16 @@ export function StudioSession() {
   }, [askMic]);
   useEffect(() => () => mic?.getTracks().forEach((t) => t.stop()), [mic]);
   useEffect(() => () => cam?.getTracks().forEach((t) => t.stop()), [cam]);
+
+  // The phone took the microphone away (a call, or another app): what was said so far is still there to send.
+  useEffect(() => {
+    const t = mic?.getAudioTracks()[0];
+    if (!t) return;
+    const gone = () => setMicError(rec.current?.r ? 'Your microphone stopped. What you’ve said so far will still be sent.' : 'Your microphone stopped.');
+    t.addEventListener('ended', gone);
+    return () => t.removeEventListener('ended', gone);
+  }, [mic]);
+  useScreenOn(phone && !!mic);
 
   // Being here, and the shared clock.
   const micRef = useRef(false);
@@ -246,14 +268,16 @@ export function StudioSession() {
     if (s.state === 'stopped' && rec.current && rec.current.round === s.round && rec.current.r) {
       const { r, chunks, start, round: rd } = rec.current;
       rec.current = { ...rec.current, r: null as unknown as MediaRecorder };
-      r.onstop = async () => {
+      const send = async () => {
         // Kept in this browser first, and sent from there.
         const take: KeptTake = { id: newId(), uid: me.uid, where: 'together:' + id, at: Date.now(), name: `${s.title || 'Recording session'}, your voice${rd > 1 ? ` ${rd}` : ''}`, blob: new Blob(chunks, { type: r.mimeType || 'audio/webm' }), round: rd, start, duration: (Date.now() + offset.current - start) / 1000 };
         setSending(take.id);
         await voices.keep(take);
         await sendTake(take);
       };
-      r.stop();
+      // One whose microphone was taken away has stopped already.
+      if (r.state === 'inactive') void send();
+      else { r.onstop = () => void send(); r.stop(); }
     }
   }, [s?.state, s?.round, s?.startAt, mic, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -280,23 +304,38 @@ export function StudioSession() {
   const rounds = [...new Set(takes.map((t) => t.round))].sort((a, b) => a - b);
   const openRound = pickRound && rounds.includes(pickRound) ? pickRound : rounds.includes(round) ? round : rounds.at(-1) ?? round;
   const openTakes = takes.filter((t) => t.round === openRound);
+  const savedAs = `elt-together|${id}|${openRound}`;
+  useEffect(() => { try { if (sessionStorage.getItem(savedAs)) setSaved(true); } catch { /* fine */ } }, [savedAs]);
   // Whoever has no track in the recording that is open here.
   const absent = (s?.members ?? []).filter((u) => !openTakes.some((t) => t.uid === u));
   // Only the voices this round really has: someone who never recorded isn’t waited for.
   const expected = (s?.members ?? []).filter((u) => roundTakes.some((t) => t.uid === u) || live.some((l) => l.uid === u && l.round === round && l.peaks.length));
+  // On a phone the tracks are a new recording in My Files, which opens there. The session stays, one step back.
   const openEditor = async () => {
-    setStatus('Opening the tracks…');
+    setStatus(phone ? 'Putting the tracks in My Files…' : 'Opening the tracks…');
+    setMaking(true);
     try {
       const list = await Promise.all(openTakes.map(async (t) => ({ t, buffer: await decodeSound(await loadTake(id, t)) })));
       if (!list.length) return setStatus('No tracks yet.');
       const t0 = Math.min(...list.map((x) => x.t.start));
+      if (phone && me) {
+        const rate = list[0].buffer.sampleRate, mixer = openMixer(rate);
+        try {
+          const kept = await keepVoices(me.uid, list.map((x) => ({ name: x.t.name, buffer: x.buffer, at: (x.t.start - t0) / 1000 })), s?.title || 'Recording session', mixer, rate);
+          try { sessionStorage.setItem(savedAs, '1'); } catch { /* fine */ }
+          setSaved(true); setStatus('');
+          mic?.getTracks().forEach((t) => t.stop());
+          navigate(recordingEditorUrl('user:' + me.uid, kept.mediaId, kept.archiveId), { state: { from: placeOf(here0, 'the session'), quiet: true } });
+        } finally { mixer.close(); }
+        return;
+      }
       const mine = list.find((x) => x.t.uid === me?.uid) ?? list[0];
       const rest = list.filter((x) => x !== mine);
       setEditing({ title: s?.title, buffer: mine.buffer, name: mine.t.name, at: (mine.t.start - t0) / 1000, extra: rest.map((x) => ({ name: x.t.name, buffer: x.buffer, at: (x.t.start - t0) / 1000 })) });
       setStatus('');
     } catch {
       setStatus('We couldn’t open the tracks. Try again.');
-    }
+    } finally { setMaking(false); }
   };
 
   // The session's group chat: everyone invited. Made here for older sessions without one.
@@ -326,9 +365,9 @@ export function StudioSession() {
   if (s === null || (s.ended && !editing))
     return (
       <div className="studio">
-        <header className="studio-bar">
+        {phone ? <PhoneMediaBar title="Recording session" label="Media Editor" to="/media" /> : <header className="studio-bar">
           <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor' }}><b className="ed-title">Recording session</b></EditorMark>
-        </header>
+        </header>}
         <main className="dp-msg"><h1>We couldn’t find this session</h1><p>It may have ended, or you may not be invited to it.</p><Link className="btn primary" to="/media">Open Media Editor</Link>
           <KeptTakes list={voices.list} say={() => 'The session ended before we could send your voice. Download the recording to keep it.'} drop={(t) => void voices.drop(t)} /></main>
       </div>
@@ -365,9 +404,16 @@ export function StudioSession() {
     window.location.href = s.chatId ? `/people?c=${encodeURIComponent(s.chatId)}` : '/media';
   };
   const again = host && <button type="button" className="btn" onClick={() => void startRound()} disabled={!mic}>Record again</button>;
+  const more: MenuItem[] = [
+    { label: 'Copy link', icon: 'link', onClick: () => void copyText(sessionLink(id)).then(() => showToast('The link is copied. Send it to anyone invited.')) },
+    ...(typeof navigator.share === 'function' ? [{ label: 'Share in another app…', icon: 'share', onClick: () => void navigator.share({ title: s.title || 'Recording session', url: sessionLink(id) }).catch(() => {}) } as MenuItem] : []),
+    ...(host && !recording ? ['sep', { label: 'End the session', icon: 'close', danger: true, onClick: () => void end() }] as MenuItem[] : []),
+  ];
+  const chatNow = chat && dir ? <Suspense fallback={<Loader label="Opening the chat" />}><ChatView c={chat} me={dir.me} dir={dir} teacher onBack={() => setChatOpen(false)} /></Suspense> : <Loader label="Opening the chat" />;
   return (
-    <div className="rt">
-      <header className="sx-bar rt-bar">
+    <div className={'rt' + (phone ? ' is-phone' : '')}>
+      {phone ? <PhoneMediaBar title={s.title || 'Recording session'} label="Media Editor" onBack={() => void leave(() => { if (!stepUp('/media')) navigate('/media', { replace: true }); })} end={<button type="button" className="pm-more" aria-label="More" aria-haspopup="menu" onClick={(e) => openMore(e.currentTarget, more)}><UiIcon name="more" size={24} /></button>} />
+      : <header className="sx-bar rt-bar">
         <EditorMark kind="audio" kindName="Record together" back={{ to: '/media', label: 'Back to Media Editor', onClick: (e) => {
           // Your voice is sent when the round stops, so leaving in the middle of one loses it.
           if (e.metaKey || e.ctrlKey) return;
@@ -376,7 +422,7 @@ export function StudioSession() {
         } }}><b className="ed-title">{s.title || 'Recording session'}</b></EditorMark>
         <span className="sx-fill" />
         <span className="sx-tools"><EditorTool icon="link" label="Copy link" tip="Copy the link for anyone invited" onClick={() => void copyText(sessionLink(id)).then(() => showToast('The link is copied. Send it to anyone invited.'))} /></span>
-      </header>
+      </header>}
 
       <div className="rt-body">
         <main className="rt-main">
@@ -441,7 +487,7 @@ export function StudioSession() {
                   {again}
                   {rounds.length > 1 && <NSelect aria-label="Which recording to open" value={String(openRound)} onChange={(e) => { setPickRound(Number(e.target.value)); setSaved(false); }}>{rounds.map((r) => <option key={r} value={String(r)}>{`Recording ${r}`}</option>)}</NSelect>}
                   {saved ? host && <button type="button" className="btn primary" onClick={() => void end()}>End the session</button>
-                    : <button type="button" className={'btn' + (missing.length ? '' : ' primary')} onClick={() => void openEditor()} disabled={!openTakes.length}>{missing.length && openRound === round ? `Open without ${missing.map((n) => n.split(' ')[0]).join(' and ')}` : 'Open the tracks'}</button>}
+                    : <button type="button" className={'btn' + (missing.length ? '' : ' primary')} onClick={() => void openEditor()} disabled={!openTakes.length || making}>{missing.length && openRound === round ? `Open without ${missing.map((n) => n.split(' ')[0]).join(' and ')}` : 'Open the tracks'}</button>}
                 </span>
               ) : host ? (
                 <button type="button" className={'rs-rec rt-rec' + (recording ? ' on' : '')} disabled={recording ? !canStop : !mic} onClick={() => void (recording ? stopRound() : startRound())} aria-label={recording ? 'Stop recording' : 'Start recording'}><i /></button>
@@ -450,19 +496,20 @@ export function StudioSession() {
             </div>
           </footer>
         </main>
-        {chatOpen && s.chatId && (
+        {chatOpen && !phone && s.chatId && (
           <aside className="rt-chat" aria-label="Session chat">
             <header><b>Chat</b><a className="sx-link" href={`/people?c=${encodeURIComponent(s.chatId)}`} target="_blank" rel="noopener">Open in People</a></header>
-            <div className="rt-chat-body">{chat && dir ? <Suspense fallback={<Loader label="Opening the chat" />}><ChatView c={chat} me={dir.me} dir={dir} teacher onBack={() => setChatOpen(false)} /></Suspense> : <Loader label="Opening the chat" />}</div>
+            <div className="rt-chat-body">{chatNow}</div>
           </aside>
         )}
+        {chatOpen && phone && s.chatId && <PhoneSheet title="Chat" onClose={() => setChatOpen(false)} className="rt-chat rt-chat-phone"><div className="rt-chat-body">{chatNow}</div></PhoneSheet>}
       </div>
     </div>
   );
 }
 
 // Starting a session: pick colleagues; a chat is opened with them and the link is sent there.
-export async function startSessionWith(me: Person, guests: Person[], title: string, inChat?: Chat) {
+export async function startSessionWith(me: Person, guests: Person[], title: string, inChat?: Chat, /** On a phone the session opens in this tab. */ go?: (to: string) => void) {
   const id = await createSession({ uid: me.key, name: me.name }, guests.map((g) => ({ uid: g.key, name: g.name })), title);
   const link = sessionLink(id);
   const chatId = inChat?.id ?? (await openChat(me, guests, title || 'Recording session'));
@@ -475,12 +522,15 @@ export async function startSessionWith(me: Person, guests: Person[], title: stri
     blocks: 0,
     mentions: guests.map((g) => g.key),
   });
-  window.open(`/media/together/${id}`, '_blank');
+  if (!onPhone()) window.open(`/media/together/${id}`, '_blank');
+  else if (go) go(`/media/together/${id}`);
+  else window.location.assign(`/media/together/${id}`);
   return id;
 }
 
 // Choosing who records with you.
 export function RecordTogether({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate();
   const dir = useDirectory();
   const [picked, setPicked] = useState<Person[]>([]);
   const [title, setTitle] = useState('');
@@ -493,8 +543,8 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
     if (!dir) return;
     setBusy(true);
     try {
-      await startSessionWith(dir.me, picked, title.trim());
-      onClose();
+      await startSessionWith(dir.me, picked, title.trim(), undefined, (to) => { onClose(); navigate(to); });
+      if (!onPhone()) onClose();
     } catch (e) {
       console.error(e);
       setErr(chatError(e, 'We couldn’t start the session. Try again.'));
@@ -521,7 +571,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
       <PeoplePicker
         label="Search colleagues"
         placeholder="Search colleagues…"
-        autoFocus
+        autoFocus={!onPhone()}
         loading={!dir}
         options={list.map((p) => ({ key: p.key, name: p.name, sub: 'Teacher', kind: 'person' }) satisfies PersonOption)}
         picked={picked.map((p) => ({ key: p.key, name: p.name }))}

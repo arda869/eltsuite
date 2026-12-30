@@ -11,10 +11,21 @@ import type { MySfx } from '../lib/sfxAudio';
 export type EffectItem = { k: string; label: string; dur: number };
 type Group = { name: string; items: EffectItem[] };
 const LATELY = 'll.sfxLately';
-const lately = (): string[] => { try { const v = JSON.parse(localStorage.getItem(LATELY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
+export const lately = (): string[] => { try { const v = JSON.parse(localStorage.getItem(LATELY) ?? '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 const BUILT_IN: Group[] = [...new Set(SFX.map((s) => s.group))].map((name) => ({ name, items: SFX.filter((s) => s.group === name) }));
 const length = (s: number) => (s < 1 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`);
 
+/** Every sound there is, in its groups, or the ones that match what was typed. The phone's list has the same. */
+export function effectGroups(q: string, mine: MySfx[], more: Group[], recent: string[]): Group[] {
+  const own = (everyone: boolean) => mine.filter((s) => !!s.everyone === everyone).map((s) => ({ k: 'u:' + s.id, label: s.label, dur: s.dur }));
+  const all = [{ name: 'Your sounds', items: own(false) }, { name: 'More sounds', items: own(true) }, ...more, ...BUILT_IN];
+  const each = all.flatMap((g) => g.items);
+  if (q.trim()) return [{ name: 'Found', items: findEffects(each, q) }].filter((g) => g.items.length);
+  const used = recent.flatMap((k) => each.find((x) => x.k === k) ?? []);
+  return [{ name: 'Used lately', items: used }, ...all].filter((g) => g.items.length);
+}
+/** It goes in Used lately. */
+export const justUsed = (k: string) => { try { localStorage.setItem(LATELY, JSON.stringify(usedLately(lately(), k))); } catch { /* fine */ } };
 export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onAdd: (k: string) => void; onHear: (k: string) => void; mine?: MySfx[]; more?: Group[]; chips?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -49,20 +60,13 @@ export function EffectMenu({ onAdd, onHear, mine = [], more = [], chips }: { onA
     return () => { document.removeEventListener('mousedown', away); window.removeEventListener('resize', put); };
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const groups = useMemo<Group[]>(() => {
-    const own = (everyone: boolean) => mine.filter((s) => !!s.everyone === everyone).map((s) => ({ k: 'u:' + s.id, label: s.label, dur: s.dur }));
-    const all = [{ name: 'Your sounds', items: own(false) }, { name: 'More sounds', items: own(true) }, ...more, ...BUILT_IN];
-    const each = all.flatMap((g) => g.items);
-    if (q.trim()) return [{ name: 'Found', items: findEffects(each, q) }].filter((g) => g.items.length);
-    const used = recent.flatMap((k) => each.find((x) => x.k === k) ?? []);
-    return [{ name: 'Used lately', items: used }, ...all].filter((g) => g.items.length);
-  }, [q, mine, more, recent]);
+  const groups = useMemo<Group[]>(() => effectGroups(q, mine, more, recent), [q, mine, more, recent]);
   const rows = groups.flatMap((g) => g.items.map((x) => ({ x, key: g.name + '|' + x.k })));
   const now = rows[Math.min(at, rows.length - 1)];
   const rowId = (key: string) => `${id}-${key.replace(/[^a-z0-9]/gi, '_')}`;
   useEffect(() => { if (open && now) document.getElementById(rowId(now.key))?.scrollIntoView({ block: 'nearest' }); }, [at, q, open]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = (k: string) => {
-    try { localStorage.setItem(LATELY, JSON.stringify(usedLately(lately(), k))); } catch { /* fine */ }
+    justUsed(k);
     onAdd(k);
     close();
   };
