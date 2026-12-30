@@ -39,7 +39,9 @@ export const NOUGHTS: Partial<KindRules> = {
       if (t.end) return 'A draw. Nobody has a line.';
       const right = t.ok && it.c ? `“${it.c}” is right. ` : '';
       if (t.ok) return `${right}${who} ${you || who !== 'The computer' ? 'take' : 'takes'} the square.`;
-      return boardOf(c.game.settings).give ? `Not this time. The other side gets the square.` : 'Not this time. The square stays open.';
+      // Whose mistake it was is said: the computer's go must never look like the learner's.
+      const give = boardOf(c.game.settings).give, them = sideName(c, (1 - t.side) as Side);
+      return `${who === 'The computer' ? 'The computer got that wrong.' : you ? 'Not this time.' : `Not this time, ${who.toLowerCase()}.`} ${give ? (them === 'The computer' ? 'The computer gets the square.' : them === 'You' ? 'You get the square.' : `${them} get the square.`) : 'The square stays open.'}`;
     }
     if (k.q !== undefined) return it.w;
     if (computersTurn(c.play, c.people, m.side)) return 'The computer is choosing a square…';

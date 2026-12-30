@@ -206,7 +206,21 @@ async function oneTrack(s, BASE) {
   const rows = await f.locator('.gd-row').evaluateAll((all) => all.map((r) => [r.querySelectorAll('svg.gd').length, [...r.querySelectorAll('svg text')].map((t) => t.textContent).join('')]));
   assert.equal(rows.length, 21, 'every game has its pictures'); assert.deepEqual(rows.filter(([n, words]) => !n || /[^123]/.test(words)), [], 'no words in the pictures');
 }
+/** Noughts and crosses: a tap that chooses a square is never an answer as well, once or twice quickly, wherever the answers come up. */
+async function oneTap(s, BASE) {
+  const x = await phone(s, BASE, { shown: ['noughts'] }), { f } = x, now = () => f.evaluate(() => window.miniPlay()?.a?.[0] ?? null);
+  for (const [square, taps] of [[7, 1], [8, 1], [9, 2]]) {
+    await f.goto(`${BASE}/test/minigames.html?game=noughts&fill=1&seed=b&set=0&share=tap${square}&me=Mia&people=Mia`); await f.locator('.mini-go').first().tap();
+    const at = f.locator(`.mini-hit[data-point=q${square - 1}]`); await at.waitFor({ timeout: 40000 }); await f.waitForTimeout(500);
+    const b = await at.boundingBox(), px = b.x + b.width / 2, py = b.y + b.height * 0.6; for (let n = 0; n < taps; n++) await f.touchscreen.tap(px, py);
+    await until(f, `Square ${square} is chosen`, async () => (await now())?.q === square - 1); await f.locator('.mini-ask button').first().waitFor().catch(async (e) => { await pic(f, 'one-tap-failed'); throw e; }); await f.waitForTimeout(500);
+    assert.deepEqual(await now(), { q: square - 1 }, `${taps === 1 ? 'a tap' : 'a quick double tap'} on square ${square} only chooses it`);
+  }
+  // An answer pressed for itself counts.
+  await f.locator('.mini-ask button').first().tap(); await until(f, 'The answer counts', async () => { const k = await now(); return !!(k.r || k.x) || k; });
+}
 export const phoneGamesJourneys = {
+  'A minigame on a phone: a tap that chooses a square in Noughts and crosses never answers as well': oneTap,
   'A minigame on a phone: one swipe is one track, and pictures show how every game is played': oneTrack,
   'A minigame on a phone: a teacher’s own game opens, plays, pauses and is left, from Minigames and its page': teachersOwn,
   'A minigame on a phone: it opens from its picture like an app, Back pauses it and then leaves, and turning keeps the place': openPlayLeave,
