@@ -117,7 +117,7 @@ function Flashcards({ classId, uid, entries, mine }: { classId: string; uid: str
             </span>
           </button>
           <span className="fc-acts">
-            <SayButton key={card.id} className="icon-btn fc-say" aria-label="Listen" icon={16} what={entrySays(card.data)} />
+            <SayButton key={card.id} className="icon-btn" aria-label="Listen" icon={16} what={entrySays(card.data)} />
             <button type="button" className="btn" onClick={() => next(false)}>
               Again
             </button>

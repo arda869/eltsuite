@@ -41,7 +41,7 @@ function Cm({ label, px, set, disabled, least = 0.2 }: { label: string; px: numb
   return (
     <label className="el-field">
       <span className="el-label">{label}{steps && ' (cm)'}</span>
-      <span className={'tp-cm' + (steps ? ' is-steps' : '')}>{steps && step(-0.5)}<input inputMode="decimal" value={v} disabled={disabled} placeholder="Mixed" onFocus={(e) => { setTyping(true); e.target.select(); }} onChange={(e) => setV(e.target.value)} onBlur={keep} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />{steps ? step(0.5) : <i>cm</i>}</span>
+      <span className={'tp-cm' + (steps ? ' has-steps' : '')}>{steps && step(-0.5)}<input inputMode="decimal" value={v} disabled={disabled} placeholder="Mixed" onFocus={(e) => { setTyping(true); e.target.select(); }} onChange={(e) => setV(e.target.value)} onBlur={keep} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />{steps ? step(0.5) : <i>cm</i>}</span>
     </label>
   );
 }

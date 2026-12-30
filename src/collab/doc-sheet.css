@@ -73,7 +73,7 @@ html:root .find-line-act { flex: none; min-width: 44px; height: 44px; min-height
 .find-line-chips { display: flex; gap: 8px; margin: 0 -8px; padding: 2px 8px; overflow-x: auto; scrollbar-width: none; } .find-line-chips::-webkit-scrollbar { display: none; }
 html:root .find-line-chips > button { flex: none; height: 44px; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--hair-strong); border-radius: 22px; background: var(--paper); color: var(--ink); font: 500 14px var(--sans); }
 html:root .find-line-chips > :is(button[aria-pressed='true'], .on) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text, var(--ink)); }
-body:is(:has(> .find-line), :has(.lfo-bar)) :is(.wbar, .pho-main, .phone-foot) { display: none; }
+body:has(> .find-line, .lfo-bar) :is(.wbar, .pho-main, .phone-foot) { display: none; }
 .find-more > section > label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .find-more .document-find-chip { min-height: 44px; font-size: 15px; } .find-more .document-find-chip input { width: 22px; height: 22px; }
 .find-more .document-find-codes { grid-template-columns: 1fr; } html:root .find-more .document-find-codes > button { display: flex; align-items: center; gap: 12px; text-align: left; }
