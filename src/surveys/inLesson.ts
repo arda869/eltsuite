@@ -3,7 +3,8 @@ import { forAnswerer, questionsOf, readySurvey, type SurveyForm } from '../../fu
 import { auth, db } from '../lib/firebase';
 import { newId } from '../lib/tasks';
 import type { SharedDoc } from '../lib/sharedDocs';
-import { condWords, sectionName, surveyOf } from './making';
+import { paperNumbers } from '../lib/surveyPaper';
+import { condWords, surveyOf } from './making';
 
 // A survey from the Surveys app inside a lesson. The lesson holds only which survey it is, with its questions as they were
 // for paper and for trying it out. Who can answer, the answers and the results stay with the survey, under its own rules
@@ -17,13 +18,16 @@ export const noSurvey = (): LessonSurvey => ({ id: 'v' + newId(), survey: '', ow
 
 /** What a lesson keeps of a survey. */
 export function forLesson(d: Pick<SharedDoc, 'id' | 'title' | 'owner' | 'ownerName'> & { survey?: unknown }): Omit<LessonSurvey, 'id'> {
-  const s = readySurvey(surveyOf(d.survey)), when: Record<string, string> = {};
+  const s = readySurvey(surveyOf(d.survey)), when: Record<string, string> = {}, form = forAnswerer(s) as SurveyForm;
+  // In the numbers paper has. Section names aren't printed, so “go to” names the question it starts with.
+  const at = paperNumbers(form), no = (id: string) => at[id] ?? 0;
+  const start = (id: string) => { const i = s.sections.findIndex((x) => x.id === id), q = i < 0 ? undefined : s.sections.slice(i).flatMap((x) => x.questions)[0]; return q ? `question ${no(q.id)}` : 'the end'; };
   for (const x of s.sections) {
-    for (const q of x.questions) if (q.showIf?.rules.length) when[q.id] = `Only if ${condWords(s, q.showIf)}.`;
-    const last = x.questions.at(-1), on = (x.next ?? []).map((j) => `If ${condWords(s, j.when)}, go to ${sectionName(s, j.to)}.`).join(' ');
+    for (const q of x.questions) if (q.showIf?.rules.length) when[q.id] = `Only if ${condWords(s, q.showIf, no)}.`;
+    const last = x.questions.at(-1), on = (x.next ?? []).map((j) => `If ${condWords(s, j.when, no)}, go to ${start(j.to)}.`).join(' ');
     if (last && on) when[last.id] = [when[last.id], on].filter(Boolean).join(' ');
   }
-  return { survey: d.id, owner: d.owner, title: d.title, by: d.ownerName ?? '', anonymous: s.anonymous, form: forAnswerer(s) as SurveyForm, when };
+  return { survey: d.id, owner: d.owner, title: d.title, by: d.ownerName ?? '', anonymous: s.anonymous, form, when };
 }
 export async function takeSurvey(id: string) {
   const s = await getDoc(doc(db, 'sharedDocs', id));

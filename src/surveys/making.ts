@@ -86,12 +86,13 @@ export const answersOf = (q: SurveyQ): [number | 'other', string][] => {
 const shorten = (t: string, n = 48) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 export const nameOf = (s: SurveyForm, id: string) => { const i = questionsOf(s).findIndex((q) => q.id === id); return i < 0 ? 'a question that has gone' : `${i + 1}. ${shorten(questionsOf(s)[i].prompt.trim() || 'Question ' + (i + 1))}`; };
 export const sectionName = (s: SurveyForm, id: string) => { const i = s.sections.findIndex((x) => x.id === id); return id === 'end' ? 'the end' : i < 0 ? 'a section that has gone' : s.sections[i].title.trim() || `Section ${i + 1}`; };
-export function ruleWords(s: SurveyForm, r: SurveyRule): string {
+/** `no` gives a question's number where it isn't its place in the survey: on paper, where each statement has its own. */
+export function ruleWords(s: SurveyForm, r: SurveyRule, no = (id: string) => questionsOf(s).findIndex((x) => x.id === id) + 1): string {
   const q = questionsOf(s).find((x) => x.id === r.q), what = r.is === 'any' || r.is === 'none' || !q ? '' : r.is === 'over' || r.is === 'under' ? ` ${r.a}` : ` “${shorten(answersOf(q).find(([a]) => a === r.a)?.[1] ?? '', 36)}”`;
-  return `question ${questionsOf(s).findIndex((x) => x.id === r.q) + 1} ${testWord(q, r.is)}${what}`;
+  return `question ${no(r.q)} ${testWord(q, r.is)}${what}`;
 }
 /** “question 2 is “Yes” and question 3 has an answer”. */
-export const condWords = (s: SurveyForm, c: SurveyCond) => c.rules.map((r) => ruleWords(s, r)).join(c.any ? ' or ' : ' and ');
+export const condWords = (s: SurveyForm, c: SurveyCond, no?: (id: string) => number) => c.rules.map((r) => ruleWords(s, r, no)).join(c.any ? ' or ' : ' and ');
 /** What a new rule starts with: the nearest question before this one that rules can ask about. */
 export function newRule(before: SurveyQ[]): SurveyRule | null {
   const q = [...before].reverse().find((x) => testsOf(x).includes('is')) ?? before.at(-1);

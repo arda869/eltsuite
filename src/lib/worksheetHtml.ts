@@ -1627,6 +1627,9 @@ ${templates}
       if (!part.children.length) restEl.removeChild(part);
       return;
     }
+    // A question in a form goes with its place to answer, never alone at the foot of the page.
+    var asked = el.lastElementChild;
+    if (asked && asked.matches('.fi-q') && el.children.length > 1 && restEl.firstChild) restEl.insertBefore(asked, restEl.firstChild);
   }
   // A column that ends early (before a break, or because the next exercise didn't fit): up to
   // SHARE mm left at the bottom is shared out between the exercises and headings in it, each gap

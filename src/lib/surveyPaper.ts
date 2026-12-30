@@ -37,6 +37,13 @@ export function lessonSurveyForm(attrs: { form?: unknown; when?: unknown }): For
   });
 }
 
+/** The number each question starts at on that paper: every statement of a grid has its own. */
+export function paperNumbers(form: { sections?: { questions?: unknown[] }[] }): Record<string, number> {
+  const out: Record<string, number> = {}; let n = 1;
+  for (const q of (form.sections ?? []).flatMap((s) => s.questions ?? []) as SurveyQ[]) { out[q.id] = n; n += lessonSurveyForm({ form: { sections: [{ questions: [q] }] } }).length; }
+  return out;
+}
+
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** The key under the questions: points for each answer, a box for the total, and what each score means. */
