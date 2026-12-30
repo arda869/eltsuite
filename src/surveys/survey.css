@@ -59,6 +59,7 @@ html:root .svy-preview .btn { flex: none; height: 30px; background: #fff; border
 .svy-nav .svy-go { min-width: 116px; }
 .svy-back { display: inline-flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 16px 0 8px; border: 0; border-radius: 14px; background: transparent; font: 700 17px/1 var(--sans); cursor: pointer; }
 .svy-back:hover { background: var(--surface); }
+.svy-leave { align-self: center; justify-content: center; padding: 0 16px; }
 .svy-way { position: relative; flex: 1; max-width: 240px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .svy-way::before { content: ''; order: -1; width: 100%; height: 4px; border-radius: 2px; background: var(--surface); }
 .svy-way i { position: absolute; left: 0; top: 0; height: 4px; border-radius: 2px; background: var(--svy); transition: width var(--t-move) var(--e-move); }

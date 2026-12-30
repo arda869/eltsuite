@@ -280,7 +280,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'pq-snake', label: 'Word snake', hint: 'Find the hidden words in a long line of letters that winds across the page', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('snake' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'survey', label: 'Survey', hint: 'Ratings, faces, choices, ranking or open answers, anonymous if you like', group: 'Questions', run: (e) => e.chain().focus().insertContent([newSurvey(), { type: 'paragraph' }]).run() },
   { key: 'survey-scored', label: 'Scored questionnaire', hint: 'Answers have points, and each score range has a description. Nothing is marked wrong', group: 'Questions', run: (e) => e.chain().focus().insertContent([newScoredSurvey(), { type: 'paragraph' }]).run() },
-  { key: 'survey-file', label: 'A survey from Surveys', hint: 'Ask a survey you made in the Surveys app. Its answers and dashboard are there', group: 'Questions', run: (e) => e.chain().focus().insertContent([newAskSurvey(), { type: 'paragraph' }]).run() },
+  { key: 'survey-file', label: 'A survey from Surveys', hint: 'Ask a survey you made in the Surveys app. Its answers and dashboard are there', group: 'Text', run: (e) => e.chain().focus().insertContent([newAskSurvey(), { type: 'paragraph' }]).run() },
   // Flashcards: the element (src/flash/deck.ts), then the same element started with one way to use the
   // cards (INLINE). Import makes the element; the teacher can change its ways.
   FLASHDECK_CMD,

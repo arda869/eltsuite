@@ -298,6 +298,10 @@ export const taskCatalogue = [
     "description": "Ratings, faces, choices, ranking or open answers, anonymous if you want. You can show the results as live charts."
   },
   {
+    "key": "survey-file",
+    "description": "Ask a survey you made in the Surveys app. Learners answer it in the lesson. You see the answers and the dashboard in Surveys."
+  },
+  {
     "key": "survey-scored",
     "description": "A questionnaire about the learner, such as “Are you a planner?” You give each answer points and describe each score range. Learners see their result. No answer is marked wrong."
   },
