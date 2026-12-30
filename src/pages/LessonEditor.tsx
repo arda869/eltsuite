@@ -2289,6 +2289,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // the lessons of their own that they open.
   const mayPredict = !!user && !viewer, ownLesson = !!user && (isFile ? !!file && onlyMine(user.uid, file) : !!c && onlyMyClass(user.uid, c));
   const predictIn = (kind: 'title' | 'instruction' | 'text') => { const now = draftRef.current ?? draft; return mayPredict && now ? { uid: user!.uid, names: classmates.map((x) => x.name), about: { topic: kind === 'title' ? '' : now.title, names: [c?.name] }, ctx: { kind, level: c?.level, ...(kind === 'title' ? {} : { prev: kind === 'text' ? now.instructions : now.title, task: questionIn(now.content) }) } } : null; };
+  const instrNow = () => draftRef.current && { doc: draftRef.current.instrDoc, text: draftRef.current.instructions };
   const predictInstr = () => predictIn('instruction'), predictText = () => predictIn('text');
   useOwnTasks(mayPredict && ownLesson ? user!.uid : '', itemId, rawTasks, c?.level, classmates.map((x) => x.name));
 
@@ -2318,10 +2319,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonStyleOf(c) === 'young' ? (
                     <div className="yl-instr-edit">
                       <YoungIconPicker value={task.ylIcon} content={draft.content} instructions={draft.instructions} onChange={(ylIcon) => void setFlags(task.id, { ylIcon })} />
-                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                      <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} latest={instrNow} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                     </div>
                   ) : (
-                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
+                    <InstrEditor classId={media} lessonId={itemId} key={editorKey} pictures={INSTR_PICTURES} places={linkPlaces} onTasks={task.kind !== 'section' ? takeTasks : undefined} doc={(draftRef.current ?? draft).instrDoc} text={(draftRef.current ?? draft).instructions} latest={instrNow} predict={predictInstr} onChange={(instrDoc, instructions) => change({ instrDoc, instructions })} />
                   )}
                   {/* A paper instruction saved before tasks had one instruction still prints, so it is shown. Nothing adds one. */}
                   {task.kind !== 'section' && savedPaperInstruction(task.print) !== null && (

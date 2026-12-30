@@ -23,7 +23,7 @@ const COUNT = () => {
     look(f.child);
   } };
   addEventListener('keydown', () => { keys = window.__counting ? keys + 1 : 0; }, true);
-  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, inject: () => 1, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onCommitFiberRoot(_id, root) { look(root.current.child); }, checkDCE() {} };
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, inject: () => 1, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onCommitFiberRoot(_id, root) { look(root.current.child); window.__drew?.(root.current); }, checkDCE() {} };
 };
 async function onlyTheText(s, BASE) {
   const { p, demo: d } = s, line = 'The weather was terrible, so we stayed at home.';
@@ -46,6 +46,13 @@ async function onlyTheText(s, BASE) {
     await put(p, [para()]); await p.keyboard.type('Undo me', { delay: 40 });
     const undo = p.getByRole('button', { name: 'Undo', exact: true }).first(); assert.equal(await undo.isEnabled(), true); await undo.click();
     await until(p, `${where}: Undo didn’t take the words back`, async () => !(await p.evaluate(() => window.__text().editor.getText().includes('Undo me'))));
+    if (where === 'lesson') {
+      // The page is drawn just after a first letter. One that comes in that very moment stays: the instruction never goes back.
+      const field = p.locator('.frame-head .instr-editor').first(); await field.click(); await p.waitForTimeout(400);
+      await p.keyboard.press('Control+a'); await p.keyboard.press('Backspace'); await p.waitForTimeout(600);
+      await field.evaluate((e) => { const { view } = e.editor; const drawnWith = (f) => { for (; f; f = f.sibling) { if (f.type?.name === 'InstrEditor') return f.memoizedProps.text; const t = drawnWith(f.child); if (t !== undefined) return t; } }; window.__drew = (top) => { if (view.state.doc.textContent === 'a' && drawnWith(top) === 'a') { window.__drew = null; view.dispatch(view.state.tr.insertText('b')); } }; });
+      await p.keyboard.type('a'); await p.waitForTimeout(700); assert.equal(await field.evaluate((e) => (window.__drew ? 'never drawn' : e.textContent + ' ' + e.editor.state.selection.from)), 'ab 3', 'the instruction took a letter back');
+    }
   }
   return s;
 }

@@ -94,8 +94,10 @@ function barKeys(e: React.KeyboardEvent<HTMLElement>, back: () => void) {
 // 'words' adds a definition and a link: the bar of every card field (src/communicative/CardEditor.tsx).
 // 'card' adds a Picture button too, for the fields that can hold a picture.
 // bar 'above' floats the bar over the field, as the cards and squares have it.
-export function InstrEditor({ places = [], doc, text, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures, ownUndo = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null;  /** Words put in from outside are no step of this field's own undo. */ ownUndo?: boolean; /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
+export function InstrEditor({ places = [], doc, text, latest, classId: givenClass, lessonId: givenLesson, onChange, placeholder = 'Instruction, for example: Complete the sentences.', onTasks, tools = 'all', label = 'Instruction', autoFocus = false, onBlur, onFocus, bar = 'below', fieldAttrs, onKey, onPicture, pictureOn = false, onPastePictures, className = '', pictures, ownUndo = false, predict }: { /** The teacher’s own words, with predictive typing (src/predict). null when nothing is predicted. */ predict?: () => Writer | null;  /** Words put in from outside are no step of this field's own undo. */ ownUndo?: boolean; /** Other tasks in the lesson, for links. */ places?: LinkPlace[]; /** The instruction of a lesson’s task: a whole task pasted here goes to the lesson. True when it takes it. */ onTasks?: (text: string, html: string) => boolean; doc?: JSONContent | null; text: string; classId?:string; lessonId?:string; onChange: (doc: JSONContent | null, text: string) => void; placeholder?: string; tools?: 'all' | 'marks' | 'words' | 'card'; label?: string; autoFocus?: boolean | 'all' | 'end'; onBlur?: () => void; onFocus?: () => void;
   bar?: 'below' | 'above';
+  /** The words as they are now, where the page can be drawn a letter or two behind them. */
+  latest?: () => { doc?: JSONContent | null; text: string } | null;
   /** More attributes for the editable field itself (a table cell's place, for example). */
   fieldAttrs?: Record<string, string>;
   /** Keys the field's owner handles first (a table moves between cells). Return true when handled. */
@@ -269,11 +271,14 @@ export function InstrEditor({ places = [], doc, text, classId: givenClass, lesso
     }
   })();
   // The words changed elsewhere (undo in the task, a pasted table, another teacher): show them.
-  const outside = signature(doc, text);
+  const outside = signature(doc, text), given = { doc, text };
   useQuickUnmount(editor);
   useEffect(() => {
-    if (!editor || editor.isDestroyed || outside === sent.current) return;
-    sent.current = outside;
+    if (!editor || editor.isDestroyed) return;
+    // The page may have been drawn a letter ago: what counts is how the words are now, or it would take that letter back.
+    const { doc, text } = latest?.() ?? given, now = signature(doc, text);
+    if (now === sent.current) return;
+    sent.current = now;
     const { from, to } = editor.state.selection;
     editor.chain().setMeta('addToHistory', !ownUndo).setContent(doc ?? plainDoc(text), false).run();
     if (editor.isFocused) { const end = editor.state.doc.content.size; editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) }); }
