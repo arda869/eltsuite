@@ -12,16 +12,23 @@ try {
   browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined });
   for (const [size, how] of [['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }], ['computer', { viewport: { width: 1300, height: 900 } }]]) {
     const p = await (await browser.newContext(how)).newPage(); p.setDefaultTimeout(90000);
-    await p.goto(base + '/?seed&colleagues', { timeout: 180000 }); await p.waitForFunction(() => window.__mockDone, null, { timeout: 180000 });
+    // The first visit after a change can load again half way through, and on a busy computer it is slow: it is asked for again.
+    for (let n = 0; ; n++) try { await p.goto(base + '/?seed&colleagues', { timeout: 120000 }); await p.waitForFunction(() => window.__mockDone, null, { timeout: 120000 }); break; } catch (e) { if (n > 1) throw e; }
     const { classId, itemId, docId } = await p.evaluate(() => { const fs = JSON.parse(localStorage.getItem('mockfs')); return { ...JSON.parse(localStorage.getItem('mockdemo')), docId: Object.entries(fs).find(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && v.kind === 'doc' && v.owner === 'teacher1')?.[0].split('/')[1] }; });
     const lag = (ms) => p.evaluate((ms) => sessionStorage.setItem('mockfs-lag', String(ms)), ms);
-    // Goes to an address inside the app, and says what each frame had until it has been still for a while.
-    const film = (to, look, ms = 2500) => p.evaluate(([to, look, ms]) => new Promise((done) => {
-      const seen = [], see = new Function('return (' + look + ')')(), end = performance.now() + ms;
-      const tick = () => { const s = JSON.stringify(see()); if (seen.at(-1) !== s) seen.push(s); if (performance.now() < end) requestAnimationFrame(tick); else done(seen.map((x) => JSON.parse(x))); };
+    // Goes to an address inside the app, and says what each frame had, until `ms` after what it is for has come.
+    const film = (to, look, ms = 1500) => p.evaluate(([to, look, ms]) => new Promise((done) => {
+      const seen = [], see = new Function('return (' + look + ')')(), most = performance.now() + 20000; let end = Infinity;
+      const tick = () => { const now = see(), s = JSON.stringify(now); if ((now.drawn || now.y != null || !now.waits) && end === Infinity) end = performance.now() + ms; if (seen.at(-1) !== s) seen.push(s); if (performance.now() < Math.min(end, most)) requestAnimationFrame(tick); else done(seen.map((x) => JSON.parse(x))); };
       history.pushState({ idx: (history.state?.idx ?? 0) + 1, key: String(Math.random()) }, '', to); dispatchEvent(new PopStateEvent('popstate', { state: history.state })); requestAnimationFrame(tick);
     }), [to, String(look), ms]);
-    const cover = `() => { const shown = [...document.querySelectorAll('main.task-frame .task-title, main.task-frame .task-editor, .dp-main .ProseMirror')].some((e) => e.getClientRects().length && (e.value || e.innerText || '').trim().length > 3); return { drawn: shown, cover: !!document.querySelector('.wait-cover:not([data-leaving])') }; }`;
+    const cover = `() => { const shown = [...document.querySelectorAll('main.task-frame .task-title, main.task-frame .task-editor, .dp-main .ProseMirror')].some((e) => e.getClientRects().length && (e.value || e.innerText || '').trim().length > 3); return { drawn: shown, cover: !!document.querySelector('.wait-cover:not([data-leaving])'), waits: location.pathname !== '/classes' }; }`;
+    // Something to read in the document, written as on a computer.
+    if (docId) {
+      const { width, height } = p.viewportSize(); await p.setViewportSize({ width: 1300, height: 900 }); await p.goto(`${base}/doc/${docId}`);
+      const page = p.locator('.dp-main .ProseMirror').first(); await page.click(); await p.keyboard.type('Words to read'); await page.getByText('Words to read').waitFor(); await p.waitForTimeout(2500);
+      await p.setViewportSize({ width, height });
+    }
     // Its code once first, so what is filmed is the page itself.
     for (const [name, at] of [['a lesson', `/class/${classId}/lesson/${itemId}`], ...(docId ? [['a document', `/doc/${docId}`]] : [])]) {
       await p.goto(base + at); await p.locator('main.task-frame .task-title, .dp-main .ProseMirror').first().waitFor(); await p.waitForTimeout(1500);
@@ -34,9 +41,9 @@ try {
       }
     }
     // Where the first class is, in every frame: `y` once it is there, and what stands for something still to come.
-    const place = `() => { const c = document.querySelector('.ch-grid .ch-card:not(.is-coming)'); return { y: c ? Math.round(c.getBoundingClientRect().top + scrollY) : null, wait: !!document.querySelector('.ch-card.is-coming, .loader:not([data-leaving])') }; }`;
+    const place = `() => { const c = document.querySelector('.ch-grid .ch-card:not(.is-coming)'); return { y: c ? Math.round(c.getBoundingClientRect().top + scrollY) : null, wait: !!document.querySelector('.ch-card.is-coming, .loader:not([data-leaving])'), waits: location.pathname === '/classes' }; }`;
     await lag(0); await p.goto(base + '/people'); await p.waitForTimeout(2500); await lag(300);
-    const first = await film('/classes', place, 4000), at = first.filter((s) => s.y !== null).map((s) => s.y);
+    const first = await film('/classes', place, 2500), at = first.filter((s) => s.y !== null).map((s) => s.y);
     if (!at.length || Math.max(...at) - Math.min(...at) > 32) wrong.push(`${size}: the classes moved after they came: ${at}`);
     await film('/people', place, 1200);
     const again = (await film('/classes', place)).slice(1), moved = new Set(again.map((s) => s.y));

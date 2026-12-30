@@ -4,13 +4,14 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
-const port = process.env.OPENS_PORT || '5207', base = `http://localhost:${port}`, LAG = 1500;
+const port = process.env.OPENS_PORT || '5207', base = `http://localhost:${port}`, LAG = 4000;
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', port, '--strictPort'], { stdio: 'ignore' });
 let browser, p;
 try {
   for (let i = 0; i < 240; i++) { if (await fetch(base).then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 500)); }
   browser = await chromium.launch({ executablePath: process.env.SMOKE_BROWSER_PATH || undefined }); p = await browser.newPage(); p.setDefaultTimeout(90000);
-  await p.goto(base + '/?seed&colleagues', { timeout: 180000 }); await p.waitForFunction(() => window.__mockDone, null, { timeout: 180000 });
+  // The first visit after a change can load again half way through, and on a busy computer it is slow: it is asked for again.
+    for (let n = 0; ; n++) try { await p.goto(base + '/?seed&colleagues', { timeout: 120000 }); await p.waitForFunction(() => window.__mockDone, null, { timeout: 120000 }); break; } catch (e) { if (n > 1) throw e; }
   const demo = await p.evaluate(() => JSON.parse(localStorage.getItem('mockdemo'))), C = `/class/${demo.classId}`;
   // `most`: trips one after another. The profile is one; what a page asks for as soon as it knows who somebody is goes beside it.
   const pages = [
