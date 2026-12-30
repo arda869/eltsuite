@@ -11,7 +11,8 @@ import { AiYesHost } from './components/AiYes';
 import { SearchHost } from './search/SearchLauncher';
 import { UndoHost } from './components/UndoToast';
 import { FileJobs } from './components/FileJobs';
-import { fetchPageAt } from './lib/fetchAhead';
+import { fetchPageAt, fetchPlaces } from './lib/fetchAhead';
+import { onPhone } from './lib/useMedia';
 import { readAhead } from './lib/dataAhead';
 import { watchLinks } from './lib/pageAhead';
 import { PasteNotesHost } from './components/PasteNotes';
@@ -26,6 +27,7 @@ import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN, canGoBackTo, forLearnersOnly, keepAddress, keptAddress } from './lib/afterSignIn';
 import { StrictMode, Suspense, createContext, lazy, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
+import { HomePage, TeacherHome, ClassPage, LessonEditor, MediaArchive, AppFiles, DocPage, TimetablePage, PeoplePage, ResourceHubPage, LearnerHome, LearnerLesson, LearnerNotebookPage } from './lib/pages';
 import { useSlidingPage } from './lib/pageSlide';
 import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
@@ -91,10 +93,7 @@ const AiPublicPage=lazy(()=>import('./public/DesignPage').then(m=>({default:m.De
 const QuizPlayPage = lazy(() => import('./quiz/PlayPage').then((m) => ({ default: m.QuizPlayPage })));
 const QuizHostPage = lazy(() => import('./quiz/HostPage').then((m) => ({ default: m.HostPage })));
 const QuizResultsPage = lazy(() => import('./quiz/ResultsPage').then((m) => ({ default: m.ResultsPage })));
-const LearnerNotebookPage = lazy(() => import('./notebook/LearnerNotebookPage').then((m) => ({ default: m.LearnerNotebookPage })));
-const DocPage = lazy(() => import('./pages/DocPage').then((m) => ({ default: m.DocPage })));
 const LearningPage = lazy(() => import('./pages/LearningPage').then((m) => ({ default: m.LearningPage })));
-const TimetablePage = lazy(() => import('./pages/TimetablePage').then((m) => ({ default: m.TimetablePage })));
 const SchwaHost = lazy(() => import('./schwa/SchwaHost').then((m) => ({ default: m.SchwaHost })));
 const LiveStartWatch = lazy(() => import('./components/LiveVideo').then((m) => ({ default: m.LiveStartWatch })));
 const CallPage = lazy(() => import('./pages/CallPage').then((m) => ({ default: m.CallPage })));
@@ -104,7 +103,6 @@ const TeacherTags = lazy(() => import('./components/NoticeToasts').then((m) => (
 const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.UsageWatch })));
 const ColleagueJoin = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.ColleagueJoin })));
 const SharedPage = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.SharedPage })));
-const PeoplePage = lazy(() => import('./pages/people/PeoplePage'));
 const OldPeopleAddress = lazy(() => import('./pages/people/PeoplePage').then((m) => ({ default: m.OldPeopleAddress })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const VideoEditor = lazy(() => import('./video/VideoEditor').then(m => ({ default: m.VideoEditor })));
@@ -113,14 +111,8 @@ const StudioSession = lazy(() => import('./pages/StudioSession').then((m) => ({ 
 const TrustPage = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustPage })));
 const TrustHub = lazy(() => import('./public/Trust').then((m) => ({ default: m.TrustHub })));
 const EmailLinkFinish = lazy(() => import('./pages/EmailLinkFinish').then((m) => ({ default: m.EmailLinkFinish })));
-const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })));
-const TeacherHome = lazy(() => import('./pages/TeacherHome').then((m) => ({ default: m.TeacherHome })));
-const ClassPage = lazy(() => import('./pages/ClassPage').then((m) => ({ default: m.ClassPage })));
-const LessonEditor = lazy(() => import('./pages/LessonEditor').then((m) => ({ default: m.LessonEditor })));
-const LearnerLesson = lazy(() => import('./pages/LearnerLesson').then((m) => ({ default: m.LearnerLesson })));
 const OtherClass = lazy(() => import('./pages/OtherClass').then((m) => ({ default: m.OtherClass })));
 const LearnerJoin = lazy(() => import('./pages/LearnerJoin').then((m) => ({ default: m.LearnerJoin })));
-const LearnerHome = lazy(() => import('./pages/LearnerHome').then((m) => ({ default: m.LearnerHome })));
 const LearnerRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.LearnerRecap })));
 const SharedRecap = lazy(() => import('./pages/RecapPages').then((m) => ({ default: m.SharedRecap })));
 const LearnerDiscussion = lazy(() => import('./pages/LearnerDiscussion').then((m) => ({ default: m.LearnerDiscussion })));
@@ -129,14 +121,11 @@ const MinigamePage = lazy(() => import('./pages/MinigamePage').then((m) => ({ de
 const ListenPage = lazy(() => import('./pages/ListenPage').then((m) => ({ default: m.ListenPage })));
 const CameraPage = lazy(() => import('./pages/CameraPage').then((m) => ({ default: m.CameraPage })));
 const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m.PlayPage })));
-const MediaArchive = lazy(() => import('./pages/MediaArchive').then((m) => ({ default: m.MediaArchive })));
-const ResourceHubPage = lazy(() => import('./resourceHub/ResourceHubPage'));
 const ResourceHubAdminPage = lazy(() => import('./resourceHub/ResourceHubAdminPage'));
 const ResourceLessonHistory = lazy(() => import('./resourceHub/ResourceLessonHistory').then(m => ({ default: m.ResourceLessonHistory })));
 const ResourceLessonLiveLearner = lazy(() => import('./resourceHub/ResourceLessonLiveLearner').then(m => ({ default: m.ResourceLessonLiveLearner })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })));
-const AppFiles = lazy(() => import('./pages/AppFiles').then((m) => ({ default: m.AppFiles })));
 const InvitePage = lazy(() => import('./pages/InvitePage').then((m) => ({ default: m.InvitePage })));
 const CodeAnswer = lazy(() => import('./pages/InvitePage').then((m) => ({ default: m.CodeAnswer })));
 
@@ -388,6 +377,8 @@ function PageAhead() {
   const { user, profile, ready } = useAuth(), { pathname, search } = useLocation(), uid = user?.uid ?? '', teacher = !isLearnerEmail(user?.email), classId = profile?.role === 'learner' ? profile.classId : undefined;
   useEffect(() => { if (uid && !ready) fetchPageAt(pathname, teacher); }, [uid, teacher, ready, pathname]);
   useEffect(() => { if (uid) readAhead(pathname, search, { uid, teacher, classId }); }, [uid, teacher, classId, pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On a phone, the places along the bottom: once the page has been still a moment, their code comes one after another.
+  useEffect(() => (uid && profile && onPhone() ? fetchPlaces(teacher) : undefined), [uid, teacher, !!profile]);
   useEffect(() => (uid && profile ? watchLinks({ uid, teacher, classId }) : undefined), [uid, teacher, classId, !!profile]);
   return null;
 }

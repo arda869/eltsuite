@@ -1,3 +1,4 @@
+import { LessonEditor } from '../lib/pages';
 import { copyBeside } from '../lib/copyFile';
 import { fileLinkRows } from '../lib/shareLink';
 import { ClassRows } from '../components/ClassPick';
@@ -5,7 +6,7 @@ import { copying, setJob } from '../lib/fileJobs';
 import { showDone } from '../components/UndoToast';
 import type { ActionTile } from '../ai/ActionsPanel';
 import { canTeachLive, modeOfItem, storedModeOf, type LessonMode } from '../lib/lessonMode';
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import type { DocumentMenuItem } from '../components/DocumentMenuBar';
 import type { JSONContent } from '@tiptap/react';
 import { collection, doc, getDocs, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
@@ -109,7 +110,6 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
 
 // A lesson file opens in the same lesson editor as a class lesson (pages/LessonEditor). The file page
 // keeps its own top bar; the editor puts its controls into it.
-const LessonEditor = lazy(() => import('../pages/LessonEditor').then(m => ({ default: m.LessonEditor })));
 export function LessonFile({ d, canEdit, headerSlot, viewSlot, menuSlot, besideSlot }: { d: SharedDoc; canEdit: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null }) {
   return <Suspense fallback={<Opening kind="lesson" sub={d.mode ?? d.ltype} />}><LessonEditor file={d} canEdit={canEdit} headerSlot={headerSlot} viewSlot={viewSlot} menuSlot={menuSlot} besideSlot={besideSlot} /></Suspense>;
 }
