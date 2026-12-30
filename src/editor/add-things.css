@@ -162,9 +162,8 @@
 /* A phone: a sheet with the search on top, the groups as a row of chips, rows not cards. */
 @media (max-width: 640px) {
   .wn.aw.aw-large { --wn-w: 100%; }
-  .wn.aw.aw-large.steady { height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); }
-  .aw-search-head { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 12px 12px 12px 16px; }
-  .aw-search-head .aw-search { grid-column: 1 / -1; grid-row: 2; }
+  .aw-search-head { position: relative; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 16px 6px 12px 16px; }
+  .aw-search-head .aw-search { grid-column: 1 / -1; grid-row: 2; margin-right: 10px; }
   .aw-search-head .win-sub { display: none; }
   .add-bar { height: 48px; border-radius: 14px; }
   .add-bar-key { display: none; }

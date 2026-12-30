@@ -571,7 +571,7 @@ export function RecordTogether({ onClose }: { onClose: () => void }) {
       <PeoplePicker
         label="Search colleagues"
         placeholder="Search colleagues…"
-        autoFocus={!onPhone()}
+        autoFocus
         loading={!dir}
         options={list.map((p) => ({ key: p.key, name: p.name, sub: 'Teacher', kind: 'person' }) satisfies PersonOption)}
         picked={picked.map((p) => ({ key: p.key, name: p.name }))}

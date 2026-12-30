@@ -107,7 +107,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
     <div className="ttb-card">
       <div className="ttb-card-top" data-swiped="">
         <div>
-          <h2>{title}</h2>
+          {!phone && <h2>{title}</h2>}
           {own && <span className="ttb-card-own">{own}</span>}
           <span className="ttb-card-when">
             {isToday(o.start) ? 'Today' : longDay(o.start)}, {clock(o.start)} to {clock(o.end)}
@@ -115,10 +115,10 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
             {isSeries(s) && repeatOf(s)?.end === 'count' ? ` · this is ${o.week + 1} of ${repeatOf(s)?.count}` : ''}
           </span>
         </div>
-        <div className="ttb-card-tools">
+        {!phone && <div className="ttb-card-tools">
           {mine && !lone && <IconBtn icon="trash" label="Remove (Delete)" onClick={onDelete} />}
           <IconBtn icon="close" label="Close (Esc)" onClick={onClose} />
-        </div>
+        </div>}
       </div>
       <ul className="ttb-lines">
         {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act="Open" actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
@@ -166,6 +166,7 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
               Edit
             </button>
           )}
+          {phone && mine && !lone && <button type="button" className="btn" onClick={onDelete}>Remove</button>}
         </div>
       )}
     </div>

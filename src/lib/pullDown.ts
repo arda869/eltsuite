@@ -19,7 +19,7 @@ export function usePullDown(ref: RefObject<HTMLElement | null>, close: () => voi
     const back = (d: number) => { at(0); glide(el, { from: { translate: `0 ${d}px` }, to: { translate: '0 0' } }); };
     const off = swipe(el, {
       axis: 'y',
-      may: (e) => (el.matches('.pho-sheet') || isSheet(el.getBoundingClientRect(), window.innerWidth, window.innerHeight)) && !scrolled(e.target as Element, el),
+      may: (e) => (el.matches('.pho-sheet, html[data-phone] .wn') || isSheet(el.getBoundingClientRect(), window.innerWidth, window.innerHeight)) && !scrolled(e.target as Element, el),
       can: (way) => way > 0,
       move: (d) => at(Math.max(0, d)),
       end: (way, d) => {

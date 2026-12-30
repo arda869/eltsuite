@@ -59,14 +59,13 @@ html:root[data-theme='dark'] .jw .jw-go { background: color-mix(in srgb, var(--w
 /* On a phone the step with the most in it (the name over the PIN) decides the height of all three. */
 @media (max-width: 640px) {
   .wn.jw { --jw-band: 176px; --jw-step: 188px; --jw-error: 64px; --jw-pad: 20px; }
-  .wn.jw.steady { height: calc(var(--wn-h) + env(safe-area-inset-bottom)); }
+  .wn.jw { --wn-phone-h: calc(var(--wn-h) + env(safe-area-inset-bottom)); clip-path: inset(0 round 20px 20px 0 0); }
+  .jw .win-head > .pho-grab { z-index: 2; background: rgba(38, 36, 32, .3); }
   .jw-face { width: 50px; height: 50px; } .jw-fox { left: 13%; top: 84px; } .jw-owl { left: 29.5%; top: 70px; } .jw-koala { left: 70.5%; top: 68px; } .jw-penguin { left: 87%; top: 86px; } .jw-you { top: 58px; } .jw-me { width: 84px; height: 84px; top: 54px; }
   .jw .jn-code, .jw .jn-code > span { width: 100%; } .jw .jn-code { margin-top: 24px; } .jw .jn-code i { height: 58px; font-size: 24px; }
   .jw-who { grid-template-columns: 1fr; gap: 12px; margin-top: 0; } .jw-field > :is(label, span) { height: 26px; }
   .jw .jn-pin { grid-template-columns: repeat(4, 56px); } html:root .wn.jw .jn-pin input { height: 56px; }
   html:root .jw .jw-go { width: calc(100% - 2 * var(--jw-pad)); }
 }
-/* With the keyboard open the window stands on it, no taller than what is left: the boxes and the button stay in reach. */
-html[data-keyboard] .wn-back:has(> .jw) { padding-bottom: var(--kb, 0px); } html[data-keyboard] .wn.jw.steady { max-height: calc(var(--vv-h, 100dvh) - 8px); }
 /* The narrowest phones need more lines for the same words. */
 @media (max-width: 359px) { .wn.jw { --jw-error: 104px; } }

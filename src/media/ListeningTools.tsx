@@ -173,7 +173,7 @@ export function MarkerCard({ marker: m, question, at, full, onChange, onDelete, 
   latest.current = onClose;
   useEffect(() => {
     card.current?.querySelector<HTMLElement>(question ? 'textarea' : 'input')?.focus();
-    const away = (e: MouseEvent) => { const el = e.target as HTMLElement; if (!card.current?.contains(el) && !el.closest('.sx-flag, .sel-list')) latest.current(); };
+    const away = (e: MouseEvent) => { const el = e.target as HTMLElement; if (!card.current?.contains(el) && !el.closest('.sx-flag, .sel-list, .pick-over')) latest.current(); };
     document.addEventListener('mousedown', away);
     let later = 0;
     const moved = () => { put(); window.clearTimeout(later); later = window.setTimeout(put, 120); }; // the flags settle after the window
