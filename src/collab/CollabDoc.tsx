@@ -77,6 +77,7 @@ import type { Writer } from '../predict/live';
 import { Predict } from '../predict/ghost';
 import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
 import { useCorrections } from './writing/settings';
+import { OPEN_MARK } from '../editor/markClicks';
 import { useThesaurus } from './thesaurus/Thesaurus';
 import { useMailMerge } from './merge/MailMerge';
 import { partsToRead, ReadBar } from './ReadAloud';
@@ -736,6 +737,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (tab && tab !== tabId) openTab(tab);
   }, [editor, synced, threads]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!editor || !synced || started.current) return; started.current = true; if (handheld && writes && editor.isEmpty) setPen(true); }, [editor, synced, writes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A press on words with a pronunciation mark or a grammar label opens the tool they came from.
+  useEffect(() => {
+    if (!handheld || !editor) return;
+    const dom = editor.view.dom, show = (e: Event) => { const m = (e as CustomEvent<string>).detail; if (m === 'glabel') setToolOpen('Grammar'); else if (['sstress', 'inton', 'speechSound'].includes(m)) setToolOpen('Pronunciation'); };
+    dom.addEventListener(OPEN_MARK, show);
+    return () => dom.removeEventListener(OPEN_MARK, show);
+  }, [handheld, editor]);
   if (!editor) return <div className="cd cd-wait" />;
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
   // An earlier version, chosen in Version history, stands on the page in place of the document until it is put away.

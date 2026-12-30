@@ -1,3 +1,4 @@
+import { MOVE_AWAY } from '../edit/TextLayer';
 import { useEffect, useRef } from 'react';
 import type { Editor } from '@tiptap/core';
 import { PhoneSheet } from '../../components/phone';
@@ -79,29 +80,37 @@ export function usePhoneTouch(on: boolean, stage: HTMLElement | null, zoom: Zoom
 
 /** Words being written in a box on the page are 16 px or more on the screen, and the box is above the keyboard. When the
  *  writing is done, the page goes back to the size it had. */
+/** Room at the left of a PDF's own line for the handle that moves it (edit/TextLayer.tsx). */
+const BESIDE = MOVE_AWAY + 4;
 export function useCloseWriting(on: boolean, stage: HTMLElement | null, zoom: Zoom, editor: Editor | null, /** The PDF's own words being changed (edit/TextLayer.tsx), in place of a box. */ own?: string) {
-  const now = useRef(zoom), was = useRef<Zoom['zoom'] | null>(null);
+  const now = useRef(zoom), was = useRef<Zoom['zoom'] | null>(null), beside = useRef<number | null>(null), going = useRef(0);
   now.current = zoom;
   useEffect(() => {
     if (!on || !stage || !editor) return;
-    let frame = requestAnimationFrame(() => {
+    // From one line straight to another: the page stays as large as it is.
+    cancelAnimationFrame(going.current);
+    let tries = 0;
+    const begin = () => {
       const at = editor.view.domAtPos(editor.state.selection.from).node, box = own ? stage.querySelector<HTMLElement>('.pte-open:not(.ghost) .pte-box') : (at instanceof Element ? at : at.parentElement)?.closest<HTMLElement>('.pdf-box'), z = now.current;
-      if (!box) return;
+      // The PDF's own words stand in their box a moment after they are chosen.
+      if (!box) { if (own && tries++ < 60) frame = requestAnimationFrame(begin); return; }
       const r = box.getBoundingClientRect(), s = stage.getBoundingClientRect(), k = r.width / (box.offsetWidth || 1), px = parseFloat(getComputedStyle(box).fontSize) * k;
       const caret = own ? window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0).getBoundingClientRect() : null : null;
       // The PDF's own lines are often as wide as the page: they are made large enough to read, about the place that is written at.
       const width = own ? z.width * (READ / px) : Math.min(z.width * (READ / px), (z.width * (s.width - 2 * SPACE)) / r.width);
-      if (px >= READ - 0.5 || width < z.width * 1.05) return;
-      was.current = z.zoom;
+      if (px >= READ - 0.5 || width < z.width * 1.05) { if (own && r.left - s.left < BESIDE) { beside.current = stage.scrollLeft; stage.scrollLeft += r.left - s.left - BESIDE; } return; }
+      was.current ??= z.zoom;
       // From the start of the line, with the handle that moves it, unless the cursor would then be out of sight.
-      const x = own ? 52 - Math.max(0, 52 + (caret?.height ? ((caret.left - r.left) * width) / z.width : 0) - s.width * 0.88) : SPACE;
+      const x = own ? BESIDE - Math.max(0, BESIDE + (caret?.height ? ((caret.left - r.left) * width) / z.width : 0) - s.width * 0.88) : SPACE;
       sizeTo(stage, z, width, s.left + x, s.top + Math.min(s.height * 0.3, 160), { x: r.left, y: r.top });
-    });
+    };
+    let frame = requestAnimationFrame(begin);
     return () => {
       cancelAnimationFrame(frame);
+      if (beside.current !== null) stage.scrollLeft = beside.current;
+      beside.current = null;
       if (was.current === null) return;
-      const back = was.current; was.current = null;
-      frame = requestAnimationFrame(() => now.current.set(back));
+      going.current = requestAnimationFrame(() => { if (was.current !== null) now.current.set(was.current); was.current = null; });
     };
   }, [on, stage, editor, own]);
 }
