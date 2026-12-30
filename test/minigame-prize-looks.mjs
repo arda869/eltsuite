@@ -66,8 +66,8 @@ WORDS.potato = { short: line('Name a fruit.', 'Name a drink.', 'Name a job.'), l
 checks['Odd one out, What’s missing, Sentence train and Bug hunt: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['odd', 'missing', 'train', 'bugs']);
 // The animals walk through: a sign can be pressed while its edge is still past the side.
 checks['Sound safari, Echo cave, Stress drums, Maze run and Hot potato: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['safari', 'echo', 'drums', 'maze', 'potato'], (x) => !/^outside: mini-hit “(ship|sheep|cup|cap|pen|pan|The |Can )/.test(x));
-checks['the words under Play can be read'] = async () => {
-  for (const look of LOOKS) await open({ game: 'double', look, start: false }, async (p) => { const n = await apart(p, await style(p, '.mini-how', 'color'), await style(p, '.mini-tells', 'backgroundColor')); assert.ok(n >= 4.5, `${look}: ${n.toFixed(1)} to 1`); });
+checks['the pictures under Play can be seen'] = async () => {
+  for (const look of LOOKS) await open({ game: 'double', look, start: false }, async (p) => { const n = await apart(p, await style(p, '.gd-card', 'fill'), await style(p, '.gd', 'backgroundColor')); assert.ok(n >= 4.5, `${look}: ${n.toFixed(1)} to 1`); });
 };
 /** One wrong answer to the only question left ends Top prize with nothing. */
 const lose = async (p) => { await p.waitForSelector('.mini-quiz-answers button:not([aria-disabled])'); await go(p, 1); await p.evaluate((right) => [...document.querySelectorAll('.mini-quiz-answers button')].find((b) => b.querySelector('.mini-quiz-word').textContent !== right).click(), LONG[0].split(' | ')[0]); for (let i = 0; i < 12 && !(await p.locator('.is-end').count()); i++) { await go(p, 2); await p.waitForTimeout(300); } await p.waitForSelector('.is-end'); await p.waitForTimeout(700); };
