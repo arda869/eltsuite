@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PhoneSheet, SheetRow } from '../../components/phone';
+import { keepQ, SOUND_QUALITY, savedQ } from '../../lib/audioEncode';
 import { Chevron } from '../../components/Chevron';
 import { Loader } from '../../components/Loader';
 import { carry, mayCarry, pinch, useBackCloses } from '../../lib/touch';
@@ -39,7 +40,7 @@ export function PhoneEdit({ changes, name, uid, onOpen, onClose }: { changes: Ch
   );
 }
 
-type Sheet = { k: 'trim' | 'add' | 'effects' | 'voice' | 'more' | 'tracks' | 'gaps' | 'pauses' | 'slower' | 'markers' } | { k: 'clip' | 'track' | 'marker'; id: string };
+type Sheet = { k: 'trim' | 'add' | 'effects' | 'voice' | 'more' | 'tracks' | 'gaps' | 'pauses' | 'slower' | 'quality' | 'markers' } | { k: 'clip' | 'track' | 'marker'; id: string };
 const NEAREST = 6, FURTHEST = 320;
 const secondsOf = (s: number) => `${(Math.round(s * 10) / 10).toString()} ${s === 1 ? 'second' : 'seconds'}`;
 
@@ -58,13 +59,14 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
   const ctx = useRef<AudioContext | null>(null), node = useRef<{ s: AudioBufferSourceNode; frame: number } | null>(null), sound = useMemo(() => bufferOf(shape.mix, rate), [shape.mix, rate]);
   const ac = () => (ctx.current ??= new AudioContext());
   const stop = () => { const n = node.current; if (!n) return; node.current = null; cancelAnimationFrame(n.frame); n.s.onended = null; try { n.s.stop(); } catch { /* it had ended */ } setPlaying(false); setAt(head.current); };
-  const play = (from = head.current >= end - 0.05 ? 0 : head.current, to?: number, move = true) => {
+  const play = (from = head.current >= end - 0.05 ? 0 : head.current, to?: number, move = true, again = false) => {
     stop();
     const a = ac(), s = a.createBufferSource(), n = { s, frame: 0 };
     void a.resume();
     s.buffer = sound; s.connect(a.destination);
     const began = a.currentTime + 0.03;
-    s.start(began, from, to === undefined ? undefined : Math.max(0.05, to - from));
+    if (again && to !== undefined) { s.loop = true; s.loopStart = from; s.loopEnd = to; }
+    s.start(began, from, to === undefined || again ? undefined : Math.max(0.05, to - from));
     s.onended = () => { if (node.current === n) stop(); };
     const step = () => { if (node.current !== n) return; if (move) { const t = Math.min(end, Math.max(from, from + a.currentTime - began)); show(t); box.current!.scrollLeft = t * scale.current; } n.frame = requestAnimationFrame(step); };
     node.current = n; n.frame = requestAnimationFrame(step); setPlaying(true);
@@ -175,7 +177,7 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
       </nav>
       <input ref={file} type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) fromFile(f); }} />
 
-      {sheet?.k === 'trim' && <Trim shape={shape} end={end} at={at} playing={playing} play={(a, b) => play(a, b, false)} stop={stop} onClose={close}
+      {sheet?.k === 'trim' && <Trim shape={shape} end={end} at={at} playing={playing} play={(a, b, again) => play(a, b, false, again)} stop={stop} onClose={close}
         onKeep={(s) => { close(); c.edit(`Only ${tenths(s.a)} to ${tenths(s.b)} is kept.`, (x) => ({ p: keepOnly(x.p, s.a, s.b, newId) })); }} onCut={(s) => { close(); c.edit(`${tenths(s.a)} to ${tenths(s.b)} is cut out.`, (x) => ({ p: cutTime(x.p, s.a, s.b, newId, 0.01) })); }} />}
       {sheet?.k === 'add' && <PhoneSheet title="Add at the line" sub={tenths(at)} onClose={close}>
         <SheetRow icon="bell" label="A sound effect" hint="A bell, a phone, rain and more" onClick={() => setSheet({ k: 'effects' })} />
@@ -194,7 +196,12 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
         <SheetRow icon={TOOL.silence} label="Shorter pauses" onClick={() => setSheet({ k: 'pauses' })} />
         <SheetRow icon="reply" label="Gaps to repeat" hint="A silence after each line, for learners to say the line" onClick={() => setSheet({ k: 'gaps' })} />
         <SheetRow icon="timer" label="Slower version" hint="A new recording for a lower level" onClick={() => setSheet({ k: 'slower' })} />
+        <SheetRow icon="audio" label="Sound quality" hint={SOUND_QUALITY.find((x) => x.k === savedQ())!.label} onClick={() => setSheet({ k: 'quality' })} />
         <SheetRow icon="duplicate" label="Save as a new recording" hint="This one stays as it is" onClick={() => { close(); void c.asNew(uid, `${name} 2`).then((k) => { if (k) onOpen(k); }); }} />
+      </PhoneSheet>}
+      {sheet?.k === 'quality' && <PhoneSheet title="Sound quality" sub="For this recording, and the ones you save after it." onClose={close} back={() => setSheet({ k: 'more' })}>
+        <Few label="Quality" value={savedQ()} list={SOUND_QUALITY.map((x) => ({ k: x.k, label: x.label }))} onSet={(k) => { const x = SOUND_QUALITY.find((q) => q.k === k)!; close(); keepQ(k); c.edit(`The quality is ${x.label.toLowerCase()} now.`, (y) => ({ p: { ...y.p } })); }} />
+        <p className="pe-none">{SOUND_QUALITY.find((x) => x.k === savedQ())!.about}.</p>
       </PhoneSheet>}
       {sheet?.k === 'tracks' && <PhoneSheet title="Tracks" onClose={close} back={() => setSheet({ k: 'more' })}>{p.tracks.map((t) => <SheetRow key={t.id} label={t.name} hint={t.mute ? 'Off' : `${Math.round(t.gain * 100)}%`} onClick={() => setSheet({ k: 'track', id: t.id })} />)}</PhoneSheet>}
       {sheet?.k === 'markers' && <PhoneSheet title="Markers and pause points" onClose={close} back={() => setSheet({ k: 'more' })}>{markers.map((m) => <SheetRow key={m.id} icon={m.pause ? 'pause' : 'flag'} label={m.ask || m.name} hint={tenths(m.t)} onClick={() => { go(m.t); setSheet({ k: 'marker', id: m.id }); }} />)}</PhoneSheet>}
@@ -238,8 +245,8 @@ function LaneWave({ track, sources, rate, pps, half, view, box }: { track: Track
 }
 
 /** Two handles on the whole recording: keep what is between them, or cut it out. */
-function Trim({ shape, end, at, playing, play, stop, onKeep, onCut, onClose }: { shape: Shape; end: number; at: number; playing: boolean; play: (a: number, b: number) => void; stop: () => void; onKeep: (s: Span) => void; onCut: (s: Span) => void; onClose: () => void }) {
-  const [s, setS] = useState<Span>({ a: 0, b: end }), wave = useMemo(() => peaks(shape.mix, 600), [shape.mix]), whole = s.a < 0.02 && s.b > end - 0.02;
+function Trim({ shape, end, at, playing, play, stop, onKeep, onCut, onClose }: { shape: Shape; end: number; at: number; playing: boolean; play: (a: number, b: number, again: boolean) => void; stop: () => void; onKeep: (s: Span) => void; onCut: (s: Span) => void; onClose: () => void }) {
+  const [again, setAgain] = useState(false), [s, setS] = useState<Span>({ a: 0, b: end }), wave = useMemo(() => peaks(shape.mix, 600), [shape.mix]), whole = s.a < 0.02 && s.b > end - 0.02;
   const set = (x: Span) => { stop(); setS(x); };
   const lines = useMemo(() => shape.p.lines.filter((l) => l.text.trim() && !l.untimed).sort((a, b) => a.a - b.a), [shape.p.lines]), on = covered(lines.map((l, i) => ({ text: l.text, a: l.a, b: l.b, i })), s);
   return (
@@ -252,7 +259,8 @@ function Trim({ shape, end, at, playing, play, stop, onKeep, onCut, onClose }: {
         <button type="button" className="btn" disabled={at > s.b - 0.5} onClick={() => set(moved(s, 'a', at, end))}>Start at the line</button><button type="button" className="btn" disabled={at < s.a + 0.5} onClick={() => set(moved(s, 'b', at, end))}>End at the line</button>
       </div>
       {lines.length > 1 && <details className="pe-lines"><summary>Choose by sentence<Chevron size={18} /></summary>{lines.map((l, i) => { const chosen = !!on && !whole && i >= on[0] && i <= on[1]; return <button key={l.id} type="button" aria-pressed={chosen} onClick={() => set(moved({ a: l.a, b: Math.min(end, l.b) }, 'b', l.b, end))}><small>{tenths(l.a)}</small>{l.text}</button>; })}</details>}
-      <Acts><button type="button" className="btn pe-hear" aria-label={playing ? 'Stop' : 'Play the part'} onClick={() => (playing ? stop() : play(s.a, s.b))}><PlayMark on={playing} size={22} /></button>
+      <SheetRow label="Play the part again and again" checked={again} onClick={() => { stop(); setAgain(!again); }} />
+      <Acts><button type="button" className="btn pe-hear" aria-label={playing ? 'Stop' : 'Play the part'} onClick={() => (playing ? stop() : play(s.a, s.b, again))}><PlayMark on={playing} size={22} /></button>
         <button type="button" className="btn" disabled={whole} onClick={() => { stop(); onCut(s); }}>Cut out</button><button type="button" className="btn primary" disabled={whole} onClick={() => { stop(); onKeep(s); }}>Keep this part</button></Acts>
     </PhoneSheet>
   );

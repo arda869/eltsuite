@@ -1,4 +1,4 @@
-import { hasTabs } from '../lib/useMedia';
+import { hasTabs, onPhone } from '../lib/useMedia';
 import { fileLinkRows } from '../lib/shareLink';
 import { openMaker } from '../media/make/maker';
 import { rowsWillMove } from '../lib/rowMotion';
@@ -167,7 +167,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [tab, setTab] = useState<Tab>(extra ? 'mine' : 'recent');
   const [gameGroup, setGameGroup] = useState<MiniGroup>('words'), wanted = params.get('game');
   // A game found in Search: the kind it belongs to is open.
-  useEffect(() => { if (app === 'minigames' && wanted) setGameGroup(miniGroup(wanted)); }, [app, wanted]);
+  useEffect(() => { if (app !== 'minigames' || !wanted) return; setGameGroup(miniGroup(wanted)); if (onPhone()) setMakeOpen(true); }, [app, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('');
   // Newest change first until a heading is chosen; starred files keep the order they were starred in.
   const [sort, setSort] = useState<Sort | null>(null);
@@ -548,7 +548,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         </>}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
-      {sheeted && makeOpen && <MakeSheet title={language ? 'Make a task' : MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} ways={language ? feedbackWays((k) => starter.blankTool(k)) : undefined} groups={starts === 'minigames' ? miniGroups().map((g) => ({ name: g.name, cards: g.games.map(gameCard) })) : undefined} cards={language ? readyMade.all.map((t) => starter.card(t)) : starts === 'minigames' ? TEMPLATES.minigames.slice(0, 4).map((t) => starter.card(t)) : tool ? cards : cards.slice(0, starts === 'pdf' ? 5 : app === 'media' ? 6 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' || language ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
+      {sheeted && makeOpen && <MakeSheet title={language ? 'Make a task' : MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} ways={language ? feedbackWays((k) => starter.blankTool(k)) : undefined} at={wanted ?? undefined} groups={starts === 'minigames' ? miniGroups().map((g) => ({ name: g.name, cards: g.games.map(gameCard) })) : undefined} cards={language ? readyMade.all.map((t) => starter.card(t)) : starts === 'minigames' ? TEMPLATES.minigames.slice(0, 4).map((t) => starter.card(t)) : tool ? cards : cards.slice(0, starts === 'pdf' ? 5 : app === 'media' ? 6 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' || language ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}

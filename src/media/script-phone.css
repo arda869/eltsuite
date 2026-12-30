@@ -1,0 +1,14 @@
+/* Script and timing on a phone: each line has its time and its speaker, then its words under them. */
+html[data-phone] .recording-script-page { margin: 0; padding: 0; } html[data-phone] .recording-script-page .se-page { padding: 16px; }
+html[data-phone] .recording-script-page .se-head > .hint { display: none; } html[data-phone] .se-tools .btn:not(.link) { flex: 1 1 40%; height: 44px; justify-content: center; font-size: 15px; } html[data-phone] .se-tools > span { display: none; } html[data-phone] .se-tools .btn.link { min-height: 44px; font-size: 15px; }
+html[data-phone] .se-tap { height: 56px !important; flex-basis: 100% !important; }
+html[data-phone] .se-sp-l { display: none; } html[data-phone] .se-speakers > .seg { width: 100%; height: auto; box-sizing: border-box; } html[data-phone] .se-speakers > .seg button { flex: 1; height: 44px; font-size: 15px; }
+html[data-phone] .se-cast { flex: 1; } html:root[data-phone] .se-castname { width: 104px; height: 44px; box-sizing: border-box; font-size: 16px; } html[data-phone] .se-cast .btn.link { min-height: 44px; font-size: 15px; }
+html[data-phone] .se-rows { gap: 0; max-height: none; padding: 0; overflow: visible; }
+html[data-phone] .se-row { display: grid; grid-template-columns: 44px auto minmax(0, 1fr) 44px; gap: 4px 8px; padding: 12px 0; border-radius: 0; border-top: 1px solid var(--hair); }
+html[data-phone] .se-n { width: 44px; height: 44px; font-size: 14px; } html[data-phone] .se-time-wrap { gap: 0; } html[data-phone] .se-time { width: 76px; height: 44px; font-size: 15px; } html:root[data-phone] .se-time.editing { font-size: 16px; }
+html[data-phone] .se-time-edit { position: static; width: 44px; height: 44px; display: grid; place-items: center; box-shadow: none; background: none; opacity: 1; }
+html:root[data-phone] .se-row .se-who { min-width: 0; height: 44px; min-height: 44px; font-size: 15px; } html[data-phone] .se-row .nsel { min-width: 0; } html[data-phone] .se-row > .se-x { grid-area: 1 / 4; width: 44px; height: 44px; font-size: 22px; opacity: 1; color: var(--muted); }
+html:root[data-phone] .se-text { grid-column: 1 / -1; width: 100%; height: auto; box-sizing: border-box; min-height: 44px; padding: 10px 12px; border-color: var(--hair); font-size: 16px; line-height: 1.4; resize: none; field-sizing: content; }
+html[data-phone] .se-add { margin: 8px 0 0; min-height: 44px; font-size: 15px; } html[data-phone] .se-bulk { font-size: 16px; }
+html[data-phone] .recording-script-page .dialog-actions { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 12px; margin: 0 -16px -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: var(--paper); } html:root[data-phone] .recording-script-page .dialog-actions .btn { flex: 1; height: 48px; justify-content: center; font-size: 16px; }

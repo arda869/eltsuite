@@ -6950,11 +6950,9 @@ const J = {
         });
         if (bad.length) throw Error(`${what} at ${width} px: controls run off the bar or sit on each other: ${JSON.stringify(bad)}`);
       }
-      // A window made this narrow keeps the Recording editor; the Video editor says it needs a bigger screen. Either way the bar wraps and nothing is out of reach.
+      // A window made this narrow keeps the Recording editor, where the bar wraps and nothing is out of reach. The Video editor becomes the phone's.
       await p.setViewportSize({ width: 390, height: 844 });
-      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
-      await anyway.or(p.locator('.sx-tools')).first().waitFor({ timeout: 30000 });
-      if (await anyway.count()) await anyway.click();
+      if (what === 'Video editor') { await p.getByRole('heading', { name: 'Make a video', exact: true }).waitFor({ timeout: 30000 }); if (await p.locator('.sx-tools').count()) throw Error('A phone keeps the computer’s Video editor'); await p.setViewportSize({ width: 1440, height: 900 }); await p.locator('.sx-tools').waitFor(); return; }
       await p.locator('.sx-tools').waitFor({ timeout: 30000 });
       const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
       if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);

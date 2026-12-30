@@ -111,4 +111,16 @@ const starts = (axe) => async (s, BASE) => {
     await d.goBack(); await win.waitFor({ state: 'detached' }); assert.match(d.url(), /\/resource-hub/); await d.context().close();
   }
 };
-export const phoneMakingJourneys = (axe) => ({ 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: Make in the corner, and an activity in the Hub': starts(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });
+// The script of a sound kept as a link: its words, who says them and when, in one column.
+const script = (axe) => async (s, BASE) => {
+  await s.p.goto(`${BASE}/files`); await s.p.locator('body').waitFor();
+  const id = await s.p.evaluate(async () => (await import('/src/lib/archive.ts')).saveLink('user:teacher1', 'https://media.example/a.mp3', { title: 'Station news', script: [{ who: 'Anna', text: 'The train is late.', t: 0 }, { who: 'Ben', text: 'How late is the train to York today?', t: 3 }] }));
+  for (const [w, h, scheme] of [[390, 844], [320, 568, 'dark'], [844, 390]]) {
+    const at = `at ${w} px`, d = await phone(s, w, h, scheme), page = d.locator('.se-page'), line = page.getByRole('textbox', { name: 'Line 2', exact: true });
+    await d.goto(`${BASE}/media/recording/x?class=user:teacher1&media=${id}`); await line.waitFor({ timeout: 60000 }); await d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' }); assert.equal(await d.getByText('bigger screen').count(), 0); assert.ok(!(await d.locator('kbd').count()));
+    await wide(d, `a script ${at}`); assert.deepEqual(await page.locator('.se-rows button, .se-tools button').evaluateAll((l) => l.filter((b) => { const r = b.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5 || r.right > innerWidth; }).map((b) => b.getAttribute('aria-label') || b.innerText)), [], `small buttons in a script ${at}`); await axe(d, `Script and timing ${at}`); await pic(d, `script-${w}`);
+    await line.fill(`How late is it, ${w}?`); await page.getByRole('button', { name: 'Save', exact: true }).tap(); await d.waitForURL(/\/media$/);
+    await until(d, `the words aren’t kept ${at}`, () => d.evaluate(async ([id, w]) => JSON.stringify(await (await import('/src/lib/archive.ts')).loadTeacherManifest('user:teacher1', id)).includes(`How late is it, ${w}?`), [id, w])); await d.context().close();
+  }
+};
+export const phoneMakingJourneys = (axe) => ({ 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: Make in the corner, and an activity in the Hub': starts(axe), 'Phone making: the script of a linked sound': script(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });

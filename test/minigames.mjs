@@ -21,6 +21,16 @@ export async function minigamesHome(s, base, axe, found) {
   const groups = await p.evaluate(async () => (await import('/src/minigames/model.ts')).miniGroups().map((g) => ({ name: g.name, games: g.games.map((x) => x.name) })));
   for (const [width, height] of SIZES) {
     await p.setViewportSize({ width, height }); await p.waitForTimeout(150); await sideways(p, `Minigames at ${width} by ${height}`);
+    // On a phone they are in the sheet that Make opens, one group under the other.
+    if (await p.locator('.pho-main').count()) {
+      if (!await p.locator('.pho-sheet').count()) await p.locator('.pho-main').click(); const sheet = p.locator('.pho-sheet'); await sheet.waitFor();
+      for (const g of groups) {
+        const cards = sheet.getByRole('region', { name: g.name, exact: true }).locator('li'); await p.waitForFunction((n) => [...document.querySelectorAll('.pho-sheet section')].find((x) => x.getAttribute('aria-label') === n)?.querySelectorAll('img').length, g.name);
+        for (const li of await cards.all()) await li.scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
+        const seen = await cards.evaluateAll((l) => l.map((e) => ({ name: e.querySelector('b').textContent, pic: e.querySelector('img')?.naturalWidth ?? 0 }))); if (seen.map((t) => t.name).join() !== g.games.join() || seen.some((t) => !t.pic)) throw Error(`At ${width} px the sheet should have the games, with their pictures: ${JSON.stringify(seen)}`);
+      }
+      await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); continue;
+    }
     for (const g of groups) {
     if (groups.length > 1) await p.getByRole('group', { name: 'Kinds of game' }).getByRole('button', { name: g.name, exact: true }).click();
     const games = g.games;

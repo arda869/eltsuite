@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ComputerOnly } from '../../components/ComputerOnly';
 import { Loader } from '../../components/Loader';
 import { tell } from '../../lib/ask';
 import { archiveUpdate, loadTeacherManifest, soundUrl, useArchive, usesOf, type Manifest, type ScriptLine } from '../../lib/archive';
@@ -83,7 +82,7 @@ export function PhoneListen({ uid }: { uid: string }) {
   );
   if (!items || (!m && !bad)) return <div className="pm"><PhoneMediaBar title="Recording" {...back} /><Loader label="Opening the recording" /></div>;
   // A link or a film kept as a recording has only its script to work on, as before.
-  if (m && (m.video || m.kind === 'link')) return <ComputerOnly what="Media Editor"><SoundStudio /></ComputerOnly>;
+  if (m && (m.video || m.kind === 'link')) return <SoundStudio />;
   const name = item?.name || m?.title || 'Recording';
   if (editing) return <><PhoneEdit changes={changes} name={name} uid={uid} onOpen={opened} onClose={() => setEditing(false)} />{changes.window}</>;
   const lent = changes.lent && !changes.busy ? [{ words: IN_LESSON, label: 'Make a copy', go: () => void changes.asNew(uid, `${name} 2`).then((k) => { if (k) opened(k); }) }] : [];

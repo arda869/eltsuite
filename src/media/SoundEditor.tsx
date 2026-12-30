@@ -49,7 +49,7 @@ const RecordTogether = lazy(() => import('../pages/StudioSession').then((m) => (
 import { bufferOf, decodeSound, reduceEcho, toMono, type NoiseLevel, type PeakIndex } from '../lib/sound';
 import { samplesOf, sfxSamples, useMySfx } from '../lib/sfxAudio';
 import { clipEnd, clipLen, DIPS, dipDb, mixdown, projectLen, SFX, soundOf, speechDips, stackRows, VOICE_FX, type Clip, type Dip, type Line, type Marker, type Project, type Track, type VoiceFx } from '../lib/mix';
-import { atRate, encodeMp3, encodeSoFar, savedQ, SOUND_QUALITY, type SoundQuality } from '../lib/audioEncode';
+import { atRate, encodeMp3, encodeSoFar, keepQ, savedQ, SOUND_QUALITY, type SoundQuality } from '../lib/audioEncode';
 import { backgroundOf, cleanNoise, cleanPart, openMixer, stretched, type Mixer, type Wave } from '../lib/soundJobs';
 import { useLiveMix } from './useLiveMix';
 import { SayAgain, SayAgainButton, type NewTake } from './SayAgain';
@@ -1197,11 +1197,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
   const openedQuality = useRef(quality);
   const setQuality = (q: SoundQuality) => {
     setQualityState(q);
-    try {
-      localStorage.setItem('ll.soundQuality', q);
-    } catch {
-      /* fine */
-    }
+    keepQ(q);
   };
   const [title, setTitle] = useState(source.title || source.name);
   // A recording that lessons play changes there only when the teacher says so. Every other one keeps itself.
