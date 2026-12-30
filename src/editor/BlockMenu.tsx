@@ -8,7 +8,9 @@ import { HOVER_HIDE_MS } from './hoverTiming';
 import { writeClip } from '../lib/clip';
 import { renewed } from './clipboard';
 import { UiIcon } from '../components/UiIcon';
-import { PhoneSheet, usePhone } from '../components/phone';
+// Not from the phone parts' index: a worksheet is laid out with this file too, where there is no database (its places count chats).
+import { PhoneSheet } from '../components/phone/PhoneSheet';
+import { usePhone } from '../lib/useMedia';
 import { CommandIcon } from '../components/CommandIcons';
 import { deleteWithUndo } from './deleteWithUndo';
 import { dragBlock, nodeAtSafe } from './liftDrag';

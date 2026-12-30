@@ -126,7 +126,7 @@ export async function scanEdges(s, base) {
   const at = await note.boundingBox();
   assert.ok(at.x >= 0 && at.x + at.width <= 390, `the note is on the screen, not ${at.x} to ${at.x + at.width}`);
   await note.getByRole('button', { name: 'Read the text' }).click();
-  await note.getByText('You can now select and search the words on the scanned pages.').waitFor({ timeout: 90000 });
+  await note.getByText('You can now select, search and change the words on the scanned pages.').waitFor({ timeout: 90000 });
 
   await p.setViewportSize({ width: 1440, height: 900 });
   await openDoc(p, base, id);

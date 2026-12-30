@@ -1,5 +1,5 @@
 import { onPhone } from '../lib/useMedia';
-import { SheetRow } from '../components/phone';
+import { SheetRow } from '../components/phone/PhoneSheet';
 import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { copyPrivateActivityPicture } from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
@@ -220,7 +220,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
       ) : tab === 'ai' ? null
         : tab === 'web' ? <PictureSearch key="web" source={web} onPick={fromSearch} find={pick?.find} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => file.current?.click()} />}
-      <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo" onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />
+      {phone && <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo" onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />}
       {/* The chooser opens at once from every Upload in this window. */}
       <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />
       {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}

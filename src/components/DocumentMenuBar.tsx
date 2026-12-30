@@ -147,7 +147,6 @@ export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'D
       'sep' as const, { label: 'More', icon: 'more', onClick: () => more(el) },
     ]);
     const more = (el: HTMLElement) => openMenuAt(el, [
-      { label: 'Back', icon: 'back', onClick: () => few(el) }, 'sep' as const,
       ...menus.map((m): MenuItem => ({ label: m.label, drawn: <CommandIcon label={m.label} icon={MENU_ICONS[m.label] ?? 'text'} />, onClick: () => openRows(el, m.items, { label: 'All menus', go: () => more(el) }) })),
     ], undefined, () => few(el));
     return <div className={'document-menubar is-one' + (className ? ' ' + className : '')} ref={root}>

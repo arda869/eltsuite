@@ -238,7 +238,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const menu = (l: Learner) => {
     const first = l.displayName.split(' ')[0];
     return [
-      ...(phone ? [{ label: `Message ${first}`, icon: 'message', onClick: () => void message(l) }, ...(own[l.id] ? [] : [{ label: 'Show PIN', icon: 'key', swipe: 'PIN', onClick: () => setSheet({ what: 'pin', id: l.id }) }]), { label: 'Languages…', icon: 'definition', onClick: () => setSheet({ what: 'langs', id: l.id }) }, 'sep' as const] : []),
+      ...(phone ? [{ label: 'Message', icon: 'message', onClick: () => void message(l) }, ...(own[l.id] ? [] : [{ label: 'Show PIN', icon: 'key', swipe: 'PIN', onClick: () => setSheet({ what: 'pin', id: l.id }) }]), { label: 'Languages…', icon: 'definition', onClick: () => setSheet({ what: 'langs', id: l.id }) }, 'sep' as const] : []),
       ...(manage ? [] : [{ label: `See ELT Suite as ${first}`, icon: 'eye', hint: isSuper || pins[l.id] ? 'New tab' : 'They chose their own PIN', disabled: !isSuper && !pins[l.id], onClick: () => seeAs(l) }, 'sep' as const]),
       ...(pins[l.id] && !own[l.id] ? [{ label: 'Copy how to sign in', icon: 'copyall', onClick: () => void copyText(howToJoin(c, l.displayName, pins[l.id])).then((ok) => tell(ok ? 'Copied. Paste it into a message.' : 'We couldn’t copy that. Press Show PIN and copy it yourself.')) }, { label: 'Print their PIN card', icon: 'print', onClick: () => printCards([l]) }] : []),
       { label: busy === l.id ? 'Working…' : 'Give a new PIN…', icon: 'lock', swipe: phone ? undefined : 'New PIN', disabled: !!own[l.id] || busy === l.id, hint: own[l.id] ? 'They set their own' : undefined, onClick: () => void reset(l) },

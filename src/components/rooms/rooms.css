@@ -298,12 +298,12 @@ html[data-phone] .cv .rm-ctl.small > button, html[data-phone] .cv .rm-ctl.small 
 html[data-phone][data-keyboard] .rm-strip:not(.teacher) :is(.rm-faces, .rm-shared, .cv-pictures, .rm-soft.idle), html[data-phone][data-keyboard] .rm-strip:not(.teacher) .rm-st > .rm-soft:not(.last) { display: none; }
 html[data-phone][data-keyboard] .rm-strip:not(.teacher) .rm-st { flex-direction: row; align-items: center; gap: 8px; padding: 0; } html[data-phone][data-keyboard] .rm-strip:not(.teacher) .rm-st > .t { flex: 1; min-width: 0; padding: 0; }
 html[data-phone][data-keyboard] .rm-strip:not(.teacher) { padding-block: 4px; }
-html[data-phone][data-keyboard] :has(> .rm-strip:not(.teacher)) .lesson-layout.learner > .mobile-task-toggle { display: none; }
+html[data-phone][data-keyboard] .lesson-shell:has(> .rm-strip:not(.teacher)) .lesson-layout.learner > .mobile-task-toggle { display: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   html[data-phone] .rm-strip:not(.teacher) { top: 0; padding-block: 2px; }
   html[data-phone] .rm-strip:not(.teacher) :is(.rm-faces, .cv-pictures) { display: none; }
   html[data-phone] .rm-strip:not(.teacher) .rm-st { flex-direction: row; align-items: center; gap: 12px; } html[data-phone] .rm-strip:not(.teacher) .rm-st > .t { flex: none; max-width: 40%; padding: 0; } html[data-phone] .rm-strip:not(.teacher) .rm-st > .rm-soft { flex: 1; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html[data-phone] .rm-strip:not(.teacher) .rm-shared { height: 40vh; }
-  html[data-phone] :has(> .rm-strip:not(.teacher)) .lesson-layout.learner { margin-top: 0; }
-  html[data-phone] .rm-strip:not(.teacher) { margin-top: -14px; } html[data-phone] :has(> .rm-strip:not(.teacher)) .lesson-layout.learner > .mobile-task-toggle { display: none; }
+  html[data-phone] .lesson-shell:has(> .rm-strip:not(.teacher)) .lesson-layout.learner { margin-top: 0; }
+  html[data-phone] .rm-strip:not(.teacher) { margin-top: -14px; } html[data-phone] .lesson-shell:has(> .rm-strip:not(.teacher)) .lesson-layout.learner > .mobile-task-toggle { display: none; }
 }

@@ -107,7 +107,11 @@ export function useWindowKeys(box: RefObject<HTMLElement | null>, onClose: () =>
     const quiet = onPhone() && el.classList.contains('wn');
     if (quiet && el.contains(doc.activeElement) && doc.activeElement?.matches(WRITES)) el.focus({ preventScroll: true });
     const enter = () => {
-      if (quiet) return el.focus({ preventScroll: true });
+      if (quiet) {
+        // What the window opens at, where that is something to read (a learner’s writing, for marking).
+        const at = initial && initial !== 'window' ? el.querySelector<HTMLElement>(initial) : null;
+        return (at && !at.matches(WRITES) ? at : el).focus({ preventScroll: true });
+      }
       const first = (initial === 'window' ? el : initial ? el.querySelector<HTMLElement>(initial) : null) ?? el.querySelector<HTMLElement>('[data-autofocus]') ?? fieldsIn(el).find((f) => !f.closest('.win-acts')) ?? el;
       first.focus({ preventScroll: true });
     };
