@@ -92,7 +92,7 @@ export function ArrangeGrid({ src, rev, first, pages, titles, units, setUnits, r
   return (
     <div className="arr" role="region" aria-label="Arrange pages">
       <div className="arr-bar" role="toolbar" aria-label="Actions for the chosen pages">
-        <span className="arr-say"><b>{S.length ? `${S.length} of ${pages.length} chosen` : `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`}</b><span>{busy || (hand ? S.length ? 'Hold a page to move it' : 'Tap a page to choose. Hold a page to move.' : S.length ? 'Drag to move, or choose an action' : 'Drag a page to another place, or click a page to choose it')}</span></span>
+        <span className="arr-say"><b>{S.length && !hand ? `${S.length} of ${pages.length} chosen` : `${pages.length} ${pages.length === 1 ? 'page' : 'pages'}`}</b><span>{busy || (hand ? S.length ? 'Hold a page to move it' : 'Tap a page to choose. Hold a page to move.' : S.length ? 'Drag to move, or choose an action' : 'Drag a page to another place, or click a page to choose it')}</span></span>
         {!hand && ([['left', 'Turn left', () => turn(-1)], ['right', 'Turn right', () => turn(1)], ['copy', 'Copy', copy], ['save', 'Save as a new PDF', () => save(S)], ['unit', 'Unit name', name], ['bin', 'Delete', del]] as const).map(([n, l, f]) => <button key={n} type="button" className="btn small-btn" disabled={!S.length || !!busy} aria-label={`${l}${S.length ? `: ${say(S)}` : ''}`} data-tip={l} onClick={f}><Ic n={n} size={16} /><span>{l}</span></button>)}
         <button type="button" className="btn small-btn primary" onClick={onClose}>Done</button>
       </div>
