@@ -49,15 +49,15 @@ function Ask({ onClose }: { onClose: () => void }) {
     </>}>
       <div className="ask-inv">
         <label className="field"><span>Your name</span>
-          <input data-autofocus="" autoComplete="name" maxLength={80} value={f.name} onChange={set('name')} aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? 'ask-name' : undefined} />
+          <input data-autofocus="" autoComplete="name" autoCapitalize="words" enterKeyHint="next" maxLength={80} value={f.name} onChange={set('name')} aria-invalid={tried && !nameOk} aria-describedby={tried && !nameOk ? 'ask-name' : undefined} />
           {tried && !nameOk && <span className="error" id="ask-name">Add your name.</span>}
         </label>
         <label className="field"><span>Email</span>
-          <input type="email" autoComplete="email" maxLength={120} value={f.email} onChange={set('email')} aria-invalid={tried && !emailOk} aria-describedby={tried && !emailOk ? 'ask-email' : undefined} />
+          <input type="email" autoComplete="email" enterKeyHint="next" maxLength={120} value={f.email} onChange={set('email')} aria-invalid={tried && !emailOk} aria-describedby={tried && !emailOk ? 'ask-email' : undefined} />
           {tried && !emailOk && <span className="error" id="ask-email">Check your email address.</span>}
         </label>
         <label className="field"><span>Where you teach <i>(optional)</i></span>
-          <input autoComplete="organization" maxLength={120} placeholder="A school, or on your own" value={f.place} onChange={set('place')} />
+          <input autoComplete="organization" autoCapitalize="words" enterKeyHint="next" maxLength={120} placeholder="A school, or on your own" value={f.place} onChange={set('place')} />
         </label>
         <input className="ask-trap" tabIndex={-1} aria-hidden="true" autoComplete="off" value={f.website} onChange={set('website')} />
         {state === 'problem' && <p className="error" role="alert">We couldn’t send your request. Check your connection and try again, or write to {MAIL}.</p>}

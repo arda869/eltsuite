@@ -22,6 +22,7 @@ import { newCollab } from '../editor/CollabNode';
 import { copyState } from '../collab/provider';
 import { newId } from '../lib/tasks';
 import { TopBar } from '../components/TopBar';
+import { PhoneFoot, usePhone } from '../components/phone';
 import { Loader } from '../components/Loader';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/avatars';
@@ -80,7 +81,7 @@ function Shell({ title = 'Shared with you', children }: { title?: string; childr
 }
 
 export function SharedPage() {
-  const { id = '' } = useParams();
+  const { id = '' } = useParams(), phone = usePhone();
   const { user, ready } = useAuth();
   const [sh, setSh] = useState<Share | 'denied' | null | undefined>(undefined);
   const [tasks, setTasks] = useState<SharedTask[]>([]);
@@ -110,12 +111,11 @@ export function SharedPage() {
     );
   const mine = sh.owner === user!.uid;
   const first = sh.ownerName.split(' ')[0];
+  const copy = <button type="button" className="btn primary" onClick={() => setCopying(true)}>Make a copy</button>;
   return (
     <div className="shell wide classes-shell shv">
       <TopBar file app={sh.kind === 'doc' ? 'collab' : sh.kind === 'media' ? 'files' : 'lessons'} title={sh.title} path={[{ label: 'My Files', to: '/my-files' }, { label: 'Shared with me', to: '/my-files?show=shared' }]}>
-        <span className="lf-topbar-actions">
-          <button type="button" className="btn primary" onClick={() => setCopying(true)}>Make a copy</button>
-        </span>
+        {!phone && <span className="lf-topbar-actions">{copy}</span>}
       </TopBar>
       <SharedContent sh={sh} tasks={tasks} cur={cur} setCur={setCur} side={
         <section className="shv-from">
@@ -127,6 +127,7 @@ export function SharedPage() {
           <p>{mine ? 'This is what your colleagues see.' : `You can look round and try everything here. To ${sh.kind === 'media' ? 'use the file' : 'teach or edit'}, make a copy. ${first}’s original stays as it is.`}</p>
         </section>
       } />
+      {phone && <PhoneFoot label="What you can do with it">{copy}</PhoneFoot>}
       {copying && <CopyOut sh={sh} tasks={tasks} onClose={() => setCopying(false)} />}
     </div>
   );

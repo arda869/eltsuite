@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { learnReady, live, learnOrigin } from '../lib/site';
 import { Link } from 'react-router-dom';
 import {
@@ -19,6 +19,8 @@ import './welcome.css';
 import { InvitationIntro, InvitationOver } from '../components/InvitationIntro';
 import { Loader } from '../components/Loader';
 import { buzz } from '../lib/buzz';
+import { onPhone, usePhone } from '../lib/useMedia';
+import { useBackCloses } from '../lib/touch';
 
 type Mode = 'signin' | 'create' | 'reset' | 'link' | 'code';
 
@@ -90,7 +92,8 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const [email, setEmail] = useState(start?.email ?? '');
   const [typed, setTyped] = useState(linked);
   const [code, setCode] = useState<InviteCode | null>(null);
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(''), [seen, setSeen] = useState(false);
+  const phone = usePhone(), form1 = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // The address a link was just sent to: the form then says to look there.
@@ -104,14 +107,22 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   useEffect(() => {
     if (!toNew || !signUp) return;
     setToNew(false);
-    if (signUp.open) setMode('create');
+    if (signUp.open) { base.current = 'create'; setMode('create'); }
   }, [toNew, signUp]);
 
+  // A new step starts from its top. With one field to fill in, that field is ready on a phone.
   const go = (m: Mode) => {
     setMode(m);
     setError('');
     setSent('');
+    if (!onPhone()) return;
+    window.scrollTo(0, 0);
+    if (m === 'reset' || m === 'link') requestAnimationFrame(() => form1.current?.querySelector<HTMLInputElement>('input[type=email]')?.focus({ preventScroll: true }));
   };
+  // The phone's Back is one step back here: from the new account to its code, and from any other step to signing in.
+  const base = useRef(mode);
+  useBackCloses(mode !== 'signin' && base.current === 'signin', () => { setCode(null); go('signin'); });
+  useBackCloses(mode === 'create' && !!code && !linked, () => { setCode(null); go('code'); });
 
   async function run(task: () => Promise<void>) {
     setBusy(true);
@@ -150,6 +161,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       if (c.email) setEmail(c.email);
       if (c.name && !name) setName(c.name);
       setMode('create');
+      window.scrollTo(0, 0);
     });
   }
   useEffect(() => {
@@ -206,8 +218,8 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   // On the public sign-in page the heading beside the form already welcomes the teacher back.
   const onPublicPage = !intro && !linked && !code && !start;
   const form = (
-      <form id="teacher-sign-in" className="card" onSubmit={submit}>
-        {onPublicPage && mode === 'signin' ? <h2 className="sr-only">Sign in</h2> : onPublicPage ? <h2>{sent ? 'Check your email' : TITLES[mode]}</h2> : <h1>{sent ? 'Check your email' : TITLES[mode]}</h1>}
+      <form ref={form1} id="teacher-sign-in" className="card" onSubmit={submit}>
+        {onPublicPage && !phone && mode === 'signin' ? <h2 className="sr-only">Sign in</h2> : onPublicPage && !phone ? <h2>{sent ? 'Check your email' : TITLES[mode]}</h2> : <h1>{sent ? 'Check your email' : TITLES[mode]}</h1>}
         {sent && <p className="hint" role="status">If there’s an account for {sent}, we’ve sent it a {mode === 'reset' ? 'reset link' : 'sign-in link'}. It can take a few minutes. Look in your spam folder too.</p>}
         {mode === 'signin' && !onPublicPage && <p className="hint">Your lessons and materials are ready when you are.</p>}
 
@@ -233,7 +245,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         {mode === 'code' && (
           <label className="field">
             Invitation code
-            <input className="code-in" value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped((t) => cleanCode(t) || t)} placeholder="ABCD-EF23" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} autoFocus />
+            <input className="code-in" value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped((t) => cleanCode(t) || t)} placeholder="ABCD-EF23" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} autoFocus enterKeyHint="go" />
             <span className="hint">The code is in your invitation email. If you can’t find it, ask the person who invited you.</span>
           </label>
         )}
@@ -251,14 +263,14 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
         {mode === 'create' && (
           <label className="field">
             Your name
-            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="The name your learners will see" />
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoCapitalize="words" enterKeyHint="next" placeholder="The name your learners will see" />
           </label>
         )}
 
         {mode !== 'code' && !sent && (
           <label className="field">
             Email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required readOnly={mode === 'create' && !!code?.email} />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" enterKeyHint={mode === 'reset' || mode === 'link' ? 'send' : 'next'} required readOnly={mode === 'create' && !!code?.email} />
           </label>
         )}
 
@@ -272,15 +284,19 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
                 </button>
               )}
             </span>
+            <span className="pass-in">
             <input
               id="teacher-password"
-              type="password"
+              type={seen ? 'text' : 'password'}
+              enterKeyHint="go"
               aria-label="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
               required
             />
+            {phone && <button type="button" aria-label={seen ? 'Hide the password' : 'Show the password'} onClick={() => setSeen(!seen)}>{seen ? 'Hide' : 'Show'}</button>}
+            </span>
             {mode === 'create' && <span className="hint">At least 8 characters.</span>}
           </div>
         )}
@@ -313,6 +329,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
           </div>
         )}
 
+        {onPublicPage && phone && mode === 'signin' && !open && <span className="hint pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</span>}
         <div className="row-between small">
           {mode === 'signin' ? (
             <span />
@@ -337,7 +354,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       </form>
   );
   if (toNew) return <Loader full label="One moment…" />;
-  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section"><div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure><Link className="pub-text-link" to="/">Back to the homepage</Link></div>{form}</main></PublicLayout>;
+  if (onPublicPage) return <PublicLayout><main id="public-main" className="pub-auth pub-section">{!phone && <div className="pub-auth-intro"><span className="pub-kicker">YOUR TEACHING SPACE</span><h1>{BESIDE[mode][0]}</h1><p>{BESIDE[mode][1]}</p>{!open && <p className="pub-note">Teachers join by invitation for now. No invitation yet? <AskForInvitation>Ask for one</AskForInvitation>.</p>}<figure className="pub-auth-preview"><img src="/landing/editor-focus.webp" alt="A lesson in the ELT Suite editor" loading="lazy" /></figure><Link className="pub-text-link" to="/">Back to the homepage</Link></div>}{form}</main></PublicLayout>;
   if (opening) return <Loader full label="Opening the invitation" />;
   return <main className="signin">{intro ?? (over ? <InvitationOver {...over} /> : <InvitationIntro invitation={code ?? undefined}/>)} {form}</main>;
 }

@@ -225,7 +225,7 @@ function NewClass({ d, onClose, onMade }: { d: OrgData; onClose: () => void; onM
       <div className="hq-form">
         <label className="field">
           <span>Class name</span>
-          <input className="hq-in" value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'training' ? 'For example: CELTA October' : 'For example: Monday B1 evening'} maxLength={80} />
+          <input className="hq-in" value={name} autoCapitalize="words" enterKeyHint="next" onChange={(e) => setName(e.target.value)} placeholder={kind === 'training' ? 'For example: CELTA October' : 'For example: Monday B1 evening'} maxLength={80} />
         </label>
         <div className="field">
           <span>{kind === 'training' ? 'Teacher trainer' : 'Teacher'}</span>

@@ -432,3 +432,25 @@
 .pub-legal h2 { margin-top: 1.25rem; }
 .pub-pricing .pub-credits { display: block; }
 .pub-pricing .pub-credits > div { max-width: 44rem; margin-inline: auto; }
+
+/* On a phone every button and link has room for a finger, and nothing is smaller than 13 px. */
+html[data-phone] .pub.pub-v2 .pub-header-actions :is(.pub-signin, .pub-main-button, .pub-menu) { height: 44px; min-height: 44px; }
+html[data-phone] .pub.pub-v2 .pub-home-link { min-height: 44px; }
+html[data-phone] .pub.pub-v2 .pub-nav-phone .pub-learner { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+html[data-phone] .pub.pub-v2 .pub-footer-group { gap: 0; }
+html[data-phone] .pub.pub-v2 .pub-footer nav :is(a, button) { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+html[data-phone] .pub.pub-v2 .pub-footer-brand a, html[data-phone] .pub.pub-v2 .pub-footer-bottom a { display: inline-flex; align-items: center; min-height: 44px; }
+html[data-phone] .pub :is(.pub-button, .pub-secondary):not(.pub-small) { min-height: 44px; }
+html[data-phone] .pub.pub-v2 :is(.pub-kicker, h4, .pub-table-scroll thead th, .pub-table-group th, .tr-k, .tr-toc span) { font-size: 13px; }
+/* Sign-in: the form is the page. */
+html[data-phone] .pub-auth { padding-block: 16px 32px; }
+html[data-phone] .pub-auth form.card { gap: 14px; padding: 20px 16px; }
+html[data-phone] :is(.pub-auth, .signin) form.card .btn.link { min-height: 44px; font-size: 14px; }
+html[data-phone] :is(.pub-auth, .signin) form.card .row-between:has(> .btn.link) { min-height: 44px; }
+html[data-phone] :is(.pub-auth, .signin) form.card a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: 14px; }
+html[data-phone] .pub-auth .pub-note { display: block; }
+.pass-in { position: relative; display: block; }
+.pass-in > input { width: 100%; box-sizing: border-box; }
+.pass-in > button { position: absolute; top: 50%; right: 2px; min-width: 56px; height: 44px; translate: 0 -50%; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--accent-text); font: 700 14px/1 var(--sans); cursor: pointer; }
+.pass-in:has(> button) > input { padding-right: 68px; }
+html[data-phone] .pub-auth .pub-note button { padding-block: 12px; margin-block: -12px; }

@@ -687,8 +687,8 @@ function InviteSheet({ d, onClose, onSent }: { d: OrgData; onClose: () => void; 
         <div className="hq-inv-rows" onKeyDown={(e) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing || (e.target as HTMLInputElement).type === 'checkbox') return; e.preventDefault(); void send(); }}>
           {rows.map((r, i) => (
             <div key={i} className={'hq-inv-row' + (owner ? ' admin' : '')}>
-              <input className="hq-in" value={r.name} onChange={(e) => set(i, 'name', e.target.value)} placeholder="Name" aria-label={`Name ${i + 1}`} />
-              <input className="hq-in" type="email" value={r.email} onChange={(e) => set(i, 'email', e.target.value)} placeholder="Email" aria-label={`Email ${i + 1}`} />
+              <input className="hq-in" value={r.name} autoCapitalize="words" autoCorrect="off" enterKeyHint="next" onChange={(e) => set(i, 'name', e.target.value)} placeholder="Name" aria-label={`Name ${i + 1}`} />
+              <input className="hq-in" type="email" value={r.email} enterKeyHint="send" onChange={(e) => set(i, 'email', e.target.value)} placeholder="Email" aria-label={`Email ${i + 1}`} />
               <input className="hq-in" value={r.title} onChange={(e) => set(i, 'title', e.target.value)} placeholder="Job title (optional)" aria-label={`Job title ${i + 1}`} />
               {owner && (
                 <label className="hq-inv-admin">

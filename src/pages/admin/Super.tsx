@@ -649,7 +649,7 @@ function NewOrg({ onClose, onMade }: { onClose: () => void; onMade: (id: string)
     <Sheet title="New organisation" onClose={onClose}>
       <label className="field">
         <span>Name</span>
-        <input className="hq-in" autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && make()} placeholder="For example: Sunrise Language School" maxLength={80} />
+        <input className="hq-in" autoFocus autoCapitalize="words" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && make()} placeholder="For example: Sunrise Language School" maxLength={80} />
       </label>
       <p className="hint">The organisation starts on the School plan with 50 GB. Next, add an admin to run it.</p>
       <WinActions>
