@@ -29,8 +29,8 @@
 [data-leaving] * { animation: none !important; transition: none !important; }
 @keyframes suite-leave { to { opacity: 0; } }
 
-/* Held with a finger: it is pressed at once, before its menu comes (src/components/longPress.ts). */
-:root:root [data-held] { opacity: .65; transition: opacity var(--t-show) var(--e-out); }
+/* Under a finger: it is pressed in the very next picture, before the tap is known to be one or its menu comes (src/components/longPress.ts). */
+:root:root [data-held] { opacity: .65; transition: none; -webkit-tap-highlight-color: transparent; }
 
 /* A switch: the knob slides and the track takes its colour. */
 @property --knob { syntax: '<length>'; inherits: false; initial-value: 12px; }

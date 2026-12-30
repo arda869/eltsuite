@@ -8,9 +8,8 @@ import './page-slide.css';
 // On a phone a class, a lesson or a file comes in from the right, over the page it was opened from, and going back it
 // leaves the same way (page-slide.css). Places along the bottom, tabs and everything on a computer change at once.
 //
-// The old page stays, as a picture, until the new one has something to show. Nothing waits longer than HOLD.
-const HOLD = 500;
-const LOADING = '#root > .boot, .boot, .loader, .wait-cover:not([data-leaving]), .opening';
+// While the browser takes its picture of both pages nothing on the screen can change, not even what is pressed. So it is
+// never kept waiting: a page that is still coming slides in as it is, and fills in where it stands.
 
 /** How deep a page is: a place, a class, what is opened from either. */
 export function depthOf(path: string): number | null {
@@ -29,7 +28,6 @@ let shownByBrowser = false;
 if (typeof window !== 'undefined') window.addEventListener('popstate', (e) => { shownByBrowser = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition; window.setTimeout(() => { shownByBrowser = false; }, 0); }, true);
 
 const still = () => !!document.querySelector('[data-still], video') || lessMotion();
-const ready = async (from: number) => { while (performance.now() - from < HOLD && (document.querySelector(LOADING) || !document.getElementById('root')?.innerText.trim())) await new Promise((r) => window.setTimeout(r, 25)); };
 
 /** The address <Routes> shows: nothing, for the one it is, or for a moment still the one before. */
 export function useSlidingPage(): Location | undefined {
@@ -39,10 +37,10 @@ export function useSlidingPage(): Location | undefined {
   now.current = location;
   useLayoutEffect(() => {
     if (!way) { shown.current = location; if (busy.current) again(); return; }
-    const root = document.documentElement, from = performance.now();
+    const root = document.documentElement;
     busy.current = true;
     const turn = () => { shown.current = now.current; flushSync(again); };
-    const move = document.startViewTransition(async () => { turn(); await ready(from); if (still()) move.skipTransition(); });
+    const move = document.startViewTransition(() => { turn(); if (still()) move.skipTransition(); });
     root.dataset.slide = way;
     move.ready.catch(() => { /* it is there, without moving */ });
     void move.updateCallbackDone.catch(turn);
