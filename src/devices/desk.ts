@@ -19,7 +19,7 @@ export const MADE = 'made-';
 export const MADE_MOST = 8;
 const letter = (n: number) => String.fromCharCode(65 + n);
 export const madeUp = (n: number): Person => ({ id: MADE + letter(n).toLowerCase(), name: `Learner\u00a0${letter(n)}`, made: true });
-const numberOf = (id: string) => id.charCodeAt(MADE.length) - 97;
+export const numberOf = (id: string) => id.charCodeAt(MADE.length) - 97;
 export const isMade = (id: string) => id.startsWith(MADE);
 
 const HERE = 'preview-lesson', ITEM = 'lesson';

@@ -1153,9 +1153,6 @@ function cancelCounter(s, who, teacher) {
   s.counterMove = null;
 }
 
-// src/lib/shortNames.ts
-var madeUpName = /^Learner\s[A-H]$/;
-
 // src/lib/nounPhrase.ts
 var MASS = new Set("advice bacon baggage beef beer bread broccoli butter cabbage cash cement cereal cheese chicken chocolate clothing coal coffee cola cotton cream electricity equipment flour food fruit fuel furniture garlic gas glue gold grass gum ham hair help homework honey ice information jam jewellery juice ketchup knowledge lamb leather lemonade lettuce litter luck luggage make-up marmalade mayonnaise meat medicine milk money mud music mustard news oil paint paper pasta peanut pepper petrol pizza plastic popcorn pork porridge rain rice rubbish salad salt sand sauce shampoo silver snow soap soup spaghetti spinach steel string sugar sunshine tape tea time toast toothpaste traffic water weather wheat wine wood wool work yoghurt".split(" "));
 for (const w of ["pepper", "pizza", "cabbage", "lettuce", "salad", "gum", "peanut", "time", "tape", "glass"]) MASS.delete(w);
@@ -1226,7 +1223,7 @@ function validateFish(c2) {
 var BEST = { 2: 3, 3: 5, 4: 5, 5: 5, 6: 6 };
 var setsInPlay = (hands, sets) => hands < 2 || sets < 3 ? 0 : Math.min(sets, BEST[Math.min(hands, FISH_SEATS)]);
 var mostSeats = (sets) => sets < 3 ? 0 : Math.min(FISH_SEATS, sets);
-var firstName = (name) => madeUpName.test(name) ? name : name.trim().split(/\s+/)[0] || name;
+var firstName = (name) => name.trim().split(/\s+/)[0] || name;
 function fishSeats(c2, people) {
   const most = mostSeats(fullSets(c2.items).length);
   if (!people.length || most < 2) return [];
@@ -1691,7 +1688,7 @@ function validateGrid(c2) {
 var SIDES = ["a", "b"];
 var across = (s) => s === "a" ? "b" : "a";
 var both = (make) => ({ a: make("a"), b: make("b") });
-var first = (name) => madeUpName.test(name) ? name : name.trim().split(/\s+/)[0] || name;
+var first = (name) => name.trim().split(/\s+/)[0] || name;
 var teamName = (people, n) => people.length === 1 ? people[0].name : people.length === 2 ? `${first(people[0].name)} and ${first(people[1].name)}` : `Team ${n + 1}`;
 function gridSides(people) {
   if (people.length < 2) {

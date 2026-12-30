@@ -1,4 +1,5 @@
 import { Timestamp } from 'firebase/firestore';
+import { madeUp, numberOf } from '../desk';
 import type { Store } from '../store';
 import { freeze, revive, type Cond, type Op, type Row } from '../plain';
 
@@ -9,7 +10,13 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 const time = (ms: number) => Timestamp.fromMillis(ms);
 /** The server leaves out what is undefined. */
-const clean = (v: unknown): unknown => (Array.isArray(v) ? v.map(clean) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v as Row).filter(([, x]) => x !== undefined).map(([k, x]) => [k, clean(x)])) : v);
+const clean = (v: unknown): unknown => (Array.isArray(v) ? v.map(clean) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(teamOf(v as Row)).filter(([, x]) => x !== undefined).map(([k, x]) => [k, clean(x)])) : v);
+/** A team of two is called by their first names. Made-up learners are told apart by their letter: “Learner A and Learner B”. */
+const teamOf = (o: Row): Row => {
+  if (typeof o.name !== 'string' || !Array.isArray(o.who) || o.who.length !== 2) return o;
+  const who = o.who as unknown[], names = o.name.split(' and ');
+  return names.length === 2 ? { ...o, name: names.map((n, i) => { const id = /made-[a-h]$/.exec(String(who[i]))?.[0]; return id && n === 'Learner' ? madeUp(numberOf(id)).name : n; }).join(' and ') } : o;
+};
 const kept = (v: unknown) => freeze(clean(v)) as Row;
 
 export function adminOf(store: Store): { db: Any; rtdb: Any } {

@@ -5,7 +5,6 @@
 //
 // Privacy: a side's ships, and its picture, are kept in the teacher's copy of the game. A learner's device is sent its
 // own side, and of the other only what has been said, hit or marked (gridForLearner).
-import { madeUpName } from '../../lib/shortNames';
 import { computerPlayers, isComputer } from '../computerPlayer';
 import type { ActivityConfig, ActivityIssue, Participant } from '../model';
 import type { ActivityState } from '../state';
@@ -75,7 +74,7 @@ export type GridState = {
   ships?: ShipsState; secret?: SecretState;
 };
 export const both = <T>(make: (id: SideId) => T): Record<SideId, T> => ({ a: make('a'), b: make('b') });
-const first = (name: string) => madeUpName.test(name) ? name : name.trim().split(/\s+/)[0] || name;
+const first = (name: string) => name.trim().split(/\s+/)[0] || name;
 const teamName = (people: readonly Participant[], n: number) => (people.length === 1 ? people[0].name : people.length === 2 ? `${first(people[0].name)} and ${first(people[1].name)}` : `Team ${n + 1}`);
 /** One learner plays the computer; two play each other; more play in two teams who take turns to speak. */
 export function gridSides(people: readonly Participant[]): Record<SideId, GridSide> {
