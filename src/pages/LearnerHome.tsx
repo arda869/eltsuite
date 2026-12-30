@@ -250,14 +250,14 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                               </svg>
                             </span>
                           ) : away ? (
-                            <a href={away} target="_blank" rel="noopener noreferrer" className="title">{i.title}</a>
+                            <span className="bs-away"><a href={away} target="_blank" rel="noopener noreferrer" className="title">{i.title}</a><small>{`${i.link?.about ? `${i.link.about} ` : ''}Opens ${hostOf(away)}. It leaves ELT Suite.`}</small></span>
                           ) : (
                             <Link to={`/learn/${i.id}`} className="title">
                               {i.title}
                             </Link>
                           )}
                           <span className="status">
-                            {away ? `Opens ${hostOf(away)}. It leaves ELT Suite.${i.link?.about ? ` ${i.link.about}` : ''}` : isAlone(i) ? kindLine(i) : ''}
+                            {isAlone(i) ? kindLine(i) : ''}
                             {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {isAlone(i) && ((i.type === 'practice' && r.pct !== null) || (inWords(i) && r.status !== 'not-started')) ? ' · ' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}

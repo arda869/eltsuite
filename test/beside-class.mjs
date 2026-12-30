@@ -8,7 +8,8 @@ const itemsOf = async (p, c) => Object.entries(await fsOf(p)).filter(([k]) => ne
 const until = async (p, what, look, ms = 15000) => { for (let i = 0; i < ms / 100; i++) { const x = await look(); if (x) return x; await p.waitForTimeout(100); } throw Error(`Never: ${what}`); };
 const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const pic = async (p, name) => { if (process.env.ALONE_SHOTS) { await p.waitForTimeout(600); await p.screenshot({ path: `${process.env.ALONE_SHOTS}/${name}.png` }); } };
-const calm = async (l) => { await l.getByRole('button', { name: 'Later', exact: true }).click({ timeout: 6000 }).catch(() => {}); };
+/** The window that asks for a picture on a first visit comes when it is ready: it is put off whenever it does. */
+const calm = (l) => l.addLocatorHandler(l.getByRole('button', { name: 'Later', exact: true }), (b) => b.click());
 
 /** A tone of half a second, as a file. */
 const wav = () => { const n = 8000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin(i / 6)), 44 + i * 2); return b; };
@@ -25,9 +26,16 @@ const seed = (p) => p.evaluate(async () => {
   return { doc };
 });
 
+/** Its words, typed by the teacher. */
+const write = async (p, BASE, id) => { await p.goto(`${BASE}/doc/${id}`); const page = p.locator('.dp-main .ProseMirror').first(); await page.waitFor({ timeout: 60000 }); await page.click(); await p.keyboard.type('Start with a greeting. Say why you are writing. Finish with your name.'); await p.waitForTimeout(2500); };
+
+/** The document over the whole page: its words to read, or to write in. */
+const paper = (l, words = 'Start with a greeting') => l.locator('.cd-overlay :is(.cd-view, .editor-host:not([hidden]) .ProseMirror)', { hasText: words }).waitFor({ timeout: 60000 });
+
 async function materials({ p, ctx, demo, errors }, BASE, axe) {
   const c = demo.classId, home = `${BASE}/class/${c}`, ids = await seed(p), row = (id) => p.locator(`#item-${id}`);
   const open = async () => { await p.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: 'Collab document', exact: true }).waitFor(); };
+  await write(p, BASE, ids.doc);
   const add = async (what) => { await open(); await p.getByRole('menuitem', { name: what, exact: true }).click(); }, was = new Set((await itemsOf(p, c)).map((x) => x.id));
   const made = async (tool) => { const x = await until(p, `${tool} in the class`, async () => (await itemsOf(p, c)).find((i) => i.tool === tool && !was.has(i.id))); was.add(x.id); return x; };
 
@@ -46,7 +54,7 @@ async function materials({ p, ctx, demo, errors }, BASE, axe) {
   // A copy for each learner to write in: handed in, with a date, and the file itself is given to nobody more.
   await add('Collab document'); await w.getByRole('radio', { name: /How to write an email/ }).click(); await w.getByLabel('What learners do').click(); await p.getByRole('option', { name: 'Write in it' }).click(); await w.getByLabel('Who writes together').click(); await p.getByRole('option', { name: /^Each learner/ }).click();
   await w.getByLabel(/^Due.*day$/).fill('2031-05-06'); await pic(p, 'document-write'); await w.getByRole('button', { name: /^Add/ }).last().click(); await w.waitFor({ state: 'detached' });
-  const write = await made('doc'); assert.equal(write.type, 'practice'); assert.ok(write.due); assert.equal(await roles(), 'view'); assert.notEqual(write.docKey, read.docKey);
+  const hand = await made('doc'); assert.equal(hand.type, 'practice'); assert.ok(hand.due); assert.equal(await roles(), 'view'); assert.notEqual(hand.docKey, read.docKey);
 
   // A link: https only, and it says where it goes.
   await add('Web link'); w = p.getByRole('dialog', { name: 'Web link' }); await w.getByLabel('Link', { exact: true }).fill('javascript:alert(1)'); await w.getByRole('button', { name: 'Add link' }).click(); await w.getByText(/This link doesn’t work/).waitFor();
@@ -70,21 +78,21 @@ async function materials({ p, ctx, demo, errors }, BASE, axe) {
   await axe(p, 'A class with materials'); await pic(p, 'class');
 
   // The learner: each opens as what it is, and nothing of it is work to do.
-  const l = await asMia(ctx, BASE), at = (id) => l.goto(`${BASE}/learn/${id}`); await l.goto(`${BASE}/`); await calm(l);
-  const show = async () => { await l.goto(`${BASE}/?show=lessons`); await calm(l); await l.getByRole('button', { name: /^Lessons/ }).first().click(); await l.getByText('Read this before Monday.', { exact: false }).waitFor({ timeout: 30000 }); }; await show();
+  const l = await asMia(ctx, BASE), at = (id) => l.goto(`${BASE}/learn/${id}`); await calm(l);
+  const show = async () => { await l.goto(`${BASE}/?show=lessons`); await l.getByRole('button', { name: /^Lessons/ }).first().click(); await l.getByText('Read this before Monday.', { exact: false }).waitFor({ timeout: 30000 }); }; await show();
   const line = l.locator('.item', { hasText: 'A story to listen to' }); assert.match(await line.locator('a').getAttribute('rel'), /noreferrer/); await line.getByText(/Opens example\.com\. It leaves ELT Suite\./).waitFor(); assert.equal(await l.locator('.todo-item', { hasText: /story|notes|Unit 4|topic/ }).count(), 0);
   const q = l.locator('.item.is-ask'); await q.getByRole('button', { name: 'Travel' }).click(); await q.getByText('Your answer is saved. You can change it.').waitFor(); await q.getByText('Your class').waitFor({ timeout: 20000 }); await axe(l, 'A class with materials, as a learner'); await pic(l, 'learner-class');
   await q.getByRole('button', { name: 'Music' }).click(); await until(l, 'the changed answer', async () => Object.entries(await fsOf(l)).some(([k, v]) => k.startsWith(`classes/${c}/surveyResponses/`) && v.answers.q === 2));
-  await at(read.id); await l.locator('.cd-overlay .ProseMirror').waitFor({ timeout: 60000 }); assert.equal(await l.locator('.cd-overlay .ProseMirror').getAttribute('contenteditable'), 'false'); await axe(l, 'A document to read, as a learner'); await pic(l, 'learner-document'); await l.getByRole('button', { name: 'Back to your class' }).click(); await l.waitForURL((u) => !u.pathname.startsWith('/learn/'));
-  await at(folder.id); await l.getByRole('button', { name: 'Open Station' }).waitFor({ timeout: 30000 }); assert.deepEqual(await l.locator('.bs-thing strong').allInnerTexts(), ['Station', 'Word list', 'Homework ideas']); await axe(l, 'A folder, as a learner'); await pic(l, 'learner-folder');
+  await at(read.id); await paper(l); assert.equal(await l.locator('.cd-overlay .ProseMirror').getAttribute('contenteditable'), 'false'); assert.ok(await l.locator('.cd-overlay .cd-view').isVisible(), 'a document to read is shown to read'); await axe(l, 'A document to read, as a learner'); await pic(l, 'learner-document'); await l.getByRole('button', { name: 'Back to your class' }).click(); await l.waitForURL((u) => !u.pathname.startsWith('/learn/'));
+  await at(folder.id); await l.getByRole('button', { name: 'Open Station' }).waitFor({ timeout: 30000 }); assert.deepEqual(await l.locator('.bs-thing strong').allInnerTexts(), ['Station', 'Word list.txt', 'Homework ideas.txt']); await axe(l, 'A folder, as a learner'); await pic(l, 'learner-folder');
   const [down] = await Promise.all([l.waitForEvent('download'), l.getByRole('button', { name: 'Download all' }).click()]); assert.match(down.suggestedFilename(), /^Unit 4.*\.zip$/); await l.getByRole('button', { name: 'Open Station' }).click(); await l.locator('.pv img, .fpv img, [role=dialog] img').first().waitFor({ timeout: 20000 }); await l.keyboard.press('Escape');
   await at(file.id); const [one] = await Promise.all([l.waitForEvent('download'), l.getByRole('button', { name: /^Download My own notes/ }).click()]); assert.equal(one.suggestedFilename(), 'My own notes.txt');
 
   // The one to write in is handed in, and waits for the teacher like anything handed in.
-  await at(write.id); await l.locator('.cd-overlay .ProseMirror').waitFor({ timeout: 60000 }); await l.locator('.cd-overlay .ProseMirror').click(); await l.keyboard.type('Dear Sir or Madam,'); await pic(l, 'learner-writes'); await l.getByRole('button', { name: 'Back to the task' }).click(); await l.getByText(/Your work is saved as you write/).waitFor(); await axe(l, 'A document to hand in, as a learner'); await pic(l, 'learner-hand-in'); await l.getByRole('button', { name: 'Hand in', exact: true }).first().click(); const sure = l.getByRole('dialog').getByRole('button', { name: /^Hand in/ }); await sure.click({ timeout: 4000 }).catch(() => {});
-  await until(l, 'handed in', async () => Object.entries(await fsOf(l)).some(([k, v]) => k.startsWith(`classes/${c}/answers/`) && v.itemId === write.id && v.checked)); await l.close();
+  await at(hand.id); await paper(l); await l.locator('.cd-overlay .ProseMirror').click(); await l.keyboard.type('Dear Sir or Madam,'); await pic(l, 'learner-writes'); await l.getByRole('button', { name: 'Back to the task' }).click(); await l.getByText(/Your work is saved as you write/).waitFor(); await axe(l, 'A document to hand in, as a learner'); await pic(l, 'learner-hand-in'); await l.getByRole('button', { name: 'Hand in', exact: true }).first().click(); const sure = l.getByRole('dialog').getByRole('button', { name: /^Hand in/ }); await sure.click({ timeout: 4000 }).catch(() => {});
+  await until(l, 'handed in', async () => Object.entries(await fsOf(l)).some(([k, v]) => k.startsWith(`classes/${c}/answers/`) && v.itemId === hand.id && v.checked)); await show(); await l.close();
 
-  await p.goto(home); await row(write.id).getByText(/to mark|to check/).waitFor({ timeout: 20000 }).catch(async () => { throw Error('The row says: ' + await row(write.id).innerText()); }); await row(ask.id).getByText('1 of 6 answered').waitFor(); await pic(p, 'class-later');
+  await p.goto(home); await row(hand.id).getByText(/to mark|to check/).waitFor({ timeout: 20000 }).catch(async () => { throw Error('The row says: ' + await row(hand.id).innerText()); }); await row(ask.id).getByText('1 of 6 answered').waitFor(); await pic(p, 'class-later');
   // The question: the numbers, the names on pressing one, and closed.
   await row(ask.id).locator('.title').click(); await p.getByRole('button', { name: /^Music/ }).click(); await p.locator('.bs-names').getByText(/Mia/).waitFor(); await axe(p, 'A quick question, as its teacher'); await pic(p, 'question-answers'); await p.goto(home); await more(ask.id, 'Close the question'); await row(ask.id).getByText(/^Closed\./).waitFor();
   // Reports never count them, and a copy is the same thing with answers of its own.
@@ -108,11 +116,11 @@ async function pdfAndSound({ p, ctx, demo, errors }, BASE, axe) {
     await p.goto(home); await add('PDF'); let w = p.getByRole('dialog', { name: 'PDF', exact: true }); await w.getByRole('radio', { name: /At the station/ }).click(); if (way === 'read') { await axe(p, 'Add a PDF to a class'); await pic(p, 'pdf'); } await w.getByRole('button', { name: 'Next', exact: true }).click(); await p.waitForURL(/\/doc\//);
     w = p.getByRole('dialog', { name: 'Add to a class' }); await w.getByRole('radio', { name: /Everyone reads it/ }).waitFor({ timeout: 60000 }); if (way === 'copy') await w.getByRole('radio', { name: /Each learner writes/ }).click(); assert.equal(await w.getByLabel(/^Due.*day$/).count(), way === 'copy' ? 1 : 0); if (way === 'read') { await axe(p, 'A PDF for a class'); await pic(p, 'pdf-way'); } await w.getByRole('button', { name: 'Add to Demo class', exact: true }).click(); await p.getByText('Added to Demo class.').waitFor({ timeout: 90000 });
     const x = await made('pdf'); assert.equal(x.type, way === 'read' ? 'material' : 'practice'); assert.equal(!!x.givenPdf, way === 'copy');
-    if (way === 'read') { const l = await asMia(ctx, BASE); await l.goto(`${BASE}/learn/${x.id}`); await l.locator('.pdf-pagewrap, .pdf-stack').first().waitFor({ timeout: 60000 }); assert.equal(await l.locator('.frame-foot').count(), 0, 'nothing to hand in'); await axe(l, 'A PDF to read, as a learner'); await pic(l, 'learner-pdf'); await l.close(); }
+    if (way === 'read') { const l = await asMia(ctx, BASE); await l.goto(`${BASE}/learn/${x.id}`); await l.locator('.pdf-pagewrap, .pdf-stack').first().waitFor({ timeout: 60000 }); assert.equal(await l.locator('.frame-foot').count(), 0, 'nothing to hand in'); await axe(l, 'A PDF to read, as a learner'); await l.waitForFunction(() => { const c = document.querySelector('canvas.pdf-page'); return c && c.width > 300; }, null, { timeout: 30000 }).catch(() => {}); await l.waitForTimeout(1500); await pic(l, 'learner-pdf'); await l.close(); }
   }
   // A recording: uploaded in the window, kept in My Files, one player for learners.
   await p.goto(home); await add('Recording or video'); const w = p.getByRole('dialog', { name: 'Recording or video' }); await axe(p, 'Add a recording to a class'); await w.getByRole('button', { name: /Upload/ }).click();
-  const up = p.getByRole('dialog').last(); await up.locator('input[type=file]').first().setInputFiles({ name: 'Announcement.wav', mimeType: 'audio/wav', buffer: wav() });
+  const up = p.getByRole('dialog', { name: 'Add a recording or video' }); await up.locator('input[type=file]').first().setInputFiles({ name: 'Announcement.wav', mimeType: 'audio/wav', buffer: wav() });
   const pick = w.getByRole('radio', { name: /Announcement/ }); await pick.waitFor({ timeout: 60000 }).catch(async (e) => { await pic(p, 'media-failed'); throw e; }); if (await pick.getAttribute('aria-checked') !== 'true') await pick.click(); await pic(p, 'recording'); await w.getByRole('button', { name: /^Add/ }).last().click(); await w.waitFor({ state: 'detached' });
   const media = await made('media'); assert.equal(media.type, 'material'); await p.locator(`#item-${media.id}`).getByText('Recording', { exact: true }).waitFor();
   const l = await asMia(ctx, BASE); await l.goto(`${BASE}/learn/${media.id}`); await l.locator('.task-frame').getByRole('button', { name: /^Play/ }).first().waitFor({ timeout: 60000 }); assert.equal(await l.locator('.frame-foot').count(), 0); await axe(l, 'A recording, as a learner'); await pic(l, 'learner-recording'); await l.close();
@@ -122,16 +130,16 @@ async function pdfAndSound({ p, ctx, demo, errors }, BASE, axe) {
 
 /** A phone: the sheet to add from, and each of them as a learner sees it. */
 async function onAPhone({ p, ctx, demo, errors }, BASE, axe) {
-  const c = demo.classId, ids = await seed(p);
+  const c = demo.classId, ids = await seed(p); await write(p, BASE, ids.doc);
   const made = await p.evaluate(async ({ c, ids }) => {
     const [give, files, { doc, getDoc }] = await Promise.all(['/src/beside/give.ts', '/src/beside/files.ts', '/test/mock/firestore.ts'].map((x) => import(x))), at = { classId: c, className: 'Demo class', topicId: null }, d = { ...(await getDoc(doc({}, 'sharedDocs', ids.doc))).data(), id: ids.doc };
     return { doc: await give.giveDoc(d, { role: 'view', scope: 'class' }, at), link: await give.giveLink({ url: 'https://example.com/story', title: 'Listen to a story', about: 'The first part only.' }, at), note: await give.giveNote({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Read this before Monday.' }] }] }, at), ask: await give.giveAsk({ id: 'ask1', q: 'Which topic shall we do next?', options: ['Food', 'Travel'], show: 'after' }, at), folder: await files.giveFiles({ folder: 'Unit 4' }, 'Unit 4', at) };
   }, { c, ids });
   const { learner } = await import('./phone-learner.mjs'), { f } = await learner({ p, ctx, demo, errors }, BASE, {});
-  await f.goto(`${BASE}/?show=lessons`); await calm(f); await f.getByText('Read this before Monday.').waitFor({ timeout: 60000 }); assert.ok(await wide(f) <= 1); await axe(f, 'Materials on a phone'); await pic(f, 'phone-class');
+  await calm(f); await f.goto(`${BASE}/?show=lessons`); await f.getByText('Read this before Monday.').waitFor({ timeout: 60000 }); assert.ok(await wide(f) <= 1); await axe(f, 'Materials on a phone'); await pic(f, 'phone-class');
   await f.locator('.item.is-ask').getByRole('button', { name: 'Food' }).tap(); await f.getByText('Your answer is saved. You can change it.').waitFor(); await pic(f, 'phone-question');
   await f.goto(`${BASE}/learn/${made.folder}`); await f.getByRole('button', { name: 'Open Station' }).waitFor({ timeout: 30000 }); assert.ok(await wide(f) <= 1); await axe(f, 'A folder on a phone'); await pic(f, 'phone-folder');
-  await f.goto(`${BASE}/learn/${made.doc}`); await f.locator('.cd-overlay.is-own .ProseMirror').waitFor({ timeout: 60000 }); assert.ok(await wide(f) <= 1); await axe(f, 'A document to read on a phone'); await pic(f, 'phone-document'); await f.getByRole('button', { name: /your class/ }).tap(); await f.waitForURL((u) => !u.pathname.startsWith('/learn/'));
+  await f.goto(`${BASE}/learn/${made.doc}`); await paper(f); assert.ok(await wide(f) <= 1); await axe(f, 'A document to read on a phone'); await pic(f, 'phone-document'); await f.getByRole('button', { name: /your class/ }).tap(); await f.waitForURL((u) => !u.pathname.startsWith('/learn/'));
 
   // The teacher's phone: one sheet, everything in it reached, a target of 44 px or more.
   const t = await ctx.browser().newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await ctx.storageState() }), h = await t.newPage(); await h.goto(`${BASE}/class/${c}`); await h.evaluate(() => sessionStorage.setItem('mockuid', 'teacher1')).catch(() => {}); await h.reload();

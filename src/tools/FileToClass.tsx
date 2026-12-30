@@ -85,7 +85,7 @@ export function FileToClass<T extends { id: string; title: string } = SharedDoc>
       {what.first?.(busy)}
       {starts && <div className="xt-adds">
         {starts.map((s) => <button key={s.name} type="button" className="btn" disabled={busy || !!wait} data-tip={s.about} onClick={() => { if ('open' in s) return s.open(); taking.current = s.file; picker.current!.accept = s.accept; picker.current!.click(); }}><UiIcon name={s.icon ?? 'upload'} size={16} /> {s.name}</button>)}
-        <input ref={picker} type="file" hidden aria-label={`Upload a ${thing}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f); }} />
+        {what.starts?.some((s) => 'file' in s) && <input ref={picker} type="file" hidden aria-label={`Upload a ${thing}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f); }} />}
       </div>}
       <div className="xt-lessons" role="radiogroup" aria-label={`Which ${thing}`} tabIndex={-1}>
         {!starts && <button type="button" role="radio" aria-checked={!file} disabled={busy} onClick={() => setTo('new')}><span><b>New {thing}</b><small>{`Make the ${thing}, then add it here`}</small></span><UiIcon name={file ? 'plus' : 'check'} size={18} /></button>}

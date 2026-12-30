@@ -54,7 +54,7 @@ async function record(s, BASE, axe) {
     const place = d.getByRole('slider', { name: 'Place in the recording' }); const at5 = () => place.getAttribute('aria-valuenow').then(Number); await d.locator('.mp-play').tap(); await d.locator('.mp-play[aria-label^=Pause]').tap(); await place.focus(); await d.keyboard.press('ArrowRight'); assert.ok(await at5() >= 3); await button(d, 'Back 5 seconds').tap(); assert.ok(await at5() < 2);
     // Into a lesson, at its end.
     if (w === 390) {
-      await button(d, 'Add to a lesson').tap(); const add = d.getByRole('dialog', { name: 'Add to a lesson' }); await add.waitFor(); await add.getByRole('radio').nth(1).tap(); await axe(d, 'Add a recording to a lesson'); await pic(d, 'add-390'); await button(d, 'Add to lesson').tap(); await add.waitFor({ state: 'detached' });
+      await button(d, 'Add to a class').tap(); const add = d.getByRole('dialog', { name: 'Add to a class' }); await add.waitFor(); await add.getByRole('radio', { name: 'In a lesson' }).tap(); await add.locator('.xt-lessons').getByRole('radio').nth(1).tap(); await axe(d, 'Add a recording to a lesson'); await pic(d, 'add-390'); await button(d, 'Add to lesson').tap(); await add.waitFor({ state: 'detached' });
       assert.ok(await d.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => /\/tasks\//.test(k) && v.title === 'At the café: ordering lunch' && v.content.includes?.('"media"') || v.content?.content?.[0]?.type === 'media')), 'the task isn’t in the lesson');
     }
     // Another one, thrown away: nothing of it is left.

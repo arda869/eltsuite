@@ -162,7 +162,7 @@ import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, has
 import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { BesideTeacher, besidePage } from '../beside/BesidePage';
-import { feedbackOf, isAlone, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
+import { feedbackOf, isAlone, isMaterial, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
 import { aloneGame, gameChanged } from '../minigames/alone';
 import { miniNeeds } from '../minigames/needs';
 import { miniOf } from '../minigames/MiniTask';
@@ -947,8 +947,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const resultsLink = aloneResults && <FileLink className={'btn' + (aloneResults.n ? ' primary' : '')} to={aloneResults.to} label={item?.title}>{aloneResults.n ? `${aloneResults.n} to check` : 'Results'}</FileLink>;
   // A minigame on its own: who has played is in Reports, and on a computer the class can play it together on one screen.
   const gameAlone = solo && toolOf(item) === 'minigame' ? aloneGame(rawTasks) : null, [classPlays, setClassPlays] = useState(false);
+  const noPaper = !!gameAlone || (solo && isMaterial(item)); // a game, a recording or a PDF beside the lessons never prints
   // A minigame is played, never printed.
-  const prints = canPrint(lessonMode) && !gameAlone;
+  const prints = canPrint(lessonMode) && !noPaper;
   const playedLink = gameAlone && !viewer && <Link className="btn" to={`/class/${classId}?tab=reports&item=${itemId}`}>Who has played</Link>;
   const gameNow = solo && !viewer && toolOf(item) === 'minigame' ? gameChanged(item?.game, rawTasks) : '';
   useEffect(() => { if (gameNow) void updateItem(classId, itemId, { game: gameNow }).catch(() => {}); }, [gameNow, classId, itemId]);
@@ -2915,7 +2916,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
       exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
       time={paperView || task.kind === 'section' ? undefined : lessonTime.setting(fam[0]?.id ?? task.id)}
-      paper={pane.paper && !gameAlone ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
+      paper={pane.paper && !noPaper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
     />;
   // The lesson's title, once, in the top bar: renamed where it shows.
   // A lesson file’s name is in DocPage’s bar, which renames it as every other file.

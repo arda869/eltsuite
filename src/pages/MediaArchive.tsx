@@ -31,6 +31,7 @@ import { ArchiveDocs, SharedPlace, downloadTask } from './ArchiveLibrary';
 import { type LibTask } from '../lib/libtasks';
 import { ChainIcon, FolderDetail } from './FolderDetail';
 import { ShareDialog, shareOfMedia } from '../components/ShareDialog';
+import { standsAlone } from '../tools/model';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { newTab, useOpenFile, type Click } from '../lib/openFile';
 import { TopBar, initials } from '../components/TopBar';
@@ -90,6 +91,7 @@ const TaskDetail = later(() => import('./LibraryParts').then((m) => m.TaskDetail
 const TaskWindow = later(() => import('./LibraryParts').then((m) => m.TaskWindow));
 const WorksheetDialog = later(() => import('../components/WorksheetDialog').then((m) => m.WorksheetDialog));
 
+const AddFile = lazy(() => import('../beside/Adds').then((m) => ({ default: m.AddFile })));
 const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ default: m.CopyToClass })));
 const FolderPane = lazy(() => import('./LibraryPage').then((m) => ({ default: m.FolderPane })));
 
@@ -360,7 +362,7 @@ export function MediaArchive() {
   const pool = useMemo(() => [...entries, ...foreignDocs], [entries, foreignDocs]);
   const starred = useMemo(() => [...new Set([...starredHere, ...entries.filter((e) => appStars[appStar(e)]).map((e) => e.key)])], [starredHere, entries, appStars]);
   const withClasses = useAppOn()('classes');
-  const [addingTo, setAddingTo] = useState<SharedDoc | null>(null);
+  const [addingTo, setAddingTo] = useState<SharedDoc | null>(null), [placing, setPlacing] = useState<{ d?: SharedDoc; media?: ArchiveItem } | null>(null);
   const [sharingLesson, setSharingLesson] = useState<ClassLesson | null>(null);
   const [exporting, setExporting] = useState<ClassLesson | null>(null);
   const [lessonWarned, setLessonWarned] = useState(false);
@@ -805,6 +807,7 @@ export function MediaArchive() {
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
+        ...(withClasses && en.doc.owner === uid && standsAlone(en.doc.kind) ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => (en.doc!.kind === 'pdf' ? navigate(`/doc/${en.doc!.id}?add=1`) : setPlacing({ d: en.doc! })) } as MenuItem] : []),
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void downloadAll([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',
@@ -815,6 +818,7 @@ export function MediaArchive() {
       ...(en.item ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharingMedia(en.item!) } as MenuItem] : []),
       { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void askName(en.key) },
       { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
+      ...(withClasses && en.item && !en.item.link && (en.item.kind === 'audio' || en.item.kind === 'video') ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setPlacing({ media: en.item! }) } as MenuItem] : []),
       en.item?.link ? { label: 'Open the link', icon: 'link', onClick: () => void downloadItem(en.item!).catch(() => {}) } : { label: en.task ? 'Download as .md' : 'Download', icon: 'import', hint: en.item?.script?.length ? '+ transcript' : undefined, onClick: () => void downloadAll([en]) },
       'sep',
       { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void removeE([en]) },
@@ -1523,6 +1527,7 @@ export function MediaArchive() {
         {toOrg && <ToOrgDialog d={toOrg} folders={orgFolders} me={{ uid: uid ?? '', name: user?.displayName || 'Teacher' }} onClose={() => setToOrg(null)} />}
         {moving && <MoveDialog uid={uid!} folders={allFolders.filter((f) => !inClasses(f) && !moving.folders.some((x) => inTree(f, x)))} names={[...moving.folders.map(leafOf), ...moving.list.map((entry) => entry.name)]} count={moving.list.length + moving.folders.length} from={moving.list.length + moving.folders.length === 1 ? moving.list[0]?.folder ?? parentOf(moving.folders[0]) : null} onClose={() => setMoving(null)}
           onMove={(to) => (void (moving.folders.length ? relocate([...moving.list.map((x) => x.key), ...moving.folders.map((f) => 'f:' + f)], to) : moveTo(moving.list, to)), setMoving(null))} />}
+        {placing && <Suspense fallback={null}><AddFile {...placing} onClose={() => setPlacing(null)} /></Suspense>}
         {addingTo && <Suspense fallback={null}><CopyToClass docId={addingTo.id} title={addingTo.title} type={addingTo.ltype} mode={storedModeOf(addingTo)} onClose={() => setAddingTo(null)} /></Suspense>}
         {sharingLesson && !lessonWarned && (
         <Window title={<>Share “{sharingLesson.title}”</>} label="Share the lesson" size="sm" role="alertdialog" onClose={() => setSharingLesson(null)}

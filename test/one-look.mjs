@@ -123,7 +123,7 @@ const barOf = (p) => p.evaluate(() => {
 });
 const add = (p, name = 'Add to a lesson') => p.getByRole('dialog', { name });
 // What can stand on its own in a class says so on its button.
-const addName = (name) => (['writing', 'pronunciation', 'conversation', 'flashcards', 'minigame'].includes(name) ? 'Add to a class' : 'Add to a lesson');
+const addName = (name) => (['writing', 'pronunciation', 'conversation', 'flashcards', 'minigame', 'document', 'pdf', 'recording'].includes(name) ? 'Add to a class' : 'Add to a lesson');
 const filesOf = (p, BASE) => {
   const make = async (at) => { await p.goto(BASE + at); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//); };
   // Maps and charts are made in a lesson now. The files made before still open, with the same bar.
@@ -159,7 +159,7 @@ async function intoALesson({ p, demo }, BASE, axe) {
   await seed(p, demo); await p.setViewportSize({ width: 1300, height: 860 });
   // Into a new lesson of Marta’s class, then the task as it is kept there.
   const put = async (title) => {
-    await p.locator('.dp-add, .sx-tools .primary').click(); const alone = title === 'Minigame', w = add(p, alone ? 'Add to a class' : undefined), yes = p.getByRole('button', { name: 'Add it', exact: true }); await w.or(yes).first().waitFor(); if (await yes.isVisible()) { await axe(p, 'Add a game with sample words'); await yes.click(); } await w.waitFor(); if (alone) await w.getByRole('radio', { name: 'In a lesson' }).click(); await w.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Marta' }).click();
+    await p.locator('.dp-add, .sx-tools .primary').click(); const w = add(p, 'Add to a class'), yes = p.getByRole('button', { name: 'Add it', exact: true }); await w.or(yes).first().waitFor(); if (await yes.isVisible()) { await axe(p, 'Add a game with sample words'); await yes.click(); } await w.waitFor(); await w.getByRole('radio', { name: 'In a lesson' }).click(); await w.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Marta' }).click();
     await w.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, `Add to a lesson: ${title}`);
     // What can be pasted can be copied for later here. A PDF can’t: the server makes the learner’s copy.
     assert.equal(await w.getByRole('button', { name: 'Copy to paste later' }).count(), title === 'PDF' ? 0 : 1, title); await pic(p, `add-${title.toLowerCase().replace(/\W+/g, '-')}`);
@@ -175,9 +175,9 @@ async function intoALesson({ p, demo }, BASE, axe) {
   await open.recording(); await ready(); const sound = await put('Recording');
   assert.equal(sound.node.type, 'media'); assert.equal(sound.node.attrs.kind, 'audio'); assert.match(sound.task.title, /^(Recording, |Could you explain that\?)/); assert.ok(sound.media.includes(sound.node.attrs.media), 'the sound is in the class');
   await p.locator('.sx-tools').getByRole('button', { name: 'Share' }).click(); await p.getByRole('dialog', { name: /^Share “(Recording, |Could you explain that\?)/ }).waitFor(); await axe(p, 'Share a recording'); await pic(p, 'share-recording'); await p.keyboard.press('Escape');
-  // A lesson plays the recording now, so a change is offered to the lesson, and Add to a lesson stands beside it.
+  // A lesson plays the recording now, so a change is offered to the lesson, and Add to a class stands beside it.
   await p.locator('.sx-name').fill('Morning news'); await p.keyboard.press('Tab'); await p.locator('.sx-tools').getByRole('button', { name: 'Update lessons' }).waitFor({ timeout: 60000 });
-  const b = await barOf(p); assert.deepEqual([b.names, b.filled], [['Share', 'Add to a lesson', 'Update lessons'], ['Update lessons']]);
+  const b = await barOf(p); assert.deepEqual([b.names, b.filled], [['Share', 'Add to a class', 'Update lessons'], ['Update lessons']]);
 }
 
 export const oneLookJourneys = {

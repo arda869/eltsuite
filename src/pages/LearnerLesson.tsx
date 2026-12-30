@@ -1269,7 +1269,7 @@ export function LearnerLesson() {
                 </div>
               )}
               {boardOpen && onBoard && user && item && <div className="board-pane"><LessonBoard classId={classId} item={item} uid={user.uid} teacher={false} page={live?.board?.page || firstPage(item)} /></div>}
-              <div className="frame-body" ref={bodyRef} hidden={boardOpen && onBoard} onClick={phone ? nearTap : undefined}>
+              <div className="frame-body" {...(solo && isMaterial(item) ? { tabIndex: 0, role: 'region', 'aria-label': task.title } : {})} ref={bodyRef} hidden={boardOpen && onBoard} onClick={phone ? nearTap : undefined}>
                 {liveHere && <SpotlightCard spotlight={live?.spotlight} taskId={task.id} />}
                 {NOTEBOOK && nbMe && <SelectionNote container={bodyRef} c={c} me={nbMe} onAdd={toNotebook} />}
                 <AnnotationLayer itemId={itemId} container={bodyRef} annotations={anns} classId={classId} taskId={task.id} canAnnotate={false} me={{ uid: user?.uid ?? '', name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} />
