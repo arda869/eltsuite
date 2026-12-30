@@ -7263,7 +7263,9 @@ const J = {
     await s.p.getByRole('button', { name: /^Learners/ }).click();
     await s.p.getByRole('button', { name: 'Add learners', exact: true }).click();
     const field = s.p.getByRole('textbox', { name: /^Type or paste their names/ });
-    if (!await field.evaluate(el => el === document.activeElement)) throw new Error('Learner form did not receive focus');
+    // On a phone the window is seen before the keyboard covers half of it: it has the focus itself, and the field waits to be pressed.
+    await s.p.waitForTimeout(500); if (!await field.evaluate(el => document.activeElement === el.closest('[role=dialog]'))) throw new Error('The learner form’s window did not receive focus, or its field took it');
+    await field.click(); if (!await field.evaluate(el => el === document.activeElement)) throw new Error('A press on the learner form’s field did not give it the focus');
     await field.fill('Audit Name\naudit name');
     await s.p.getByRole('button', { name: 'Add 2 learners', exact: true }).click();
     await see(s.p, '.lr-adding [role=alert]', 'duplicate names explained beside the form');
@@ -8945,7 +8947,9 @@ const J = {
     await face.click();
     const faces = s.p.getByRole('dialog', { name: 'Emoji' }); await faces.waitFor();
     await faces.getByRole('combobox', { name: 'Find an emoji' }).fill('thumbs up'); await faces.getByRole('option').first().waitFor(); await s.p.keyboard.press('Enter');
-    await faces.waitFor({ state: 'detached' }); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
+    // On a phone it is a sheet, which stays for the next emoji until it is closed. The keyboard comes back with a press on the message.
+    await faces.getByRole('button', { name: 'Close', exact: true }).click();
+    await faces.waitFor({ state: 'detached' }); await line.click(); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
     if (!/^Well done \S+ Mia$/u.test(await line.evaluate(e => e.editor.getText()))) throw Error('The emoji did not go into the message: ' + await line.evaluate(e => e.editor.getText()));
     await s.p.keyboard.press('Control+a'); await s.p.keyboard.press('Backspace');
     await s.p.getByRole('button', { name: 'GIF', exact: true }).click();
