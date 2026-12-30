@@ -38,7 +38,7 @@
 .gf-others li[data-place='top'] { grid-area: top; } .gf-others li[data-place='near'] { grid-area: near; }
 .gf-others li[data-place^='left'] { grid-area: left; } .gf-others li[data-place^='right'] { grid-area: right; }
 /* Two on one side: the nearer below, the farther above. */
-.gf-others:has([data-place='left2']) li:is([data-place='left'], [data-place='right']) { align-self: end; } .gf-others li:is([data-place='left2'], [data-place='right2']) { align-self: start; }
+.gf-others:has([data-place='left2']) > :is([data-place='left'], [data-place='right']) { align-self: end; } .gf-others li:is([data-place='left2'], [data-place='right2']) { align-self: start; }
 /* A person: their cards, fanned, and their name under them, never covered. */
 .gf-seat { --fw: 46px; box-sizing: border-box; display: grid; justify-items: center; gap: 6px; min-width: 132px; max-width: 100%; padding: 8px 8px 10px; border: 0; border-radius: 20px; background: none; color: inherit; font: inherit; text-align: left; }
 button.gf-seat { cursor: pointer; }

@@ -2,7 +2,7 @@
 export function PrintTick({ label, about, on, onChange }: { label: string; about?: string; on: boolean; onChange: () => void }) {
   return (
     <label className="ws-tick">
-      <input type="checkbox" checked={on} onChange={onChange} />
+      <input type="checkbox" className="ws-switch" checked={on} onChange={onChange} />
       <span>{label}{about && <small>{about}</small>}</span>
     </label>
   );

@@ -40,3 +40,11 @@ test('few rules are tried on everything', () => {
   const all = rules.flatMap((s) => plain(s)).filter((s) => !filed(s));
   assert.ok(all.length < 520, `${all.length} rules have no name at their end. Give the last part of a new rule a class. Some: ${all.slice(-5).join(' | ')}`);
 });
+// The browser puts what all rules with :has() end in together, and whenever anything comes or goes on the page, everything
+// that is one of those is styled again. One rule that ended in “span” did that to every span there is.
+test('a rule with :has() earlier in it ends in a name of its own', () => {
+  const last = (s) => { let d = 0, at = 0; for (let i = 0; i < s.length; i++) { if ('(['.includes(s[i])) d++; else if (')]'.includes(s[i])) d--; else if (!d && /[\s>+~]/.test(s[i])) at = i + 1; } return s.slice(at); };
+  const bare = rules.flatMap((s) => plain(s)).filter((s) => { const one = last(s); return s.includes(':has(') && !one.includes(':has(') && /^(span|button|a|i|svg|li|div)\b|^\[aria-label/.test(one) && !/[.#]/.test(one.replace(/:not\([^)]*\)/g, '')); });
+  // Only on paper, where nothing comes or goes.
+  assert.deepEqual(bare.filter((s) => !/^\.pa-/.test(s)), []);
+});
