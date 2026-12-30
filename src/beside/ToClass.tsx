@@ -150,8 +150,8 @@ export function LinkFields({ v, set }: { v: { url: string; title: string; about:
   return <>
     <label className="field"><span>Link</span><input data-autofocus type="text" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={2000} value={v.url} placeholder="https://" onChange={(e) => set({ ...v, url: e.target.value })} /></label>
     <label className="field"><span>Name</span><input value={v.title} maxLength={120} placeholder={url ? hostOf(url) : 'For example, Listen to a story'} onChange={(e) => set({ ...v, title: e.target.value })} /></label>
-    <label className="field"><span>A line about it (optional)</span><input value={v.about} maxLength={200} placeholder="For example, Read the first part only" onChange={(e) => set({ ...v, about: e.target.value })} /></label>
-    <p className="xt-note">{tube ? 'Learners watch the video here, in the class.' : 'Learners open the page in a new tab. We tell them that it leaves ELT Suite, and the page isn’t told anything about them.'}</p>
+    <label className="field"><span>A line about the link (optional)</span><input value={v.about} maxLength={200} placeholder="For example, Read the first part only" onChange={(e) => set({ ...v, about: e.target.value })} /></label>
+    <p className="xt-note">{tube ? 'Learners watch the video here, in the class.' : 'Learners open the page in a new tab. We tell them that it leaves ELT Suite, and that page learns nothing about your learners.'}</p>
   </>;
 }
 export const linkLacks = (v: { url: string }) => (!v.url.trim() ? 'Paste the link first.' : !linkUrl(v.url) ? 'This link doesn’t work. Copy it again from the page. It starts with https://' : '');
