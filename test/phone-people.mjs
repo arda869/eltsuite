@@ -1,4 +1,5 @@
 // Chats and calls on a phone. Journeys of test/smoke.mjs, with the call's stand-in (test/mock): nobody is really rung.
+import { learner } from './phone-learner.mjs';
 import assert from 'node:assert/strict';
 import { drag, fingers, keyboard, phone, pic, until, wide } from './phone-files.mjs';
 import { seedPeople } from './people-seed.mjs';
@@ -88,7 +89,54 @@ async function writes(s, BASE, axe) {
   }
 }
 
+// The list is the page, with New in its corner; the bell and About are what a phone has for them.
+async function list(s, BASE, axe) {
+  const { lenaChat } = await seedPeople(s.p, BASE);
+  for (const [w, h] of [[390, 844], [844, 390], [320, 640]]) {
+    const at = `at ${w} px`, p = await phone(s, w, h), side = p.locator('.pp-side'), gone = () => until(p, `a sheet stays ${at}`, async () => !(await p.locator('.pho-sheet').count()));
+    await p.goto(`${BASE}/people`); const make = p.getByRole('button', { name: 'New', exact: true }); await make.waitFor({ timeout: 60000 }); await p.getByText('Lena Park').first().waitFor(); await still(p);
+    const edge = await side.boundingBox(); assert.ok(edge.x <= 0 && edge.width >= w, `the list has a frame ${at}: ${JSON.stringify(edge)}`); await fingers(p, '.pp-bar', `the bar over the list ${at}`); await wide(p, at); await axe(p, `People on a phone ${at}`); await pic(p, `list-${w}`);
+    // All of it moves together, and the last row can be brought clear of New.
+    await side.evaluate((e) => { e.scrollTop = 9999; }); await p.waitForTimeout(300); const last = await p.locator('.pp-list .pp-row').last().boundingBox(), corner = await make.boundingBox(); assert.ok(last.y + last.height <= corner.y + 1, `the last row is under New ${at}: ${JSON.stringify([last, corner])}`);
+    const stood = await side.evaluate((e) => e.scrollTop); await p.locator('.pp-list .pp-row').last().tap(); await p.locator('.chat').waitFor(); assert.equal(await make.count(), 0, `New is over a chat ${at}`); await oneBack(p); await make.waitFor(); await p.waitForTimeout(300); const now = await side.evaluate((e) => [e.scrollTop, e.scrollHeight - e.clientHeight]); assert.ok(stood > 40 && (Math.abs(now[0] - stood) < 3 || now[0] === now[1]), `Back lost the place in the list ${at}: ${JSON.stringify([stood, ...now])}`);
+    await make.tap(); await top(p).getByText('New chat').tap(); await p.locator('.msg-new-win').waitFor(); await still(p); assert.ok(!(await p.evaluate(() => document.activeElement?.matches('input, textarea'))), `the keyboard opens over the names ${at}`); await oneBack(p); await until(p, `the window stays ${at}`, async () => !(await p.locator('.msg-new-win').count()));
+    // The bell: rows with switches, in a sheet.
+    await side.evaluate((e) => { e.scrollTop = 0; }); await p.getByRole('button', { name: 'Message settings' }).tap(); const mail = top(p).getByRole('switch', { name: /^Email me about unread messages/ }); await mail.waitFor(); await still(p); await pic(p, `bell-${w}`); await axe(p, `Message settings on a phone ${at}`);
+    const was = await mail.getAttribute('aria-checked'); await mail.tap(); await until(p, `the switch doesn’t change ${at}`, async () => (await mail.getAttribute('aria-checked')) !== was); await mail.tap(); await oneBack(p); await gone();
+    // About: a page of its own, the arrow and Back go to the chat, and what can be done has a row each.
+    for (const [chat, about, row] of [[lenaChat, 'About Lena', /^Block Lena/], ['g-team', 'About this group', 'Leave the group']]) {
+      await p.goto(`${BASE}/people?c=${chat}`); await p.locator('.bub').first().waitFor({ timeout: 60000 }); await p.locator('button.chat-head-t').tap(); const pane = p.locator('.pp-pan'); await pane.getByRole('heading', { name: about }).first().waitFor(); await still(p);
+      const act = pane.getByRole('button', { name: row }); await act.scrollIntoViewIfNeeded(); const b = await act.boundingBox(); assert.ok(b.height >= 48 && b.width >= Math.min(w, 600) - 64, `${about}: a small button ${at}: ${JSON.stringify(b)}`); await axe(p, `${about} on a phone ${at}`); await pic(p, `about-${chat === 'g-team' ? 'group' : 'one'}-${w}`); await wide(p, at);
+      await oneBack(p); await pane.waitFor({ state: 'detached' }); assert.ok(await p.locator('.chat-box').isVisible(), `Back from ${about} left the chat ${at}`); await p.locator('button.chat-head-t').tap(); await pane.getByRole('button', { name: 'Back to the chat' }).tap(); await pane.waitFor({ state: 'detached' });
+    }
+    await p.context().close();
+  }
+}
+
+// One discussion is a screen: the arrow goes to the list, and the reply is along the bottom, above the keyboard.
+async function discussion(s, BASE, axe) {
+  const { demo: d } = s, now = Date.now(), post = (by, byName, teacher, at, body) => ({ body, by, byName, teacher, at, approved: true, hidden: false });
+  await s.p.evaluate(([c, x, posts]) => { const m = JSON.parse(localStorage.mockfs); m[`classes/${c}/threads/walk`] = x; posts.forEach((y, i) => { m[`classes/${c}/threads/walk/posts/p${i}`] = y; }); localStorage.mockfs = JSON.stringify(m); }, [d.classId,
+    { ...post('teacher1', 'Arda', true, now - 9e6, 'Where do you like to walk? Say why you go there.'), title: 'A place you walk to', lastAt: now - 6e5, pinned: false, locked: false, replyCount: 9 }, Array.from({ length: 9 }, (_, i) => post(`l${i}`, ['Mia Chan', 'Leo Wong', 'Sara Lee'][i % 3], false, now - 8e6 + i * 6e4, 'I walk by the river because it is quiet in the morning.'))]);
+  for (const [w, h] of [[390, 844], [844, 390], [320, 640]]) {
+    const at = `at ${w} px`, p = await phone(s, w, h), open = p.locator('.thread');
+    await p.goto(`${BASE}/class/${d.classId}?tab=discussion`); await p.locator('.disc-row button').first().tap(); await open.waitFor(); await still(p);
+    assert.ok(!(await p.locator('.cw-tabs').isVisible()), `the class’s tabs are over a discussion ${at}`); const box = open.getByRole('textbox'), foot = p.locator('.composer.is-foot'), send = foot.getByRole('button', { name: 'Reply' });
+    for (const px of [0, h > 500 ? 300 : 150]) { await keyboard(p, px); await p.waitForTimeout(200); const b = await foot.boundingBox(); assert.ok(b.height < 80 && b.y + b.height <= h - px + 1, `the reply isn’t along the bottom ${at}, keyboard ${px}: ${JSON.stringify(b)}`); }
+    await keyboard(p, 0); await fingers(p, '.composer.is-foot', `the reply ${at}`); await fingers(p, '.post .rx', `the reactions ${at}`); await wide(p, at); await axe(p, `A discussion on a phone ${at}`); await pic(p, `discussion-${w}`);
+    await box.fill(`Me too, ${w}.`); await send.tap(); const mine = open.getByText(`Me too, ${w}.`); await mine.waitFor(); await mine.evaluate((e) => e.scrollIntoView({ block: 'end' })); await p.locator('.post').last().locator('.post-foot').scrollIntoViewIfNeeded();
+    const more = await p.locator('.post').last().boundingBox(), line = await foot.boundingBox(); await p.locator('.page-frame').evaluate((e) => { e.scrollTop = 99999; }); assert.ok((await p.locator('.post').last().boundingBox()).y + more.height <= line.y + 1, `the last reply is under the box ${at}`);
+    await p.getByRole('button', { name: 'Back to Discussion' }).or(p.getByRole('link', { name: 'Back to Discussion' })).first().tap(); await p.locator('.disc-list').waitFor(); assert.ok(await p.locator('.cw-tabs').isVisible());
+    await p.locator('.disc-row button').first().tap(); await open.waitFor(); await oneBack(p); await p.locator('.disc-list').waitFor(); await p.context().close();
+  }
+  // A learner's: the same screen, without the tabs at the foot.
+  const x = await learner(s, BASE), { f } = x; await f.goto(`${BASE}/discuss/walk`); await f.locator('.composer.is-foot').waitFor(); await still(f); const b = await f.locator('.composer.is-foot').boundingBox(); assert.ok(b.y + b.height >= 843, `something is under a learner’s reply: ${JSON.stringify(b)}`);
+  await fingers(f, '.composer.is-foot', 'a learner’s reply'); await wide(f, 'a learner’s discussion'); await axe(f, 'A learner’s discussion on a phone'); await pic(f, 'discussion-learner'); await x.ctx.close();
+}
+
 export const phonePeopleJourneys = {
+  'Phone: the list of people is the page, and the bell and About are a phone’s own': list,
+  'Phone: a discussion is a screen of its own, with the reply along the bottom': discussion,
   'Phone: a chat has photos, emoji, who reacted and a way down to the newest message': writes,
   'Phone: a call is small along the top, so a chat can be written in, and is still a phone on its side': calls,
 };

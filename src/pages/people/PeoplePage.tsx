@@ -9,7 +9,7 @@ import { isClassChat, mayCall, messageRules } from '../../lib/classRules';
 import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
 import { useBackCloses } from '../../lib/touch';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { Navigate, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { dockOpen } from '../../components/ChatDock';
@@ -21,7 +21,7 @@ import { db } from '../../lib/firebase';
 import { TopBar } from '../../components/TopBar';
 import { PaneResizer, usePaneWidths } from '../../components/PaneResizer';
 import { PanelToggle, usePanels } from '../../components/PanelToggles';
-import { PhoneBack, usePhone } from '../../components/phone';
+import { PhoneBack, PhoneMain, usePhone } from '../../components/phone';
 import { UiIcon } from '../../components/UiIcon';
 import { useAppOn, useOrgColleagues, useTeacherProfile } from '../../lib/admin';
 import { ask, tell } from '../../lib/ask';
@@ -133,7 +133,7 @@ function People() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const loc = useLocation();
-  const onePane = useMedia(ONE_PANE);
+  const onePane = useMedia(ONE_PANE), phone = usePhone();
   const wide = useMedia(THREE_PANES);
   // The list and the person fold away with the handles on the dividers, as beside a lesson. Remembered for each person on this device.
   const panels = usePanels(`ll.people.${user?.uid ?? ''}`), panes = usePaneWidths(WIDTHS, 'll.peopleWidths');
@@ -390,8 +390,8 @@ function People() {
     : looking ? (dir?.loading || stillLooking ? 'Looking…' : 'Nothing found. Try part of a name.')
       : show === 'colleagues' ? (book === null ? 'One moment…' : canInvite ? 'No colleagues yet. Send a teacher your link to add one.' : 'No colleagues yet. Teachers your organisation adds will be here.')
         : show === 'learners' ? (dir?.loading ? 'One moment…' : 'No learners yet. Add learners to a class to see them here.')
-          : show === 'groups' ? 'No groups yet. Start one with +.'
-            : teacher ? 'No chats yet. Start one with +.'
+          : show === 'groups' ? `No groups yet. Start one with ${phone ? 'New' : '+'}.`
+            : teacher ? `No chats yet. Start one with ${phone ? 'New' : '+'}.`
               : dir?.mode === 'off' ? 'You can’t write to anyone now.' : dir?.mode === 'teacher' ? 'No messages yet. Write to your teacher.' : 'No messages yet. Write to a classmate or your teacher.';
 
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
@@ -428,13 +428,22 @@ function People() {
     ...dmSafety(c),
     ...lose(c),
   ] as MenuItem[]).filter((x, i) => i || x !== 'sep');
-  const phone = usePhone();
   const paneButton = hasPane && !wide ? { label: paneName, open: pane, toggle: () => setPane((x) => !x) } : undefined;
 
   const name = user?.displayName || profile?.displayName || user?.email?.split('@')[0] || 'Teacher';
   const mid = cur || starting ? 'chat' : inviting ? 'invite' : 'home';
   const waiting = (chats ?? []).filter(isNew).length;
   const colleaguesNow = withColleagues ? book : NONE;
+  // On a phone the list goes out of sight behind a chat, and Back finds it where it was.
+  const side = useRef<HTMLElement>(null), stood = useRef(0), listing = phone && mid === 'home' && !home;
+  useEffect(() => {
+    const el = side.current, at = stood.current;
+    if (!listing || !el || !at) return;
+    // The page takes its height a moment after the bar at the foot is back, and only then does the list scroll.
+    const size = new ResizeObserver(() => { el.scrollTop = at; }), done = setTimeout(() => size.disconnect(), 600);
+    size.observe(el);
+    return () => (clearTimeout(done), size.disconnect());
+  }, [listing]);
   // On a phone the list is the whole page, so it is the page's main part.
   const Side = onePane ? 'main' : 'aside';
   return (
@@ -450,7 +459,7 @@ function People() {
         </div>
       ) : (
         <div className={'msg pp' + (mid === 'chat' ? ' has-chat' : (mid === 'invite' || home) ? ' has-main' : '') + (aside ? ' has-pane' : '') + (onePane ? '' : panels.cls)} style={onePane ? undefined : panes.style}>
-          <Side className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'} {...(onePane || panels.left ? {} : { inert: '' })}>
+          <Side className="msg-side pp-side" aria-label={teacher ? 'People' : 'Messages'} ref={side} onScroll={phone ? (e: UIEvent<HTMLElement>) => { if (e.currentTarget.clientHeight) stood.current = e.currentTarget.scrollTop; } : undefined} {...(onePane || panels.left ? {} : { inert: '' })}>
             <h1 className="sr-only">{teacher ? 'People' : 'Messages'}</h1>
             <div className="pp-find">
               <label className="pp-search">
@@ -461,7 +470,7 @@ function People() {
                 }} />
               </label>
               {!teacher && <MsgSettings uid="" />}
-              {plus.length > 0 && <button ref={plusRef} type="button" className="pp-plus" aria-label="New" data-tip={!withChats ? 'Invite a colleague' : canInvite ? 'New chat, group or colleague' : 'New chat or group'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, plus)}><UiIcon name="plus" size={18} /></button>}
+              {!phone && plus.length > 0 && <button ref={plusRef} type="button" className="pp-plus" aria-label="New" data-tip={!withChats ? 'Invite a colleague' : canInvite ? 'New chat, group or colleague' : 'New chat or group'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, plus)}><UiIcon name="plus" size={18} /></button>}
             </div>
             {teacher && (
               <div className="pp-bar">
@@ -480,6 +489,7 @@ function People() {
             {me && <LaterLeft me={me.key} chats={every} />}
             {sections.length || folded ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} folded={folded} empty={<p className="pp-none" role="status">{nobody}</p>} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
+            {listing && plus.length > 0 && <PhoneMain label={plus.length > 1 ? 'New' : withChats ? 'New chat' : 'Invite'} onClick={(e) => (plus.length > 1 ? openMenuAt(e.currentTarget, plus) : (plus[0] as Exclude<MenuItem, 'sep'>).onClick())} />}
           </Side>
 
           {!onePane && panels.left && <PaneResizer side="left" label="Resize the list" width={width('left')} onWidth={(w) => panes.set('left', Math.max(LEAST.left, w))} onReset={() => panes.reset('left')} />}

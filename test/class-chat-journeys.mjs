@@ -1,6 +1,8 @@
 // Messages and Discussion in Class settings and in an organisation's rules, the chat every class has, and that chat
 // beside an online lesson.
 import { fillNewClass } from './make-class.mjs';
+import { until } from './phone-files.mjs';
+import { device, teachOnPhone } from './phone-teacher.mjs';
 import { call, here, learner, lesson, teach } from './rooms-journeys.mjs';
 
 const need = (ok, what) => { if (!ok) throw new Error(what); };
@@ -135,6 +137,24 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     need(!(await fsOf(p))[dm].members.includes('teacher1') && !(await fsOf(p))[key].members.includes('teacher1'), 'A teacher who stopped teaching the class is still in its chats.');
     await p.goto(`${BASE}/people`); await side(p).waitFor(); await p.waitForTimeout(600); need(!await side(p).getByRole('option', { name: /Mia|A1 Evening/ }).count() && !await fold(p).count(), 'The chats are still in People.');
     await l.goto(`${BASE}/people?${new URLSearchParams({ c: dm.slice(6) })}`); await l.locator('.pp-main').getByText('Arda no longer teaches this class. You can read this chat, but nobody can write in it.').waitFor();
+    return s;
+  },
+  'Phone: a teacher writes in the class chat while teaching, from Tools': async (b) => {
+    const s = await session(b), { p } = s, d = await lesson(s, BASE); await teach(p, s.at); await here(p, d, { Mia: {}, Leo: {} });
+    for (const [w, h] of [[390, 844], [844, 390], [320, 640]]) {
+      const f = await device(s, w, h), tools = f.getByRole('group', { name: 'Teaching', exact: true }).getByRole('button', { name: /^Tools/ }), sheet = f.locator('.lc-sheet');
+      await teachOnPhone(f, s.at); await tools.tap(); await f.getByRole('button', { name: /^Class chat/ }).tap(); await sheet.locator('.ProseMirror').waitFor(); await f.waitForTimeout(500);
+      need(!(await f.evaluate(() => document.activeElement?.matches('.ProseMirror'))), 'The keyboard opens before the chat was read.');
+      const words = `Two minutes left, ${w}.`; await sheet.locator('.ProseMirror').tap(); await f.keyboard.type(words); await sheet.locator('.chat-send').tap(); await sheet.locator('.bub.mine').filter({ hasText: words }).waitFor(); await f.evaluate(() => document.activeElement?.blur());
+      await pick(f, sheet, 'Who can write in this lesson', 'Only teachers can write'); await until(f, 'who can write didn’t change', async () => (await sheet.textContent()).includes('Only teachers can write')); if (axe) await axe(f, `The class chat while teaching on a phone, ${w}`, out);
+      if (process.env.SMOKE_SHOT) await f.screenshot({ path: `${process.env.SMOKE_SHOT}-teach-chat-${w}.png` });
+      const wide = await f.evaluate(() => document.documentElement.scrollWidth - innerWidth); need(wide <= 0, `The page goes ${wide} px over the side at ${w}.`);
+      await f.goBack(); await sheet.waitFor({ state: 'detached' }); await tools.waitFor();
+      // A message that comes while the task shows: a dot on Tools, and its number in the row.
+      const id = Object.entries(await fsOf(f)).find(([k, v]) => /^chats\/[^/]+$/.test(k) && v.createdBy === 'class' && v.classId === d.C.slice(8))?.[0]; need(id, 'No class chat.');
+      await f.evaluate(([id, at]) => { const m = JSON.parse(localStorage.mockfs), x = { by: 'mia', name: 'Mia Chan', role: 'learner', at, text: 'Is it number four?', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Is it number four?' }] }] } }; m[`${id}/msgs/late`] = x; Object.assign(m[id], { lastAt: at, last: { id: 'late', ...x } }); localStorage.mockfs = JSON.stringify(m); }, [id, Date.now() + 2000]);
+      await f.reload(); await f.getByRole('button', { name: /^Tools.*1 new in the class chat$/ }).tap(); await f.getByRole('button', { name: /^Class chat 1 new/ }).tap(); await sheet.getByText('Is it number four?').waitFor(); await f.context().close();
+    }
     return s;
   },
   'Online lesson: the class chat is a tab beside the task, learners open the same chat, and the teacher chooses who writes': async (b) => {

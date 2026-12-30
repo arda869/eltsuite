@@ -28,3 +28,4 @@
 @media (max-height: 760px) { .rm-pane[data-tab='chat'] .cv-body { max-height: 66px; } }
 /* In a phone's sheet the sheet is its frame. */
 .pho-sheet.lc-sheet > .lc-chat { margin: 0 -16px calc(-16px - env(safe-area-inset-bottom)); border: 0; border-radius: 0; }
+.lc-sheet .lc-top > b { display: none; } .lc-sheet .lc-top > .sel { width: 100%; }

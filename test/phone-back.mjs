@@ -41,10 +41,10 @@ async function discussion(s, BASE) {
   await f.goto(`${BASE}/`); await f.goto(`${BASE}/discuss`); const row = f.locator('.disc-row a').first(), open = f.locator('.thread'); await row.waitFor();
   let was = await steps(); await row.tap(); await open.waitFor(); assert.equal((await steps()) - was, 1, 'opening a discussion is one step');
   await back(f); assert.equal(await where(f), '/discuss', 'one Back is the list again'); await row.waitFor();
-  await row.tap(); await open.waitFor(); was = await steps(); await f.getByRole('button', { name: 'All discussions' }).tap(); await row.waitFor(); assert.equal(await steps(), was, 'All discussions adds no step');
+  await row.tap(); await open.waitFor(); was = await steps(); await f.getByRole('link', { name: 'Back to all discussions' }).tap(); await row.waitFor(); assert.equal(await steps(), was, 'The arrow adds no step');
   await back(f); await until(f, 'one Back from the list leaves it', async () => (await where(f)) === '/');
-  // Opened from a notice: All discussions is the list, and Back is where the learner was.
-  await f.goto(`${BASE}/discuss/walk`); await open.waitFor(); await f.getByRole('button', { name: 'All discussions' }).tap(); await row.waitFor(); assert.equal(await where(f), '/discuss');
+  // Opened from a notice: the arrow is the list, and Back is where the learner was.
+  await f.goto(`${BASE}/discuss/walk`); await open.waitFor(); await f.getByRole('link', { name: 'Back to all discussions' }).tap(); await row.waitFor(); assert.equal(await where(f), '/discuss');
   await back(f); await until(f, 'Back goes to the discussion again', async () => (await where(f)) === '/');
   await x.ctx.close();
 }

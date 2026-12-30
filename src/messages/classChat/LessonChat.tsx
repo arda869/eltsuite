@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '../../lib/auth';
 import { db } from '../../lib/firebase';
@@ -10,7 +10,7 @@ import { setLive, type LiveState } from '../../lib/live';
 import { isGuestTab, isProxyTab } from '../../lib/proxy';
 import { tell } from '../../lib/ask';
 import { tr } from '../../lib/terms';
-import { useMedia } from '../../lib/useMedia';
+import { useMedia, usePhone } from '../../lib/useMedia';
 import { useNewCounts } from '../../pages/people/lists';
 import { later } from '../../components/later';
 import { Loader } from '../../components/Loader';
@@ -51,14 +51,22 @@ function Inside({ chat, top }: { chat?: Chat; top: ReactNode }) {
   return <div className={'lc-chat pp-mini pp dock-chat' + (dir?.me.role === 'learner' ? ' is-learner' : '')}>{chat && dir ? <ChatView key={chat.id} c={chat} me={dir.me} dir={dir} teacher={dir.me.role === 'teacher'} onBack={() => {}} lesson={{ top }} /> : <>{top}<Loader label="Opening the chat" /></>}</div>;
 }
 
+// A phone teaches without the pane that holds the tab, so its Tools open the same chat (PhoneTeach.tsx).
+type Tab = { count: number; node: ReactNode };
+let onPhoneNow: Tab | null = null;
+const hear = new Set<() => void>(), sayOnPhone = (t: Tab | null) => { onPhoneNow = t; hear.forEach((f) => f()); };
+export const usePhoneLessonChat = () => useSyncExternalStore((f) => (hear.add(f), () => void hear.delete(f)), () => onPhoneNow);
+
 /** The teacher's tab: what is in it, and the count beside its name. */
-export function useTeacherLessonChat(classId: string, live: LiveState | null | undefined, here: boolean) {
-  const now = useLessonChatNow(classId, live, here);
-  if (!now) return undefined;
+export function useTeacherLessonChat(classId: string, live: LiveState | null | undefined, here: boolean): Tab | undefined {
+  const now = useLessonChatNow(classId, live, here), phone = usePhone();
   const write = (chat: string) => void setLive(classId, { chat: chat as Writes }).catch(() => tell('We couldn’t change who can write. Check your connection and try again.'));
-  return { count: now.count, node: (
+  const tab = now ? { count: now.count, node: (
     <Inside chat={now.chat} top={<header className="lc-top"><b>Class chat</b><Select label="Who can write in this lesson" value={live!.chat!} listWidth={220} options={[{ v: 'all', label: 'Everyone can write' }, { v: 'teachers', label: 'Only teachers can write' }]} onChange={write} /></header>} />
-  ) };
+  ) } : undefined;
+  useEffect(() => { if (phone) sayOnPhone(tab ?? null); }, [phone, !now, now?.count, now?.chat, live?.chat]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => sayOnPhone(null), []);
+  return tab;
 }
 
 /** A learner's: `bar` for their Messages button, `side` the pane or the sheet. */
