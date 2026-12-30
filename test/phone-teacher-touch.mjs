@@ -130,7 +130,7 @@ async function work(s, BASE) {
   for (const id of ['one', 'two']) { await M.goto(`${BASE}/learn/${d.itemId}?task=${id}`); await M.locator('.writing-q textarea').fill('A small village near the sea, with one shop.'); await M.getByRole('button', { name: 'Hand in', exact: true }).click(); await until(M, `${id} was not handed in`, () => M.evaluate((id) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, a]) => k.includes('/answers/') && a.taskId === id && a.checked), id)); }
   await M.close();
   const f = await device(s, 390, 844);
-  await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 15000 }); await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor(); await f.waitForTimeout(600);
+  await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 15000 }); await f.locator('.rp-marks button').first().tap(); await f.locator('.mark-box .am-text').first().waitFor(); await until(f, 'the second piece of work never joins the list', async () => /No mark yet\./.test(await f.locator('.wn').innerText()));
   const say = f.getByLabel('A comment for the learner'), sub = () => f.locator('.wn').innerText(), before = await sub();
   await until(f, 'what the learner wrote isn’t where it opens', () => f.locator('.mark-paper').first().evaluate((e) => { const t = e.getBoundingClientRect().top; return t >= 0 && t < innerHeight / 2; })); // the sheet has come up
   const seen = await f.locator('.mark-paper').first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top, innerHeight, document.activeElement.tagName]; });

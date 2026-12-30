@@ -40,6 +40,8 @@ export function MarkWork({ c, pieces, answers, start, reading, onClose }: { c: C
   useEffect(() => { if (to) navigate(to); }, [to]); // eslint-disable-line react-hooks/exhaustive-deps
   const [list, setList] = useState(() => (reading ? pieces : pieces.filter((p) => !onlySay(p.answer))));
   const [at, setAt] = useState(() => Math.max(0, start && !alone ? list.findIndex((p) => pieceId(p) === pieceId(start)) : 0));
+  // Opened while the class's work was still coming in: what arrives later joins the end.
+  useEffect(() => { if (!reading) setList((l) => { const more = pieces.filter((p) => !onlySay(p.answer) && !l.some((x) => pieceId(x) === pieceId(p))); return more.length ? [...l, ...more] : l; }); }, [pieces, reading]);
   // One learner's answers in a lesson are read in the lesson's order, first task first.
   const [sorting, setSorting] = useState(!!reading && list.length > 1);
   useEffect(() => {
