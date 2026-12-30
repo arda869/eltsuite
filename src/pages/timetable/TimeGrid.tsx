@@ -286,6 +286,7 @@ export function TimeGrid({
                 onContextMenu={(e) => {
                   if ((e.target as HTMLElement).closest('.ttb-ev')) return;
                   const a = snapDown(minsAt(col, e.clientY)), b = Math.min(1440, a + 60);
+                  e.currentTarget.dataset.called = `${new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, a))}`;
                   onEmptyMenu(e, atMinutes(d, a), atMinutes(d, b), anchorFor(col, a, b));
                 }}
                 onPointerDown={(e) => {
@@ -370,6 +371,7 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
       className={'ttb-ev' + cls + tight + (ev.deep ? ' deep' : '') + (o.s.id.startsWith('i:') ? ' lone' : '') + (ev.edit ? ' can' : '') + (ev.online && !short ? ' ic' : '')}
       style={ev.deep ? ({ ...style, ['--evd' as string]: ev.deep } as CSSProperties) : style}
       data-occ={ev.key}
+      data-called={`${ev.title}, ${clock(o.start)}`}
       aria-label={label}
       onPointerDown={(e) => onDown?.(e, 'move')}
       onClick={(e) => onClick?.(e.currentTarget.getBoundingClientRect())}

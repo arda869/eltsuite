@@ -3,7 +3,22 @@ import { usePhone } from '../../lib/useMedia';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
-import { addDays, addMonths, clockRange, isToday, monthStart, sameDay, startOfDay } from './dates';
+import { addDays, addMonths, clock, clockRange, isToday, monthStart, sameDay, startOfDay } from './dates';
+
+/** One session in a list: its time, its name and where it is. */
+export function SessionRow({ ev, picked, onPick, onDown }: { ev: GridEv; picked: boolean; onPick: (ev: GridEv, at: Anchor) => void; onDown?: (e: React.PointerEvent<HTMLElement>) => void }) {
+  return (
+  <button type="button" data-occ={ev.key} data-called={`${ev.title}, ${clock(ev.o.start)}`} className={'ttb-srow' + (picked ? ' picked' : '') + (ev.o.end < Date.now() ? ' past' : '')} style={{ ['--ev' as string]: ev.color } as CSSProperties} onPointerDown={onDown} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
+    <i aria-hidden="true" />
+    <span className="ttb-srow-t">{clockRange(ev.o.start, ev.o.end)}</span>
+    <span className="ttb-srow-n">
+      <b>{ev.title}</b>
+      <span className="hint">{[ev.sub, ev.where].filter(Boolean).join(' · ')}</span>
+    </span>
+    {ev.online && <UiIcon name="video" size={14} />}
+  </button>
+  );
+}
 
 // The Schedule view: the coming weeks as a list, a day at a time, today marked.
 export function Schedule({ from, to, evs, picked, dir, onPick, onDay }: { from: number; to: number; evs: GridEv[]; picked: string | null; dir: number; onPick: (ev: GridEv, at: Anchor) => void; onDay: (d: number) => void }) {
@@ -39,15 +54,7 @@ export function Schedule({ from, to, evs, picked, dir, onPick, onDay }: { from: 
                 <div className="ttb-sday-l">
                   {!list.length && <span className="ttb-sday-none">Nothing today</span>}
                   {list.map((ev) => (
-                    <button key={ev.key} type="button" data-occ={ev.key} className={'ttb-srow' + (picked === ev.key ? ' picked' : '') + (ev.o.end < Date.now() ? ' past' : '')} style={{ ['--ev' as string]: ev.color } as CSSProperties} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
-                      <i aria-hidden="true" />
-                      <span className="ttb-srow-t">{clockRange(ev.o.start, ev.o.end)}</span>
-                      <span className="ttb-srow-n">
-                        <b>{ev.title}</b>
-                        <span className="hint">{[ev.sub, ev.where].filter(Boolean).join(' · ')}</span>
-                      </span>
-                      {ev.online && <UiIcon name="video" size={14} />}
-                    </button>
+                    <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} />
                   ))}
                 </div>
               </section>

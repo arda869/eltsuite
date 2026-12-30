@@ -1,6 +1,6 @@
 import { learnersLinkRow } from '../lib/shareLink';
 import { rowsWillMove } from '../lib/rowMotion';
-import { byTouch } from '../lib/touch';
+import { byTouch, mayCarry } from '../lib/touch';
 import { showUndo } from './UndoToast';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -33,7 +33,7 @@ import { useWaitingInStep } from '../lib/waitingSync';
 import type { AnswerDoc } from '../lib/tasks';
 import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
 import { Chevron } from './Chevron';
-import { openMenuAt, type MenuItem } from './ContextMenu';
+import { openSecond, type MenuItem } from './ContextMenu';
 import { canEdit } from '../lib/coteach';
 import { useWaitingChecks, type Waiting } from '../feedback/checks';
 import { CopyDialog } from './CopyDialog';
@@ -47,6 +47,7 @@ import { VideoButton } from './VideoCall';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
 import { PhoneMain, RowSwipe, usePhone } from './phone';
+import { carryRow, ordersAt } from './phone/carryRow';
 import './class-page.css';
 import { later } from './later';
 const WorksheetDialog = later(() => import('./WorksheetDialog').then((m) => m.WorksheetDialog));
@@ -61,7 +62,7 @@ const LIST = '.cw-topic, .cw-row';
 const failed = (what: string) => void tell(`We couldn’t ${what}. Check your connection and try again. Nothing has changed.`);
 
 // A choice in a ⋯ that opens a second list in the same place.
-const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openMenuAt(button, items); };
+const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus(); openSecond(button, items); };
 
 function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDoc; item: Item; list: Item[]; items: Item[]; topics: Topic[]; onResults?: (item: Item) => void; data: RowData }) {
   const { user } = useAuth();
@@ -97,6 +98,18 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     const there = items.filter((i) => (i.topicId ?? null) === id);
     rowsWillMove(LIST);
     save({ topicId: id, order: there.length ? Math.max(...there.map((i) => i.order)) + 1 : 0 }, 'move it');
+  };
+  // Carried with a finger to another place, in this topic or another.
+  const putAt = (place: HTMLElement, after: boolean) => {
+    const head = place.dataset.topic, next = items.find((i) => 'item-' + i.id === place.id);
+    if (next?.id === item.id || (head === undefined && !next)) return;
+    const known = (id?: string | null) => (id && topics.some((t) => t.id === id) ? id : null), topicId = known(head ?? next!.topicId);
+    const there = items.filter((i) => i.id !== item.id && known(i.topicId) === topicId).sort((a, b) => a.order - b.order);
+    const { order, others } = ordersAt(there, head !== undefined ? 0 : there.findIndex((i) => i.id === next!.id) + (after ? 1 : 0));
+    const was = [item, ...others.map((o) => items.find((i) => i.id === o.id)!)].map((i) => ({ id: i.id, patch: { order: i.order, ...(i.id === item.id ? { topicId: item.topicId ?? null } : {}) } }));
+    rowsWillMove(LIST);
+    void Promise.all([updateItem(c.id, item.id, { topicId, order }), ...others.map((o) => updateItem(c.id, o.id, { order: o.order }))])
+      .then(() => showUndo(`“${item.title}” is in its new place.`, () => (rowsWillMove(LIST), Promise.all(was.map((w) => updateItem(c.id, w.id, w.patch))))), () => failed('move it'));
   };
   // A copy is never an exam: an old exam's copy is self-practice.
   const copyAs = async (to: ReturnType<typeof kindOfItem>, title: string, done: string) => {
@@ -157,7 +170,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     : null;
   const date = dateOnRow(item);
   return (
-    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row>
+    <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row onPointerDown={data.edits ? (e) => carryRow(e, { name: item.title, onto: '.cw-row, .cw-topic-head', within: e.currentTarget.closest('.lessons'), drop: putAt }) : undefined}>
       <ItemTile item={item} label />
       <span className="cw-what">
         <Link to={open} className="title">{item.title}</Link>
@@ -193,7 +206,7 @@ function useFolds(classId: string) {
   return { isFolded: (id: string, taught: boolean) => folds.folded.has(id) || (taught && !folds.opened.has(id)), set };
 }
 
-function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc; t: Topic; list: Item[]; folded: boolean; onFold: () => void; menu?: (b: HTMLElement, rename: () => void) => MenuItem[]; taught: number }) {
+function TopicHead({ onCarry, c, t, list, folded, onFold, menu, taught }: { /** Put before or after another topic. */ onCarry?: (place: HTMLElement, after: boolean) => void; c: ClassDoc; t: Topic; list: Item[]; folded: boolean; onFold: () => void; menu?: (b: HTMLElement, rename: () => void) => MenuItem[]; taught: number }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(t.name);
   const done = useRef(false);
@@ -206,7 +219,7 @@ function TopicHead({ c, t, list, folded, onFold, menu, taught }: {  c: ClassDoc;
   };
   const note = [t.hidden ? 'Hidden' : '', t.locked ? 'Locked' : ''].filter(Boolean).join(', ');
   return (
-    <div className="cw-topic-head" data-menu-row>
+    <div className="cw-topic-head" data-menu-row data-called={t.name} data-topic={t.id} onPointerDown={onCarry && !editing ? (e) => carryRow(e, { name: t.name, onto: '.cw-topic[data-of]', within: e.currentTarget.closest('.lessons'), drop: onCarry }) : undefined}>
       {editing ? (
         <input className="topic-input" autoFocus aria-label="Topic name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => save(true)} onKeyDown={(e) => { if (e.key === 'Enter') save(true); if (e.key === 'Escape') { e.stopPropagation(); save(false); } }} />
       ) : (
@@ -236,6 +249,14 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const moveTopic = (t: Topic, d: number) => {
     const other = sortedTopics[sortedTopics.findIndex((x) => x.id === t.id) + d];
     if (other) rowsWillMove(LIST), void Promise.all([updateTopic(c.id, t.id, { order: other.order }), updateTopic(c.id, other.id, { order: t.order === other.order ? t.order + d : t.order })]).catch(() => failed('move the topic'));
+  };
+  const putTopic = (t: Topic) => (place: HTMLElement, after: boolean) => {
+    if (place.dataset.of === t.id) return;
+    const rest = sortedTopics.filter((x) => x.id !== t.id), { order, others } = ordersAt(rest, rest.findIndex((x) => x.id === place.dataset.of) + (after ? 1 : 0));
+    const was = [t, ...others.map((o) => topics.find((x) => x.id === o.id)!)].map((x) => ({ id: x.id, order: x.order }));
+    rowsWillMove(LIST);
+    void Promise.all([{ id: t.id, order }, ...others].map((x) => updateTopic(c.id, x.id, { order: x.order })))
+      .then(() => showUndo(`“${t.name}” is in its new place.`, () => (rowsWillMove(LIST), Promise.all(was.map((x) => updateTopic(c.id, x.id, { order: x.order }))))), () => failed('move the topic'));
   };
   // The lesson being taught, and once it is over, the last one that was.
   const [live, setLive] = useState<LiveState | null>(null);
@@ -296,7 +317,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // What waits to be marked is said once: under the last lesson when there is one.
   const last = lastTime(live, isLive(live), items, user?.uid), needs = teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />;
   return (
-    <div className="lessons">
+    <div className="lessons" ref={mayCarry}>
       {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
       {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
@@ -312,9 +333,9 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
           {sortedTopics.map((t) => {
             const list = byTopic(t.id), shut = folded(t);
             return (
-              <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name}>
+              <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name} data-of={t.id}>
                 {teaches && byTouch() && <RowSwipe />}
-                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST, true), folds.set(t.id, !shut))} menu={teaches ? topicMenu(t, list) : undefined} />
+                <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST, true), folds.set(t.id, !shut))} onCarry={teaches ? putTopic(t) : undefined} menu={teaches ? topicMenu(t, list) : undefined} />
                 {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
               </section>
             );
@@ -322,7 +343,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
           {loose.length > 0 && (
             <section className="cw-topic" aria-label={sortedTopics.length ? 'Not in a topic' : 'Lessons'}>
               {teaches && byTouch() && <RowSwipe />}
-              {sortedTopics.length > 0 && <div className="cw-topic-head"><span className="topic-name">Not in a topic</span></div>}
+              {sortedTopics.length > 0 && <div className="cw-topic-head" data-topic=""><span className="topic-name">Not in a topic</span></div>}
               <ul className="cw-items">{rows(loose)}</ul>
             </section>
           )}
