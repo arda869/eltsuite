@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/react';
 import { Glyph } from '../components/CommandIcons';
 import type { MenuItem } from '../components/ContextMenu';
 import { PhoneHead, PhoneMain, PhoneSheet, SheetRow, TextChoices, WritingBar } from '../components/phone';
+import { Chevron } from '../components/Chevron';
 import { ToolButton } from '../components/ToolButton';
 import { UiIcon } from '../components/UiIcon';
 import { ProsodyTool } from '../editor/Prosody';
@@ -12,17 +13,19 @@ import { useToolGate } from '../lib/toolbarPrefs';
 import { NbIcon } from './icons';
 import { TAGS, setTag, tagNow } from './noteText';
 import { useUndo, type PageDoc } from './pageDoc';
-import { DrawTools, STYLES, lastPen } from './Toolbar';
+import { DrawTools, SOUND, STYLES, lastPen } from './Toolbar';
 import type { Tool } from './tools';
+import type { MediaTab } from '../media/MediaDialog';
 
-/** A page of the notebook on a learner's phone. It is read until they press Write; then Write or Draw is chosen at the
+/** A page of the notebook on a phone. It is read until they press Write; then Write or Draw is chosen at the
     top, with one row of tools at the bottom. */
-export function PhoneNotebook({ page, editor, tool, setTool, title, color, onBack, find, onFind, may, writing, onWrite, onDone, items, settings, onNew, onPrint, onFit, onNote, onPicture, onDefinition, onLink }: {
-  page: PageDoc | null; editor: Editor | null; tool: Tool; setTool: (t: Tool) => void; title: string; color: string; onBack: () => void; find: boolean; onFind: () => void;
+export function PhoneNotebook({ page, editor, tool, setTool, title, small = 'Notebook', color, onBack, backTo, onPages, onSound, onFile, points, here, find, onFind, may, writing, onWrite, onDone, items, settings, onNew, onPrint, onFit, onNote, onPicture, onDefinition, onLink }: {
+  page: PageDoc | null; editor: Editor | null; tool: Tool; setTool: (t: Tool) => void; title: string; small?: string; color: string; /** Not while the teacher moves the class. */ onBack?: () => void; backTo: string; /** In a lesson: its section's pages. */ onPages?: () => void;
+  /** A teacher's: recordings, files and the pointer. */ onSound?: (from: MediaTab) => void; onFile?: () => void; points?: boolean; /** Who else is on this page. */ here: string[]; find: boolean; onFind: () => void;
   may: boolean; writing: boolean; onWrite: () => void; onDone: () => void; /** The page's own menu. */ items: MenuItem[]; settings: ReactNode;
   onNew?: () => void; onPrint?: () => void; onFit?: () => void; onNote: () => void; onPicture: () => void; onDefinition: () => void; onLink: () => void;
 }) {
-  const [sheet, setSheet] = useState<'' | 'more' | 'settings' | 'text' | 'add'>('');
+  const [sheet, setSheet] = useState<'' | 'more' | 'settings' | 'text' | 'add' | 'sound'>('');
   const [, again] = useReducer((n: number) => n + 1, 0), gate = useToolGate(), can = useUndo(page);
   useEffect(() => { if (!editor) return; editor.on('transaction', again); return () => void editor.off('transaction', again); }, [editor]);
   const e = writing && editor && !editor.isDestroyed ? editor : null, drawing = writing && tool.k !== 'type' && tool.k !== 'laser';
@@ -32,8 +35,8 @@ export function PhoneNotebook({ page, editor, tool, setTool, title, color, onBac
   const then = (run: () => void) => () => { setSheet(''); window.setTimeout(run, 0); };
   const add = (run: (x: Editor) => void) => () => { setSheet(''); window.setTimeout(() => { if (e && !e.isDestroyed) run(e); }, 0); };
   const more = <button type="button" className="pho-tool" aria-label="More for this page" aria-haspopup="dialog" aria-expanded={sheet === 'more'} onClick={() => setSheet('more')}><UiIcon name="more" size={22} /></button>;
-  const rows = (danger: boolean) => items.map((m, i) => (m === 'sep' || !!m.danger !== danger ? null : <SheetRow key={i} icon={m.icon} label={m.label} danger={danger} disabled={m.disabled} onClick={then(m.onClick)} />));
-  const has = !!items.length || !!settings || !!onNew || !!onFit || !!onPrint;
+  const rows = (danger: boolean) => items.map((m, i) => (m === 'sep' || m.disabled || !!m.danger !== danger ? null : <SheetRow key={i} icon={m.icon} label={m.label} danger={danger} disabled={m.disabled} onClick={then(m.onClick)} />));
+  const has = !!onPages || !!items.length || !!settings || !!onNew || !!onFit || !!onPrint;
   return (
     <>
       {writing
@@ -42,20 +45,24 @@ export function PhoneNotebook({ page, editor, tool, setTool, title, color, onBac
             <button type="button" aria-pressed={!drawing} onClick={() => { if (drawing) onWrite(); }}>Write</button>
             <button type="button" aria-pressed={drawing} onClick={() => { if (!drawing) setTool(lastPen()); }}>Draw</button>
           </span>}>{more}</PhoneHead>
-        : <PhoneHead back={{ label: 'the list of pages', onClick: onBack }} small="Notebook" title={title}>
+        : <PhoneHead back={onBack && { label: backTo, onClick: onBack }} small={small} title={title}>
           <button type="button" className={'pho-tool' + (find ? ' on' : '')} aria-label="Find in the notebook" aria-pressed={find} onClick={onFind}><UiIcon name="search" size={22} /></button>
           {has && more}
         </PhoneHead>}
-      {may && !writing && !find && <PhoneMain label="Write" icon="edit" onClick={onWrite} />}
+      {tool.k === 'laser' && <button type="button" className="btn primary cnb-stop" onClick={() => setTool({ k: 'type' })}>Stop pointing</button>}
+      {may && !writing && !find && tool.k !== 'laser' && <PhoneMain label="Write" icon="edit" onClick={onWrite} />}
       {writing && !drawing && <WritingBar editor={e} undoing={{ canUndo: can.undo, canRedo: can.redo, undo: () => page?.undo.undo(), redo: () => page?.undo.redo() }} onText={() => setSheet('text')} textOpen={sheet === 'text'} onPicture={onPicture} onAdd={() => setSheet('add')}
         end={<button type="button" className={'tool cnb-to-card' + (tag === 'word' ? ' on' : '')} aria-pressed={tag === 'word'} disabled={!e} onMouseDown={(x) => x.preventDefault()} onClick={() => e && setTag(e, 'word')}><NbIcon name="word" size={20} /><span>Flashcard</span></button>} />}
       {drawing && <div className="cnb-draw" data-own-touch=""><div className="cnb-tools ne-bar" role="toolbar" aria-label="Draw"><DrawTools tool={tool} setTool={setTool} page={page} /></div></div>}
 
-      {sheet === 'more' && <PhoneSheet title={title} onClose={() => setSheet('')}>
+      {sheet === 'sound' && <PhoneSheet title="Sound or video" back={() => setSheet('add')} onClose={close}>{SOUND.map(([from, icon, label]) => <SheetRow key={from} icon={icon} label={label} onClick={then(() => onSound?.(from))} />)}</PhoneSheet>}
+      {sheet === 'more' && <PhoneSheet title={title} sub={here.length ? `Also here: ${here.join(', ')}` : undefined} onClose={() => setSheet('')}>
+        {onPages && <SheetRow icon="notebook" label="All pages" onClick={then(onPages)} />}
         {onNew && <SheetRow icon="plus" label="New page" onClick={then(onNew)} />}
         {rows(false)}
         {onPrint && <SheetRow icon="print" label="Print or make a PDF…" onClick={then(onPrint)} />}
         {settings && <SheetRow icon="settings" label="Page settings" onClick={() => setSheet('settings')} />}
+        {points && page && !page.old && <SheetRow icon="pointer" label="Pointer" hint="Everyone on this page sees where your finger is" onClick={then(() => { onDone(); setTool({ k: 'laser' }); })} />}
         {onFit && <SheetRow icon="fitPage" label="Fit the page to the screen" onClick={then(onFit)} />}
         {rows(true)}
       </PhoneSheet>}
@@ -65,6 +72,8 @@ export function PhoneNotebook({ page, editor, tool, setTool, title, color, onBac
       </PhoneSheet>}
       {sheet === 'add' && <PhoneSheet title="Add" onClose={close}>
         <SheetRow icon={<NbIcon name="note" size={22} />} label="Another note" hint="Or tap an empty place on the page" onClick={then(onNote)} />
+        {onSound && <SheetRow icon="mic" label="Sound or video" onClick={() => setSheet('sound')} end={<Chevron side size={16} />} />}
+        {onFile && <SheetRow icon="page" label="File" hint="For the class to download, up to 10 MB" onClick={then(onFile)} />}
         {e && <>
           <SheetRow icon={<Glyph icon="table" size={22} />} label="Table" onClick={add((x) => x.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())} />
           <SheetRow icon={<Glyph icon="date" size={22} />} label="Date" onClick={add((x) => x.chain().focus().insertContent(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })).run())} />

@@ -23,7 +23,7 @@ import { INKS, MARKERS, MARKER_SIZES, PEN_SIZES, inkColour, type Tool } from './
 export type BarTab = 'home' | 'insert' | 'draw' | 'view';
 const TABS: [BarTab, string][] = [['home', 'Home'], ['insert', 'Insert'], ['draw', 'Draw'], ['view', 'View']];
 const SHAPES: { f: ShapeKind; label: string }[] = [{ f: 'line', label: 'Line' }, { f: 'arrow', label: 'Arrow' }, { f: 'rect', label: 'Rectangle' }, { f: 'ellipse', label: 'Ellipse' }];
-const SOUND: [MediaTab, string, string][] = [['archive', 'folder', 'My Files'], ['upload', 'upload', 'Upload sound or video'], ['link', 'link', 'YouTube or link'], ['record', 'mic', 'Make a recording'], ['video', 'video', 'Make a video']];
+export const SOUND: [MediaTab, string, string][] = [['archive', 'folder', 'My Files'], ['upload', 'upload', 'Upload sound or video'], ['link', 'link', 'YouTube or link'], ['record', 'mic', 'Make a recording'], ['video', 'video', 'Make a video']];
 export const STYLES: [string, string, 1 | 2 | 3 | 0][] = [['Text', 'text', 0], ['Heading 1', 'heading', 1], ['Heading 2', 'heading', 2], ['Heading 3', 'heading', 3]];
 
 /** The notebook's bar: four groups of tools, one row at a time. `end`: what stays at the right of the tabs. */
