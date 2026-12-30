@@ -56,6 +56,9 @@ class Ghost {
   private set: DecorationSet | null = null;
   private put = false;
   private fresh = false;
+  /** A suggestion there wasn't room for all of. How much room there is, is looked at again with a new word or a pause. */
+  private cut: { before: string; whole: string } | null = null;
+  private pause = 0;
   private thinking: (() => void) | null = null;
   private took = false;
   private asking: AbortController | null = null;
@@ -93,10 +96,11 @@ class Ghost {
     }
     return (this.set = DecorationSet.create(state.doc, [Decoration.widget(at.pos, () => this.el, { side: 1, key: 'predict', marks: state.storedMarks ?? state.selection.$from.marks(), ignoreSelection: true })]));
   }
-  private stopThinking() { this.thinking?.(); this.thinking = null; }
+  private stopThinking() { this.thinking?.(); this.thinking = null; window.clearTimeout(this.pause); }
   /** What to say next, once the letter is there to see. */
-  private think() {
-    const { view } = this;
+  private think(paused = false) {
+    const { view, cut } = this;
+    window.clearTimeout(this.pause);
     if (view.isDestroyed || view.composing || !view.hasFocus()) return;
     const { state } = view, at = KEY.getState(state) === 'on' ? place(state) : null, w = at && this.writer(), brain = w && brainFor(w.uid), live = this.live;
     if (!at) return;
@@ -104,13 +108,14 @@ class Ghost {
     const here = this.context(state, w);
     if (w.names) brain.p.setNames(w.names);
     const offer = brain.p.offer(at.before, here.ctx);
+    if (offer && cut && !paused && !/\s$/.test(at.before) && rest(cut.whole, cut.before, at.before) === offer.text) { this.pause = window.setTimeout(() => this.think(true), 300); return; }
     // Typing along with a suggestion only shortens it, unless there is now more to say.
     if (offer && (!live || (offer.text.length > live.text.length && offer.text.startsWith(live.text)))) return this.say({ offer, before: at.before, text: offer.text, brain });
     if (!live) this.ask(at.before, here);
   }
   private say(live: Live) {
     this.asking?.abort();
-    this.live = live; this.fresh = true; this.seen = null;
+    this.live = live; this.fresh = true; this.seen = this.cut = null;
     this.view.updateState(this.view.state);
   }
   private ask(before: string, w: Writer) {
@@ -132,7 +137,7 @@ class Ghost {
     if (live && this.fresh && this.set && this.el.isConnected) {
       this.fresh = false;
       const block = this.view.nodeDOM(state.selection.$from.before()) as HTMLElement | null, text = block instanceof HTMLElement ? fitTo(this.el, live.text, edgeOf(block)) : '';
-      if (text !== live.text) { if (text) this.live = { ...live, text }; else { this.live = null; this.el.dataset.none = ''; } }
+      if (text !== live.text) { this.cut = { before: live.before, whole: live.text }; if (text) this.live = { ...live, text }; else { this.live = null; this.el.dataset.none = ''; } }
     }
     if (this.live) announce(this.live); else if (!this.live && this.put) announce(null);
     this.put = !!this.live;
