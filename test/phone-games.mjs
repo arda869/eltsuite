@@ -209,6 +209,7 @@ async function oneTrack(s, BASE) {
 /** Noughts and crosses: a tap that chooses a square is never an answer as well, once or twice quickly, wherever the answers come up. */
 async function oneTap(s, BASE) {
   const x = await phone(s, BASE, { shown: ['noughts'] }), { f } = x, now = () => f.evaluate(() => window.miniPlay()?.a?.[0] ?? null);
+  f.setDefaultTimeout(90000); // a computer with no graphics of its own draws this table slowly
   for (const [square, taps] of [[7, 1], [8, 1], [9, 2]]) {
     await f.goto(`${BASE}/test/minigames.html?game=noughts&fill=1&seed=b&set=0&share=tap${square}&me=Mia&people=Mia`); await f.locator('.mini-go').first().tap();
     const at = f.locator(`.mini-hit[data-point=q${square - 1}]`); await at.waitFor({ timeout: 40000 }); await f.waitForTimeout(500);

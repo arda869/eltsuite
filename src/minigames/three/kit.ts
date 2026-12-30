@@ -43,7 +43,9 @@ export class Kit {
     return m;
   }
   toy = (c: string, o: Look = {}) => this.mat(c, { rough: 0.32, coat: 0.9, ...o });
-  box = (w: number, h: number, d: number, r = 0.1) => this.keep(new RoundedBoxGeometry(w, h, d, 4, r));
+  // A box has 12 × (2n + 1)² triangles, n pieces to a corner. A thin edge looks as round with one or two as with four, and a
+  // floor of planks is then a hundred thousand triangles, not two million: a phone draws every one of them for every picture.
+  box = (w: number, h: number, d: number, r = 0.1) => this.keep(new RoundedBoxGeometry(w, h, d, r <= 0.03 ? 1 : r <= 0.08 ? 2 : 4, r));
   cyl = (a: number, b: number, h: number, n = 24) => this.keep(new T.CylinderGeometry(a, b, h, n));
   cone = (r: number, h: number, n = 24) => this.keep(new T.ConeGeometry(r, h, n));
   cap = (r: number, l: number, n = 20) => this.keep(new T.CapsuleGeometry(r, l, 8, n));
