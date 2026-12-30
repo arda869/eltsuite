@@ -16,7 +16,8 @@ async function start(frame: Frame) {
   try { theme = localStorage.getItem('ll.theme'); } catch { /* blocked */ }
   alone(line, theme);
   useStandIn({ ...restFor(line), firestore: firestoreFor(line), database: databaseFor(line) });
-  await import('../../main');
+  // A part of the app didn’t arrive: the desk opens this device again.
+  try { await import('../../main'); } catch (e) { console.error(e); return line.say('cannot'); }
   line.say('ready');
 }
 if (onDevice && frame) void start(frame);

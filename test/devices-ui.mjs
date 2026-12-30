@@ -136,6 +136,20 @@ try {
   await page.getByRole('button', { name: 'Start again' }).click();
   await device(0).getByText('0 of 5 tasks are done').waitFor({ timeout: 90000 });
 
+  step = 'some of the app doesn’t arrive: the device is opened again, then it says so';
+  let lost = 0, most = 1;
+  await page.route('**/src/main.tsx*', (r) => (lost < most ? (lost++, r.abort()) : r.continue()));
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await device(0).getByText('0 of 5 tasks are done').waitFor({ timeout: 90000 });
+  assert.equal(lost, 1);
+  most = 99;
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.getByText('We couldn’t open this device. Check your connection.').first().waitFor({ timeout: 90000 });
+  most = 0;
+  await page.getByRole('button', { name: 'Try again', exact: true }).first().click();
+  await device(0).getByText('0 of 5 tasks are done').waitFor({ timeout: 90000 });
+  await page.unroute('**/src/main.tsx*');
+
   step = 'the desk is remembered, what was written is not';
   await go(`/class/${demo.classId}/lesson/${demo.itemId}`);
   await page.locator('.as-learner-btn').click();
@@ -246,6 +260,8 @@ try {
 } catch (e) {
   console.error(`✗ ${step}\n${e.stack}`, errors.slice(0, 4));
   if (page && shots) await shot('failed').catch(() => {});
+  // What each device had: its page, whether it has its line to the desk, and what it says.
+  if (page) console.error(await page.evaluate(() => [...document.querySelectorAll('iframe[data-device-frame]')].map((f) => ({ name: f.title, src: f.getAttribute('src'), line: !!f.line, waits: !!f.given, at: f.contentWindow?.location.href, ready: f.contentDocument?.readyState, device: !!f.contentDocument?.documentElement.hasAttribute('data-device'), files: f.contentWindow?.performance.getEntriesByType('resource').length, says: f.contentDocument?.body?.innerText.slice(0, 200), root: f.contentDocument?.getElementById('root')?.innerHTML.slice(0, 300), left: f.contentWindow?.performance.now() }))).catch((x) => x.message));
   process.exitCode = 1;
 } finally {
   await browser?.close();

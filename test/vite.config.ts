@@ -19,7 +19,7 @@ const harness = (): Plugin => ({
   configureServer(s) {
     // Journeys that open many pages one after another can exhaust the browser’s request limit, and a page
     // then fails to load. Nothing changes during a CI run, so a module checked once is reused.
-    if (process.env.CI && [5184, 5201].includes(s.config.server.port ?? 0)) {
+    if (process.env.CI && [5184, 5201, 5342].includes(s.config.server.port ?? 0)) {
       s.middlewares.use((req, res, next) => {
         if (req.url?.startsWith('/src/') && req.headers['if-none-match']) {
           res.setHeader('Cache-Control', 'private, max-age=300');

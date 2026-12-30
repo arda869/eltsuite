@@ -27,41 +27,49 @@ function escape(el: Framed) {
 }
 
 export function Device({ desk, person, taskId, shape, place, name, go, bare, toward = '', onReady, onAt }: { /** An activity to have in view when the page opens. */ toward?: string; /** The page's own size, with nothing drawn round it: the teacher's own phone is the device. */ bare?: [number, number]; /** Null while the lesson is being read: the page loads meanwhile. */ desk: Desk | null; person: string; taskId: string; shape: Shape; place: Place; name: string; /** Its turn to load. */ go: boolean; onReady: () => void; onAt?: (path: string) => void }) {
-  const frame = useRef<Framed>(null), at = useRef<string | null>(null);
+  const frame = useRef<Framed>(null), at = useRef<string | null>(null), tries = useRef(0);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [again, setAgain] = useState(0);
   const touch = shape.kind !== 'laptop', [w, h] = bare ?? pageOf(shape), rim = RIM[shape.kind];
   const told = useRef({ onReady, onAt });
   told.current = { onReady, onAt };
-  useEffect(() => { at.current = null; }, [person]);
+  useEffect(() => { at.current = null; tries.current = 0; }, [person]);
+  // The page loads once. The desk may still be reading the lesson then, and gives the page its line when it has.
   useEffect(() => {
     const el = frame.current;
     if (!go || !el) return;
-    setReady(false); setFailed(false);
     el.src = '/device.html';
     const look = () => {
       try { if (!el.src || el.contentDocument?.documentElement.hasAttribute('data-device')) return el.src ? escape(el) : undefined; } catch { /* a page from elsewhere */ }
       if (el.line) setAgain((n) => n + 1);
     };
     el.addEventListener('load', look);
+    return () => { el.removeEventListener('load', look); };
+  }, [person, taskId, touch, go, again]);
+  useEffect(() => {
+    const el = frame.current;
+    if (!go || !el || !desk) return;
+    setReady(false); setFailed(false);
     let on = true, close = () => {};
-    desk?.connect(person, taskId, touch, at.current, (what, about) => {
+    desk.connect(person, taskId, touch, at.current, (what, about) => {
       if (what === 'at' && about) { at.current = about; told.current.onAt?.(about); }
       if (what === 'ready' && on) { setReady(true); told.current.onReady(); if (toward) toShow(el, toward, () => on); }
+      // Some of the app didn’t reach it. It is opened again, twice at most, then it says so.
+      if (what === 'cannot' && on) { if (tries.current++ < 2) setAgain((n) => n + 1); else { setFailed(true); told.current.onReady(); } }
     }).then((made) => {
       if (!on) return made.close();
       close = made.close;
       el.line = made.line;
       el.given?.();
     }, () => { if (on) { setFailed(true); told.current.onReady(); } });
-    return () => { on = false; el.removeEventListener('load', look); close(); delete el.line; delete el.given; el.removeAttribute('src'); };
+    return () => { on = false; close(); delete el.line; delete el.given; };
   }, [desk, person, taskId, touch, go, again]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={`dv-body is-${shape.kind}${bare ? ' is-bare' : ''}`} style={bare ? { width: place.w, height: place.h } : { width: place.w, height: place.h, ['--rim' as string]: `${rim * place.scale}px`, ['--round' as string]: `${(shape.kind === 'phone' ? 44 : shape.kind === 'tablet' ? 30 : 16) * place.scale}px` }}>
       <div className="dv-screen">
-        <iframe key={again} ref={frame} title={name} data-device-frame="" sandbox="allow-same-origin allow-scripts allow-forms allow-modals" allow="camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'; autoplay *; fullscreen 'none'"
+        <iframe key={`${again} ${person} ${touch}`} ref={frame} title={name} data-device-frame="" sandbox="allow-same-origin allow-scripts allow-forms allow-modals" allow="camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'; autoplay *; fullscreen 'none'"
           style={{ width: w, height: h, transform: `scale(${place.scale})` }} />
         {!ready && !failed && <div className="dv-wait" role="status"><span>One moment…</span></div>}
-        {failed && <div className="dv-wait"><span>We couldn’t open this device. Check your connection.</span><button type="button" className="btn small-btn" onClick={() => setAgain((n) => n + 1)}>Try again</button></div>}
+        {failed && <div className="dv-wait"><span>We couldn’t open this device. Check your connection.</span><button type="button" className="btn small-btn" onClick={() => { tries.current = 0; setAgain((n) => n + 1); }}>Try again</button></div>}
       </div>
     </div>
   );
