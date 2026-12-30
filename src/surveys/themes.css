@@ -1,0 +1,17 @@
+/* The themes of written answers: the row under a question (Answers.tsx) and the window where they are checked (Themes.tsx). */
+.thm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.thm-bar > .btn { height: 36px; min-height: 36px; } .thm-bar .seg { margin: 0; } .thm-bar .seg button { height: 30px; } .thm-bar > p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; }
+.thm { display: flex; flex-direction: column; gap: 16px; } .thm[hidden] { display: none; } .thm > p { margin: 0; }
+.thm-how { max-width: 64ch; }
+.thm-one { padding: 16px; border: 1px solid var(--hair-strong); border-radius: 16px; background: var(--paper); }
+.thm-one > header { display: flex; align-items: center; gap: 12px; } .thm-one > header > input { flex: 1; min-width: 0; height: 36px; font-weight: 700; } .thm-one > header > h3 { flex: 1; margin: 0; font: 700 15px/36px var(--sans); }
+.thm-one > header > b { flex: none; color: var(--muted); font-size: 13px; font-weight: 600; } .thm-menu { flex: none; width: 36px; height: 36px; min-height: 36px; padding: 0; display: grid; place-items: center; }
+.thm-one > header > input[aria-invalid] { border-color: var(--danger, #a8402f); }
+.thm-one > .hint { margin: 8px 0 0; } .thm-one.is-rest { border-style: dashed; background: none; }
+.thm-said { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; } .thm-said li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--hair); } .thm-said li:first-child { border: 0; }
+.thm-said p { flex: 1; min-width: 0; margin: 0; font: 400 15px/1.5 Fraunces, serif; white-space: pre-line; overflow-wrap: anywhere; } .thm-said small { color: var(--muted); font: 500 12px var(--sans); } .thm-said .btn { flex: none; }
+.thm-add { align-self: flex-start; height: 36px; } .thm-more { margin-top: 8px; }
+@media (max-width: 820px) {
+  .thm-bar > .btn, .thm-add { height: 44px; min-height: 44px; } .thm-bar .seg button { height: 38px; } .thm-one > header { flex-wrap: wrap; gap: 4px 8px; } .thm-one > header > input { flex: 1 1 60%; height: 44px; font-size: 16px; } .thm-menu { width: 44px; height: 44px; order: 2; } .thm-one > header > b { order: 3; flex-basis: 100%; }
+  .thm-said .btn, .thm-more { min-height: 44px; } .thm-one.is-rest > header > b { flex-basis: auto; }
+}

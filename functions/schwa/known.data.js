@@ -65,6 +65,7 @@ export const DATA = {
     ["file-upload","File upload","Learners hand in a photo, a file, a recording or a video.","hand in, submit, homework, photo of work, attachment, File upload","Speaking and writing","File upload","lesson","File upload","A short note.",""],
     ["questionnaire","Questionnaire","Learners give ratings and opinions. You see charts.","survey, poll, feedback, vote, needs analysis, anonymous, Survey, Opinions and ratings","Speaking and writing","Questionnaire","lesson","Questionnaire","A form.",""],
     ["questionnaire/survey-scored","Questionnaire · scored questionnaire","Answers have points and each learner gets a result.","","Speaking and writing","Scored questionnaire","lesson","Questionnaire · scored questionnaire","",""],
+    ["questionnaire/survey-file","Questionnaire · survey from Surveys","A survey you made in Surveys, with its dashboard.","","Speaking and writing","Survey from Surveys","lesson","Questionnaire · survey from Surveys","A form. An anonymous survey isn’t printed.",""],
     ["reflection","Reflection","Learners look back on how they did, or tell a classmate.","self-assessment, exit ticket, can do, evaluation, feedback, Self-reflection","Speaking and writing","Reflection","lesson","Reflection","A form.",""],
     ["reflection/b-cando","Reflection · can-do checklist","Learners tick what they can do now, and you see their answers.","","Speaking and writing","Can-do checklist","lesson","Reflection · can-do checklist","",""],
     ["reflection/peer","Reflection · peer feedback","Learners rate a classmate and can leave a message.","","Speaking and writing","Peer feedback","lesson","Reflection · peer feedback","",""],
@@ -206,6 +207,7 @@ export const DATA = {
     ["files","My Files","Your library, lessons, documents, flashcards and reading","Personal files Archive Resources library","/my-files"],
     ["resourcehub","Resource Hub","Activities and worksheets, ready to use or print","Hub","/resource-hub"],
     ["minigames","Minigames","Word games with your own words and clues","Games Play Word bridge Pop-ups Maze run Hangman Top prize Double or nothing Quiz","/minigames"],
+    ["surveys","Surveys","Ask your learners, colleagues or anyone with a link","Survey Questionnaire Form Poll Feedback Needs analysis Dashboard","/surveys"],
     ["lessons","Lessons","Every lesson you make","","/lessons"],
     ["collab","Collab","Write documents together, at the same time","Document Documents Docs","/collab"],
     ["pdf","PDF","PDFs to write on, alone or together","","/pdf"],
@@ -220,6 +222,7 @@ export const DATA = {
   kinds: [
     ["game","Game"],
     ["minigame","Minigame"],
+    ["survey","Survey"],
     ["map","Map"],
     ["chart","Chart"],
     ["talk","AI conversation"],

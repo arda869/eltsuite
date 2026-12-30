@@ -15,7 +15,7 @@ import { db, rtdb } from '../../src/lib/firebase';
 import { serverTime } from './store';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
-const AI_JOBS = new Set(['lessonAssistant', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
+const AI_JOBS = new Set(['lessonAssistant', 'surveyThemes', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
 const mediaScriptSessions = new Map<string,number>();
 // `.stream` answers the same way, with the work shown as it happens when a test asks for it (mock/live.ts).
 export const httpsCallable = (_app: unknown, name: string) => {
@@ -506,6 +506,21 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       stages: input.want.stages.map((id: string) => ({ id, aim: 'To prepare learners for the main task' })), tasks: input.want.tasks.map((id: string) => ({ id, minutes: 9 })),
     }, input) };
   }
+  if (name === 'surveyThemes') {
+    // The server's own choice of answers, its own taking out of names and its own checks, on themes sorted by a few words.
+    const [S, T, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/surveys/core.js'), import('../../functions/surveys/themes-core.js'), import('./quiz-admin'), import('./auth')]);
+    try {
+      const got = await S.forThemes({ db: adminDb, caller: { uid: getAuth().currentUser!.uid, token: {} }, data: d } as never) as any, { input, keys } = T.themesInput(got.question, got.texts, got.names);
+      localStorage.setItem('mockSurveyThemes', JSON.stringify(input));
+      if (sessionStorage.getItem('mockSurveyThemesFails')) throw Object.assign(Error('We couldn’t find themes just now. Try again in a moment. Your answers haven’t changed.'), { code: 'unavailable' });
+      const sorts: [string, RegExp][] = JSON.parse(localStorage.getItem('mockSurveyThemesBy') ?? '[["More time to speak","speak|talk"],["Clearer instructions","instruction|explain"],["Useful games","game"]]').map(([n, x]: [string, string]) => [n, new RegExp(x, 'i')]);
+      const said = { themes: sorts.map(([n, x]) => ({ name: n, answers: input.answers.filter((a: { text: string }) => x.test(a.text)).map((a: { n: number }) => a.n) })) };
+      localStorage.setItem('mockSurveyThemesSaid', JSON.stringify(said));
+      const found = T.checkThemes(said, { keys, names: got.names, count: (k: string) => got.known.get(k) ?? 0, least: got.least });
+      if (found.themes.length) await S.keepSuggestion(adminDb as never, got, { ...found, keys } as never);
+      return { data: { found: found.themes.length } };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
   if (name === 'flashcardDrafts') {
     // The same checks as the real job (functions/ai/flashcard-drafts-core.js) on a fixed answer, which
     // has a single word and a repeat in it to be dropped. What was sent is kept for the journeys.
@@ -638,6 +653,16 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try {
       if (sessionStorage.getItem('mockDoor') === 'down') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
       return { data: name === 'visitorDoor' ? await V.visitorDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, now: serverTime() } as never) : name === 'answerVisitor' ? await V.answerVisitorFor({ db: adminDb, caller, data: d, now: serverTime() } as never) : await I.saveSessionInvitations({ db: adminDb, auth: users, caller, data: d, send, from: 'ELT Suite <hello@eltsuite.com>', now: serverTime() } as never) };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
+  // Surveys: the server's own code, for the maker and for whoever answers. mockSurvey 'down' is a lost connection.
+  if (name === 'surveyDesk' || name === 'surveyDoor') {
+    const [S, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/surveys/core.js'), import('./quiz-admin'), import('./auth')]);
+    const me = getAuth().currentUser as { uid: string } | null;
+    try {
+      if (sessionStorage.getItem('mockSurvey') === 'down') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
+      const now = serverTime();
+      return { data: name === 'surveyDesk' ? await S.surveyDeskFor({ db: adminDb, caller: me ? { uid: me.uid, token: {} } : null, data: d, now } as never) : await S.surveyDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, ip: d.token ? '203.0.113.5' : '', now } as never) };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.

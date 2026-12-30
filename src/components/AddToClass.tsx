@@ -18,14 +18,14 @@ import { later } from './later';
 const DeckSetup = later(() => import('../flash/DeckPlayer').then((m) => m.DeckSetup), true);
 
 const MinigameToClass = later(() => import('../tools/MinigameToClass').then((m) => m.MinigameToClass), true);
-const beside = <K extends 'DocToClass' | 'PdfToClass' | 'LinkToClass' | 'MediaToClass' | 'FileOfMineToClass' | 'FolderToClass' | 'AskToClass'>(k: K) => later(() => import('../beside/ToClass').then((m) => m[k]), true);
-const BESIDE = { doc: beside('DocToClass'), pdf: beside('PdfToClass'), link: beside('LinkToClass'), media: beside('MediaToClass'), file: beside('FileOfMineToClass'), folder: beside('FolderToClass'), ask: beside('AskToClass') };
+const beside = <K extends 'DocToClass' | 'PdfToClass' | 'LinkToClass' | 'MediaToClass' | 'FileOfMineToClass' | 'FolderToClass' | 'AskToClass' | 'SurveyToClass'>(k: K) => later(() => import('../beside/ToClass').then((m) => m[k]), true);
+const BESIDE = { doc: beside('DocToClass'), pdf: beside('PdfToClass'), link: beside('LinkToClass'), media: beside('MediaToClass'), file: beside('FileOfMineToClass'), folder: beside('FolderToClass'), ask: beside('AskToClass'), survey: beside('SurveyToClass') };
 const FeedbackToClass = later(() => import('../tools/FeedbackToClass').then((m) => m.FeedbackToClass), true);
 
 export type Adding = { what: LessonMode | 'self' | 'flash' | 'minigame' | 'feedback' | 'topic' | 'note' | keyof typeof BESIDE; topicId: string | null };
 
 // + Add, in groups: the three lesson types and self-practice; activities, which learners do (Flashcards, Minigame, AI Language
-// Feedback, Quick question); materials, which they read, watch or open; then a topic, a note between the rest, or a lesson from
+// Feedback, Quick question, Survey); materials, which they read, watch or open; then a topic, a note between the rest, or a lesson from
 // the Resource Hub. With a topic (from its own menu), what is added goes there. A new kind of material is one more row here.
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
   const kinds = kindChoices(null, (what) => start({ what, topicId }), true);
@@ -37,6 +37,7 @@ export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null
     { label: 'Minigame', tone: 'minigame', drawn: <KindTile kind="minigame" size="sm" />, onClick: () => start({ what: 'minigame', topicId }) },
     { label: 'AI Language Feedback', tone: 'write', drawn: <span className="kind-tile small" style={{ ['--app' as string]: TOOL_COLOURS.feedback }} aria-hidden="true"><Shape icon="languagefeedback" size={18} /></span>, onClick: () => start({ what: 'feedback', topicId }) },
     material('ask', 'Quick question'),
+    material('survey', 'Survey'),
     'sep',
     { ...material('doc', 'Collab document'), group: 'Materials', column: true },
     material('pdf', 'PDF'),

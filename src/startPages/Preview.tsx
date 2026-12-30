@@ -6,7 +6,9 @@ import { INK, WEIGHT, DASH } from './pageLook';
 import { PAGE_WORDS } from './pageWords';
 import { miniName, type MiniKind } from '../minigames/model';
 import { newWorld } from '../minigames/worlds';
-import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type SayTemplate, type StartTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
+import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type SayTemplate, type StartTemplate, type SurveyTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
+import { optionsOf, questionsOf } from '../../functions/surveys/model.js';
+import { surveyColour } from '../surveys/colour';
 import './start-pages.css';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
@@ -84,6 +86,16 @@ function WordSetPage({ t }: { t: WordSetTemplate }) {
     </div>
   );
 }
+// A survey: its cover in its own colour, then its first question.
+function SurveyPage({ t }: { t: SurveyTemplate }) {
+  const all = questionsOf(t.form()), q = all.find((x) => ['single', 'multi', 'scale', 'yesno'].includes(x.type)) ?? all[0];
+  return (
+    <div className="mk-survey" style={{ ['--app' as string]: surveyColour(t.colour) }}>
+      <b>{t.name}</b>
+      <div><strong>{q.prompt}</strong>{q.type === 'scale' ? <p>{optionsOf(q).map((o) => <i key={o}>{o}</i>)}</p> : (q.options ?? optionsOf(q)).slice(0, 3).map((o) => <span key={o}>{o}</span>)}</div>
+    </div>
+  );
+}
 // A set of cards: its first three words in a pile, the first one with its meaning.
 const CardsPage = ({ t }: { t: CardSetTemplate }) => (
   <div className="mk-pile">
@@ -115,7 +127,7 @@ export function TemplatePage({ t }: { t: StartTemplate }) {
   return (
     <span className="mk-paper" data-light-ok="" ref={box} aria-hidden="true" {...{ inert: '' }}>
       <span className="mk-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>
-        {t.app === 'flashcards' ? <CardsPage t={t} /> : t.app === 'talks' || t.app === 'writing' || t.app === 'pronunciation' ? <WordsPage t={t} /> : t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : t.app === 'minigames' ? <WordSetPage t={t} /> : <PageArt d={t.draw} />}
+        {t.app === 'flashcards' ? <CardsPage t={t} /> : t.app === 'talks' || t.app === 'writing' || t.app === 'pronunciation' ? <WordsPage t={t} /> : t.app === 'lessons' ? <LessonPage t={t} /> : t.app === 'collab' ? <DocPagePreview t={t} /> : t.app === 'minigames' ? <WordSetPage t={t} /> : t.app === 'surveys' ? <SurveyPage t={t} /> : <PageArt d={t.draw} />}
       </span>
     </span>
   );

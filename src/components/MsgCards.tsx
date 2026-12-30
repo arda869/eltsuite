@@ -116,13 +116,13 @@ export function PlaceCard({ place }: { place: NonNullable<Msg['place']> }) {
   // A learner has the lesson at its own address.
   const learner = useAuth().profile?.role === 'learner', lesson = learner ? /^\/class\/[^/]+\/lesson\/([^/?]+)/.exec(place.to)?.[1] : '';
   // Only a page of ELT Suite's own.
-  if (!/^\/(archive\?|class\/)/.test(place.to)) return null;
+  if (!/^\/(archive\?|class\/|surveys\/[\w-]+\/(answer|dashboard))/.test(place.to)) return null;
   return (
     <FileAway className={'msg-file k-' + place.kind} to={lesson ? `/learn/${lesson}` : place.to}>
-      <span className="msg-file-prev" aria-hidden="true">{place.kind === 'folder' ? <FolderIcon size={54} /> : <FileIcon kind="lesson" size={54} />}</span>
+      <span className="msg-file-prev" aria-hidden="true">{place.kind === 'folder' ? <FolderIcon size={54} /> : <FileIcon kind={place.kind} size={54} />}</span>
       <span className="msg-file-t">
         <b>{place.title}</b>
-        <span>{place.kind === 'folder' ? 'Folder' : 'Class lesson'} · {place.ownerName}</span>
+        <span>{place.kind === 'folder' ? 'Folder' : place.kind === 'survey' ? (place.to.endsWith('/dashboard') ? 'Survey dashboard' : 'Survey') : 'Class lesson'} · {place.ownerName}</span>
       </span>
       <span className="msg-file-open">Open <UiIcon name="next" size={13} /></span>
     </FileAway>

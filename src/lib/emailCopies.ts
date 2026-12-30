@@ -22,6 +22,7 @@ export function copiesOfDoc(d: SharedDoc): Copy[] {
     case 'pdf': return whole('A copy of the PDF');
     case 'flash': return whole('An Excel copy');
     case 'minigame': return whole('The words, as a table');
+    case 'survey': return whole('The questions, as a table');
     case 'map': case 'chart': return whole('A picture');
     case 'pd': return whole('A Word copy');
     case 'talk': case 'write': case 'say': return whole('A Word copy', true);

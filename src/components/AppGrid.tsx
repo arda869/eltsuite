@@ -20,6 +20,7 @@ const APPS: App[] = [
   { k: 'files', icon: 'files', group: 'make', name: 'My Files', about: 'Your library, lessons, documents, flashcards and reading', to: '/my-files', teacher: true, color: APP_COLOURS.files },
   { k: 'resourcehub', icon: 'resourcehub', group: 'develop', name: 'Resource Hub', about: 'Activities and worksheets, ready to use or print', to: '/resource-hub', teacher: true, color: APP_COLOURS.resourcehub },
   { k: 'minigames', icon: 'minigames', group: 'develop', name: 'Minigames', about: 'Word games with your own words and clues', to: '/minigames', teacher: true, color: APP_COLOURS.minigames },
+  { k: 'surveys', icon: 'surveys', group: 'develop', name: 'Surveys', about: 'Ask your learners, colleagues or anyone with a link', to: '/surveys', teacher: true, color: APP_COLOURS.surveys },
   { k: 'lessons', icon: 'lessons', group: 'teach', name: 'Lessons', about: 'Every lesson you make', to: '/lessons', teacher: true, color: APP_COLOURS.lessons },
   { k: 'collab', icon: 'collab', group: 'make', name: 'Collab', about: 'Write documents together, at the same time', to: '/collab', teacher: true, color: APP_COLOURS.collab },
   { k: 'pdf', icon: 'pdf', group: 'make', name: 'PDF', about: 'PDFs to write on, alone or together', to: '/pdf', teacher: true, color: APP_COLOURS.pdf },
@@ -55,7 +56,7 @@ export function AppLogo({ k, size = 30 }: { k: string; size?: number }) {
 
 // Teaching first, then the apps you make and keep materials in, then where ideas and games come from, then people.
 // Running ELT Suite comes last.
-const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'people', 'messages', 'superadmin', 'orgadmin', 'feedback', 'flashcards'];
+const ORDER = ['home', 'classes', 'lessons', 'timetable', 'files', 'collab', 'pdf', 'media', 'resourcehub', 'minigames', 'surveys', 'people', 'messages', 'superadmin', 'orgadmin', 'feedback', 'flashcards'];
 const rank = (k: string) => (ORDER.indexOf(k) + 1 || 99);
 
 // Fetch an app's code as the pointer reaches its tile, before navigation starts.
@@ -71,6 +72,7 @@ const appModules: Record<string, () => Promise<unknown>> = {
   files: () => import('../pages/MediaArchive'),
   resourcehub: () => import('../resourceHub/ResourceHubPage'),
   minigames: () => import('../pages/AppFiles'),
+  surveys: () => import('../pages/AppFiles'),
   feedback: () => import('../pages/AppFiles'),
   people: () => import('../pages/people/PeoplePage'),
   messages: () => import('../pages/people/PeoplePage'),

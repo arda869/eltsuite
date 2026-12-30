@@ -30,7 +30,7 @@ import { calAttrs, calDays, calendarKeyText, calKeyOf, calShown, onCalendar, sco
 import { isPair, pairFree, pairShared, pairSlotLabel } from './calendarPair';
 import { clockAttrs, clockKeyText, formatTime, parseTime, timeWords } from './clock';
 import { FACES, isScored, optionLetter, THUMBS } from './surveyScore';
-import { scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
+import { lessonSurveyForm, scoredForm, scorePaperLines, type FormScore } from './surveyPaper';
 import { listLabel } from './listLabel';
 import { cellWideGaps, GAP_BLANK, gapLength } from './gapLength';
 import { dropSourceNumbers } from './olNumbers';
@@ -927,6 +927,13 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       case 'reflect': {
         const items = ((a.items ?? []) as { type: string; prompt: string; options?: string[]; points?: number; low?: string; high?: string }[]).map((it) => ({ ...it, type: (it.type === 'choice' || it.type === 'checklist' || it.type === 'stars' || it.type === 'faces' || it.type === 'scale' ? it.type : 'text') as FormItem['type'], prompt: String(it.prompt ?? '').replace(/\{name\}|\(name\)/gi, 'your classmate') }));
         if (items.length) cur.push({ kind: 'form', title: String(a.title ?? ''), peer: a.about === 'peer', items });
+        return;
+      }
+      case 'askSurvey': {
+        // A survey from Surveys. An anonymous one isn't printed: the page has a place for a name, and handwriting says who it is.
+        const items = lessonSurveyForm(a);
+        if (a.anonymous) cur.push({ kind: 'p', runs: [{ t: `Answer the survey “${String(a.title || 'Survey')}” on your phone or computer.` }] });
+        else if (items.length) cur.push({ kind: 'form', title: String(a.title ?? ''), items });
         return;
       }
       case 'survey': {

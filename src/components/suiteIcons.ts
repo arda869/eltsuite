@@ -21,6 +21,7 @@ const SHAPES = {
   devices: '<rect x="5" y="5" width="27" height="37" rx="5" class="d"/><rect x="12" y="13" width="13" height="3.8" rx="1.9" class="w"/><rect x="12" y="20.5" width="8" height="3.8" rx="1.9" class="w"/><rect x="25" y="17" width="18" height="28" rx="5" class="lo"/><rect x="31" y="38" width="6" height="2.8" rx="1.4" class="w"/>',
   exam: '<rect x="20" y="3" width="8" height="6" rx="2" class="l"/><circle cx="24" cy="27" r="17.5" class="d"/><path d="M24 17.5V27l6.5 4" class="sw"/>',
   minigames: '<rect x="8" y="5" width="32" height="38" rx="7" class="d"/><rect x="13" y="10" width="22" height="14" rx="3" class="l"/><rect x="15.5" y="28" width="3.6" height="10" rx="1.5" class="w"/><rect x="12.3" y="31.2" width="10" height="3.6" rx="1.5" class="w"/><circle cx="29" cy="35" r="2.6" class="w"/><circle cx="34" cy="30.5" r="2.6" class="w"/>',
+  surveys: '<rect x="7" y="6" width="34" height="38" rx="7" class="d"/><rect x="16" y="2.5" width="16" height="8" rx="3" class="l"/><circle cx="15.5" cy="19" r="3.4" class="w"/><circle cx="15.5" cy="28" r="3.4" class="l"/><circle cx="15.5" cy="37" r="3.4" class="w"/><rect x="22.5" y="17.1" width="13" height="3.8" rx="1.9" class="w"/><rect x="22.5" y="26.1" width="13" height="3.8" rx="1.9" class="w"/><rect x="22.5" y="35.1" width="13" height="3.8" rx="1.9" class="w"/>',
   game: '<rect x="6" y="6" width="36" height="36" rx="8" class="d"/><circle cx="15.5" cy="15.5" r="3.6" class="w"/><circle cx="32.5" cy="15.5" r="3.6" class="w"/><circle cx="24" cy="24" r="3.6" class="l"/><circle cx="15.5" cy="32.5" r="3.6" class="w"/><circle cx="32.5" cy="32.5" r="3.6" class="w"/>',
   writefeedback: '<rect x="6" y="4" width="28" height="37" rx="5" class="d"/><rect x="12.5" y="12" width="15" height="3.8" rx="1.9" class="w"/><rect x="12.5" y="19.5" width="15" height="3.8" rx="1.9" class="w"/><rect x="12.5" y="27" width="7" height="3.8" rx="1.9" class="w"/><circle cx="33" cy="33" r="11" class="lo"/><path d="M28.2 33.2l3.4 3.4 6.2-7" class="sw"/>',
   mapmaker: '<path d="M4 13.5 17 8v31L4 44.5z" class="d"/><path d="M17 8l14 5.5v31L17 39z" class="l"/><path d="M31 13.5 44 8v31l-13 5.5z" class="d"/><path d="M29 3.5a9.5 9.5 0 0 1 9.5 9.5c0 6.5-9.5 15-9.5 15s-9.5-8.5-9.5-15A9.5 9.5 0 0 1 29 3.5z" class="do"/><circle cx="29" cy="13" r="3.6" class="w"/>',
@@ -85,7 +86,7 @@ export const FOLD = 'M26 1.5 38 13.5h-8.5a3.5 3.5 0 0 1-3.5-3.5z';
 // app's tile, its files' icons, its bar and its main button.
 export const APP_COLOURS = {
   home: '#8f4a35', classes: '#c8764a', lessons: '#a8553c', timetable: '#b98a24', files: '#2f6f9f', collab: '#3f63a8', pdf: '#1f7a7a', media: '#3f7a50',
-  resourcehub: '#8b3d6b', minigames: '#5856a8', people: '#7a4fa3', superadmin: '#2f2e2d', orgadmin: '#5d6f80',
+  resourcehub: '#8b3d6b', minigames: '#5856a8', surveys: '#66752b', people: '#7a4fa3', superadmin: '#2f2e2d', orgadmin: '#5d6f80',
 } as const;
 
 // The Extra tools' colours. They are smaller things than apps, so they borrow an app's colour where it fits.
@@ -113,6 +114,7 @@ export const FILE_LOOK: Record<string, FileLook> = {
   image: { icon: 'picture', colour: '#b7791f' },
   media: { icon: 'picture', colour: '#b7791f' },
   minigame: { icon: 'minigames', colour: A.minigames },
+  survey: { icon: 'surveys', colour: A.surveys },
   map: { icon: 'mapmaker', colour: TOOL_COLOURS.maps },
   chart: { icon: 'chartmaker', colour: TOOL_COLOURS.charts },
   talk: { icon: 'aitalk', colour: TOOL_COLOURS.feedback },

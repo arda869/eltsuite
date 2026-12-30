@@ -62,6 +62,8 @@ export function classDefaults(p?: OrgPolicy | null) {
 }
 type MessagePolicy = import('../../functions/messaging/class-rules.js').MessagePolicy;
 export type OrgPolicy = {
+  surveys?: 'class' | 'org' | 'anyone'; // who a survey may be sent to, and its dashboard shown to; without it, as for document links
+  surveyThemes?: boolean; // AI may sort what people write in a survey into themes (off until turned on)
   docLinks?: 'anyone' | 'org'; // maximum audience for links to collaborative documents
   levels?: { cefr?: boolean; custom?: string[] }; // the levels classes can have: CEFR, the organisation's own, or both
   createClasses?: boolean; // false: admins make the classes for their teachers
@@ -621,6 +623,7 @@ export const APP_LIST: { k: string; name: string; about: string }[] = [
   { k: 'media', name: 'Media Editor', about: 'Recordings and videos for lessons' },
   { k: 'resourcehub', name: 'Resource Hub', about: 'Activities and worksheets, ready to use or print' },
   { k: 'minigames', name: 'Minigames', about: 'Word games with a teacher’s own words' },
+  { k: 'surveys', name: 'Surveys', about: 'Questions for learners, colleagues or anyone with a link' },
   { k: 'messages', name: 'Chats in People', about: 'Messages with learners and other teachers' },
   { k: 'colleagues', name: 'Colleagues in People', about: 'The teachers they work with, and what they share' },
   { k: 'schwa', name: 'Schwa', about: 'The guide in the bar that says where things are' },

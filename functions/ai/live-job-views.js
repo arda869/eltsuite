@@ -23,6 +23,9 @@ const page = (title, parts, look) => parts.length ? { title, ...(look ? { look }
 
 export const flashcardsView = value => page('', list(value.cards).filter(card => text(card.expression)).map(card => ({ title: text(card.expression, 300), content: lines(card.meaning, card.example) })), 'cards');
 
+/** The themes of a survey's answers as they are named, with how many answers each has. */
+export const surveyThemesView = value => page('', list(value.themes).filter(theme => text(theme.name)).map(theme => ({ title: text(theme.name, 80), content: lines(`${list(theme.answers).length} ${list(theme.answers).length === 1 ? 'answer' : 'answers'}`) })), 'cards');
+
 /** The empty places of a lesson's plan as they are filled: only what was asked for, by the stages' own names. */
 export const lessonPlanView = input => {
   const named = new Map(input.stages.map(s => [s.id, s.name])), { want } = input;

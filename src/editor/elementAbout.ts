@@ -85,6 +85,7 @@ export const ABOUT: Record<string, string> = {
   speaking: 'Each learner has a private conversation with an AI partner. You set the time, follow it live and choose the topic of the feedback.',
   'pq-speaking': 'A speaking card with photos, questions and a timer, for pairs or solo.',
   survey: 'Ratings, faces, choices, ranking or open answers, anonymous if you want. You can show the results as live charts.',
+  'survey-file': 'Ask a survey you made in the Surveys app. Learners answer it in the lesson. You see the answers and the dashboard in Surveys.',
   'survey-scored': 'A questionnaire about the learner, such as “Are you a planner?” You give each answer points and describe each score range. Learners see their result. No answer is marked wrong.',
   reflect: 'Learners rate their own work with stars, faces, scales or a can-do list, and you see their answers.',
   peer: 'Learners choose a classmate, rate their work and add a message if they want.',

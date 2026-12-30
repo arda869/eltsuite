@@ -14,12 +14,16 @@ import { FileToClass, type ToClass } from '../tools/FileToClass';
 import { addAddress } from '../tools/model';
 import { useSavedFiles } from '../tools/SavedFiles';
 import { askLacks, MOST_CHOICES, newAsk } from './ask';
-import { DOC_WAY, docWrites, giveAsk, giveDoc, giveLink, giveMedia } from './give';
+import { DOC_WAY, docWrites, giveAsk, giveDoc, giveLink, giveMedia, giveSurvey } from './give';
 import { linkUrl } from './link';
 import { fileWords, giveFiles } from './files';
 import { hostOf, youtubeId } from '../editor/linkUrl';
 import { useMaker } from '../media/make/maker';
 import { DocHow, ScriptHow } from './ways';
+import { useLearners } from '../lib/learners';
+import { questionsOf, readySurvey } from '../../functions/surveys/model.js';
+import { surveyOf } from '../surveys/making';
+import { TOO_FEW } from '../surveys/inLesson';
 import '../feedback/feedback.css';
 import '../tools/tools.css';
 import './beside.css';
@@ -43,6 +47,18 @@ export function DocToClass(p: ToClass) {
     title: 'Collab document', thing: 'document', kind: 'doc', files, line: day, due: docWrites(way.role),
     add: (d, at) => giveDoc(d, way, { classId: c.id, className: c.name, ...at }),
     more: (d, busy) => d && <DocHow way={way} set={setWay} disabled={busy} />,
+  }} />;
+}
+
+export function SurveyToClass(p: ToClass) {
+  const files = useSavedFiles(['survey']), learners = useLearners(p.c.id), { c } = p, few = !!learners && learners.length < 5;
+  const asked = (d: SharedDoc) => questionsOf(readySurvey(surveyOf(d.survey))).length, anonymous = (d: SharedDoc) => surveyOf(d.survey).anonymous;
+  return <FileToClass {...p} what={{
+    title: 'Survey', thing: 'survey', kind: 'survey', files, due: false,
+    line: (d) => `${anonymous(d) ? 'Anonymous' : 'With names'} · ${asked(d) === 1 ? '1 question' : `${asked(d)} questions`}`,
+    off: (d) => (!asked(d) ? 'No finished questions yet' : few && anonymous(d) ? TOO_FEW : ''),
+    add: (d, at) => giveSurvey(d.id, { classId: c.id, className: c.name, ...at }),
+    more: (d) => <p className="xt-note">{d ? `Learners can answer as soon as you add it. ${anonymous(d) ? 'Their answers are anonymous.' : 'Their names go with their answers.'} You see the answers in Surveys.` : few ? 'This class has fewer than five learners, so the survey has to be with names.' : 'You choose in the survey whether names go with the answers.'}</p>,
   }} />;
 }
 

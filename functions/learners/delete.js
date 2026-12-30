@@ -4,6 +4,7 @@ import { clearBlocks } from '../safety/block.js';
 import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
 import { clearChecks } from '../learning/feedback-checks.js';
+import { clearPersonsAnswers } from '../surveys/core.js';
 import { getAuth } from 'firebase-admin/auth';
 
 /** Their recordings from Pronunciation, and what was suggested about them; what they marked in recordings, and how often they played them. A voice doesn't outlast the learner's place in the class. */
@@ -46,6 +47,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   await clearBlocks(db, learnerId);
   await clearOwnChats(db, learnerId);
   await clearSafety(db, learnerId);
+  await clearPersonsAnswers(db, uid);
   for (const root of ['spokenWordUse', 'aiAgreements']) await db.doc(`${root}/${uid}`).delete();
   return { deleted: true };
 }

@@ -12,7 +12,7 @@ import JSZip from 'jszip';
 // Two files may differ only in the case of their first letter (PageExtras.tsx, pageExtras.ts): each import gets its own.
 const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
 
-const built = await build({ stdin: { contents: "export { flattenTask, lessonDocx } from './src/lib/worksheet.ts'; export { inlineWorksheetHtml, worksheetHtml } from './src/lib/worksheetHtml.ts'; export { undoesItself, undoKeyOf } from './src/editor/undoKey.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [withoutDesk(), exact], logLevel: 'error' });
+const built = await build({ stdin: { contents: "export { flattenTask, lessonDocx } from './src/lib/worksheet.ts'; export { lessonSurveyForm } from './src/lib/surveyPaper.ts'; export { inlineWorksheetHtml, worksheetHtml } from './src/lib/worksheetHtml.ts'; export { undoesItself, undoKeyOf } from './src/editor/undoKey.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [withoutDesk(), exact], logLevel: 'error' });
 const target = new URL('./.items-on-paper.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const M = await import(target.href).finally(() => unlink(target));
@@ -179,4 +179,31 @@ test('the answers to matching have each question’s number once, with no range 
   const pack = { type: 'pq', attrs: { id: 'q2', kind: 'matching', data: { options: ['A', 'B'], names: ['', ''], statements: [{ text: 'He is tall.', answer: 1 }, { text: 'She is short.', answer: 0 }] } } };
   const two = key(print(task(P('One ', G('q1', 'first')), pack)));
   assert.match(two, /2 [AB] · 3 [AB]/); assert.doesNotMatch(two, /2–3|1 [AB] ·/);
+});
+
+test('a survey from Surveys prints in a lesson with its questions, and an anonymous one doesn’t', () => {
+  const q = (id, type, more = {}) => ({ id, type, prompt: `Question ${id}?`, ...more });
+  const form = { sections: [{ questions: [q('a', 'single', { options: ['Yes', 'No'], other: true }), q('b', 'grid', { prompt: 'What do you think?', rows: ['It was clear', 'It was fun'], options: ['Agree', 'Disagree'] })] }, { questions: [q('c', 'nps'), q('d', 'text'), q('e', 'yesno')] }] };
+  const items = M.lessonSurveyForm({ form, when: { d: 'Only if question 1 is “No”.' } });
+  assert.deepEqual(items.map((x) => [x.type, x.prompt]), [['choice', 'Question a?'], ['choice', 'What do you think? It was clear'], ['choice', 'What do you think? It was fun'], ['choice', 'Question c?'], ['text', 'Question d? (Only if question 1 is “No”.)'], ['choice', 'Question e?']]);
+  assert.deepEqual(items[0].options, ['Yes', 'No', 'Other: ____________']); assert.equal(items[3].options.length, 11); assert.equal(items[5].options.length, 2);
+  const paper = (attrs) => M.inlineWorksheetHtml(M.flattenTask({ title: 'T', content: { type: 'doc', content: [{ type: 'askSurvey', attrs: { survey: 'x', title: 'Our course', form, when: {}, ...attrs } }] } }));
+  assert.match(paper({ anonymous: false }), /It was fun/); assert.doesNotMatch(paper({ anonymous: true }), /It was fun/); assert.match(paper({ anonymous: true }), /on your phone or computer/);
+});
+
+test('what a lesson keeps of a survey has no points, and names questions by their numbers on paper', async () => {
+  // Nothing here is asked of Firebase, so its modules are left out.
+  const none = { name: 'no-firebase', setup(b) { b.onResolve({ filter: /^firebase\/|\/firebase$/ }, () => ({ path: 'none', namespace: 'none' })); b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'module.exports = {};', loader: 'js' })); } };
+  const out = await build({ stdin: { contents: "export { forLesson } from './src/surveys/inLesson.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'empty', '.svg': 'text', '.png': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [none, withoutDesk(), exact], logLevel: 'error' });
+  const at = new URL('./.survey-in-lesson.mjs', import.meta.url); await writeFile(at, out.outputFiles[0].text);
+  const { forLesson } = await import(at.href).finally(() => unlink(at));
+  const q = (id, type, more = {}) => ({ id, type, prompt: `About ${id}?`, ...more }), rule = (id, a) => ({ rules: [{ q: id, is: 'is', a }] });
+  const kept = forLesson({ id: 'f1', title: 'Our course', owner: 't1', ownerName: 'Ana', survey: { sections: [
+    { id: 's1', title: '', text: '', questions: [q('g', 'grid', { rows: ['Clear', 'Fun', 'Fast'], options: ['No', 'Yes'] }), q('a', 'single', { options: ['Yes', 'No'], points: [7, 0] })], next: [{ when: rule('a', 1), to: 's3' }] },
+    { id: 's2', title: 'More', text: '', questions: [q('b', 'text', { showIf: rule('a', 0) })] },
+    { id: 's3', title: 'Last', text: '', questions: [q('c', 'text')] }] } });
+  assert.doesNotMatch(JSON.stringify(kept), /points|7/);
+  // The three statements are 1 to 3 on paper, so the next question is 4, and the last section starts at 6.
+  assert.match(kept.when.a, /^If question 4 is “No”, go to question 6\.$/); assert.match(kept.when.b, /^Only if question 4 is “Yes”\.$/);
+  const items = M.lessonSurveyForm(kept); assert.equal(items[3].prompt.startsWith('About a?'), true); assert.equal(items[5].prompt, 'About c?');
 });

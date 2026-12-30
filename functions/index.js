@@ -39,6 +39,8 @@ export { mediaScriptAccess, issueMediaScriptQr, clearMediaScriptSessions } from 
 export { makeLessonCode, lessonCode, clearLessonCodes } from './media/lesson-code.js';
 export { phonePictures, tidyPhonePictures } from './media/phone-pictures.js';
 export { minigameLink, minigamePlay, tidyMinigames } from './minigames/index.js';
+export { surveyDesk, surveyDoor, tidySurveys } from './surveys/index.js';
+export { surveyThemes } from './surveys/themes.js';
 export { mediaPage, recordingBinned } from './media/public-media.js';
 export { requestInvitation } from './accounts/invitations.js';
 export { requestAccountEmail, deliverAccountEmail, retryAccountEmails, cleanAccountEmailJobs } from './accounts/auth-email.js';

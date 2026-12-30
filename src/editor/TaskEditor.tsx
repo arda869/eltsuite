@@ -112,6 +112,7 @@ import { SymNode, SymbolTool } from './Symbols';
 import { BoardNode, newBoard } from './BoardNode';
 import { DrawBoardNode, newDrawBoard } from './DrawBoard';
 import { newPack, PackNode } from './PackNode';
+import { AskSurveyNode, newAskSurvey } from './AskSurveyNode';
 import { newScoredSurvey, newSurvey, SurveyNode } from './SurveyNode';
 import { FlashDeckNode, newFlashDeck } from './FlashDeckNode';
 import { MiniGameNode, newMiniGame } from './MiniGameNode';
@@ -279,6 +280,7 @@ const ALL_COMMANDS: Cmd[] = [
   { key: 'pq-snake', label: 'Word snake', hint: 'Find the hidden words in a long line of letters that winds across the page', group: 'Questions', run: (e) => e.chain().focus().insertContent([newPack('snake' as PackKind), { type: 'paragraph' }]).run() },
   { key: 'survey', label: 'Survey', hint: 'Ratings, faces, choices, ranking or open answers, anonymous if you like', group: 'Questions', run: (e) => e.chain().focus().insertContent([newSurvey(), { type: 'paragraph' }]).run() },
   { key: 'survey-scored', label: 'Scored questionnaire', hint: 'Answers have points, and each score range has a description. Nothing is marked wrong', group: 'Questions', run: (e) => e.chain().focus().insertContent([newScoredSurvey(), { type: 'paragraph' }]).run() },
+  { key: 'survey-file', label: 'A survey from Surveys', hint: 'Ask a survey you made in the Surveys app. Its answers and dashboard are there', group: 'Text', run: (e) => e.chain().focus().insertContent([newAskSurvey(), { type: 'paragraph' }]).run() },
   // Flashcards: the element (src/flash/deck.ts), then the same element started with one way to use the
   // cards (INLINE). Import makes the element; the teacher can change its ways.
   FLASHDECK_CMD,
@@ -879,6 +881,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(Writing, 'div', 'data-writing'),
       jsonClip(PackNode, 'div', 'data-pq'),
       jsonClip(SurveyNode, 'div', 'data-survey'),
+      jsonClip(AskSurveyNode, 'div', 'data-ask-survey'),
       jsonClip(FlashDeckNode, 'div', 'data-flash-deck'),
       jsonClip(MiniGameNode, 'div', 'data-mini-game'),
       BankLinkNode,
@@ -1104,7 +1107,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     return () => window.removeEventListener('ll:add-open', open);
   }, []);
   useEffect(() => { if (gallery) slash.leave(); }, [gallery]); // eslint-disable-line react-hooks/exhaustive-deps
-  const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-'), (query) => setGallery({ query }), addHost);
+  const slash = useSlash(editor, COMMANDS, textOnly, training, c=>!classId.startsWith('chat:')||!/^(activity-|survey-file$)/.test(c.key), (query) => setGallery({ query }), addHost);
   const toolPlace = useToolGate();
   const [moreOpen, setMoreOpen] = useMoreOpen(), [askMore, setAskMore] = useState(false);
   // A lesson task: its bar is the lesson's row of tools (src/editor/toolRow.ts).
@@ -1243,7 +1246,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       {mediaOpen && editor && <MediaDialog classId={mediaPlace} tab={mediaOpen} into={mediaInto} onClose={() => setMediaOpen(null)} onPick={(p) => { setMediaOpen(null); putMedia(p); }} onMake={make} />}
       {gallery && (
         <InsertGallery
-          commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!c.key.startsWith('activity-')).filter((c) => training || !c.key.startsWith('tt-'))}
+          commands={COMMANDS.filter(c=>!classId.startsWith('chat:')||!/^(activity-|survey-file$)/.test(c.key)).filter((c) => training || !c.key.startsWith('tt-'))}
           host={addHost}
           start={gallery.start}
           query={gallery.query}

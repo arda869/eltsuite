@@ -73,7 +73,7 @@ import { addName, FEEDBACK_WORD, isFeedback, standsAlone, usedLine, type ToolKin
 import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
-import { AddDoc, AddMedia } from '../beside/Adds';
+import { AddDoc, AddMedia, AddSurvey } from '../beside/Adds';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
@@ -85,7 +85,7 @@ const CopyToClass = lazy(() => import('../lessons/LessonFile').then((m) => ({ de
 // kind (with those that live in a class), the ones shared with them, the ones in their organisation's library, and the starred ones.
 // Lessons, Collab, PDF, Minigames and Media Editor start with a row of things to make (src/startPages): blank, then templates.
 
-export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames' | ToolApp;
+export type AppKey = 'lessons' | 'collab' | 'reading' | 'pdf' | 'media' | 'minigames' | 'surveys' | ToolApp;
 /** The extra tools. AI Language Feedback makes three kinds of task; the others make one kind of file each. */
 type ToolApp = 'feedback' | 'flashcards';
 type OneTool = Exclude<ToolApp, 'feedback'>;
@@ -101,14 +101,15 @@ const APP: Record<AppKey, { name: string; kinds: DocKind[]; color: string; empty
   reading: { name: 'Reading Journal', kinds: ['pd'], color: '#4d6b8a', empty: 'Keep notes and citations for the books and articles you read. Choose New Reading Journal to start one.' },
   pdf: { name: 'PDF', kinds: ['pdf'], color: APP_COLOUR.pdf, empty: 'Upload a PDF to start.' },
   minigames: { name: 'Minigames', kinds: ['minigame'], color: APP_COLOUR.minigames, empty: 'Choose New minigame to make your first one.' },
+  surveys: { name: 'Surveys', kinds: ['survey'], color: APP_COLOUR.surveys, empty: 'Choose New survey to make your first one.' },
   flashcards: { name: 'Flashcards', kinds: ['flash'], color: APP_COLOUR.flashcards, empty: 'Choose an option above to start your first set.' },
   feedback: { name: 'AI Language Feedback', kinds: ['write', 'talk', 'say'], color: TOOL_COLOURS.feedback, empty: 'Make a writing or speaking task above. This list will show how many answers you still have to check.' },
   media: { name: 'Media Editor', kinds: [], color: '#3f7a50', empty: 'Choose New to make your first recording or video.' },
 };
 // The box on the page only narrows the list; the one in the bar looks everywhere.
-const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', flashcards: 'Filter these sets', feedback: 'Filter these tasks', media: 'Filter this list' };
-const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', flashcards: 'My sets', feedback: 'My tasks', media: 'My Files' };
-const MAKE: Record<Exclude<AppKey, 'reading'>, string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', flashcards: 'Make a set of cards', feedback: 'Ready-made tasks', media: 'Make a recording or a video' };
+const FILTER: Record<AppKey, string> = { lessons: 'Filter these lessons', collab: 'Filter these documents', reading: 'Filter these journals', pdf: 'Filter these PDFs', minigames: 'Filter these minigames', surveys: 'Filter these surveys', flashcards: 'Filter these sets', feedback: 'Filter these tasks', media: 'Filter this list' };
+const MINE: Record<AppKey, string> = { lessons: 'My lessons', collab: 'My documents', reading: 'My journals', pdf: 'My PDFs', minigames: 'My minigames', surveys: 'My surveys', flashcards: 'My sets', feedback: 'My tasks', media: 'My Files' };
+const MAKE: Record<Exclude<AppKey, 'reading'>, string> = { lessons: 'Make a lesson', collab: 'Make a document', pdf: 'Start a PDF', minigames: 'Make a minigame', surveys: 'Make a survey', flashcards: 'Make a set of cards', feedback: 'Ready-made tasks', media: 'Make a recording or a video' };
 /** Media Editor's ways to start, in the New menu. */
 const WAY_ICON: Record<string, string> = { recording: 'mic', video: 'video', speech: 'announce', song: 'music', together: 'groups' };
 /** Extra tools: what is in one file, the blank card, and what the ready-made ones are called. */
@@ -259,6 +260,8 @@ export function AppFiles({ app }: { app: AppKey }) {
       ? [
           { label: 'New document', run: starter.blankDoc },
         ]
+      : app === 'surveys'
+      ? [{ label: 'New survey', run: () => starter.blank('survey') }]
       : app === 'reading'
         ? [{ label: 'New Reading Journal', run: () => starter.blank('pd') }]
           : app === 'pdf'
@@ -307,6 +310,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     ...TEMPLATES.minigames.filter((t) => miniGroup(t.game) === gameGroup).map((t) => starter.card(t)),
   ] : [
     starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
+      : starts === 'surveys' ? { id: 'new', name: 'Blank survey', about: 'Write your own questions', art: <BlankPage />, onPick: () => starter.blank('survey') }
       : { id: 'new', name: 'Blank document', about: 'Start from nothing', art: <BlankPage />, onPick: starter.blankDoc },
     ...(TEMPLATES[starts] as StartTemplate[]).map((t) => starter.card(t)),
   ];
@@ -373,7 +377,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
+      ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf', 'survey'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
@@ -549,7 +553,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
-      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
+      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : placing.kind === 'survey' ? <AddSurvey d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
       {placingMedia && <AddMedia media={placingMedia} onClose={() => setPlacingMedia(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}

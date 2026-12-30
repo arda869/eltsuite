@@ -3,6 +3,7 @@ import { FieldValue, FieldPath } from 'firebase-admin/firestore';
 import { ownsWords } from '../collab/owner.js';
 import { closeAllOf } from '../media/public-media.js';
 import { clearTeacherMinigames } from '../minigames/link.js';
+import { clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys } from '../surveys/core.js';
 import { clearLeftClasses } from '../learners/delete.js';
 import { clearBlocks } from '../safety/block.js';
 import { clearOwnChats } from '../messaging/later-clear.js';
@@ -84,6 +85,7 @@ export async function processDeletion(db, identities, realtime, uid) {
             await clearBlocks(db, learner.id);
             await clearOwnChats(db, learner.id);
             await clearSafety(db, learner.id);
+            await clearPersonsAnswers(db, learnerUid);
             await db.doc(`aiAgreements/${learnerUid}`).delete();
             await purge(p.ref);
           }
@@ -91,6 +93,7 @@ export async function processDeletion(db, identities, realtime, uid) {
       }
       for (const root of ['sessions', 'copies', 'classOwners', 'classTeachers', 'notebookAccess', 'notebookFlags', 'notebookPages', 'notebookPoint']) await realtime.ref(`${root}/${c.id}`).remove();
       if (c.get('classCode')) await db.doc(`classCodes/${c.get('classCode')}`).delete();
+      await clearClassSurveys(db, c.id);
       const lessonCode = c.data().session?.code;
       if (lessonCode) await dropLessonCode(db, lessonCode, claim => claim.get('classId') === c.id);
       await purge(c.ref);
@@ -116,6 +119,7 @@ export async function processDeletion(db, identities, realtime, uid) {
     }
     await closeAllOf(db, uid);
     await clearTeacherMinigames(db, uid);
+    await clearTeacherSurveys(db, uid);
     for (const c of (await db.collection('classes').where('teacherIds', 'array-contains', uid).get()).docs) {
       // Their quick notes to themselves in a class that stays.
       for (const note of (await c.ref.collection('privateNotes').where('uid', '==', uid).get()).docs) await note.ref.delete();

@@ -56,6 +56,7 @@ const PAGES: [RegExp, string][] = [
   [/^\/resource-hub\/admin/, 'Publishing'],
   [/^\/resource-hub/, 'Resource Hub'],
   [/^\/(minigames|g\/)/, 'Minigames'],
+  [/^\/surveys?\b/, 'Surveys'],
   [/^\/play\//, 'A sound or video'],
   [/^\/linguistics/, 'Linguistics'],
   [/^\/invite/, 'An invitation'],

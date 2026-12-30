@@ -19,8 +19,8 @@ export const fileCard = (d: { id: string; title: string; kind: string; ownerName
 /** A read-only copy (a class lesson, a task, a picture or a sound), opened from the chat. */
 export const shareCard = (s: { id: string; title: string; kind: string }, me: Person, note = ''): Message =>
   ({ text: note.trim(), content: words(note), share: { id: s.id, title: s.title, kind: s.kind, ownerName: me.name }, blocks: 0 });
-/** A folder, or a class lesson to work on together: a place in ELT Suite. */
-export const placeCard = (p: { kind: 'folder' | 'lesson'; title: string; to: string }, me: Person, text: string, note = ''): Message =>
+/** A folder, a class lesson to work on together, or a survey to answer: a place in ELT Suite. */
+export const placeCard = (p: { kind: 'folder' | 'lesson' | 'survey'; title: string; to: string }, me: Person, text: string, note = ''): Message =>
   ({ text, content: words(note), place: { ...p, ownerName: me.name }, blocks: 0 });
 
 /** One message to each person, in their own chat with you. One that doesn't go never stops the others. */

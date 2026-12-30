@@ -85,6 +85,7 @@ const written = (job: string, view: (jobs: any, d: any) => any, notes: (d: any) 
   if (before) await before(live, d, signal);
   return reply;
 });
+written('surveyThemes', j => j.surveyThemesView, () => ['Reading the answers, without names.'], () => JSON.parse(localStorage.getItem('mockSurveyThemesSaid') ?? '{}'));
 written('flashcardDrafts', j => j.flashcardsView, d => [`Writing for ${d.level} learners.`]);
 scene('classroomGameDraft', async (live, _d, signal) => {
   const { gameView } = await import('../../functions/ai/live-job-views.js');

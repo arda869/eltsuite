@@ -9,7 +9,7 @@ import { hasNotes } from './privateNotes';
 export async function askDelete(classId: string, item: Pick<Item, 'id' | 'title' | 'type' | 'tool'>, uid?: string) {
   if (isMaterial(item)) {
     const tool = toolOf(item);
-    const what = tool === 'ask' ? 'Your learners’ answers will be deleted too.' : tool === 'note' ? '' : tool === 'link' ? 'Learners won’t see the link any more.' : 'Learners can’t open it any more. Yours stays in My Files.';
+    const what = tool === 'ask' ? 'Your learners’ answers will be deleted too.' : tool === 'survey' ? 'Learners can’t answer it from here any more. The survey and the answers it has stay in Surveys.' : tool === 'note' ? '' : tool === 'link' ? 'Learners won’t see the link any more.' : 'Learners can’t open it any more. Yours stays in My Files.';
     return ask(`Delete “${item.title}”? ${what ? what + ' ' : ''}You can’t undo this.`, { ok: `Delete ${kindNoun(item)}` });
   }
   const cards = item.type === 'flashcards', notes = uid ? await hasNotes(classId, item.id, uid) : false;

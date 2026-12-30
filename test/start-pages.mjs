@@ -1,7 +1,7 @@
 // Start pages (src/startPages, src/pages/AppFiles.tsx): the row of templates and its fold, More templates,
 // the page's edges at every width, the files' list and cards with their menu, and every template opening in
 // its real editor. Used by test/smoke.mjs.
-const APPS = [['/lessons', 'Lessons', 'Make a lesson', 'Blank lesson'], ['/collab', 'Collab', 'Make a document', 'Blank document'], ['/pdf', 'PDF', 'Start a PDF', 'Upload a PDF'], ['/minigames', 'Minigames', 'Make a minigame', 'Word bridge']];
+const APPS = [['/lessons', 'Lessons', 'Make a lesson', 'Blank lesson'], ['/collab', 'Collab', 'Make a document', 'Blank document'], ['/pdf', 'PDF', 'Start a PDF', 'Upload a PDF'], ['/minigames', 'Minigames', 'Make a minigame', 'Word bridge'], ['/surveys', 'Surveys', 'Make a survey', 'Blank survey']];
 
 // The PDF file screen has two faults of its own, there before these start pages: React's flushSync warning
 // as it opens, and its notes field without a role for a moment. That screen's own journeys are where they

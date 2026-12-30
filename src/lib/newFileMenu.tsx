@@ -13,6 +13,7 @@ export const newFileRows = (make: (k: DocKind, mode?: LessonMode) => void, { sel
   ...(selfPractice ? [{ label: SELF_PRACTICE, icon: KIND_ICON.self, onClick: selfPractice }] : []),
   'sep',
   ...(on('collab') ? [{ label: 'Collab document', drawn: <FileIcon kind="doc" size={22} />, onClick: () => make('doc') }] : []),
+  ...(on('surveys') ? [{ label: 'Survey', drawn: <FileIcon kind="survey" size={22} />, onClick: () => make('survey') }] : []),
   ...(!on('files') ? [] : [
   { label: 'Flashcards', drawn: <FileIcon kind="flash" size={22} />, onClick: () => make('flash') },
   { label: 'Minigame', drawn: <FileIcon kind="minigame" size={22} />, onClick: () => make('minigame') },

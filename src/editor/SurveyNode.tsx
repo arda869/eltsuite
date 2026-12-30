@@ -2,7 +2,7 @@ import { ask } from '../lib/ask';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { newId } from '../lib/tasks';
-import { newQ, TEMPLATES, TYPE_LABELS, type SurveyQ, type SurveyType } from '../lib/survey';
+import { LESSON_LABELS, newQ, TEMPLATES, TYPE_LABELS, type SurveyQ, type SurveyType } from '../lib/survey';
 import { cleanProfiles, isScored, isScoredType } from '../lib/surveyScore';
 import { PointsInput, ScoreRanges, StepPoints } from './SurveyScoring';
 import { registerElement } from './elementKinds';
@@ -28,7 +28,7 @@ function SurveySettings({ attrs, update }: { attrs: Record<string, unknown>; upd
             return (
               <>
                 <PRich label="Question" field={`prompt.${q.id}`} text={q.prompt} attrs={attrs} update={update} placeholder="How useful was it for you?" set={(words, richWords) => update({ questions: qs.map((x, k) => (k === i ? { ...x, prompt: words } : x)), richWords })} />
-                <PSelect label="How learners answer" value={q.type} options={(Object.keys(TYPE_LABELS) as SurveyType[]).map((t) => [t, TYPE_LABELS[t]] as const)} set={(t) => setQ(i, { ...newQ(t, q.prompt), id: q.id, ...(q.options && ['single', 'multi', 'rank'].includes(t) ? { options: q.options } : {}) })} />
+                <PSelect label="How learners answer" value={q.type} options={(Object.keys(LESSON_LABELS) as SurveyType[]).map((t) => [t, TYPE_LABELS[t]] as const)} set={(t) => setQ(i, { ...newQ(t, q.prompt), id: q.id, ...(q.options && ['single', 'multi', 'rank'].includes(t) ? { options: q.options } : {}) })} />
                 {q.type === 'scale' && <>
                   <PSeg label="From" value={String(q.max ?? 5)} options={[['5', '1 to 5'], ['10', '1 to 10']]} set={(v) => setQ(i, { max: Number(v) })} />
                   <PField label="1 means" value={q.low ?? ''} set={(v) => setQ(i, { low: v })} />

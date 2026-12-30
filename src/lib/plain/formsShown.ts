@@ -337,6 +337,11 @@ export const shownForms: Form[] = [
     eg: '{AI conversation: At the hotel; situation: You arrive late and your room isn’t ready.; the learner is: A tired guest; the partner is: The receptionist; level: B1; feedback: asking politely / past simple}',
   },
   {
+    n: 'survey from Surveys', also: ['my survey', 'survey app'], type: 'askSurvey', base: () => ({ type: 'askSurvey', attrs: { survey: '', owner: '', title: '', by: '', anonymous: false, form: null, when: {} } }), main: { n: 'title', p: 'title', t: 'text' },
+    read: (it, node, r) => { if (it.kept || !node.attrs!.title) return; node.attrs!.title = ''; r.note(it.line, 'A survey from Surveys can’t come in as text. Choose it in its settings.'); },
+    eg: '{survey from Surveys}', tell: 'the teacher chooses which survey in its settings',
+  },
+  {
     n: 'survey', also: ['questionnaire', 'poll', 'opinion poll'], type: 'survey', is: (a) => a.mode !== 'scored', base: () => ({ type: 'survey', attrs: { anonymous: true, questions: [] } }), main: { n: 'title', p: 'title', t: 'text' }, settings: [{ n: 'anonymous', p: 'anonymous', t: 'flag' }, only('with names', 'anonymous', false)],
     read: (it, node, r) => { if (some(it)) node.attrs!.questions = it.body!.map(unbullet).filter(Boolean).map((l) => askOf(l, r, 'survey')); },
     write: (node, w) => ({ lines: node.attrs?.questions?.length ? node.attrs.questions.map((q: Attrs) => askLine(q, w, 'survey')) : undefined }),

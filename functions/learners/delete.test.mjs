@@ -12,6 +12,7 @@ function fixture({ teacher = 'teacher', coTeachers = {}, profile = { role: 'lear
     const data = docs.get(path);
     return { exists: !!data, data: () => data, get: field => data?.[field] };
   }, delete: async () => { counts.push(path); } }), collection: path => { const find = (...is) => ({ where: (field, _is, value) => find(...is, [field, value]), doc: id => ({ collection: name => db.collection(`${path}/${id}/${name}`) }), get: async () => ({ docs: kept.filter(d => d.in === path && is.every(([f, v]) => d[f] === v)).map(d => ({ ref: { delete: async () => { gone.push(d.id); } } })) }) }); return find(); } };
+  db.collectionGroup = () => ({ where: () => ({ get: async () => ({ docs: [] }) }) }); // no survey answers
   const deleted = [], gone = [], counts = [];
   const identities = { deleteUser: async uid => { deleted.push(uid); } };
   return { db, identities, deleted, gone, counts, request: { uid: 'teacher', token: {} }, data: { classId: 'class', learnerId: 'learner' } };

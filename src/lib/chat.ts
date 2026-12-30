@@ -68,7 +68,7 @@ export type Msg = {
   share?: { id: string; title: string; kind: string; ownerName: string } | null;
   call?: { kind: 'audio' | 'video'; at: number } | null; // a call started in the chat (components/MsgCards)
   file?: { id: string; title: string; kind: string; ownerName: string; copy?: boolean /* opening it asks to make their own */ } | null; // a file from Files, shown with a preview
-  place?: { kind: 'folder' | 'lesson'; title: string; to: string; ownerName: string } | null; // a folder or a class lesson, to open together
+  place?: { kind: 'folder' | 'lesson' | 'survey'; title: string; to: string; ownerName: string } | null; // a folder or a class lesson, to open together, or a survey to answer
   voice?: { media: string; parts: number; secs: number; levels: number[]; from?: { chat: string; msg: string } } | null; // a voice note (src/messages/voice); from: the one it was forwarded from
   att?: { media: string; name: string; size: number; parts: number } | null; // a file from a learner's device (src/messages/files)
   has?: string[]; // what is in a learner's message besides words (class-rules.js), for the rules
