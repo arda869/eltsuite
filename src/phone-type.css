@@ -20,8 +20,8 @@ html:root[data-phone][data-phone] .pp .chat-send:not(:disabled) { background-col
 /* One main button on a screen: the arrows beside Check answers are quieter. (A learner's lesson: learner-lesson-phone.css.) */
 html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .nav-arrow { border-color: var(--hair-strong); background: var(--paper); color: var(--ink); }
 html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .nav-arrow:disabled { color: var(--faint); }
-html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts { flex: none; gap: 4px; }
-html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .btn.primary { flex: none; margin-left: 4px; padding-inline: 10px; }
+html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts { flex: 1; gap: 4px; }
+html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .btn.primary { flex: none; margin-left: auto; padding-inline: 16px; }
 html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-short { white-space: normal; line-height: 1.25; }
 
 /* The larger words have their room. */

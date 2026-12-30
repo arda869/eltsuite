@@ -10,14 +10,12 @@ import { NodeSelection, Plugin, type Selection } from '@tiptap/pm/state';
 import { markEditPoint } from './editPoint';
 import { newId } from '../lib/tasks';
 import { useEditorClass } from '../editor/context';
-import { ActivityStage } from './ActivityStage';
 import { ActivityPaperPreview } from './PaperPreview';
 import { type GridChange } from './ItemGrid';
 import { applyGridAt, fishRename, setPictureAt } from './activityEdits';
 import { ACTIVITY_LABELS, VERSIONED_KINDS, OFFERED_KINDS, configFromNode, isBlankMaze, plainText, sameActivityPictureFrame, validateActivity, type ActivityKind, type ActivitySettings, type ActivityItem } from './model';
 import { MazeMaker, mazeDraftOf, type MazeDraft } from './MazeMaker';
 import { mazeSettingsOf } from './maze';
-import { configForLearner, initialActivity, stateForLearner, transition, withRoll, type ActivityAction } from './state';
 import type { JSONContent } from '@tiptap/react';
 import { mergeHubIdea, ownItems, useHubIdeas, type HubIdea } from './hubIdeas';
 import { HubIdeasButton, HubIdeasDrawer } from './HubIdeas';
@@ -30,7 +28,7 @@ import { savedSettings } from './way';
 import { useActivityHalf, useTaskInteraction } from './wayContext';
 import { BoardTyping } from './BoardTyping';
 import { ActivityTyping } from './ActivityTyping';
-import { choosePart, onActivityAsk, setIdeaCount, useChosenPart } from './activityParts';
+import { choosePart, LOOK_PEOPLE, onActivityAsk, setIdeaCount, useChosenPart } from './activityParts';
 
 export const ActivityCardAttributes = Extension.create({
   name: 'activityCardAttributes',
@@ -63,9 +61,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
   useEffect(() => { if (editor.isEditable) markStep('activity'); }, [editor]);
   // The way the task is done (Teach live → Interaction) decides who plays; the activity only follows it.
   const c = configFromNode(node.toJSON(), useTaskInteraction());
-  const [preview, setPreview] = useState(false);
   const [onPaper, setOnPaper] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   // Clicked away, the activity looks as it will when you teach it; click it to edit again.
   // Find someone who, surveys and cue cards keep their words in each card's title, so they rest once any item has some (tracker 4.07).
   const summary = isSummaryKind(c.kind);
@@ -86,9 +82,6 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
   const [making, setMaking] = useState<MazeDraft | null>(() => c.kind === 'languageMaze' && MAKE_MAZE_NOW.has(c.id) ? mazeDraftOf(c) : null);
   useEffect(() => { MAKE_MAZE_NOW.delete(c.id); }, [c.id]);
   const blankMaze = isBlankMaze(c);
-  const [error, setError] = useState('');
-  const [previewState, setPreviewState] = useState<ReturnType<typeof initialActivity> | null>(null);
-  const [previewRole, setPreviewRole] = useState('teacher');
   const { classId, lessonId } = useEditorClass();
   // Ideas from the Resource Hub (tracker 4.03): Hub activities of the same kind, used or adapted in place.
   const ideas = useHubIdeas(c.kind, editor.isEditable);
@@ -100,10 +93,9 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
   // Undo is offered only while the activity is as the idea left it: after another edit it would take that edit too.
   const nowJson = used ? JSON.stringify(node.toJSON()) : '';
   useEffect(() => { if (used && nowJson !== used.after && nowJson !== JSON.stringify(used.before)) setUsed(null); }, [nowJson]); // eslint-disable-line react-hooks/exhaustive-deps
-  const people = [{ id: 'preview-a', name: 'Learner A' }, { id: 'preview-b', name: 'Learner B' }];
   const half = useActivityHalf();
   const chosenPart = useChosenPart(c.id);
-  const settings = (patch: Partial<ActivitySettings>) => { updateAttributes({ settings: savedSettings({ ...c.settings, ...patch }, { ...node.attrs.settings, ...patch }) }); setPreview(false); };
+  const settings = (patch: Partial<ActivitySettings>) => { updateAttributes({ settings: savedSettings({ ...c.settings, ...patch }, { ...node.attrs.settings, ...patch }) }); };
   const cardAt = (n: number) => {
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     if (typeof pos !== 'number') return null;
@@ -120,20 +112,20 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
         if (changed && typeof pos === 'number') tr.setNodeMarkup(pos, undefined, { ...changed.attrs, settings: savedSettings({ ...configFromNode(changed.toJSON()).settings, differences: [] }, changed.attrs.settings) });
       }
       return true;
-    }); setPreview(false);
+    });
   };
   // The item grid writes straight into the cards: new cards first (at the end, or before Finish on a board),
   // then each changed cell. Everything is one step, so one undo takes it back.
   const applyGrid = (changes: GridChange[], add: number) => {
     const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos !== 'number') return;
     applyGridAt(editor, pos, c.kind, changes, add);
-    setPreview(false);
+   
   };
   // A card's picture: its own, in place of one it held in its text from before.
   const setPicture = (n: number, key: 'picture' | 'matchPicture', picture: ActivityItem['picture']) => {
     const pos = typeof getPos === 'function' ? getPos() : undefined; if (typeof pos !== 'number') return;
     setPictureAt(editor, pos, n, key, picture);
-    setPreview(false);
+   
   };
   // Puts a whole activity (its settings and cards) in place of this one, as one step: one undo takes it back.
   const replaceActivity = (json: JSONContent) => {
@@ -150,7 +142,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
   const applyIdea = (idea: HubIdea, ideaNode: JSONContent, adapted: boolean) => {
     const before = node.toJSON();
     const merged = mergeHubIdea(before, ideaNode, newId);
-    setIdeasOpen(false); setActive(true); setPreview(false); setError('');
+    setIdeasOpen(false); setActive(true);
     if (!replaceActivity(merged.node)) { setUsed(null); setIdeaError('We couldn’t add that idea. Your activity is as it was. Try again, or choose another idea.'); return; }
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     const after = JSON.stringify(typeof pos === 'number' ? editor.state.doc.nodeAt(pos)?.toJSON() ?? null : null);
@@ -167,7 +159,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
   const toIdeasButton = () => (ideasButton.current ?? document.querySelector<HTMLElement>('.el-win .ca-panel-ideas'))?.focus();
   const undoIdea = () => {
     if (!used || !replaceActivity(used.before)) return;
-    setUsed(null); setPreview(false);
+    setUsed(null);
     // It stays the chosen item, so its settings stay on the right.
     const pos = typeof getPos === 'function' ? getPos() : undefined;
     if (typeof pos === 'number') editor.commands.setNodeSelection(pos);
@@ -193,25 +185,15 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
       tr.setNodeMarkup(pos, undefined, { ...here.attrs, settings: next });
       return true;
     });
-    setPreview(false); setError('');
   };
   const issues = validateActivity(c);
-  const startPreview = () => {
-    if (issues.length) { setError(issues[0].message); return; }
-    try { setPreviewState(transition(c, initialActivity(c, people), { type: 'start' }, { id: 'teacher', teacher: true }, Date.now())); setError(''); setPreview(true); } catch (e) { setError((e as Error).message); }
-  };
-  const previewAction = (a: ActivityAction) => {
-    if (!previewState) return;
-    const actual = a.type === 'roll' ? withRoll(c, a, n => Math.floor(Math.random() * n)) : a.type === 'call' && !a.itemId ? { ...a, itemId: c.items.find(i => !previewState.called.includes(i.id))?.id ?? '' } : a;
-    try { setPreviewState(transition(c, previewState, actual, { id: previewRole, teacher: previewRole === 'teacher' }, Date.now())); setError(''); } catch (e) { setError((e as Error).message); }
-  };
-  const previewWin = previewOpen && <Window title={`Preview: ${ACTIVITY_LABELS[c.kind]}`} size="xl" steady contained className="ca-preview-win" onClose={() => setPreviewOpen(false)}><div className="ca-editor-preview"><div className="ca-preview-bar"><span className="seg small-seg" role="radiogroup" aria-label="Preview"><button type="button" role="radio" aria-checked={!onPaper} className={!onPaper ? 'on' : ''} onClick={() => setOnPaper(false)}>On screen</button><button type="button" role="radio" aria-checked={onPaper} className={onPaper ? 'on' : ''} onClick={() => setOnPaper(true)}>On paper</button></span>{preview && previewState ? <span className="ca-view-as" role="radiogroup" aria-label="View the preview as">{[{ id: 'teacher', name: 'Teacher view' }, ...people.map(p => ({ id: p.id, name: `As ${p.name}` }))].map(v => <button key={v.id} type="button" role="radio" aria-checked={previewRole === v.id} className={previewRole === v.id ? 'on' : ''} onClick={() => setPreviewRole(v.id)}>{v.name}</button>)}</span> : null}{!onPaper && <button className="btn primary small-btn" type="button" onClick={startPreview}>{preview ? 'Start again' : 'Try the activity'}</button>}</div>{issues.length > 0 && <details className="ca-validation" role="status"><summary>{issues.length === 1 ? 'One thing to finish before you can start' : `${issues.length} things to finish before you can start`}</summary><ul>{issues.map((issue, n) => <li key={n}>{issue.message}</li>)}</ul></details>}{error && <p role="alert">{error}</p>}{onPaper && <ActivityPaperPreview node={node.toJSON()} classId={classId} />}{!onPaper && preview && previewState && <div className="ca-preview-screen"><ActivityStage classId={classId} teacher={previewRole === 'teacher'} config={previewRole === 'teacher' ? c : configForLearner(c, previewState, previewRole)} state={previewRole === 'teacher' ? previewState : stateForLearner(c, previewState, previewRole)} selfId={previewRole} send={previewAction} error={error} progressHere /></div>}</div></Window>;
+  const previewWin = onPaper && <Window title={`On paper: ${ACTIVITY_LABELS[c.kind]}`} size="xl" steady contained className="ca-preview-win" onClose={() => setOnPaper(false)}><div className="ca-editor-preview"><ActivityPaperPreview node={node.toJSON()} classId={classId} /></div></Window>;
   // Every kind is edited on its own look, as a learner sees it: its words are typed where they are
   // (ActivityTyping), and the rest is in its tab at the right (ActivityPanel).
-  // The tab's buttons: the try-out, the paper view and Hub ideas open here.
+  // The tab's buttons: the paper view and Hub ideas open here.
   const ideaCount = ideas?.length ?? 0;
   useEffect(() => { setIdeaCount(c.id, ideaCount); }, [c.id, ideaCount]);
-  useEffect(() => onActivityAsk((what, ed, at) => { if (ed !== editor || typeof getPos !== 'function' || getPos() !== at) return; if (what === 'ideas') setIdeasOpen(true); else if (what === 'maze') setMaking(mazeDraftOf(configFromNode(editor.state.doc.nodeAt(at)!.toJSON()))); else { setOnPaper(what === 'paper'); setPreviewOpen(true); } }), [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => onActivityAsk((what, ed, at) => { if (ed !== editor || typeof getPos !== 'function' || getPos() !== at) return; if (what === 'ideas') setIdeasOpen(true); else if (what === 'maze') setMaking(mazeDraftOf(configFromNode(editor.state.doc.nodeAt(at)!.toJSON()))); else setOnPaper(true); }), [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // A board game (its parts are squares, on a board of its own shape): the board as learners see it, typed on square by
   // square; who plays, its size, shape, colour and rules are in the edit window (BoardPanel).
   if (c.kind === 'board') {
@@ -219,7 +201,7 @@ function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeView
     return <NodeViewWrapper ref={wrap} className={`ca ca-editor-node block-node ca-editing-board ca-cards-hidden ca-board-typed ${active ? 'is-typing' : ''}`} onMouseDown={(e: React.MouseEvent) => { if (!active && wrap.current?.contains(e.target as HTMLElement)) { if ((e.target as HTMLElement).closest('.ca-board-typing')) { e.preventDefault(); markEditPoint(e.clientX, e.clientY); } setActive(true); select(); } }}>
       <div contentEditable={false}>
         <RestGuard fallback={<p className="hint">{ACTIVITY_LABELS.board}: {issues[0]?.message ?? tapWords('Click to edit.')}</p>}>
-          <BoardTyping c={c} people={people} classId={classId} active={active && editor.isEditable} wake={editor.isEditable ? () => setActive(true) : undefined} select={select}
+          <BoardTyping c={c} people={LOOK_PEOPLE} classId={classId} active={active && editor.isEditable} wake={editor.isEditable ? () => setActive(true) : undefined} select={select}
             onText={(n, v) => applyGrid([{ row: n, key: 'title', value: v, doc: { type: 'doc', content: [v ? { type: 'paragraph', content: [{ type: 'text', text: v }] } : { type: 'paragraph' }] } }], 0)}
             onSquare={(n, patch) => itemAttrs(n, patch)} onPicture={(n, picture) => setPicture(n, 'picture', picture)} />
         </RestGuard>

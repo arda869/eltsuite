@@ -6,7 +6,6 @@ import { readNamesAhead } from '../lib/fileNames';
 import { fetchFilePage } from '../lib/fetchAhead';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { useAuth } from '../lib/auth';
-import { lessonNeedsRoom } from '../lib/lessonRoom';
 import type { LessonMode } from '../lib/lessonMode';
 import { useOpenFile } from '../lib/openFile';
 import type { MiniKind } from '../minigames/model';
@@ -20,7 +19,7 @@ import { APP_COLOUR } from './catalogue';
 import { KIND, makeFromTemplate } from './make';
 import type { MakingApp, StartTemplate } from './types';
 
-const THING: Record<MakingApp, string> = { lessons: 'lesson', collab: 'document', pdf: 'PDF', minigames: 'minigame', flashcards: 'set of cards', maps: 'map', charts: 'chart', talks: 'conversation', writing: 'writing task', pronunciation: 'practice' };
+const THING: Record<MakingApp, string> = { lessons: 'lesson', collab: 'document', pdf: 'PDF', minigames: 'minigame', flashcards: 'set of cards', talks: 'conversation', writing: 'writing task', pronunciation: 'practice' };
 export const tooBig = (name: string) => `“${name}” is larger than 30 MB, which is the limit for a PDF. Make it smaller first, for example by saving it with smaller pictures.`;
 export const whyNot = (name: string, e: unknown) => (e instanceof Error && e.name === 'PasswordException' ? `“${name}” has a password. Save a copy without the password, then upload it.` : `We couldn’t open “${name}” as a PDF. Check that it opens on your device, then try again.`);
 /** The button in More templates. */
@@ -42,7 +41,7 @@ export function useMake() {
   const blank = (kind: DocKind, rest?: Parameters<typeof newSharedDoc>[4]) => {
     if (user) void makeFile(makingFile(kind, rest?.mode), () => newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, kind, '', '', { ...rest, toOpen: true }));
   };
-  const chooseType = (el: HTMLElement, then: (m: LessonMode) => void) => { if (!lessonNeedsRoom()) openMenuAt(el, kindChoices(null, (k) => k !== 'self' && then(k))); };
+  const chooseType = (el: HTMLElement, then: (m: LessonMode) => void) => openMenuAt(el, kindChoices(null, (k) => k !== 'self' && then(k)));
 
   const blankLesson = (el: HTMLElement) => chooseType(el, (mode) => blank('lesson', { mode }));
   const blankDoc = () => blank('doc');

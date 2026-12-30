@@ -123,7 +123,6 @@
 .rhe-preview-learner { margin-bottom:12px; border:1px solid var(--rh-border); border-radius:10px; }
 .rhe-preview-paper header,.rhe-preview-learner header { margin-bottom:16px; border-bottom:1px solid var(--rh-border); }
 .rhe-preview-paper header span,.rhe-preview-learner header span { display:block; color:var(--rh-muted); font:700 10px var(--sans); letter-spacing:.08em; text-transform:uppercase; }
-.rhe-preview-version-name { display:inline-block; margin-top:7px; padding:3px 7px; border:1px solid var(--rh-border); border-radius:5px; color:var(--rh-olive); font:700 11px var(--sans); }
 .rhe-preview-paper h4,.rhe-preview-learner h4 { margin:7px 0; font:600 20px/1.2 var(--serif); }
 .rhe-preview-paper header p,.rhe-preview-learner header p { margin:7px 0 14px; font:500 12px/1.45 var(--sans); }
 .rhe-preview-paper :is(img,svg,canvas,table),.rhe-preview-learner :is(img,svg,canvas,table) { max-width:100%; }
@@ -301,7 +300,6 @@
 .rhl-paper-page .rhe-class-layout .rhe-a4-pages { max-width: none !important; }
 .rhl-paper-page > .sh-left { height: 100%; }
 .rhl-paper-page .rhe-class-layout .rhe-a4-page { border: 0; }
-.rhl-paper-page .rhe-class-layout .rhe-preview-versions { flex: none; }
 .rhe-class-page-controls { display: inline-flex !important; flex-direction: row !important; align-items: center; padding: 3px; gap: 3px; border: 1px solid var(--hair); border-radius: 11px; background: var(--surface); }
 .rhe-class-page-controls button { min-height: 36px; padding: 5px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
 .rhe-class-page-controls button.on { background: var(--card, #fff); color: var(--ink); box-shadow: 0 2px 6px #302e281c; }

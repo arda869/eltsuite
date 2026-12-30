@@ -95,10 +95,39 @@
   .dz-map-editor .dz-map-tools-fold { display: none; }
 }
 
-/* On a page of its own (Map maker, Chart maker): the same editor, filling the page. */
+/* On a page of its own (a map or a chart kept as a file): the same editor, filling the page. */
 .wn.is-page.is-page { flex: 1; width: 100%; height: 100%; max-height: none; min-height: 0; border-radius: 20px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
 .wn.is-page > .wn-body { flex: 1; min-height: 0; max-height: none; height: auto; margin: 0; border-radius: 0; box-shadow: none; }
 .fig-page-bar { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--hair); }
 .fig-page-bar :is(.icon-btn, .win-btn) { width: 36px; height: 36px; }
 .fig-preview-as { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; order: -1; color: var(--muted); font: 500 13px var(--sans); }
 .fig-preview-as [aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+
+/* A phone: every control is a finger's size, the words can be read, and on its side the foot is one row. */
+html[data-phone] .dz-chart-window :is(.dz-figure-controls, .dz-map-tools, .dz-map-inspector) button:not(.dz-map-pen) { min-width: 44px; min-height: 44px; }
+html[data-phone] .dz-chart-window .dz-figure-actions button, html[data-phone] .dz-chart-window .dz-figure-series { min-height: 44px; font-size: 15px; }
+html[data-phone] .dz-chart-window :is(.dz-figure-series label, .dz-figure-check) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+html[data-phone] .dz-chart-window input[type=checkbox] { width: 22px; height: 22px; background-size: 22px; }
+html[data-phone] .dz-chart-window input[type=color] { width: 44px; height: 44px; }
+html[data-phone] .dz-chart-window .dz-figure-data input { min-height: 44px; font-size: 16px; }
+html[data-phone] .dz-chart-window .dz-figure-data td:last-child button { width: 44px; height: 44px; }
+html[data-phone] .dz-map-editor .dz-map-tools .dz-map-pen, html[data-phone] .dz-map-editor .wn-rail-slim > *, html[data-phone] .dz-map-editor .wn-rail-slim span { font-size: 13px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-phone] .dz-map-editor .wn-foot { flex-wrap: nowrap; padding-block: 4px; }
+  html[data-phone] .dz-map-editor.dz-map-editor .dz-map-center { height: 60dvh; }
+}
+html[data-phone] .dz-chart-window .dz-figure-data-wrap { max-height: none; }
+
+/* The chart's own title has a row to itself, and its numbers scroll sideways under the finger: the groups stay at the left. */
+html[data-phone] .dz-chart-window .dz-figure-formrow > .dz-field { flex: 1 1 100%; }
+html[data-phone] .dz-chart-window .dz-figure-data { width: max-content; min-width: 100%; }
+html[data-phone] .dz-chart-window .dz-figure-data input { width: auto; min-width: 104px; max-width: 220px; field-sizing: content; }
+html[data-phone] .dz-chart-window .dz-figure-data :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--dz-panel); }
+html[data-phone] .dz-chart-window .dz-figure-data thead th:first-child { background: color-mix(in srgb, var(--dz) 8%, var(--dz-panel)); }
+/* Editing a map: the map has the room, and what can be drawn is one row under it. */
+.dz-map-two { flex: none; }
+@media (orientation: portrait) {
+  html[data-phone] .dz-map-editor.dz-map-editor .dz-map-center { height: min(50dvh, calc(100dvh - 372px)); }
+  html[data-phone] .dz-map-editor .dz-map-tools :is(.dz-map-pens, .dz-map-tool-grid) { display: flex; gap: 8px; margin: 0 -12px; padding: 1px 12px 4px; overflow-x: auto; scrollbar-width: none; }
+  html[data-phone] .dz-map-editor .dz-map-tools :is(.dz-map-pen, .dz-map-tool-grid button) { flex: none; width: 112px; }
+}

@@ -64,3 +64,11 @@
 /* Checking the task: one line, what is about this task, then the task. */
 .mi-win .mi-compare { margin: 0; font-size: 14.5px; line-height: 1.5; }
 .mi-win .mi-notes { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+/* A file or text on a phone: the same page as its pictures. */
+.mi-win.on-phone .mi-another { font: 600 14px/1.35 var(--sans); padding: 8px; }
+.mi-win.on-phone :is(.mi-field input, .mi-field textarea, .mi-region > textarea, .mi-region-fields input) { font-size: 16px; }
+.mi-win.on-phone :is(.mi-main .btn, .mi-field input, .mi-region-fields input, summary) { min-height: 44px; }
+.mi-win.on-phone summary { display: flex; align-items: center; }
+.mi-win.on-phone .mi-more > :not(summary) { margin: 0 0 16px; }
+.mi-pages-again { display: grid; gap: 8px; margin: 0 0 16px; }

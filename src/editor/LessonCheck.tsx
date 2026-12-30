@@ -1,3 +1,4 @@
+import { settingsWords } from '../lib/useMedia';
 import { useEffect, useRef, useState } from 'react';
 import { arrayUnion, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
@@ -9,6 +10,7 @@ import { wholeContent } from '../lib/wholeLesson';
 import { audioUrl, mediaDoc } from '../lib/media';
 import { youTubeId } from '../lib/archive';
 import { WinCloseIcon, showToast } from '../components/Window';
+import { PhoneSheet, usePhone } from '../components/phone';
 import { tapWords } from '../lib/tapWords';
 import { brokenSource, checkTasks, inLessonOrder, sourceKey, sourcesIn, type CheckTask, type Found, type Place, type Source } from '../lib/lessonCheck';
 import type { Spot } from '../lib/lessonFind';
@@ -61,8 +63,8 @@ function LessonCheckPanel({ lesson, onClose }: { lesson: CheckedLesson; onClose:
   const [found, setFound] = useState<Found[] | null>(null);
   const [part, setPart] = useState(false); // some of it couldn't be read
   const [dismissed, setDismissed] = useState<string[]>([]);
-  const box = useRef<HTMLElement>(null);
-  useEffect(() => { box.current?.querySelector<HTMLElement>('button')?.focus(); }, []);
+  const box = useRef<HTMLElement>(null), phone = usePhone();
+  useEffect(() => { if (!phone) box.current?.querySelector<HTMLElement>('button')?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onSnapshot(dismissedRef(classId, itemId), (s) => setDismissed((s.data()?.dismissed as string[]) ?? []), () => {}), [classId, itemId]);
   // A moment after the last change, so typing isn't slowed.
   useEffect(() => {
@@ -88,24 +90,28 @@ function LessonCheckPanel({ lesson, onClose }: { lesson: CheckedLesson; onClose:
   const save = (next: unknown) => void setDoc(dismissedRef(classId, itemId), { dismissed: next }, { merge: true }).catch(() => showToast('We couldn’t save that just now. Check your connection and try again.'));
   const left = (found ?? []).filter((f) => !dismissed.includes(f.key)), hidden = (found ?? []).length - left.length;
   const many = tasks.filter((t) => t.kind !== 'section').length > 1;
-  return <section ref={box} className="document-find document-check lesson-check" role="dialog" aria-label="Check this lesson" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
-    <div className="document-find-heading"><strong>Check this lesson</strong><button type="button" className="win-x" aria-label="Close the lesson check" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
+  const all = <>
     <p className="document-check-summary" role="status">{!found ? part ? 'We couldn’t check the lesson just now. Check your connection, then open this again.' : 'Checking…' : left.length ? `${left.length} ${left.length === 1 ? 'thing' : 'things'} to look at. You can still teach the lesson as it is.` : part ? 'Nothing to fix in the tasks we could read. Check your connection, then open this again.' : 'Nothing to fix.'}</p>
     {left.length > 0 && <ul className="document-check-list">
       {left.map((f) => (
         <li key={f.key} className="document-check-item">
           {many && <small>{`Task ${number(f.taskId) || ''}`.trim()}{(open?.id === f.taskId ? open.title : tasks.find((t) => t.id === f.taskId)?.title)?.trim() ? ` · ${(open?.id === f.taskId ? open.title : tasks.find((t) => t.id === f.taskId)?.title)?.trim()}` : ''}</small>}
           <strong>{f.title}</strong>
-          <span>{tapWords(f.fix)}</span>
+          <span>{settingsWords(tapWords(f.fix))}</span>
           {f.text && <q>{f.text}</q>}
           <span className="document-check-actions">
-            <button type="button" onClick={() => goTo(f.taskId, f.at)}>Show me</button>
+            <button type="button" onClick={() => { if (phone) onClose(); goTo(f.taskId, f.at); }}>Show me</button>
             {canEdit && <button type="button" onClick={() => { save(arrayUnion(f.key)); box.current?.querySelector<HTMLElement>('.win-x')?.focus(); }}>Dismiss</button>}
           </span>
         </li>
       ))}
     </ul>}
     {hidden > 0 && <p className="document-check-note">{hidden === 1 ? '1 message' : `${hidden} messages`} dismissed. {canEdit && <button type="button" onClick={() => save([])}>Show the {hidden === 1 ? 'message' : 'messages'} again</button>}</p>}
+  </>;
+  if (phone) return <PhoneSheet title="Check this lesson" clear className="doc-sheet is-document-check" onClose={onClose}><section ref={box} className="document-check lesson-check">{all}</section></PhoneSheet>;
+  return <section ref={box} className="document-find document-check lesson-check" role="dialog" aria-label="Check this lesson" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
+    <div className="document-find-heading"><strong>Check this lesson</strong><button type="button" className="win-x" aria-label="Close the lesson check" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
+    {all}
   </section>;
 }
 

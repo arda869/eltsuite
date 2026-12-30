@@ -2,9 +2,12 @@
 .mks-first { display: flex; align-items: center; gap: 20px; box-sizing: border-box; width: 100%; min-height: 68px; padding: 10px 20px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--app) 85%, #000); color: #fff; text-align: left; }
 .mks-first > .ui-icon { flex: none; } .mks-first b { display: block; font: 600 17px/1.3 var(--sans); } .mks-first small { font: 14px/1.35 var(--sans); }
 .mks-first:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mks-way { display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 100%; min-height: 72px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--hair); background: none; color: var(--ink); text-align: left; } .mks-way > :first-child { flex: none; }
+.mks-way b { display: block; font: 600 17px/1.3 var(--sans); } .mks-way small { color: var(--muted); font: 14px/1.4 var(--sans); } .mks-way:active { background: var(--menu-hover); } .mks-way:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .mks h3 { margin: 20px 0 12px; color: var(--muted); font: 500 14.5px/1.3 var(--sans); }
 .mks ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; margin: 0; padding: 0; list-style: none; }
 .mks .mk-card { width: 100%; } .mks .mk-tile { height: 144px; }
 .mks .mks-all { width: 100%; height: 52px; margin-top: 20px; justify-content: center; border-radius: 14px; font-size: 16px; }
 .mks-busy { margin: 12px 0 0; color: var(--muted); font: 15px/1.4 var(--sans); text-align: center; } .mks-busy:empty { display: none; }
 @media (orientation: landscape) and (max-height: 500px) { .mks ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.mks .play-ways { font-size: 13px; }

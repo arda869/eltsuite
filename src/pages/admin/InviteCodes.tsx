@@ -166,7 +166,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
   const table = (codes: InviteCode[]) => (
     <div className="hq-table-wrap ic-table">
       <table className="hq-table">
-        <thead><tr><th>Code</th><th>Which learners?</th><th>Used</th><th>Until</th><th><span className="hq-sr">Actions</span></th></tr></thead>
+        <thead><tr><th>Code</th><th>Teacher</th><th>Used</th><th>Until</th><th><span className="hq-sr">Actions</span></th></tr></thead>
         <tbody>
           {codes.map((c) => {
             const st = codeState(c), people = Object.entries(c.usedBy ?? {}).map(([uid, old]) => { const x = codeUses.find((u) => u.code === c.code && u.uid === uid) ?? old; return x.name || x.email || ''; }).filter(Boolean);
@@ -174,7 +174,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
             return (
               <tr key={c.code} className="still">
                 <td data-label="Code"><code className="ic-code">{c.code}</code></td>
-                <td data-label="Which learners?"><span className="ic-t">{c.name || c.email || 'Anyone with the code'}</span>{(gives || (c.name && c.email)) && <span className="ic-s">{[c.name ? c.email : '', gives].filter(Boolean).join(' · ')}</span>}</td>
+                <td data-label="Teacher"><span className="ic-t">{c.name || c.email || 'Anyone with the code'}</span>{(gives || (c.name && c.email)) && <span className="ic-s">{[c.name ? c.email : '', gives].filter(Boolean).join(' · ')}</span>}</td>
                 <td data-label="Used"><span className="ic-t">{`${c.uses ?? 0} of ${c.maxUses}`}</span>{people.length > 0 && <span className="ic-s">{new Intl.ListFormat('en-GB').format(people.length > 2 ? [people[0], plural(people.length - 1, 'other')] : people)}</span>}</td>
                 <td data-label="Until"><span className="ic-t">{st === 'off' ? 'Turned off' : st === 'used' ? 'Used up' : c.expires ? dateStr(c.expires) : 'No end'}</span>{st === 'expired' && <span className="ic-s">Expired</span>}</td>
                 <td className="hq-acts" data-label="">

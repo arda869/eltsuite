@@ -18,6 +18,7 @@
 .pm-big:active > i::before { scale: .94; }
 
 /* The start page */
+html:root .pm-home .pm-else { display: flex; width: fit-content; height: 48px; margin: 16px auto 0; padding: 0 24px; border-radius: 14px; font-size: 16px; }
 .pm-home { padding: 8px 0 24px; }
 .pm-home .kept-takes { margin: 20px 0 0; }
 .pm-head { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; } .pm-head h2 { margin: 0; font: 600 21px/1.3 var(--serif); }
@@ -59,7 +60,7 @@
 .pm-note { padding: 0 12px; color: var(--muted); font: 15px/1.5 var(--sans); text-align: center; }
 .pm-foot { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; box-sizing: border-box; width: 100%; max-width: 640px; margin: 0 auto; padding: 12px max(24px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); background: var(--page, var(--bg)); }
 html[data-keyboard] .pm-foot { display: none; }
-html:root :is(.pm-foot, .pm-ask) .btn { height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; } html:root[data-phone][data-phone] body :is(.pm-foot, .pm-ready, .pm-ask) .btn.primary { border-color: #2f6b3f; background: #2f6b3f; color: #fff; }
+html:root :is(.pm-foot, .pm-ask) .btn { min-width: 0; padding: 0 8px; height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; } html:root[data-phone][data-phone] body :is(.pm-foot, .pm-ready, .pm-ask) .btn.primary { border-color: #2f6b3f; background: #2f6b3f; color: #fff; }
 
 /* The question before a recording is thrown away, and Add to a lesson */
 .pm-ask p { margin: 0; font: 16.5px/1.6 var(--sans); } .pm-ask > div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; } .pm-ask .btn.pm-del { color: var(--wrong); }
@@ -68,7 +69,11 @@ html:root :is(.pm-foot, .pm-ask) .btn { height: 52px; justify-content: center; b
 @media (orientation: landscape) and (max-height: 500px) {
   .pm-rec { display: grid; grid-template: auto 1fr / 1fr 1fr; align-items: center; justify-items: center; gap: 8px 24px; padding: 12px 24px calc(16px + env(safe-area-inset-bottom)); }
   .pm-acts { grid-area: 1 / 2 / 3 / 3; } .pm-time { font-size: 44px; } .pm-top p { min-height: 24px; margin-top: 4px; }
-  .pm-home { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 24px; } .pm-home > * { grid-column: 2; } .pm-home > .pm-big { grid-area: 1 / 1 / 5 / 2; align-self: start; margin-top: 12px; } .pm-head { margin-top: 0; }
+  .pm-home { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 0 24px; } .pm-home > * { grid-column: 2; } .pm-home > .pm-big { grid-area: 1 / 1 / 5 / 2; align-self: start; margin-top: 12px; } html:root .pm-home > .pm-else { grid-column: 1; grid-row: 5; margin-top: 0; } .pm-head { margin-top: 0; }
   .pm-listen { max-width: 760px; } .pm-foot { position: static; max-width: 760px; }
 }
 @media (prefers-reduced-motion: reduce) { .pm-big > i::before { transition: none; } }
+/* The script that is read */
+.pm-ready > .btn { margin-top: 16px; }
+.pm-read { width: 100%; max-width: 420px; display: grid; gap: 12px; } .pm-read .sx-prompter { position: static; box-sizing: border-box; width: 100%; max-width: none; margin: 0; } html:root .pm-read .btn { height: 52px; justify-content: center; border-radius: 14px; font-size: 16px; }
+.pm-rec:has(.pm-read) { padding-top: 16px; gap: 12px; } .pm-rec:has(.pm-read) .pm-live { height: 36px; } .pm-rec:has(.pm-read) .pm-time { font-size: 36px; } .pm-rec:has(.pm-read) .pm-top p { min-height: 24px; margin-top: 4px; }

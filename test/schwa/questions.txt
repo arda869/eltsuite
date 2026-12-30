@@ -554,7 +554,7 @@ what to teach next | suggest-next
 celta trainees | teacher-training
 turn off schwa | schwa
 what is media editor | app:media
-where is map maker | app:maps; map
+where is map maker | add:map; map
 what is resource hub | app:resourcehub; hub
 what's collab | app:collab
 writing feedback app | app:feedback; writing-task; mark-ai

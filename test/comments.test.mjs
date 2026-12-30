@@ -1,11 +1,11 @@
 // Comments: where the open conversation goes (src/comments/placing.ts), who is named with @, and the words somebody
 // writes often (src/comments/model.ts).
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
-const load = (f) => import('data:text/javascript;base64,' + Buffer.from(ts.transpileModule(readFileSync(new URL(f, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64'));
+const load = async (f) => import('data:text/javascript;base64,' + Buffer.from((await build({ entryPoints: [fileURLToPath(new URL(f, import.meta.url))], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error' })).outputFiles[0].text).toString('base64'));
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k) };
 const { putBy, keepIn } = await load('../src/comments/placing.ts');

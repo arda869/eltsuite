@@ -11,6 +11,12 @@ import { PAGE_FONTS } from './pageFonts';
 import { findInDoc, FindError, hasFilter, replaceRange, replacementFor, type DocMatch, type FormatFilter } from './findText';
 import { findInLesson, type Find, type FindTask, type Spot } from '../lib/lessonFind';
 import { placeNow, pressed } from '../lib/shortcuts';
+import { createPortal } from 'react-dom';
+import { holdSelection } from '../editor/holdSelection';
+import { PhoneSheet } from '../components/phone/PhoneSheet';
+import { useBackCloses } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
+import { backToText, bringTo } from './SideWindow';
 import './document-windows.css';
 
 const FORMATTING = ['bold', 'italic', 'underline', 'strike', 'textColor', 'highlight', 'fontStyle', 'superscript', 'subscript'];
@@ -79,7 +85,7 @@ export function useDocumentTools(editor: Editor | null, canFormat: boolean, canR
   return {
     openFind: () => setFindOpen('find'), openReplace: () => setFindOpen('replace'), copyFormatting, applyFormatting, hasFormatting: format !== null,
     panel: (editor || lesson) && <>
-      {findOpen && canFind && <FindReplace key={findOpen} start={findOpen} editor={editor} defaultFont={defaultFont} canReplace={canReplace} lesson={lesson} onClose={() => { setFindOpen(false); lesson?.show(null); editor?.commands.focus(); }} />}
+      {findOpen && canFind && <FindReplace key={findOpen} start={findOpen} editor={editor} defaultFont={defaultFont} canReplace={canReplace} lesson={lesson} onClose={() => { setFindOpen(false); lesson?.show(null); backToText(editor); }} />}
       {notice && canFormat && <div className="document-tool-notice" role="status"><UiIcon name="design" size={16} /><span>{notice}</span><button type="button" aria-label="Dismiss formatting message" onClick={() => setNotice('')}>×</button></div>}
     </>,
   };
@@ -112,6 +118,9 @@ function useLessonMatches(lesson: LessonFind | null, f: Find) {
 }
 
 function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }: { editor: Editor | null; canReplace: boolean; onClose: () => void; defaultFont: string; start: 'find' | 'replace'; lesson?: LessonFind }) {
+  // On a phone: one line on top of the keyboard, with Replace and the choices behind its arrow.
+  const phone = usePhone(), [wide, setWide] = useState(start === 'replace'), [more, setMore] = useState(false);
+  useBackCloses(phone, onClose);
   const [query, setQuery] = useState(() => !editor || editor.state.selection.empty ? '' : editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ').slice(0, 200));
   const [replacement, setReplacement] = useState('');
   const [matchCase, setMatchCase] = useState(false);
@@ -162,7 +171,10 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }
   const current = Math.min(active, Math.max(0, matches.length - 1));
   const select = (i: number) => {
     const match = matches[i];
-    if (match) editor?.chain().setTextSelection(match).scrollIntoView().run();
+    if (!match || !editor) return;
+    if (!phone) return void editor.chain().setTextSelection(match).scrollIntoView().run();
+    editor.commands.setTextSelection(match);
+    bringTo(editor, match.from);
   };
   // The first one is in the open task when it has any. A match in another task is opened when the teacher goes to it.
   useEffect(() => { if (whole && !went.current && spots.length) setActive(Math.max(0, spots.findIndex((s) => s.taskId === lesson!.open))); }, [spots]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -203,6 +215,8 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }
     undo?.stopCapturing(); editor.view.dispatch(tr); undo?.stopCapturing();
     setMessage('Font changed for all matches.');
   };
+  // Without the focus the text doesn’t show what is chosen in it: the match is marked.
+  useEffect(() => (phone && editor && !whole && matches.length ? holdSelection(editor) : undefined), [phone, editor, whole, matches, current]);
   const reset = () => { setActive(0); setMessage(''); went.current = false; };
   const inTasks = useMemo(() => [...new Set(spots.map((s) => s.taskId))], [spots]);
   useEffect(() => {
@@ -230,6 +244,61 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }
     <input type="checkbox" aria-label={label} checked={on} disabled={off} onChange={(e) => { set(e.target.checked); reset(); }} />
     <span aria-hidden="true">{mark}</span>
   </label>;
+  const formatting = <>
+    <div className="document-find-format" role="group" aria-label="Only text that is">
+      <span>Only text that is</span>
+      {([['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underlined'], ['highlight', 'Highlighted']] as const).map(([k, label]) => <label key={k} className="document-find-chip"><input type="checkbox" checked={!!filter[k]} onChange={(e) => { setFilter((f) => ({ ...f, [k]: e.target.checked })); reset(); }} />{label}</label>)}
+    </div>
+    <label>Find font<NSelect aria-label="Find font" value={font} onChange={(e) => { setFont(e.target.value); setActive(0); }}><option value="">Any font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
+    <label>Change matching text to<NSelect aria-label="Replacement font" value={newFont} onChange={(e) => setNewFont(e.target.value)}><option value="">Choose a font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
+    <button type="button" disabled={!canReplace || !newFont || !matches.length} onClick={replaceFont}>Change font for all matches</button>
+  </>;
+  const characters = <>
+      <p className="document-find-note">Choose a character to add it at your cursor, in Find or in Replace with.{wildcards ? '' : ' Turn on Use wildcards to see the second list.'}</p>
+      <div className="document-find-codes" role="group" aria-label="Special characters">
+        {CODES.filter((c) => c.where !== 'wild').map((c) => <button key={c.code} type="button" onClick={() => { putCode(c.code); setMore(false); }}><code>{c.code}</code><span>{c.label}</span></button>)}
+      </div>
+      {wildcards && <div className="document-find-codes" role="group" aria-label="Wildcards">
+        {CODES.filter((c) => c.where === 'wild').map((c) => <button key={c.code} type="button" onClick={() => { putCode(c.code); setMore(false); }}><code>{c.code}</code><span>{c.label}</span></button>)}
+      </div>}
+      {wildcards && <p className="document-find-note">Put a backslash before a character to find that character: \? finds a question mark.</p>}
+  </>;
+  if (phone) {
+    const chip = (label: string, on: boolean, set: (v: boolean) => void, off = false) => <button type="button" aria-pressed={on} disabled={off} onClick={() => { set(!on); reset(); }}>{label}</button>;
+    const n = matches.length;
+    return createPortal(<section className="find-line" role="dialog" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
+      {wide && <>
+        <div className="find-line-chips" role="group" aria-label="Search options">
+          {chip('Match case', matchCase, setMatchCase)}
+          {chip('Whole words', wholeWord && !wildcards, setWholeWord, wildcards)}
+          {chip('Wildcards', wildcards, setWildcards)}
+          {(opened.current || scope) && chip('Only in the selection', !!scope, (v) => setScope(v ? opened.current : null))}
+          <button type="button" aria-haspopup="dialog" className={formatOn || font ? 'on' : undefined} onClick={() => setMore(true)}>More…</button>
+        </div>
+        {canReplace ? <div className="find-line-row">
+          <input ref={replaceInput} aria-label="Replace with" placeholder="Replace with" enterKeyHint="done" value={replacement} onFocus={() => (lastField.current = 'replace')} onChange={(e) => setReplacement(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); replace(false); } }} />
+          <button type="button" className="find-line-act" disabled={!n || !query || busy} onClick={() => replace(false)}>Replace</button>
+          <button type="button" className="find-line-act" aria-label="Replace all" disabled={!n || !query || busy} onClick={() => replace(true)}>All</button>
+        </div> : <p>Switch to Editing to replace text.</p>}
+        {answered > 0 && <p>{answered === 1 ? 'Learners have already answered 1 of these tasks' : `Learners have already answered ${answered} of these tasks`}. Where a right answer changes, the learners’ work is marked again.</p>}
+      </>}
+      {error ? <p role="alert" className="document-find-error">{error}</p> : message ? <p role="status">{message}</p> : spot ? <p>{lesson!.place(spot)}</p> : inLesson.missed && <p>We couldn’t read every task. Check your connection and search again.</p>}
+      <div className="find-line-row">
+        <button type="button" className="find-line-btn" aria-label="Replace and more choices" aria-expanded={wide} onClick={() => setWide(!wide)}><UiIcon name="filter" size={18} /></button>
+        <span className="find-line-field">
+          <input ref={input} aria-label="Find" placeholder="Find" enterKeyHint="search" value={query} aria-invalid={!!error || undefined} onFocus={() => (lastField.current = 'find')} onChange={(e) => { setQuery(e.target.value); reset(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); } }} />
+          <span role="status">{(query || font) && !error && (whole && query && !n && inLesson.busy ? '…' : n ? `${current + 1} of ${n}` : 'None')}</span>
+        </span>
+        <button type="button" className="find-line-btn" aria-label="Previous match" disabled={!n} onClick={() => move(-1)}><Chevron open size={18} /></button>
+        <button type="button" className="find-line-btn" aria-label="Next match" disabled={!n} onClick={() => move(1)}><Chevron size={18} /></button>
+        <button type="button" className="find-line-btn" aria-label="Close find and replace" onClick={onClose}><WinCloseIcon /></button>
+      </div>
+      {more && <PhoneSheet title="More ways to find" className="doc-sheet find-more" onClose={() => setMore(false)}><section>
+        <h3>Formatting</h3>{formatting}
+        <h3>Special characters</h3>{characters}
+      </section></PhoneSheet>}
+    </section>, document.body);
+  }
   return <section className={'document-find document-find-bar' + (lesson ? ' is-lesson' : '')} role="dialog" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
     <div className="document-find-row">
       <input ref={input} aria-label="Find" placeholder="Find" value={query} aria-invalid={!!error || undefined} onFocus={() => (lastField.current = 'find')} onChange={(e) => { setQuery(e.target.value); reset(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); } }} />
@@ -258,22 +327,10 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }
       {inLesson.missed && <span className="document-find-preview">We couldn’t read every task. Check your connection and search again.</span>}
     </div>
     <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Formatting options{(formatOn || font) && <span className="document-find-on">On</span>}</summary>
-    <div className="document-find-format" role="group" aria-label="Only text that is">
-      <span>Only text that is</span>
-      {([['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underlined'], ['highlight', 'Highlighted']] as const).map(([k, label]) => <label key={k} className="document-find-chip"><input type="checkbox" checked={!!filter[k]} onChange={(e) => { setFilter((f) => ({ ...f, [k]: e.target.checked })); reset(); }} />{label}</label>)}
-    </div>
-    <label>Find font<NSelect aria-label="Find font" value={font} onChange={(e) => { setFont(e.target.value); setActive(0); }}><option value="">Any font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>    <label>Change matching text to<NSelect aria-label="Replacement font" value={newFont} onChange={(e) => setNewFont(e.target.value)}><option value="">Choose a font</option>{PAGE_FONTS.map((f) => <option key={f} value={f}>{f}</option>)}</NSelect></label>
-    <button type="button" disabled={!canReplace || !newFont || !matches.length} onClick={replaceFont}>Change font for all matches</button>
+    {formatting}
     </details>
     <details className="document-find-more" onToggle={showPart}><summary><Chevron side />Special characters and wildcards</summary>
-      <p className="document-find-note">Choose a character to add it at your cursor, in Find or in Replace with.{wildcards ? '' : ' Turn on Use wildcards to see the second list.'}</p>
-      <div className="document-find-codes" role="group" aria-label="Special characters">
-        {CODES.filter((c) => c.where !== 'wild').map((c) => <button key={c.code} type="button" onClick={() => putCode(c.code)}><code>{c.code}</code><span>{c.label}</span></button>)}
-      </div>
-      {wildcards && <div className="document-find-codes" role="group" aria-label="Wildcards">
-        {CODES.filter((c) => c.where === 'wild').map((c) => <button key={c.code} type="button" onClick={() => putCode(c.code)}><code>{c.code}</code><span>{c.label}</span></button>)}
-      </div>}
-      {wildcards && <p className="document-find-note">Put a backslash before a character to find that character: \? finds a question mark.</p>}
+      {characters}
     </details>
     {message && <p role="status">{message}</p>}
   </section>;

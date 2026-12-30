@@ -43,7 +43,8 @@ export function PartPick({ space, media, at, limit, set, none, clear, cuts }: { 
   );
 }
 
-function Handle({ side, t, from, long, onMove }: { side: 'a' | 'b'; t: number; from: number; long: number; onMove: (t: number) => void }) {
+/** The start or the end of a part, on its wave. */
+export function Handle({ side, t, from, long, onMove }: { side: 'a' | 'b'; t: number; from: number; long: number; onMove: (t: number) => void }) {
   const name = side === 'a' ? 'Start' : 'End', on = useRef(false);
   const to = (el: HTMLElement, x: number) => { const r = el.parentElement!.getBoundingClientRect(); onMove(from + ((x - r.left) / r.width) * (long - from)); };
   return <span className={'pt-h is-' + side} style={{ left: `${((t - from) / (long - from)) * 100}%` }} role="slider" tabIndex={0} aria-label={name} aria-valuemin={Math.round(from)} aria-valuemax={Math.round(long)} aria-valuenow={Math.round(t)} aria-valuetext={clock(t)} data-tip={`${name}: ${clock(t)}`}

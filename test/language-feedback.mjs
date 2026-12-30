@@ -45,21 +45,21 @@ const watchPlaces = (p) => p.addInitScript(() => {
   };
   look();
 });
-const stood = async (p, when) => {
+const stood = async (p, when, parts = 4) => {
   const { said, ...places } = await p.evaluate(() => window.__stood);
   for (const [part, all] of Object.entries(places)) assert.equal(all.length, 1, `${when}: ${part} moved, ${all.join(' then ')}`);
-  assert.equal(Object.keys(places).length, 4, when); return said;
+  assert.equal(Object.keys(places).length, parts, when); return said;
 };
 const WAITS = '3 texts, 2 conversations and 1 recording';
 /** Opens the page when nothing waited at the last visit, then again: the count beside the choice, then the row. Nothing moves. */
-async function twoVisits(p, BASE, at = '') {
+async function twoVisits(p, BASE, at = '', parts = 4) {
   // From another page, as this one would remember again what it has just counted.
   await p.goto(`${BASE}/my-files`); await p.locator('h1').first().waitFor({ state: 'attached' });
   await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ll.toCheck.')).forEach((k) => localStorage.removeItem(k)));
   await p.goto(`${BASE}/language-feedback`); const late = p.getByRole('link', { name: '6 to check', exact: true }); await late.waitFor(); assert.match(await late.getAttribute('href'), /^\/language-feedback\/(texts|conversations|recordings)\//); assert.equal(await p.locator('.fbs-due').count(), 0);
-  await p.waitForTimeout(300); await stood(p, `first visit${at}`); await pic(p, `late${at}`);
+  await p.waitForTimeout(300); await stood(p, `first visit${at}`, parts); await pic(p, `late${at}`);
   await p.reload(); const due = p.getByRole('region', { name: 'To check' }); await due.getByText(WAITS, { exact: true }).waitFor(); assert.equal(await late.count(), 0);
-  await p.waitForTimeout(300); assert.deepEqual(await stood(p, `second visit${at}`), ['One moment…', WAITS]);
+  await p.waitForTimeout(300); assert.deepEqual(await stood(p, `second visit${at}`, parts), ['One moment…', WAITS]);
   return due;
 }
 
@@ -108,8 +108,8 @@ async function speaking({ p, errors }, BASE, axe) {
   await step('Feedback for learners').getByRole('radio', { name: /certain areas/ }).click(); assert.equal(await step('Feedback for learners').getByRole('button', { name: /^pronunciation/i }).count(), 0, 'no pronunciation among the areas of a conversation');
   await axe(p, 'A conversation'); const at = p.url();
   await p.getByRole('button', { name: 'Make a pronunciation task' }).click(); await p.waitForURL((u) => /\/doc\//.test(u.pathname) && u.href !== at); assert.equal(await p.getByLabel('Topic to discuss next').inputValue(), 'You are at a hotel. Your room is too noisy.');
-  // Add to a lesson is in the bar, and nowhere else on the page.
-  assert.equal(await p.getByRole('button', { name: /Add to a lesson|Choose a lesson/ }).count(), 1);
+  // Add to a class is in the bar, and nowhere else on the page.
+  assert.equal(await p.getByRole('button', { name: /Add to a class|Add to a lesson|Choose a lesson/ }).count(), 1);
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
@@ -124,7 +124,7 @@ async function oldAddresses({ p, demo, errors }, BASE) {
   }
   // One tile in place of three, and Search finds it by the old names.
   await p.goto(BASE + '/language-feedback'); await p.getByRole('button', { name: /^Apps|All apps/ }).first().click(); const tools = p.locator('.is-tools'); await tools.first().waitFor();
-  const names = (await tools.first().innerText()).split('\n').map((x) => x.trim()).filter(Boolean); assert.deepEqual(names, ['AI Language Feedback', 'Flashcards', 'Map maker', 'Chart maker']); await p.keyboard.press('Escape');
+  const names = (await tools.first().innerText()).split('\n').map((x) => x.trim()).filter(Boolean); assert.deepEqual(names, ['AI Language Feedback', 'Flashcards']); await p.keyboard.press('Escape');
   for (const q of ['writing feedback', 'speaking feedback', 'pronunciation', 'AI conversation']) { await p.keyboard.press('Control+k'); await p.locator('.sp-back input').first().fill(q); await p.locator('.sp-row').filter({ hasText: 'AI Language Feedback' }).first().waitFor({ timeout: 15000 }).catch(() => { throw Error(`“${q}” doesn’t find the app`); }); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); }
   assert.equal(errors.length, 0, errors.join('; '));
 }
@@ -135,10 +135,11 @@ async function onAPhone(s, BASE, axe) {
   await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: ':root:root { --sans: Karla, monospace; }' }))));
   const late = async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue().catch(() => {}); }; await p.route('**/_fonts/**', late);
   for (const width of [390, 360]) {
-    await p.setViewportSize({ width, height: 844 }); await twoVisits(p, BASE, ` at ${width} px`); await p.locator('.fbs-n').first().waitFor();
-    const [a, b] = [await cards(p).nth(0).boundingBox(), await cards(p).nth(1).boundingBox()]; assert.ok(b.y >= a.y + a.height && a.x >= 0 && a.x + a.width <= width, 'the cards are one under the other, inside the screen');
+    await p.setViewportSize({ width, height: 844 }); await twoVisits(p, BASE, ` at ${width} px`, 2); await p.locator('.fbs-n').first().waitFor();
+    // Your own tasks are first: the ways to start are in the sheet that Make opens.
+    assert.equal(await p.locator('.fbs, .mk-make').count(), 0); assert.ok((await p.locator('.fbs-n').first().boundingBox()).y < 600, 'your tasks are far down');
     assert.ok(await wide(p) <= 1, `wider than ${width}`); await axe(p, `AI Language Feedback at ${width} px`); await pic(p, `phone-${width}`);
-    await p.getByRole('button', { name: 'Make a speaking task' }).click(); const w = p.getByRole('dialog', { name: 'How will learners speak?' }), r = await w.boundingBox(); assert.ok(r.x >= 0 && r.x + r.width <= width + 1 && r.y >= 0 && r.y + r.height <= 845, 'the window is inside the screen');
+    await p.getByRole('button', { name: 'Make', exact: true }).click(); const w = p.getByRole('dialog', { name: 'Make a task' }); await p.waitForTimeout(500); const r = await w.boundingBox(); assert.ok(r.x >= 0 && r.x + r.width <= width + 1 && r.y >= 0 && r.y + r.height <= 845, 'the window is inside the screen');
     await w.getByRole('button', { name: /^A conversation/ }).click(); await p.waitForURL(/\/doc\//); await p.locator('.xt-step').nth(1).waitFor(); assert.ok(await wide(p) <= 1, `the task is wider than ${width}`);
   }
   assert.equal(errors.length, 0, errors.join('; '));

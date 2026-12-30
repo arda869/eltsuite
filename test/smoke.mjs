@@ -1,4 +1,5 @@
 import { predictJourneys } from './predict-journeys.mjs';
+import { onDevice } from './as-learner.mjs';
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 // The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
@@ -99,6 +100,7 @@ import { finalJourneys } from './minigame-final-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
+import { sharedRecordingJourneys } from './shared-recording.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
 import { stockJourneys } from './stock-pictures.mjs';
 import { clipRowJourneys } from './clip-row-ui.mjs';
@@ -112,15 +114,21 @@ import { trainerJourneys } from './trainer-part.mjs';
 import { phoneTeacherJourneys } from './phone-teacher.mjs';
 import { oneLookJourneys } from './one-look.mjs';
 import { languageFeedbackJourneys } from './language-feedback.mjs';
+import { aloneInClassJourneys } from './alone-in-class.mjs';
 import { phoneTeacherTouchJourneys } from './phone-teacher-touch.mjs';
 import { phoneBackJourneys } from './phone-back.mjs';
 import { phoneTeacherScreenJourneys } from './phone-teacher-screens.mjs';
 import { phoneFilesJourneys } from './phone-files.mjs';
+import { phoneMakingJourneys } from './phone-making.mjs';
+import { phoneDocsJourneys } from './phone-docs.mjs';
 import { phonePdfJourneys } from './phone-pdf.mjs';
 import { phoneParityJourneys } from './phone-parity.mjs';
 import { phonePeopleJourneys } from './phone-people.mjs';
+import { phoneLessonEditorJourneys } from './phone-lesson-editor.mjs';
 import { phoneStartJourneys } from './phone-start.mjs';
 import { phoneRecordJourneys } from './phone-record.mjs';
+import { phoneRecordingEditJourneys } from './phone-recording-edit.mjs';
+import { phoneVideoJourneys } from './phone-video.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { readyJourneys } from './lesson-ready.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
@@ -151,6 +159,7 @@ async function menuPick(d, top, ...path) {
   await d.locator('.document-menu-one').or(d.getByRole('menuitem', { name: top, exact: true })).first().waitFor(); await d.waitForTimeout(150);
   if (await d.locator('.document-menu-one').isVisible()) {
     await d.locator('.document-menu-one').click();
+    const more = d.locator('.ctx-sheet').getByRole('menuitem', { name: 'More', exact: true }); await d.waitForTimeout(150); if (await more.count()) await more.click(); // a document's own menus are behind More
     for (const name of [top, ...path]) { const sheet = d.locator('.ctx-sheet'); await sheet.getByRole('menuitem', { name, exact: true }).or(sheet.getByRole('menuitemradio', { name, exact: true })).or(sheet.getByRole('menuitemcheckbox', { name, exact: true })).click(); }
     return;
   }
@@ -907,12 +916,12 @@ const J = {
       await node.locator('.ca-rest .ca-rest-stage, .ca-typing .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
-      // Its try-out opens in a window that is all on the screen, and Escape closes it.
+      // Its paper opens in a window that is all on the screen, and Escape closes it.
       await node.locator('.ca-part').first().click();
       await s.p.keyboard.press('Escape');
-      for (const name of ['Try it', 'See it on paper']) {
+      for (const name of ['See it on paper']) {
         await s.p.locator('.el-win').getByRole('button', { name, exact: true }).click();
-        const win = s.p.getByRole('dialog', { name: 'Preview: ' + kind });
+        const win = s.p.getByRole('dialog', { name: 'On paper: ' + kind });
         await win.waitFor();
         const box = await win.boundingBox(), page = s.p.viewportSize();
         if (box.x < 0 || box.y < 0 || box.x + box.width > page.width || box.y + box.height > page.height) throw Error(`${kind}: “${name}” opens off the screen: ` + JSON.stringify(box));
@@ -1682,8 +1691,8 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...aloneInClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -2797,7 +2806,7 @@ const J = {
     await s.p.keyboard.press('Escape');
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio',{name:/^As a learner/}).click();
-    const learnerCaption=s.p.locator('.frame-body .pic-rendered .pic-caption').filter({hasText:'The shapes are a red circle and'});
+    const learnerCaption=(await onDevice(s.p)).locator('.frame-body .pic-rendered .pic-caption').filter({hasText:'The shapes are a red circle and'});
     await learnerCaption.waitFor();
     await learnerCaption.locator('strong').filter({hasText:'a blue square'}).waitFor();
     await learnerCaption.locator('.gap-wrap').waitFor();
@@ -4872,7 +4881,7 @@ const J = {
     await p.keyboard.press('Escape');
     await p.getByRole('button',{name:'Try it as a learner'}).click();
     await p.getByRole('dialog').getByText('This is a preview. Your answers won’t be saved.').waitFor();
-    if(await p.getByRole('dialog').getByRole('button',{name:'Learner A',exact:true}).evaluate(e=>getComputedStyle(e).borderStyle)!=='solid')throw Error('Learner A and Learner B have no styles in the preview');
+    for(const who of ['Learner A','Learner B'])if(!(await p.getByRole('dialog').locator('.rhe-preview-version-name').getByText(who,{exact:true}).first().evaluate(e=>+getComputedStyle(e).fontWeight)>=600))throw Error(`${who}’s part has no name with its style in the preview`);
     await p.getByRole('button',{name:'Close the preview'}).click();
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=upr-051')throw Error('Signing in does not come back to the activity');
@@ -6087,7 +6096,7 @@ const J = {
     await p.keyboard.press('Escape');await p.locator('.tk').waitFor({state:'detached'});await see(p,'.speak-card .speak-held','the same on the card');
     return s;
   },
-  'Flashcards: one of the Extra tools, with a start page, ready-made sets and Add to a lesson, for learners too': async (b) => {
+  'Flashcards: one of the Extra tools, with a start page, ready-made sets and Add to a class, for learners too': async (b) => {
     const s = await session(b), p = s.p, shot = async (n) => { if (process.env.SHOTS) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); } };
     await p.goto(BASE + '/lessons');
     await p.locator('.apps-grid-btn').click();
@@ -6109,7 +6118,7 @@ const J = {
     const row = p.locator('.af-row, .af-card').filter({ hasText: 'In the kitchen' }).first();
     await row.filter({ hasText: '8 cards' }).waitFor();
     await row.click({ button: 'right' });
-    await p.getByRole('menuitem', { name: 'Add to a lesson…' }).click();
+    await p.getByRole('menuitem', { name: 'Add to a class…' }).click(); await p.getByRole('radio', { name: 'In a lesson' }).click();
     await p.locator('.xt-lessons [role="radio"]').nth(1).click();
     await see(p, 'text=The lesson gets a copy of the cards.', 'what goes in the lesson');
     await shot('4-add');
@@ -6144,7 +6153,7 @@ const J = {
     await p.waitForURL(/\/doc\//);
     await see(p, '[role="radio"][aria-checked="true"]:has-text("General feedback")', 'general feedback to start with', 60000);
     await axe(p, 'A writing task’s file', A11Y_FOUND);
-    await p.getByRole('button', { name: 'Add to a lesson' }).click();
+    await p.getByRole('button', { name: 'Add to a class' }).click(); await p.getByRole('radio', { name: 'In a lesson' }).click();
     await p.locator('.xt-lessons [role="radio"]').nth(1).click();
     await p.getByRole('button', { name: 'Add to lesson', exact: true }).click();
     await p.getByRole('button', { name: 'Open the lesson' }).click();
@@ -6411,12 +6420,12 @@ const J = {
     const nav = p.getByRole('navigation', { name: 'Tabs and outline' }); if (await nav.count()) throw Error('The outline is over the page before it is asked for');
     await menu.click(); await row('Tabs and outline').click(); await nav.getByRole('button', { name: 'Your turn' }).click(); await nav.waitFor({ state: 'detached' });
     if (await p.locator('.document-menu-trigger').count()) throw Error('The menu words still show on a phone');
-    await menu.click(); await row('View').click(); await row('Page layout').click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
+    await menu.click(); await row('More').click(); await row('View').click(); await row('Page layout').click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
     await p.waitForTimeout(500); await fits(430, 370, 'A document set out in pages');
     // Writing, then a comment in a sheet at the foot of the screen.
     await p.getByRole('button', { name: 'Edit', exact: true }).click(); await p.locator('.wbar').waitFor();
     await p.locator('.cd-doc .ProseMirror p').first().click({ position: { x: 3, y: 8 } }); await p.keyboard.press('Home'); await p.keyboard.type('Now. '); await p.keyboard.press('Shift+Home');
-    await menu.click(); await row('Insert').click(); await row('Comment').click(); await p.locator('.cx-foot').waitFor(); await p.keyboard.type('Say when');
+    await menu.click(); await row('More').click(); await row('Insert').click(); await row('Comment').click(); await p.locator('.cx-foot').waitFor(); await p.keyboard.type('Say when');
     // It slides up: measured once it has stopped.
     await p.locator('.cx-foot').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
     const sheet = await p.locator('.cx-foot').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(document.querySelector('.dp-bar').getBoundingClientRect().right - r.right), Math.round(innerHeight - r.bottom), getComputedStyle(e).position]; });
@@ -6427,7 +6436,7 @@ const J = {
     const notes = p.getByRole('dialog', { name: 'Comments and suggestions' }); await notes.getByText('Say when').first().waitFor();
     await notes.getByRole('button', { name: 'Close', exact: true }).click(); await notes.waitFor({ state: 'detached' });
     // An upright tablet has room for the menu words, and the whole width for the text.
-    await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
+    await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
     await p.setViewportSize({ width: 768, height: 1024 }); await p.getByRole('menubar', { name: 'Document menus' }).waitFor(); await p.waitForTimeout(300); await fits(768, 640, 'A document');
     // In between, with a long name: the bar stays one line, so the menus never run into the tools.
     await p.locator('.dp-title').first().fill('Unit 3: travel stories and the past simple with time expressions'); await p.keyboard.press('Tab');
@@ -6773,7 +6782,7 @@ const J = {
       await p.goto(`${BASE}/class/${classId}`);
       await p.getByRole('button', { name: 'Add', exact: true }).focus(); await p.keyboard.press('Enter');
       const all = (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|');
-      if (all !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice|Topic|From the Resource Hub') throw Error('+ Add offers ' + all);
+      if (all !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice|Flashcards|AI Language Feedback|Topic|From the Resource Hub') throw Error('+ Add offers ' + all);
       await p.getByRole('menuitem', { name: label, exact: true }).focus(); await p.keyboard.press('Enter');
       return p.getByRole('dialog', { name: label === 'Topic' ? 'New topic' : label, exact: true });
     };
@@ -6990,11 +6999,9 @@ const J = {
         });
         if (bad.length) throw Error(`${what} at ${width} px: controls run off the bar or sit on each other: ${JSON.stringify(bad)}`);
       }
-      // A window made this narrow keeps the Recording editor; the Video editor says it needs a bigger screen. Either way the bar wraps and nothing is out of reach.
+      // A window made this narrow keeps the Recording editor, where the bar wraps and nothing is out of reach. The Video editor becomes the phone's.
       await p.setViewportSize({ width: 390, height: 844 });
-      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
-      await anyway.or(p.locator('.sx-tools')).first().waitFor({ timeout: 30000 });
-      if (await anyway.count()) await anyway.click();
+      if (what === 'Video editor') { await p.getByRole('heading', { name: 'Make a video', exact: true }).waitFor({ timeout: 30000 }); if (await p.locator('.sx-tools').count()) throw Error('A phone keeps the computer’s Video editor'); await p.setViewportSize({ width: 1440, height: 900 }); await p.locator('.sx-tools').waitFor(); return; }
       await p.locator('.sx-tools').waitFor({ timeout: 30000 });
       const off = await p.evaluate(() => [...document.querySelectorAll('.sx-bar .ed-mark .suite-icon, .sx-bar .sx-name, .sx-bar .sx-tools > *, .sx-bar .sx-yours > *')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => { const r = e.getBoundingClientRect(); return { what: e.getAttribute('aria-label') || e.className, left: Math.round(r.left), right: Math.round(r.right), covered: !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }).filter((r) => r.left < 0 || r.right > innerWidth || r.covered));
       if (off.length) throw Error(`${what} on a phone: controls are out of reach: ${JSON.stringify(off)}`);
@@ -7301,7 +7308,9 @@ const J = {
     await s.p.getByRole('button', { name: /^Learners/ }).click();
     await s.p.getByRole('button', { name: 'Add learners', exact: true }).click();
     const field = s.p.getByRole('textbox', { name: /^Type or paste their names/ });
-    if (!await field.evaluate(el => el === document.activeElement)) throw new Error('Learner form did not receive focus');
+    // On a phone the window is seen before the keyboard covers half of it: it has the focus itself, and the field waits to be pressed.
+    await s.p.waitForTimeout(500); if (!await field.evaluate(el => document.activeElement === el.closest('[role=dialog]'))) throw new Error('The learner form’s window did not receive focus, or its field took it');
+    await field.click(); if (!await field.evaluate(el => el === document.activeElement)) throw new Error('A press on the learner form’s field did not give it the focus');
     await field.fill('Audit Name\naudit name');
     await s.p.getByRole('button', { name: 'Add 2 learners', exact: true }).click();
     await see(s.p, '.lr-adding [role=alert]', 'duplicate names explained beside the form');
@@ -7812,7 +7821,7 @@ const J = {
     await d.setViewportSize({ width: 390, height: 600 });
     // On a phone the menus open from one button, in a sheet from the bottom edge. Format is there while it is written in.
     await d.getByRole('button', { name: 'Edit', exact: true }).click(); await d.getByRole('toolbar', { name: 'Writing tools' }).waitFor();
-    await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
+    await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.getByRole('menuitem', { name: 'More', exact: true }).click(); await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
     const formatMenu = d.locator('.ctx-sheet'); await formatMenu.getByRole('menuitem', { name: 'All menus' }).waitFor(); await d.waitForTimeout(350);
     const menuFits = await formatMenu.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && r.bottom <= innerHeight + 1; });
     if (!menuFits) throw new Error('The document Format menu leaves the phone viewport');
@@ -7927,7 +7936,7 @@ const J = {
     await s.p.locator('.hm-make').click();
     const made = await s.p.getByRole('menuitem').allInnerTexts();
     // The same things, in the same order, as New in My Files.
-    if (made.map((x) => x.trim()).join('|') !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Collab document|Flashcards|Minigame|Writing task|Map|Chart|AI conversation|Pronunciation practice|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
+    if (made.map((x) => x.trim()).join('|') !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Collab document|Flashcards|Minigame|Writing task|AI conversation|Pronunciation practice|Reading Journal|Recording|Video|PDF') throw Error('Make: ' + made.join('|'));
     await s.p.keyboard.press('Escape');
     // A phone: one column, nothing wider than the screen.
     await s.p.setViewportSize({ width: 390, height: 844 });
@@ -8369,19 +8378,25 @@ const J = {
       return JSON.stringify(editor?.getJSON().content.find(n => n.attrs?.id === diagramId)) === original;
     }, { diagramId, original: JSON.stringify(original) });
     await menuPick(s.p, 'View', 'As a learner');
-    const gap = s.p.locator(`.dg [data-qid="${gapId}"] input`);
-    await gap.waitFor({ state: 'visible' });
-    await gap.fill('coffee');
+    let device = await onDevice(s.p);
+    const gap = () => device.locator(`.dg [data-qid="${gapId}"] input`);
+    await gap().waitFor({ state: 'visible' });
+    // The devices show the lesson as it is when they open: what was written on them goes with them.
     for (const style of ['young', 'adult']) {
       await s.p.evaluate(async ({ classId, style }) => {
         const { getClass, updateClass } = await import('/src/lib/classes.ts');
         await updateClass(await getClass(classId), { lessonStyle: style });
       }, { classId: s.demo.classId, style });
-      await see(s.p, `.task-frame[data-lesson-style="${style}"] .dg [data-qid="${gapId}"] input`, 'the nested gap after changing lesson style');
-      if (await gap.inputValue() !== 'coffee') throw new Error('Changing lesson style reset the nested answer');
+      await s.p.keyboard.press('Escape');
+      await s.p.locator('.dv-desk').waitFor({ state: 'detached' });
+      await menuPick(s.p, 'View', 'As a learner');
+      device = await onDevice(s.p);
+      await see(device, `.task-frame[data-lesson-style="${style}"] .dg [data-qid="${gapId}"] input`, 'the nested gap after changing lesson style');
+      if (await gap().inputValue() !== '') throw new Error('An answer from a closed device was kept');
     }
-    await s.p.getByRole('button', { name: 'Check answers', exact: true }).click();
-    await see(s.p, '.dg .gap-result .ans.right:has-text("coffee")', 'the nested answer scored correctly in learner preview');
+    await gap().fill('coffee');
+    await device.getByRole('button', { name: /^Check/ }).first().click();
+    await see(device, '.dg .gap-result .ans.right:has-text("coffee")', 'the nested answer scored correctly in learner preview');
     return s;
   },
   'Files: every kind opens': async (b) => {
@@ -8409,11 +8424,10 @@ const J = {
     await f.getByRole('button', { name: 'Add 4 cards', exact: true }).click();
     await see(f, '.fl-row[data-card] >> nth=3', 'the cards in the set');
     await f.close();
-    // Classes: a flashcard set is self-practice.
+    // Classes: a flashcard set has a row of its own.
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
-    await s.p.getByRole('menuitem', { name: 'Self-practice', exact: true }).click();
-    await s.p.getByRole('radio', { name: /^Flashcards/ }).click();
+    await s.p.getByRole('menuitem', { name: 'Flashcards', exact: true }).click();
     await see(s.p, '.deck-pick-b', 'the teacher’s flashcard sets');
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
@@ -8421,7 +8435,7 @@ const J = {
     await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
-    await s.p.getByRole('button', { name: 'Add self-practice', exact: true }).click();
+    await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();
     await s.p.locator('.cw-row .title', { hasText: 'Untitled flashcards' }).first().click();
     // Pairs and groups share a device and aren't saved to any learner (SOW-003), so the progress view
     // says so instead of waiting for learners to appear.
@@ -8947,7 +8961,7 @@ const J = {
   'Windows keep one size: Resource Hub and Flashcards': async (b) => {
     const s = await session(b), { p, demo } = s;
     await p.setViewportSize({ width: 1280, height: 800 });
-    await keepsSize({ p, B: BASE, demo, names: ['Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: share with a class'] });
+    await keepsSize({ p, B: BASE, demo, names: ['Resource Hub: add to a class', 'Resource Hub: adapt', 'Resource Hub: PDF', 'Flashcards: import', 'Flashcards: add to a class'] });
     return s;
   },
   'Windows keep one size: phones': async (b) => {
@@ -8983,7 +8997,9 @@ const J = {
     await face.click();
     const faces = s.p.getByRole('dialog', { name: 'Emoji' }); await faces.waitFor();
     await faces.getByRole('combobox', { name: 'Find an emoji' }).fill('thumbs up'); await faces.getByRole('option').first().waitFor(); await s.p.keyboard.press('Enter');
-    await faces.waitFor({ state: 'detached' }); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
+    // On a phone it is a sheet, which stays for the next emoji until it is closed. The keyboard comes back with a press on the message.
+    await faces.getByRole('button', { name: 'Close', exact: true }).click();
+    await faces.waitFor({ state: 'detached' }); await line.click(); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
     if (!/^Well done \S+ Mia$/u.test(await line.evaluate(e => e.editor.getText()))) throw Error('The emoji did not go into the message: ' + await line.evaluate(e => e.editor.getText()));
     await s.p.keyboard.press('Control+a'); await s.p.keyboard.press('Backspace');
     await s.p.getByRole('button', { name: 'GIF', exact: true }).click();
@@ -12146,10 +12162,10 @@ const J = {
     const eye = p.locator('.suite-topbar, .topbar').first().getByRole('button', { name: 'As a learner', exact: true });
     const editing = () => p.locator('.frame-body .ProseMirror[contenteditable=true]').count();
     await eye.click();
-    await p.locator('.frame-body .task-body').first().waitFor();
+    const device = await onDevice(p);
     for (const task of ['Practice', 'Your experiences', 'Notice the rule']) {
-      await p.locator('.task-pick', { hasText: task }).click();
-      await p.waitForFunction((t) => document.querySelector('main.task-frame')?.textContent.includes(t), task);
+      await device.locator('.task-pick', { hasText: task }).click();
+      await device.waitForFunction((t) => document.querySelector('main.task-frame')?.textContent.includes(t), task);
       await p.waitForTimeout(400);
       if (await editing()) throw Error(`“${task}” opened for editing: As a learner should stay open.`);
       if (await eye.getAttribute('aria-pressed') !== 'true') throw Error('The As a learner button should stay on.');
@@ -12202,7 +12218,7 @@ const J = {
     await menuPick(p, 'View', 'Paper view');
     await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
     await menuPick(p, 'View', 'As a learner');
-    await p.locator('.frame-body .task-body').first().waitFor();
+    await onDevice(p);
     await menuPick(p, 'View', 'Paper view');
     await p.locator('.sh-sheet').first().waitFor();
     return s;

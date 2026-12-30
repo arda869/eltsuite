@@ -37,7 +37,7 @@ export function SavedFiles({ kinds, title, onPick, onClose }: { kinds: Kinds; ti
   return (
     <Window title={title} size="md" steady onClose={onClose} actions={<button type="button" className="btn primary" disabled={!d} onClick={() => d && onPick(d)}>Use this one</button>}>
       {list === null ? <p className="xt-wait" role="status">One moment…</p> : list === 'error' ? <p className="xt-lack" role="alert">We couldn’t open your files. Check your connection and try again.</p>
-        : !list.length ? <p className="xt-lack">No {kinds.map((k) => things[k]).join(' or ')} yet. Make one in {kinds.map((k) => TOOL[k].name).join(' or ')}, under Extra tools.</p>
+        : !list.length ? <p className="xt-lack">No {kinds.map((k) => things[k]).join(' or ')} {TOOL[kinds[0]].app === 'files' ? 'in My Files. Close this, then draw your own or start from a ready-made one.' : `yet. Make one in ${TOOL[kinds[0]].name}, under Extra tools.`}</p>
         : <div className="xt-lessons xt-saved" role="radiogroup" aria-label={title}>{list.map((x) => {
             const lack = toolMissing(x.kind as ToolKind, x.tool) || ((x.kind === 'map' || x.kind === 'chart') && !x.tool?.figure ? 'Nothing on it yet' : '');
             return <button key={x.id} type="button" role="radio" aria-checked={chosen === x.id} disabled={!!lack} onClick={() => setChosen(x.id)}>

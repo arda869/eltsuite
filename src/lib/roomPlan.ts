@@ -1,3 +1,4 @@
+import { madeUpName } from './shortNames';
 import type { Group, GroupSet } from './groups';
 
 // Planning groups for an online lesson, worked out here so it can be tested without a call.
@@ -15,7 +16,7 @@ export type Person = { id: string; name: string; here: boolean; voice: Voice; we
 export type People = Record<string, Person>;
 
 export const letterOf = (sheet: number | null | undefined) => (typeof sheet === 'number' ? 'ABCDEFGH'[sheet] ?? '' : '');
-export const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'Learner';
+export const firstName = (name: string) => madeUpName.test(name) ? name : name.trim().split(/\s+/)[0] || 'Learner';
 export const nameList = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 export const DEFAULT_MINUTES = 8;
 

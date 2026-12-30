@@ -62,6 +62,7 @@ export function AddWindow<K extends string>({ title, kicker, heading, sources, s
         className={'wn steady aw' + (wide ? ' wide' : '') + (size === 'large' ? ' aw-large' : '') + (search ? ' aw-has-search' : '') + (over ? ' over' : '') + (className ? ' ' + className : '')}
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby={id + 't'}
         onKeyDown={(e) => { onKey?.(e); onKeyDown(e); if (e.key !== 'Tab') e.stopPropagation(); }}
         onDragOver={onDropFiles ? (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } } : undefined}

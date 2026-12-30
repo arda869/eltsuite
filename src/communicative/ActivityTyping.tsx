@@ -1,3 +1,4 @@
+import { settingsWords } from '../lib/useMedia';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ActivityStage } from './ActivityStage';
 import { counterLabel } from './counters';
@@ -257,7 +258,7 @@ export function ActivityTyping({ c, half, classId, active, chosen, select, onCho
     <div ref={host} className={'ca-typing' + (active ? ' is-active' : '')} data-kind={c.kind}>
       <div ref={stage} className="ca-typing-look ca-rest-stage">
         <div className="ca-typing-zoom"><div className="ca-typing-frame">
-          <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} emptyNote={emptyNote(c.kind)} />
+          <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} emptyNote={settingsWords(emptyNote(c.kind))} />
         </div></div>
       </div>
       {active && boxes.map(b => !isSpot(editing, b) && (
@@ -296,7 +297,7 @@ export default function ActivityAtRest({ c, half, classId }: { c: ActivityConfig
     <div className="ca ca-typed"><div className="ca-typing" data-kind={c.kind}>
       <div ref={stage} className="ca-typing-look ca-rest-stage">
         <div className="ca-typing-zoom"><div className="ca-typing-frame">
-          <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} emptyNote={emptyNote(c.kind)} />
+          <ActivityStage fit classId={classId} teacher={look.teacher} config={look.config} state={look.state} selfId={look.selfId} send={() => {}} emptyNote={settingsWords(emptyNote(c.kind))} />
         </div></div>
       </div>
     </div></div>

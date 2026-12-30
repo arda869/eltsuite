@@ -1,3 +1,4 @@
+import { onPhone } from '../../lib/useMedia';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { tell } from '../../lib/ask';
 import { PAGE_DRAWN, toStack } from '../PdfStack';
@@ -18,6 +19,8 @@ export const LOCKED: Record<Exclude<Block['locked'], ''>, string> = {
   crooked: 'These words are too crooked to change. Use Clean up a scan first.',
   photo: 'These words are on a photo, so covering them would show. Add a text box on top instead.',
 };
+/** How far left of the words their handle begins, on a phone. */
+export const MOVE_AWAY = 70;
 const pct = (n: number) => `${n * 100}%`;
 const boxAt = (v: Block['view'], pad = 0) => ({ left: pct(v.x), top: pct(v.y), width: pct(v.w), height: pct(v.h), margin: -pad, padding: pad, boxSizing: 'content-box' as const, ...(v.turn ? { transform: `rotate(${v.turn}deg)`, transformOrigin: `${pad}px ${pad}px` } : {}) });
 
@@ -79,7 +82,7 @@ function Outlines({ te, pg, px }: { te: TextEditing; pg: PageBlocks; px: number 
       {pg.blocks.filter((b) => b.id !== te.chosen?.id).map((b) => {
         const who = te.others[b.id], unsure = !!b.scan?.unsure && !b.scanEdit, crowded = (b.edit || b.scanEdit) && b.clash ? CLASH[b.clash] : '', why = b.locked ? LOCKED[b.locked] : who ? `${who} is changing these words` : '';
         return (
-          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to correct the text` : unsure ? 'We aren’t sure we read these words right. Click to check or change the words' : 'Click to change these words')} onClick={() => (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again in a moment.` : why) : void te.open(pg.page, b))}>
+          <button key={b.id} type="button" className={'pte-block' + (b.locked ? ' locked' : '') + (who ? ' busy' : '') + (crowded ? ' crowded' : b.edit || b.scanEdit ? ' changed' : unsure ? ' unsure' : '') + (te.looking === b.id ? ' looking' : '')} style={boxAt(b.view, 3)} data-block={b.id} aria-label={b.locked === 'unreadable' ? 'Words that can’t be changed' : `${b.locked ? 'Words that can’t be changed' : 'Change these words'}: ${b.text.replace(/\u00ad/g, '').replace(/\ufffc/g, ' … ').slice(0, 60)}`} data-tip={why || (crowded ? `${crowded} Click to correct the text` : unsure ? 'We aren’t sure we read these words right. Click to check or change the words' : 'Click to change these words')} onClick={(e) => { tapped = onPhone() ? [e.clientX, e.clientY] : null; return (why ? void tell(who && !b.locked ? `${who} is changing these words now. Try again in a moment.` : why) : void te.open(pg.page, b)); }}>
             {who && <span className="pte-who">{who}</span>}
           </button>
         );
@@ -137,7 +140,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
     if (/\n$/.test(d.runs[d.runs.length - 1]?.t ?? '')) el.append(document.createElement('br'));
     if (live && had) {
       el.focus({ preventScroll: true });
-      if (first.current) { const n = d.runs.reduce((x, r) => x + r.t.length, 0); te1.current.range.current = [n, n]; }
+      if (first.current) { const n = d.runs.reduce((x, r) => x + r.t.length, 0); const at = tapped && placeAt(el, ...tapped); tapped = null; te1.current.range.current = at ?? [n, n]; }
       select(el, ...te1.current.range.current);
     }
     first.current = false;
@@ -182,6 +185,8 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
   }, [live]);
   const turn = b.view.turn;
   const pushed = turn ? `rotate(${turn}deg) ` : '';
+  // A finger's handle stands in the margin, clear of the line's number; above the line where there is no margin.
+  const room = b.view.x * pg.width * px, hold = !onPhone() ? undefined : room >= 48 ? { left: -Math.min(MOVE_AWAY, room), top: S / 2 - 22 } : { left: 0, top: -48 };
   return (
     <div className={'pte-open' + (b.scan ? ' scan' : '') + (live ? '' : ' ghost') + (clean ? '' : ' early')} style={{ left: pct(b.view.x), top: pct(b.view.y), transform: `${pushed}translate(${shift * px}px, ${-d.moveY * px}px)`, transformOrigin: '0 0', ...(b.scan ? { minWidth: b.scan.w * px } : {}) }}>
       <div
@@ -199,7 +204,7 @@ function Words({ te, pg, block: b, draft: d, grow, px, live }: { te: TextEditing
       {live && (
         <>
           <span className="pte-frame" aria-hidden="true" />
-          <button type="button" className="pte-move" aria-label="Move these words" data-tip="Drag to move, or use the arrow keys" onKeyDown={(e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); const s = e.shiftKey ? 10 : 1; te.shape({ moveX: d.moveX + m[0] * s, moveY: d.moveY + m[1] * s }); } }} onPointerDown={(e) => { const { moveX, moveY } = d; drag(e, px, turn, (x, y, done) => te.shape({ moveX: moveX + x, moveY: moveY - y }, !done)); }}>
+          <button type="button" className="pte-move" style={hold} aria-label="Move these words" data-tip="Drag to move, or use the arrow keys" onKeyDown={(e) => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); const s = e.shiftKey ? 10 : 1; te.shape({ moveX: d.moveX + m[0] * s, moveY: d.moveY + m[1] * s }); } }} onPointerDown={(e) => { const { moveX, moveY } = d; drag(e, px, turn, (x, y, done) => te.shape({ moveX: moveX + x, moveY: moveY - y }, !done)); }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
           </button>
           {!b.scan && <button type="button" className="pte-wide" aria-label="Make this paragraph wider or narrower" data-tip="Drag to make the paragraph wider or narrower" onKeyDown={(e) => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); e.stopPropagation(); te.shape({ width: Math.max(20, width + m * (e.shiftKey ? 20 : 4)) }); } }} onPointerDown={(e) => drag(e, px, turn, (x, _, done) => te.shape({ width: Math.max(20, width + x) }, !done))} />}
@@ -224,6 +229,14 @@ function offset(el: HTMLElement, node: Node, at: number): number {
   r.selectNodeContents(el);
   r.setEnd(node, at);
   return r.cloneContents().textContent?.length ?? 0;
+}
+/** Where a finger tapped, which is where a phone puts the cursor. */
+let tapped: [number, number] | null = null;
+function placeAt(el: HTMLElement, x: number, y: number): [number, number] | null {
+  const r = document.caretRangeFromPoint?.(x, y);
+  if (!r || !el.contains(r.startContainer)) return null;
+  const n = offset(el, r.startContainer, r.startOffset);
+  return [n, n];
 }
 function placeIn(el: HTMLElement): [number, number] | null {
   const s = getSelection();

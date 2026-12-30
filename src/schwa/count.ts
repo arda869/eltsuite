@@ -14,7 +14,6 @@ export type Heard =
   | ['word-box', { gaps: number; empty: boolean }] | ['gap-words']
   | ['search-closed', { none: number; opened: boolean }]
   | ['look-refused'] | ['look-copied']
-  | ['learner-press'] | ['learner-left']
   | ['viewing-key'] | ['viewing-left']
   | ['print-key', { canPrint: boolean; canSend: boolean }]
   | ['lesson-left', { words: number }] | ['lesson-cards']
@@ -25,7 +24,7 @@ export type Heard =
 export type Counts = {
   moves?: { to: string; at: number[] }; copies?: { key: string; n: number }; pasted?: boolean; pastes?: number;
   names?: { cls: string; at: number[] }; sessions?: Record<string, number[]>; repeats?: string[];
-  steps?: { id: string; n: number }; none?: number; refused?: number; presses?: number; keys?: number; sets?: string[];
+  steps?: { id: string; n: number }; none?: number; refused?: number; keys?: number; sets?: string[];
 };
 export type Told = { tip?: TipId; used?: TipId };
 const MIN = 60_000;
@@ -83,8 +82,6 @@ export function count(c: Counts, [what, d]: Heard, now: number): Told {
     }
     case 'look-refused': return (c.refused = (c.refused ?? 0) + 1) === 2 ? ((c.refused = 0), { tip: 'copy-look' }) : {};
     case 'look-copied': return { used: 'copy-look' };
-    case 'learner-press': return (c.presses = (c.presses ?? 0) + 1) === 3 ? { tip: 'as-learner' } : {};
-    case 'learner-left': c.presses = 0; return {};
     case 'viewing-key': return (c.keys = (c.keys ?? 0) + 1) === 5 ? { tip: 'viewing' } : {};
     case 'viewing-left': c.keys = 0; return {};
     case 'print-key': return !d.canPrint && d.canSend ? { tip: 'pdf' } : {};

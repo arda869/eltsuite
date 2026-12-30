@@ -256,3 +256,20 @@
   .choice-node.is-roomy .choice-chip.is-editing .c-opt-edit { min-height: 52px; }
   .choice-node.is-roomy .c-grip { width: 44px; height: 44px; }
 }
+
+/* On a phone, while a page is written, the chosen element's bar is one row in one place, straight above the writing bar. It
+   covers nothing of the page and pushes sideways. The menu's Move up and Move down do what the six dots do, so there are none.
+   Where there is no writing bar (a PDF) it follows its element. */
+html:root[data-phone] body:has(> .wbar) > .el-quick { top: auto !important; left: 0 !important; right: 0; bottom: calc(var(--kb, 0px) + 56px + env(safe-area-inset-bottom)); z-index: 57; visibility: visible !important; width: auto; max-width: none; height: 49px; padding: 2px 8px; gap: 4px; border: 0; border-top: 1px solid var(--hair); border-radius: 0; box-shadow: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+html:root[data-phone][data-keyboard] body:has(> .wbar) > .el-quick { bottom: calc(var(--kb, 0px) + 56px); }
+html:root[data-phone] body:has(> .wbar) > .el-quick::-webkit-scrollbar { display: none; }
+html:root[data-phone] body:has(> .wbar) > .el-quick :is(.ne-btn, .sel.el-bsel) { height: 44px; min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 15px; }
+html:root[data-phone] body:has(> .wbar) > .el-quick :is(.ne-btn, .sel.el-bsel, .el-more) { border: 0; box-shadow: none; }
+/* Buttons that don't fit fade out before the ⋯, and the row pushes sideways. */
+html:root[data-phone] body:has(> .wbar) > .el-quick .el-more { position: sticky; right: -8px; margin-left: auto; padding: 0; border-radius: 0; background: var(--paper); font-size: 20px; }
+html:root[data-phone] body:has(> .wbar) > .el-quick .el-more::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 48px; background: linear-gradient(to right, transparent, var(--paper)); pointer-events: none; }
+html:root[data-phone] body:has(> .wbar) > :is(.el-rail, .el-strip), html:root[data-phone] body:has(.find-line) > .el-quick { display: none; }
+@media screen {
+  /* A picture wider than half the page has a line of its own: no word is left alone beside it. */
+  html[data-phone] :is(.pic-node, .pic-rendered):has(> .pic-m, > .pic-l, > .pic-wide, > span > .pic-m, > span > .pic-l, > span > .pic-wide) { display: block; }
+}

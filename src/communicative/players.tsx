@@ -1,3 +1,4 @@
+import { madeUpName } from '../lib/shortNames';
 import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Chevron } from '../components/Chevron';
 import { Avatar } from '../components/avatars';
@@ -15,7 +16,7 @@ export type Player = { id: string; name: string; learnerId?: string; /** A whole
 export const PLAYER_COLOURS = 8;
 const keyOf = (p: Player) => p.learnerId ?? p.id;
 const hash = (s: string) => { let h = 7; for (let n = 0; n < s.length; n++) h = (h * 31 + s.charCodeAt(n)) >>> 0; return h; };
-export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+export const firstName = (name: string) => madeUpName.test(name) ? name : name.trim().split(/\s+/)[0] || name;
 /** What a player is called in the game: a learner's first name, a team's whole name. */
 export const callName = (p: Player) => (p.letter ? p.name : firstName(p.name));
 /** The letters on a small piece: a learner's initials, a team's letter. */

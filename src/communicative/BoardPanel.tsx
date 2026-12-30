@@ -1,3 +1,4 @@
+import { tr } from '../lib/terms';
 import { useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
@@ -100,7 +101,7 @@ export function BoardPanel({ editor, node, pos, update }: ElementProps) {
         )}
       </section>
       <div className="ca-panel-foot">
-        {choice('Try it')}
+        {choice(tr('As a learner'))}
         {choice('See it on paper')}
       </div>
     </>

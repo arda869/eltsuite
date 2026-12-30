@@ -27,7 +27,7 @@ const LEARNER_FILTERS: typeof FILTERS = [{ k: 'all', label: 'Everything' }, { k:
 // A lesson's icon says how it is taught; screen readers hear it too.
 const MODE_SAID: Record<string, string> = { lessonOnline: ', online lesson', lessonDevices: ', face-to-face lesson with devices', lessonF2f: ', face-to-face lesson with printouts', selfPractice: ', self-practice' };
 const ICON: Record<string, string> = { collab: 'edit', slides: 'present', cards: 'board', reading: 'notebook', pdf: 'annotate', games: 'quiz', minigames: 'minigames', recordings: 'mic', lesson: 'task', lessonOnline: 'lessonOnline', lessonDevices: 'lessonDevices', lessonF2f: 'lessonF2f', selfPractice: 'selfPractice', person: 'person', folder: 'folder', settings: 'settings', lock: 'lock', groups: 'groups', message: 'message', discussion: 'message', classes: 'classes', archive: 'archive' };
-const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'media', 'minigames', 'messages', 'people', 'superadmin', 'orgadmin', 'timetable', 'feedback', 'flashcards', 'maps', 'charts']);
+const APP_KEYS = new Set(['games', 'home', 'classes', 'files', 'lessons', 'resourcehub', 'collab', 'pdf', 'media', 'minigames', 'messages', 'people', 'superadmin', 'orgadmin', 'timetable', 'feedback', 'flashcards']);
 const PER_GROUP = 5;
 const RECENT: Group[] = ['Files', 'Lessons', 'Chats', 'Class notebooks', 'Discussions'];
 // What belongs to the app you are in, so its own things are listed first.

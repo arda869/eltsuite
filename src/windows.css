@@ -303,3 +303,5 @@ html:root[data-phone] .wn-body :is(.nc-colours, .aid-colours) { gap: 14px 12px; 
 html:root[data-phone] .wn-body .aid-colours { gap: 14px; }
 html:root[data-phone] .wn-body :is(.nc-colours, .aid-colours) > button { position: relative; }
 html:root[data-phone] .wn-body :is(.nc-colours, .aid-colours) > button::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+/* A question whose coloured button is the way back: both buttons are as wide, so staying is found first. */
+html:root[data-phone] .wn.ask.is-stay .wn-acts > .btn { flex: 1 1 0; width: auto; min-width: 0; }

@@ -118,7 +118,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
         <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline} onClick={() => setSheet('report')} />
         {mayAct && canEdit(c, user?.uid) && <SheetRow icon="eye" label="As a learner" hint={pin ? `See the class as ${first} does` : `Only ${first} knows the PIN`} disabled={!pin} onClick={() => { close(); asThem(); }} />}
         <SheetRow icon="folder" label="Portfolio" hint={`The work ${first} has kept`} onClick={() => { close(); onPortfolio?.(true); }} />
-        {onMessage && <SheetRow icon="message" label={`Message ${first}`} onClick={() => { close(); onMessage(); }} />}
+        {onMessage && <SheetRow icon="message" label="Message" onClick={() => { close(); onMessage(); }} />}
       </PhoneSheet>}
       {sheet === 'report' && <ReportSheet make={report} accent={theme(c.themeColor).accent} onClose={close} />}
     </>;

@@ -11,7 +11,7 @@ import { isFeedback, usesOf, type FeedbackKind, type UsedIn } from './model';
 
 export type WriteCount = { waiting: number; given: number };
 /** How many texts or recordings wait for the teacher in one lesson, and how many have been sent back. */
-export async function countTexts(use: UsedIn): Promise<WriteCount> {
+export async function countTexts(use: Pick<UsedIn, 'classId' | 'taskId' | 'nodeId'>): Promise<WriteCount> {
   const s = await getDocs(query(collection(db, 'classes', use.classId, 'answers'), where('taskId', '==', use.taskId)));
   const out = { waiting: 0, given: 0 };
   for (const a of s.docs.map((x) => asHandedIn(x.data() as NeedsAnswer & Versioned))) {
@@ -22,7 +22,7 @@ export async function countTexts(use: UsedIn): Promise<WriteCount> {
   return out;
 }
 /** How many of a conversation's learners wait for the teacher to check their feedback. */
-async function countChecks(use: UsedIn): Promise<WriteCount> {
+async function countChecks(use: Pick<UsedIn, 'classId' | 'nodeId'>): Promise<WriteCount> {
   return { waiting: (await getDocs(query(collection(db, 'classes', use.classId, 'feedbackChecks'), where('taskKey', '==', `talk_${use.nodeId}`), where('state', '==', 'waiting')))).size, given: 0 };
 }
 async function talkLine(use: UsedIn): Promise<string> {
@@ -31,7 +31,7 @@ async function talkLine(use: UsedIn): Promise<string> {
   return talked ? `${use.className}, ${talked} of ${Math.max(talked, learners.data().count)} have talked` : '';
 }
 /** The page where what learners sent is checked. */
-const checkPage = (kind: FeedbackKind, u: UsedIn) => (kind === 'talk' ? `/language-feedback/conversations/${u.classId}/${u.nodeId}` : `/language-feedback/${kind === 'say' ? 'recordings' : 'texts'}/${u.classId}/${u.itemId}/${u.taskId}/${u.nodeId}`);
+export const checkPage = (kind: FeedbackKind, u: Omit<UsedIn, 'className' | 'lesson' | 'at'>) => (kind === 'talk' ? `/language-feedback/conversations/${u.classId}/${u.nodeId}` : `/language-feedback/${kind === 'say' ? 'recordings' : 'texts'}/${u.classId}/${u.itemId}/${u.taskId}/${u.nodeId}`);
 
 /** `waits`: how many to check in all its lessons, and the way to the first. `line`: how it is going, when nothing waits. */
 export type ToolNews = { waits: { n: number; to: string } | null; line: string };
@@ -56,6 +56,18 @@ export function useToWait(d: SharedDoc): ToolNews['waits'] {
     return () => void (on = false);
   }, [d.id, d.kind, key]); // eslint-disable-line react-hooks/exhaustive-deps
   return found;
+}
+
+/** For one that stands on its own in a class: where its results are, and how many wait. Null until the task is known. */
+export function useAloneResults(kind: FeedbackKind | null, at: { classId: string; itemId: string; taskId: string; nodeId: string } | null): { to: string; n: number } | null {
+  const [n, setN] = useState(0), key = kind && at ? `${kind} ${at.classId} ${at.taskId} ${at.nodeId}` : '';
+  useEffect(() => {
+    let on = true;
+    setN(0);
+    if (kind && at) void (kind === 'talk' ? countChecks(at) : countTexts(at)).then((c) => on && setN(c.waiting), () => {});
+    return () => void (on = false);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return kind && at ? { to: checkPage(kind, at), n } : null;
 }
 
 const withNews = (docs: SharedDoc[] | null) => (docs ?? []).filter((d) => isFeedback(d.kind) && usesOf(d.used).length).slice(0, 60);

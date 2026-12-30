@@ -1,6 +1,7 @@
 // Bundles the app's Resource Hub code to run in Node. `firestore: 'admin'` puts firestore.cjs in place of
 // firebase/firestore; 'web' keeps the real one, for the test that compares the two.
 import { build } from 'esbuild';
+import { withoutDesk } from '../device-layer.mjs';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -13,7 +14,7 @@ export async function bundleApp(outfile, { firestore = 'admin' } = {}) {
     define: { 'import.meta.env': '{}' },
     loader: { '.css': 'empty', '.svg': 'text', '.png': 'empty', '.jpg': 'empty', '.webp': 'empty', '.woff2': 'empty', '.mp3': 'empty' },
     banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
-    plugins: [{
+    plugins: [withoutDesk(), {
       name: 'release-stand-ins',
       setup(b) {
         b.onResolve({ filter: /(^|\/)lib\/firebase(\.ts)?$|^\.\/firebase$/ }, args => /[\\/]src[\\/]/.test(args.importer) || args.path.includes('src/lib/firebase') ? { path: here + 'firebase.ts' } : undefined);

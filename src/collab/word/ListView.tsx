@@ -1,3 +1,4 @@
+import { tapWords } from '../../lib/tapWords';
 import type { ReactNode } from 'react';
 import { indexLines, LIST_NAMES, type ListOf, type RefNode, type Refs } from '../refs';
 import '../text-pane.css';
@@ -9,7 +10,7 @@ export type Head = { level: number; text: string; num?: string; node: RefNode };
 export const headList = (refs: Refs): Head[] => refs.all.filter((t) => t.kind === 'heading' && !(Number(t.node.attrs?.level) > 3)).map((t) => ({ level: Number(t.node.attrs?.level) || 1, text: t.text, num: t.num, node: t.node }));
 export const EMPTY: Record<ListOf, string> = {
   headings: 'No headings yet. Use Heading 1, 2 or 3 in the text to add them here.',
-  Table: 'No tables with a caption yet. Click in a table, then choose Insert, Caption.', Figure: 'No figures yet. Choose a picture, then Insert, Caption.',
+  Table: tapWords('No tables with a caption yet. Click in a table, then choose Insert, Caption.'), Figure: 'No figures yet. Choose a picture, then Insert, Caption.',
   Chart: 'No charts with a caption yet. Choose a chart, then Insert, Caption.', Picture: 'No pictures with a caption yet. Choose a picture, then Insert, Caption.',
   index: 'No index entries yet. Select a word, then choose Insert, References, Index entry.',
 };

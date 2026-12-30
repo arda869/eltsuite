@@ -453,14 +453,16 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
     const l = await learner(s, BASE, 'Mia'), look = l.getByRole('dialog', { name: 'Join the video' }), ask = l.getByRole('button', { name: 'Join the video' }), got = [];
     l.on('request', (r) => /\/backgrounds\//.test(r.url()) && got.push(r.url()));
     await l.goto(at); await ask.click(); await look.locator('video').waitFor(); need(!got.length, 'Backgrounds were fetched before the menu opened: ' + got);
-    const more = look.getByRole('button', { name: 'More' }); await more.click(); let g = await list(look); await l.waitForFunction(() => [...document.querySelectorAll('.ks-bg-p')].filter((x) => x.style.backgroundImage).length === 15); need(got.every((u) => u.includes('/small/')) && got.length === 12, 'The menu fetched ' + got);
+    // On a phone More is a sheet, and the backgrounds are the next one.
+    const sheet = l.locator('.pho-sheet:not([data-leaving] *)'), behind = async () => { await sheet.getByRole('button', { name: /^Background/ }).click(); return list(sheet); };
+    const more = look.getByRole('button', { name: 'More' }); await more.click(); let g = await behind(); await l.waitForFunction(() => [...document.querySelectorAll('.ks-bg-p')].filter((x) => x.style.backgroundImage).length === 15); need(got.every((u) => u.includes('/small/')) && got.length === 12, 'The menu fetched ' + got);
     await axe(l, 'Rooms: the backgrounds on a phone', out);
     await g.getByRole('menuitemradio', { name: 'Evening in' }).click(); await g.locator('[aria-checked=true]').getByText('Evening in').waitFor();
     // Choosing and pressing Join at once, on a slow phone.
-    await l.evaluate(() => { localStorage.setItem('mockbg', 'slow'); window.__bare = []; }); await g.getByRole('menuitemradio', { name: 'None' }).click(); await g.getByRole('menuitemradio', { name: 'Waves' }).click(); await look.locator('video').click({ position: { x: 60, y: 30 } }); await look.locator('.ks-menu').waitFor({ state: 'detached' }); await look.getByRole('button', { name: 'Join', exact: true }).click();
+    await l.evaluate(() => { localStorage.setItem('mockbg', 'slow'); window.__bare = []; }); await g.getByRole('menuitemradio', { name: 'None' }).click(); await g.getByRole('menuitemradio', { name: 'Waves' }).click(); await sheet.getByRole('button', { name: 'Close', exact: true }).click(); await sheet.waitFor({ state: 'detached' }); await look.getByRole('button', { name: 'Join', exact: true }).click();
     await l.locator('.rm-strip').waitFor(); await until(() => seen(l, 'learner'), 'Her camera never came on'); need(!(await bare(l)).includes('Mia'), 'Her room was seen'); await l.evaluate(() => localStorage.removeItem('mockbg'));
     // The same list in the call.
-    await l.locator('.rm-strip').getByRole('button', { name: 'More' }).click(); g = await list(l); await g.locator('[aria-checked=true]').getByText('Waves').waitFor(); await g.getByRole('menuitemradio', { name: 'Garden window' }).click(); await g.locator('[aria-checked=true]').getByText('Garden window').waitFor(); need(await l.evaluate(() => localStorage['ll.callBg']) === 'garden-window', 'The choice isn’t remembered');
+    await l.locator('.rm-strip').getByRole('button', { name: 'More' }).click(); g = await behind(); await g.locator('[aria-checked=true]').getByText('Waves').waitFor(); await g.getByRole('menuitemradio', { name: 'Garden window' }).click(); await g.locator('[aria-checked=true]').getByText('Garden window').waitFor(); need(await l.evaluate(() => localStorage['ll.callBg']) === 'garden-window', 'The choice isn’t remembered');
     await l.getByRole('menuitemradio', { name: 'Quiet library' }).click(); await l.locator('.ks-bg[aria-checked=true]').getByText('Quiet library').waitFor(); need(got.filter((u) => u.includes('/rooms/') && !u.includes('/small/')).length === 1, 'Only the room she chose should be fetched whole');
     // One background after another, and another camera: still nobody saw her room.
     await until(() => seen(l, 'learner'), 'Her camera didn’t come back after a change of background'); await l.evaluate(async () => (await import('/src/lib/callEngine.ts')).useDevice('videoinput', 'c2')); await until(() => seen(l, 'learner'), 'Her camera didn’t come back after a change of camera'); need(/^data:image/.test(await bg(l, 'learner')) && !(await bare(l)).includes('Mia'), 'Her room was seen while something changed');
@@ -589,8 +591,7 @@ export const roomsJourneys = ({ session, axe, BASE, out }) => ({
       // The lesson itself: nothing in its bar, one row in its menu, which says why.
       await f.goto(at); await f.locator('.frame-body').first().waitFor(); await none('The lesson’s bar'); await axe(f, 'A lesson on a teacher’s phone', out);
       const more = f.getByRole('button', { name: /^More: / }); await more.click(); const list = f.locator('.pho-sheet .pt-more-list');
-      // The class's names open in the same sheet, and its first row stays where a finger can press it.
-      await list.getByText('View as a learner…').click(); await list.locator('.va-list button').first().waitFor(); await f.waitForTimeout(400);
+      // The sheet's first row is where a finger can press it.
       const room = await list.evaluate((l) => { const sheet = l.parentElement; sheet.scrollTo(0, 0); return l.getBoundingClientRect().top - sheet.querySelector('header').getBoundingClientRect().bottom; }); need(room >= -1, `The sheet’s first row is behind its title (${room} px)`);
       await f.getByRole('button', { name: 'Teach live', exact: true }).or(f.getByRole('menuitem', { name: 'Teach live', exact: true })).click(); await said('The lesson’s menu');
       // Its links, with everything they can carry: the lesson opens behind the window.

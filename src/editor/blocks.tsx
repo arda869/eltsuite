@@ -276,7 +276,7 @@ export const Match = Node.create({
   }),
   parseHTML: () => [{ tag: 'div[data-match]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-match': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(MatchView, 'Matching')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(MatchView, 'Matching', { empty: (n) => (n.attrs.pairs.some((x: { left: string; right: string }) => (x.left + x.right).trim()) ? '' : 'Nothing to match yet. Tap Settings to write the pairs.') })),
 });
 
 // Word order -----------------------------------------------------------------------------
@@ -308,7 +308,7 @@ export const Order = Node.create({
   addAttributes: () => ({ id: { default: null }, sentence: { default: '' }, hint: { default: '' }, feedback: { default: '' }, example: { default: false } }),
   parseHTML: () => [{ tag: 'div[data-order]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-order': '' })],
-  addNodeView: () => ReactNodeViewRenderer(withRest(OrderView, 'Put in order')),
+  addNodeView: () => ReactNodeViewRenderer(withRest(OrderView, 'Put in order', { empty: (n) => (String(n.attrs.sentence).trim() ? '' : 'Nothing to put in order yet. Tap Settings to write the sentence.') })),
 });
 
 // Long answer ------------------------------------------------------------------------------

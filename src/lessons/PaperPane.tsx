@@ -1,5 +1,6 @@
 import { tapWords } from '../lib/tapWords';
 import type { ReactNode } from 'react';
+import { usePhone } from '../components/phone';
 import { DensityControl } from '../components/DensityControl';
 import type { Density, PaperBreak } from '../lib/worksheet';
 import type { PlaceChoice } from '../communicative/paperKinds';
@@ -26,6 +27,7 @@ export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank,
   onPlace?: (id: string, place: PlaceChoice['on']) => void;
   onPrint?: () => void;
 }) {
+  const phone = usePhone(), other: Zoom = phone ? 'large' : 'page';
   return (
     <section className="sh-left" aria-label="The worksheet">
       <div className="sh-left-bar">
@@ -34,8 +36,8 @@ export function PaperPane({ parts, blocks, zoom, onZoom, focus, onMove, onBlank,
             <button type="button" role="radio" aria-checked={zoom === 'width'} className={zoom === 'width' ? 'on' : ''} onClick={() => onZoom('width')}>
               Fit width
             </button>
-            <button type="button" role="radio" aria-checked={zoom === 'page'} className={zoom === 'page' ? 'on' : ''} onClick={() => onZoom('page')}>
-              Whole page
+            <button type="button" role="radio" aria-checked={zoom === other} className={zoom === other ? 'on' : ''} onClick={() => onZoom(other)}>
+              {phone ? 'Larger' : 'Whole page'}
             </button>
           </span>
           {density && onDensity && <DensityControl value={density} onChange={onDensity} />}

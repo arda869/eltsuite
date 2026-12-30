@@ -2,6 +2,7 @@
 // arrows and the arrow keys, a wrong turn says so and lets them try again, and a phone gets big buttons.
 // MAZE_SHOTS=<folder> also saves screenshots. MAZE_PORT changes the port (5306); BASE_URL uses a test server that is running already.
 import assert from 'node:assert/strict';
+import { onDevice } from './as-learner.mjs';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -166,8 +167,9 @@ try {
   await teacher.getByRole('button', { name: /Blank maze(?:$|\s)/ }).first().click();
   await teacher.locator('.mode-btn').click();
   await teacher.getByRole('menuitemradio', { name: /As a learner/ }).click();
-  await teacher.getByText('No maze yet. In Editing, choose “Make the maze”.', { exact: true }).waitFor();
-  assert.equal(await teacher.locator('.ca-mz-sq').count(), 0, 'a maze that isn’t made shows no squares');
+  const device = await onDevice(teacher);
+  await device.getByText(/isn’t ready yet|Your activity will appear here|Waiting for your teacher|not ready yet/).first().waitFor();
+  assert.equal(await device.locator('.ca-mz-sq').count(), 0, 'a maze that isn’t made shows no squares');
   await shot(teacher, '4.04-maze-not-made');
 
   step = 'open as a learner';

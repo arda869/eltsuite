@@ -1,6 +1,7 @@
 // The whole app in one quick build, with src/lib/firebase.ts changed for the emulators' one (firebase.ts here). esbuild
 // rather than Vite's own build, which needs several times the memory.
 import { build } from 'esbuild';
+import { withoutDesk } from '../../scripts/device-layer.mjs';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ export async function buildApp(out) {
     entryPoints: { main: path.join(root, 'src/main.tsx') }, outdir: path.join(out, 'assets'), bundle: true, splitting: true, format: 'esm', target: 'es2022', jsx: 'automatic', logLevel: 'error', publicPath: '/assets',
     loader: { '.woff2': 'file', '.svg': 'file', '.png': 'file', '.webp': 'file', '.jpg': 'file', '.mp3': 'file' }, external: ['/fonts/*', '/*.svg', '/*.png'],
     define: { __BUILD__: '"dev"', 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true', 'import.meta.env.MODE': '"test"', 'import.meta.env.BASE_URL': '"/"', 'import.meta.env': '{}' },
-    plugins: [{ name: 'as-vite', setup(b) {
+    plugins: [withoutDesk(), { name: 'as-vite', setup(b) {
       b.onResolve({ filter: /(^|\/)firebase$/ }, (a) => (path.resolve(a.resolveDir, a.path) === path.join(root, 'src/lib/firebase') ? { path: path.join(here, 'firebase.ts') } : null));
       b.onResolve({ filter: /^react\/jsx-(dev-)?runtime$/ }, (a) => { const to = emoji.resolveId(a.path, a.importer); return to ? { path: to } : null; });
       // Two files here can differ only in capitals (elementTab.ts, ElementTab.tsx): the one written is the one meant.

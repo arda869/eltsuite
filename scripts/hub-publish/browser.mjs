@@ -1,6 +1,7 @@
 // Opens a browser page with the app's own print code on it and nothing else: no sign-in, no database, no
 // network beyond this computer. scripts/hub-pictures.mjs and its test draw with it.
 import { build } from 'esbuild';
+import { withoutDesk } from '../device-layer.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, readdirSync } from 'node:fs';
@@ -13,12 +14,12 @@ const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.ttf': 'font/tt
 const folders = new Map();
 const namesIn = folder => { if (!folders.has(folder)) folders.set(folder, new Set(existsSync(folder) ? readdirSync(folder) : [])); return folders.get(folder); };
 
-async function bundle() {
+export async function bundle() {
   const { outputFiles } = await build({
     entryPoints: [join(root, 'scripts/hub-publish/pictures-app.ts')], bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022', logLevel: 'error', jsx: 'automatic', absWorkingDir: root,
     define: { 'import.meta.env': '{"DEV":false,"PROD":true,"BASE_URL":"/"}', 'import.meta.url': '"http://127.0.0.1/"', 'process.env.NODE_ENV': '"production"' },
     loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.woff2': 'empty', '.ttf': 'empty', '.mp3': 'empty' },
-    plugins: [{
+    plugins: [withoutDesk(), {
       name: 'only-the-print',
       setup(b) {
         // Two files whose names differ only in their capitals (elementTab.ts, ElementTab.tsx) are told apart.

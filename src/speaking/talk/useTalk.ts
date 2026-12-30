@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { onDevice } from '../../devices/base/where';
+import { saidOr } from '../../lib/saidOr';
 import { speakingCall } from '../api';
 import type { SpeakingConfig } from '../types';
 import { heard, turnsOf, type Said } from './words';
@@ -19,7 +21,7 @@ const say = (text: string) => ({ type: 'conversation.item.create', item: { type:
 const ONLY_LISTEN = { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'high', create_response: false, interrupt_response: false } } } } };
 const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
 
-const micError = (e: Error) => (e.name === 'NotAllowedError' ? 'Allow your microphone to begin. Nothing is recorded yet.' : e.name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : e.message);
+const micError = (e: Error) => (e.name === 'NotAllowedError' ? 'Allow your microphone to begin. Nothing is recorded yet.' : e.name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : e.name === 'NotReadableError' ? 'Another app is using your microphone. Close it, then try again.' : saidOr(e, 'We couldn’t start the conversation. Check your connection and try again.'));
 
 type How = { config: SpeakingConfig; base: Record<string, unknown>; preview: boolean; /** Sends the conversation for feedback. It has ended. */ onDone: (sessionId: string, turns: ReturnType<typeof turnsOf>) => Promise<void> };
 export function useTalk({ config, base, preview, onDone }: How) {
@@ -92,7 +94,7 @@ export function useTalk({ config, base, preview, onDone }: How) {
     if (wasTalking || lastOpen('learner')) await new Promise((r) => window.setTimeout(r, 1200)); disconnect();
     await queue.current;
     try { await onDone(sessionId.current, turnsOf(list.current)); if (mounted.current) setStatus('complete'); }
-    catch (e) { if (mounted.current) { setError((e as Error).message); setStatus('ended'); } }
+    catch (e) { if (mounted.current) { setError(saidOr(e, 'We couldn’t get the feedback just now. Try again in a moment. The conversation is still here.')); setStatus('ended'); } }
     finally { n.finishing = false; }
   };
 
@@ -191,7 +193,7 @@ export function useTalk({ config, base, preview, onDone }: How) {
   return {
     status, phase, spoke, checking, said, turns: turnsOf(said), error, setError, remaining, help, muted, focus, tapToHear, cut, voices, deadline, sessionId, audio, start, finish, mic,
     /** Wakes the service while the learner reads, so that the first word comes sooner. It opens no conversation. */
-    wake: () => { if (!woken.current) { woken.current = true; void speakingCall({ ...base, action: 'wake' }).catch(() => { woken.current = false; }); } },
+    wake: () => { if (!woken.current && !onDevice) { woken.current = true; void speakingCall({ ...base, action: 'wake' }).catch(() => { woken.current = false; }); } },
     /** The learner hears nothing and nothing is sent: the page shows that the microphone picks them up. */
     check: async () => {
       setError(''); setChecking('asking'); voices.current.mine.wake();

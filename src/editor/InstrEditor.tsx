@@ -222,7 +222,7 @@ export function InstrEditor({ places = [], doc, text, latest, classId: givenClas
       // Away from the field (to the task title, say, not to the row's own tools): the row stops acting on it.
       window.setTimeout(() => {
         const ed = editorRef.current;
-        if (!ed || ed.isDestroyed || ed.isFocused || document.activeElement?.closest('.lesson-tools-row')) return;
+        if (!ed || ed.isDestroyed || ed.isFocused || document.activeElement?.closest('.lesson-tools-row, .tool-sheet')) return;
         dropRowField(ed);
       }, 0);
     },

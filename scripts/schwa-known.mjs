@@ -25,7 +25,7 @@ const PASSING = /^Stop |^Preparing|\((all tabs|this tab)\)$/;
 const DEFS = 'src/lib/editorCommands.ts';
 // What the code asks before it shows a row, when the answer is yes for a teacher's own work on a computer. A row behind any
 // other question, or with another name at other times, is there only sometimes: Schwa says where it is and doesn't offer to show it.
-const USUAL = /^(c\.(?!videoRoom)\w+( \|\| c\.[\w?.]+)*|eff === 'edit' && !past|viewing|teacher|phone|docked|!writing|pageEdit|setPlacing|canEdit( \|\| canComment)?|canComment( && !inRunning)?|profileTeacher|canMerge|languageRows\.length && !inRunning|gate\('\w+'\) !== 'hide'|pages\.length > 0 && asTeacher|onSharePeople|canAdd|onSaved)$/;
+const USUAL = /^(c\.oneButton && c\.view\.editing|c\.(?!videoRoom)\w+( \|\| c\.[\w?.]+)*|eff === 'edit' && !past|viewing|teacher|phone|docked|!writing|pageEdit|setPlacing|canEdit( \|\| canComment)?|canComment( && !inRunning)?|profileTeacher|canMerge|languageRows\.length && !inRunning|gate\('\w+'\) !== 'hide'|pages\.length > 0 && asTeacher|onSharePeople|canAdd|onSaved)$/;
 function menusOf(p, start) {
   const out = [], seen = new Map();
   const commands = constOf(DEFS, 'EDITOR_COMMANDS');
@@ -107,7 +107,8 @@ function classSettings() {
   const p = 'src/components/ClassSettingsDialog.tsx', out = [];
   const names = Object.fromEntries(valueOf(p, 'sections').map((s) => [s.id, s.label]));
   each(parse(p), (n) => {
-    const id = tag(n) === 'section' && attr(n, 'id').match(/^cs-panel-(\w+)/)?.[1];
+    // A part of the window: {...there('about')} gives it its id, and what it is to a screen reader on a computer or a phone.
+    const id = tag(n) === 'section' && (n.openingElement ?? n).attributes.properties.map((x) => ts.isJsxSpreadAttribute(x) && x.expression.getText().match(/^there\('(\w+)'\)$/)?.[1]).find(Boolean);
     if (!id) return;
     const rows = new Set();
     each(n, (x) => {
@@ -118,6 +119,7 @@ function classSettings() {
     const talk = id === 'messages' ? [["Learners’ ages", 'Only teachers see this. If the ages are mixed, choose the youngest.', Object.values(valueOf('src/components/ClassAges.tsx', 'AGE_NAMES'))], ...talkRows('MessageFields')] : id === 'discussion' ? talkRows('DiscussionFields') : [];
     out.push([names[id], [...rows, ...talk.map(([r]) => r)], jsxText(n).slice(0, 600), ...(talk.length ? [talk.map(([, about, given]) => [about, given])] : [])]);
   });
+  if (out.length !== Object.keys(names).length) throw new Error(`Some parts of the class settings aren’t found in ${p}`);
   return out;
 }
 

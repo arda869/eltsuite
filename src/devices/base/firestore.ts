@@ -1,0 +1,34 @@
+// firebase/firestore, for every page of ours: see where.ts. A function used for the first time is added here.
+import * as real from 'firebase/firestore';
+import { via } from './where';
+
+export { FieldPath, Timestamp } from 'firebase/firestore';
+export const addDoc = via('firestore', 'addDoc', real.addDoc);
+export const arrayRemove = via('firestore', 'arrayRemove', real.arrayRemove);
+export const arrayUnion = via('firestore', 'arrayUnion', real.arrayUnion);
+export const collection = via('firestore', 'collection', real.collection);
+export const deleteDoc = via('firestore', 'deleteDoc', real.deleteDoc);
+export const deleteField = via('firestore', 'deleteField', real.deleteField);
+export const doc = via('firestore', 'doc', real.doc);
+export const getCountFromServer = via('firestore', 'getCountFromServer', real.getCountFromServer);
+export const getDoc = via('firestore', 'getDoc', real.getDoc);
+export const getDocFromCache = via('firestore', 'getDocFromCache', real.getDocFromCache);
+export const getDocFromServer = via('firestore', 'getDocFromServer', real.getDocFromServer);
+export const getDocs = via('firestore', 'getDocs', real.getDocs);
+export const getDocsFromCache = via('firestore', 'getDocsFromCache', real.getDocsFromCache);
+export const increment = via('firestore', 'increment', real.increment);
+export const initializeFirestore = via('firestore', 'initializeFirestore', real.initializeFirestore);
+export const limit = via('firestore', 'limit', real.limit);
+export const memoryLocalCache = via('firestore', 'memoryLocalCache', real.memoryLocalCache);
+export const onSnapshot = via('firestore', 'onSnapshot', real.onSnapshot);
+export const orderBy = via('firestore', 'orderBy', real.orderBy);
+export const persistentLocalCache = via('firestore', 'persistentLocalCache', real.persistentLocalCache);
+export const persistentMultipleTabManager = via('firestore', 'persistentMultipleTabManager', real.persistentMultipleTabManager);
+export const query = via('firestore', 'query', real.query);
+export const runTransaction = via('firestore', 'runTransaction', real.runTransaction);
+export const serverTimestamp = via('firestore', 'serverTimestamp', real.serverTimestamp);
+export const setDoc = via('firestore', 'setDoc', real.setDoc);
+export const updateDoc = via('firestore', 'updateDoc', real.updateDoc);
+export const waitForPendingWrites = via('firestore', 'waitForPendingWrites', real.waitForPendingWrites);
+export const where = via('firestore', 'where', real.where);
+export const writeBatch = via('firestore', 'writeBatch', real.writeBatch);

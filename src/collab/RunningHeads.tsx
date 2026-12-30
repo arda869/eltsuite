@@ -90,11 +90,11 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
   // Insert → Header, Footer or Page numbers, and Page setup: on the page you are looking at.
   const write = async (part: Part, number = false) => {
     if (!canEdit) return void (denied && tell(denied));
-    if (phone) return void tell('You need a larger screen to write headers and footers. Open the document on a computer.');
     if (!layout.paged) {
       if (!(await ask('Headers and footers need pages, and this document is pageless. Turn pages on? Your text stays the same.', { ok: 'Switch to pages' }))) return;
       setLayout({ paged: true });
     }
+    if (phone) { if (number) setNumbered(true); return start({ page: layout.firstDifferent ? 0 : 2, part }); } // in a sheet (PhoneDoc.tsx)
     setRequest({ part, n: Date.now(), number });
   };
   // The page number asked for, once the footer is there to put it in.
@@ -109,10 +109,10 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
     c.setTextAlign('center').run();
     insertFields(editor, ['page']);
   }, [editor, at, request]);
-  useEffect(() => { if (at && (!canEdit || !paged)) close(false); }, [canEdit, paged]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (at && (!canEdit || (!paged && !phone))) close(false); }, [canEdit, paged]); // eslint-disable-line react-hooks/exhaustive-deps
   // Writing in the text again leaves the header; the menus give the text its focus back as they close, just after opening.
   useEffect(() => {
-    if (!body || !at) return;
+    if (!body || !at || phone) return;
     // On a slow computer that can be long after, so what counts is whether the header has been written in yet, or the text pressed.
     const back = () => { if (!settled.current || Date.now() - opened.current < 600) window.setTimeout(() => editor?.view.focus(), 0); else close(false); };
     const here = () => { settled.current = true; }, dom = body.view.dom;
@@ -236,7 +236,8 @@ export function runLabel(layout: Layout, part: Part, page: number, section: numb
   const which = slot.endsWith('First') ? `First page ${name}` : slot.endsWith('Even') ? `Even page ${name}` : layout.evenDifferent ? `Odd page ${name}` : part === 'header' ? 'Header' : 'Footer';
   return section >= 0 ? `${which}, section ${section + 2}` : which;
 }
-function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf: RunHeads; field: string; page: number; part: Part; stride: number; size: { w: number; h: number }; side: { left: number; right: number }; zoom: number }) {
+/** The shared text of one header or footer, ready to be written in. */
+export function useRunEditor(hf: RunHeads, field: string, page: number, part: Part): Editor | null {
   const label = part === 'header' ? 'Header' : 'Footer', live = useRef(hf);
   live.current = hf;
   const edRef = useRef<Editor | null>(null);
@@ -268,6 +269,18 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
   }, []);
   edRef.current = editor;
   useEditorKeys(editor, () => false);
+  const { layout, ctx, count } = hf;
+  useEffect(() => {
+    if (!editor) return;
+    setFieldValues(editor, { ...Object.fromEntries(FIELDS.map((f) => [f.k, fieldText(f.k, layout, page, count, ctx)])), logo: ctx.logo?.url ?? '' });
+    window.dispatchEvent(new Event('doc-tabs-changed'));
+  }, [editor, layout, page, count, ctx]);
+  return editor;
+}
+function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf: RunHeads; field: string; page: number; part: Part; stride: number; size: { w: number; h: number }; side: { left: number; right: number }; zoom: number }) {
+  const label = part === 'header' ? 'Header' : 'Footer', live = useRef(hf);
+  live.current = hf;
+  const editor = useRunEditor(hf, field, page, part);
   // The cursor goes where you double-clicked, or after the last word.
   useEffect(() => {
     if (!editor) return;
@@ -284,12 +297,7 @@ function RunningEditor({ hf, field, page, part, stride, size, side, zoom }: { hf
     }, 0);
     return () => { window.clearTimeout(t); live.current.setEditor((x) => (x === editor ? null : x)); };
   }, [editor]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { layout, ctx, count } = hf;
-  useEffect(() => {
-    if (!editor) return;
-    setFieldValues(editor, { ...Object.fromEntries(FIELDS.map((f) => [f.k, fieldText(f.k, layout, page, count, ctx)])), logo: ctx.logo?.url ?? '' });
-    window.dispatchEvent(new Event('doc-tabs-changed'));
-  }, [editor, layout, page, count, ctx]);
+  const { layout } = hf;
   const tab = useElementTab(), wrap = useRef<HTMLDivElement>(null), [host, setHost] = useState<HTMLElement | null>(null);
   const hold = useCallback((el: HTMLDivElement | null) => { (wrap as { current: HTMLDivElement | null }).current = el; setHost(el); }, []);
   const plain = useMemo(notTables, []);

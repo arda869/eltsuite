@@ -30,7 +30,7 @@ async function say(d, n) { await until(d, `it never reached ${n} seconds`, async
 async function record(s, BASE, axe) {
   for (const [w, h, scheme] of SIZES) {
     const at = `at ${w} px`, d = await open(s, BASE, w, h, scheme), ask = d.getByRole('dialog', { name: 'Delete this recording?' });
-    await d.getByText('No recordings yet.').waitFor(); await wide(d, at); await axe(d, `Media Editor's start page ${at}`);
+    await d.getByText('No recordings or videos yet.').waitFor(); await wide(d, at); await axe(d, `Media Editor's start page ${at}`);
     // Record starts at once: the time, the sound, and three buttons.
     await button(d, 'Record').tap(); await button(d, 'Stop').waitFor(); await d.getByText('Keep this page open while you talk.').waitFor(); await say(d, 2);
     await fingers(d, '.pm', `recording ${at}`); await wide(d, at); await axe(d, `Recording on a phone ${at}`); await pic(d, `rec-${w}`);
@@ -45,7 +45,7 @@ async function record(s, BASE, axe) {
     assert.equal((await kept(d)).length, 0);
     // Stop: it can be heard, it is in My Files under its first words, and its script comes.
     await button(d, 'Stop').tap(); const name = d.getByRole('textbox', { name: 'Name' }); await name.waitFor({ timeout: 30000 }); await until(d, 'it isn’t named after its first words', async () => (await name.inputValue()) === 'Could you explain that?', 30000); assert.equal(await live(d), 0, 'the microphone is still on');
-    await until(d, `it isn’t in My Files ${at}`, async () => (await kept(d)).length === 1, 30000); await d.locator('p').filter({ hasText: 'Could you explain that?' }).waitFor(); await until(d, 'the script isn’t kept', async () => (await kept(d))[0].script?.length === 2);
+    await until(d, `it isn’t in My Files ${at}`, async () => (await kept(d)).length === 1, 30000); await d.locator('.pm-linemore', { hasText: 'Could you explain that?' }).waitFor(); await until(d, 'the script isn’t kept', async () => (await kept(d))[0].script?.length === 2);
     assert.equal((await kept(d))[0].kept, true); assert.match(d.url(), new RegExp(`/media/recording/${(await kept(d))[0].id}`)); await until(d, 'the copy in this browser stays', async () => !(await takes(d)));
     await d.getByText('This recording is in My Files.').waitFor(); await wide(d, at); await fingers(d, '.pm-bar', `the bar ${at}`); await axe(d, `A recording on a phone ${at}`); await pic(d, `listen-${w}`);
     assert.doesNotMatch(await d.locator('.pm').innerText(), /\bsav(e|ed|ing)\b/i);

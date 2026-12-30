@@ -15,6 +15,8 @@ import { boxWords, exercisesOf, titleOf, type Exercise } from './exercises';
 import { usePageWords, type Setup } from './setup';
 import { Ic, Panel, Seg, Switch, apart, useStack } from './ui';
 import { toView } from '../toView';
+import { onPhone } from '../../lib/useMedia';
+import { PhoneSheet, SheetRow } from '../../components/phone';
 
 // Make gaps: click a word and it is a gap. The word leaves the page itself, so a copy for learners never
 // holds it, and the key is filled from what was there.
@@ -172,7 +174,18 @@ export function GapLayer({ gaps, pages, show, focus }: { gaps: Gaps; pages: Page
     stack,
   );
 }
-function GapPop({ n, g, right, close, save, remove }: { n: number; g: GapBox; right: boolean; close: () => void; save: (m: Partial<Gap>) => void; remove: () => void }) {
+function GapPop(p: Parameters<typeof GapCard>[0]) { return onPhone() ? <GapSheet {...p} /> : <GapCard {...p} />; }
+/** On a phone, a sheet under the page: the first letter, another right answer, and the way back. */
+function GapSheet({ n, g, close, save, remove }: Parameters<typeof GapCard>[0]) {
+  const [also, setAlso] = useState((g.also ?? []).join(', '));
+  const keep = () => { const list = [...new Set(also.split(/[,/]/).map((x) => x.trim()).filter((x) => x && x !== g.answer))]; if (list.join() !== (g.also ?? []).join()) save({ also: list }); };
+  return <PhoneSheet title={`Gap ${n}`} sub={`Answer: ${g.answer}`} clear className="gap-sheet" onClose={() => { keep(); close(); }}>
+    <label className="pds-f"><span>Also right</span><input value={also} placeholder="Add another answer" enterKeyHint="done" onChange={(e) => setAlso(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { keep(); close(); } }} /></label>
+    <SheetRow label="Show the first letter" checked={!!g.first} onClick={() => save({ first: !g.first })} />
+    <SheetRow icon="trash" label="Remove the gap" hint="The word goes back on the page" danger onClick={remove} />
+  </PhoneSheet>;
+}
+function GapCard({ n, g, right, close, save, remove }: { n: number; g: GapBox; right: boolean; close: () => void; save: (m: Partial<Gap>) => void; remove: () => void }) {
   const [also, setAlso] = useState((g.also ?? []).join(', ')), box = useRef<HTMLInputElement>(null), ref = useRef<HTMLSpanElement>(null);
   const [shift, setShift] = useState(0), [low, setLow] = useState(false);
   // Inside the window, whatever size the page is.

@@ -2,7 +2,7 @@ import { collection, doc, getDoc, getDocs, query, updateDoc, where } from 'fireb
 import { auth, db } from './firebase';
 import { showUndo } from '../components/UndoToast';
 import { canTeachLive, switchedMessage, type LessonMode } from './lessonMode';
-import { KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from './itemKind';
+import { isAlone, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from './itemKind';
 import { isLive, liveRef, setLive, type LiveState } from './live';
 import { ask } from './ask';
 import { updateItem, type Item } from './classes';
@@ -72,8 +72,8 @@ export async function switchLessonMode(at: LessonAt, from: LessonMode, to: Lesso
 // can't be made an exam again, so that is asked first and has no Undo.
 export async function changeKind(classId: string, item: Item, to: LessonMode | 'self') {
   const from = kindOfItem(item), at = { classId, itemId: item.id };
-  if (from === to || item.type === 'flashcards') return;
-  if (from !== 'self' && from !== 'exam' && to !== 'self') return void (await switchLessonMode(at, from, to, item.title));
+  if (from === to || isAlone(item)) return;
+  if (from !== 'self' && from !== 'exam' && to !== 'self') return void (await switchLessonMode(at, from as LessonMode, to, item.title));
   if (from === 'self' && to !== 'self' && !canTeachLive(to) && !(await leaveLive(at, item.title))) return;
   if (from === 'exam' && !(await ask(`Change the exam “${item.title}” to ${to === 'self' ? 'self-practice' : KIND_LABEL[to].toLowerCase()}? Learners can then open it without a timer, check their answers and see the right ones. You can’t make it an exam again.`, { ok: 'Change it' }))) return;
   const patch = to === 'self' ? { type: NEW_SELF_PRACTICE } : { type: 'lesson' as const, mode: to };

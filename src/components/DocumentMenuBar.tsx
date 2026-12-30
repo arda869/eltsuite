@@ -51,7 +51,16 @@ const commandKnown = (label: string) => !!commandKey(label) && CommandIcon({ lab
 // Rows that come and go can leave a separator at an end or two together: one line, only between rows.
 const tidy = (items: DocumentMenuItem[]) => items.filter((i, n, all) => i !== 'sep' || (n > 0 && n < all.length - 1 && all[n - 1] !== 'sep' && all.slice(n + 1).some((x) => x !== 'sep')));
 const withHints = (items: DocumentMenuItem[]): DocumentMenuItem[] => tidy(items).map((i) => (i === 'sep' ? i : isSubmenu(i) ? { ...i, items: withHints(i.items) } : i.shortcut && !i.hint ? { ...i, hint: hintOf(i.shortcut) } : i));
-export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'Document menus', oneButton = false, first = [] }: { oneButton?: boolean; /** On a phone: what its bar has no room for, above the menus. */ first?: DocumentMenuItem[]; menus: { label: string; items: DocumentMenuItem[] }[]; editor?: Editor | null; className?: string; label?: string }) {
+const MENU_ICONS: Record<string, string> = { File: 'pageSetup', Edit: 'cut', View: 'pages', Insert: 'insert', Format: 'text', Language: 'ipa', Tools: 'wordCount', Table: 'table' };
+/** Rows as a sheet, a level at a time with the way back, from the button that opens them. */
+export const openRows = (el: HTMLElement, items: DocumentMenuItem[], back?: { label: string; go: () => void }) => openMenuAt(el, [
+  ...(back ? [{ label: back.label, icon: 'back', onClick: back.go } as MenuItem, 'sep' as const] : []),
+  ...items.map((item) => row(el, item, () => openRows(el, items, back))),
+], undefined, back?.go);
+const row = (el: HTMLElement, item: DocumentMenuItem, again: () => void): MenuItem => item === 'sep' ? 'sep' : isSubmenu(item)
+  ? { label: item.label, drawn: <ItemIcon item={item} />, disabled: item.disabled, onClick: () => openRows(el, tidy(item.items), { label: 'Back', go: again }) }
+  : { label: item.label, ...(item.tone ? { icon: item.icon, tone: item.tone } : { drawn: <ItemIcon item={item} /> }), checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run };
+export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'Document menus', oneButton = false, first = [], short }: { /** On a phone: the rows used most, by the start of their names. They come first; every menu is under More. */ short?: string[]; oneButton?: boolean; /** On a phone: what its bar has no room for, above the menus. */ first?: DocumentMenuItem[]; menus: { label: string; items: DocumentMenuItem[] }[]; editor?: Editor | null; className?: string; label?: string }) {
   // At the end of Tools (View or Edit where there is no Tools): search every command by name, and the keyboard shortcuts.
   const [search, setSearch] = useState(false);
   const home = ['Tools', 'View', 'Edit'].find((l) => raw.some((m) => m.label === l)) ?? raw.at(-1)?.label;
@@ -127,22 +136,24 @@ export function DocumentMenuBar({ menus: raw, editor, className = '', label = 'D
   useEffect(() => (open && editor ? holdSelection(editor) : undefined), [open, editor]);
   // On a phone: one Menu button. Each menu opens in the action sheet, a level at a time, with the way back.
   if (oneButton) {
-    const show = (el: HTMLElement, items: DocumentMenuItem[], back?: { label: string; go: () => void }) => openMenuAt(el, [
-      ...(back ? [{ label: back.label, icon: 'back', onClick: back.go } as MenuItem, 'sep' as const] : []),
-      ...items.map((item) => row(el, item, () => show(el, items, back))),
-    ], undefined, back?.go);
-    const row = (el: HTMLElement, item: DocumentMenuItem, again: () => void): MenuItem => item === 'sep' ? 'sep' : isSubmenu(item)
-      ? { label: item.label, drawn: <ItemIcon item={item} />, disabled: item.disabled, onClick: () => show(el, tidy(item.items), { label: 'Back', go: again }) }
-      : { label: item.label, ...(item.tone ? { icon: item.icon, tone: item.tone } : { drawn: <ItemIcon item={item} /> }), checked: item.checked, danger: item.danger, disabled: item.disabled, onClick: item.run };
     const all = (el: HTMLElement) => openMenuAt(el, [
       ...tidy(first).map((item) => row(el, item, () => all(el))), ...(first.length ? ['sep' as const] : []),
-      ...menus.map((m): MenuItem => ({ label: m.label, onClick: () => show(el, m.items, { label: 'All menus', go: () => all(el) }) })),
+      ...menus.map((m): MenuItem => ({ label: m.label, onClick: () => openRows(el, m.items, { label: 'All menus', go: () => all(el) }) })),
     ]);
+    // The short menu: search, the rows used most, then every menu.
+    const flat = menus.flatMap((m) => m.items), few = (el: HTMLElement) => openMenuAt(el, [
+      row(el, command('searchMenus', () => setSearch(true)), () => few(el)), 'sep' as const,
+      ...tidy([...first, 'sep', ...short!.flatMap((s) => flat.find((i) => i !== 'sep' && i.label.startsWith(s)) ?? [])]).map((item) => row(el, item, () => few(el))),
+      'sep' as const, { label: 'More', icon: 'more', onClick: () => more(el) },
+    ]);
+    const more = (el: HTMLElement) => openMenuAt(el, [
+      ...menus.map((m): MenuItem => ({ label: m.label, drawn: <CommandIcon label={m.label} icon={MENU_ICONS[m.label] ?? 'text'} />, onClick: () => openRows(el, m.items, { label: 'All menus', go: () => more(el) }) })),
+    ], undefined, () => few(el));
     return <div className={'document-menubar is-one' + (className ? ' ' + className : '')} ref={root}>
       <button type="button" className="btn document-menu-one" aria-label="Menu" aria-haspopup="menu" onMouseDown={(e) => e.preventDefault()} onClick={(e) => {
         // The keyboard on the screen would cover the sheet. The place in the text is kept.
         editor?.commands.blur();
-        all(e.currentTarget);
+        (short ? few : all)(e.currentTarget);
       }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3.2" /></svg><span>Menu</span></button>
       {search && <MenuSearch menus={menus} onClose={() => setSearch(false)} />}
     </div>;

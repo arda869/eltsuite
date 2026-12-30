@@ -40,6 +40,12 @@ import { ClipSettings, TrackSettings, VideoSettings } from "./Inspector";
 import { nextVersion, type FinishChoices } from "./finish";
 import { makeVideo } from "./makeVideo";
 import { fileTaken, waitingFile } from "./openHere";
+import { PhoneVideo, type VideoDesk } from "./phone/PhoneVideo";
+import { pauseInRow, putAt, toRow } from "./phone/row";
+import { PhoneSheet, SheetRow } from "../components/phone";
+import { stepUp } from "../lib/phoneWay";
+import { useStaysAwake } from "../lib/stayAwake";
+import { usePhone } from "../lib/useMedia";
 import "./video.css";
 
 const RecordTogether = lazy(() => import("../pages/StudioSession").then((m) => ({ default: m.RecordTogether })));
@@ -90,7 +96,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: From } | null)?.from;
-  const place = useMediaPlace(classId ?? "");
+  const place = useMediaPlace(classId ?? ""), phone = usePhone();
   // A finished video opens the project it was made from (file-<its id>). One with no project opens as one clip.
   const [given] = useState(() => initialFile ?? (routeId === "new" ? waitingFile() : null));
   useEffect(fileTaken, []);
@@ -226,7 +232,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       e.dispose();
       engine.current = undefined;
     };
-  }, [ready, begun]);
+  }, [ready, begun, phone]);
   useEffect(() => engine.current?.update(p), [p]);
   useEffect(() => {
     if (!playing) return setMeter(0);
@@ -240,15 +246,16 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     future.current = [];
   };
   // together: a run of small changes to one thing (typing, a slider) is one step to undo.
-  const edit = (next: VideoProject, together = "") => {
-    if (making?.stage === "record" || recording) return;
+  const edit = (next: VideoProject, together = ""): boolean => {
+    if (making?.stage === "record" || recording) return false;
     engine.current?.pause();
-    if (!validProject(next)) return say("A video can be up to one hour, with up to 30 tracks. Check the clip’s times.");
+    if (!validProject(next)) return say("A video can be up to one hour, with up to 30 tracks. Check the clip’s times."), false;
     const now = Date.now();
     if (!together || group.current.name !== together || now - group.current.at > 1200) remember(projectRef.current);
     group.current = { name: together, at: now };
     setP(next);
     setDirty(true);
+    return true;
   };
   const step = (a: typeof past, b: typeof past) => {
     const to = a.current.pop();
@@ -281,6 +288,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   const trackFor = (kind: VideoTrack["kind"]) => p.tracks.find((t) => t.id === selectedTrack && t.kind === kind) || p.tracks.find((t) => t.kind === kind);
   // One after another, after what is on the track already.
   const addAssets = (list: VideoAsset[]) => {
+    if (phone) return addToRow(list);
     let next = projectRef.current;
     const added: { clip: VideoClip; track: string }[] = [];
     for (const a of list) {
@@ -296,6 +304,17 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     edit(next);
     setSelected(last.clip.id);
     chooseTrack(last.track);
+  };
+  // On a phone pictures and videos go at the end of the row, and a sound starts where the line is.
+  const addToRow = (list: VideoAsset[]) => {
+    const sounds = list.filter((a) => a.kind === "audio"), seen = list.filter((a) => a.kind !== "audio"), was = projectRef.current, long = duration(was), at = Math.min(head, long);
+    let next = toRow(was, seen.map((a) => clipFor(a, 0)));
+    for (const a of sounds) next = putAt(next, "audio", clipFor(a, at));
+    if (!list.length) return;
+    if (!long && was.title === blankProject().title) next = { ...next, title: plainName(list[0].name).slice(0, 160) || was.title };
+    if (!edit(next)) return;
+    say(sounds.length ? `“${plainName(sounds[0].name)}” starts at ${time(at)}.` : list.length > 1 ? `${list.length} clips are in the video.` : `“${plainName(list[0].name)}” is in the video.`);
+    if (seen.length && long) window.setTimeout(() => engine.current?.seek(long + 0.01), 60);
   };
   // From My Files. An older recording doesn’t know how long it is until it is opened.
   const addItems = async (items: ArchiveItem[]) => {
@@ -339,6 +358,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
           edit(taken);
           setSelected(take.id);
           chooseTrack(taken.tracks.find((t) => t.clips.includes(take))!.id);
+          if (phone) say("Your voice is in the video.");
           requestAnimationFrame(() => scroller.current?.querySelector(".sx-clip.picked")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
         } else list.push(asset);
       }
@@ -346,7 +366,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       setAdding("");
       return true;
     } catch (e) {
-      say(to === "take" ? "We couldn’t add your voice-over. We’ve kept it in this browser." : told(e, "We couldn’t add the file. Check your connection and try again. Your video is still here."));
+      say(to === "take" ? phone ? "We couldn’t add your voice. It’s saved on this phone." : "We couldn’t add your voice-over. We’ve kept it in this browser." : told(e, "We couldn’t add the file. Check your connection and try again. Your video is still here."));
       return false;
     } finally {
       setBusy("");
@@ -625,9 +645,10 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerup", up);
   };
-  const freezeFrame = async () => {
+  // Its words, for a phone to open: a computer shows them in the pane.
+  const freezeFrame = async (): Promise<string | undefined> => {
     engine.current?.pause();
-    if (!canvas.current) return;
+    if (!canvas.current) return undefined;
     setBusy("Holding the picture…");
     let asked = false;
     try {
@@ -656,6 +677,10 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       });
       if (projectRef.current !== snapshot)
         throw Error("The video changed while we did that. Try again.");
+      if (phone) {
+        const { project, id } = pauseInRow(snapshot, at, asset);
+        return edit(project) ? id : undefined;
+      }
       const paused = insertPause(snapshot, at, asset), question = paused.tracks[0];
       edit(paused);
       setSelected(question.clips[0].id);
@@ -667,6 +692,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       setBusy("");
       if (asked) typeWords(); // its words can be changed once nothing is busy
     }
+    return undefined;
   };
 
   // ---- Recording a voice-over
@@ -729,11 +755,11 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
   // ---- Saving
   // address: whether this page takes the video's own address (not when it is about to close).
   const busySaving = useRef(false), saveAgain = useRef<() => void>();
-  const save = async (address = true, as: { id: string; project: VideoProject } = { id: projectId, project: projectRef.current }) => {
+  const save = async (address = true, as: { id: string; project: VideoProject } = { id: projectId, project: projectRef.current }, quiet = false) => {
     if (!ready || !uid) return false;
     busySaving.current = true;
     const now = projectRef.current;
-    say("");
+    if (!quiet) say("");
     setSaving(true);
     try {
       await saveProject(uid, as.id, as.project);
@@ -753,6 +779,14 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       busySaving.current = false;
     }
   };
+  // On a phone the video keeps itself, a moment after each change. When it can't, it tries again a little later.
+  const [missed, setMissed] = useState(0);
+  useEffect(() => {
+    if (!phone || !dirty || saving || locked || !ready || !long) return;
+    // The address waits for an open sheet to close: the phone's Back closes that.
+    const t = window.setTimeout(() => void save(!document.querySelector(".pho-over, .wn-back"), undefined, true).then((ok) => alive.current && setMissed((n) => (ok ? 0 : n + 1))), missed ? 10000 : 1200);
+    return () => window.clearTimeout(t);
+  }, [phone, p, dirty, saving, locked, ready, long, missed]); // eslint-disable-line react-hooks/exhaustive-deps
   // The first Save asks what to call it, unless it has a name already.
   const pressSave = async () => {
     if (kept || projectRef.current.title.trim() !== blankProject().title) return save();
@@ -786,13 +820,13 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     }
     if (dirty && (await askGoBack())) reopen();
   };
-  const exit = () => (onBack ? onBack() : navigate(from?.to ?? "/media", { state: from?.state }));
+  const exit = () => (onBack ? onBack() : phone && stepUp(from?.to ?? "/media") ? undefined : navigate(from?.to ?? "/media", { state: from?.state }));
   const free = useUnloadWarning(dirty || !!making || recording || !!addingTake);
   const leave = async (go: () => void) => {
     if (making?.stage === "record") return;
     if (recording && !(await ask("Leave while you’re recording? Your voice-over so far will be lost. You can’t undo this.", { ok: "Leave", danger: true }))) return;
     if (addingTake && !(await ask("Leave while your voice-over is being added? It’s saved in this browser. Open this video here again to add it.", { ok: "Leave", danger: false }))) return;
-    if (dirty) {
+    if (dirty && !(phone && long && (await save(false, undefined, true)))) {
       const a = await askLeave("video");
       if (a === "stay" || (a === "save" && !(await save(false)))) return;
     }
@@ -862,10 +896,12 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     }
   };
 
+  useStaysAwake(phone && (recording || making?.stage === "record"));
+
   // ---- Keys
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || phone) return;
       const on = e.target as HTMLElement;
       if (sharing || adding || asking || together || finishing || (making && !away) || (on.closest("[role=dialog]") && !on.closest(".sx-full")) || on.closest("[role=menu]") || document.querySelector(".ask-scrim")) return;
       const field = on.closest("input:not([type=range]),textarea,select,[contenteditable=true]"), is = (id: ShortcutId) => pressed(e, id, root.current);
@@ -1001,6 +1037,89 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     </div>
   );
   const foot = making && away ? `${makingWords(making)}…` : busy || message || doneText || libraryError || "";
+  const windows = (
+    <>
+      {adding && <AddMedia uid={uid} from={adding} library={media} busy={busy || message} onFiles={(f) => void upload(f)} onItems={(i) => void addItems(i)} onAsset={(a) => { addAssets([a]); setAdding(""); }} onStock={(a) => { if (!alive.current) return; addAssets([a as VideoAsset]); setAdding(""); }} onShare={(a) => { setSharing(a); setShareOrg(!!a.org); setReaders(a.readers); }} onClose={() => { setAdding(""); say(""); }} />}
+      {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}
+      {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
+      {finishing && <FinishWindow project={p} before={before} onMake={(c) => void finish(c)} onClose={() => setFinishing(false)} />}
+      {making && !away && <MakingWindow m={making} onStop={() => engine.current?.cancelExport()} onHide={() => setAway(true)} />}
+      {sharing && (
+        <VideoDialog
+          name={`Share ${sharing.name}`}
+          onClose={() => setSharing(null)}
+        >
+          {org && (
+            <label>
+              <input
+                type="checkbox"
+                checked={shareOrg}
+                onChange={(e) => setShareOrg(e.target.checked)}
+              />
+              Share with {org.name}
+            </label>
+          )}
+          <fieldset>
+            <legend>Colleagues</legend>
+            {(colleagues || []).map((c) => (
+              <label key={c.id}>
+                <input
+                  type="checkbox"
+                  checked={readers.includes(c.id)}
+                  onChange={(e) =>
+                    setReaders((r) =>
+                      e.target.checked
+                        ? [...r, c.id]
+                        : r.filter((x) => x !== c.id),
+                    )
+                  }
+                />
+                {c.name}
+              </label>
+            ))}
+          </fieldset>
+          <WinActions>
+          <button type="button" className="btn" onClick={() => setSharing(null)}>Cancel</button>
+          <button type="button" className="btn primary"
+            disabled={!!busy}
+            onClick={async () => {
+              setBusy("Saving sharing…");
+              try {
+                await shareAsset(
+                  sharing,
+                  shareOrg && org ? org.id : "",
+                  readers,
+                );
+                setSharing(null);
+              } catch (e) {
+                say((e as Error).message);
+              } finally {
+                setBusy("");
+              }
+            }}
+          >
+            Save sharing
+          </button>
+          </WinActions>
+        </VideoDialog>
+      )}
+    </>
+  );
+  if (phone) {
+    const desk: VideoDesk = {
+      canvas, project: p, assets, ready, begun, head, long, playing, locked, busy: making && away ? `${makingWords(making)}…` : busy, message: message || (doneTitle === undefined ? doneText : "") || libraryError || "", saved: saving ? "Saving…" : "",
+      take: recording ? (Date.now() - takeAt) / 1000 : null, canUndo: past.current.length > 0, back: onBack ? "Lesson" : "Media Editor", others: media.length > 0,
+      taken: !recording && ready ? <KeptTakes list={voices.list.filter((t) => t.id !== addingTake)} say={() => "Your voice isn’t in the video yet, but it’s saved on this phone."} again={locked ? undefined : (t) => void addVoice(t)} againLabel="Add it" drop={(t) => void voices.drop(t)} /> : null,
+      edit, say, undo, seek, play, playPart: playFrom, pause: () => { engine.current?.pause(); setPlaying(false); }, upload: (f) => void upload(f), add: setAdding, voice: () => void record(), question: freezeFrame,
+      finish: openFinish, asNew: () => void saveAsNew(), leave: () => void leave(exit),
+    };
+    return (
+      <PhoneVideo v={desk}>
+        {windows}
+        {doneTitle !== undefined && <PhoneSheet title="Your video is ready" sub={doneText.replace(/^Your video is ready\. /, "")} onClose={() => say("")}><SheetRow icon="folder" label="Open in My Files" onClick={showDone} /><SheetRow icon="rename" label="Carry on with the video" onClick={() => say("")} /></PhoneSheet>}
+      </PhoneVideo>
+    );
+  }
   return (
     <div ref={root} className="daw sx vx side-pane-shell" role="region" aria-label="Media Editor: video" data-own-keys="" style={sizes.style}
       onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
@@ -1092,70 +1211,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
       )}
       {begun && !adding && <EditorNote text={foot} busy={!!busy || (!!making && away)} act={doneTitle !== undefined && foot === doneText ? { label: "Open in My Files", go: showDone } : null} onClose={busy || (making && away) ? undefined : () => say("")} />}
       <span className="sr" role="status">{foot}</span>
-      {adding && <AddMedia uid={uid} from={adding} library={media} busy={busy || message} onFiles={(f) => void upload(f)} onItems={(i) => void addItems(i)} onAsset={(a) => { addAssets([a]); setAdding(""); }} onStock={(a) => { if (!alive.current) return; addAssets([a as VideoAsset]); setAdding(""); }} onShare={(a) => { setSharing(a); setShareOrg(!!a.org); setReaders(a.readers); }} onClose={() => { setAdding(""); say(""); }} />}
-      {asking && <NewMedia onPick={newMedia} onClose={() => setAsking(false)} />}
-      {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
-      {finishing && <FinishWindow project={p} before={before} onMake={(c) => void finish(c)} onClose={() => setFinishing(false)} />}
-      {making && !away && <MakingWindow m={making} onStop={() => engine.current?.cancelExport()} onHide={() => setAway(true)} />}
-      {sharing && (
-        <VideoDialog
-          name={`Share ${sharing.name}`}
-          onClose={() => setSharing(null)}
-        >
-          {org && (
-            <label>
-              <input
-                type="checkbox"
-                checked={shareOrg}
-                onChange={(e) => setShareOrg(e.target.checked)}
-              />
-              Share with {org.name}
-            </label>
-          )}
-          <fieldset>
-            <legend>Colleagues</legend>
-            {(colleagues || []).map((c) => (
-              <label key={c.id}>
-                <input
-                  type="checkbox"
-                  checked={readers.includes(c.id)}
-                  onChange={(e) =>
-                    setReaders((r) =>
-                      e.target.checked
-                        ? [...r, c.id]
-                        : r.filter((x) => x !== c.id),
-                    )
-                  }
-                />
-                {c.name}
-              </label>
-            ))}
-          </fieldset>
-          <WinActions>
-          <button type="button" className="btn" onClick={() => setSharing(null)}>Cancel</button>
-          <button type="button" className="btn primary"
-            disabled={!!busy}
-            onClick={async () => {
-              setBusy("Saving sharing…");
-              try {
-                await shareAsset(
-                  sharing,
-                  shareOrg && org ? org.id : "",
-                  readers,
-                );
-                setSharing(null);
-              } catch (e) {
-                say((e as Error).message);
-              } finally {
-                setBusy("");
-              }
-            }}
-          >
-            Save sharing
-          </button>
-          </WinActions>
-        </VideoDialog>
-      )}
+      {windows}
     </div>
   );
 }

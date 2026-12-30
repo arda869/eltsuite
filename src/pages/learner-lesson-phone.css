@@ -119,9 +119,3 @@ html[data-phone] .lesson-layout.learner .writing-q textarea { resize: none; }
 /* A few words about this page stand above the row at the foot, never on it. */
 @media (orientation: portrait) { html:root[data-phone]:not([data-keyboard]) body:has(.lesson-layout.learner .frame-foot) .wn-toast-wrap { bottom: calc(env(safe-area-inset-bottom) + 132px); } }
 html[data-phone] .lesson-layout.learner > .center-col > .panel-toggles { display: none; }
-/* A poll, in a sheet. */
-.poll-sheet :is(.sv-form, .sv-results) { margin-top: 0; } .poll-sheet .sv-q-prompt { font-size: 18px; } .poll-sheet .sv-choice { min-height: 48px; font-size: 16px; }
-.poll-sheet .sv-scale { justify-content: space-between; } .poll-sheet .sv-nums { order: -1; flex: 1 1 100%; } .poll-sheet .sv-nums button { flex: 1; min-width: 44px; height: 48px; font-size: 16px; } .poll-sheet .sv-icons { justify-content: space-between; }
-.poll-sheet .sv-send { display: grid; } .poll-sheet .sv-send > .btn { width: 100%; height: 48px; font-size: 16px; } .poll-sheet :is(.sv-anon, .sv-end, .hint, .sv-send .hint) { font-size: 14px; }
-/* A question whose coloured button is the way back: both buttons are as wide, so staying is found first. */
-html:root[data-phone] .wn.ask.is-stay .wn-acts > .btn { flex: 1 1 0; width: auto; min-width: 0; }

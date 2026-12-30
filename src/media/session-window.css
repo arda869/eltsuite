@@ -61,3 +61,11 @@
 .rt-chat .chat-head { display: none; }
 @media (max-width: 1000px) { .rt { height: auto; min-height: 100dvh; overflow: visible; } .rt-body { flex-direction: column; } .rt-main, .rt-call { flex: none; } .rt-main { overflow: visible; } .rt-chat { width: auto; height: 60vh; border-left: 0; border-top: 1px solid var(--studio-line); } }
 @media (max-width: 640px) { .rt-main { padding: 12px; } .rt-call { gap: 8px; } .rt-call.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rt-tag { left: 8px; bottom: 8px; max-width: calc(100% - 16px); height: 28px; padding: 0 12px; font-size: 13px; } .rt-lane { grid-template-columns: 88px minmax(0, 1fr); } .rt-controls { gap: 16px; flex-wrap: wrap; } .rt-controls .rt-next { order: -1; width: 100%; justify-content: center; } .rt-next .btn { padding: 0 16px; font-size: 15px; } }
+
+/* On a phone the call fills the screen, with what to do at the thumb and the chat in a sheet. */
+.rt.is-phone { height: 100dvh; min-height: 0; overflow: hidden; } .rt.is-phone .rt-main { flex: 1; min-height: 0; overflow: auto; padding-bottom: 0; } .rt.is-phone .rt-call { flex: 1 0 auto; min-height: 0; grid-auto-rows: minmax(150px, 1fr); grid-template-columns: minmax(0, 1fr); } .rt.is-phone .rt-call:is(.n3, .n4) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rt.is-phone .rt-tile:not(.on) .rt-face { opacity: 1; filter: grayscale(1); }
+.rt.is-phone .rt-foot { position: sticky; bottom: 0; gap: 8px; margin: 0 -12px; padding: 8px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--studio-page); } .rt.is-phone .rt-say span { font-size: 15px; }
+.rt.is-phone .rt-next { flex-wrap: wrap; } .rt.is-phone .rt-next .btn { flex: 1 1 auto; font-size: 16px; } .rt.is-phone .rt-say .btn { height: 44px; padding: 0 24px; }
+.pho-sheet.rt-chat-phone { width: 100%; height: 88dvh; border: 0; } .rt-chat-phone > header { height: auto; } .rt-chat-phone .rt-chat-body { height: calc(100% - 72px); }
+@media (orientation: landscape) and (max-height: 500px) { .rt.is-phone .rt-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-content: start; } .rt.is-phone .rt-call { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rt.is-phone .rt-foot { grid-area: 1 / 2 / 4 / 3; align-self: start; top: 0; margin: 0; } }

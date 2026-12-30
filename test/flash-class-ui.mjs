@@ -228,8 +228,7 @@ const cases = {
     await seedSet(s.p, 'Travel words', TRAVEL);
     await s.p.goto(`${base}/class/${s.demo.classId}`);
     await s.p.getByRole('button', { name: 'Add', exact: true }).click();
-    await s.p.getByRole('menuitem', { name: 'Self-practice', exact: true }).click();
-    await s.p.getByRole('radio', { name: /^Flashcards/ }).click();
+    await s.p.getByRole('menuitem', { name: 'Flashcards', exact: true }).click();
     await s.p.locator('.deck-pick-b', { hasText: 'Travel words' }).click();
     await s.p.locator('.deck-head', { hasText: '6 cards' }).waitFor();
     const form = s.p.locator('.add-to-class');
@@ -258,7 +257,7 @@ const cases = {
     await shot(s.p, '3.05-done-means-and-goal-when-giving-a-set', true);
     await phoneShot(s.p, '3.05-done-means-and-goal-phone', true);
     await fitsPhone(s.p, 'Giving a set to a class');
-    await form.getByRole('button', { name: 'Add self-practice', exact: true }).click();
+    await form.getByRole('button', { name: 'Add flashcards', exact: true }).click();
     await s.p.locator('.cw-row .title', { hasText: 'Travel words' }).first().waitFor();
     const fs = await fsOf(s.p);
     const [key, item] = Object.entries(fs).find(([k, v]) => k.startsWith(`classes/${s.demo.classId}/items/`) && v.type === 'flashcards' && v.title === 'Travel words');
@@ -291,7 +290,7 @@ const cases = {
       assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right twice. 4 cards to go.');
       assert.deepEqual((await mia.locator('.st-count').allInnerTexts()).map(clean), ['2 known', '3 still learning', '1 not started']);
       // The count opens the cards behind it.
-      await mia.getByRole('button', { name: 'Practise the 3 you’re still learning', exact: true }).click();
+      await mia.getByRole('button', { name: '3 still learning', exact: true }).click();
       const open = mia.locator('.st-bucket');
       await open.waitFor();
       assert.deepEqual((await open.locator('.st-bucket-f').allInnerTexts()).map(clean), ['customs', 'delay', 'aisle seat']);
@@ -846,13 +845,13 @@ const cases = {
     await s.p.goto(`${base}/doc/${set}`);
     await s.p.locator('.fl-row[data-card]').first().waitFor({ timeout: 60000 });
     await s.p.getByRole('tab', { name: 'Practise', exact: true }).click();
-    await s.p.getByRole('button', { name: 'Share with a class', exact: true }).click();
-    const win = s.p.getByRole('dialog', { name: /^Share “Travel words”/ });
-    await win.getByRole('checkbox', { name: /^Demo class/ }).click();
-    await win.getByRole('button', { name: 'Share with Demo class', exact: true }).click();
-    const said = s.p.getByRole('status').filter({ hasText: 'Shared with Demo class.' });
+    await s.p.locator('.dp-add').click();
+    const win = s.p.getByRole('dialog', { name: 'Add to a class' }), only = async () => { const l = win.getByRole('checkbox'); await l.first().waitFor(); for (const x of await l.all()) if ((await x.getAttribute('aria-checked')) === 'true' !== /^Demo class/.test(await x.innerText())) await x.click(); };
+    await only();
+    await win.getByRole('button', { name: 'Add to Demo class', exact: true }).click();
+    const said = s.p.getByRole('status').filter({ hasText: 'Added to Demo class.' });
     await said.waitFor();
-    await said.getByRole('button', { name: 'See the results', exact: true }).waitFor();
+    await said.getByRole('button', { name: 'Open', exact: true }).waitFor();
     // Without opening the set again: the class is there, then its learner, as soon as they have practised.
     const results = s.p.getByRole('link', { name: /^Demo class.*See the results/ });
     await results.waitFor({ timeout: 5000 });
@@ -873,11 +872,10 @@ const cases = {
     await s.p.goto(`${base}/doc/${set}`);
     await s.p.locator('.fl-row[data-card]').first().waitFor();
     await s.p.getByRole('menuitem', { name: 'File', exact: true }).click();
-    await s.p.getByRole('menuitem', { name: 'Share', exact: true }).hover();
-    await s.p.getByRole('menuitem', { name: 'With a class…', exact: true }).click();
-    await win.getByRole('checkbox', { name: /^Demo class/ }).click();
-    await win.getByRole('button', { name: 'Share with Demo class', exact: true }).click();
-    await said.getByRole('button', { name: 'See the results', exact: true }).click();
+    await s.p.getByRole('menuitem', { name: 'Add to a class…', exact: true }).click();
+    await only();
+    await win.getByRole('button', { name: 'Add to Demo class', exact: true }).click();
+    await said.getByRole('button', { name: 'Open', exact: true }).click();
     await s.p.waitForURL(new RegExp(`/class/${c}/lesson/`));
     await s.p.locator('.deck-page').waitFor();
   },
@@ -895,7 +893,7 @@ const cases = {
     await win.getByText('You can only race while you teach a lesson live. Add the cards to a lesson').waitFor();
     await shot(s.p, 'race-no-lesson');
     await win.getByRole('button', { name: 'Add to a lesson', exact: true }).click();
-    const add = s.p.getByRole('dialog', { name: 'Add to a lesson' });
+    const add = s.p.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click();
     await add.getByRole('radio', { name: /^New lesson/ }).click();
     await add.getByRole('button', { name: 'Add to lesson', exact: true }).click();
     await s.p.getByRole('button', { name: 'Open the lesson', exact: true }).waitFor();

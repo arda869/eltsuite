@@ -9,6 +9,8 @@
 // which starts as the file's when it is copied in and can be changed for that class.
 // Nothing is written to a lesson until the teacher changes its type, and changing it writes only the
 // mode: tasks, paper settings, versions, notes and answers stay, so changing back loses nothing.
+import { onDevice } from '../devices/base/where';
+
 export type LessonMode = 'online' | 'devices' | 'printouts';
 
 export const DEFAULT_MODE: LessonMode = 'online';
@@ -70,7 +72,7 @@ type M = LessonMode | null; // null: not a lesson (self-practice, an exam)
 // A value straight from a saved lesson is read first, so an older 'f2f' can never miss the table.
 const can = (m: M) => CAN[m == null ? 'own' : modeOrDefault(m)];
 export const plansOnPaper = (m: M) => can(m).plan === 'paper';
-export const canTryAsLearner = (m: M) => can(m).tryAsLearner;
+export const canTryAsLearner = (m: M) => !onDevice && can(m).tryAsLearner; // never a preview inside the preview (src/devices)
 export const canPrint = (m: M) => can(m).print;
 export const canSendPdf = (m: M) => can(m).pdf;
 export const canTeachLive = (m: M) => can(m).teachLive;

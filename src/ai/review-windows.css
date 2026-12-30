@@ -53,3 +53,6 @@
 .answer-review-values legend { font-size: 12px; color: var(--muted); }
 .answer-review-options > label:not(.answer-review-field) { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
 @media (max-width: 600px) { .ai-differentiate-options { grid-template-columns: minmax(0,1fr); gap: 0; } }
+
+/* How learners are doing. */
+html:root[data-phone] .insights-bar .small-seg { display: flex; width: 100%; height: auto; } html:root[data-phone] .insights-bar .small-seg button { flex: 1; height: 44px; min-height: 44px; width: auto; font-size: 15px; white-space: nowrap; }
