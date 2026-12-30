@@ -5,10 +5,11 @@ import { writeFile, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
+import { withoutDesk } from '../scripts/device-layer.mjs';
 
 // Two files may differ only in the case of their first letter (PageExtras.tsx, pageExtras.ts): each import gets its own.
 const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
-const built = await build({ stdin: { contents: "export { flattenTask } from './src/lib/worksheet.ts'; export { worksheetHtml, sheetParts, worksheetsOf, wordBlocks, inlineWorksheetHtml } from './src/lib/worksheetHtml.ts'", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [exact], logLevel: 'error' });
+const built = await build({ stdin: { contents: "export { flattenTask } from './src/lib/worksheet.ts'; export { worksheetHtml, sheetParts, worksheetsOf, wordBlocks, inlineWorksheetHtml } from './src/lib/worksheetHtml.ts'", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [withoutDesk(), exact], logLevel: 'error' });
 const target = new URL('./.activity-order.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const { flattenTask, worksheetHtml, sheetParts, worksheetsOf, wordBlocks, inlineWorksheetHtml } = await import(target.href).finally(() => unlink(target));

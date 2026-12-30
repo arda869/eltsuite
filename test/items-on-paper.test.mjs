@@ -6,12 +6,13 @@ import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
+import { withoutDesk } from '../scripts/device-layer.mjs';
 import JSZip from 'jszip';
 
 // Two files may differ only in the case of their first letter (PageExtras.tsx, pageExtras.ts): each import gets its own.
-const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^firebase-(admin|functions)\// }, (a) => (a.importer.includes('/functions/') ? { path: resolve('src/devices/server/shims.ts') } : undefined)); /* as scripts/device-layer.mjs does */ b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
+const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
 
-const built = await build({ stdin: { contents: "export { flattenTask, lessonDocx } from './src/lib/worksheet.ts'; export { inlineWorksheetHtml, worksheetHtml } from './src/lib/worksheetHtml.ts'; export { undoesItself, undoKeyOf } from './src/editor/undoKey.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [exact], logLevel: 'error' });
+const built = await build({ stdin: { contents: "export { flattenTask, lessonDocx } from './src/lib/worksheet.ts'; export { inlineWorksheetHtml, worksheetHtml } from './src/lib/worksheetHtml.ts'; export { undoesItself, undoKeyOf } from './src/editor/undoKey.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [withoutDesk(), exact], logLevel: 'error' });
 const target = new URL('./.items-on-paper.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const M = await import(target.href).finally(() => unlink(target));

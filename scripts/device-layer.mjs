@@ -21,3 +21,14 @@ export const deviceLayer = ({ real = {}, server = path.join(root, 'src/devices/s
     return null;
   },
 });
+
+/** For a build made with esbuild (a script's or a test's), where every part asked for later is put in the one file: the desk
+ *  of devices stays out, and what the server's rules take from the server's kit is in the same one file. Put it first. */
+export const withoutDesk = () => ({
+  name: 'without-desk',
+  setup(b) {
+    b.onResolve({ filter: /\/devices\/(LearnerDesk|PhoneDesk)$/ }, (a) => (a.kind === 'dynamic-import' ? { path: a.path, namespace: 'no-desk' } : undefined));
+    b.onLoad({ filter: /.*/, namespace: 'no-desk' }, () => ({ contents: 'export const LearnerDesk = null, PhoneDesk = null;', loader: 'js' }));
+    b.onResolve({ filter: /^firebase-(admin|functions)\// }, (a) => (a.importer.startsWith(functions) ? { path: path.join(root, 'src/devices/server/shims.ts') } : undefined));
+  },
+});
