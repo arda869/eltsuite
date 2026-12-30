@@ -1,3 +1,4 @@
+import { saidOr } from '../lib/saidOr';
 import { Window } from '../components/Window';
 import { lazy, Suspense, useState } from 'react';
 import { NSelect } from '../components/Select';
@@ -24,10 +25,7 @@ type Fill = { action: 'fill'; level: string; want: string[]; cards: { id: string
 const drafts = liveCallable<Ask | Fill, { cards: (Drafted | Filled)[] }>('flashcardDrafts', { timeout: 120000 });
 
 export const LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-export const said = (e: unknown, fallback: string) => {
-  const m = e instanceof Error ? e.message : '';
-  return m && !/^internal$/i.test(m) ? m : fallback;
-};
+export const said = saidOr;
 
 function Level({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (

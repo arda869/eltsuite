@@ -35,12 +35,13 @@ export async function playWaysUi(s, base, axe, found) {
     try {
       const held = await p.evaluate(() => ({ ...sessionStorage })); await c.addInitScript((h) => { for (const [k, v] of Object.entries(h)) if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v); }, held);
       const f = await c.newPage(); await f.goto(base + '/minigames');
-      const make = f.getByRole('button', { name: /New minigame|Make a minigame/ }).first(); await make.waitFor();
-      if (await f.locator('.mk-card').count()) { await kind(f, 'Classroom games'); assert.equal(await waysOf(f, 'Odd one out'), said(ALL)); }
+      const make = f.getByRole('button', { name: 'Make', exact: true }); await make.waitFor();
       assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= 390 && window.innerWidth === 390), 'The page is wider than the phone'); await axe(f, `Minigames on a phone, ${colorScheme}`, found); await pic(f, `3-phone-${colorScheme}`);
-      await make.click(); const item = f.locator('.ctx-sheet .ctx-item', { hasText: 'Word bridge' }); await item.waitFor(); await f.waitForTimeout(600);
-      const at = await item.evaluate((e) => { const r = (q) => e.querySelector(q).getBoundingClientRect(), sheet = e.closest('.ctx-sheet').getBoundingClientRect(); return { name: r('.ctx-l').bottom, ways: r('.ctx-about').top, right: sheet.right }; });
-      assert.ok(at.ways >= at.name - 1 && at.right <= 390, 'On a phone the words go under the name: ' + JSON.stringify(at)); await axe(f, `The New minigame menu on a phone, ${colorScheme}`, found); await pic(f, `4-phone-menu-${colorScheme}`);
+      await make.click(); const sheet = f.locator('.pho-sheet'), card = (name) => sheet.locator('.mk-card', { hasText: name }).first(); await card('Word bridge').waitFor(); await f.waitForTimeout(600);
+      for (const [name, ways] of [['Word bridge', said(ALL)], ['Odd one out', said(ALL)], ['Hot potato', 'In groups']]) assert.equal(squash(await card(name).locator('.play-ways').textContent()), ways);
+      const out = await sheet.locator('.play-ways > span').evaluateAll((l) => l.filter((x) => x.getBoundingClientRect().right > x.closest('li').getBoundingClientRect().right + 1).length); assert.equal(out, 0, 'The words stay inside their card');
+      const at = await card('Word bridge').evaluate((e) => ({ name: e.querySelector('b').getBoundingClientRect().bottom, ways: e.querySelector('.play-ways').getBoundingClientRect().top })); assert.ok(at.ways >= at.name - 1, 'On a phone the words go under the name: ' + JSON.stringify(at));
+      await axe(f, `Make a minigame on a phone, ${colorScheme}`, found); await pic(f, `4-phone-menu-${colorScheme}`);
     } finally { await c.close(); }
   }
 

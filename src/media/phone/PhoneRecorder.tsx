@@ -1,5 +1,5 @@
 import { useStaysAwake } from '../../lib/stayAwake';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PhoneSheet } from '../../components/phone';
 import { archiveGet, type ArchiveItem, type ScriptLine } from '../../lib/archive';
@@ -17,7 +17,12 @@ import { letGo, micError, openMic } from '../TakeCheck';
 import { NOT_KEPT, useUnloadWarning } from '../unsavedWork';
 import { ListenView, PhoneMediaBar, SoundCard } from './ListenView';
 import { clock, everyMs, spoken } from './takeTimes';
-import { holdTake, keepSound, firstShape, makeSound, nameSound, LEFT, WHERE, writeProject, type Kept, type Made } from './takes';
+import { holdTake, keepSound, firstShape, makeSound, readProject, nameSound, LEFT, WHERE, writeProject, type Kept, type Made } from './takes';
+import { showToast } from '../../components/Window';
+import { parseLine, splitScript } from '../ScriptEditor';
+import { Prompter } from '../TakeCheck';
+import { Acts } from './parts';
+import { PhoneEdit } from './PhoneEdit';
 import { askLeaveChange, IN_FILES, NOT_SENT, useChanges } from './useChanges';
 import type { Project } from '../../lib/mix';
 import { recordingScript } from '../../lib/recordingScript';
@@ -40,6 +45,13 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   const [leaving, setLeaving] = useState<{ go: (() => void) | null; wasOn: boolean } | null>(null);
   const now = useRef<Now | null>(null), alive = useRef(true);
   const [unsafe, setUnsafe] = useState(false);
+
+  // Read from a script: the lines, and when each one was started.
+  const [reading, setReading] = useState<string | null>(null), [text, setText] = useState(''), [line, setLine] = useState(0), cues = useRef<number[]>([]), secsNow = useRef(0);
+  // Every sentence of a speaker's line is theirs.
+  const toRead = useMemo(() => text.split(/\n+/).flatMap((row) => { const { who, text: said } = parseLine(row); return splitScript(said).map((x) => ({ who, text: x })); }).map((l, i) => ({ id: String(i), ...l })), [text]), toReadNow = useRef(toRead);
+  toReadNow.current = toRead;
+  const next = () => { cues.current.push(secsNow.current); setLine((n) => n + 1); };
 
   // ------------------------------------------------------------ while it records
   const write = async (n: Now, ask = false) => {
@@ -80,11 +92,12 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       track.onmute = () => { if (rec.state === 'recording') { rec.pause(); setTaken(true); void write(n, true); } };
       n.timer = window.setInterval(() => {
         const t = performance.now(), on = rec.state === 'recording';
-        if (on) { heard += (t - last) / 1000; ears.getFloatTimeDomainData(buf); let top = 0; for (const v of buf) top = Math.max(top, Math.abs(v)); list.push(top); if (alive.current) { setSecs(heard); setBars(list.slice(-BARS)); } }
+        if (on) { heard += (t - last) / 1000; secsNow.current = heard; ears.getFloatTimeDomainData(buf); let top = 0; for (const v of buf) top = Math.max(top, Math.abs(v)); list.push(top); if (alive.current) { setSecs(heard); setBars(list.slice(-BARS)); } }
         last = t;
       }, 100);
       n.ahead = encodeAhead(() => new Blob(n.parts, { type: rec.mimeType || 'audio/webm' }), () => heard, (x, rate, off) => encodeSoFar(x, rate, savedQ(), off));
       rec.start(1000);
+      cues.current = [0]; secsNow.current = 0; setLine(0);
       setSecs(0); setBars([]); setPaused(false); setTaken(false); setUnsafe(false); setStep('on');
     } catch (e) {
       letGo(stream);
@@ -145,7 +158,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     void keeper.flush();
     setWriting('Writing the script…');
     try {
-      const heard = await writeProject(made.current), said = recordingScript(heard);
+      const lines0 = toReadNow.current, heard = lines0.length && cues.current.length === lines0.length ? readProject(made.current, lines0, cues.current) : await writeProject(made.current), said = recordingScript(heard);
       if (alive.current) { setScript(said); setWriting(said.length ? '' : 'No words were heard.'); begin(heard); }
       lines.current = said;
       // Named after its first words, unless the teacher has named it.
@@ -197,11 +210,14 @@ export function PhoneRecorder({ uid }: { uid: string }) {
   const another = () => navigate('/media/recording/new', { replace: true, state: { from: sent?.from, record: true } });
   const extra = useRecordingMenu(uid, item, () => navigate(back.to, { state: back.state }));
 
+  const [editing, setEditing] = useState(false);
+  const opened = (k: Kept) => { showToast(`“${k.name}” is in My Files.`); navigate(recordingEditorUrl('user:' + uid, k.mediaId, k.archiveId), { state: { from: sent?.from, quiet: true } }); };
+  if (step === 'done' && editing) return <><PhoneEdit changes={changes} name={name} uid={uid} onOpen={opened} onClose={() => setEditing(false)} />{changes.window}</>;
   if (step === 'done') return (
     <>
       <ListenView name={name} onName={(to) => { typed.current = true; named.current = to; setName(to); const n = now.current; if (n && !file.current) { n.take = { ...n.take, name: to }; void drafts.keepTake(n.take).catch(() => {}); } void keeper.flush(); }}
         card={<SoundCard title={name} url={url} length={changes.shape?.duration ?? made.current?.duration ?? 0} />}
-        changes={changes.cards} onAgain={changes.onAgain}
+        changes={changes.cards} onEdit={changes.can ? () => setEditing(true) : undefined} lineAt={changes.can ? changes.lineAt : undefined} onAgain={changes.onAgain}
         script={script} writing={writing}
         note={changes.stopped || (unsent ? NOT_SENT : '') || (stuck && stuck !== 'used' ? NOT_KEPT[stuck] : item ? IN_FILES : 'One moment…')}
         onMenu={item ? extra.open : undefined} back={back} onBack={unsent ? () => void askLeaveChange(() => navigate(back.to, { state: back.state })) : undefined} onAnother={another} onAdd={item ? extra.add : undefined} />
@@ -222,6 +238,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
       {step === 'ready' ? (
         <main className="pm-ready">
           <button type="button" className="pm-big" onClick={() => void start()}><i aria-hidden="true" /><span>Record</span></button>
+          <button type="button" className="btn" onClick={() => setReading(text)}>{toRead.length ? `Your script: ${toRead.length} ${toRead.length === 1 ? 'line' : 'lines'}` : 'Read from a script'}</button>
           {error && <p className="pm-err" role="alert">{error}</p>}
         </main>
       ) : (
@@ -230,6 +247,7 @@ export function PhoneRecorder({ uid }: { uid: string }) {
             <strong className="pm-time" role="timer">{clock(secs)}</strong>
             <p role="status">{!on ? 'One moment…' : taken ? 'Paused. Something else needed the microphone. What you’ve said is saved.' : paused && !leaving ? 'Paused.' : unsafe ? 'This browser couldn’t keep a copy. Press Stop before you leave this page.' : 'Keep this page open while you talk.'}</p>
           </div>
+          {toRead.length > 0 && <div className="pm-read"><Prompter lines={toRead} now={line} note={line < toRead.length - 1 ? '' : 'Last line. Press Stop when you’re done.'} />{line < toRead.length - 1 && <button type="button" className="btn" disabled={!on || paused} onClick={next}>Next line</button>}</div>}
           <div className={'pm-live' + (paused ? ' is-paused' : '')} aria-hidden="true">{Array.from({ length: BARS }, (_, i) => <i key={i} style={{ height: `${Math.max(5, Math.min(1, (bars[i - (BARS - bars.length)] ?? 0) * 1.6) * 100)}%` }} />)}</div>
           <div className="pm-acts">
             <button type="button" disabled={!on} onClick={() => askFirst(null)}><i><UiX /></i>Cancel</button>
@@ -238,6 +256,10 @@ export function PhoneRecorder({ uid }: { uid: string }) {
           </div>
         </main>
       )}
+      {reading !== null && <PhoneSheet title="Read from a script" onClose={() => setReading(null)} className="pe-sheet">
+        <label className="pe-field"><span>One sentence to a line</span><textarea rows={7} value={reading} onChange={(e) => setReading(e.target.value)} placeholder={'Anna: A table for two, please.\nWaiter: Of course. Inside or outside?'} /></label>
+        <Acts>{toRead.length > 0 && <button type="button" className="btn" onClick={() => { setText(''); setReading(null); }}>Take out</button>}<button type="button" className="btn primary" disabled={!reading.trim()} onClick={() => { setText(reading); setReading(null); }}>Use this script</button></Acts>
+      </PhoneSheet>}
       {leaving && <PhoneSheet title="Delete this recording?" onClose={carryOn} className="pm-ask">
         <p>The {spoken(secs)} you’ve recorded will be deleted. You can’t undo this.</p>
         <div><button type="button" className="btn pm-del" onClick={drop}>Delete recording</button><button type="button" className="btn primary" onClick={carryOn}>Keep recording</button></div>

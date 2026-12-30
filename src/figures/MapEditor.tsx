@@ -1,5 +1,5 @@
-import { onPhone } from '../lib/useMedia';
 import { tapWords } from '../lib/tapWords';
+import { byTouch, pinch } from '../lib/touch';
 import { tipOf } from '../lib/shortcuts';
 import './map-window.css';
 import { FigureFrame } from './FigureFrame';
@@ -76,6 +76,8 @@ const nextLetter = (items: MapItem[]) => {
   return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(letter => !used.has(letter)) || 'A';
 };
 
+/** A finger can go further in: the map is small on a phone. */
+const MOST_ZOOM = byTouch() ? 5 : 2.5, SHARP = byTouch() ? 2 : 1;
 function Field({ name, value, onChange, inputRef }: { name: string; value: string; onChange: (value: string) => void; inputRef?: Ref<HTMLInputElement> }) {
   return <label className="dz-field"><span>{name}</span><input ref={inputRef} value={value} onChange={event => onChange(event.target.value)} /></label>;
 }
@@ -210,6 +212,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
     if (!context) return;
+    context.setTransform(SHARP, 0, 0, SHARP, 0, 0);
     context.clearRect(0, 0, 1000, 720);
     drawFigure(context, draft, 1000, 720);
     if (showGrid) {
@@ -360,8 +363,43 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
     changeDraft(value => ({ ...value, items: [...value.items, item] }));
     setPendingPath([]); setHoverPoint(null); setTool('select'); selectIds([item.id]); setError('');
   };
+  // Two fingers make the map larger and move it. One finger moves it where there is nothing to take, once it is larger.
+  const fingers = useRef<{ x: number; y: number; at: Point; tap: boolean } | null>(null), stay = useRef<{ x: number; y: number; dx: number; dy: number; was: number } | null>(null);
+  const zoomNow = useRef(zoom);
+  zoomNow.current = zoom;
+  useEffect(() => {
+    const box = center.current;
+    if (!box) return;
+    return pinch(box, {
+      start: () => { fingers.current = null; const d = dragging.current; dragging.current = null; if (d?.recorded) travelNow.current('undo'); },
+      move: step => {
+        const was = zoomNow.current, next = Math.max(1, Math.min(MOST_ZOOM, was * step.scale));
+        stay.current = { x: step.x, y: step.y, dx: step.dx, dy: step.dy, was };
+        if (next === was) keepPlace(); else { zoomNow.current = next; setZoom(next); }
+      },
+      end: () => setZoom(value => (value < 1.06 ? 1 : value)),
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const travelNow = useRef(travel);
+  travelNow.current = travel;
+  /** What is between the fingers stays between them. */
+  const keepPlace = () => {
+    const at = stay.current, box = center.current;
+    stay.current = null;
+    if (!at || !box) return;
+    const r = box.getBoundingClientRect(), k = zoomNow.current / at.was, x = at.x - r.left - at.dx, y = at.y - r.top - at.dy;
+    box.scrollLeft = (box.scrollLeft + x) * k - x - at.dx; box.scrollTop = (box.scrollTop + y) * k - y - at.dy;
+  };
+  useLayoutEffect(keepPlace, [zoom]); // eslint-disable-line react-hooks/exhaustive-deps
   const down = (event: PointerEvent<HTMLCanvasElement>) => {
-    const at = point(event);
+    if (event.pointerType === 'touch') {
+      if (!event.isPrimary) return;
+      // What a tap does is done as the finger is lifted: a second finger may still come.
+      if (tool !== 'select') { fingers.current = { x: event.clientX, y: event.clientY, at: point(event), tap: true }; event.currentTarget.setPointerCapture(event.pointerId); return; }
+    }
+    press(event, point(event));
+  };
+  const press = (event: PointerEvent<HTMLCanvasElement>, at: Point) => {
     if (isPath(tool)) {
       setPendingPath(value => [...value, event.shiftKey && value.length ? straightPoint(value[value.length - 1], at) : at]);
       setError('');
@@ -380,13 +418,22 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
     setNamingId(''); setSide('one');
     if (hit && (event.shiftKey || event.ctrlKey || event.metaKey)) { selectIds(selectedIds.includes(hit.id) ? selectedIds.filter(id => id !== hit.id) : [...selectedIds, hit.id]); return; }
     selectIds(hit ? [hit.id] : []);
-    if (!hit) return;
+    if (!hit) { if (event.pointerType === 'touch') { fingers.current = { x: event.clientX, y: event.clientY, at, tap: false }; event.currentTarget.setPointerCapture(event.pointerId); } return; }
     const vertex = hit.points?.findIndex(value => near(at, value, .035));
     const groupItems = hit.groupId ? copyMap({ kind: 'map', title: '', items: draft.items.filter(item => item.groupId === hit.groupId && !item.locked && !item.hidden) }).items : undefined;
     dragging.current = { id: hit.id, item: copyMap({ kind: 'map', title: '', items: [hit] }).items[0], start: at, mode: groupItems ? 'move' : vertex !== undefined && vertex >= 0 ? 'vertex' : 'move', vertex, groupItems };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent<HTMLCanvasElement>) => {
+    const finger = fingers.current, box = center.current;
+    if (event.pointerType === 'touch' && !event.isPrimary) return;
+    if (finger) {
+      if (finger.tap && Math.hypot(event.clientX - finger.x, event.clientY - finger.y) < 10) return;
+      finger.tap = false;
+      if (box) { box.scrollLeft -= event.clientX - finger.x; box.scrollTop -= event.clientY - finger.y; }
+      finger.x = event.clientX; finger.y = event.clientY;
+      return;
+    }
     const at = point(event);
     if (isPath(tool)) { if (pendingPath.length) setHoverPoint(event.shiftKey ? straightPoint(pendingPath[pendingPath.length - 1], at) : at); return; }
     const drag = dragging.current;
@@ -429,6 +476,8 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
   };
   const up = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    const finger = fingers.current;
+    if (finger && event.isPrimary) { fingers.current = null; if (finger.tap && event.type === 'pointerup') press(event, finger.at); }
     dragging.current = null;
   };
   const chooseTool = (next: MapTool, symbol?: string) => {
@@ -512,7 +561,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
   const linePens = (onChoose = choosePen) => <div className="dz-map-pens" role="group" aria-label="Pens">{MAP_PENS.map(value => <PenButton key={value.id} pen={value} ink={draft.ink} on={tool === value.kind && pen.id === value.id} onChoose={onChoose} onPeek={setPeek} />)}</div>;
   const placeTools = <div className="dz-map-tool-grid">{placeKinds.map(kind => <button type="button" key={kind} className={tool === kind ? 'on' : ''} onClick={() => { chooseTool(kind); setFlyOpen(false); }} aria-pressed={tool === kind}><MapToolIcon kind={kind} size={20} /><span>{labelOf(kind)}</span></button>)}</div>;
   const letterTools = <div className="dz-map-toolgroup"><div className="dz-map-tool-grid"><button type="button" className={tool === 'marker' ? 'on' : ''} onClick={() => { chooseTool('marker'); setFlyOpen(false); }} aria-pressed={tool === 'marker'}><span className="dz-map-tool-letter">A</span><span>Add next letter ({nextLetter(draft.items)})</span></button><button type="button" className={tool === 'label' ? 'on' : ''} onClick={() => { chooseTool('label'); setFlyOpen(false); }} aria-pressed={tool === 'label'}><span className="dz-map-tool-letter">T</span><span>Add text label</span></button><button type="button" className={tool === 'compass' ? 'on' : ''} onClick={() => { chooseTool('compass'); setFlyOpen(false); }} aria-pressed={tool === 'compass'}><span className="dz-map-tool-letter">↑</span><span>Add north arrow</span></button></div><MapMarkerKey items={draft.items} onChangeItems={items => changeDraft(value => ({ ...value, items }))} /></div>;
-  const lineHint = <p className="dz-map-muted dz-map-shift-hint">Hold Shift to draw a straight section. Press Enter to finish a line, or Esc to stop.</p>;
+  const lineHint = !byTouch() && <p className="dz-map-muted dz-map-shift-hint">Hold Shift to draw a straight section. Press Enter to finish a line, or Esc to stop.</p>;
   const layoutName = 'Start from a ready-made map';
   const layoutTools = <div className="dz-map-toolgroup">
           <div className="dz-map-start-list">
@@ -540,12 +589,12 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
       <button type="button" className="icon-btn" aria-label="Redo" data-tip={tipOf('Redo', 'redo')} disabled={!history.current.future.length} onClick={() => travel('redo')}><Glyph icon="redo" /></button>
       {page ? <span className="fig-preview-as" role="group" aria-label="Preview"><span aria-hidden="true">Preview</span>{([['class', 'Class'], ['phone', 'Phone'], ['print', 'Print']] as const).map(([k, label]) => <button key={k} type="button" className="btn small-btn ghost" aria-pressed={previewSize === k} onClick={() => setPreviewSize(k)}>{label}</button>)}</span> : <MoreButton label="More for this map" items={() => sizes.map(([k, label], i) => ({ label, checked: previewSize === k, group: i ? undefined : 'See the map at full size', onClick: () => setPreviewSize(k) }))} />}
     </>}
-    note={<span className="dz-map-zoom" role="group" aria-label="Zoom"><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.max(.75, value - .25))} disabled={zoom <= .75} aria-label="Zoom out"><ZoomSign /></button><span>{Math.round(zoom * 100)}%</span><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.min(2.5, value + .25))} disabled={zoom >= 2.5} aria-label="Zoom in"><ZoomSign more /></button></span>}
+    note={<span className="dz-map-zoom" role="group" aria-label="Zoom"><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.max(.75, value - .25))} disabled={zoom <= .75} aria-label="Zoom out"><ZoomSign /></button><span>{Math.round(zoom * 100)}%</span><button type="button" className="icon-btn" onClick={() => setZoom(value => Math.min(MOST_ZOOM, value + .25))} disabled={zoom >= MOST_ZOOM} aria-label="Zoom in"><ZoomSign more /></button></span>}
     actions={<button type="button" className="btn primary" onClick={finish}>Done</button>}>
     <div ref={work} className={`dz-figure-work${toolsFolded ? ' is-tools-folded' : ''}${panelFolded ? ' is-panel-folded' : ''}`}><WinRail slim label="Map tools" items={MAP_SECTIONS} value={section} onChange={chooseSection} idFor={flyId} />
     <button type="button" className="dz-map-fold dz-map-tools-fold" onClick={() => { setToolsFolded(v => !v); setFlyOpen(false); setPeek(null); }} aria-expanded={!toolsFolded} aria-label={toolsFolded ? 'Show the tools' : 'Hide the tools'} data-tip={toolsFolded ? 'Show the tools' : 'Hide the tools'}>{foldIcon('left', toolsFolded)}</button>
     <div className={'dz-map-tools' + (toolsFolded ? ' dz-map-toolset' : '')} hidden={toolsFolded && !flyOpen}>
-      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">{onPhone() ? 'Tap something on the map to change it. Drag it to move it.' : tapWords('Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.')}</p></MapFly>
+      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">{byTouch() ? 'Tap something on the map to change it. Move it with your finger. Two fingers make the map larger.' : 'Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.'}</p></MapFly>
       <MapFly k="lines" section={section} title="Draw lines">{linePens()}{lineHint}</MapFly>
       <MapFly k="symbols" section={section} title="Symbols"><div className="dz-map-toolgroup"><MapSymbolLibrary selectedKey={tool === 'icon' ? iconKey : undefined} symbolStyle={tool === 'select' && current?.kind === 'icon' ? (current.iconStyle === 'plain' ? 'plain' : 'shaded') : symbolStyle} symbolColor={tool === 'select' && current?.kind === 'icon' ? current.iconColor || '#302e31' : symbolColor} onSymbolStyleChange={changeSymbolStyle} onSymbolColorChange={changeSymbolColor} onSelect={key => { chooseTool('icon', key); setFlyOpen(false); if (window.innerWidth <= 900) requestAnimationFrame(() => center.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }} /></div></MapFly>
       <MapFly k="places" section={section} title="Add places">{placeTools}</MapFly>
@@ -560,9 +609,10 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
       <div className="dz-map-path-actions"><span className="dz-map-pen-now"><PenSample pen={pen} width={84} height={30} ink={draft.ink} /><b><span className="sr-only">Drawing with </span>{pen.name}</b></span><span>{pendingPath.length ? `${pendingPath.length} point${pendingPath.length === 1 ? '' : 's'} placed` : tapWords('Click the starting point')}</span><button type="button" disabled={pendingPath.length < 2} onClick={finishPath}>Finish line</button><button type="button" disabled={!pendingPath.length} onClick={() => { setPendingPath([]); setHoverPoint(null); }}>Cancel line</button></div>
       </div>}
       <div ref={canvasWrap} className="dz-map-canvas-wrap" style={{ width: `${(fitWidth || 600) * zoom}px` }} onDragOver={event => { if (Array.from(event.dataTransfer.types).includes('application/x-elt-map-symbol')) event.preventDefault(); }} onDrop={drop}>
-        <canvas ref={canvas} width={1000} height={720} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={() => { if (isPath(tool)) finishPath(); }} aria-label="Editable map canvas" />
+        <canvas ref={canvas} width={1000 * SHARP} height={720 * SHARP} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={() => { if (isPath(tool)) finishPath(); }} aria-label="Editable map canvas" />
         {naming && !naming.points && <input ref={nameInput} className="dz-map-inline-name" aria-label="Name this map object" placeholder="Name or letter" value={naming.label || ''} style={{ left: `${(BOX.x + (naming.x ?? .5) * BOX.w) / 10}%`, top: `${(BOX.y + (naming.y ?? .5) * BOX.h) / 720 * 100}%` }} onChange={event => modify({ label: event.target.value }, naming.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); setNamingId(''); } }} />}
       </div>
+      {byTouch() && zoom <= 1 && !pendingPath.length && <p className="dz-map-two">Two fingers make the map larger.</p>}
     </div>
     {panelFolded ? <div className="dz-map-inspector dz-map-rail is-right"><button type="button" className="dz-map-fold" onClick={() => setPanelFolded(false)} aria-expanded={false} aria-label="Show the side panel" data-tip="Show the side panel">{foldIcon('right', true)}</button></div> : <div className="dz-map-inspector">
       <div className="dz-map-side-h"><div className="el-tabs" role="tablist" aria-label="Settings">{one('one', many ? `${selectedIds.length} chosen` : current ? labelOf(current.kind).replace(/^./, c => c.toUpperCase()) : 'Map')}{one('all', 'Everything on the map')}</div><button type="button" className="dz-map-fold" onClick={() => setPanelFolded(true)} aria-expanded={true} aria-label="Hide the side panel" data-tip="Hide the side panel">{foldIcon('right', false)}</button></div>

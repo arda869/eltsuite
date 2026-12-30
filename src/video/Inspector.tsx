@@ -38,7 +38,7 @@ export function TrackSettings({ p, track, locked, setTrack, moveTrack }: {
   );
 }
 
-const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 export function ClipSettings({ p, clip, clipTrack, asset, name, locked, setClip, moveTo, dos }: {
   p: VideoProject; name: string; clip: VideoClip; clipTrack?: VideoTrack; asset?: VideoAsset; locked: boolean;
   setClip: (patch: Partial<VideoClip>, group?: string) => void;

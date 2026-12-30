@@ -1,3 +1,5 @@
+import { usePhone } from '../lib/useMedia';
+import { PhoneMediaBar } from '../media/phone/ListenView';
 import { handedOver } from '../media/make/maker';
 import { stillGoing } from '../media/away';
 import { ScriptEditor } from '../media/ScriptEditor';
@@ -29,7 +31,8 @@ function useFinish() {
 // The bar of the pages around an editor (choosing a file, saved, unavailable): the same top left.
 function StudioBar({ title, kind = 'audio', classId = '', done = true }: { title: ReactNode; kind?: 'audio' | 'video'; classId?: string; done?: boolean }) {
   const { from, finish } = useFinish();
-  const place = useMediaPlace(classId);
+  const place = useMediaPlace(classId), phone = usePhone();
+  if (phone) return <PhoneMediaBar title={typeof title === 'string' ? title : 'Recording'} label={from?.label ?? 'Media Editor'} onBack={finish} />;
   return (
     <header className="studio-bar">
       <EditorMark kind={kind} where={place} back={{ to: from?.to ?? '/media', state: from?.state, label: `Back to ${from?.label ?? 'Media Editor'}` }}><b className="ed-title">{title}</b></EditorMark>

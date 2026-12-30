@@ -49,6 +49,7 @@ import { sayOrTell } from '../lib/useSay';
 import { known, learning, saidOn, saysOn, sidesOf, strengthOf, targetFirst, useProgress, type Accent } from './study';
 import { CLASSES, noteFor, type Note } from './suggest';
 import './flash-app.css';
+import './phone-cards.css';
 
 // Ask AI and Fill with AI, loaded when one is opened.
 const AskAi = lazy(() => import('./AiCards').then((m) => ({ default: m.AskAi })));
@@ -229,15 +230,15 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     say,
     star: study.star,
     menu: (card) => [
-      { label: placeOf(cur, 'pic') && card.f[placeOf(cur, 'pic')!] ? 'Change the picture' : 'Add a picture', icon: 'picture', onClick: () => setPicFor(card.id) },
+      { label: placeOf(cur, 'pic') && card.f[placeOf(cur, 'pic')!] ? 'Change the picture' : 'Add a picture', swipe: 'Picture', icon: 'picture', onClick: () => setPicFor(card.id) },
       { label: 'Listen', icon: 'music', onClick: () => say(card) },
       { label: progress[card.id]?.star ? 'Remove star' : 'Star', icon: 'star', onClick: () => study.star(card.id) },
       'sep',
-      { label: 'Duplicate', icon: 'duplicate', onClick: () => void duplicate(card) },
+      { label: 'Duplicate', icon: 'duplicate', swipe: 'Duplicate', onClick: () => void duplicate(card) },
       { label: 'Move up', icon: 'moveUp', disabled: list[0]?.id === card.id, onClick: () => move(card.id, -1) },
       { label: 'Move down', icon: 'moveDown', disabled: list[list.length - 1]?.id === card.id, onClick: () => move(card.id, 1) },
       'sep',
-      { label: 'Delete', icon: 'trash', danger: true, onClick: () => remove(card) },
+      { label: 'Delete', icon: 'trash', danger: true, swipe: 'Delete', onClick: () => remove(card) },
     ],
   };
 
@@ -345,6 +346,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
   const practise = () => setOpen(ready ? 'practise' : 'flashcards');
   const deleteSet = (n: number) => ask(`Delete ${n} empty ${n === 1 ? 'card' : 'cards'}? They have no words, picture or sound. You can’t undo this.`, { ok: 'Delete', danger: true });
   const empty = cards.filter((c) => !Object.values(c.f).some((v) => (typeof v === 'string' ? v.trim() : v)));
+  const deleteEmpty = () => void deleteSet(empty.length).then((ok) => { if (ok) void Promise.all(empty.map((c) => removeCard(d.id, c.id))); });
   const ed = field?.editor;
   const mark = (k: 'bold' | 'italic' | 'underline') => { if (!ed) return; const c = ed.chain().focus(); void (k === 'bold' ? c.toggleBold() : k === 'italic' ? c.toggleItalic() : c.toggleUnderline()).run(); };
   const canText = (w: 'undo' | 'redo') => { try { return !!ed?.isFocused && ed.can()[w](); } catch { return false; } };
@@ -383,7 +385,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       { label: 'Move down', icon: 'moveDown', disabled: !card, run: () => card && move(card.id, 1), shortcut: 'moveDown' },
       'sep',
       { label: 'Delete card', icon: 'trash', danger: true, disabled: !card, run: () => card && remove(card) },
-      ...(empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, run: () => void deleteSet(empty.length).then((ok) => { if (ok) void Promise.all(empty.map((c) => removeCard(d.id, c.id))); }) }] : []),
+      ...(empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, run: deleteEmpty }] : []),
     ] },
     { label: 'View', items: [
       { label: 'Card settings', checked: panels.right, run: togglePane, keys: ['pane', 'right side'] },
@@ -412,12 +414,35 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
     { label: 'View', items: [{ label: 'Find a word', icon: 'find', run: find }, { label: 'Card settings', checked: panels.right, run: togglePane }, { label: 'Show in class', icon: 'present', disabled: !cards.length, run: () => setOpen('wall') }] },
     { label: 'Practise', items: practiseMenu },
   ];
-  const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, onClick: 'run' in i ? i.run : () => {} }));
+  const toMenu = (items: DocumentMenuItem[]): (MenuItem | 'sep')[] => items.map((i) => (i === 'sep' ? i : { label: i.label, icon: i.icon, disabled: i.disabled, ...('run' in i ? { checked: i.checked, danger: i.danger, onClick: i.run } : { onClick: () => {} }) }));
+  // On a phone, ••• is one list of what the set has. What belongs to a card is on the card.
+  const more = (el: HTMLElement) => {
+    const list = (items: DocumentMenuItem[]) => () => openMenuAt(el, [{ label: 'Back', icon: 'back', onClick: () => more(el) }, 'sep', ...toMenu(items)] as MenuItem[], undefined, () => more(el));
+    const voice: DocumentMenuItem[] = [...accents.map(([a, l]) => ({ label: l, checked: opts.accent === a, run: () => setAccent(a) })), ...(canEdit ? ['sep' as const, { label: 'Add pronunciation and word class', icon: 'plus', disabled: !notes.size, run: takeNotes }] : [])];
+    const print: DocumentMenuItem[] = [{ label: 'Cut-out cards', icon: 'cards', run: () => printCards(cur, shown, title, 'cards') }, { label: 'Word list', icon: 'print', run: () => printCards(cur, shown, title, 'list') }];
+    const groups: DocumentMenuItem[] = [{ label: 'Keep the list in order', checked: !group, run: () => groupBy('') }, ...tagFields.map((f) => ({ label: `Group by ${f.name.toLowerCase()}`, checked: group?.id === f.id, run: () => groupBy(f.id) }))];
+    openMenuAt(el, [
+      ...(canEdit ? [{ label: 'Add words', drawn: <Glyph icon="add" />, onClick: add }] : []),
+      ...(cards.length ? [{ label: 'Find a word', drawn: <Glyph icon="find" />, onClick: find }] : []),
+      ...(canEdit ? [{ label: 'Undo', drawn: <Glyph icon="undo" />, disabled: !past.current.length, onClick: undo }, { label: 'Redo', drawn: <Glyph icon="redo" />, disabled: !future.current.length, onClick: redo }, 'sep' as const,
+        { label: 'Import cards…', icon: 'import', onClick: () => setImporting('list') }, { label: 'Bring a Quizlet set…', icon: 'import', onClick: () => setImporting('quizlet') },
+        ...(aiOn ? [{ label: 'Make cards with AI…', icon: 'videoSparkles', onClick: () => setAi('ask') }, { label: 'Fill what’s missing with AI…', icon: 'videoSparkles', disabled: !cards.length, onClick: () => setAi('fill') }] : [])] : []),
+      'sep' as const,
+      ...(cards.length ? [{ label: 'Show in class', icon: 'present', onClick: () => setOpen('wall') }, { label: 'Every way to practise…', icon: 'cards', onClick: list(practiseMenu.slice(3).filter((i) => i === 'sep' || i.label !== 'Race in class')) }] : []),
+      ...(tagFields.length ? [{ label: 'Order of the list…', icon: 'filter', onClick: list(groups) }] : []),
+      { label: 'Voice…', drawn: <Glyph icon="sound" />, onClick: list(voice) },
+      'sep' as const,
+      ...(canEdit ? [{ label: 'Share with a class…', icon: 'classes', onClick: () => setSharing(true) }] : []),
+      ...(canEdit && canAdd ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: () => setPlacing(true) }] : []),
+      ...(cards.length ? [{ label: 'Print…', icon: 'print', onClick: list(print) }] : []),
+      ...(canEdit && empty.length ? [{ label: `Delete ${empty.length} empty ${empty.length === 1 ? 'card' : 'cards'}…`, icon: 'trash', danger: true, onClick: deleteEmpty }] : []),
+    ]);
+  };
 
   return (
     <ToolRowContext.Provider value={row}>
     <div className="fl side-pane-shell">
-      {menuSlot && createPortal(<DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} oneButton={small} />, menuSlot)}
+      {menuSlot && createPortal(phone ? <button type="button" className="btn document-menu-one" aria-label="More" aria-haspopup="menu" onClick={(e) => more(e.currentTarget)}><UiIcon name="more" size={24} /></button> : <DocumentMenuBar className="lesson-menubar" label="Flashcards menus" editor={ed} menus={menus} oneButton={small} />, menuSlot)}
       {toolSlot && !phone && cards.length > 0 && createPortal(<span className="fl-bar-a">
         <button type="button" className="btn fl-show" aria-label="Show in class" data-tip="Show in class" onClick={() => setOpen('wall')}><UiIcon name="present" size={17} /></button>
         <span className="fl-split"><button type="button" className="btn" onClick={practise}><UiIcon name="cards" size={16} /> Practise</button><button type="button" className="btn" aria-label="More ways to practise" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget.parentElement!, toMenu(practiseMenu.slice(1)))}><Chevron /></button></span>
@@ -462,7 +487,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
                   {canEdit && !q.trim() && (notes.size > 0 || (aiOn && missing.length > 0)) && (
                     <div className="fl-offer" role="group" aria-label="Suggestions">
                       {notes.size > 0 && <span><b>{notes.size === 1 ? '1 word' : `${notes.size} words`}</b> can have a pronunciation and a word class. <button type="button" className="btn small-btn" onClick={takeNotes}>Add {notes.size === 1 ? 'it' : 'them'}</button></span>}
-                      {aiOn && waiting.length > 0 && <span><b>{waiting.length === 1 ? '1 word' : `${waiting.length} words`}</b> {waiting.length === 1 ? 'has a suggestion' : 'have suggestions'} in grey. Press Tab to use one. <button type="button" className="btn small-btn" onClick={takeDrafts}>Use {waiting.length === 1 ? 'the suggestion' : 'all the suggestions'}</button></span>}
+                      {aiOn && waiting.length > 0 && <span><b>{waiting.length === 1 ? '1 word' : `${waiting.length} words`}</b> {waiting.length === 1 ? 'has a suggestion' : 'have suggestions'} in grey. {phone ? '' : 'Press Tab to use one. '}<button type="button" className="btn small-btn" onClick={takeDrafts}>Use {waiting.length === 1 ? 'the suggestion' : 'all the suggestions'}</button></span>}
                       {aiOn && unasked.length > 0 && <span className="fl-offer-ai"><AiButton type="button" className="btn small-btn" credits={1} uses="flashcards" working={thinking} disabled={thinking} onClick={() => void suggest()}>{thinking ? 'Getting suggestions…' : 'Suggest meanings and examples'}</AiButton><NSelect aria-label="Level" value={level} onChange={(e) => { setLevelState(e.target.value); keep.set('ll.flashLevel', e.target.value); }}>{LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}</NSelect></span>}
                     </div>
                   )}
@@ -493,7 +518,7 @@ export function FlashSet({ d, canEdit, menuSlot, toolSlot, sharing, setSharing, 
       {open === 'practise' && <PractiseSession standalone cfg={cur} cards={list} all={list} study={study} opts={opts} ways={MODES.map((m) => m.k)} title={title} onClose={() => setOpen('')} />}
       {open === 'wall' && <ClassWall cfg={cur} cards={shown.length ? shown : list} title={shared.length === 1 ? `${title} · ${shared[0].className}` : title} strength={records.length ? strength : new Map()} opts={opts} onClose={() => setOpen('')} />}
       {(open === 'learn' || open === 'write' || open === 'spell') && <StudyHub start={open} set={d.id} cfg={cur} cards={list} owner={false} onClose={() => setOpen('')} />}
-      {(open === 'flashcards' || open === 'test' || open === 'match' || open === 'review') && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub name={title} start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} learners={records} /></Full>}
+      {(open === 'flashcards' || open === 'test' || open === 'match' || open === 'review') && <Full label={title} onClose={() => setOpen('')} className="fl-hub" bar={<h2 className="fl-wall-t">{title}</h2>}><StudyHub name={title} start={open} set={d.id} cfg={cur} cards={list} owner={isOwner} learners={records} onClose={phone ? () => setOpen('') : undefined} /></Full>}
     </div>
     </ToolRowContext.Provider>
   );

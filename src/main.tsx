@@ -31,7 +31,6 @@ import { KeptScroll } from './lib/phoneWay';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppGate } from './components/AppGate';
-import { ComputerOnly } from './components/ComputerOnly';
 import { ConnectionBanner } from './components/ConnectionBanner';
 import { AuthProvider, leftDone, leftHere, useAuth } from './lib/auth';
 import { SignIn } from './pages/SignIn';
@@ -507,8 +506,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/media/recording/new" element={<TeacherOnly><StartMaker><RecordingPlace fresh /></StartMaker></TeacherOnly>} />
           <Route path="/media/recording/:id" element={<TeacherOnly><RecordingPlace /></TeacherOnly>} />
           <Route path="/media/video" element={<Navigate to="/media/video/new" replace />} />
-          <Route path="/media/video/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><VideoEditor /></ComputerOnly></TeacherOnly>} />
-          <Route path="/media/together/:id" element={<TeacherOnly><ComputerOnly what="Media Editor"><StudioSession /></ComputerOnly></TeacherOnly>} />
+          <Route path="/media/video/:id" element={<TeacherOnly><VideoEditor /></TeacherOnly>} />
+          <Route path="/media/together/:id" element={<TeacherOnly><StudioSession /></TeacherOnly>} />
           {/* Media Editor's addresses before it was one app. Links kept anywhere open the same thing. */}
           {MEDIA_MOVED.map(([path, to]) => <Route key={path} path={path} element={<MediaMoved to={to} />} />)}
           <Route path="/s/:id" element={<SharedPage />} />

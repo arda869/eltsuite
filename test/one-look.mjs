@@ -99,10 +99,10 @@ async function settingsOnTheRight({ p }, BASE, axe) {
     // The same fold as a lesson’s, remembered for this app.
     await p.getByRole('button', { name: `Hide the ${label}` }).click(); await pane.waitFor({ state: 'hidden' }); await p.reload(); await p.getByRole('button', { name: `Show the ${label}` }).waitFor(); assert.ok(!await pane.isVisible(), `${at}: folded, and still folded after a reload`);
     await p.getByRole('button', { name: `Show the ${label}` }).click(); await pane.waitFor();
-    // A phone: one under the other, nothing wider than the screen.
+    // A phone: the settings alone, and what learners get opens over them; nothing wider than the screen.
     await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${at} is wider than a phone`);
-    const form = p.locator('.xt-form'), [f, s] = [await form.boundingBox(), await see.boundingBox()]; assert.ok(s.y >= f.y + f.height - 1, `${at}: on a phone the learner’s view is under the form`); await axe(p, `On a phone: ${at}`); await pic(p, 'phone-' + at);
+    await p.locator('.xt-form').waitFor(); assert.equal(await see.count(), 0, `${at}: on a phone the page is only the settings`); await p.locator('.phone-foot').getByRole('button', { name: 'As a learner' }).click(); await p.getByRole('dialog', { name: 'As a learner' }).locator('.xt-task, .speak-card, .sy').first().waitFor(); await p.getByRole('dialog', { name: 'As a learner' }).getByRole('button', { name: 'Close' }).click(); await p.getByRole('dialog', { name: 'As a learner' }).waitFor({ state: 'detached' }); await axe(p, `On a phone: ${at}`); await pic(p, 'phone-' + at);
     // Someone who can only view it sees what learners get, with no settings.
     if (at === 'conversation') {
       await p.setViewportSize({ width: 1300, height: 900 });

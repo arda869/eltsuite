@@ -3,9 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, ty
 import type { Editor } from '@tiptap/react';
 import { cursorIn } from '../editor/cursorIn';
 import { InstrEditor } from '../editor/InstrEditor';
-import { openMenu, type MenuItem } from '../components/ContextMenu';
+import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { Glyph } from '../components/CommandIcons';
 import { UiIcon } from '../components/UiIcon';
+import { RowSwipe } from '../components/phone';
+import { byTouch, carry, mayCarry } from '../lib/touch';
 import { useTyped } from './fields';
 import { plainOf, tagsOf, type Card, type CardValue, type Field, type FlashConfig } from '../lib/flash';
 import { Words } from './CardText';
@@ -20,6 +22,8 @@ import { isDoc } from './text';
 
 export type TextPart = 'word' | 'meaning' | 'example';
 const TEXTS: TextPart[] = ['word', 'meaning', 'example'];
+/** On the button that keeps a suggestion: its key, or what it does where there are no keys. */
+const USE = (words = 'Use this') => (byTouch() ? words : 'Tab');
 const EMPTY: Record<TextPart, string> = { word: 'Type a word', meaning: 'What it means', example: 'An example sentence' };
 /** Where the cursor goes: a card's field, at a point on the screen or at the end. id 'new' is the last row. */
 export type Spot = { id: string; part: TextPart; x?: number; y?: number; n: number };
@@ -77,9 +81,9 @@ function Text({ card, part, field, spot, ghost, onLive, onKey, act, typing }: { 
   }, [spot]);
   return (
     <span ref={box} className={`fl-t is-${part} open`}>
-      {!live && <span className={'fl-empty' + (ghost ? ' fl-ghost' : '')} aria-hidden="true">{ghost ?? EMPTY[part]}{ghost && <button type="button" tabIndex={-1} className="fl-tab" onMouseDown={(e) => e.preventDefault()} onClick={() => act.put(card, part, ghost)}>Tab</button>}</span>}
-      <InstrEditor tools="marks" label={`${part === 'word' ? 'Word' : part === 'meaning' ? 'Meaning' : 'Example'}${ghost && !live ? `. Suggestion: ${ghost}. Press Tab to use it` : ''}`} doc={isDoc(typed.v) ? typed.v : null} text={typeof typed.v === 'string' ? typed.v : ''} placeholder=" "
-        fieldAttrs={{ 'data-part': part }} onBlur={flush} onKey={(e, ed) => { const t = ed.getText(); if (['Enter', 'Tab', 'Escape'].includes(e.key)) flush(); return onKey(e, ed, part, t); }}
+      {!live && <span className={'fl-empty' + (ghost ? ' fl-ghost' : '')} aria-hidden="true">{ghost ?? EMPTY[part]}{ghost && <button type="button" tabIndex={-1} className="fl-tab" onMouseDown={(e) => e.preventDefault()} onClick={() => act.put(card, part, ghost)}>{USE()}</button>}</span>}
+      <InstrEditor tools="marks" label={`${part === 'word' ? 'Word' : part === 'meaning' ? 'Meaning' : 'Example'}${ghost && !live ? `. Suggestion: ${ghost}.${byTouch() ? '' : ' Press Tab to use it'}` : ''}`} doc={isDoc(typed.v) ? typed.v : null} text={typeof typed.v === 'string' ? typed.v : ''} placeholder=" "
+        fieldAttrs={{ 'data-part': part, enterkeyhint: 'next' }} onBlur={flush} onKey={(e, ed) => { const t = ed.getText(); if (['Enter', 'Tab', 'Escape'].includes(e.key)) flush(); return onKey(e, ed, part, t); }}
         onChange={(d, text) => { setLive(text); onLive?.(text); typed.type(d ?? text); }} />
     </span>
   );
@@ -97,9 +101,9 @@ function ExampleLine({ cfg, card, id, word }: { cfg: FlashConfig; card: Card; id
   return at ? <>{line.slice(0, at.start)}<b>{line.slice(at.start, at.end)}</b>{line.slice(at.end)}</> : <>{line}</>;
 }
 
-function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, fresh, dragging, over, onDrag, act, next, prev, typing }: {
+function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, fresh, dragging, over, onDrag, onCarry, act, next, prev, typing }: {
   cfg: FlashConfig; card: Card; n: number; pics: boolean; on: boolean; spot: Spot | null; canEdit: boolean; star: boolean; strength?: Strength; drafted?: Drafted; fresh: boolean;
-  dragging: boolean; over: boolean; onDrag: (e: 'start' | 'end' | 'over' | 'drop') => void; act: ListActions; next: string; prev?: string; typing: Typing;
+  dragging: boolean; over: boolean; onDrag: (e: 'start' | 'end' | 'over' | 'drop') => void; /** Put down with a finger on that card's place. */ onCarry: (to: string) => void; act: ListActions; next: string; prev?: string; typing: Typing;
 }) {
   const id = (p: Part) => placeOf(cfg, p);
   const f = (p: Part) => cfg.fields.find((x) => x.id === id(p));
@@ -144,9 +148,15 @@ function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, f
   };
   // A picture is offered on the row you point at. In a set with pictures it has their place; otherwise it sits with the sound.
   const addPic = (cls: string) => <button type="button" className={cls} aria-label={`Add a picture to ${word || `card ${n}`}`} data-tip="Add a picture" onClick={(e) => { e.stopPropagation(); act.choose(card.id); act.picture(card); }}><UiIcon name="picture" size={18} /></button>;
+  // Held with a finger, a card shows its menu; moving on carries it to another place in the list.
+  const lift = (e: React.PointerEvent<HTMLLIElement>) => {
+    const el = e.currentTarget;
+    if ((e.target as Element).closest('.ProseMirror, .fl-end button')) return;
+    carry(e, { hold: 300, onto: '.fl-row[data-row]', within: el.closest('.fl-list'), menu: { after: 550, open: (clientX, clientY) => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY })) }, drop: (to) => to && to !== el && onCarry(to.dataset.card!) });
+  };
   return (
-    <li className={'fl-row' + (on ? ' on' : '') + (fresh ? ' fresh' : '') + (dragging ? ' dragging' : '') + (over ? ' over' : '')} data-card={card.id} aria-current={on || undefined}
-      onClick={() => act.choose(card.id)} onContextMenu={canEdit ? (e) => { if ((e.target as HTMLElement).closest('.ProseMirror')) return; act.choose(card.id); openMenu(e, act.menu(card)); } : undefined}
+    <li className={'fl-row' + (on ? ' on' : '') + (fresh ? ' fresh' : '') + (dragging ? ' dragging' : '') + (over ? ' over' : '')} data-card={card.id} {...(canEdit && byTouch() ? { 'data-row': card.id, 'data-called': word || `Card ${n}`, ref: mayCarry, onPointerDown: lift } : {})} aria-current={on || undefined}
+      onClick={() => act.choose(card.id)} onContextMenu={canEdit ? (e) => { if ((e.target as HTMLElement).closest('.ProseMirror')) return; if (!byTouch()) act.choose(card.id); openMenu(e, act.menu(card)); } : undefined}
       onDragOver={(e) => { e.preventDefault(); onDrag('over'); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); onDrag('drop'); }}>
       <span className="fl-n" draggable={canEdit} title={canEdit ? 'Drag to move the card' : undefined} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', card.id); const r = e.currentTarget.closest('li'); if (r) e.dataTransfer.setDragImage(r, 16, 24); onDrag('start'); }} onDragEnd={() => onDrag('end')}>
         <b>{n}</b>{canEdit && <Six />}
@@ -159,12 +169,12 @@ function Row({ cfg, card, n, pics, on, spot, canEdit, star, strength, drafted, f
           {open && ghostIpa && <button type="button" className="fl-ipa fl-sug" lang="en-fonipa" aria-label={`Add the pronunciation /${ghostIpa}/`} data-tip="Click to add it" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); act.put(card, 'ipa', ghostIpa); }}>/{ghostIpa}/</button>}
           {kind && <span className="fl-kind" title={kind}>{shortClass(kind)}</span>}
           {open && ghostKind && <button type="button" className="fl-kind fl-sug" aria-label={`Add the word class: ${ghostKind}`} data-tip="Click to add it" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); act.put(card, 'class', ghostKind); }}>{shortClass(ghostKind)}</button>}
-          {open && (ghostIpa || ghostKind) && <button type="button" tabIndex={-1} className="fl-tab" aria-label="Add both suggestions" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); takeNotes(); }}>Tab</button>}
+          {open && (ghostIpa || ghostKind) && <button type="button" tabIndex={-1} className="fl-tab" aria-label="Add both suggestions" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); takeNotes(); }}>{USE('Use these')}</button>}
         </span>
       </span>
       <span className="fl-m">{text('meaning')}{text('example')}</span>
       <span className="fl-end">
-        {!pics && canEdit && addPic('fl-ic fl-addpic')}
+        {open && byTouch() ? <button type="button" className="fl-ic fl-card-more" aria-label={`More for ${word || `card ${n}`}`} aria-haspopup="menu" onClick={(e) => { e.stopPropagation(); openMenuAt(e.currentTarget, act.menu(card)); }}><UiIcon name="more" size={20} /></button> : !pics && canEdit && addPic('fl-ic fl-addpic')}
         <button type="button" className="fl-ic say" aria-label={`Listen to ${word || 'the card'}`} data-tip="Listen" disabled={!word && !val('audio')} onClick={(e) => { e.stopPropagation(); act.say(card); }}><Glyph icon="sound" /></button>
         <button type="button" className={'fl-ic st-star' + (star ? ' on' : '')} aria-pressed={star} aria-label={star ? `Starred: ${word}. Remove the star` : `Star ${word || `card ${n}`}`} onClick={(e) => { e.stopPropagation(); act.star(card.id); }}><UiIcon name="star" size={16} /></button>
         {strength && (strength.kind !== 'new' || strength.of > 0) && <span className={'fl-line is-' + strength.kind} role="img" aria-label={strength.label} data-tip={strength.label}><i style={{ width: `${Math.round(strength.of * 100)}%` }} /></span>}
@@ -193,18 +203,19 @@ function NewRow({ n, pics, spot, act, typing }: { n: number; pics: boolean; spot
       <span className="fl-n"><b>{n}</b></span>
       {pics && <span className="fl-pic none" aria-hidden="true"><UiIcon name="plus" size={18} /></span>}
       <span className="fl-w">
-        <input ref={ref} className="fl-t is-word" value={t} aria-label="Type a word" placeholder="Type a word" autoComplete="off" autoCapitalize="off" spellCheck
+        <input ref={ref} className="fl-t is-word" value={t} aria-label="Type a word" placeholder="Type a word" autoComplete="off" autoCapitalize="off" spellCheck enterKeyHint="next"
           onChange={(e) => setT(e.target.value)} onBlur={() => add('word')}
           onPaste={(e) => { const rows = rowsOf(e); if (rows) { e.preventDefault(); e.stopPropagation(); act.paste(rows, { part: 'word' }); } else notice(['word-pasted']); }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter') { e.preventDefault(); add('word'); act.choose('new', { part: 'word' }); } // the first word swaps the empty page for the list, with a row of its own
+            if (e.key === 'Enter' && byTouch() && t.trim()) { e.preventDefault(); add('meaning'); } // a phone has no Tab
+            else if (e.key === 'Enter') { e.preventDefault(); add('word'); act.choose('new', { part: 'word' }); } // the first word swaps the empty page for the list, with a row of its own
             else if (e.key === 'Tab' && !e.shiftKey && t.trim()) { e.preventDefault(); add('meaning'); }
             else if (e.key === 'Escape') { setT(''); e.currentTarget.blur(); }
           }} />
         {(t.trim() || n > 1) && <span className="fl-note">{note.ipa && <span className="fl-ipa fl-sug">/{note.ipa}/</span>}{note.kind && <span className="fl-kind fl-sug">{shortClass(note.kind)}</span>}</span>}
       </span>
-      <span className="fl-m"><span className="fl-hint">{t.trim() ? <>Press <kbd>Enter</kbd> to add the word. Press <kbd>Tab</kbd> to {note.ipa || note.kind ? 'keep the suggestions and go' : 'add it and go'} to its meaning.</> : 'We’ll suggest the pronunciation and word class. You can also paste a list here.'}</span></span>
+      <span className="fl-m"><span className="fl-hint">{t.trim() && byTouch() ? 'Next adds the word. Then you can write its meaning.' : t.trim() ? <>Press <kbd>Enter</kbd> to add the word. Press <kbd>Tab</kbd> to {note.ipa || note.kind ? 'keep the suggestions and go' : 'add it and go'} to its meaning.</> : 'We’ll suggest the pronunciation and word class. You can also paste a list here.'}</span></span>
       <span className="fl-end" />
     </li>
   );
@@ -245,6 +256,7 @@ export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength,
               const i = place.get(c.id)!;
               return <Row key={c.id} cfg={cfg} card={c} pics={pics} n={order.get(c.id) ?? 0} on={sel === c.id} spot={spot?.id === c.id ? spot : null} canEdit={canEdit} star={stars.has(c.id)} strength={strength.get(c.id)} drafted={drafted.get(c.id)} fresh={fresh.has(c.id)}
                 dragging={drag === c.id} over={!!drag && over === c.id && drag !== c.id} act={act} next={flat[i + 1]?.id ?? 'new'} prev={flat[i - 1]?.id} typing={typing}
+                onCarry={(to) => { const down = place.get(to)! > i, tagTo = group ? tagsOf(flat[place.get(to)!].f[group.id] ?? null)[0] ?? '' : null; act.drop(c.id, down ? flat[place.get(to)! + 1]?.id ?? null : to, tagTo); }}
                 onDrag={(e) => (e === 'start' ? setDrag(c.id) : e === 'end' ? (setDrag(null), setOver(null)) : e === 'over' ? drag && setOver(c.id) : drop(c.id, group ? tag : null))} />;
             })}
             {canEdit && g === groups.length - 1 && <NewRow n={all.length + 1} pics={pics} spot={spot?.id === 'new' ? spot : null} act={act} typing={typing} />}
@@ -252,6 +264,7 @@ export function CardList({ cfg, cards, all, canEdit, sel, spot, stars, strength,
         </section>
       ))}
       {children}
+      {canEdit && byTouch() && <RowSwipe menu={(id) => { const c = cards.find((x) => x.id === id); return c ? (act.menu(c) as MenuItem[]) : []; }} />}
     </div>
   );
 }

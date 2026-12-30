@@ -330,6 +330,7 @@ button.st-count:focus-visible { outline: 2px solid var(--accent); outline-offset
 .fs-ce-alts { display: flex; flex-direction: column; gap: 4px; margin: -4px 0 0; }
 .fs-ce-alts label { display: flex; align-items: center; gap: 8px; font: 600 12px var(--sans); color: var(--muted); }
 .fs-ce-alts label > span { flex: none; }
+.fs-ce-new { display: flex; gap: 8px; } .fs-ce-new > label { flex: 1; min-width: 0; }
 .fs-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .fs-chip { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; min-height: 28px; padding: 0 2px 0 10px; border-radius: 8px; background: var(--surface); color: var(--ink); font: 500 13px var(--sans); overflow-wrap: anywhere; }
 .fs-chip button { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }

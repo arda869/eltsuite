@@ -143,6 +143,8 @@ export function MenuHost() {
       const link = t.closest('a[href]') as HTMLAnchorElement | null;
       const spelling = field ? spellingAt(e) : null;
       const saved=field?captureFieldSelection(field):null;
+      // A phone has its own menu for the words in a box: cut, paste and the rest, beside the words.
+      if (field?.matches('input, textarea') && !spelling && byTouch()) return;
       const text = saved?.text ?? selectedAt(e);
       const row = field ? null : rowMenu(t);
       pointed = row ? { button: row.button, x: e.clientX, y: e.clientY } : null;

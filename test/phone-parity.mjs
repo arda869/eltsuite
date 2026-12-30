@@ -173,7 +173,7 @@ async function larger(s, BASE) {
   await inReach(d, '.dp-bar', 'the chart’s bar at 360 px'); await wide(d, 'the chart'); await open.tap();
   const view = d.locator('.picture-viewer'), size = () => view.locator('.picture-viewer-art').evaluate((e) => e.offsetWidth); await view.waitFor(); const was = await size(); assert.ok(was > 360, `the chart opens no larger than the page: ${was}`);
   await view.getByRole('button', { name: 'Zoom in' }).tap(); await until(d, 'Zoom in does nothing', async () => (await size()) > was); await view.getByRole('button', { name: 'Fit' }).tap(); await until(d, 'Fit does nothing', async () => (await size()) <= 360); await pic(d, 'chart-larger');
-  await d.goBack(); await view.waitFor({ state: 'detached' }); assert.ok(d.url().endsWith(id), 'Back left the chart'); await d.locator('.cw-more').first().tap(); await d.getByRole('menuitem', { name: 'Download' }).waitFor(); await shutMenu(d);
+  await d.goBack(); await view.waitFor({ state: 'detached' }); assert.ok(d.url().endsWith(id), 'Back left the chart'); await d.getByRole('button', { name: 'More', exact: true }).tap(); await d.getByRole('menuitem', { name: 'Download' }).waitFor(); await shutMenu(d);
   // The lesson is on: the teacher started it on a computer.
   const task = await d.evaluate(async ([c, i]) => { const [k] = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => new RegExp(`^classes/${c}/items/${i}/tasks/[^/]+$`).test(k)).sort((a, b) => a[1].order - b[1].order)[0]; const taskId = k.split('/').at(-1);
     await (await import('/src/lib/live.ts')).setLive(c, { teaching: true, itemId: i, taskId, teacherUid: 'teacher1', teacherName: 'Arda' }); return k; }, [classId, itemId]);
