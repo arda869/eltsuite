@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { strongAccent } from '../../lib/lessonStyle';
 import { useStaysAwake } from '../../lib/stayAwake';
+import { E, T } from '../../lib/motion';
 import { useBackCloses } from '../../lib/touch';
 import type { SpeakingConfig } from '../types';
 import { FaceToFace } from './FaceToFace';
@@ -12,7 +13,7 @@ import { wordTime, type Said } from './words';
 import './talk.css';
 
 const clock = (n: number) => `${Math.floor(Math.max(0, n) / 60)}:${String(Math.max(0, n) % 60).padStart(2, '0')}`;
-const NOW: Record<Phase, string> = { connecting: 'Your partner is coming…', yours: 'Your turn', hearing: 'Listening to you', thinking: 'Thinking…', speaking: 'Your partner is talking', closing: 'Saying goodbye', lost: 'We lost the connection. Trying again…' };
+const NOW: Record<Phase | 'after', string> = { connecting: 'Your partner is coming…', yours: 'Your turn', hearing: 'Listening to you', thinking: 'Thinking…', speaking: 'Your partner is talking', closing: 'Saying goodbye', lost: 'We lost the connection. Trying again…', after: '' };
 
 /** The words come as they are said: the service sends them ahead of the sound, so they wait for the voice. */
 function useSaid(text: string, live: boolean, voice: Meter) {
@@ -53,13 +54,16 @@ export function rich(hex: string) {
 
 /** The conversation itself. It has the whole window, in the top layer, and stays in its place in the page so the class's colour and
  *  style reach it. With speech bubbles off (the start) the partner has the room to themselves; the words are for afterwards. */
-export function TalkStage({ talk, config, who, preview, children }: { talk: Talk; config: SpeakingConfig; who: string; preview: boolean; children?: ReactNode }) {
-  const { phase, said, muted, help } = talk, bubbles = config.bubbles === true, v = talk.voices.current, ready = talk.status !== 'connecting';
+export function TalkStage({ talk, config, who, preview, after, onClose, children }: { talk: Talk; config: SpeakingConfig; who: string; preview: boolean; /** What there is to read when it is over. */ after?: ReactNode; onClose: () => void; children?: ReactNode }) {
+  const phase = after ? 'after' as const : talk.phase, end = useRef<HTMLElement>(null);
+  const { said, muted, help } = talk, bubbles = config.bubbles === true, v = talk.voices.current, ready = talk.status !== 'connecting';
   const box = useRef<HTMLDialogElement>(null), ring = useRef<HTMLSpanElement>(null), [ask, setAsk] = useState(false), [open, setOpen] = useState(false), [look, setLook] = useState({ wall: '#d98f63', deep: '#975f40' });
   const lv = useRef(0), turn = useRef(0), quiet = useRef(0), [silent, setSilent] = useState(false);
-  useStaysAwake(true); useBackCloses(true, () => setAsk(true), 400);
-  useLayoutEffect(() => { const d = box.current!; if (!d.open) d.showModal(); const wall = getComputedStyle(d).getPropertyValue('--accent').trim() || '#d98f63'; setLook({ wall, deep: rich(wall) }); return () => d.close(); }, []);
+  useStaysAwake(!after); useBackCloses(true, () => (after ? onClose() : setAsk(true)), 400);
+  useLayoutEffect(() => { const d = box.current!; if (!d.open) d.showModal(); if (!still()) d.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: T.pane, easing: E.out }); const wall = getComputedStyle(d).getPropertyValue('--accent').trim() || '#d98f63'; setLook({ wall, deep: rich(wall) }); return () => d.close(); }, []);
   useEffect(() => { const st = document.documentElement.style, was = [st.overflow, st.scrollbarGutter]; st.overflow = 'hidden'; st.scrollbarGutter = 'auto'; return () => { [st.overflow, st.scrollbarGutter] = was; }; }, []);
+  // The end is something new to read: a screen reader and the keyboard go there.
+  useEffect(() => { if (after) { setAsk(false); setOpen(false); end.current?.focus({ preventScroll: true }); } }, [!!after]); // eslint-disable-line react-hooks/exhaustive-deps
   // A pause is time to think, and is shown as that. After a longer one there is something small to help.
   useEffect(() => { quiet.current = 0; setSilent(false); }, [phase]);
   useFrame((_, dt) => {
@@ -72,8 +76,9 @@ export function TalkStage({ talk, config, who, preview, children }: { talk: Talk
   const stuck = silent && phase === 'yours' && !muted && !preview, last = said.filter((s) => s.role === 'partner').at(-1)?.text ?? '';
   const now = talk.tapToHear ? '' : talk.error || (muted && !['closing', 'lost', 'connecting'].includes(phase) ? 'Your microphone is off' : silent && phase === 'hearing' ? 'Take your time…' : NOW[phase]);
   const ways = <div key="help" className="tk-help"><h3>Not sure what to say?</h3><ul>{starters(last).map((x) => <li key={x}>{x}</li>)}</ul></div>, side = stuck && !bubbles;
-  return <dialog ref={box} className="tk" data-phase={phase} data-bubbles={bubbles ? '' : undefined} aria-label={config.title} style={{ '--deep': look.deep } as CSSProperties} onCancel={(e) => { e.preventDefault(); if (open) setOpen(false); else setAsk((x) => !x); }}>
+  return <dialog ref={box} className="tk" data-phase={phase} data-bubbles={bubbles ? '' : undefined} aria-label={config.title} style={{ '--deep': look.deep } as CSSProperties} onCancel={(e) => { e.preventDefault(); if (after) onClose(); else if (ask) setAsk(false); else if (open) setOpen(false); else setAsk(true); }}>
     <FaceToFace phase={phase} theirs={v.theirs} mine={v.mine} gone={gone} who={who} wall={look.wall} muted={muted} />
+    {after ? <section className="tk-end" ref={end} tabIndex={-1} aria-label="After the conversation"><button type="button" className="tk-x" aria-label="Close" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18" /></svg></button>{after}</section> : <>
     <header className="tk-top"><button type="button" className="tk-task" aria-expanded={open} onClick={() => setOpen(!open)}><strong>{config.title}</strong><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.500 8 10.500 12 6.500" /></svg></button><output aria-label="Time remaining">{talk.remaining > 0 ? clock(talk.remaining) : 'Closing…'}</output></header>
     {bubbles && <ol className="tk-talk">{said.slice(-4).map((s, i, all) => <Bubble key={s.id} s={s} talk={talk} old={all.length - 1 - i + (stuck ? 1 : 0)} />)}{stuck && <li className="tk-ways">{ways}</li>}</ol>}
     <aside className="tk-card" data-open={open ? '' : undefined} data-stuck={side ? '' : undefined} aria-label={side ? 'Some help' : 'The situation'}>{side ? ways
@@ -88,6 +93,7 @@ export function TalkStage({ talk, config, who, preview, children }: { talk: Talk
         <button type="button" className="tk-key" aria-label="Finish" disabled={!ready} onClick={() => setAsk(true)}><span><Flag /></span><small>Finish</small></button>
       </div>
     </footer>
-    {ask && <div className="tk-ask" role="alertdialog" aria-label="Finish the conversation?"><div><h3>Finish now?</h3><p>{preview ? 'You can try it again.' : 'Your teacher gets what you have said so far.'}</p><button type="button" className="tk-go" autoFocus onClick={() => { setAsk(false); void talk.finish(); }}>Finish the conversation</button><button type="button" className="tk-stay" onClick={() => setAsk(false)}>Keep talking</button></div></div>}
+    </>}
+    {ask && !after && <div className="tk-ask" role="alertdialog" aria-label="Finish the conversation?"><div><h3>Finish now?</h3><p>{preview ? 'You can try it again.' : 'Your teacher gets what you have said so far.'}</p><button type="button" className="tk-go" autoFocus onClick={() => { setAsk(false); void talk.finish(); }}>Finish the conversation</button><button type="button" className="tk-stay" onClick={() => setAsk(false)}>Keep talking</button></div></div>}
   </dialog>;
 }

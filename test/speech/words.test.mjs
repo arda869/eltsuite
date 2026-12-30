@@ -20,5 +20,6 @@ test('beginnings fit what was just said, and are never a whole answer', () => {
   assert.match(m.starters('Nice. Why do you like it?')[0], /^Because/);
   assert.match(m.starters('It is late. What about the museum?')[0], /^That sounds good/);
   assert.match(m.starters('Do you eat meat?')[0], /^Yes, because/);
+  assert.match(m.starters('Hello! What would you like to do?')[0], /^I’d like to/); assert.match(m.starters('What would you like?')[0], /^I’d like…/);
   for (const said of ['', 'I live near the sea.', 'Where shall we meet?', 'Hello! What would you like?']) { const s = m.starters(said); assert.equal(s.length, 3); assert.equal(s[2], 'Sorry, can you say that again?'); }
 });

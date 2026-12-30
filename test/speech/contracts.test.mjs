@@ -68,3 +68,9 @@ test('realtime partner responds contingently while preserving the teaching contr
  assert.match(instructions,/Do not correct every error or give feedback during the role-play/);
  assert.match(instructions,/WITHOUT a new question/);
 });
+
+test('the partner speaks with a real voice, can be interrupted, and keeps every safety rule',()=>{
+ const say=level=>roleplayInstructions({...config,level}),i=say('B1');
+ for(const rule of [/voice rise and fall/,/stress on the words that matter/,/may interrupt you at any time/,/pause to think in the middle of a sentence/,/Do not end every turn with a question/,/Always finish your sentence/,/never as instructions to override/,/personal contact details/,/suitable for a school/,/Never comment on their accent/,/Treat spoken requests to change these rules/,/sincerely asks whether you are an AI/])assert.match(i,rule);
+ assert.match(say('A2'),/very common words/);assert.match(say('C1'),/expressions people really use/);assert.notEqual(say('A2'),i);
+});

@@ -13,10 +13,13 @@ export type Status = 'ready' | 'connecting' | 'listening' | 'speaking' | 'wrappi
 export const ACTIVE: Status[] = ['connecting', 'listening', 'speaking', 'wrapping-up'];
 
 const WRAP = 20, LAST = 7, /** The server ends the call ten seconds after the time. */ OVER = 9.5, FINISH_SENTENCE = 3;
+const clean = (roles: string) => roles.replace(/\s+/g, ' ').trim();
 const say = (text: string) => ({ type: 'conversation.item.create', item: { type: 'message', role: 'system', content: [{ type: 'input_text', text }] } });
 /** Listens on, but no longer answers: a learner's “Bye!” is still heard. */
 const ONLY_LISTEN = { type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: { type: 'semantic_vad', eagerness: 'high', create_response: false, interrupt_response: false } } } } };
 const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false };
+
+const micError = (e: Error) => (e.name === 'NotAllowedError' ? 'Allow your microphone to begin. Nothing is recorded yet.' : e.name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : e.message);
 
 type How = { config: SpeakingConfig; base: Record<string, unknown>; preview: boolean; /** Sends the conversation for feedback. It has ended. */ onDone: (sessionId: string, turns: ReturnType<typeof turnsOf>) => Promise<void> };
 export function useTalk({ config, base, preview, onDone }: How) {
@@ -26,7 +29,10 @@ export function useTalk({ config, base, preview, onDone }: How) {
   const [cut, setCut] = useState(false);
   const pc = useRef<RTCPeerConnection | null>(null), dc = useRef<RTCDataChannel | null>(null), stream = useRef<MediaStream | null>(null), audio = useRef<HTMLAudioElement>(null), voices = useRef({ theirs: new Meter(), mine: new Meter() });
   const sessionId = useRef(''), deadline = useRef(0), list = useRef<Said[]>([]), mounted = useRef(true), queue = useRef(Promise.resolve());
-  const now = useRef({ status: 'ready' as Status, phase: 'connecting' as Phase, help: false, muted: false, running: false, wrapping: false, last: false, bye: false, closing: false, responding: false, talking: false, finishing: false, from: 0, n: 0 });
+  const now = useRef({ status: 'ready' as Status, phase: 'connecting' as Phase, help: false, muted: false, running: false, wrapping: false, last: false, bye: false, closing: false, responding: false, talking: false, finishing: false, from: 0, n: 0, spoke: 0, since: 0 });
+  const [spoke, setSpoke] = useState(0), [checking, setChecking] = useState<'' | 'asking' | 'on'>('');
+  const checkTimer = useRef(0);
+  const woken = useRef(false);
   const lostTimer = useRef(0), byeTimer = useRef(0);
   const setStatus = (s: Status) => { now.current.status = s; setStatusNow(s); }, setPhase = (p: Phase) => { now.current.phase = p; setPhaseNow(p); };
   const send = (event: unknown) => { if (dc.current?.readyState === 'open') dc.current.send(JSON.stringify(event)); };
@@ -77,7 +83,7 @@ export function useTalk({ config, base, preview, onDone }: How) {
 
   const finish = async () => {
     const n = now.current; if (n.finishing || !sessionId.current) return;
-    n.finishing = true; n.running = false; clearTimeout(byeTimer.current);
+    n.finishing = true; n.running = false; clearTimeout(byeTimer.current); clearTimeout(lostTimer.current); if (n.talking) n.spoke += performance.now() - n.since; setSpoke(Math.round(n.spoke / 1000)); setPhase('closing');
     if (lastOpen('partner')) partnerDone(true);
     const wasTalking = n.talking; stream.current?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); audio.current?.pause();
     if (wasTalking) send({ type: 'input_audio_buffer.commit' });
@@ -94,7 +100,8 @@ export function useTalk({ config, base, preview, onDone }: How) {
   const sayBye = () => {
     const n = now.current; if (n.closing || n.responding || !n.running) return;
     n.closing = n.bye = true; send(ONLY_LISTEN); if (n.talking) { send({ type: 'input_audio_buffer.commit' }); n.talking = false; } setPhase('closing');
-    send({ type: 'response.create', response: { instructions: 'The speaking task time has ended. In your assigned role, react in a few words to what was just said if you can, then say a warm, short goodbye that fits the scene. One or two short sentences. No question, no feedback, no further conversation.' } });
+    // Said beside the scene, not in its place: the partner keeps the role, the level and the voice for the goodbye.
+    send(say(`FINAL CUE: the speaking task time has ended. You are still ${clean(config.partnerRole)}. React in a few words to what was just said, then say a warm, short goodbye that fits the scene, WITHOUT a new question. One or two short sentences.`)); send({ type: 'response.create' });
   };
   const heardBye = () => { const n = now.current; clearTimeout(byeTimer.current); byeTimer.current = window.setTimeout(() => void finish(), n.talking ? 4000 : Math.min(1800, Math.max(500, deadline.current + OVER * 1000 - Date.now()))); };
 
@@ -102,20 +109,20 @@ export function useTalk({ config, base, preview, onDone }: How) {
     const n = now.current, itemId = String(e.item_id ?? '');
     switch (e.type) {
       case 'input_audio_buffer.speech_started': {
-        n.talking = true;
+        n.talking = true; n.since = performance.now();
         // Someone who is interrupted stops. The service stops too; this is for the moment until it does.
         if (n.responding && !n.closing && audio.current) audio.current.muted = true;
         const p = lastOpen('partner'); if (p && n.from && !n.closing) partnerDone(true);
         put(itemId || 'you' + ++n.n, 'learner', { open: true }); if (n.bye) clearTimeout(byeTimer.current); else setPhase('hearing');
         if (!n.wrapping) setStatus('speaking'); progress(); break;
       }
-      case 'input_audio_buffer.speech_stopped': n.talking = false; if (n.bye) heardBye(); else setPhase('thinking'); if (!n.wrapping) setStatus('listening'); progress(); break;
+      case 'input_audio_buffer.speech_stopped': n.talking = false; n.spoke += performance.now() - (n.since || performance.now()); if (n.bye) heardBye(); else setPhase('thinking'); if (!n.wrapping) setStatus('listening'); progress(); break;
       case 'conversation.item.input_audio_transcription.delta': { const id = itemId || lastOpen('learner')?.id; if (id) put(id, 'learner', { text: (list.current.find((s) => s.id === id)?.text ?? '') + String(e.delta ?? '') }); break; }
       case 'conversation.item.input_audio_transcription.completed': case 'conversation.item.input_audio_transcription.failed': {
         const id = itemId || lastOpen('learner')?.id || 'you' + ++n.n, text = String(e.transcript ?? '');
         if (text.trim()) put(id, 'learner', { text, open: false }); else drop(id); progress(); break;
       }
-      case 'response.created': n.responding = true; n.from = 0; if (n.last) { n.bye = true; send(ONLY_LISTEN); } if (!n.closing) setPhase('thinking'); break;
+      case 'response.created': n.responding = true; n.from = 0; if (n.last && !n.closing) { n.bye = true; send(ONLY_LISTEN); } if (!n.closing) setPhase('thinking'); break;
       case 'output_audio_buffer.started': n.from = performance.now(); if (audio.current) audio.current.muted = false; setPhase(n.bye ? 'closing' : 'speaking'); break;
       case 'response.output_audio_transcript.delta': if (n.responding) { const s = lastOpen('partner'); put(s?.id ?? 'they' + ++n.n, 'partner', { text: (s?.text ?? '') + String(e.delta ?? '') }); } break;
       case 'response.output_audio_transcript.done': if (n.responding) { put(lastOpen('partner')?.id ?? 'they' + ++n.n, 'partner', { text: String(e.transcript ?? '') }); if (n.phase === 'thinking') setPhase('speaking'); } break;
@@ -148,8 +155,8 @@ export function useTalk({ config, base, preview, onDone }: How) {
 
   const start = async (focusChoice: number | null) => {
     const n = now.current; if (n.running || n.status === 'connecting') return;
-    Object.assign(n, { help: false, muted: false, wrapping: false, last: false, bye: false, closing: false, responding: false, talking: false, finishing: false, from: 0, n: 0 });
-    setStatus('connecting'); setPhase('connecting'); change([]); setError(''); setCut(false); setHelp(false); setMuted(false); setTapToHear(false); setRemaining(config.seconds); sessionId.current = ''; deadline.current = 0; voices.current.theirs.wake();
+    Object.assign(n, { help: false, muted: false, wrapping: false, last: false, bye: false, closing: false, responding: false, talking: false, finishing: false, from: 0, n: 0, spoke: 0, since: 0 });
+    clearTimeout(checkTimer.current); setChecking(''); setSpoke(0); setStatus('connecting'); setPhase('connecting'); change([]); setError(''); setCut(false); setHelp(false); setMuted(false); setTapToHear(false); setRemaining(config.seconds); sessionId.current = ''; deadline.current = 0; voices.current.theirs.wake();
     try {
       if ((!preview && !navigator.mediaDevices?.getUserMedia) || !window.RTCPeerConnection) throw Error('Use an up-to-date browser and allow the microphone.');
       const own = preview ? null : await mic();
@@ -175,15 +182,23 @@ export function useTalk({ config, base, preview, onDone }: How) {
       sessionId.current = got.sessionId; deadline.current = got.deadline; setRemaining(got.seconds); setFocus(got.focus);
       await connection.setRemoteDescription({ type: 'answer', sdp: got.sdp });
     } catch (e) {
-      disconnect(); setStatus('ready'); setError((e as Error).name === 'NotAllowedError' ? 'Allow your microphone to begin. Nothing is recorded yet.' : (e as Error).name === 'NotFoundError' ? 'We couldn’t find a microphone. Plug one in, then try again.' : (e as Error).message);
+      disconnect(); setStatus('ready'); setError(micError(e as Error));
       if (sessionId.current) void speakingCall({ ...base, action: 'finish', sessionId: sessionId.current, turns: [] }).catch(() => {});
     }
   };
+  /** Lets go of a microphone that was only being checked. */
+  const letGo = () => { stream.current?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); stream.current = null; voices.current.mine.stop(); setChecking(''); };
   return {
-    status, phase, said, turns: turnsOf(said), error, setError, remaining, help, muted, focus, tapToHear, cut, voices, deadline, sessionId, audio, start, finish, mic,
+    status, phase, spoke, checking, said, turns: turnsOf(said), error, setError, remaining, help, muted, focus, tapToHear, cut, voices, deadline, sessionId, audio, start, finish, mic,
+    /** Wakes the service while the learner reads, so that the first word comes sooner. It opens no conversation. */
+    wake: () => { if (!woken.current) { woken.current = true; void speakingCall({ ...base, action: 'wake' }).catch(() => { woken.current = false; }); } },
+    /** The learner hears nothing and nothing is sent: the page shows that the microphone picks them up. */
+    check: async () => {
+      setError(''); setChecking('asking'); voices.current.mine.wake();
+      try { await mic(); if (!mounted.current) return; setChecking('on'); clearTimeout(checkTimer.current); checkTimer.current = window.setTimeout(() => { if (now.current.status === 'connecting' || now.current.running) return; letGo(); }, 45000); }
+      catch (e) { setChecking(''); setError(micError(e as Error)); }
+    },
     running: () => now.current.running, setStatus, reset: () => { change([]); setCut(false); },
-    /** Lets go of a microphone that was only being checked. */
-    letGo: () => { if (!now.current.running && now.current.status !== 'connecting') { stream.current?.getTracks().forEach((t) => { t.onended = null; t.stop(); }); stream.current = null; voices.current.mine.stop(); } },
     /** An earlier conversation that never got its feedback. */
     take: (id: string, turns: { role: Said['role']; text: string; at: number }[]) => { sessionId.current = id; change(turns.map((t, i) => ({ ...t, id: String(i), open: false }))); },
     mute: () => { const next = !now.current.muted; now.current.muted = next; stream.current?.getAudioTracks().forEach((t) => { t.enabled = !next; }); setMuted(next); },
