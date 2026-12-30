@@ -234,7 +234,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
   );
 }
 
-const signInAs = (t: { uid: string; name?: string; email: string }): MenuItem => ({ label: `Sign in as ${(t.name || t.email).split(' ')[0]}`, icon: 'person', hint: 'Opens ELT Suite in a new tab as this person sees it', why: true, onClick: () => void openAsUser({ uid: t.uid, name: t.name || t.email }).then((m) => m && void tell(m)) });
+const signInAs = (t: { uid: string; name?: string; email: string }): Exclude<MenuItem, 'sep'> => ({ label: `Sign in as ${(t.name || t.email).split(' ')[0]}`, icon: 'person', hint: 'Opens ELT Suite in a new tab as this person sees it', why: true, onClick: () => void openAsUser({ uid: t.uid, name: t.name || t.email }).then((m) => m && void tell(m)) });
 
 function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; onClose: () => void; onDone: (m: string) => void }) {
   const [plan, setPlan] = useState<Plan>('teacher');

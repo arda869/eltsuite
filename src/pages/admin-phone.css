@@ -25,7 +25,8 @@ html:root[data-phone] .hq-head :is(.hq-kicker, .hq-crumb, .hq-crumb-b) { display
 html:root[data-phone] .hq-head .hq-lede { margin: 0; font-size: 15px; }
 html:root[data-phone] .hq-head:has(> .hq-head-acts > .cw-more:only-child) { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
 html:root[data-phone] .hq-head > .hq-head-acts:has(> .cw-more:only-child) { margin: -8px -8px -8px 0; }
-html:root[data-phone] .hq-panel-h:has(> .hq-pills) { justify-content: flex-start; }
+html:root[data-phone] .hq-panel-h:has(.hq-pills) { justify-content: flex-start; }
+html:root[data-phone] .hq-panel-h .hq-pills { margin: 0; }
 html:root[data-phone] .hq-head-acts:has(.hq-find) { flex: 1 1 100%; }
 html:root[data-phone] .hq-head .hq-find { box-sizing: border-box; width: 100%; max-width: none; }
 
