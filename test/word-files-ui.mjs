@@ -88,7 +88,7 @@ try {
 
   // 2. The download asks what to keep when there is something to keep.
   const pick = async (page, top, ...path) => {
-    const one = page.locator('.document-menu-one'); if (await one.isVisible()) { await one.click(); for (const name of [top, ...path]) await page.getByRole('menuitem', { name, exact: true }).last().click(); return; } // on a phone the menus are in one
+    const one = page.locator('.document-menu-one'); if (await one.isVisible()) { await one.click(); await page.waitForTimeout(300); const more = page.locator('.ctx-sheet').getByRole('menuitem', { name: 'More', exact: true }); if (await more.count()) await more.click(); for (const name of [top, ...path]) await page.getByRole('menuitem', { name, exact: true }).last().click(); return; } // on a phone the menus are in one
     await page.getByRole('menuitem', { name: top, exact: true }).click();
     for (const [i, name] of path.entries()) { const m = page.locator('.document-menu-popup').last(); await m.getByRole('menuitem', typeof name === 'string' ? { name, exact: true } : { name }).click(); if (i < path.length - 1) await page.locator('.document-submenu').nth(i).waitFor(); }
   };
