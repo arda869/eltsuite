@@ -186,6 +186,9 @@ async function oneTrack(s, BASE) {
   await x.touch(line(from, to)); await until(f, 'A long swipe right', async () => (await lane()) === 2 || lane());
   await x.touch(line(to, from)); await until(f, 'A long swipe left goes to the middle', async () => (await lane()) === 1 || lane()); await f.waitForTimeout(500); assert.equal(await lane(), 1, 'one swipe is one track');
   await x.touch(line(to, from)); await until(f, 'The next swipe left', async () => (await lane()) === 0 || lane());
+  // A swipe that begins on an answer is a swipe as well, and does not choose that answer's track.
+  await f.waitForFunction(() => document.querySelectorAll('.mini.is-on .mini-hit').length === 3); const from0 = await lane(), sign = f.locator('.mini.is-on .mini-hit').nth(from0 === 0 ? 0 : 2), b = await sign.boundingBox(), x0 = b.x + b.width / 2, y0 = b.y + b.height / 2;
+  await x.touch([[[x0, y0], [from0 === 0 ? 380 : 10, y0]]]); await until(f, 'A swipe that begins on an answer', async () => (await lane()) === (from0 === 0 ? 1 : from0 - 1) || [from0, await lane()]);
   // Every game: pictures before Play, words only for a screen reader.
   await f.goto(`${BASE}/test/guide-sheet.html`); await f.locator('.gd-row').first().waitFor();
   const rows = await f.locator('.gd-row').evaluateAll((all) => all.map((r) => [r.querySelectorAll('svg.gd').length, [...r.querySelectorAll('svg text')].map((t) => t.textContent).join('')]));
