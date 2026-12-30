@@ -33,7 +33,7 @@ const tabTo = async (p, point) => { for (let i = 0; i < 25; i++) { if ((await fo
 export async function topPrize({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await lesson(T, d, BASE, [{ id: 'lp', title: 'Top prize', game: 'ladder', way: 'own', words: ASK }]);
   const M = await learner(ctx, BASE, d, 'Mia', 'lp', desk); await listen(M);
-  assert.match(await M.locator('.mini-how').innerText(), /press A, B, C, D or 1, 2, 3, 4/);
+  assert.match(await M.locator('.gd-alt').textContent(), /press A, B, C, D or 1, 2, 3, 4/i, 'the way to play is told to a screen reader'); assert.ok(await M.locator('.gd-step').count() > 1 && await M.locator('.gd-step').first().isVisible(), 'and shown in pictures');
   await M.locator('.mini-go').focus(); await M.keyboard.press('Enter');
   let q = await question(M); await fits(M, 'the question'); await axe(M, 'Top prize while playing');
   const before = await card(M).getAttribute('class'); await M.keyboard.press('Control+' + 'abcd'[q.at]); await M.waitForTimeout(200); assert.equal(await card(M).getAttribute('class'), before, 'a key with Ctrl answers');

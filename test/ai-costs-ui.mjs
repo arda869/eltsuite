@@ -60,10 +60,7 @@ try{
  await mkdir('outputs/ai-costs',{recursive:true});await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:'outputs/ai-costs/desktop.png'});
  await p.evaluate(()=>{localStorage.setItem('ll.theme','dark');document.documentElement.dataset.theme='dark';});violations=await p.evaluate(async()=>(await axe.run(document,{runOnly:['wcag2a','wcag2aa']})).violations.map(v=>v.id));assert.deepEqual(violations,[]);await p.screenshot({path:'outputs/ai-costs/dark.png'});
  await p.setViewportSize({width:390,height:844});
- const open=p.getByRole('button',{name:'Open it anyway',exact:true});
- await open.waitFor({state:'visible',timeout:15000}).catch(()=>{});
- if(await open.isVisible())await open.click();
- await chooseSelect(p, p.getByRole('button',{name:'Admin section',exact:true}), 'ai-costs');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:'outputs/ai-costs/mobile.png'});
+ await p.getByText(/^AI cost/).first().waitFor();assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:'outputs/ai-costs/mobile.png'});
  await p.evaluate(()=>localStorage.setItem('mockCostEmpty','1'));await chooseSelect(p,p.getByRole('button',{name:'Dates',exact:true}),'7');await p.getByText('Nothing was spent on AI in the last 7 days.').waitFor();
  await p.evaluate(()=>localStorage.setItem('mockCostFailure','1'));await chooseSelect(p,p.getByRole('button',{name:'Dates',exact:true}),'90');await p.getByRole('alert').filter({hasText:'We couldn’t load the costs'}).waitFor();
  assert.deepEqual(crashes,[]);console.log('PASS: all features and admin checks, optional proposals blank, save/reload, inline invalid price, 75% margin, learner attribution, model/action summaries, complete XLSX download and readback, empty/error states, desktop/mobile and accessibility. Firebase/provider data simulated.');

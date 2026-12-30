@@ -1,5 +1,6 @@
 import { useOpenErrors } from './admin/openReports';
 import { useMemo, useState } from 'react';
+import { usePhone } from '../lib/useMedia';
 import { UiIcon } from '../components/UiIcon';
 import { Avatar } from '../components/avatars';
 import { PLANS } from '../lib/admin';
@@ -27,19 +28,21 @@ export function Tile({ n, label, sub, tone }: { n: string | number; label: strin
 }
 
 export function Bars({ data, unit }: { data: Bar[]; unit: string }) {
-  const max = Math.max(1, ...data.map((d) => d.n));
+  const max = Math.max(1, ...data.map((d) => d.n)), phone = usePhone(), [on, setOn] = useState<string | null>(null);
   if (!data.length) return <p className="hint">Nothing to show yet.</p>;
-  return (
+  const say = (d: Bar) => d.tip ?? `${d.label}: ${d.n} ${unit}`, seen = phone && data.find((d) => d.label === on);
+  return <>
     <div className="ov-bars" role="img" aria-label={data.map((d) => `${d.label}: ${d.n} ${unit}`).join(', ')}>
       {data.map((d) => (
-        <span key={d.label} className="ov-bar" data-tip={d.tip ?? `${d.label}: ${d.n} ${unit}`}>
+        <span key={d.label} className="ov-bar" data-tip={say(d)} onClick={phone ? () => setOn(d.label) : undefined}>
           <span className="ov-bar-v">{d.n || ''}</span>
           <i style={{ height: `${Math.max(d.n ? 4 : 0, (d.n / max) * 100)}%` }} />
           <span className="ov-bar-l">{d.label}</span>
         </span>
       ))}
     </div>
-  );
+    {seen && <p className="hint" role="status">{say(seen)}</p>}
+  </>;
 }
 
 const LEVEL_ORDER = ['Pre-A1', 'A1', 'A2', 'B1', 'B1+', 'B2', 'C1', 'C2'];

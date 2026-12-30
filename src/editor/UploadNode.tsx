@@ -15,6 +15,7 @@ import { RichAttrField } from './RichAttrField';
 import { AttrWords } from '../communicative/richText';
 import { withRest } from './AtRest';
 import { buzz } from '../lib/buzz';
+import { byTouch } from '../lib/touch';
 import './element-bar.css';
 import './element-tab.css';
 
@@ -153,7 +154,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
           <span className="up-drop-icon">
             <UiIcon name="upload" size={20} />
           </span>
-          <strong>{files.length ? 'Add another file' : 'Drop files here, or choose them'}</strong>
+          <strong>{files.length ? 'Add another file' : byTouch() ? pics ? 'Choose a photo or a file' : 'Choose a file' : 'Drop files here, or choose them'}</strong>
           <span className="hint">
             {what} · up to {a.maxMB || 5} MB each · {max === 1 ? 'one file' : `up to ${max} files`}
           </span>

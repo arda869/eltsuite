@@ -4,6 +4,7 @@ import { downloadCsv, newQ, shareResults, summarise, toCsv, useResponses, useSha
 import { setLive, type LiveState } from '../lib/live';
 import { newId } from '../lib/tasks';
 import { LearnerSurvey, ResultsView } from './Survey';
+import { PhoneSheet, usePhone } from './phone';
 import './class-tools.css';
 
 // A quick poll while teaching, in the Tools tab under the tools: the task stays in view while learners answer.
@@ -69,10 +70,28 @@ function PollNow({ classId, poll, here }: { classId: string; poll: NonNullable<L
   );
 }
 
+/** On a phone a poll comes when the learner is not in the middle of a word: once the field is left, or they stop for a moment. */
+function useNotWriting(id: string) {
+  const [ready, setReady] = useState('');
+  useEffect(() => {
+    if (!id) return;
+    let timer = 0;
+    const writing = () => !!document.activeElement?.matches('input, textarea, [contenteditable="true"]');
+    const look = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setReady(id), writing() ? 3000 : 0); };
+    look();
+    const events = ['input', 'focusout'] as const;
+    events.forEach((e) => document.addEventListener(e, look, true));
+    return () => { window.clearTimeout(timer); events.forEach((e) => document.removeEventListener(e, look, true)); };
+  }, [id]);
+  return !!id && ready === id;
+}
+
 // Learner: the poll slides up; it goes away once answered (or when the teacher closes it).
 export function PollCard({ classId, itemId, poll, me }: { classId: string; itemId: string; poll?: LiveState['poll']; me: { uid: string; learnerId: string; name: string } }) {
-  const [hidden, setHidden] = useState('');
-  if (!poll || hidden === poll.id) return null;
+  const [hidden, setHidden] = useState(''), phone = usePhone(), on = !!poll && hidden !== poll.id, ready = useNotWriting(phone && on ? poll.id : '');
+  if (!poll || !on) return null;
+  const inside = poll.open ? <LearnerSurvey classId={classId} itemId={itemId} surveyId={poll.id} questions={[poll.q]} anonymous={poll.anonymous} me={me} /> : <span className="hint">The poll is closed.</span>;
+  if (phone) return ready ? <PhoneSheet title="Poll" className="poll-sheet" onClose={() => setHidden(poll.id)}>{inside}</PhoneSheet> : null;
   return (
     <div className="poll-card" role="dialog" aria-label="Poll from your teacher">
       <span className="poll-card-head">
@@ -81,7 +100,7 @@ export function PollCard({ classId, itemId, poll, me }: { classId: string; itemI
           ×
         </button>
       </span>
-      {poll.open ? <LearnerSurvey classId={classId} itemId={itemId} surveyId={poll.id} questions={[poll.q]} anonymous={poll.anonymous} me={me} /> : <span className="hint">The poll is closed.</span>}
+      {inside}
     </div>
   );
 }

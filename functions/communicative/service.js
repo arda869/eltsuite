@@ -325,7 +325,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
     joinDominoes(room.config, room.state, p.id);
     if (room.config.kind === 'spot') room.state.assignments[p.id] = [String((room.state.people.length - 1) % 2)];
     pairJoin(room.config, room.state, p);
-    joinFish(room.config, room.state, now); joinGrid(room.config, room.state, person, now);
+    joinFish(room.config, room.state, now); joinGrid(room.config, room.state, p, now);
     room.state.seq++; writeRoom(tx, to.ref, a.run, roomId, room, a.context);
     // Pairs made on the spot keep the class's grouping true: the learner is added to the pair they joined.
     const changes = { unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() };

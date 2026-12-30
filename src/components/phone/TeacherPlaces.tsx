@@ -12,12 +12,13 @@ import { PhoneSheet } from './PhoneSheet';
 // A teacher's places along the bottom of a phone: Home, Classes, Calendar, People, and every other app in a sheet.
 // An app that is off for them is left out, as everywhere. TopBar shows it on every start page and place.
 const PLACES: [k: string, icon: string][] = [['home', 'home'], ['classes', 'classes'], ['timetable', 'calendar'], ['people', 'message']];
-export function TeacherPlaces() { return usePhone() ? <Places /> : null; }
-function Places() {
+/** `none`: this page belongs to no place (Page not found), so none is lit. */
+export function TeacherPlaces({ none }: { none?: boolean }) { return usePhone() ? <Places none={none} /> : null; }
+function Places({ none }: { none?: boolean }) {
   const { user } = useAuth(), { pathname, search } = useLocation(), apps = useSuiteApps(), [open, setOpen] = useState(false);
   const unread = useUnread(!isProxyTab() && apps.some((a) => a.k === 'people') ? user?.uid : undefined);
   const bar = PLACES.flatMap(([k, icon]): PhonePlace[] => { const a = apps.find((x) => x.k === k); return a ? [{ k, icon, label: a.name, to: a.to!, count: k === 'people' ? unread : 0 }] : []; });
-  const here = pathApp(pathname).k ?? '', others = apps.filter((a) => !bar.some((p) => p.k === a.k));
+  const here = none ? '' : pathApp(pathname).k ?? '', others = apps.filter((a) => !bar.some((p) => p.k === a.k));
   const tiles = (list: typeof apps, size: number) => list.map((a) => <Link key={a.k} to={a.to!} aria-current={a.k === here ? 'page' : undefined} onClick={() => setOpen(false)}><AppLogo k={a.k} size={size} /><span>{a.name}</span></Link>);
   const tools = others.filter((a) => a.group === 'tools');
   // An open chat has the whole screen, and its own way back.

@@ -396,3 +396,20 @@ html:root .rhl-head-r .rhl-more { width: 36px; padding: 0; display: grid; place-
 .rhe-suits-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .rhe-suits-rows label { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--soft); font: 700 12px var(--sans); }
 @media (max-width: 760px) { .rhe-suits-rows { grid-template-columns: 1fr; } }
+
+/* Publishing on a phone: the bar has the name and the way back, and Publish stays at the foot. */
+html:root[data-phone] .rhe-main .rhe-page-head { position: relative; flex-direction: row; align-items: flex-start; gap: 8px; }
+html:root[data-phone] .rhe-page-head > div:first-child { flex: 1; min-width: 0; }
+html:root[data-phone] .rhe-page-head h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+html:root[data-phone] .rhe-page-head .rh-back { display: none; }
+html:root[data-phone] .rhe-page-head p { margin: 0; font-size: 15px; }
+html:root[data-phone] .rhe-head-actions { margin: -8px -8px 0 0; }
+html:root[data-phone] .rhe-shell :is(.rhe-head-actions button, .btn, .cw-more, .rhe-swatch input, .rhe-tick) { min-width: 44px; min-height: 44px; }
+html:root[data-phone] .rhe-shell :is(small, .hint, .rhe-visibility span, .rhe-suits-rows, .rh-kicker, .rhe-preview-note, .rhe-wide-field, .rhe-form-grid label, .rhe-drop-text) { font-size: 14px; }
+html:root[data-phone] .rhe-shell :is(input:not([type=checkbox], [type=color], [type=file]), textarea, .sel, .nsel) { min-height: 44px; font-size: 16px; }
+html:root[data-phone] .rhe-shell .phone-foot { position: fixed; inset: auto 0 var(--phone-bar, 0px); z-index: 20; }
+html:root[data-phone-bar] .rhe-shell .phone-foot { padding-bottom: 12px; }
+html:root[data-phone] :is(.rhe-linked, .rhe-collection-editor) { padding-bottom: 88px; }
+html:root[data-phone] .rhe-shell .rhl-more { border: 0; background: none; box-shadow: none; }
+html:root[data-phone] .rhe-visibility [role=switch]::after { content: ''; position: absolute; inset: -10px 0; }
+html:root[data-phone] .rhe-visibility [role=switch] { position: relative; }

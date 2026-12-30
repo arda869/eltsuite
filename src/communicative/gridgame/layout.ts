@@ -48,13 +48,15 @@ export function gridLayout(w: number, h: number, rows: number, cols: number, sid
   // At the end of Secret picture both pictures stand side by side, the same size, where the screen is wide enough.
   const pair = even && !tall, gap = pair ? (low ? 20 : 4 * u) : 0, n2 = pair ? 2 : 1, /* Room for whose board it is, over the board. */ over = pair && !low ? 5 * u : foot && how !== 'wide' ? 24 * k : 0; room = { ...room, y: room.y + over, h: room.h - over }; if (pair) { if (how === 'wide') { const y = 97.5 * u - Math.max(10 * u, need); acts = px(m, y, bw - 2 * m, 97.5 * u - y); room = { ...room, w: bw - 2 * m, h: y - 2.5 * u - room.y }; } }
   const shortSide = isFew(sideText, foot), shortTop = isFew(topText, foot), s = longest(sideText), F = how === 'wide' ? Math.round(7.4 * u) / 2 : tall ? 15 * k : 16, comfy = how === 'wide' ? Math.max(14, 2.5 * u) : 14 * k, least = comfy, big = how === 'wide' ? Math.round(9.2 * u) / 2 : 19 * k;
+  // The frame stands outside the squares. Upright, the board ends at the edge of the screen, so its frame needs room there.
+  const rim = tall ? 0.45 : 0;
   let best = { score: -1, cell: 10, sideW: 40, fs: least, sfs: least, levels: 1, level: 20 };
   // Written smaller only where nothing larger fits.
   for (const least of [comfy, 12.5, 11, 10]) { if (best.score > 0) break; for (let fs = shortTop ? Math.min(big, room.w / cols / 1.6) : F; fs >= least - 0.01; fs -= 0.5) for (let levels = 1; levels <= 3; levels++) for (const rowsOf of shortSide ? [1] : [1, 2]) for (let sfs = shortSide ? big : fs; sfs >= Math.min(least, fs); sfs -= shortSide ? 99 : 0.5) {
     const sideW = !sideText.length ? 0 : shortSide ? Math.max(sfs * 1.5, s.all * 0.62 * sfs + 14) : Math.max(...sideText.map((x) => { const two = Math.min(...[rowsOf].map((n) => { let W = letters(x) * sfs * 0.6; while (n === 2 && lines(x, W - 2, sfs) <= 2) W -= 2; return W; })); return two; })) + sfs * 0.9;
     let level = sfs, cell = 0;
     for (const n of [1, 2, 3]) {
-      const high = !topText.length ? 0 : shortTop ? fs * 1.15 + 8 : n * fs * 1.1 + 9, c = Math.min((room.w - sideW - gap) / (cols * n2), (room.h - 6 - levels * (high + 3)) / (rows * LEAN)), wide = levels * c - (levels > 1 ? 6 : 3) - fs * 0.95;
+      const high = !topText.length ? 0 : shortTop ? fs * 1.15 + 8 : n * fs * 1.1 + 9, c = Math.min((room.w - sideW - gap) / (cols * n2 + rim), (room.h - 6 - levels * (high + 3)) / (rows * LEAN)), wide = levels * c - (levels > 1 ? 6 : 3) - fs * 0.95;
       if (shortTop ? topText.some((x) => letters(x) * 0.6 * fs + 4 > levels * c) : Math.max(...topText.map((x) => lines(x, wide, fs))) > n) continue;
       if (c > cell) { cell = c; level = high + 3; }
     }
@@ -63,7 +65,7 @@ export function gridLayout(w: number, h: number, rows: number, cols: number, sid
     if (shortSide) break;
   } }
   if (shortSide) best.sfs = Math.min(best.sfs, best.cell * LEAN * 0.74);
-  const { cell, sideW, levels, level } = best, W = cell * cols, H = cell * rows * LEAN, head = levels * level, left = room.x + Math.max(0, (room.w - sideW - W * n2 - gap) * (how === 'wide' && !pair ? 0.45 : 0.5)), up = room.y + Math.max(0, room.h - head - H) * (tall ? 0.5 : 0.15);
+  const { cell, sideW, levels, level } = best, W = cell * cols, H = cell * rows * LEAN, head = levels * level, left = room.x + Math.max(0, (room.w - sideW - W * n2 - rim * cell - gap) * (how === 'wide' && !pair ? 0.45 : 0.5)), up = room.y + Math.max(0, room.h - head - H) * (tall ? 0.5 : 0.15);
   const board: BoardBox = { x: left + sideW, y: foot ? up : up + head, w: W, h: H, cell }, end = pair ? left + sideW + W + gap / 2 : room.x + room.w;
   const heads = topText.map((x, i) => { const wide = levels > 1 ? levels * cell - 4 : cell, need = Math.min(wide, letters(x) * best.fs * 0.6 + best.fs * 0.9), mid = board.x + (i + 0.5) * cell, a = Math.min(mid - wide / 2, Math.max(mid - wide / 2 - (wide - cell) / 2, end - wide / 2 - need / 2)); return { x: a, w: wide, level: i % levels, need }; });
   // One that was moved in from the edge moves its neighbour on the same level too.

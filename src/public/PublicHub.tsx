@@ -14,6 +14,9 @@ import { getPublicCard, subscribePublicShelf, type PublicHubCard } from '../reso
 import { HUB_LEVELS, levelsIn, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
 import { MainButton, PublicLayout } from './PublicSite';
 import { UiIcon } from '../components/UiIcon';
+import { PhoneHead, PhoneSheet, usePhone } from '../components/phone';
+import { ShareOut } from '../components/ShareOut';
+import { useBackCloses } from '../lib/touch';
 import { useSignUpOpen } from '../lib/signup';
 import '../resourceHub/hub.css';
 import './home-top.css';
@@ -78,9 +81,22 @@ function ResultCard({ card, placeholder }: { card: PublicHubCard; placeholder: b
   );
 }
 
+/** The filters on a phone: one button, and a sheet with every filter and how many activities are left. */
+function PhoneFilters({ f, set, applied, found }: { f: HubFilterValues; set: (k: Key, v: string | boolean) => void; applied: Key[]; found: string }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="rh-quick-chip" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><UiIcon name="filter" size={18} />Filters{applied.length > 0 && <b>{applied.length}</b>}</button>
+    {open && <PhoneSheet title="Filters" sub={found} className="pubhub-sheet" onClose={() => setOpen(false)}>
+      {(Object.keys(CHOICES) as (keyof typeof CHOICES)[]).map((k) => <div className="pubhub-choice" key={k}><span>{CHOICES[k].label}</span><FilterSelect k={k} value={f[k]} set={set} /></div>)}
+      <button type="button" className="pho-row" role="switch" aria-checked={f.online} onClick={() => set('online', !f.online)}><span>Works online</span><i className="pho-switch" aria-hidden="true" /></button>
+      <button type="button" className="pub-button" onClick={() => setOpen(false)}>Show {found}</button>
+    </PhoneSheet>}
+  </>;
+}
+
 export function PublicResourcesPage() {
   const { cards, placeholder, failed } = useShelf();
-  const open = useSignUpOpen();
+  const open = useSignUpOpen(), phone = usePhone();
   // The search and filters live in the address, so Back from an activity, a reload or a shared link brings them back.
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
@@ -92,7 +108,7 @@ export function PublicResourcesPage() {
   const [more, setMore] = useState(() => applied.some((k) => k === 'interaction' || k === 'prep' || k === 'kind'));
   const typedLevels = levelsIn(query);
   const results = useMemo(() => (cards ?? []).filter((c) => matchesHub(c, query, f)).sort((a, b) => Number(b.open) - Number(a.open) || b.publishedAt - a.publishedAt), [cards, params]);
-  const last = applied[applied.length - 1];
+  const last = applied[applied.length - 1], found = results.length === 1 ? '1 activity' : `${results.length} activities`;
   return (
     <PublicLayout>
       <main id="public-main" className="pub-page pubhub">
@@ -103,9 +119,9 @@ export function PublicResourcesPage() {
         <section className="pubhub-find" aria-label="Search and filters">
           <div className="rh-search" role="search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M21 21l-4.3-4.3m1.8-5.7a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" /></svg>
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an activity, for example “present perfect for experience”" aria-label="Search activities" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={phone ? 'Find an activity' : 'Find an activity, for example “present perfect for experience”'} enterKeyHint="search" aria-label="Search activities" />
           </div>
-          <div className="rh-filter-row">
+          {phone ? <PhoneFilters f={f} set={set} applied={applied} found={found} /> : <div className="rh-filter-row">
             <FilterSelect k="level" value={f.level} set={set} />
             <FilterSelect k="aim" value={f.aim} set={set} />
             <FilterSelect k="time" value={f.time} set={set} />
@@ -114,10 +130,10 @@ export function PublicResourcesPage() {
               More filters
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ws-chev"><path d="m6 9 6 6 6-6" /></svg>
             </button>
-          </div>
-          {more && <div className="rh-filter-row" id="pubhub-more"><FilterSelect k="interaction" value={f.interaction} set={set} /><FilterSelect k="prep" value={f.prep} set={set} /><FilterSelect k="kind" value={f.kind} set={set} /></div>}
+          </div>}
+          {more && !phone && <div className="rh-filter-row" id="pubhub-more"><FilterSelect k="interaction" value={f.interaction} set={set} /><FilterSelect k="prep" value={f.prep} set={set} /><FilterSelect k="kind" value={f.kind} set={set} /></div>}
           <div className="pubhub-status">
-            <span role="status">{cards === null ? 'One moment…' : results.length === 1 ? '1 activity' : `${results.length} activities`}{typedLevels.length > 0 && cards !== null ? ` at ${typedLevels.join(' or ')}` : ''}</span>
+            <span role="status">{cards === null ? 'One moment…' : found}{typedLevels.length > 0 && cards !== null ? ` at ${typedLevels.join(' or ')}` : ''}</span>
             {applied.length > 0 && <ul className="pubhub-chips" aria-label="Filters">
               {applied.map((k) => <li key={k}><button type="button" className="pubhub-chip" onClick={() => set(k, k === 'online' ? false : '')} aria-label={`Remove ${chipText(k, f[k])}`}>{chipText(k, f[k])}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></li>)}
             </ul>}
@@ -157,7 +173,8 @@ function AccountPanel({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function LearnerPreview({ card, onClose }: { card: PublicHubCard; onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null), phone = usePhone();
+  useBackCloses(true, onClose);
   useEffect(() => {
     close.current?.focus();
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -169,12 +186,12 @@ function LearnerPreview({ card, onClose }: { card: PublicHubCard; onClose: () =>
   const draft = { ...card, sections, energy: 2, state: 'draft', revision: 0, publishedRevision: null, authorUid: '', updatedAt: 0 } as unknown as HubResourceDraft;
   const first = sections.find((s) => s.audience === 'learner');
   return (
-    <div className="pa-preview" role="dialog" aria-modal="true" aria-labelledby="pa-preview-title">
-      <header>
+    <div className="pa-preview" role="dialog" aria-modal="true" aria-labelledby={phone ? undefined : 'pa-preview-title'} aria-label={phone ? card.title : undefined}>
+      {phone ? <div className="pa-preview-top"><PhoneHead back={{ label: 'the activity', onClick: onClose }} small="As a learner" title={card.title} /><p>This is a preview. Your answers won’t be saved.</p></div> : <header>
         <div><span className="ht-label">As a learner</span><h2 id="pa-preview-title">{card.title}</h2></div>
         <p className="pa-preview-note">This is a preview. Your answers won’t be saved.</p>
         <button ref={close} type="button" className="pub-secondary" onClick={onClose}>Close the preview</button>
-      </header>
+      </header>}
       <div className="pa-preview-body"><ResourceLivePreview draft={draft} activeSectionId={first?.id ?? ''} collection={HUB_COLLECTIONS.find((c) => c.id === card.collectionId)} classLayout fixedView="learner" /></div>
     </div>
   );
@@ -184,7 +201,7 @@ const TABS = [['learner', 'Learner pages'], ['notes', 'Teacher’s notes'], ['an
 
 export function PublicActivityPage() {
   const { id = '' } = useParams();
-  const open = useSignUpOpen();
+  const open = useSignUpOpen(), phone = usePhone();
   const [card, setCard] = useState<PublicHubCard | null | undefined>(undefined);
   const [tab, setTab] = useState<typeof TABS[number][0]>('learner');
   const [ask, setAsk] = useState('');
@@ -228,10 +245,13 @@ export function PublicActivityPage() {
           {card.open && (
             <div className="pa-actions">
               <button type="button" className="pub-button" onClick={() => setTrying(true)}>Try it as a learner</button>
-              {asker('print', 'Print')}
-              {asker('class', 'Use in a class')}
-              {asker('adapt', 'Adapt')}
+              {phone ? <button type="button" className="pub-secondary" aria-haspopup="dialog" onClick={() => setAsk('all')}>Print, teach or adapt</button> : <>
+                {asker('print', 'Print')}
+                {asker('class', 'Use in a class')}
+                {asker('adapt', 'Adapt')}
+              </>}
               <button type="button" className="pub-secondary" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
+              <ShareOut link={window.location.href} title={card.title} className="pub-secondary" />
               <span className="sr-only" role="status">{copied ? 'Link copied' : ''}</span>
             </div>
           )}
@@ -245,6 +265,7 @@ export function PublicActivityPage() {
             <div className="pa-pages" role="tabpanel" id="pa-panel" aria-labelledby={'pa-tab-' + tab} tabIndex={0}>
               {activity && (tab === 'learner' ? <Pages activity={activity} collection={collectionFor(card.collectionId)} /> : <TeacherPages activity={activity} collection={collectionFor(card.collectionId)} only={tab} />)}
             </div>
+            {ask === 'all' && <PhoneSheet title="Print, teach or adapt" className="pa-sheet" onClose={() => setAsk('')}><p>{open ? 'Make a free account to print, adapt and use this activity in your classes.' : 'Teachers with an account can print, adapt and teach this. Accounts are by invitation for now.'}</p><MainButton /></PhoneSheet>}
             {trying && <LearnerPreview card={card} onClose={() => setTrying(false)} />}
           </>
         ) : (

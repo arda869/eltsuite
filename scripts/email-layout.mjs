@@ -62,7 +62,7 @@ export const p = (html) => `<p class="ink" style="margin:0 0 14px;font:16px/1.65
 export const small = (html) => `<p class="muted" style="margin:0 0 12px;font:14px/1.6 ${SANS};color:${C.muted}">${html}</p>`;
 export const hero = (src, alt) => `<img src="${esc(src)}" alt="${esc(alt)}" width="600" style="width:100%;max-width:600px;height:auto;display:block;border:0">`;
 export const button = (href, label, color = C.accent) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td class="pulse" style="border-radius:10px;background:${color}"><a class="btn" href="${esc(href)}" style="display:inline-block;padding:13px 24px;font:700 16px/1 ${SANS};color:${C.ink};text-decoration:none;border-radius:10px">${esc(label)}</a></td></tr></table>`;
+  `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td class="pulse" style="border-radius:10px;background:${color}"><a class="btn" href="${esc(href)}" style="display:inline-block;padding:14px 24px;font:700 16px/1 ${SANS};color:${C.ink};text-decoration:none;border-radius:10px">${esc(label)}</a></td></tr></table>`;
 export const textLink = (href, label) => `<a href="${esc(href)}" style="color:${C.accentText};font:700 15px ${SANS};text-decoration:underline">${esc(label)}</a>`;
 export const callout = (html, accent = C.accent) =>
   `<div class="soft" style="margin:18px 0;padding:16px 18px;background:${C.soft};border-left:4px solid ${accent};border-radius:8px;font:15px/1.6 ${SANS};color:${C.ink}">${html}</div>`;
