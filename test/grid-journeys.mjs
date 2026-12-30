@@ -194,6 +194,23 @@ async function editing(s, BASE, axe) {
   return s;
 }
 
+/** Somebody who comes when the game is on has the same screen as those who play: on a phone, all of it. */
+async function late(s, BASE) {
+  const d = await lesson(s, 'ships', 'groups', {}, ['Mia', 'Leo', 'Sara']); await openLesson(s, BASE, d);
+  // The teacher puts Sara in the group when its game has begun.
+  const group = sara => s.p.evaluate(async sara => { const d = JSON.parse(localStorage.getItem('mockdemo')), fs = await import('/test/mock/firestore.ts'), all = Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => k.startsWith(`classes/${d.classId}/learners/`)); await fs.setDoc(fs.doc({}, `classes/${d.classId}/groupSets/g1`), { name: 'Groups', groups: [{ id: 'g', name: 'Group 1', members: all.filter(([, v]) => sara || !v.displayName.startsWith('Sara')).map(([k]) => k.split('/').pop()) }] }); }, sara);
+  await group(false);
+  const phone = { width: 390, height: 844 }, whole = async (p, who) => { await p.bringToFront(); await p.locator('.gg').waitFor(); await p.waitForTimeout(1200); const b = await p.locator('.gg').boundingBox(); assert.ok(b.x <= 0 && b.y <= 0 && b.width >= phone.width && b.height >= phone.height, `${who}’s game has ${Math.round(b.width)} × ${Math.round(b.height)} of the phone`); };
+  const Leo = await learner(s, BASE, d, 'Leo', [speech('no'), FLAT], phone), Mia = await learner(s, BASE, d, 'Mia', [speech('no'), FLAT]);
+  await s.p.bringToFront(); await teach(s.p); await until(s.p, 'the game is on', g => g.step === 'place'); await whole(Leo, 'Leo');
+  await press(Leo, 'button', 'Start'); await until(s.p, 'Leo is ready', g => g.ships.ready.b || g.ships.ready.a); await ready(Mia); await Mia.waitForTimeout(1000); await press(Mia, 'button', 'Start'); await until(s.p, 'both are ready', g => g.step === 'fire');
+  await group(true);
+  const Sara = await learner(s, BASE, d, 'Sara', [speech('no'), FLAT], phone), g = (await roomOf(s.p)).state; assert.ok(!g.people.some(p => p.id === d.uids.Sara), 'Sara came after the start');
+  await whole(Sara, 'Sara'); await fits(Sara, 'watching on a phone');
+  await press(Sara, 'button', 'Leave full screen'); await Sara.waitForTimeout(400); assert.ok((await Sara.locator('.gg').boundingBox()).height < phone.height, 'and she can leave it');
+  await until(s.p, 'Sara plays for a side', g => [...g.sides.a.who, ...g.sides.b.who].includes(d.uids.Sara)); assert.equal(await Sara.getByRole('button', { name: 'Move on' }).count(), 0, 'she plays, and doesn’t watch');
+}
+
 export const gridJourneys = ({ session, BASE, axe, found }) => {
   const check = (p, name) => axe(p, name, found), run = play => async b => { const s = await session(b); await play(s, BASE, check); return s; };
   return {
@@ -201,6 +218,7 @@ export const gridJourneys = ({ session, BASE, axe, found }) => {
     'Battleships: on your own against the computer, with questions, on a phone turned both ways': run(shipsAlone),
     'Secret picture: two learners say, mark and guess, and neither is sent the other’s picture': run(secretWhole),
     'Secret picture: on your own against the computer, which marks what it hears': run(secretAlone),
+    'Battleships: a learner who comes late has the whole phone too': run(late),
     'Battleships and Secret picture: made and changed in the right-hand pane, and printed': run(editing),
   };
 };
