@@ -52,7 +52,7 @@ export function ListenView({ name, onName, card, script, changes = [], onAgain, 
         </section>}
         <p className="pm-note" role="status">{note}</p>
       </main>
-      <footer className="pm-foot"><button type="button" className="btn" onClick={onAnother}>Record another</button><button type="button" className="btn primary" disabled={!onAdd} onClick={onAdd}>Add to a lesson</button></footer>
+      <footer className="pm-foot"><button type="button" className="btn" onClick={onAnother}>Record another</button><button type="button" className="btn primary" disabled={!onAdd} onClick={onAdd}>Add to a class</button></footer>
       {line && <LineSheet line={line} onClose={() => setLine(null)} />}
     </div>
   );

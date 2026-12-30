@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { feedbackOf, isAlone, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from '../lib/itemKind';
+import { feedbackOf, isAlone, isMaterial, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE, toolOf } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import type { LessonMode } from '../lib/lessonMode';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
@@ -52,6 +52,14 @@ import { PhoneMain, RowSwipe, usePhone } from './phone';
 import { carryRow, ordersAt } from './phone/carryRow';
 import './class-page.css';
 import { later } from './later';
+import { useResponses } from '../lib/survey';
+import { hostOf } from '../editor/linkUrl';
+import { NoteText, noteTitle } from '../beside/noteText';
+import { giveNote } from '../beside/give';
+import '../beside/beside.css';
+const NoteBox = lazy(() => import('../beside/NoteBox'));
+const ChangeLink = later(() => import('../beside/Change').then((m) => m.ChangeLink), true);
+const ChangeAsk = later(() => import('../beside/Change').then((m) => m.ChangeAsk), true);
 const WorksheetDialog = later(() => import('./WorksheetDialog').then((m) => m.WorksheetDialog));
 export { MoreButton };
 
@@ -68,10 +76,12 @@ const further = (button: HTMLElement, items: MenuItem[]) => () => { button.focus
 
 function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDoc; item: Item; list: Item[]; items: Item[]; topics: Topic[]; onResults?: (item: Item) => void; data: RowData }) {
   const { user } = useAuth();
-  const [win, setWin] = useState<'' | 'date' | 'copy' | 'share' | 'recap' | 'print'>('');
+  const [win, setWin] = useState<'' | 'date' | 'copy' | 'share' | 'recap' | 'print' | 'link' | 'ask' | 'note'>('');
   const [msg, setMsg] = useState('');
   const busy = useRef(false);
-  const mode = modeOfItem(item), kind = kindOfItem(item), alone = isAlone(item);
+  const mode = modeOfItem(item), kind = kindOfItem(item), alone = isAlone(item), tool = toolOf(item), given = isMaterial(item);
+  // A page of another website opens from the list itself, and nothing of the class goes with it.
+  const away = tool === 'link' && !item.video ? item.link?.url : undefined, results = !given && item.type !== 'flashcards' && hasReports(modeOfItem(item));
   const at = list.findIndex((x) => x.id === item.id);
   const open = `/class/${c.id}/lesson/${item.id}`;
   const say = (text: string) => { setMsg(text); };
@@ -127,15 +137,18 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
   const lookMenu = (): MenuItem[] => [
-    ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
+    ...(results ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
     ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
   ];
   const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
-    { label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') },
+    ...(tool === 'note' ? [{ label: 'Change the note', icon: 'edit', onClick: () => setWin('note') }] : []),
+    ...(away ? [{ label: 'Change the link…', icon: 'link', onClick: () => setWin('link') }] : []),
+    ...(item.ask ? [{ label: 'Change the question…', icon: 'edit', onClick: () => setWin('ask') }, { label: item.ask.closed ? 'Open the question again' : 'Close the question', icon: item.ask.closed ? 'unlock' : 'done', hint: item.ask.closed ? undefined : 'No more answers, and none can change', onClick: () => save({ ask: { ...item.ask!, closed: !item.ask!.closed } }, 'change it') }] : []),
+    ...(given ? [] : [{ label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') }]),
     // An exam is shown from the ••• only: nobody is shown one by a slip.
     { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', swipe: item.type === 'exam' ? undefined : item.hidden ? 'Show' : 'Hide', onClick: () => void (byTouch() ? hideOrShow() : close({ hidden: !item.hidden })) },
-    { label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => void close({ locked: !item.locked }) },
+    ...(tool === 'note' ? [] : [{ label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => void close({ locked: !item.locked }) }]),
     'sep',
     ...(topics.length ? [{ label: 'Move to topic…', icon: 'folder', onClick: further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]) }] : []),
     { label: 'Move up', icon: 'moveUp', disabled: at <= 0, onClick: () => move(-1) },
@@ -143,19 +156,20 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     'sep',
     // What an app made has no lesson type.
     ...(!alone ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
-    ...(item.type !== 'flashcards' && hasReports(mode) ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
+    ...(results ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
     ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
     ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
     'sep',
     // On a computer the name is changed in the open lesson, in its bar.
-    ...(onPhone() ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); }) }] : []),
+    ...(onPhone() && !['note', 'ask'].includes(tool ?? '') || (given && !['note', 'ask', 'link'].includes(tool ?? '')) ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); }) }] : []),
     { label: 'Copy…', icon: 'copyall', onClick: further(b, [
       { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind === 'exam' ? 'exam' : 'same', `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
       { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
       ...(!alone ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
     ]) },
-    { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') },
-    learnersLinkRow(item, topics),
+    // A material is a file of the teacher’s: it is shared from there.
+    ...(given || tool === 'doc' ? [] : [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') }]),
+    ...(tool === 'note' ? [] : [learnersLinkRow(item, topics)]),
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
   ];
@@ -164,7 +178,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   // learners see it, then how far they are.
   const need = itemNeeds(data.answers, item);
   const here = canTrack(mode) ? data.online.filter((p) => p.itemId === item.id) : [];
-  const progress = item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
+  const progress = given || item.type === 'lesson' || item.type === 'flashcards' ? null : itemProgress(item, data.byLearner, data.learnerIds);
   const talk = kind === 'talk' ? data.talks?.find((t) => t.itemId === item.id) : undefined;
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
@@ -172,6 +186,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     : data.edits && (need.mark || need.corrections || need.exams) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{feedbackOf(item) ? waitingWords(need.mark + need.corrections) : needsLabels(need)[0].text}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
+    : item.ask ? <AskNote classId={c.id} item={item} of={data.learnerIds.length} />
     : progress && progress.of > 0 ? <span className="cw-note" data-note="done">{progress.done} of {progress.of} {kind === 'minigame' ? 'played' : 'done'}</span>
     : null;
   const date = dateOnRow(item);
@@ -179,7 +194,9 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     <li id={'item-' + item.id} className={'cw-row' + (item.hidden ? ' is-hidden' : '')} data-type={item.type} data-kind={kind} data-menu-row onPointerDown={data.edits ? (e) => carryRow(e, { name: item.title, onto: '.cw-row, .cw-topic-head', within: e.currentTarget.closest('.lessons'), drop: putAt }) : undefined}>
       <ItemTile item={item} label={!alone} />
       <span className="cw-what">
-        {alone ? <span className="cw-named"><Link to={open} className="title">{item.title}</Link><small>{kindLine(item)}</small></span> : <Link to={open} className="title">{item.title}</Link>}
+        {tool === 'note' ? win === 'note' ? <Suspense fallback={null}><NoteBox value={item.note} onClose={() => setWin('')} onSave={(n) => updateItem(c.id, item.id, { note: n, title: noteTitle(n) })} /></Suspense> : <NoteText note={item.note} />
+          : away ? <span className="cw-named"><a href={away} target="_blank" rel="noopener noreferrer" className="title">{item.title}</a><small>{kindLine(item)} · {hostOf(away)}, leaves ELT Suite</small>{item.link?.about && <small>{item.link.about}</small>}</span>
+          : alone ? <span className="cw-named"><Link to={open} className="title">{item.title}</Link><small>{kindLine(item)}</small></span> : <Link to={open} className="title">{item.title}</Link>}
         {note}
         {msg && <span className="cw-msg" role="status">{msg}</span>}
       </span>
@@ -189,9 +206,17 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       {win === 'copy' && <CopyDialog kind="lesson" fromClass={c.id} itemId={item.id} title={item.title} onClose={() => setWin('')} onDone={say} />}
       {win === 'share' && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId: c.id, itemId: item.id }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setWin('')} />}
       {win === 'recap' && <RecapDialog c={c} item={item} items={list} onClose={() => setWin('')} />}
+      {win === 'link' && <ChangeLink classId={c.id} item={item} onClose={() => setWin('')} />}
+      {win === 'ask' && <ChangeAsk classId={c.id} item={item} onClose={() => setWin('')} />}
       {win === 'print' && <WorksheetDialog classId={c.id} itemId={item.id} onClose={() => setWin('')} />}
     </li>
   );
+}
+
+/** How many have answered a quick question. */
+function AskNote({ classId, item, of }: { classId: string; item: Item; of: number }) {
+  const n = new Set(useResponses(classId, item.ask!.id).map((r) => r.uid)).size;
+  return <span className="cw-note" data-note="done">{item.ask!.closed && 'Closed. '}{of ? `${n} of ${of} answered` : ''}</span>;
 }
 
 // What the teacher folded or opened is remembered. Until then, a topic whose lessons are all taught
@@ -319,7 +344,10 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
     ];
   };
   const rows = (list: Item[]) => list.map((i) => <ItemRow key={i.id} c={c} item={i} list={list} items={items} topics={sortedTopics} onResults={onResults} data={data} />);
-  const nothing = !items.length && !topics.length;
+  // A note is written where it will stand: at the end of its topic, or of what is in no topic.
+  const writing = adding?.what === 'note' ? adding : null, noteIn = writing && topics.some((t) => t.id === writing.topicId) ? writing.topicId : null;
+  const draft = writing && <li className="cw-row" data-kind="note"><span className="cw-what"><Suspense fallback={null}><NoteBox onClose={() => setAdding(null)} onSave={(n) => giveNote(n, { classId: c.id, className: c.name, topicId: noteIn }).then((id) => added(id, noteIn, false))} /></Suspense></span></li>;
+  const nothing = !items.length && !topics.length && !writing;
   // What waits to be marked is said once: under the last lesson when there is one.
   const last = lastTime(live, isLive(live), items, user?.uid), needs = teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />;
   return (
@@ -337,25 +365,25 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
             {teaches && (phone ? <PhoneMain label="Add" onClick={(e) => add(e.currentTarget)} /> : <AddButton onOpen={add} />)}
           </div>
           {sortedTopics.map((t) => {
-            const list = byTopic(t.id), shut = folded(t);
+            const list = byTopic(t.id), here = noteIn === t.id, shut = folded(t) && !here;
             return (
               <section key={t.id} className={'cw-topic' + (shut ? ' folded' : '')} aria-label={t.name} data-of={t.id}>
                 {teaches && byTouch() && <RowSwipe />}
                 <TopicHead c={c} t={t} list={list} folded={shut} taught={allTaught(list)} onFold={() => (rowsWillMove(LIST, true), folds.set(t.id, !shut))} onCarry={teaches ? putTopic(t) : undefined} menu={teaches ? topicMenu(t, list) : undefined} />
-                {!shut && (list.length ? <ul className="cw-items">{rows(list)}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
+                {!shut && (list.length || here ? <ul className="cw-items">{rows(list)}{here && draft}</ul> : <p className="cw-empty">Nothing in this topic yet.{teaches && <> <button type="button" className="btn link" aria-haspopup="menu" onClick={(e) => add(e.currentTarget, t.id)}>Add to this topic</button></>}</p>)}
               </section>
             );
           })}
-          {loose.length > 0 && (
+          {(loose.length > 0 || (writing && !noteIn)) && (
             <section className="cw-topic" aria-label={sortedTopics.length ? 'Not in a topic' : 'Lessons'}>
               {teaches && byTouch() && <RowSwipe />}
               {sortedTopics.length > 0 && <div className="cw-topic-head" data-topic=""><span className="topic-name">Not in a topic</span></div>}
-              <ul className="cw-items">{rows(loose)}</ul>
+              <ul className="cw-items">{rows(loose)}{!noteIn && draft}</ul>
             </section>
           )}
         </>
       )}
-      {adding && <AddToClassWindow c={c} adding={adding} topics={sortedTopics} items={items} onClose={() => setAdding(null)} onAdded={added} />}
+      {adding && !writing && <AddToClassWindow c={c} adding={adding} topics={sortedTopics} items={items} onClose={() => setAdding(null)} onAdded={added} />}
     </div>
   );
 }

@@ -45,9 +45,9 @@ test('a minigame says which game it is, and is played, never handed in or marked
 test('every game but Hot potato can be played by one learner on their own', () => {
   assert.equal(m.MINI_GAMES.length, 18); assert.deepEqual(m.MINI_GAMES.filter((g) => !m.playsAlone(g.k)).map((g) => g.k), ['potato']);
 });
-test('only flashcards, minigames and AI Language Feedback are offered a place of their own', () => {
-  for (const k of ['flash', 'write', 'talk', 'say', 'minigame']) { assert.ok(m.standsAlone(k)); assert.equal(m.addName(k), 'Add to a class'); }
-  for (const k of ['map', 'chart', 'pdf', 'recording', 'video', 'task']) { assert.ok(!m.standsAlone(k)); assert.equal(m.addName(k), 'Add to a lesson'); }
+test('flashcards, minigames, AI Language Feedback and materials are offered a place of their own', () => {
+  for (const k of ['flash', 'write', 'talk', 'say', 'minigame', 'doc', 'pdf', 'recording', 'video']) { assert.ok(m.standsAlone(k)); assert.equal(m.addName(k), 'Add to a class'); }
+  for (const k of ['map', 'chart', 'task']) { assert.ok(!m.standsAlone(k)); assert.equal(m.addName(k), 'Add to a lesson'); }
 });
 test('a map or a chart in a lesson makes its own questions', () => {
   const map = { kind: 'map', title: '', lines: [], items: [{ id: 'a', kind: 'marker', label: 'A', x: 0, y: 0 }, { id: 'b', kind: 'marker', label: 'Bank', x: 9, y: 9 }] };

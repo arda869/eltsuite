@@ -17,7 +17,7 @@ export type MakePlace = {
   /** The folder in My Files, when one is open. */ folder?: string;
   /** The lesson it is for. */ lessonId?: string;
 } & (
-  | { /** It is put in here, by its name: “Add to the task”. */ into: 'task' | 'page' | 'message'; onPick: (p: Picked) => void }
+  | { /** It is put in here, by its name: “Add to the task”. */ into: 'task' | 'page' | 'message' | 'class'; onPick: (p: Picked) => void }
   | { into: 'files'; /** The recording it was for is closed: it goes in here by itself once it is made. */ alone?: boolean }
   | { /** An open recording. */ into: 'recording'; /** Where its playhead is, once there is a sound in it. */ head: () => number | null; onSpeech: (rows: SpeechInsertion[], where: 'head' | 'end', way: Way) => void; onSong: (song: SongMade, where: 'head' | 'end') => void }
 );

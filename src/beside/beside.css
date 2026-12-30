@@ -1,0 +1,65 @@
+/* What stands beside the lessons in a class: notes, quick questions, files and folders (src/beside/). */
+.bs-note { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.bs-note p { margin: 0; }
+.bs-note p + p { margin-top: 8px; }
+.bs-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.bs-notebox { width: 100%; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); }
+.bs-notebox:focus-within { border-color: var(--ink); }
+body .bs-notebox .note-editor, body .bs-notebox .note-editor p { font-family: var(--sans); font-size: 14px; }
+.bs-notebox .note-editor { min-height: 72px; padding: 12px 16px; line-height: 1.5; outline: none; }
+.bs-notebox .note-editor p { margin: 0; }
+.bs-notebox .note-editor p + p { margin-top: 8px; }
+.bs-notebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--hair-strong); }
+.bs-notebar > [role='toolbar'] { display: flex; gap: 4px; margin-right: auto; }
+.cw-row[data-kind='note'] .cw-what { flex: 1; }
+
+.bs-page { max-width: 760px; }
+.bs-title { margin: 0 0 16px; font-size: 24px; }
+.bs-card { display: grid; justify-items: start; gap: 12px; padding: 24px; border: 1px solid var(--hair-strong); border-radius: 16px; background: var(--paper); }
+.bs-card + .bs-card { margin-top: 16px; }
+.bs-card p { margin: 0; }
+.bs-q { font-size: 20px; font-weight: 700; line-height: 1.35; }
+.bs-ask, .bs-ask-all, .bs-counts { width: 100%; }
+.bs-ask { display: grid; gap: 8px; }
+.bs-ask > p { margin: 0; }
+.bs-ask-all { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hair-strong); }
+.bs-inlist { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.item.is-ask { align-items: flex-start; }
+.bs-counts { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.bs-counts.is-waits { padding-top: 8px; border-top: 1px solid var(--hair-strong); }
+.bs-count { display: grid; grid-template-columns: minmax(0, 2fr) minmax(60px, 3fr) 32px; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.bs-count:disabled { cursor: default; }
+.bs-count:not(:disabled):hover { background: color-mix(in srgb, currentColor 5%, transparent); }
+.bs-count-l { overflow-wrap: anywhere; }
+.bs-count-b { height: 12px; border-radius: 6px; background: var(--hair-strong); overflow: hidden; }
+.bs-count-b i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
+.bs-count b { text-align: right; font-variant-numeric: tabular-nums; }
+.bs-names { margin: 0 !important; padding: 4px 8px 12px; color: var(--soft); }
+.bs-hand { margin: 12px 0 0; }
+
+.bs-choices { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.bs-choices legend { padding: 0; margin-bottom: 4px; }
+.bs-choices > .btn { justify-self: start; }
+.bs-choice { display: flex; align-items: center; gap: 8px; }
+.bs-choice input { flex: 1; min-width: 0; }
+.switch-row span > small { display: block; margin-top: 4px; font-weight: 400; color: var(--soft); }
+
+.bs-all { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.bs-things { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bs-in { margin: 16px 0 8px; font-size: 14px; }
+.bs-thing { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); }
+.bs-thing > .ui-icon, .bs-thing > svg { flex: none; }
+.bs-thing-n { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bs-thing-n small { color: var(--soft); }
+.bs-video { display: block; width: 100%; max-height: 70vh; margin-top: 8px; border-radius: 12px; background: #000; }
+.bs-pdf-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 8px 0; background: var(--bg); }
+.bs-pdf-bar strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 820px) {
+  .bs-card { padding: 16px; }
+  .bs-thing { flex-wrap: wrap; }
+  .bs-thing-n { flex-basis: calc(100% - 32px); flex-grow: 0; }
+  .bs-thing .btn { flex: 1; min-height: 44px; }
+  .bs-count { min-height: 44px; }
+  .bs-notebar .btn { min-height: 44px; }
+}

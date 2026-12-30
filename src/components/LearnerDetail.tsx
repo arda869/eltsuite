@@ -16,7 +16,7 @@ import { Avatar } from './avatars';
 import { UiIcon } from './UiIcon';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
-import { GROUP_ONE, groupOf } from '../lib/itemKind';
+import { GROUP_ONE, groupOf, isWork } from '../lib/itemKind';
 import { hasReports, modeOfItem } from '../lib/lessonMode';
 import { LearnerPortfolioPage } from './Portfolio';
 import { theme } from '../lib/themes';
@@ -57,7 +57,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
 
   const sortedItems = useMemo(() => [...items].sort((a, b) => a.order - b.order), [items]);
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
-  const results = sortedItems.map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
+  const results = sortedItems.filter(isWork).map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
   const scored = results.filter((x) => x.r.pct !== null);
   const avg = scored.length ? Math.round(scored.reduce((s, x) => s + (x.r.pct ?? 0), 0) / scored.length) : null;
   const handedIn = results.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;

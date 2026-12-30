@@ -33,7 +33,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
   const live = useLiveAi(), busy = working || live.showing, draft = live.showing ? null : made;
   useAiActivity({ active: busy, title: 'Game questions', detail: 'Writing your questions…', error });
   useEffect(() => { if (!user || !open) return; void getDocs(query(collection(db, 'classes'), where('teacherId', '==', user.uid))).then(s => setClasses(s.docs.filter(d => notSession(d.data())).map(d => ({ ...(d.data() as PickClass), id: d.id, name: d.data().name || 'Class' })))).catch(() => {}); }, [user, open]);
-  useEffect(() => { setLessonId(''); setLessons([]); if (classId) void getDocs(collection(db, 'classes', classId, 'items')).then(s => setLessons(s.docs.filter(d => d.data().kind !== 'topic').map(d => ({ id: d.id, name: d.data().title || 'Lesson' })))).catch(() => {}); }, [classId]);
+  useEffect(() => { setLessonId(''); setLessons([]); if (classId) void getDocs(collection(db, 'classes', classId, 'items')).then(s => setLessons(s.docs.filter(d => d.data().kind !== 'topic' && d.data().type !== 'material').map(d => ({ id: d.id, name: d.data().title || 'Lesson' })))).catch(() => {}); }, [classId]);
 
   const create = async () => {
     if (busy || !description.trim()) return;

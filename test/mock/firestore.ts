@@ -220,17 +220,23 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
 function write(ops: ((s: Record<string, Data>) => void)[]) {
   const keys = (s: Record<string, Data>) => Object.keys(s).filter((k) => k.endsWith('/private/key'));
   const classesOf = (s: Record<string, Data>) => new Map(Object.keys(s).filter((k) => /^classes\/[^/]+$/.test(k)).map((k) => [k, { said: [s[k].status, s[k].name].join(), teachers: [String(s[k].teacherId ?? ''), ...Object.keys((s[k].coTeachers as Data) ?? {})] }]));
+  const asked = (s: Record<string, Data>) => Object.keys(s).filter((k) => /^classes\/[^/]+\/(surveyResponses|items)\/[^/]+$/.test(k) && (k.includes('/surveyResponses/') || s[k].ask || s[k].type === 'material' || s[k].tool === 'doc'));
+  let told: [string, Data, boolean][] = [];
   let changed: string[] = [], spoken: string[] = [], shut: [string, string[]][] = [];
   mutate(KEY, (s) => {
     const all = s as Record<string, Data>, before = new Map(keys(all).map((k) => [k, JSON.stringify(all[k])]));
-    const was = classesOf(all);
+    const was = classesOf(all), had = new Map(asked(all).map((k) => [k, all[k]]));
     ops.forEach((o) => o(all));
     const now = classesOf(all);
     shut = [...was].filter(([k, v]) => JSON.stringify(now.get(k)) !== JSON.stringify(v)).map(([k, v]) => [k.slice(8), v.teachers]);
+    told = [...asked(all).filter((k) => k.includes('/surveyResponses/') && JSON.stringify(had.get(k)) !== JSON.stringify(all[k])).map((k): [string, Data, boolean] => [k, all[k], false]), ...[...had].filter(([k]) => k.includes('/items/') && !all[k]).map(([k, v]): [string, Data, boolean] => [k, v, true])];
     changed = keys(all).filter((k) => JSON.stringify(all[k]) !== before.get(k));
     // A voice note nobody has written down yet (voice.ts).
     spoken = Object.keys(all).filter((k) => /^chats\/[^/]+\/msgs\//.test(k) && all[k].voice && !all[k.replace('/msgs/', '/voice/')]);
   });
+  // The server hears that a quick question was answered, or that something beside the lessons was deleted.
+  const beside = '/test/mock/beside.ts';
+  if (told.length) void import(/* @vite-ignore */ beside).then((m) => told.forEach(([k, d, gone]) => (gone ? m.itemGone(k, d) : m.answered(k, d))), () => {});
   const voice = '/test/mock/voice.ts';
   if (spoken.length) void import(/* @vite-ignore */ voice).then((m) => spoken.forEach(m.noteSent), () => {});
   // The server hears that a class was archived, deleted, restored or renamed (functions/messaging/class-chat.js).

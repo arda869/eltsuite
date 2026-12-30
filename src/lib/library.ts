@@ -40,7 +40,7 @@ export function loadLibrary(uid: string, fresh = false): Promise<Lib> {
       classes.map(async (c) => {
         const [items, reg] = await Promise.all([getDocs(collection(db, 'classes', c.id, 'items')).catch(() => null), getDocs(collection(db, 'classes', c.id, 'collabs')).catch(() => null)]);
         await Promise.all(
-          (items?.docs ?? []).map(async (it) => {
+          (items?.docs ?? []).filter((it) => it.data().type !== 'material').map(async (it) => {
             const ts = await getDocs(collection(db, 'classes', c.id, 'items', it.id, 'tasks')).catch(() => null);
             for (const t of ts?.docs ?? []) {
               const d = t.data();

@@ -96,7 +96,7 @@ async function mapsAndCharts({ p, demo, errors }, BASE, axe) {
 }
 
 /** A learner's own page, signed in as Mia. */
-const asMia = async (ctx, BASE) => { const l = await ctx.newPage(); await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); return l; };
+export const asMia = async (ctx, BASE) => { const l = await ctx.newPage(); await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid'))); return l; };
 /** One minigame of each kind in My Files, with its words to play with. Answers with the file of each. */
 const seedGames = (p, only) => p.evaluate(async (only) => {
   const [{ newSharedDoc }, { MINI_GAMES }, { sampleSet }, { newMini }] = await Promise.all(['/src/lib/sharedDocs.ts', '/src/minigames/model.ts', '/src/startPages/wordSets.ts', '/src/minigames/model.ts'].map((x) => import(x))), out = {};

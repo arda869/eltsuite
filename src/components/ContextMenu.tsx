@@ -28,7 +28,7 @@ import './lessonMode.css';
 
 // icon: a name in UiIcon; drawn: an icon of its own, in its place. checked: a setting that is on (or off) now,
 // or one of a set of choices. next: a second list opens in its place (openNext). tone: the icon sits on a tile in this kind's colour (lessonMode.css).
-export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; /** At the end of its row, and heard after its name. */ about?: ReactNode; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** The hint is why it can’t be chosen now, or where it can be used: a phone shows it too, under the name. */ why?: boolean; group?: string; next?: boolean; letter?: string; /** One of the buttons a row shows when a finger moves it to the left (components/phone/RowSwipe): its short word. */ swipe?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
+export type MenuItem = { label: string; icon?: string; drawn?: ReactNode; /** At the end of its row, and heard after its name. */ about?: ReactNode; /** A long list: on a computer a second column starts at this group. */ column?: boolean; checked?: boolean; tone?: string; onClick: () => void; danger?: boolean; disabled?: boolean; hint?: string; /** The hint is why it can’t be chosen now, or where it can be used: a phone shows it too, under the name. */ why?: boolean; group?: string; next?: boolean; letter?: string; /** One of the buttons a row shows when a finger moves it to the left (components/phone/RowSwipe): its short word. */ swipe?: string } | 'sep'; // letter: its key in a list that G or N opens (openLetters). group: a small heading above this item, for the ones that belong together
 type Open = { x: number; y: number; items: MenuItem[]; kbd?: boolean; anchorTop?: number; sheet?: boolean; spelling?: SpellingOffer | null; onClose?: () => void; title?: string; /** What the sheet is about: its name on a phone. */ of?: string; /** The page it opens in: the lesson pane can be in a window of its own (LivePopout.ts). */ page?: Document; /** A second list on a phone: what Back opens again. */ back?: () => void } | null;
 // On phones a menu is a sheet like every other (phone/PhoneSheet.tsx): its name and Close at the top, and big rows.
 const phoneSheet = () => typeof window !== 'undefined' && window.matchMedia(PHONE).matches;
@@ -244,7 +244,7 @@ export function MenuHost() {
           <span key={i} className="ctx-sep" role="separator" />
         ) : (
           <Fragment key={i}>
-          {it.group && <span className="ctx-group" role="presentation">{it.group}</span>}
+          {it.group && <span className={'ctx-group' + (it.column ? ' ctx-col' : '')} role="presentation">{it.group}</span>}
           <button
             type="button"
             role={it.checked === undefined ? 'menuitem' : 'menuitemradio'}
@@ -276,7 +276,7 @@ export function MenuHost() {
         ),
       )}
   </>;
-  if (!open.sheet) return createPortal(<div ref={ref} className={'ctx-menu' + (open.title ? ' ctx-letters' : '')} role="menu" aria-label={open.title} style={pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>{rows}</div>, open.page?.body ?? document.body);
+  if (!open.sheet) return createPortal(<div ref={ref} className={'ctx-menu' + (open.title ? ' ctx-letters' : '') + (rest.some((it) => it !== 'sep' && it.column) ? ' ctx-two' : '')} role="menu" aria-label={open.title} style={pos ?? { left: open.x, top: open.y, visibility: 'hidden' }} onContextMenu={(e) => e.preventDefault()}>{rows}</div>, open.page?.body ?? document.body);
   const name = open.title || open.of || 'More';
   return createPortal(
     <>

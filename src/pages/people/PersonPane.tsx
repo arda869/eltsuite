@@ -15,6 +15,7 @@ import { leaveTheGroup, renameTheGroup } from '../../lib/groupActions';
 import { later } from '../../components/later';
 import type { ClassDoc, Item } from '../../lib/classes';
 import { db } from '../../lib/firebase';
+import { isWork } from '../../lib/itemKind';
 import { hasReports, modeOfItem } from '../../lib/lessonMode';
 import { itemResult, statusText, useMyAnswersState } from '../../lib/reports';
 import { removeColleague } from '../../lib/sharing';
@@ -121,7 +122,7 @@ export function LearnerPane({ p, cls, safety, onClose }: { safety: MenuItem[]; p
   }, [classId]);
   // Work they have started or handed in, the newest first, then what is due next.
   const work = useMemo(() => {
-    const list = (items ?? []).filter((i) => !i.hidden && !(i as { deletedAt?: unknown }).deletedAt && i.type !== 'flashcards' && hasReports(modeOfItem(i))).map((i) => ({ i, r: itemResult(i, answers.list, answers.list[0]?.learnerId) }));
+    const list = (items ?? []).filter((i) => isWork(i) && !i.hidden && !(i as { deletedAt?: unknown }).deletedAt && i.type !== 'flashcards' && hasReports(modeOfItem(i))).map((i) => ({ i, r: itemResult(i, answers.list, answers.list[0]?.learnerId) }));
     const last = (id: string) => Math.max(0, ...answers.list.filter((a) => a.itemId === id).map((a) => (a.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? 0));
     const done = list.filter((x) => x.r.status !== 'not-started').map((x) => ({ ...x, at: x.r.submittedAt || last(x.i.id) })).sort((a, b) => b.at - a.at);
     const due = list.filter((x) => x.r.status === 'not-started' && x.i.due && x.i.due > Date.now() - 7 * 864e5).sort((a, b) => a.i.due! - b.i.due!).map((x) => ({ ...x, at: 0 }));

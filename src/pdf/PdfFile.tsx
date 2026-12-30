@@ -78,6 +78,7 @@ import { KeepPages, healPages } from './keepPages';
 import { headerStamps, hasHeader } from './screen/header';
 import { edgesOf, useEdges } from './screen/edges';
 import { AddPdfToLesson } from './screen/AddPdfToLesson';
+import type { Into } from '../tools/model';
 import { CopiesPanel, CopiesView, useCopies } from './screen/Copies';
 import { AbLayer, AbPanel, useAb } from './screen/AbCopies';
 import { SaversPanel, SheetsView, useSavers } from './screen/PrintSavers';
@@ -114,7 +115,7 @@ const PdfDocument = Document.extend({ content: 'pdfBlock' });
 const NODES = safeNodes([...DOC_NODES.slice(1), PdfDocument, ...PDF_NODES, MediaBlock]);
 
 type Slots = { menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null; toolSlot?: HTMLElement | null };
-type Props = { d: SharedDoc; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string }; /** Who has the file, and how somebody named with @ in a comment hears of it. */ known?: FileTalk['known']; onNamed?: FileTalk['onNamed']; /** What File does with the file itself. */ fileRows?: FileRows; /** Add to a lesson, chosen in the bar or here; none when it can’t go in one. */ adding?: boolean; setAdding?: (on: boolean) => void } & Slots;
+type Props = { d: SharedDoc; /** From a class's Add menu: that class already. */ into?: Into; canEdit: boolean; canComment?: boolean; me: { uid: string; name: string }; /** Who has the file, and how somebody named with @ in a comment hears of it. */ known?: FileTalk['known']; onNamed?: FileTalk['onNamed']; /** What File does with the file itself. */ fileRows?: FileRows; /** Add to a lesson, chosen in the bar or here; none when it can’t go in one. */ adding?: boolean; setAdding?: (on: boolean) => void } & Slots;
 export function PdfFile({ canComment, ...p }: Props) {
   const { d, me } = p;
   const session = useCollabSession(d.docKey, me.uid);
@@ -126,7 +127,7 @@ export function PdfFile({ canComment, ...p }: Props) {
 }
 
 type Open = 'print' | 'gaps' | 'header' | 'arrange' | 'copies' | 'ab' | 'savers' | 'larger' | 'smaller' | 'words' | 'task' | 'scan' | null;
-function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, canComment, me, known, onNamed, fileRows, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
+function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdit, canComment, me, known, onNamed, fileRows, menuSlot, besideSlot, toolSlot, session }: Props & { canComment: boolean; session: CollabSession }) {
   const nav = useNavigate();
   const wide = useWide('(min-width: 1181px)'), side = useWide('(min-width: 1101px)'), hand = usePhone(), phone = useWide('(max-width: 700px)') || hand;
   // A phone opens the PDF to be read. The pen (Edit) brings the tools; Done, or Back, puts the tools away.
@@ -656,7 +657,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
   const comment = () => pick('comment');
   const row = (m: Exclude<MenuItem, 'sep'>) => ({ label: m.label, icon: m.icon, drawn: m.drawn, run: m.onClick });
   const menus = [
-    { label: 'File', items: [...(fileRows ? [...fileRows.first, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...(setPlacing ? [{ label: 'Add to a lesson…', icon: 'plus', disabled: !ready, run: () => setPlacing(true) }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers'), ...fromList('larger'), ...fromList('smaller')] },
+    { label: 'File', items: [...(fileRows ? [...fileRows.first, 'sep' as const] : []), ...(pageEdit ? [{ label: 'Save some pages as a new PDF…', icon: 'copy', run: () => void openTool('arrange') }] : []), ...(setPlacing ? [{ label: 'Add to a class…', icon: 'classes', disabled: !ready, run: () => setPlacing(true) }] : []), ...fromList('download'), ...fromList('print'), ...fromList('savers'), ...fromList('larger'), ...fromList('smaller')] },
     { label: 'Edit', items: [C('undo', undo.run, !canEdit || !undo.can || !!busy), C('redo', redo.run, !canEdit || !redo.can || !!busy), 'sep' as const, C('cut', clip('cut'), !inBox && !te.block), C('copy', clip('copy')), C('paste', clip('paste'), !inBox && !te.block), 'sep' as const, { label: 'Search the PDF…', icon: 'find', hint: hintOf('find'), keys: ['find'], run: () => { setFindOpen(true); window.setTimeout(() => findInput.current?.focus(), 0); } }, ...(te.edits.length && canEdit && sees ? ['sep' as const, { label: 'Go back to the original words…', icon: 'history', run: () => void te.revert() }] : [])] },
     { label: 'View', items: [{ label: 'Size', icon: 'search', items: zoomItems(zoom).map((z) => ({ label: z.label, checked: z.checked, run: z.onClick })) }, { label: 'One page', checked: !spread, run: () => setSpread(false) }, { label: 'Two pages side by side', checked: spread, run: () => setSpread(true) }, 'sep' as const, { label: 'Pages', icon: 'pages', ...(wide ? { checked: panels.left } : {}), run: () => { if (wide) return panels.toggleLeft(); void openTool(null).then(() => { setTab('pages'); setDrawer(true); }); } }, { label: 'Comments', icon: 'comment', run: () => { void openTool(null).then(() => showPane('comments')); } }, ...(teacher && hasKey ? [{ label: 'Show the answer key boxes', checked: showKey, run: () => setShowKey((v) => !v) }] : []), 'sep' as const, { ...command('fullscreen', () => {}), run: () => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen.')); } }] },
     ...(canEdit || canComment ? [{ label: 'Insert', items: [...(canEdit ? [{ label: 'Text box', drawn: <Ic n="text" size={16} />, run: () => pick('text') }] : []), ...(canComment ? [{ label: 'Comment', drawn: <Ic n="comment" size={16} />, run: comment }] : []), ...(canEdit ? addItems(editor, pick, teacher && isFile ? addArt : undefined).map(row) : []), ...(canEdit && sees ? [{ label: 'Question', drawn: <Ic n="ask" size={16} />, items: questionItems(pick).map(row) }] : []), ...(canEdit ? [{ label: 'Shape', drawn: <Ic n="shapes" size={16} />, items: shapeItems(editor, pick).map(row) }, ...(asTeacher ? ownItems(addArt).map(row) : [])] : []), ...(pageEdit ? ['sep' as const, { label: 'Pages from another PDF, or photos…', icon: 'pages', run: () => void openTool('arrange') }] : [])] }] : []),
@@ -788,7 +789,7 @@ function Inner({ d, adding: placing = false, setAdding: setPlacing, canEdit, can
       </div>
       {showing && editor && <ShowGate ready={gaps.ready} onClose={() => setShowing(false)}><ShowInClass of={{ file: { src: srcNow, rev: revNow }, editor, edits: te.edits, pages, ocr: ocrLeft }} list={toShow} start={Math.max(0, toShow.findIndex((e) => e.page >= cur && (e.gaps.length > 0 || !toShow.some((x) => x.page === e.page && x.gaps.length))))} title={d.title || 'PDF'} onClose={() => setShowing(false)} /></ShowGate>}
       {region && <RegionToTaskDialog key={regionEx?.key ?? 'part'} region={region} exercise={regionEx} src={src} rev={revNow} first={first} title={d.title || 'PDF'} onClose={() => { setRegion(null); setRegionEx(undefined); }} />}
-      {placing && setPlacing && <AddPdfToLesson d={d} onClose={() => setPlacing(false)} />}
+      {placing && setPlacing && <AddPdfToLesson d={d} into={into} onClose={() => setPlacing(false)} />}
       {art === 'pic' && <PictureDialog classId="" onClose={() => setArt(null)} pick={{ title: 'Add a picture to the page', options: null, onPick: (src, about) => { setArt(null); void readPicture(src).then((p) => placeArt(editor, { kind: 'pic', ...p, alt: about.alt, credit: about.credit }, cur, pages)).catch(() => showToast('We couldn’t add that picture. Save the picture to your device, then upload it.')); } }} />}
       {art === 'sign' && <SignatureWindow uid={me.uid} name={me.name} onClose={() => setArt(null)} onAdd={(s) => { setArt(null); sign(s); }} />}
       {art === 'qr' && <QrWindow uid={me.uid} onClose={() => setArt(null)} onAdd={(a) => { setArt(null); placeArt(editor, a, cur, pages); }} />}

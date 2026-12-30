@@ -14,7 +14,7 @@ import { UiIcon } from './UiIcon';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
-import { GROUP_LABEL, GROUP_ONE, groupOf, kindLabel, toolOf, type Group } from '../lib/itemKind';
+import { GROUP_LABEL, GROUP_ONE, groupOf, isWork, kindLabel, toolOf, type Group } from '../lib/itemKind';
 import { hasReports, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
 import { answersToRead, namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
@@ -85,7 +85,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const [every, setEvery] = useState(false);
   const [by, setBy] = useState<'learners' | 'lessons'>('learners'), [came, setCame] = useState('');
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
-  const items = useMemo(() => all.filter((i) => hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id)), [all, answers, attendance]);
+  const items = useMemo(() => all.filter((i) => isWork(i) && (hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id))), [all, answers, attendance]);
   const list = useMemo(() => items.filter((i) => !type || groupOf(i.type) === type).sort((a, b) => a.order - b.order), [items, type]);
   const roster = [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const everyone = useMemo(() => [...learners, ...moved], [learners, moved]);

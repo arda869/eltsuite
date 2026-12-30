@@ -101,6 +101,7 @@ import { SayActivity } from '../pronunciation/SayActivity';
 import type { SayAnswer } from '../pronunciation/model';
 import type { CollabAttrs } from '../collab/CollabTask';
 import { LinkCardView } from '../editor/LinkCard';
+import { DocHandIn, docIn } from '../beside/DocHandIn';
 import { IpaText } from '../editor/Ipa';
 import { ReflectBlock } from './ReflectBlock';
 import type { ReflectAnswer, RItem } from '../editor/Reflect';
@@ -1491,6 +1492,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         ) : null;
       case 'upload': {
         const id = String(node.attrs?.id ?? '');
+        if (node.attrs?.doc) return <DocHandIn key={key} doc={docIn(contentSaved)} classId={classId ?? ''} selfId={teacher ? undefined : selfId} value={responses[id] as unknown as UploadAnswer | undefined} onChange={onChange ? (v) => onChange(id, v as unknown as Response) : undefined} done={!!results || checkedId(id) || lockedId(id)} />;
         return (
           <div key={key} data-bk={key} className="task-upload">
             {before(node, node.attrs as UploadAttrs)}

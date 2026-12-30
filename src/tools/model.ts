@@ -85,7 +85,7 @@ export const TOOL: Record<ToolKind, { app: 'feedback' | 'files'; name: string; t
 };
 
 /** What can stand beside a class's lessons, on its own: the things that are for learners to do and need no lesson around them. */
-const ALONE_KINDS = ['flash', 'write', 'talk', 'say', 'minigame'];
+const ALONE_KINDS = ['flash', 'write', 'talk', 'say', 'minigame', 'doc', 'pdf', 'recording', 'video'];
 /** Whether it can stand on its own in a class, so its button is “Add to a class”. */
 export const standsAlone = (kind: unknown) => ALONE_KINDS.includes(kind as string);
 export const addName = (kind: unknown) => (standsAlone(kind) ? 'Add to a class' : 'Add to a lesson');
@@ -93,6 +93,8 @@ export const addName = (kind: unknown) => (standsAlone(kind) ? 'Add to a class' 
 export const NEEDS_LESSON = (game: string) => `${game} is for groups. Add it in a lesson.`;
 /** The class it was made for, from that class's Add menu: chosen already. */
 export type Into = { classId: string; topicId: string; at: string };
+/** The address of a file that is to go in a class: its Add to a class is open, with this class, topic and date. */
+export const addAddress = (id: string, at: { classId: string; topicId?: string | null; due?: number | null }) => `/doc/${id}?${new URLSearchParams({ for: at.classId, ...(at.topicId ? { topic: at.topicId } : {}), ...(at.due ? { due: String(at.due) } : {}), add: '1' })}`;
 
 /** Areas to comment on, offered first. The last choice is always the teacher's own words. */
 export const AREAS = {

@@ -647,6 +647,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: await givePdf({ db: adminDb, uid: getAuth().currentUser?.uid, token: {}, data: d, readPdf } as never) }; }
     catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: 'functions/' + code }); }
   }
+  if (name === 'classFiles') {
+    const [{ classFilesCall }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/class-files-core.js'), import('./quiz-admin'), import('./auth')]);
+    try { return { data: await classFilesCall({ db: adminDb, uid: getAuth().currentUser?.uid, token: {}, data: d } as never) }; }
+    catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: 'functions/' + code }); }
+  }
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
     const auth = { uid: getAuth().currentUser?.uid, token: {} };

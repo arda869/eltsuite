@@ -7,6 +7,7 @@ import { newId } from './tasks';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
 import { copyOfTask, NEW_SELF_PRACTICE, withoutExam } from './itemKind';
 import type { LessonMode } from './lessonMode';
+import { copiedDoc, copiedToo, mayCopy } from '../beside/copies';
 import { copyStage, loadPlan, placePlan } from './lessonPlanStore';
 
 // Shared documents and slides in a copied task: keep working on the same ones, start with a
@@ -118,6 +119,7 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   const data = item.data() as DocumentData;
   const asked = opts.type ?? (data.type === 'exam' ? 'exam' : undefined);
   const type = asked === 'exam' ? NEW_SELF_PRACTICE : asked;
+  await mayCopy(data, fromClass, toClass, opts.collab ?? 'same');
   const newRef = doc(collection(db, 'classes', toClass, 'items'));
   const ids: Record<string, string> = {}, step = steps(tasks.docs.length * 2 + 1, opts.at);
   const prepared = await atOnce(tasks.docs, async (t): Promise<{ id: string; parts: TaskParts; notes?: DocumentData }> => {
@@ -125,6 +127,7 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
     return { id: t.id, parts: { ...more, data: { ...withoutExam(d0), anchor: d0.anchor || t.id, content: await named(d0.title, rewriteCollab(d0.content, opts.collab ?? 'same')) } }, ...(n.exists() ? { notes: n.data() } : {}) };
   });
   const batch = writeBatch(db);
+  for (const { id } of prepared) ids[id] = doc(tasksCol(toClass, newRef.id)).id;
   batch.set(newRef, {
     ...data,
     title: opts.title ?? data.title,
@@ -135,8 +138,11 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
     hidden: true, // a copy starts hidden so learners don't see it before it is ready
     taskCount: tasks.docs.filter((t) => t.data().kind !== 'section' && !t.data().hidden && !(t.data().family && t.data().family !== t.id)).length,
     createdAt: serverTimestamp(),
+    // A PDF each learner writes on is one task, and the copy has a task of its own. A question in the copy has answers of its own.
+    ...(data.givenPdf ? { givenPdf: { ...data.givenPdf, task: ids[data.givenPdf.task] ?? data.givenPdf.task } } : {}),
+    ...(data.ask ? { ask: { ...data.ask, id: newId(), closed: false } } : {}),
+    ...copiedDoc(data, prepared[0]?.parts.data.content),
   });
-  for (const { id } of prepared) ids[id] = doc(tasksCol(toClass, newRef.id)).id;
   const linked = versionsIn(prepared.map(({ id, parts }) => ({ id, data: parts.data })), ids, toClass === fromClass ? 'same class' : 'another class');
   // The lesson itself is written last: until every task is in, it isn't in the class at all.
   await allOrNone(toClass, newRef.id, Object.values(ids), async () => {
@@ -148,5 +154,6 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
     await placePlan(plan, toClass, newRef.id, ids, toClass === fromClass ? 'same' : 'other');
     step(await batch.commit());
   });
+  await copiedToo(data, [fromClass, itemId], [toClass, newRef.id], prepared[0]?.parts.data.content);
   return newRef.id;
 }

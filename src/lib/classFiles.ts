@@ -32,6 +32,7 @@ export function useClassLessons(uid?: string, again = 0) {
           const topics = new Map((ts?.docs ?? []).map((d) => [d.id, String(d.data().name ?? 'Topic')]));
           for (const d of is?.docs ?? []) {
             const v = d.data();
+            if (v.type === 'material') continue; // a file, a link or a note: nothing of its own to open here
             out.push({ ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string>, themeColor: c.themeColor, ...(typeof v.schedule?.at === 'number' ? { schedule: v.schedule.at as number } : {}), ...(typeof v.due === 'number' ? { due: v.due as number } : {}) });
           }
         }),

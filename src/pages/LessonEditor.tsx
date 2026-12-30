@@ -161,6 +161,7 @@ import { chatForLesson, useTeacherLessonChat } from '../messages/classChat/Lesso
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
+import { BesideTeacher, besidePage } from '../beside/BesidePage';
 import { feedbackOf, isAlone, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
 import { aloneGame, gameChanged } from '../minigames/alone';
 import { miniNeeds } from '../minigames/needs';
@@ -2771,6 +2772,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
             />
           ) : null;
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
+  if (!isFile && item && besidePage(item)) return <BesideTeacher c={c} item={item} />;
   // The Actions panel (top bar): one tile for each AI job on this lesson. Each opens its own window.
   const editing = mode === 'edit' && !boardView && !nb.open;
   const actionTiles: ActionTile[] = [

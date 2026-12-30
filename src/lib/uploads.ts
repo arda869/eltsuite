@@ -6,7 +6,7 @@ import { db } from './firebase';
 // of its name, type and size. Only the learner who sent it and the class's teachers can open it.
 
 export type FileKind = 'documents' | 'pictures' | 'sound' | 'video' | 'any';
-export type SentFile = { id: string; name: string; type: string; size: number; parts: number };
+export type SentFile = { id: string; name: string; type: string; size: number; parts: number; /** A shared document handed in as it is: its key (src/beside/DocHandIn.tsx). */ doc?: string };
 export const FILE_KINDS: { k: FileKind; label: string; about: string; accept: string; test: (f: { name: string; type: string }) => boolean }[] = [
   { k: 'documents', label: 'Documents', about: 'PDF, Word, PowerPoint, Excel, Pages, Keynote, text', accept: '.pdf,.doc,.docx,.ppt,.pptx,.pps,.ppsx,.xls,.xlsx,.csv,.odt,.odp,.ods,.rtf,.txt,.md,.pages,.key,.numbers', test: (f) => /\.(pdf|docx?|pptx?|ppsx?|xlsx?|csv|od[tps]|rtf|txt|md|pages|key|numbers)$/i.test(f.name) },
   { k: 'pictures', label: 'Pictures', about: 'Photos and images, including iPhone photos', accept: 'image/*,.heic,.heif', test: (f) => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|gif|webp|svg)$/i.test(f.name) },

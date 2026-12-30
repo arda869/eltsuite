@@ -68,6 +68,16 @@
       "indexes": []
     },
     {
+      "collectionGroup": "givenFiles",
+      "fieldPath": "owner",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "posts",
       "fieldPath": "learnerId",
       "indexes": [
