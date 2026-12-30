@@ -321,8 +321,6 @@
   .ttb-srow > svg { grid-column: 3; grid-row: 1 / span 2; }
   .ttb-srow i { grid-row: 1 / span 2; }
   .ttb-fab { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 64; display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 18px; background: var(--accent-text); color: var(--paper); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, .4); cursor: pointer; }
-  .ttb-pop { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 86vh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
-  .ttb-pop.in { animation: ttb-sheet var(--t-pane) var(--e-out); }
   .ttb-toast, .ttb-nothing { bottom: 88px; }
   .ttb-when { grid-template-columns: 1fr 1fr; }
   .ttb-two { grid-template-columns: 1fr; }
@@ -416,10 +414,17 @@ html:root .ttb-sheet .ttb-side-h { padding-bottom: 8px; font: 600 14px/1.4 var(-
 .ttb-sheet .ttb-callbox { height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal { min-height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal i { width: 20px; height: 20px; } .ttb-sheet .ttb-cal input:checked + i::after { left: 7px; top: 3px; height: 10px; }
 html[data-phone] .ttb-nothing { bottom: 88px; }
 html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
-/* A session's card: the page behind is dimmed, and the whole of its top is pulled down. */
-.ttb-pop-shade { position: fixed; inset: 0; z-index: 71; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
-@media (prefers-reduced-motion: reduce) { .ttb-pop-shade { animation: none; } }
-html[data-phone] .ttb-card-top { touch-action: none; margin-top: -14px; padding-top: 14px; }
+/* What opens beside a session on a computer is in a sheet here: no frame of its own, and room for a finger. */
+.ttb-pop-sheet { --accent: var(--app-c, #b98a24); --accent-text: var(--app-deep, #7d5c12); }
+.ttb-pop-sheet > :is(.ttb-card, .ttb-quick, .ttc-callcard, .ttb-morelist) { padding: 0 0 8px; }
+.ttb-pop-sheet .ttb-card { gap: 16px; } .ttb-pop-sheet .ttb-card-when { font-size: 14px; }
+html:root .ttb-pop-sheet .ttb-lines .btn.small-btn { height: 44px; min-width: 64px; justify-content: center; }
+html:root .ttb-pop-sheet .ttb-card-go .btn { flex: 1; height: 48px; justify-content: center; font-size: 16px; }
+html:root .ttb-pop-sheet .ttb-quick-seg button { height: 44px; padding: 0 16px; font-size: 15px; }
+html:root .ttb-pop-sheet .ttb-quick-foot .btn { min-height: 48px; font-size: 16px; } .ttb-pop-sheet .ttb-quick-foot { gap: 16px; } .ttb-pop-sheet .ttb-quick-foot .btn.primary { flex: 1; justify-content: center; }
+html:root .ttb-pop-sheet .ttb-quick-row .sel { height: 44px; min-height: 44px; font-size: 16px; }
+.ttb-pop-sheet .ttb-quick-when { font-size: 15px; }
+.ttb-pop-sheet .ttb-chip { min-height: 48px; font-size: 15px; }
 @media (max-width: 400px) { html[data-phone] .ttb-bar { column-gap: 0; } html[data-phone] .ttb-bar .ttb-title { margin-left: 0; padding-right: 2px; } }
 @media (max-width: 380px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
 /* No room for “28 Sept – 25 Oct” on one line: the second date goes under the first, beside buttons of the same height. */

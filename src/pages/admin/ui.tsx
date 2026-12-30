@@ -290,7 +290,7 @@ export function Drawer({ title, sub, pic, back = 'the list', onClose, children, 
     const before = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('.hq-drawer-x, .pho-back')?.focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('.sel-list, .wn-back:not(.wn-hidden)')) close.current();
+      if (e.key === 'Escape' && !document.querySelector('.sel-list, .pick-over, .wn-back:not(.wn-hidden)')) close.current();
       if (e.key !== 'Tab' || !ref.current) return;
       const f = [...ref.current.querySelectorAll<HTMLElement>('button, [href], input, textarea, [tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled'));
       if (!f.length) return;
