@@ -158,7 +158,7 @@ export function FileLessonMenu({ d, canEdit, hasTasks, beforeLive, onWorksheet, 
       ...(onWorksheet ? [{ label: 'Worksheet…', icon: 'print', hint: 'Print, PDF or Word, with an answer key', disabled: !hasTasks, onClick: onWorksheet }] : []),
       { label: 'Lesson style…', icon: 'design', hint: { adult: 'Adult', exam: 'Exam Prep', young: 'Young learner' }[style], disabled: !canEdit, onClick: () => setStyling(true) },
       ...(ai.length ? ['sep' as const, ...ai.map((t) => ({ label: t.name, icon: t.id === 'resume' ? 'history' : 'ai', disabled: t.disabled, onClick: () => t.onClick() }))] : []),
-      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, ...(d.owner === user?.uid ? [{ label: 'Make a copy', icon: 'copyall', onClick: copy }] : []), ...fileLinkRows(d), ...(teach.length ? ['sep' as const, ...teach] : [])] : []),
+      ...(phone ? ['sep' as const, { label: 'Add to a class…', icon: 'classes', disabled: !hasTasks, onClick: () => setAdding(true) }, ...(d.owner === user?.uid ? [{ label: 'Make a copy', icon: 'copyall', onClick: copy }] : []), ...fileLinkRows(d), { label: 'Messages', icon: 'message', onClick: () => void beforeLive().then((ok) => { if (ok) navigate('/people'); }) }, ...(teach.length ? ['sep' as const, ...teach] : [])] : []),
   ];
   // The same rows in the lesson's menus: going live and its history in Teach, the look in Format.
   const report = useRef(onItems); report.current = onItems;

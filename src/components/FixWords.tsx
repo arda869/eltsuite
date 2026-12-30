@@ -7,7 +7,7 @@ import { showDone } from './UndoToast';
 import './fix-words.css';
 
 // On a phone a teacher sees a lesson as learners see it, and tries its answers with a tap. Holding a finger on plain words, or
-// “Correct words” in the task's •••, opens them at the foot of the screen, above the keyboard, to put a typing mistake right. What holds answers, tables, activities and pictures stays for a computer.
+// “Correct words” in the task's •••, opens them at the foot of the screen, above the keyboard, to put a typing mistake right. For what holds answers, tables, activities and pictures there is Edit, which writes the whole task.
 
 const REACH = 22; // half of the 44 px a finger needs
 
@@ -19,12 +19,12 @@ function onSomething(el: Element, x: number, y: number) {
 }
 function whyNot(el: Element) {
   const why = el.closest('table') ? 'This line is in a table.' : el.closest('img, svg, canvas, picture, figure') ? 'This is a picture.' : el.closest('[data-qid]') || el.closest('p, h3, li')?.querySelector('[data-qid], .example-q') ? 'This line has answers in it.' : 'This line has more than plain text.';
-  return `${why} Use a computer to make this change.`;
+  return why;
 }
 /** The words under a finger: the plain line there, or the nearest one a finger's width away. Opened by holding a finger on
     them, or by one tap once “Correct words” was chosen in the task's ••• (`asked`). Any other tap is the task's own: a tap
     on an option chooses it. */
-export function wordsAt(e: MouseEvent<HTMLElement>, open: (at: string) => void, asked = false) {
+export function wordsAt(e: MouseEvent<HTMLElement>, open: (at: string) => void, asked = false, /** The whole task is written instead, from this height on the screen. */ onEdit: (y: number) => void = () => {}) {
   const t = e.target as Element, { clientX: x, clientY: y } = e;
   // A button's own press, from the keyboard. Holding a field or a link is the phone's, or the page's.
   if (t.closest('.fix-spot') || (asked ? e.detail === 0 : t.closest('a, button, input:not([type=radio], [type=checkbox]), textarea, select, video, audio, [contenteditable="true"], img, svg, canvas, picture'))) return;
@@ -38,7 +38,7 @@ export function wordsAt(e: MouseEvent<HTMLElement>, open: (at: string) => void, 
     const b = wordsBox(spot), room = Math.max(0, REACH - b.height / 2), dx = Math.max(b.left - x, x - b.right, 0), dy = Math.max(b.top - y, y - b.bottom, 0);
     if (dy <= room && dx <= REACH && dy + dx < by) { near = spot; by = dy + dx; }
   }
-  if (onSomething(t, x, y)) return void showDone(whyNot(t), 'Got it', () => {});
+  if (onSomething(t, x, y)) return void showDone(whyNot(t), 'Edit this task', () => onEdit(y));
   if (near) go(near);
 }
 

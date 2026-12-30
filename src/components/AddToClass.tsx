@@ -6,9 +6,7 @@ import type { NavigateFunction } from 'react-router-dom';
 import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
 import { useNextLesson } from '../lib/sessions';
-import { lessonNeedsRoom, roomLast } from '../lib/lessonRoom';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
-import { PHONE, usePhone } from '../lib/useMedia';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
 import { openMenuAt } from './ContextMenu';
 import { kindChoices } from './LessonModeSwitch';
@@ -19,16 +17,16 @@ const DeckSetup = later(() => import('../flash/DeckPlayer').then((m) => m.DeckSe
 
 export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | null };
 
-// + Add: the three lesson types, self-practice, a topic, or a lesson from the Resource Hub. On a phone
-// self-practice (a set of cards) comes first, and the lessons last. With a
+// + Add: the three lesson types, self-practice, a topic, or a lesson from the Resource Hub. With a
 // topic (from its own menu), what is added goes there.
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
-  const kinds = kindChoices(null, (what) => { if (what === 'self' || !lessonNeedsRoom()) start({ what, topicId }); }, true), onPhone = window.matchMedia(PHONE).matches;
-  openMenuAt(el, roomLast(onPhone ? kinds.slice(0, -1) : kinds, [
-    ...(onPhone ? kinds.slice(-1) : []),
+  const kinds = kindChoices(null, (what) => start({ what, topicId }), true);
+  openMenuAt(el, [
+    ...kinds,
+    'sep',
     ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
     { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },
-  ]));
+  ]);
 }
 
 const nextOrder = (list: { order: number }[]) => (list.length ? Math.max(...list.map((x) => x.order)) + 1 : 0);
@@ -40,7 +38,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
   const [name, setName] = useState('');
   const [topicId, setTopicId] = useState(adding.topicId ?? '');
   const [at, setAt] = useState(''), next = useNextLesson(adding.what === 'topic' ? undefined : c.id);
-  const phone = usePhone(), [asCards, setCards] = useState(false), cards = asCards || (phone && what === 'self'); // tasks are written on a bigger screen
+  const [cards, setCards] = useState(false);
   const [deck, setDeck] = useState<Deck | null>(null);
   const [deckUse, setDeckUse] = useState<DeckUse>(NEW_USE);
   const [busy, setBusy] = useState(false);
@@ -89,8 +87,7 @@ export function AddToClassWindow({ c, adding, topics, items, onClose, onAdded }:
         <button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : topic ? 'Add topic' : self ? 'Add self-practice' : 'Add lesson'}</button>
       </>}
     >
-      {self && phone && <p className="hint" style={{ margin: 0 }}>You need a computer or a tablet to write tasks. On your phone you can add flashcards.</p>}
-      {self && !phone && (
+      {self && (
         <div className="seg atc-seg" role="radiogroup" aria-label="What learners do">
           {([['Tasks', false], ['Flashcards', true]] as const).map(([label, v]) => (
             <button key={label} type="button" role="radio" aria-checked={cards === v} className={cards === v ? 'on' : ''} onClick={() => setCards(v)}>{label}</button>

@@ -8,6 +8,7 @@ import type { ClassTool } from './ClassTools';
 import { PhoneSheet, SheetRow } from './phone';
 import { usePhoneBar } from './phone/PhoneBar';
 import { UiIcon } from './UiIcon';
+import { NotesSheet, NotesStrip, type PhoneNotes } from './LessonOnPhone';
 import './phone-teach.css';
 
 // Teaching live from a phone: the bar under the thumb, the notes over it, and the sheets they open. The page keeps what
@@ -30,14 +31,13 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
   onPrev?: () => void; onNext?: () => void; onClass: () => void; classOpen: boolean;
   answers: Answers | null; tools: ClassTool[]; toolsNote?: ReactNode;
   follow: boolean; onFollow: () => void; who?: ReactNode; video?: ReactNode; more: ReactNode; timer: ReactNode; poll: ReactNode;
-  taskName: string; notes: { first: string; view: ReactNode; edit: ReactNode } | null;
+  taskName: string; notes: PhoneNotes | null;
   waiting: (Signal & { id: string })[]; onLower: (id: string) => void; onSee?: (id: string) => void; where: (id: string) => string;
 }) {
   usePhoneBar(true);
   useLayoutEffect(() => { document.documentElement.setAttribute('data-phone-teach', ''); return () => document.documentElement.removeAttribute('data-phone-teach'); }, []);
-  const [one, setOne] = useState(false), [writing, setWriting] = useState(false);
+  const [one, setOne] = useState(false);
   const strip = useRef<HTMLButtonElement>(null), close = () => setSheet(null), toTools = () => setSheet('tools');
-  useEffect(() => { setWriting(sheet === 'notes' && !notes?.first); }, [sheet, taskName]); // eslint-disable-line react-hooks/exhaustive-deps -- nothing written yet: straight to writing
   // The last one was helped: nobody is waiting.
   useEffect(() => { if (sheet === 'need' && !waiting.length) setSheet(null); }, [sheet, waiting.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // The strip comes up with the finger, as a press on it does.
@@ -47,7 +47,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
   const press = (t: ClassTool) => () => { if (t.id === 'timer' || t.id === 'poll') return setSheet(t.id); close(); t.onClick(); };
   const names = waiting.map((w) => w.name);
   return <>
-    {notes && <button ref={strip} type="button" className="pt-strip" aria-label={`Your notes. ${notes.first || 'No notes yet'}`} aria-haspopup="dialog" data-swiped onClick={() => setSheet('notes')}><b>Notes</b><span>{notes.first || 'Add notes'}</span></button>}
+    {notes && <NotesStrip first={notes.first} strip={strip} onOpen={() => setSheet('notes')} />}
     {createPortal(
       <div className="pt-bar" role="group" aria-label="Teaching" style={look}>
         <button type="button" disabled={!onPrev} onClick={onPrev}><Chev d="m15 5-7 7 7 7" />Previous</button>
@@ -66,14 +66,7 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
         })}
       </PhoneSheet>
     )}
-    {sheet === 'notes' && notes && (
-      <PhoneSheet title="Your notes" sub={`${taskName}${/[.!?…]$/.test(taskName) ? '' : '.'} Only you see your notes.`} onClose={close} style={look} className="pt-sheet">
-        <div className="pt-notes">
-          {writing ? notes.edit : notes.view}
-          {writing ? <button type="button" className="btn primary" onClick={() => (notes.first ? setWriting(false) : close())}>Done</button> : <button type="button" className="btn" onClick={() => setWriting(true)}>Edit the notes</button>}
-        </div>
-      </PhoneSheet>
-    )}
+    {sheet === 'notes' && notes && <NotesSheet key={taskName} notes={notes} taskName={taskName} look={look} onClose={close} />}
     {sheet === 'tools' && (
       <PhoneSheet title="Tools" onClose={close} style={look} className="pt-sheet">
         {video}

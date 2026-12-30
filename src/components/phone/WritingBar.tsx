@@ -63,7 +63,7 @@ function useLineInSight(e: Editor | null, bar: React.RefObject<HTMLDivElement>) 
     const look = () => {
       frame = 0;
       if (e.isDestroyed || !e.isFocused || !bar.current) return;
-      const by = e.view.coordsAtPos(e.state.selection.head).bottom + 12 - bar.current.getBoundingClientRect().top;
+      const by = e.view.coordsAtPos(e.state.selection.head).bottom + 12 - (document.querySelector('body > .el-quick') ?? bar.current).getBoundingClientRect().top; // the chosen element's bar stands on this one
       if (by <= 0) return;
       let el: Element | null = e.view.dom.parentElement;
       while (el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;

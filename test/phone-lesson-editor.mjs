@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { phone, pic, until, wide } from './phone-files.mjs';
 
 const docAt = (p, path) => p.evaluate((k) => JSON.parse(localStorage.mockfs)[k], path);
+/** One finger, held and moved as the test says. */
+async function finger(p) { const cdp = await p.context().newCDPSession(p), send = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); return { down: (x, y) => send('touchStart', x, y), move: (x, y) => send('touchMove', x, y), up: () => send('touchEnd') }; }
 /** A class lesson, open on a phone. */
 async function lesson(s, BASE, w = 390, h = 844) {
   const { demo: { classId, itemId } } = s, d = await phone(s, w, h), more = d.locator('.menu-anchor [aria-haspopup=menu]').first();
@@ -35,6 +37,39 @@ async function empty(s, BASE) {
   await until(d, 'the task didn’t come', async () => (await d.locator('.task-frame .task-title').first().innerText().catch(() => '')) === 'Complete the email', 30000); await d.context().close();
 }
 
+// Edit writes the task with the phone's own writing bar, as a document. Done and Back put the pen down.
+async function write(s, BASE) {
+  const { d, at } = await lesson(s, BASE), here = d.url(), edit = d.getByRole('button', { name: 'Edit', exact: true }), done = d.getByRole('button', { name: 'Done', exact: true });
+  await edit.tap(); await done.waitFor(); await d.locator('.wbar').waitFor(); assert.ok(await d.evaluate(() => !!document.activeElement?.closest('.lesson-task-surface__editor .ProseMirror')), 'Edit doesn’t put the cursor in the task');
+  await d.keyboard.type('Zebras. '); await until(d, 'the words aren’t saved', async () => JSON.stringify(await d.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x]) => x.startsWith(k)), at)).includes('Zebras.')); await wide(d, 'writing a task'); await pic(d, 'lesson-writing');
+  for (const b of await d.locator('.lop-bar button, .wbar button').all()) { const r = await b.boundingBox(); assert.ok(r.width >= 40 && r.height >= 44, `${await b.getAttribute('aria-label') ?? await b.innerText()} is smaller than a finger: ${r.width} × ${r.height}`); }
+  await d.getByRole('button', { name: 'Text', exact: true }).tap(); await d.getByRole('dialog', { name: 'Text' }).getByRole('radio', { name: 'Heading' }).waitFor(); await d.goBack(); await d.getByRole('dialog', { name: 'Text' }).waitFor({ state: 'detached' }); await done.waitFor();
+  // One button has all the menus, with the tasks, the settings and the notes first.
+  await d.getByRole('button', { name: 'Menu', exact: true }).tap(); await d.getByRole('menuitem', { name: 'Task settings' }).tap(); await d.getByRole('dialog', { name: 'Task settings' }).getByText('Interaction').waitFor(); await wide(d, 'task settings'); await d.goBack();
+  await d.getByRole('button', { name: 'Menu', exact: true }).tap(); await d.getByRole('menuitem', { name: 'Your notes' }).tap(); const notes = d.getByRole('dialog', { name: 'Your notes' }); await notes.locator('[contenteditable=true]').tap(); await d.keyboard.type('Pairs first.'); await notes.getByRole('button', { name: 'Done' }).tap(); await notes.waitFor({ state: 'detached' });
+  await d.goBack(); await edit.waitFor(); assert.equal(d.url(), here, 'Back left the lesson instead of putting the pen down'); assert.equal(await d.locator('.wbar').count(), 0);
+  await d.getByRole('button', { name: /^Your notes\. Pairs first/ }).tap(); await notes.getByText('Pairs first.').waitFor(); await d.context().close();
+}
+
+// The list of tasks is a sheet: go to one, add one where it is wanted, carry one with a finger, swipe one, choose several.
+async function tasks(s, BASE) {
+  const { d } = await lesson(s, BASE, 360, 740), place = d.locator('.lop-place'), sheet = d.locator('.lop-sheet'), row = (name) => sheet.locator('.lop-row').filter({ hasText: name });
+  const names = () => sheet.locator('.lop-row.is-task .lop-go > span').allInnerTexts(), t = await finger(d);
+  await place.tap(); await row('Practice').locator('.lop-go').tap(); await sheet.waitFor({ state: 'detached' }); await d.getByText('3 of 6').waitFor();
+  await place.tap(); await sheet.getByRole('button', { name: 'More for Notice the rule' }).tap(); await d.getByRole('menuitem', { name: 'Add a task after this…' }).tap();
+  const add = d.getByRole('dialog', { name: 'Add a task' }); await add.getByText('After “Notice the rule”').waitFor(); await pic(d, 'lesson-add-task'); await add.getByRole('button', { name: /^New task/ }).tap();
+  await until(d, 'the new task’s name isn’t being written', () => d.evaluate(() => !!document.activeElement?.matches('.task-title'))); await d.keyboard.type('Warm up again'); await d.getByText('3 of 7').waitFor(); await d.getByRole('button', { name: 'Done', exact: true }).tap();
+  // Held and carried to the top of the list.
+  await place.tap(); await d.waitForTimeout(400); const a = await row('Your experiences').boundingBox(), z = await row('Talk about it').boundingBox();
+  await t.down(120, a.y + 20); await d.waitForTimeout(500); for (let i = 1; i <= 10; i++) { await t.move(120, a.y + 20 + ((z.y + 6 - a.y - 20) * i) / 10); await d.waitForTimeout(25); } await pic(d, 'lesson-carry'); await t.up();
+  await until(d, `carrying didn’t move the task: ${await names()}`, async () => (await names())[0] === 'Your experiences'); await d.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(d, 'Undo didn’t take the task back', async () => (await names())[0] === 'Talk about it');
+  // A swipe shows Hide and Delete.
+  const r = await row('Talk about it').boundingBox(); await t.down(300, r.y + 20); for (let i = 1; i <= 7; i++) { await t.move(300 - 20 * i, r.y + 20); await d.waitForTimeout(16); } await t.up();
+  await sheet.locator('.row-swipe').getByRole('button', { name: 'Hide' }).tap(); await row('Talk about it').getByText('Hidden').waitFor(); await wide(d, 'the tasks');
+  await sheet.getByRole('button', { name: 'Choose several tasks' }).tap(); await sheet.getByRole('checkbox', { name: 'Practice' }).tap(); await sheet.getByRole('checkbox', { name: 'Look back' }).tap(); await sheet.getByText('2 chosen').waitFor(); await sheet.getByRole('button', { name: 'Actions' }).tap(); await d.getByRole('menuitem', { name: 'Delete' }).tap();
+  await until(d, 'the chosen tasks are still there', async () => (await names()).length === 5); await d.context().close();
+}
+
 // On an upright tablet the list of tasks is a list, one under the other.
 async function tablet(s, BASE) {
   const { demo: { classId, itemId } } = s, { p } = s; await p.setViewportSize({ width: 820, height: 1180 }); await p.goto(`${BASE}/class/${classId}/lesson/${itemId}`);
@@ -46,5 +81,7 @@ async function tablet(s, BASE) {
 export const phoneLessonEditorJourneys = {
   'A lesson on a teacher’s phone: rename it, put learners in groups by tapping, and Back closes the notebook': about,
   'A lesson on a teacher’s phone: an empty one offers ways to begin, and tasks come from another lesson': empty,
+  'A lesson on a teacher’s phone: Edit writes the task, with its settings and notes a tap away': write,
+  'A lesson on a teacher’s phone: the tasks are a sheet to go through, add to, carry, swipe and choose from': tasks,
   'A lesson on an upright tablet: its tasks are under each other': tablet,
 };

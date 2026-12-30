@@ -1,4 +1,5 @@
 import { Predict } from '../predict/ghost';
+import { onPhone } from '../lib/useMedia';
 import type { Writer } from '../predict/live';
 import { AddIcon } from './AddIcon';
 import { later } from '../components/later';
@@ -940,7 +941,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(Reflect, 'div', 'data-reflect'),
       FreshIds,
       PasteAfter,
-      Placeholder.configure({ showOnlyCurrent: !asking, placeholder: greyWords(placeholder ?? 'Write the task. Type / for a question, list or picture.') }),
+      Placeholder.configure({ showOnlyCurrent: !asking, placeholder: greyWords(placeholder ?? (onPhone() ? 'Write the task. Tap + for a question, list or picture.' : 'Write the task. Type / for a question, list or picture.')) }),
     ],
     content: (handles ? withLastLine : (n: JSONContent) => n)(withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content))),
     onUpdate: ({ editor }) => changeRef.current(editor.getJSON()),

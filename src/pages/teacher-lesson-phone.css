@@ -6,6 +6,7 @@ html[data-phone]:not([data-phone-teach]) .lesson-editor-shell > :is(.task-list, 
 /* The foot of a task: 44 px to the task before and the next one. */
 html:root[data-phone] .lesson-editor-shell .foot-acts .icon-tool.nav-arrow.nav-arrow { width: 44px; height: 44px; min-width: 44px; }
 html:root[data-phone] .lesson-editor-shell .foot-acts > .btn { height: 44px; min-height: 44px; flex: none; padding: 0 20px; font-size: 16px; }
+html:root[data-phone] .lesson-editor-shell .frame-foot > .foot-acts { flex: 1; display: flex; } html:root[data-phone] .lesson-editor-shell .foot-acts > .btn { margin-left: auto; }
 html[data-phone] .lesson-editor-shell .frame-foot > .hint { font-size: 13px; white-space: nowrap; }
 html:root[data-phone] .lesson-editor-shell .apps-grid-anchor { display: none; }
 /* On its side: one thin line. */

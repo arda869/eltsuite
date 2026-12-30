@@ -138,7 +138,7 @@ async function menus(s, BASE) {
   const looks = () => sheet.evaluate((el) => { const r = el.getBoundingClientRect(), x = el.querySelector('.pho-x'), c = x.getBoundingClientRect(), rows = [...el.querySelectorAll('.ctx-item')].map((x) => x.getBoundingClientRect()), last = rows.filter((x) => x.top < r.bottom).at(-1); return { close: c.top >= r.top && c.bottom <= r.bottom && c.top >= 0 && c.width >= 44 && c.height >= 44 && x.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)), cut: (r.bottom - last.top) / last.height, goesOn: el.scrollHeight > el.clientHeight + 1 }; });
   for (const [page, button] of [['/', 'Make'], ['/my-files?show=files', 'New']]) {
     await f.goto(`${BASE}${page}`); await f.getByRole('button', { name: button, exact: true }).tap({ timeout: 60000 }); await sheet.waitFor(); await f.waitForTimeout(350); const at = `${button} on ${page}`;
-    const names = (await sheet.locator('.ctx-item .ctx-l').allInnerTexts()).map((w) => w.trim()); assert.deepEqual(names.slice(-3), ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at); assert.equal(await sheet.locator('.is-why', { hasText: 'On a computer or tablet' }).count(), 3, at);
+    const names = (await sheet.locator('.ctx-item .ctx-l').allInnerTexts()).map((w) => w.trim()); const from = names.indexOf('Online lesson'); assert.deepEqual(names.slice(from, from + 3), ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at);
     const l = await looks(); assert.ok(l.goesOn && l.close, `${at}: ${JSON.stringify(l)}`); assert.ok(l.cut > 0.35 && l.cut < 0.8, `${at}: the last row ends at ${l.cut}`); await pic(f, `menu-${button}`);
     await sheet.evaluate((e) => e.scrollTo(0, 9999)); await f.waitForTimeout(200); const end = await looks(); assert.ok(end.close && end.cut >= 1, `${at}, at its end: ${JSON.stringify(end)}`); await pic(f, `menu-${button}-end`);
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
@@ -232,7 +232,7 @@ export const phoneBackJourneys = {
   'A phone’s Back never throws words away: a correction asks, and a reply goes before the chat does': wordsStay,
   'A phone’s Back goes up one menu, and from another tab to the first one, before it leaves': levels,
   'A small phone: a group’s name, the calendar’s date and every action on a file have room': narrow,
-  'A phone’s long menus: what works here first, Close always in sight, and the last row cut in half': menus,
+  'A phone’s long menus: Close always in sight, and the last row cut in half': menus,
   'A phone’s chat list says what was not sent, and a session’s card is pulled by its top': notSent,
   'A phone leaves out what needs a computer, and a part of Settings has its name and the arrow in the bar': onlyWhatWorks,
   'The arrow at the top left of a phone goes back a step, and never leads round in a circle': theArrow,

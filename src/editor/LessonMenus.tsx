@@ -26,6 +26,7 @@ import { canDefine } from './fromWords';
 export const CHECK_KEYS = ['ready', 'empty tasks', 'missing answers', 'broken sound', 'problems', 'mistakes'];
 export type LessonMenuContext = {
   api: TaskEditorApi | null;
+  /** On a phone: one button for all the menus, with these rows over them. */ oneButton?: boolean; first?: DocumentMenuItem[];
   canEdit: boolean;
   isFile: boolean;
   canTryAsLearner: boolean;
@@ -175,19 +176,20 @@ export function LessonMenus(c: LessonMenuContext) {
       ] },
     ] },
     { label: 'View', items: [
-      { label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit },
+      ...(c.oneButton && c.view.editing ? [] : [{ label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit }]),
       ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
       { label: 'Paper view', checked: c.view.paper, keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
       ...(c.plan ? [{ label: 'Lesson plan', checked: !!c.view.plan, keys: ['aims', 'stages', 'procedure', 'observation', 'language analysis', 'timing'], run: () => c.plan!.show(!c.view.plan) }] : []),
       ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
-      'sep',
+      // On a phone these are over the menus, and the page fills the screen already.
+      ...(c.oneButton ? [] : ['sep' as const,
       { label: 'Task list', checked: c.view.taskList, run: c.toggleTaskList },
       { label: 'Task settings', checked: c.view.settings, disabled: c.view.noSettings, run: c.toggleSettings },
       { label: 'Teacher’s notes', checked: c.view.notes, keys: ['notes'], run: c.toggleNotes },
-      'sep',
-      command('fullscreen', fullScreen),
+      'sep' as const,
+      command('fullscreen', fullScreen)]),
     ] },
     { label: 'Insert', items: [
       command('elements', () => c.api?.gallery(), { disabled: noText }),
@@ -257,5 +259,5 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'poll', keys: ['learner answers', 'insights'], run: c.insights }] : []),
     ] },
   ];
-  return <DocumentMenuBar className="lesson-menubar" label="Lesson menus" editor={ed} menus={menus} />;
+  return <DocumentMenuBar className="lesson-menubar" label="Lesson menus" editor={ed} menus={menus} oneButton={c.oneButton} first={c.first} />;
 }
