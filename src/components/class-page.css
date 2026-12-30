@@ -275,3 +275,12 @@ section.lr-none p { margin: 0; } section.lr-none b { color: var(--ink); } sectio
   .rp-results .rp-col { min-width: 128px; }
 }
 @media (max-width: 400px) { .cw-date { white-space: normal; max-width: 88px; text-align: right; } .inv-ways { grid-template-columns: 1fr; } }
+/* A discussion on a learner's phone is written in as a chat is: the box stays at the foot, on top of the keyboard. */
+.thread.is-phone { padding-bottom: 96px; }
+.thread.is-phone > .composer { position: fixed; inset: auto 0 var(--kb, 0px); z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: var(--paper); }
+html[data-keyboard] .thread.is-phone > .composer { padding-bottom: 8px; }
+.thread.is-phone > .composer > textarea { min-height: 48px; max-height: 136px; height: 48px; field-sizing: content; padding: 11px 14px; border-radius: 14px; font-size: 16px; resize: none; }
+.thread.is-phone > .composer > :is(.mention-sug, .error) { grid-column: 1 / -1; grid-row: 1; }
+.thread.is-phone > .composer > .composer-foot > .hint { display: none; }
+.thread.is-phone > .composer .btn { height: 48px; padding: 0 16px; font-size: 16px; border-radius: 14px; }
+html[data-phone] .thread.is-phone .thread-body :is(.rx-chip, .rx-pick button, .post-tools button) { min-width: 44px; min-height: 44px; font-size: 16px; }
