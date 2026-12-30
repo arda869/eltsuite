@@ -569,7 +569,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
     ...(!(teacher || talk.can('pictures')) ? [] : !phone ? [{ label: 'Picture…', icon: 'picture', onClick: () => inBox() }] : [
       { label: 'Take a photo', icon: 'camera', onClick: () => photoTake.current?.click() },
       { label: 'Photos from this phone', icon: 'picture', onClick: () => photoPick.current?.click() },
-      { label: teacher ? 'More pictures…' : 'Picture from My Files…', icon: 'folder', onClick: () => inBox() },
+      teacher ? { label: 'More pictures…', icon: 'search', onClick: () => inBox() } : { label: 'Picture from My Files…', icon: 'folder', onClick: () => inBox() },
     ]) as MenuItem[],
     ...(!teacher && talk.can('files') ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),

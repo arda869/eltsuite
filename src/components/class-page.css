@@ -287,4 +287,9 @@ html[data-keyboard] .composer.is-foot { padding-bottom: 8px; }
 .composer.is-foot > :is(.error, .mention-sug) { grid-column: 1 / -1; order: -1; }
 html[data-phone] .mention-sug button { min-height: 44px; font-size: 15px; }
 html[data-phone] :is(.disc, .thread) :is(.rx-chip, .rx-pick button) { min-width: 44px; height: 44px; min-height: 44px; font-size: 15px; }
+/* What is drawn stays small, 32 px, inside the room a finger needs. */
+html[data-phone] :is(.disc, .thread) .rx-chip { position: relative; isolation: isolate; border-color: transparent; background: none; }
+html[data-phone] :is(.disc, .thread) .rx-chip::before { content: ''; position: absolute; z-index: -1; inset: 5px 0; border: 1px solid var(--hair); border-radius: 999px; background: var(--paper); }
+html[data-phone] :is(.disc, .thread) .rx-plus { width: 44px; margin-left: -6px; } html[data-phone] :is(.disc, .thread) .rx-plus::before { inset: 5px; }
+html[data-phone] :is(.disc, .thread) .rx-chip.on::before { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 html[data-phone] .composer:not(.is-foot) textarea { min-height: 96px; }
