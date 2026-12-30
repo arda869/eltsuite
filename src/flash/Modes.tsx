@@ -12,7 +12,7 @@ import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashCard';
 import { useCardSwipe } from './swipeCard';
-import { byTouch, useBackCloses } from '../lib/touch';
+import { byTouch } from '../lib/touch';
 import { PhoneHead, PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import { Full } from './Full';
 import { askedIn, QuestionCard, RoundEnd, Steps } from './QuestionCard';
@@ -114,7 +114,7 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
   const asked = Asked && <MarksOf cfg={cfg} cards={cards}><Asked {...props} cards={pool.length ? pool : cards} onClose={leave} /></MarksOf>;
   if (asked && straight) return asked;
   // On a phone the cards have the whole screen.
-  if (mode === 'flashcards' && phone && pool.length) return <MarksOf cfg={cfg} cards={cards}><Flashcards {...props} full={{ name: name ?? title, back: list.length === 1 ? 'your progress' : 'all ways to study', leave }} /></MarksOf>;
+  if (mode === 'flashcards' && phone && pool.length) return <MarksOf cfg={cfg} cards={cards}><Flashcards {...props} full={{ name: name ?? title, back: straight && onClose ? name ?? title ?? 'your set' : list.length === 1 ? 'your progress' : 'all ways to study', leave }} /></MarksOf>;
   if (mode && !Asked) {
     return (
       <MarksOf cfg={cfg} cards={cards}>
@@ -302,7 +302,6 @@ function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a ph
   // The last card sorted, as it was, so one answer can be taken back.
   const [last, setLast] = useState<{ id: string; i: number; was: CardProgress | undefined; round: { know: string[]; learn: string[] } } | null>(null);
   const [more, setMore] = useState(false);
-  useBackCloses(!!full, () => full?.leave());
   const attempt = useAttempts(study, 'flashcards', opts.ask);
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [i, setI] = useState(0);

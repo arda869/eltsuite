@@ -148,3 +148,8 @@ html:root[data-theme='dark'] .pho-over > .mks-sheet > * { --accent: color-mix(in
   .mks-sheet .btn:not(.mks-ic) { min-height: 44px; }
   .mks-sheet :is(.mks-f input, .mks-f .sel, .mks-in) { height: 44px; font-size: 16px; }
 }
+
+html[data-phone] .mks :is(.mks-f :is(input, .sel), .mks-in, .mks-more, .btn) { min-height: 44px; }
+html[data-phone] .mks :is(.mks-f input, .mks-in) { font-size: 16px; }
+html[data-phone] .mks .mks-seg.seg { height: 48px; } html[data-phone] .mks .mks-seg.seg button { height: 42px; font-size: 15px; }
+html[data-phone] .mks .mks-ic.btn { width: 44px; min-width: 44px; height: 44px; } html[data-phone] .mks .mks-where label { min-height: 44px; font-size: 15px; } html[data-phone] .mks .mks-where input { width: 22px; height: 22px; }

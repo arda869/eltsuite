@@ -1,4 +1,5 @@
 import { tapWords } from '../lib/tapWords';
+import { byTouch } from '../lib/touch';
 import { tipOf } from '../lib/shortcuts';
 import './map-window.css';
 import { FigureFrame } from './FigureFrame';
@@ -511,7 +512,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
   const linePens = (onChoose = choosePen) => <div className="dz-map-pens" role="group" aria-label="Pens">{MAP_PENS.map(value => <PenButton key={value.id} pen={value} ink={draft.ink} on={tool === value.kind && pen.id === value.id} onChoose={onChoose} onPeek={setPeek} />)}</div>;
   const placeTools = <div className="dz-map-tool-grid">{placeKinds.map(kind => <button type="button" key={kind} className={tool === kind ? 'on' : ''} onClick={() => { chooseTool(kind); setFlyOpen(false); }} aria-pressed={tool === kind}><MapToolIcon kind={kind} size={20} /><span>{labelOf(kind)}</span></button>)}</div>;
   const letterTools = <div className="dz-map-toolgroup"><div className="dz-map-tool-grid"><button type="button" className={tool === 'marker' ? 'on' : ''} onClick={() => { chooseTool('marker'); setFlyOpen(false); }} aria-pressed={tool === 'marker'}><span className="dz-map-tool-letter">A</span><span>Add next letter ({nextLetter(draft.items)})</span></button><button type="button" className={tool === 'label' ? 'on' : ''} onClick={() => { chooseTool('label'); setFlyOpen(false); }} aria-pressed={tool === 'label'}><span className="dz-map-tool-letter">T</span><span>Add text label</span></button><button type="button" className={tool === 'compass' ? 'on' : ''} onClick={() => { chooseTool('compass'); setFlyOpen(false); }} aria-pressed={tool === 'compass'}><span className="dz-map-tool-letter">↑</span><span>Add north arrow</span></button></div><MapMarkerKey items={draft.items} onChangeItems={items => changeDraft(value => ({ ...value, items }))} /></div>;
-  const lineHint = <p className="dz-map-muted dz-map-shift-hint">Hold Shift to draw a straight section. Press Enter to finish a line, or Esc to stop.</p>;
+  const lineHint = !byTouch() && <p className="dz-map-muted dz-map-shift-hint">Hold Shift to draw a straight section. Press Enter to finish a line, or Esc to stop.</p>;
   const layoutName = 'Start from a ready-made map';
   const layoutTools = <div className="dz-map-toolgroup">
           <div className="dz-map-start-list">
@@ -544,7 +545,7 @@ export default function MapEditor({ figure: initial, page, onSave, onClose = () 
     <div ref={work} className={`dz-figure-work${toolsFolded ? ' is-tools-folded' : ''}${panelFolded ? ' is-panel-folded' : ''}`}><WinRail slim label="Map tools" items={MAP_SECTIONS} value={section} onChange={chooseSection} idFor={flyId} />
     <button type="button" className="dz-map-fold dz-map-tools-fold" onClick={() => { setToolsFolded(v => !v); setFlyOpen(false); setPeek(null); }} aria-expanded={!toolsFolded} aria-label={toolsFolded ? 'Show the tools' : 'Hide the tools'} data-tip={toolsFolded ? 'Show the tools' : 'Hide the tools'}>{foldIcon('left', toolsFolded)}</button>
     <div className={'dz-map-tools' + (toolsFolded ? ' dz-map-toolset' : '')} hidden={toolsFolded && !flyOpen}>
-      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">{tapWords('Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.')}</p></MapFly>
+      <MapFly k="select" section={section} title="Select and move"><p className="dz-map-muted">{byTouch() ? 'Tap something on the map to change it. Move it with your finger.' : 'Click something on the map to change it on the right. Drag it to move it. Hold Shift to choose several.'}</p></MapFly>
       <MapFly k="lines" section={section} title="Draw lines">{linePens()}{lineHint}</MapFly>
       <MapFly k="symbols" section={section} title="Symbols"><div className="dz-map-toolgroup"><MapSymbolLibrary selectedKey={tool === 'icon' ? iconKey : undefined} symbolStyle={tool === 'select' && current?.kind === 'icon' ? (current.iconStyle === 'plain' ? 'plain' : 'shaded') : symbolStyle} symbolColor={tool === 'select' && current?.kind === 'icon' ? current.iconColor || '#302e31' : symbolColor} onSymbolStyleChange={changeSymbolStyle} onSymbolColorChange={changeSymbolColor} onSelect={key => { chooseTool('icon', key); setFlyOpen(false); if (window.innerWidth <= 900) requestAnimationFrame(() => center.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }} /></div></MapFly>
       <MapFly k="places" section={section} title="Add places">{placeTools}</MapFly>

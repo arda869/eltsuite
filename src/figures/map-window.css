@@ -102,3 +102,18 @@
 .fig-page-bar :is(.icon-btn, .win-btn) { width: 36px; height: 36px; }
 .fig-preview-as { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; order: -1; color: var(--muted); font: 500 13px var(--sans); }
 .fig-preview-as [aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 12%, var(--paper)); }
+
+/* A phone: every control is a finger's size, the words can be read, and on its side the foot is one row. */
+html[data-phone] .dz-chart-window :is(.dz-figure-controls, .dz-map-tools, .dz-map-inspector) button:not(.dz-map-pen) { min-width: 44px; min-height: 44px; }
+html[data-phone] .dz-chart-window .dz-figure-actions button, html[data-phone] .dz-chart-window .dz-figure-series { min-height: 44px; font-size: 15px; }
+html[data-phone] .dz-chart-window :is(.dz-figure-series label, .dz-figure-check) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+html[data-phone] .dz-chart-window input[type=checkbox] { width: 22px; height: 22px; background-size: 22px; }
+html[data-phone] .dz-chart-window input[type=color] { width: 44px; height: 44px; }
+html[data-phone] .dz-chart-window .dz-figure-data input { min-height: 44px; font-size: 16px; }
+html[data-phone] .dz-chart-window .dz-figure-data td:last-child button { width: 44px; height: 44px; }
+html[data-phone] .dz-map-editor .dz-map-tools .dz-map-pen, html[data-phone] .dz-map-editor .wn-rail-slim > *, html[data-phone] .dz-map-editor .wn-rail-slim span { font-size: 13px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-phone] .dz-map-editor .wn-foot { flex-wrap: nowrap; padding-block: 4px; }
+  html[data-phone] .dz-map-editor.dz-map-editor .dz-map-center { height: 60dvh; }
+}
+html[data-phone] .dz-chart-window .dz-figure-data-wrap { max-height: none; } html[data-phone] .dz-chart-window .dz-figure-data :is(th, td):last-child { position: sticky; right: 0; z-index: 1; background: var(--dz-panel); }

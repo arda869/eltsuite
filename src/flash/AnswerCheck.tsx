@@ -1,4 +1,5 @@
 import { UiIcon } from '../components/UiIcon';
+import { byTouch } from '../lib/touch';
 import { Window } from '../components/Window';
 import { useEffect, useMemo, useState } from 'react';
 import { checkAnswers, setAlts, type Card, type FlashConfig } from '../lib/flash';
@@ -104,12 +105,12 @@ export function AlsoRight({ set, cfg, card, field }: { set: string; cfg: FlashCo
           ))}
         </span>
       )}
-      <label>
+      <span className="fs-ce-new"><label>
         <span>Also right</span>
-        <input className="fs-in" value={t} placeholder={saved.length ? 'Another answer, then Enter' : 'An answer, then Enter'} autoCapitalize="off" autoCorrect="off" spellCheck={false}
+        <input className="fs-in" value={t} enterKeyHint="done" placeholder={byTouch() ? (saved.length ? 'Type another answer' : 'Type an answer') : saved.length ? 'Another answer, then Enter' : 'An answer, then Enter'} autoCapitalize="off" autoCorrect="off" spellCheck={false}
           onChange={(e) => setT(e.target.value)} onBlur={add}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } else if (e.key === 'Backspace' && !t && saved.length) save(saved.slice(0, -1)); }} />
-      </label>
+      </label>{byTouch() && t.trim() && <button type="button" className="btn" onPointerDown={(e) => e.preventDefault()} onClick={add}>Add</button>}</span>
       {parts.length > 1 && (
         <span className="hint">Learners type all of “{text}”. <button type="button" className="btn link small" onClick={() => save([...saved, ...parts])}>Accept each part too</button></span>
       )}
