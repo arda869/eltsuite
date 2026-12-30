@@ -86,6 +86,19 @@ try {
   await device(2).locator('h1.task-title').waitFor({ timeout: 60000 });
   await shot('three');
 
+  step = 'you teach, on a device';
+  await page.locator('.dv-device').nth(2).getByRole('button', { name: /^Whose/ }).click();
+  await page.getByRole('option', { name: 'You, teaching' }).click();
+  await device(2).getByRole('button', { name: /Teach live/ }).first().click({ timeout: 60000 });
+  await device(2).getByText('End the lesson').waitFor();
+  await page.getByText('Practice. Your class sees nothing.').waitFor();
+  await device(2).getByRole('button', { name: 'Follow me' }).click();
+  await device(1).getByText('You’re following').first().waitFor();
+  await device(2).getByText('End the lesson').click();
+  await device(2).getByRole('button', { name: /^End/ }).last().click();
+  await device(1).getByText('The lesson is over').first().waitFor();
+  assert.equal(await page.getByText('Practice. Your class sees nothing.').count(), 0);
+
   step = 'a new part of the app that tries to get out';
   const frame = page.frames().find((f) => f.parentFrame() === page.mainFrame());
   const tried = await frame.evaluate(async (out) => {
@@ -113,6 +126,7 @@ try {
   const after = await database();
   const changed = [...differences(before.fs, after.fs, 'fs '), ...differences(before.rt, after.rt, 'rt ')].filter((p) => !OWN.test(p.slice(3)));
   assert.deepEqual(changed, [], 'the database is as it was');
+  assert.deepEqual(Object.keys(after.fs).filter((p) => !(p in before.fs) && /presence|live|attend|histor|session|outbox|notif|recap|taught/i.test(p)), [], 'no presence, history, attendance or notification');
   assert.doesNotMatch(JSON.stringify(after), /leaked/);
   assert.equal(await page.evaluate(() => localStorage.getItem('leak')), null);
   assert.deepEqual(await page.evaluate(() => window.__out ?? []), [], 'no device used a way out');
