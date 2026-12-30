@@ -91,12 +91,13 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       now = seen = Math.max(from, api.now()?.g ?? from);
       give(old); old = null;
       if (ahead && ahead.i === i && Math.abs(ahead.from - from) < 0.06) { old = course; course = ahead; ahead = null; } else { give(ahead); ahead = null; give(course); course = build(i, from); }
-      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; waits = null; told = false; asked = false; stars = 0; api.tally(0); here = -1;
+      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; told = false; asked = false; stars = 0; api.tally(0); here = -1;
       const it = linesIn(api.game, api.seed)[i]; answers = gatesOf(api.game, it, keyOf(api.seed, i, from)); right = questionOf(it).right;
       const most = stage.kit.oneSize(answers.map((a) => a?.w ?? ''), dress.size[0] / dress.size[1]);
       boards.forEach((b, l) => { b.say(answers[l], most); b.look(''); b.g.visible = false; });
       gates.forEach((g, l) => { g.open(0, false); g.shut(!answers[l]); g.g.visible = false; });
       hits();
+      if (waits) { const to = waits; waits = null; send(to); }
     },
     change: (mark: MiniMark, before: MiniMark) => {
       if (over || (mark.t === before.t && !mark.r) || !course) return;
