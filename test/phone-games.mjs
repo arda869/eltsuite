@@ -187,8 +187,17 @@ async function oneTrack(s, BASE) {
   await x.touch(line(to, from)); await until(f, 'A long swipe left goes to the middle', async () => (await lane()) === 1 || lane()); await f.waitForTimeout(500); assert.equal(await lane(), 1, 'one swipe is one track');
   await x.touch(line(to, from)); await until(f, 'The next swipe left', async () => (await lane()) === 0 || lane());
   // A swipe that begins on an answer is a swipe as well, and does not choose that answer's track.
-  await f.waitForFunction(() => document.querySelectorAll('.mini.is-on .mini-hit').length === 3); const from0 = await lane(), sign = f.locator('.mini.is-on .mini-hit').nth(from0 === 0 ? 0 : 2), b = await sign.boundingBox(), x0 = b.x + b.width / 2, y0 = b.y + b.height / 2;
+  await f.waitForFunction(() => document.querySelectorAll('.mini.is-on .mini-hit').length === 3); const from0 = await lane(); let b = null; for (const end = Date.now() + 30000; !b && Date.now() < end;) b = await f.evaluate((n) => { const r = document.querySelectorAll('.mini.is-on .mini-hit')[n]?.getBoundingClientRect(); return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null; }, from0 === 0 ? 0 : 2) ?? await f.waitForTimeout(100); assert.ok(b, 'an answer to swipe on'); const x0 = b.x + b.width / 2, y0 = b.y + b.height / 2;
   await x.touch([[[x0, y0], [from0 === 0 ? 380 : 10, y0]]]); await until(f, 'A swipe that begins on an answer', async () => (await lane()) === (from0 === 0 ? 1 : from0 - 1) || [from0, await lane()]);
+  // High on the picture, above the part the game is played in, a swipe is a swipe as well.
+  const from2 = await lane(), high = (x) => [x, 260]; await x.touch([from2 === 0 ? [high(from), high(to)] : [high(to), high(from)]]); await until(f, 'A swipe high on the picture', async () => (await lane()) === (from2 === 0 ? 1 : from2 - 1) || [from2, await lane()]);
+  // The finger comes down on an answer, and the answers go before it moves: the same swipe still counts.
+  await f.waitForFunction(() => document.querySelectorAll('.mini.is-on .mini-hit').length === 3, null, { timeout: 60000 });
+  const lane2 = await lane(), held = await f.evaluate((n) => { const r = document.querySelectorAll('.mini.is-on .mini-hit')[n]?.getBoundingClientRect(); return r ? [r.x + r.width / 2, r.y + r.height / 2] : null; }, lane2 === 0 ? 0 : 2); assert.ok(held, 'an answer to hold');
+  const c = await f.context().newCDPSession(f), finger = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints }); await finger('touchStart', [{ x: held[0], y: held[1], id: 1 }]);
+  await f.waitForFunction(() => !document.querySelectorAll('.mini.is-on .mini-hit').length, null, { timeout: 60000 }); const before = await lane();
+  for (let k = 1; k <= 6; k++) await finger('touchMove', [{ x: held[0] + (before === 0 ? 1 : -1) * 20 * k, y: held[1], id: 1 }]); await finger('touchEnd', []); await c.detach();
+  await until(f, 'A swipe that began on an answer that has gone', async () => (await lane()) === (before === 0 ? 1 : before - 1) || [before, await lane()]);
   // While an answer is shown it runs on, and a swipe still counts.
   await until(f, 'An answer is shown', () => f.evaluate(() => { const p = window.miniPlay(); return !p.d && !document.querySelectorAll('.mini.is-on .mini-hit').length; }), 60000);
   const from1 = await lane(); await x.touch(from1 === 0 ? line(from, to) : line(to, from), { ms: 60, n: 4 }); await until(f, 'A swipe while an answer is shown', async () => (await lane()) === (from1 === 0 ? 1 : from1 - 1) || [from1, await lane()], 3000);

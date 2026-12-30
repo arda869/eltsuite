@@ -50,7 +50,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
   const puffs = calm ? [] : Array.from({ length: 14 }, () => { const o = new T.Mesh(kit.ball, dress.puff); o.visible = false; scene.add(o); return { o, age: 9, x: 0 }; }); let nextPuff = 0;
 
   let now = 0, seen = 0, now3: Steer3 | null = null, steered = 0, key3 = '', course: Course | null = null, ahead: Course | null = null, old: Course | null = null;
-  let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, told = false, asked = false;
+  let answers: ({ w: string; p?: string } | null)[] = [], right = '', over = false, won = false, overAt = 0, owed: { at: number; lane: Lane } | null = null, waits: Parameters<typeof steer3>[3] | null = null, told = false, asked = false;
   let far = 0, speed = 0, stride = 0, stars = 0, hurt = 9, joy = 9, camX = 0, lean = 0, bodyY = 0, through: Lane = 1, step = 0, here = -1;
   let bot: Bot | null = null, botZ = 0, botMood: Mood = 'ready', botAt = 0, botCame = 0;
 
@@ -69,7 +69,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
   // Before the first question, and behind the result of a game that was over when it was opened: the way as it is at the start.
   lay(); cam.position.set(0, 3.75, 7.3); cam.lookAt(0, 2.0, -6); cam.updateMatrixWorld(); dress.runner.pose({ stride: 0, pace: 0, y: 0, jump: null, low: 0, lean: 0, hurt: 9, joy: 9, now: 0 });
   const send = (to: Parameters<typeof steer3>[3]) => {
-    if (owed) return;
+    if (owed) { waits = to; return; }
     const v = steer3(now3, steered, api.now()?.g ?? now, to); if (!v) return;
     api.sound(to === 'up' ? 'hop' : 'tap'); api.steer(v);
   };
@@ -91,7 +91,7 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       now = seen = Math.max(from, api.now()?.g ?? from);
       give(old); old = null;
       if (ahead && ahead.i === i && Math.abs(ahead.from - from) < 0.06) { old = course; course = ahead; ahead = null; } else { give(ahead); ahead = null; give(course); course = build(i, from); }
-      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; told = false; asked = false; stars = 0; api.tally(0); here = -1;
+      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; waits = null; told = false; asked = false; stars = 0; api.tally(0); here = -1;
       const it = linesIn(api.game, api.seed)[i]; answers = gatesOf(api.game, it, keyOf(api.seed, i, from)); right = questionOf(it).right;
       const most = stage.kit.oneSize(answers.map((a) => a?.w ?? ''), dress.size[0] / dress.size[1]);
       boards.forEach((b, l) => { b.say(answers[l], most); b.look(''); b.g.visible = false; });
@@ -102,6 +102,8 @@ export function trackWorld(stage: Stage, dress: Dress): World {
       if (over || (mark.t === before.t && !mark.r) || !course) return;
       over = true; won = !!mark.r; overAt = now; owed = null; told = true; stars = 0; api.tally(0);
       if (!calm) through = pose(now).lane;
+      // A swipe made while the answer was on its way still counts.
+      if (waits) { const to = waits; waits = null; send(to); }
       if (won) { api.sound('word'); joy = 0; confetti.at((through - 1) * WIDE, 1.6, -1.5, 1.1); } else { api.sound('wrong'); if (answers[through]) hurt = 0; }
       boards.forEach((b, l) => b.look(answers[l]?.w === right ? 'right' : ''));
       hits();
