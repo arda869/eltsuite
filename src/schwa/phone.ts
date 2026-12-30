@@ -14,6 +14,8 @@ export const PHONE_SHOWS = new Set([
 const OTHER: Record<string, Pick<Answer, 'a' | 'show'>> = {
   apps: { a: 'Home, Classes, Calendar and People are along the bottom. Press Apps there for every other app.', show: ['button:Apps'] },
   search: { a: 'Press Search at the top and type a few letters. Search finds lessons, files, learners and messages.', show: ['@home', 'button:Search ELT Suite'] },
+  'learner-pin': { a: 'Open the class, then Learners. Press the three dots beside the learner, then Show PIN.', show: ['@class', 'button:Learners*', 'css:.lr-row [aria-label^="More for"] | Open the menu beside a learner.', 'item:Show PIN'] },
+  'message-learner': { a: 'Open the class, then Learners. Press the three dots beside the learner, then Message.', show: ['@class', 'button:Learners*', 'css:.lr-row [aria-label^="More for"] | Open the menu beside a learner.', 'item:Message'] },
   'learners-join': { a: 'Open the class, press the three dots at the top, then Invite learners. The class code, a link and a QR code are there.', show: ['@class', 'button:Class actions', 'item:Invite learners'] },
   notebook: { a: 'Open the class, then Notebook.', show: ['@class', 'button:Notebook'] },
   'report-download': { a: 'Open the class, then Reports. Press Download the report, under the learners.', show: ['@class', 'button:Reports', 'button:Download the report'] },
