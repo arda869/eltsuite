@@ -6742,7 +6742,7 @@ const J = {
       await p.goto(`${BASE}/class/${classId}`);
       await p.getByRole('button', { name: 'Add', exact: true }).focus(); await p.keyboard.press('Enter');
       const all = (await p.getByRole('menuitem').allInnerTexts()).map((t) => t.split('\n')[0].trim()).join('|');
-      if (all !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice|Flashcards|AI Language Feedback|Topic|From the Resource Hub') throw Error('+ Add offers ' + all);
+      if (all !== 'Online lesson|Face-to-face, with devices|Face-to-face, with printouts|Self-practice|Flashcards|Minigame|AI Language Feedback|Quick question|Collab document|PDF|Web link|Recording or video|File|Folder|Topic|Note|From the Resource Hub') throw Error('+ Add offers ' + all);
       await p.getByRole('menuitem', { name: label, exact: true }).focus(); await p.keyboard.press('Enter');
       return p.getByRole('dialog', { name: label === 'Topic' ? 'New topic' : label, exact: true });
     };

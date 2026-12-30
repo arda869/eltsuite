@@ -125,6 +125,9 @@ async function pdfAndSound({ p, ctx, demo, errors }, BASE, axe) {
   const media = await made('media'); assert.equal(media.type, 'material'); await p.locator(`#item-${media.id}`).getByText('Recording', { exact: true }).waitFor();
   const l = await asMia(ctx, BASE); await l.goto(`${BASE}/learn/${media.id}`); await l.locator('.task-frame').getByRole('button', { name: /^Play/ }).first().waitFor({ timeout: 60000 }); assert.equal(await l.locator('.frame-foot').count(), 0); await axe(l, 'A recording, as a learner'); await pic(l, 'learner-recording'); await l.close();
   await p.locator(`#item-${media.id} .title`).click(); await p.waitForURL(/\/lesson\//); await p.locator('.task-frame, .te, .ProseMirror').first().waitFor({ timeout: 60000 }); await axe(p, 'A recording in a class, as its teacher'); await pic(p, 'teacher-recording');
+  // A YouTube link plays on the page: learners never leave.
+  await p.goto(home); await add('Web link'); const y = p.getByRole('dialog', { name: 'Web link' }); await y.getByLabel('Link', { exact: true }).fill('https://youtu.be/dQw4w9WgXcQ'); await y.getByLabel('Name', { exact: true }).fill('A song'); await y.getByRole('button', { name: 'Add link', exact: true }).click(); await y.waitFor({ state: 'detached' });
+  const song = (await itemsOf(p, c)).find((x) => x.title === 'A song'); assert.equal(song.type, 'material'); const m = await asMia(ctx, BASE); await m.goto(`${BASE}/learn/${song.id}`); await m.locator('.task-frame iframe[src*="youtube"], .task-frame [data-youtube], .task-frame .yt, .task-frame .mp').first().waitFor({ timeout: 60000 }); assert.equal(await m.locator('.frame-foot').count(), 0); await axe(m, 'A YouTube video, as a learner'); await pic(m, 'learner-youtube'); await m.close();
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
