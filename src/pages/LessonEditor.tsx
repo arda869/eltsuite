@@ -317,6 +317,12 @@ function RecordingsItem({ classId, onOpen, role = 'menuitem', icon }: { classId:
 /** How much larger the task is in full screen. Its foot stays near its usual size (styles.css, [data-big]). */
 const FULL_SCREEN_SCALE = 1.5;
 
+// As a learner: the desk of devices, fetched when it is first opened.
+const deskPage = () => import('../devices/LearnerDesk');
+const LearnerDesk = lazy(() => deskPage().then((m) => ({ default: m.LearnerDesk })));
+/** The teacher points at the button: what the devices need is on its way before it is pressed. */
+const deskSoon = () => void deskPage().then((m) => m.soon());
+
 export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuSlot, besideSlot }: { file?: SharedDoc; canEdit?: boolean; headerSlot?: HTMLElement | null; viewSlot?: HTMLElement | null; menuSlot?: HTMLElement | null; besideSlot?: HTMLElement | null } = {}) {
   const routeParams = useParams();
   const isFile = !!file;
@@ -2802,7 +2808,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} phone={phone && profile?.role === 'teacher'} ai={phone ? fileAiTiles : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void whenSaved(() => { setWorksheet(true); }) : undefined} onPhonePicture={phoneImport} />
       </div>, headerSlot)}
       {isFile && file && viewSlot && createPortal(<>
-        {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
+        {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" onPointerEnter={deskSoon} onFocus={deskSoon} active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {!phone && profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
       {!isFile && <TopBar file heading={mode === 'edit' && !boardView} short={phone} noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? phoneTeach ? <button type="button" className="pt-end" aria-label="End the lesson" onClick={() => void askEnd()}>End</button> : <EndLesson onEnd={() => void askEnd()} /> : undefined} title={phoneTask ?? titleField} kicker={phoneTask && <span className="pt-now"><span className="live-dot" aria-hidden="true" />{live?.sync ? <><UiIcon name="followMe" size={15} />Following you</> : `Live${inLesson.length > 0 ? ` · ${inLesson.length} here` : ''}`}</span>} onUp={planOver ? () => showPlan(false) : undefined} path={planOver ? [{ label: 'the task', to: '' }] : session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? besideName : undefined}>
@@ -2831,7 +2837,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {menuBar && notebookBtn}
           {offlineBusy && <span role="status">Making the offline lesson…</span>}
           {!viewer && !teachingHere && !phone && canTryAsLearner(lessonMode) && (
-            <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
+            <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" onPointerEnter={deskSoon} onFocus={deskSoon} active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
           )}
           {viewer ? (
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
@@ -2900,7 +2906,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {ending ? <Loader full label="Ending the lesson" /> : item === undefined && <Opening kind="lesson" sub={file ? file.mode ?? file.ltype : undefined} />}
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
 
-      {item && (
+      {item && preview && !viewer && !phone && user && <Suspense fallback={<p className="placeholder">One moment…</p>}>
+        <LearnerDesk key={classId + itemId} lesson={{ classId, itemId, ...(isFile && file ? { file: { id: file.id, owner: file.owner, data: file as unknown as Record<string, unknown> } } : {}) }} me={{ uid: user.uid, email: user.email ?? '', name: user.displayName ?? profile?.displayName ?? '' }} people={classmates} taskId={selected} ready={() => flush(true)} />
+      </Suspense>}
+      {item && !(preview && !viewer && !phone) && (
         <LessonEditorShell still={teachScreen || present} context={isFile ? 'lesson' : 'class'} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={!present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
             {canPick && <PickHow />}
             {panels.compact && <button className="btn small-btn compact-panel-close" onClick={panels.toggleLeft}>Close task list</button>}

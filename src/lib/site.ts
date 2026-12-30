@@ -3,11 +3,14 @@
 // the same site; which one you are on decides the home page and where learners and teachers are
 // sent. On a test server, ?site=learn shows the learners' site (and ?site=main goes back).
 
+import { onDevice } from '../devices/base/where';
+
 export const MAIN = 'https://eltsuite.com';
 export const LEARN = 'https://learn.eltsuite.com';
 
 const host = () => (typeof location === 'undefined' ? '' : location.hostname);
-export const live = () => /(^|\.)eltsuite\.com$/.test(host());
+// A device in the preview (src/devices) stays where it is, whoever has it.
+export const live = () => !onDevice && /(^|\.)eltsuite\.com$/.test(host());
 
 function testSite(): string {
   try {

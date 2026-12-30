@@ -52,6 +52,7 @@ import { WaitingHost } from './components/Waiting';
 import { Opening } from './components/Opening';
 import { looksOf } from './lib/sharedDocs';
 import { isLearnerEmail } from './lib/learners';
+import { onDevice } from './devices/base/where';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
 import './styles.css';
 import './friday-ui.css';
@@ -413,8 +414,7 @@ createRoot(document.getElementById('root')!).render(
         <SpellingAssistant />
         <SiteGate />
         <PageAhead />
-        <UpdateBanner />
-        <StatusBeat />
+        {!onDevice && <><UpdateBanner /><StatusBeat /></>}
         <TooltipLayer />
         <EscapeToClose />
         <PopupGuard />
@@ -528,7 +528,7 @@ createRoot(document.getElementById('root')!).render(
         </Suspense>
         </RouteErrorBoundary>
         {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}
-        {[ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch, SchwaHost].map((Part, i) => (
+        {(onDevice ? [LiveStartWatch] : [ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch, SchwaHost]).map((Part, i) => (
           <OverPage key={i}><Suspense fallback={null}><Part /></Suspense></OverPage>
         ))}
         <SearchHost />
@@ -548,7 +548,7 @@ createRoot(document.getElementById('root')!).render(
     </AuthProvider>
   </StrictMode>,
 );
-startServiceWorker();
+if (!onDevice) startServiceWorker();
 // Unsaved recordings kept in this browser go after 30 days, even if no recording is opened. One that was closed on its way to
 // My Files goes on.
 try { if (localStorage.getItem('ll.recordingDrafts')) window.setTimeout(() => void import('./media/draftStore').then((m) => m.sweepDrafts()).then(async () => { const uid = (await import('./lib/firebase')).auth.currentUser?.uid; if (uid) await (await import('./media/goOn')).goOnKeeping(uid); }).catch(() => {}), 8000); } catch { /* no storage here */ }

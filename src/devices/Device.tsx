@@ -1,0 +1,51 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Desk } from './desk';
+import type { Line } from './line';
+import { pageOf, RIM, type Place, type Shape } from './sizes';
+
+// One device: a page of ours in a frame, at the size it has on the real thing, made smaller to fit. Its line to the desk
+// is on the frame before the page loads. Should the frame ever come to hold a page that isn't a device, it is loaded
+// again as one; until then that page reaches nothing (base/where.ts).
+
+type Framed = HTMLIFrameElement & { line?: Line; /** The page waits for its line (frame/start.ts). */ given?: () => void };
+
+export function Device({ desk, person, taskId, shape, place, name, go, onReady, onAt }: { /** Null while the lesson is being read: the page loads meanwhile. */ desk: Desk | null; person: string; taskId: string; shape: Shape; place: Place; name: string; /** Its turn to load. */ go: boolean; onReady: () => void; onAt?: (path: string) => void }) {
+  const frame = useRef<Framed>(null), at = useRef<string | null>(null);
+  const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [again, setAgain] = useState(0);
+  const touch = shape.kind !== 'laptop', [w, h] = pageOf(shape), rim = RIM[shape.kind];
+  const told = useRef({ onReady, onAt });
+  told.current = { onReady, onAt };
+  useEffect(() => { at.current = null; }, [person]);
+  useEffect(() => {
+    const el = frame.current;
+    if (!go || !el) return;
+    setReady(false); setFailed(false);
+    el.src = '/device.html';
+    const look = () => {
+      try { if (!el.src || el.contentDocument?.documentElement.hasAttribute('data-device')) return; } catch { /* a page from elsewhere */ }
+      if (el.line) setAgain((n) => n + 1);
+    };
+    el.addEventListener('load', look);
+    let on = true, close = () => {};
+    desk?.connect(person, taskId, touch, at.current, (what, about) => {
+      if (what === 'at' && about) { at.current = about; told.current.onAt?.(about); }
+      if (what === 'ready' && on) { setReady(true); told.current.onReady(); }
+    }).then((made) => {
+      if (!on) return made.close();
+      close = made.close;
+      el.line = made.line;
+      el.given?.();
+    }, () => { if (on) { setFailed(true); told.current.onReady(); } });
+    return () => { on = false; el.removeEventListener('load', look); close(); delete el.line; delete el.given; el.removeAttribute('src'); };
+  }, [desk, person, taskId, touch, go, again]);
+  return (
+    <div className={`dv-body is-${shape.kind}`} style={{ width: place.w, height: place.h, ['--rim' as string]: `${rim * place.scale}px`, ['--round' as string]: `${(shape.kind === 'phone' ? 44 : shape.kind === 'tablet' ? 30 : 16) * place.scale}px` }}>
+      <div className="dv-screen">
+        <iframe key={again} ref={frame} title={name} data-device-frame="" sandbox="allow-same-origin allow-scripts allow-forms allow-modals" allow="camera 'none'; microphone 'none'; display-capture 'none'; geolocation 'none'; autoplay *; fullscreen 'none'"
+          style={{ width: w, height: h, transform: `scale(${place.scale})` }} />
+        {!ready && !failed && <div className="dv-wait" role="status"><span>One moment…</span></div>}
+        {failed && <div className="dv-wait"><span>We couldn’t open this device. Check your connection.</span><button type="button" className="btn small-btn" onClick={() => setAgain((n) => n + 1)}>Try again</button></div>}
+      </div>
+    </div>
+  );
+}
