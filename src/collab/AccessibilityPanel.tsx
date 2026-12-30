@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { yUndoPluginKey } from 'y-prosemirror';
+import { holdSelection } from '../editor/holdSelection';
 import { textColor } from '../editor/TextColor';
 import { highlightBg } from '../editor/Highlight';
-import { WinCloseIcon } from '../components/Window';
+import { onPhone } from '../lib/useMedia';
+import { backToText, bringTo, SideWindow } from './SideWindow';
 import { checkBlocks, reviewBlocks, type Issue } from './accessibilityCheck';
-import './document-windows.css';
 
 // Tools → Check accessibility: the checks (accessibilityCheck.ts) in a side window, each with Go to
 // and a suggested fix. Anyone who can open the document can see the checks; only people who can
@@ -18,7 +19,7 @@ export function useAccessibilityCheck(editor: Editor | null, canFix: () => boole
   return {
     open: () => setOpen(true),
     close: () => setOpen(false),
-    panel: open && editor && <AccessibilityPanel editor={editor} canFix={canFix} page={page} lesson={lesson} onClose={() => { setOpen(false); editor.commands.focus(); }} />,
+    panel: open && editor && <AccessibilityPanel editor={editor} canFix={canFix} page={page} lesson={lesson} onClose={() => { setOpen(false); backToText(editor); }} />,
   };
 }
 
@@ -40,7 +41,7 @@ function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor:
     editor.on('update', update);
     return () => { editor.off('update', update); };
   }, [editor]);
-  useEffect(() => { box.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus(); }, []);
+  useEffect(() => { if (!onPhone()) box.current?.querySelector<HTMLElement>('button, [tabindex]')?.focus(); }, []);
   const check = (doc: unknown) => {
     const dom = editor.view.dom;
     return reviewBlocks(checkBlocks(doc as never, {
@@ -61,9 +62,10 @@ function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor:
   const goTo = (i: Issue) => {
     if (i.from === undefined) return;
     const node = editor.state.doc.nodeAt(i.from);
-    const chain = editor.chain().focus();
+    const chain = onPhone() ? editor.chain() : editor.chain().focus();
     if (node && !node.isText && (node.isAtom || node.type.name === 'table')) chain.setNodeSelection(i.from); else chain.setTextSelection({ from: i.from + (node?.isTextblock ? 1 : 0), to: i.to !== undefined ? i.to - (node?.isTextblock ? 1 : 0) : i.from });
-    chain.scrollIntoView().run();
+    if (!onPhone()) return void chain.scrollIntoView().run();
+    chain.run(); holdSelection(editor); bringTo(editor, i.from, 0.2);
   };
   // Every fix is one step to undo, and checked against who can edit when it is chosen.
   const fix = (change: () => boolean | void, said: string) => {
@@ -93,8 +95,7 @@ function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor:
   const level = (i: Issue) => fix(() => setAttrs(i.from!, { level: i.level }), `Changed to heading ${i.level}.`);
   const plainColour = (i: Issue) => fix(() => { editor.view.dispatch(editor.state.tr.removeMark(i.from!, i.to!, editor.schema.marks.textColor).removeMark(i.from!, i.to!, editor.schema.marks.highlight)); }, 'Text colour set back to the usual colour.');
   const count = issues.length;
-  return <section ref={box} className="document-find document-check" role="dialog" aria-label="Accessibility check" onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input')) { e.preventDefault(); onClose(); } }}>
-    <div className="document-find-heading"><strong>Accessibility check</strong><button type="button" className="win-x" aria-label="Close accessibility check" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
+  return <SideWindow ref={box} editor={editor} title="Accessibility check" close="Close accessibility check" className="document-check" onClose={onClose} onKeyDown={(e) => { if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input')) { e.preventDefault(); onClose(); } }}>
     <p className="document-check-summary" role="status">{count ? `${count} ${count === 1 ? 'thing' : 'things'} to check in this ${where}.` : `Nothing to fix in this ${where}. Pictures have descriptions, headings are in order, links say what they open, tables have headings and the text is easy to read.`}</p>
     {!editable && count > 0 && <p className="document-check-note">You can see what to check, but only people who can edit can make the changes.</p>}
     {done && <p className="document-check-done" role="status">{done}</p>}
@@ -127,5 +128,5 @@ function AccessibilityPanel({ editor, canFix, page, lesson, onClose }: { editor:
       {others.length ? <ul className="document-check-list">{others.map((t) => <li key={t.id} className="document-check-item"><strong>{t.title || 'Untitled task'}</strong><span>{t.n} {t.n === 1 ? 'thing' : 'things'} to check.</span><span className="document-check-actions"><button type="button" onClick={() => lesson.open(t.id)}>Open this task</button></span></li>)}</ul>
         : <p className="document-check-summary">Nothing to fix in the other tasks.</p>}
     </div>}
-  </section>;
+  </SideWindow>;
 }

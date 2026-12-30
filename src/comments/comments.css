@@ -196,3 +196,4 @@ p.cx-who-sees { color: var(--muted); font-weight: 400; }
 .cx-lit.on { background: color-mix(in srgb, var(--accent) 36%, transparent); border-color: var(--accent); }
 /* A comment on a whole picture or table */
 .cm-whole { border-radius: 6px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+html[data-phone] .cx-btn { min-height: 44px; padding: 0 16px; font-size: 15px; }

@@ -919,7 +919,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const aiPilot=useAiPilot();
   // A lesson file's AI is its owner's: what is made and its pictures are kept as theirs.
   const canMakeHere=aiPilot&&(!file||file.owner===user?.uid);
-  const [materialImport,setMaterialImport]=useState(false);
+  const [materialImport,setMaterialImport]=useState<boolean|'page'>(false);
   // On a phone, the ••• menu imports a task from a picture: its camera opens at once.
   const phoneImport=phone&&canMakeHere&&canEdit&&!viewer&&!session&&(isFile||c?.status==='active')?()=>{setExportOpen(false);insertBefore.current=null;setMaterialImport(true);}:undefined;
   const [hubOpen,setHubOpen]=useState(false);
@@ -1862,10 +1862,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     window.addEventListener('ll:add-goto',go);
     return()=>window.removeEventListener('ll:add-goto',go);
   });
-  const insertAt=async(before:string|null,kind:InsertKind)=>{
+  const insertAt=async(before:string|null,kind:InsertKind,photo=false)=>{
     try {
       void flush(true);insertBefore.current=before;setPlanOpen(false);
-      if(kind==='blank'||kind==='section'){insertBefore.current=null;addHere(before,kind==='section'?'section':'task');}else if(kind==='ai'&&isFile){aiPlace.current={before,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;window.dispatchEvent(new Event(FILE_AI_NEXT));}else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(true);else if(kind==='own-ai')setOwnAi('answer');else if(kind==='hub')setHubOpen(true);else setImporting(true);
+      if(kind==='blank'||kind==='section'){insertBefore.current=null;addHere(before,kind==='section'?'section':'task');}else if(kind==='ai'&&isFile){aiPlace.current={before,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;window.dispatchEvent(new Event(FILE_AI_NEXT));}else if(kind==='ai')setTaskStart(true);else if(kind==='import')setMaterialImport(photo?true:'page');else if(kind==='own-ai')setOwnAi('answer');else if(kind==='hub')setHubOpen(true);else setImporting(true);
     } catch { insertBefore.current=null;setCopyMsg('We couldn’t add the task. Check your connection and try again. Your lesson hasn’t changed.'); }
   };
   async function addFromHub(chosen: ImportedTask[]) {
@@ -2501,7 +2501,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (title && title !== item!.title) await updateItem(classId, itemId, { title }).catch(() => tell('We couldn’t rename the lesson. Check your connection and try again. Its old name is still here.'));
   };
   // The ways to begin that need no writing, in an empty lesson or an empty task on a phone. What they make takes its place.
-  const inBlank = (kind: InsertKind) => () => { if (task && isBlankContent) replaceBlank.current = task.id; void insertAt(task && isBlankContent ? task.id : null, kind); };
+  const inBlank = (kind: InsertKind) => () => { if (task && isBlankContent) replaceBlank.current = task.id; void insertAt(task && isBlankContent ? task.id : null, kind, kind === 'import'); };
   const phoneStart = <span className="ptl-ways">
     {phoneImport && <button type="button" className="btn primary" onClick={inBlank('import')}><UiIcon name="camera" size={20} />Take a picture of a page</button>}
     {mayWrite && <button type="button" className="btn" onClick={() => { if (!task && item?.type === 'lesson') nameTask.current = 'start'; takePen(); if (!task && item?.type !== 'lesson') void insertAt(null, 'blank'); }}><UiIcon name="edit" size={20} />Write a task</button>}
@@ -3487,7 +3487,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} tasks={tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).length} onClose={() => setCopyTask(null)} onDone={showToast} />}
       {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}}/>}
-      {materialImport&&<MaterialImport phone={phone} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('The task is in your lesson.');}}/>}
+      {materialImport&&<MaterialImport phone={phone&&(materialImport==='page'?'page':true)} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('The task is in your lesson.');}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
       {importing && <ImportTasksDialog classId={classId} itemId={itemId} title={item?.title ?? 'this lesson'} onClose={() => {setImporting(false);insertBefore.current=null;}} onStart={copyingIn} />}
       {copyMsg && (

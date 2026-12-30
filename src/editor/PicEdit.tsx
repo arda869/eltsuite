@@ -171,7 +171,8 @@ export function PictureEditor({ classId, src, crop, filter, onSave, onClose }: {
   useLayoutEffect(() => {
     if (!nat || !stage.current) return;
     const fit = () => {
-      const sw = (stage.current?.clientWidth ?? 504) - 24; // its padding
+      const box = stage.current ? getComputedStyle(stage.current) : null;
+      const sw = (stage.current?.clientWidth ?? 480) - parseFloat(box?.paddingLeft ?? '0') - parseFloat(box?.paddingRight ?? '0');
       const maxH = Math.min(420, window.innerHeight * 0.5);
       const ar = nat.w / nat.h;
       const w = Math.min(sw, maxH * ar);

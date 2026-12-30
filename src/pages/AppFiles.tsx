@@ -1,4 +1,4 @@
-import { hasTabs } from '../lib/useMedia';
+import { hasTabs, onPhone } from '../lib/useMedia';
 import { fileLinkRows } from '../lib/shareLink';
 import { openMaker } from '../media/make/maker';
 import { rowsWillMove } from '../lib/rowMotion';
@@ -342,7 +342,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     const m = e.media, d = m ? undefined : e.doc, own = !!d && d.owner === uid, inLibrary = !!d?.folder && inLib.has(d.folder);
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => open(e.to) },
-      ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(e.to, '_blank', 'noopener') }] : []),
+      ...(!onPhone() && hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => void window.open(e.to, '_blank', 'noopener') }] : []),
       { label: stars[e.star] ? 'Remove star' : 'Star', icon: 'star', onClick: () => void setStar(uid, e.star, !stars[e.star]) },
       ...(e.inClass ? [
         { label: 'Go to the class', icon: 'classes', onClick: () => open(`/class/${e.inClass!.classId}`) },

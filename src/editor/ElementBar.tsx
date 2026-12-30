@@ -355,6 +355,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
     const up = () => window.setTimeout(() => setPressing(false), 0);
     const moved = () => setTyping(false);
     window.addEventListener('pointermove', moved);
+    window.addEventListener('pointerdown', moved, true); // a finger that taps never moves
     window.addEventListener('mouseup', up, true);
     window.addEventListener('pointercancel', up, true);
     document.addEventListener('focusin', focus);
@@ -364,6 +365,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
     return () => {
       window.removeEventListener(ELEMENT_STATE, redraw);
       window.removeEventListener('pointermove', moved);
+      window.removeEventListener('pointerdown', moved, true);
       editor.off('transaction', onTr);
       stop();
       editor.off('focus', redraw);

@@ -30,8 +30,8 @@ export function startViewport() {
   document.addEventListener('focusin', (e) => {
     const el = e.target as HTMLElement | null;
     if (!el || window.innerWidth > 820 || !el.matches('input, textarea, [contenteditable="true"], .ProseMirror')) return;
-    // A page of writing is taller than the screen: the browser brings its cursor into view, not its edge.
-    window.setTimeout(() => { if (el.offsetHeight < (vv.height || window.innerHeight)) el.scrollIntoView({ block: 'nearest' }); }, 280);
+    // A page of writing is taller than the screen, and a line of a PDF that was made larger is wider: the browser brings its cursor into view, not its edge.
+    window.setTimeout(() => { if (el.offsetHeight < (vv.height || window.innerHeight) && el.offsetWidth <= window.innerWidth) el.scrollIntoView({ block: 'nearest' }); }, 280);
   });
 }
 
