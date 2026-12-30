@@ -1,3 +1,4 @@
+import { PARTNERS } from '../../../functions/speaking/partners.js';
 import { IMAGE_SIZES, IMAGE_STYLES, SFX_KEYS, briefNode, briefOf, sfxKey, styleKey } from '../mediaBrief';
 import { DEVELOPMENT_FORMS, OBSERVE_CRITERIA, type TTKind } from '../../training/developmentForms';
 import { formQuestions, OBSERVER_FILLS } from '../../training/whoFills';
@@ -332,7 +333,7 @@ export const shownForms: Form[] = [
   {
     n: 'AI conversation', also: ['conversation with ai', 'ai speaking', 'talk to ai', 'speaking practice'], type: 'speakingPractice', main: { n: 'title', p: 'title', t: 'text' },
     base: () => ({ type: 'speakingPractice', attrs: { contextSeeded: true, title: 'AI conversation', scenario: '', focus: 'Achieve the communicative goal in the activity. Respond to your partner and clarify meaning when needed.', learnerRole: 'The learner taking part in this activity', partnerRole: 'The other person in this activity', feedback: { kind: 'general', areas: [], guide: null } } }),
-    settings: [{ n: 'situation', also: ['scenario'], p: 'scenario', t: 'text' }, { n: 'the learner is', also: ['learner', 'learner role'], p: 'learnerRole', t: 'text' }, { n: 'the partner is', also: ['partner', 'ai', 'partner role'], p: 'partnerRole', t: 'text' }, { n: 'goal', also: ['focus', 'aim'], p: 'focus', t: 'text' }, { n: 'level', p: 'level', t: 'text' }, minutes('seconds'), feedbackSetting],
+    settings: [{ n: 'situation', also: ['scenario'], p: 'scenario', t: 'text' }, { n: 'the learner is', also: ['learner', 'learner role'], p: 'learnerRole', t: 'text' }, { n: 'the partner is', also: ['partner', 'ai', 'partner role'], p: 'partnerRole', t: 'text' }, { n: 'goal', also: ['focus', 'aim'], p: 'focus', t: 'text' }, { n: 'level', p: 'level', t: 'text' }, minutes('seconds'), { n: 'speech bubbles', also: ['bubbles', 'show speech bubbles'], p: 'bubbles', t: 'flag' }, { n: 'the partner looks like', p: 'partner', t: Object.fromEntries(PARTNERS.map((x) => [x.name.toLowerCase(), x.id])) }, feedbackSetting],
     eg: '{AI conversation: At the hotel; situation: You arrive late and your room isn’t ready.; the learner is: A tired guest; the partner is: The receptionist; level: B1; feedback: asking politely / past simple}',
   },
   {

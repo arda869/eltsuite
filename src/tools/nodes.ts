@@ -6,6 +6,7 @@ import type { FeedbackChoice } from '../../functions/ai/feedback-choice.js';
 import type { ArchiveItem } from '../lib/archive';
 import type { MiniGame } from '../minigames/model';
 import type { TalkContent, WriteContent } from './model';
+import { partnerOf } from '../../functions/speaking/partners.js';
 
 // What a file is inside a task: the items lessons already have, filled in. No app or database here, so it can be tested alone.
 
@@ -27,7 +28,7 @@ export function feedbackAttrs(f?: FeedbackChoice | null): Record<string, unknown
 /** What the partner makes room for while they talk. */
 export const talkFocus = (f: FeedbackChoice) => (f.kind === 'areas' && f.areas.length ? f.areas.join(', ') : 'Take part in the conversation and say as much as you can.');
 export const talkNode = (title: string, t: TalkContent): Made => ({ type: 'speakingPractice', attrs: {
-  id: id(), title: title.slice(0, 120), scenario: t.scenario, learnerRole: t.learnerRole, partnerRole: t.partnerRole, level: t.level, seconds: t.seconds,
+  id: id(), title: title.slice(0, 120), scenario: t.scenario, learnerRole: t.learnerRole, partnerRole: t.partnerRole, level: t.level, seconds: t.seconds, bubbles: t.bubbles === true, partner: t.partner || partnerOf(null),
   feedbackMode: 'task', focus: talkFocus(t.feedback), feedback: t.feedback,
 } });
 

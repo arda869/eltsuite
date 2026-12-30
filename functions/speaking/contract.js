@@ -1,4 +1,5 @@
 import { mistakesInstructions, mistakesSchema } from '../ai/class-mistakes.js';
+import { cleanPartner } from './partners.js';
 import { cleanFeedback, feedbackMissing } from '../ai/feedback-choice.js';
 export function validateActivity(d) {
   for (const [key, max] of [['title',120],['scenario',1500],['learnerRole',200],['partnerRole',200],['level',30]]) {
@@ -16,7 +17,7 @@ export function validateActivity(d) {
   // What learners get back. An older conversation has no choice, and stays as it was.
   const feedback=cleanFeedback(d.feedback),lack=feedback?feedbackMissing(feedback):'';
   if(lack)throw Error(lack);
-  return {...Object.fromEntries(['title','scenario','learnerRole','partnerRole','level','seconds'].map(k=>[k,d[k]])),focus,feedbackMode,focusOptions:focusOptions.map(s=>s.trim()),lessonId,...(feedback?{feedback}:{})};
+  return {...Object.fromEntries(['title','scenario','learnerRole','partnerRole','level','seconds'].map(k=>[k,d[k]])),focus,feedbackMode,focusOptions:focusOptions.map(s=>s.trim()),lessonId,bubbles:d.bubbles===true,partner:cleanPartner(d.partner),...(feedback?{feedback}:{})};
 }
 export function selectFocus(config, choice, lessonFocus) {
   if(config.feedbackMode==='learner') {

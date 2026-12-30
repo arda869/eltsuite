@@ -15,6 +15,8 @@ export class Meter {
       this.from = ctx.createMediaStreamSource(stream); this.node = ctx.createAnalyser(); this.node.fftSize = 512; this.node.smoothingTimeConstant = 0.55; this.from.connect(this.node); this.real = true;
     } catch { this.real = false; }
   }
+  /** A phone only plays and measures sound after a press. */
+  wake() { try { ctx ??= new AudioContext(); void ctx.resume().catch(() => {}); } catch { /* no sound here */ } }
   stop() { this.from?.disconnect(); this.from = this.node = null; this.real = false; this.level = 0; this.bands.fill(0); }
   read() {
     const n = this.node; if (!n) return;
