@@ -5,13 +5,17 @@
 //    when it opens, and stays that tall from the first click or key in it: a fold, an error or an
 //    added row makes the page scroll, and what is new comes into sight. Nothing moves under the pointer.
 // 2. Messages (saved, copied, Undo) go beside a window, never over it. Where a window leaves no room,
-//    as on a phone, they go over its header, clear of Close, the page and the buttons.
+//    they go over its header, clear of Close, the page and the buttons. On a phone they stand above the
+//    sheet, at the top of the screen.
+
+import { onPhone } from '../lib/useMedia';
 
 const windows: HTMLElement[] = [];
 const ROOM = 200, GAP = 16;
 
 function placeMessages() {
   const root = document.documentElement;
+  if (onPhone()) { root.removeAttribute('data-messages'); return; } // above the sheet (undo-toast.css)
   const boxes = windows.filter((w) => w.ownerDocument === document && w.getClientRects().length).map((w) => {
     // Where it will be, not where the opening animation has it.
     const r = w.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;

@@ -109,7 +109,6 @@ html[data-phone] .later-when { font-size: 13px; }
 html[data-phone] :is(.fw-win, .msg-new-win) :is(.wpp-who span, .forward-preview small, .wpp-grp-h, .wpp-grp-all) { font-size: 13px; }
 
 /* Undo is not over the name of a window or a sheet: on a phone it is at the foot. */
-html:root[data-phone][data-messages='header'] :is(.undo-toast-wrap, .wn-toast-wrap) { top: auto; bottom: calc(88px + env(safe-area-inset-bottom)); }
 
 /* A photo waiting in the box is small, so the words and the messages have the room. How far it has come is at the top. */
 html[data-phone] .chat-editor .pic-node > .pic:not([style*='position']) { width: auto; max-width: 160px; }

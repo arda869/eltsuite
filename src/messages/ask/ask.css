@@ -72,8 +72,6 @@
   .aq-send.wn-foot .btn { height: 48px; min-height: 48px; }
   .aq-send .btn.primary { flex: 1 1 auto; justify-content: center; }
   .aq-set { display: inline-flex; align-items: center; gap: 8px; }
-  /* With the keyboard up, the window is what is left above it: Send stays in reach. */
-  html[data-keyboard] .wn.aq-win { height: calc(var(--vv-h, 100dvh) - 8px); max-height: none; margin-bottom: var(--kb, 0px); }
   /* What is pressed while writing is large enough for a finger. */
   .aq-doc :is(.c-mark, [data-row-remove], [data-row-add]) { position: relative; }
   .aq-doc :is(.c-mark, [data-row-remove], [data-row-add])::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }

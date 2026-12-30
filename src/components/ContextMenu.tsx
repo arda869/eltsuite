@@ -13,6 +13,7 @@ import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
+import { makeWay } from './UndoToast';
 import { SheetHead, SheetMore } from './phone/PhoneSheet';
 import { sheetName } from './sheetName';
 import { menuSize, placeAtPointer } from './placeMenu';
@@ -121,6 +122,7 @@ export function MenuHost() {
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd, () => (open?.back ? open.back() : setOpen(null)));
   usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
+  useEffect(() => { if (open?.sheet) makeWay(); }, [open]);
   useEffect(() => {
     const done = open?.onClose;
     return done ? () => done() : undefined;

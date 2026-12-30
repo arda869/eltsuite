@@ -60,7 +60,7 @@ export type Pick = PersonOption;
 
 // The “Add people” field: the shared people picker, opening under the field while it is in use,
 // with what the chosen people can do at the end of the field.
-export function AddPeople({ placeholder, options, picked, onPick, onUnpick, roleSelect, loading }: {
+export function AddPeople({ placeholder, options, picked, onPick, onUnpick, roleSelect, loading, here }: {
   placeholder: string;
   options: Pick[];
   picked: Pick[];
@@ -68,6 +68,7 @@ export function AddPeople({ placeholder, options, picked, onPick, onUnpick, role
   onUnpick: (key: string) => void;
   roleSelect?: ReactNode;
   loading?: boolean;
+  here?: string[];
 }) {
   return (
     <PeoplePicker
@@ -79,6 +80,7 @@ export function AddPeople({ placeholder, options, picked, onPick, onUnpick, role
       onPick={onPick}
       onUnpick={onUnpick}
       loading={loading}
+      here={here}
       field={picked.length > 0 ? roleSelect : undefined}
     />
   );

@@ -34,8 +34,8 @@ async function goesBack(s, BASE) {
   // A menu, the apps, and a window with a list open over it: the top one first.
   await lesson(f).getByRole('button', { name: /^More for/ }).tap(); await f.locator('.ctx-sheet').waitFor(); await back(f); assert.equal(await f.locator('.ctx-sheet').count(), 0, 'Back closes a menu');
   await f.getByRole('button', { name: 'Apps', exact: true }).tap(); await f.locator('.pho-apps').first().waitFor(); await back(f); assert.equal(await f.locator('.pho-apps').count(), 0, 'Back closes the apps');
-  await more('Share…'); await f.locator('.wn').getByRole('button', { name: 'Who can open it' }).tap(); await f.locator('.sel-list').waitFor();
-  await back(f); assert.deepEqual([await f.locator('.sel-list').count(), await windows()], [0, 1], 'the list closes, and the window under it stays');
+  await more('Share…'); await f.locator('.wn').getByRole('button', { name: 'Who can open it' }).tap(); await f.locator('.pick').waitFor();
+  await back(f); assert.deepEqual([await f.locator('.pick').count(), await windows()], [0, 1], 'the list closes, and the window under it stays');
   await back(f); assert.equal(await windows(), 0, 'then the window'); assert.equal(await where(f), cls, 'and the page stays');
   // Closed with its own button: the next Back is the page's, once.
   await more('Share…'); await f.locator('.wn').getByRole('button', { name: 'Done' }).tap(); await until(f, 'the window stays', async () => !(await windows()));
@@ -105,7 +105,7 @@ async function calendar(s, BASE) {
   const f = await device(s, 390, 844); await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.waitFor();
   assert.equal(await view.getAttribute('aria-checked'), 'true', 'a phone starts with what is coming up');
   await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const title = f.locator('.ttb-title'), first = await title.innerText();
-  await swipe(f, 300, 500, -200, 0, { last: () => pic(f, 'day-swiped') }); const next = await title.innerText(); assert.notEqual(next, first); assert.equal(await f.locator('.ttb-pop').count(), 0, 'a swipe adds nothing');
+  await swipe(f, 300, 500, -200, 0, { last: () => pic(f, 'day-swiped') }); const next = await title.innerText(); assert.notEqual(next, first); assert.equal(await f.locator('.ttb-pop-sheet').count(), 0, 'a swipe adds nothing');
   await swipe(f, 90, 500, 200, 0); assert.equal(await title.innerText(), first);
   // Up and down is still the hours.
   const hours = f.locator('.ttb-scroll'), up = await hours.evaluate((e) => (e.scrollTop = 300)); await swipe(f, 200, 600, 8, -200); assert.equal(await title.innerText(), first); assert.ok((await hours.evaluate((e) => e.scrollTop)) > up + 50, 'the hours don’t scroll');
@@ -117,7 +117,7 @@ async function calendar(s, BASE) {
   // The view chosen last is there next time.
   await f.reload(); await view.waitFor(); assert.equal(await f.getByRole('radio', { name: 'Day', exact: true }).getAttribute('aria-checked'), 'true');
   // A session's card goes down with the finger.
-  await view.tap(); await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); const card = f.locator('.ttb-pop'); await card.waitFor(); await f.waitForTimeout(300); const r = await card.boundingBox();
+  await view.tap(); await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); const card = f.locator('.ttb-pop-sheet'); await card.waitFor(); await f.waitForTimeout(300); const r = await card.boundingBox();
   await swipe(f, 195, r.y + 12, 0, 220); assert.equal(await card.count(), 0, 'pulled down, the card stays');
   await f.context().close();
 }
