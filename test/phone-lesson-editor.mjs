@@ -64,9 +64,10 @@ async function tasks(s, BASE) {
   await t.down(120, a.y + 20); await d.waitForTimeout(500); for (let i = 1; i <= 10; i++) { await t.move(120, a.y + 20 + ((z.y + 6 - a.y - 20) * i) / 10); await d.waitForTimeout(25); } await pic(d, 'lesson-carry'); await t.up();
   await until(d, `carrying didn’t move the task: ${await names()}`, async () => (await names())[0] === 'Your experiences'); await d.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(d, 'Undo didn’t take the task back', async () => (await names())[0] === 'Talk about it');
   // A swipe shows Hide and Delete.
-  const r = await row('Talk about it').boundingBox(); // The finger moves at once: one that rests first is choosing words, and on a busy machine a wait between these is a rest.
-  await Promise.all([t.down(300, r.y + 20), ...[1, 2, 3, 4, 5, 6, 7].map((i) => t.move(300 - 20 * i, r.y + 20))]); await t.up();
+  const r = await row('Talk about it').boundingBox(); await t.down(300, r.y + 20); for (let i = 1; i <= 7; i++) { await t.move(300 - 20 * i, r.y + 20); await d.waitForTimeout(16); } await t.up();
   await sheet.locator('.row-swipe').getByRole('button', { name: 'Hide' }).tap(); await row('Talk about it').getByText('Hidden').waitFor(); await wide(d, 'the tasks');
+  // A quick flick that a slow phone gives as one step does the same.
+  await until(d, 'the row didn’t go back', () => d.evaluate(() => !document.querySelector('.lop-sheet [data-moved]'))); const q = await row('Your experiences').boundingBox(); await Promise.all([t.down(300, q.y + 20), t.move(170, q.y + 20), t.up()]); await sheet.locator('.row-swipe').getByRole('button', { name: 'Hide' }).waitFor(); await d.touchscreen.tap(60, r.y + 20); await until(d, 'a touch elsewhere didn’t put the row back', () => d.evaluate(() => !document.querySelector('.lop-sheet [data-moved]')));
   await sheet.getByRole('button', { name: 'Choose several tasks' }).tap(); await sheet.getByRole('checkbox', { name: 'Practice' }).tap(); await sheet.getByRole('checkbox', { name: 'Look back' }).tap(); await sheet.getByText('2 chosen').waitFor(); await sheet.getByRole('button', { name: 'Actions' }).tap(); await d.getByRole('menuitem', { name: 'Delete' }).tap();
   await until(d, 'the chosen tasks are still there', async () => (await names()).length === 5); await d.context().close();
 }

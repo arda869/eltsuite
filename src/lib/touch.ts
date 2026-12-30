@@ -122,11 +122,12 @@ export function swipe(el: HTMLElement, o: SwipeOpts): () => void {
       // Another way, a finger that rested first (it is choosing words), or down where only up is: not a swipe.
       if (way !== o.axis || e.timeStamp - from.t > 450 || window.getSelection()?.isCollapsed === false || (o.axis === 'y' && !can(along))) return stop(0);
       ours = true;
-      from = { ...from, x: e.clientX, y: e.clientY };
-      return;
+      // Counted from where it became clear, not from where this event is: a slow phone gives a quick flick as one long step.
+      trail = [{ t: from.t, d: 0 }];
+      from = o.axis === 'x' ? { ...from, x: from.x + Math.sign(dx) * START, y: e.clientY } : { ...from, x: e.clientX, y: from.y + Math.sign(dy) * START };
     }
-    const open = can(along), before = sure;
-    d = held(along, open);
+    const far = o.axis === 'x' ? e.clientX - from.x : e.clientY - from.y, open = can(far), before = sure;
+    d = held(far, open);
     trail = [...trail, { t: e.timeStamp, d }].slice(-12);
     o.move(d);
     passes(open && isSure(d, size(), sure));
