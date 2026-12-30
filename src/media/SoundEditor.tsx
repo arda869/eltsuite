@@ -1,3 +1,4 @@
+import { addName } from '../tools/model';
 import { useSoundTurn } from '../lib/useSoundTurn';
 import { tapWords } from '../lib/tapWords';
 import { FileName } from '../components/FileName';
@@ -60,7 +61,7 @@ import { lostTracks, parseProject, saveTracks, type OpenedProject, type TrackRef
 import { type ArchiveItem, archiveGet, ChangedElsewhere, dropMedia, freshStems, loadManifest, markUsed, newArchiveId, nameStems, replaceSound, usesOf, formatBytes, keptStems, saveStems, type PausePoint, type SongStemBlobs, type StemSource, type ScriptLine } from '../lib/archive';
 import { useAuth } from '../lib/auth';
 import { useAppOn } from '../lib/admin';
-import { AddToLesson } from '../tools/AddToLesson';
+import { AddMedia } from '../beside/Adds';
 import { newId } from '../lib/tasks';
 import { askChoice, askText } from '../lib/ask';
 import { useLeaveGuard } from '../lib/leaveGuard';
@@ -2089,7 +2090,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     onSaved({ mediaId: f.mediaId, archiveId: f.archiveId, title: work.current.title, script: recordingScript(work.current.project) });
   };
 
-  // Share and Add to a lesson, for a recording that is in My Files: what is there first goes there whole.
+  // Share and Add to a class, for a recording that is in My Files: what is there first goes there whole.
   const withClasses = useAppOn()('classes');
   const canGive = !add && (!replace || !!replace.file);
   const [giving, setGiving] = useState<{ to: 'share' | 'lesson'; item: ArchiveItem } | null>(null);
@@ -2381,7 +2382,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         if (box instanceof HTMLInputElement && ['checkbox', 'radio', 'range'].includes(box.type)) window.setTimeout(() => box.blur(), 0);
       }}>
       {giving?.to === 'share' && <Suspense fallback={null}><ShareMedia item={giving.item} onClose={() => setGiving(null)} /></Suspense>}
-      {giving?.to === 'lesson' && <AddToLesson media={giving.item} onClose={() => setGiving(null)} />}
+      {giving?.to === 'lesson' && <AddMedia media={giving.item} onClose={() => setGiving(null)} />}
       {together && <Suspense fallback={null}><RecordTogether onClose={() => setTogether(false)} /></Suspense>}
       <EditorBar
         mark={{ kind: 'audio', where: place === 'My Files' ? undefined : place, back: { to: '/media', label: backLabel, name: `Leave the Recording editor: ${backLabel}`, onClick: (e) => {
@@ -2393,11 +2394,11 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         menus={menus} menusLabel="Recording menus"
         tools={canGive ? <>
           <EditorTool className="sx-words" label="Share" icon="lock" tip="Share this recording with colleagues" disabled={giveOff} onClick={() => void handOn('share')} />
-          {withClasses && inLessons && <EditorTool className="sx-words" label="Add to a lesson" icon="plus" tip={unsaved ? 'Update lessons first' : 'Add to a lesson'} disabled={giveOff || unsaved} onClick={() => void handOn('lesson')} />}
+          {withClasses && inLessons && <EditorTool className="sx-words" label="Add to a class" icon="classes" tip={unsaved ? 'Update lessons first' : 'Add to a class'} disabled={giveOff || unsaved} onClick={() => void handOn('lesson')} />}
         </> : undefined}
         main={inLessons ? { label: 'Update lessons', icon: 'check', tip: tipOf('Use the new version in your lessons', 'save'), disabled: noSound || transcribing || (!unsaved && quality === openedQuality.current), onClick: pressSave }
           : add ? { label: add, icon: 'plus', tip: add, disabled: noSound || transcribing || !!rec || keeping, onClick: () => void addIt() }
-          : canGive && withClasses ? { label: 'Add to a lesson', tip: 'Add to a lesson', disabled: giveOff, onClick: () => void handOn('lesson') } : undefined}
+          : canGive && withClasses ? { label: addName('recording'), tip: addName('recording'), disabled: giveOff, onClick: () => void handOn('lesson') } : undefined}
       />
       <input ref={fileIn} type="file" accept="audio/*,video/*" multiple hidden onChange={(e) => (e.target.files && void importFiles(e.target.files), (e.target.value = ''))} />
       {atStart ? (

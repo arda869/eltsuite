@@ -34,6 +34,9 @@ const SHAPES = {
   storyboard: '<rect x="4" y="6" width="19" height="16" rx="4" class="d"/><rect x="26" y="6" width="18" height="16" rx="4" class="l"/><rect x="4" y="26" width="19" height="16" rx="4" class="l"/><rect x="26" y="26" width="18" height="16" rx="4" class="d"/>',
   file: '<rect x="7" y="9" width="34" height="5.5" rx="2.75" class="d"/><rect x="7" y="21" width="34" height="5.5" rx="2.75" class="l"/><rect x="7" y="33" width="20" height="5.5" rx="2.75" class="d"/>',
   link: '<path d="M20 28.5l8-9" class="sd"/><path d="M21.5 14l4-4.2a8.8 8.8 0 0 1 12.6 12.4l-4 4.2" class="sl3"/><path d="M26.5 34l-4 4.2A8.8 8.8 0 0 1 9.9 25.8l4-4.2" class="sd"/>',
+  folder: '<path d="M5 13a5 5 0 0 1 5-5h9a4 4 0 0 1 3 1.4L24.5 12.5H38a5 5 0 0 1 5 5V24H5z" class="l"/><path d="M5 20h38v15a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z" class="d"/>',
+  note: '<path d="M11 5h26a5 5 0 0 1 5 5v21L30 43H11a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z" class="d"/><path d="M42 31 30 43v-7a5 5 0 0 1 5-5z" class="l"/><rect x="13" y="14" width="21" height="3.8" rx="1.9" class="w"/><rect x="13" y="22" width="14" height="3.8" rx="1.9" class="w"/>',
+  ask: '<rect x="5" y="6" width="38" height="10" rx="5" class="d"/><rect x="5" y="19" width="26" height="10" rx="5" class="l"/><rect x="5" y="32" width="33" height="10" rx="5" class="d"/><circle cx="10.5" cy="11" r="2.4" class="w"/><circle cx="10.5" cy="24" r="2.4" class="w"/><circle cx="10.5" cy="37" r="2.4" class="w"/>',
   flash: '<g transform="rotate(9 28 22)"><rect x="14" y="5" width="26" height="33" rx="5" class="l"/></g><g transform="rotate(-5 20 26)"><rect x="7" y="10" width="26" height="33" rx="5" class="do"/></g><path d="M13.5 33 19 18.5h2.6L27 33" class="sw"/><path d="M15.6 28.3h9" class="sw"/>',
   reading: '<path d="M24 12c-5-4-11-5.5-19-5.5V37c8 0 14 1.5 19 5.5z" class="d"/><path d="M24 12c5-4 11-5.5 19-5.5V37c-8 0-14 1.5-19 5.5z" class="l"/><rect x="10" y="16.5" width="9" height="3.4" rx="1.7" class="w"/><rect x="10" y="23.5" width="9" height="3.4" rx="1.7" class="w"/>',
   picture: '<rect x="5" y="8" width="38" height="32" rx="6" class="l"/><circle cx="16" cy="18.5" r="4.5" class="w"/><path d="M5 34l10.5-8.5a3 3 0 0 1 3.9.1L25 31l6-6.5a3 3 0 0 1 4.3-.1L43 32v2a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6z" class="d"/>',
@@ -122,4 +125,7 @@ export const FILE_LOOK: Record<string, FileLook> = {
   storyboard: { icon: 'storyboard', colour: '#4f7a55' },
   link: { icon: 'link', colour: '#66615b' },
   file: { icon: 'file', colour: '#5d6b7a' },
+  folder: { icon: 'folder', colour: A.files },
+  note: { icon: 'note', colour: '#66615b' },
+  ask: { icon: 'ask', colour: A.classes },
 };

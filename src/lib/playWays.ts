@@ -19,6 +19,8 @@ export const PLAY_WAY_NAME: Record<WhoPlays, string> = { own: WAY_NAME.own, grou
 /** Nearly every minigame: a learner alone, several who share one game, or a learner against the computer (rival.ts). */
 const USUAL = PLAY_WAYS;
 export const waysOfMini = (k: string): readonly PlayWay[] => MINI_GAMES.find((g) => g.k === k)?.ways ?? USUAL;
+/** One learner can play it without a partner, so it can stand on its own in a class. */
+export const playsAlone = (k: string) => waysOfMini(k).includes('own');
 /** An activity (`goFish`): every way its task can be done. */
 export const waysOfActivity = (kind: string): readonly WhoPlays[] => WHO.filter((w) => (w === 'computer' ? kind in TABLE_GAMES : (KIND_INTERACTION[kind] ?? ANY_INTERACTION).allowed.includes(w)));
 /** Several kinds on one card: every way that one of them can be done. */

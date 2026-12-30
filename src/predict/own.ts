@@ -103,7 +103,7 @@ async function readAll(uid: string, b: Brain, r: Reader, done: Record<string, nu
   const lessons: Found[] = files.filter((f) => f.kind === 'lesson' && !f.deletedAt && onlyMine(uid, f) && !given(f.title)).map((f) => ({ key: f.id, at: ms(f.updatedAt), tasks: collection(db, 'sharedDocs', f.id, 'tasks') }));
   for (const c of classes.filter((x) => onlyMyClass(uid, x)).slice(0, 12)) {
     const items = await r.list(query(collection(db, 'classes', c.id, 'items'), orderBy('createdAt', 'desc')), 5);
-    for (const x of items) if (!x.deletedAt && !x.givenPdf && x.type !== 'flashcards' && !given(x.title)) lessons.push({ key: c.id + '/' + x.id, at: Math.max(ms(x.updatedAt), ms(x.createdAt)), level: c.level, tasks: collection(db, 'classes', c.id, 'items', x.id, 'tasks') });
+    for (const x of items) if (!x.deletedAt && !x.givenPdf && x.type !== 'flashcards' && x.type !== 'material' && !given(x.title)) lessons.push({ key: c.id + '/' + x.id, at: Math.max(ms(x.updatedAt), ms(x.createdAt)), level: c.level, tasks: collection(db, 'classes', c.id, 'items', x.id, 'tasks') });
   }
   const news = (x: { key: string; at: number }) => done[x.key] !== x.at;
   const docs = files.filter((f) => f.kind === 'doc' && !f.deletedAt && f.searchAt && onlyMine(uid, f) && !given(f.title) && !ABOUT_PEOPLE.test(f.title ?? '')).map((f) => ({ key: f.id, at: f.searchAt! })).filter(news).sort((a, z) => z.at - a.at).slice(0, DOCS);

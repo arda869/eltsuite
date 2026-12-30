@@ -55,7 +55,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
     if (!fromClass) return;
     getDocs(collection(db, 'classes', fromClass, 'items'))
       .then((s) => {
-        const list = s.docs.map((d) => ({ id: d.id, title: String(d.data().title ?? 'Untitled'), type: String(d.data().type ?? 'lesson'), order: Number(d.data().order ?? 0) })).sort((a, b) => a.order - b.order);
+        const list = s.docs.filter((d) => d.data().type !== 'material').map((d) => ({ id: d.id, title: String(d.data().title ?? 'Untitled'), type: String(d.data().type ?? 'lesson'), order: Number(d.data().order ?? 0) })).sort((a, b) => a.order - b.order);
         setLessons(list);
         setLooked(true);
         setFromItem(list.find((l) => l.id !== itemId)?.id ?? list[0]?.id ?? '');

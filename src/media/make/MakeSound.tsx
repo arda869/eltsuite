@@ -157,7 +157,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       return doneWith();
     }
     const it = send();
-    if (place.into !== 'files') { place.onPick(it.picked); showToast(`“${it.picked.title}” is in your ${place.into}.`); }
+    if (place.into !== 'files') { place.onPick(it.picked); showToast(`“${it.picked.title}” is in ${place.into === 'class' ? 'My Files' : `your ${place.into}`}.`); }
     doneWith(it);
   };
   const toEditor = async () => { setFailed(''); try { const b = await build(); await keep.flush(); onEdit(editorSource(b, called)); closeMaker(kind); } catch (e) { console.error(e); setFailed('We couldn’t open Media Editor. Try again.'); } };

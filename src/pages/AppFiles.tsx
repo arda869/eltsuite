@@ -73,6 +73,7 @@ import { addName, FEEDBACK_WORD, isFeedback, standsAlone, usedLine, type ToolKin
 import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
+import { AddDoc, AddMedia } from '../beside/Adds';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
@@ -363,7 +364,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(m?.item || m?.project ? [
         ...(m.item ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharingMedia(m.item!) }] : []),
-        ...(m.item && withClasses ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: () => setPlacingMedia(m.item!) }] : []),
+        ...(m.item && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setPlacingMedia(m.item!) }] : []),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void renameMedia(e) },
         ...(m.item ? [{ label: m.item.link ? 'Open the link' : 'Download', icon: m.item.link ? 'link' : 'import', onClick: () => (m.item!.link ? void downloadItem(m.item!) : download(m.item!.name, () => downloadItem(m.item!))) }] : []),
         'sep' as const,
@@ -376,7 +377,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || d?.kind === 'minigame' || d?.kind === 'survey') ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => setPlacing(d) }] : []),
+      ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf', 'survey'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
@@ -552,8 +553,8 @@ export function AppFiles({ app }: { app: AppKey }) {
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
-      {placing && <AddToLesson d={placing} onClose={() => setPlacing(null)} />}
-      {placingMedia && <AddToLesson media={placingMedia} onClose={() => setPlacingMedia(null)} />}
+      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
+      {placingMedia && <AddMedia media={placingMedia} onClose={() => setPlacingMedia(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}
       {making === 'ask' && <NewMedia onPick={makeMedia} onClose={() => setMaking(null)} />}

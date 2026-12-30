@@ -43,7 +43,10 @@ import { AnnouncementCards } from '../components/LiveExtras';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
-import { GROUP_LABEL, groupOf, isAlone, isSelfPractice, kindLabel, type Group } from '../lib/itemKind';
+import { hostOf } from '../editor/linkUrl';
+import { AskLearner } from '../beside/AskCard';
+import { NoteText } from '../beside/noteText';
+import { GROUP_LABEL, groupOf, isAlone, isWork, isSelfPractice, kindLine, toolOf, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { useOf } from '../flash/deck';
 import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
@@ -151,7 +154,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const [read, setRead] = useState<Record<string, WorkUnit[]>>({});
   const inWords = (i: Item) => i.type === 'exam' || i.type === 'flashcards' || !!i.givenPdf;
   const countOf = (i: Item) => (inWords(i) ? null : learnerCount(i, answers, learnerId ?? '', read[i.id]));
-  const markOf = (i: Item, r: ItemResult) => lessonMark(r, countOf(i));
+  // One thing on its own isn’t counted (“0 of 1 done”): it is started, and a game is played.
+  const markOf = (i: Item, r: ItemResult): LessonMark => { const m = lessonMark(r, countOf(i)), tool = toolOf(i); return tool && m.state === 'part' ? { ...m, text: 'Started' } : tool === 'minigame' && m.state === 'done' ? { ...m, text: 'Played' } : m; };
   const finished = (i: Item, r: ItemResult) => (inWords(i) ? isIn(r.status) : markOf(i, r).state === 'done');
   const fromTeacher = visible.filter((i) => i.givenPdf && !lockedItem(i)).map((i) => ({ i, r: itemResult(i, answers, learnerId), at: answers.find((a) => a.itemId === i.id)?.updatedAt?.toMillis?.() ?? 0 }))
     .map((x) => ({ ...x, done: x.r.status === 'submitted' || x.r.status === 'marked' })).filter((x) => !x.done || Date.now() - x.at < 7 * 86400000)
@@ -163,21 +167,21 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // Work already done, newest first, so a learner can open it again and read what the teacher wrote.
   const lastAt = (id: string) => Math.max(0, ...answers.filter((a) => a.itemId === id).map((a) => a.updatedAt?.toMillis?.() ?? 0));
   const past = visible
-    .filter((i) => !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards')
+    .filter((i) => isWork(i) && !onPaper(i) && !lockedItem(i) && i.type !== 'flashcards')
     .map((i) => ({ i, r: itemResult(i, answers, learnerId), at: lastAt(i.id) }))
     .filter(({ i, r }) => isIn(r.status) || finished(i, r))
     .sort((a, b) => b.at - a.at);
   const [allPast, setAllPast] = useState(false);
   // The one thing to do next, from everything they can open and do on their own. A lesson planned for later waits for its day.
   const decks = useMyDecks(classId, user?.uid, visible), madeAt = (i: Item) => i.schedule?.at ?? (i as { createdAt?: { toMillis?: () => number } }).createdAt?.toMillis?.() ?? 0;
-  const work = visible.filter((i) => !onPaper(i) && !lockedItem(i) && (i.type === 'flashcards' ? decks?.[i.id] : countOf(i)?.of !== 0 && i.taskCount !== 0)).map((i) => {
+  const work = visible.filter((i) => isWork(i) && !onPaper(i) && !lockedItem(i) && (i.type === 'flashcards' ? decks?.[i.id] : countOf(i)?.of !== 0 && i.taskCount !== 0)).map((i) => {
     const r = itemResult(i, answers, learnerId), status = i.type === 'flashcards' ? decks![i.id] : finished(i, r) ? 'submitted' as const : r.status;
     return { i, r, status, due: i.givenPdf || todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id), made: madeAt(i) };
   });
   const nextUp = whatNext(work.filter((w) => w.status !== 'not-started' || w.i.type !== 'lesson' || !(w.i.schedule?.at && w.i.schedule.at > serverNow())));
   const allDone = !nextUp && !!decks && work.some((w) => isIn(w.status));
   // The newest dozen begun and not saying what is in them: an older one is counted by its number of tasks.
-  const toRead = visible.filter((i) => !inWords(i) && !says(i) && !onPaper(i) && !lockedItem(i) && itemResult(i, answers, learnerId).status === 'in-progress').sort((a, b) => lastAt(b.id) - lastAt(a.id)).slice(0, 12);
+  const toRead = visible.filter((i) => isWork(i) && !inWords(i) && !says(i) && !onPaper(i) && !lockedItem(i) && itemResult(i, answers, learnerId).status === 'in-progress').sort((a, b) => lastAt(b.id) - lastAt(a.id)).slice(0, 12);
   const latestThreads = threads.filter((x) => x.approved && !x.hidden).slice(0, 3);
   const liveNow = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   // What comes next, the same as the teacher sees: a time in the timetable with its lesson, and its video room when it is
@@ -201,7 +205,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <>
           <nav className="tabs home-tabs" aria-label="Sections">
             {(['lesson', 'self', 'exam'] as const).map((t) => {
-              const n = visible.filter((i) => groupOf(i.type) === t).length;
+              const n = visible.filter((i) => isWork(i) && groupOf(i.type) === t).length;
               if (t === 'exam' && !n) return null;
               return (
                 <button key={t} className={section === t && !onGames ? 'on' : ''} onClick={() => setSection(t)}>
@@ -211,7 +215,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             })}
             {shelf && <button className={onGames ? 'on' : ''} onClick={() => showGames(true)}>Games</button>}
           </nav>
-          {onGames ? <Suspense fallback={<p className="hint" role="status">One moment…</p>}><GamesShelf classId={classId} items={visible.filter((i) => i.type !== 'exam' && i.type !== 'flashcards' && !i.givenPdf && !lockedItem(i) && !onPaper(i))} answers={answers} learnerId={learnerId ?? ''} look={miniLookOf(c)}
+          {onGames ? <Suspense fallback={<p className="hint" role="status">One moment…</p>}><GamesShelf classId={classId} items={visible.filter((i) => isWork(i) && i.type !== 'exam' && i.type !== 'flashcards' && !i.givenPdf && !lockedItem(i) && !onPaper(i))} answers={answers} learnerId={learnerId ?? ''} look={miniLookOf(c)}
             me={learnerId && !isProxyTab() ? { key: learnerId, name, role: 'learner', classId, authUid: user?.uid } : null} /></Suspense> :
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {groups.length === 0 ? (
@@ -228,7 +232,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                   )}
                   <ul className="items">
                     {list.map((i) => {
-                      const r = itemResult(i, answers, learnerId);
+                      const r = itemResult(i, answers, learnerId), tool = toolOf(i), away = tool === 'link' && !i.video ? i.link?.url : undefined;
+                      if (tool === 'note') return <li key={i.id} className="item is-note"><NoteText note={i.note} /></li>;
+                      // One press answers it, here in the list.
+                      if (i.ask && !lockedItem(i)) return <li key={i.id} className="item is-ask"><ItemTile item={i} size="sm" label={false} /><div className="bs-inlist"><Link to={`/learn/${i.id}`} className="title">{i.title}</Link>{user && <AskLearner c={c ?? null} item={i} me={{ uid: user.uid, learnerId: learnerId ?? '', name }} />}</div></li>;
                       return (
                         <li key={i.id} className={'item' + (lockedItem(i) ? ' is-locked' : '')}>
                           <ItemTile item={i} size="sm" label={!isAlone(i)} />
@@ -242,19 +249,21 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                                 <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                               </svg>
                             </span>
+                          ) : away ? (
+                            <span className="bs-away"><a href={away} target="_blank" rel="noopener noreferrer" className="title">{i.title}</a><small>{`${i.link?.about ? `${i.link.about} ` : ''}Opens ${hostOf(away)}. It leaves ELT Suite.`}</small></span>
                           ) : (
                             <Link to={`/learn/${i.id}`} className="title">
                               {i.title}
                             </Link>
                           )}
                           <span className="status">
-                            {isAlone(i) ? kindLabel(i) : ''}
+                            {isAlone(i) ? kindLine(i) : ''}
                             {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {isAlone(i) && ((i.type === 'practice' && r.pct !== null) || (inWords(i) && r.status !== 'not-started')) ? ' · ' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
-                          {!onPaper(i) && !lockedItem(i) && !inWords(i) && <Mark m={markOf(i, r)} />}
+                          {!onPaper(i) && !lockedItem(i) && !inWords(i) && isWork(i) && <Mark m={markOf(i, r)} />}
                         </li>
                       );
                     })}

@@ -74,7 +74,7 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
   const ticked = (ticks ?? firstTicked(points)).filter((id) => points.some((p) => p.id === id)), chosen = points.filter((p) => ticked.includes(p.id));
   const shown = all ? points : points.slice(0, 6), full = ticked.length >= MOST_POINTS, self = isSelfPractice(item.type), exam = item.type === 'exam';
   const toggle = (id: string) => setTicks(ticked.includes(id) ? ticked.filter((x) => x !== id) : [...ticked, id]);
-  if (item.type === 'flashcards') return null;
+  if (item.type === 'flashcards' || item.type === 'material') return null;
   return (
     <section className="rp-again" aria-labelledby="rp-again">
       <h3 id="rp-again">What to practise again</h3>

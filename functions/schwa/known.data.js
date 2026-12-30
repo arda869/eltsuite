@@ -408,7 +408,7 @@ export const DATA = {
     ["doc",["Tools"],"Automatic corrections…","autocorrect, smart quotes, curly quotes, replace as you type, typos, shortcuts for words"],
     ["doc",["Tools"],"Check accessibility…","alternative text, alt text, contrast, headings, screen reader"],
     ["pdf",["File"],"Save some pages as a new PDF…",""],
-    ["pdf",["File"],"Add to a lesson…",""],
+    ["pdf",["File"],"Add to a class…",""],
     ["pdf",["File"],"Download PDF",""],
     ["pdf",["File"],"Print",""],
     ["pdf",["File"],"Save paper and ink",""],

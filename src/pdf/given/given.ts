@@ -33,7 +33,7 @@ export function useCopyMaker(fileId: string, make: (() => Promise<LearnersCopy>)
   }, [fileId, make]);
 }
 
-export async function giveToClass(fileId: string, classId: string, ask: { title: string; say: string; due: number | null; /** In a lesson of the class, as a task; '' is a new lesson. */ lesson?: string }): Promise<{ itemId: string; taskId: string }> {
+export async function giveToClass(fileId: string, classId: string, ask: { title: string; say: string; due: number | null; /** In a lesson of the class, as a task; '' is a new lesson. */ lesson?: string; /** Under this topic of the class. */ topicId?: string | null; /** To read only: nobody writes on it or hands it in. */ read?: boolean }): Promise<{ itemId: string; taskId: string }> {
   const make = makers.get(fileId);
   if (!make) throw new Error('not open');
   const { bytes, sizes, boxes, hidden } = await make(), copy = Math.random().toString(36).slice(2, 12) + Date.now().toString(36), parts = partsOf(bytes);

@@ -12,6 +12,7 @@ import { AddToLesson } from '../tools/AddToLesson';
 import { MiniLink } from './MiniLink';
 import { MiniPlayer } from './MiniPlayer';
 import { MiniSoundFields } from './MiniSoundFields';
+import type { Into } from '../tools/model';
 import { namedBySamples, samplesLeft, sureOfSamples, theirs } from './samples';
 import { lookOf, MINI_SETTINGS, miniTab, newMini, playable, type MiniGame } from './model';
 import { pictureOf } from './worlds';
@@ -28,7 +29,7 @@ type Tab = 'words' | 'game' | 'link';
 /** Whatever was kept, made whole. */
 const whole = (m?: Partial<MiniGame>): MiniGame => ({ ...newMini(), ...m, settings: { ...MINI_SETTINGS, ...m?.settings } });
 
-export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked = 0, adding = false, onAdded = () => {}, onTitle, onRename }: { d: SharedDoc; title: string; canEdit: boolean; uid: string; /** Goes up each time Share a link to play is chosen in the bar. */ linkAsked?: number; /** The same for Download offline game. */ offlineAsked?: number; /** Add to a lesson was chosen in the bar. */ adding?: boolean; onAdded?: () => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
+export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked = 0, adding = false, onAdded = () => {}, into, onTitle, onRename }: { /** From a class's Add menu: that class already. */ into?: Into;  d: SharedDoc; title: string; canEdit: boolean; uid: string; /** Goes up each time Share a link to play is chosen in the bar. */ linkAsked?: number; /** The same for Download offline game. */ offlineAsked?: number; /** Add to a lesson was chosen in the bar. */ adding?: boolean; onAdded?: () => void; onTitle: (t: string) => void; onRename?: (t: string) => Promise<unknown> }) {
   const [local, setLocal] = useState<MiniGame | null>(null);
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [tab, setTab] = useState<Tab>('words');
@@ -136,7 +137,7 @@ export function MiniFile({ d, title, canEdit, uid, linkAsked = 0, offlineAsked =
         {stage}
       </SidePaneLayout>
       {phone && <PhoneFoot label="This game"><button type="button" className="btn primary" aria-haspopup="dialog" onClick={panels.toggleRight}><UiIcon name="settings" size={20} /> Game settings</button></PhoneFoot>}
-      {placing && <AddToLesson d={{ ...d, title: title.trim(), mini: game }} lack={miniNeeds(game)} onClose={onAdded} />}
+      {placing && <AddToLesson d={{ ...d, title: title.trim(), mini: game }} lack={miniNeeds(game)} into={into} onClose={onAdded} />}
     </div></ToolRowContext.Provider>
   );
 }
