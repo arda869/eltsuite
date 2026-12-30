@@ -57,7 +57,7 @@ test('answers keep to the way ELT Suite writes', () => {
   }
 });
 
-// ------------------------------------------------------------------ the sixteen moments
+// ------------------------------------------------------------------ the fifteen moments
 const { count } = await load('/src/schwa/count.ts');
 const { TIPS, TIP_IDS } = await load('/src/schwa/tips.ts');
 const L = await load('/src/schwa/limits.ts');
@@ -65,8 +65,8 @@ const MIN = 60_000, DAY = 86_400_000, T0 = new Date('2027-01-11T09:00:00').getTi
 /** What a run of things that happened, one a second (or `gap` apart), ends by saying. */
 const after = (list, gap = 1000) => { const c = {}; let out; list.forEach((h, i) => { out = count(c, h, T0 + i * gap); }); return out; };
 const times = (n, h) => Array.from({ length: n }, () => h);
-test('there are sixteen, each one short line about ELT Suite', () => {
-  assert.equal(TIP_IDS.length, 16);
+test('there are fifteen, each one short line about ELT Suite', () => {
+  assert.equal(TIP_IDS.length, 15);
   for (const [id, t] of Object.entries(TIPS)) { assert.ok(t.say.length <= 44 && /\.$/.test(t.say) && !/!/.test(t.say), id); assert.ok(t.show.length || id === 'ask', id); }
 });
 test('each moment comes when it should, and not before', () => {
@@ -85,7 +85,6 @@ test('each moment comes when it should, and not before', () => {
     'gap-words': [[['word-box', { gaps: 3, empty: true }]]],
     ask: [[['search-closed', { none: 2, opened: false }]], times(2, ['search-closed', { none: 1, opened: false }])],
     'copy-look': [times(2, ['look-refused'])],
-    'as-learner': [times(3, ['learner-press'])],
     viewing: [times(5, ['viewing-key'])],
     pdf: [[['print-key', { canPrint: false, canSend: true }]]],
     'lesson-cards': [[['lesson-left', { words: 5 }]]],

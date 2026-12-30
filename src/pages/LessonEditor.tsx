@@ -21,7 +21,7 @@ import { LessonTaskSurface, LessonEditorShell, useLessonPaperSplit, LessonPaperD
 import { useHideMessages } from '../components/messagesList';
 import { hasUnresolvedActivities, showsTeachersBox } from '../lib/questions';
 import { FlashItemTeacher } from '../flash/FlashItem';
-import { LocalActivityMode, LocalLearnerPreviewMode } from '../communicative/LocalActivity';
+import { LocalActivityMode } from '../communicative/LocalActivity';
 import { TeacherVersionComparison } from '../communicative/VersionComparison';
 import { AiMark } from '../components/AiMark';
 import { TaskInsert, type InsertKind } from '../components/TaskInsert';
@@ -162,6 +162,7 @@ import { copiesOf, copyLesson, copyTask as copyTaskIn, duplicateTasks, hasCollab
 import { copyBeside } from '../lib/copyFile';
 import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
+import { onAskDesk, type DeskAsk } from '../devices/ask';
 import { ActivityHalfContext, TaskInteractionContext } from '../communicative/wayContext';
 import { hasHalves, interactionOf } from '../lib/interaction';
 import { Avatar } from '../components/avatars';
@@ -2432,6 +2433,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     lesson: { classId, itemId, ...(isFile && file ? { file: { id: file.id, owner: file.owner, data: file as unknown as Record<string, unknown> } } : {}) },
     me: { uid: me.uid, email: me.email ?? '', name: me.displayName ?? profile?.displayName ?? '' }, people: classmates, taskId: selected ?? '', ready: () => flush(true),
   });
+  // An activity's “As a learner”: the same desk, at that activity, with a device for each part.
+  const [deskAsk, setDeskAsk] = useState<DeskAsk>();
+  useEffect(() => { if (!preview) setDeskAsk(undefined); }, [preview]);
+  const askedDesk = useRef((_: DeskAsk) => {}); askedDesk.current = (ask) => { setDeskAsk(ask); void changeMode('preview'); };
+  useEffect(() => (phone || viewer || !canTryAsLearner(lessonMode) ? undefined : onAskDesk((ask) => askedDesk.current(ask))), [phone, viewer, lessonMode]);
   const learnersLink = !isFile && item && !session ? learnersLinkRow(item, nbTopics) : undefined;
   // A phone starts no live lesson: Teach live is a row that says so, and seeing it as one of the learners is beside it.
   const onlyOpens = phone && !viewer && !teachingHere && item?.type === 'lesson' && canTeachLive(lessonMode);
@@ -2536,7 +2542,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const timerSettings = <TimerMenu timer={live?.timer} running={timerOn} onStart={startTimer} onCountUp={startCountUp} onAdd={() => addTime(60)} onStop={stopTimer} up={!!live?.timer?.up} />;
   const moreTools = <>
     {!phone && <button onClick={useTool(() => setEditWhileTeaching(true))}>Edit the lesson<span className="hint" style={{ display: 'block' }}>Your class stays live while you make changes</span></button>}
-    {canTryAsLearner(lessonMode) && <button onClick={useTool(() => void changeMode('preview'))}>{ic('revealAll')}{tr('As a learner')}<span className="hint" style={{ display: 'block' }}>{tr('Try the lesson as a learner sees it')}</span></button>}
+    {canTryAsLearner(lessonMode) && <button onClick={useTool(() => (phone ? setAsOpen(true) : void changeMode('preview')))}>{ic('revealAll')}{tr('As a learner')}<span className="hint" style={{ display: 'block' }}>{tr('Try the lesson as a learner sees it')}</span></button>}
     {/* Live answers never show on the presented page: in full screen they open in the teacher’s own window. */}
     {popout ? <button onClick={useTool(dock)}>{ic('smallWindow')}Put live answers back in the lesson</button> : !toolsInPane && !phone && <button onClick={useTool(() => void popOut())}>{ic('smallWindow')}{present ? 'Live answers in a separate window' : 'Open live answers in a separate window'}</button>}
     {moreRows()}
@@ -2907,7 +2913,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
       {phone && asOpen && user && <Suspense fallback={null}><PhoneDesk key={classId + itemId} {...deskOf(user)} onClose={() => setAsOpen(false)} /></Suspense>}
       {item && preview && !viewer && !phone && user && <Suspense fallback={<p className="placeholder">One moment…</p>}>
-        <LearnerDesk key={classId + itemId} {...deskOf(user)} />
+        <LearnerDesk key={classId + itemId} {...deskOf(user)} {...deskAsk} />
       </Suspense>}
       {item && !(preview && !viewer && !phone) && (
         <LessonEditorShell still={teachScreen || present} context={isFile ? 'lesson' : 'class'} panels={panels} teaching={teachScreen} resizeLeft={!present} resizeRight={!present && !preview && !!task && !!draft && !settingsEmpty} className={'lesson-layout' + (teachScreen ? ' teaching' : '') + (present ? ' present' : '') + (fullscreen && present ? ' fullscreen' : '') + panels.cls + (settingsEmpty && panels.right ? ' no-right' : '')} outline={<nav className="task-list" aria-label="Tasks">
@@ -3204,7 +3210,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {!preview && <AnnotationLayer itemId={itemId} container={teachBodyRef} annotations={teacherAnns} classId={classId} taskId={task.id} canAnnotate={teachingHere && inkMode === 'off'} me={{ uid: user?.uid ?? '', name: (user?.displayName || 'Teacher').split(' ')[0], teacher: true }} />}
                   {!preview && copies.active && <CopyCursors body={teachBodyRef} people={copies.here} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={copies.responses} point={copies.point} pointers={copies.pointers} />}
                   {!preview && fam.length > 1 && famMain && <TeacherVersionComparison classId={classId} itemId={itemId} taskId={famMain.id} />}
-                  <VisitedSpace.Provider value={!preview && copies.active ? (copies.active.id.startsWith('g-') ? copies.active.id.slice(2) : isLearnerCopy(copies.active.id) ? copies.active.people[0]?.id ?? null : null) : null}><LocalLearnerPreviewMode.Provider value={preview && isFile ? Math.max(0, fam.findIndex(version => version.id === task.id)) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><MiniTogether.Provider value={preview ? null : miniTogether}><MiniFinals.Provider value={preview ? null : finals}><OwnScreen.Provider value={ownScreen}><TaskRenderer
+                  <VisitedSpace.Provider value={!preview && copies.active ? (copies.active.id.startsWith('g-') ? copies.active.id.slice(2) : isLearnerCopy(copies.active.id) ? copies.active.people[0]?.id ?? null : null) : null}><LocalActivityMode.Provider value={preview}><VisitedRoom.Provider value={preview ? null : copies.room}><MiniTogether.Provider value={preview ? null : miniTogether}><MiniFinals.Provider value={preview ? null : finals}><OwnScreen.Provider value={ownScreen}><TaskRenderer
                     content={previewKey?.content ?? null}
                     responses={!preview && copies.active ? copies.responses : previewResponses}
                     onChange={(id, v) => (!preview && copies.active ? copies.write(id, v) : setPreviewResponses((r) => ({ ...r, [id]: v })))}
@@ -3228,7 +3234,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     pickTogether={pickWayNow === 'class'}
                     onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, task.id, pickId, next.h, next.b, seq, live?.teacherName || 'Teacher').catch((e) => console.error(e))}
                     onSharedReset={(pickId) => drawShared(classId, itemId, task.id, pickId, [], [], (sharedPicks[pickId]?.seq ?? 0) + 1, '').catch((e) => console.error(e))}
-                  /></OwnScreen.Provider></MiniFinals.Provider></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></LocalLearnerPreviewMode.Provider></VisitedSpace.Provider>
+                  /></OwnScreen.Provider></MiniFinals.Provider></MiniTogether.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></VisitedSpace.Provider>
                   {lessonCredits}
                 </div>
                 {(!phoneTeach || copies.active) && <div className="frame-foot">

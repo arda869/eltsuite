@@ -274,11 +274,6 @@ async function moments({ p, demo }, BASE) {
   await p.locator('.task-frame .ProseMirror, .ProseMirror').first().click();
   for (let i = 0; i < 2; i++) { await p.getByRole('menuitem', { name: 'Format', exact: true }).click(); const b = await p.getByRole('menuitem', { name: /^Apply text formatting/ }).boundingBox(); await p.mouse.click(b.x + 40, b.y + b.height / 2); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(200); }
   await tip(p, 'copy-look', 'Applying a look before one was copied');
-  // The title, pressed in As a learner.
-  await fresh(lesson);
-  await p.locator('.as-learner-btn').click(); await p.waitForTimeout(800);
-  for (let i = 0; i < 3; i++) { await p.locator('.task-instr, .frame-head, .task-title').first().click({ position: { x: 8, y: 8 } }); await p.waitForTimeout(250); }
-  await tip(p, 'as-learner', 'Pressing the title as a learner');
   // One task, moved down and up from its menu four times.
   await fresh(lesson);
   for (const way of ['Move down', 'Move down', 'Move up', 'Move up']) { await p.locator('.task-row', { hasText: 'Talk about it' }).first().click({ button: 'right' }); await p.getByRole('menuitem', { name: new RegExp('^' + way) }).click(); await p.waitForTimeout(500); }

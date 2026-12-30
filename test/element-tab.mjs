@@ -143,10 +143,10 @@ try {
  console.log('PASS a board game: Square 5, the whole board, Try it and See it on paper, in that order');
  await p.keyboard.press('Escape');await p.keyboard.press('Escape');
 
- // 4. A card activity: Add a card and Try it.
+ // 4. A card activity: Add a card and As a learner.
  await open('Tab bingo');
  await p.locator('.ca-editor-node').first().click({position:{x:40,y:40}});await p.waitForTimeout(600);
- const quick=await wholeTab('Bingo','bingo');assert.equal(quick[1],'Try it');assert.match(quick[0],/^Add an? /);
+ const quick=await wholeTab('Bingo','bingo');assert.equal(quick[1],'As a learner');assert.match(quick[0],/^Add an? /);
  console.log('PASS a card activity: '+quick.join(' and '));
  await p.keyboard.press('Escape');await p.keyboard.press('Escape');
 

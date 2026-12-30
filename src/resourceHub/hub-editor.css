@@ -301,7 +301,6 @@
 .rhl-paper-page .rhe-class-layout .rhe-a4-pages { max-width: none !important; }
 .rhl-paper-page > .sh-left { height: 100%; }
 .rhl-paper-page .rhe-class-layout .rhe-a4-page { border: 0; }
-.rhl-paper-page .rhe-class-layout .rhe-preview-versions { flex: none; }
 .rhe-class-page-controls { display: inline-flex !important; flex-direction: row !important; align-items: center; padding: 3px; gap: 3px; border: 1px solid var(--hair); border-radius: 11px; background: var(--surface); }
 .rhe-class-page-controls button { min-height: 36px; padding: 5px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
 .rhe-class-page-controls button.on { background: var(--card, #fff); color: var(--ink); box-shadow: 0 2px 6px #302e281c; }

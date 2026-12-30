@@ -1,4 +1,5 @@
 import { predictJourneys } from './predict-journeys.mjs';
+import { onDevice } from './as-learner.mjs';
 import { deleteHubResource, liveAnswerMemory } from './wishes-live.mjs';
 // The lesson's AI jobs (once the bar's Actions) are in its Tools menu, under the title in the top bar.
 async function openPlanning(p){const menu=p.getByRole('menu',{name:'Tools',exact:true});if(await menu.isVisible().catch(()=>false))return;await p.getByRole('menubar',{name:'Lesson menus'}).getByRole('menuitem',{name:'Tools',exact:true}).click();await menu.waitFor();}
@@ -903,12 +904,12 @@ const J = {
       await node.locator('.ca-rest .ca-rest-stage, .ca-typing .ca-rest-stage').waitFor();
       if (!(await node.locator('.ca-rest-stage').isVisible())) throw Error(`${kind}: the picture went when the cursor moved on.`);
       if (await node.locator('.ca-rest-missing').count()) throw Error(`${kind}: a new one should start filled, with nothing still to do.`);
-      // Its try-out opens in a window that is all on the screen, and Escape closes it.
+      // Its paper opens in a window that is all on the screen, and Escape closes it.
       await node.locator('.ca-part').first().click();
       await s.p.keyboard.press('Escape');
-      for (const name of ['Try it', 'See it on paper']) {
+      for (const name of ['See it on paper']) {
         await s.p.locator('.el-win').getByRole('button', { name, exact: true }).click();
-        const win = s.p.getByRole('dialog', { name: 'Preview: ' + kind });
+        const win = s.p.getByRole('dialog', { name: 'On paper: ' + kind });
         await win.waitFor();
         const box = await win.boundingBox(), page = s.p.viewportSize();
         if (box.x < 0 || box.y < 0 || box.x + box.width > page.width || box.y + box.height > page.height) throw Error(`${kind}: “${name}” opens off the screen: ` + JSON.stringify(box));
@@ -2793,7 +2794,7 @@ const J = {
     await s.p.keyboard.press('Escape');
     await s.p.locator('.mode-btn').click();
     await s.p.getByRole('menuitemradio',{name:/^As a learner/}).click();
-    const learnerCaption=s.p.locator('.frame-body .pic-rendered .pic-caption').filter({hasText:'The shapes are a red circle and'});
+    const learnerCaption=(await onDevice(s.p)).locator('.frame-body .pic-rendered .pic-caption').filter({hasText:'The shapes are a red circle and'});
     await learnerCaption.waitFor();
     await learnerCaption.locator('strong').filter({hasText:'a blue square'}).waitFor();
     await learnerCaption.locator('.gap-wrap').waitFor();
@@ -8324,19 +8325,25 @@ const J = {
       return JSON.stringify(editor?.getJSON().content.find(n => n.attrs?.id === diagramId)) === original;
     }, { diagramId, original: JSON.stringify(original) });
     await menuPick(s.p, 'View', 'As a learner');
-    const gap = s.p.locator(`.dg [data-qid="${gapId}"] input`);
-    await gap.waitFor({ state: 'visible' });
-    await gap.fill('coffee');
+    let device = await onDevice(s.p);
+    const gap = () => device.locator(`.dg [data-qid="${gapId}"] input`);
+    await gap().waitFor({ state: 'visible' });
+    // The devices show the lesson as it is when they open: what was written on them goes with them.
     for (const style of ['young', 'adult']) {
       await s.p.evaluate(async ({ classId, style }) => {
         const { getClass, updateClass } = await import('/src/lib/classes.ts');
         await updateClass(await getClass(classId), { lessonStyle: style });
       }, { classId: s.demo.classId, style });
-      await see(s.p, `.task-frame[data-lesson-style="${style}"] .dg [data-qid="${gapId}"] input`, 'the nested gap after changing lesson style');
-      if (await gap.inputValue() !== 'coffee') throw new Error('Changing lesson style reset the nested answer');
+      await s.p.keyboard.press('Escape');
+      await s.p.locator('.dv-desk').waitFor({ state: 'detached' });
+      await menuPick(s.p, 'View', 'As a learner');
+      device = await onDevice(s.p);
+      await see(device, `.task-frame[data-lesson-style="${style}"] .dg [data-qid="${gapId}"] input`, 'the nested gap after changing lesson style');
+      if (await gap().inputValue() !== '') throw new Error('An answer from a closed device was kept');
     }
-    await s.p.getByRole('button', { name: 'Check answers', exact: true }).click();
-    await see(s.p, '.dg .gap-result .ans.right:has-text("coffee")', 'the nested answer scored correctly in learner preview');
+    await gap().fill('coffee');
+    await device.getByRole('button', { name: /^Check/ }).first().click();
+    await see(device, '.dg .gap-result .ans.right:has-text("coffee")', 'the nested answer scored correctly in learner preview');
     return s;
   },
   'Files: every kind opens': async (b) => {
@@ -12103,10 +12110,10 @@ const J = {
     const eye = p.locator('.suite-topbar, .topbar').first().getByRole('button', { name: 'As a learner', exact: true });
     const editing = () => p.locator('.frame-body .ProseMirror[contenteditable=true]').count();
     await eye.click();
-    await p.locator('.frame-body .task-body').first().waitFor();
+    const device = await onDevice(p);
     for (const task of ['Practice', 'Your experiences', 'Notice the rule']) {
-      await p.locator('.task-pick', { hasText: task }).click();
-      await p.waitForFunction((t) => document.querySelector('main.task-frame')?.textContent.includes(t), task);
+      await device.locator('.task-pick', { hasText: task }).click();
+      await device.waitForFunction((t) => document.querySelector('main.task-frame')?.textContent.includes(t), task);
       await p.waitForTimeout(400);
       if (await editing()) throw Error(`“${task}” opened for editing: As a learner should stay open.`);
       if (await eye.getAttribute('aria-pressed') !== 'true') throw Error('The As a learner button should stay on.');
@@ -12159,7 +12166,7 @@ const J = {
     await menuPick(p, 'View', 'Paper view');
     await p.waitForFunction(() => !document.querySelector('.sh-sheet'), null, { timeout: 6000 });
     await menuPick(p, 'View', 'As a learner');
-    await p.locator('.frame-body .task-body').first().waitFor();
+    await onDevice(p);
     await menuPick(p, 'View', 'Paper view');
     await p.locator('.sh-sheet').first().waitFor();
     return s;

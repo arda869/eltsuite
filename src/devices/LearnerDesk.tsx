@@ -46,10 +46,11 @@ function withSomebody(seats: Seat[], people: Person[]): Seat[] {
 /** Made-up learners, a device each: one for each version of the lesson or part of an activity, and two when there are none. */
 const madeUps = (n: number): Seat[] => Array.from({ length: Math.min(4, n) }, (_, i) => ({ id: newId(), kind: n > 2 || i ? 'phone' : 'laptop', person: madeUp(i).id }));
 
-export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 }: { lesson: Lesson; me: Me; /** The class list. */ people?: Person[]; taskId: string; /** What is still being saved in the lesson. */ ready?: () => Promise<unknown>; /** One device for each part in an activity. */ roles?: number }) {
+export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0, at }: { /** The activity to begin at. */ at?: string; lesson: Lesson; me: Me; /** The class list. */ people?: Person[]; taskId: string; /** What is still being saved in the lesson. */ ready?: () => Promise<unknown>; /** One device for each part in an activity. */ roles?: number }) {
   const [round, setRound] = useState(0), [desk, setDesk] = useState<Desk | null>(null), [failed, setFailed] = useState(false);
   // The devices stand there at once, with their names; the lesson comes into them.
   const [seats, setSeats] = useState<Seat[]>(() => roles ? madeUps(roles) : withSomebody(kept(lesson), people));
+  const seatsNow = useRef(seats); seatsNow.current = seats;
   const [large, setLarge] = useState(''), [up, setUp] = useState<string[]>([]), [, redraw] = useState(0);
   const first = useRef(taskId), start = useRef({ lesson, me, ready });
   useEffect(() => {
@@ -61,7 +62,10 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
         await start.current.ready?.();
         await next.open();
         if (!on) return;
-        if (!roles) setSeats((was) => (!next.people.length && next.versions.length > was.length && !kept(start.current.lesson).length ? [...was, ...madeUps(next.versions.length).slice(was.length)] : withSomebody(was, next.people)));
+        const now = roles ? seatsNow.current : !next.people.length && next.versions.length > seatsNow.current.length && !kept(start.current.lesson).length ? [...seatsNow.current, ...madeUps(next.versions.length).slice(seatsNow.current.length)] : withSomebody(seatsNow.current, next.people);
+        await next.join(now.map((s) => s.person));
+        if (!on) return;
+        setSeats(now);
         setDesk(next);
       } catch (e) { console.error(e); if (on) setFailed(true); }
     })();
@@ -145,7 +149,7 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
                   {single && tools}
                 </span>
               </header>
-              <Device key={round} desk={desk} person={s.person} taskId={first.current} shape={s} place={place} name={label} go={up.includes(s.id) || turn === s.id} onReady={() => setUp((u) => (u.includes(s.id) ? u : [...u, s.id]))} />
+              <Device key={round} toward={at} desk={desk} person={s.person} taskId={first.current} shape={s} place={place} name={label} go={up.includes(s.id) || turn === s.id} onReady={() => setUp((u) => (u.includes(s.id) ? u : [...u, s.id]))} />
             </section>
           );
         })}

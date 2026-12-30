@@ -115,7 +115,8 @@ export class Desk {
       ...out,
       [`${c}/items/${ITEM}`]: plain({ topicId: null, type: 'lesson', title, order: 0, hidden: false, locked: false, taskCount: rows.length, mode: data.mode, density: data.density, spelling: data.spelling, createdAt: at }),
       [`classCodes/${HERE}`]: { classId: HERE, teacherId: this.me.uid, className: title, roster: [], createdAt: at },
-      [c]: plain({ teacherId: this.me.uid, name: 'Live lesson', level: '', themeColor: data.themeColor ?? 'flame', kind: 'language', classCode: HERE, status: 'session', learnerCount: 0, meeting: null, lessonStyle: ['young', 'exam'].includes(String(data.lessonStyle)) ? data.lessonStyle : 'adult', messaging: { mode: 'off', learnerElements: false }, discussion: { learnersStart: false },
+      // A learner in a live lesson reads “Live lesson” above its title. Nothing is live here, so nothing is said.
+      [c]: plain({ teacherId: this.me.uid, name: '', level: '', themeColor: data.themeColor ?? 'flame', kind: 'language', classCode: HERE, status: 'session', learnerCount: 0, meeting: null, lessonStyle: ['young', 'exam'].includes(String(data.lessonStyle)) ? data.lessonStyle : 'adult', messaging: { mode: 'off', learnerElements: false }, discussion: { learnersStart: false },
         session: { fileId: id, itemId: ITEM, title, org: null, code: '123456', codeExpiresAt: store.now() + 864e5, startedAt: store.now(), endedAt: null, expiresAt: store.now() + 864e5 }, createdAt: at }),
     });
   }
@@ -187,6 +188,14 @@ export class Desk {
       if (person.made) store.again([c, ...[...store.list(`${c}/items/${this.itemId}/tasks`), ...(this.sets ? store.list(`${c}/groupSets`) : [])].map(([p]) => p)]);
     }
     return { uid, email: learnerEmail(person.id), name: person.name, teacher: false, learnerId: person.id };
+  }
+  /** Everybody with a device is in the lesson before the first one opens, so an activity puts them together from its start. */
+  async join(ids: string[]) {
+    const { store, c, itemId } = this;
+    for (const person of ids.map((id) => (id === YOU ? null : this.personOf(id)))) if (person) {
+      const who = await this.learner(person);
+      store.seed({ [`${c}/presence/${who.uid}`]: { itemId, name: person.name, learnerId: person.id, at: { __ts: store.now() } } });
+    }
   }
   personOf(id: string): Person | null { return isMade(id) ? madeUp(numberOf(id)) : this.people.find((p) => p.id === id) ?? null; }
   async connect(id: string, taskId: string, touch: boolean, at: string | null, say: Line['say']) {

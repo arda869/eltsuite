@@ -16,6 +16,7 @@
 // Run: node test/flash-trust.mjs            (starts Vite on FLASH_PORT, 5303 by default)
 //      node test/flash-trust.mjs --only=near (cases whose name includes the words)
 import assert from 'node:assert/strict';
+import { onDevice } from './as-learner.mjs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { learnerTab } from './learner-tab.mjs';
@@ -322,8 +323,9 @@ const cases = {
     // The teacher tries the cards as a learner: nobody's record changes.
     await s.p.goto(`${base}/class/${classId}/lesson/${itemId}`);
     await s.p.getByRole('button', { name: 'As a learner', exact: true }).click();
-    assert.match(await legend(s.p), /3 not started/, 'the preview showed somebody’s answers');
-    await writeAll(s.p);
+    const device = await onDevice(s.p);
+    assert.match(await legend(device), /3 not started/, 'the preview showed somebody’s answers');
+    await writeAll(device);
     const after = await records();
     assert.ok(!after.some(([k]) => k.endsWith('_teacher1')), 'the teacher’s preview made a record in the class');
     assert.equal(JSON.stringify(after.find(([k]) => k === own[0][0])?.[1].cards), miaRecord, 'the teacher’s preview changed Mia’s record');

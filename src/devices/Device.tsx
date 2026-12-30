@@ -9,7 +9,16 @@ import { pageOf, RIM, type Place, type Shape } from './sizes';
 
 type Framed = HTMLIFrameElement & { line?: Line; /** The page waits for its line (frame/start.ts). */ given?: () => void };
 
-export function Device({ desk, person, taskId, shape, place, name, go, bare, onReady, onAt }: { /** The page's own size, with nothing drawn round it: the teacher's own phone is the device. */ bare?: [number, number]; /** Null while the lesson is being read: the page loads meanwhile. */ desk: Desk | null; person: string; taskId: string; shape: Shape; place: Place; name: string; /** Its turn to load. */ go: boolean; onReady: () => void; onAt?: (path: string) => void }) {
+/** The activity the teacher came from is on the screen as soon as the lesson has it. */
+function toShow(el: Framed, id: string, on: () => boolean, tries = 40) {
+  if (!on() || !tries) return;
+  const found = el.contentDocument?.querySelector(`[data-at="${CSS.escape(id)}"]`);
+  if (!found) return void setTimeout(() => toShow(el, id, on, tries - 1), 200);
+  const { top, bottom } = found.getBoundingClientRect(), tall = el.contentWindow!.innerHeight;
+  if (top > tall * 0.6 || bottom < 0) found.scrollIntoView({ block: 'start' });
+}
+
+export function Device({ desk, person, taskId, shape, place, name, go, bare, toward = '', onReady, onAt }: { /** An activity to have in view when the page opens. */ toward?: string; /** The page's own size, with nothing drawn round it: the teacher's own phone is the device. */ bare?: [number, number]; /** Null while the lesson is being read: the page loads meanwhile. */ desk: Desk | null; person: string; taskId: string; shape: Shape; place: Place; name: string; /** Its turn to load. */ go: boolean; onReady: () => void; onAt?: (path: string) => void }) {
   const frame = useRef<Framed>(null), at = useRef<string | null>(null);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false), [again, setAgain] = useState(0);
   const touch = shape.kind !== 'laptop', [w, h] = bare ?? pageOf(shape), rim = RIM[shape.kind];
@@ -29,7 +38,7 @@ export function Device({ desk, person, taskId, shape, place, name, go, bare, onR
     let on = true, close = () => {};
     desk?.connect(person, taskId, touch, at.current, (what, about) => {
       if (what === 'at' && about) { at.current = about; told.current.onAt?.(about); }
-      if (what === 'ready' && on) { setReady(true); told.current.onReady(); }
+      if (what === 'ready' && on) { setReady(true); told.current.onReady(); if (toward) toShow(el, toward, () => on); }
     }).then((made) => {
       if (!on) return made.close();
       close = made.close;
@@ -37,7 +46,7 @@ export function Device({ desk, person, taskId, shape, place, name, go, bare, onR
       el.given?.();
     }, () => { if (on) { setFailed(true); told.current.onReady(); } });
     return () => { on = false; el.removeEventListener('load', look); close(); delete el.line; delete el.given; el.removeAttribute('src'); };
-  }, [desk, person, taskId, touch, go, again]);
+  }, [desk, person, taskId, touch, go, again]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={`dv-body is-${shape.kind}${bare ? ' is-bare' : ''}`} style={bare ? { width: place.w, height: place.h } : { width: place.w, height: place.h, ['--rim' as string]: `${rim * place.scale}px`, ['--round' as string]: `${(shape.kind === 'phone' ? 44 : shape.kind === 'tablet' ? 30 : 16) * place.scale}px` }}>
       <div className="dv-screen">

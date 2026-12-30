@@ -1,5 +1,6 @@
 // The reading looks in the app: adding and typing, their settings, learners, paper and Collab.
 import { LOOKS, EMAIL_WINDOW, OLD_SPEECH } from './reading-looks-fixture.mjs';
+import { onDevice } from './as-learner.mjs';
 
 const NAMES = { feature: 'Magazine feature', cutting: 'Newspaper cutting', interview: 'Interview', profiles: 'People profiles', quiz: 'Magazine quiz', review: 'Review', guide: 'City guide', postcard: 'Postcard', ads: 'Small ads', menu: 'Café menu' };
 const LINES = { feature: 'The boat left at six.', cutting: 'The boat left at six.', interview: 'Why boats?', profiles: 'Mina', quiz: 'You see a boat. You…', review: 'The boat left at six.', guide: 'Take the boat', postcard: 'The boat left at six.', ads: 'Boat for sale', menu: 'Fish' };
@@ -85,7 +86,7 @@ export const readingLooksJourneys = (session, BASE, slash) => ({
     await lesson(s, BASE, [...Object.values(LOOKS), EMAIL_WINDOW, OLD_SPEECH, bare, people]);
     await p.locator('.tbox.s-feature').first().waitFor();
     await p.getByRole('button', { name: 'As a learner', exact: true }).first().click();
-    const page = p.locator('.task-body').last();
+    const page = (await onDevice(p)).locator('.task-body').last();
     await page.locator('.tbox.s-quiz').first().waitFor();
     if (await page.locator('.bx-add-photo, .bx-more, textarea.box-input, .bx-wait').count()) throw Error('Learners see something meant for teachers.');
     if (await page.locator('.s-feature').last().locator('.bx-photo, .bx-intro, .bx-chip').count()) throw Error('An empty photo or introduction shows to learners.');

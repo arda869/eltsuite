@@ -19,14 +19,16 @@ const before = (l: Lesson) => { try { return localStorage.getItem(keyOf(l)) ?? '
 
 export function PhoneDesk({ lesson, me, people = [], taskId, ready, onClose }: { lesson: Lesson; me: Me; people?: Person[]; taskId: string; ready?: () => Promise<unknown>; onClose: () => void }) {
   const [desk, setDesk] = useState<Desk | null>(null), [failed, setFailed] = useState(false), [round, setRound] = useState(0), [choosing, setChoosing] = useState(false), [, redraw] = useState(0);
-  const list = desk?.people ?? people, start = useRef({ lesson, me, ready, taskId });
+  const list = desk?.people ?? people, start = useRef({ lesson, me, ready, taskId, who: [] as string[] });
   const [who, setWho] = useState(() => { const was = before(lesson); return isMade(was) || people.some((p) => p.id === was) ? was : people[0]?.id ?? madeUp(0).id; });
+  // Learner A and Learner B are both in the lesson, so either finds a partner there.
+  start.current.who = isMade(who) || !people.length ? [madeUp(0).id, madeUp(1).id, who] : [who];
   const [open, setOpen] = useState([who]), [shape, setShape] = useState<Shape>({ kind: 'phone' });
   useEffect(() => {
     let on = true;
     const next = new Desk(start.current.lesson, start.current.me);
     setDesk(null); setFailed(false);
-    void (async () => { try { await start.current.ready?.(); await next.open(); if (on) setDesk(next); } catch (e) { console.error(e); if (on) setFailed(true); } })();
+    void (async () => { try { await start.current.ready?.(); await next.open(); await next.join(start.current.who); if (on) setDesk(next); } catch (e) { console.error(e); if (on) setFailed(true); } })();
     return () => { on = false; };
   }, [round]);
   useBackCloses(true, onClose);
@@ -54,8 +56,8 @@ export function PhoneDesk({ lesson, me, people = [], taskId, ready, onClose }: {
   return createPortal(
     <div className="dv-phone" role="dialog" aria-modal="true" aria-label="As a learner" tabIndex={-1} ref={all} onKeyDown={(e) => { if (e.key === 'Escape' && !choosing) onClose(); }}>
       <header>
-        <button type="button" className="dv-out" aria-label="Back to the lesson" onClick={onClose}><UiIcon name="back" size={22} /></button>
         <button type="button" className="dv-name" aria-haspopup="dialog" aria-expanded={choosing} aria-label={`${nameOf(who)}. Choose a learner or a device`} onClick={() => setChoosing(true)}><b>{nameOf(who)}</b><Chevron open={choosing} /></button>
+        <button type="button" className="dv-out" aria-label="Close As a learner" onClick={onClose}><UiIcon name="close" size={22} /></button>
       </header>
       <main ref={box} className={own ? '' : 'is-framed'}>
         {failed && <p className="empty">We couldn’t open the preview just now. Check your connection. <button type="button" className="btn" onClick={again}>Try again</button></p>}

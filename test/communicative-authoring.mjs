@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import {onDevice} from './as-learner.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -17,7 +18,9 @@ try {
  // Word cells use the card editor (an editable field, not an input); choice cells are still selects.
  const cellValue=cell=>cell.evaluate(e=>e instanceof HTMLInputElement||e instanceof HTMLSelectElement||e instanceof HTMLTextAreaElement?e.value:e.innerText.replace(/\n+$/,''));
  const cards=node=>node.locator('.ig-row:not(.ig-head):not(.ig-ghost)');
- async function preview(node){if(await node.locator('.ca-typing').count()){await choose(node);await p.locator('.el-win').getByRole('button',{name:'Try it',exact:true}).click();}else{if(await node.locator('.ca-rest').isVisible())await node.locator('.ca-rest').dispatchEvent('mousedown');await node.getByRole('button',{name:'Preview on screen',exact:true}).click();}const dialog=p.getByRole('dialog',{name:/Preview:/});await dialog.getByRole('button',{name:'Try the activity',exact:true}).click();await dialog.getByRole('radio',{name:'As Learner A'}).click();return dialog;}
+ // “As a learner” of an activity: the lesson's devices, Learner A and Learner B (src/devices). Escape comes back to the lesson.
+ async function preview(node){await choose(node);await p.locator('.el-win').getByRole('button',{name:'As a learner',exact:true}).click();return onDevice(p);}
+ async function leave(){await p.locator('.as-learner-btn').click();await p.locator('.dv-desk').waitFor({state:'detached'});await p.locator('.task-editor, .lesson-task-surface').first().waitFor();}
  // Kinds edited on their own look (TYPED_KINDS, src/communicative/activityParts.ts): the words are typed on the activity, and the
  // table is “See all … as a list” in the edit window. The same table checks as before run there.
  const TYPED=['bingo','taboo','dominoes','memory','findSomeone','survey','cue','strips','ranking'];
@@ -71,7 +74,7 @@ try {
    // Choosing a half left the editor and came back: put the caret at the end again, where the next activity is added.
    await p.locator('.task-editor .ProseMirror').first().evaluate(el=>el.editor.commands.focus('end'));
   }
-  const activityPreview=await preview(node);await activityPreview.locator('.ca-kind-'+kind).waitFor();await activityPreview.getByRole('button',{name:'Close',exact:true}).click();
+  const activityPreview=await preview(node);await activityPreview.locator('.ca-kind-'+kind).waitFor();await leave();
   console.log('PASS',kind,kind==='spot'?'gallery insertion, pictures, keyboard difference marker and local learner preview':'gallery insertion, list replacement and local learner preview; optional fields blank');
   if(kind!=='spot'&&kind!=='speaking'){
    const table=await tableOf(node);
@@ -86,7 +89,7 @@ try {
   }
  }
  await p.waitForTimeout(1600);await open();assert.equal(await p.locator('.ca-editor-node').count(),13);
- for(let n=0;n<13;n++){const node=p.locator('.ca-editor-node').nth(n);if(n===0){/* The board game shows the learners’ board in the editor itself: no preview to open. */assert.equal(await node.locator('.ca-board-typing [data-sq]').count(),12);continue;}const dialog=await preview(node);await dialog.getByRole('button',{name:'Close',exact:true}).click();}
+ for(let n=0;n<13;n++){const node=p.locator('.ca-editor-node').nth(n);if(n===0){/* The board game shows the learners’ board in the editor itself: no preview to open. */assert.equal(await node.locator('.ca-board-typing [data-sq]').count(),12);continue;}const device=await preview(node);await device.locator('[data-at]').first().waitFor();await leave();}
  assert.equal(await cellValue((await tableOf(p.locator('.ca-editor-node').nth(2))).locator('.ig [data-cell="0:1"]')),'Meaning 1');console.log('PASS all 13 activities saved, reopened and previewed again with persisted grid cells and spot pictures');
  await p.setViewportSize({width:768,height:1000});await p.locator('.ca-editor-node').first().waitFor();const sizes=await p.locator('.ca-editor-node').evaluateAll(nodes=>nodes.map(n=>({kind:n.querySelector('.block-label')?.textContent??(n.className.match(/ca-editing-(\w+)/)||[])[1],wide:[...n.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>n.getBoundingClientRect().right+2).slice(0,4).map(e=>e.className+' '+Math.round(e.getBoundingClientRect().width)).join(' | '),width:n.getBoundingClientRect().width,scroll:n.scrollWidth})));assert.equal(sizes.length,13);const overflow=sizes.filter(n=>n.scroll>n.width+2);assert.deepEqual(overflow,[]);console.log('PASS768px authoring: all13 activities fit without horizontal overflow');
  await p.addScriptTag({content:readFileSync(require.resolve('axe-core/axe.min.js'),'utf8')});const violations=await p.evaluate(async()=>{const r=await window.axe.run('.ca-editor-node',{runOnly:['wcag2a','wcag2aa']});return r.violations.map(v=>({id:v.id,impact:v.impact,count:v.nodes.length,targets:v.nodes.slice(0,3).map(n=>n.target)}))});assert.deepEqual(violations,[]);console.log('PASS scoped activity axe WCAG2A/2AA: no violations');await p.setViewportSize({width:390,height:844});await p.locator('.ca-editor-node').first().waitFor({state:'hidden'});await p.locator('.ca-kind-board').first().waitFor();console.log('PASS390px uses the app’s phone preview; authoring remains a computer/tablet feature');await p.setViewportSize({width:1440,height:1000});

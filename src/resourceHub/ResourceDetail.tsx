@@ -14,7 +14,6 @@ import { canAdaptActivity } from './hubAdapt';
 import { fitLine, type FitClass } from './classFit';
 import { Pages, TeacherPages, type Zoom } from './HubPrintedPages';
 import { HubFacts } from './HubFacts';
-import { learnersIn } from './resourceTasks';
 import { teacherPagesOf } from './ResourceLessonPdf';
 import { useTeachLive } from './hubTeachLive';
 import { ShareOut } from '../components/ShareOut';
@@ -25,7 +24,6 @@ import { DensityControl } from '../components/DensityControl';
 import { Chevron } from '../components/Chevron';
 import { Select } from '../components/Select';
 import type { Density } from '../lib/worksheet';
-import type { Response, Responses } from '../lib/questions';
 import './resourceDetail.css';
 import './hubPreview.css';
 import { later } from '../components/later';
@@ -52,7 +50,6 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   const [zoom, setZoom] = useState<Zoom>('width');
   const [pageCount, setPageCount] = useState(0);
   const [dialog, setDialog] = useState<'print' | 'copy' | 'adapt' | null>(null);
-  const [responses, setResponses] = useState<Responses>({});
   const live = useTeachLive();
   const aiEnabled = useAiPilot();
   // Every activity Adapt for my class can handle (tracker 3.07).
@@ -71,7 +68,7 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
     return () => { on = false; };
   }, [historyId]);
   const visit = useRef({ activityId: '', requestId: '' });
-  useEffect(() => { setView('learner'); setDialog(null); setResponses({}); setPageCount(0); }, [activity.id]);
+  useEffect(() => { setView('learner'); setDialog(null); setPageCount(0); }, [activity.id]);
   useEffect(() => {
     if (visit.current.activityId !== activity.id) visit.current = { activityId: activity.id, requestId: crypto.randomUUID() };
     recordResourceMetric(activity.id, 'view', visit.current.requestId);
@@ -79,11 +76,6 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
   // “Add to a class” from elsewhere opens the same window here.
   useEffect(() => { if (openAdd) { setDialog('copy'); onAddOpened?.(); } }, [openAdd]); // eslint-disable-line react-hooks/exhaustive-deps
   const views: [View, string][] = [['learner', 'Learner pages'], ...(docs.notes ? [['notes', 'Teacher’s notes'] as [View, string]] : []), ...(docs.answers ? [['answers', 'Answers'] as [View, string]] : [])];
-  const onAnswer = (id: string, value: Response) => setResponses(current => ({ ...current, [id]: value }));
-  // As Learner A or Learner B: only what that learner sees, as in a lesson.
-  const learners = learnersIn(activity), [as, setAs] = useState('');
-  const who = learners.includes(as) ? as : learners[0];
-  const versionPosition = (index: number) => { const section = learnerSections[index]; return section.versionGroup ? learnerSections.filter(item => item.versionGroup === section.versionGroup).indexOf(section) : 0; };
   const accent = sheetAccent(collection, activity.level);
   const kicker = [collection?.title, position && of ? `Activity ${two(position)} of ${two(of)}` : ''].filter(Boolean).join(' · ');
 
@@ -105,9 +97,8 @@ export function ResourceDetail({ activity, collection, position, of, previous, n
             : <TeacherPages activity={activity} collection={collection} only={view} zoom={zoom} />}
           <p className="hb-pv-foot">{[pageCount ? (pageCount === 1 ? '1 page' : `${pageCount} pages`) : '', 'A4', docs.answers ? 'With an answer key' : 'No answer key'].filter(Boolean).join(' · ')}</p>
         </section> : <section className="hb-pv-left is-learner" aria-label="As a learner">
-          <div className="hb-pv-tools"><p className="hb-muted">Try the activity on screen, as your learners will see it. Your answers here aren’t saved.</p>
-            {learners.length > 0 && <><span className="hb-grow" /><div className="seg small-seg" role="radiogroup" aria-label="Whose tasks">{learners.map(name => <button key={name} type="button" role="radio" aria-checked={name === who} className={name === who ? 'on' : ''} onClick={() => setAs(name)}>{name}</button>)}</div></>}</div>
-          <div className="hb-pv-stage is-screen rhe-class-preview" style={{ ['--accent' as string]: accent, ['--accent-text' as string]: `color-mix(in srgb, ${accent} 60%, var(--ink))` }}>{learnerSections.length ? <LearnerTaskCards cards={learnerSections.flatMap((section, index) => who && section.versionLabel && section.versionLabel !== who ? [] : [{ title: activity.title, section: who ? { ...section, versionLabel: undefined } : section, responses, onAnswer, versionPosition: versionPosition(index) }])} /> : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
+          <div className="hb-pv-tools"><p className="hb-muted">Try the activity on screen, as your learners will see it. Your answers here aren’t saved.</p></div>
+          <div className="hb-pv-stage is-screen rhe-class-preview" style={{ ['--accent' as string]: accent, ['--accent-text' as string]: `color-mix(in srgb, ${accent} 60%, var(--ink))` }}>{learnerSections.length ? <LearnerTaskCards key={activity.id} title={activity.title} sections={learnerSections} /> : <p className="hb-muted hb-pv-msg">This activity has no learner tasks yet.</p>}</div>
         </section>}
         <aside className="hb-act-side hb-pv-side">
           {(activity.description || activity.summary) && <p className="hb-pv-lead">{activity.description || activity.summary}</p>}

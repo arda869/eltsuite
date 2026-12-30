@@ -1,3 +1,4 @@
+import { onDevice } from '../devices/base/where';
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, time } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
@@ -82,7 +83,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const items = itemsData ?? [];
   // First visit: invite the learner to choose a picture.
   const [askPicture, setAskPicture] = useState(() => {
-    if (isProxyTab()) return false; // a teacher viewing as the learner is not asked to choose their picture
+    if (isProxyTab() || onDevice) return false; // a teacher viewing as the learner is not asked to choose their picture
     try { return sessionStorage.getItem(`ll.pictureLater:${user?.uid ?? ''}`) !== '1'; }
     catch { return true; }
   });

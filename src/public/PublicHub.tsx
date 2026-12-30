@@ -7,9 +7,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Select } from '../components/Select';
 import { AFTER_SIGN_IN } from '../lib/afterSignIn';
-import { HUB_COLLECTIONS } from '../resourceHub/catalog';
-import { ResourceLivePreview } from '../resourceHub/ResourceLivePreview';
-import type { HubEditorSection, HubResourceDraft } from '../resourceHub/hubEditorData';
+import { LearnerTaskCards } from '../resourceHub/ResourceLivePreview';
+import type { HubEditorSection } from '../resourceHub/hubEditorData';
 import { getPublicCard, subscribePublicShelf, type PublicHubCard } from '../resourceHub/hubPublicShelf';
 import { HUB_LEVELS, levelsIn, matchesHub, type HubFilterValues } from '../resourceHub/hubSearch';
 import { MainButton, PublicLayout } from './PublicSite';
@@ -165,9 +164,7 @@ function LearnerPreview({ card, onClose }: { card: PublicHubCard; onClose: () =>
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = ''; };
   }, [onClose]);
-  const sections = card.sections ?? [];
-  const draft = { ...card, sections, energy: 2, state: 'draft', revision: 0, publishedRevision: null, authorUid: '', updatedAt: 0 } as unknown as HubResourceDraft;
-  const first = sections.find((s) => s.audience === 'learner');
+  const sections = (card.sections ?? []).filter((s) => s.audience === 'learner');
   return (
     <div className="pa-preview" role="dialog" aria-modal="true" aria-labelledby="pa-preview-title">
       <header>
@@ -175,7 +172,7 @@ function LearnerPreview({ card, onClose }: { card: PublicHubCard; onClose: () =>
         <p className="pa-preview-note">This is a preview. Your answers won’t be saved.</p>
         <button ref={close} type="button" className="pub-secondary" onClick={onClose}>Close the preview</button>
       </header>
-      <div className="pa-preview-body"><ResourceLivePreview draft={draft} activeSectionId={first?.id ?? ''} collection={HUB_COLLECTIONS.find((c) => c.id === card.collectionId)} classLayout fixedView="learner" /></div>
+      <div className="pa-preview-body"><div className="rhe-class-preview"><LearnerTaskCards title={card.title} sections={sections} /></div></div>
     </div>
   );
 }

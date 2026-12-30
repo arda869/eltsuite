@@ -1,4 +1,5 @@
 import { demoReady } from './demo-ready.mjs';
+import { onDevice } from './as-learner.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -174,7 +175,7 @@ try {
   await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'}))));
   await teacher.locator('.lesson-file-shell .sh-split').waitFor();
   await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
-  await teacher.locator('.lesson-file-shell .task-frame').waitFor();
+  await onDevice(teacher);
   await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
   await teacher.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
   await teacher.locator('.lesson-file-shell .task-frame .frame-inner').waitFor();
@@ -244,10 +245,11 @@ try {
   assert.equal(await teacher.locator('.lf-live-limit').count(), 0, 'no limit on live games');
   await teacher.keyboard.press('Escape');
   await teacher.getByRole('button', { name: 'As a learner', exact: true }).click();
-  await teacher.locator('.lesson-file-shell .task-frame .ca-cue').waitFor();
-  assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-cue').count(), 1, 'learner preview shows only one assigned cue card');
-  assert.equal(await teacher.locator('.lesson-file-shell .task-frame .ca-deal').count(), 0, 'learner preview has no teacher card-dealing controls');
-  assert.equal(await teacher.getByRole('radiogroup', { name: 'Choose a screen to show' }).count(), 0, 'learner preview has no switch into the teacher or another learner view');
+  const device = await onDevice(teacher);
+  await device.locator('.task-frame .ca-cue').waitFor();
+  assert.equal(await device.locator('.task-frame .ca-cue').count(), 1, 'learner preview shows only one assigned cue card');
+  assert.equal(await device.locator('.task-frame .ca-deal').count(), 0, 'learner preview has no teacher card-dealing controls');
+  assert.equal(await device.getByRole('radiogroup', { name: 'Choose a screen to show' }).count(), 0, 'learner preview has no switch into the teacher or another learner view');
   if (screenshots) await teacher.screenshot({ path: `${screenshots}/standalone-cue-learner-preview.png` });
   console.log('PASS Resource Hub and personal Lesson file live entry, guest join, task, submit, end, history, and Class-origin gate (mock callable).');
 } finally {

@@ -1,4 +1,5 @@
 import {chromium} from 'playwright';
+import { onDevice } from './as-learner.mjs';
 import assert from 'node:assert/strict';
 const BASE=process.env.STYLE_BASE||'http://localhost:5184';
 const b=await chromium.launch({executablePath:process.env.SMOKE_BROWSER_PATH||undefined});
@@ -15,7 +16,7 @@ try {
  },demo);
  await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);await p.locator('.task-frame[data-lesson-style=young]').waitFor();await p.locator('.frame-body .ProseMirror').first().waitFor();
  assert(await p.locator('.dg-node').count());assert(await p.locator('.tbox.s-speech').count());console.log('PASS Teacher editor receives Young learner class context with nested fixture');
- await p.getByRole('menuitem',{name:'View',exact:true}).click();await p.locator('.document-menu-popup').getByText('As a learner',{exact:true}).click();await p.locator('.task-body .dg [data-qid="diagram-gap"]').waitFor();console.log('PASS Teacher preview preserves nested diagram control');
+ await p.getByRole('menuitem',{name:'View',exact:true}).click();await p.locator('.document-menu-popup').getByText('As a learner',{exact:true}).click();await (await onDevice(p)).locator('.task-body .dg [data-qid="diagram-gap"]').waitFor();console.log('PASS Teacher preview preserves nested diagram control');
  await p.keyboard.press('Escape');await p.locator('.task-list').first().waitFor().then(()=>p.evaluate(()=>(localStorage.setItem('ll.sheetView','1'),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'paper'})))));await p.locator('.task-frame[data-lesson-style=young]').waitFor();
  assert((await p.locator('.frame-body .ProseMirror').first().evaluate(el=>getComputedStyle(el).fontFamily)).includes('Atkinson'));console.log('PASS Worksheet editor keeps Young learner typeface and class context');
  const learnerUid=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.mockfs)).find(([path,v])=>path.startsWith('users/')&&v.role==='learner'&&v.displayName.startsWith('Mia'))[0].split('/')[1]);
