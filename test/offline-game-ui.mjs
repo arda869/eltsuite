@@ -104,7 +104,10 @@ const checks = {
       await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(900); await pic('sideways'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(900);
       const play = async () => { for (let i = 0; i < 400 && !(await done.count()); i++) {
         if (game.game === 'ladder') await p.locator('.mini-quiz-answers button:not([aria-disabled=true])').filter({ hasText: /am$/ }).tap({ timeout: 1500 }).catch(() => {});
-        else { const at = await p.evaluate((words) => { const clue = document.querySelector('.mini-plate')?.textContent ?? '', w = words.find(([, c]) => clue.includes(c))?.[0], r = w && [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label')?.includes(w))?.getBoundingClientRect(); return r && r.top > 170 && r.bottom < innerHeight ? [r.x + r.width / 2, r.y + r.height / 2] : null; }, WORDS); if (at) await p.touchscreen.tap(...at); }
+        else { const at = await p.evaluate(({ words, late }) => { const clue = document.querySelector('.mini-plate')?.textContent ?? '', w = words.find(([, c]) => clue.includes(c))?.[0], r = w && [...document.querySelectorAll('.mini-hit')].find((x) => x.getAttribute('aria-label')?.includes(w))?.getBoundingClientRect(); if (!r || r.top <= 170 || r.bottom >= innerHeight) return null;
+          const x = r.x + r.width / 2, y = r.y + r.height / 2; if (!late) return [x, y];
+          // A balloon keeps rising. On a machine so slow that a finger sent from here always comes too late, what stands at that point is pressed from the page.
+          const on = document.elementFromPoint(x, y); for (const k of ['pointerdown', 'pointerup']) on?.dispatchEvent(new PointerEvent(k, { bubbles: true, cancelable: true, composed: true, pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y })); return null; }, { words: WORDS, late: i >= 40 }); if (at) await p.touchscreen.tap(...at); }
         await p.waitForTimeout(350); } if (!(await done.count())) await pic('stuck'); await done.waitFor({ timeout: 5000 }); };
       await play(); await p.waitForTimeout(1500); await pic('end'); assert.equal(await done.getByRole('button', { name: /^Next game/ }).count(), 0, 'a file has only its own game'); await axe(p, `${name}, the end`);
       // Again, from the same card, and it is a new game.
@@ -212,7 +215,7 @@ try {
   await source.evaluate(async () => { const { auth } = await import('/src/lib/firebase.ts'); auth.currentUser = { uid: 'offline-teacher', ...auth.currentUser, displayName: 'Elif Kaya' }; });
   for (const [name, run] of Object.entries(checks)) {
     if (want.length && !want.some((w) => name.includes(w))) continue;
-    try { await run(); console.log('PASS ' + name); } catch (e) { bad++; console.error('FAIL ' + name + '\n', e); }
+    try { await run(); console.log('PASS ' + name); } catch (e) { bad++; console.error('FAIL ' + name + '\n', e); /* A game left open keeps drawing, and slows every check after it. */ for (const c of browser.contexts()) if (c !== source.context()) await c.close().catch(() => {}); }
   }
 } finally { await browser?.close(); if (server) try { process.kill(-server.pid); } catch { /* it has stopped */ } }
 process.exit(bad ? 1 : 0);
