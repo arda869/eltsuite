@@ -93,6 +93,19 @@ async function adding(s, BASE) {
   await d.goBack(); await writing.waitFor(); await d.context().close();
 }
 
+// A second version is made from the task's settings, stands under its task in the sheet, and an earlier version can be brought back. A picture is cropped with a finger.
+async function versions(s, BASE) {
+  const { d } = await lesson(s, BASE), place = d.locator('.lop-place'), menu = d.getByRole('button', { name: 'Menu', exact: true }), sheet = d.locator('.pho-sheet').last();
+  await d.getByRole('button', { name: 'Edit', exact: true }).tap(); await d.locator('.wbar').waitFor(); await place.tap(); await sheet.getByText('Practice', { exact: true }).tap(); await d.locator('.lop-place[aria-label*="Practice"]').waitFor();
+  await menu.tap(); await d.getByRole('menuitem', { name: 'Task settings' }).tap(); const box = d.getByRole('dialog', { name: 'Task settings' }); await box.getByRole('button', { name: 'Make Version B' }).tap(); await box.getByText('Who gets which').waitFor(); await wide(d, 'who gets which version');
+  for (const b of await box.locator('button:visible').all()) { const r = await b.boundingBox(); assert.ok(!r || r.height >= 44, `${(await b.innerText()) || await b.getAttribute('aria-label')} is smaller than a finger: ${r?.height}`); }
+  await d.goBack(); await box.waitFor({ state: 'detached' }); await place.tap(); await sheet.getByText('Version B', { exact: true }).waitFor(); await pic(d, 'lesson-versions'); await sheet.getByText('Practice', { exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+  await d.evaluate(() => { const c = Object.assign(document.createElement('canvas'), { width: 600, height: 400 }), x = c.getContext('2d'); x.fillStyle = '#7aa'; x.fillRect(0, 0, 600, 400); document.querySelector('.lesson-task-surface__editor .ProseMirror').editor.commands.insertContentAt(0, { type: 'paragraph', content: [{ type: 'picture', attrs: { src: c.toDataURL(), alt: 'A box' } }] }); });
+  await d.locator('.lesson-task-surface__editor .ProseMirror img').first().tap(); await d.locator('body > .el-quick').getByRole('button', { name: 'Settings' }).tap(); const settings = d.locator('.el-win'); await settings.getByText('More', { exact: true }).first().tap(); await settings.getByRole('button', { name: 'Crop and colour' }).tap();
+  const crop = d.locator('.pe-crop'), stage = d.locator('.pe-stage'); await crop.waitFor(); await d.waitForTimeout(500); const was = await crop.boundingBox(), room = await stage.boundingBox(); assert.ok(was.x >= room.x && was.x + was.width <= room.x + room.width, 'the picture runs out of its window');
+  const f = await finger(d), x = was.x + was.width - 4, y = was.y + was.height - 4; await f.down(x, y); for (let i = 1; i <= 6; i++) await f.move(x - i * 14, y - i * 10); await f.up(); await until(d, 'a finger doesn’t crop', async () => (await crop.boundingBox()).width < was.width - 40); await pic(d, 'lesson-crop'); await d.context().close();
+}
+
 // Taught from a phone, a lesson can be changed; Done goes back to teaching it.
 async function whileTeaching(s, BASE) {
   const { d, C } = await lesson(s, BASE), { itemId } = s.demo;
@@ -108,6 +121,7 @@ export const phoneLessonEditorJourneys = {
   'A lesson on a teacher’s phone: Edit writes the task, with its settings and notes a tap away': write,
   'A lesson on a teacher’s phone: the tasks are a sheet to go through, add to, carry, swipe and choose from': tasks,
   'A lesson on a teacher’s phone: what is added has its settings in one bar, a table its rows, and paper is one page': adding,
+  'A lesson on a teacher’s phone: a second version is made and given out, and a picture is cropped with a finger': versions,
   'A lesson on a teacher’s phone: it can be changed while it is taught': whileTeaching,
   'A lesson on an upright tablet: its tasks are under each other': tablet,
 };

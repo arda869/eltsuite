@@ -1,4 +1,5 @@
 import { BriefDialog } from './MediaBrief';
+import { onPhone } from '../lib/useMedia';
 import { briefOf } from '../lib/mediaBrief';
 import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { zoomOf } from '../lib/zoom';
@@ -458,7 +459,7 @@ function PicturePanel({ editor, node, pos, update }: ElementProps) {
               </span>
             </div>
           )}
-          <PSeg label="Cover" value={a.cover || ''} options={opts(COVERS)} set={(k) => update({ cover: k, pid: a.pid || newId() })} />
+          <PSeg label="Cover" value={a.cover || ''} options={opts(onPhone() ? COVERS.map((o) => (o.k === 'tap' ? { ...o, label: 'Until tapped' } : o)) : COVERS)} set={(k) => update({ cover: k, pid: a.pid || newId() })} />
           {a.cover === 'grid' && <PSeg label="Boxes" value={String(a.grid || 3)} options={opts(GRIDS)} set={(k) => update({ grid: Number(k) })} />}
           {a.cover && (
             <PSeg
