@@ -1,0 +1,5 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#e4e2dd"><div id="r"></div><script type="module">
+import { createElement as h } from 'react'; import { createRoot } from 'react-dom/client';
+import { Guide } from '/src/minigames/guide/Guide.tsx'; import { MINI_GAMES } from '/src/minigames/model.ts';
+createRoot(document.getElementById('r')).render(h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, padding: 16, width: 1300 } }, [...MINI_GAMES, { k: 'goFish', name: 'Go fish' }, { k: 'ships', name: 'Battleships' }, { k: 'secretPicture', name: 'Secret picture' }].map((g) => h('div', { key: g.k, style: { font: '700 16px Karla' } }, g.name, h('div', { style: { padding: 8, background: '#14303f' } }, h(Guide, { game: g.k }, ''))))));
+</script></body></html>

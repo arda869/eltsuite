@@ -44,7 +44,8 @@ import { Finger } from './phone/Finger';
 import { arrived } from './phone/cross';
 import { unitOf } from './final';
 import { gameAhead, type Next } from './phone/ahead';
-import { HowTo, PausedOnPhone } from './phone/PausedOnPhone';
+import { PausedOnPhone } from './phone/PausedOnPhone';
+import { Guide } from './guide/Guide';
 import './phone/phone.css';
 
 export type MiniPerson = { id: string; name: string; /** Helps, and is on no side. */ teacher?: boolean; /** Their profile picture. */ avatar?: string };
@@ -533,6 +534,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (press) { choose(all('.mini-hit').find((b) => b.dataset.point === press.id)); return; }
     if (way) {
       e.preventDefault();
+      if (kind.steers && e.repeat) return; // a key that is held down is one track, too
       if (w?.move && !asks.length) { w.move(way); const at = w.where?.(), r = layer.current?.getBoundingClientRect(); if (r) keyed(root.current!.querySelector('.mini-pad'), { moved: true, ...(at && { x: r.left + at.x * r.width, y: r.top + at.y * r.height }) }); return; }
       if (kind.card) { arrows(root.current!, document.activeElement, way); return; }
       stepTo((asks.length ? asks : all('.mini-hit, .mini-plain button')).filter((b) => !b.disabled && b.tabIndex >= 0), document.activeElement, way)?.focus({ preventScroll: true });
@@ -566,8 +568,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     const q = grip.current; if (!q || !running) return;
     const dx = e.clientX - q.x, dy = e.clientY - q.y, far = Math.hypot(dx, dy);
     if (q.id !== null) { if (!drag || (!q.moved && far < 8)) return; q.moved = true; const p = inFrame(e); world.current?.drag?.(q.id, p.x, p.y, false); return; }
-    // Each stretch of a swipe is one move, so a finger can stay down and turn corners.
-    if (far > 22) { q.moved = true; q.x = e.clientX; q.y = e.clientY; world.current?.move?.(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); }
+    // In the maze each stretch of a swipe is one move, so a finger can stay down and turn corners. On tracks a swipe is one track, however long it is.
+    if (far > 22 && !(kind.steers && q.moved)) { q.moved = true; q.x = e.clientX; q.y = e.clientY; world.current?.move?.(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); }
   };
   const up = (e: PointerEvent) => {
     const q = grip.current; grip.current = null;
@@ -629,6 +631,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const rush = left === null && set && play && moment && !moment.ended ? rushEnds(game, play, moment.i) : null, hurried = rush === null ? 0 : Math.max(0, rush - (at - moment!.from));
   /** The time for the whole game, or for one set where that is hurried. */
   const clockFace = left !== null ? <Clock left={Math.ceil(left)} part={left / game.settings.time} late={left <= 10} /> : rush !== null && <Clock left={Math.ceil(hurried)} part={hurried / rush} late={hurried <= 4} />;
+  const guide = <Guide game={game.game}>{kind.touch} {kind.keys}{game.game === 'double' && ' Right: your coins double. Wrong: you lose them. Keep them at any time.'}{kind.listen && ' This game needs sound.'}</Guide>;
   return (
     <MiniCloset.Provider value={closet}><div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: tallness }}>
       <div ref={root} className={`mini is-${shape.how}${shape.low ? ' is-low' : ''}${full ? ' is-full' : ''}${playing && play?.z ? ' is-paused' : ''}${playing ? ' is-on' : ''}${kind.card ? ' is-quiz' : ''}${rival ? ' riv-on' : ''}${planned ? ' is-planned' : ''}${app ? ' is-app' : phone && !inside && !over ? ' is-door' : ''}`} onClick={phone && !full && !inside && !over ? (e) => { if (!(e.target as Element).closest('button, a')) open(); } : undefined} data-play={plays ? game.game : undefined} data-open={('open' in shape && playing && shape.open) || undefined} data-game={game.game} data-look={look} data-keys={byKey || undefined} tabIndex={-1} onPointerUpCapture={wake} onClickCapture={touched} onPointerDownCapture={(e) => { setByKey(false); hurry(); touched(e); }} onKeyDownCapture={(e) => { if (!notForGame(e) && e.key !== 'Shift') setByKey(true); if (!e.repeat && !['Shift', 'Tab', 'Escape', 'Control', 'Alt', 'Meta'].includes(e.key)) hurry(); }} onKeyDown={key} onFocus={() => { within.current = true; }} onBlur={(e) => { const t = e.target as Element, gone = !e.relatedTarget && (!t.isConnected || t.matches(':disabled, [inert] *')); within.current = gone || e.currentTarget.contains(e.relatedTarget); if (gone) window.setTimeout(() => stay.current()); }} role="group" aria-label={title}
@@ -693,7 +696,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         </>}
         <div className="mini-feel" aria-hidden="true" />
         {waitsFor > 0 && waitsFor < 4 && !play?.z && <div className="mini-count3" style={{ left: view.x, top: view.y, width: view.w, height: view.h }} aria-hidden="true"><b key={waitsFor} style={app && view.h < 148 ? { width: view.h - 12, height: view.h - 12, fontSize: (view.h - 12) * 0.62 } : undefined}>{waitsFor}</b></div>}
-        {app && <Finger game={game.game} root={root} on={playing && running && !waitsFor && !moment?.ended} plain={state === 'plain'} />}
+        {!still && <Finger game={game.game} root={root} on={playing && running && !waitsFor && !moment?.ended} plain={state === 'plain'} />}
         {!inside && !over && <div className="mini-cover is-start">{app && <button type="button" className="mini-leave" aria-label="Leave the game" title="Leave the game" onClick={() => void leave()}><Icon d="M6 6l12 12M18 6L6 18" /></button>}<div className={'mini-card is-title' + (beside ? ' is-beside' : '')}>
           <div ref={nameSign} className="mini-name">
             <h3>{title}</h3>
@@ -703,17 +706,17 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
             {!still && <div className="mini-row">{kind.listen && !loud ? <button type="button" className="mini-other" onClick={hear}>Turn sound on</button> : <i className="mini-even" />}<button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />{begun ? 'Carry on' : 'Play'}</button>{sound}</div>}
             <div className="mini-tells">
               {rivals && <p className="mini-how riv-first"><RivalFace />You play against the computer.</p>}
-              {game.game === 'double' && <p className="mini-how tp-rule">Right: your coins double. Wrong: you lose them. Keep them at any time.</p>}
-              <p className="mini-how">{kind.touch} <span className="mini-keys">{kind.keys}</span></p>
-              {kind.listen && !still && <p className="mini-ears">{loud ? 'This game needs sound. Turn yours up.' : 'This game needs sound. Turn your sound on.'}</p>}
+              {guide}
+              {kind.listen && !still && !loud && <p className="mini-ears">This game needs sound. Turn your sound on.</p>}
               {thanks && <p className="mini-thanks">Pictures: {thanks}</p>}
             </div>
           </div>
         </div></div>}
         {state === 'loading' && <div className="mini-cover" role="status"><div className="mini-wait">One moment…</div></div>}
-        {playing && play?.z && app && <PausedOnPhone how={<HowTo game={game.game}>{kind.touch}</HowTo>} onCarryOn={() => { wholeScreen(); pause(); }} onAgain={again} onLeave={() => void leave()}><Switch on={loud} name="Sound" set={hear} />{tuned && <Switch on={music && loud} name="Music" set={tuneOn} />}</PausedOnPhone>}
+        {playing && play?.z && app && <PausedOnPhone how={guide} onCarryOn={() => { wholeScreen(); pause(); }} onAgain={again} onLeave={() => void leave()}><Switch on={loud} name="Sound" set={hear} />{tuned && <Switch on={music && loud} name="Music" set={tuneOn} />}</PausedOnPhone>}
         {playing && play?.z && !app && <div className="mini-cover is-hung"><div className="mini-card is-board" role="dialog" aria-label="Paused">
           <h3>Paused</h3>
+          {guide}
           <div className="mini-row"><button type="button" className="mini-go" autoFocus onClick={pause}><Icon d={PLAY} fill />Carry on</button><button type="button" className="mini-other" onClick={again}>Start again</button></div>
           <div className="mini-row mini-switches"><Switch on={loud} name="Sounds" set={hear} />{tuned && <Switch on={music && loud} name="Music" set={tuneOn} />}</div>
         </div></div>}

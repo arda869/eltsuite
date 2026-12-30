@@ -222,7 +222,24 @@ async function notebookAndQuiz(s, BASE, axe) {
   await x.ctx.close();
 }
 
+/** A set that was opened and left before a card was answered doesn't stop Home, and Send in a chat can be seen. */
+async function openedAndSend(s, BASE) {
+  const x = await learner(s, BASE), { f } = x, uid = await f.evaluate(() => sessionStorage.getItem('mockuid'));
+  await f.evaluate(({ classId, uid }) => {
+    const fs = JSON.parse(localStorage.mockfs), C = `classes/${classId}`, now = Date.now();
+    fs[`${C}/items/opened-set`] = { type: 'flashcards', title: 'Words for the sea', order: 701, hidden: false, locked: false, createdAt: now, deck: { title: 'Words for the sea', cards: ['harbour', 'cliff'].map((front, i) => ({ id: `c${i}`, front, back: 'a place' })) } };
+    fs[`${C}/deckProgress/i_opened-set_${uid}`] = { uid, deckKey: 'i_opened-set', itemId: 'opened-set', name: 'Mia', firstAt: now, lastAt: now };
+    localStorage.mockfs = JSON.stringify(fs);
+  }, { classId: s.demo.classId, uid });
+  await f.goto(`${BASE}/?show=lessons`); await f.getByRole('button', { name: 'Later', exact: true }).tap({ timeout: 8000 }).catch(() => {}); await f.getByText(/^Self-practice/).first().tap(); await f.getByText('Words for the sea').first().waitFor(); await f.waitForTimeout(800);
+  assert.equal(await f.getByText('We couldn’t open this page').count(), 0, 'a set that was only opened doesn’t stop the page'); assert(await f.getByText('Words for the sea').first().isVisible());
+  await f.goto(`${BASE}/people`); await f.locator('.pp-row').filter({ hasText: 'Demo class' }).first().tap(); await f.locator('.chat-compose [contenteditable="true"]').first().tap(); await f.keyboard.type('I will'); await pic(f, 'learner-send');
+  const seen = await f.locator('.pp .chat-send').first().evaluate((e) => getComputedStyle(e).backgroundColor); assert(!/transparent|, 0\)$|\/ 0\)/.test(seen), `Send has its colour: ${seen}`);
+  await x.ctx.close();
+}
+
 export const phoneLearnerJourneys = {
+  'A learner’s phone: a set that was only opened doesn’t stop their lessons, and Send in a chat can be seen': openedAndSend,
   'A learner’s phone: four places along the bottom, away in a task and while typing': places,
   'A learner’s phone: Check says what is missing, the right words keep the line, and Next task takes its place': checking,
   'A learner’s phone: a picture is pinched, moved, swiped and pulled closed, and Back closes it': pictures,

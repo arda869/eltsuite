@@ -51,11 +51,6 @@ html:root .mini-scene.is-other.is-beside img + img { --at: calc(50vh * var(--r))
 .mini.is-app .is-hung .mini-card { width: 100%; max-width: 480px; margin: 0 auto; padding: 20px 20px 24px; box-sizing: border-box; overscroll-behavior: contain; }
 .mini.is-app.is-paused .is-sheet .mini-card { animation: mini-sheet var(--t-pane) var(--e-out) both; }
 @keyframes mini-sheet { from { transform: translateY(60%); opacity: 0; } }
-.mini-howto { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; text-align: left; }
-.mini-howto > i { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, currentColor 9%, transparent); }
-.mini-howto svg { width: 28px; height: 35px; fill: currentColor; }
-.mini .mini-howto h4 { margin: 0; font: 800 15px/1.3 Karla, sans-serif; letter-spacing: 0; color: inherit; }
-.mini .mini-card .mini-howto p { margin: 4px 0 0; font-size: 17px; line-height: 1.35; }
 .mini.is-app .mini-switches { margin-top: 16px; flex-wrap: nowrap; }
 .mini.is-app .mini-switches .mini-switch { flex: 1; justify-content: space-between; flex-direction: row-reverse; height: 52px; padding: 0 12px 0 16px; border-radius: 16px; font-size: 17px; }
 .mini-thumb { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
@@ -114,28 +109,25 @@ html:root .mini-scene.is-other.is-beside img + img { --at: calc(50vh * var(--r))
 }
 
 /* The finger that shows how, once (Finger.tsx). */
-.mini-finger { position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; pointer-events: none; animation: mini-finger-in var(--t-move) var(--e-out); }
+.mini-finger { position: absolute; z-index: 2; display: grid; place-items: center; pointer-events: none; filter: drop-shadow(0 0 2px #0b1f2e) drop-shadow(0 3px 5px #0b1f2e80); animation: mini-finger-in var(--t-move) var(--e-out); }
 @keyframes mini-finger-in { from { opacity: 0; } }
-.mini-finger span { padding: 8px 14px; border-radius: 18px; color: #fff; background: #14303fe6; font: 700 17px/1.2 Karla, sans-serif; letter-spacing: 0; white-space: nowrap; }
-.mini-finger i { position: relative; width: 48px; height: 72px; }
-.mini-finger svg { position: absolute; left: 0; top: 8px; width: 48px; height: 60px; fill: #fff; stroke: #17334a; stroke-width: 2.6; stroke-linejoin: round; filter: drop-shadow(0 3px 5px #0b1f2e59); transform-origin: 40% 90%; }
-.mini-finger.is-low { flex-direction: row; justify-content: center; }
-.mini-finger.is-low i { flex: none; width: 40px; height: 60px; }
-.mini-finger.is-low:not(.is-tap) i { margin: 0 32px; --go: 32px; }
-.mini-finger.is-low svg { width: 40px; height: 50px; }
-.mini-finger b { position: absolute; left: 2px; top: -8px; width: 40px; height: 40px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #17334a80; opacity: 0; }
-.mini-finger.is-tap svg { animation: mini-tap 1.3s ease-in-out infinite; }
+.mini-finger .gd { width: 100%; height: 100%; border-radius: 0; background: none; overflow: visible; }
+.mini-finger i { position: relative; width: 48px; height: 72px; --go: 60px; }
+.mini-finger i > svg:first-of-type { position: absolute; left: 0; top: 10px; width: 48px; height: 60px; fill: #fff; stroke: #17334a; stroke-width: 2.6; stroke-linejoin: round; transform-origin: 40% 90%; }
+.mini-finger.is-low i { width: 40px; height: 60px; }
+.mini-finger.is-low i > svg:first-of-type { width: 40px; height: 50px; }
+.mini-finger b { position: absolute; left: 2px; top: -6px; width: 40px; height: 40px; border: 3px solid #fff; border-radius: 50%; opacity: 0; }
+.mini-finger.is-low b { left: -2px; }
+.mini-finger .mini-way { position: absolute; z-index: -1; left: -28px; top: 4px; width: 104px; height: 24px; fill: none; stroke: #ffd44a; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.mini-finger.is-tap i > svg:first-of-type { animation: mini-tap 1.3s ease-in-out infinite; }
 .mini-finger.is-tap b { animation: mini-tap-ring 1.3s ease-out infinite; }
-.mini-finger:is(.is-swipe, .is-drag) i { animation: mini-swipe 1.7s cubic-bezier(.3, 0, .2, 1) infinite; }
-.mini-finger:is(.is-swipe, .is-drag) b { opacity: 1; left: 2px; }
+.mini-finger.is-drag :is(b, svg:first-of-type) { animation: mini-swipe 1.7s cubic-bezier(.3, 0, .2, 1) infinite; }
 @keyframes mini-tap { 0%, 100% { transform: translateY(6px); } 40% { transform: translateY(0) scale(0.94); } 55% { transform: translateY(6px); } }
 @keyframes mini-tap-ring { 0%, 35% { opacity: 0; transform: scale(0.4); } 45% { opacity: 1; } 90%, 100% { opacity: 0; transform: scale(1.25); } }
 @keyframes mini-swipe { 0% { transform: translateX(calc(-1 * var(--go, 64px))); opacity: 0; } 15% { transform: translateX(calc(-1 * var(--go, 64px))); opacity: 1; } 70% { transform: translateX(var(--go, 64px)); opacity: 1; } 90%, 100% { transform: translateX(var(--go, 64px)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .mini-finger, .mini-finger *, .mini-finger i { animation: none !important; }
-  .mini-finger.is-tap b { opacity: 1; }
-  .mini-finger:is(.is-swipe, .is-drag) i::before, .mini-finger:is(.is-swipe, .is-drag) i::after { content: ''; position: absolute; top: 8px; width: 14px; height: 14px; border: solid #fff; border-width: 4px 0 0 4px; filter: drop-shadow(0 0 1px #17334a); }
-  .mini-finger:is(.is-swipe, .is-drag) i::before { left: -34px; transform: rotate(-45deg); } .mini-finger:is(.is-swipe, .is-drag) i::after { right: -34px; transform: rotate(135deg); }
+  .mini-finger, .mini-finger * { animation: none !important; }
+  .mini-finger:is(.is-tap, .is-drag) b { opacity: 1; }
   .mini.is-app.is-paused .is-sheet .mini-card { animation: none; }
 }
 

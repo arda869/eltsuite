@@ -73,7 +73,7 @@ function useClassRecords(shared: SharedIn[]): ClassRecord[] {
   useEffect(() => {
     setRows({});
     const stops = shared.map((s) => onSnapshot(query(collection(db, 'classes', s.classId, 'deckProgress'), where('deckKey', '==', `i_${s.itemId}`)),
-      (snap) => setRows((r) => ({ ...r, [`${s.classId}/${s.itemId}`]: snap.docs.map((d) => { const x = d.data(); return { id: `${s.itemId}/${d.id}`, itemId: s.itemId, className: s.className, who: `${s.classId}/${x.learnerId}`, name: String(x.name || 'Learner'), at: Number(x.updatedAt ?? 0), cards: (x.cards ?? {}) as LearnerRecord['cards'] }; }) })), () => {}));
+      (snap) => setRows((r) => ({ ...r, [`${s.classId}/${s.itemId}`]: snap.docs.map((d) => { const x = d.data(); return { id: `${s.itemId}/${d.id}`, itemId: s.itemId, className: s.className, who: `${s.classId}/${x.learnerId}`, name: String(x.name || 'Learner'), at: Number(x.updatedAt ?? 0), cards: (x.cards ?? {}) as NonNullable<LearnerRecord['cards']> }; }) })), () => {}));
     for (const id of new Set(shared.map((s) => s.classId))) void getDocs(collection(db, 'classes', id, 'learners')).then((snap) => setNames((n) => ({ ...n, ...Object.fromEntries(snap.docs.filter((d) => d.data().displayName).map((d) => [`${id}/${d.id}`, String(d.data().displayName)])) })), () => {});
     return () => stops.forEach((stop) => stop());
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps

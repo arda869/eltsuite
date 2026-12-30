@@ -368,3 +368,11 @@ test('a race left open is over after a while, so learners are never held on an o
   assert.equal(R.isRight('', 'put off'), false);
   assert.equal(R.isRight(' PUT OFF ', 'put off'), true);
 });
+
+test('a set that was only opened has no answers yet: it is started, and every count is still right', () => {
+  const opened = { firstAt: now, lastAt: now };
+  assert.equal(F.learnerStatus({ k: 'known' }, opened, ['c0', 'c1']), 'started');
+  assert.equal(F.isDone({ k: 'opened' }, opened, ['c0']), true);
+  assert.match(F.leftToDo({ k: 'known' }, opened, ['c0', 'c1']), /2 cards to go/);
+  assert.deepEqual(F.wordStats([opened], ['c0']).map((w) => [w.tried, w.missed, w.known]), [[0, 0, 0]]);
+});

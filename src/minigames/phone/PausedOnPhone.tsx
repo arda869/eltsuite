@@ -1,6 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { MiniKind } from '../model';
-import { Hand, wayOf } from './Finger';
 
 // A game on a phone that is paused: all that was left off the screen while playing is here. What is pressed most stands under the thumb.
 
@@ -18,5 +16,3 @@ export function PausedOnPhone({ how, children, onCarryOn, onAgain, onLeave }: { 
     </div></div>
   );
 }
-/** How to play, with the finger that shows it the first time. */
-export const HowTo = ({ game, children }: { game: MiniKind; children: ReactNode }) => <div className="mini-howto"><i className={'is-' + wayOf(game).how} aria-hidden="true"><Hand /></i><div><h4>How to play</h4><p>{children}</p></div></div>;

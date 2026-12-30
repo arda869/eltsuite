@@ -51,7 +51,7 @@ const thumbs = (f, what) => f.evaluate(async () => { await Promise.all(document.
 async function openPlayLeave(s, BASE, axe) {
   const x = await phone(s, BASE), { f } = x;
   await x.open('top'); const card = await f.locator('.task-frame .mini').boundingBox(), at = f.url();
-  await x.pictureTap(); await until(f, 'The picture has the whole screen', x.whole); await pic(f, 'game-opened');
+  await x.pictureTap(); await until(f, 'The picture has the whole screen', x.whole); assert(await f.locator('.mini.is-app .mini-tells .gd-row svg').first().isVisible(), 'pictures show how it is played'); await pic(f, 'game-opened');
   assert.equal(await f.locator('.mini.is-app .mini-go').count(), 1, 'one Play button'); assert.equal(await x.awake(), false, 'nothing is played yet'); await thumbs(f, 'The start'); await axe(f, 'A minigame opened on a phone');
   // Back leaves it, and the page is as it was.
   await f.goBack(); await f.locator('.mini.is-app').waitFor({ state: 'detached' }); assert.equal(f.url(), at); assert.deepEqual(await f.locator('.task-frame .mini').boundingBox(), card, 'the picture is back in its place');
@@ -72,7 +72,7 @@ async function openPlayLeave(s, BASE, axe) {
   await x.turn(390, 844); await x.answer('gets').waitFor();
   // Back pauses first. Sound, how to play and Leave are there.
   await f.goBack(); const sheet = f.getByRole('dialog', { name: 'Paused' }); await sheet.waitFor(); await until(f, 'The phone may sleep', async () => !(await x.awake())); await thumbs(f, 'Paused'); await axe(f, 'A minigame paused on a phone'); await pic(f, 'game-paused');
-  for (const n of ['Carry on', 'Start again', 'Leave']) await sheet.getByRole('button', { name: n, exact: true }).waitFor(); await sheet.getByText('How to play').waitFor(); await sheet.getByRole('switch', { name: 'Sound' }).waitFor();
+  for (const n of ['Carry on', 'Start again', 'Leave']) await sheet.getByRole('button', { name: n, exact: true }).waitFor(); await sheet.locator('.gd-row').waitFor(); await sheet.getByRole('switch', { name: 'Sound' }).waitFor();
   await x.turn(844, 390); await thumbs(f, 'Paused on its side'); await x.turn(390, 844);
   await sheet.getByRole('button', { name: 'Carry on', exact: true }).tap(); await sheet.waitFor({ state: 'detached' }); await x.answer('gets').waitFor(); await until(f, 'Awake again', x.awake);
   // Back twice leaves, and the next time the game goes on from there.
@@ -178,7 +178,21 @@ async function teachersOwn(s, BASE, axe) {
   await ctx.close();
 }
 
+/** One swipe is one track, however long it is, and how each game is played is shown with no words. */
+async function oneTrack(s, BASE) {
+  const x = await phone(s, BASE, { shown: ['track'] }), { f } = x, lane = () => f.evaluate(() => window.miniPlay()?.m?.v?.l ?? 1);
+  await f.goto(`${BASE}/test/minigames.html?game=track&share=one-track&me=Mia&people=Mia&rush=0&lives=9`); await f.locator('.mini-go').first().tap(); await f.locator('.mini.is-on .mini-steer').waitFor(); await until(f, 'The run begins', () => f.evaluate(() => Date.now() > (window.miniPlay()?.s ?? Infinity) + 800));
+  const y = 460, from = 40, to = 350, line = (a, z) => [[[a, y], [z, y]]];
+  await x.touch(line(from, to)); await until(f, 'A long swipe right', async () => (await lane()) === 2 || lane());
+  await x.touch(line(to, from)); await until(f, 'A long swipe left goes to the middle', async () => (await lane()) === 1 || lane()); await f.waitForTimeout(500); assert.equal(await lane(), 1, 'one swipe is one track');
+  await x.touch(line(to, from)); await until(f, 'The next swipe left', async () => (await lane()) === 0 || lane());
+  // Every game: pictures before Play, words only for a screen reader.
+  await f.goto(`${BASE}/test/guide-sheet.html`); await f.locator('.gd-row').first().waitFor();
+  const rows = await f.locator('.gd-row').evaluateAll((all) => all.map((r) => [r.querySelectorAll('svg.gd').length, [...r.querySelectorAll('svg text')].map((t) => t.textContent).join('')]));
+  assert.equal(rows.length, 21, 'every game has its pictures'); assert.deepEqual(rows.filter(([n, words]) => !n || /[^123]/.test(words)), [], 'no words in the pictures');
+}
 export const phoneGamesJourneys = {
+  'A minigame on a phone: one swipe is one track, and pictures show how every game is played': oneTrack,
   'A minigame on a phone: a teacher’s own game opens, plays, pauses and is left, from Minigames and its page': teachersOwn,
   'A minigame on a phone: it opens from its picture like an app, Back pauses it and then leaves, and turning keeps the place': openPlayLeave,
   'A minigame on a phone: the end counts the score, keeps the best on the phone and goes on to the next game': endAndNext,

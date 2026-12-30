@@ -16,7 +16,7 @@ html:root[data-phone][data-phone] body :is(.lh .eyebrow, .hm-kick, .fh-kick, .pp
 
 /* Each app has one colour for its main buttons: the one its round button has, in the light and in the dark. */
 html:root[data-phone][data-phone][data-app-bar] body :is(.btn, .hb-btn).primary:not(:disabled, .danger-btn, .dp-share, .task-body *, .lesson-layout.learner *), html:root[data-phone][data-phone] body .hm-shell .btn.primary:not(:disabled) { background: var(--pho-main, var(--app-deep, #9c6644)); border-color: transparent; color: #fff; }
-html:root[data-phone][data-phone] .pp .chat-send:not(:disabled) { background-color: var(--pho-main, var(--app-deep)); }
+html:root[data-phone][data-phone] .pp .chat-send:not(:disabled) { background-color: var(--pho-main, var(--app-deep, color-mix(in srgb, var(--accent) 72%, #000))); }
 /* One main button on a screen: the arrows beside Check answers are quieter. (A learner's lesson: learner-lesson-phone.css.) */
 html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .nav-arrow { border-color: var(--hair-strong); background: var(--paper); color: var(--ink); }
 html:root[data-phone][data-phone] .lesson-layout:not(.learner) .frame-foot .foot-acts > .nav-arrow:disabled { color: var(--faint); }

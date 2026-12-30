@@ -8,6 +8,7 @@ import { configFromNode } from '../../communicative/model';
 import { configForLearner, initialActivity, stateForLearner, transition, type ActivityAction, type ActivityState } from '../../communicative/state';
 import { pictureOf } from '../../minigames/worlds';
 import { MiniStyle } from '../../minigames/together';
+import { Guide, type TableKind } from '../../minigames/guide/Guide';
 import { withFiles } from '../files';
 import { TABLE_GAMES } from '../tableGames';
 import { data, keep, open } from './shell';
@@ -32,7 +33,7 @@ function Game() {
     <div className="mini-cover"><div className="mini-card">
       <h3>{data.title}</h3>
       <p>You play the computer.</p>
-      <p className="mini-how">{about.how}</p>
+      <Guide game={c.kind as TableKind}>{about.how}</Guide>
       <div className="mini-row"><button type="button" className="mini-go" onClick={() => start(false)}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>{kept ? 'Carry on' : 'Play'}</button>{kept && <button type="button" className="mini-other" onClick={() => start(true)}>Start again</button>}</div>
     </div></div>
   </div>;
