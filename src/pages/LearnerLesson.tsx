@@ -153,6 +153,7 @@ import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
 import { MiniFlow, useLessonGames } from '../minigames/phone/flow';
 import { MiniFace, MiniFinals, type MiniFinalsNow, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import { calledName } from '../lib/shortNames';
+import { TeacherPlays } from '../lib/playWith';
 import { notesNow, versionsOf } from '../lib/versions';
 import { afterCheck, buzz } from '../lib/buzz';
 
@@ -1334,7 +1335,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1371,7 +1372,7 @@ export function LearnerLesson() {
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
                   onSides={setSides}
-                /></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
+                /></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></TeacherPlays.Provider></MiniFace.Provider></MiniStyle.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>

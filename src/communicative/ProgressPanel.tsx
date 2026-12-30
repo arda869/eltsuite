@@ -62,12 +62,12 @@ function PaneMenu({ sections }: { sections: NonNullable<PaneExtras['menu']> }) {
 
 const gridTurn = (g: NonNullable<ActivityState['grid']>) => { const side = moverOf(g); return side ? speakerOf(g, side) : undefined; };
 
-export function ProgressPanel({ config: c, state: s, selected, onSelect, extras = {} }: { config: ActivityConfig; state: ActivityState; selected: string; onSelect: (id: string) => void; extras?: PaneExtras }) {
+export function ProgressPanel({ config: c, state: s, selected, onSelect, extras = {}, plays = false }: { /** The teacher is one of the players: the pane has their commands, and nothing the other player hasn't shown. */ plays?: boolean; config: ActivityConfig; state: ActivityState; selected: string; onSelect: (id: string) => void; extras?: PaneExtras }) {
   const [open, setOpen] = useState('');
   const colours = playerColours(s.people);
   // In Go fish the one to move can be a whole team, or a computer player who is in nobody’s row.
   const turn = s.phase !== 'running' ? undefined : c.kind === 'goFish' ? fishMover(s.fish)?.who[0] : s.grid ? gridTurn(s.grid) : c.settings.playTeams && c.kind === 'backToBoard' ? s.board?.done ? undefined : s.board?.guesser : TURN_KINDS.includes(c.kind) || c.settings.playTeams ? currentPerson(s)?.id : undefined;
-  const people = s.people.map((p, n) => ({ ...p, n, result: activityResult(c, s, p.id) }));
+  const people = s.people.filter(p => !p.teacher).map((p, n) => ({ ...p, n, result: activityResult(c, s, p.id) }));
   // Teams: how far each one is by the score of this game, never by what a learner did on their own.
   const teams = !!c.settings.playTeams, race = Object.fromEntries(teams ? s.people.map(p => [p.id, teamProgress(c, s, p.id)]) : []);
   const share = (p: { id: string; result: ActivityResult }) => race[p.id]?.share ?? Math.max(0, Math.min(1, p.result.total ? p.result.done / p.result.total : 0));
@@ -90,13 +90,13 @@ export function ProgressPanel({ config: c, state: s, selected, onSelect, extras 
     {extras.notices}
     {extras.next && <button type="button" className="btn primary lr-next" disabled={extras.next.disabled} onClick={extras.next.onClick}>{extras.next.label}</button>}
     {!!extras.more?.length && <div className="lr-more-now">{extras.more.map(m => <button key={m.label} type="button" className="btn" disabled={m.disabled} title={m.note} onClick={m.onClick}>{m.label}</button>)}</div>}
-    <div className="lr-line"><span>{parts.join(' · ')}</span><span className="lr-meter" role="progressbar" aria-label="The group’s progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(overall * 100)}><i style={{ width: `${overall * 100}%` }} /></span></div>
+    {!plays && <div className="lr-line"><span>{parts.join(' · ')}</span><span className="lr-meter" role="progressbar" aria-label="The group’s progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(overall * 100)}><i style={{ width: `${overall * 100}%` }} /></span></div>}
     {extras.groups && extras.groups.length > 1 && <ul className="lr-groups" aria-label="Groups">{extras.groups.map(g => <li key={g.id}>
       <button type="button" className={g.id === extras.groupId ? 'on' : ''} aria-pressed={g.id === extras.groupId} onClick={() => extras.onGroup?.(g.id)} title={`Show ${g.name}’s game`}>
         <b>{g.name}</b><span className="lr-faces">{g.people.slice(0, 4).map(p => <PlayerPiece key={p.id} player={p} colour={playerColours(g.people)[p.id]} size={20} />)}{g.people.length > 4 && <small>+{g.people.length - 4}</small>}</span>
         <span className="lr-bar" aria-hidden="true"><i style={{ width: `${g.progress}%` }} /></span>{g.done && <span className="sr-only">Finished</span>}
       </button></li>)}</ul>}
-    {people.length === 0 ? <p className="hint lr-none">No learners yet. They’ll appear here when they join the activity.</p> :
+    {plays ? null : people.length === 0 ? <p className="hint lr-none">No learners yet. They’ll appear here when they join the activity.</p> :
     <ol className="lr-list" aria-label={teams ? 'Teams' : 'Learners'}>{ranked.map(p => {
       const isOpen = open === p.id, now = p.id === turn;
       return <li key={p.id} className={`${now ? 'now' : ''} ${isOpen ? 'open' : ''} st-${p.result.status}`}>

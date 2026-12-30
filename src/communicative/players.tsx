@@ -1,4 +1,4 @@
-import { madeUpName } from '../lib/shortNames';
+import { calledName, madeUpName } from '../lib/shortNames';
 import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Chevron } from '../components/Chevron';
 import { Avatar } from '../components/avatars';
@@ -12,13 +12,13 @@ import './fitKinds.css';
 // their piece (their profile picture in their own colour), the row of players, the card in the
 // middle of the activity, the one main action, and the room an activity has to fit in.
 
-export type Player = { id: string; name: string; learnerId?: string; /** A whole team: its letter (playTeams.ts). */ letter?: string };
+export type Player = { id: string; name: string; learnerId?: string; /** A whole team: its letter (playTeams.ts). */ letter?: string; /** The teacher, playing with one learner (playPartner.ts). */ teacher?: boolean };
 export const PLAYER_COLOURS = 8;
 const keyOf = (p: Player) => p.learnerId ?? p.id;
 const hash = (s: string) => { let h = 7; for (let n = 0; n < s.length; n++) h = (h * 31 + s.charCodeAt(n)) >>> 0; return h; };
 export const firstName = (name: string) => madeUpName.test(name) ? name : name.trim().split(/\s+/)[0] || name;
-/** What a player is called in the game: a learner's first name, a team's whole name. */
-export const callName = (p: Player) => (p.letter ? p.name : firstName(p.name));
+/** What a player is called in the game: a learner's first name, a team's whole name, and a teacher as the class calls them (“Ms Kaya”). */
+export const callName = (p: Player) => (p.letter ? p.name : p.teacher ? calledName(p.name, []) : firstName(p.name));
 /** The letters on a small piece: a learner's initials, a team's letter. */
 export const pieceLetters = (p: Player) => p.letter ?? p.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('');
 

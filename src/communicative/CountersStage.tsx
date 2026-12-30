@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ActivityConfig } from './model';
 import { currentPerson, type ActivityAction, type ActivityState } from './state';
-import { counterAccept, counterCols, counterLabel, counterLines, counterPlaces, counterRules, counterTargets, counterVoters, countersOf, ownerOf } from './counters';
+import { acceptedBy, counterCols, counterLabel, counterLines, counterPlaces, counterRules, counterTargets, counterVoters, countersOf, ownerOf } from './counters';
 import { Picture } from './ActivityStage';
 import { CounterEnd, CounterRoad } from './startFinish';
 import { pieceLetters, playerColour, playerColours, usePhone, usePinned } from './players';
@@ -67,9 +67,9 @@ export function Counters({ c, s, selfId, teacher, canAct, send }: Props) {
       <p><b>{move.by === selfId && !teacher ? 'Use the language on the space, then wait for your group.' : `${nameOf(move.by)} wants to move to this space.`}</b></p>
       <blockquote className="ct-language">{counterLabel(itemOf(move.to))}</blockquote>
       {teacher ? <div className="ct-acts" data-keys=""><button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: true })}>Accept the move</button><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: false })}>Not yet</button><button type="button" className="btn link small" disabled={!canAct} onClick={() => send({ type: 'counterCancel' })}>Cancel move</button></div>
-        : move.by === selfId ? <div className="ct-acts" data-keys=""><span className="hint">{counterAccept(c) === 'teacher' || !voters.length ? 'Your teacher decides.' : `${Object.keys(move.votes).length} of ${voters.length} have answered.`}</span>{!Object.keys(move.votes).length && <button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'counterCancel' })}>Cancel move</button>}</div>
+        : move.by === selfId ? <div className="ct-acts" data-keys=""><span className="hint">{acceptedBy(c, s) === 'teacher' || !voters.length ? 'Your teacher decides.' : `${Object.keys(move.votes).length} of ${voters.length} have answered.`}</span>{!Object.keys(move.votes).length && <button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'counterCancel' })}>Cancel move</button>}</div>
         : c.settings.playTeams ? <p className="hint" role="status">Your teacher decides.</p>
-        : myVote !== undefined ? <p className="hint" role="status">{myVote ? 'You accepted the move.' : 'You said not yet.'} {counterAccept(c) === 'teacher' ? 'Your teacher decides.' : 'Waiting for the others.'}</p>
+        : myVote !== undefined ? <p className="hint" role="status">{myVote ? 'You accepted the move.' : 'You said not yet.'} {acceptedBy(c, s) === 'teacher' ? 'Your teacher decides.' : 'Waiting for the others.'}</p>
         : <><p className="ct-q">Did {nameOf(move.by)} use the language well?</p><div className="ct-acts" data-keys=""><button type="button" className="btn primary" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: true })}>Accept</button><button type="button" className="btn" disabled={!canAct} onClick={() => send({ type: 'counterVote', moveId: move.id, accept: false })}>Not yet</button></div></>}
     </div>}
     {s.phase === 'running' && !move && turn && <div className="ct-ask">

@@ -10,6 +10,8 @@ import type { TeachCopies } from './teachCopies';
 /** For the task's communicative activity (LiveActivity.tsx): which learner the teacher wants to play with, or null. */
 export type PlayWithNow = { /** The learner's account. */ uid: string; name: string } | null;
 export const PlayWith = createContext<PlayWithNow>(null);
+/** On the learner's screen: whether a teacher says, in this copy, that they are playing. An activity goes on without one who has gone. */
+export const TeacherPlays = createContext(false);
 
 const keyOf = (classId: string) => `play-with:${classId}`;
 const chosen = (classId: string): boolean | null => { try { const v = sessionStorage.getItem(keyOf(classId)); return v === null ? null : v === '1'; } catch { return null; } };
@@ -28,10 +30,11 @@ export function usePlayWith(o: { classId: string; taskId: string; copies: TeachC
   // On from the start where the class has one learner. A second teacher who looks in doesn't play unless they say so.
   const want = choice ?? (o.size === 1 && o.lead);
   const other = Object.entries(copies.here).filter(([uid, p]) => uid !== me && p.teacher && p.plays).map(([, p]) => p.n)[0] ?? '';
-  // Each learner has their own copy: the game is there, so the teacher goes to it once for each task. They can leave it again.
+  // Each learner has their own copy: the game is there, so the teacher goes to it once. They can leave it again. Starting an activity can
+  // put the learner in another copy (a new group): the teacher goes there too.
   const taken = useRef(''), own = !copies.active && copies.copies?.way !== 'class' ? copies.copies?.list.find((c) => c.people.length === 1 && c.people[0].uid === learner?.uid)?.id ?? '' : '';
-  const goes = want && own && taken.current !== o.taskId;
-  useEffect(() => { if (!goes) return; taken.current = o.taskId; o.open(own); }, [goes, own, o.taskId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const place = `${o.taskId}:${own}`, goes = want && own && taken.current !== place;
+  useEffect(() => { if (!goes) return; taken.current = place; o.open(own); }, [goes, own, place]); // eslint-disable-line react-hooks/exhaustive-deps
   const plays = !!learner && want && !!copies.active && !other, since = useRef<number | null>(null);
   if (plays) since.current ??= serverNow(); else since.current = null;
   const said = since.current, { say } = o;
@@ -39,7 +42,7 @@ export function usePlayWith(o: { classId: string; taskId: string; copies: TeachC
   const uid = learner?.uid ?? '', name = learner?.name ?? '';
   return {
     learner, other, plays, now: useMemo((): PlayWithNow => (plays ? { uid, name } : null), [plays, uid, name]),
-    set: (on: boolean) => { try { sessionStorage.setItem(keyOf(classId), on ? '1' : '0'); } catch { /* it is remembered while this page is open */ } setChoice(on); if (on && own) { taken.current = o.taskId; o.open(own); } },
+    set: (on: boolean) => { try { sessionStorage.setItem(keyOf(classId), on ? '1' : '0'); } catch { /* it is remembered while this page is open */ } setChoice(on); if (on && own) { taken.current = place; o.open(own); } },
   };
 }
 /** The switch, in the pane at the right: the same for minigames and activities. */

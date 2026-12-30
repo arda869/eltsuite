@@ -59,6 +59,8 @@ export type ActivityStageProps = {
   fit?: boolean;
   /** What the live teaching pane shows with the learners: the commands for groups, notices, sharing a screen. */
   pane?: PaneExtras;
+  /** The teacher plays with one learner: this screen is a player's, and the commands in the pane are sent with this. */
+  host?: (action: ActivityAction) => void;
 };
 const MediaClass = createContext('');
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
@@ -176,7 +178,9 @@ export function CoinFace({ face }: { face: 'heads' | 'tails' }) {
 
 // How long a square's words are, so the type can shrink to fit a small square or a long question.
 
-export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '', progressHere = false, fit = false, pane, emptyNote }: ActivityStageProps) {
+export function ActivityStage({ config: c, state: s, selfId, teacher = false, send, busy = false, error, renderItem, classId = '', progressHere = false, fit = false, pane, host, emptyNote }: ActivityStageProps) {
+  // The teacher plays with the one learner (playPartner.ts): this is a player's screen, and the pane keeps their commands.
+  const leads = teacher || !!host, run = host ?? send;
   const [now, setNow] = useState(Date.now());
   const opening = useOpening(teacher ? null : s.phase === 'ready');
   const progressRoot = useRef<HTMLDivElement>(null);
@@ -455,10 +459,10 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
     case 'counters':
       inner = <Counters c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} />; break;
     case 'goFish':
-      inner = <GoFish key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} colours={colours} drive={!teacher || !pane} />; break;
+      inner = <GoFish key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} colours={colours} drive={!host && (!teacher || !pane)} />; break;
     case 'ships': case 'secretPicture':
       // Before the sides are dealt there is no board to draw, only the sentences on it.
-      inner = s.phase !== 'running' && !s.grid?.sides.a.who.length ? <GridSheet c={c} /> : <GridStage key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} drive={!teacher || !pane} />; break;
+      inner = s.phase !== 'running' && !s.grid?.sides.a.who.length ? <GridSheet c={c} /> : <GridStage key={s.startedAt ?? 0} c={c} s={s} selfId={selfId} teacher={teacher} canAct={canAct} send={send} classId={classId} drive={!host && (!teacher || !pane)} />; break;
     case 'speaking':
       inner = null; // drawn on its own, below
       break;
@@ -470,22 +474,24 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   if (c.kind === 'speaking') return <TimerTool config={c} teacher={teacher} classId={classId} />;
   // The teacher's commands: the one next step, then Reset and End. In a lesson taught live they sit in the
   // right-hand pane with the learners; in a preview, with no pane, they are under the activity.
-  const upNext: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap','goFish','ships','secretPicture'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':c.kind==='goFish'?'Show all the families':c.kind==='ships'?'Show both seas':c.kind==='secretPicture'?'Show both pictures':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => send({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
+  const upNext: PaneCommand | undefined = (c.kind === 'cue' && c.items.length < 2 && running) ? undefined : (!running||['cue','spot','opinion','strips','dominoes','memory','bingo','ranking','languageMaze','logicGrid','formFill','passWrite','tiles','snap','goFish','ships','secretPicture'].includes(c.kind)||c.kind in PAIR_REVEAL_LABEL) ? { label: s.phase === 'ready' ? 'Start' : running ? (['cue','spot'].includes(c.kind)?'Compare versions':c.kind==='opinion'?'Reveal positions':['strips','dominoes'].includes(c.kind)?'Show correct order':c.kind==='memory'?'Reveal cards':c.kind==='bingo'?'Reveal calls':c.kind==='ranking'?'Compare rankings':c.kind==='passWrite'?'Show the stories':c.kind==='tiles'?'Show the answer':c.kind==='snap'?'Show the groups':c.kind==='goFish'?'Show all the families':c.kind==='ships'?'Show both seas':c.kind==='secretPicture'?'Show both pictures':PAIR_REVEAL_LABEL[c.kind as keyof typeof PAIR_REVEAL_LABEL]??'Show results') : 'Play again', disabled: busy, onClick: () => run({ type: s.phase === 'ready' ? 'start' : running ? 'reveal' : 'reset' }) } : undefined;
   // In teams the class reads this screen, so what shows the answers is never the button that is easy to press: it is in the ••• menu.
   // Back to the board after its last word: there is nothing left to give away, and the next thing is another game.
   const played = teams && running && !!s.board?.done;
-  const tells = teams && running && !played ? upNext : undefined, nextStep: PaneCommand | undefined = played ? { label: 'Play again', disabled: busy, onClick: () => send({ type: 'reset' }) } : tells ? undefined : upNext;
-  const commands: PaneCommand[] = [...(tells ? [{ ...tells, note: 'The class sees the answers, and the game stops.' }] : []), { label: 'Reset', disabled: busy, onClick: () => send({ type: 'reset' }) }, ...(running ? [{ label: 'End', disabled: busy, onClick: () => send({ type: 'end' }) }] : []), ...(c.kind === 'taboo' && s.phase !== 'ready' ? [{ label: teams ? 'Go to the next team' : 'Swap roles', disabled: busy, onClick: () => send({ type: 'swap' }) }] : [])];
+  const tells = teams && running && !played ? upNext : undefined, nextStep: PaneCommand | undefined = played ? { label: 'Play again', disabled: busy, onClick: () => run({ type: 'reset' }) } : tells ? undefined : upNext;
+  const commands: PaneCommand[] = [...(tells ? [{ ...tells, note: 'The class sees the answers, and the game stops.' }] : []), { label: 'Reset', disabled: busy, onClick: () => run({ type: 'reset' }) }, ...(running ? [{ label: 'End', disabled: busy, onClick: () => run({ type: 'end' }) }] : []), ...(c.kind === 'taboo' && s.phase !== 'ready' ? [{ label: teams ? 'Go to the next team' : 'Swap roles', disabled: busy, onClick: () => run({ type: 'swap' }) }] : [])];
   // An auction, a word on the board and a crossword have steps of their own inside a round.
   const bid = c.kind === 'sealedBids' && running ? bidNext(s) : null, word = c.kind === 'backToBoard' && running && s.board && !s.board.done ? s.board : null;
   const guesser = word && s.people.find(p => p.id === word.guesser)?.name;
-  const stepNow: PaneCommand | undefined = bid ? { label: bid.label, disabled: busy, onClick: () => send({ type: 'bidStep', step: bid.step }) }
-    : word ? word.shown === false ? { label: 'Show the word', disabled: busy || !guesser, onClick: () => send({ type: 'boardShow', at: word.at }) } : { label: guesser ? `${guesser} got it` : 'Got it', disabled: busy, onClick: () => send({ type: 'boardGot', at: word.at }) } : undefined;
-  const stepMore: PaneCommand[] = [...(word && word.shown !== false ? [{ label: 'Skip', disabled: busy, onClick: () => send({ type: 'boardSkip', at: word.at }) }] : []),
-    ...((c.kind === 'sealedBids' || c.kind === 'pairedCrossword') && running ? [{ label: hostKey ? 'Hide the answers' : 'Show the answers', note: 'On your screen only', onClick: () => setHostKey(v => !v) }] : [])];
+  const stepNow: PaneCommand | undefined = bid ? { label: bid.label, disabled: busy, onClick: () => run({ type: 'bidStep', step: bid.step }) }
+    : word ? word.shown === false ? { label: 'Show the word', disabled: busy || !guesser, onClick: () => run({ type: 'boardShow', at: word.at }) } : { label: guesser ? `${guesser} got it` : 'Got it', disabled: busy, onClick: () => run({ type: 'boardGot', at: word.at }) }
+    // On their own screen a teacher who runs it has this button beside the charts.
+    : host && c.kind === 'guessChart' && running && s.round === 0 ? { label: 'Swap the charts', disabled: busy, onClick: () => run({ type: 'swap' }) } : undefined;
+  const stepMore: PaneCommand[] = [...(word && word.shown !== false ? [{ label: 'Skip', disabled: busy, onClick: () => run({ type: 'boardSkip', at: word.at }) }] : []),
+    ...((c.kind === 'sealedBids' || c.kind === 'pairedCrossword') && running && !host ? [{ label: hostKey ? 'Hide the answers' : 'Show the answers', note: 'On your screen only', onClick: () => setHostKey(v => !v) }] : [])];
   // Nothing goes above the activity. A closed pane is opened again from the edge of the screen. Only where there
   // is no such pane at all (a preview) do the commands follow the activity, under it.
-  const noPane = teacher && !side;
+  const noPane = leads && !side;
   const paneHere = noPane && pane ? <div className="ca-run ca-run-groups">
     {pane.groups && pane.groups.length > 1 && <label className="ca-run-see"><span>See</span><NSelect value={pane.groupId ?? ''} onChange={e => pane.onGroup?.(e.target.value)}>{pane.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</NSelect></label>}
     {(pane.menu ?? []).flatMap(section => section.items).map(item => <button type="button" className="btn small-btn" key={item.label} disabled={item.disabled} title={item.note} onClick={item.onClick}>{item.label}</button>)}
@@ -516,7 +522,7 @@ export function ActivityStage({ config: c, state: s, selfId, teacher = false, se
   const ownChoice = s.phase !== 'revealed' && (c.kind === 'opinion' ? c.settings.pinsVisible !== 'always' : ['survey', 'guessChart', 'sealedBids', 'ships', 'secretPicture'].includes(c.kind));
   return <MediaClass.Provider value={classId}><section ref={flipBox} data-point-own={ownChoice || undefined} className={`ca ca-kind-${c.kind} ca-pal-${c.settings.colours ?? 'class'}`} aria-label={ACTIVITY_LABELS[c.kind]} tabIndex={s.phase !== 'ready' ? -1 : undefined} onKeyDown={gameKeys}>
     {error && <p role="alert" className="ca-error">{error}</p>}
-    <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note={emptyNote ? undefined : 'Keep this activity open. It will start here.'}><GameBoxWaiting>{emptyNote ?? 'Waiting for your teacher to start'}</GameBoxWaiting></GameBox> : ownRoom ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{teacher && side && createPortal(<ProgressPanel config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: stepNow ?? nextStep, more: stepMore, menu: [{ items: [...(stepNow && nextStep ? [nextStep] : []), ...commands] }, ...(pane?.menu ?? [])], ...(grid ? { after: <><GridPane c={c} s={s} busy={busy} send={send} />{pane?.after}</> } : {}), ...(c.kind === 'goFish' ? { after: <><FishHands c={c} s={s} colours={colours} busy={busy} send={send} classId={classId} />{pane?.after}</> } : {}) }} />, side)}</div>
+    <div ref={progressRoot} className={'ca-fit-main' + (stageSide ? ' ca-with-side' : '')}><div className={'ca-stage-main gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={c} />}{waiting ? <GameBox config={c} note={emptyNote ? undefined : 'Keep this activity open. It will start here.'}><GameBoxWaiting>{emptyNote ?? 'Waiting for your teacher to start'}</GameBoxWaiting></GameBox> : ownRoom ? inner : <FitBox on={fit} className={teacher ? 'fb-teacher' : 'fb-learner'}>{inner}</FitBox>}</div>{stageSide}{leads && side && createPortal(<ProgressPanel plays={!!host} config={c} state={s} selected={respondent} onSelect={setInspected} extras={{ ...pane, next: stepNow ?? nextStep, more: stepMore, menu: [{ items: [...(stepNow && nextStep ? [nextStep] : []), ...commands] }, ...(pane?.menu ?? [])], ...(grid && !host ? { after: <><GridPane c={c} s={s} busy={busy} send={send} />{pane?.after}</> } : {}), ...(c.kind === 'goFish' && !host ? { after: <><FishHands c={c} s={s} colours={colours} busy={busy} send={send} classId={classId} />{pane?.after}</> } : {}) }} />, side)}</div>
     {noPane && <div className="ca-run"><span className={`ca-state ${running ? 'live' : ''}`}><i aria-hidden="true" />{s.phase === 'ready' ? 'Ready' : running ? 'Running' : s.phase === 'revealed' ? 'Comparing' : 'Ended'}</span>{commands.filter(x => x.label !== 'Swap roles').map(x => <button type="button" className="btn small-btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}{nextStep && <button type="button" className="btn primary ca-next" disabled={nextStep.disabled} onClick={nextStep.onClick}>{nextStep.label}</button>}{commands.filter(x => x.label === 'Swap roles').map(x => <button type="button" className="btn" key={x.label} disabled={x.disabled} onClick={x.onClick}>{x.label}</button>)}</div>}
     {paneHere}
     {s.phase === 'ended' && (isBoard || stageSide ? <p role="status" className="sr-only">This activity has ended.</p> : <p role="status" className="ca-ended">This activity has ended.</p>)}

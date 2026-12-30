@@ -19,6 +19,7 @@ export type ActivityState = {
   completed?: string[];
   responseChecks?: Record<string, { correct: boolean | null; fields: Record<string, boolean>; message?: string }>;
 
+  /** What a teacher who played had of their own (playPartner.ts). Never sent to a learner. */ away?: Record<string, Record<string, unknown>>;
   seq: number; phase: 'ready' | 'running' | 'revealed' | 'ended'; people: Participant[]; turn: number;
   positions: Record<string, number>; skip: Record<string, boolean>; scores: Record<string, number>; die: number | null;
   // Board with a coin: the last flip. `die` then holds the squares it moved (1 or 2).
@@ -336,7 +337,8 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
       if (c.kind === 'survey' && !item.options?.includes(a.value)) throw new Error('Choose one of the available answers.');
       if (c.kind === 'findSomeone') {
         if (!s.people.some(p => p.id === a.value) || a.value === actor.id) throw new Error('Choose a classmate.');
-        if (c.settings.nameOnce && Object.entries(s.answers[actor.id] ?? {}).some(([id, value]) => id !== a.itemId && value === a.value)) throw new Error('Choose a name you have not used yet.');
+        // With only one other person here, theirs is the only name there is.
+        if (c.settings.nameOnce && s.people.length > 2 && Object.entries(s.answers[actor.id] ?? {}).some(([id, value]) => id !== a.itemId && value === a.value)) throw new Error('Choose a name you have not used yet.');
       }
       s.answers[actor.id] = { ...s.answers[actor.id], [a.itemId]: a.value };
       if (a.detail !== undefined) s.details[actor.id] = { ...s.details[actor.id], [a.itemId]: a.detail.slice(0, 1000) };
@@ -501,6 +503,7 @@ export function transition(c: ActivityConfig, state: ActivityState, a: ActivityA
 // Server-side projection: never send another learner's card or an unrevealed opinion.
 export function stateForLearner(c: ActivityConfig, s: ActivityState, learnerId: string): ActivityState {
   const out = structuredClone(s);
+  delete out.away;
   out.paths = s.paths?.[learnerId] ? { [learnerId]: s.paths[learnerId] } : {};
   out.logicMarks = s.logicMarks?.[learnerId] ? { [learnerId]: s.logicMarks[learnerId] } : {};
   out.usedClues = s.usedClues?.[learnerId] ? { [learnerId]: s.usedClues[learnerId] } : {};

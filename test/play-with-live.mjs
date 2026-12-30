@@ -72,7 +72,47 @@ export async function turns({ ctx, p: T, demo: d }, BASE) {
   for (let n = 3; n < 6; n++) { let w; await until(M, `question ${n + 1} stays with the teacher who has gone`, async () => (w = await asked(M)) && w !== last && (await hit(M, w).isEnabled())); await hit(M, w).click(); last = w; }
   await M.locator('.mini-stars').waitFor(); assert.doesNotMatch(await M.locator('.mini-card.is-end').innerText(), /6 of 6/);
 }
+/** A task with this activity in it, for the class of one. */
+export async function activity(T, d, BASE, id, kind, title, way, { settings = {}, world = false } = {}) {
+  await oneToOne(T, d, BASE, [{ id: 'pre', title: 'First', game: 'popup', way: 'own' }]);
+  await T.evaluate(async ({ d, id, kind, title, way, settings }) => {
+    const { addTask, setTaskFlags } = await import('/src/lib/tasks.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts');
+    const node = communicativeFixture(kind); node.attrs.settings = { ...node.attrs.settings, ...settings };
+    await addTask(d.classId, d.itemId, 1, 'task', { title, instructions: 'Do this with your partner.', content: { type: 'doc', content: [node, { type: 'paragraph' }] } }, { id });
+    await setTaskFlags(d.classId, d.itemId, id, { interaction: way });
+  }, { d, id, kind, title, way, settings });
+  if (world) await T.evaluate(() => { sessionStorage.miniWorld = '1'; });
+  await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=${id}`); await T.locator('.live-panel').waitFor();
+}
+export async function mia(ctx, BASE, d, task, size = desk) {
+  const p = await ctx.newPage(); await p.setViewportSize(size); await p.goto(`${BASE}/dev.html?as=Mia`);
+  await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await p.goto(`${BASE}/learn/${d.itemId}?task=${task}`);
+  await p.locator('.task-frame .ca').first().waitFor(); return p;
+}
+/** What is kept: the room, what each of the two is sent, and everything the learner's own page was given. */
+export const kept = (T, d, task) => T.evaluate(({ d, task }) => {
+  const fs = Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(`classes/${d.classId}/activities/${task}_`)), of = (part) => Object.fromEntries(fs.filter(([k]) => k.includes(`/${part}/`)).map(([k, v]) => [k.split('/').pop(), v]));
+  return { room: Object.values(of('rooms'))[0], views: of('views'), learner: Object.values(of('rooms'))[0]?.state.people.find((p) => !p.teacher)?.id };
+}, { d, task });
+const seated = (T, d, task) => until(T, 'the teacher has no place in the game', async () => (await kept(T, d, task)).room?.state.people.some((p) => p.teacher));
+/** Go fish: the teacher sits in the place of a computer player, sees one hand, and leaves it to the computer. */
+export async function fish({ ctx, p: T, demo: d }, BASE) {
+  await activity(T, d, BASE, 'pf', 'goFish', 'Go fish', 'groups');
+  const M = await mia(ctx, BASE, d, 'pf'); await seated(T, d, 'pf'); assert.ok(await playSwitch(T).isChecked());
+  let k = await kept(T, d, 'pf'), f = k.room.state.fish; const uid = 'teacher1';
+  assert.deepEqual(f.seats.filter((x) => !x.computer).map((x) => x.id), [k.learner, uid]); assert.deepEqual(Object.keys(k.views[uid].state.fish.hands), [uid]); assert.deepEqual(Object.keys(k.views[k.learner].state.fish.hands), [k.learner]);
+  // The teacher's screen has their own cards and nobody else's, in the game and in the pane.
+  await until(T, 'the teacher does not see a hand', async () => (await T.locator('.task-frame .ca-kind-goFish').count()) > 0); assert.equal(await T.locator('.live-panel').getByText(/’s cards|’s hand/).count(), 0, 'the pane shows the hands');
+  await M.getByText('Arda').first().waitFor(); await T.getByText('Mia').first().waitFor();
+  await playSwitch(T).click(); await until(T, 'the computer does not take the cards', async () => (await kept(T, d, 'pf')).room.state.people.length === 1);
+  k = await kept(T, d, 'pf'); assert.deepEqual(k.room.state.fish.hands[k.learner].length, f.hands[k.learner].length); assert.equal(k.views[uid], undefined); assert.equal(k.room.state.fish.seats.length, f.seats.length);
+  await playSwitch(T).click(); await seated(T, d, 'pf');
+  // The page closes: a little later the game goes on without the teacher.
+  await T.goto('about:blank'); await M.evaluate(async (d) => { const { ref, remove, getDatabase } = await import('/test/mock/database.ts'); for (const c of ['class', 'g-pair1', 'l-' + sessionStorage.mockuid]) await remove(ref(getDatabase(), `copies/${d.classId}/pf/c/${c}/p/teacher1`)); const t = JSON.parse(localStorage.mockrtdb).copies[d.classId].pf.c; for (const c of Object.keys(t)) await remove(ref(getDatabase(), `copies/${d.classId}/pf/c/${c}/p/teacher1`)); }, d);
+  await until(M, 'the learner waits for a teacher who has gone', async () => (await kept(M, d, 'pf')).room.state.people.length === 1);
+}
 export const playWithJourneys = {
+  'Play with one learner: Go fish, in the place of a computer player': fish,
   'Play with one learner: a question each in another game, and the learner goes on when the teacher’s page closes': turns,
   'Play with one learner: noughts and crosses, by name, with the computer when the teacher stops': noughts,
 };

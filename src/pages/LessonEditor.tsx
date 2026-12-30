@@ -248,7 +248,7 @@ import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
 import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
 import { PlayWith, PlayWithSwitch, usePlayWith } from '../lib/playWith';
-import { playsForTwo } from '../communicative/playPartner';
+import { playsForTwo } from '../communicative/partnerKinds';
 import { MiniTools, useMiniBoards, useMiniFinals } from '../minigames/MiniTeach';
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
