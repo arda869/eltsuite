@@ -42,7 +42,7 @@ export type LessonMenuContext = {
   newTask: () => void;
   // What it is: one of the three lesson types or, in a class, self-practice.
   type?: { value: KindKey; inClass: boolean; set: (to: LessonMode | 'self') => void };
-  worksheet: () => void;
+  worksheet?: () => void;
   slides?: () => void;
   offline?: () => void;
   recap?: () => void;
@@ -151,11 +151,11 @@ export function LessonMenus(c: LessonMenuContext) {
         ...(c.slides ? [{ label: 'PowerPoint…', icon: 'present', keys: ['slides', 'pptx', 'presentation', 'projector'], run: c.slides }] : []),
         ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: c.offline }] : []),
       ] }] : []),
-      { label: 'Print', icon: 'print', items: [
-        { label: 'Worksheet…', icon: 'print', note: 'Print, PDF or Word', keys: ['answer key', 'paper', 'download', 'pdf', 'word'], run: c.worksheet },
+      ...(c.worksheet || c.plan || c.recap ? [{ label: 'Print', icon: 'print', items: [
+        ...(c.worksheet ? [{ label: 'Worksheet…', icon: 'print', note: 'Print, PDF or Word', keys: ['answer key', 'paper', 'download', 'pdf', 'word'], run: c.worksheet }] : []),
         ...(c.plan ? [{ label: 'Lesson plan…', icon: 'print', note: 'Print, PDF or Word', keys: ['observation', 'procedure', 'aims', 'download', 'pdf', 'word'], run: c.plan.print }] : []),
         ...(c.recap ? [{ label: 'Lesson recap…', icon: 'print', keys: ['one page per learner'], run: c.recap }] : []),
-      ] },
+      ] }] : []),
       ...(c.versionHistory ? ['sep' as const, { label: 'Earlier versions of this task…', icon: 'history', keys: ['version history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
       ...(c.deleteLesson ? ['sep' as const, { label: 'Delete lesson', icon: 'trash', danger: true, disabled: !c.canEdit, run: c.deleteLesson }] : []),
     ] },
@@ -189,7 +189,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.oneButton && c.view.editing ? [] : [{ label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit }]),
       ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
-      { label: 'Paper view', checked: c.view.paper, keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) },
+      ...(c.worksheet ? [{ label: 'Paper view', checked: c.view.paper, keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) }] : []),
       ...(c.plan ? [{ label: 'Lesson plan', checked: !!c.view.plan, keys: ['aims', 'stages', 'procedure', 'observation', 'language analysis', 'timing'], run: () => c.plan!.show(!c.view.plan) }] : []),
       ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),

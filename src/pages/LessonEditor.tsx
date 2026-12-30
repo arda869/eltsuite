@@ -946,6 +946,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const resultsLink = aloneResults && <FileLink className={'btn' + (aloneResults.n ? ' primary' : '')} to={aloneResults.to} label={item?.title}>{aloneResults.n ? `${aloneResults.n} to check` : 'Results'}</FileLink>;
   // A minigame on its own: who has played is in Reports, and on a computer the class can play it together on one screen.
   const gameAlone = solo && toolOf(item) === 'minigame' ? aloneGame(rawTasks) : null, [classPlays, setClassPlays] = useState(false);
+  // A minigame is played, never printed.
+  const prints = canPrint(lessonMode) && !gameAlone;
   const playedLink = gameAlone && !viewer && <Link className="btn" to={`/class/${classId}?tab=reports&item=${itemId}`}>Who has played</Link>;
   const gameNow = solo && !viewer && toolOf(item) === 'minigame' ? gameChanged(item?.game, rawTasks) : '';
   useEffect(() => { if (gameNow) void updateItem(classId, itemId, { game: gameNow }).catch(() => {}); }, [gameNow, classId, itemId]);
@@ -2374,7 +2376,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // “Print…” in the right-click menus: the worksheet window, never a picture of the editor. Teaching live and as a
   // learner there is nothing to print.
-  const printLesson = canPrint(lessonMode) && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
+  const printLesson = prints && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
   usePagePrint(printLesson);
 
   // Predictive typing in the title, the instruction and the task's own text (src/predict). It learns how they write from
@@ -2610,7 +2612,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </button>
       )}
       {c && !viewer && !isFile && item && videoHere && <RecordingsItem role={role} icon={ic('videoPlay')} classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
-      {canPrint(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>{ic('print')}
+      {prints && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>{ic('print')}
         Worksheet…
         <span className="hint" style={{ display: 'block' }}>
           Print, PDF or Word, with an answer key
@@ -2831,7 +2833,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     hasTask={!!task && task.kind !== 'section' && !nb.open}
     newTask={() => void insertAt(null, 'blank')}
     type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : isAlone(item) ? undefined : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
-    worksheet={() => void whenSaved(() => { setWorksheet(true); })}
+    worksheet={prints ? () => void whenSaved(() => { setWorksheet(true); }) : undefined}
     slides={() => void whenSaved(() => { setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
     recap={recapHere ? () => setRecapOpen(true) : undefined}

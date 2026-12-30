@@ -1,4 +1,5 @@
 // Flashcards and AI Language Feedback beside the lessons in a class, and maps and charts made in a lesson. Joined into test/smoke.mjs.
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { seedFeedback } from './language-feedback.mjs';
 
@@ -131,6 +132,10 @@ async function minigames({ p, ctx, demo, errors }, BASE, axe) {
   assert.equal(await l.locator('.frame-foot').count(), 0, 'nothing to check or finish'); await axe(l, 'A minigame on its own, as a learner'); await pic(l, 'game-learner'); await go.click(); await l.locator('.mini-quiz-answers button').first().waitFor({ timeout: 60000 }); await l.close();
   await row(game.id).locator('.title').click(); await p.waitForURL(/\/lesson\//); await p.getByRole('button', { name: 'Play in class' }).waitFor({ timeout: 60000 }); await axe(p, 'A minigame on its own, as its teacher'); await pic(p, 'game-teacher');
   await p.getByRole('button', { name: 'Play in class' }).click(); const big = p.getByRole('dialog', { name: /played in class/ }); await big.locator('.mini-quiz-answers button').first().waitFor({ timeout: 60000 }); await axe(p, 'Play in class'); await pic(p, 'game-in-class'); await big.getByRole('button', { name: 'Close', exact: true }).click(); await big.waitFor({ state: 'detached' });
+  // It never prints. It can still be downloaded to open without the internet, and a copy of it is the same thing.
+  await p.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Download', exact: true }).waitFor(); assert.equal(await p.getByRole('menuitem', { name: /^(Print|Worksheet…)$/ }).count(), 0, 'a minigame can’t be printed');
+  await p.getByRole('menuitem', { name: 'Download', exact: true }).click(); const [file] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('menuitem', { name: /^Offline lesson/ }).click()]); assert.match(fs.readFileSync(await file.path(), 'utf8'), /My Double or nothing/);
+  const copied = await p.evaluate(async ({ c, id }) => { const { copyLesson } = await import('/src/lib/copy.ts'), to = await copyLesson(c, id, c, { title: 'The copy' }), x = JSON.parse(localStorage.mockfs)[`classes/${c}/items/${typeof to === 'string' ? to : to?.id}`] ?? Object.values(JSON.parse(localStorage.mockfs)).find((y) => y.title === 'The copy' && y.tool); return x && [x.type, x.tool, x.game, x.taskCount]; }, { c, id: game.id }); assert.deepEqual(copied, ['practice', 'minigame', 'double', 1]);
   await p.getByRole('link', { name: 'Who has played' }).click(); await p.getByText('These scores don’t count as marks.').waitFor({ timeout: 30000 }); await p.locator('.rp-game').getByText('Mia').first().waitFor();
   assert.doesNotMatch(await p.locator('.rp-summary').innerText(), /average|handed in|mark/i); await axe(p, 'Who has played'); await pic(p, 'game-results');
 
