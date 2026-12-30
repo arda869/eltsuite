@@ -98,7 +98,8 @@ async function manners(s, BASE, axe) {
   await p.getByRole('radio', { name: 'Day', exact: true }).tap(); await p.waitForTimeout(500); const b = await p.locator('.ttb-scroll').boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); const quick = p.getByRole('dialog', { name: 'Add to the calendar' }); await quick.waitFor();
   await quick.getByLabel('Starts').fill('07:35'); await quick.getByRole('button', { name: 'How long' }).tap(); await p.locator('.pick').getByRole('option', { name: '1 h 30' }).or(p.locator('.pick').getByRole('option', { name: /90|1½|1 h 30/ })).first().tap(); await quick.getByRole('button', { name: 'Save' }).tap(); await quick.waitFor({ state: 'detached' });
   const made = await p.evaluate(async () => { const { collection, getDocs } = await import('/test/mock/firestore.ts'); return (await getDocs(collection({}, 'sessions'))).docs.map((d) => d.data()).map((x) => [new Date(x.start).getHours(), new Date(x.start).getMinutes(), x.mins].join(':')); }); assert.ok(made.includes('7:35:90'), made.join());
-  // Home: what comes later stays inside its card.
+  // Home: what comes later stays inside its card. Both times are at the end of the day, so this is the same at any hour.
+  await p.evaluate(async () => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'), at = (m) => new Date().setHours(23, m, 0, 0); await updateDoc(doc({}, 'sessions/s1'), { start: at(58) }); await updateDoc(doc({}, 'sessions/s3'), { start: at(59) }); });
   await p.goto(`${BASE}/`); const later = p.locator('.hm-later a').first(); await later.waitFor(); const card = await p.locator('.hm-said').boundingBox(), l = await later.boundingBox(); assert.ok(l.x + l.width <= card.x + card.width - 16, `${l.x + l.width} of ${card.x + card.width}`);
   await p.context().close();
 }
