@@ -3,14 +3,16 @@
 .hb-paper { position:absolute; display:block; overflow:hidden; border-radius:2px; background:#fff; box-shadow:0 1px 5px rgba(38,36,32,.16); }
 .hb-paper img { display:block; width:100%; height:auto; user-select:none; }
 .hb-paper-blank { display:block; width:100%; aspect-ratio:210/297; background:linear-gradient(#ecebe7 0 10%, #fff 10%); }
-.hb-pic.is-loading .hb-paper-blank { background:linear-gradient(100deg,#fff 40%,#f6f5f2 50%,#fff 60%) 0 0/200% 100%; animation:hb-shimmer 1.4s linear infinite; }
-@keyframes hb-shimmer { to { background-position:-200% 0; } }
-@media (prefers-reduced-motion:reduce) { .hb-pic.is-loading .hb-paper-blank, .hb-pic.is-card img { animation:none; } }
+/* While it is drawn: paper with its lines (paper-wait.css), in the dark too. */
+:root[data-theme='dark'] .hb-pic.is-loading { background:color-mix(in srgb, var(--lv) 22%, var(--paper)); }
+:root[data-theme='dark'] .hb-pic.is-loading .hb-paper { background:none; }
+@media (prefers-reduced-motion:reduce) { .hb-pic.is-card img { animation:none; } }
 /* A card: the page a little wider than the card, so its margins go, on the level's colour, from --start (pageStart.ts). */
 .hb-pic.is-card { background:color-mix(in srgb, var(--lv) 15%, #fff); }
 .hb-pic.is-card .front { left:-5%; right:-5%; top:0; border-radius:0; box-shadow:none; background:none; transform:translateY(var(--start)); mix-blend-mode:multiply; }
 .hb-pic.is-card img { animation:hb-pic-in var(--t-show) var(--e-out); }
-.hb-pic.is-card .hb-paper-blank { background:none; animation:none; }
+.hb-pic.is-card .hb-paper-blank:not(.paper-wait) { background:none; }
+.hb-pic.is-card.is-loading .front { mix-blend-mode:normal; transform:none; }
 @keyframes hb-pic-in { from { opacity:0; } }
 .hb-pic.is-fan .hb-paper { width:62%; }
 .hb-pic.is-fan .front { left:20%; top:16px; transform:rotate(-2deg); z-index:1; }

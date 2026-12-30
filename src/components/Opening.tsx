@@ -13,6 +13,10 @@ export function useWaiting(on: boolean, look?: Look, most?: number) {
     return () => { window.clearTimeout(t); done(); };
   }, [on, kind, sub, line, most]);
 }
+/** What the page is for is drawn (`on`): the waiting screen goes in the same frame, whoever else still holds it. */
+export function useDrawn(on: boolean) {
+  useLayoutEffect(() => { if (on) waiting.drawn(); }, [on]);
+}
 /** In place of a page or a part of one that is still being fetched. */
 export function Opening({ kind = 'file', sub, line = 'Opening…' }: Partial<Look>) {
   useWaiting(true, { kind, sub, line });

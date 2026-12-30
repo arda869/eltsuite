@@ -48,7 +48,7 @@ import { scanEdits, wordsLeft } from './edit/scan';
 import { findHits, forgetTexts, markHits, pageTexts, type Hit } from './pdfSearch';
 import { ProtectedPdf, stillPictures } from './protected';
 import { PagesBusy } from './versions';
-import { useWaiting } from '../components/Opening';
+import { useDrawn, useWaiting } from '../components/Opening';
 import { changePages, joinPdfs, newPdf, pagesToNewFile, trailOf, usePageHistory, type PageOp } from './pageTools';
 import type { Unit } from './pagePlan';
 import { openMenu, usePagePrint, type MenuItem } from '../components/ContextMenu';
@@ -145,6 +145,7 @@ function Inner({ d, into, adding: placing = false, setAdding: setPlacing, canEdi
   const [people, setPeople] = useState<{ name: string; color: string; uid?: string }[]>([]);
   const [ready, setReady] = useState(false);
   useWaiting(!ready, undefined, 8000);
+  useDrawn(ready);
   const [missing, setMissing] = useState(false), [again, setAgain] = useState(0);
   const [defOpen, setDefOpen] = useState(false);
   const [showKey, setShowKey] = useState(true);

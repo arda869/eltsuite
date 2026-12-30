@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { NSelect } from './Select';
 import { ask, askText } from '../lib/ask';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -49,7 +50,7 @@ export type Me = { uid: string; name: string; learnerId?: string; teacher: boole
 export type Prefill = { type: 'vocab' | 'note'; word?: string; example?: string; text?: string; itemId?: string | null; taskId?: string | null; mine?: boolean };
 type Tab = 'class' | 'mine' | 'grammar' | 'vocab' | 'pending' | 'settings' | 'practise';
 
-const when = (t?: { toMillis: () => number }) => (t ? new Date(t.toMillis()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
+const when = (t?: { toMillis: () => number }) => (t ? said(t.toMillis(), { day: 'numeric', month: 'short' }) : '');
 
 // ---------------------------------------------------------------- forms
 

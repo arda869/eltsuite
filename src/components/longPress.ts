@@ -3,27 +3,41 @@ import { PHONE } from '../lib/useMedia';
 
 // Touch: holding a finger on something marked data-hold, or on a row with a ••• (data-menu-row), opens its right-click menu (on a tablet a file, data-sel, is chosen instead: filePicks.ts). Most phones and tablets send
 // that themselves; where the browser doesn't (an iPhone, an iPad) it is sent here. Lifting the finger then opens nothing.
-// What is held says so at once (data-held, src/motion.css), long before its menu: the same answer on a phone that can't
-// vibrate. The menu itself makes the phone tick (openMenu).
-const HELD = 40, HOLD = 520, TAP = ['mousedown', 'mouseup', 'click'] as const;
+// What is touched says so as the finger comes down (data-held, src/motion.css), long before its menu, and before the tap is
+// known to be one: a button, a link or a row. A finger that goes on to scroll takes it back. What a tap has opened may take
+// the phone a moment to draw, so it stays pressed until then. The menu itself makes the phone tick (openMenu).
+const HOLD = 520, STAYS = 120, TAP = ['mousedown', 'mouseup', 'click'] as const;
+// A press of any of these is answered. Not in a task, a game or on a page being written: those have answers of their own.
+const PRESS = 'a[href], button:not(:disabled), summary, [role="button"], [role="menuitem"], [role="tab"], [role="option"]';
+const OWN = '.frame-body, .ProseMirror, [data-still], [data-own-press], .mini, .pho-switch, [aria-disabled="true"]';
+const small = (el: Element) => el.clientHeight < window.innerHeight / 2;
+/** What shows that the finger is on it: the button or link touched, or the row it is in when the row can be held. */
+function pressed(t: Element, it: Element | null | undefined) {
+  const b = t.closest(PRESS), way = b && !b.closest(OWN) && small(b) ? b : null;
+  if (!it || !small(it)) return way;
+  // A link that is the row's name or its whole width stands for the row. A button in the row is itself.
+  return way && it.contains(way) && way !== it && way.matches('button, summary, [role]') && way.clientWidth < it.clientWidth / 2 ? way : it;
+}
 export function useLongPress() {
   useEffect(() => {
-    let timer = 0, soon = 0, x = 0, y = 0;
+    let timer = 0, late = 0, x = 0, y = 0;
     let held: Element | null = null;
     let sent = 0; // when the menu opened, while the finger is still down
     let eat = 0; // when that finger was lifted
     let since = 0, open: (() => void) | null = null; // when it went down, and what is still to open under it
-    const stop = () => { open = null; window.clearTimeout(timer); window.clearTimeout(soon); };
-    const loose = () => { stop(); held?.removeAttribute('data-held'); held = null; };
+    const stop = () => { open = null; window.clearTimeout(timer); };
+    const loose = () => { stop(); window.clearTimeout(late); held?.removeAttribute('data-held'); held = null; };
     const down = (e: TouchEvent) => {
       loose();
       sent = eat = 0; // a new finger down: its tap is meant
       const t = e.target as HTMLElement | null, one = e.touches[0], it = t?.closest?.('[data-hold], [data-menu-row], [data-sel]');
-      if (e.touches.length !== 1 || !t || !it || t.closest('input, textarea, [contenteditable="true"]')) return;
+      if (e.touches.length !== 1 || !t?.closest || t.closest('input, textarea, [contenteditable="true"]')) return;
       // A thing, not the whole page or list it is on.
-      if (it.clientHeight < window.innerHeight / 2) soon = window.setTimeout(() => { held = it; it.setAttribute('data-held', ''); }, HELD);
+      held = pressed(t, it);
+      held?.setAttribute('data-held', '');
       x = one.clientX;
       y = one.clientY;
+      if (!it) return;
       if (t.closest('[data-own-hold]')) return; // it can be carried too: carry (lib/touch.ts) opens its menu
       if (!it.matches('[data-hold], [data-menu-row]') && !window.matchMedia(PHONE).matches) return;
       since = e.timeStamp;
@@ -44,7 +58,7 @@ export function useLongPress() {
       if (sent) (e.preventDefault(), e.stopImmediatePropagation());
     };
     // On a busy phone the finger's lifting is heard before the time that was up: it rested long enough all the same.
-    const up = (e: TouchEvent) => { if (e.type === 'touchend' && open && e.timeStamp - since >= HOLD) { window.clearTimeout(timer); open(); } loose(); if (sent) (sent = 0, eat = Date.now()); };
+    const up = (e: TouchEvent) => { if (e.type === 'touchend' && open && e.timeStamp - since >= HOLD) { window.clearTimeout(timer); open(); } if (e.type === 'touchend' && held && !sent) { stop(); late = window.setTimeout(loose, STAYS); } else loose(); if (sent) (sent = 0, eat = Date.now()); };
     // The tap a browser makes of the lifted finger would close the menu, or open what is behind it.
     const tap = (e: MouseEvent) => { if (Date.now() - eat < 400) (e.preventDefault(), e.stopImmediatePropagation()); };
     window.addEventListener('touchstart', down, { passive: true, capture: true });

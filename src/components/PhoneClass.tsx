@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Learner } from '../lib/learners';
@@ -31,7 +32,7 @@ const LOW = 50; // as the red of a low result in the tables (Reports.tsx)
 /** “today”, “yesterday”, “Friday”, “3 Dec”: inside a line. */
 export const dayWord = (t: number, now = Date.now()) => {
   const d = dayDiff(t, now);
-  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : new Date(t).toLocaleDateString('en-GB', d < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : said(t, d < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' });
 };
 const Go = () => <UiIcon name="next" size={16} />;
 const Help = () => <span className="pc-chip">Needs help</span>;

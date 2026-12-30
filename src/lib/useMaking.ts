@@ -43,7 +43,7 @@ const back = (el: Element | null) => { if (el instanceof HTMLElement && el.isCon
 /** Makes it, then goes to the address `make` answers with. Answers whether it was made. */
 export async function makeThing(m: Making, make: () => Promise<string>, go: (to: string) => void): Promise<boolean> {
   if (job) return false;
-  const me: Job = (job = { from: window.location.pathname, focus: document.activeElement, release: waiting.hold(m) });
+  const me: Job = (job = { from: window.location.pathname, focus: document.activeElement, release: waiting.hold(m, true) });
   if (typeof m.opens === 'function') m.opens(); else if (m.opens) fetchFilePage(m.opens);
   try {
     const to = await make();
