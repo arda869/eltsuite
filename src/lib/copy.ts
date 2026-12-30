@@ -7,7 +7,8 @@ import { newId } from './tasks';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
 import { copyOfTask, NEW_SELF_PRACTICE, withoutExam } from './itemKind';
 import type { LessonMode } from './lessonMode';
-import { copiedDoc, copiedToo, mayCopy } from '../beside/copies';
+import { copiedToo, mayCopy } from '../beside/copies';
+import { copiedDoc } from '../beside/docIn';
 import { copyStage, loadPlan, placePlan } from './lessonPlanStore';
 
 // Shared documents and slides in a copied task: keep working on the same ones, start with a

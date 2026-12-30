@@ -1,3 +1,4 @@
+import { addName } from '../tools/model';
 import { useSoundTurn } from '../lib/useSoundTurn';
 import { tapWords } from '../lib/tapWords';
 import { FileName } from '../components/FileName';
@@ -2397,7 +2398,7 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
         </> : undefined}
         main={inLessons ? { label: 'Update lessons', icon: 'check', tip: tipOf('Use the new version in your lessons', 'save'), disabled: noSound || transcribing || (!unsaved && quality === openedQuality.current), onClick: pressSave }
           : add ? { label: add, icon: 'plus', tip: add, disabled: noSound || transcribing || !!rec || keeping, onClick: () => void addIt() }
-          : canGive && withClasses ? { label: 'Add to a class', tip: 'Add to a class', disabled: giveOff, onClick: () => void handOn('lesson') } : undefined}
+          : canGive && withClasses ? { label: addName('recording'), tip: addName('recording'), disabled: giveOff, onClick: () => void handOn('lesson') } : undefined}
       />
       <input ref={fileIn} type="file" accept="audio/*,video/*" multiple hidden onChange={(e) => (e.target.files && void importFiles(e.target.files), (e.target.value = ''))} />
       {atStart ? (

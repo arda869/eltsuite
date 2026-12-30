@@ -69,6 +69,7 @@ try {
   await db.doc('classes/c/members/mia').delete(); await refused(call('mia', { action: 'list', itemId: one }), /can’t open/); await put('classes/c/members/mia', { learnerId: 'l-mia' });
 
   // A quick question: answered and changed until it is closed, and its numbers only for those who have answered.
+  const item0 = async (more, status) => { await db.doc('classes/c/items/q').update({ ask: { ...ask, ...more } }); await db.doc('classes/c').update({ status }); };
   const ask = { id: 's1', q: 'Which topic next?', options: ['Food', 'Travel'], show: 'after', closed: false };
   await put('classes/c/items/q', { type: 'material', tool: 'ask', title: ask.q, hidden: false, locked: false, topicId: null, ask });
   const as = (uid) => env.authenticatedContext(uid).firestore(), at = (uid, path) => doc(as(uid), `classes/c/${path}`);
@@ -82,6 +83,8 @@ try {
   // Two at once are both counted.
   await assertSucceeds(answer('leo', 1)); await Promise.all([counted(), counted()]); assert.equal((await counted()).summary.q.n, 2);
   await assertSucceeds(setDoc(at('ann', 'items/q'), { ask: { ...ask, closed: true } }, { merge: true })); await assertFails(answer('mia', 0));
+  // Open again, but in an archived class: nothing is answered there any more.
+  await item0({ closed: false }, 'archived'); await assertFails(answer('mia', 0)); await item0({ closed: false }, 'active'); await assertSucceeds(answer('mia', 0)); await item0({ closed: true }, 'active');
   await db.doc('classes/c/items/q').set({ ask: { ...ask, show: 'never' } }, { merge: true }); const never = await counted(); assert.equal(never.shared, false); assert.deepEqual(never.summary, {});
   assert.equal(await countAsk(db, 'c', { surveyId: 'other', itemId: 'q' }), false, 'a poll in a lesson is not counted here');
   // A poll's own shared results stay as they were, and so do answers in an ordinary lesson.

@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/react';
 import type { ReactNode } from 'react';
 import { safeUrl } from '../editor/linkUrl';
+import './beside.css';
 
 // The words of a note between the lessons of a class: paragraphs with bold, italic and links, and nothing else.
 

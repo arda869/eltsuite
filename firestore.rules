@@ -79,10 +79,11 @@ service cloud.firestore {
     function lessonTakes(classId, itemId) {
       return itemId is string && itemId != '' ? learnerMayOpenItem(classId, itemId) : olderPage();
     }
-    // A quick question the teacher has closed takes no more answers, and none are changed.
+    // A quick question the teacher has closed takes no more answers, and none are changed. In an archived class it is closed.
     function askOpen(classId, itemId) {
       return !(itemId is string) || itemId == '' || !(get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('ask', null) is map)
-        || get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.ask.get('closed', false) != true;
+        || get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.ask.get('closed', false) != true
+          && classData(classId).get('status', 'active') in ['active', 'session'];
     }
     function olderPage() { return request.time < timestamp.date(2027, 1, 15); }
     // A super admin: runs accounts, organisations, switches and support (see lib/admin.ts). The

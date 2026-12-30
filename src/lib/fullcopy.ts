@@ -6,7 +6,7 @@ import { db, rtdb } from './firebase';
 import { ownDocuments } from './ownDocuments';
 import { newId, notesRef, tasksCol } from './tasks';
 import type { Ask } from '../beside/ask';
-import { copiedDoc } from '../beside/copies';
+import { copiedDoc } from '../beside/docIn';
 import { packActivityPictures, travels, unpackActivityPictures } from '../communicative/privatePictures';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
 import { mediaCol, mediaDoc } from './media';
@@ -211,6 +211,8 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     writeTaskParts(batch, classId, itemRef.id, taskRefs[i].id, { data: { ...data, createdAt: serverTimestamp() }, key: parts.key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
     await batch.commit();
   }, 6);
+  // A document beside the lessons: this class may open it now too, as it was.
+  if (b.item.tool === 'doc') await (await import('../beside/copies')).copiedToo(b.item as DocumentData, ['', ''], [classId, itemRef.id], contents[0]);
   await placePlan(b.plan, classId, itemRef.id, taskMap, 'other');
   await atOnce(Object.entries(b.boards ?? {}), async ([oldId, strokes]) => {
     const newId = boardMap[oldId];

@@ -1,4 +1,5 @@
 import { NSelect } from '../components/Select';
+import { keyFor } from './keyFor';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { VisitedSpace } from '../lib/followWay';
 import type { JSONContent } from '@tiptap/react';
@@ -54,8 +55,7 @@ function AnyDoc({ kind, ownSlides: _o, templateKey: _t, template, itemId, taskId
 // In the lesson editor the task is the one in the address.
 const lessonHere = () => /\/(?:lesson|learn)\/([^/]+)/.exec(location.pathname)?.[1], taskHere = () => new URLSearchParams(location.search).get('task') ?? undefined;
 export const templateKeyOf = (a: Pick<CollabAttrs, 'docKey'>) => `${a.docKey}~t`;
-export const keyFor = (a: Pick<CollabAttrs, 'docKey'>, who?: { group?: string; learner?: string; preview?: string }) =>
-  who?.preview ? `${a.docKey}~p${who.preview}` : who?.group ? `${a.docKey}~g${who.group}` : who?.learner ? `${a.docKey}~l${who.learner}` : a.docKey;
+export { keyFor };
 
 export function CollabTask({ a, classId, teacher, selfId, classmates, itemId = lessonHere(), taskId = taskHere() }: { a: CollabAttrs; classId: string; teacher?: boolean; selfId?: string; classmates?: { id: string; name: string }[]; itemId?: string; taskId?: string }) {
   const { user, profile } = useAuth();

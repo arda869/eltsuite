@@ -12,7 +12,7 @@ import './beside.css';
 
 // The page of something in a class that has no task: a quick question, a file, a folder, and a web link or a note reached by
 // its own address (a link the teacher copied, a search). A document, a PDF, a recording and a video open as their task.
-const Files = lazy(() => import('./Files').then((m) => ({ default: m.Files })));
+const Files = lazy(() => import('./GivenFiles').then((m) => ({ default: m.Files })));
 /** Whether this item has a page of its own here. */
 export const besidePage = (i?: Item | null) => !!i && isAlone(i) && (['ask', 'file', 'folder', 'note'].includes(toolOf(i) ?? '') || (toolOf(i) === 'link' && !i.video));
 
