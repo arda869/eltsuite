@@ -12,7 +12,7 @@ const seed = (p, demo) => p.evaluate(async (id) => { const m = await import('/te
 async function buttonsAndPlaces({ p, demo }, BASE, axe) {
   await seed(p, demo);
   for (const [at, main, here] of [
-    ['/lessons', '.af-head .btn.primary', '.af-tabs button.on'], ['/collab', '.af-head .btn.primary', '.af-tabs button.on'], ['/flashcards', null, '.af-tabs button.on'], ['/map-maker', null, '.af-tabs button.on'], ['/my-files', '.ma-add .btn.primary', '.ma-places button.on'],
+    ['/lessons', '.af-head .btn.primary', '.af-tabs button.on'], ['/collab', '.af-head .btn.primary', '.af-tabs button.on'], ['/flashcards', null, '.af-tabs button.on'], ['/my-files', '.ma-add .btn.primary', '.ma-places button.on'],
     ['/classes', '.ch-acts .btn.primary', null], ['/resource-hub', null, '.hb-side li button.on'], ['/settings', null, '.stg-place.on'],
   ]) {
     await p.goto(BASE + at);
@@ -31,8 +31,8 @@ async function whichClass({ p, demo }, BASE, axe) {
   const copy = p.locator('.wn:visible').last(), marta = copy.getByRole('button', { name: /^Marta/ }); await marta.waitFor();
   await row(marta, 'Copy a lesson'); await marta.click(); assert.equal(await marta.getAttribute('aria-pressed'), 'true'); await copy.getByText('Copy to Marta', { exact: true }).waitFor(); await axe(p, 'Which class: copy a lesson'); await pic(p, 'class-copy');
   // Where there is less room: the same rows in a drop-down, and the keys work.
-  await p.goto(`${BASE}/map-maker`); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//);
-  await p.getByRole('button', { name: 'Add to a lesson' }).click();
+  await p.goto(`${BASE}/minigames`); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//);
+  await p.locator('.dp-add').click(); const yes = p.getByRole('button', { name: 'Add it', exact: true }); await yes.or(p.getByRole('dialog', { name: 'Add to a lesson' })).first().waitFor(); if (await yes.isVisible()) await yes.click();
   const add = p.getByRole('dialog', { name: 'Add to a lesson' }), box = add.getByRole('button', { name: 'Class', exact: true }); await box.click();
   const options = p.getByRole('option'); await options.first().waitFor(); await row(options.filter({ hasText: 'Marta' }), 'Add to a lesson');
   await p.waitForTimeout(300); await axe(p, 'Which class: the drop-down'); await pic(p, 'class-list');
@@ -56,8 +56,8 @@ async function sameCover({ p, demo }, BASE, axe) {
   await p.goto(`${BASE}/class/${demo.classId}`); await p.getByText('Present perfect: experiences').first().waitFor();
   await p.getByRole('button', { name: /^(More|Lesson options|Options|Actions)/ }).last().click(); await p.getByRole('menuitem', { name: /^Copy…/ }).first().click(); await p.getByRole('menuitem', { name: /^To another class/ }).first().click();
   const copy = await covers(top()); assert.notEqual(copy['A2 Teens'], copy.Marta, 'the two classes have covers of their own');
-  await p.goto(`${BASE}/doc/${set}`); await p.locator('.fl-tools').waitFor(); await p.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Share' }).last().click(); await p.getByRole('menuitem', { name: /^With a class/ }).last().click();
-  assert.deepEqual(await covers(top()), copy, 'Share shows the same covers as Copy');
+  await p.goto(`${BASE}/doc/${set}`); await p.locator('.fl-tools').waitFor(); await p.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Add to a class…' }).last().click();
+  assert.deepEqual(await covers(top()), copy, 'Add to a class shows the same covers as Copy');
   const hub = async (button, title) => { await p.goto(`${BASE}/resource-hub`); await p.getByText('Class habits survey').first().click(); await p.locator('.hb-pv').getByRole('button', { name: button }).click(); const w = p.getByRole('dialog', { name: title }); await w.waitFor(); const change = w.getByRole('button', { name: 'Change', exact: true }); await w.locator('.cls-row').or(change).first().waitFor(); if (await change.isVisible()) await change.click(); return w; };
   const add = await hub(/^Add to/, /^Add to/); assert.deepEqual(await covers(add), copy, 'the Hub’s Add window shows the same covers as Copy');
   // What doesn't fit is reached by scrolling, and fades at the edge until then.
@@ -121,12 +121,16 @@ const barOf = (p) => p.evaluate(() => {
   const all = [...bar.querySelectorAll('.dp-acts button, .dp-acts a, .sx-tools button')].filter((e) => seen(e) && !e.closest('.pml, .cd-people, .apps-grid-anchor, .account-anchor') && !/Schwa/.test(name(e)));
   return { names: all.map(name), filled: all.filter((e) => e.classList.contains('primary')).map(name), heights: [...new Set(all.map((e) => Math.round(e.getBoundingClientRect().height)))], over: Math.max(0, ...[...bar.querySelectorAll('button, a')].filter(seen).map((e) => Math.round(e.getBoundingClientRect().right - innerWidth))), wide: document.documentElement.scrollWidth - innerWidth };
 });
-const add = (p) => p.getByRole('dialog', { name: 'Add to a lesson' });
+const add = (p, name = 'Add to a lesson') => p.getByRole('dialog', { name });
+// What can stand on its own in a class says so on its button.
+const addName = (name) => (['writing', 'pronunciation', 'conversation', 'flashcards'].includes(name) ? 'Add to a class' : 'Add to a lesson');
 const filesOf = (p, BASE) => {
   const make = async (at) => { await p.goto(BASE + at); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//); };
+  // Maps and charts are made in a lesson now. The files made before still open, with the same bar.
+  const figure = async (kind) => { await p.goto(`${BASE}/my-files`); const id = await p.evaluate(async (kind) => { const { CHART_PRESETS, MAP_PRESETS } = await import('/src/figures/figureTemplates.ts'); return (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, kind, 'Made before', '', { tool: { figure: structuredClone((kind === 'map' ? MAP_PRESETS : CHART_PRESETS)[1].figure) } }); }, kind); await p.goto(`${BASE}/doc/${id}`); };
   return [
     ['writing', () => makeFeedback(p, BASE, 'writing'), ['Print', 'Comments']], ['pronunciation', () => makeFeedback(p, BASE, 'pronunciation'), ['Print', 'Comments']], ['conversation', () => makeFeedback(p, BASE, 'conversation'), ['Print', 'Comments']],
-    ['chart', () => make('/chart-maker'), ['Download', 'Print', 'Comments']], ['map', () => make('/map-maker'), ['Download', 'Print', 'Comments']],
+    ['chart', () => figure('chart'), ['Download', 'Print', 'Comments']], ['map', () => figure('map'), ['Download', 'Print', 'Comments']],
     ['flashcards', async () => { await p.goto(BASE + '/flashcards'); await p.locator('.mk-row, .af').getByRole('button', { name: /In the kitchen/ }).first().click(); await p.locator('.fl-show').waitFor(); }, ['Show in class', 'Practise', 'More ways to practise', 'Comments']],
     ['minigame', () => make('/minigames'), ['Comments']],
     ['pdf', async () => { const id = await seedPdf(p, 'worksheet', 'Writing page'); await p.goto(`${BASE}/doc/${id}`); await p.locator('.pdf-pagewrap').first().waitFor({ timeout: 60000 }); }, []],
@@ -142,13 +146,13 @@ async function oneBar({ p, demo }, BASE, axe) {
   for (const [name, open, before] of filesOf(p, BASE)) {
     await p.setViewportSize({ width: 1300, height: 860 }); await open(); await p.locator('.dp-add, .sx-tools .primary').waitFor({ timeout: 60000 }); await p.waitForTimeout(500);
     const b = await barOf(p), own = b.names.map((n) => n.replace(/^Comments.*/, 'Comments'));
-    assert.deepEqual(own, [...before, 'Share', 'Add to a lesson'], `${name}: the bar’s buttons, in order`); assert.deepEqual(b.filled, ['Add to a lesson'], `${name}: the one filled button`); assert.deepEqual(b.heights, [36], `${name}: every button is 36 px high`);
+    assert.deepEqual(own, [...before, 'Share', addName(name)], `${name}: the bar’s buttons, in order`); assert.deepEqual(b.filled, [addName(name)], `${name}: the one filled button`); assert.deepEqual(b.heights, [36], `${name}: every button is 36 px high`);
     await axe(p, `One bar: ${name}`); await pic(p, `bar-${name}`);
     if (name === 'recording') assert.doesNotMatch(await p.locator('.ed-mark').innerText(), /My Files/);
     for (const width of [1024, 820, name === 'recording' ? 700 : 390]) { await p.setViewportSize({ width, height: 844 }); await p.waitForTimeout(400); const n = await barOf(p); assert.equal(n.over, 0, `${name} at ${width} px: a button is off the screen`); assert.ok(n.wide <= 1, `${name} at ${width} px is wider than the screen`); await pic(p, `bar-${name}-${width}`); }
     // On a phone Add to a lesson is in the bar or in the file’s menu. The Recording editor asks for a bigger screen there.
-    if (await p.locator('.dp-add, .sx-tools .primary').isVisible()) assert.equal(await p.locator('.dp-add, .sx-tools .primary').getAttribute('aria-label'), 'Add to a lesson');
-    else { await p.locator('.document-menu-one').click(); const row = p.getByRole('menuitem', { name: 'Add to a lesson…' }), file = p.getByRole('menuitem', { name: 'File', exact: true }); await row.or(file).first().waitFor(); if (!await row.isVisible()) await file.click(); /* a minigame’s menu is one level */ await row.click(); const yes = p.getByRole('button', { name: 'Add it', exact: true }); await add(p).or(yes).first().waitFor(); if (await yes.isVisible()) await yes.click(); /* a game with its sample words asks first */ await add(p).waitFor(); await axe(p, `Add to a lesson on a phone: ${name}`); await p.keyboard.press('Escape'); await add(p).waitFor({ state: 'detached' }); }
+    if (await p.locator('.dp-add, .sx-tools .primary').isVisible()) assert.equal(await p.locator('.dp-add, .sx-tools .primary').getAttribute('aria-label'), addName(name));
+    else { await p.locator('.document-menu-one').click(); const row = p.getByRole('menuitem', { name: addName(name) + '…' }), file = p.getByRole('menuitem', { name: 'File', exact: true }); await row.or(file).first().waitFor(); if (!await row.isVisible()) await file.click(); /* a minigame’s menu is one level */ await row.click(); const yes = p.getByRole('button', { name: 'Add it', exact: true }); const w = add(p, addName(name)); await w.or(yes).first().waitFor(); if (await yes.isVisible()) await yes.click(); /* a game with its sample words asks first */ await w.waitFor(); await axe(p, `Add to a lesson on a phone: ${name}`); await p.keyboard.press('Escape'); await w.waitFor({ state: 'detached' }); }
   }
 }
 async function intoALesson({ p, demo }, BASE, axe) {
@@ -181,6 +185,6 @@ export const oneLookJourneys = {
   'Which class is asked one way: the class’s cover, name, level and learners, in windows and drop-downs': whichClass,
   'A class has the same cover in Copy, Share and the Resource Hub’s Add and Adapt windows, and Add shows there is more below': sameCover,
   'AI Language Feedback: what learners get is large, with the settings in the pane on the right': settingsOnTheRight,
-  'One bar in every app that makes something: Share, then Add to a lesson, last and filled': oneBar,
+  'One bar in every app that makes something: Share, then Add to a lesson or a class, last and filled': oneBar,
   'Add to a lesson puts a minigame, a PDF and a recording in a lesson from their bars': intoALesson,
 };

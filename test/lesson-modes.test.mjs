@@ -149,7 +149,7 @@ test('names, icons and the changed message follow the house style', () => {
 
 test('homework, practice and flashcards are self-practice; an older exam stays an exam', () => {
   for (const type of ['homework', 'practice', 'flashcards']) {
-    assert.equal(k.kindLabel({ type }), 'Self-practice');
+    assert.equal(k.kindLabel({ type }), type === 'flashcards' ? 'Flashcards' : 'Self-practice');
     assert.equal(k.groupOf(type), 'self');
   }
   assert.equal(k.kindLabel({ type: 'exam' }), 'Exam');

@@ -89,8 +89,8 @@ async function lessons(s, BASE) {
   await make2.tap(); await first.tap(); await told('Lessons, blank'); if (!(await ways.count())) await make2.tap(); await ways.locator('.mk-card').first().tap(); await told('Lessons, a template');
   if (!(await ways.count())) await make2.tap(); await ways.getByRole('button', { name: 'All templates' }).tap(); await f.getByRole('dialog').locator('.mk-card').first().tap(); await f.getByRole('button', { name: 'Make this lesson', exact: true }).first().tap(); await told('More templates');
   await f.goto(`${BASE}/class/${s.demo.classId}`); const add = f.getByRole('button', { name: /^(\+ )?Add$/ }).first(); await add.tap(); await f.getByRole('menuitem', { name: 'Online lesson' }).tap(); await told('A class, Add');
-  // Self-practice is offered with what a phone can make: cards.
-  await add.tap(); await f.getByRole('menuitem', { name: 'Self-practice' }).tap(); await f.getByText('On your phone you can add flashcards.').waitFor(); assert.equal(await f.getByRole('radio', { name: 'Tasks', exact: true }).count(), 0); await pic(f, 'self-practice');
+  // Cards can be added on a phone.
+  await add.tap(); await f.getByRole('menuitem', { name: 'Flashcards' }).tap(); await f.getByRole('dialog', { name: 'Flashcards', exact: true }).waitFor(); await pic(f, 'flashcards');
   // An empty lesson made somewhere else says what to do, and offers no new task.
   await f.goto(`${BASE}/`);
   const id = await f.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Test teacher' }, 'lesson', 'Empty', '', { mode: 'online' }));

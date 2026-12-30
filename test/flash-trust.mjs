@@ -431,9 +431,9 @@ const cases = {
     const classId = s.demo.classId;
     // Sharing a set: Review is offered, and off until the teacher chooses it.
     await openSet(s, set);
-    await s.p.getByRole('button', { name: 'Share with a class', exact: true }).click();
-    const share = s.p.getByRole('dialog', { name: 'Share “Review in class” with a class' });
-    await share.getByRole('button', { name: /^How it’s used/ }).click();
+    await s.p.locator('.dp-add').click();
+    const share = s.p.getByRole('dialog', { name: 'Add to a class' });
+    await share.getByRole('button', { name: /^How learners practise/ }).click();
     const way = (name) => share.getByRole('button', { name, exact: true });
     assert.equal(await way('Review').getAttribute('aria-pressed'), 'false', 'Review is off by default when sharing');
     assert.equal(await way('Flashcards').getAttribute('aria-pressed'), 'true');
