@@ -46,7 +46,8 @@ try {
  // A lesson opens again on the task it was left on, ready to edit or at rest. Pressing the row of a task that is open puts it to rest.
  const row = p.getByRole('navigation',{name:'Tasks',exact:true}).getByRole('button',{name:`2 ${taskTitle}`,exact:true});
  await row.waitFor();await p.locator('.task-title').first().waitFor();await p.waitForLoadState('networkidle');
- if (!await target.isVisible()) await row.click();
+ // On a slow computer it can open by itself just as the row is pressed, which puts it to rest: press again then.
+ for (let i = 0; i < 4 && !await target.waitFor({timeout:8000}).then(()=>true,()=>false); i++) await row.click();
  await target.waitFor();
  assert.equal((await target.textContent()).trim(),sentence);
  console.log('Independent course and language-analysis activity reopened');
