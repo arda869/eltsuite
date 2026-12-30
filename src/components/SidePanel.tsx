@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
-import { useBackCloses } from '../lib/touch';
+import { useBackCloses, usePullDown } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
+import { SheetHead } from './phone/PhoneSheet';
 import { WinCloseIcon } from './Window';
 import '../editor/element-bar.css';
 import '../editor/element-tab.css';
@@ -23,14 +25,16 @@ export function useOnePanel(on: boolean, close: () => void) {
 }
 
 export const SidePanel = forwardRef<HTMLDivElement, { title: string; label: string; asked: boolean; onClose: () => void; children: ReactNode } & Omit<HTMLAttributes<HTMLDivElement>, 'title'>>(function SidePanel({ title, label, asked, onClose, children, ...rest }, ref) {
+  const phone = usePhone(), box = useRef<HTMLDivElement | null>(null);
+  usePullDown(box, onClose, phone);
   useOnePanel(true, onClose);
   useBackCloses(asked, onClose);
   return (
-    <div {...rest} ref={ref} className={'el-win el-sheet' + (asked ? ' is-asked' : '')} role="dialog" aria-label={label}>
-      <div className="el-win-head">
+    <div {...rest} ref={(el) => { box.current = el; if (typeof ref === 'function') ref(el); else if (ref) ref.current = el; }} className={'el-win el-sheet' + (asked ? ' is-asked' : '')} role="dialog" aria-label={label}>
+      {phone ? <div className="el-win-top"><SheetHead title={title} onClose={onClose} /></div> : <div className="el-win-head">
         <span className="el-name">{title}</span>
         <button type="button" className="win-x" aria-label="Close" data-tip="Close" onClick={onClose}><WinCloseIcon /></button>
-      </div>
+      </div>}
       {children}
     </div>
   );

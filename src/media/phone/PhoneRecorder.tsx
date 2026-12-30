@@ -1,3 +1,4 @@
+import { useStaysAwake } from '../../lib/stayAwake';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PhoneSheet } from '../../components/phone';
@@ -5,7 +6,6 @@ import { archiveGet, type ArchiveItem, type ScriptLine } from '../../lib/archive
 import type { From } from '../../lib/openFile';
 import { useLeaveGuard } from '../../lib/leaveGuard';
 import { recordingEditorUrl } from '../../lib/recordingScript';
-import { useScreenOn } from '../../lib/screenOn';
 import { newId } from '../../lib/tasks';
 import { encodeSoFar, savedQ } from '../../lib/audioEncode';
 import { saveScript } from '../../editor/MediaNode';
@@ -190,7 +190,8 @@ export function PhoneRecorder({ uid }: { uid: string }) {
     window.history.replaceState({ ...window.history.state, usr: { ...sent, record: undefined } }, '');
     void start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useScreenOn(step === 'on');
+  // The screen stays on while it records: a phone that locks itself lets the microphone go.
+  useStaysAwake(step === 'on');
 
   // Cancel, the arrow and Back ask first. It waits meanwhile, and goes on if the answer is no.
   const askFirst = (go: (() => void) | null) => {

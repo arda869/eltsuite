@@ -25,6 +25,8 @@ html:has(body .shell, body .dp), html:has(body .shell, body .dp) body { height: 
 @media (max-height: 500px) {
   .shell.wide:has(> .lesson-layout.learner) { height: auto; }
   .shell.wide:has(> .lesson-layout.learner) > .topbar { position: relative; }
+  /* This page has nothing above its bar on a phone's side, so the bar keeps all of itself on the screen. */
+  html:root[data-phone] .shell.wide:has(> .lesson-layout.learner) > .topbar { margin-top: 0; padding-block: 4px; }
   .shell.wide > .lesson-layout.learner { flex: none; }
   .shell.wide > .lesson-layout.learner > .center-col > .task-frame { flex: none; overflow: clip; }
   .shell.wide > .lesson-layout.learner .frame-body { overflow: visible; }

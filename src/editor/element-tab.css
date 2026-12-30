@@ -129,3 +129,20 @@ body:has(.el-win.el-sheet) :is(.as-strip, .ct > .ct-ask) { position: static; }
 .live-panel .pick-play { display: grid; gap: 8px; padding: 0 0 12px; border-bottom: 1px solid var(--hair); margin-bottom: 12px; }
 .live-panel .pick-play .el-sec { padding: 0; border: 0; }
 .pick-play-way { display: inline-flex; align-items: center; min-height: 30px; font-weight: 600; }
+
+/* On a phone the settings are a sheet like any other: a bar to pull, and everything as big as a thumb. */
+html[data-phone] .el-win.el-sheet { max-height: 62dvh; box-shadow: 0 -8px 32px -12px rgba(30, 26, 20, .35); }
+html[data-phone] .el-win-top { flex: none; } html[data-phone] .el-win-top > header { position: relative; display: flex; align-items: center; gap: 8px; padding: 20px 8px 4px 20px; } html[data-phone] .el-win-top > header > div { flex: 1; min-width: 0; } html[data-phone] .el-win-top h2 { margin: 0; font: 600 18px/1.3 var(--serif); }
+html[data-phone] .el-win-top .pho-grab { position: absolute; top: 8px; left: 50%; translate: -50% 0; }
+html[data-phone] body:has(.el-win.el-sheet, .pds-side.over, .pho-sheet) .el-quick { display: none; }
+html[data-phone] .bm-keys { display: none; }
+html[data-phone] :is(.el-win.el-sheet, .all-text .el-win, .run-sheet .el-win) :is(button, .nsel, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])) { min-height: 44px; }
+html[data-phone] :is(.el-win.el-sheet, .all-text .el-win, .run-sheet .el-win) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) { font-size: 16px; }
+html[data-phone] :is(.el-win.el-sheet, .all-text .el-win, .run-sheet .el-win) label:has(> :is(input[type='checkbox'], input[type='radio'])) { min-height: 44px; }
+html[data-phone] :is(.el-win.el-sheet, .all-text .el-win, .run-sheet .el-win) input:is([type='checkbox']:not(.switch), [type='radio']) { width: 22px; height: 22px; }
+html[data-phone] .el-win .tp-colours { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; } html[data-phone] .el-win .tp-colours button { height: 44px; }
+html[data-phone] .el-win .block-menu.is-inline button { height: 44px; font-size: 15px; }
+html[data-phone] .el-quick .ne-btn { min-height: 44px; min-width: 44px; }
+html[data-phone] .block-menu.is-sheet { position: static; width: auto; max-width: none; max-height: none; padding: 0 8px; background: none; box-shadow: none; animation: none; } html[data-phone] .block-menu.is-sheet button[role='menuitem'] { height: 52px; padding: 0 12px; gap: 16px; font-size: 16px; } html[data-phone] .block-menu.is-sheet .bm-turn button { min-height: 44px; }
+html[data-phone] .el-win .el-swatches { gap: 8px; } html[data-phone] .el-win .el-swatches :is(button, label, input[type='color']) { box-sizing: border-box; width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
+html[data-phone] :is(.el-win, .all-text) :is(.seg, .el-seg) { height: auto; } html[data-phone] :is(.el-win, .all-text) .pg-size-controls { height: 44px; } html[data-phone] :is(.el-win, .all-text) .pg-size-controls > * { min-width: 36px; height: 100%; }

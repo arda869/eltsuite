@@ -1,3 +1,4 @@
+import { Select } from '../components/Select';
 import { TypingSettings } from '../predict/TypingSettings';
 import { byTouch } from '../lib/touch';
 import { usePhone } from '../lib/useMedia';
@@ -480,7 +481,7 @@ function ReadingRows() {
 // Which tools the text toolbar shows, which wait behind the › arrow, and which are hidden.
 // The real toolbar, drawn with the real buttons: drag a tool between the bar, the › tray and the shelf.
 function ToolbarSettings() {
-  const place = useToolbarPrefs();
+  const place = useToolbarPrefs(), phone = usePhone();
   const ed = useEditor({ extensions: [StarterKit], content: '', editable: false });
   const face = (k: string) =>
     !ed ? null : k === 'color' ? <TextColorTool editor={ed} /> : k === 'highlight' ? <HighlightTool editor={ed} /> : k === 'icons' ? <EmojiTool editor={ed} /> : k === 'symbols' ? <SymbolTool editor={ed} /> : k === 'pron' ? <ProsodyTool editor={ed} /> : <span className="tool">{TOOL_FACE[k]}</span>;
@@ -544,6 +545,17 @@ function ToolbarSettings() {
   const of = (z: ToolPlace) => TOOLS.filter((t) => place(t.k) === z);
   const more = of('more');
   const hidden = of('hide');
+  // On a phone: a line for each tool, and where it is chosen from a sheet.
+  if (phone) return (
+    <Section icon="settings" title="Text toolbar">
+      <span className="hint set-tb-intro">Choose where each tool is while you write. You can still find everything in + Add.</span>
+      <ul className="tbs-rows">
+        {TOOLS.map((t) => <li key={t.k}><span className="tbs-face" aria-hidden="true" {...{ inert: '' }}>{face(t.k)}</span><b>{t.label}</b>
+          <Select label={`Where ${t.label} is`} value={place(t.k)} options={[{ v: 'show', label: 'On the toolbar' }, { v: 'more', label: 'With more tools', hint: 'Behind the arrow at the end' }, { v: 'hide', label: 'Not shown' }]} onChange={(v) => setToolPlace(t.k, v)} /></li>)}
+      </ul>
+      <div className="tbs-foot"><button type="button" className="btn small-btn" onClick={resetTools}>Back to the default</button></div>
+    </Section>
+  );
   return (
     <Section icon="settings" title="Text toolbar">
       <span className="hint set-tb-intro">Drag tools onto the toolbar, into the › tray, or onto the shelf to hide them. You can still find everything in + Add and the / menu.</span>

@@ -4,6 +4,10 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey } from 'y-prosemirror';
 import { linesOf } from './pagination';
 import { focusRange, lineAt, type FocusSize } from './lineFocus';
+import { Chevron } from '../components/Chevron';
+import { useBackCloses } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
+import './doc-sheet.css';
 import './word-tools.css';
 
 // View → Line focus: a reading view where one, three or five lines stay clear and the rest of the
@@ -103,7 +107,8 @@ function FocusOverlay({ size, rootOf, onSize, onClose }: { size: FocusSize; root
   atRef.current = at;
   const linesRef = useRef(lines);
   linesRef.current = lines;
-  const bar = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null), phone = usePhone();
+  useBackCloses(phone, onClose);
   // Measure again whenever the text is drawn again: zoom, resize, scrolling, other people's edits.
   useLayoutEffect(() => {
     const root = rootOf();
@@ -134,7 +139,7 @@ function FocusOverlay({ size, rootOf, onSize, onClose }: { size: FocusSize; root
     const root = rootOf(), l = linesRef.current[i];
     if (!root || !l) return;
     const scroller = scrollerOf(root), view = scroller === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
-    const top = Math.max(view.top, 140), bottom = view.bottom - 80;
+    const top = Math.max(view.top, 140), bottom = view.bottom - (phone ? 160 : 80);
     if (l.top < top) scroller.scrollTop -= top - l.top + 24;
     else if (l.bottom > bottom) scroller.scrollTop += l.bottom - bottom + 24;
   };
@@ -181,7 +186,8 @@ function FocusOverlay({ size, rootOf, onSize, onClose }: { size: FocusSize; root
       <span className="seg lfo-seg" role="radiogroup" aria-label="Lines to show">
         {([1, 3, 5] as const).map((n) => <button key={n} type="button" role="radio" aria-checked={size === n} className={size === n ? 'on' : ''} onClick={() => onSize(n)}>{n === 1 ? 'One line' : n === 3 ? 'Three lines' : 'Five lines'}</button>)}
       </span>
-      <span className="lfo-hint" aria-live="polite">{ok && range ? `${range.to - range.from === 1 ? `Line ${range.from + 1}` : `Lines ${range.from + 1}–${range.to}`} of ${lines.length}. Press ↑ or ↓ to move, or Esc to leave.` : 'No text to read yet.'}</span>
+      <span className="lfo-hint" aria-live="polite">{ok && range ? `${range.to - range.from === 1 ? `Line ${range.from + 1}` : `Lines ${range.from + 1}–${range.to}`} of ${lines.length}.${phone ? '' : ' Press ↑ or ↓ to move, or Esc to leave.'}` : 'No text to read yet.'}</span>
+      {phone && ok && <><button type="button" className="lfo-step" aria-label="Up" onClick={() => move(atRef.current - size)}><Chevron open size={18} /></button><button type="button" className="lfo-step" aria-label="Down" onClick={() => move(atRef.current + size)}><Chevron size={18} /></button></>}
       <button type="button" className="btn small-btn" onClick={onClose}>Leave line focus</button>
     </div>
   </>;

@@ -117,8 +117,11 @@ import { phoneBackJourneys } from './phone-back.mjs';
 import { phoneTeacherScreenJourneys } from './phone-teacher-screens.mjs';
 import { phoneFilesJourneys } from './phone-files.mjs';
 import { phoneMakingJourneys } from './phone-making.mjs';
+import { phoneDocsJourneys } from './phone-docs.mjs';
 import { phonePdfJourneys } from './phone-pdf.mjs';
 import { phoneParityJourneys } from './phone-parity.mjs';
+import { phonePeopleJourneys } from './phone-people.mjs';
+import { phoneLessonEditorJourneys } from './phone-lesson-editor.mjs';
 import { phoneStartJourneys } from './phone-start.mjs';
 import { phoneRecordJourneys } from './phone-record.mjs';
 import { phoneRecordingEditJourneys } from './phone-recording-edit.mjs';
@@ -133,6 +136,7 @@ import { phoneStillJourneys } from './phone-still.mjs';
 import { phoneThumbJourneys } from './phone-thumb.mjs';
 import { phoneAdminJourneys } from './phone-admin.mjs';
 import { phoneSheetsJourneys } from './phone-sheets.mjs';
+import { phoneHomeJourneys } from './phone-home.mjs';
 import { endingJourneys } from './endings.mjs';
 import { learnerTruthJourneys } from './learner-truth.mjs';
 import { fullScreenJourneys } from './full-screen-live.mjs';
@@ -152,6 +156,7 @@ async function menuPick(d, top, ...path) {
   await d.locator('.document-menu-one').or(d.getByRole('menuitem', { name: top, exact: true })).first().waitFor(); await d.waitForTimeout(150);
   if (await d.locator('.document-menu-one').isVisible()) {
     await d.locator('.document-menu-one').click();
+    const more = d.locator('.ctx-sheet').getByRole('menuitem', { name: 'More', exact: true }); await d.waitForTimeout(150); if (await more.count()) await more.click(); // a document's own menus are behind More
     for (const name of [top, ...path]) { const sheet = d.locator('.ctx-sheet'); await sheet.getByRole('menuitem', { name, exact: true }).or(sheet.getByRole('menuitemradio', { name, exact: true })).or(sheet.getByRole('menuitemcheckbox', { name, exact: true })).click(); }
     return;
   }
@@ -1683,7 +1688,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -3148,7 +3153,7 @@ const J = {
     // A phone starts on the schedule: the hours are one press away.
     await f.goto(`${BASE}/timetable`); await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
-    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'Remove'], 'A long press on a session');
+    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'How long…', 'Remove'], 'A long press on a session');
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     same(await hold(r.x + 40, r.y + r.height + 40), ['New session here'], 'A long press on an empty time');
     if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');
@@ -6371,12 +6376,12 @@ const J = {
     const nav = p.getByRole('navigation', { name: 'Tabs and outline' }); if (await nav.count()) throw Error('The outline is over the page before it is asked for');
     await menu.click(); await row('Tabs and outline').click(); await nav.getByRole('button', { name: 'Your turn' }).click(); await nav.waitFor({ state: 'detached' });
     if (await p.locator('.document-menu-trigger').count()) throw Error('The menu words still show on a phone');
-    await menu.click(); await row('View').click(); await row('Page layout').click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
+    await menu.click(); await row('More').click(); await row('View').click(); await row('Page layout').click(); await p.getByRole('menuitemradio', { name: 'Pages', exact: true }).click();
     await p.waitForTimeout(500); await fits(430, 370, 'A document set out in pages');
     // Writing, then a comment in a sheet at the foot of the screen.
     await p.getByRole('button', { name: 'Edit', exact: true }).click(); await p.locator('.wbar').waitFor();
     await p.locator('.cd-doc .ProseMirror p').first().click({ position: { x: 3, y: 8 } }); await p.keyboard.press('Home'); await p.keyboard.type('Now. '); await p.keyboard.press('Shift+Home');
-    await menu.click(); await row('Insert').click(); await row('Comment').click(); await p.locator('.cx-foot').waitFor(); await p.keyboard.type('Say when');
+    await menu.click(); await row('More').click(); await row('Insert').click(); await row('Comment').click(); await p.locator('.cx-foot').waitFor(); await p.keyboard.type('Say when');
     // It slides up: measured once it has stopped.
     await p.locator('.cx-foot').evaluate((e) => Promise.allSettled(e.getAnimations().map((a) => a.finished)));
     const sheet = await p.locator('.cx-foot').evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(document.querySelector('.dp-bar').getBoundingClientRect().right - r.right), Math.round(innerHeight - r.bottom), getComputedStyle(e).position]; });
@@ -6387,7 +6392,7 @@ const J = {
     const notes = p.getByRole('dialog', { name: 'Comments and suggestions' }); await notes.getByText('Say when').first().waitFor();
     await notes.getByRole('button', { name: 'Close', exact: true }).click(); await notes.waitFor({ state: 'detached' });
     // An upright tablet has room for the menu words, and the whole width for the text.
-    await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
+    await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'View', exact: true }).click(); await p.getByRole('menuitem', { name: 'Page layout', exact: true }).click(); await p.getByRole('menuitemradio', { name: 'Pageless', exact: true }).click();
     await p.setViewportSize({ width: 768, height: 1024 }); await p.getByRole('menubar', { name: 'Document menus' }).waitFor(); await p.waitForTimeout(300); await fits(768, 640, 'A document');
     // In between, with a long name: the bar stays one line, so the menus never run into the tools.
     await p.locator('.dp-title').first().fill('Unit 3: travel stories and the past simple with time expressions'); await p.keyboard.press('Tab');
@@ -7259,7 +7264,9 @@ const J = {
     await s.p.getByRole('button', { name: /^Learners/ }).click();
     await s.p.getByRole('button', { name: 'Add learners', exact: true }).click();
     const field = s.p.getByRole('textbox', { name: /^Type or paste their names/ });
-    if (!await field.evaluate(el => el === document.activeElement)) throw new Error('Learner form did not receive focus');
+    // On a phone the window is seen before the keyboard covers half of it: it has the focus itself, and the field waits to be pressed.
+    await s.p.waitForTimeout(500); if (!await field.evaluate(el => document.activeElement === el.closest('[role=dialog]'))) throw new Error('The learner form’s window did not receive focus, or its field took it');
+    await field.click(); if (!await field.evaluate(el => el === document.activeElement)) throw new Error('A press on the learner form’s field did not give it the focus');
     await field.fill('Audit Name\naudit name');
     await s.p.getByRole('button', { name: 'Add 2 learners', exact: true }).click();
     await see(s.p, '.lr-adding [role=alert]', 'duplicate names explained beside the form');
@@ -7770,7 +7777,7 @@ const J = {
     await d.setViewportSize({ width: 390, height: 600 });
     // On a phone the menus open from one button, in a sheet from the bottom edge. Format is there while it is written in.
     await d.getByRole('button', { name: 'Edit', exact: true }).click(); await d.getByRole('toolbar', { name: 'Writing tools' }).waitFor();
-    await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
+    await d.getByRole('button', { name: 'Menu', exact: true }).click(); await d.getByRole('menuitem', { name: 'More', exact: true }).click(); await d.getByRole('menuitem', { name: 'Format', exact: true }).click();
     const formatMenu = d.locator('.ctx-sheet'); await formatMenu.getByRole('menuitem', { name: 'All menus' }).waitFor(); await d.waitForTimeout(350);
     const menuFits = await formatMenu.evaluate(el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 8 && r.bottom <= innerHeight + 1; });
     if (!menuFits) throw new Error('The document Format menu leaves the phone viewport');
@@ -8795,7 +8802,7 @@ const J = {
       const prefs = JSON.parse(localStorage.getItem('mockfs'))['users/teacher1']?.msgPrefs;
       return prefs?.after === 15;
     });
-    if (!await s.p.getByRole('menu').filter({ hasText: 'How long to wait before sending' }).isVisible()) throw Error('Choosing a delay closed Message settings');
+    if (!await s.p.getByRole('dialog', { name: 'Message settings' }).isVisible()) throw Error('Choosing a delay closed Message settings');
     if (!await delay.getByText('15 minutes').isVisible()) throw Error('The selected delay did not update');
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Message settings' }).click();
@@ -8941,7 +8948,9 @@ const J = {
     await face.click();
     const faces = s.p.getByRole('dialog', { name: 'Emoji' }); await faces.waitFor();
     await faces.getByRole('combobox', { name: 'Find an emoji' }).fill('thumbs up'); await faces.getByRole('option').first().waitFor(); await s.p.keyboard.press('Enter');
-    await faces.waitFor({ state: 'detached' }); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
+    // On a phone it is a sheet, which stays for the next emoji until it is closed. The keyboard comes back with a press on the message.
+    await faces.getByRole('button', { name: 'Close', exact: true }).click();
+    await faces.waitFor({ state: 'detached' }); await line.click(); await s.p.waitForTimeout(150); await s.p.keyboard.type(' Mia');
     if (!/^Well done \S+ Mia$/u.test(await line.evaluate(e => e.editor.getText()))) throw Error('The emoji did not go into the message: ' + await line.evaluate(e => e.editor.getText()));
     await s.p.keyboard.press('Control+a'); await s.p.keyboard.press('Backspace');
     await s.p.getByRole('button', { name: 'GIF', exact: true }).click();
@@ -10005,7 +10014,7 @@ const J = {
     const pane = s.p.getByRole('complementary', { name: 'About Mia' });
     await pane.getByRole('link', { name: 'Open Mia in Demo class' }).waitFor(); await one('The person');
     await axe(s.p, 'People: a person on a phone', A11Y_FOUND);
-    await pane.getByRole('button', { name: /^Close/ }).click(); await pane.waitFor({ state: 'hidden' });
+    await pane.getByRole('button', { name: 'Back to the chat' }).click(); await pane.waitFor({ state: 'hidden' });
     await s.p.getByRole('button', { name: 'All chats' }).click();
     await s.p.getByRole('option', { name: /Lena Park/ }).waitFor(); await one('The list again');
     await s.p.getByRole('button', { name: /Who’s online/ }).click();

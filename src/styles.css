@@ -3545,15 +3545,14 @@ p:has(> .pic-node.pic-align-right, > .react-renderer > .pic-node.pic-align-right
 .pic-actions { flex-direction: row !important; align-items: center; }
 
 /* the picture editor */
-.pe-stage { display: grid; place-items: center; min-height: 160px; padding: 12px; border-radius: 14px; background: #2a2927; }
+.pe-stage { display: grid; place-items: center; min-height: 160px; padding: 12px; border-radius: 14px; background: #2a2927; overflow: hidden; }
 .pe-wrap { position: relative; user-select: none; touch-action: none; }
 .pe-wrap > img { display: block; width: 100%; height: 100%; pointer-events: none; }
 .pe-crop { position: absolute; cursor: move; box-shadow: 0 0 0 9999px rgba(20, 19, 18, .58); outline: 1.5px solid #fff; touch-action: none; }
-.pe-wrap { overflow: hidden; }
 .pe-third { position: absolute; background: rgba(255, 255, 255, .35); pointer-events: none; }
 .pe-third.v1, .pe-third.v2 { top: 0; bottom: 0; width: 1px; } .pe-third.v1 { left: 33.33%; } .pe-third.v2 { left: 66.66%; }
 .pe-third.h1, .pe-third.h2 { left: 0; right: 0; height: 1px; } .pe-third.h1 { top: 33.33%; } .pe-third.h2 { top: 66.66%; }
-.pe-handle { position: absolute; width: 16px; height: 16px; border: 3px solid #fff; touch-action: none; }
+.pe-handle { position: absolute; width: 16px; height: 16px; border: 3px solid #fff; border-radius: 0; touch-action: none; }
 .pe-handle::after { content: ''; position: absolute; inset: -10px; }
 .pe-handle.nw { left: -3px; top: -3px; border-right: 0; border-bottom: 0; cursor: nwse-resize; }
 .pe-handle.ne { right: -3px; top: -3px; border-left: 0; border-bottom: 0; cursor: nesw-resize; }
@@ -4394,7 +4393,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 /* Messages */
 .nav-badge { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 6px; padding: 0 5px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 10.5px var(--sans); vertical-align: 1px; }
 .msg { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 0; height: calc(100vh - 86px); min-height: 480px; margin-top: 12px; border-radius: 18px; overflow: hidden; background: var(--card, #fff); box-shadow: 0 0 0 1px var(--hair), 0 2px 12px rgba(51, 48, 44, .05); }
-@media (max-width: 820px) { .msg { grid-template-columns: 1fr; } .msg.has-chat .msg-side { display: none; } .msg:not(.has-chat) .msg-main { display: none; } }
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { .msg { grid-template-columns: 1fr; } .msg.has-chat .msg-side { display: none; } .msg:not(.has-chat) .msg-main { display: none; } }
 .msg-side { display: flex; flex-direction: column; gap: 10px; padding: 16px 12px; border-right: 1px solid var(--hair); min-height: 0; background: var(--page, #f8f6f3); }
 .msg-side-top { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; } .msg-side-top .page-title { margin: 0; font-size: 24px; }
 .msg-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
@@ -4418,7 +4417,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .msg-pick-h { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 2px; }
 .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--hair); background: linear-gradient(180deg, var(--tint), var(--card, #fff)); }
-.chat-back { display: none; } @media (max-width: 820px) { .chat-back { display: grid; } }
+.chat-back { display: none; } @media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { .chat-back { display: grid; } }
 .chat-head-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .chat-head-t b { font: 600 16px var(--serif); } .chat-head-t .hint { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-note { padding: 6px 16px; font-size: 12px; background: var(--surface); border-bottom: 1px solid var(--hair); }
 .chat-settings { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--hair); background: var(--page, #f8f6f3); }
@@ -4517,7 +4516,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .chat-big { width: 32px; height: 32px; } .chat-big[aria-pressed='true'] { color: var(--accent-text); }
 
 /* Messages on a phone: an open chat fills the screen like a messaging app, the composer stays slim */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .msg { height: calc(100dvh - 150px); margin-top: 8px; border-radius: 14px; }
   .msg.has-chat { position: fixed; inset: 0; z-index: 60; height: 100dvh; margin: 0; border-radius: 0; }
   .msg.has-chat .chat-head { padding: calc(8px + env(safe-area-inset-top)) 10px 8px; gap: 8px; }
@@ -5051,7 +5050,7 @@ html[data-standalone], html[data-standalone] body { overflow-x: clip; }
   .task-list button, .task-pick { font-size: 12.5px; padding: 5px 11px; }
   .ld-card, .lh-card, .item-card, .class-card { border-radius: 14px; }
 }
-@media (max-width: 640px) { body:has(.wn-back:not(.wn-hidden)) .main-nav, body:has(.msg.has-chat) .main-nav, body:has(.sp-window) .main-nav { display: none !important; } }
+@media (max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { body:has(.wn-back:not(.wn-hidden)) .main-nav, body:has(.msg.has-chat) .main-nav, body:has(.sp-window) .main-nav { display: none !important; } }
 .task-body > .para:last-child:has(> p:empty) { display: none; }
 
 /* A part chosen with "Select" (six dots) shows that it is selected */
@@ -7770,7 +7769,7 @@ html { touch-action: manipulation; }
 
 /* Typing on a phone: an open chat fills what you can see, so the box you type in sits just above the
    keyboard (see lib/viewport.ts), and text fields are 16px so the phone does not zoom in on them. */
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .msg.has-chat { position: fixed; left: 0; right: 0; top: max(var(--vv-top, 0px), var(--proxy-h, 0px)); bottom: auto; z-index: 60; height: calc(var(--vv-h, 100dvh) - max(0px, var(--proxy-h, 0px) - var(--vv-top, 0px))); min-height: 0; margin: 0; border-radius: 0; box-shadow: none; }
   .msg.has-chat .msg-main { height: 100%; }
   .msg.has-chat .chat-compose { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
@@ -8454,7 +8453,7 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .bub.mine .bub-doc:not(.has-blocks) .para:last-child > p::after, .bub.mine .bub-doc:not(.has-blocks) > .task-body > :last-child > p::after { width: calc(84px + var(--edited, 0px)); }
 .bub-meta .bub-ticks { margin-left: 5px; }
 /* Messages on a phone: the list fits the screen; long names and last messages are cut short with … */
-@media (max-width: 820px) { .msg { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) { .msg { grid-template-columns: minmax(0, 1fr); } }
 .msg-side, .msg-list, .msg-row { min-width: 0; }
 .msg-list { overflow-x: hidden; }
 .msg-row { width: 100%; }
@@ -8556,7 +8555,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
   touch-action: pan-y;
 }
 .msg-main .chat-compose, .dock-chat .chat-compose { flex: 0 0 auto; }
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .msg.has-chat { min-height: 0; }
   .msg-main .chat-compose { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .msg-main .chat-editor { max-height: min(35dvh, 240px); }
@@ -9387,3 +9386,35 @@ html[data-theme='dark'] .live-chip b { color: #f0a998; }
 .ma-renaming { position: relative; display: block; flex: 1; min-width: 0; }
 .ma-bad-name { position: absolute; left: 0; top: calc(100% + 4px); z-index: 6; width: max-content; max-width: 240px; box-sizing: border-box; padding: 4px 8px; border-radius: 8px; background: var(--wrong); color: var(--paper); font: 500 12.5px/1.35 var(--sans); text-align: left; white-space: normal; }
 .ma-rename[aria-invalid] { border-color: var(--wrong); }
+
+/* Groups: under each other, and everything a finger's size. */
+html[data-phone] .gd-body { display: flex; flex-direction: column; }
+html:root[data-phone] .gd-sets { flex-flow: row wrap; gap: 8px; }
+html[data-phone] .gd-set { min-height: 44px; } html:root[data-phone] .gd-sets .btn.dashed { min-height: 44px; margin: 0; }
+html[data-phone] .gd-main { overflow: visible; }
+html[data-phone] .gd-groups { grid-template-columns: minmax(0, 1fr); }
+html[data-phone] .gd-group { min-height: 0; padding: 4px 12px 12px; } html[data-phone] .gd-add { min-height: 48px; font-size: 16px; }
+html:root[data-phone] .gd-group-head > .icon-btn { width: 44px; height: 44px; margin-right: -8px; }
+html[data-phone] .gd-members { gap: 8px; } html[data-phone] .gd-chip { min-height: 44px; padding: 0 16px 0 12px; font-size: 16px; } html[data-phone] .gd-loose .gd-chip { padding-left: 16px; }
+html[data-phone] .gd-role { width: 24px; height: 24px; font-size: 13px; } html[data-phone] .gd-edit .hint { font-size: 14px; }
+html:root[data-phone] .gd-edit-head > .btn { min-height: 44px; padding-inline: 12px; } html[data-phone] .gd-name { flex: 1 1 100%; min-height: 44px; }
+/* A learner is chosen: the whole group takes the tap, its name and its cross too. */
+html[data-phone] .can-drop > .gd-group-head { pointer-events: none; }
+html[data-phone] .gd-group.can-drop, html[data-phone] .gd-loose.can-drop { border-color: var(--accent); }
+
+/* From another lesson: one list at a time. */
+.it-back { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 0; border: 0; background: none; color: var(--accent-text); font: 600 16px/1.3 var(--sans); text-align: left; }
+html[data-phone] .it-list { max-height: none; } html[data-phone] .it-row { min-height: 44px; box-sizing: border-box; font-size: 16px; } html[data-phone] .it-all { font-size: 14px; }
+html:root[data-phone] .it-row input { width: 20px; height: 20px; flex: none; }
+
+/* Comments on the lesson, in a sheet. */
+.fcm-sheet > .fcm-list { padding: 4px 4px 12px; overflow: visible; }
+
+/* The worksheet's window: choices with room for a finger, and what is on or off is a switch, as in a sheet. */
+html[data-phone] .ws-tick { align-items: center; gap: 16px; min-height: 48px; font-size: 16px; } html[data-phone] .ws-tick small { font-size: 14px; }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox'] { appearance: none; position: relative; order: 2; flex: none; width: 52px; height: 32px; min-height: 32px; max-height: 32px; margin: 0 0 0 auto; border: 0; border-radius: 16px; background: var(--hair-strong); transition: background-color var(--t-move) var(--e-move); }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: translate var(--t-move) var(--e-move); }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']:checked { background: var(--accent-strong, #9c6644) none; } html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']:checked::after { translate: 20px 0; }
+html[data-phone] :is(.ws-row, .ws-set .density-ctl) { flex-wrap: wrap; min-height: 48px; font-size: 16px; }
+html:root[data-phone] .ws-set .sh-switch button { height: 44px; min-height: 44px; font-size: 14px; }
+html[data-phone] .ws-dialog .prv-bar { gap: 0; height: 52px; padding-inline: 4px; } html[data-phone] .ws-dialog .prv-z { display: none; } html:root[data-phone] .ws-dialog .prv-bar .icon-btn { width: 44px; height: 44px; } html:root[data-phone] .ws-dialog .prv-bar .btn { height: 44px; min-height: 44px; flex: none; }

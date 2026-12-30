@@ -1,3 +1,4 @@
+import { onPhone } from '../lib/useMedia';
 import { mergeAttributes, Node } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
@@ -172,7 +173,7 @@ function ClockView({ node, updateAttributes, selected }: NodeViewProps) {
           <label className="check-row"><input type="checkbox" checked={a.digital} onChange={(e) => updateAttributes({ digital: e.target.checked })} /> Show the digital time</label>
         </div>
       </div>
-      <span className="hint ck-hint">{set ? 'Drag the hands or type the time to set the answer. Learners start at twelve o’clock and move the hands.' : 'Drag the hands or type the time. Learners see the clock, but can’t move it.'}</span>
+      <span className="hint ck-hint">{(set ? 'Drag the hands or type the time to set the answer. Learners start at twelve o’clock and move the hands.' : 'Drag the hands or type the time. Learners see the clock, but can’t move it.').replace(/^Drag/, onPhone() ? 'Move' : 'Drag')}</span>
     </NodeViewWrapper>
   );
 }

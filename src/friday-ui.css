@@ -174,7 +174,7 @@
 
 /* Fixed mobile conversations need an explicit height: the desktop flex override's
    height:auto otherwise shrink-wraps short chats and leaves the composer mid-screen. */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .shell:has(> .msg) > .msg.has-chat {
     flex: none;
     height: calc(var(--vv-h, 100dvh) - max(0px, var(--proxy-h, 0px) - var(--vv-top, 0px)));

@@ -1,8 +1,8 @@
+import { usePhone } from '../lib/useMedia';
 import { openReport } from './ReportWindow';
 import { apart, picked, picksSent } from '../lib/tagPicks';
 import { usePicks } from '../lib/usePicks';
 import { whyRefused } from '../lib/safety';
-import { usePhone } from '../lib/useMedia';
 import { UiIcon } from './UiIcon';
 import { NSelect } from './Select';
 import { useDraft } from '../lib/drafts';
@@ -135,7 +135,7 @@ function ReactionBar({ reactions = {}, me, onToggle, small }: { reactions?: Reac
 }
 
 // A box for writing a post, with @mention suggestions.
-function Composer({ check, from, onTyped, label, people, placeholder, onSend, busy, autoFocus, submitLabel = 'Post', onCancel, initial = '', draftKey = null }: { /** What stops these words from being posted, or ''. */ check?: (text: string) => string; /** The window's own buttons send and close: `from` is given what sends, `onTyped` whether there is anything to send. */ from?: { current: (() => void) | null }; onTyped?: (some: boolean) => void; label?: string; draftKey?: string | null; people: Person[]; placeholder: string; onSend: (text: string, mentions: string[]) => Promise<void> | void; busy?: boolean; autoFocus?: boolean; submitLabel?: string; onCancel?: () => void; initial?: string }) {
+function Composer({ foot, check, from, onTyped, label, people, placeholder, onSend, busy, autoFocus, submitLabel = 'Post', onCancel, initial = '', draftKey = null }: { /** On a phone, along the bottom of a discussion: one line that grows, with its button beside it. */ foot?: boolean; /** What stops these words from being posted, or ''. */ check?: (text: string) => string; /** The window's own buttons send and close: `from` is given what sends, `onTyped` whether there is anything to send. */ from?: { current: (() => void) | null }; onTyped?: (some: boolean) => void; label?: string; draftKey?: string | null; people: Person[]; placeholder: string; onSend: (text: string, mentions: string[]) => Promise<void> | void; busy?: boolean; autoFocus?: boolean; submitLabel?: string; onCancel?: () => void; initial?: string }) {
   // What is being written stays until it is posted, also when the page is left.
   const [text, setText] = useDraft(draftKey, initial);
   usePicks(text, !draftKey);
@@ -174,9 +174,9 @@ function Composer({ check, from, onTyped, label, people, placeholder, onSend, bu
   const some = !!text.trim();
   useEffect(() => onTyped?.(some), [some]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="composer">
+    <div className={'composer' + (foot ? ' is-foot' : '')}>
       {label && <span className="composer-label">{label}</span>}
-      <textarea aria-label={label ?? placeholder} ref={ta} value={text} rows={3} placeholder={placeholder} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} enterKeyHint="send" onKeyDown={(e) => {
+      <textarea aria-label={label ?? placeholder} ref={ta} value={text} rows={foot ? 1 : 3} placeholder={placeholder} autoFocus={autoFocus} onChange={(e) => onChange(e.target.value)} enterKeyHint="send" onKeyDown={(e) => {
           // Enter posts, Shift+Enter makes a new line, as in Messages; with names suggested, Enter picks the first.
           if (e.key !== 'Enter' || e.shiftKey) return;
           e.preventDefault();
@@ -194,7 +194,7 @@ function Composer({ check, from, onTyped, label, people, placeholder, onSend, bu
       )}
       {stop && <span className="error" role="alert">{stop}</span>}
       <span className="composer-foot">
-        <span className="hint">Type @ to mention someone.{check?.('https://example.com/a.png') ? '' : ' A link to a picture shows the picture.'}</span>
+        {!foot && <span className="hint">Type @ to mention someone.{check?.('https://example.com/a.png') ? '' : ' A link to a picture shows the picture.'}</span>}
         {!from && <span className="composer-acts">
           {onCancel && (
             <button type="button" className="btn" onClick={onCancel}>
@@ -384,7 +384,7 @@ export function DiscussionBoard({ c, me, people, open, onOpen, threadLink }: { c
 
 // One thread with its replies.
 export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc; me: Me; people: Person[]; tid: string; thread?: Thread; onBack: () => void }) {
-  const live = useThread(c.id, tid), phone = usePhone() && !me.teacher; // a learner’s phone has the way back in the bar
+  const live = useThread(c.id, tid);
   const t = live ?? thread;
   const posts = usePosts(c.id, tid, me);
   const anns = useAnnotations(c.id, 'disc:' + tid, { teacher: me.teacher, uid: me.uid });
@@ -396,7 +396,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
   const tagAgain = (p: Post) => people.forEach((x) => { if (p.mentions?.includes(x.uid)) for (const w of [x.name, x.name.split(' ')[0]]) if (p.body.toLowerCase().includes('@' + w.toLowerCase())) picked(w, x.uid); });
   const [feedbackFor, setFeedbackFor] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
-  const s = discussionSettings(c);
+  const s = discussionSettings(c), phone = usePhone();
   useEffect(() => {
     if (t) markSeen(c.id, tid);
   }, [t?.lastAt, c.id, tid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -494,7 +494,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
     );
   };
   return (
-    <div className={'thread' + (phone && canReply ? ' is-phone' : '')}>
+    <div className="thread">
       {!phone && <button type="button" className="btn link ld-back" onClick={onBack}>
         <UiIcon name="prev" size={14} /> All discussions
       </button>}
@@ -505,7 +505,7 @@ export function ThreadView({ c, me, people, tid, thread, onBack }: { c: ClassDoc
         <AnnotationLayer container={bodyRef} annotations={anns} classId={c.id} taskId={'disc:' + tid} canAnnotate={runs && !!feedbackFor} me={me} codes={c.codes ?? DEFAULT_CODES} forceVisibility="private" learnerUidFor={(bk) => (bk === 'post:op' ? (t.teacher ? undefined : t.by) : posts.find((p) => 'post:' + p.id === bk)?.by)} />
       </div>
       {msg && <span className="hint">{msg}</span>}
-      {canReply ? <Composer draftKey={`disc:${c.id}:${tid}`} people={people} placeholder={t.teacher && !me.teacher ? 'Your answer…' : 'Reply…'} check={(x) => cannotAdd(c, me, x)} onSend={send} busy={busy} submitLabel="Reply" /> : me.look ? null : <span className="hint">{t.locked ? 'Your teacher has closed this discussion.' : noPostWords(c, me) || 'You can only reply to your teachers’ discussions and your own.'}</span>}
+      {canReply ? <Composer foot={phone} draftKey={`disc:${c.id}:${tid}`} people={people} placeholder={(t.teacher && !me.teacher ? 'Your answer…' : 'Reply…') + (phone ? ' Type @ for a name' : '')} check={(x) => cannotAdd(c, me, x)} onSend={send} busy={busy} submitLabel="Reply" /> : me.look ? null : <span className="hint">{t.locked ? 'Your teacher has closed this discussion.' : noPostWords(c, me) || 'You can only reply to your teachers’ discussions and your own.'}</span>}
     </div>
   );
 }

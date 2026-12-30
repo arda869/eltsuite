@@ -1,0 +1,90 @@
+/* A lesson on a teacher's phone (LessonOnPhone.tsx). */
+
+/* Written: the bar has Done, the task's place and ••• in the place of the lesson's own. */
+.lop-bar { position: fixed; inset: 0 0 auto; z-index: 1440; display: grid; grid-template-columns: minmax(64px, 1fr) auto minmax(64px, 1fr); align-items: center; box-sizing: border-box; height: calc(60px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); background: var(--bar-base, var(--paper)); border-bottom: 1px solid var(--hair); }
+html[data-keyboard] .lop-bar { top: var(--vv-top, 0px); }
+.lop-done { justify-self: start; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--accent-text); font: 600 17px/1 var(--sans); }
+html:root .lop-bar .document-menubar.is-one { justify-self: end; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; overflow: visible; background: none; }
+html:root .lop-bar .document-menu-one { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); }
+.lop-bar .document-menu-one > span { display: none; } .lop-bar .document-menu-one svg { width: 24px; height: 24px; }
+.lop-place { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 600 16px/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lop-place:active, .lop-done:active { background: var(--menu-hover); }
+
+/* The tasks. */
+.lop-list { position: relative; margin: 0 -8px 8px; overflow: hidden; }
+.lop-row { position: relative; display: flex; align-items: center; min-height: 52px; border-radius: 12px; background: var(--paper); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.lop-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 4px 8px 12px; border: 0; background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; }
+.lop-go > b { flex: none; width: 24px; color: var(--accent-text); font: 700 15px/1 var(--sans); font-variant-numeric: tabular-nums; text-align: center; }
+.lop-go > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .lop-go small { display: block; color: var(--muted); font: 14px/1.4 var(--sans); }
+.lop-more { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--muted); }
+.lop-row.is-on { background: color-mix(in srgb, var(--accent) 14%, var(--paper)); } .lop-row.is-on > .lop-go { font-weight: 700; }
+.lop-row.is-heading { margin-top: 8px; min-height: 44px; } .lop-row.is-heading > .lop-go { min-height: 44px; color: var(--accent-text); font: 700 14px/1.35 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+.lop-row.is-version > .lop-go { min-height: 44px; padding-left: 48px; } .lop-row.is-version { min-height: 44px; }
+.lop-row[data-carried] { opacity: .4; }
+.lop-row[data-drop]::after { content: ''; position: absolute; left: 12px; right: 12px; height: 3px; border-radius: 2px; background: var(--accent-text); }
+.lop-row[data-drop='before']::after { top: -2px; } .lop-row[data-drop='after']::after { bottom: -2px; }
+.lop-box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--hair-strong); border-radius: 7px; color: #fff; } .lop-row.is-picked .lop-box { border-color: transparent; background: var(--accent-strong, var(--accent)); }
+.lop-foot { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 12px 0; background: var(--paper); } html:root .lop-foot > .btn { flex: 1; height: 48px; min-height: 48px; padding: 0 8px; font-size: 16px; }
+.lop-task-settings > .task-pane, .lop-panel { display: block; }
+
+/* The task being read: its place at the foot, Edit over it. */
+.lesson-editor-shell .frame-foot > .lop-place { padding: 0 8px; margin-left: -8px; }
+html[data-phone] .lop-said { margin: 24px 0 0; font-size: 14px; }
+
+/* Edit is over the foot of the task, and over the notes. */
+html:root[data-phone][data-phone-foot] .pho-main { bottom: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 88px); }
+html:root[data-phone][data-phone-foot]:has(.center-col > .pt-strip) .pho-main { bottom: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 140px); }
+html:root[data-phone][data-phone-main] .dp:has(.lesson-editor-shell)::after { display: none; }
+html:root[data-phone][data-phone-main] .lib-shell.lib-shell:has(.lesson-editor-shell) { padding-bottom: 0; } html:root[data-phone][data-phone-main] .shell.shell > .page-frame:has(.lesson-editor-shell) { padding-bottom: 0; }
+html[data-phone][data-phone-foot][data-phone-main] .frame-body { padding-bottom: 72px; }
+
+/* Under the task: the notes. The writing bar has its own room at the foot. */
+html[data-phone] .lesson-editor-shell .center-col > .pt-strip { width: auto; margin: 8px 0 0; }
+html[data-lop-pen] { --lop-bars: calc(60px + env(safe-area-inset-bottom)); } html[data-lop-pen][data-keyboard] { --lop-bars: calc(var(--kb, 0px) + 60px); }
+html[data-lop-pen] body:has(> .wbar) .lesson-editor-shell .center-col { padding-bottom: var(--lop-bars); } html[data-lop-pen] body:has(> .el-quick) .lesson-editor-shell .center-col { padding-bottom: calc(var(--lop-bars) + 49px); }
+html[data-lop-pen] .lesson-editor-shell .frame-body { padding-bottom: 32px; }
+/* The tools of a computer's row stay in the page: the menus use them. */
+.lop-tools { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; }
+/* Paper view on a phone: the pages over the whole width, with one row of what changes them. A tap on a task opens its menu. */
+html[data-phone] .sh-split { display: block; height: 100%; }
+html[data-phone] .sh-split > .sh-left { height: 100%; }
+html[data-phone] .sh-left-bar:not(.lplan-bar) { padding: 8px 16px; }
+html[data-phone] .sh-left-bar:not(.lplan-bar) .sh-left-bar-l { width: 100%; justify-content: space-between; }
+html[data-phone] .sh-left-bar:not(.lplan-bar) :is(.sh-switch, .density-switch) button { height: 44px; padding: 0 14px; font-size: 15px; }
+html[data-phone] .sh-left .sh-desk { padding: 16px 16px 32px; }
+/* Check this lesson, as a sheet. */
+.pho-sheet .lesson-check { display: flex; flex-direction: column; gap: 12px; } .pho-sheet .lesson-check .document-check-summary { font-size: 15px; }
+.pho-sheet .lesson-check .document-check-item { gap: 8px; } .pho-sheet .lesson-check .document-check-item :is(span, q, small) { font-size: 14px; } .pho-sheet .lesson-check .document-check-item > strong { font-size: 16px; }
+.pho-sheet .lesson-check .document-check-actions button { flex: 1; min-height: 44px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 600 15px var(--sans); }
+/* The sheet is called Task settings already: the name of the computer's tab isn't said again. */
+html[data-phone] .lop-task-settings h2.tp-title.tp-title { display: none; }
+html[data-phone] .pe-stage { padding: 24px; } /* room for the corners of a box at the picture's edge */
+html[data-phone] .pe-handle::after { inset: -18px; }
+/* Small marks inside an item take a finger near them. */
+html[data-phone] .ProseMirror :is(.c-mark, .wb-color, .cal-add, .icon-btn[data-row-remove]) { position: relative; }
+html[data-phone] .ProseMirror :is(.c-mark, .wb-color, .cal-add, .icon-btn[data-row-remove])::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 36px; translate: -50% -50%; }
+html[data-phone] .ProseMirror [data-row-add] { min-height: 44px; }
+/* Earlier versions: their times in a row to swipe, and the one chosen under them, down the page. */
+html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-grid { display: block; }
+html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-list { flex-direction: row; max-height: none; margin: 0 -16px 16px; padding: 0 16px 12px; gap: 8px; overflow: auto hidden; scrollbar-width: none; border-bottom: 1px solid var(--hair); }
+html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-list button { min-height: 52px; white-space: nowrap; }
+html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-preview { max-height: none; overflow: visible; border: 0; padding: 0; }
+html[data-phone] .lop-task-settings button { min-height: 44px; }
+html[data-phone] .lop-task-settings .tp-groups button { min-width: 44px; }
+
+/* A link and a definition stand on the edge of the keyboard, as a sheet, and their rows fit a finger. */
+html[data-phone] body > .def-pop, html[data-phone] .def-pop:is(.link-pop, .is-def) { position: fixed !important; inset: auto 0 var(--kb, 0px) 0 !important; z-index: 70; box-sizing: border-box; width: 100vw; max-width: none; margin: 0; translate: none !important; border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 32px -12px rgba(30, 26, 20, .35); }
+html[data-phone] .link-pop { height: min(400px, calc(var(--vv-h, 100dvh) - 120px)); padding: 16px 16px calc(12px + env(safe-area-inset-bottom)); }
+html[data-phone] .def-pop.is-def { height: min(520px, calc(var(--vv-h, 100dvh) - 72px)); }
+html[data-phone] .def-pop :is(button, input:not([type=checkbox], [type=radio]), select) { min-height: 44px; font-size: 16px; }
+html[data-phone] .link-pop .seg { height: auto; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+html[data-phone] .link-pop .seg button { flex: 1 0 auto; padding: 0 12px; font-size: 14px; }
+html[data-phone] .link-item { align-items: center; }
+/* Search the menus, over the keyboard. */
+html[data-phone] .ms-hit { min-height: 48px; font-size: 16px; }
+html[data-phone] .ig-x { position: relative; } html[data-phone] .ig-x::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; translate: -50% -50%; }
+/* Another teacher at the same task: said under the task's place. */
+.lop-mid { position: relative; display: grid; justify-items: center; min-width: 0; max-width: calc(100vw - 160px); }
+.lop-mid:has(.editing-now:not(:empty)) .lop-place { box-sizing: border-box; height: 50px; padding-bottom: 20px; }
+.lop-mid .editing-now { position: absolute; bottom: 2px; left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 160px); font-size: 13px; line-height: 20px; pointer-events: none; }
+.lop-mid .editing-face { display: none; } .lop-mid .editing-words { position: static; width: auto; height: auto; margin: 0; clip-path: none; }

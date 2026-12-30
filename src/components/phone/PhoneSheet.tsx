@@ -6,11 +6,12 @@ import { UiIcon } from '../UiIcon';
 import { useWindowKeys, WinCloseIcon } from '../Window';
 import './phone.css';
 
-/** The top of every sheet: the bar to pull, its name and Close. A menu's sheet (ContextMenu.tsx) has it too. */
-export function SheetHead({ id, title, sub, onClose }: { id?: string; title: ReactNode; sub?: ReactNode; onClose: () => void }) {
+/** The top of every sheet: the bar to pull, its name and Close, and the way back when it came from another sheet. A menu's sheet (ContextMenu.tsx) has it too. */
+export function SheetHead({ id, title, sub, onClose, back }: { id?: string; title: ReactNode; sub?: ReactNode; onClose: () => void; back?: () => void }) {
   return (
     <header>
       <span className="pho-grab" aria-hidden="true" />
+      {back && <button type="button" className="pho-x pho-up" aria-label="Back" onClick={back}><Chevron side size={22} /></button>}
       <div><h2 id={id}>{title}</h2>{sub && <p>{sub}</p>}</div>
       <button type="button" className="pho-x" aria-label="Close" onClick={onClose}><WinCloseIcon /></button>
     </header>
@@ -48,7 +49,7 @@ export function PhoneSheet({ title, sub, onClose, back, children, className = ''
   return createPortal(
     <div ref={all} className={'pho-over' + (clear ? ' is-clear' : '') + (overClass ? ' ' + overClass : '')} style={style} onPointerDown={(e) => { began.current = e.target === e.currentTarget; }} onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget && (began.current || !e.detail)) onClose(); }}>
       <section ref={box} className={'pho-sheet ' + className} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={keys}>
-        <SheetHead id={id} title={title} sub={sub} onClose={onClose} />
+        <SheetHead id={id} title={title} sub={sub} onClose={onClose} back={back} />
         {children}
         <SheetMore />
       </section>

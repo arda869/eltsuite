@@ -269,3 +269,41 @@ button.rm-switch:hover { background: color-mix(in srgb, var(--ink) 8%, var(--rm-
 /* A teacher's phone, opened again in the middle of the lesson: one press back to the video, where its strip was */
 .rm-back { display: flex; padding: 8px 12px; }
 .rm-back .btn { flex: 1; justify-content: center; }
+
+/* On a phone every button is 44 px. The learner's strip: one picture, the words, and the buttons under them, Leave last. */
+html[data-phone] .rm-ctl.small > button, html[data-phone] .rm-ctl.small .rm-more > button { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; }
+html[data-phone] .rm-strip:not(.teacher) .rm-ctl.small > .leave { flex: 0 0 44px; width: 44px; padding: 0; display: grid; place-items: center; }
+html[data-phone] .rm-strip:not(.teacher) .leave > span { display: none; }
+html[data-phone] .rm-strip:not(.teacher) .rm-strip-top { position: relative; }
+html[data-phone] .rm-strip :is(.rm-soft, .rm-name) { font-size: 13px; }
+html[data-phone] .rm-strip:not(.teacher) .rm-st { gap: 4px; } html[data-phone] .rm-strip:not(.teacher) .rm-st > :not(.rm-ctl) { padding-right: 40px; }
+html[data-phone] .rm-strip:not(.teacher) .cv-pictures { position: absolute; top: -4px; right: -4px; width: 44px; height: 44px; }
+html[data-phone] .rm-strip:not(.teacher) .rm-faces > .rm-tile { width: 76px; height: 84px; }
+html[data-phone] .rm-strip.is-folded:not(.teacher) .rm-st { padding-right: 40px; } html[data-phone] .rm-strip.is-folded:not(.teacher) .rm-st > * { padding-right: 0; }
+html[data-phone] .rm-strip.is-folded:not(.teacher) .cv-pictures { top: 0; }
+html[data-phone] .rm-strip.is-folded:not(.teacher) .rm-ctl { gap: 2px; }
+@media (max-width: 350px) { html[data-phone] .rm-strip:not(.teacher) .rm-faces > .rm-tile { width: 60px; } html[data-phone] .rm-strip:not(.teacher) .rm-ctl.small { gap: 2px; } }
+html[data-phone] :is(.rm-tabs button, .rm-b, .rm-list button, .cv-fold) { min-height: 44px; }
+html[data-phone] .rm-tabs { overflow-x: auto; scrollbar-width: none; } html[data-phone] .rm-tabs button { flex: none; min-width: 44px; font-size: 14px; }
+html[data-phone] .rm-dots { width: 44px; height: 44px; margin: -6px -10px -6px 0; }
+html[data-phone] .rm-link { min-height: 44px; font-size: 14px; }
+html[data-phone] .cv .rm-ctl.small > button, html[data-phone] .cv .rm-ctl.small .rm-more > button { width: 44px; height: 44px; }
+/* Everybody, over the task */
+.rm-all-sheet .rm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rm-all-sheet .rm-tile { aspect-ratio: 1 / 1; } .rm-all-sheet .rm-tile.large { aspect-ratio: 4 / 3; max-height: none; }
+.rm-all-sheet .rm-name { font-size: 13px; } .rm-all-sheet .rm-larger { width: 44px; height: 44px; right: 0; top: 0; border-radius: 0 11px 0 12px; }
+.pho-sheet.rm-all-sheet { min-height: calc(100% - 56px - env(safe-area-inset-top)); }
+@media (orientation: landscape) and (max-height: 500px) { .pho-sheet.rm-all-sheet { max-width: none; min-height: calc(100% - 12px); } .rm-all-sheet .rm-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* While something is being written, and with the phone on its side, the task has the room: one line of the call. */
+html[data-phone][data-keyboard] .rm-strip:not(.teacher) :is(.rm-faces, .rm-shared, .cv-pictures, .rm-soft.idle), html[data-phone][data-keyboard] .rm-strip:not(.teacher) .rm-st > .rm-soft:not(.last) { display: none; }
+html[data-phone][data-keyboard] .rm-strip:not(.teacher) .rm-st { flex-direction: row; align-items: center; gap: 8px; padding: 0; } html[data-phone][data-keyboard] .rm-strip:not(.teacher) .rm-st > .t { flex: 1; min-width: 0; padding: 0; }
+html[data-phone][data-keyboard] .rm-strip:not(.teacher) { padding-block: 4px; }
+html[data-phone][data-keyboard] .lesson-shell:has(> .rm-strip:not(.teacher)) .lesson-layout.learner > .mobile-task-toggle { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-phone] .rm-strip:not(.teacher) { top: 0; padding-block: 2px; }
+  html[data-phone] .rm-strip:not(.teacher) :is(.rm-faces, .cv-pictures) { display: none; }
+  html[data-phone] .rm-strip:not(.teacher) .rm-st { flex-direction: row; align-items: center; gap: 12px; } html[data-phone] .rm-strip:not(.teacher) .rm-st > .t { flex: none; max-width: 40%; padding: 0; } html[data-phone] .rm-strip:not(.teacher) .rm-st > .rm-soft { flex: 1; min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html[data-phone] .rm-strip:not(.teacher) .rm-shared { height: 40vh; }
+  html[data-phone] .lesson-shell:has(> .rm-strip:not(.teacher)) .lesson-layout.learner { margin-top: 0; }
+  html[data-phone] .rm-strip:not(.teacher) { margin-top: -14px; } html[data-phone] .lesson-shell:has(> .rm-strip:not(.teacher)) .lesson-layout.learner > .mobile-task-toggle { display: none; }
+}

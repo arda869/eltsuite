@@ -20,10 +20,7 @@ const LABEL: Record<Mode, { icon: string; label: string }> = {
   preview: { icon: 'revealAll', label: 'As a learner' },
 };
 
-/** What a teacher can do to a lesson on a phone: here, and in the lesson's ••• where this menu isn't. */
-export const CORRECT_WORDS = 'On a phone you can correct words: hold them. To change tasks, use a tablet or a computer.';
-
-export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noEdit, mayCorrect, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; /** Words can be corrected where tasks can't be changed (FixWords.tsx). */ mayCorrect?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; viewAs?: ReactNode; children?: ReactNode }) {
+export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noEdit, noTeach, noPreview, primary }: { primary?: boolean; noEdit?: boolean; noTeach?: boolean; noPreview?: boolean; mode: Mode; live: boolean; online?: number; onMode: (m: Mode) => void; viewAs?: ReactNode; children?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [asOpen, setAsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null), menu = useRef<HTMLDivElement>(null), phone = usePhone();
@@ -45,7 +42,7 @@ export function ModeMenu({ mode, live, online = 0, onMode, viewAs, children, noE
   const list = (
         <div ref={menu} className={phone ? 'mode-list is-sheet' : 'menu mode-list'} role="menu">
           {noEdit ? (
-            <span className="mode-noedit hint">{mayCorrect ? CORRECT_WORDS : 'To edit a lesson, use a tablet or a computer.'}</span>
+            <span className="mode-noedit hint">You can look at this lesson, but not change it.</span>
           ) : (
           <button role="menuitemradio" aria-checked={mode === 'edit'} className={mode === 'edit' ? 'on' : ''} onClick={() => pick('edit')}>
             <UiIcon name="edit" />

@@ -1,3 +1,4 @@
+import { PhoneSheet, usePhone } from './phone';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GiphyFetch } from '@giphy/js-fetch-api';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
@@ -97,7 +98,7 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
   const [editingKey, setEditingKey] = useState(false);
   const [retry, setRetry] = useState(0);
   const file = useRef<HTMLInputElement>(null);
-  const ref = useDismiss<HTMLDivElement>(true, onClose);
+  const phone = usePhone(), ref = useDismiss<HTMLDivElement>(!phone, onClose);
   const height = useRoom(ref);
   const cols = (ref.current?.offsetWidth ?? 0) >= 460 ? 3 : 2;
   const provider = key ? 'giphy' : oldKey ? 'tenor' : '';
@@ -163,18 +164,18 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
       setErr('This GIPHY key couldn’t load GIFs. Check that it’s a Web SDK key and try again.');
     } finally { setBusy(false); }
   };
-  return (
-    <div className={'gif-pop' + (provider && !editingKey ? ' has-grid' : '')} ref={ref} role="dialog" aria-label="GIFs" style={provider && !editingKey ? { height } : undefined}>
+  const all = (
+    <div className={(phone ? 'gif-in' : 'gif-pop') + (provider && !editingKey ? ' has-grid' : '')} ref={ref} {...(phone ? {} : { role: 'dialog', 'aria-label': 'GIFs', style: provider && !editingKey ? { height } : undefined })}>
       {provider && !editingKey ? (
         <>
           <span className="gif-find">
             <UiIcon name="search" size={16} />
-            <input ref={input} className="gif-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a GIF" aria-label="Search for a GIF" autoFocus enterKeyHint="search" autoComplete="off" />
+            <input ref={input} className="gif-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for a GIF" aria-label="Search for a GIF" autoFocus={!phone} enterKeyHint="search" autoComplete="off" />
             {looking && list && <span className="gif-wait" aria-hidden="true" />}
           </span>
           <span className="gif-quick" role="group" aria-label="Quick searches">
             {QUICK.map((w) => (
-              <button key={w} type="button" aria-pressed={q === w} className={q === w ? 'on' : ''} onClick={() => (setQ(q === w ? '' : w), input.current?.focus())}>{w}</button>
+              <button key={w} type="button" aria-pressed={q === w} className={q === w ? 'on' : ''} onClick={() => (setQ(q === w ? '' : w), phone || input.current?.focus())}>{w}</button>
             ))}
           </span>
         </>
@@ -226,4 +227,5 @@ export function GifPicker({ space, onPick, onClose }: { space: string; onPick: (
       </div>
     </div>
   );
+  return phone ? <PhoneSheet title="GIFs" className="gif-sheet" onClose={onClose}>{all}</PhoneSheet> : all;
 }

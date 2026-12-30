@@ -3,6 +3,10 @@ import type {Spelling} from '../spelling/model';
 import { changedSettings } from '../lib/classSettings';
 import { ClassNameField, ClassAppearanceFields } from './ClassFields';
 import { WinRail, Window } from './Window';
+import { SheetRow } from './phone/PhoneSheet';
+import { Chevron } from './Chevron';
+import { usePhone } from '../lib/useMedia';
+import { ask } from '../lib/ask';
 import { AgesRow } from './ClassAges';
 import { limitsLine, DiscussionFields, MessageFields } from './ClassTalk';
 import { useOrgShown, type ClassDiscussion, type ClassMessaging } from '../lib/classRules';
@@ -38,8 +42,10 @@ export function meetingProvider(url: string) {
 }
 
 export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () => void }) {
-  const sections = [{id:'about',label:'About',icon:'info'},{id:'looks',label:'Looks',icon:'design'},{id:'meeting',label:'Meeting link',icon:'video'},{id:'live',label:'Live',icon:'present'},{id:'messages',label:'Messages',icon:'message'},{id:'discussion',label:'Discussion',icon:'discuss'},{id:'people',label:'People',icon:'groups'},{id:'writing',label:'Writing',icon:'pen'},{id:'printing',label:'Printing',icon:'print'}];
+  const sections = [{id:'about',label:'About',holds:'Name, level and dates',icon:'info'},{id:'looks',label:'Looks',holds:'Colour, cover and lesson style',icon:'design'},{id:'meeting',label:'Meeting link',holds:'Your own link for calls',icon:'video'},{id:'live',label:'Live',holds:'Lessons you teach live',icon:'present'},{id:'messages',label:'Messages',holds:'Who can write to whom',icon:'message'},{id:'discussion',label:'Discussion',holds:'Who can post and reply',icon:'discuss'},{id:'people',label:'People',holds:'Names, pictures and teachers',icon:'groups'},{id:'writing',label:'Writing',holds:'Correction codes and spelling',icon:'pen'},{id:'printing',label:'Printing',holds:'What learners can print',icon:'print'}];
   const [section,setSection] = useState('about');
+  // On a phone the parts are a list, and one opens at a time.
+  const phone = usePhone(), [inPart,setInPart] = useState(false), part = phone && inPart ? sections.find(x => x.id === section) : undefined;
   const [trainingProfile,setTrainingProfile]=useState(profileFromClass(c.trainingProfile,c.level));
   const [learningProfile,setLearningProfile]=useState(c.learningProfile ?? defaultProfile);
   const [spelling,setSpelling]=useState<Spelling>(c.spelling??{});
@@ -92,6 +98,9 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   const [error, setError] = useState('');
   const [leaving, setLeaving] = useState(false);
 
+  const panel = (id: string): { role: string; 'aria-label'?: string; 'aria-labelledby'?: string } => (phone ? { role: 'region', 'aria-label': sections.find(x => x.id === id)?.label } : { role: 'tabpanel', 'aria-labelledby': `cs-nav-${id}` }), there = (id: string) => ({ ...panel(id), id: `cs-panel-${id}`, hidden: section !== id });
+  const panels = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (phone) panels.current?.closest('.wn-body')?.scrollTo(0, 0); }, [phone, inPart]);
   const link = url.trim();
   const changes = () => ({
     name: name.trim() || c.name,
@@ -125,12 +134,13 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   // Closing with unsaved changes asks first, so a stray Escape or click outside doesn't lose them.
   const tryClose = () => {
     if (busy) return;
-    if (dirty) setLeaving(true);
+    if (dirty && phone) void ask('Close without saving? You’ll lose your changes to this class. You can’t undo this.', { ok: 'Close without saving', cancel: 'Keep editing' }).then((ok) => { if (ok) onClose(); });
+    else if (dirty) setLeaving(true);
     else onClose();
   };
 
   async function submit() {
-    if (start && end && end < start) {setSection('about');setError('The finish date must be on or after the start date.');return;}
+    if (start && end && end < start) {setSection('about');setInPart(true);setError('The finish date must be on or after the start date.');return;}
     if (link && !/^https:\/\/[^\s]+\.[^\s]+/i.test(link)) return setError('The meeting link should start with https://');
     setBusy(true);
     setError('');
@@ -151,7 +161,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
 
   return (
     <Window
-      kicker={c.name} title="Class settings" label="Class settings" size="lg" steady className="cs-dialog" bodyClassName="wn-split"
+      kicker={part ? 'Class settings' : c.name} title={part ? part.label : 'Class settings'} label="Class settings" up={part && (() => setInPart(false))} size="lg" steady className="cs-dialog" bodyClassName="wn-split"
       onClose={() => (leaving ? setLeaving(false) : tryClose())} closeDisabled={busy} onSubmit={() => void submit()}
       note={leaving
         ? <span className="cs-foot-msg" role="alert">Close without saving? You’ll lose your changes to this class. You can’t undo this.</span>
@@ -176,8 +186,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </>
       )}>
         {/* The sections down the left (the shared rail), one at a time on the right. */}
-        <div className="cs-layout"><WinRail label="Class settings sections" items={sections.map(item => ({ k: item.id, label: item.label, icon: item.icon }))} value={section} onChange={setSection} idFor={id => `cs-panel-${id}`} tabIdFor={id => `cs-nav-${id}`}/><div className="cs-panels">
-        <section className="cs-panel" role="tabpanel" id="cs-panel-about" aria-labelledby="cs-nav-about" hidden={section !== 'about'}>
+        <div className="cs-layout">{phone ? !part && <ul className="cs-list">{sections.map(x => <li key={x.id}><SheetRow icon={x.icon} label={x.label} hint={x.holds} end={<Chevron side size={16}/>} onClick={() => {setSection(x.id);setInPart(true);}}/></li>)}</ul> : <WinRail label="Class settings sections" items={sections.map(item => ({ k: item.id, label: item.label, icon: item.icon }))} value={section} onChange={setSection} idFor={id => `cs-panel-${id}`} tabIdFor={id => `cs-nav-${id}`}/>}<div className="cs-panels" hidden={phone && !part} ref={panels}>
+        <section className="cs-panel" {...there('about')}>
         <h3 className="cs-sec">About the class</h3>
 
         <ClassNameField value={name} onChange={setName}/>
@@ -201,7 +211,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         {kind === 'training' && <TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(courseForProfile(course,trainingProfile,v));}}/>}
 
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-looks" aria-labelledby="cs-nav-looks" hidden={section !== 'looks'}>
+        <section className="cs-panel" {...there('looks')}>
         <h3 className="cs-sec">Style</h3>
         <ClassAppearanceFields style={lessonStyle} onStyle={setLessonStyle} theme={themeColor} onTheme={setThemeColor}/>
         <div style={{ ['--accent' as string]: THEMES.find((t) => t.key === themeColor)?.accent }}>
@@ -209,7 +219,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </div>
 
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-meeting" aria-labelledby="cs-nav-meeting" hidden={section !== 'meeting'}>
+        <section className="cs-panel" {...there('meeting')}>
         <h3 className="cs-sec">Your own meeting link</h3>
         <div className="field">
           <span className="sr-only">Meeting link</span>
@@ -247,7 +257,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         )}
 
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-live" aria-labelledby="cs-nav-live" hidden={section !== 'live'}>
+        <section className="cs-panel" {...there('live')}>
         <h3 className="cs-sec">Live lessons</h3>
         <div className="field">
           <span>While teaching</span>
@@ -279,16 +289,16 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           <span className="hint">{tr('Outside live lessons, learners always play sounds themselves.')}</span>
         </div>
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-messages" aria-labelledby="cs-nav-messages" hidden={section !== 'messages'}>
+        <section className="cs-panel" {...there('messages')}>
         <h3 className="cs-sec">Messages</h3>
         <div className="talk-list"><AgesRow value={ages} was={c.ages} now={{ messaging, discussion }} org={limits} onChange={setAges} onStart={(x) => { setMessaging((m) => ({ ...m, ...x.messaging })); setDiscussion((d) => ({ ...d, ...x.discussion })); }} />
         <MessageFields value={messaging} org={limits} onChange={(x) => setMessaging((m) => ({ ...m, ...x }))} /></div>
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-discussion" aria-labelledby="cs-nav-discussion" hidden={section !== 'discussion'}>
+        <section className="cs-panel" {...there('discussion')}>
         <h3 className="cs-sec">Discussion</h3>
         <div className="talk-list"><DiscussionFields value={discussion} org={limits} onChange={(x) => setDiscussion((d) => ({ ...d, ...x }))} nameOf={learners ? (id) => learners.find((l) => l.id === id)?.name ?? 'Someone who left' : undefined} /></div>
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-people" aria-labelledby="cs-nav-people" hidden={section !== 'people'}>
+        <section className="cs-panel" {...there('people')}>
         <h3 className="cs-sec">People</h3>
         <div className="field">
           <span>What to call people in this class</span>
@@ -373,7 +383,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         <TeachersPanel c={c} />
 
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-writing" aria-labelledby="cs-nav-writing" hidden={section !== 'writing'}>
+        <section className="cs-panel" {...there('writing')}>
         <h3 className="cs-sec">Writing</h3>
         <div className="field">
           <span className="row-between">
@@ -408,7 +418,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </div>
         <SpellingFields label="Class spelling" value={spelling} onChange={setSpelling} inherit/>
         </section>
-        <section className="cs-panel" role="tabpanel" id="cs-panel-printing" aria-labelledby="cs-nav-printing" hidden={section !== 'printing'}>
+        <section className="cs-panel" {...there('printing')}>
         <h3 className="cs-sec">Printing</h3>
         <div className="field">
           <span>{tr('What learners can print')}</span>

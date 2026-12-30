@@ -36,7 +36,7 @@ export function LearnerDiscussion() {
   return (
     <div className="shell" style={{ ['--accent' as string]: t.accent, ['--accent-text' as string]: t.text }}>
       <NoticeToasts classId={classId} to={profile.learnerId} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
-      <LearnerBar classId={classId} c={c} title="Discussion" on="discuss" inside={!!tid} back={tid ? { label: 'Discussion', to: '/discuss' } : { label: 'Home', to: '/' }} />
+      <LearnerBar classId={classId} c={c} title="Discussion" on="discuss" inside={!!tid} back={tid ? { label: 'all discussions', to: '/discuss' } : { label: 'Home', to: '/' }} />
       <PageFrame kind="read">
         {c?.status === 'deleted' && <p className="placeholder">{tr(NOT_IN_CLASS)}</p>}
         {c && c.status !== 'deleted' && !on && <p className="placeholder">Discussion is off in your class now. Your teacher can turn it on again.</p>}

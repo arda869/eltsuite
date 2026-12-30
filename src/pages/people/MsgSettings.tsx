@@ -1,3 +1,4 @@
+import { PhoneSheet, SheetRow, usePhone } from '../../components/phone';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppSetupDialog } from '../../components/AppSetup';
@@ -8,21 +9,34 @@ import { AFTER, chime, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '..
 import { useLeaving } from '../../lib/leaving';
 import { useDismiss } from '../../lib/useDismiss';
 
+const RECEIPTS = { on: 'Others see when you’ve read their messages, and you see when they’ve read yours', off: 'Off: nobody sees when you’ve read their messages, and you don’t see when they’ve read yours' };
 // Sounds, and (for teachers) an email when messages wait unread.
 export function MsgSettings({ uid }: { uid: string }) {
   const [open, setOpen] = useState(false);
   const [sounds, setS] = useState(soundsOn());
   const [appOpen, setAppOpen] = useState(false);
   const prefs = useMsgPrefs(uid || undefined);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), menu = useRef<HTMLSpanElement>(null);
+  const phone = usePhone(), ref = useDismiss<HTMLSpanElement>(open && !phone, () => setOpen(false)), menu = useRef<HTMLSpanElement>(null);
   useLeaving(menu, open);
+  const wait = <NSelect aria-label="How long to wait before sending" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>{AFTER.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</NSelect>;
   return (
     <span className="msg-set" ref={ref}>
       {appOpen && <AppSetupDialog onClose={() => setAppOpen(false)} />}
-      <button type="button" className="cd-icon" aria-label="Message settings" data-tip="Sounds, read receipts and email" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="cd-icon" aria-label="Message settings" data-tip="Sounds, read receipts and email" aria-haspopup={phone ? 'dialog' : undefined} onClick={() => setOpen((o) => !o)}>
         <UiIcon name="bell" size={15} />
       </button>
-      {open && (
+      {open && phone && (
+        <PhoneSheet title="Message settings" onClose={() => setOpen(false)}>
+          <SheetRow icon="beep" label="Sounds" hint="A soft sound for new messages" checked={sounds} onClick={() => (setSounds(!sounds), setS(!sounds), !sounds && chime('in'))} />
+          {uid && <>
+            <SheetRow icon="check" label="Read receipts" hint={prefs.receipts !== false ? RECEIPTS.on : RECEIPTS.off} checked={prefs.receipts !== false} onClick={() => saveMsgPrefs(uid, { receipts: prefs.receipts === false })} />
+            <SheetRow icon="mail" label="Email me about unread messages" hint="A short summary" checked={!!prefs.email} onClick={() => saveMsgPrefs(uid, { email: !prefs.email, after: prefs.after })} />
+            {prefs.email && <label className="field msg-after">How long to wait before sending{wait}</label>}
+          </>}
+          <SheetRow icon="bell" label="Notifications on this device…" onClick={() => (setAppOpen(true), setOpen(false))} />
+        </PhoneSheet>
+      )}
+      {open && !phone && (
         <span ref={menu} className="menu msg-set-menu" role="menu">
           <label className="switch-row">
             <span>
@@ -39,7 +53,7 @@ export function MsgSettings({ uid }: { uid: string }) {
               <label className="switch-row">
                 <span>
                   Read receipts
-                  <span className="hint">{prefs.receipts !== false ? 'Others see when you’ve read their messages, and you see when they’ve read yours' : 'Off: nobody sees when you’ve read their messages, and you don’t see when they’ve read yours'}</span>
+                  <span className="hint">{prefs.receipts !== false ? RECEIPTS.on : RECEIPTS.off}</span>
                 </span>
                 <input type="checkbox" checked={prefs.receipts !== false} onChange={(e) => saveMsgPrefs(uid, { receipts: e.target.checked })} />
               </label>
@@ -53,13 +67,7 @@ export function MsgSettings({ uid }: { uid: string }) {
               {prefs.email && (
                 <label className="field msg-after">
                   How long to wait before sending
-                  <NSelect aria-label="How long to wait before sending" value={prefs.after} onChange={(e) => saveMsgPrefs(uid, { after: Number(e.target.value) })}>
-                    {AFTER.map(([m, l]) => (
-                      <option key={m} value={m}>
-                        {l}
-                      </option>
-                    ))}
-                  </NSelect>
+                  {wait}
                 </label>
               )}
             </>

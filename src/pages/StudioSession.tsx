@@ -8,7 +8,7 @@ import { onPhone } from '../lib/useMedia';
 import { placeOf } from '../lib/openFile';
 import { stepUp } from '../lib/phoneWay';
 import { recordingEditorUrl } from '../lib/recordingScript';
-import { useScreenOn } from '../lib/screenOn';
+import { useStaysAwake } from '../lib/stayAwake';
 import { openMixer } from '../lib/soundJobs';
 import { PhoneMediaBar } from '../media/phone/ListenView';
 import { keepVoices } from '../media/phone/takes';
@@ -103,7 +103,7 @@ export function StudioSession() {
     t.addEventListener('ended', gone);
     return () => t.removeEventListener('ended', gone);
   }, [mic]);
-  useScreenOn(phone && !!mic);
+  useStaysAwake(phone && !!mic);
 
   // Being here, and the shared clock.
   const micRef = useRef(false);

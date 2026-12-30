@@ -1,3 +1,5 @@
+import { useStaysAwake } from '../lib/stayAwake';
+import { usePhone } from '../lib/useMedia';
 import { useBlocked } from '../lib/safety';
 import { useMayCall } from '../messages/classChat/useTalk';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -51,6 +53,7 @@ function Calls() {
   // tab, in the main room or a group's, and as soon as a page that was offline hears of it.
   useLessonEnds(open?.classId ?? (learner ? joining?.call.classId : undefined), user?.uid, () => (askToJoin(null), leaveCall()));
   const docked = useDocked();
+  useStaysAwake(usePhone() && !!open);
   // A call in a chat has just ended here (not one that moved to another tab): a way to report it, for ten seconds.
   const was = useRef(open);
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-/** The screen stays on: a phone that locks itself lets the microphone go. The browser ends it by itself while the page is hidden. */
-export function useScreenOn(on: boolean) {
+/** The screen stays on while `on`: a phone that locks itself lets the microphone and the camera go. */
+export function useStaysAwake(on: boolean) {
   useEffect(() => {
     if (!on || !navigator.wakeLock) return;
     let live = true, held: WakeLockSentinel | null = null;

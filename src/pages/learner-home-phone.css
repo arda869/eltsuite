@@ -12,5 +12,5 @@ html[data-phone] .lh-newest .item { padding: 8px 0; } html[data-phone] .lh-newes
 /* Words and mistakes to practise have the whole screen. */
 .lh-full > .fl-full-b { padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .lh-full .np-pr > .seg { display: flex; width: 100% !important; height: auto; box-sizing: border-box; } .lh-full .np-pr > .seg button { flex: 1; height: 44px; font-size: 15px; }
-.lh-full .fc-acts .btn { flex: 1; height: 48px; font-size: 16px; } .lh-full .fc-acts .fc-say { width: 48px; height: 48px; }
+.lh-full .fc-acts .btn { flex: 1; height: 48px; font-size: 16px; } .lh-full .fc-acts > .icon-btn { width: 48px; height: 48px; }
 .lh-full .np-pr :is(.hint, p) { font-size: 14px; } .lh-full .np-pr .btn { min-height: 44px; }

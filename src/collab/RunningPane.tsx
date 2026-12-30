@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { NSelect } from '../components/Select';
 import { SidePanel } from '../components/SidePanel';
 import { PCheck, PSection } from '../editor/ElementPanel';
+import { onPhone } from '../lib/useMedia';
 import { chooseElement, frontElementTab, useElementTab } from '../editor/elementTab';
 import '../editor/table.css';
 import { PX_PER_CM, pageMetrics } from './documentLayout';
@@ -15,7 +16,7 @@ import { runLabel, type RunHeads } from './RunningHeads';
 // of the document's pane, or, on a narrow screen, the same panel (SidePanel.tsx).
 export function RunningPane({ hf, docked = false }: { hf: RunHeads; /** The page has the pane at the right: this is a tab of it, and nothing while it is closed. */ docked?: boolean }) {
   const { at, layout, editor } = hf, tab = useElementTab(), owner = useRef({}).current;
-  const part: Part = at?.part ?? 'header', other: Part = part === 'header' ? 'footer' : 'header', page = at?.page ?? 0, run = hf.pageRun(page);
+  const part: Part = at?.part ?? 'header', page = at?.page ?? 0, run = hf.pageRun(page);
   const title = runLabel(layout, part, page, run.own[part] ? run.section : -1);
   // Its tab, until a table in the header is chosen; then the table's, and this one again after it.
   useEffect(() => { chooseElement(owner, title); frontElementTab(true); return () => chooseElement(owner, null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -26,12 +27,20 @@ export function RunningPane({ hf, docked = false }: { hf: RunHeads; /** The page
     else if (tab.name === null) { chooseElement(owner, title); frontElementTab(true); }
   }, [tab.owner, tab.name, title]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!at) return null;
+  const back = () => { hf.setPane(false); editor?.view.focus(); };
+  const keys = { onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); back(); } } }, label = 'Header and footer options';
+  const body = <RunningOptions hf={hf} page={at.page} part={part} empty={isEmptyRun(hf.running[hf.keyAt(part, at.page)])} />;
+  if (!tab.host) return docked ? null : createPortal(<SidePanel {...keys} title={title} label={label} asked onClose={back}>{body}</SidePanel>, document.body);
+  return tab.owner === owner && tab.front ? createPortal(<div {...keys} className="el-win in-tab" role="group" aria-label={label}>{body}</div>, tab.host) : null;
+}
+
+/** Everything there is to choose for a header or footer. */
+export function RunningOptions({ hf, page, part, empty }: { hf: RunHeads; page: number; part: Part; empty: boolean }) {
+  const { layout, editor } = hf, run = hf.pageRun(page), other: Part = part === 'header' ? 'footer' : 'header';
   const add = (...parts: (FieldKind | { text: string })[]) => { if (editor) insertFields(editor, parts); };
   const set = hf.setLayout;
-  const back = () => { hf.setPane(false); editor?.view.focus(); };
   const button = (label: string, onClick: () => void, disabled = false) => <button key={label} type="button" className="btn" disabled={disabled} onClick={onClick}>{label}</button>;
-  const keys = { onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); back(); } } }, label = 'Header and footer options';
-  const body = (
+  return (
     <div className="el-win-body">
       <div className="el-panel"><div className="el-panel-in tp-panel run-pane">
         <PSection title="Add">
@@ -40,7 +49,7 @@ export function RunningPane({ hf, docked = false }: { hf: RunHeads; /** The page
             {button('Page 1 of 4', () => add({ text: 'Page ' }, 'page', { text: ' of ' }, 'pages'))}
             {FIELDS.filter((f) => f.k !== 'page' && (f.k !== 'author' || hf.ctx.author) && (f.k !== 'logo' || hf.ctx.logo)).map((f) => button(f.label, () => add(f.k)))}
           </div>
-          <p className="hint">Each field is added at your cursor. Press Tab for the centre, and again for the right.</p>
+          <p className="hint">{onPhone() ? 'Each field is added at your cursor.' : 'Each field is added at your cursor. Press Tab for the centre, and again for the right.'}</p>
         </PSection>
         <PSection title="Page numbers">
           <div className="tp-two">
@@ -57,14 +66,12 @@ export function RunningPane({ hf, docked = false }: { hf: RunHeads; /** The page
           <div className="tp-two"><Distance hf={hf} part="header" /><Distance hf={hf} part="footer" /></div>
         </PSection>
         <PSection title={part === 'header' ? 'This header' : 'This footer'}>
-          {button(`Go to the ${other}`, () => hf.start({ page: at.page, part: other }))}
-          {button(`Remove this ${part}`, () => { editor?.chain().focus().clearContent(true).run(); }, isEmptyRun(hf.running[hf.keyAt(part, at.page)]))}
+          {button(`Go to the ${other}`, () => hf.start({ page, part: other }))}
+          {button(`Remove this ${part}`, () => { editor?.chain().focus().clearContent(true).run(); }, empty)}
         </PSection>
       </div></div>
     </div>
   );
-  if (!tab.host) return docked ? null : createPortal(<SidePanel {...keys} title={title} label={label} asked onClose={back}>{body}</SidePanel>, document.body);
-  return tab.owner === owner && tab.front ? createPortal(<div {...keys} className="el-win in-tab" role="group" aria-label={label}>{body}</div>, tab.host) : null;
 }
 
 const unitNow = () => { try { return localStorage.getItem('cd.marginUnit') === 'in' ? 'in' : 'cm'; } catch { return 'cm'; } };

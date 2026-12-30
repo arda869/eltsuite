@@ -63,3 +63,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .picture-viewer-backdrop.is-dark { animation: none; } }
 :root:has(.picture-viewer-backdrop.is-dark) { overflow: hidden; scrollbar-gutter: auto; }
+html[data-phone] .picture-viewer-tools .btn, html[data-phone] .picture-viewer-head :is(.btn, .icon-tool) { min-width: 44px; min-height: 44px; }

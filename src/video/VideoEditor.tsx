@@ -44,7 +44,7 @@ import { PhoneVideo, type VideoDesk } from "./phone/PhoneVideo";
 import { pauseInRow, putAt, toRow } from "./phone/row";
 import { PhoneSheet, SheetRow } from "../components/phone";
 import { stepUp } from "../lib/phoneWay";
-import { useScreenOn } from "../lib/screenOn";
+import { useStaysAwake } from "../lib/stayAwake";
 import { usePhone } from "../lib/useMedia";
 import "./video.css";
 
@@ -896,7 +896,7 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     }
   };
 
-  useScreenOn(phone && (recording || making?.stage === "record"));
+  useStaysAwake(phone && (recording || making?.stage === "record"));
 
   // ---- Keys
   useEffect(() => {

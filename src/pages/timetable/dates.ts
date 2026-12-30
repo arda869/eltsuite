@@ -138,3 +138,5 @@ export function niceStart(day: number, usual: (day: number) => number | undefine
   const next = addDays(startOfDay(day), 1);
   return atMinutes(next, usual(next) ?? 9 * 60);
 }
+/** The lengths a session can be given. */
+export const MINS = [15, 30, 45, 60, 75, 90, 120, 150, 180];

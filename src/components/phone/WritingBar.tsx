@@ -2,12 +2,12 @@ import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/react';
 import { ColorSwatches } from '../../editor/TextColor';
 import { Swatches } from '../../editor/Highlight';
-import { holdSelection } from '../../editor/holdSelection';
 import { EDITOR_COMMANDS, commandName, type EditorCommandId } from '../../lib/editorCommands';
 import { Chevron } from '../Chevron';
 import { Glyph } from '../CommandIcons';
 import { ToolButton } from '../ToolButton';
 import { drawOnLook } from '../../typing/later';
+import { useQuietText } from './ToolSheet';
 import './writing-bar.css';
 
 /* Writing on a phone, one way in a Collab document and in the class notebook.
@@ -63,7 +63,7 @@ function useLineInSight(e: Editor | null, bar: React.RefObject<HTMLDivElement>) 
     const look = () => {
       frame = 0;
       if (e.isDestroyed || !e.isFocused || !bar.current) return;
-      const by = e.view.coordsAtPos(e.state.selection.head).bottom + 12 - bar.current.getBoundingClientRect().top;
+      const by = e.view.coordsAtPos(e.state.selection.head).bottom + 12 - (document.querySelector('body > .el-quick') ?? bar.current).getBoundingClientRect().top; // the chosen element's bar stands on this one
       if (by <= 0) return;
       let el: Element | null = e.view.dom.parentElement;
       while (el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
@@ -85,12 +85,7 @@ export type TextStyleChoice = { k: string; label: string; heading?: boolean };
 export function TextChoices({ editor, styles, style, onStyle, font }: { editor: Editor; styles: TextStyleChoice[]; style: string; onStyle: (k: string) => void; /** The font and its size, where the page has them. */ font?: ReactNode }) {
   const e = useEditorNow(editor), root = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState<'' | 'colour' | 'highlight' | 'align'>('');
-  useEffect(() => {
-    const dom = editor.view.dom as HTMLElement, was = dom.getAttribute('inputmode');
-    dom.setAttribute('inputmode', 'none');
-    return () => { if (was) dom.setAttribute('inputmode', was); else dom.removeAttribute('inputmode'); };
-  }, [editor]);
-  useEffect(() => holdSelection(editor), [editor]); // the words chosen stay marked
+  useQuietText(editor);
   // The commands put the cursor back in the text. Here the button pressed keeps the focus, so the next one is found from it.
   const stay = (x: React.MouseEvent) => {
     const b = (x.target as Element).closest<HTMLElement>('button');

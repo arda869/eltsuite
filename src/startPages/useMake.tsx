@@ -6,7 +6,6 @@ import { readNamesAhead } from '../lib/fileNames';
 import { fetchFilePage } from '../lib/fetchAhead';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { useAuth } from '../lib/auth';
-import { lessonNeedsRoom } from '../lib/lessonRoom';
 import type { LessonMode } from '../lib/lessonMode';
 import { useOpenFile } from '../lib/openFile';
 import type { MiniKind } from '../minigames/model';
@@ -42,7 +41,7 @@ export function useMake() {
   const blank = (kind: DocKind, rest?: Parameters<typeof newSharedDoc>[4]) => {
     if (user) void makeFile(makingFile(kind, rest?.mode), () => newSharedDoc({ uid: user.uid, name: user.displayName || 'Teacher' }, kind, '', '', { ...rest, toOpen: true }));
   };
-  const chooseType = (el: HTMLElement, then: (m: LessonMode) => void) => { if (!lessonNeedsRoom()) openMenuAt(el, kindChoices(null, (k) => k !== 'self' && then(k))); };
+  const chooseType = (el: HTMLElement, then: (m: LessonMode) => void) => openMenuAt(el, kindChoices(null, (k) => k !== 'self' && then(k)));
 
   const blankLesson = (el: HTMLElement) => chooseType(el, (mode) => blank('lesson', { mode }));
   const blankDoc = () => blank('doc');

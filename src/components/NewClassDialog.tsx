@@ -131,7 +131,7 @@ export function ClassDatesFields({ start, end, setStart, setEnd }: { start: stri
           <span className="hint">Starts</span>
           <DateField label="Starts" quick="today" value={start} max={end || undefined} onChange={setStart} />
         </label>
-        <span aria-hidden="true">–</span>
+        <span className="cdates-dash" aria-hidden="true">–</span>
         <label>
           <span className="hint">Finishes</span>
           <DateField label="Finishes" quick="none" value={end} min={start || undefined} onChange={setEnd} />

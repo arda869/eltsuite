@@ -1,3 +1,5 @@
+import { onPhone } from '../lib/useMedia';
+import { SheetRow } from '../components/phone/PhoneSheet';
 import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { copyPrivateActivityPicture } from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
@@ -47,7 +49,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   const { user, profile } = useAuth();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
   const canMake = profile?.role === 'teacher' && !isProxyTab();
-  const [tab, setTab] = useState<'new' | 'archive' | 'web' | 'ai'>(pick?.find ? 'web' : 'archive');
+  const [tab, setTab] = useState<'new' | 'archive' | 'web' | 'ai'>(pick?.find ? 'web' : onPhone() ? 'new' : 'archive');
   // Stock libraries are searched only when one has a key and the teacher's organisation allows it.
   const stockOn = useStockOn(canMake);
   const web = useMemo(() => webPictures(stockOn), [stockOn]);
@@ -71,7 +73,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
   });
   const [busy, setBusy] = useState('');
   const [over, setOver] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null), camera = useRef<HTMLInputElement>(null);
   const inActivity = () => (!!pick && !pick.task && !pick.open) || (!!editor && insideCommunicativeActivity(editor));
   const place = (srcs: string[], opts: Parameters<typeof insertPictures>[2]) => {
     if (pick) { if (srcs[0]) pick.onPick(srcs[0], { alt: opts?.alt ?? '', credit: opts?.credits?.[0] ?? opts?.credit ?? '' }); }
@@ -170,17 +172,22 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
       </label>
     </>
   );
+  const phone = onPhone(), myFiles = { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures in your folders. The last folder you used opens first.' };
   const SOURCES = [
-    { k: 'archive' as const, label: 'My Files', icon: 'folder', about: 'Pictures in your folders. The last folder you used opens first.' },
-    { k: 'new' as const, label: 'Upload', icon: 'upload', about: 'From your computer or phone. Each picture is also saved in My Files.' },
+    ...(phone ? [] : [myFiles]),
+    { k: 'new' as const, label: phone ? 'Photos and camera' : 'Upload', icon: phone ? 'picture' : 'upload', about: phone ? 'Each picture is also saved in My Files.' : 'From your computer or phone. Each picture is also saved in My Files.' },
+    ...(phone ? [myFiles] : []),
     ...(canMake ? [{ k: 'ai' as const, label: 'Make a picture with AI', icon: 'ai', about: 'Describe the picture you want, then check what we make.' }] : []),
     { k: 'web' as const, label: 'Find a picture', icon: 'search', about: `Free photos and drawings from ${stockOn ? 'stock libraries and ' : ''}Wikimedia Commons, with the credit line added for you.` },
   ];
   return (
-    <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : classId.startsWith('chat:') ? undefined : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={SOURCES.some((s) => s.k === 'archive')}>
+    <AddWindow title={pick?.title ?? 'Add pictures'} sources={SOURCES} source={tab} onSource={(k) => { setTab(k); setBusy(''); }} onClose={onClose} options={pick ? pick.options : classId.startsWith('chat:') || phone ? undefined : look} status={busy} onDropFiles={(f) => void upload(Array.from(f).slice(0, pick ? 1 : undefined))} wide={SOURCES.some((s) => s.k === 'archive')}>
       {tab === 'new' ? (
         <>
-          <div
+          {phone ? <div className="pic-ways">
+            <SheetRow icon="picture" label="Photos" hint={pick ? 'Choose a picture on this phone' : 'Choose one or more on this phone'} onClick={() => file.current?.click()} />
+            <SheetRow icon="camera" label="Take a photo" onClick={() => camera.current?.click()} />
+          </div> : <div
             className={'pic-drop' + (over ? ' over' : '')}
             onDragOver={(e) => (e.preventDefault(), setOver(true))}
             onDragLeave={() => setOver(false)}
@@ -198,7 +205,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
             <UiIcon name="upload" size={26} />
             <strong>{pick ? 'Choose a picture' : 'Choose pictures'}</strong>
             <span className="hint">{pick ? 'or drop it here, or paste one you copied.' : 'or drop them here, or paste one you copied. If you choose several, they go side by side.'}</span>
-          </div>
+          </div>}
           <div className="field" style={{ gap: 6 }}>
             <span>Quality</span>
             {segOf(
@@ -213,6 +220,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
       ) : tab === 'ai' ? null
         : tab === 'web' ? <PictureSearch key="web" source={web} onPick={fromSearch} find={pick?.find} />
         : <ArchivePicker uid={user?.uid} kind="image" multiple={!pick} onPick={fromArchive} busy={!!busy} onUpload={() => file.current?.click()} />}
+      {phone && <input ref={camera} type="file" accept="image/*" capture="environment" hidden aria-label="Take a photo" onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />}
       {/* The chooser opens at once from every Upload in this window. */}
       <input ref={file} type="file" accept="image/*" multiple={!pick} hidden onChange={(e) => { if (e.target.files) void upload(e.target.files); e.target.value = ''; }} />
       {/* Kept while the window is open, so a description or a picture being made isn’t lost by looking elsewhere. */}

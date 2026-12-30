@@ -79,3 +79,4 @@
 .fb .fb-folder > span { text-align: left; }
 .fb .fb-folder > .folder-ic { flex: none; }
 .fb .fb-folder > svg { flex: none; }
+html[data-phone] .aw-hint { display: none; }

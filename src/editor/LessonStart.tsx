@@ -7,6 +7,7 @@ import { AiMark } from '../components/AiMark';
 import { everyday, realKinds } from './addCatalogue';
 import { UiIcon } from '../components/UiIcon';
 import { keyLabel } from '../lib/keys';
+import { usePhone } from '../lib/useMedia';
 import { untouchedTitle } from '../lib/taskName';
 import { COMMANDS } from './TaskEditor';
 import './lesson-editor-shell.css';
@@ -91,7 +92,7 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, onAi
   onLesson?: () => void;
   onHub?: () => void;
 }) {
-  const hide = useLessonStartHidden();
+  const hide = useLessonStartHidden(), phone = usePhone();
   const [done, setDone] = useState(() => isDone(lesson));
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { setDone(isDone(lesson)); }, [lesson]);
@@ -115,14 +116,14 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, onAi
   const cards: Card[] = ([
     { key: 'ai', title: 'Make a task with AI', detail: 'Describe a task. AI makes it for you to check.', icon: <AiMark size={18} />, run: onAi },
     { key: 'import', title: 'Import a task', detail: 'From a file, a photo or text you paste.', icon: <UiIcon name="upload" size={18} />, run: onImport },
-    { key: 'own', title: 'Paste a task', detail: `Paste text from an AI chat or anywhere else. Press ${keyLabel('Mod+V')}, or copy our instructions for your AI here.`, icon: <UiIcon name="paste" size={18} />, run: onOwnAi },
+    { key: 'own', title: 'Paste a task', detail: `Paste text from an AI chat or anywhere else${phone ? '' : `. Press ${keyLabel('Mod+V')}`}, or copy our instructions for your AI here.`, icon: <UiIcon name="paste" size={18} />, run: onOwnAi },
     { key: 'lesson', title: 'From another lesson', detail: 'Copy tasks you’ve already made.', icon: <UiIcon name="copyall" size={18} />, run: onLesson },
     { key: 'hub', title: 'From the Resource Hub', detail: 'Ready-made activities, chosen for this class.', icon: <UiIcon name="bank" size={18} />, run: onHub },
   ] as Card[]).filter(card => !!card.run);
   return (
     <div className={'lesson-start' + (ways ? '' : ' is-pills')} ref={root} role="group" aria-label={!ways ? 'Add to this task' : task ? 'Ways to start this task' : 'Ways to start this lesson'}>
       {draft}
-      <p className="lesson-start__slash">Type <kbd>/</kbd> to add a question or activity at your cursor.</p>
+      <p className="lesson-start__slash">{phone ? <>Tap <b>+</b> below</> : <>Type <kbd>/</kbd></>} to add a question or activity at your cursor.</p>
       {ways && <div className="lesson-start__head">
         <span className="lesson-start__kicker">Or start with</span>
         <button type="button" className="lesson-start__hide" onClick={() => setLessonStartHidden(true)} title="You can show these ideas again in Settings, under Teaching">Hide these</button>

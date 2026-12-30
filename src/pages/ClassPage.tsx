@@ -105,14 +105,14 @@ export function ClassPage() {
   const [inviting, setInviting] = useState(false);
   const phone = usePhone();
   // On a phone a learner, one lesson's results and the like open over the tabs, with the arrow (and the phone's Back) to close them.
-  const [inside, setInside] = useState<Inside | null>(null), over = phone ? inside : null;
+  const [inside, setInside] = useState<Inside | null>(null);
+  const over: Inside | null = !phone ? null : tab === 'discussion' && thread ? { title: 'Discussion', under: 'Discussion', close: () => setThread(null) } : inside;
   const [cameFrom, setCameFrom] = useState<'learners' | 'reports'>('learners');
   // Classes, along the bottom, opens this tab again on this visit.
   const uid = useAuth().user?.uid ?? '', { search } = useLocation();
   useEffect(() => { if (phone) rememberPlace(uid, 'classes', `/class/${classId}${tab === 'lessons' ? '' : `?tab=${tab}`}`); }, [phone, uid, classId, tab, search]);
   // A phone's Back: a discussion to the list, another tab to the first one, then out of the class.
   useBackCloses(phone && tab !== 'lessons', () => setTab('lessons'));
-  useBackCloses(phone && tab === 'discussion' && !!thread, () => setThread(null));
   useBackCloses(!!over, () => over?.close());
   useEffect(() => { if (over) document.querySelector('.page-frame')?.scrollTo(0, 0), window.scrollTo(0, 0); }, [over?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const call = useOpenCall();
@@ -200,7 +200,7 @@ export function ClassPage() {
   if (c?.session) return <Navigate to={`/lesson-file/${encodeURIComponent(c.session.fileId)}/history`} replace />;
   return (
     <div className="shell classes-shell class-page" style={style}>
-      <TopBar title={over?.title ?? c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }, ...(over ? [{ label: over.under, to: `/class/${classId}` }] : [])]} onUp={over?.close} kicker={over ? <span className="suite-k">{c?.name} · {over.under}</span> : undefined}>
+      <TopBar title={over?.title ?? c?.name ?? (c === null ? 'Class' : '…')} path={[{ label: 'Classes', to: '/classes' }, ...(over ? [{ label: over.under, to: `/class/${classId}` }] : [])]} onUp={over?.close} kicker={over ? <span className="suite-k">{over.under === over.title ? c?.name : `${c?.name} · ${over.under}`}</span> : undefined}>
         {c && !asked && phone && (!over || over.more) && <span className="cw-bar-more">{over ? <button type="button" className="icon-btn cw-more" aria-label={`More for ${over.title}`} aria-haspopup="dialog" onClick={over.more}><UiIcon name="more" size={18} /></button> : <MoreButton label="Class actions" items={() => actions(c)} />}</span>}
       </TopBar>
 
