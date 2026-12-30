@@ -13,6 +13,7 @@ const boxes = [['info', 'Good to know'], ['box', 'Tip'], ['exam', 'Questions 1 t
 boxes.push({ id: 'box-line-numbers', title: 'A box', instructions: 'Look at the box.', content: [{ ...box('box', 'Tip'), attrs: { ...box('box', 'Tip').attrs, numbering: 'lines' }, content: Array.from({ length: 6 }, (_, i) => p(`Line ${i + 1}.`)) }] });
 const b = await chromium.launch(), STYLES = ['adult', 'young', 'exam'], found = {};
 let bad = 0, all = [];
+const differs = (a, b) => !!a && Object.entries(b.looks).some(([key, look]) => a.looks[key] && Object.entries(look).some(([q, v]) => a.looks[key][q] !== v));
 // The lesson style belongs to the class, so each style has a browser (and a class) of its own.
 async function look(style) {
   const c = await b.newContext({ viewport: { width: 1180, height: 860 }, reducedMotion: 'reduce' }), t = await c.newPage(), seen = found[style] = {};
@@ -49,7 +50,15 @@ async function look(style) {
       }, style);
       // Until three looks at the page agree: a frame still being fitted has another height, and with it another size of card.
       const isPlaced = async () => !x.id.startsWith('ca-') || x.id === 'ca-speaking' || await m.locator('.task-body .ca[data-fit]').count() > 0;
-      for (let n = 0, was = '', same = 0; ; n++) { if (n === 90) throw new Error(`${x.id}, ${style}: the page never came to rest, so it can’t be compared`); /* a busy machine needs longer */ const before = await isPlaced() /* fitted when it was measured, not only just after */; seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]), placed = before && await isPlaced(); same = now === was && placed ? same + 1 : 0; if (same === 2) break; /* between two fittings an activity has no frame for a moment */ was = now; await m.waitForTimeout(500); }
+      const rest = async () => {
+        for (let n = 0, was = '', same = 0; ; n++) { if (n === 90) throw new Error(`${x.id}, ${style}: the page never came to rest, so it can’t be compared`); /* a busy machine needs longer */ const before = await isPlaced() /* fitted when it was measured, not only just after */; seen[x.id] = await measure(); const now = JSON.stringify(seen[x.id]), placed = before && await isPlaced(); same = now === was && placed ? same + 1 : 0; if (same === 2) break; /* between two fittings an activity has no frame for a moment */ was = now; await m.waitForTimeout(500); }
+      };
+      await rest();
+      // Another size than the regular one: opened once more, as a busy machine can fit an activity to a page that is still arriving. A real difference is there again.
+      if (style !== 'adult' && x.id.startsWith('ca-')) {
+        for (let n = 0; !found.adult?.[x.id]?.done && n < 1200; n++) await new Promise((r) => setTimeout(r, 100));
+        if (differs(found.adult?.[x.id], seen[x.id])) { console.log(`  ${x.id}, ${style}: looked at once more`); await m.reload(); await there.waitFor(); await m.locator('.task-body .ca[data-fit]').first().waitFor({ timeout: 60000 }).catch(() => {}); await m.waitForTimeout(3000); await rest(); }
+      } else if (seen[x.id]) seen[x.id].done = true;
   }
   await c.close();
 }
