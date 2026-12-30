@@ -284,7 +284,7 @@ function FindReplace({ editor, canReplace, onClose, defaultFont, start, lesson }
       </>}
       {error ? <p role="alert" className="document-find-error">{error}</p> : message ? <p role="status">{message}</p> : spot ? <p>{lesson!.place(spot)}</p> : inLesson.missed && <p>We couldn’t read every task. Check your connection and search again.</p>}
       <div className="find-line-row">
-        <button type="button" className="find-line-btn" aria-label="Replace and more choices" aria-expanded={wide} onClick={() => setWide(!wide)}><Chevron open={!wide} size={18} /></button>
+        <button type="button" className="find-line-btn" aria-label="Replace and more choices" aria-expanded={wide} onClick={() => setWide(!wide)}><UiIcon name="filter" size={18} /></button>
         <span className="find-line-field">
           <input ref={input} aria-label="Find" placeholder="Find" enterKeyHint="search" value={query} aria-invalid={!!error || undefined} onFocus={() => (lastField.current = 'find')} onChange={(e) => { setQuery(e.target.value); reset(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); } }} />
           <span role="status">{(query || font) && !error && (whole && query && !n && inLesson.busy ? '…' : n ? `${current + 1} of ${n}` : 'None')}</span>
