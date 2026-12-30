@@ -130,6 +130,11 @@ export function draftStore(box: DraftBox) {
       const found = await Promise.all((await box.keys()).filter((k) => k.startsWith(from)).map((k) => box.get(k)));
       return (found.filter(Boolean) as KeptTake[]).sort((a, b) => a.at - b.at);
     },
+    // Where this person has voices that were not sent: the places only.
+    async placesOfTakes(uid: string): Promise<string[]> {
+      const from = V + part(uid) + '|';
+      return (await box.keys()).filter((k) => k.startsWith(from)).map((k) => decodeURIComponent(k.slice(from.length).split('|')[0]));
+    },
     // Drafts nobody has come back to go after 30 days, whoever they belong to.
     async sweep(now = Date.now()) {
       const all = await box.keys();
@@ -181,6 +186,7 @@ export const drafts = draftStore(browserBox);
 // The flag says there may be a draft, so the app only opens the database when there is something to look at.
 const FLAG = 'll.recordingDrafts';
 export const flagDrafts = (on: boolean) => { try { if (on) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch { /* fine */ } };
+export const mayHaveDrafts = () => { try { return !!localStorage.getItem(FLAG); } catch { return false; } };
 export async function sweepDrafts() {
   try { flagDrafts((await drafts.sweep()) > 0); } catch { /* no database here */ }
 }

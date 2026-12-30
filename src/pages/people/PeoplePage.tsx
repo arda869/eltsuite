@@ -38,6 +38,7 @@ import { unshare, useFolders, useMyDocs } from '../../lib/sharedDocs';
 import { setShareAccess, useColleagues, useMyLinks, useMyShares, useSharedWithMe } from '../../lib/sharing';
 import { statusOf, useStatus } from '../../lib/status';
 import { PHONE, useMedia } from '../../lib/useMedia';
+import { useKeptVoices } from '../../messages/voice/keptVoices';
 import { MsgSettings, PrivateMessages } from './MsgSettings';
 import '../../components/message-windows.css';
 import './chat.css';
@@ -291,7 +292,8 @@ function People() {
     { label: 'Open', icon: 'fullscreen', onClick: () => openC(c.id) },
     ...(c.kind === 'dm' && !isSelf(c) && !c.shut && !c.members.some((k) => blocked[k]) ? callRows(c, me!, onCall?.chatId, async () => c) : []),
     ...(readOr(c) ? [{ label: readOr(c)!.does, swipe: readOr(c)!.short, icon: unreadIn(c, me!.key) ? 'check' : 'message', onClick: readOr(c)!.run } as MenuItem] : []),
-    ...pin(c),
+    // A class’s chat can’t be deleted, so a swipe shows this instead.
+    ...pin(c).map((x) => (x !== 'sep' && isClassChat(c) && !c.shut ? { ...x, swipe: x.label } : x)),
     ...dmSafety(c),
     ...lose(c),
   ];
@@ -312,9 +314,10 @@ function People() {
   // What was written and not sent. It is kept a moment after the chat closes, so the list looks once more then.
   const [, lookAgain] = useState(0);
   useEffect(() => { const t = window.setTimeout(() => lookAgain((n) => n + 1), 300); return () => window.clearTimeout(t); }, [cur?.id]);
+  const spoken = useKeptVoices(withChats ? me?.key : undefined);
   const unsent = (c?: Chat) => {
     const kept = c && c.id !== cur?.id && chatDraft(c.id).read();
-    if (!kept) return undefined;
+    if (!kept) return c && c.id !== cur?.id && spoken.has(c.id) ? { tag: undefined, sub: 'Voice note not sent' } : undefined;
     try { return { tag: 'Not sent:', sub: plainOf(JSON.parse(kept)).trim().slice(0, 90) || 'a message' }; } catch { return undefined; }
   };
   const chatRow = (c: Chat): Row => ({

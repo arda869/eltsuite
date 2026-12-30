@@ -129,7 +129,7 @@ export function VoiceAbove({ v }: { v: VoiceNoteMaker }) {
         </span>
       )}
       {t && !v.busy && (
-        <span className="chat-replying vn-kept">
+        <span className="chat-replying vn-kept is-old">
           <span><b><UiIcon name="mic" size={13} /> You have a voice note you haven’t sent</b><span className="hint"> {whenKept(t.at)}</span></span>
           <button type="button" className="btn link small" onClick={() => void v.open(t)}>Open</button>
           <button type="button" className="btn link small" onClick={() => v.discard(t)}>Delete</button>

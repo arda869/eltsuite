@@ -78,3 +78,8 @@
   .aq-doc :is(.c-mark, [data-row-remove], [data-row-add]) { position: relative; }
   .aq-doc :is(.c-mark, [data-row-remove], [data-row-add])::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }
+/* A phone: a finger's room for every tool, and for the circle that says which option is right. */
+html[data-phone]:root .aq-win :is(.toolbar.tb-compact, .instr-bar) .tool.tool { min-width: 44px; height: 44px !important; min-height: 44px; max-height: none; }
+html[data-phone] .aq-win :is(.aq-q, .aq-q button, .aq-kind, .aq-add, .aq-see) { height: 44px; min-height: 44px; } html[data-phone] .aq-win .aq-q .aq-q-x { width: 44px; }
+html[data-phone] .aq-win .c-mark { position: relative; } html[data-phone] .aq-win .c-mark::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; translate: -50% -50%; }
+html[data-phone] .aq-pane :is(textarea, input:not([type='checkbox'], [type='radio']), .instr-editor, [contenteditable='true']) { font-size: 16px; }

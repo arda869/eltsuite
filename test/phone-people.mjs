@@ -46,6 +46,49 @@ async function calls(s, BASE, axe) {
   }
 }
 
+// Writing in a chat: who gave a reaction, a way down to the newest message, a photo, emoji, a change, a tag and Message info.
+async function writes(s, BASE, axe) {
+  const { lenaChat } = await seedPeople(s.p, BASE);
+  await s.p.evaluate(async () => {
+    const { doc, collection, getDoc, getDocs, updateDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts');
+    const mine = (await getDocs(collection(db, 'chats', 'g-class', 'msgs'))).docs.find((d) => /surveys/.test(d.data().text)), names = (await import('/src/lib/chat.ts')).QUICK_REACTS;
+    const who = (await getDoc(doc(db, 'chats', 'g-class'))).data().members.filter((k) => k !== mine.data().by);
+    await updateDoc(doc(db, 'chats', 'g-class', 'msgs', mine.id), { reactions: { [names[0]]: who.slice(0, 2) } });
+  });
+  for (const [w, h] of [[390, 844], [844, 390], [320, 640]]) {
+    const at = `at ${w} px`, p = await phone(s, w, h), box = p.locator('.chat-box .ProseMirror'), add = p.getByRole('button', { name: 'Add', exact: true });
+    const gone = () => until(p, `a sheet stays ${at}`, async () => !(await p.locator('.pho-sheet').count()));
+    await p.goto(`${BASE}/people?c=g-class`); await box.waitFor({ timeout: 60000 }); const mine = p.locator('.bub.mine .bub-box').last();
+    // A tap on a message: the names behind each reaction, then Message info in a sheet.
+    await mine.tap(); await top(p).locator('.bub-by', { hasText: 'Leo Wong, Sara' }).waitFor(); await still(p); if (h > 500) await fingers(p, '.pho-sheet', `a message’s sheet ${at}`); await axe(p, `A message’s sheet ${at}`); await pic(p, `react-${w}`);
+    await top(p).getByRole('button', { name: 'Message info' }).tap(); await top(p).getByRole('heading', { name: 'Message info' }).waitFor(); await still(p); await axe(p, `Message info on a phone ${at}`); await oneBack(p); await gone();
+    // Several emoji, one after the other, without the keyboard.
+    await p.getByRole('button', { name: 'Emoji', exact: true }).tap(); const cell = p.locator('.em-sheet .em-cell'); await cell.first().waitFor(); await still(p); await cell.nth(3).tap(); await cell.nth(5).tap();
+    assert.ok(await p.locator('.em-sheet').isVisible(), `the emoji close after one ${at}`); const one = await cell.nth(3).boundingBox(); assert.ok(one.width >= 40 && one.height >= 44, `an emoji is small for a finger ${at}: ${JSON.stringify(one)}`);
+    await axe(p, `Emoji on a phone ${at}`); await pic(p, `emoji-${w}`); await oneBack(p); await gone(); assert.equal([...new Intl.Segmenter().segment(await box.evaluate((e) => e.editor.getText().trim()))].length, 2, `two emoji aren’t in the box ${at}`);
+    // A photo from the phone goes in the box, ready to send, and leaves the buttons in sight.
+    await add.tap(); await top(p).getByText('Take a photo').waitFor(); await still(p); if (h > 700) await fingers(p, '.pho-sheet', `what can be added ${at}`); const [pick] = await Promise.all([p.waitForEvent('filechooser'), top(p).getByText('Photos from this phone').tap()]);
+    await pick.setFiles('public/icons/apple-touch-icon.png'); const photo = box.locator('.pic-node img'); await photo.waitFor(); await gone();
+    await until(p, `the photo fills the box ${at}`, async () => { const b = await photo.boundingBox(); return b.height > 20 && b.height <= 121; }); assert.ok(await p.getByRole('button', { name: 'Send', exact: true }).isVisible(), `no Send ${at}`); await wide(p, at); await pic(p, `photo-${w}`);
+    await p.getByRole('button', { name: 'Send', exact: true }).tap(); await p.locator('.bub.mine .pic-node img, .bub.mine .pic img').first().waitFor();
+    // Changing a message: one line says so, with a button to stop.
+    await p.locator('.bub.mine .bub-box', { hasText: 'surveys' }).tap(); await top(p).getByRole('button', { name: 'Edit', exact: true }).tap(); await keyboard(p, h > 500 ? 300 : 150); const bar = p.locator('.chat-replying.is-now'); await bar.waitFor(); await still(p);
+    await pic(p, `edit-${w}`); assert.equal((await bar.innerText()).trim(), 'Editing your message', at); assert.ok((await bar.boundingBox()).height <= 48, `the line above the box is tall ${at}`); await fingers(p, '.chat-replying', `the line above the box ${at}`); await bar.getByRole('button', { name: 'Stop editing' }).tap(); await bar.waitFor({ state: 'detached' });
+    // The names for a tag are above the keyboard.
+    await box.tap(); await p.keyboard.type('@'); const names = p.locator('.mention-menu'); await names.waitFor(); await p.waitForTimeout(200); const list = await names.boundingBox(), line = await box.boundingBox();
+    assert.ok(list.y >= 0 && list.y + list.height <= line.y + line.height, `the names for a tag are under the keyboard ${at}: ${JSON.stringify([list, line])}`); await p.keyboard.press('Escape'); await p.keyboard.press('Backspace'); await keyboard(p, 0);
+    // Further up: a button goes back to the newest message, with how many came since.
+    await p.goto(`${BASE}/people?c=${lenaChat}`); await p.locator('.bub').first().waitFor({ timeout: 60000 }); await p.addStyleTag({ content: '.chat-day { padding-bottom: 700px }' });
+    for (const y of [9999, 0]) { await p.locator('.chat-body').evaluate((e, y) => { e.scrollTop = y; }, y); await p.waitForTimeout(150); } const down = p.getByRole('button', { name: /^Go to the newest message/ }); await down.waitFor(); await fingers(p, '.chat-down', `the way down ${at}`);
+    await p.evaluate(async (id) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'), { sendMsg } = await import('/src/lib/chat.ts'); await sendMsg({ id, ...(await getDoc(doc(db, 'chats', id))).data() }, { key: 't-lena', name: 'Lena Park', role: 'teacher' }, { text: 'One more thing.' }); }, lenaChat);
+    await p.getByRole('button', { name: 'Go to the newest message. 1 new' }).tap(); await down.waitFor({ state: 'detached' });
+    // Choosing people: the list is there first, not the keyboard.
+    await p.goto(`${BASE}/people?invite`); const steps = p.locator('.pp-steps'); await steps.waitFor({ timeout: 60000 }); assert.ok((await p.locator('.pp-inv-link, .pp-make').first().boundingBox()).y < (await steps.boundingBox()).y, `the link is under the steps ${at}`); await fingers(p, '.pp-invite', `inviting ${at}`); await wide(p, at);
+    await p.context().close();
+  }
+}
+
 export const phonePeopleJourneys = {
+  'Phone: a chat has photos, emoji, who reacted and a way down to the newest message': writes,
   'Phone: a call is small along the top, so a chat can be written in, and is still a phone on its side': calls,
 };

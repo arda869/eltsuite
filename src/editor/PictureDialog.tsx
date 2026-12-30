@@ -1,3 +1,4 @@
+import { usePhone } from '../lib/useMedia';
 import { insideCommunicativeActivity } from '../communicative/pictureContext';
 import { copyPrivateActivityPicture } from '../communicative/privatePictures';
 import { MakePicture } from './MakePicture';
@@ -44,7 +45,7 @@ const savedQuality = (): PicQuality => {
 // `open`: an ordinary picture of the lesson, kept with its others, for a photo learners simply see.
 export type PicturePick = { title: string; find?: string; options: ReactNode; /** A picture of the task itself (not a card's): kept with the class, like any other. */ task?: boolean; open?: boolean; onPick: (src: string, about: { alt: string; credit: string }) => void };
 export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Editor; classId: string; onClose: () => void; pick?: PicturePick }) {
-  const { user, profile } = useAuth();
+  const { user, profile } = useAuth(), phone = usePhone();
   // Learners can add pictures to a document they may edit, but AI is for teachers.
   const canMake = profile?.role === 'teacher' && !isProxyTab();
   const [tab, setTab] = useState<'new' | 'archive' | 'web' | 'ai'>(pick?.find ? 'web' : 'archive');
@@ -197,7 +198,7 @@ export function PictureDialog({ editor, classId, onClose, pick }: { editor?: Edi
           >
             <UiIcon name="upload" size={26} />
             <strong>{pick ? 'Choose a picture' : 'Choose pictures'}</strong>
-            <span className="hint">{pick ? 'or drop it here, or paste one you copied.' : 'or drop them here, or paste one you copied. If you choose several, they go side by side.'}</span>
+            <span className="hint">{phone ? (pick ? '' : 'If you choose several, they go side by side.') : pick ? 'or drop it here, or paste one you copied.' : 'or drop them here, or paste one you copied. If you choose several, they go side by side.'}</span>
           </div>
           <div className="field" style={{ gap: 6 }}>
             <span>Quality</span>

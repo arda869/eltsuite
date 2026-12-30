@@ -79,3 +79,43 @@ html[data-phone] .pp-bar .msg-set > button:first-child { width: 44px; min-width:
   html[data-phone] .msg.has-chat > .pp-main { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   html[data-phone] .pp .bub { max-width: min(520px, 76%); }
 }
+
+/* Back to the newest message, while older ones are read. */
+.chat-down { position: relative; z-index: 2; flex: none; height: 0; }
+.chat-down button { position: absolute; right: 16px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 4px 16px rgba(38, 36, 32, .16); cursor: pointer; animation: chat-quote var(--t-show) var(--e-out); }
+.chat-down button:hover { background: var(--surface); }
+.chat-down button > svg { width: 18px; height: 18px; }
+.chat-down i { position: absolute; top: -6px; right: -4px; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent-strong, var(--accent)); color: #fff; font: 700 13px/22px var(--sans); text-align: center; }
+
+/* Who gave each reaction. */
+.bub-by { list-style: none; margin: 0; padding: 4px 4px 12px; }
+.bub-by li { display: flex; align-items: center; gap: 12px; min-height: 32px; font: 15px/1.4 var(--sans); }
+.bub-by li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* A reply or a change is one line above the box on a phone, and what waits there stays away while somebody writes. */
+html[data-phone] .chat-replying.is-now { gap: 4px; padding: 0 0 0 12px; font-size: 14px; }
+html[data-phone] .chat-replying.is-now > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-phone] .chat-replying.is-now > .icon-btn { flex: none; width: 44px; height: 44px; }
+html[data-phone][data-keyboard] .chat :is(.chat-later, .vn-kept.is-old, .aq-waits), html[data-phone] .chat:has(.chat-replying.is-now) :is(.chat-later, .vn-kept.is-old, .aq-waits) { display: none; }
+html[data-phone] :is(.later-acts .btn, .later-more, .vn-kept .btn, .aq-waits .btn) { min-width: 44px; min-height: 44px; font-size: 14px; }
+html[data-phone] .aq-waits .icon-btn { width: 44px; height: 44px; }
+html[data-phone] .chat-replying:is(.vn-kept, .aq-waits) { padding-block: 0; font-size: 14px; }
+html[data-phone] .later-when { font-size: 13px; }
+
+/* Message info and forwarding: words a phone can read. */
+.mi-sheet .mi-list { max-height: none; } .mi-sheet .mi-text { font-size: 16px; }
+.mi-sheet .hint { font-size: 14px; } .mi-sheet .mi-who { font-size: 16px; }
+.mi-sheet > .hint { margin: 12px 0 4px; } .mi-sheet .mi-list li:last-child { border-bottom: 0; }
+html[data-phone] :is(.fw-win, .msg-new-win) :is(.wpp-who span, .forward-preview small, .wpp-grp-h, .wpp-grp-all) { font-size: 13px; }
+
+/* Undo is not over the name of a window or a sheet: on a phone it is at the foot. */
+html:root[data-phone][data-messages='header'] :is(.undo-toast-wrap, .wn-toast-wrap) { top: auto; bottom: calc(88px + env(safe-area-inset-bottom)); }
+
+/* A photo waiting in the box is small, so the words and the messages have the room. How far it has come is at the top. */
+html[data-phone] .chat-editor .pic-node > .pic:not([style*='position']) { width: auto; max-width: 160px; }
+html[data-phone] .chat-editor .pic-node .pic img { max-height: 120px; width: auto; }
+@media (max-height: 500px) { html[data-phone] .chat-editor .pic-node .pic img { max-height: 64px; } }
+html[data-phone]:root:has(.msg.has-chat):not([data-messages]) .fj { left: 16px; right: 16px; width: auto; top: calc(72px + env(safe-area-inset-top)); bottom: auto; }
+/* On its way it is one line; one that has arrived is in the box, so nothing more is said. */
+html[data-phone]:root:has(.msg.has-chat) .fj:not(:has([data-state='failed'])) :is(ul, .fj-btn[aria-expanded]), html[data-phone]:root:has(.msg.has-chat) .fj:not(:has([data-state]:not([data-state='done']))):has([data-state='done']) { display: none; }
+html[data-phone]:root .chat .chat-editor .toolbar.tb-compact { padding-right: 44px; } html[data-phone]:root .chat .chat-editor .toolbar.tb-compact :is(.tool.tool, .tb-more-tools) { min-width: 44px; height: 44px !important; min-height: 44px; max-height: none; }

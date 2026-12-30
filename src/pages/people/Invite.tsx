@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShareOut } from '../../components/ShareOut';
 import { UiIcon } from '../../components/UiIcon';
 import type { Org } from '../../lib/admin';
+import { usePhone } from '../../lib/useMedia';
 import { ask } from '../../lib/ask';
 import { colleagueLink, dropLink, makeColleagueLink } from '../../lib/sharing';
 import { when } from './book';
@@ -15,6 +16,7 @@ const made = (t: number) => {
 
 // Inviting a colleague: a link they open to say yes.
 export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name: string; email: string }; org: Org | null; links: { id: string; at: number }[]; admin: boolean }) {
+  const phone = usePhone();
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
   const [err, setErr] = useState('');
@@ -47,29 +49,34 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
       </div>
     );
   const [fresh, ...older] = links;
+  const steps = (
+    <ol className="pp-steps">
+      <li>
+        <b>Make a link</b>
+        <span className="hint">You can send the same link to more than one colleague.</span>
+      </li>
+      <li>
+        <b>Send the link</b>
+        <span className="hint">By email or in any other chat app.</span>
+      </li>
+      <li>
+        <b>They say yes</b>
+        <span className="hint">When they accept, you can share files, message and call each other. Nobody can find you by searching.</span>
+      </li>
+    </ol>
+  );
+  // A phone's own way to send a link, where its browser has one: the link comes first there, and what happens next below.
+  const sends = phone && typeof navigator.share === 'function';
   return (
     <div className="pp-invite">
-      <ol className="pp-steps">
-        <li>
-          <b>Make a link</b>
-          <span className="hint">You can send the same link to more than one colleague.</span>
-        </li>
-        <li>
-          <b>Send the link</b>
-          <span className="hint">By email or in any other chat app.</span>
-        </li>
-        <li>
-          <b>They say yes</b>
-          <span className="hint">When they accept, you can share files, message and call each other. Nobody can find you by searching.</span>
-        </li>
-      </ol>
+      {!phone && steps}
       {fresh ? (
         <div className="pp-inv-link">
           <input readOnly value={colleagueLink(fresh.id, me.name)} aria-label="Invitation link" onFocus={(e) => e.target.select()} />
-          <button type="button" className="btn primary" onClick={() => copy(fresh.id)}>
+          {sends && <ShareOut className="btn primary" label="Share the link" link={colleagueLink(fresh.id, me.name)} title="ELT Suite" />}
+          <button type="button" className={'btn' + (sends ? '' : ' primary')} onClick={() => copy(fresh.id)}>
             {copied === fresh.id ? 'Copied' : 'Copy link'}
           </button>
-          <ShareOut link={colleagueLink(fresh.id, me.name)} title="ELT Suite" />
           <button type="button" className="btn" onClick={() => void end(fresh.id)} data-tip="The link expires">
             End link
           </button>
@@ -89,6 +96,7 @@ export function Invite({ uid, me, org, links, admin }: { uid: string; me: { name
         </span>
       )}
       {err && <span className="error">{err}</span>}
+      {phone && steps}
       {!!older.length && (
         <div className="pp-older">
           <span className="pp-k">Older links that still work · {older.length}</span>
