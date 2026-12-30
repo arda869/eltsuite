@@ -10177,7 +10177,6 @@ const J = {
     const profilesSwitch = s.p.getByRole('switch', { name: 'Ask teachers to write a profile' });
     if (await profilesSwitch.getAttribute('aria-checked') === 'false') await profilesSwitch.click();
     await s.p.setViewportSize({ width: 390, height: 600 });
-    await s.p.getByRole('button', { name: 'Open it anyway' }).click();
     const iconTrigger = s.p.getByRole('button', { name: /^Icon for / }).last();
     await iconTrigger.scrollIntoViewIfNeeded();
     await iconTrigger.click();
@@ -10289,7 +10288,7 @@ const J = {
     // Nobody else is a teacher there: the window says so, and the classes wait for one.
     await change((fs) => { fs['orgs/hill'].teachers = { ben: fs['orgs/hill'].teachers.ben }; fs['classes/kid'].teacherId = 'ben'; });
     // On a phone too.
-    await s.p.setViewportSize({ width: 390, height: 780 }); await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=ben`); await s.p.getByRole('button', { name: 'Open it anyway' }).click();
+    await s.p.setViewportSize({ width: 390, height: 780 }); await s.p.goto(`${BASE}/org-admin?org=hill&tab=teachers&t=ben`);
     await s.p.getByRole('button', { name: 'Remove from Hill School' }).click();
     const last = s.p.getByRole('dialog', { name: 'Remove Ben Cole from Hill School?' });
     await last.getByText('These classes will have no teacher').waitFor(); await axe(s.p, 'Removing an organisation’s last teacher', A11Y_FOUND); await shot('remove-nobody');
@@ -10745,7 +10744,6 @@ const J = {
     if (overflow.width > overflow.viewport + 2) throw Error('Routing overflows horizontally: ' + JSON.stringify(overflow));
     await axe(p, 'AI routing', A11Y_FOUND);
     await p.setViewportSize({ width: 390, height: 844 });
-    await p.getByRole('button', { name: 'Open it anyway' }).click();
     const mobile = await p.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
     if (mobile.width > mobile.viewport + 2) throw Error('Routing overflows a phone screen: ' + JSON.stringify(mobile));
     await axe(p, 'AI routing on phone', A11Y_FOUND);
@@ -10975,7 +10973,6 @@ const J = {
     // A phone: nothing runs off the side.
     await p.setViewportSize({ width: 390, height: 844 });
     await p.reload();
-    await p.getByRole('button', { name: 'Open it anyway' }).click();
     await row('pixabay').locator('.hq-stock-dots code', { hasText: 'ab12' }).waitFor();
     const wide = await p.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: innerWidth }));
     if (wide.width > wide.viewport + 2) throw Error('The Stock page overflows a phone screen: ' + JSON.stringify(wide));
@@ -11122,7 +11119,6 @@ const J = {
     await s.p.getByRole('button',{name:'Save AI allowances',exact:true}).click();
     await see(s.p,'text=These allowances apply from the next request.','unlimited saved');
     await s.p.setViewportSize({width:390,height:844});
-    await s.p.getByRole('button',{name:'Open it anyway',exact:true}).click();
     await s.p.getByRole('button',{name:'AI allowances for a teacher',exact:true}).click();
     await s.p.getByRole('option').filter({hasText:'Allowance learner'}).click();
     await see(s.p,'.ai-usage-row','phone allowance controls');

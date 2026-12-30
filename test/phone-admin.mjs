@@ -72,7 +72,64 @@ async function links(s, BASE, axe) {
   await p.context().close();
 }
 
+const GB = 1024 ** 3;
+const adminDocs = (now) => ({
+  'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: now },
+  'users/teacher2': { role: 'teacher', displayName: 'Sofia Rossi', email: 'sofia@school.example', createdAt: { __ts: now - 9e8 } }, 'users/teacher3': { role: 'teacher', displayName: 'Tom Becker', email: 'tom@school.example', createdAt: { __ts: now - 9e8 } }, 'users/teacher4': { role: 'teacher', displayName: 'Mei Lin', email: 'mei@own.example', createdAt: { __ts: now - 9e8 } },
+  'accounts/teacher2': { org: 'o1', usedBytes: 4.8 * GB }, 'accounts/teacher3': { org: 'o1' },
+  'orgs/o1': { name: 'Harbour School', plan: 'school', limitGb: 50, perTeacherGb: 5, adminEmails: ['teacher@example.com'], teachers: { teacher1: { name: 'Arda', email: 'teacher@example.com' }, teacher2: { name: 'Sofia Rossi', email: 'sofia@school.example', title: 'Senior teacher' }, teacher3: { name: 'Tom Becker', email: 'tom@school.example' } }, tags: { t1: { name: 'Exams team' } }, policy: {}, drives: {} },
+  'usage/teacher2': { last: now, visits: 1, role: 'teacher' }, 'usage/teacher2/visits/v1': { start: now - 6e5, last: now, device: 'A phone', events: [{ t: now - 6e5, k: 'in', p: '/' }, { t: now - 5e5, k: 'click', l: 'Make a class', p: '/classes' }] },
+  'appErrors/e1': { kind: 'page', state: 'open', name: 'TypeError', words: 'Cannot read “title”', count: 3, people: 2, first: now - 9e7, last: now - 9e5, places: ['admin'], who: ['teacher'], browsers: ['Safari on a phone'], lines: ['LessonEditor.js:12:3456'], build: 0 },
+});
+
+async function superAdmin(s, BASE, axe) {
+  await s.p.goto(BASE + '/admin'); await put(s.p, adminDocs(Date.now()));
+  const p = await device(s, 390, 844), sheet = p.locator('.pho-sheet, .ctx-menu'), named = (t) => p.waitForFunction((t) => [...document.querySelectorAll('header *')].some((e) => !e.children.length && e.textContent === t), t), at = () => p.evaluate(() => location.pathname + location.search);
+  await p.goto(BASE + '/admin'); const rows = p.locator('.hq-side.is-start .hq-nav-i'); await rows.first().waitFor(); assert.equal(await p.getByText('needs a bigger screen').count(), 0, 'Super Admin opens on a phone');
+  assert.equal(await p.locator('.hq-main').count(), 0, 'the list is the whole page'); assert.match(await rows.filter({ hasText: 'Teachers' }).innerText(), /\d/, 'with its counts'); await fits(p, 'the list of pages'); await room(p, '.hq-side', 'the list of pages'); await pic(p, 'admin-list'); await axe(p, 'Super Admin on a phone: the list');
+  await p.getByLabel('Jump to a page in Super Admin').fill('teach'); await rows.filter({ hasText: 'Teachers' }).tap(); await named('Teachers'); assert.equal(await at(), '/admin?tab=teachers');
+  const row = (n) => p.locator('.hq-rows > li', { hasText: n }); await row('Sofia Rossi').waitFor(); await fits(p, 'teachers'); await room(p, '.hq-rows', 'the teachers’ rows'); await pic(p, 'admin-teachers'); await axe(p, 'Super Admin on a phone: teachers');
+  // Several at once.
+  await row('Sofia Rossi').getByRole('button', { name: 'More for Sofia Rossi' }).tap(); await p.getByRole('menuitem', { name: 'Choose several' }).tap(); await row('Tom Becker').locator('.hq-rows-b').tap(); const picks = p.locator('.hq-picks'); await picks.getByText('2 selected').waitFor(); await room(p, '.hq-picks', 'what is selected'); await pic(p, 'admin-several');
+  await picks.getByRole('button', { name: 'Actions' }).tap(); assert.ok(await p.getByRole('menuitem', { name: /Change their plan/ }).getByText('These teachers take their organisation’s plan').count(), 'it says why'); await axe(p, 'Super Admin on a phone: several'); await back(p); assert.equal(await sheet.count(), 0); assert.equal(await picks.count(), 1, 'Back closes the menu first'); await back(p); assert.equal(await picks.count(), 0, 'then what was selected'); assert.equal(await at(), '/admin?tab=teachers');
+  // One teacher.
+  await row('Sofia Rossi').locator('.hq-rows-b').tap(); const one = p.getByRole('dialog', { name: 'Sofia Rossi' }); await one.waitFor(); await one.getByRole('button', { name: 'Sign in as Sofia' }).waitFor(); await fits(p, 'one teacher'); await axe(p, 'Super Admin on a phone: one teacher'); await back(p); assert.equal(await one.count(), 0); assert.equal(await at(), '/admin?tab=teachers', 'one Back is the list'); await back(p); assert.equal(await at(), '/admin', 'and one more is the pages'); await rows.first().waitFor();
+  // Activity, errors, a whole row that is a switch, and a job's model.
+  await p.goto(BASE + '/admin?tab=activity'); await p.locator('.us-person', { hasText: 'Sofia Rossi' }).tap(); await sheet.getByText('Pressed').waitFor(); await fits(p, 'visits'); await axe(p, 'Super Admin on a phone: visits'); await back(p); assert.equal(await sheet.count(), 0); assert.equal(await at(), '/admin?tab=activity');
+  await p.goto(BASE + '/admin?tab=errors'); const fix = p.getByRole('button', { name: 'Mark as fixed' }); await fix.waitFor(); assert.ok(await p.locator('.er-page .hq-set-t').evaluate((e) => e.getBoundingClientRect().width > 250), 'an error is as wide as the screen'); await room(p, '.er-page .hq-set', 'an error'); await fits(p, 'errors');
+  await p.goto(BASE + '/admin?tab=apps'); const line = p.locator('.hq-set', { hasText: 'Documents teachers write together' }); await line.waitFor(); await line.locator('.hq-set-t').tap(); const sure = p.getByRole('dialog', { name: /^Turn Collab off for/ }); await sure.waitFor(); await back(p); assert.equal(await sure.count(), 0, 'a press on the words is the switch, and Back leaves it on'); assert.equal(await line.getByRole('switch').getAttribute('aria-checked'), 'true');
+  for (const [w, h] of [[320, 640], [844, 390]]) { await p.setViewportSize({ width: w, height: h }); for (const t of ['', '?tab=overview', '?tab=teachers', '?tab=errors', '?tab=orgs', '?tab=codes']) { await p.goto(BASE + '/admin' + t); await p.locator(t ? '.hq-main .hq-head' : '.hq-side.is-start').waitFor(); await fits(p, `Super Admin${t} ${w}`); } }
+  await p.context().close();
+}
+
+async function orgAdmin(s, BASE, axe) {
+  await s.p.goto(BASE + '/org-admin'); await put(s.p, adminDocs(Date.now()));
+  const p = await device(s, 390, 844), at = () => p.evaluate(() => location.pathname + location.search);
+  await p.goto(BASE + '/org-admin'); const rows = p.locator('.hq-side.is-start .hq-nav-i'); await rows.first().waitFor(); await axe(p, 'Organisation admin on a phone: the list');
+  await rows.filter({ hasText: 'Teachers' }).tap(); const row = p.locator('.hq-rows > li', { hasText: 'Sofia Rossi' }); await row.getByText(/Senior teacher/).waitFor(); await fits(p, 'an organisation’s teachers');
+  await row.getByRole('button', { name: 'More for Sofia Rossi' }).tap(); await p.getByRole('menuitem', { name: 'Choose several' }).tap(); await p.locator('.hq-picks').getByRole('button', { name: 'Actions' }).tap(); await p.getByRole('menuitem', { name: 'Add a tag' }).tap(); await p.getByRole('menuitem', { name: 'Exams team' }).tap();
+  await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['orgs/o1'].teachers.teacher2.tags?.includes('t1')); if (await p.locator('.hq-picks').count()) await back(p);
+  await p.getByRole('button', { name: 'Invite teachers' }).tap(); await p.getByRole('dialog').first().waitFor(); await fits(p, 'inviting');
+  await p.goto(BASE + '/org-admin?tab=classes'); await p.locator('.pho-main').waitFor(); await p.getByRole('button', { name: 'Make a class' }).last().tap(); await p.getByRole('dialog').waitFor(); await back(p); assert.equal(await p.getByRole('dialog').count(), 0); assert.equal(await at(), '/org-admin?tab=classes');
+  for (const [w, h] of [[320, 640], [844, 390]]) { await p.setViewportSize({ width: w, height: h }); for (const t of ['', '?tab=overview', '?tab=teachers', '?tab=invites', '?tab=classes', '?tab=rules', '?tab=brand', '?tab=space']) { await p.goto(BASE + '/org-admin' + t); await p.locator(t ? '.hq-main .hq-head' : '.hq-side.is-start').waitFor(); await fits(p, `Organisation admin${t} ${w}`); } }
+  await p.context().close();
+}
+
+async function publishing(s, BASE, axe) {
+  await s.p.goto(BASE + '/dev.html'); await s.p.evaluate(async () => { const m = await import('/test/public-hub-seed.ts'); await m.seedPublicHub(); });
+  await put(s.p, { 'superAdmins/teacher@example.com': { name: 'Arda', by: 'x', byName: 'The owner', at: 1 }, 'resourceHubDrafts/phone-d': { id: 'phone-d', title: 'Weekend stories', resourceType: 'activity', collectionId: 'otg', number: '070', summary: 'Find classmates who did each thing.', focus: 'Past simple questions', level: 'A2–B1', minutes: 20, interaction: 'Whole class', prep: 'No prep', mode: 'Face-to-face and online', energy: 2, state: 'draft', revision: 1, publishedRevision: null, publishedAt: null, sections: [], authorUid: 'teacher1', updatedAt: Date.now(), sourceFile: 'none' } });
+  const p = await device(s, 390, 844), sheet = p.locator('.pho-sheet'), rows = p.locator('.rad-rows > li');
+  await p.goto(BASE + '/resource-hub/admin'); await rows.filter({ hasText: 'Weekend stories' }).waitFor(); await fits(p, 'Publishing'); await room(p, '.rad-directory', 'the resources'); await axe(p, 'Publishing on a phone');
+  await p.getByRole('button', { name: /^Filter and sort/ }).tap(); await sheet.getByLabel('Level').fill('C1'); await axe(p, 'Publishing on a phone: filters'); await sheet.getByRole('button', { name: 'Show 1 resource' }).tap(); await sheet.waitFor({ state: 'detached' }); assert.equal(await rows.count(), 1); await p.getByRole('button', { name: 'Filter and sort (1)' }).tap(); await sheet.getByRole('button', { name: 'Clear all' }).tap(); await back(p); assert.equal(await sheet.count(), 0);
+  await rows.filter({ hasText: 'Weekend stories' }).getByRole('link').tap(); await p.locator('.phone-foot').getByRole('button', { name: 'Publish' }).waitFor(); await p.locator('.suite-title', { hasText: 'Weekend stories' }).waitFor(); await fits(p, 'one activity'); await pic(p, 'admin-publish');
+  await p.locator('.pho-back').first().tap(); await rows.first().waitFor(); assert.equal(await where(p), '/resource-hub/admin');
+  await p.context().close();
+}
+
 export const phoneAdminJourneys = {
+  'Admin on a phone: Super Admin is a list of pages, and each works': superAdmin,
+  'Admin on a phone: Organisation admin, a tag for several and a new class': orgAdmin,
+  'Admin on a phone: Publishing has rows, one filter sheet and Publish at the foot': publishing,
   'Admin on a phone: signing in is a step at a time, and Back goes up one': signIn,
   'Admin on a phone: a visitor’s Resource Hub has one Filters button, and Back closes the preview': visitorHub,
   'Admin on a phone: a shared lesson, somebody else’s invitation and a wrong address': links,

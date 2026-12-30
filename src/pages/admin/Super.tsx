@@ -1,4 +1,5 @@
 import { WinActions } from '../../components/Window';
+import { usePhone } from '../../lib/useMedia';
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -12,6 +13,7 @@ import { MoreButton } from '../../components/MoreButton';
 import { UiIcon } from '../../components/UiIcon';
 import { Chevron } from '../../components/Chevron';
 import { Avatar } from '../../components/avatars';
+import type { MenuItem } from '../../components/ContextMenu';
 import { SfxSettings } from '../../components/SfxSettings';
 import { SoundRecordings } from '../../components/SoundRecordings';
 import { ask, tell } from '../../lib/ask';
@@ -19,7 +21,7 @@ import { openAsUser } from '../../lib/proxy';
 import { APP_LIST, appDefault, appSwitch, PLANS, TEACHER_PLANS, planOf, addSuperAdmin, newOrg, removeOrgAdmin, removeSuperAdmin, saveAccount, saveAccountNote, useAccountNote, savePlan, saveSpace, setFeature, setTeacherApp, setTeacherOrg, orgWith, useFeatures, useSuperAdmins, type Plan, type Teacher } from '../../lib/admin';
 import { useAuth } from '../../lib/auth';
 import { OWNER_EMAIL } from '../../lib/phonAudio';
-import { GB, BulkBar, Check, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
+import { GB, BulkBar, Check, PhoneRows, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
 import { CallTools } from './CallTools';
 import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
 import { WAIT_DAYS, beingDeleted, givenGb, isPaused, limitGbOf, teachesIn, usedOf } from './attention';
@@ -38,7 +40,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
   const [q, setQ] = useState(params.get('q') || '');
   const [sort, setSort] = useState('new'), [plan, setPlan] = useState('');
   const [sheet, setSheet] = useState<'' | 'plan' | 'org'>('');
-  const [toast, say] = useNote();
+  const [toast, say] = useNote(), phone = usePhone(), openRow = (t: string) => go({ tab: 'teachers', f: f === 'all' ? '' : f, t, replace: phone }); // on the list’s own step, so one Back is the list again
   const f = params.get('f') || 'all';
   const open = params.get('t') || '';
   const active = classes.filter((c) => c.status === 'active');
@@ -80,8 +82,9 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
   const sel = useSelection(shown.map((t) => t.uid));
   const chosen = teachers.filter((t) => sel.has(t.uid));
   const orgOf = (t: Teacher) => orgs.find((o) => o.id === accounts[t.uid]?.org) ?? null;
-  const pause = async (on: boolean) => {
-    const list = chosen.filter((t) => !beingDeleted(accounts[t.uid]) && isPaused(accounts[t.uid]) !== on);
+  const exportThem = (uids?: string[]) => void saveSuperWorkbook(teachers, accounts, orgs, classes, d.invites, uids);
+  const pause = async (on: boolean, which = chosen) => {
+    const list = which.filter((t) => !beingDeleted(accounts[t.uid]) && isPaused(accounts[t.uid]) !== on);
     if (!list.length) return say(on ? 'They’re already paused.' : 'None of them is paused.');
     if (!(await ask(on ? `Pause ${plural(list.length, 'account')}? They can’t open ELT Suite until you turn their accounts back on. Nothing is deleted.` : `Let ${plural(list.length, 'teacher')} use ELT Suite again?`, { ok: on ? 'Pause' : 'Turn back on' }))) return;
     await Promise.all(list.map((t) => saveAccount(t, { suspended: on })));
@@ -93,15 +96,12 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
       <PageHead
         title="Teachers"
         lede={`${plural(teachers.length, 'account')} in ELT Suite, ${teachers.filter((t) => daysSince(t.createdAt) < 7 && t.createdAt).length} new this week.`}
+        main={{ label: 'Invite teachers', onClick: () => go({ tab: 'codes', new: '1' }) }}
+        more={[{ label: 'Download the list for Excel', icon: 'export', disabled: !teachers.length, onClick: () => exportThem() }]}
         actions={
-          <>
-            <button type="button" className="btn" disabled={!teachers.length} onClick={() => void saveSuperWorkbook(teachers, accounts, orgs, classes, d.invites)}>
+            <button type="button" className="btn" disabled={!teachers.length} onClick={() => exportThem()}>
               <UiIcon name="export" size={15} /> Export
             </button>
-            <button type="button" className="btn primary" onClick={() => go({ tab: 'codes', new: '1' })}>
-              <UiIcon name="plus" size={15} /> Invite teachers
-            </button>
-          </>
         }
       />
       <div className="hq-tools">
@@ -116,6 +116,16 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
         <p className="hint">Opening the teachers…</p>
       ) : !shown.length ? (
         <Empty title={teachers.length ? 'Nobody here' : 'No teachers yet'} text={teachers.length ? 'No teacher matches. Try another filter or search.' : 'Teachers will be here when they sign up.'} action={teachers.length ? <button type="button" className="btn" onClick={() => (setQ(''), setPlan(''), go({ tab: 'teachers', replace: true }))}>Show everyone</button> : undefined} />
+      ) : phone ? (
+        <PhoneRows label="Teachers" sel={sel} rows={shown.map((t) => {
+          const a = accounts[t.uid] ?? {}, st = stats(t);
+          return {
+            id: t.uid, name: t.name || t.email, pic: <Avatar k={t.avatar} name={t.name || t.email} size={40} />, open: () => openRow(t.uid), faint: isPaused(a),
+            line: [orgOf(t)?.name ?? `${planOf(a.plan).label} plan`, st.classes ? plural(st.classes, 'class', 'classes') : 'No classes', st.learners ? plural(st.learners, 'learner') : ''].filter(Boolean).join(' · '),
+            chips: [...(beingDeleted(a) ? [{ label: 'Being deleted', late: true }] : []), ...(isPaused(a) ? [{ label: 'Paused' }] : []), ...(a.over ? [{ label: 'Full', late: true }] : st.used >= st.of * 0.9 ? [{ label: `${fmtBytes(st.used)} of ${fmtGb(st.of / GB)}`, late: true }] : []), ...(!a.org && a.teacherTrainer ? [{ label: 'Teacher trainer' }] : []), ...(t.createdAt && daysSince(t.createdAt) < 7 ? [{ label: 'New' }] : [])],
+            menu: () => [{ label: 'Copy their email', icon: 'copyall', hint: t.email, onClick: () => void navigator.clipboard?.writeText(t.email) }, ...(beingDeleted(a) ? [] : [signInAs(t), { label: a.suspended ? 'Turn the account back on' : 'Pause the account', icon: 'lock', onClick: () => void pause(!a.suspended, [t]) }])],
+          };
+        })} />
       ) : (
         <div className="hq-table-wrap">
           <table className="hq-table">
@@ -187,7 +197,17 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
           </table>
         </div>
       )}
-      <BulkBar n={chosen.length} what={['teacher', 'teachers']} onClear={sel.clear}>
+      <BulkBar n={chosen.length} what={['teacher', 'teachers']} onClear={sel.clear} onAll={() => sel.all(true)} menu={() => {
+        const alone = chosen.some((t) => !accounts[t.uid]?.org);
+        return [
+          { label: 'Choose their organisation', icon: 'groups', onClick: () => setSheet('org') },
+          { label: 'Change their plan', icon: 'archive', disabled: !alone, hint: alone ? undefined : 'These teachers take their organisation’s plan', why: true, onClick: () => setSheet('plan') },
+          { label: 'Download for Excel', icon: 'export', onClick: () => exportThem(chosen.map((t) => t.uid)) },
+          'sep',
+          { label: 'Pause the accounts', icon: 'lock', onClick: () => void pause(true) },
+          { label: 'Turn the accounts back on', icon: 'check', onClick: () => void pause(false) },
+        ];
+      }}>
         <button type="button" className="btn small-btn" onClick={() => setSheet('org')}>
           Organisation
         </button>
@@ -202,7 +222,7 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
         <button type="button" className="btn small-btn" onClick={() => void pause(false)}>
           Turn back on
         </button>
-        <button type="button" className="btn small-btn" onClick={() => void saveSuperWorkbook(teachers, accounts, orgs, classes, d.invites, chosen.map((t) => t.uid))}>
+        <button type="button" className="btn small-btn" onClick={() => exportThem(chosen.map((t) => t.uid))}>
           Export
         </button>
       </BulkBar>
@@ -213,6 +233,8 @@ export function SuperTeachers({ d, go, params }: { d: SuperData; go: Go; params:
     </div>
   );
 }
+
+const signInAs = (t: { uid: string; name?: string; email: string }): MenuItem => ({ label: `Sign in as ${(t.name || t.email).split(' ')[0]}`, icon: 'person', hint: 'Opens ELT Suite in a new tab as this person sees it', why: true, onClick: () => void openAsUser({ uid: t.uid, name: t.name || t.email }).then((m) => m && void tell(m)) });
 
 function BulkPlan({ d, list, onClose, onDone }: { d: SuperData; list: Teacher[]; onClose: () => void; onDone: (m: string) => void }) {
   const [plan, setPlan] = useState<Plan>('teacher');
@@ -402,7 +424,8 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
     if ((used ?? 0) > gb * GB && !(await ask(`Give ${name} ${fmtGb(gb)} of space? They use ${fmtBytes(used ?? 0)}, so they can’t save anything new until they delete some files. Nothing is deleted.`, { ok: `Give ${fmtGb(gb)}` }))) return;
     await saveSpace(t, null);
   };
-  const name = t.name || t.email;
+  const name = t.name || t.email, phone = usePhone();
+  const pauseThis = () => void ask(a.suspended ? `Let ${name} use ELT Suite again?` : `Pause ${name}’s account? They can’t open ELT Suite until you turn it back on. Nothing is deleted.`, { ok: a.suspended ? 'Turn back on' : 'Pause' }).then((ok) => ok && void saveAccount(t, { suspended: !a.suspended }));
   const { profile } = useAuth();
   const [moving, setMoving] = useState<{ from: Org; to: Org | null } | null>(null);
   const moveTo = async (id: string) => {
@@ -414,19 +437,20 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
   };
   return (
     <Drawer
+      back="Teachers"
       title={name}
       sub={t.email}
       pic={<Avatar k={t.avatar} name={name} size={46} />}
       onClose={onClose}
       foot={going ? <p className="hint" role="status">This account is being deleted, with its classes and files. Deleting can take a few minutes, and then the account leaves this list.</p> : (
         <>
-          <button type="button" className="btn" onClick={() => void openAsUser({ uid: t.uid, name }).then((m) => m && void tell(m))} data-tip="Opens ELT Suite in a new tab as this person sees it">
+          {!(phone && a.suspended) && <button type="button" className={'btn' + (phone ? ' primary' : '')} onClick={() => signInAs(t).onClick()} data-tip="Opens ELT Suite in a new tab as this person sees it">
             Sign in as {name.split(' ')[0]}
-          </button>
-          <button type="button" className={'btn' + (a.suspended ? ' primary' : '')} onClick={() => void ask(a.suspended ? `Let ${name} use ELT Suite again?` : `Pause ${name}’s account? They can’t open ELT Suite until you turn it back on. Nothing is deleted.`, { ok: a.suspended ? 'Turn back on' : 'Pause' }).then((ok) => ok && void saveAccount(t, { suspended: !a.suspended }))}>
+          </button>}
+          {(!phone || a.suspended) && <button type="button" className={'btn' + (a.suspended ? ' primary' : '')} onClick={pauseThis}>
             {a.suspended ? 'Turn the account back on' : 'Pause the account'}
-          </button>
-          <span className="hq-foot-more"><MoreButton label={`More for ${name}`} items={() => [{ label: 'Copy their email', onClick: () => void navigator.clipboard?.writeText(t.email) }, 'sep', { label: 'Delete the account…', danger: true, onClick: () => setDeleting(true) }]} /></span>
+          </button>}
+          <span className="hq-foot-more"><MoreButton label={`More for ${name}`} items={() => [...(!phone ? [] : a.suspended ? [signInAs(t)] : [{ label: 'Pause the account', onClick: pauseThis }]), { label: 'Copy their email', onClick: () => void navigator.clipboard?.writeText(t.email) }, 'sep', { label: 'Delete the account…', danger: true, onClick: () => setDeleting(true) }]} /></span>
         </>
       )}
     >
@@ -537,7 +561,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
 // ------------------------------------------------------------------ organisations
 export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URLSearchParams }) {
   const { orgs, classes, invites } = d;
-  const [making, setMaking] = useState(false);
+  const [making, setMaking] = useState(false), phone = usePhone();
   const [q, setQ] = useState('');
   const f = params.get('f') || 'all';
   const FILTERS: Record<string, (o: (typeof orgs)[number]) => boolean> = { all: () => true, noadmin: (o) => !o.adminEmails.length, over: (o) => givenGb(o) > o.limitGb };
@@ -553,15 +577,12 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
       <PageHead
         title="Organisations"
         lede="Schools and centres with their own admins, plan and space. Open one to manage it as its admins do."
+        main={{ label: 'New organisation', onClick: () => setMaking(true) }}
+        more={[{ label: 'Download the list for Excel', icon: 'export', disabled: !orgs.length, onClick: () => void saveSuperWorkbook(d.teachers, d.accounts, orgs, classes, invites) }]}
         actions={
-          <>
             <button type="button" className="btn" disabled={!orgs.length} onClick={() => void saveSuperWorkbook(d.teachers, d.accounts, orgs, classes, invites)}>
               <UiIcon name="export" size={15} /> Export
             </button>
-            <button type="button" className="btn primary" onClick={() => setMaking(true)}>
-              <UiIcon name="plus" size={15} /> New organisation
-            </button>
-          </>
         }
       />
       <div className="hq-tools">
@@ -572,6 +593,16 @@ export function SuperOrgs({ d, go, params }: { d: SuperData; go: Go; params: URL
         <Empty title="No organisations yet" text="Make one, then add its admins and teachers." action={<button type="button" className="btn primary" onClick={() => setMaking(true)}>New organisation</button>} />
       ) : !shown.length ? (
         <Empty title="None here" text="No organisation matches." />
+      ) : phone ? (
+        <PhoneRows label="Organisations" rows={shown.map((o) => {
+          const mine = classes.filter((c) => c.org === o.id && c.status === 'active'), g = givenGb(o), wait = invites.filter((i) => i.org === o.id && i.status === 'pending'), to = (tab: string) => go({ org: o.id, tab });
+          return {
+            id: o.id, name: o.name, pic: o.brand?.logo ? <img className="hq-side-logo" src={o.brand.logo} alt="" /> : <span className="hq-side-mark org" aria-hidden="true">{o.name.slice(0, 1)}</span>, open: () => to('overview'),
+            line: [plural(Object.keys(o.teachers).length, 'teacher'), plural(mine.length, 'class', 'classes'), plural(mine.reduce((n, c) => n + (c.learnerCount ?? 0), 0), 'learner')].join(' · '),
+            chips: [...(!o.adminEmails.length ? [{ label: 'No admin', late: true }] : []), ...(wait.length ? [{ label: `${plural(wait.length, 'invitation')} waiting`, late: wait.some((i) => daysSince(i.at) >= WAIT_DAYS) }] : []), ...(g > o.limitGb ? [{ label: `${fmtGb(g)} given of ${fmtGb(o.limitGb)}`, late: true }] : [])],
+            menu: () => [{ label: 'Open its teachers', icon: 'person', onClick: () => to('teachers') }, { label: 'Open its invitations', icon: 'message', onClick: () => to('invites') }, { label: 'Open its plan and limits', icon: 'archive', onClick: () => to('space') }],
+          };
+        })} />
       ) : (
         <div className="hq-table-wrap">
           <table className="hq-table">

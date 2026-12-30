@@ -27,10 +27,7 @@ export async function pageWidths(s, BASE) {
     const gutter = width > 1024 ? 32 : 16, bars = new Map();
     for (const [path, sel] of [...BROWSE(s.demo), ...READ]) {
       await clear(); await p.goto(BASE + path);
-      // Super Admin asks for a bigger screen first on a phone.
-      const anyway = p.getByRole('button', { name: 'Open it anyway', exact: true });
-      await p.locator(sel).or(anyway).first().waitFor({ timeout: 60000 });
-      if (await anyway.count()) { await anyway.click(); await p.locator(sel).first().waitFor(); }
+      await p.locator(sel).first().waitFor({ timeout: 60000 });
       // Let the page finish loading, so moving on doesn’t cut its parts short.
       await p.waitForLoadState('networkidle');
       const m = await p.evaluate(sides, sel), side = READ.some(([r]) => r === path) ? Math.max(gutter, (width - 1080) / 2) : gutter;

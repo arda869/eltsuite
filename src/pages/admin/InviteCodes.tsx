@@ -253,7 +253,7 @@ export function InviteCodes({ org, orgs, way, making: makingNow = false, onMakin
   if (org) return <>{way}{body}</>;
   return (
     <div className="hq-page">
-      <PageHead title="Invitations" lede={signUp?.open ? 'Anyone can sign up at the moment. Codes still work.' : 'New teachers need an invitation. Send them a code, or its link.'} actions={makeButton} />
+      <PageHead title="Invitations" lede={signUp?.open ? 'Anyone can sign up at the moment. Codes still work.' : 'New teachers need an invitation. Send them a code, or its link.'} main={{ label: 'Make a code', onClick: () => setMaking(true) }} />
       {body}
     </div>
   );

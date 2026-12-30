@@ -36,6 +36,8 @@ import { clearHiddenShelf, syncVisitorFlags, visitorFlagsOf, type VisitorFlags }
 import { PickOfTheWeekEditor } from './PickOfTheWeekEditor';
 import { loadPreparedLesson, parsePreparedLesson } from './preparedLesson';
 import { NotYours } from '../pages/admin/ui';
+import { PhoneFoot, PhoneMain, usePhone } from '../components/phone';
+import { MoreButton } from '../components/MoreButton';
 import '../pages/admin.css';
 import './hub-editor.css';
 
@@ -45,10 +47,12 @@ export function ResourceHubAdminPage() {
   const { user, profile } = useAuth();
   const isSuper = useSuper();
   const { id } = useParams<{ id?: string }>();
-  const [params] = useSearchParams();
+  const [params] = useSearchParams(), phone = usePhone(), [name, setName] = useState('');
   if (isSuper === null) return <Loader full label="Checking Resource Hub access" />;
   if (!user || !isSuper) return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><PageFrame kind="plain"><NotYours title="Only ELT Suite’s super admins can publish" text="You can open and print everything in the Resource Hub, and copy activities into your classes." to="/resource-hub" go="Go to the Resource Hub" /></PageFrame></div>;
-  return <div className="shell rhe-shell"><TopBar title="Publishing" path={[{ label: 'Resource Hub', to: '/resource-hub' }]} /><PageFrame kind="plain" className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} name={profile?.displayName || user.displayName || 'Teacher'} />}</PageFrame></div>;
+  // On a phone the bar names the lesson or collection that is open, and Back goes to Publishing.
+  const hub = { label: 'Resource Hub', to: '/resource-hub' }, set = HUB_COLLECTIONS.find(item => item.id === params.get('collection'))?.title, inside = phone && (id || set);
+  return <div className="shell rhe-shell"><TopBar title={inside ? (id ? name || 'Details' : set!) : 'Publishing'} path={inside ? [hub, { label: 'Publishing', to: '/resource-hub/admin' }] : [hub]} /><PageFrame kind="plain" className="rhe-main">{id ? <LinkedResource key={id} id={id} uid={user.uid} onName={setName} /> : params.get('collection') ? <CollectionEditor id={params.get('collection') as HubCollectionId} uid={user.uid} /> : <EditorIndex uid={user.uid} name={profile?.displayName || user.displayName || 'Teacher'} />}</PageFrame></div>;
 }
 
 /** Your standalone lessons in My Files, to publish one to the Resource Hub. */
@@ -81,7 +85,7 @@ function EditorIndex({ uid, name }: { uid: string; name: string }) {
   const [published, setPublished] = useState<HubResourceEdition[] | null>(null);
   const [error, setError] = useState('');
   const [linking, setLinking] = useState(false);
-  const [purging, setPurging] = useState(false);
+  const [purging, setPurging] = useState(false), phone = usePhone();
   useEffect(() => void clearHiddenShelf().catch(console.error), []);
   useEffect(() => subscribeResourceDrafts(setDrafts, cause => setError(friendlyError(cause))), []);
   useEffect(() => subscribePublishedResources(setPublished, cause => setError(friendlyError(cause))), []);
@@ -113,7 +117,7 @@ function EditorIndex({ uid, name }: { uid: string; name: string }) {
     catch { setError('We couldn’t delete every old draft. Check your connection and try again.'); }
     finally { setPurging(false); }
   };
-  return <div className="rhe-index"><header className="rhe-page-head"><div><h1>Publish to the Resource Hub</h1><p>Make the lesson in My Files, in the same editor as Classes. Then link it here, add its details and publish it. Teachers see that copy until you publish again. You can also load a prepared lesson, which is a file with a lesson and its details. Loading makes a lesson in My Files and a draft here for you to check.</p></div><div className="rhe-head-actions"><button type="button" className="btn" disabled={loading} onClick={() => preparedFile.current?.click()}>{loading ? 'Loading…' : 'Load a prepared lesson'}</button><input ref={preparedFile} type="file" className="sr-only" tabIndex={-1} aria-label="Prepared lesson file" accept=".json,application/json" onChange={event => { void loadPrepared(event.target.files?.[0]); event.target.value = ''; }} /><button type="button" className="rh-primary" onClick={() => setLinking(true)}>Link a lesson</button></div></header>
+  return <div className="rhe-index"><header className="rhe-page-head"><div><h1>Publish to the Resource Hub</h1><p>Make the lesson in My Files, in the same editor as Classes. Then link it here, add its details and publish it. Teachers see that copy until you publish again. You can also load a prepared lesson, which is a file with a lesson and its details. Loading makes a lesson in My Files and a draft here for you to check.</p></div><div className="rhe-head-actions">{phone ? <MoreButton label="More for Publishing" items={() => [{ label: loading ? 'Loading…' : 'Load a prepared lesson', icon: 'import', disabled: loading, onClick: () => preparedFile.current?.click() }]} /> : <button type="button" className="btn" disabled={loading} onClick={() => preparedFile.current?.click()}>{loading ? 'Loading…' : 'Load a prepared lesson'}</button>}<input ref={preparedFile} type="file" className="sr-only" tabIndex={-1} aria-label="Prepared lesson file" accept=".json,application/json" onChange={event => { void loadPrepared(event.target.files?.[0]); event.target.value = ''; }} />{phone ? <PhoneMain label="Link a lesson" onClick={() => setLinking(true)} /> : <button type="button" className="rh-primary" onClick={() => setLinking(true)}>Link a lesson</button>}</div></header>
     {error && <p className="rhe-error" role="alert">{error}</p>}
     {old.length > 0 && <div className="rhe-old-drafts" role="status"><span><b>{old.length === 1 ? '1 draft' : `${old.length} drafts`} from the old Hub editor.</b> They aren’t linked to a lesson, so they can’t be published.</span><button type="button" className="btn small-btn" disabled={purging} onClick={() => void purge()}>{purging ? 'Deleting…' : 'Delete old drafts'}</button></div>}
     <PickOfTheWeekEditor uid={uid} published={published} />
@@ -125,8 +129,8 @@ function EditorIndex({ uid, name }: { uid: string; name: string }) {
 }
 
 /** One Resource Hub lesson or activity: the lesson it comes from, its details, and publishing. */
-function LinkedResource({ id, uid }: { id: string; uid: string }) {
-  const navigate = useNavigate();
+function LinkedResource({ id, uid, onName }: { id: string; uid: string; /** Its title, for the bar. */ onName: (name: string) => void }) {
+  const navigate = useNavigate(), phone = usePhone();
   const publishedCollections = usePublishedHubCollections();
   const [lesson, setLesson] = useState<{ title: string; sections: HubEditorSection[] } | null>(null);
   const [lessonError, setLessonError] = useState('');
@@ -146,7 +150,8 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
     getDocs(collection(db, 'resourceHubPublished', id, 'editions')).then(snapshot => { if (live) setEditions(snapshot.docs.map(item => item.data() as { edition: number; publishedAt: number }).sort((a, b) => b.edition - a.edition)); }, () => {});
     return () => { live = false; };
   }, [id]);
-  const sourceFile = draft?.sourceFile;
+  const sourceFile = draft?.sourceFile, title = draft?.title;
+  useEffect(() => { if (title !== undefined) onName(title || 'No title yet'); }, [title, onName]);
   const readLesson = () => {
     if (!sourceFile) { setLesson(null); return; }
     setLessonError('');
@@ -208,6 +213,7 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
   const changed = !!lesson && draft.publishedAt != null && draft.sourceHash !== sectionsHash(lesson.sections);
   const locked = draft.publishedRevision != null;
   const editable = busy === '';
+  const publishButton = <button type="button" className={phone ? 'btn primary' : 'rh-primary'} disabled={!editable || problems.length > 0 || !lesson} onClick={() => void publish()}>{busy === 'publishing' ? 'Publishing…' : draft.publishedAt ? 'Publish again' : 'Publish'}</button>;
   return <div className="rhe-linked">
     <header className="rhe-page-head">
       <div>
@@ -217,7 +223,7 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
         <p>{draft.publishedAt ? <>Published {new Date(draft.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. <Link to={`/resource-hub?activity=${publishedId}`} target="_blank" rel="noopener noreferrer">See it in the Resource Hub</Link></> : 'Not published yet. Teachers can’t see it.'}</p>
       </div>
       <div className="rhe-head-actions">
-        <button type="button" className="rh-primary" disabled={!editable || problems.length > 0 || !lesson} onClick={() => void publish()}>{busy === 'publishing' ? 'Publishing…' : draft.publishedAt ? 'Publish again' : 'Publish'}</button>
+        {!phone && publishButton}
         <button type="button" className="btn small-btn rhl-more" aria-label="More" data-tip="More" disabled={!editable} onClick={event => openMenuAt(event.currentTarget, [{ label: `Delete ${kind}…`, icon: 'trash', danger: true, onClick: () => void remove() }])}><UiIcon name="more" size={16} /></button>
       </div>
     </header>
@@ -262,6 +268,7 @@ function LinkedResource({ id, uid }: { id: string; uid: string }) {
     </section>
     <section className="rhe-edit-card"><h2>History</h2><p className="rhe-card-intro">Each time you publish, the Resource Hub keeps that copy. If you change the lesson later, the copy stays the same.</p>{editions.length ? <ul className="rhe-history">{editions.map((edition, index) => <li key={edition.edition}><strong>Edition {edition.edition}</strong><span>{new Date(edition.publishedAt).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>{index === 0 && <em>Published now</em>}</li>)}</ul> : <p>Nothing published yet.</p>}</section>
     {choosing && <LessonPicker uid={uid} current={draft.sourceFile} title={draft.sourceFile ? 'Link another lesson' : 'Link a lesson'} action="Link lesson" onPick={relink} onClose={() => setChoosing(false)} />}
+    {phone && <PhoneFoot label="This lesson">{publishButton}</PhoneFoot>}
   </div>;
 }
 
@@ -269,7 +276,7 @@ const BackToPublishing = () => <Link to="/resource-hub/admin" className="rh-back
 
 function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
   const seed = HUB_COLLECTIONS.find(item => item.id === id);
-  const [busy, setBusy] = useState<'' | 'picture' | 'publishing'>('');
+  const [busy, setBusy] = useState<'' | 'picture' | 'publishing'>(''), phone = usePhone();
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const { draft, dirty, patch, open, take, keep } = useKeptDraft<HubCollectionDraft>(saveCollectionDraft, { busy: busy === 'publishing', onError: setError, thing: 'this collection' });
@@ -299,6 +306,7 @@ function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
   // Publishing leaves the draft one step on from what teachers see; a change takes it further.
   const waiting = dirty || (draft.publishedRevision == null ? draft.revision > 0 : draft.revision > draft.publishedRevision + 1);
   const editing = busy !== 'publishing';
+  const publishButton = <button type="button" className={phone ? 'btn primary' : 'rh-primary'} disabled={!!busy || !waiting || !draft.title.trim() || !draft.promise.trim()} onClick={() => void publish()}>{busy === 'publishing' ? 'Publishing…' : draft.publishedAt ? 'Publish again' : 'Publish'}</button>;
   // A published pack's worksheets take the colour of their level.
   const byLevel = !!packArtOf(draft.title);
   const picture = (kind: 'cover' | 'header', now: string, add: string, replace: string, about: string) => <label className={`rhe-drop${kind === 'header' ? ' rhe-drop-wide' : ''}${now ? ' has' : ''}`} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void upload(event.dataTransfer.files?.[0], kind); }}>{now && <img src={now} alt="" />}<span className="rhe-drop-text"><b>{now ? replace : add}</b><small>{about}</small></span><input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" disabled={!!busy} onChange={event => { void upload(event.target.files?.[0], kind); event.target.value = ''; }} /></label>;
@@ -309,7 +317,7 @@ function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
         <h1>{seed.title}</h1>
         <p>{draft.publishedAt ? `Published ${new Date(draft.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. ` : ''}Your changes are saved as you make them. Teachers see them when you press Publish.</p>
       </div>
-      <div className="rhe-head-actions"><button type="button" className="rh-primary" disabled={!!busy || !waiting || !draft.title.trim() || !draft.promise.trim()} onClick={() => void publish()}>{busy === 'publishing' ? 'Publishing…' : draft.publishedAt ? 'Publish again' : 'Publish'}</button></div>
+      {!phone && <div className="rhe-head-actions">{publishButton}</div>}
     </header>
     {error && <p className="rhe-error" role="alert">{error}</p>}
     {note && !waiting && <p className="rhe-note" role="status">{note}</p>}
@@ -323,13 +331,14 @@ function CollectionEditor({ id, uid }: { id: HubCollectionId; uid: string }) {
       <div className="rhe-identity-form">
         <section className="rhe-identity-step"><h3><span>1</span>Name and summary</h3><label className="rhe-wide-field">Name<input value={draft.title} disabled={!editing} onChange={event => patch({ title: event.target.value })} /></label><label className="rhe-wide-field">Summary <small>One sentence under the name</small><textarea value={draft.promise} disabled={!editing} rows={2} onChange={event => patch({ promise: event.target.value })} /></label></section>
         <section className="rhe-identity-step"><h3><span>2</span>Pictures</h3><div className="rhe-identity-drops">
-          {picture('cover', draft.cover, 'Add a cover', 'Replace the cover', 'Drop a picture here or choose one. JPG, PNG or WebP, at least 500 × 500.')}
+          {picture('cover', draft.cover, 'Add a cover', 'Replace the cover', phone ? 'JPG, PNG or WebP, at least 500 × 500.' : 'Drop a picture here or choose one. JPG, PNG or WebP, at least 500 × 500.')}
           {picture('header', draft.headerImage, 'Add a page header (optional)', 'Replace the page header', 'Shown at the top of printed pages. At least 700 × 150.')}
         </div>{draft.headerImage && <button type="button" className="rhe-identity-remove" disabled={!!busy} onClick={() => patch({ headerImage: '' })}>Remove the page header</button>}</section>
         <section className="rhe-identity-step"><h3><span>3</span>Colours</h3><div className="rhe-identity-colours">{([['accent', 'On screen'], ['paperAccent', 'On paper']] as const).filter(([key]) => key === 'accent' || !byLevel).map(([key, label]) => <label key={key} className="rhe-swatch"><input type="color" value={/^#[0-9a-fA-F]{6}$/.test(draft[key]) ? draft[key] : seed.accent} disabled={!editing} onChange={event => patch(key === 'accent' ? { accent: event.target.value } : { paperAccent: event.target.value })} /><span><b>{label}</b><small>{draft[key]}</small></span></label>)}</div>{byLevel && <p className="hint">On paper, each worksheet uses the colour of its level.</p>}</section>
         <div className="rhe-visibility"><div><strong>Show it to teachers</strong><span>If you turn this setting off and publish, teachers and visitors can’t see the collection. You can still see it here in Publishing.</span></div><button type="button" role="switch" aria-label="Show it to teachers" aria-checked={draft.visible !== false} disabled={!editing} className={draft.visible !== false ? 'on' : ''} onClick={() => patch({ visible: draft.visible === false })}><span /></button></div>
       </div>
     </div>
+    {phone && <PhoneFoot label="This collection">{publishButton}</PhoneFoot>}
   </div>;
 }
 

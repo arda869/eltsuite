@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../../lib/firebase';
@@ -8,6 +8,8 @@ import { UiIcon } from '../../components/UiIcon';
 import './ai-routing-lab.css';
 import { PageHead } from './ui';
 import { ask } from '../../lib/ask';
+import { usePhone } from '../../lib/useMedia';
+import { PhoneSheet } from '../../components/phone';
 
 type ProviderId = 'openai' | 'googleAIStudio' | 'runway' | 'deepseek' | 'elevenlabs' | 'anthropic';
 type Credential = { stored?: boolean; connected?: boolean; status?: string; checkedAt?: number | null };
@@ -67,7 +69,7 @@ export function AiRoutingLab() {
   const [draftThinking, setDraftThinking] = useState<Record<string, string | null>>({});
   const [browsedProviders, setBrowsedProviders] = useState<Record<string, string>>({});
   const [category, setCategory] = useState('all');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(''), phone = usePhone(), [openJob, setOpenJob] = useState('');
   const [busy, setBusy] = useState('load');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -312,7 +314,7 @@ export function AiRoutingLab() {
               const models = action.models.filter(id => settings.models[id]?.provider === provider);
               const families = [...new Set(models.map(id => settings.models[id]?.family || 'Models'))];
               const renderOption = (id: string) => <option key={id} value={id}>{optionLabel(id, settings.models)}{action.wholeLesson && settings.models[id]?.slow ? ' · Single tasks only' : ''}</option>;
-              return <div className={'routing-action-row' + (changed ? ' is-changed' : '')} key={action.id}>
+              const fields = <div className={'routing-action-row' + (changed ? ' is-changed' : '')} key={action.id}>
                 <div className="routing-action-copy"><label htmlFor={'routing-model-' + action.id}>{action.label}</label><p id={'routing-detail-' + action.id}>{action.detail}</p></div>
                 <div className="routing-provider-field"><label className="routing-field-label" htmlFor={'routing-provider-select-' + action.id}>Provider</label><NSelect id={'routing-provider-select-' + action.id} value={provider} disabled={!!busy} aria-label={action.label + ' provider'} aria-describedby={'routing-detail-' + action.id} onChange={event => setBrowsedProviders(previous => ({ ...previous, [action.id]: event.target.value }))}>
                   {!providers.includes(provider) && <option value={provider} disabled>{provider || 'Unavailable'}</option>}
@@ -328,6 +330,13 @@ export function AiRoutingLab() {
                 {!browsing && !!selected?.promisedUntil && <p className="routing-choice-state">{modelLabel(draft[action.id], settings.models)} is only promised until {dayText(selected.promisedUntil)}, and may stop after that.</p>}
                 {(browsing || changed || selected?.ready === false) ? <p id={'routing-state-' + action.id} className={'routing-choice-state' + (selected?.ready === false ? ' needs-check' : '')}>{browsing ? 'Choose a model to change this job.' : changed ? 'Not saved yet.' : ''}{!browsing && selected?.ready === false ? selected.status === 'key_required' ? ' This model needs a key first.' : ' This model needs a check first.' : ''}{(changed || browsing) && <span className="routing-current-model"> Now: {modelLabel(settings.routes[action.id], settings.models)}{savedEffort ? ', ' + (effortLabels[savedEffort] || savedEffort).toLowerCase() + ' thinking' : ''}.</span>}{!browsing && selected?.reasoningNote && <small className="routing-thinking-note" id={'routing-thinking-note-' + action.id}> {selected.reasoningNote}</small>}</p> : <span id={'routing-state-' + action.id} hidden>In use</span>}
               </div>;
+              if (!phone) return fields;
+              // On a phone each job is a row, and its choices come up from below.
+              const now = [modelLabel(draft[action.id], settings.models), selectedEffort ? (effortLabels[selectedEffort] || selectedEffort).toLowerCase() + ' thinking' : ''].filter(Boolean).join(' · ');
+              return <Fragment key={action.id}>
+                <button type="button" className="routing-job" aria-haspopup="dialog" onClick={() => setOpenJob(action.id)}><span><b>{action.label}</b><small>{now || 'Choose a model'}</small>{(changed || action.setAside || selected?.ready === false) && <em>{changed ? 'Not saved yet' : 'Look at this'}</em>}</span><Chevron side size={12} /></button>
+                {openJob === action.id && <PhoneSheet title={action.label} sub={action.detail} onClose={() => setOpenJob('')}><div className="routing-lab routing-job-sheet">{fields}</div></PhoneSheet>}
+              </Fragment>;
             })}
           </section>;
         })}

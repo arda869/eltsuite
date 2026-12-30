@@ -1,5 +1,6 @@
 import { DateField } from '../../components/DateField';
 import { WinActions } from '../../components/Window';
+import { usePhone } from '../../lib/useMedia';
 import { copyText } from '../../lib/copyText';
 import { useEffect, useState } from 'react';
 import { LimitError } from '../../lib/limitError';
@@ -13,7 +14,7 @@ import type { Learner } from '../../lib/learners';
 import { AgesField, type Ages } from '../../components/ClassAges';
 import { createClass, type ClassDoc } from '../../lib/classes';
 import { classDefaults, levelsFor, type OrgClass } from '../../lib/admin';
-import { BulkBar, Check, Empty, PageHead, Pills, Search, Sheet, Who, dateStr, millis, plural, useNote, useSelection } from './ui';
+import { BulkBar, Check, PhoneRows, Empty, PageHead, Pills, Search, Sheet, Who, dateStr, millis, plural, useNote, useSelection } from './ui';
 import { giveClassTo, saidBy } from '../../lib/leaveOrg';
 import { classEnded, noTeacher, teacherOf } from './attention';
 import './leave-window.css';
@@ -27,7 +28,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
   const [q, setQ] = useState('');
   const [who, setWho] = useState('');
   const [level, setLevel] = useState('');
-  const [toast, say] = useNote();
+  const [toast, say] = useNote(), phone = usePhone();
   const f = params.get('f') || 'active';
   const open = params.get('c') || '';
   const making = params.get('new') === '1';
@@ -57,24 +58,23 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
   const levels = [...new Set(classes.map((c) => c.level).filter(Boolean))].sort();
   const teacherOpts = Object.entries(org.teachers).filter(([uid]) => classes.some((c) => c.teacherId === uid || c.coTeachers?.[uid])).map(([uid, t]) => ({ v: uid, label: t.name || t.email }));
   if (cur) return <ClassView d={d} c={cur} onBack={() => go({ tab: 'classes', f: f === 'active' ? '' : f })} />;
-  const copyCodes = () => {
-    const txt = chosen.map((c) => `${c.name}: ${c.classCode}`).join('\n');
-    void copyText(txt).then(() => say(`${plural(chosen.length, 'class code')} copied.`));
+  const copyCodes = (list = chosen) => {
+    const txt = list.length === 1 ? list[0].classCode : list.map((c) => `${c.name}: ${c.classCode}`).join('\n');
+    void copyText(txt).then(() => say(`${plural(list.length, 'class code')} copied.`));
   };
+  const exportThem = (ids?: string[]) => void saveOrgWorkbook(org, classes, d.accounts, d.invites, 'classes', ids);
+  const openRow = (id: string) => go({ tab: 'classes', f: f === 'active' ? '' : f, c: id });
   return (
     <div className="hq-page">
       <PageHead
         title="Classes"
         lede={org.policy?.createClasses === false ? `Your teachers don’t make their own classes, so make them here.` : `Your teachers make their own classes. You can also make one for a teacher here.`}
+        main={{ label: 'Make a class', onClick: () => go({ tab: 'classes', f: f === 'active' ? '' : f, new: '1', replace: phone }) }}
+        more={[{ label: 'Download the list for Excel', icon: 'export', disabled: !classes.length, onClick: () => exportThem() }]}
         actions={
-          <>
-            <button type="button" className="btn" disabled={!classes.length} onClick={() => void saveOrgWorkbook(org, classes, d.accounts, d.invites, 'classes')}>
+            <button type="button" className="btn" disabled={!classes.length} onClick={() => exportThem()}>
               <UiIcon name="export" size={15} /> Export
             </button>
-            <button type="button" className="btn primary" onClick={() => go({ tab: 'classes', f: f === 'active' ? '' : f, new: '1' })}>
-              <UiIcon name="plus" size={15} /> Make a class
-            </button>
-          </>
         }
       />
       <div className="hq-tools">
@@ -91,6 +91,13 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
         <Empty title="No classes yet" text={org.policy?.createClasses === false ? 'Make a class for one of your teachers.' : 'Your teachers’ classes will be here, with their learners.'} action={<button type="button" className="btn primary" onClick={() => go({ tab: 'classes', new: '1' })}>Make a class</button>} />
       ) : !shown.length ? (
         <Empty title="No class here" text="No class matches. Try another filter or search." action={<button type="button" className="btn" onClick={() => (setQ(''), setWho(''), setLevel(''), go({ tab: 'classes', replace: true }))}>Show active classes</button>} />
+      ) : phone ? (
+        <PhoneRows label="Classes" sel={sel} rows={shown.map((c) => ({
+          id: c.id, name: c.name, open: () => openRow(c.id),
+          line: [noTeacher(c) ? '' : teacherOf(org, c), c.level, c.learnerCount ? plural(c.learnerCount, 'learner') : 'No learners'].filter(Boolean).join(' · '),
+          chips: [...(noTeacher(c) ? [{ label: 'No teacher', late: true }] : []), ...(c.status === 'archived' ? [{ label: 'Archived' }] : []), ...(c.kind === 'training' ? [{ label: 'Teacher training' }] : []), ...(classEnded(c) ? [{ label: `Finished ${fmtDay(c.dates?.end)}`, late: true }] : [])],
+          menu: () => [{ label: 'Copy the class code', icon: 'copyall', hint: c.classCode, onClick: () => copyCodes([c]) }],
+        }))} />
       ) : (
         <div className="hq-table-wrap">
           <table className="hq-table">
@@ -146,11 +153,11 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
           </table>
         </div>
       )}
-      <BulkBar n={chosen.length} what={['class', 'classes']} onClear={sel.clear}>
-        <button type="button" className="btn small-btn" onClick={copyCodes}>
+      <BulkBar n={chosen.length} what={['class', 'classes']} onClear={sel.clear} onAll={() => sel.all(true)} menu={() => [{ label: 'Copy the class codes', icon: 'copyall', onClick: () => copyCodes() }, { label: 'Download for Excel', icon: 'export', onClick: () => exportThem(chosen.map((c) => c.id)) }]}>
+        <button type="button" className="btn small-btn" onClick={() => copyCodes()}>
           Copy class codes
         </button>
-        <button type="button" className="btn small-btn" onClick={() => void saveOrgWorkbook(org, classes, d.accounts, d.invites, 'classes', chosen.map((c) => c.id))}>
+        <button type="button" className="btn small-btn" onClick={() => exportThem(chosen.map((c) => c.id))}>
           Export
         </button>
       </BulkBar>

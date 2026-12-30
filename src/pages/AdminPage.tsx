@@ -1,10 +1,11 @@
 import { PageFrame } from '../components/PageFrame';
 import { NSelect } from '../components/Select';
-import { scrollPageTo } from '../lib/pageScroll';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { pageScroller, scrollPageTo } from '../lib/pageScroll';
+import { usePhone } from '../lib/useMedia';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link, useNavigationType, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { TopBar } from '../components/TopBar';
+import { TopBar, type Crumb } from '../components/TopBar';
 import { UiIcon } from '../components/UiIcon';
 import { Chevron } from '../components/Chevron';
 import { Loader } from '../components/Loader';
@@ -19,6 +20,7 @@ import type { OrgData, Go, SuperData } from './admin/types';
 import './admin.css';
 import './control.css';
 import './admin-plain.css';
+import './admin-phone.css';
 
 
 // The overview opens with the app. Load the deeper admin tools only when selected.
@@ -54,6 +56,8 @@ const BrandKit = lazy(() => import('./admin/BrandKit').then((m) => ({ default: m
 // organisation and switch.
 // Organisation admin (/org-admin) is for an organisation's admins: their organisation only.
 // Where you are lives in the address (?org=…&tab=…), so every page can be linked to and Back works.
+// On a phone the address without a tab is the list of the pages, and each page has its own name in the bar and Back to
+// that list. The overview is one of them there (?tab=overview).
 
 type NavItem = { k: string; label: string; icon: string; n?: number; badge?: number; keys?: string };
 const OLD: Record<string, string> = { drives: 'library' };
@@ -81,8 +85,15 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
     [orgId, owner, orgs?.length, setParams],
   );
   const mainRef = useRef<HTMLElement>(null);
-  // A new page starts at its top.
-  useEffect(() => void scrollPageTo(0), [tab, orgId, params.get('c')]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new page starts at its top. On a phone, Back finds a list where it was left.
+  const phone = usePhone(), start = phone && !params.get('tab'), place = [start ? '' : tab, orgId, params.get('c')].join(), came = useNavigationType(), left = useRef(new Map<string, number>());
+  useEffect(() => scrollPageTo(phone && came === 'POP' ? left.current.get(place) ?? 0 : 0), [place]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!phone) return;
+    const keep = (e: Event) => { if (e.target === pageScroller() || e.target === document) left.current.set(place, pageScroller().scrollTop); };
+    document.addEventListener('scroll', keep, true);
+    return () => document.removeEventListener('scroll', keep, true);
+  }, [phone, place]);
 
   if (user && isSuper === null) return <Loader full label={mode === 'super' ? 'Opening Super Admin' : 'Opening Organisation admin'} />;
   if (user && mode === 'super' && !isOwner)
@@ -93,7 +104,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
     );
   if (!user) return <Loader full label={mode === 'super' ? 'Opening Super Admin' : 'Opening Organisation admin'} />;
   // The owner can use the admin navigation while the organisation list arrives.
-  if (owner && orgs === null) return <SuperArea orgs={null} tab={tab} params={params} go={go} mainRef={mainRef} />;
+  if (owner && orgs === null) return <SuperArea orgs={null} start={start} tab={tab} params={params} go={go} mainRef={mainRef} />;
   if (orgs === null) return <Loader full label="Opening Organisation admin" />;
   if (!owner && !orgs.length)
     return (
@@ -101,7 +112,7 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
         <NotYours title="Organisation admin is for an organisation’s admins" text="Ask the person who runs your organisation in ELT Suite to add you as an admin." />
       </Frame>
     );
-  if (org) return <OrgArea key={org.id} org={org} orgs={orgs} owner={owner} tab={tab} params={params} go={go} mainRef={mainRef} />;
+  if (org) return <OrgArea key={org.id} org={org} orgs={orgs} owner={owner} start={start} tab={tab} params={params} go={go} mainRef={mainRef} />;
   // Super Admin's pages are only for super admins: an admin who opens another organisation's address is told so.
   if (!owner)
     return (
@@ -109,26 +120,33 @@ export function AdminPage({ mode = 'super' }: { mode?: 'super' | 'org' }) {
         <NotYours title="You’re not an admin of this organisation" text="The link may be old, or meant for another organisation. You can open your own organisation from here." to="/org-admin" go={`Open ${orgs[0].name}`} />
       </Frame>
     );
-  return <SuperArea orgs={orgs} tab={tab} params={params} go={go} mainRef={mainRef} />;
+  return <SuperArea orgs={orgs} start={start} tab={tab} params={params} go={go} mainRef={mainRef} />;
 }
 
-function Frame({ children }: { children: ReactNode }) {
+// On a phone a press anywhere on a setting's row turns its switch, whatever window the row is in.
+const pressRow = (e: MouseEvent) => {
+  const t = e.target as Element, on = t.closest('.hq-set, .hq-supers li')?.querySelectorAll<HTMLButtonElement>('[role=switch]');
+  if (on?.length === 1 && !t.closest('button, a, input, select, textarea, label, summary')) on[0].click();
+};
+function Frame({ children, title, path }: { children: ReactNode; /** On a phone: this place's name, and the way here. */ title?: string; path?: Crumb[] }) {
+  const phone = usePhone();
   return (
-    <div className="shell">
-      <TopBar />
+    <div className="shell" onClick={phone ? pressRow : undefined}>
+      {phone && title ? <TopBar title={title} path={path} /> : <TopBar />}
       <PageFrame as="div" kind="plain">{children}</PageFrame>
     </div>
   );
 }
 
-function Nav({ label, items, groups, tab, go, top }: { label: string; items?: NavItem[]; groups: [string, NavItem[]][]; tab: string; go: Go; top?: ReactNode }) {
-  const [find, setFind] = useState('');
+function Nav({ label, items, groups, tab, go, top, start }: { /** On a phone: this is the whole screen, a row for each page. */ start?: boolean; label: string; items?: NavItem[]; groups: [string, NavItem[]][]; tab: string; go: Go; top?: ReactNode }) {
+  const [find, setFind] = useState(''), navigate = useNavigate();
+  const open = (k: string) => (start ? navigate({ search: hrefFor(k, true) }) : go({ tab: k }));
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hit = (i: NavItem) => words.every((w) => (i.label + ' ' + (i.keys ?? '')).toLowerCase().includes(w));
   const all = [...(items ?? []), ...groups.flatMap(([, l]) => l)];
   const found = words.length ? all.filter(hit) : null;
   const link = (i: NavItem) => (
-    <Link key={i.k} to={{ search: hrefFor(i.k) }} className={'hq-nav-i' + (tab === i.k ? ' on' : '')} aria-current={tab === i.k ? 'page' : undefined} onClick={(e) => (e.preventDefault(), setFind(''), go({ tab: i.k }))}>
+    <Link key={i.k} to={{ search: hrefFor(i.k, start) }} className={'hq-nav-i' + (!start && tab === i.k ? ' on' : '')} aria-current={!start && tab === i.k ? 'page' : undefined} onClick={(e) => { if (start) return; e.preventDefault(); setFind(''); go({ tab: i.k }); }}>
       <span className="hq-nav-ic" aria-hidden="true"><UiIcon name={i.icon} size={15} /></span>
       <span className="hq-nav-l">{i.label}</span>
       {i.badge ? (
@@ -139,6 +157,7 @@ function Nav({ label, items, groups, tab, go, top }: { label: string; items?: Na
       ) : i.n !== undefined ? (
         <span className="hq-nav-n">{i.n}</span>
       ) : null}
+      {start && <Chevron side size={12} />}
     </Link>
   );
   const ref = useRef<HTMLElement>(null);
@@ -149,11 +168,11 @@ function Nav({ label, items, groups, tab, go, top }: { label: string; items?: Na
     if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, on.offsetLeft - 24);
   }, [tab]);
   return (
-    <aside className="hq-side">
+    <aside className={'hq-side' + (start ? ' is-start' : '')}>
       {top}
       <label className="hq-jump">
         <UiIcon name="search" size={15} />
-        <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Jump to…" aria-label={`Jump to a page in ${label}`} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); if (e.key === 'Enter' && found?.[0]) { setFind(''); go({ tab: found[0].k }); } }} />
+        <input value={find} onChange={(e) => setFind(e.target.value)} placeholder={start ? 'Find a page' : 'Jump to…'} enterKeyHint={start ? 'go' : undefined} aria-label={`Jump to a page in ${label}`} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); if (e.key === 'Enter' && found?.[0]) { setFind(''); open(found[0].k); } }} />
         {find && <button type="button" onClick={() => setFind('')} aria-label="Clear"><UiIcon name="close" size={13} /></button>}
       </label>
       <label className="hq-mobile-nav"><NSelect aria-label="Admin section" value={tab} onChange={e=>go({tab:e.target.value})}>{items?.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}{groups.map(([g,list])=>g?<optgroup key={g} label={g}>{list.map(i=><option key={i.k} value={i.k}>{i.label}</option>)}</optgroup>:list.map(i=><option key={i.k} value={i.k}>{i.label}</option>))}</NSelect></label>
@@ -176,18 +195,18 @@ function Nav({ label, items, groups, tab, go, top }: { label: string; items?: Na
   );
 }
 // The address a menu item goes to, for opening it in a new tab.
-const hrefFor = (tab: string) => {
+const hrefFor = (tab: string, always = false) => {
   const p = new URLSearchParams(window.location.search);
   const o = p.get('org');
   const n = new URLSearchParams();
   if (o) n.set('org', o);
-  if (tab !== 'overview') n.set('tab', tab);
+  if (always || tab !== 'overview') n.set('tab', tab);
   const s = n.toString();
   return s ? '?' + s : '';
 };
 
 // ------------------------------------------------------------------ the whole of ELT Suite
-function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab: string; params: URLSearchParams; go: Go; mainRef: React.RefObject<HTMLElement> }) {
+function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | null; start: boolean; tab: string; params: URLSearchParams; go: Go; mainRef: React.RefObject<HTMLElement> }) {
   const teachers = useTeachers(true);
   const accounts = useAccounts(true);
   const classes = useAllClasses(true);
@@ -218,10 +237,12 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   // ?tab=stock is Keys with its stock part open.
   const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
+  const phone = usePhone();
   return (
-    <Frame>
+    <Frame title={start ? undefined : items.find((i) => i.k === known)?.label} path={[{ label: 'Super Admin', to: '/admin' }]}>
       <div className="hq">
-        <Nav
+        {(start || !phone) && <Nav
+          start={start}
           label="Super Admin"
           items={items.filter(i=>i.k==='overview'||i.k==='activity')}
           groups={groups}
@@ -229,12 +250,12 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           go={go}
           top={
             <>
-              {orgs && orgs.length > 0 && <div className="hq-side-switch"><label className="hq-nav-h">Open an organisation</label><Select value="" options={[{v:'',label:'Open an organisation…'},...orgs.map(o=>({v:o.id,label:o.name}))]} onChange={v=>v&&go({org:v,tab:'overview'})} label="Open an organisation" search /></div>}
+              {!phone && orgs && orgs.length > 0 && <div className="hq-side-switch"><label className="hq-nav-h">Open an organisation</label><Select value="" options={[{v:'',label:'Open an organisation…'},...orgs.map(o=>({v:o.id,label:o.name}))]} onChange={v=>v&&go({org:v,tab:'overview'})} label="Open an organisation" search /></div>}
 
             </>
           }
-        />
-        <main className="hq-main" ref={mainRef}>
+        />}
+        {!start && <main className="hq-main" ref={mainRef}>
           <HqKicker.Provider value={known === 'overview' ? '' : groupKeys.find(([, k]) => k.includes(known))?.[0] ?? ''}>
           <Suspense fallback={<Loader label="Opening this section" />}>
           {orgs === null ? <div className="hq-page"><h1 className="hq-title">Super Admin</h1><p role="status">Opening your organisations…</p></div> : known === 'overview' && <SuperOverview d={d} go={go} />}
@@ -258,14 +279,14 @@ function SuperArea({ orgs, tab, params, go, mainRef }: { orgs: Org[] | null; tab
           </>}
           </Suspense>
           </HqKicker.Provider>
-        </main>
+        </main>}
       </div>
     </Frame>
   );
 }
 
 // ------------------------------------------------------------------ one organisation
-function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; orgs: Org[]; owner: boolean; tab: string; params: URLSearchParams; go: Go; mainRef: React.RefObject<HTMLElement> }) {
+function OrgArea({ org, orgs, owner, start, tab, params, go, mainRef }: { org: Org; orgs: Org[]; owner: boolean; start: boolean; tab: string; params: URLSearchParams; go: Go; mainRef: React.RefObject<HTMLElement> }) {
   const { user, profile } = useAuth();
   const classes = useOrgClasses(org);
   const accounts = useOrgAccounts(org);
@@ -319,28 +340,33 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
   ];
   // Invitation codes are part of Invitations now; old links still open them.
   const known = tab === 'codes' ? 'invites' : groups.some(([, l]) => l.some((i) => i.k === tab)) ? tab : 'overview';
+  // On a phone: the organisation's pages, one of them, and one class over its Classes.
+  const phone = usePhone(), base = owner ? '/admin' : '/org-admin', query = owner || orgs.length > 1 ? `?org=${org.id}` : '';
+  const cls = known === 'classes' ? d.classes.find((c) => c.id === params.get('c')) : undefined, page = groups.flatMap(([, l]) => l).find((i) => i.k === known)?.label ?? '';
+  const way: Crumb[] = [...(owner ? [{ label: 'Super Admin', to: '/admin' }, { label: 'Organisations', to: '/admin?tab=orgs' }] : []), ...(start ? [] : [{ label: org.name, to: base + query }]), ...(cls ? [{ label: 'Classes', to: `${base}${query ? query + '&' : '?'}tab=classes${params.get('f') ? '&f=' + params.get('f') : ''}` }] : [])];
   return (
-    <Frame>
+    <Frame title={start ? org.name : cls?.name ?? page} path={way}>
       <div className="hq">
-        <Nav
+        {(start || !phone) && <Nav
+          start={start}
           label={`${org.name} admin`}
           groups={groups}
           tab={known}
           go={go}
           top={
             <>
-              {owner && (
+              {owner && !phone && (
                 <Link to={{ search: '' }} className="hq-back" onClick={(e) => (e.preventDefault(), go({ org: '', tab: 'orgs' }))}>
                   <Chevron side size={12} className="hq-back-chev" /> Super Admin
                 </Link>
               )}
-              <div className="hq-side-id">
+              {!phone && <div className="hq-side-id">
                 {org.brand?.logo ? <img className="hq-side-logo" src={org.brand.logo} alt="" /> : <span className="hq-side-mark org" aria-hidden="true">{org.name.slice(0, 1)}</span>}
                 <span>
                   <b title={org.name}>{org.name}</b>
                   <span>{plural(Object.keys(org.teachers).length, 'teacher')}</span>
                 </span>
-              </div>
+              </div>}
               {!owner && orgs.length > 1 && (
                 <div className="hq-side-switch">
                   <Select value={org.id} options={orgs.map((o) => ({ v: o.id, label: o.name }))} onChange={(v) => go({ org: v, tab: 'overview' })} label="Organisation" />
@@ -348,8 +374,8 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
               )}
             </>
           }
-        />
-        <main className="hq-main" ref={mainRef}>
+        />}
+        {!start && <main className="hq-main" ref={mainRef}>
           <HqKicker.Provider value={known === 'overview' ? '' : groups.find(([, l]) => l.some((i) => i.k === known))?.[0] ?? ''}>
           <Suspense fallback={<Loader label="Opening this section" />}>
           {known === 'overview' && <OrgOverview d={d} go={go} />}
@@ -366,7 +392,7 @@ function OrgArea({ org, orgs, owner, tab, params, go, mainRef }: { org: Org; org
           {known === 'space' && <OrgSpace d={d} go={go} />}
           </Suspense>
           </HqKicker.Provider>
-        </main>
+        </main>}
       </div>
     </Frame>
   );
