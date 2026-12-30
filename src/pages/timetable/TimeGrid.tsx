@@ -1,3 +1,4 @@
+import { said } from '../../lib/said';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Occurrence } from '../../lib/sessions';
 import { byTouch, carry, mayCarry, pinch } from '../../lib/touch';
@@ -216,7 +217,7 @@ export function TimeGrid({
   const startOf = (d: Extract<Drag, { kind: 'move' }>) => atMinutes(addDays(startOfDay(d.ev.o.start), d.dd), Math.max(0, Math.min(1440 - SNAP, minutesOf(d.ev.o.start) + d.dm)));
   const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv, col: number) => {
     const el = e.currentTarget, box = scroll.current!, o = ev.o, long = o.end - o.start, m0 = minsAt(col, e.clientY);
-    const when = (start: number) => `${days.length > 1 ? new Date(start).toLocaleDateString('en-GB', { weekday: 'short' }) + ', ' : ''}${clockRange(start, start + long)}`;
+    const when = (start: number) => `${days.length > 1 ? said(start, { weekday: 'short' }) + ', ' : ''}${clockRange(start, start + long)}`;
     const { card, say } = liftCard(ev, when(o.start));
     let start = o.start;
     carry(e, {
@@ -249,8 +250,8 @@ export function TimeGrid({
       <div className="ttb-heads" style={{ ...cs, paddingRight: sbw }}>
         <span className="ttb-tz" />
         {days.map((d) => (
-          <button key={d} type="button" data-dir={dir} className={'ttb-head-day ttb-slide' + (isToday(d) ? ' today' : '') + (d < startOfDay(now) ? ' past' : '')} onClick={() => onDay(d)} aria-label={new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
-            <b>{new Date(d).toLocaleDateString('en-GB', { weekday: 'short' })}</b>
+          <button key={d} type="button" data-dir={dir} className={'ttb-head-day ttb-slide' + (isToday(d) ? ' today' : '') + (d < startOfDay(now) ? ' past' : '')} onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
+            <b>{said(d, { weekday: 'short' })}</b>
             <i>{new Date(d).getDate()}</i>
           </button>
         ))}
@@ -286,7 +287,7 @@ export function TimeGrid({
                 onContextMenu={(e) => {
                   if ((e.target as HTMLElement).closest('.ttb-ev')) return;
                   const a = snapDown(minsAt(col, e.clientY)), b = Math.min(1440, a + 60);
-                  e.currentTarget.dataset.called = `${new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, a))}`;
+                  e.currentTarget.dataset.called = `${said(d, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, a))}`;
                   onEmptyMenu(e, atMinutes(d, a), atMinutes(d, b), anchorFor(col, a, b));
                 }}
                 onPointerDown={(e) => {
@@ -341,7 +342,7 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
   const end = start + mins * 60000;
   const when = clockRange(start, preview || cls.includes('sizing') ? end : o.end);
   const time = on ? `Until ${clock(o.end)}` : clock(start);
-  const label = `${ev.title}, ${new Date(start).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
+  const label = `${ev.title}, ${said(start, { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
   const body = (
     <>
       {short ? (

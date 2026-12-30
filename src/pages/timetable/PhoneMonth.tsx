@@ -1,3 +1,4 @@
+import { said } from '../../lib/said';
 import type { CSSProperties } from 'react';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
@@ -13,7 +14,7 @@ export function PhoneMonth({ days, month, day, evs, picked, dir, onSelect, onPic
   const m = new Date(month).getMonth(), list = of(startOfDay(day));
   const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv) => {
     if (e.pointerType !== 'touch' || !ev.edit) return;
-    const at = minutesOf(ev.o.start), from = startOfDay(ev.o.start), when = (d: number) => `${new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, at))}`;
+    const at = minutesOf(ev.o.start), from = startOfDay(ev.o.start), when = (d: number) => `${said(d, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(d, at))}`;
     const { card, say } = liftCard(ev, when(from)), dayOf = (el: HTMLElement | null) => (el ? Number(el.dataset.day) : null);
     let was: HTMLElement | null = null;
     const mark = (el: HTMLElement | null) => { if (el === was) return; was?.removeAttribute('data-over'); el?.setAttribute('data-over', ''); was = el; };
@@ -27,13 +28,13 @@ export function PhoneMonth({ days, month, day, evs, picked, dir, onSelect, onPic
   return (
     <div className="ttb-pm" ref={mayCarry}>
       <div className="ttb-pm-month">
-        <div className="ttb-pm-wk" aria-hidden="true">{days.slice(0, 7).map((d) => <span key={d}>{new Date(d).toLocaleDateString('en-GB', { weekday: 'narrow' })}</span>)}</div>
+        <div className="ttb-pm-wk" aria-hidden="true">{days.slice(0, 7).map((d) => <span key={d}>{said(d, { weekday: 'narrow' })}</span>)}</div>
         <div className="ttb-pm-days ttb-slide" key={month} data-dir={dir} role="group" aria-label="Choose a day">
           {days.map((d) => {
             const its = of(d), n = its.length;
             return (
               <button key={d} type="button" data-day={d} aria-pressed={sameDay(d, day)} aria-current={isToday(d) ? 'date' : undefined} className={(new Date(d).getMonth() !== m ? 'out' : '') + (isToday(d) ? ' today' : '')} onClick={() => onSelect(d)}
-                aria-label={`${new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, ${n ? `${n} ${n === 1 ? 'session' : 'sessions'}` : 'nothing on'}`}>
+                aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${n ? `${n} ${n === 1 ? 'session' : 'sessions'}` : 'nothing on'}`}>
                 <span>{new Date(d).getDate()}</span>
                 <i aria-hidden="true">{its.slice(0, 3).map((e) => <b key={e.key} style={{ ['--ev' as string]: e.color } as CSSProperties} />)}{n > 3 && <em>+</em>}</i>
               </button>

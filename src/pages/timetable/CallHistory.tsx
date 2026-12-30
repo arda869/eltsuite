@@ -1,3 +1,4 @@
+import { said } from '../../lib/said';
 import { localDay, nearDay } from '../../lib/days';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
@@ -55,7 +56,7 @@ const KIND: Record<LogDoc['kind'], { label: string; icon: string }> = {
 const callOf = (c: Chat) => (c as Chat & { call?: ChatCall }).call ?? null;
 const learnersIn = (l: LogDoc) => Object.values(l.people ?? {}).filter((p) => p.role === 'learner').length;
 const peopleIn = (l: LogDoc) => Object.keys(l.people ?? {}).length;
-const dayLabel = (t: number, now: number) => (nearDay(t, now) || new Date(t).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }));
+const dayLabel = (t: number, now: number) => (nearDay(t, now) || said(t, { weekday: 'long', day: 'numeric', month: 'long' }));
 
 // One line: what the call was, when, how long, who came.
 function lineOf(l: LogDoc, cls: ClassDoc | undefined, now: number) {

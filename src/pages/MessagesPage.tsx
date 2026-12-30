@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { Chevron } from '../components/Chevron';
 import { lessMotion } from '../lib/motion';
 import { addPictureFiles } from '../editor/Picture';
@@ -90,9 +91,9 @@ import { askToBlock, openReport } from '../components/ReportWindow';
 // symbols, pictures and whole task elements), with @tags, replies and quick reactions.
 
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
-const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+const clock = (at: number) => said(at, { hour: 'numeric', minute: '2-digit' });
 const dayOf = (at: number) => {
-  return nearDay(at) || new Date(at).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  return nearDay(at) || said(at, { weekday: 'long', day: 'numeric', month: 'long' });
 };
 
 // Choosing people to write to: the shared people picker (board 08, rows 27 and 31), with each class
@@ -1163,7 +1164,7 @@ const ForwardIcon = () => (
   </svg>
 );
 const dayText = (t: number) => {
-  return nearDay(t).toLowerCase() || new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return nearDay(t).toLowerCase() || said(t, { day: 'numeric', month: 'short' });
 };
 
 // Waiting for a connection (a clock), sent (one grey tick), delivered (two grey), read (two in colour).

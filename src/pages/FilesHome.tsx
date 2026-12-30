@@ -1,3 +1,4 @@
+import { said } from '../lib/said';
 import { dayDiff } from '../lib/days';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -129,16 +130,16 @@ export function ago(t: number, now = Date.now()) {
   if (d < 36e5) return `${Math.round(d / 6e4)} min ago`;
   if (t >= startOf(now)) return `${Math.round(d / 36e5)} ${Math.round(d / 36e5) === 1 ? 'hour' : 'hours'} ago`;
   if (dayDiff(t, now) === 1) return 'Yesterday';
-  if (dayDiff(t, now) < 7) return new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
+  if (dayDiff(t, now) < 7) return said(t, { weekday: 'long' });
+  return said(t, { day: 'numeric', month: 'short', ...(new Date(t).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 }
 // Coming: today, tomorrow, on Thursday, on 12 Dec.
 export function ahead(t: number, now = Date.now()) {
   const days = dayDiff(now, t);
   if (days < 1) return 'today';
   if (days === 1) return 'tomorrow';
-  if (days < 7) return 'on ' + new Date(t).toLocaleDateString('en-GB', { weekday: 'long' });
-  return 'on ' + new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  if (days < 7) return 'on ' + said(t, { weekday: 'long' });
+  return 'on ' + said(t, { day: 'numeric', month: 'short' });
 }
 
 // ---------------------------------------------------------------- what Home shows

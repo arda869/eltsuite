@@ -1,3 +1,4 @@
+import { said } from '../../lib/said';
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
@@ -26,7 +27,7 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
   }, []);
   const m = new Date(month).getMonth();
   const lift = (e: React.PointerEvent<HTMLElement>, ev: GridEv) => {
-    const at = minutesOf(ev.o.start), from = startOfDay(ev.o.start), when = (day: number) => `${new Date(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(day, at))}`;
+    const at = minutesOf(ev.o.start), from = startOfDay(ev.o.start), when = (day: number) => `${said(day, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clock(atMinutes(day, at))}`;
     const { card, say } = liftCard(ev, when(from)), dayOf = (el: HTMLElement | null) => (el ? Number(el.dataset.day) : null);
     carry(e, {
       hold: LIFT,
@@ -66,7 +67,7 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
     <div className={'ttb-month' + (drag ? ' dragging' : '')} ref={mayCarry}>
       <div className="ttb-month-wk" aria-hidden="true">
         {days.slice(0, 7).map((d) => (
-          <span key={d}>{new Date(d).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+          <span key={d}>{said(d, { weekday: 'short' })}</span>
         ))}
       </div>
       <div className="ttb-month-days ttb-slide" key={month} data-dir={dir} style={{ gridTemplateRows: `repeat(${days.length / 7}, minmax(0, 1fr))` }}>
@@ -87,8 +88,8 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
               }}
               onContextMenu={(e) => !(e.target as HTMLElement).closest('button') && onEmptyMenu(e, d, e.currentTarget.getBoundingClientRect())}
             >
-              <button type="button" className="ttb-mnum" onClick={() => onDay(d)} aria-label={new Date(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
-                {new Date(d).getDate() === 1 ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : new Date(d).getDate()}
+              <button type="button" className="ttb-mnum" onClick={() => onDay(d)} aria-label={said(d, { weekday: 'long', day: 'numeric', month: 'long' }) + ', open the day'}>
+                {new Date(d).getDate() === 1 ? said(d, { day: 'numeric', month: 'short' }) : new Date(d).getDate()}
               </button>
               {shown.map((ev) => (
                 <button

@@ -1,3 +1,4 @@
+import { said } from './said';
 import { isLate } from '../../functions/learning/late.js';
 import { dayDiff, dayName } from './days';
 import type { Item, Topic } from './classes';
@@ -42,7 +43,7 @@ export function dateOnRow(i: Pick<Item, 'type' | 'schedule' | 'due'>, now = Date
   if (!i.due) return '';
   const days = dayDiff(now, i.due);
   if (isLate(now, i.due)) return `Was due ${dayName(i.due, now).replace(/^[TY](?=o|e)/, (x) => x.toLowerCase())}`;
-  return 'By ' + (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? new Date(i.due).toLocaleDateString('en-GB', { weekday: 'long' }) : dayName(i.due, now));
+  return 'By ' + (days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? said(i.due, { weekday: 'long' }) : dayName(i.due, now));
 }
 
 // This month in numbers, at the top of Reports.
