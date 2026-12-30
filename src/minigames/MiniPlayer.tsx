@@ -565,7 +565,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   // Pressing and dragging what is in the picture, and swiping or tapping the picture itself.
   const inFrame = (e: PointerEvent) => { const r = layer.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   const grip = useRef<{ id: string | null; x: number; y: number; moved: boolean } | null>(null);
-  const down = (id: string | null) => (e: PointerEvent) => { if (e.button) return; grip.current = { id, x: e.clientX, y: e.clientY, moved: false }; try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* the finger is up again already */ } };
+  // On tracks and in the maze the picture itself follows the finger: an answer can go while a finger is on it, and the swipe still counts.
+  const pad = useRef<HTMLDivElement>(null);
+  const down = (id: string | null) => (e: PointerEvent) => { if (e.button) return; grip.current = { id, x: e.clientX, y: e.clientY, moved: false }; try { ((steers && pad.current) || (e.currentTarget as Element)).setPointerCapture(e.pointerId); } catch { /* the finger is up again already */ } };
   const moving = (drag: boolean) => (e: PointerEvent) => {
     const q = grip.current; if (!q || !running) return;
     const dx = e.clientX - q.x, dy = e.clientY - q.y, far = Math.hypot(dx, dy);
@@ -581,6 +583,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     if (q.id !== null) { if (!q.moved) world.current?.press(q.id); else if (!steers) world.current?.drag?.(q.id, p.x, p.y, true); } else if (!q.moved) world.current?.tap?.(p.x, p.y);
   };
 
+  // What feels a swipe or a tap on the picture. On tracks and in the maze it is the whole picture, not only the part the game is played in: on a phone held upright a finger often comes down above that.
+  const touchPad = <div ref={pad} className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />;
   const at = g(), moment = play ? momentOf(game, play, at) : null, list = play ? wordsOf(game, play) : words, asked = moment ? list[moment.i] : null, ctx: Ctx | null = play && moment ? { game, play, words: list, g: at, me, people, ...(calm ? { still: true } : {}), ...(hold ? { held: hold.said } : {}), ...moment } : null, lives = play && livesLeft(game, play, moment?.i ?? currentWord(game, play)), left = timeLeft(game, at);
   const count = play && moment ? kind.later ? Math.min(words.length, rightCount(play) + (moment.ended && markOf(play, moment.i).r ? 0 : 1)) : orderOf(game, play).indexOf(moment.i) + 1 : 0, playing = inside && !!play && !over && (state === 'world' || state === 'plain'), waitsFor = playing && play ? Math.ceil(untilGo(play, clock()) / COUNT - 0.05) : 0;
   useEffect(() => { if (playing && asked && !moment?.ended && !kind.plate) setSaid(kind.ask(asked)); }, [playing, moment?.i, go]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -643,8 +647,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         <div className={'mini-back' + (playing ? ' is-soft' : WORDLESS.has(`${game.game}:${look}`) ? '' : ' is-signs')} aria-hidden="true">{(!playing || state === 'plain') && picture && <img src={picture} alt="" />}</div>
         {(state === 'loading' || state === 'world') && <canvas key={build} data-build={build} ref={canvas} className="mini-canvas" aria-hidden="true" />}
         {scene && <div key={app ? scene : undefined} className={'mini-scene' + (app && Math.abs(cover!.r / (size.w / size.h) - 1) > 0.12 ? ' is-other' + (cover!.r < size.w / size.h ? ' is-beside' : '') : '')} style={app ? { ['--r' as string]: cover!.r } : undefined} aria-hidden="true"><img src={scene} alt="" />{app && <img src={scene} alt="" />}</div>}
-        {playing && state === 'world' && <div className="mini-frame" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
-          <div className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />
+        {playing && state === 'world' && steers && touchPad}
+        {playing && state === 'world' && <div className="mini-frame" style={{ left: view.x, top: view.y, width: view.w, height: view.h, ...(steers ? { pointerEvents: 'none' } : {}) }}>
+          {!steers && touchPad}
           <div ref={layer} className="mini-hits">{running && hits.map((h) => (
             <button key={h.id} type="button" className="mini-hit" tabIndex={h.drag && !h.key && hits.some((x) => x.key) ? -1 : undefined /* A word that is only dragged: with the keyboard its number is pressed instead. */} data-point={h.id} data-key={h.key?.trim() || undefined} aria-keyshortcuts={!h.key ? undefined : h.key === ' ' ? 'Space' : spells || steers ? h.key : `${h.key} ${'ABCDEFGHI'[Number(h.key) - 1]}`} aria-label={h.label} style={placeOf(h)} onPointerDown={down(h.id)} onPointerMove={moving(!!h.drag)} onPointerUp={up}
               onPointerCancel={() => { const q = grip.current; grip.current = null; if (q?.moved) world.current?.drag?.(h.id, -1, 2, true); }}

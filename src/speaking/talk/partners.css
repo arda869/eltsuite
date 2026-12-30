@@ -1,0 +1,19 @@
+/* The partners' own colours, wherever one is drawn (people.tsx). */
+.ff-skin { fill: var(--skin); } .ff-skin2 { fill: var(--skin2); } .ff-hair { fill: var(--hair); } .ff-brow { fill: var(--brow); } .ff-eye { fill: #2a2422; } .ff-gem { fill: var(--gem); } .ff-trim { fill: var(--trim); } .ff-top { fill: var(--top); } .ff-lip { fill: var(--lip); }
+.ff-top2 { fill: rgba(10, 20, 30, .16); } .ff-half { fill: rgba(70, 25, 5, .12); } .ff-nose { fill: rgba(80, 30, 8, .3); } .ff-cheek { fill: #d9614a; opacity: .42; } .ff-tongue { fill: #d9614a; }
+.ff-slit, .ff-line { fill: none; stroke: rgba(70, 25, 5, .4); stroke-width: 4; stroke-linecap: round; } .ff-tie { fill: none; stroke: var(--trim); stroke-width: 7; stroke-linecap: round; } .ff-dots { fill: rgba(150, 70, 30, .5); }
+.ff-glass { fill: rgba(255, 255, 255, .16); stroke: #4a3a4c; stroke: #53372f; stroke-width: 7; stroke-linecap: round; }
+.ff-cut { filter: drop-shadow(0 4px 4px rgba(40, 22, 8, .22)); }
+.ff-still { display: block; }
+/* Choosing one: the same six faces in every place that has the choice. */
+.tl-who { container-type: inline-size; min-width: 0; margin: 0; padding: 0; border: 0; } .tl-who legend { padding: 0; margin-bottom: 6px; font: 500 12.5px/1.5 var(--sans); color: var(--muted); }
+.tl-who > div { display: grid; grid-template-columns: repeat(6, minmax(0, 60px)); gap: 8px; }
+.tl-who label { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: #bfe0e2; cursor: pointer; }
+.tl-who input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tl-who .ff-still { width: 100%; height: 100%; }
+.tl-who label::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(38, 36, 32, .14); pointer-events: none; }
+.tl-who label:has(:checked)::after { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper); }
+.tl-who label:has(:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.tl-words p { margin: 0 0 0 26px !important; font: 400 12.5px/1.45 var(--sans); color: var(--muted); }
+@container (max-width: 300px) { .tl-who > div { grid-template-columns: repeat(3, minmax(0, 72px)); } }
+@media (max-width: 760px) { .tl-who > div { grid-template-columns: repeat(6, minmax(0, 72px)); gap: 6px; } }

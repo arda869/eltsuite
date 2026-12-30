@@ -28,8 +28,10 @@ async function besideTheLessons({ p, ctx, demo, errors }, BASE, axe) {
 
   // From its own page: a writing task, beside the lessons or in one of them.
   await p.goto(`${BASE}/doc/${ids.writeSpare}`); await p.locator('.dp-add').click();
-  const win = p.getByRole('dialog', { name: 'Add to a class' }); await win.getByRole('checkbox').first().waitFor(); await axe(p, 'Add to a class'); await pic(p, 'window'); const size = await win.boundingBox();
-  await win.getByRole('radio', { name: 'In a lesson' }).click(); await win.getByRole('radio', { name: /New lesson/ }).waitFor(); assert.deepEqual(await win.boundingBox(), size, 'the window keeps its size');
+  const win = p.getByRole('dialog', { name: 'Add to a class' }); await win.getByRole('checkbox').first().waitFor(); await axe(p, 'Add to a class'); await pic(p, 'window');
+  // Measured once it has opened: on a busy machine it can still be growing into place.
+  const still = () => win.evaluate((e) => Promise.all(e.getAnimations().filter((a) => a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => 0)))); await still(); const size = await win.boundingBox();
+  await win.getByRole('radio', { name: 'In a lesson' }).click(); await win.getByRole('radio', { name: /New lesson/ }).waitFor(); await still(); assert.deepEqual(await win.boundingBox(), size, 'the window keeps its size');
   await win.getByRole('radio', { name: 'On its own in the class' }).click();
   for (const x of await win.getByRole('checkbox').all()) if ((await x.getAttribute('aria-checked') === 'true') !== /^Demo class/.test(await x.innerText())) await x.click();
   await win.getByRole('button', { name: 'Add to Demo class', exact: true }).click(); await p.getByText('Added to Demo class.').waitFor();
@@ -48,7 +50,7 @@ async function besideTheLessons({ p, ctx, demo, errors }, BASE, axe) {
   await l.setViewportSize({ width: 390, height: 844 }); await l.waitForTimeout(500); assert.ok(await wide(l) <= 1, 'wider than a phone'); await pic(l, 'learner-talk-phone');
   await l.goto(`${BASE}/learn/${write.id}`); await l.locator('.task-frame').getByRole('textbox').first().waitFor({ timeout: 60000 }); assert.ok(await wide(l) <= 1);
 
-  await l.setViewportSize({ width: 1300, height: 900 }); await l.getByRole('link', { name: 'Home', exact: true }).first().click(); await l.waitForURL((u) => !u.pathname.startsWith('/learn/')); await l.waitForTimeout(500); await l.close(); // so she isn’t “in it now”
+  await l.setViewportSize({ width: 1300, height: 900 }); await l.getByRole('link', { name: 'Home', exact: true }).first().click(); await l.waitForURL((u) => !u.pathname.startsWith('/learn/')); await l.waitForFunction(({ c, w }) => !Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => k.startsWith(`classes/${c}/presence/`) && v.itemId === w), { c, w: write.id }); await l.close(); // so she isn’t “in it now”
 
   // What waits is in the class’s list, and checking is one press away in the task.
   await p.evaluate(async ({ c, w }) => {

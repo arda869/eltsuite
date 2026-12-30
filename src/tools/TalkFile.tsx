@@ -8,6 +8,7 @@ import { newSharedDoc, type SharedDoc } from '../lib/sharedDocs';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { SpeakingActivity, TalkFeedback } from '../speaking/SpeakingActivity';
 import type { ChoiceFeedback } from '../speaking/types';
+import { TalkLook } from '../speaking/talk/TalkLook';
 import { AREAS, LEVELS, TALK_SECONDS, noName, ownName, sayFromTalk, talkOf, type TalkContent, type ToolContent } from './model';
 import { talkNode } from './nodes';
 import { ToolPage } from './ToolPage';
@@ -48,6 +49,7 @@ export default function TalkFile({ d, title, tool, canEdit, onChange, onTitle, o
       <label className="field"><span>Level</span><NSelect aria-label="Level" value={t.level} onChange={(e) => set({ level: e.target.value })}>{LEVELS.map((x) => <option key={x}>{x}</option>)}</NSelect></label>
       <label className="field"><span>How long</span><NSelect aria-label="How long" value={String(t.seconds)} onChange={(e) => set({ seconds: Number(e.target.value) })}>{TALK_SECONDS.map((n) => <option key={n} value={n}>{n === 60 ? '1 minute' : `${n / 60} minutes`}</option>)}</NSelect></label>
     </div>
+    <TalkLook value={t} set={set} />
   </>;
   const feedback = <>
     <FeedbackChoice headed kind="talk" areas={AREAS.talk} value={t.feedback} onChange={(next) => { set({ feedback: next }); setBack(true); }} />

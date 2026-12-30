@@ -9,7 +9,7 @@ export type ToolKind = 'map' | 'chart' | 'talk' | 'write' | 'say';
 export const TOOL_KINDS: ToolKind[] = ['write', 'map', 'chart', 'talk', 'say'];
 export const isTool = (k: unknown): k is ToolKind => TOOL_KINDS.includes(k as ToolKind);
 
-export type TalkContent = { /** What learners get back. */ feedback: FeedbackChoice; scenario: string; learnerRole: string; partnerRole: string; level: string; seconds: number };
+export type TalkContent = { /** What learners get back. */ feedback: FeedbackChoice; scenario: string; learnerRole: string; partnerRole: string; level: string; seconds: number; /** Learners read the words while they talk. */ bubbles?: boolean; /** Who they talk to. */ partner?: string };
 export type WriteContent = { /** What learners get back. */ feedback: FeedbackChoice; prompt: string; minWords: number | null; level: string; /** “media:<id>” kept with the file, or a web address. */ picture?: string; pictureAlt?: string; pictureCredit?: string; figure?: Figure };
 export type ToolContent = { figure?: Figure; talk?: TalkContent; write?: WriteContent; say?: Omit<SayAttrs, 'id'> };
 /** A lesson that has a copy of this file. */
