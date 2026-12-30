@@ -10004,7 +10004,7 @@ const J = {
     const pane = s.p.getByRole('complementary', { name: 'About Mia' });
     await pane.getByRole('link', { name: 'Open Mia in Demo class' }).waitFor(); await one('The person');
     await axe(s.p, 'People: a person on a phone', A11Y_FOUND);
-    await pane.getByRole('button', { name: /^Close/ }).click(); await pane.waitFor({ state: 'hidden' });
+    await pane.getByRole('button', { name: 'Back to the chat' }).click(); await pane.waitFor({ state: 'hidden' });
     await s.p.getByRole('button', { name: 'All chats' }).click();
     await s.p.getByRole('option', { name: /Lena Park/ }).waitFor(); await one('The list again');
     await s.p.getByRole('button', { name: /Who’s online/ }).click();
