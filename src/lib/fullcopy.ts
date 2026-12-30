@@ -4,7 +4,9 @@ import { addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimesta
 import { get, ref, set } from 'firebase/database';
 import { db, rtdb } from './firebase';
 import { ownDocuments } from './ownDocuments';
-import { notesRef, tasksCol } from './tasks';
+import { newId, notesRef, tasksCol } from './tasks';
+import type { Ask } from '../beside/ask';
+import { copiedDoc } from '../beside/docIn';
 import { packActivityPictures, travels, unpackActivityPictures } from '../communicative/privatePictures';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts } from './taskParts';
 import { mediaCol, mediaDoc } from './media';
@@ -132,7 +134,7 @@ export async function lessonBundle(classId: string, itemId: string): Promise<Les
 
 export async function classBundle(classId: string, name: string): Promise<ClassBundle> {
   const [items, topics] = await Promise.all([getDocs(collection(db, 'classes', classId, 'items')), getDocs(collection(db, 'classes', classId, 'topics')).catch(() => null)]);
-  const lessons = await atOnce(items.docs.sort((a, b) => (a.data().order ?? 0) - (b.data().order ?? 0)), (it) => lessonBundle(classId, it.id), 2);
+  const lessons = await atOnce(items.docs.filter((d) => !['file', 'folder'].includes(d.data().tool)).sort((a, b) => (a.data().order ?? 0) - (b.data().order ?? 0)), (it) => lessonBundle(classId, it.id), 2);
   return { format: 'lessonlit-class', version: 1, exportedAt: new Date().toISOString(), name, topics: (topics?.docs ?? []).map((t) => ({ id: t.id, title: t.data().name ?? '' })), lessons };
 }
 
@@ -185,9 +187,12 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     taskMap[t.id] = r.id;
     return r;
   });
+  const contents = await ownDocuments(b.tasks.map((t) => t.data.content));
   const b0 = writeBatch(db);
   b0.set(itemRef, {
     ...copyOfItem(remap(b.item, mediaMap) as DocumentData),
+    ...copiedDoc(b.item, contents[0]),
+    ...(b.item.ask ? { ask: { ...(b.item.ask as Ask), id: newId(), closed: false } } : {}),
     title: opts.title ?? b.item.title ?? 'Imported lesson',
     topicId: opts.topicId ?? null,
     order,
@@ -196,7 +201,6 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     createdAt: serverTimestamp(),
   });
   await b0.commit();
-  const contents = await ownDocuments(b.tasks.map((t) => t.data.content));
   const linked = versionsIn(b.tasks.map((t, i) => ({ id: t.id, data: forAnyone(t.data.content ? { ...t.data, content: contents[i] } : t.data) })), taskMap, 'another class');
   await atOnce(b.tasks, async (t, i) => {
     const parts = await partsFor(classId, await unpackActivityPictures({ data: withoutExam(remap(linked[i], mediaMap) as DocumentData), key: remap(t.key, mediaMap) as DocumentData }, classId, (id) => all[id]));
@@ -207,6 +211,8 @@ export async function importBundle(classId: string, b: LessonBundle, opts: { top
     writeTaskParts(batch, classId, itemRef.id, taskRefs[i].id, { data: { ...data, createdAt: serverTimestamp() }, key: parts.key }, t.notes ? { ...t.notes, updatedAt: serverTimestamp() } : undefined);
     await batch.commit();
   }, 6);
+  // A document beside the lessons: this class may open it now too, as it was.
+  if (b.item.tool === 'doc') await (await import('../beside/copies')).copiedToo(b.item as DocumentData, ['', ''], [classId, itemRef.id], contents[0]);
   await placePlan(b.plan, classId, itemRef.id, taskMap, 'other');
   await atOnce(Object.entries(b.boards ?? {}), async ([oldId, strokes]) => {
     const newId = boardMap[oldId];

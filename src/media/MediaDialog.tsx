@@ -26,7 +26,7 @@ export type MediaTab = 'record' | 'video' | 'upload' | 'archive' | 'link' | Make
 export type Picked = { mediaId: string; archiveId: string; kind: 'audio' | 'video'; title: string };
 const MAX_MIN = 20;
 
-export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures, into = 'task', source: given, onMake, about }: { /** The page or place a new recording is for: its name until it has words. */ about?: string; /** A recording that was made elsewhere, open in the editor. */ source?: SoundSource; /** Offers Make a listening and Make a song. */ onMake?: (kind: MakeKind) => void; classId: string; /** Where it goes, in words. */ into?: 'task' | 'lesson' | 'page' | 'message'; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
+export function MediaDialog({ classId, tab: start = 'record', onPick, onClose, folder = '', noArchive, file: dropped, onPictures, into = 'task', source: given, onMake, about }: { /** The page or place a new recording is for: its name until it has words. */ about?: string; /** A recording that was made elsewhere, open in the editor. */ source?: SoundSource; /** Offers Make a listening and Make a song. */ onMake?: (kind: MakeKind) => void; classId: string; /** Where it goes, in words. */ into?: 'task' | 'lesson' | 'page' | 'message' | 'class'; tab?: MediaTab; onPick: (p: Picked) => void; onClose: () => void; folder?: string; noArchive?: boolean; file?: File; onPictures?: (files: File[]) => void }) {
   const { user } = useAuth(), { taskTitle, lessonTitle } = useEditorClass();
   useReturnFocus();
   const [tab, setTab] = useState<MediaTab>(start);

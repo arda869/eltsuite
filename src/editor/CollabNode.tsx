@@ -62,6 +62,11 @@ function CollabSettings({ attrs, update, pos }: { attrs: Record<string, unknown>
   }, [classId, a.docKey, a.title, a.kind, a.scope, a.groupSet, modeKey, a.fileDoc]);
   if (a.kind === 'slides') return null;
   // Suggesting and commenting go together.
+  if (attrs.alone) return <section className="el-sec"><div className="el-sec-body">
+    <button type="button" className="btn small-btn el-wide" disabled={!classId} onClick={() => elementAct(pos, 'open')}>{a.scope === 'class' ? 'Open the class document' : 'Open the documents'}</button>
+    <PCheck on={!!a.download} tip="As Word or PDF" set={(v) => update({ download: v })}>Learners can download it</PCheck>
+    <PHint>{`Learners ${modes.includes('edit') ? 'write in it' : modes.includes('suggest') ? 'suggest changes and comment' : 'read it'}. To change this, delete the document from the class and add it again.`}</PHint>
+  </div></section>;
   const can = (on: boolean, both: CollabMode[]) => update({ modes: on ? [...new Set([...modes, ...both])] : modes.filter((x) => !both.includes(x)) });
   const whole = a.scope === 'class';
   const earlier = async () => {
@@ -130,6 +135,8 @@ export const CollabBlock = Node.create({
     start: { default: null },
     ownSlides: { default: false },
     fileDoc: { default: '' },
+    /** On its own in the class (src/beside/give.ts): what learners do with it was chosen when it was added. */
+    alone: { default: false, renderHTML: () => ({}) },
     // A document started since they begin at 10.5 pt; older ones have none and stay as they are.
     textSize: { default: null },
   }),

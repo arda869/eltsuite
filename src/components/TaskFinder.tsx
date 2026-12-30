@@ -44,7 +44,7 @@ function loadClasses(uid: string): Promise<Klass[]> {
     const p = allTeacherClasses(uid).then(all => Promise.all(all.filter(c => c.status !== 'deleted').sort((a, b) => a.name.localeCompare(b.name)).map(async c => {
       const accent = theme(c.themeColor).accent;
       const items = await getDocs(collection(db, 'classes', c.id, 'items')).catch(() => null);
-      const lessons = await Promise.all((items?.docs ?? []).filter(d => d.data().type !== 'flashcards').sort((a, b) => Number(a.data().order ?? 0) - Number(b.data().order ?? 0)).map(async item => {
+      const lessons = await Promise.all((items?.docs ?? []).filter(d => !['flashcards', 'material'].includes(String(d.data().type))).sort((a, b) => Number(a.data().order ?? 0) - Number(b.data().order ?? 0)).map(async item => {
         const title = String(item.data().title ?? 'Untitled lesson');
         const s = await getDocs(query(tasksCol(c.id, item.id), orderBy('order'))).catch(() => null);
         const tasks: Row[] = (s?.docs ?? []).filter(t => t.data().kind !== 'section').map(t => {

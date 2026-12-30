@@ -66,7 +66,7 @@ const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' 
 import { showToast } from '../components/Window';
 import { glide, useSwipe, type Way } from '../lib/touch';
 import { NoGestures } from '../pdf/given/PhonePages';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
 import { WorksheetDialog, type LearnerCopy } from '../components/WorksheetDialog';
 import { trainerForms } from '../training/whoFills';
@@ -126,7 +126,9 @@ import { useThreads } from '../lib/discussion';
 import { IconBtn, IconLink } from '../components/UiIcon';
 import { sendFeedback, useReceivedFeedback } from '../lib/feedback';
 import { deliver, keepWaiting, waitingFor } from '../lib/feedbackOutbox';
-import { isSelfPractice, opensAlone, toolOf } from '../lib/itemKind';
+import { isMaterial, isSelfPractice, opensAlone, toolOf } from '../lib/itemKind';
+import { BesideLearner, besidePage } from '../beside/BesidePage';
+import { OpensWhole } from '../beside/opens';
 import '../lessons/lesson-alone.css';
 import { NOT_IN_CLASS } from '../lib/joining';
 import { shutBy, type Shut } from '../lib/lessonOpen';
@@ -392,9 +394,10 @@ export function LearnerLesson() {
   // An exam handed in, and its results, are a page of their own until the learner opens a part (ExamEnd).
   const [examSeen, setExamSeen] = useState(''), [linked, setLinked] = useState(false);
   const examStateNow = useRef('');
+  const leave = useNavigate();
   const go = (id: string) => { if (!synced) { setCurrent(id); leaveEnd(); setExamSeen(examStateNow.current); setSessionSeen(!!session?.endedAt); nb.close(); } setTaskListOpen(false); };
   const playable = useMemo(() => tasks.filter((t) => !t.needsLevel), [tasks]);
-  const flow = useLessonGames(itemId, playable, miniLookOf(c), !!item && item.type !== 'exam' && !liveHere && !synced, go);
+  const flow = useLessonGames(itemId, playable, miniLookOf(c), !!item && item.type !== 'exam' && !liveHere && !synced, go, toolOf(item) === 'minigame' && !item?.locked);
   // The end of the lesson has its own address, so Back returns to the last task. A teacher who
   // starts leading takes the learner back into the lesson. An exam has its own hand-in instead.
   const ended = params.get('end') === '1' && !synced && !!item && item.type !== 'exam' && !item.locked && tasks.some((t) => !t.locked && t.kind !== 'section');
@@ -1087,10 +1090,14 @@ export function LearnerLesson() {
   }, [current]);
   // A conversation, a writing task or a pronunciation practice on its own in the class opens as just that.
   const solo = !session && opensAlone(item, taskList, tasksLoading);
-  // A conversation has its own start and end, and nothing to check: no row at the foot.
-  const talkAlone = solo && toolOf(item) === 'talk';
+  // A conversation and a game have their own start and end, and nothing to check: no row at the foot.
+  // What is only read, watched or listened to has nothing to hand in either.
+  const endsItself = solo && (['talk', 'minigame'].includes(toolOf(item) ?? '') || isMaterial(item));
+  // A document on its own opens as the document: one they only read closes to the class, one they write in to its Hand in.
+  const wholeDoc = solo && toolOf(item) === 'doc' ? (isMaterial(item) ? () => leave('/') : !checked) : false;
   const inSheet = (list: ReactNode) => (!phone ? list : taskListOpen && <PhoneSheet title={wholeExam ? 'Parts' : 'Tasks'} sub={doneSay || undefined} className="lp-tasks" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }} onClose={() => setTaskListOpen(false)}>{list}</PhoneSheet>);
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
+  if (item && besidePage(item)) return <BesideLearner key={item.id} c={c} item={item} />;
   if (item?.givenPdf) return <GivenPdfLearner key={item.id} c={c} item={item} />;
   if (onPaper && item && !item.locked) {
     if (!before.loaded) return <Loader full label="Opening the lesson" />;
@@ -1262,7 +1269,7 @@ export function LearnerLesson() {
                 </div>
               )}
               {boardOpen && onBoard && user && item && <div className="board-pane"><LessonBoard classId={classId} item={item} uid={user.uid} teacher={false} page={live?.board?.page || firstPage(item)} /></div>}
-              <div className="frame-body" ref={bodyRef} hidden={boardOpen && onBoard} onClick={phone ? nearTap : undefined}>
+              <div className="frame-body" {...(solo && isMaterial(item) ? { tabIndex: 0, role: 'region', 'aria-label': task.title } : {})} ref={bodyRef} hidden={boardOpen && onBoard} onClick={phone ? nearTap : undefined}>
                 {liveHere && <SpotlightCard spotlight={live?.spotlight} taskId={task.id} />}
                 {NOTEBOOK && nbMe && <SelectionNote container={bodyRef} c={c} me={nbMe} onAdd={toNotebook} />}
                 <AnnotationLayer itemId={itemId} container={bodyRef} annotations={anns} classId={classId} taskId={task.id} canAnnotate={false} me={{ uid: user?.uid ?? '', name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} />
@@ -1325,7 +1332,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><TaskRenderer
+                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1362,11 +1369,11 @@ export function LearnerLesson() {
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
                   onSides={setSides}
-                /></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
+                /></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></MiniFace.Provider></MiniStyle.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>
-              {allNotBegun && phone ? <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && !talkAlone && <div className="frame-foot">
+              {allNotBegun && phone ? <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && !endsItself && <div className="frame-foot">
                 <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
                 {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check anyway?'}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">

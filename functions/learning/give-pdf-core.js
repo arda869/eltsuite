@@ -109,7 +109,7 @@ async function classOf(db, uid, id) {
 export async function givePdf({ db, uid, token, data, readPdf, now = Date.now(), stamp = now }) {
   if (!uid) throw new GiveError('unauthenticated', 'Sign in first.');
   if (token?.proxyBy) throw new GiveError('permission-denied', 'You can’t give a PDF to a class in this view.');
-  const { classId, fileId, copy, parts, pages, boxes = [], hidden = [], due = null, lesson = null } = data ?? {}, inLesson = lesson !== null;
+  const { classId, fileId, copy, parts, pages, boxes = [], hidden = [], due = null, lesson = null } = data ?? {}, inLesson = lesson !== null, toRead = !inLesson && data?.read === true, topicId = validId(data?.topicId) ? data.topicId : null;
   const title = String(data?.title ?? '').trim().slice(0, 120) || 'PDF', say = String(data?.say ?? '').trim().slice(0, 600);
   if (!validId(copy) || !Number.isInteger(parts) || parts < 1 || parts > MAX_PARTS || !Array.isArray(pages) || !pages.length || pages.length > 300 || !pages.every(p => num(p?.w, 20000) && num(p?.h, 20000))
     || !Array.isArray(boxes) || boxes.length > 500 || !boxes.every(b => b?.type === 'pdfBox' && b.attrs && !b.attrs.key && b.attrs.page >= 0 && b.attrs.page < pages.length) || !Array.isArray(hidden) || hidden.length > 500
@@ -132,7 +132,7 @@ export async function givePdf({ db, uid, token, data, readPdf, now = Date.now(),
   const wrong = answerLeft(read, boxes, hidden);
   if (wrong) throw new GiveError('failed-precondition', SAY[wrong], wrong);
   const src = `media:pdf-${copy}`;
-  const { content, key } = splitKey({ type: 'doc', content: [{ type: 'pdfBlock', attrs: { src, pages: pages.map(p => ({ w: p.w, h: p.h })), title, inLesson: true }, ...(boxes.length ? { content: readingOrder(boxes).map(box) } : {}) }, { type: 'paragraph' }] });
+  const { content, key } = splitKey({ type: 'doc', content: [{ type: 'pdfBlock', attrs: { src, pages: pages.map(p => ({ w: p.w, h: p.h })), title, inLesson: true }, ...(boxes.length && !toRead ? { content: readingOrder(boxes).map(box) } : {}) }, { type: 'paragraph' }] });
   if (boxesHoldAnswers(content)) throw new GiveError('failed-precondition', SAY.answer, 'answer');
   const order = (await (lesson ? itemRef.collection('tasks') : root.collection('items')).get()).docs.reduce((n, d) => Math.max(n, Number(d.get('order')) || 0), -1) + 1;
   await Promise.all(chunks.map((c, k) => root.collection('media').doc(`pdf-${copy}_p${k}`).set({ part: k, data: c, size: Math.round(c.length * 0.75) })));
@@ -141,13 +141,17 @@ export async function givePdf({ db, uid, token, data, readPdf, now = Date.now(),
   if (inLesson) {
     if (!lesson) batch.set(itemRef, { type: 'lesson', topicId: null, title, order, hidden: true, locked: false, taskCount: 1, createdAt: stamp });
     batch.set(taskRef, { kind: 'task', title, instructions: say, content, order: lesson ? order : 0, hidden: false, locked: false, createdAt: stamp });
+  } else if (toRead) {
+    // To read only: one PDF for everybody, with nothing to write on, hand in or mark (src/lib/itemKind.ts).
+    batch.set(itemRef, { type: 'material', tool: 'pdf', topicId, title, order, hidden: false, locked: false, taskCount: 1, createdAt: stamp });
+    batch.set(taskRef, { kind: 'task', title, instructions: say, content, order: 0, hidden: false, locked: false, afterCheck: 'none', createdAt: stamp });
   } else {
-    batch.set(itemRef, { type: 'practice', topicId: null, title, order, hidden: false, locked: false, taskCount: 1, givenPdf: { file: fileId, task: taskRef.id, say, by: uid, at: now }, ...(due ? { due } : {}), createdAt: stamp });
+    batch.set(itemRef, { type: 'practice', topicId, title, order, hidden: false, locked: false, taskCount: 1, givenPdf: { file: fileId, task: taskRef.id, say, by: uid, at: now }, ...(due ? { due } : {}), createdAt: stamp });
     batch.set(taskRef, { kind: 'task', title, instructions: say, content, order: 0, hidden: false, locked: false, afterCheck: 'none', givenPdf: true, createdAt: stamp });
   }
   batch.set(taskRef.collection('private').doc('key'), key);
   batch.set(taskRef.collection('private').doc('activities'), { nodes: {} });
-  if (!inLesson) batch.set(db.doc(`sharedDocs/${fileId}/private/given-${itemRef.id}`), { classId, itemId: itemRef.id, taskId: taskRef.id, by: uid, name: who, title, due, at: now });
+  if (!inLesson && !toRead) batch.set(db.doc(`sharedDocs/${fileId}/private/given-${itemRef.id}`), { classId, itemId: itemRef.id, taskId: taskRef.id, by: uid, name: who, title, due, at: now });
   for (const r of left) batch.delete(r);
   await batch.commit();
   return { itemId: itemRef.id, taskId: taskRef.id };

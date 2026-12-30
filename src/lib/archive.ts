@@ -432,6 +432,8 @@ export async function moveFolderMarks(uid: string, from: string, to: string, fol
     b.set(doc(db, 'users', uid, 'archiveFolders', folderId(map(f))), { name: map(f), at: Date.now() });
   });
   await b.commit();
+  // A class that has this folder goes on showing it (beside/files.ts).
+  await import('../beside/files').then((m) => m.folderMoved(from, to)).catch((e) => console.warn('classes with this folder', e));
 }
 export const itemRef = (uid: string, id: string) => doc(col(uid), id);
 // Tasks live in lessons; the library only remembers which folder each one is shown in.

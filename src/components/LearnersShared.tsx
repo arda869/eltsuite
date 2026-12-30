@@ -20,12 +20,12 @@ const sharedIn = (n: JSONContent | null | undefined): JSONContent[] => (!n ? [] 
 
 /** Each learner's score in a game, and the words to look at again. A game marks itself and its score is never a mark, so the results
  * above say nothing about it. */
-function GamePlayed({ node, learners, answers }: { node: JSONContent; learners: Learner[]; answers: AnswerDoc[] }) {
-  const game = gameOf(node), id = String(node.attrs?.id ?? '');
+function GamePlayed({ under, node, learners, answers }: { /** The name over it already. */ under: string; node: JSONContent; learners: Learner[]; answers: AnswerDoc[] }) {
+  const game = gameOf(node), id = String(node.attrs?.id ?? ''), name = game.title.trim() || miniName(game.game);
   const { lines, hard } = gameReport(game, learners.map((l) => ({ id: l.id, name: l.displayName, response: answers.find((a) => (a.learnerId === l.id || (!!l.authUid && a.learnerUid === l.authUid)) && a.responses?.[id] !== undefined)?.responses[id] })));
   return (
     <div className="rp-game" data-game={id}>
-      <h4>{game.title.trim() || miniName(game.game)}</h4>
+      {name !== under && <h4>{name}</h4>}
       {hard.length > 0 && <p>Practise again: {hard.map((h) => `${h.word} (${h.n})`).join(', ')}</p>}
       <div className="rp-scroll"><table className="rp-table">
         <thead><tr><th scope="col">Learner</th><th scope="col">Score</th><th scope="col">Wrong the first time</th></tr></thead>
@@ -55,7 +55,7 @@ export function LearnersShared({ c, item, learners, answers, me }: { c: ClassDoc
         {games.map(({ t, nodes }) => (
           <div key={t.id} className="cw-topic rp-shared-task" data-task={t.id}>
             {t.title.trim() && <b>{t.title}{t.variant && t.family !== t.id ? ` · ${t.variant}` : ''}</b>}
-            {nodes.map((n) => <GamePlayed key={String(n.attrs?.id ?? '')} node={n} learners={learners} answers={answers.filter((a) => a.itemId === item.id && a.taskId === t.id)} />)}
+            {nodes.map((n) => <GamePlayed key={String(n.attrs?.id ?? '')} under={t.title.trim()} node={n} learners={learners} answers={answers.filter((a) => a.itemId === item.id && a.taskId === t.id)} />)}
           </div>
         ))}
       </section>}

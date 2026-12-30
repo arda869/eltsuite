@@ -11,6 +11,7 @@ import type { AnswerDoc } from './tasks';
 import { useWithExamMarks } from './examMarks';
 import { useSurveyWork } from './survey';
 import { withSurveyWork } from './surveyWork';
+import { toolOf } from './itemKind';
 import { workDone } from './lessonWork';
 import { answerNeeds } from './needs';
 import { asHandedIn } from './versions';
@@ -90,7 +91,9 @@ export type Status = 'not-started' | 'in-progress' | 'submitted' | 'marked';
 export const STATUS_LABEL: Record<Status, string> = { 'not-started': 'Not started', 'in-progress': 'In progress', submitted: 'Handed in', marked: 'Marked' };
 
 /** A result in words, for teachers. An exam with writing or files still to mark isn't “Marked” and has no total yet. */
-export const statusText = (r: Pick<ItemResult, 'status' | 'toMark' | 'again'>) => (r.again ? 'Opened again' : r.toMark ? `Marking not finished · ${r.toMark} to mark` : STATUS_LABEL[r.status]);
+/** A minigame on its own is played, never handed in. */
+const PLAYED: Record<Status, string> = { 'not-started': 'Not played yet', 'in-progress': 'Started', submitted: 'Played', marked: 'Played' };
+export const statusText = (r: Pick<ItemResult, 'status' | 'toMark' | 'again'>, item?: Pick<Item, 'type' | 'tool'>) => (item && toolOf(item) === 'minigame' ? PLAYED[r.status] : r.again ? 'Opened again' : r.toMark ? `Marking not finished · ${r.toMark} to mark` : STATUS_LABEL[r.status]);
 /** The same for the learner. Before the results are shared they only know it is handed in. */
 export const learnerStatusText = (i: Pick<Item, 'type' | 'examReleased'>, r: Pick<ItemResult, 'status' | 'toMark' | 'again' | 'held'>) =>
   r.again ? 'Open again' : i.type !== 'exam' || !isIn(r.status) ? STATUS_LABEL[r.status] : !i.examReleased || r.held ? STATUS_LABEL.submitted : r.toMark ? 'Part of it is still being marked' : 'Results ready';

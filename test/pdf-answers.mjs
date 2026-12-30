@@ -149,8 +149,8 @@ export async function gapsToLesson(s, base) {
   await tool(p, 'Make a gap: station').first().click({ timeout: 60000 });
   await until(async () => (await records(p, id)).some((e) => e.gaps?.length), 'the gap is saved');
   await tool(p, 'Copies for learners').click(); await p.locator('.cps canvas[data-drawn]').nth(1).waitFor({ timeout: 60000 });
-  await p.locator('.pds-side').getByRole('button', { name: 'Add to a lesson' }).click();
-  const win = p.getByRole('dialog', { name: 'Add to a lesson' }); assert.equal(await win.getByLabel('Task title').inputValue(), 'My worksheet');
+  await p.locator('.pds-side').getByRole('button', { name: 'Add to a class' }).click();
+  const win = p.getByRole('dialog', { name: 'Add to a class' }); await win.getByRole('radio', { name: 'In a lesson' }).click(); assert.equal(await win.getByLabel('Task title').inputValue(), 'My worksheet');
   await win.getByRole('button', { name: 'Class', exact: true }).click(); await p.getByRole('option').filter({ hasText: 'Demo class' }).click();
   await win.getByRole('radio', { name: /^Present perfect: experiences/ }).click(); await win.getByRole('button', { name: 'Add to lesson', exact: true }).click();
   await p.getByText('Added to “Present perfect: experiences”.').waitFor({ timeout: 60000 });

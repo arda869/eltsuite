@@ -5253,6 +5253,15 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 
 /* Right-click menus */
 .ctx-menu { position: fixed; z-index: 300; min-width: 200px; max-width: 340px; max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair), 0 14px 34px var(--shadow); font: 13.5px var(--sans); display: flex; flex-direction: column; animation: ask-fade var(--t-show) var(--e-out); }
+/* A long list, such as Add in a class: its second half stands beside the first where there is room (a phone has a sheet). */
+@media (min-width: 560px) and (min-height: 540px) {
+  .ctx-menu.ctx-two { display: block; columns: 2; column-gap: 9px; column-rule: 1px solid var(--hair); max-width: 560px; }
+  .ctx-two > * { break-inside: avoid; }
+  .ctx-two .ctx-item { width: 100%; }
+  .ctx-two > .ctx-group { display: block; }
+  .ctx-two > .ctx-col { break-before: column; }
+  .ctx-two > :has(+ .ctx-col) { display: none; }
+}
 .ctx-item { display: flex; flex: none; align-items: center; gap: 9px; min-height: 32px; padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .ctx-item:disabled { opacity: .45; cursor: default; }
 /* The lists G and N open: each row's letter at its end. */

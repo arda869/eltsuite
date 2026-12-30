@@ -50,6 +50,7 @@ const colRef = (path: string): any => ({
   where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
   orderBy: (f: string, dir?: 'asc' | 'desc') => narrowed(path, [], undefined, [f, dir ?? 'asc']),
   limit: (n: number) => narrowed(path, [], n),
+  select: () => colRef(path), // which are there, without what is in them
   get: async () => wrap(await fs.getDocs(fs.collection({}, path) as never)),
   // Also those that only have something under them.
   listDocuments: async () => [...new Set(Object.keys(JSON.parse(localStorage.getItem('mockfs') ?? '{}')).filter((k) => k.startsWith(path + '/')).map((k) => k.slice(path.length + 1).split('/')[0]))].map((id) => docRef(path + '/' + id)),
@@ -60,7 +61,7 @@ const narrowed = (path: string, filters: [string, string, unknown][], most?: num
   where: (f: string, op: string, v: unknown) => narrowed(path, [...filters, [f, op, v]], most, order),
   get: async () => wrap(await fs.getDocs(fs.query(fs.collection({}, path) as never, ...([...filters.map(([f, op, v]) => fs.where(f, op, v)), ...(order ? [fs.orderBy(...order)] : []), ...(most ? [fs.limit(most)] : [])] as never[])))),
 });
-const wrap = (s: unknown) => ({ docs: (s as { docs: { id: string; ref: { path: string }; data: () => Data }[] }).docs.map((d) => ({ id: d.id, ref: docRef(d.ref.path), data: () => d.data(), get: (key: string) => field(d.data(), key), exists: true })) });
+const wrap = (s: unknown) => ({ size: (s as { docs: unknown[] }).docs.length, docs: (s as { docs: { id: string; ref: { path: string }; data: () => Data }[] }).docs.map((d) => ({ id: d.id, ref: docRef(d.ref.path), data: () => d.data(), get: (key: string) => field(d.data(), key), exists: true })) });
 
 export const adminDb = {
   getAll: (...refs: {path:string}[]) => Promise.all(refs.map(r=>snap(r.path))),

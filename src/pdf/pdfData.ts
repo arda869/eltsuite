@@ -80,6 +80,8 @@ export function loadOriginalPdf(src: string, classId = '', rev = 0): Promise<Uin
   const key = (src.startsWith('media:') ? classId + '/' + src : src) + (rev ? '#' + rev : '');
   if (!cache.has(key)) {
     const p = (async () => {
+      // Fetched already, for a PDF in a folder a class has (beside/Files.tsx).
+      if (src.startsWith('blob:')) return new Uint8Array(await (await fetch(src)).arrayBuffer());
       if (src.startsWith('file:')) {
         const id = src.slice(5);
         const info = await getDoc(doc(db, 'sharedDocs', id, 'pdf', 'info'));

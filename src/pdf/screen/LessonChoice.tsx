@@ -13,7 +13,7 @@ export function useLessonChoice(uid?: string) {
     setItemId(''); setLessons([]);
     if (!classId) return;
     let live = true;
-    void getDocs(collection(db, 'classes', classId, 'items')).then((s) => live && setLessons(s.docs.filter((d) => d.data().kind !== 'topic' && !d.data().deletedAt).map((d) => ({ id: d.id, title: d.data().title || 'Lesson' })))).catch(() => live && setError('We couldn’t load the lessons. Try again.'));
+    void getDocs(collection(db, 'classes', classId, 'items')).then((s) => live && setLessons(s.docs.filter((d) => d.data().kind !== 'topic' && d.data().type !== 'material' && !d.data().deletedAt).map((d) => ({ id: d.id, title: d.data().title || 'Lesson' })))).catch(() => live && setError('We couldn’t load the lessons. Try again.'));
     return () => { live = false; };
   }, [classId]);
   return { classes: classes ?? [], classId, setClassId, lessons, itemId, setItemId, error };

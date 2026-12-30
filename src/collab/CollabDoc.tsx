@@ -49,7 +49,8 @@ import { download } from '../lib/fileJobs';
 import { OverflowToolbar } from '../components/OverflowToolbar';
 import { NSelect, Select } from '../components/Select';
 import { BUILD, NewerGuard, OlderCopyBanner } from './guard';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { OpensWhole } from '../beside/opens';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import { doc as fsDoc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -321,7 +322,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [waiting, setWaiting] = useState(false);
   // On a phone a document opens to be read. The pen (Edit) brings the keyboard and the writing bar; Done, or Back, puts it down.
   // In a task the words are read where they stand, and written on a page of their own: the same one, the same way (`big`).
-  const phone = usePhone(), own = phone && !page, [big, setBig] = useState(false), handheld = phone && (!!page || big), [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false), [toolOpen, setToolOpen] = useState<ToolName | ''>(''), [allText, setAllText] = useState<'' | 'all' | 'Paragraph'>('');
+  const phone = usePhone(), own = phone && !page, opens = useContext(OpensWhole), [big, setBig0] = useState(!!opens), setBig = (on: boolean) => (!on && typeof opens === 'function' ? opens() : setBig0(on)), under = typeof opens === 'function' ? 'your class' : 'the task', handheld = phone && (!!page || big), [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false), [toolOpen, setToolOpen] = useState<ToolName | ''>(''), [allText, setAllText] = useState<'' | 'all' | 'Paragraph'>('');
   const eff: CollabMode = locked || waiting ? 'view' : mode, writes = eff === 'edit' || eff === 'suggest', reading = phone && writes && !(page ? pen : big);
   useBackCloses(!!page && phone && pen, () => setPen(false));
   useBackCloses(big, () => setBig(false));
@@ -1205,7 +1206,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const body = (
     <div className={'cd' + (big ? ' big' : '') + ' m-' + eff + (locked ? ' is-locked' : '') + (paneOpen ? ' has-pane' : '')} style={docked ? { ['--rw' as string]: `min(${paneWidth}px, max(${PANE_WIDTHS.right}px, 100vw - 760px))` } : undefined}>
       {pageTools}
-      {own && big && <PhoneHead back={{ label: 'the task', onClick: () => setBig(false) }} title={title || 'Shared document'}>
+      {own && big && <PhoneHead back={{ label: under, onClick: () => setBig(false) }} title={title || 'Shared document'}>
         <button type="button" className="pho-tool cd-own-cmt" onClick={() => setSide(side === 'none' ? 'notes' : 'none')} aria-label="Comments and suggestions"><UiIcon name="discuss" size={22} />{nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}</button>
         {writes && <button type="button" className="btn link cd-own-done" onClick={() => setBig(false)}>Done</button>}
       </PhoneHead>}
@@ -1248,7 +1249,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         )}
         <span className="cd-words" data-tip="Without the reference list"><WordsNow editor={editor} /> words</span>
         {(display !== 'inline' || big) && !reading ? (
-          <button type="button" className="cd-icon" onClick={() => (big ? setBig(false) : openOwn())} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
+          <button type="button" className="cd-icon" onClick={() => (big ? setBig(false) : openOwn())} aria-label={big ? `Back to ${under}` : 'Full screen'} data-tip={big ? `Back to ${under} (Esc)` : 'Full screen'}>
             <UiIcon name={big ? 'fullscreenOff' : 'fullscreen'} size={16} />
           </button>
         ) : null}

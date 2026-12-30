@@ -55,7 +55,7 @@ export function CopiesPanel({ c, title, count, titles, onAdd, onClose }: { c: Co
       <span className="pds-two"><button type="button" className="btn" disabled={off} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [
         { label: 'Download the learner’s copy', icon: 'download', onClick: () => savePdf(c.out!.learner.bytes, `${title} (learner’s copy)`) }, { label: 'Download the teacher’s copy', icon: 'download', onClick: () => savePdf(c.out!.teacher.bytes, `${title} (teacher’s copy)`) }, 'sep',
         { label: 'Print the learner’s copy', icon: 'print', onClick: () => printMade(() => c.out!.learner.bytes) }, { label: 'Print the teacher’s copy', icon: 'print', onClick: () => printMade(() => c.out!.teacher.bytes) },
-      ])}><Ic n="download" size={16} /> Download</button>{onAdd && <button type="button" className="btn" disabled={off} onClick={onAdd}><Ic n="task" size={16} /> Add to a lesson</button>}</span>
+      ])}><Ic n="download" size={16} /> Download</button>{onAdd && <button type="button" className="btn" disabled={off} onClick={onAdd}><Ic n="task" size={16} /> Add to a class</button>}</span>
     </>}>
       <p className="pds-lead">Both copies are made from this PDF as it is now. If you change the PDF later, copies you’ve printed, downloaded or added to a lesson stay the same.</p>
       <h3>On the learner’s copy</h3>

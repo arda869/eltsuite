@@ -38,7 +38,7 @@ import { YoungIconPicker, YoungInstr } from '../lessons/young';
 import { ExamPartLine } from '../lessons/examStyle';
 import { strongAccent } from '../lib/lessonStyle';
 import { questionCount } from '../components/TaskRenderer';
-import { isAnswered } from '../lib/questions';
+import { isAnswered, isGame } from '../lib/questions';
 import { NSelect } from '../components/Select';
 import { TeacherLiveVideo } from '../components/LiveVideo';
 import { RecordButton } from '../components/LessonRecording';
@@ -67,7 +67,7 @@ import { Loader } from '../components/Loader';
 import { Opening, useDrawn } from '../components/Opening';
 import { Fragment, lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
 import type { SharedDoc } from '../lib/sharedDocs';
@@ -161,7 +161,11 @@ import { chatForLesson, useTeacherLessonChat } from '../messages/classChat/Lesso
 import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, hasReports, hasVideoRoom, modeOfItem, plansOnPaper, type LessonMode } from '../lib/lessonMode';
 import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
-import { isAlone, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
+import { BesideTeacher, besidePage } from '../beside/BesidePage';
+import { feedbackOf, isAlone, isMaterial, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
+import { aloneGame, gameChanged } from '../minigames/alone';
+import { miniNeeds } from '../minigames/needs';
+import { miniOf } from '../minigames/MiniTask';
 import { useAloneResults } from '../tools/news';
 import { FileLink } from '../lib/openFile';
 import type { FoundTask } from '../components/TaskFinder';
@@ -305,6 +309,7 @@ const TRASH = svg(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
 type Draft = { title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent };
 // The check before cards are made from the lesson (src/flash/DraftReview.tsx), loaded when it opens.
 const DraftReview = lazy(() => import('../flash/DraftReview'));
+const PlayInClass = lazy(() => import('../minigames/PlayInClass').then((m) => ({ default: m.PlayInClass })));
 const SlidesDialog = lazy(() => import('../slides/SlidesDialog').then((m) => ({ default: m.SlidesDialog })));
 
 // In the lesson's menu once this teacher may record, or the class has recordings.
@@ -936,8 +941,16 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // one press away. With a second task added it is ordinary self-practice.
   const solo = !isFile && opensAlone(item, rawTasks, loadedTaskScope !== `${classId}:${itemId}`), sides = usePanels('ll.teacherPanels', 1100);
   const panels = solo ? { ...sides, left: false, cls: sides.cls.replace(' no-left', '') + ' no-left is-alone' } : sides;
-  const aloneResults = useAloneResults(solo && !viewer ? toolOf(item) : null, solo && rawTasks[0] ? { classId, itemId, taskId: rawTasks[0].id, nodeId: (rawTasks[0].content?.content?.find((n) => n.attrs?.id)?.attrs?.id as string) ?? '' } : null);
+  const aloneResults = useAloneResults(solo && !viewer ? feedbackOf(item) : null, solo && rawTasks[0] ? { classId, itemId, taskId: rawTasks[0].id, nodeId: (rawTasks[0].content?.content?.find((n) => n.attrs?.id)?.attrs?.id as string) ?? '' } : null);
   const resultsLink = aloneResults && <FileLink className={'btn' + (aloneResults.n ? ' primary' : '')} to={aloneResults.to} label={item?.title}>{aloneResults.n ? `${aloneResults.n} to check` : 'Results'}</FileLink>;
+  // A minigame on its own: who has played is in Reports, and on a computer the class can play it together on one screen.
+  const gameAlone = solo && toolOf(item) === 'minigame' ? aloneGame(rawTasks) : null, [classPlays, setClassPlays] = useState(false);
+  const noPaper = !!gameAlone || (solo && isMaterial(item)); // a game, a recording or a PDF beside the lessons never prints
+  // A minigame is played, never printed.
+  const prints = canPrint(lessonMode) && !noPaper;
+  const playedLink = gameAlone && !viewer && <Link className="btn" to={`/class/${classId}?tab=reports&item=${itemId}`}>Who has played</Link>;
+  const gameNow = solo && !viewer && toolOf(item) === 'minigame' ? gameChanged(item?.game, rawTasks) : '';
+  useEffect(() => { if (gameNow) void updateItem(classId, itemId, { game: gameNow }).catch(() => {}); }, [gameNow, classId, itemId]);
   const grown = !isFile && !viewer && !!toolOf(item) && loadedTaskScope === `${classId}:${itemId}` && rawTasks.length > 1;
   useEffect(() => { if (grown) void updateItem(classId, itemId, { tool: null }).catch(() => {}); }, [grown, classId, itemId]);
   // The open task's editor, for the menus; and Find and replace and the formatting painter on it, as in Collab.
@@ -2363,7 +2376,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 
   // “Print…” in the right-click menus: the worksheet window, never a picture of the editor. Teaching live and as a
   // learner there is nothing to print.
-  const printLesson = canPrint(lessonMode) && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
+  const printLesson = prints && !teachingHere && mode === 'edit' ? () => void whenSaved(() => { setWorksheet(true); }) : null;
   usePagePrint(printLesson);
 
   // Predictive typing in the title, the instruction and the task's own text (src/predict). It learns how they write from
@@ -2599,7 +2612,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </button>
       )}
       {c && !viewer && !isFile && item && videoHere && <RecordingsItem role={role} icon={ic('videoPlay')} classId={classId} onOpen={() => (setExportOpen(false), setRecordingsOpen(true))} />}
-      {canPrint(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>{ic('print')}
+      {prints && <button role={role} onClick={() => (setExportOpen(false), setWorksheet(true))}>{ic('print')}
         Worksheet…
         <span className="hint" style={{ display: 'block' }}>
           Print, PDF or Word, with an answer key
@@ -2763,6 +2776,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // So the first Add, Print or Share opens at once. Never before the lesson is on the screen: on a slow line it would hold that up.
   useEffect(() => (drawn ? fetchNextPage(fetchLessonWindows) : undefined), [drawn]);
   if (item?.type === 'flashcards') return <FlashItemTeacher c={c} item={item} />;
+  if (!isFile && item && besidePage(item)) return <BesideTeacher c={c} item={item} />;
   // The Actions panel (top bar): one tile for each AI job on this lesson. Each opens its own window.
   const editing = mode === 'edit' && !boardView && !nb.open;
   const actionTiles: ActionTile[] = [
@@ -2825,7 +2839,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     hasTask={!!task && task.kind !== 'section' && !nb.open}
     newTask={() => void insertAt(null, 'blank')}
     type={isFile ? (lessonMode ? { value: lessonMode, inClass: false, set: (to) => to !== 'self' && changeMyType(to) } : undefined) : isAlone(item) ? undefined : { value: kindOfItem(item), inClass: true, set: (to) => to === 'self' || !lessonMode ? void changeKind(classId, item, to).catch(typeFailed) : changeMyType(to) }}
-    worksheet={() => void whenSaved(() => { setWorksheet(true); })}
+    worksheet={prints ? () => void whenSaved(() => { setWorksheet(true); }) : undefined}
     slides={() => void whenSaved(() => { setSlides(true); })}
     offline={!isFile ? () => void downloadOffline() : undefined}
     recap={recapHere ? () => setRecapOpen(true) : undefined}
@@ -2905,7 +2919,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
       exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
       time={paperView || task.kind === 'section' ? undefined : lessonTime.setting(fam[0]?.id ?? task.id)}
-      paper={pane.paper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
+      paper={pane.paper && !noPaper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
     />;
   // The lesson's title, once, in the top bar: renamed where it shows.
   // A lesson file’s name is in DocPage’s bar, which renames it as every other file.
@@ -2986,7 +3000,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           {!viewer && !teachingHere && !phone && canTryAsLearner(lessonMode) && (
             <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" onPointerEnter={deskSoon} onFocus={deskSoon} active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />
           )}
-          {!phone && resultsLink}
+          {!phone && (resultsLink || playedLink)}
+          {!phone && gameAlone && !miniNeeds(gameAlone) && <button type="button" className="btn" onClick={() => void whenSaved(() => setClassPlays(true))}><UiIcon name="present" size={16} /> Play in class</button>}
           {viewer ? (
             teachingHere && <span className="hint">{live?.teacherName} is teaching</span>
           ) : teachScreen ? null : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
@@ -3007,6 +3022,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         </span>
       </TopBar>}
 
+      {classPlays && gameAlone && <Suspense fallback={null}><PlayInClass game={miniOf({ mini: gameAlone })} title={item?.title ?? ''} look={miniLookOf(c)} space={classId} onClose={() => setClassPlays(false)} /></Suspense>}
       {toolRow}
       {lessonTools.panel}
       {charsOpen && <SpecialChars onPick={(ch) => { taskApi?.editor.chain().focus().insertContent(ch).run(); }} onClose={() => setCharsOpen(false)} />}
@@ -3364,9 +3380,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     {!preview && qCount > 0 && (
                       <ShowAnswers key={task.id} shown={revealN} total={qCount} some={revealN !== 0 || singles.length > 0} onShow={setReveal} onHide={hideAnswers} />
                     )}
-                    {solo ? phone && resultsLink : <><IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id, true)} />
+                    {solo ? phone && (resultsLink || playedLink) : <><IconBtn icon="prev" label="Previous task (←)" className="nav-arrow" disabled={!prevTask} onClick={() => prevTask && select(prevTask.id, true)} />
                     <IconBtn icon="next" label="Next task (→)" className="nav-arrow" disabled={!nextTask} onClick={() => nextTask && select(nextTask.id, true)} /></>}
-                    {!preview ? null : questionIds(previewKey?.content ?? null).every((q) => q.type === 'reflect' || q.type === 'tt') ? null : previewChecked ? (
+                    {!preview ? null : questionIds(previewKey?.content ?? null).every((q) => q.type === 'reflect' || q.type === 'tt' || isGame(q)) ? null : previewChecked ? (
                       <button className="btn" onClick={() => setPreviewChecked(false)}>
                         Try again
                       </button>

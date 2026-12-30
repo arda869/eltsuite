@@ -169,6 +169,9 @@ export function ClassPage() {
   const moved = useCollection<MovedLearner>(['classes', classId, 'movedLearners'], ok).rows; // without it only their names are missing
   const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok && edits);
   const topics = topicState.rows, items = itemState.rows, learners = learnerState.rows, secrets = secretState.rows;
+  // One item's results, from the item itself (?item=).
+  const wantsItem = params.get('item') ?? '', found = wantsItem ? items.find((i) => i.id === wantsItem) : undefined;
+  useEffect(() => { if (found) setResultsItem((was) => was ?? found); }, [!!found]); // eslint-disable-line react-hooks/exhaustive-deps
   const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || !edits || secretState.loaded);
   // A phone's row of tabs scrolls: the open one is brought into view.
   const tabRow = useRef<HTMLElement>(null);
