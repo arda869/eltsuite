@@ -69,6 +69,31 @@ try {
   assert.ok((await p.evaluate(() => window.slides)).every((x) => x === 'free'), 'A slide was held back.');
   await p.evaluate(() => sessionStorage.removeItem('mockfs-lag'));
 
+  // The phone's own Back: the page says that it heard while it is still there, and only then goes. Closing what is open over
+  // the page is not leaving it.
+  await place('Home').tap(); await at('/'); await p.locator('a[href*="/class/"]').first().waitFor(); await place('Classes').tap(); await at('/classes'); await row.waitFor();
+  const dims = () => p.evaluate(() => { window.dims = []; new MutationObserver(() => { if (document.documentElement.dataset.leaves !== undefined) window.dims.push(document.querySelector('#root > *')?.className ?? ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-leaves'] }); });
+  await dims(); const page = await p.evaluate(() => document.querySelector('#root > *').className);
+  await p.goBack(); await at('/'); await p.locator('a[href*="/class/"]').first().waitFor();
+  assert.deepEqual(await p.evaluate(() => window.dims), [page], 'Back isn’t answered before the next page is drawn.');
+  await p.waitForFunction(() => document.documentElement.dataset.leaves === undefined, null, { timeout: 5000 }).catch(() => assert.fail('The page stays dim after Back.'));
+  await p.locator('.account-anchor .avatar').first().tap(); await p.locator('.pho-sheet').waitFor(); await p.goBack(); await p.locator('.pho-sheet').waitFor({ state: 'detached' });
+  assert.equal(await p.evaluate(() => window.dims.length), 1, 'Back that only closes a sheet dims the page.');
+  await place('People').tap(); await at('/people');
+  // The first time, from a list that knows its name: a class, a lesson and a chat have their bar and their shape while the
+  // database is still far away, and no screen that says they are opening.
+  await p.goto(base + '/classes'); await row.waitFor(); await p.waitForTimeout(3000);
+  await p.evaluate((lag) => { sessionStorage.setItem('mockfs-lag', String(lag)); window.waits.length = 0; }, LAG);
+  const says = () => p.evaluate(() => window.waits.map((e) => e.className + ' ' + e.textContent).concat([...document.querySelectorAll('.wait-cover')].map(() => 'cover')).join(', '));
+  await row.scrollIntoViewIfNeeded(); await row.tap(); await p.locator('.coming-row').first().waitFor(); await p.locator('.cw-tabs button').first().waitFor();
+  const lesson = p.locator('#root a[href*="/lesson/"]').first(); await lesson.waitFor(); await still(); assert.equal(await says(), '', 'A class says that it is opening.');
+  await lesson.tap(); await p.locator('.coming-task').first().waitFor(); assert.notEqual(await p.locator('.suite-title').first().innerText(), '…', 'A lesson comes in without its name.');
+  assert.equal(await says(), '', 'A lesson says that it is opening.'); await p.locator('.task-title').first().waitFor(); await p.locator('.coming-task').waitFor({ state: 'detached' }); await still();
+  await p.evaluate(() => sessionStorage.removeItem('mockfs-lag'));
+  await p.goto(base + '/people'); await p.getByText('Message 79').first().waitFor(); await p.waitForTimeout(1000);
+  await p.evaluate((lag) => { sessionStorage.setItem('mockfs-lag', String(lag)); window.waits.length = 0; }, LAG);
+  await p.getByText('Message 79').first().tap(); await p.locator('.coming-chat').waitFor(); await p.locator('.chat-head-t', { hasText: 'Quick Colleague' }).waitFor(); assert.equal(await says(), '', 'A chat says that it is opening.');
+  await p.evaluate(() => sessionStorage.removeItem('mockfs-lag')); await p.locator('.chat-body .bub').first().waitFor(); await p.goBack(); await p.getByText('Message 79').first().waitFor();
   // A long chat: the newest first, the rest above them a moment later, and the last one still at the foot of the screen.
   await p.evaluate(() => { const n = () => document.querySelectorAll('.chat-body .bub').length; const o = new MutationObserver(() => { if (n()) { o.disconnect(); window.first = n(); } }); o.observe(document.body, { childList: true, subtree: true }); });
   await p.getByText('Message 79').first().tap(); await p.locator('.chat-body .bub').first().waitFor();

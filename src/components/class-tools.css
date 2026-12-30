@@ -99,7 +99,7 @@
   .frame-foot:has(.show-answers) > .hint, .frame-foot > .hint:empty { display: none; }
   .frame-foot:has(> .hint:empty) > .foot-acts { flex: 1; display: flex; justify-content: space-between; }
   .frame-foot:has(.show-answers) > .foot-acts { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .foot-acts:has(.show-answers) > [aria-label^="Previous"] { order: -1; }
+  .foot-acts:has(.show-answers) > .nav-arrow[aria-label^="Previous"] { order: -1; }
   .foot-acts > .show-answers { flex: 1; justify-content: center; min-width: 0; }
   .foot-acts > .show-answers > .btn { flex: none; width: auto; }
 }

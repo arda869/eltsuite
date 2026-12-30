@@ -623,7 +623,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
               {LETTERS[i]}
             </span>
           )}
-          <span>
+          <span data-opt="">
             <AttrWords attrs={attrs} field={`options.${i}`} text={o} classId={classId} />
             {checkedId(id) && optionState(id, i, chosen, correct) === 'right' && <span className="sr-only">{chosen.includes(i) ? ', right' : ', the right answer'}</span>}
             {checkedId(id) && optionState(id, i, chosen, correct) === 'wrong' && <span className="sr-only">, not right</span>}

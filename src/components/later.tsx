@@ -7,9 +7,9 @@ import './later.css';
 
 /** A window or a part of a page whose code is large and seldom needed at once (sharing, printing, an editor): it is
  *  fetched when it first opens, and after that it is there straight away. The page usually fetches it ahead, once it is
- *  still (lib/fetchAhead), so nobody waits for it; if they do, it says so. `inline`: a part of the page, which says that it is coming. When it
+ *  still (lib/fetchAhead), so nobody waits for it; if they do, it says so. `inline`: a part of the page, which says that it is coming, or shows what it has of it already (`coming`). When it
  *  can't be fetched, the page stays as it is, the window closes and the teacher is told; opening it again tries again. */
-export function later<P extends object>(load: () => Promise<ComponentType<P>>, inline = false) {
+export function later<P extends object>(load: () => Promise<ComponentType<P>>, inline = false, coming?: (p: P) => ReactNode) {
   let got: ComponentType<P> | null = null;
   function Part(p: P) {
     const [Now, setNow] = useState<ComponentType<P> | null>(() => got);
@@ -21,6 +21,8 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>, i
       return () => { on = false; };
     }, [Now]);
     if (failed) throw failed;
+    const own = !Now && coming?.(p);
+    if (own) return <>{own}</>;
     return Now ? <Now {...p} /> : inline ? <Loader label="One moment" /> : createPortal(<div className="later-wait"><Loader label="One moment" /></div>, document.body);
   }
   return function Later(p: P): ReactNode {

@@ -1,0 +1,8 @@
+/* What is on its way on a phone (Coming.tsx). Shapes stand still: something that moves would ask to be looked at. */
+:is(.coming-row, .coming-task, .coming-chat) :is(i, b) { display: block; border-radius: 6px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.coming-row { display: grid; align-content: center; gap: 8px; min-height: 68px; padding: 0 16px; } .coming-row + .coming-row { border-top: 1px solid var(--hair); }
+.coming-row > i { width: 58%; height: 14px; } .coming-row > i + i { width: 34%; height: 11px; }
+.empty:has(> .coming-task) { flex: 1; align-self: stretch; align-items: stretch; justify-content: flex-start; max-width: none; } .coming-task { padding: 24px 12px; } .coming-task b { width: 62%; height: 24px; margin-bottom: 24px; } .coming-task i { height: 14px; margin-bottom: 16px; } .coming-task i:last-child { width: 48%; }
+/* Most chats are there before the eye asks: only one that takes longer shows its shapes. */
+.coming-chat { margin-top: auto; animation: coming var(--t-show) calc(var(--t-show) * 2) both; } .coming-chat > div { display: grid; gap: 12px; } .coming-chat i { width: 62%; height: 40px; border-radius: 16px; } .coming-chat i:nth-child(2) { width: 44%; } .coming-chat .is-mine { justify-self: end; width: 52%; }
+@keyframes coming { from { opacity: 0; } }

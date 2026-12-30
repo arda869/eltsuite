@@ -26,7 +26,7 @@ export function EndLesson({ onEnd, disabled }: { onEnd: () => void; disabled?: b
   return (
     <button type="button" className="end-lesson" aria-label="End the lesson" data-tip="End the lesson" disabled={disabled} onClick={onEnd}>
       <UiIcon name="presentOff" size={16} />
-      <span>End the lesson</span>
+      <span className="end-lesson-say">End the lesson</span>
     </button>
   );
 }

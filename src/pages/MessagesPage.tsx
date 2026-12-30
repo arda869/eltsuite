@@ -69,6 +69,7 @@ import { allTeacherClasses, canEdit } from '../lib/coteach';
 import { ShareFiles } from './people/ShareFiles';
 import { TaskEditor } from '../editor/TaskEditor';
 import { TaskRenderer } from '../components/TaskRenderer';
+import { ChatWords } from '../components/Coming';
 import { Loader } from '../components/Loader';
 import { PhoneBack, PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import { UiIcon } from '../components/UiIcon';
@@ -648,7 +649,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         if (nearBottom.current) event.currentTarget.scrollTop = endOf(event.currentTarget, end.current);
         moves.loaded(event.target);
       }}>
-        {msgs === null && <Loader label="Opening the chat" />}
+        {msgs === null && (phone ? <ChatWords /> : <Loader label="Opening the chat" />)}
         {msgs && hasOlder && !long && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
         {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
         {msgs && msgs.length === 0 && !c.shut && !shut && !stopped && <span className="hint chat-start">{teacher ? 'Say hello. Use @ to tag people and + to add questions, vocabulary boxes and more.' : ofClass ? 'Say hello. Your messages go to everyone in the class.' : c.kind === 'group' ? 'Say hello. Your messages go to everyone in the group.' : isSelf(c) ? 'Write notes for yourself here.' : 'Say hello. Write your first message below.'}</span>}

@@ -63,6 +63,8 @@ import { headingKeys } from '../editor/headingKeys';
 import { InstrEditor, InstrView } from '../editor/InstrEditor';
 import { PaperInstrLine } from '../editor/PaperInstrLine';
 import { savedPaperInstruction, withoutPaperInstruction } from '../lib/paperInstruction';
+import { lastKnown } from '../lib/lastKnown';
+import { TaskComing } from '../components/Coming';
 import { Loader } from '../components/Loader';
 import { Opening, useDrawn } from '../components/Opening';
 import { Fragment, lazy, startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -428,6 +430,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // the pen: the task is written as on a computer. Turned on its side meanwhile, it stays a phone until the line is closed.
   const [fix, setFix] = useState<{ at: string; was: string; text: string; quiet: boolean } | null>(null), [fixPick, setFixPick] = useState(false);
   const phone = usePhone() || !!fix, [pen, setPen] = useState(false), writing = phone && pen;
+  // Opened from its class on a phone, its name is known: the bar has it at once, in place of a screen that says it opens.
+  const cameTo = useMemo(() => { const it = phone && !isFile ? lastKnown<Item[]>(`rows classes/${classId}/items`)?.find((x) => x.id === itemId) : undefined; return it && { title: it.title, of: lastKnown<ClassDoc>(`class ${classId}`)?.name }; }, [classId, itemId]); // eslint-disable-line react-hooks/exhaustive-deps
   const [phoneOpen, setPhoneOpen] = useState<'' | 'tasks' | 'settings' | 'notes' | 'text'>(''), [boxesHost, setBoxesHost] = useState<HTMLDivElement | null>(null); // the sheet that is open, and where the computer's row of tools stays
   const [finding, setFinding] = useState(false); // Search, in Add a task
   const field = useRowField();
@@ -2924,7 +2928,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The lesson's title, once, in the top bar: renamed where it shows.
   // A lesson file’s name is in DocPage’s bar, which renames it as every other file.
   const titleEditable = !!item && !session && canEdit && !viewer && !preview && !(teachingHere && !editWhileTeaching);
-  const titleField = !item ? '…' : titleEditable ? <FileName key={itemId} label="Lesson title" next=".frame-head input.task-title" value={item.title} onSave={(title) => updateItem(classId, itemId, { title })} /> : item.title;
+  const titleField = !item ? (item === undefined && cameTo?.title) || '…' : titleEditable ? <FileName key={itemId} label="Lesson title" next=".frame-head input.task-title" value={item.title} onSave={(title) => updateItem(classId, itemId, { title })} /> : item.title;
   // Teaching from a phone, the bar says which task is on, and pressing it lists the lesson's tasks.
   const backToVideo = phone && teachScreen && !!videoStart && !callOpen && wasInVideo(classId); // the page was opened again in the middle: the way back stands where the video was
   const phoneTeach = phone && teachScreen, taskCount = taskList.filter((x) => !isVariant(x)).length;
@@ -2972,7 +2976,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" onPointerEnter={deskSoon} onFocus={deskSoon} active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         {!phone && profile?.role === 'teacher' && <AddToClassButton d={file} hasTasks={tasks.some(t => t.kind !== 'section')} />}
       </>, viewSlot)}
-      {!isFile && <TopBar file heading={mode === 'edit' && !boardView} short={phone} noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? phoneTeach ? <button type="button" className="pt-end" aria-label="End the lesson" onClick={() => void askEnd()}>End</button> : <EndLesson onEnd={() => void askEnd()} /> : undefined} title={phoneTask ?? titleField} kicker={phoneTask && <span className="pt-now"><span className="live-dot" aria-hidden="true" />{live?.sync ? <><UiIcon name="followMe" size={15} />Following you</> : `Live${inLesson.length > 0 ? ` · ${inLesson.length} here` : ''}`}</span>} onUp={planOver ? () => showPlan(false) : undefined} path={planOver ? [{ label: 'Lesson', to: '' }] : session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? besideName : undefined}>
+      {!isFile && <TopBar file heading={mode === 'edit' && !boardView} short={phone} noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? phoneTeach ? <button type="button" className="pt-end" aria-label="End the lesson" onClick={() => void askEnd()}>End</button> : <EndLesson onEnd={() => void askEnd()} /> : undefined} title={phoneTask ?? titleField} kicker={phoneTask && <span className="pt-now"><span className="live-dot" aria-hidden="true" />{live?.sync ? <><UiIcon name="followMe" size={15} />Following you</> : `Live${inLesson.length > 0 ? ` · ${inLesson.length} here` : ''}`}</span>} onUp={planOver ? () => showPlan(false) : undefined} path={planOver ? [{ label: 'Lesson', to: '' }] : session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? cameTo?.of ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? besideName : undefined}>
           {menuBar ? null : phoneTeach ? <>{onSide && wayPicker}<NeedYou n={signalUids.filter((u) => signals[u]?.hand || signals[u]?.stuck).length} onOpen={() => setPhoneSheet('need')} />{status !== 'saved' && saveState}</> : teachScreen ? <>{!teachOverTask && teachStatus}{status !== 'saved' && saveState}</> : besideName}
         <span className="icon-row tb-icons">
         {/* Building the lesson, the video room's note and button are in Teach; teaching, they stay here. */}
@@ -3007,7 +3011,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           ) : teachScreen ? null : !canTeachLive(lessonMode) && !teachingHere && !phone ? (
             // Nothing live in a lesson with printouts: its main action is printing.
             <button type="button" className="btn primary" onClick={() => void whenSaved(() => { setWorksheet(true); })}><UiIcon name="print" size={16} /> Print</button>
-          ) : onlyOpens ? null : (
+          ) : onlyOpens || (cameTo && !item) ? null : (
             <ModeMenu
               primary
               mode={mode === 'present' ? 'teach' : mode}
@@ -3066,8 +3070,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
           onClose={() => { setGroupsOpen(false); setGroupsStart(undefined); }}
         />
       )}
-      {ending ? <Loader full label="Ending the lesson" /> : item === undefined && <Opening kind="lesson" sub={file ? file.mode ?? file.ltype : undefined} />}
+      {ending ? <Loader full label="Ending the lesson" /> : item === undefined && !cameTo && <Opening kind="lesson" sub={file ? file.mode ?? file.ltype : undefined} />}
       {item === null && <p className="placeholder">We couldn’t find this lesson.</p>}
+      {item === undefined && cameTo && !ending && <div className="lesson-layout"><main className="task-frame"><div className="empty" style={{ padding: 28 }}><TaskComing /></div></main></div>}
 
       {phone && asOpen && user && <Suspense fallback={null}><PhoneDesk key={classId + itemId} {...deskOf(user)} onClose={() => setAsOpen(false)} /></Suspense>}
       {item && preview && !viewer && !phone && user && <Suspense fallback={<p className="placeholder">One moment…</p>}>
@@ -3271,7 +3276,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     </span>
                   </div>
                 ) : tasks.length || (!viewer && item?.type === 'lesson' && mode === 'edit') ? (
-                  <div className="frame-loading">
+                  cameTo ? <TaskComing /> : <div className="frame-loading">
                     <Loader after label="Opening the task" />
                   </div>
                 ) : (

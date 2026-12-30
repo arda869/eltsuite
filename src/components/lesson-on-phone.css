@@ -67,7 +67,7 @@ html[data-phone] .ProseMirror [data-row-add] { min-height: 44px; }
 /* Earlier versions: their times in a row to swipe, and the one chosen under them, down the page. */
 html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-grid { display: block; }
 html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-list { flex-direction: row; max-height: none; margin: 0 -16px 16px; padding: 0 16px 12px; gap: 8px; overflow: auto hidden; scrollbar-width: none; border-bottom: 1px solid var(--hair); }
-html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-list button { min-height: 52px; white-space: nowrap; }
+html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-list [data-one] { min-height: 52px; white-space: nowrap; }
 html[data-phone] .versions-dialog:not(:has(.cnb-old)) .versions-preview { max-height: none; overflow: visible; border: 0; padding: 0; }
 html[data-phone] .lop-task-settings button { min-height: 44px; }
 html[data-phone] .lop-task-settings .tp-groups button { min-width: 44px; }

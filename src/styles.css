@@ -6140,7 +6140,7 @@ input.fd-name:hover { box-shadow: 0 0 0 1px var(--hair); }
   /* One row at the top while editing: the title, the mode and the account menu. */
   .topbar:has(nav.crumbs) { flex-wrap: nowrap; }
   .topbar:has(nav.crumbs) .pml, .topbar:has(nav.crumbs) .apps { display: none; }
-  .topbar:has(nav.crumbs) .wm-name, .topbar:has(nav.crumbs) .suite-mark > span:not(.app-logo) { display: none; }
+  .topbar:has(nav.crumbs) .wm-name { display: none; }
   .topbar nav.crumbs { min-width: 0; flex: 1; overflow: hidden; }
   .topbar nav.crumbs > :not(.here) { display: none; }
   .topbar nav.crumbs .here { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -8680,7 +8680,7 @@ html:has(.msg), body:has(.msg) { overflow: hidden; overscroll-behavior: none; he
 .task-insert-menu{position:relative;z-index:3;margin:8px 0}
 
 /* Under a section heading the + is a little smaller, so it stays clear of the heading's name. */
-.task-row:has(.section-row) + .task-insert > summary span { width: 20px; height: 20px; font-size: 15px; }
+.task-row:has(.section-row) + .task-insert > summary .task-insert-plus { width: 20px; height: 20px; font-size: 15px; }
 
 /* Match the teaching list's row spacing while the insert menu is closed. */
 @media (min-width:901px) and (hover:hover) and (pointer:fine) {
@@ -9233,7 +9233,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
   .suite-topbar .tb-teach .tb-sync .tbar-label { display: none; }
   .suite-topbar .tb-teach .tb-sync { padding: 0 10px; }
 }
-@media (max-width: 1179px) { .suite-topbar:has(.tb-teach) .end-lesson { width: 36px; padding: 0; } .suite-topbar:has(.tb-teach) .end-lesson span { display: none; } }
+@media (max-width: 1179px) { .suite-topbar:has(.tb-teach) .end-lesson { width: 36px; padding: 0; } .suite-topbar:has(.tb-teach) .end-lesson-say { display: none; } }
 @media (max-width: 900px) { .end-lesson { width: 36px; padding: 0; } .end-lesson span, .live-chip :is(.live-chip-here, .live-chip-time) { display: none; } }
 @media (max-width: 640px) { .suite-topbar .live-chip { width: 30px; padding: 0; justify-content: center; } .suite-topbar .live-chip b { display: none; } }
 @media (max-width: 640px) {
@@ -9424,9 +9424,9 @@ html:root[data-phone] .it-row input { width: 20px; height: 20px; flex: none; }
 
 /* The worksheet's window: choices with room for a finger, and what is on or off is a switch, as in a sheet. */
 html[data-phone] .ws-tick { align-items: center; gap: 16px; min-height: 48px; font-size: 16px; } html[data-phone] .ws-tick small { font-size: 14px; }
-html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox'] { appearance: none; position: relative; order: 2; flex: none; width: 52px; height: 32px; min-height: 32px; max-height: 32px; margin: 0 0 0 auto; border: 0; border-radius: 16px; background: var(--hair-strong); transition: background-color var(--t-move) var(--e-move); }
-html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: translate var(--t-move) var(--e-move); }
-html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']:checked { background: var(--accent-strong, #9c6644) none; } html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick input[type='checkbox']:checked::after { translate: 20px 0; }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick .ws-switch { appearance: none; position: relative; order: 2; flex: none; width: 52px; height: 32px; min-height: 32px; max-height: 32px; margin: 0 0 0 auto; border: 0; border-radius: 16px; background: var(--hair-strong); transition: background-color var(--t-move) var(--e-move); }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick .ws-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: translate var(--t-move) var(--e-move); }
+html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick .ws-switch:checked { background: var(--accent-strong, #9c6644) none; } html:root[data-phone] .ws-group:not(:has(.ws-vers)) .ws-tick .ws-switch:checked::after { translate: 20px 0; }
 html[data-phone] :is(.ws-row, .ws-set .density-ctl) { flex-wrap: wrap; min-height: 48px; font-size: 16px; }
 html:root[data-phone] .ws-set .sh-switch button { height: 44px; min-height: 44px; font-size: 14px; }
 html[data-phone] .ws-dialog .prv-bar { gap: 0; height: 52px; padding-inline: 4px; } html[data-phone] .ws-dialog .prv-z { display: none; } html:root[data-phone] .ws-dialog .prv-bar .icon-btn { width: 44px; height: 44px; } html:root[data-phone] .ws-dialog .prv-bar .btn { height: 44px; min-height: 44px; flex: none; }

@@ -9,6 +9,7 @@ import { useAppOn } from '../lib/admin';
 import { messageClass } from '../lib/messageClass';
 import { messageRules } from '../lib/classRules';
 import { useMyClassChats } from '../messages/classChat/useClassChats';
+import { ClassComing } from '../components/ClassComing';
 import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
 import { sendKeptNotes } from '../lib/giveNotes';
@@ -79,6 +80,9 @@ function useCollection<T>(path: string[], ready: boolean) {
   return state.key === key ? state : { key, rows: [] as T[], loaded: false, error: false };
 }
 
+// Opened from the list on a phone, the class is known already: its name and its tabs are there at once.
+const fromList = (id: string) => (document.documentElement.hasAttribute('data-phone') ? ['own', 'shared'].flatMap((of) => lastKnown<ClassDoc[]>(`classes ${of} ${auth.currentUser?.uid ?? ''}`) ?? []).find((c) => c.id === id) : undefined);
+
 // On a phone the part a tab opens fades in where it stands.
 function TabArrives({ tab }: { tab: string }) {
   const here = useRef<HTMLSpanElement>(null), was = useRef(tab);
@@ -95,7 +99,7 @@ export function ClassPage() {
   useClassTerms(classId);
   useEffect(() => fetchNextPage(fetchLessonPage), []);
   const navigate = useNavigate();
-  const [c, setC] = useState<ClassDoc | null | undefined>(() => lastKnown(`class ${classId}`));
+  const [c, setC] = useState<ClassDoc | null | undefined>(() => lastKnown<ClassDoc>(`class ${classId}`) ?? fromList(classId));
   const roster = useClassmates(c?.classCode ?? undefined);
   const [params] = useSearchParams();
   const wanted = params.get('tab');
@@ -213,6 +217,16 @@ export function ClassPage() {
     ...(k.teacherId === user?.uid ? [{ label: 'Delete class', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
   ];
 
+  const tabs = (
+    <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
+      {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', phone ? 'Notebook' : 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
+        <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
+          <span className="tab-w" data-w={label}>{label}</span>{k === 'learners' && !phone && <> <span className="count">{learners.length}</span></>}
+        </button>
+      ))}
+    </nav>
+  );
+
   // The hidden class of a lesson file taught live has no page of its own: its lesson has.
   if (c?.session) return <Navigate to={`/lesson-file/${encodeURIComponent(c.session.fileId)}/history`} replace />;
   return (
@@ -249,20 +263,14 @@ export function ClassPage() {
       {c === undefined && <Loader full label="Opening the class" />}
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
       {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept the invitation to open the class here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}
-      {c && !asked && !contentReady && !contentError && <Loader full label="Loading class content" />}
+      {c && !asked && !contentReady && !contentError && (phone ? <PageFrame kind="plain" className="cw-page"><ClassComing tabs={<div className="cw-top">{tabs}</div>} /></PageFrame> : <Loader full label="Loading class content" />)}
       {c && !asked && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
 
       {c && contentReady && (
         <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>
           <h1 className="sr-only">{over ? `${over.title}, ${c.name}` : c.name}</h1>
           <div className="cw-top" hidden={!!over}>
-            <nav ref={tabRow} className="tabs cw-tabs" aria-label="Class sections">
-              {([['lessons', 'Lessons'], ['learners', tr('Learners')], ['notebook', phone ? 'Notebook' : 'Class notebook'], ['discussion', 'Discussion'], ['reports', 'Reports']] as const).map(([k, label]) => (
-                <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => (k === 'learners' ? goLearners() : k === 'reports' ? (setResultsItem(null), setTab(k)) : setTab(k))}>
-                  <span className="tab-w" data-w={label}>{label}</span>{k === 'learners' && !phone && <> <span className="count">{learners.length}</span></>}
-                </button>
-              ))}
-            </nav>
+            {tabs}
             {!phone && (
               <div className="cw-acts">
                 <button type="button" className="btn cw-code" aria-label={`Class code ${c.classCode}. How learners get in`} data-tip="How learners get in" onClick={() => setInviting(true)}>Class code <b>{c.classCode}</b></button>
