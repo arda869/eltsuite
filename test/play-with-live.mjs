@@ -143,6 +143,12 @@ export async function crossword({ ctx, p: T, demo: d }, BASE, { shot } = {}) {
   await activity(T, d, BASE, 'pc', 'pairedCrossword', 'Paired crossword', 'groups');
   const M = await mia(ctx, BASE, d, 'pc'); await seated(T, d, 'pc'); await T.getByText('You’re learner B').waitFor(); await M.getByText('You’re learner A').waitFor(); await M.getByText('Ask Arda').first().waitFor(); await T.getByText(/Ask Mia/).first().waitFor();
   if (shot) await shot(T, M);
+  // What each types is kept as their own, two words quickly one after the other too.
+  for (const [p, id] of [[T, 'teacher1'], [M, (await kept(T, d, 'pc')).learner]]) {
+    await p.bringToFront(); const free = p.locator('.ca-tg-cw input:not([readonly]):not(:disabled)'); await free.nth(0).click(); await p.keyboard.type('IR'); await p.waitForTimeout(900); await free.nth(5).click(); await p.keyboard.type('L');
+    await until(T, 'the letters are not kept', async () => Object.keys((await kept(T, d, 'pc')).room.state.answers[id] ?? {}).length >= 1 && JSON.stringify((await kept(T, d, 'pc')).room.state.answers[id]).includes('L'));
+  }
+  assert.ok(!JSON.stringify((await kept(T, d, 'pc')).views[(await kept(T, d, 'pc')).learner].state.answers).includes('teacher1'), 'the learner is sent what the teacher wrote');
   await T.getByRole('button', { name: 'We’ve finished' }).click(); await T.getByRole('button', { name: 'Finished' }).waitFor();
   await until(T, 'the teacher’s finish is not kept', async () => (await kept(T, d, 'pc')).room.state.completed.includes('teacher1')); assert.equal(await T.locator('.live-panel .lr-line').count(), 0, 'the pane counts the teacher');
   await T.locator('.live-panel').getByRole('button', { name: 'Show both halves' }).click(); await M.getByText(/PORT/).waitFor(); await T.getByText(/AIRPORT/).waitFor();
