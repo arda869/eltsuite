@@ -75,9 +75,15 @@ test('two tabs of the browser writing offline: neither takes the other’s words
   assert.equal([...store.keys()].filter((k) => k.startsWith('ll.collabDraft')).length, 0, 'nothing is left on the device once it is saved');
   process.exitCode = process.exitCode ?? 0;
 });
-test('opening reads the changes before the snapshot, so a snapshot made meanwhile can’t hide them', async () => {
-  __db.reads.length = 0; open(); await wait(200);
-  const u = __db.reads.findIndex((p) => p.endsWith('/u')), s = __db.reads.findIndex((p) => p.endsWith('/snap'));
-  assert.ok(u >= 0 && u < s);
-  setTimeout(() => process.exit(process.exitCode ?? 0), 300).unref();
+test('a snapshot made while a document opens can’t hide the changes folded into it', async () => {
+  // Both are asked for at once; the snapshot’s time is read after the changes have come, and a newer snapshot is put in as well.
+  const words = (w) => { const d = new Y.Doc(), t = new Y.XmlText(); t.insert(0, w); const e = new Y.XmlElement('paragraph'); e.insert(0, [t]); d.getXmlFragment('default').insert(0, [e]); return P.b64(Y.encodeStateAsUpdate(d)); };
+  const at = 'collab/folded/', was = __db.read; data.set(at + 'snap/s', words('Old words')); data.set(at + 'snap/at', 1); data.set(at + 'u/k1', { u: words('Just typed'), by: 'ben' });
+  // The moment the changes are read, they have been folded away into a new snapshot.
+  __db.read = (p) => { if (p === 'collab/folded/u') { data.delete(at + 'u/k1'); data.set(at + 'snap/s', words('Just typed')); data.set(at + 'snap/at', 2); } return was(p); };
+  __db.reads.length = 0; const doc = new Y.Doc(), p = new P.RtdbProvider('folded', doc, 'ana', false); await wait(200); __db.read = was;
+  const u = __db.reads.indexOf('collab/folded/u'), time = __db.reads.indexOf('collab/folded/snap/at'); assert.ok(u >= 0 && u < time, 'its time is read after the changes');
+  assert.match(doc.getXmlFragment('default').toString(), /Just typed/); p.destroy();
 });
+// Whatever happened above, the file ends: what a document keeps going would hold it open.
+test.after(() => { setTimeout(() => process.exit(process.exitCode ?? 0), 300).unref(); });
