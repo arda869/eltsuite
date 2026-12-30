@@ -15,9 +15,10 @@ const typing = (p) => p.evaluate(() => !!document.activeElement?.matches('input:
 async function choices(s, BASE, axe) {
   const cls = `${BASE}/class/${s.demo.classId}`;
   for (const [w, h, scheme] of [[390, 844], [320, 640, 'dark'], [844, 390]]) {
-    const at = `at ${w} px`, p = await phone(s, w, h, scheme), pick = p.locator('.pick'), win = p.locator('.wn');
+    const at = `at ${w} px`, p = await phone(s, w, h, scheme), pick = p.locator('.pick'), win = p.locator('.wn'), about = win.getByRole('button', { name: /^About/ });
     await p.goto(cls); await p.getByRole('button', { name: 'Class actions' }).tap(); await p.getByRole('menuitem', { name: 'Class settings' }).tap(); await win.waitFor();
-    assert.equal(await typing(p), false, `the keyboard comes up before the window is read ${at}`);
+    assert.equal(await typing(p), false, `the keyboard comes up before the window is read ${at}`); await axe(p, `Class settings, its parts ${at}`);
+    await about.tap(); await win.getByLabel('Class name', { exact: true }).waitFor(); await p.goBack(); await about.waitFor(); await about.tap();
     const type = win.getByRole('button', { name: 'Course type', exact: true }); await type.scrollIntoViewIfNeeded(); await type.tap(); await pick.waitFor(); await p.waitForTimeout(300);
     assert.equal(await p.locator('.sel-list').count(), 0, `a list floats over the fields ${at}`);
     assert.equal(await pick.getByRole('heading').innerText(), 'Course type'); assert.equal((await stands(pick)).foot, 0, `the choices aren’t on the foot of the screen ${at}`);
@@ -60,7 +61,7 @@ async function notices(s, BASE) {
   await say('“Food” is gone.'); await undo.waitFor(); await more.tap(); await p.locator('.ctx-sheet').waitFor(); await until(p, 'the notice stays when a menu opens', async () => !(await p.locator('.undo-toast:not([data-leaving])').count()), 1500);
   await p.getByRole('menuitem', { name: 'Class settings' }).tap(); const win = p.locator('.wn'); await win.waitFor(); await p.waitForTimeout(700);
   await say('A long notice about the lesson “Present perfect: experiences”, which went to another class.'); await undo.waitFor(); await clear(win, 'the window'); await pic(p, 'notice');
-  const type = win.getByRole('button', { name: 'Course type', exact: true }); await type.scrollIntoViewIfNeeded(); await type.tap(); await p.locator('.pick').waitFor(); await until(p, 'the notice stays when the choices open', async () => !(await p.locator('.undo-toast:not([data-leaving])').count()), 1500);
+  await win.getByRole('button', { name: /^About/ }).tap(); const type = win.getByRole('button', { name: 'Course type', exact: true }); await type.scrollIntoViewIfNeeded(); await type.tap(); await p.locator('.pick').waitFor(); await until(p, 'the notice stays when the choices open', async () => !(await p.locator('.undo-toast:not([data-leaving])').count()), 1500);
   await p.context().close();
 }
 
@@ -76,7 +77,34 @@ async function people(s, BASE) {
   await p.context().close();
 }
 
+// Small things a phone app does: one step back, a name to a sheet, the phone's own way to select words, and one question.
+async function manners(s, BASE, axe) {
+  await sessions(s); const p = await phone(s, 390, 844), sheet = p.locator('.ctx-sheet'), title = () => sheet.getByRole('heading').innerText();
+  const row = p.locator('[data-menu-row]').filter({ hasText: 'Present perfect: experiences' }).last();
+  await p.goto(`${BASE}/class/${s.demo.classId}`); await row.waitFor(); await row.getByRole('button', { name: /^More for/ }).tap(); await p.getByRole('menuitem', { name: 'Copy…' }).tap(); await p.getByRole('menuitem', { name: 'In this class' }).waitFor();
+  await axe(p, 'A second list'); await p.goBack(); await p.getByRole('menuitem', { name: 'Copy…' }).waitFor(); await p.getByRole('menuitem', { name: 'Copy…' }).tap(); await sheet.getByRole('button', { name: 'Back', exact: true }).tap(); await p.getByRole('menuitem', { name: 'Copy…' }).waitFor(); await p.goBack(); await sheet.waitFor({ state: 'detached' });
+  await p.getByRole('button', { name: /^More for the topic/ }).first().tap(); await sheet.waitFor(); assert.doesNotMatch(await title(), /^the topic/); await p.goBack(); await sheet.waitFor({ state: 'detached' });
+  // Words held: the phone selects them. No menu of ours, and nothing stopped.
+  const heard = await p.evaluate(() => { const e = new PointerEvent('contextmenu', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: 60, clientY: 300 }); document.querySelector('.cw-head h2').dispatchEvent(e); return e.defaultPrevented; }); assert.equal(heard, false, 'a held word isn’t the phone’s'); await p.waitForTimeout(200); assert.equal(await sheet.count(), 0);
+  // Class settings: a part at a time, and unsaved changes ask in a sheet.
+  await p.getByRole('button', { name: 'Class actions' }).tap(); await p.getByRole('menuitem', { name: 'Class settings' }).tap(); const win = p.getByRole('dialog', { name: 'Class settings' }); await win.waitFor(); assert.equal(await win.locator('.cs-list button').count(), 9);
+  await win.getByRole('button', { name: /^About/ }).tap(); await win.getByLabel('Class name', { exact: true }).fill('Evening class'); await axe(p, 'Class settings, About'); await win.getByRole('button', { name: 'Close', exact: true }).tap();
+  await p.getByRole('button', { name: 'Keep editing' }).tap(); assert.equal(await win.getByLabel('Class name', { exact: true }).inputValue(), 'Evening class'); await win.getByRole('button', { name: 'Save changes' }).tap(); await win.waitFor({ state: 'detached' }); await p.locator('.suite-mark b, .suite-title').filter({ hasText: 'Evening class' }).first().waitFor();
+  // Search: the cross clears the words, Cancel closes.
+  await p.getByRole('button', { name: /^Search/ }).first().tap(); const find = p.getByRole('combobox', { name: 'Search ELT Suite' }); await find.fill('perfect'); await p.locator('.sp-row').first().waitFor(); assert.equal(await p.locator('.sp-row[aria-selected=true]').count(), 0, 'a result looks pressed');
+  await p.getByRole('button', { name: 'Clear the search' }).tap(); assert.equal(await find.inputValue(), ''); await p.getByRole('button', { name: 'Cancel', exact: true }).tap(); await find.waitFor({ state: 'detached' });
+  // Calendar: a held session is called by its name and hour; a tap on an hour, then another time.
+  await p.goto(`${BASE}/timetable`); const held = p.locator('.ttb-srow').filter({ hasText: 'Demo class' }).first(); await held.waitFor(); await held.dispatchEvent('contextmenu', { bubbles: true, cancelable: true }); await sheet.waitFor(); assert.match(await title(), /^Demo class, 18:00$/); await p.goBack(); await sheet.waitFor({ state: 'detached' });
+  await p.getByRole('radio', { name: 'Day', exact: true }).tap(); await p.waitForTimeout(500); const b = await p.locator('.ttb-scroll').boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); const quick = p.getByRole('dialog', { name: 'Add to the calendar' }); await quick.waitFor();
+  await quick.getByLabel('Starts').fill('07:35'); await quick.getByRole('button', { name: 'How long' }).tap(); await p.locator('.pick').getByRole('option', { name: '1 h 30' }).or(p.locator('.pick').getByRole('option', { name: /90|1½|1 h 30/ })).first().tap(); await quick.getByRole('button', { name: 'Save' }).tap(); await quick.waitFor({ state: 'detached' });
+  const made = await p.evaluate(async () => { const { collection, getDocs } = await import('/test/mock/firestore.ts'); return (await getDocs(collection({}, 'sessions'))).docs.map((d) => d.data()).map((x) => [new Date(x.start).getHours(), new Date(x.start).getMinutes(), x.mins].join(':')); }); assert.ok(made.includes('7:35:90'), made.join());
+  // Home: what comes later stays inside its card.
+  await p.goto(`${BASE}/`); const later = p.locator('.hm-later a').first(); await later.waitFor(); const card = await p.locator('.hm-said').boundingBox(), l = await later.boundingBox(); assert.ok(l.x + l.width <= card.x + card.width - 16, `${l.x + l.width} of ${card.x + card.width}`);
+  await p.context().close();
+}
+
 export const phoneSheetsJourneys = {
+  'Sheets on a phone: Back goes to the first list, a sheet has its name, held words are the phone’s, and class settings are a list': manners,
   'Sheets on a phone: Undo leaves when something opens, and never stands over what is open': notices,
   'Sheets on a phone: a person ticked in a list doesn’t bring the keyboard up': people,
   'Sheets on a phone: a drop-down’s choices come from the bottom, over the window they are in, and Back closes only them': choices,

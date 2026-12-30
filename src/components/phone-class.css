@@ -60,3 +60,23 @@ html[data-phone] .class-page .rp-name { white-space: normal; text-align: left; j
 html[data-phone] .class-page .rp-mist .rp-table { width: 100%; table-layout: fixed; } html[data-phone] .class-page .rp-mist .rp-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
 html[data-phone] .class-page li.lr-row :is(.lr-pin, .lr-own, .cw-note.wait) { height: auto; min-height: 44px; }
 html[data-phone] .class-page li.lr-row .lang-add { min-width: 44px; height: 44px; } html[data-phone] .class-page li.lr-row .lang-add.none { justify-content: start; padding: 0 12px 0 0; }
+
+/* A learner in the list: a name, and one line. The rest is in the row's •••. */
+html:root[data-phone] .class-page ul.lr-list > li.lr-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; min-height: 68px; padding: 8px 4px 8px 12px; }
+html[data-phone] .class-page li.lr-row > .lr-who { flex: 1; }
+html[data-phone] .class-page li.lr-row .lr-who button.title { min-height: 44px; margin: -10px 0 -12px; padding: 0; font-size: 16px; text-align: left; }
+html[data-phone] .class-page .lr-when.on .lr-langs { color: var(--muted); font-weight: 400; }
+.lr-pin-big { margin: 8px 0; font: 600 44px/1.2 var(--serif); letter-spacing: .16em; text-align: center; font-variant-numeric: tabular-nums; }
+.lr-pin-how { margin: 0 0 16px; color: var(--muted); font: 15px/1.4 var(--sans); text-align: center; }
+/* Learners or lessons, and what of a learner's activity shows. */
+.pc-by { flex: 1; } .class-page .seg.pc-by button { flex: 1; min-height: 44px; }
+.pc-only { display: flex; gap: 8px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.pc-only button { flex: none; height: 44px; padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 22px; background: var(--paper); color: var(--ink); font: 14px var(--sans); }
+.pc-only button[aria-checked='true'] { border-color: var(--ink); background: var(--ink); color: var(--on-ink, var(--paper)); }
+.pc-stats { row-gap: 16px; } .pc-stats > div:nth-child(3n + 1) { border-left: 0; }
+.pc-under { padding: 0 16px 12px 68px; }
+.pc-min { flex: none; font: 600 16px var(--sans); font-variant-numeric: tabular-nums; } .pc-min.none { color: var(--muted); font-weight: 400; }
+.pc-came label { display: grid; gap: 8px; font: 600 14px var(--sans); } .pc-came input { box-sizing: border-box; width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); color: var(--ink); font: 18px var(--sans); }
+.pc-came p { margin: 8px 0 0; color: var(--muted); font: 14px/1.4 var(--sans); } .pc-came > div { display: flex; gap: 8px; margin-top: 16px; } .pc-came .btn { flex: 1; height: 48px; justify-content: center; }
+.pho-row > .pc-min { flex: none; }
+html[data-phone] .class-page .rp-section { display: flex; flex-direction: column; gap: 12px; padding: 0; background: none; box-shadow: none; }

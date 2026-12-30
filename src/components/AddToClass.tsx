@@ -10,7 +10,7 @@ import { lessonNeedsRoom, roomLast } from '../lib/lessonRoom';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
 import { PHONE, usePhone } from '../lib/useMedia';
 import { NEW_USE, type Deck, type DeckUse } from '../flash/deck';
-import { openMenuAt } from './ContextMenu';
+import { openMenuAt, openSecond } from './ContextMenu';
 import { kindChoices } from './LessonModeSwitch';
 import { TopicChoice } from './TopicChoice';
 import { Window } from './Window';
@@ -24,7 +24,7 @@ export type Adding = { what: LessonMode | 'self' | 'topic'; topicId: string | nu
 // topic (from its own menu), what is added goes there.
 export function openAddMenu(el: HTMLElement, c: ClassDoc, topicId: string | null, start: (a: Adding) => void, navigate: NavigateFunction, inTopic = false) {
   const kinds = kindChoices(null, (what) => { if (what === 'self' || !lessonNeedsRoom()) start({ what, topicId }); }, true), onPhone = window.matchMedia(PHONE).matches;
-  openMenuAt(el, roomLast(onPhone ? kinds.slice(0, -1) : kinds, [
+  (inTopic ? openSecond : openMenuAt)(el, roomLast(onPhone ? kinds.slice(0, -1) : kinds, [
     ...(onPhone ? kinds.slice(-1) : []),
     ...(inTopic ? [] : [{ label: 'Topic', icon: 'folder', onClick: () => start({ what: 'topic', topicId: null }) }]),
     { label: 'From the Resource Hub', icon: 'archive', onClick: () => navigate(`/resource-hub?classId=${encodeURIComponent(c.id)}${topicId ? `&topicId=${encodeURIComponent(topicId)}` : ''}`) },

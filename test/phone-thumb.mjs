@@ -83,7 +83,7 @@ async function marks(s, BASE) {
   }, { C, item: d.itemId, long });
   const f = await device(s, 390, 844), w = f.getByRole('dialog'), where = async () => Number((await w.innerText()).match(/(\d) of 4/)?.[1]);
   await f.goto(`${BASE}/class/${d.classId}?tab=reports`); await f.getByRole('tab', { name: /^To mark/ }).tap({ timeout: 30000 }); await f.locator('.rp-marks button').first().tap(); await w.locator('.mark-box .am-text').first().waitFor(); await f.waitForTimeout(800);
-  const next = w.locator('.wn-foot .btn.primary'); assert.equal(await where(), 1); assert.equal(await next.innerText(), 'Skip', 'no mark yet: the button says so'); await room(f, '.wn-foot .btn', 'Marking'); await pic(f, 'marking-skip');
+  const next = w.locator('.wn-foot .btn').last(); assert.equal(await where(), 1); assert.equal(await next.innerText(), 'Skip', 'no mark yet: the button says so'); assert.equal(await w.locator('.wn-foot .btn.primary').count(), 0, 'Skip is a plain button'); await room(f, '.wn-foot .btn', 'Marking'); await pic(f, 'marking-skip');
   // Two quick presses: one learner further, not two.
   const [x, y] = await middle(next); await f.touchscreen.tap(x, y); await f.waitForTimeout(120); await f.touchscreen.tap(x, y); await f.waitForTimeout(1200); assert.equal(await where(), 2, 'a double tap jumps over a learner');
   await w.locator('.mark-box input').first().fill('7'); await until(f, 'With a mark it is Next', async () => (await next.innerText()) === 'Next'); await pic(f, 'marking-next');

@@ -296,3 +296,14 @@ html:root .cnb-add-row .cnb-tag.on { border-color: var(--ink); background: var(-
 html:root .cnb-add-row.cnb-tools .tool { min-width: 48px; height: 48px; }
 .cnb-set-sheet .tp-title { display: none; } .cnb-set-sheet .cnb-swatches { grid-template-columns: repeat(auto-fill, 44px); } .cnb-set-sheet .cnb-swatches .cnb-dot { width: 44px; height: 44px; } .cnb-set-sheet .cnb-g .tool { min-width: 48px; height: 48px; }
 @media (hover: none) and (pointer: coarse) { .cnb.is-phone .cnb-find { top: 4px; right: 8px; width: calc(100% - 16px); } .cnb.is-phone .cnb-find-row input { height: 44px; font-size: 16px; } }
+/* A teacher's phone, and in a lesson: the open page covers the class or the lesson, bar and all. The lists are part of
+   the page they are in, and go down with it. */
+.cnb.is-phone.is-full { position: fixed; inset: 0; z-index: 44; width: auto; height: auto; min-height: 0; margin: 0; background: var(--surface); }
+html[data-phone]:has(.cnb.is-full) { --phone-bar: 0px; }
+html:root[data-phone]:has(.cnb.is-full) :is(.pho-bar, .pt-bar, .suite-topbar, .lesson-bar, .lb, .shell > header) { visibility: hidden; }
+html:root[data-phone] .shell.shell.shell:has(.cw-page > .cnb.is-host.has-panel) { height: auto !important; min-height: 100dvh !important; overflow: visible !important; }
+html:root[data-phone] .cw-page.is-notebook.is-notebook.is-notebook:has(> .cnb.is-host.has-panel) { flex: 1 0 auto; height: auto; overflow: visible; padding: 16px 8px calc(24px + var(--phone-bar)) !important; }
+.cnb.is-phone.is-host.has-panel { flex: none; height: auto; min-height: 0; overflow: visible; } .cnb.is-host.has-panel :is(.cnb-body, .cnb-slide) { overflow: visible; background: none; } .cnb.is-host.has-panel .cnb-slide > nav { overflow: visible; padding: 0; background: none; } .cnb.is-host.has-panel nav ul { flex: none; overflow: visible; }
+.cnb.is-host.has-panel :is(.cnb-add, .cnb-back) { min-height: 48px; font-size: 16px; } .cnb.is-host .cnb-slide .cnb-flag { margin-right: 8px; }
+.cnb-stop { position: fixed; left: 50%; bottom: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); z-index: 45; min-height: 48px; padding: 0 24px; border-radius: 24px; translate: -50% 0; }
+html:root[data-phone] .cnb .cnb-head textarea { font-size: 28px !important; }

@@ -52,3 +52,25 @@ html[data-phone] .set-row:has(> .set-row-c > a[href='/pricing']) { flex-wrap: wr
 html[data-phone] .set-row:has(> .set-row-c > a[href='/pricing']) > .set-row-t { flex: 1 1 100%; }
 @media (max-width: 380px) { html:root[data-phone][data-phone]:has(.fbs, .stg) body .suite-mark .suite-title { font-size: var(--t16); } } /* the longest names */
 html[data-phone] .pp-nudge .pp-box-t > b { white-space: normal; }
+
+/* A finger's room for what a computer draws small: choices side by side, small buttons and boxes to tick, in windows, sheets
+   and the pages of Classes, Calendar and Settings. */
+html:root[data-phone][data-phone] body :is(.wn, .stg, .class-page, .ch, .ttb-shell, .ttc-shell) .seg:not(.task-body *, .dp-bar *) { height: auto; }
+html:root[data-phone][data-phone] body :is(.wn, .stg, .class-page, .ch, .ttb-shell, .ttc-shell) :is(.seg button, .sh-switch button, .btn.small-btn, .ap-chip):not(.task-body *, .dp-bar *) { min-height: 44px; font-size: var(--t14); }
+html:root[data-phone][data-phone] body :is(.wn, .stg) .sel:not(.task-body *) { min-height: 44px; font-size: var(--t16); }
+html:root[data-phone][data-phone] body .stg .btn:not(.link) { min-height: 44px; }
+html:root[data-phone][data-phone] body .wn label:not(.switch-row):has(> input[type='checkbox'], > input[type='radio']) { min-height: 44px; }
+html:root[data-phone][data-phone] body :is(.wn, .stg) input:is([type='checkbox'], [type='radio']):not([class], [role], .switch-row *, .task-body *) { flex: 0 0 22px; width: 22px; height: 22px; min-height: 22px; max-height: 22px; }
+html:root[data-phone] .level-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; } html:root[data-phone] .level-pick button { min-width: 0; height: 44px; padding: 0 4px; font-size: 15px; }
+html:root[data-phone] .wn .ws-tick { align-items: center; }
+
+/* Settings: where each writing tool is, a line each. */
+.tbs-rows { margin: 0; padding: 0; list-style: none; } .tbs-rows > li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 0; border-top: 1px solid var(--hair); }
+.tbs-rows .tbs-face { flex: none; justify-content: center; width: 32px; } .tbs-rows .hl-more { display: none; } .tbs-rows b { flex: 1; min-width: 0; font: 500 16px/1.3 var(--sans); } .tbs-rows .sel { flex: none; max-width: 170px; } .tbs-rows ~ .tbs-foot { padding: 12px 0 0; }
+/* The rest of what was too small for a finger, or to read. */
+html:root[data-phone] .stg .set-toggle { position: relative; } html:root[data-phone] .stg .set-toggle::before { content: ''; position: absolute; inset: -9px -8px; }
+html:root[data-phone] .stg .set-sizes { width: 100%; } html:root[data-phone] .stg .set-sizes .ts-sizes button { height: 44px; }
+html:root[data-phone] .class-page .rp-bars button { min-height: 44px; }
+html:root[data-phone] .ttb-grid .ttb-head-day b { font-size: 13px; letter-spacing: 0; } html:root[data-phone] .ttb-grid .ttb-ev { font-size: 13px; }
+html:root[data-phone] .wn:has(.s2-list) :is(h3, .wn-label, small, .hint) { font-size: 13px; }
+html:root[data-phone] .ch a.cw-note.wait { position: relative; } html:root[data-phone] .ch a.cw-note.wait::before { content: ""; position: absolute; inset: -8px -4px; }
