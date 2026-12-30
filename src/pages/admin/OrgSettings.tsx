@@ -90,6 +90,9 @@ export function OrgRules({ d }: { d: OrgData }) {
         <Setting title="Surveys" about="Choose who teachers can send a survey to. The dashboard of its answers can be shown to the same people. If you choose fewer people, links for others stop working.">
           <Select value={surveyPolicy(org)} options={[{ v: 'class', label: 'Their classes only' }, { v: 'org', label: `Classes and teachers in ${org.name}` }, { v: 'anyone', label: 'Anyone with a link' }]} onChange={(v) => set({ surveys: v as 'class' | 'org' | 'anyone' }, `Surveys: ${v === 'class' ? 'classes only' : v === 'org' ? `only ${org.name}` : 'anyone'}`)} label="Who can be sent a survey" />
         </Setting>
+        <Setting title="AI for survey answers" about="AI can sort what people write into themes, and the teacher checks them. Names, email addresses, links and long numbers are taken out first. People are told before they answer. It starts with the next survey or round a teacher opens.">
+          <Switch on={p.surveyThemes === true} onChange={(v) => set({ surveyThemes: v }, `AI for survey answers: ${on(v)}`)} label="AI can sort survey answers into themes" />
+        </Setting>
         <Setting title="Colleagues outside the organisation" about={`Teachers in ${org.name} are always colleagues of each other. Choose whether they can also add others.`}>
           <Select value={org.outside ?? 'anyone'} options={[{ v: 'anyone', label: 'Allowed' }, { v: 'org', label: 'Not allowed' }]} onChange={(v) => void saveOutside(org, v as 'anyone' | 'org').then(() => d.note('Changed a rule', `Colleagues outside: ${v === 'org' ? 'not allowed' : 'allowed'}`))} label="Colleagues outside the organisation" />
         </Setting>

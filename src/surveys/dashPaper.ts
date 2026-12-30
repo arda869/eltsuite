@@ -17,7 +17,7 @@ const css = (accent: string) => `
 .dsh-head { margin: 0 0 2.4mm; } .dsh-head h3 { margin: 0; font: 600 10.6pt/1.35 Fraunces, serif; color: #262420; } .dsh-head small { font: 500 7.4pt/1.4 Karla, sans-serif; color: #66615b; }
 .dsh-big { margin: 0; font: 800 9.6pt/1.3 Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: ${accent}; border-bottom: .8pt solid ${accent}; padding-bottom: 1mm; } .dsh-text { margin: 0; font: 400 10.2pt/1.5 Fraunces, serif; white-space: pre-line; }
 .d-say { margin: 0; font: 500 8pt/1.5 Karla, sans-serif; color: #66615b; }
-.svd { --svd: ${accent}; --svd-high: 30mm; font-size: 8.6pt; } .svd-words li { font-size: 9.6pt; } .svd-big b { font-size: 22pt; line-height: 26pt; } .svd-note, .svd-hush, .svd-key { font-size: 7.8pt; } .svd-foot, .svd-ends, .svd-col b, .svd-table thead th { font-size: 7.4pt; }
+.svd { --svd: ${accent}; --svd-high: 30mm; font-size: 8.6pt; } .svd-words li, .svd-said li { font-size: 9.6pt; } .svd-themes details { display: none; } .svd-themes .svd-row { font-size: 9.2pt; } .svd-rest { font-size: 7.4pt; } .svd-big b { font-size: 22pt; line-height: 26pt; } .svd-note, .svd-hush, .svd-key { font-size: 7.8pt; } .svd-foot, .svd-ends, .svd-col b, .svd-table thead th { font-size: 7.4pt; }
 .svd .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .svd-scroll { overflow: visible; }
 .svd li { break-inside: avoid; }
 .svd-words { display: block; } .svd-words li { margin-bottom: 2mm; } [style*='--w:4'] .svd-words { columns: 2; column-gap: 8mm; }

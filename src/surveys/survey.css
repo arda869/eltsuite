@@ -23,6 +23,7 @@ html:root .svy-preview .btn { flex: none; height: 30px; background: #fff; border
 .svy-who { display: flex; gap: 12px; padding: 16px; border-radius: 16px; background: var(--tint); font-size: 16px; }
 .svy-who svg { flex: none; margin-top: 1px; color: var(--svy); }
 .svy-who b { display: block; }
+.svy-ai { margin: 0; color: var(--muted, #66615b); font-size: 14px; }
 .svy-name { display: flex; flex-direction: column; gap: 8px; font-weight: 700; font-size: 16px; }
 .svy-long { color: var(--muted); font-size: 15px; text-align: center; }
 .svy-go { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border: 0; border-radius: 14px; background: var(--svy); color: #fff; font: 700 17px/1 var(--sans); cursor: pointer; transition: background-color var(--t-show) var(--e-move); }

@@ -133,7 +133,56 @@ async function phone({ p, errors }, BASE, axe) {
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
+// What people wrote, sorted by AI (its stand-in: test/mock/functions.ts), checked by the teacher and only then on the dashboard.
+async function themes(s, BASE, axe) {
+  const { p, errors } = s; await p.goto(`${BASE}/surveys`);
+  await p.evaluate(async () => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'), org = (await db.doc('accounts/teacher1').get()).get('org'); if (org) await db.doc(`orgs/${org}`).update({ 'policy.surveyThemes': true }); await db.doc('aiAgreements/teacher1').set({ answer: 'yes' }); });
+  const { id, answer } = await sent(p, BASE), words = ['More speaking, please', 'The games with Learner 1', 'I like to speak', 'We talk a lot', 'Some games', 'Write to me: a@example.org', 'Speak more', 'Nothing'];
+  await answer(8, { wrote: (k) => words[k] }); await tab(p, /^Answers/); const said = p.locator('.sva-q').filter({ hasText: 'What was the best part?' });
+  await said.getByRole('button', { name: 'Find themes with AI' }).click(); const win = p.getByRole('dialog', { name: 'Check the themes' }); await win.getByLabel('Name of theme 1').waitFor({ timeout: 30000 }); await axe(p, 'Checking the themes');
+  const sent1 = await p.evaluate(() => localStorage.getItem('mockSurveyThemes')); assert.doesNotMatch(sent1, /Learner|example\.org|After the course/); assert.match(sent1, /\[email\]/);
+  assert.equal(await win.getByLabel('Name of theme 1').inputValue(), 'More time to speak'); const sure = win.getByRole('region', { name: 'Not sure' }); await sure.getByText('2 answers').waitFor();
+  // Until it is saved it is nowhere else.
+  await win.getByRole('button', { name: 'Cancel' }).click(); await said.getByText('Only you can see them until you check and save them.', { exact: false }).waitFor(); await tab(p, 'Dashboard'); await block(p, 'What was the best part?').getByText('More speaking, please').waitFor(); assert.equal(await p.locator('.svd-themes').count(), 0);
+  // Moved, renamed, joined and saved.
+  await tab(p, /^Answers/); await said.getByRole('button', { name: 'Check the themes' }).click(); await sure.getByRole('button', { name: 'Move “Nothing”' }).click(); await p.getByRole('menuitem', { name: 'Useful games' }).click(); await win.getByRole('region', { name: 'Useful games' }).getByText('3 answers').waitFor();
+  await win.getByLabel('Name of theme 1').fill(''); await win.getByRole('button', { name: 'Save the themes' }).click(); await win.getByText('Give every theme a name. Then save.').waitFor(); await win.getByLabel('Name of theme 1').fill('Time to speak');
+  await win.getByRole('button', { name: 'Add a theme' }).click(); await win.getByLabel('Name of theme 3').fill('Empty'); await win.getByRole('button', { name: 'More for Empty' }).click(); await p.getByRole('menuitem', { name: 'Join with “Useful games”' }).click();
+  await win.getByRole('button', { name: 'Save the themes' }).click(); await win.waitFor({ state: 'detached' }); await said.locator('.svd-themes').getByText('Time to speak').first().waitFor(); await axe(p, 'Themes under Answers');
+  await tab(p, 'Dashboard'); const b = p.locator('.dsh-block', { has: p.locator('.svd-themes') }); await b.getByText('Useful games').first().waitFor(); await b.getByText(/^Show 2 more/).first().click(); await b.getByText('We talk a lot').waitFor(); await axe(p, 'Themes on the dashboard');
+  // An answer that comes later is in no theme until the teacher says so.
+  await answer(1, { from: 20, wrote: () => 'Brand new idea' }); await tab(p, /^Answers/); await said.getByText('2 answers in no theme.').waitFor();
+  for (const width of [390, 320]) { await p.setViewportSize({ width, height: 740 }); await p.goto(`${BASE}/doc/${id}?tab=answers`); await said.getByRole('button', { name: 'Change the themes' }).click(); const w = p.getByRole('dialog', { name: 'Change the themes' }); await w.getByLabel('Name of theme 1').waitFor(); await p.waitForTimeout(400); assert.ok(await wide(p) <= 0, `sideways at ${width}`); const m = await w.getByRole('button', { name: /^Move “/ }).first().boundingBox(); assert.ok(m.height >= 44 && m.x + m.width <= width); await axe(p, `Checking themes at ${width} px`); await w.getByRole('button', { name: 'Cancel' }).click(); }
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+
+// Five thousand answers, the most a round takes: the page gets totals, never the answers. A colleague reads it on screen.
+async function many(s, BASE, axe) {
+  const { p, errors } = s, { id, desk } = await sent(p, BASE);
+  await p.evaluate(async (id) => {
+    const { adminDb: db } = await import('/test/mock/quiz-admin.ts'), s = (await db.doc(`surveys/${id}`).get()).data(), r = s.rounds[0], per = 500;
+    for (let k = 0; k < 10; k++) await db.doc(`surveys/${id}/packs/${r.n}_in0_${k}`).set({ round: r.n, side: 'in', batch: 0, uids: [], rows: JSON.stringify(Array.from({ length: per }, (_, i) => ({ i: `${k}x${i}`, f: s.classIds[i % 2], d: '2026-12-01', t: 1, n: 'A person', a: { q1: i % 3, q2: i % 5, ...(i % 4 ? {} : { q3: `Said ${i % 40}` }) } }))) });
+    await db.doc(`surveys/${id}`).set({ ...s, locked: true, rounds: [{ ...r, count: 5000, packs: 10, v: r.v + 1, by: { [s.classIds[0]]: 2500, [s.classIds[1]]: 2500 } }] });
+  }, id);
+  const open = async (q, path) => { const t = Date.now(); await q.goto(BASE + path); await block(q, 'How was the speed?').getByText('5000 people answered').waitFor(); return Date.now() - t; };
+  const first = await open(p, `/doc/${id}?tab=dashboard`), later = await open(p, `/doc/${id}?tab=dashboard`), big = await p.evaluate(async (id) => { const S = await import('/functions/surveys/core.js'), { adminDb: db } = await import('/test/mock/quiz-admin.ts'), t = performance.now(), r = await S.surveyDeskFor({ db, caller: { uid: 'teacher1', token: {} }, data: { id, do: 'results' }, now: Date.now() }); return { size: JSON.stringify(r).length, ms: Math.round(performance.now() - t) }; }, id);
+  assert.ok(big.size < 40000, `what the page is sent stays small: ${big.size}`); assert.ok(later < 20000, `${later} ms`); console.log(`  5000 answers: ${first} ms the first time, ${later} ms again, page and all; ${big.size} characters sent, ${big.ms} ms to get them`);
+  await pick(p, 'Compare', 'Compare classes and groups'); await block(p, 'How useful was it?').first().getByText('B1 Evening').first().waitFor(); await axe(p, 'A dashboard of 5000 answers');
+  // A colleague it was shown to opens it from their own account; one it wasn't shown to can't.
+  const mate = await p.evaluate(async () => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'), org = (await db.doc('accounts/teacher1').get()).get('org') ?? null, all = JSON.parse(localStorage.getItem('mockauth') ?? '{}'); for (const u of ['mate1', 'mate2']) { all[u] = { uid: u, email: `${u}@example.com`, displayName: u === 'mate1' ? 'Robin Lane' : 'Kim Park', password: 'x' }; await db.doc(`users/${u}`).set({ role: 'teacher', displayName: all[u].displayName, email: all[u].email }); await db.doc(`accounts/${u}`).set(org ? { org } : {}); } localStorage.setItem('mockauth', JSON.stringify(all)); return 'mate1'; });
+  await desk({ do: 'board', people: [mate] });
+  for (const [who, sees] of [['mate1', true], ['mate2', false]]) {
+    const v = await s.ctx.newPage(); await v.addInitScript((u) => sessionStorage.setItem('mockuid', u), who); await v.goto(`${BASE}/surveys/${id}/dashboard`);
+    if (!sees) { await v.getByRole('heading', { name: 'You can’t open this dashboard' }).waitFor(); await v.close(); continue; }
+    await v.getByRole('heading', { name: 'After the course', level: 1 }).waitFor(); await block(v, 'How was the speed?').getByText('5000 people answered').waitFor(); await v.getByText('B1 Evening').first().waitFor(); assert.doesNotMatch(await v.locator('body').innerText(), /A person|Said \d/); assert.equal(await v.getByRole('button', { name: 'Add a block' }).count(), 0);
+    for (const w of [1280, 390, 320]) { await v.setViewportSize({ width: w, height: 800 }); assert.ok(await wide(v) <= 0, `sideways at ${w}`); } await axe(v, 'A dashboard a colleague was shown'); await v.close();
+  }
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+
 export const surveyResultJourneys = {
+  'Surveys: AI suggests themes, the teacher checks them, then they show': themes,
+  'Surveys: five thousand answers, and a colleague who is shown the dashboard': many,
   'Surveys: answers by question, by person and in a table, and another round': answers,
   'Surveys: a dashboard is made, compared and shared': dashboard,
   'Surveys: an anonymous dashboard shows nobody': anonymous,

@@ -8,7 +8,7 @@ import { rangeText } from '../lib/surveyScore';
 // and a pattern each, which hold in black and white and for colour-blind readers (checked, worst neighbours 15 apart).
 
 export const PART_COLOURS = ['#0072a3', '#e39a2d', '#a8402f', '#7fa33a'];
-export const LOOK_NAMES: Record<Look, string> = { bars: 'Bars', columns: 'Columns', whole: 'One bar, in parts', line: 'Line over time', number: 'Average', table: 'Table', order: 'In order', words: 'What people wrote' };
+export const LOOK_NAMES: Record<Look, string> = { bars: 'Bars', columns: 'Columns', whole: 'One bar, in parts', line: 'Line over time', number: 'Average', table: 'Table', order: 'In order', words: 'What people wrote', themes: 'Themes' };
 
 type R = ViewResult & { kept?: boolean };
 type Part = { key: string; name: string; n: number; r?: R };
@@ -81,15 +81,18 @@ function Columns({ labels, parts, share, ends }: { labels: string[]; parts: Part
       {ends && (ends[0] || ends[1]) && <p className="svd-ends"><span>{ends[0]}</span><span>{ends[1]}</span></p>}{dense && share && <p className="svd-note">The numbers are percentages.</p>}</>
   );
 }
-/** Each line is all the answers, in parts, light to dark in the order of the choices. */
+const SMALL = 12, said = (n: number, of: number) => (pc(n, of) ? `${pc(n, of)}%` : 'under 1%');
+/** Each line is all the answers, in parts, light to dark in the order of the choices. A part too narrow for its number has
+ *  it under the line, with its name. */
 function Whole({ labels, lines, colour }: { labels: string[]; lines: { key: string; name: string; r?: R }[]; colour: string }) {
   const shades = steps(colour, labels.length);
   return (
     <><ul className="svd-key">{labels.map((l, i) => <li key={i}><i style={{ background: shades[i].back }} aria-hidden="true" />{l}</li>)}</ul>
       <ul className="svd-wholes">{lines.map((x) => {
-        const said = gap(x.r), counts = x.r ? countsOf(x.r) : [], of = x.r?.n ?? counts.reduce<number>((a, b) => a + (b ?? 0), 0);
-        return <li key={x.key}>{x.name && <span className="svd-label">{x.name}</span>}{said ? <span className="svd-hush">{said}</span> : counts.some((n) => n === null) ? <span className="svd-hush">Some of these are too few to show.</span>
-          : <span className="svd-whole">{counts.map((n, i) => (n ? <span key={i} style={{ flexGrow: n, background: shades[i].back, color: shades[i].ink }} data-tip={`${labels[i]}: ${people(n)}, ${pc(n, of)}%`}><b data-small={pc(n, of) < 9 || undefined}>{pc(n, of)}%</b><span className="sr-only"> {labels[i]}</span></span> : null))}</span>}</li>;
+        const why = gap(x.r), counts = x.r ? countsOf(x.r) : [], of = x.r?.n ?? counts.reduce<number>((a, b) => a + (b ?? 0), 0);
+        return <li key={x.key}>{x.name && <span className="svd-label">{x.name}</span>}{why ? <span className="svd-hush">{why}</span> : counts.some((n) => n === null) ? <span className="svd-hush">Some of these are too few to show.</span>
+          : <><span className="svd-whole">{counts.map((n, i) => (n ? <span key={i} style={{ flexGrow: n, background: shades[i].back, color: shades[i].ink }} data-tip={`${labels[i]}: ${people(n)}, ${said(n, of)}`}><b data-small={pc(n, of) < SMALL || undefined}>{said(n, of)}</b><span className="sr-only"> {labels[i]}. </span></span> : null))}</span>
+            {counts.some((n) => n && pc(n, of) < SMALL) && <span className="svd-rest" aria-hidden="true">{counts.map((n, i) => (n && pc(n, of) < SMALL ? <span key={i}><i style={{ background: shades[i].back }} />{labels[i]} {said(n, of)}</span> : null))}</span>}</>}</li>;
       })}</ul></>
   );
 }
@@ -125,6 +128,18 @@ function GridTable({ q, r, share }: { q: SurveyQ; r: R; share: boolean }) {
   );
 }
 
+/** Written answers in their themes: how many are in each, some of them, and the others when somebody asks. */
+function Themes({ t, share, quotes = 2 }: { t: NonNullable<R['themes']>; share: boolean; quotes?: number }) {
+  const of = t.list.reduce((a, x) => a + x.n, t.rest), max = Math.max(1, t.rest, ...t.list.map((x) => x.n));
+  return (
+    <ul className="svd-bars svd-themes">{t.list.map((x) => { const all = x.texts ?? [], said = [...new Set(all)], left = said.slice(quotes), quote = (s: string) => { const k = all.filter((y) => y === s).length; return <li key={s}>{s}{k > 1 && <small> ({k} people)</small>}</li>; }; return (
+      <li key={x.id}><ul><Row label={x.name} n={x.n} of={of} max={max} share={share} /></ul>
+        {said.length > 0 && <ul className="svd-said">{said.slice(0, quotes).map(quote)}</ul>}
+        {left.length > 0 && <details><summary><span>Show {left.length} more</span><span>Show fewer</span></summary><ul className="svd-said">{left.map(quote)}</ul>{x.n > all.length && <p className="svd-note">These are {all.length} of {x.n} answers.</p>}</details>}</li>
+    ); })}{t.rest > 0 && <li className="is-rest"><ul><Row label="Not sure" n={t.rest} of={of} max={max} share={share} /></ul></li>}</ul>
+  );
+}
+
 /** What a block is called when the maker hasn't given it a name. */
 export function nameOfBlock(form: SurveyForm, b: Block): string {
   if (b.kind === 'text') return '';
@@ -141,7 +156,7 @@ export function Chart({ block, reading, colour, most = 6, more }: { block: Block
   if (!reading.all) return <p className="svd-hush">{reading.why === 'none' ? 'No answers yet.' : 'This shows when five people have answered.'}</p>;
   const split = type !== 'short' && type !== 'text' && type !== 'date' && reading.groups.length > 0, got: Part[] = split ? reading.groups.map((g) => ({ key: g.key, name: g.name, n: g.n, r: viewOf(g.view, id) })) : [];
   const usable = got.filter((p) => p.r), compared = usable.length > 1 && !usable.every((p) => p.r!.self || p.r!.together || p.r!.few), parts: Part[] = compared ? usable : [{ key: 'all', name: '', n: reading.n, r: all }];
-  const said = compared ? '' : gap(all), look = lookNow(type, block.show, reading, compared ? parts.length : 0), share = block.share ?? compared, r = all!;
+  const inThemes = block.show === 'themes' && (type === 'short' || type === 'text'), themes = inThemes && !all?.few ? all?.themes : undefined, said = compared || (themes && all?.kept) ? '' : gap(all), look = lookNow(type, block.show, reading, compared ? parts.length : 0), share = block.share ?? compared, r = all!;
   const note = <>{changed?.length ? <p className="svd-note">This question was different in {list(changed.map((n) => `round ${n}`))}, so {compared ? `${changed.length === 1 ? 'that round isn’t' : 'those rounds aren’t'} compared` : 'the rounds aren’t compared'}.</p> : null}{split && !compared && !changed?.length && got[0]?.r?.few ? <p className="svd-note">Some parts are too small to compare here. This is everyone together.</p> : null}{split && !compared && got[0]?.r?.self ? <p className="svd-note">The answers are split by this question. This is everyone together.</p> : null}</>;
   if (said) return <><p className="svd-hush">{said}</p>{note}</>;
   // A part too small to show stays named, and says so.
@@ -149,7 +164,8 @@ export function Chart({ block, reading, colour, most = 6, more }: { block: Block
   const labels = type === 'grid' || type === 'short' || type === 'text' ? [] : labelsOf(type, q, r, reading.form);
   const others = r.other?.length ? <div className="svd-other"><p>Other answers</p><ul>{r.other.slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul></div> : null;
   let body: ReactNode;
-  if (type === 'short' || type === 'text') body = <><ul className="svd-words">{(r.texts ?? []).slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul>{more}</>;
+  if (inThemes) body = themes?.list.length ? <Themes t={themes} share={share} /> : <p className="svd-hush">{themes ? 'The themes are too small to show.' : 'No themes yet. They show here when they have been checked.'}</p>;
+  else if (type === 'short' || type === 'text') body = <><ul className="svd-words">{(r.texts ?? []).slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul>{more}</>;
   else if (type === 'grid') body = look === 'table' && !compared ? <GridTable q={q!} r={r} share={share} /> : <div className="svd-grid">{(q!.rows ?? []).map((name, i) => (compared
     ? <section key={i}><h4>{name}</h4><Whole labels={i ? choicesOf(q!) : choicesOf(q!)} colour={colour} lines={seen.map((p) => ({ key: p.key, name: p.name, r: p.r!.rows?.[i] }))} /></section>
     : null))}{!compared && <Whole labels={choicesOf(q!)} colour={colour} lines={(q!.rows ?? []).map((name, i) => ({ key: String(i), name, r: r.rows?.[i] }))} />}</div>;

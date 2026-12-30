@@ -8,7 +8,7 @@ const TRY = 'We couldn’t get the answers. Check your connection and try again.
 export function useReading(id: string, state: SurveyState | null | undefined, board: Pick<Board, 'compare' | 'round' | 'where'>) {
   const [reading, setReading] = useState<Reading | null>(null), [wrong, setWrong] = useState(''), [turn, setTurn] = useState(0), kept = useRef(new Map<string, Promise<Results>>());
   const need = useMemo(() => (state?.rounds.length ? needsOf(board as Board, state.rounds, state.anonymous) : null), [state, board.compare, board.round, JSON.stringify(board.where)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const ask = JSON.stringify(need), mark = (n: number) => { const r = state?.rounds.find((x) => x.n === n); return r ? `${r.n}.${r.count}.${r.form}.${r.open}` : ''; };
+  const ask = JSON.stringify(need), mark = (n: number) => { const r = state?.rounds.find((x) => x.n === n); return r ? `${r.n}.${r.count}.${r.form}.${r.open}.${state?.themed?.[r.n] ? state.themeV ?? 0 : ''}` : ''; };
   const marks = need ? [need.round, ...need.rounds].map(mark).join() : '';
   useEffect(() => {
     if (!need || !state) { setReading(null); return; }

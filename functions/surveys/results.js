@@ -31,6 +31,8 @@ export function release(counts) {
 }
 
 const mark = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+/** What a written answer is known by in its themes: the same words are the same answer, and changed words are a new one. */
+export const textKey = t => `${mark(t).toString(36)}.${mark('~' + t).toString(36)}`;
 /** Written answers in an order that says nothing about who wrote them or when, the same each time. */
 const mixed = (list, q) => [...list].sort((a, b) => mark(q + a) - mark(q + b) || (a < b ? -1 : 1));
 
@@ -166,6 +168,23 @@ export function groupedView(def, rows, by) {
     out.forEach((x, i) => { x.score = !lists || lists[i].few || lists[i].hidden ? FEW : { ...lists[i], ...(lists[i].n ? { mean: scoreOf(def, parts[i]).mean } : {}) }; });
   }
   return { groups: out, hidden: keys.includes(HIDDEN) };
+}
+
+// ------------------------------------------------------------------ themes
+
+const THEME_TEXTS = 50; // answers that travel with one theme
+/** A question's answers in the themes its maker checked (`kept`: { themes, of }). `rest` are in none: not sure, or new. */
+export function themesIn(q, texts, kept, anonymous) {
+  const at = new Map(kept.themes.map(t => [t.id, []]));
+  let rest = 0;
+  for (const t of texts) { const l = at.get(kept.of[textKey(t)]); if (l) l.push(t); else rest++; }
+  const out = { list: kept.themes.map(t => ({ ...t, n: at.get(t.id).length, texts: mixed(at.get(t.id), q + t.id).slice(0, THEME_TEXTS) })).filter(t => t.n).sort((a, b) => b.n - a.n), rest };
+  return anonymous ? foldThemes(out) : out;
+}
+/** The same with nothing about fewer than FEWEST people: small themes go in with the rest, also when that takes one more. */
+export function foldThemes(t) {
+  const out = release([...t.list.map(x => x.n), t.rest]), all = t.list.reduce((a, x) => a + x.n, t.rest), list = out ? t.list.filter((_, i) => out.shown.includes(i)) : [];
+  return { list, rest: all - list.reduce((a, x) => a + x.n, 0) };
 }
 
 // ------------------------------------------------------------------ a spreadsheet

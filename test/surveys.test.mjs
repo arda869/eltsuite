@@ -2,6 +2,7 @@
 // that an anonymous survey never shows fewer than five people, however its views are added up or taken away.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { aboutOf, boardForm, boardOf, cleanBoard, looksFor, readBoard, sharedView } from '../functions/surveys/board.js';
 import { binsOf, brokenRules, choicesOf, cleanAnswer, cleanAnswers, cleanSurvey, forAnswerer, pathOf, questionsOf, readySurvey, refused, reorder, resultFor, sameAs, sameShape, summarise, unreachable } from '../functions/surveys/model.js';
 import { FEWEST, csv, csvCell, cut, fits, groupBy, groupedView, inPlainWords, openView, release, totalsTable, wholeView } from '../functions/surveys/results.js';
@@ -201,4 +202,12 @@ test('a shared dashboard: nothing under five even with names, no words unless th
   const v = sharedView(openView(def, rows), ids, false); assert.doesNotMatch(JSON.stringify(v), /"texts"|"other"|"min"|"max"/); assert.equal(v.questions.t.kept, true); assert.ok(sharedView(openView(def, rows), ids, true).questions.t.texts.length);
   assert.deepEqual(Object.keys(sharedView(openView(def, rows), new Set(['t']), true).questions), ['t']);
   const form = boardForm({ ...def, intro: 'for the maker' }, new Set(['t'])); assert.equal(questionsOf(form).length, 1); assert.doesNotMatch(JSON.stringify(form), /showIf|points|for the maker/);
+});
+
+test('the colours of parts being compared differ in grey, or by their pattern, on a black and white copy', () => {
+  const src = readFileSync(new URL('../src/surveys/charts.tsx', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/surveys/charts.css', import.meta.url), 'utf8');
+  const colours = /PART_COLOURS = \[([^\]]+)\]/.exec(src)[1].match(/#[0-9a-f]{6}/g), light = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+  const hatched = i => css.includes(`i[data-part='${i}']`), apart = (a, b) => (Math.max(light(a), light(b)) + .05) / (Math.min(light(a), light(b)) + .05); assert.equal(colours.length, 4);
+  for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(apart(colours[i], colours[j]) >= 1.8 || hatched(i) !== hatched(j), `${colours[i]} and ${colours[j]}: ${apart(colours[i], colours[j]).toFixed(2)}`);
+  assert.ok(apart(colours[0], colours[1]) >= 1.8, 'blue and amber, without any pattern');
 });

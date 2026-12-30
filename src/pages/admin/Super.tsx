@@ -400,6 +400,7 @@ function OrgDecides({ org, go }: { org: Org; go: Go }) {
     ['Stock pictures and videos', word(p?.stock !== false)],
     ['Document links', (p?.docLinks ?? (org.outside === 'org' ? 'org' : 'anyone')) === 'org' ? `Only teachers in ${org.name}` : 'Anyone with the link'],
     ['Surveys', { class: 'Their classes only', org: `Classes and teachers in ${org.name}`, anyone: 'Anyone with a link' }[surveyPolicy(org)]],
+    ['AI for survey answers', word(p?.surveyThemes === true)],
     ['Learner email addresses', names(EMAIL_CHOICES, emailChoicesOf(p))],
     ['Names teachers can show learners', names(NAME_CHOICES, nameChoicesOf(p))],
   ];

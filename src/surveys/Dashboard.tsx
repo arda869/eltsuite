@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { aboutOf, boardOf, looksFor, MOST_BLOCKS, roundName, TALL, WIDE, type Block, type Board, type Filter } from '../../functions/surveys/board.js';
+import { aboutOf, boardOf, looksFor, themedIn, MOST_BLOCKS, roundName, TALL, WIDE, type Block, type Board, type Filter } from '../../functions/surveys/board.js';
 import { choicesOf, isOne, questionsOf, type SurveyForm } from '../../functions/surveys/model.js';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { PhoneFoot, usePhone } from '../components/phone';
@@ -31,10 +31,11 @@ const short = (t: string, n = 60) => (t.length > n ? t.slice(0, n - 1).trimEnd()
 const Arrow = ({ way }: { way: -1 | 1 }) => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={way < 0 ? 'M14.5 6 8.5 12l6 6' : 'M9.5 6l6 6-6 6'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const Cross = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" className="svc-x" aria-label={label} data-tip={label} onClick={onClick}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>;
 
-export function Dashboard({ d, title, state, survey, colour, onShare }: { d: SharedDoc; title: string; state: SurveyState | null | undefined; /** As it is written now: what a dashboard is made from before anybody answers. */ survey: SurveyForm; colour?: string; onShare: () => void }) {
+export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers }: { d: SharedDoc; /** Where themes are made. */ onAnswers: () => void; title: string; state: SurveyState | null | undefined; /** As it is written now: what a dashboard is made from before anybody answers. */ survey: SurveyForm; colour?: string; onShare: () => void }) {
   const { value: raw, change: keep, status, save } = useKept<Board>(d.id, 'dash', d.dash, () => ({ v: 0 }) as unknown as Board);
   const { reading, wrong, again } = useReading(d.id, state, { compare: raw.compare ?? '', round: raw.round, where: raw.where ?? [] });
-  const form = reading?.form ?? survey, board = useMemo(() => boardOf(raw, form), [raw, form]), panels = usePanels('ll.surveyPanels', 1100), phone = usePhone();
+  const form = reading?.form ?? survey, themed = themedIn(state, raw.round), board = useMemo(() => boardOf(raw, form, themed), [raw, form, themed.join()]) // eslint-disable-line react-hooks/exhaustive-deps
+  const panels = usePanels('ll.surveyPanels', 1100), phone = usePhone();
   const [on, setOn] = useState(''), [tab, setTab] = useState<Tab>('dash'), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null), ink = surveyColour(colour);
   // Changing a block makes the dashboard the maker's own: until then it follows the questions.
   const change = (blocks: Block[]) => { const { auto: _auto, ...b } = board; keep({ ...b, v: 1, blocks }); };
@@ -53,7 +54,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare }: { d: Sha
     { label: 'Text', onClick: () => add({ id: newId(), kind: 'text', text: '', w: 2, h: 1 }) }, 'sep',
     { label: 'People who answered', onClick: () => add(chart('count', 'number', 1, 1)) },
     ...(form.score?.on ? [{ label: 'Score', onClick: () => add(chart('score', 'bars')) }] : []),
-    ...questionsOf(form).map((q, i) => ({ label: `${i + 1}. ${short(q.prompt)}`, onClick: () => add(chart(q.id, looksFor(q.type)[0], ['grid', 'text', 'short'].includes(q.type) ? 4 : 2, 2)) })),
+    ...questionsOf(form).map((q, i) => ({ label: `${i + 1}. ${short(q.prompt)}`, onClick: () => add(chart(q.id, themed.includes(q.id) ? 'themes' : looksFor(q.type)[0], ['grid', 'text', 'short'].includes(q.type) ? 4 : 2, 2)) })),
   ] as MenuItem[]);
 
   // What can be compared. For an anonymous survey the server says, because each way it is split limits the next.
@@ -109,7 +110,8 @@ export function Dashboard({ d, title, state, survey, colour, onShare }: { d: Sha
           : <>
             <PSelect label="What it shows" value={chosen.q} options={[['count', 'People who answered'], ...(form.score?.on ? [['score', 'Score']] : []), ...questionsOf(form).map((q, i) => [q.id, `${i + 1}. ${short(q.prompt, 44)}`])] as [string, string][]} set={(q) => { const type = q === 'count' || q === 'score' ? q : questionsOf(form).find((x) => x.id === q)!.type, can = looksFor(type); put(chosen.id, { q, title: undefined, show: can.includes(chosen.show) ? chosen.show : can[0] }); }} />
             {about && looksNow(about.type, reading).length > 1 && <PSelect label="How it looks" value={looksNow(about.type, reading).includes(chosen.show) ? chosen.show : looksFor(about.type)[0]} options={looksNow(about.type, reading).map((l) => [l, LOOK_NAMES[l]] as const)} set={(show) => put(chosen.id, { show })} />}
-            {about && !['count', 'rank', 'short', 'text'].includes(about.type) && !['number', 'line', 'whole'].includes(chosen.show) && <PCheck on={chosen.share ?? compared} set={(share) => put(chosen.id, { share })}>Show percentages</PCheck>}
+            {chosen.show === 'themes' && about && !themed.includes(chosen.q) && <><PHint>These answers have no themes yet. Find them under Answers, then check them.</PHint><button type="button" className="btn" onClick={onAnswers}>Go to Answers</button></>}
+            {about && (chosen.show === 'themes' || !['count', 'rank', 'short', 'text'].includes(about.type)) && !['number', 'line', 'whole'].includes(chosen.show) && <PCheck on={chosen.share ?? compared} set={(share) => put(chosen.id, { share })}>Show percentages</PCheck>}
             <PField label="Name" value={chosen.title ?? ''} placeholder={nameOfBlock(form, { ...chosen, title: undefined } as Block)} set={(t) => put(chosen.id, { title: t || undefined })} />
           </>}
       </PSection>

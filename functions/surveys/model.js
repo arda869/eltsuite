@@ -407,4 +407,6 @@ export function resultFor(survey, answers) {
 }
 
 /** The most an organisation lets its teachers send a survey to: 'class', 'org' or 'anyone'. */
+/** Whether AI may sort what people write in this organisation's surveys. Off until its admins turn it on. */
+export const themesAllowed = org => !org || org.policy?.surveyThemes === true;
 export const surveyPolicy = org => (['class', 'org', 'anyone'].includes(org?.policy?.surveys) ? org.policy.surveys : org?.policy?.docLinks === 'org' || org?.outside === 'org' ? 'org' : 'anyone');

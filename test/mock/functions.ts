@@ -15,7 +15,7 @@ import { db, rtdb } from '../../src/lib/firebase';
 import { serverTime } from './store';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
-const AI_JOBS = new Set(['lessonAssistant', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
+const AI_JOBS = new Set(['lessonAssistant', 'surveyThemes', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
 const mediaScriptSessions = new Map<string,number>();
 // `.stream` answers the same way, with the work shown as it happens when a test asks for it (mock/live.ts).
 export const httpsCallable = (_app: unknown, name: string) => {
@@ -505,6 +505,21 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       language: [{ target: 'Present perfect for experiences', sentence: 'I have been to Tokyo twice.', meaning: 'At some time before now; we don’t say when.', ccqs: 'Do we know when? No.', form: 'subject + have/has + past participle', pron: '/aɪv bɪn/', use: 'Neutral', problems: { meaning: pair('They add a finished time.', 'Use a timeline.'), form: pair('', ''), pron: pair('', ''), use: pair('', '') } }],
       stages: input.want.stages.map((id: string) => ({ id, aim: 'To prepare learners for the main task' })), tasks: input.want.tasks.map((id: string) => ({ id, minutes: 9 })),
     }, input) };
+  }
+  if (name === 'surveyThemes') {
+    // The server's own choice of answers, its own taking out of names and its own checks, on themes sorted by a few words.
+    const [S, T, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/surveys/core.js'), import('../../functions/surveys/themes-core.js'), import('./quiz-admin'), import('./auth')]);
+    try {
+      const got = await S.forThemes({ db: adminDb, caller: { uid: getAuth().currentUser!.uid, token: {} }, data: d } as never) as any, { input, keys } = T.themesInput(got.question, got.texts, got.names);
+      localStorage.setItem('mockSurveyThemes', JSON.stringify(input));
+      if (sessionStorage.getItem('mockSurveyThemesFails')) throw Object.assign(Error('We couldn’t find themes just now. Try again in a moment. Your answers haven’t changed.'), { code: 'unavailable' });
+      const sorts: [string, RegExp][] = JSON.parse(localStorage.getItem('mockSurveyThemesBy') ?? '[["More time to speak","speak|talk"],["Clearer instructions","instruction|explain"],["Useful games","game"]]').map(([n, x]: [string, string]) => [n, new RegExp(x, 'i')]);
+      const said = { themes: sorts.map(([n, x]) => ({ name: n, answers: input.answers.filter((a: { text: string }) => x.test(a.text)).map((a: { n: number }) => a.n) })) };
+      localStorage.setItem('mockSurveyThemesSaid', JSON.stringify(said));
+      const found = T.checkThemes(said, { keys, names: got.names, count: (k: string) => got.known.get(k) ?? 0, least: got.least });
+      if (found.themes.length) await S.keepSuggestion(adminDb as never, got, { ...found, keys } as never);
+      return { data: { found: found.themes.length } };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   if (name === 'flashcardDrafts') {
     // The same checks as the real job (functions/ai/flashcard-drafts-core.js) on a fixed answer, which

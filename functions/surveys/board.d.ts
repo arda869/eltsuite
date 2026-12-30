@@ -1,5 +1,5 @@
 import type { SurveyForm, SurveyQ, SurveyType, ViewResult } from './model.js';
-export type Look = 'bars' | 'columns' | 'whole' | 'line' | 'number' | 'table' | 'order' | 'words';
+export type Look = 'bars' | 'columns' | 'whole' | 'line' | 'number' | 'table' | 'order' | 'words' | 'themes';
 export type AboutType = SurveyType | 'score' | 'count';
 export type Block = { id: string; w: number; h: number } & ({ kind: 'text'; text: string; /** A heading. */ big?: boolean } | { kind: 'chart'; /** A question's id, 'score' or 'count'. */ q: string; show: Look; /** Percentages, in place of how many. */ share?: boolean; title?: string });
 export type Filter = { by: string; keys?: string[]; from?: string; to?: string };
@@ -12,8 +12,9 @@ export const MOST_BLOCKS: number; export const WIDE: number; export const TALL: 
 export const looksFor: (type: AboutType) => Look[];
 export function aboutOf(def: SurveyForm, block: Block): { type: AboutType; q?: SurveyQ } | null;
 export function cleanBoard(raw: unknown): Board;
-export function autoBoard(def: SurveyForm): Board;
-export const boardOf: (raw: unknown, def: SurveyForm) => Board;
+export function autoBoard(def: SurveyForm, themed?: string[]): Board;
+export const themedIn: (state: { rounds: { n: number }[]; themed?: Record<string, Record<string, string>> } | null | undefined, round?: number) => string[];
+export const boardOf: (raw: unknown, def: SurveyForm, themed?: string[]) => Board;
 export function needsOf(board: Board, rounds: RoundLike[], anonymous: boolean): { round: number; by: string; where: Filter[]; rounds: number[] } | null;
 export const roundName: (r: { n: number; at: number }) => string;
 export const placeName: (from: string, names: Record<string, string>) => string;

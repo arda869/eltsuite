@@ -2,14 +2,14 @@
 // on the maker's page and on the server that draws it for somebody it is shared with. The blocks are kept with the file
 // (sharedDocs/{id}.dash) and hold no answers; every number comes from results() in core.js.
 import { choicesOf, isWritten, pointsOf, questionsOf } from './model.js';
-import { FEWEST, splitQuestion } from './results.js';
+import { FEWEST, foldThemes, splitQuestion } from './results.js';
 
 /** The ways each kind of question can be shown, the usual one first. Nothing else is offered. */
 const LOOKS = {
   single: ['bars', 'columns', 'table'], picture: ['bars', 'columns', 'table'], multi: ['bars', 'columns', 'table'],
   yesno: ['whole', 'bars', 'table'], thumbs: ['whole', 'bars', 'table'], emoji: ['columns', 'bars', 'whole', 'table'],
   scale: ['columns', 'whole', 'number', 'line', 'table'], nps: ['columns', 'number', 'line', 'table'], number: ['columns', 'number', 'line', 'table'],
-  date: ['columns', 'table'], grid: ['whole', 'table'], rank: ['order', 'table'], short: ['words'], text: ['words'],
+  date: ['columns', 'table'], grid: ['whole', 'table'], rank: ['order', 'table'], short: ['words', 'themes'], text: ['words', 'themes'],
   score: ['bars', 'number', 'line', 'table'], count: ['number'],
 };
 export const looksFor = type => LOOKS[type] ?? [];
@@ -39,8 +39,11 @@ export function cleanBoard(raw) {
   const where = (Array.isArray(raw?.where) ? raw.where : []).slice(0, 6).filter(w => WAY.test(w?.by ?? '')).map(w => (w.by === 'day' ? { by: 'day', ...(/^\d{4}-\d\d-\d\d$/.test(w.from) ? { from: w.from } : {}), ...(/^\d{4}-\d\d-\d\d$/.test(w.to) ? { to: w.to } : {}) } : { by: w.by, keys: (Array.isArray(w.keys) ? w.keys : []).slice(0, 40).map(k => text(String(k), 160)) }));
   return { v: 1, ...(raw?.auto === true ? { auto: true } : {}), blocks, compare: raw?.compare === 'rounds' || WAY.test(raw?.compare ?? '') ? raw.compare : '', ...(Number.isInteger(raw?.round) && raw.round > 0 ? { round: raw.round } : {}), where };
 }
-/** The dashboard a survey has by itself: how many answered, the averages, then every question the way that suits it. */
-export function autoBoard(def) {
+/** The questions whose themes the maker has checked, in the round a dashboard shows. */
+export const themedIn = (state, round) => { const all = state?.rounds ?? [], r = all.find(x => x.n === round) ?? all.at(-1); return Object.entries(state?.themed?.[r?.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q); };
+/** The dashboard a survey has by itself: how many answered, the averages, then every question the way that suits it. Written
+ *  answers show in their themes once those are checked. */
+export function autoBoard(def, themed = []) {
   const qs = questionsOf(def), blocks = [{ id: 'count', kind: 'chart', q: 'count', show: 'number', w: 1, h: 1 }];
   const add = (q, show, w, h, tag = '') => blocks.push({ id: `a-${q}${tag}`, kind: 'chart', q, show, w, h });
   if (def.score?.on) add('score', 'number', 1, 1, '-n');
@@ -48,19 +51,19 @@ export function autoBoard(def) {
   // The first row is always full.
   blocks[0].w = [4, 2, 2, 1][blocks.length - 1]; if (blocks.length === 2) blocks[1].w = 2;
   if (def.score?.on) add('score', 'bars', 2, 2);
-  const big = q => q.type === 'grid' || isWritten(q);
+  const big = q => q.type === 'grid' || isWritten(q), look = q => (themed.includes(q.id) ? 'themes' : looksFor(q.type)[0]);
   // Those that fill a row come after a pair, so no row is left half empty.
   let open = def.score?.on ? 1 : 0, later = [];
   for (const q of qs) {
-    if (big(q)) { if (open % 2) later.push(q); else add(q.id, looksFor(q.type)[0], 4, 1); continue; }
+    if (big(q)) { if (open % 2) later.push(q); else add(q.id, look(q), 4, 1); continue; }
     add(q.id, looksFor(q.type)[0], 2, 2); open++;
-    if (open % 2 === 0) { for (const l of later) add(l.id, looksFor(l.type)[0], 4, 1); later = []; }
+    if (open % 2 === 0) { for (const l of later) add(l.id, look(l), 4, 1); later = []; }
   }
-  for (const l of later) add(l.id, looksFor(l.type)[0], 4, 1);
+  for (const l of later) add(l.id, look(l), 4, 1);
   return cleanBoard({ blocks });
 }
 /** The dashboard as it is now. `auto`: nobody has changed its blocks, so it follows the questions. */
-export const boardOf = (raw, def) => { const b = cleanBoard(raw); return raw?.v === 1 && Array.isArray(raw.blocks) && !b.auto ? b : { ...b, auto: true, blocks: autoBoard(def).blocks }; };
+export const boardOf = (raw, def, themed) => { const b = cleanBoard(raw); return raw?.v === 1 && Array.isArray(raw.blocks) && !b.auto ? b : { ...b, auto: true, blocks: autoBoard(def, themed).blocks }; };
 
 /** The rounds, the split and the filters a dashboard asks results() for. An anonymous survey has no filters. */
 export function needsOf(board, rounds, anonymous) {
@@ -125,8 +128,8 @@ export function sharedView(view, ids, words) {
   const one = r => {
     if (r.few || r.self || r.together) return r;
     if (r.n !== undefined && r.n > 0 && r.n < FEWEST) return FEW;
-    const { texts, other, more, min: _min, max: _max, ...rest } = r;
-    return { ...rest, ...(r.rows ? { rows: r.rows.map(one) } : {}), ...(words && texts ? { texts } : {}), ...(words && other ? { other } : {}), ...(words && more ? { more } : {}), ...(!words && texts ? { kept: true } : {}) };
+    const { texts, other, more, min: _min, max: _max, themes, ...rest } = r, folded = themes && foldThemes(themes);
+    return { ...rest, ...(r.rows ? { rows: r.rows.map(one) } : {}), ...(words && texts ? { texts } : {}), ...(words && other ? { other } : {}), ...(words && more ? { more } : {}), ...(!words && texts ? { kept: true } : {}), ...(folded ? { themes: { ...folded, list: folded.list.map(({ texts: said, ...t }) => (words ? { ...t, texts: said } : t)) } } : {}) };
   };
   return { ...view, questions: Object.fromEntries(Object.entries(view.questions).filter(([id]) => ids.has(id)).map(([id, r]) => [id, one(r)])), ...(view.score && ids.has('score') ? { score: view.score.n < FEWEST && view.score.n > 0 ? FEW : view.score } : { score: undefined }) };
 }

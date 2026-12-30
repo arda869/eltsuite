@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
-import { MOST_ASKED, clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys, surveyDeskFor, surveyDoorFor, surveyPolicy, tidySurveyRecords } from '../functions/surveys/core.js';
+import { textKey } from '../functions/surveys/results.js';
+import { MOST_ASKED, clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys, forThemes, keepSuggestion, surveyDeskFor, surveyDoorFor, surveyPolicy, tidySurveyRecords } from '../functions/surveys/core.js';
 import { purgeFileBin } from '../scripts/file-bin-cleanup.mjs';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
@@ -52,7 +53,7 @@ try {
   for (const d of [as(OTHER), as(CO), as(PAUSED), as('k1-l0'), nobody]) { await assertFails(getDoc(doc(d, 'surveys/sv'))); await assertFails(getDocs(collection(d, 'surveys'))); }
   await answer('k1-l0', { id: 'sv' }, { a: 0, c: 1 });
   for (const d of [as(T), as(OTHER), as(CO), as(PAUSED), as('k1-l0'), nobody]) {
-    for (const p of ['forms', 'packs', 'given', 'views', 'private']) { await assertFails(getDocs(collection(d, `surveys/sv/${p}`))); await assertFails(setDoc(doc(d, `surveys/sv/${p}/x`), { a: 1 })); }
+    for (const p of ['forms', 'packs', 'given', 'views', 'private', 'themes']) { await assertFails(getDocs(collection(d, `surveys/sv/${p}`))); await assertFails(setDoc(doc(d, `surveys/sv/${p}/x`), { a: 1 })); }
     await assertFails(getDocs(query(collectionGroup(d, 'packs'), where('uids', 'array-contains', T))));
     await assertFails(updateDoc(doc(d, 'surveys/sv'), { anonymous: true })); await assertFails(deleteDoc(doc(d, 'surveys/sv'))); await assertFails(setDoc(doc(d, 'surveys/new'), { owner: T }));
     await assertFails(getDocs(collection(d, 'surveyLimits')));
@@ -231,6 +232,32 @@ try {
   await db.doc(`sharedDocs/bd`).update({ deletedAt: 0, members: { [OTHER]: { role: 'edit' } }, memberIds: [OTHER] });
   await assertFails(updateDoc(doc(as(OTHER), 'sharedDocs/bd'), { dash: { v: 1, blocks: [] } })); await assertSucceeds(updateDoc(doc(as(T), 'sharedDocs/bd'), { dash: { v: 1, blocks: [], compare: '', where: [] } }));
 
+  // ---- themes: the maker's alone until they are checked, never few people in an anonymous survey, and AI only where it may
+  await db.doc('orgs/o1').update({ 'policy.surveyThemes': true }); const written = [Q[0], { id: 'w', type: 'text', prompt: 'What would help you?' }], keyOf = (x, re) => Object.fromEntries(x.answers.filter(y => re.test(y.t)).map(y => [y.k, 't1']));
+  for (const [id, anonymous] of [['th', false], ['tha', true]]) {
+    await db.doc(`sharedDocs/${id}`).set({ ...file(T, {}, anonymous), survey: { anonymous, sections: [{ id: 's1', questions: written }] } }); await desk(T, 'start', {}, id); await desk(T, 'to', { classes: ['kb', 'kc'] }, id);
+    assert.equal((await look('kb-l0', { id })).about.ai, true, 'they are told before they start');
+    await db.doc('aiAgreements/kb-l1').set({ answer: 'later' });
+    for (let i = 0; i < 14; i++) await answer(`kb-l${i}`, { id }, { a: 0, w: i < 9 ? `Speak more ${i} with Learner ${i}` : i < 12 ? `Fewer tests ${i}` : `Other ${i}` });
+    if (anonymous) await desk(T, 'results', {}, id);
+    const may = await forThemes({ db, caller: { uid: T, token: {} }, data: { id, round: 1, q: 'w' } }); assert.ok(!may.texts.some(t => /Speak more 1 /.test(t)), 'the words of a learner who turned AI off stay here'); assert.ok(may.texts.length >= 9);
+    for (const uid of [OTHER, CO, PAUSED, 'kb-l0', null]) { for (const what of ['themes', 'sort']) await fails(uid ? 'permission-denied' : 'unauthenticated', desk(uid, what, { q: 'w', themes: [], of: {} }, id)); await fails(uid ? 'permission-denied' : 'unauthenticated', forThemes({ db, caller: uid && { uid, token: {} }, data: { id, q: 'w' } })); }
+    await fails('invalid-argument', desk(T, 'themes', { q: 'a' }, id));
+    await keepSuggestion(db, may, { themes: [{ id: 't1', name: 'UNCHECKED' }], of: keyOf({ answers: may.texts.map(t => ({ t, k: textKey(t) })) }, /Speak/), keys: may.texts.map(textKey) });
+    await desk(T, 'board', { link: true, words: false }, id); const token = (await state(id)).board.link.token, others = async () => JSON.stringify(await door(null, { do: 'board', token }));
+    assert.doesNotMatch(await others(), /UNCHECKED/); assert.doesNotMatch(JSON.stringify(await desk(T, 'results', {}, id)), /UNCHECKED/, 'not in the results either'); assert.equal((await desk(T, 'themes', { q: 'w' }, id)).draft.themes[0].name, 'UNCHECKED');
+    const x = await desk(T, 'themes', { q: 'w' }, id), of = { ...keyOf(x, /Speak/), ...Object.fromEntries(x.answers.filter(y => /tests/.test(y.t)).map(y => [y.k, 't2'])), 'made.up': 't1' };
+    await desk(T, 'sort', { q: 'w', themes: [{ id: 't1', name: 'More time to speak' }, { id: 't2', name: 'Fewer tests' }], of }, id);
+    const mine = (await desk(T, 'results', {}, id)).view.questions.w.themes, theirs = await others(); assert.equal(mine.list[0].name, 'More time to speak');
+    assert.match(theirs, /More time to speak/); assert.doesNotMatch(theirs, /Fewer tests|Speak more|Learner/, 'others see a theme of five or more, without the words');
+    if (anonymous) { assert.deepEqual(mine.list.length, 1); assert.ok(mine.rest === 0 || mine.rest >= 5); await fails('invalid-argument', desk(T, 'results', { where: [{ by: 'from', keys: ['kb'] }] }, id)); }
+    else { assert.equal(mine.list.length, 2); assert.equal((await desk(T, 'results', { where: [{ by: 'from', keys: ['kc'] }] }, id)).view.n, 0); await clearPersonsAnswers(db, 'kb-l0'); assert.equal((await desk(T, 'results', {}, id)).view.questions.w.themes.list[0].n, 8, 'somebody who goes is out of the theme too'); }
+    await db.doc('orgs/o1').update({ 'policy.surveyThemes': false }); await fails('permission-denied', forThemes({ db, caller: { uid: T, token: {} }, data: { id, q: 'w' } }), 'policy'); await db.doc('orgs/o1').update({ 'policy.surveyThemes': true });
+    await db.doc(`surveys/${id}`).update({ rounds: (await state(id)).rounds.map(r => ({ ...r, ai: false })) }); await fails('failed-precondition', forThemes({ db, caller: { uid: T, token: {} }, data: { id, q: 'w' } }), 'untold');
+  }
+  // In a new round nobody has been sorted, and an organisation that hasn’t said yes tells nobody that AI may help.
+  await db.doc('orgs/o1').update({ 'policy.surveyThemes': false }); await desk(T, 'again', {}, 'th'); assert.equal((await look('kb-l0', { id: 'th' })).about.ai, false);
+
   // ---- asks for something it shouldn’t
   await db.doc('sharedDocs/bad').set(file(T, { survey: { sections: [{ id: 's', questions: [{ id: 'p', type: 'short', prompt: 'Type your password' }] }] } })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'secret');
   await db.doc('sharedDocs/bad').set(file(T, { survey: { anonymous: true, sections: [{ id: 's', questions: [{ id: 'p', type: 'short', prompt: 'What is your name?' }] }] } })); await fails('failed-precondition', desk(T, 'start', {}, 'bad'), 'who');
@@ -243,6 +270,6 @@ try {
   await db.doc('sharedDocs/anon').update({ deletedAt: NOW - 31 * DAY }); await purgeFileBin(db, {});
   assert.equal((await db.doc('surveys/anon').get()).exists, false); assert.deepEqual(await everything('anon'), [], 'deleted for good, nothing of it is left');
   await db.doc('surveys/lost').set({ owner: T, rounds: [], to: { classes: {} }, classIds: [] }); await db.doc('surveys/lost/packs/x').set({ rows: '[]' }); assert.equal((await tidySurveyRecords(db, NOW + DAY)).gone >= 1, true); assert.deepEqual(await everything('lost'), []); assert.equal((await db.collection('surveyLimits').get()).size, 0);
-  await clearTeacherSurveys(db, T); for (const id of ['sv', 'mix']) assert.deepEqual(await everything(id), []);
+  await clearTeacherSurveys(db, T); for (const id of ['sv', 'mix', 'th', 'tha']) assert.deepEqual(await everything(id), []);
   console.log('Surveys: access, answers, anonymity, links, rounds and deletion checked');
 } finally { await env.cleanup(); await deleteApp(app); }

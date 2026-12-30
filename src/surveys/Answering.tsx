@@ -106,6 +106,7 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
                   ? <p><b>Your answers are anonymous.</b> {about.by || 'Your teacher'} can’t see who wrote them.</p>
                   : <p><b>Your name goes with your answers.</b> {about.by || 'Your teacher'} can see what you write.</p>}
               </div>
+              {about.ai && <p className="svy-ai">AI may help to sort what people write. Names are taken out first.</p>}
               {asksName && <label className="svy-name"><span>Your name</span><input className="svq-field" autoComplete="name" maxLength={60} value={name} aria-invalid={!!wrong.name || undefined} aria-describedby="svy-name-wrong" onChange={(e) => { setName(e.target.value); setWrong({}); }} /><small id="svy-name-wrong" className="svy-problem" role="alert">{wrong.name}</small></label>}
               <button type="submit" className="svy-go" disabled={!steps.length}>{mine ? 'Change my answers' : 'Start'}</button>
               <p className="svy-long">{all.length === 1 ? '1 question' : `${all.length} questions`} · about {minutes(survey) === 1 ? '1 minute' : `${minutes(survey)} minutes`}</p>

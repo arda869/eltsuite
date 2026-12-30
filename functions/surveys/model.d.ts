@@ -21,7 +21,7 @@ export type QResult = { n: number; counts?: number[]; avgRank?: number[]; texts?
 /** The same as the server gives it: in an anonymous survey some of it stays out of sight (results.js). */
 export type ViewResult = Omit<QResult, 'n' | 'counts' | 'rows'> & {
   n?: number; counts?: (number | null)[]; rows?: ViewResult[]; /** Written answers after these. */ more?: number;
-  /** Fewer than five people answered it. */ few?: boolean; /** What the split is made from. */ self?: boolean; /** Only shown for everyone together. */ together?: boolean; hidden?: number[]; hiddenN?: number;
+  /** Fewer than five people answered it. */ few?: boolean; /** What the split is made from. */ self?: boolean; /** Only shown for everyone together. */ together?: boolean; hidden?: number[]; hiddenN?: number; /** Written answers in the themes the maker checked; `rest` are in none. */ themes?: { list: { id: string; name: string; n: number; texts?: string[] }[]; rest: number };
 };
 export type Summary = Record<string, QResult>;
 
@@ -61,4 +61,5 @@ export const sameAs: (q: SurveyQ) => string;
 export const sameShape: (a: SurveyForm, b: SurveyForm) => boolean;
 export function forAnswerer(survey: SurveyForm): SurveyForm;
 export function resultFor(survey: SurveyForm, answers: SurveyAnswers): { score: number; name: string; text: string } | null;
+export const themesAllowed: (org: { policy?: unknown } | null | undefined) => boolean;
 export const surveyPolicy: (org: { policy?: unknown; outside?: unknown } | null | undefined) => 'class' | 'org' | 'anyone';
