@@ -4,6 +4,7 @@ import {getFunctions,httpsCallable} from 'firebase/functions';
 import {app} from '../../lib/firebase';
 import './ai-costs.css';
 import { Chevron } from '../../components/Chevron';
+import { usePhone } from '../../lib/useMedia';
 import { Select } from '../../components/Select';
 import { MoreButton } from '../../components/MoreButton';
 import { PageHead, Setting, Switch, plural } from './ui';
@@ -43,11 +44,12 @@ export function AiCosts(){
  const total = (report?.calculatedMicroUsd ?? 0) + (report?.estimatedMicroUsd ?? 0);
  const used = report?.features.filter((f) => f.generations > 0).sort((x, y) => y.totalMicroUsd - x.totalMicroUsd) ?? [], unused = report?.features.filter((f) => !f.generations) ?? [];
  const most = used[0], when = own || !span ? `from ${day(start)} to ${day(end)}` : span.words;
+ const phone = usePhone(), [bar, setBar] = useState('');
  const days = report ? daysBetween(start, end).map((d) => ({ d, n: report.date[d]?.costMicroUsd ?? 0 })) : [], top = Math.max(1, ...days.map((d) => d.n));
  const breakdowns = report ? ([['Provider', report.provider], ['Model', report.model ?? {}], ['Kind of request', report.action ?? {}]] as const) : [];
  return <section className="ai-costs hq-page"><PageHead title="AI costs" lede="What we pay the AI providers. Teachers don’t pay for AI." actions={<>
    <Select value={own || !span ? 'own' : span.v} options={[...SPANS.map((x) => ({ v: x.v, label: x.label })), { v: 'own', label: 'Choose the dates' }]} onChange={choose} label="Dates" />
-   <MoreButton label="More for AI costs" items={() => [{ label: 'Download these dates for Excel', drawn: 'import', disabled: exporting, onClick: () => void download() }, { label: 'Download everything for Excel', disabled: exporting, onClick: () => void download(true) }]} />
+   <MoreButton label="More for AI costs" items={() => [{ label: 'Download these dates for Excel', icon: 'export', disabled: exporting, onClick: () => void download() }, { label: 'Download everything for Excel', disabled: exporting, onClick: () => void download(true) }]} />
  </>} />
  {(own || !span) && <form className="cost-dates" onSubmit={(e) => { e.preventDefault(); void load(); }}><label>From<DateField label="From" quick="today" required value={start} onChange={setStart} /></label><label>To<DateField label="To" quick="today" required value={end} onChange={setEnd} /></label><button className="btn" disabled={busy}>{busy ? 'One moment…' : 'Show'}</button></form>}
  {exporting && <p role="status" className="cost-line"><span>{exportProgress || 'Making the file…'}</span><button type="button" className="btn small-btn" onClick={() => exportController.current?.abort()}>Stop</button></p>}
@@ -57,8 +59,9 @@ export function AiCosts(){
   <section className="hq-panel cost-sum">
    <p className="cost-say">{total || report.attempts ? <>AI cost <b>{money(total)}</b> {when}.{most && used.length > 1 ? ` ${most.label} cost the most.` : ''}</> : <>Nothing was spent on AI {when}.</>}</p>
    {report.unknownAttempts > 0 && <p className="hint">{plural(report.unknownAttempts, 'request')} had no price, so the real cost is a little higher.</p>}
-   {report.attempts > 0 && days.length > 1 && <div className="cost-days" role="img" aria-label={`Cost for each day. The highest was ${money(top)}.`}>{days.map((x) => <span key={x.d} data-tip={`${day(x.d)}: ${money(x.n)}`}><i style={{ height: `${x.n ? Math.max(4, (x.n / top) * 100) : 0}%` }} /></span>)}</div>}
+   {report.attempts > 0 && days.length > 1 && <div className="cost-days" role="img" aria-label={`Cost for each day. The highest was ${money(top)}.`}>{days.map((x) => <span key={x.d} data-tip={`${day(x.d)}: ${money(x.n)}`} onClick={phone ? () => setBar(x.d) : undefined}><i style={{ height: `${x.n ? Math.max(4, (x.n / top) * 100) : 0}%` }} /></span>)}</div>}
    {report.attempts > 0 && days.length > 1 && <div className="cost-ends"><span>{day(days[0].d)}</span><span>{day(days[days.length - 1].d)}</span></div>}
+   {phone && days.some((x) => x.d === bar) && <p className="hint" role="status">{day(bar)}: {money(days.find((x) => x.d === bar)!.n)}</p>}
   </section>
   {used.length > 0 && <div className="hq-table-wrap cost-table"><table className="hq-table"><thead><tr><th>What it was for</th><th>Times used</th><th>Each time</th><th>Cost</th><th><span className="hq-sr">Share of the cost</span></th></tr></thead><tbody>
    {used.map((f) => <tr key={f.id} className="still"><td data-label="What it was for"><span className="ic-t">{f.label}</span>{f.internal && <span className="ic-s">Used by the ELT Suite team</span>}</td><td data-label="Times used"><span className="ic-t">{f.generations}</span>{f.failed > 0 && <span className="ic-s">{f.failed} didn’t work</span>}</td><td data-label="Each time">{f.averageMicroUsd === null ? '' : money(f.averageMicroUsd)}</td><td data-label="Cost"><b>{money(f.totalMicroUsd)}</b></td><td className="cost-share" data-label=""><i style={{ width: `${total ? Math.max(1, (f.totalMicroUsd / total) * 100) : 0}%` }} /></td></tr>)}

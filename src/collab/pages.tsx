@@ -1,3 +1,4 @@
+import { onPhone } from '../lib/useMedia';
 import { barBottom, barBottomOf } from './barBottom';
 import { NSelect } from '../components/Select';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -61,7 +62,7 @@ export function useLayout(doc: Y.Doc | undefined) {
 // The page setup button and, on a paged document, the font and size of the selected text.
 export function PageTools({ editor, layout, setLayout, part = 'both', openRequest = 0, onRunning }: { editor: Editor; layout: Layout; setLayout: (p: Partial<Layout>) => void; part?: 'both' | 'setup' | 'fonts'; openRequest?: number; onRunning?: () => void }) {
   const [open, setOpen] = useState(false);
-  const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
+  const ref = useDismiss<HTMLSpanElement>(open && !onPhone(), () => setOpen(false)); // on a phone it is a sheet, which closes itself
   // Only a new request opens it: not one from before the toolbar was last drawn (Viewing, then Editing).
   const asked = useRef(openRequest);
   useEffect(() => { if (openRequest !== asked.current) { asked.current = openRequest; setOpen(true); } }, [openRequest]);
@@ -92,7 +93,7 @@ export function PageTools({ editor, layout, setLayout, part = 'both', openReques
         <span className="pg-fonts">
           <NSelect className="pg-sel pg-font tb-box" aria-label="Font" value={cur.family === undefined ? 'mixed' : cur.family ?? ''} onChange={(e) => apply({ family: e.target.value || null })} onMouseDown={(e) => e.stopPropagation()}>
             {cur.family === undefined && <option value="mixed" disabled>Mixed</option>}
-            <option value="">{layout.font}</option>
+            <option value="">{onPhone() ? `As the document (${layout.font})` : layout.font}</option>
             {PAGE_FONTS.map((f) => (
               <option key={f} value={f} style={{ fontFamily: f }}>
                 {f}

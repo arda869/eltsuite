@@ -13,6 +13,7 @@ import { buzz } from '../lib/buzz';
 import { Chevron } from './Chevron';
 import { createPortal } from 'react-dom';
 import { UiIcon } from './UiIcon';
+import { makeWay } from './UndoToast';
 import { SheetHead, SheetMore } from './phone/PhoneSheet';
 import { sheetName } from './sheetName';
 import { menuSize, placeAtPointer } from './placeMenu';
@@ -45,6 +46,12 @@ export function rowMenu(t: HTMLElement): { button: HTMLElement; items: MenuItem[
 }
 // A second list (“Copy…”) of a menu opened with the right button comes where the first one was.
 let pointed: { button: HTMLElement; x: number; y: number } | null = null;
+
+/** A second list of a menu, in its place. On a phone, Back and the arrow at its top open the first one again. */
+export function openSecond(el: HTMLElement, items: MenuItem[], onClose?: () => void) {
+  const before = last;
+  openMenuAt(el, items, onClose, phoneSheet() && before.items.length ? () => setter?.(before) : undefined);
+}
 
 // Pressing the ••• itself.
 export function openMore(el: HTMLElement, items: MenuItem[], onClose?: () => void) { pointed = null; openMenuAt(el, items, onClose); }
@@ -121,6 +128,7 @@ export function MenuHost() {
   useMenuKeys(ref, open, () => setOpen(null), !!open?.kbd, () => (open?.back ? open.back() : setOpen(null)));
   usePullDown(ref, () => setOpen(null), !!open?.sheet);
   useLongPress();
+  useEffect(() => { if (open?.sheet) makeWay(); }, [open]);
   useEffect(() => {
     const done = open?.onClose;
     return done ? () => done() : undefined;
@@ -150,6 +158,8 @@ export function MenuHost() {
         );
       } else if (text) items.push({ label: 'Copy', icon: 'copyall', hint: keyHint('Mod+C'), onClick: () => copy(text) });
       // Held with a finger, a row's menu is the row's: a browser has its own way to open a link elsewhere.
+      // Words held with a finger are for the phone itself: it selects them, and has its own Copy and Paste.
+      if (phoneSheet() && byTouch() && !row && !link && !spelling) return;
       if (link && !(row && byTouch())) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...(hasTabs() ? [{ label: 'Open in a new tab', icon: 'open', onClick: () => window.open(link.href, '_blank', 'noopener') } as MenuItem] : []), { label: 'Copy the link', icon: 'link', onClick: () => copy(link.href) });
       if (row) items.push(...(items.length ? (['sep'] as MenuItem[]) : []), ...row.items);
       const print = PRINTS.find((p) => p.run) ?? PRINTS[0];
@@ -270,7 +280,7 @@ export function MenuHost() {
     <>
       <div className="ctx-scrim" aria-hidden="true" />
       <div ref={ref} className="ctx-menu ctx-sheet pho-sheet" onContextMenu={(e) => e.preventDefault()}>
-        <SheetHead title={name} onClose={() => setOpen(null)} />
+        <SheetHead title={name} onClose={() => setOpen(null)} back={open.back} />
         <div role="menu" aria-label={name} className="ctx-rows">{rows}</div>
         <SheetMore />
       </div>

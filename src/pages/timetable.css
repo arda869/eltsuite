@@ -321,8 +321,6 @@
   .ttb-srow > svg { grid-column: 3; grid-row: 1 / span 2; }
   .ttb-srow i { grid-row: 1 / span 2; }
   .ttb-fab { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 64; display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 18px; background: var(--accent-text); color: var(--paper); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, .4); cursor: pointer; }
-  .ttb-pop { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important; max-width: none; max-height: 86vh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
-  .ttb-pop.in { animation: ttb-sheet var(--t-pane) var(--e-out); }
   .ttb-toast, .ttb-nothing { bottom: 88px; }
   .ttb-when { grid-template-columns: 1fr 1fr; }
   .ttb-two { grid-template-columns: 1fr; }
@@ -416,10 +414,17 @@ html:root .ttb-sheet .ttb-side-h { padding-bottom: 8px; font: 600 14px/1.4 var(-
 .ttb-sheet .ttb-callbox { height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal { min-height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal i { width: 20px; height: 20px; } .ttb-sheet .ttb-cal input:checked + i::after { left: 7px; top: 3px; height: 10px; }
 html[data-phone] .ttb-nothing { bottom: 88px; }
 html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
-/* A session's card: the page behind is dimmed, and the whole of its top is pulled down. */
-.ttb-pop-shade { position: fixed; inset: 0; z-index: 71; background: rgba(20, 18, 15, .36); animation: ask-fade var(--t-show) var(--e-out); }
-@media (prefers-reduced-motion: reduce) { .ttb-pop-shade { animation: none; } }
-html[data-phone] .ttb-card-top { touch-action: none; margin-top: -14px; padding-top: 14px; }
+/* What opens beside a session on a computer is in a sheet here: no frame of its own, and room for a finger. */
+.ttb-pop-sheet { --accent: var(--app-c, #b98a24); --accent-text: var(--app-deep, #7d5c12); }
+.ttb-pop-sheet > :is(.ttb-card, .ttb-quick, .ttc-callcard, .ttb-morelist) { padding: 0 0 8px; }
+.ttb-pop-sheet .ttb-card { gap: 16px; } .ttb-pop-sheet .ttb-card-when { font-size: 14px; }
+html:root .ttb-pop-sheet .ttb-lines .btn.small-btn { height: 44px; min-width: 64px; justify-content: center; }
+html:root .ttb-pop-sheet .ttb-card-go .btn { flex: 1; height: 48px; justify-content: center; font-size: 16px; }
+html:root .ttb-pop-sheet .ttb-quick-seg button { height: 44px; padding: 0 16px; font-size: 15px; }
+html:root .ttb-pop-sheet .ttb-quick-foot .btn { min-height: 48px; font-size: 16px; } .ttb-pop-sheet .ttb-quick-foot { gap: 16px; } .ttb-pop-sheet .ttb-quick-foot .btn.primary { flex: 1; justify-content: center; }
+html:root .ttb-pop-sheet .ttb-quick-row .sel { height: 44px; min-height: 44px; font-size: 16px; }
+.ttb-pop-sheet .ttb-quick-when { font-size: 15px; }
+.ttb-pop-sheet .ttb-chip { min-height: 48px; font-size: 15px; }
 @media (max-width: 400px) { html[data-phone] .ttb-bar { column-gap: 0; } html[data-phone] .ttb-bar .ttb-title { margin-left: 0; padding-right: 2px; } }
 @media (max-width: 380px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
 /* No room for “28 Sept – 25 Oct” on one line: the second date goes under the first, beside buttons of the same height. */
@@ -431,3 +436,28 @@ html[data-phone]:has(.ttb-shell) { --pho-main: color-mix(in srgb, var(--app-deep
   html[data-phone] .ttb-bar .ttb-title { text-align: left; }
   html[data-phone] .ttb-bar .ttb-views button { padding: 0 12px; }
 }
+
+/* The windows a session is made in, on a phone. */
+.ttb-quick-times { display: flex; gap: 8px; margin-top: 8px; } .ttb-quick-times > * { flex: 1; min-width: 0; }
+html:root[data-phone] .ttb-quick-times :is(input, .sel) { box-sizing: border-box; width: 100%; height: 44px; min-height: 44px; font-size: 16px; }
+.ttb-guest-in { display: flex; gap: 8px; } .ttb-guest-in > input { flex: 1; min-width: 0; }
+.ttb-rest { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 4px; border: 0; border-block: 1px solid var(--hair); background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; }
+html[data-phone] .ttb-dialog .ttb-two { grid-template-columns: minmax(0, 1fr); }
+html[data-phone] .ttb-dialog .ttb-when { grid-template-columns: repeat(2, minmax(0, 1fr)); } html[data-phone] .ttb-dialog .ttb-when > :first-child { grid-column: 1 / -1; }
+html[data-phone] .ttb-days button { width: 44px; height: 44px; } html[data-phone] .ttb-chip button[aria-label^='Remove'] { width: 44px; height: 44px; }
+html[data-phone] .ttb-tick { min-height: 44px; }
+html[data-phone] :is(.ttb-toast button, .ttb-toast .ttb-toast-x) { min-width: 44px; height: 44px; }
+
+/* The month on a phone: the days, and the chosen day's sessions under them. */
+.ttb-pm { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.ttb-pm-month { flex: none; padding: 0 8px 8px; border-bottom: 1px solid var(--hair); } .ttb-pm-wk, .ttb-pm-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.ttb-pm-wk span { padding: 4px 0; color: var(--muted); font: 600 13px var(--sans); text-align: center; }
+.ttb-pm-days button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 500 16px var(--sans); }
+.ttb-pm-days button > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-variant-numeric: tabular-nums; } .ttb-pm-days button.out { color: var(--muted); }
+.ttb-pm-days button.today > span { color: var(--accent-text); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); } .ttb-pm-days button[aria-pressed='true'] > span { background: var(--accent-text); color: var(--paper); font-weight: 700; box-shadow: none; }
+.ttb-pm-days i { display: flex; align-items: center; justify-content: center; gap: 3px; height: 6px; } .ttb-pm-days i > b { width: 6px; height: 6px; border-radius: 50%; background: var(--ev); } .ttb-pm-days em { color: var(--muted); font: 700 13px/6px var(--sans); }
+.ttb-pm-days button[data-over] { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ttb-pm-list { flex: 1; min-height: 0; padding: 16px 16px 96px; overflow-y: auto; overscroll-behavior: contain; } .ttb-pm-list h3 { margin: 0 0 8px; font: 600 16px/1.4 var(--sans); } .ttb-pm-list p { margin: 0; color: var(--muted); font: 15px/1.45 var(--sans); } .ttb-pm-list .ttb-srow { width: 100%; }
+html[data-phone] .ttb-views button { padding: 0 2px; font-size: clamp(13px, 3.7vw, 15px); }
+html[data-phone] .ttb-grid[data-cols='7'] :is(.ttb-heads, .ttb-body) { grid-template-columns: 40px repeat(7, minmax(0, 1fr)) !important; } html[data-phone] .ttb-grid[data-cols='7'] .ttb-ev :is(b, .ttb-ev-line) { font-size: 13px; } html[data-phone] .ttb-grid[data-cols='7'] .ttb-head-day b { font-size: 13px; letter-spacing: 0; }
+@media (orientation: landscape) and (max-height: 500px) { .ttb-pm { flex-direction: row; } .ttb-pm-month { width: 48%; overflow-y: auto; border: 0; border-right: 1px solid var(--hair); } .ttb-pm-days button { height: 44px; } }

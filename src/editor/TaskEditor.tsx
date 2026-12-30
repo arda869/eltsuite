@@ -1,4 +1,5 @@
 import { Predict } from '../predict/ghost';
+import { onPhone } from '../lib/useMedia';
 import type { Writer } from '../predict/live';
 import { AddIcon } from './AddIcon';
 import { later } from '../components/later';
@@ -104,8 +105,9 @@ import { Glyph } from '../components/CommandIcons';
 import { ADD_TIP, commandTip } from '../lib/editorCommands';
 import { TextColor, TextColorTool } from './TextColor';
 import { IconNode } from './Icons';
-import { EmojiTool } from '../emoji/EmojiPicker';
-import { EmojiText } from '../emoji/EmojiText';
+import { EmojiPicker, EmojiTool } from '../emoji/EmojiPicker';
+import { ToolSheet } from '../components/phone/ToolSheet';
+import { EmojiText, insertEmoji } from '../emoji/EmojiText';
 import { SymNode, SymbolTool } from './Symbols';
 import { BoardNode, newBoard } from './BoardNode';
 import { DrawBoardNode, newDrawBoard } from './DrawBoard';
@@ -194,6 +196,8 @@ function addAndShow(e: Editor, c: Cmd) {
   if (at < 0) return;
   show(at);
   if (elementTab().host) openElementSettings(e, at);
+  // A phone has no pane: the item is chosen, so its bar has its settings, and one that is filled in there opens them.
+  else if (onPhone() && NodeSelection.isSelectable(doc.nodeAt(at)!)) { e.commands.setNodeSelection(at); window.setTimeout(() => { if (!e.isDestroyed && /in the settings/.test(e.view.nodeDOM(at)?.textContent ?? '')) openElementSettings(e, at); }, 300); }
 }
 const FLASHDECK_CMD: Cmd = { key: 'flashdeck', label: inlineKind('flashdeck')!.label, hint: inlineKind('flashdeck')!.hint, group: 'Questions', run: (e) => e.chain().focus().insertContent([newFlashDeck(), { type: 'paragraph' }]).run() };
 const flashPreset = (k: InlineKind): Cmd => ({ ...FLASHDECK_CMD, key: k.key, label: k.label, hint: k.hint, run: (e) => e.chain().focus().insertContent([newFlashDeck(k.key), { type: 'paragraph' }]).run() });
@@ -940,7 +944,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
       jsonClip(Reflect, 'div', 'data-reflect'),
       FreshIds,
       PasteAfter,
-      Placeholder.configure({ showOnlyCurrent: !asking, placeholder: greyWords(placeholder ?? 'Write the task. Type / for a question, list or picture.') }),
+      Placeholder.configure({ showOnlyCurrent: !asking, placeholder: greyWords(placeholder ?? (onPhone() ? 'Write the task. Tap + for a question, list or picture.' : 'Write the task. Type / for a question, list or picture.')) }),
     ],
     content: (handles ? withLastLine : (n: JSONContent) => n)(withPictures(dropSourceNumbers(upgradeOld ? upgradeOldChoices(content) : content))),
     onUpdate: ({ editor }) => changeRef.current(editor.getJSON()),
@@ -1124,6 +1128,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [defOpen, setDefOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [toolSheet, setToolSheet] = useState(''); // on a phone, what a tool of the toolbar opens
   const mention = useMentionMenu(editor, classmates, !classId.startsWith('chat:'));
   useMarkPanels(editor, setDefOpen, setLinkOpen);
   // Editor shortcuts: ⌘K link, Alt+↑/↓ move the current block (the same in shared documents).
@@ -1143,6 +1148,7 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
     link: () => setLinkOpen(true),
     definition: () => { if (takeWord(editor)) setDefOpen(true); else showToast(NO_WORD); },
     tool: (label) => {
+      if (onPhone() && ['Pronunciation', 'Grammar', 'Emoji'].includes(label)) return setToolSheet(label);
       const find = () => tbRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
       const hit = find();
       if (hit) return hit.click();
@@ -1271,6 +1277,9 @@ export function TaskEditor({ row = false, upgradeOld = false, content, onChange,
         {handles && <TableHandles editor={editor} host={host} />}
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
         <MentionMenu menu={mention} />
+        {toolSheet === 'Pronunciation' && <ProsodyTool editor={editor} sheet={() => setToolSheet('')} />}
+        {toolSheet === 'Grammar' && <SymbolTool editor={editor} sheet={() => setToolSheet('')} />}
+        {toolSheet === 'Emoji' && <ToolSheet editor={editor} title="Emoji" className="emoji-sheet" onClose={() => setToolSheet('')}><EmojiPicker onPick={(emoji) => { insertEmoji(editor, emoji); setToolSheet(''); }} /></ToolSheet>}
         <LinkPop editor={editor} open={linkOpen} onClose={() => setLinkOpen(false)} places={places} />
         <EditorContextMenu
           editor={editor}

@@ -42,3 +42,4 @@
 }
 .jp-after { display: grid; gap: 8px; margin-top: 8px; }
 .jp-after:empty { display: none; }
+html[data-phone] :is(.jp-acts .btn, .kp .small-btn, .lv-bar .btn) { min-height: 44px; }

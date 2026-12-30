@@ -4,6 +4,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { undoDepth } from '@tiptap/pm/history';
 import { numberFromDecorations, type NumberSpec } from './questionNumbering';
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactElement } from 'react';
+import { onPhone } from '../lib/useMedia';
 import { createPortal } from 'react-dom';
 import { useElementForm } from './elementTab';
 import { useElementAct } from './elementKinds';
@@ -106,7 +107,7 @@ export function useJustAdded(p: NodeViewProps, on: boolean) {
       const pos = p.getPos();
       const dom = typeof pos === 'number' ? p.editor.view.nodeDOM(pos) : null;
       // Its element bar, its settings and the list of a drop-down in its form belong to it: working there keeps it open.
-      if ((e.target as Element | null)?.closest?.('.el-win, .el-rail, .el-strip, .el-bar, .el-panel, .sel-list')) return;
+      if ((e.target as Element | null)?.closest?.('.el-win, .el-rail, .el-strip, .el-bar, .el-panel, .sel-list, .pick-over')) return;
       if (!(dom instanceof Element && dom.contains(e.target as Node))) setHeld(false);
     };
     const t = window.setTimeout(() => { document.addEventListener('mousedown', leave, true); document.addEventListener('keydown', leave, true); }, 0);
@@ -277,7 +278,8 @@ export function withRest(View: ComponentType<NodeViewProps>, label: string, { ho
       // what is chosen, not on whatever was used last (the list of tasks, whose Delete is for the whole task).
       p.editor.view.focus();
     };
-    const nothing = lesson && ownPanel ? empty?.(p.node) : '';
+    // On a phone every empty one says so: its settings cover the page while they are open.
+    const nothing = lesson && (ownPanel || onPhone()) ? empty?.(p.node) : '';
     return (
       <NodeViewWrapper className={'ar-rest' + (lesson ? ' ar-lesson' : '')} contentEditable={false} data-drag-handle="">
         <div

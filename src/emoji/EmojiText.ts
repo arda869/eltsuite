@@ -92,9 +92,10 @@ export const EmojiText = Extension.create({
   },
 });
 
-/** Puts an emoji at the cursor, in place of what is selected. */
-export function insertEmoji(editor: Editor, emoji: string) {
+/** Puts an emoji at the cursor, in place of what is selected. `quiet`: a phone's keyboard stays away. */
+export function insertEmoji(editor: Editor, emoji: string, quiet = false) {
   const { selection } = editor.state, words = selection.$from.parent.inlineContent;
-  if (words) editor.chain().focus().command(({ tr }) => { tr.insertText(emoji); return true; }).run();
-  else editor.chain().focus().insertContentAt(selection.to, { type: 'paragraph', content: [{ type: 'text', text: emoji }] }).run();
+  const chain = () => (quiet ? editor.chain() : editor.chain().focus());
+  if (words) chain().command(({ tr }) => { tr.insertText(emoji); return true; }).run();
+  else chain().insertContentAt(selection.to, { type: 'paragraph', content: [{ type: 'text', text: emoji }] }).run();
 }

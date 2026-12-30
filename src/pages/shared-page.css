@@ -28,3 +28,8 @@
   .shv-page > .task-list { flex: none; }
   .shell.shv .shv-page > .task-list > .task-row, .shell.shv .shv-page .task-pick { flex: none; width: auto; min-width: 0; white-space: nowrap; }
 }
+/* On a phone Make a copy is at the foot, and the name has the whole bar. */
+html[data-phone] .shv > .phone-foot { position: sticky; bottom: 0; z-index: 20; }
+html[data-phone] .shell.wide.shv { padding-bottom: 0; }
+html[data-phone] .shv > .phone-foot { margin-inline: calc(50% - 50vw); }
+html:root[data-phone] .shell.shv .shv-page .task-pick { min-height: 44px; font-size: 14px; }

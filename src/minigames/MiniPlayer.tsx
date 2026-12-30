@@ -212,6 +212,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
       const p = now.current.play, whose = turn(); if (!p || p.z || p.d || (whose !== null && whose !== now.current.me)) return null;
       const m = momentOf(now.current.game, p, g()); return m && !m.ended ? { p, i: m.i, it: wordsOf(now.current.game, p)[m.i] } : null;
     };
+    const onTheWay = () => { const p = now.current.play, whose = turn(); return p && !p.z && !p.d && (whose === null || whose === now.current.me) && momentOf(now.current.game, p, g())?.ended ? { p } : null; };
     const tell = (i: number, w: string, ok: boolean, what: string) => { const k = markOf(now.current.play!, i); now.current.onAnswer?.({ index: i, word: w, ok, said: what, tries: (k.n ?? 0) + (k.r ? 1 : 0) }); };
     return {
       turn,
@@ -228,7 +229,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         mine.current = c.i; commit(next);
         if (b.r || (b.n ?? 0) > (a.n ?? 0)) tell(c.i, c.it.w, !!b.r, b.r ? (v.startsWith('a:') && v.slice(2)) || kindOf(q.game).answer(c.it) : b.w?.[b.w.length - 1] ?? '');
       },
-      steer: (v: unknown) => { const c = word(); if (c) commit(steered(c.p, v, g(), now.current.me)); },
+      // The runner on the tracks runs on while an answer is shown, and can change tracks then too: the next question starts from there.
+      steer: (v: unknown) => { const c = word() ?? (kindOf(now.current.game.game).steers ? onTheWay() : null); if (c) commit(steered(c.p, v, g(), now.current.me)); },
     };
   }, [commit]);
   // Fetched as the game opens, so its first word is there when somebody presses Play.
@@ -567,7 +569,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const moving = (drag: boolean) => (e: PointerEvent) => {
     const q = grip.current; if (!q || !running) return;
     const dx = e.clientX - q.x, dy = e.clientY - q.y, far = Math.hypot(dx, dy);
-    if (q.id !== null) { if (!drag || (!q.moved && far < 8)) return; q.moved = true; const p = inFrame(e); world.current?.drag?.(q.id, p.x, p.y, false); return; }
+    // On tracks and in the maze a swipe is a swipe wherever it begins, on an answer too.
+    if (q.id !== null && (drag || !steers)) { if (!drag || (!q.moved && far < 8)) return; q.moved = true; const p = inFrame(e); world.current?.drag?.(q.id, p.x, p.y, false); return; }
     // In the maze each stretch of a swipe is one move, so a finger can stay down and turn corners. On tracks a swipe is one track, however long it is.
     if (far > 22 && !(kind.steers && q.moved)) { q.moved = true; q.x = e.clientX; q.y = e.clientY; world.current?.move?.(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); }
   };
@@ -575,7 +578,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     const q = grip.current; grip.current = null;
     if (!q || !running) return;
     const p = inFrame(e);
-    if (q.id !== null) { if (q.moved) world.current?.drag?.(q.id, p.x, p.y, true); else world.current?.press(q.id); } else if (!q.moved) world.current?.tap?.(p.x, p.y);
+    if (q.id !== null) { if (!q.moved) world.current?.press(q.id); else if (!steers) world.current?.drag?.(q.id, p.x, p.y, true); } else if (!q.moved) world.current?.tap?.(p.x, p.y);
   };
 
   const at = g(), moment = play ? momentOf(game, play, at) : null, list = play ? wordsOf(game, play) : words, asked = moment ? list[moment.i] : null, ctx: Ctx | null = play && moment ? { game, play, words: list, g: at, me, people, ...(calm ? { still: true } : {}), ...(hold ? { held: hold.said } : {}), ...moment } : null, lives = play && livesLeft(game, play, moment?.i ?? currentWord(game, play)), left = timeLeft(game, at);

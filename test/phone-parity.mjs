@@ -34,12 +34,11 @@ function same(what, wide, narrow, onlyWide = []) {
   assert.deepEqual(onlyWide.filter((x) => narrow.includes(x)), [], `${what}: named as only on a computer, and the phone has them`);
 }
 
-// Writing a lesson and laying it out are for a computer or a tablet. So is starting to teach it: the phone has the row, and it says so (test/rooms-journeys.mjs).
-const WRITING = ['New task', 'Lesson type', 'Rename lesson', 'Delete lesson', 'Earlier versions of this task…', 'Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Paste without formatting', 'Select all', 'Find…', 'Copy as text', 'Editing', 'Paper view', 'Density',
-  'Task list', 'Task settings', 'Teacher’s notes', 'Full screen', 'Make Version B', 'After checking', 'Make a task with AI…', 'Edit with AI…', 'Fill in the answer key…', 'Suggest next task…', 'Use your own AI…', 'Check accessibility…', 'Check this lesson…', 'Word count',
-  'Search the menus', 'Keyboard shortcuts', 'Make flashcards from this lesson…', 'Make a copy of this lesson'];
+// A phone has no keyboard shortcuts, and its page fills the screen already. Editing is its Edit button, and its list of tasks is “2 of 6”. Starting to
+// teach is for a computer or a tablet: the phone has the row, and it says so (test/rooms-journeys.mjs).
+const WIDE_ONLY = ['Editing', 'Task list', 'Full screen', 'Keyboard shortcuts'];
 // Rename, type and delete are in the lesson’s menu in its class. The rest has another name on a phone, or another place.
-const NAMED = { 'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', Download: 'Worksheet…', Print: 'Worksheet…', 'As a learner': 'As a learner' };
+const NAMED = { 'Teacher’s notes': 'Your notes',  'Groups…': 'Groups', 'Move up': 'Move up', 'Duplicate task': 'Duplicate', 'Delete task': 'Delete', Download: 'Worksheet…', Print: 'Worksheet…', 'As a learner': 'As a learner' };
 
 async function menus(s, BASE) {
   const { p, demo: { classId, itemId } } = s, me = { uid: 'teacher1', name: 'Arda' };
@@ -53,7 +52,7 @@ async function menus(s, BASE) {
   const more = (name) => (x) => x.getByRole('button', { name: `More for ${name}`, exact: true }).first();
   // Files, in their own app and in My Files. A computer has the address bar for the link.
   for (const [what, path, name] of [['A document', '/collab', 'A document'], ['Flashcards', '/flashcards', 'A set of cards'], ['A lesson file', '/lessons', 'A lesson of mine']]) {
-    const got = await both(what, path, more(name)); assert.ok(got.includes('Copy link') && got.includes('Share…'), `${what}: no link to copy beside Share on a phone: ${got}`);
+    const got = await both(what, path, more(name), ['Open in a new tab']); // a phone opens one page at a time, and Back returns assert.ok(got.includes('Copy link') && got.includes('Share…'), `${what}: no link to copy beside Share on a phone: ${got}`);
   }
   // The class, its lessons and its learners.
   assert.ok((await both('Class actions', cls, (x) => x.getByRole('button', { name: 'Class actions' }))).includes('Copy link'), 'the class has no link to copy on a phone');
@@ -71,7 +70,12 @@ async function menus(s, BASE) {
   await task.tap(); const narrow = await rows(d); await shutMenu(d); await d.locator('.menu-anchor [aria-haspopup=menu]').first().tap();
   await d.locator('.pho-sheet [role=menuitem]').first().waitFor(); assert.ok(await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.every((b) => !b.offsetWidth || b.offsetHeight >= 48)), 'the lesson’s ••• has rows too small for a finger');
   narrow.push(...await d.locator('.pho-sheet [role=menuitem]').evaluateAll((all) => all.filter((b) => b.offsetWidth).map((b) => [...b.childNodes].map((n) => n.textContent.trim()).find(Boolean)))); narrow.push('As a learner');
-  same('An open lesson', [...wide].filter((x) => !(NAMED[x] && narrow.includes(NAMED[x]))).filter((x) => !/^Video room|^Slides/.test(x)), narrow, WRITING);
+  await shutMenu(d); await d.goto(BASE + open);
+  // Edit has every menu of a computer in one button, one sheet for each.
+  await d.getByRole('button', { name: 'Edit', exact: true }).tap(); const all = d.getByRole('button', { name: 'Menu', exact: true });
+  await all.tap(); narrow.push(...await rows(d)); await shutMenu(d);
+  for (const menu of ['File', 'Edit', 'View', 'Teach', 'Tools']) { await all.tap(); await d.getByRole('menuitem', { name: menu, exact: true }).tap(); narrow.push(...await rows(d)); await shutMenu(d); }
+  same('An open lesson', [...wide].filter((x) => !(NAMED[x] && narrow.includes(NAMED[x]))).filter((x) => !/^Video room|^Slides/.test(x)), narrow, WIDE_ONLY);
   await d.context().close();
 }
 
@@ -142,7 +146,8 @@ async function tasks(s, BASE) {
   const first = await d.locator('[data-open-task-id]').first().getAttribute('data-open-task-id'), name = await title(), one = async () => (await list()).find((t) => t.id === first), place = async () => (await list()).findIndex((t) => t.id === first), was = await place();
   await act('Hide from learners'); await until(d, 'the task isn’t hidden', async () => (await one()).hidden); await d.locator('.task-more').getByText('Hidden').waitFor(); await inReach(d, '.task-more', 'the task’s ••• at 360 px'); await pic(d, 'task-hidden');
   await act('Show to learners'); await until(d, 'the task stays hidden', async () => !(await one()).hidden); await act('Lock'); await until(d, 'the task isn’t locked', async () => (await one()).locked); await act('Unlock');
-  await act('Move down'); await until(d, 'the task didn’t move', async () => (await place()) === was + 1); await d.getByText(/^Moved “.*” down$/).waitFor(); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await place()) === was);
+  await act('Move down'); await until(d, 'the task didn’t move', async () => (await place()) === was + 1); await d.getByText(/^“.*” is now task \d+ of \d+/).waitFor(); await d.getByRole('button', { name: 'Undo', exact: true }).tap(); await until(d, 'Undo doesn’t put the task back', async () => (await place()) === was);
+  await act('Move down'); await until(d, 'the task didn’t move again', async () => (await place()) === was + 1); await act('Move up'); await until(d, 'the task didn’t move back', async () => (await place()) === was);
   await act('Delete'); await until(d, 'the task is still open', async () => (await title()) !== name); await d.getByRole('button', { name: 'Undo' }).tap(); await until(d, 'Undo doesn’t bring the task back', async () => (await list()).some((t) => t.id === first) && (await title()) === name);
   await d.context().close();
 }

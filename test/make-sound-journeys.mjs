@@ -157,7 +157,16 @@ export const makeSoundJourneys = (session, BASE, axe) => {
       await d.getByRole('alert').filter({ hasText: 'This change needs 2 new voices.' }).waitFor(); await main(d, 'Go back to the voices you had').click(); await main(d, 'Listen to it').waitFor();
       assert.equal(await calls(p), 4, 'changing your mind costs nothing');
       // A tablet folds the settings into the row, and they open over the window.
-      await p.setViewportSize({ width: 820, height: 1100 }); await fits(d, 'Words on a tablet'); await d.getByRole('button', { name: 'Voices and settings', exact: true }).click(); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).getByRole('radio', { name: 'Natural', exact: true }).waitFor(); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 900 });
+      await p.setViewportSize({ width: 820, height: 1100 }); await fits(d, 'Words on a tablet');
+      // Escape at once, before the settings have focus, closes the settings and never the window behind.
+      const quick = await d.getByRole('button', { name: 'Voices and settings', exact: true }).evaluate(async (b) => {
+        b.focus(); b.click(); for (let i = 0; i < 5; i++) await Promise.resolve();
+        const open = !!document.querySelector('.mks-sheet'), here = document.activeElement === b;
+        b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        return { open, here };
+      });
+      assert.deepEqual(quick, { open: true, here: true }); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).waitFor({ state: 'detached' }); await d.waitFor();
+      await d.getByRole('button', { name: 'Voices and settings', exact: true }).click(); await p.getByRole('dialog', { name: 'Voices and settings', exact: true }).getByRole('radio', { name: 'Natural', exact: true }).waitFor(); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1300, height: 900 });
       await p.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await axe(p, 'Make a listening: words in the dark'); await p.evaluate(() => { delete document.documentElement.dataset.theme; });
       // Fast and messy is heard before it is saved.
       await d.getByRole('radio', { name: 'Fast and messy', exact: true }).click(); await main(d, 'Make the voices').click(); await listening(d); assert.equal(await calls(p), 8);

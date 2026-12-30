@@ -454,8 +454,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/auth/link" element={<EmailLinkFinish />} />
           <Route path="/join" element={<Join />} />
           <Route path="/invite/:id" element={<InvitePage />} />
-          <Route path="/admin" element={<TeacherOnly><ComputerOnly what="Super Admin" also="reports"><AdminPage mode="super" /></ComputerOnly></TeacherOnly>} />
-          <Route path="/org-admin" element={<TeacherOnly><ComputerOnly what="Organisation admin" also="reports"><AdminPage mode="org" /></ComputerOnly></TeacherOnly>} />
+          <Route path="/admin" element={<TeacherOnly><AdminPage mode="super" /></TeacherOnly>} />
+          <Route path="/org-admin" element={<TeacherOnly><AdminPage mode="org" /></TeacherOnly>} />
           <Route path="/class/:classId/assistant" element={<TeacherOnly><ClassAssistantRedirect /></TeacherOnly>} />
           <Route path="/class/:classId" element={<TeacherOnly><AppGate app="classes"><ClassPage /></AppGate></TeacherOnly>} />
           <Route path="/class/:classId/lesson/:itemId" element={<TeacherOnly><AppGate app="classes"><LessonEditor /></AppGate></TeacherOnly>} />

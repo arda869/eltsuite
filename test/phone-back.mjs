@@ -41,10 +41,10 @@ async function discussion(s, BASE) {
   await f.goto(`${BASE}/`); await f.goto(`${BASE}/discuss`); const row = f.locator('.disc-row a').first(), open = f.locator('.thread'); await row.waitFor();
   let was = await steps(); await row.tap(); await open.waitFor(); assert.equal((await steps()) - was, 1, 'opening a discussion is one step');
   await back(f); assert.equal(await where(f), '/discuss', 'one Back is the list again'); await row.waitFor();
-  await row.tap(); await open.waitFor(); was = await steps(); await f.getByRole('button', { name: 'All discussions' }).tap(); await row.waitFor(); assert.equal(await steps(), was, 'All discussions adds no step');
+  await row.tap(); await open.waitFor(); was = await steps(); await f.getByRole('link', { name: 'Back to all discussions' }).tap(); await row.waitFor(); assert.equal(await steps(), was, 'The arrow adds no step');
   await back(f); await until(f, 'one Back from the list leaves it', async () => (await where(f)) === '/');
-  // Opened from a notice: All discussions is the list, and Back is where the learner was.
-  await f.goto(`${BASE}/discuss/walk`); await open.waitFor(); await f.getByRole('button', { name: 'All discussions' }).tap(); await row.waitFor(); assert.equal(await where(f), '/discuss');
+  // Opened from a notice: the arrow is the list, and Back is where the learner was.
+  await f.goto(`${BASE}/discuss/walk`); await open.waitFor(); await f.getByRole('link', { name: 'Back to all discussions' }).tap(); await row.waitFor(); assert.equal(await where(f), '/discuss');
   await back(f); await until(f, 'Back goes to the discussion again', async () => (await where(f)) === '/');
   await x.ctx.close();
 }
@@ -94,9 +94,9 @@ async function levels(s, BASE) {
   const id = await s.p.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Speaking club plan'));
   const f = await device(s, 390, 844), sheet = f.locator('.ctx-sheet'), row = (name) => sheet.getByRole('menuitem', { name, exact: true });
   // A document's menus: a level at a time, then closed, then the page.
-  await f.goto(`${BASE}/collab`); await f.goto(`${BASE}/doc/${id}`); await read(f); await f.getByRole('button', { name: 'Menu', exact: true }).tap(); await row('View').tap(); await row('All menus').waitFor(); await f.waitForTimeout(400);
-  await back(f); await row('View').waitFor({ timeout: 3000 }); assert.equal(await row('All menus').count(), 0, 'Back in a second menu is the first one'); await back(f); assert.equal(await sheet.count(), 0, 'then it closes'); assert.equal(await where(f), `/doc/${id}`);
-  await f.getByRole('button', { name: 'Menu', exact: true }).tap(); await row('View').tap(); await row('Page on screen').tap(); await row('Back').waitFor(); for (const there of ['All menus', 'View']) { await f.waitForTimeout(100); await back(f); await row(there).waitFor({ timeout: 3000 }); }
+  await f.goto(`${BASE}/collab`); await f.goto(`${BASE}/doc/${id}`); await read(f); await f.getByRole('button', { name: 'Menu', exact: true }).tap(); await row('More').tap(); await row('View').tap(); await row('All menus').waitFor(); await f.waitForTimeout(400);
+  await back(f); await row('View').waitFor({ timeout: 3000 }); assert.equal(await row('All menus').count(), 0, 'Back in a menu is all the menus'); await back(f); await row('More').waitFor({ timeout: 3000 }); await back(f); assert.equal(await sheet.count(), 0, 'then it closes'); assert.equal(await where(f), `/doc/${id}`);
+  await f.getByRole('button', { name: 'Menu', exact: true }).tap(); await row('More').tap(); await row('View').tap(); await row('Page on screen').tap(); await row('Back').waitFor(); for (const there of ['All menus', 'View', 'More']) { await f.waitForTimeout(100); await back(f); await row(there).waitFor({ timeout: 3000 }); }
   await back(f); assert.equal(await sheet.count(), 0); await back(f); await until(f, 'one Back leaves the document', async () => (await where(f)) === '/collab');
   // A class: another tab, or a discussion, goes back a step at a time.
   await f.goto(`${BASE}/classes`); await f.goto(`${BASE}${cls}`); const tabs = f.getByRole('navigation', { name: 'Class sections' }), on = () => tabs.locator('.on').innerText(); await tabs.waitFor();
@@ -138,7 +138,7 @@ async function menus(s, BASE) {
   const looks = () => sheet.evaluate((el) => { const r = el.getBoundingClientRect(), x = el.querySelector('.pho-x'), c = x.getBoundingClientRect(), rows = [...el.querySelectorAll('.ctx-item')].map((x) => x.getBoundingClientRect()), last = rows.filter((x) => x.top < r.bottom).at(-1); return { close: c.top >= r.top && c.bottom <= r.bottom && c.top >= 0 && c.width >= 44 && c.height >= 44 && x.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)), cut: (r.bottom - last.top) / last.height, goesOn: el.scrollHeight > el.clientHeight + 1 }; });
   for (const [page, button] of [['/', 'Make'], ['/my-files?show=files', 'New']]) {
     await f.goto(`${BASE}${page}`); await f.getByRole('button', { name: button, exact: true }).tap({ timeout: 60000 }); await sheet.waitFor(); await f.waitForTimeout(350); const at = `${button} on ${page}`;
-    const names = (await sheet.locator('.ctx-item .ctx-l').allInnerTexts()).map((w) => w.trim()); assert.deepEqual(names.slice(-3), ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at); assert.equal(await sheet.locator('.is-why', { hasText: 'On a computer or tablet' }).count(), 3, at);
+    const names = (await sheet.locator('.ctx-item .ctx-l').allInnerTexts()).map((w) => w.trim()); const from = names.indexOf('Online lesson'); assert.deepEqual(names.slice(from, from + 3), ['Online lesson', 'Face-to-face, with devices', 'Face-to-face, with printouts'], at);
     const l = await looks(); assert.ok(l.goesOn && l.close, `${at}: ${JSON.stringify(l)}`); assert.ok(l.cut > 0.35 && l.cut < 0.8, `${at}: the last row ends at ${l.cut}`); await pic(f, `menu-${button}`);
     await sheet.evaluate((e) => e.scrollTo(0, 9999)); await f.waitForTimeout(200); const end = await looks(); assert.ok(end.close && end.cut >= 1, `${at}, at its end: ${JSON.stringify(end)}`); await pic(f, `menu-${button}-end`);
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
@@ -154,10 +154,10 @@ async function notSent(s, BASE) {
   await f.waitForTimeout(100); await back(f); await until(f, 'the list doesn’t say what was not sent', async () => /Not sent: ?Bring your book/.test(await row.innerText()), 5000); await pic(f, 'not-sent');
   await row.tap(); await box.waitFor(); await until(f, 'the words have gone', async () => /Bring your book/.test(await box.innerText())); await box.fill(''); await f.waitForTimeout(400); await back(f); await until(f, 'it still says Not sent', async () => !/Not sent/.test(await row.innerText()) && /Is the lesson/.test(await row.innerText()), 5000);
   // A session's card.
-  await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.tap(); const card = f.locator('.ttb-pop'), open = async () => { await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); await card.waitFor(); await f.waitForTimeout(400); };
+  await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.tap(); const card = f.locator('.ttb-pop-sheet'), open = async () => { await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); await card.waitFor(); await f.waitForTimeout(400); };
   await open(); await pic(f, 'session-card'); const r = await card.boundingBox(), day = await f.getByRole('radio', { name: 'Day', exact: true }).boundingBox();
   await f.touchscreen.tap(day.x + day.width / 2, day.y + day.height / 2); await card.waitFor({ state: 'detached' }); assert.equal(await view.getAttribute('aria-checked'), 'true', 'a tap beside the card pressed what was under it');
-  await open(); const t = await f.locator('.ttb-card-top').boundingBox(), c = await f.context().newCDPSession(f); const send = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await open(); const t = await card.locator('header').boundingBox(), c = await f.context().newCDPSession(f); const send = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
   await send('touchStart', [{ x: 120, y: t.y + t.height - 8 }]); for (let i = 1; i <= 12; i++) { await send('touchMove', [{ x: 120, y: t.y + t.height - 8 + i * 18 }]); await f.waitForTimeout(20); } await send('touchEnd', []);
   await card.waitFor({ state: 'detached', timeout: 3000 }); assert.ok(r.height > 0);
   await f.context().close();
@@ -166,7 +166,7 @@ async function notSent(s, BASE) {
 async function onlyWhatWorks(s, BASE) {
   const id = await s.p.evaluate(async () => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Arda' }, 'doc', 'Speaking club plan'));
   const f = await device(s, 390, 844), sheet = f.locator('.ctx-sheet'), row = (name) => sheet.getByRole('menuitem', { name, exact: true }).or(sheet.getByRole('menuitemradio', { name, exact: true }));
-  await f.goto(`${BASE}/doc/${id}`); await read(f); await f.getByRole('button', { name: 'Menu', exact: true }).tap(); for (const m of (await sheet.locator('.ctx-item').allInnerTexts()).filter((x) => ['View', 'Tools', 'Edit'].includes(x.trim()))) { await row(m.trim()).tap(); await row('All menus').waitFor(); for (const not of ['Show ruler', 'New window', 'Keyboard shortcuts']) assert.equal(await row(not).count(), 0, `${m}: ${not}`); await row('All menus').tap(); await row('View').waitFor(); }
+  await f.goto(`${BASE}/doc/${id}`); await read(f); await f.getByRole('button', { name: 'Menu', exact: true }).tap(); await row('More').tap(); await row('View').waitFor(); for (const m of (await sheet.locator('.ctx-item').allInnerTexts()).filter((x) => ['View', 'Tools', 'Edit'].includes(x.trim()))) { await row(m.trim()).tap(); await row('All menus').waitFor(); for (const not of ['Show ruler', 'New window', 'Keyboard shortcuts']) assert.equal(await row(not).count(), 0, `${m}: ${not}`); await row('All menus').tap(); await row('View').waitFor(); }
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap();
   // Settings: a part has its name and the arrow in the bar.
   await f.goto(`${BASE}/`); await f.goto(`${BASE}/settings`); const places = f.getByRole('navigation', { name: 'Settings' }), title = f.locator('.topbar .suite-title'); await places.waitFor(); assert.equal(await places.getByText('Keyboard shortcuts').count(), 0);
@@ -232,7 +232,7 @@ export const phoneBackJourneys = {
   'A phone’s Back never throws words away: a correction asks, and a reply goes before the chat does': wordsStay,
   'A phone’s Back goes up one menu, and from another tab to the first one, before it leaves': levels,
   'A small phone: a group’s name, the calendar’s date and every action on a file have room': narrow,
-  'A phone’s long menus: what works here first, Close always in sight, and the last row cut in half': menus,
+  'A phone’s long menus: Close always in sight, and the last row cut in half': menus,
   'A phone’s chat list says what was not sent, and a session’s card is pulled by its top': notSent,
   'A phone leaves out what needs a computer, and a part of Settings has its name and the arrow in the bar': onlyWhatWorks,
   'The arrow at the top left of a phone goes back a step, and never leads round in a circle': theArrow,

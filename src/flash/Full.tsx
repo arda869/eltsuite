@@ -1,13 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { UiIcon } from '../components/UiIcon';
+import { useBackCloses } from '../lib/touch';
 import './flash-app.css';
 
-// Practising and showing the cards to a class take the whole window. Escape or the cross closes them.
-export function Full({ label, bar, head, onClose, children, className = '' }: { label: string; bar?: ReactNode; /** A top row of its own, with its own way back. */ head?: ReactNode; onClose: () => void; children: ReactNode; className?: string }) {
+// Practising and showing the cards to a class take the whole window. Escape, the phone's Back or the cross closes them.
+export function Full({ label, bar, head, foot, onClose, children, className = '' }: { label: string; bar?: ReactNode; /** A top row of its own, with its own way back. */ head?: ReactNode; /** What stands under the words that scroll. */ foot?: ReactNode; onClose: () => void; children: ReactNode; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  useBackCloses(true, onClose);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
     if (!box.current?.contains(document.activeElement)) box.current?.focus();
@@ -35,6 +37,7 @@ export function Full({ label, bar, head, onClose, children, className = '' }: { 
         {bar}
       </header>}
       <div className="fl-full-b">{children}</div>
+      {foot}
     </div>,
     document.body,
   );

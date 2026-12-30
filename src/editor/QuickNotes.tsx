@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ask } from '../lib/ask';
+import { usePhone } from '../lib/useMedia';
+import { PhoneSheet } from '../components/phone/PhoneSheet';
 import { deleteNote, NOTE_MAX, saveNote, watchNotes, type PrivateNote } from '../lib/privateNotes';
 import { WinCloseIcon, showToast } from '../components/Window';
 import './quick-notes.css';
@@ -47,18 +49,22 @@ export function useQuickNotes({ classId, itemId, uid, on }: { classId: string; i
 }
 const when = (at: number) => new Date(at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function NoteList({ classId, notes, onClose }: { classId: string; notes: PrivateNote[]; onClose: () => void }) {
-  const x = useRef<HTMLButtonElement>(null);
-  useEffect(() => { const from = document.activeElement as HTMLElement | null; x.current?.focus(); return () => { if (from?.isConnected) from.focus(); }; }, []);
+  const x = useRef<HTMLButtonElement>(null), phone = usePhone();
+  useEffect(() => { if (phone) return; const from = document.activeElement as HTMLElement | null; x.current?.focus(); return () => { if (from?.isConnected) from.focus(); }; }, []);
   const remove = async (n: PrivateNote) => {
     if (!await ask('Delete this note? You can’t undo this.', { ok: 'Delete note', danger: true })) return;
     x.current?.focus();
     deleteNote(classId, n.id).catch(() => showToast('We couldn’t delete the note just now. Check your connection and try again.'));
   };
-  return <section className="document-find document-check lesson-check" role="dialog" aria-label="Notes to yourself" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
-    <div className="document-find-heading"><strong>Notes to yourself</strong><button ref={x} type="button" className="win-x" aria-label="Close your notes" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
+  const list = <>
     <p className="document-check-summary">{notes.length ? 'From teaching this lesson. Only you can read these notes.' : 'No notes yet. While you teach this lesson, open Note to yourself in the class tools. Your note will appear here.'}</p>
     {notes.length > 0 && <ul className="document-check-list">
       {notes.map((n) => <li key={n.id} className="document-check-item"><small>{when(n.at)}</small><span className="quick-note-text">{n.text}</span><span className="document-check-actions"><button type="button" onClick={() => void remove(n)}>Delete</button></span></li>)}
     </ul>}
+  </>;
+  if (phone) return <PhoneSheet title="Notes to yourself" className="doc-sheet is-document-check" onClose={onClose}><section className="document-check lesson-check">{list}</section></PhoneSheet>;
+  return <section className="document-find document-check lesson-check" role="dialog" aria-label="Notes to yourself" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } }}>
+    <div className="document-find-heading"><strong>Notes to yourself</strong><button ref={x} type="button" className="win-x" aria-label="Close your notes" data-tip="Close" onClick={onClose}><WinCloseIcon /></button></div>
+    {list}
   </section>;
 }

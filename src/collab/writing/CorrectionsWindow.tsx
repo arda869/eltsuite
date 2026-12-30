@@ -1,3 +1,4 @@
+import { byTouch } from '../../lib/touch';
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -28,7 +29,7 @@ export function CorrectionsWindow({ uid, teacher, value, save, onClose }: { uid:
   return (
     <Window title="Automatic corrections" className="ac-win" onClose={() => { keep(); onClose(); }} actions={<button type="button" className="btn primary" onClick={() => { keep(); onClose(); }}>Done</button>}>
       <div className="ac-page">
-        <p className="hint" style={{ margin: 0 }}>To undo a correction, press Backspace straight after it. Nothing changes in phonemic text, gaps, web links, sentences that start with * or words you keep as written.</p>
+        <p className="hint" style={{ margin: 0 }}>{byTouch() ? 'To undo a correction, choose Undo straight after it.' : 'To undo a correction, press Backspace straight after it.'} Nothing changes in phonemic text, gaps, web links, sentences that start with * or words you keep as written.</p>
         <ul className="ac-list">
           {ROWS.filter((r) => teacher || !r.teacher).map((r) => <li key={r.k}><label><span><b>{r.label}</b><small>{r.note}</small></span><input type="checkbox" className="switch" checked={value[r.k]} onChange={(e) => set({ [r.k]: e.target.checked })} /></label></li>)}
           <li><label><span><b>Typos</b><small>{spelling.enabled ? 'teh becomes the. This setting applies everywhere in ELT Suite' : 'Turn on spell check in Settings to use this'}</small></span><input type="checkbox" className="switch" disabled={!spelling.enabled} checked={!!spelling.enabled && !!spelling.autocorrect} onChange={(e) => { const next = { ...spelling, autocorrect: e.target.checked }; setSpelling(next); void updateDoc(doc(db, 'users', uid), { spelling: next }).catch(failed); }} /></label></li>

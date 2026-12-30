@@ -95,6 +95,7 @@ export function MonthGrid({ days, month, evs: raw, hold, picked, dir, onDay, onC
                   key={ev.key}
                   type="button"
                   data-occ={ev.key}
+                  data-called={`${ev.title}, ${clock(ev.o.start)}`}
                   className={'ttb-chip' + (picked === ev.key ? ' picked' : '') + (drag?.ev.key === ev.key ? ' lifted' : '') + (ev.o.end < Date.now() ? ' past' : '') + (ev.edit ? ' can' : '')}
                   style={{ ['--ev' as string]: ev.color } as CSSProperties}
                   onPointerDown={(e) => begin(e, ev)}

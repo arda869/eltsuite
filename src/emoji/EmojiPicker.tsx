@@ -11,21 +11,25 @@ import { Emoji } from './Emoji';
 import { TEACHING } from '../../functions/emoji/teaching.js';
 import { insertEmoji } from './EmojiText';
 import { toned } from './parse';
+import { usePhone } from '../lib/useMedia';
+import { PhoneSheet } from '../components/phone';
 import './emoji.css';
 
 // The emoji picker: find one by name, or look through the groups. It is the same in every toolbar and for reactions.
 // Only the rows in sight are drawn, so the whole list opens at once.
-const COLS = 9, CAP = 28, ROW = 36, HIGH = 252;
+// In a phone's sheet (`big`) each has a finger's room, and as many stand beside each other as fit.
+const CAP = 28, CELL = 46;
 const FACE: Record<string, string> = { 'Recently used': '🕒', Teaching: TEACHING.find((e) => e.id === 'teaching-my-hand-is-up')!.char, Faces: '🙂', People: '👋', 'Animals and nature': '🌿', 'Food and drink': '🍎', 'Travel and places': '🚗', Activities: '⚽', Things: '💡', Signs: '✅', Flags: '🚩' };
 const TONES = ['No skin tone', 'Light', 'Medium light', 'Medium', 'Medium dark', 'Dark'];
 type Row = { top: number; cap?: string; items: Entry[]; from: number };
 
-export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
+export function EmojiPicker({ onPick, big }: { onPick: (emoji: string) => void; /** In a phone's sheet. */ big?: boolean }) {
+  const COLS = big ? Math.max(6, Math.floor((Math.min(640, window.innerWidth) - 32) / CELL)) : 9, ROW = big ? 48 : 36, HIGH = big ? Math.max(3 * ROW, Math.min(8 * ROW, window.innerHeight - 340)) : 252;
   const [data, setData] = useState(bookNow), [failed, setFailed] = useState(false), [q, setQ] = useState(''), [tone, setTone] = useState(emojiTone), [at, setAt] = useState(0), [top, setTop] = useState(0);
   const [recent] = useState(recentEmoji), list = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!data) emojiBook().then((d) => setData(d), () => setFailed(true)); }, [data]);
   // Once the window is in its place: until then it is hidden, and can't take the focus.
-  useEffect(() => { if (!autoFocusOk) return; const f = requestAnimationFrame(() => box.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(f); }, []);
+  useEffect(() => { if (big || !autoFocusOk) return; const f = requestAnimationFrame(() => box.current?.focus({ preventScroll: true })); return () => cancelAnimationFrame(f); }, []);
   const { rows, all, high, groups } = useMemo(() => {
     const rows: Row[] = [], all: Entry[] = [], groups: { name: string; top: number }[] = [];
     let y = 0;
@@ -41,7 +45,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
       data.book.groups.forEach((name, g) => add(name, data.book.all.filter((e) => e.group === g && offered(e))));
     }
     return { rows, all, high: y, groups };
-  }, [data, q, recent]);
+  }, [data, q, recent, COLS, ROW]);
   const show = (y: number) => { if (list.current) { list.current.scrollTop = y; setTop(list.current.scrollTop); } };
   useLayoutEffect(() => { setAt(0); show(0); }, [q]);
   const inTone = (e: Entry) => (e.tones ? toned(e.char, tone) : e.char), now = all[at];
@@ -71,10 +75,10 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
     e.preventDefault();
     e.stopPropagation();
   };
-  const tall = q.trim() || !data ? HIGH + 38 : HIGH; // as tall without the row of groups
+  const tall = q.trim() || !data ? HIGH + (big ? 52 : 38) : HIGH; // as tall without the row of groups
   const group = [...groups].reverse().find((g) => g.top <= top + 4)?.name, seen = rows.filter((r) => r.top + ROW > top - ROW && r.top < top + HIGH + ROW);
   return (
-    <span className="em-pick" onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
+    <span className={'em-pick' + (big ? ' is-big' : '')} style={big ? { ['--em-cols' as string]: COLS } : undefined} onKeyDown={(e) => e.key !== 'Escape' && e.stopPropagation()}>
       <input ref={box} type="search" role="combobox" aria-expanded={!!all.length} aria-controls="em-list" aria-activedescendant={now ? 'em-' + at : undefined} aria-label="Find an emoji" placeholder="Find an emoji" autoComplete="off" spellCheck={false} data-spelling-ui="" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={keys} />
       {!q.trim() && data && (
         <span className="em-groups" role="group" aria-label="Groups">
@@ -93,7 +97,7 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
               {r.items.map((e, i) => (
                 <span key={e.char} id={'em-' + (r.from + i)} role="option" aria-selected={r.from + i === at} aria-label={e.name} className={'em-cell' + (r.from + i === at ? ' at' : '')}
                   onMouseDown={(ev) => ev.preventDefault()} onMouseMove={() => r.from + i !== at && setAt(r.from + i)} onClick={() => choose(e)}>
-                  <Emoji char={inTone(e)} size="25" />
+                  <Emoji char={inTone(e)} size={big ? '30' : '25'} />
                 </span>
               ))}
             </span>
@@ -115,8 +119,16 @@ export function EmojiPicker({ onPick }: { onPick: (emoji: string) => void }) {
   );
 }
 
-/** The same picker beside a button that is in something small or scrolling: it stands over the page. */
-export function EmojiWindow({ anchor, onPick, onClose }: { anchor: RefObject<HTMLElement>; onPick: (emoji: string) => void; onClose: () => void }) {
+/** The same picker beside a button that is in something small or scrolling: it stands over the page. On a phone it is a
+    sheet, and with `stay` several can be picked there, one after another. */
+export function EmojiWindow(props: { anchor: RefObject<HTMLElement>; onPick: (emoji: string) => void; onClose: () => void; stay?: boolean }) {
+  return usePhone() ? <EmojiSheet {...props} /> : <EmojiFloat {...props} />;
+}
+function EmojiSheet({ anchor, onPick, onClose, stay }: Parameters<typeof EmojiWindow>[0]) {
+  const [look] = useState(() => { const at = anchor.current && getComputedStyle(anchor.current), out: Record<string, string> = {}; for (const k of ['--accent', '--accent-text', '--app-deep']) { const v = at?.getPropertyValue(k); if (v) out[k] = v; } return out; });
+  return <PhoneSheet title="Emoji" className="em-sheet" style={look} onClose={onClose} clear={stay}><EmojiPicker big onPick={(emoji) => { onPick(emoji); if (!stay) onClose(); }} /></PhoneSheet>;
+}
+function EmojiFloat({ anchor, onPick, onClose }: Parameters<typeof EmojiWindow>[0]) {
   const shut = () => { onClose(); anchor.current?.focus({ preventScroll: true }); };
   const pop = useDismiss<HTMLDivElement>(true, () => (pop.current?.contains(pop.current.ownerDocument.activeElement) ? shut() : onClose())), style = usePopPos(anchor, true, 340, 6, pop);
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
@@ -132,13 +144,15 @@ export function EmojiWindow({ anchor, onPick, onClose }: { anchor: RefObject<HTM
 
 /** The toolbar's button: opens the picker and puts the emoji at the cursor. */
 export function EmojiTool({ editor }: { editor: Editor }) {
-  const [open, setOpen] = useState(false), pop = useRef<HTMLSpanElement>(null), ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false)), style = usePopPos(ref, open, 340, 6, pop);
+  const phone = usePhone(), button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false), pop = useRef<HTMLSpanElement>(null), ref = useDismiss<HTMLSpanElement>(open && !phone, () => setOpen(false)), style = usePopPos(ref, open, 340, 6, pop);
   return (
     <span className="hl-tool" ref={ref}>
-      <button type="button" className="tool" data-tip="Emoji" aria-label="Emoji" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
+      <button ref={button} type="button" className="tool" data-tip="Emoji" aria-label="Emoji" aria-haspopup="dialog" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen((o) => !o)}>
         <Glyph icon="emoji" />
       </button>
-      {open && <span className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={style}><EmojiPicker onPick={(emoji) => { insertEmoji(editor, emoji); setOpen(false); }} /></span>}
+      {open && phone && <EmojiWindow anchor={button} stay onPick={(emoji) => insertEmoji(editor, emoji, true)} onClose={() => setOpen(false)} />}
+      {open && !phone && <span className="hl-pop em-pop" role="dialog" aria-label="Emoji" ref={pop} style={style}><EmojiPicker onPick={(emoji) => { insertEmoji(editor, emoji); setOpen(false); }} /></span>}
     </span>
   );
 }

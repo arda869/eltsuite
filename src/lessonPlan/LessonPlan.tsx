@@ -216,7 +216,7 @@ export function LessonPlanView({ lesson, canEdit, ai, aiOff, selected, onOpenTas
 
   const failed = saving === 'error' || notes.failed;
   const bar = <div className="sh-left-bar lplan-bar">
-    <span className="sh-left-bar-l"><button type="button" className="btn small-btn" onClick={onBack}>Back to the task</button></span>
+    <span className="sh-left-bar-l"><button type="button" className="btn small-btn lplan-back" onClick={onBack}>Back to the task</button></span>
     <span className="lplan-bar-r">
       {failed && <span className="load-error" role="alert">We couldn’t save your plan. Your words are still here. <button type="button" className="btn small-btn" onClick={() => void Promise.all([flush(), notes.flush()])}>Try again</button></span>}
       {!failed && said && !said.bad && <span className="hint" role="status">{said.text}</span>}

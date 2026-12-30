@@ -146,3 +146,24 @@
 .ma-toolline > .ma-toolwrap { flex: 1; min-width: 0; }
 .ma-toolline > :not(.ma-toolwrap) { flex: none; }
 .fh-main .ma-toolline { margin: 16px 0 24px; }
+
+/* Details on a phone: the pane's own words in the usual sheet (Facts in MediaArchive.tsx), everything a finger's size. */
+html:root .ma-facts-sheet > .ma-detail.ma-detail { position: static; display: flex; width: auto; max-height: none; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.ma-facts-sheet .ma-detail-head { display: none; }
+html:root .ma-facts-sheet .ma-detail :is(.btn:not(.link), .field input, .sel) { min-height: 44px; font-size: 15px; }
+html:root .ma-facts-sheet .ma-detail .btn.link { min-height: 44px; }
+html:root .ma-facts-sheet .field input { font-size: 16px; }
+html:root .ma-facts-sheet .ma-detail-acts { gap: 8px; } html:root .ma-facts-sheet .ma-detail-acts > .btn { flex: 1 1 40%; justify-content: center; }
+html:root .ma-facts-sheet .icon-btn { width: 44px; height: 44px; }
+.ma-facts-sheet .ma-facts, .ma-facts-sheet .hint { font-size: 14px; }
+/* A folder just made, for a moment. */
+[data-sel][data-flash] { background: color-mix(in srgb, var(--app-c, var(--accent)) 18%, var(--paper)) !important; }
+.ma-lrow { transition: background-color var(--t-move) var(--e-move); }
+/* The recycle bin's rows on a phone. */
+html:root[data-phone] .file-bin-list { padding: 0; }
+html:root[data-phone] .file-bin-list li { flex-wrap: nowrap; gap: 12px; padding: 8px 0; }
+html:root[data-phone] .file-bin-list :is(.btn, .cw-more) { flex: none; min-width: 44px; height: 44px; min-height: 44px; }
+html:root[data-phone] .file-bin-title b { font-weight: 500; font-size: 15px; }
+.ma-facts-sheet .ma-preview, .ma-facts-sheet .ma-preview img { max-height: 36dvh; object-fit: contain; }
+@media (orientation: landscape) and (max-height: 500px) { html[data-phone]:has(.lib-shell) .pho-main { padding: 0 17px; } html[data-phone]:has(.lib-shell) .pho-main > span { display: none; } }
+html:root[data-phone] .ma-crumbs button { min-height: 44px; padding: 0 8px; font-size: 14px; } html:root[data-phone] .ma-crumbs button:first-child { padding-left: 0; }

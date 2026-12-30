@@ -1,0 +1,108 @@
+/* The document's side windows on a phone (SideWindow.tsx): what is in them, at a finger's size, in a sheet. */
+.doc-sheet > section { display: flex; flex-direction: column; gap: 12px; font: 15px/1.45 var(--sans); }
+.doc-sheet > section > * { flex: none; }
+.pho-sheet.is-document-check { max-height: 56dvh; }
+.pho-sheet.is-th-pane, .pho-sheet.is-mm-pane { height: 72dvh; }
+.pho-sheet.is-th-pane > section, .pho-sheet.is-mm-pane > section { min-height: calc(100% - 72px); }
+html:root .doc-sheet > section :is(button:not(.sel, [role='switch']), .btn) { box-sizing: border-box; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 500 15px/1.25 var(--sans); }
+html:root .doc-sheet > section :is(.btn.primary, button.primary) { border-color: transparent; background: var(--pho-main, var(--accent-strong, #9c6644)); color: #fff; }
+html:root .doc-sheet > section :is(button, .btn):disabled { opacity: .5; }
+html:root .doc-sheet > section :is(input:not([type='checkbox'], [type='file']), textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 8px 12px; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 10px; background: var(--paper); color: var(--ink); font: 16px/1.4 var(--sans); }
+.doc-sheet > section p { margin: 0; font-size: 14px; color: var(--muted); }
+.doc-sheet > section h3 { margin: 0; font: 600 16px/1.35 var(--sans); color: var(--ink); }
+.doc-sheet .document-check-item { gap: 8px; }
+.doc-sheet .document-check-item :is(span, q) { font-size: 14px; }
+.doc-sheet .document-check-write label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.doc-sheet .document-check-write .document-check-actions > button { flex: 1; }
+/* Synonyms: a word is the button that puts it in, with the arrow to its own synonyms beside it. */
+.doc-sheet .th-list { overflow: visible; }
+.doc-sheet .th-find > input { flex: 1; } html:root .doc-sheet .th-find > .btn { flex: none; min-height: 48px; }
+.doc-sheet .th-label { font-size: 13px; }
+.doc-sheet .th-words { gap: 8px; }
+.doc-sheet .th-word { border-radius: 10px; }
+html:root .doc-sheet .th-word > button { border: 0; border-radius: 0; background: none; }
+html:root .doc-sheet .th-word > .th-put:disabled { opacity: 1; }
+html:root .doc-sheet .th-word > .th-look { display: grid; place-items: center; width: 44px; padding: 0; border-left: 1px solid var(--hair); color: var(--muted); }
+.doc-sheet > section .th-credit { font-size: 13px; } .doc-sheet .th-credit a { display: inline-block; padding: 8px 0; }
+/* Mail merge: its two buttons stay at the foot. */
+.doc-sheet .mm-body { flex: 1 0 auto; overflow: visible; }
+html:root .doc-sheet .mm-pane :is(.mm-note, .mm-look > span) { font-size: 14px; }
+.doc-sheet .mm-people { max-height: none; }
+.doc-sheet .mm-people label { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; font-size: 16px; }
+.doc-sheet .mm-people input { flex: none; width: 22px; height: 22px; margin: 0; }
+.doc-sheet .mm-people .mm-all { border-bottom: 1px solid var(--hair); font-weight: 600; }
+.doc-sheet .mm-fields { gap: 8px; }
+html:root .doc-sheet .mm-pane .mm-step { display: grid; place-items: center; width: 44px; padding: 0; }
+html:root .doc-sheet .mm-pane .mm-source { display: flex; width: 100%; height: auto; padding: 3px; }
+html:root .doc-sheet .mm-pane .mm-source > button { flex: 1; border: 0; background: none; } html:root .doc-sheet .mm-pane .mm-source > button.on { background: var(--paper); }
+.doc-sheet .mm-foot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); z-index: 1; margin: 0 -16px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--paper); }
+.doc-sheet .mm-foot .mm-row { flex-wrap: nowrap; } html:root .doc-sheet .mm-foot .btn { flex: 1; min-height: 48px; }
+/* What a tool of the computer's toolbar opens (ToolSheet.tsx). */
+.pho-sheet.tool-sheet.pro-pop { display: block; width: 100%; max-height: 62dvh; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); }
+.tool-sheet.pro-pop .pro-sec { margin-bottom: 20px; }
+html:root .tool-sheet :is(.pro-b, .pro-ipa, .pro-x, .seg button, .sym-btn, .sym-system, .btn) { min-width: 44px; min-height: 44px; font-size: 15px; }
+html:root .tool-sheet .seg { height: auto; max-width: 100%; flex-wrap: wrap; }
+html:root .tool-sheet .seg button { flex: 1 0 auto; padding: 0 12px; }
+.emoji-sheet .em-list { height: 46dvh; } .emoji-sheet .em-groups button { height: 44px; } .emoji-sheet .em-tone { width: 32px; height: 44px; } .emoji-sheet .em-foot { height: 44px; }
+.tool-sheet :is(.pro-row, .sym-row) { gap: 8px; }
+.tool-sheet :is(.pro-h, .pro-look-k, .hint, .sym-lab, .sym-sys-label) { font-size: 14px; }
+.tool-sheet .pro-look { flex-wrap: wrap; }
+html:root .tool-sheet input:not([type='checkbox']) { min-height: 44px; font-size: 16px; }
+.pho-sheet.count-sheet .cd-wc { position: static; display: flex; flex-direction: column; width: auto; padding: 0; border: 0; background: none; box-shadow: none; font: 16px/1.4 var(--sans); animation: none; }
+.count-sheet .cd-wc > b { display: none; } .count-sheet .cd-wc-row, .count-sheet .cd-wc-row.small { display: flex; justify-content: space-between; align-items: center; min-height: 44px; border-bottom: 1px solid var(--hair); font-size: 16px; }
+.count-sheet .cd-wc > .hint { padding: 12px 0 0; font-size: 14px; }
+/* A footnote, written or read. */
+.note-sheet textarea { box-sizing: border-box; width: 100%; min-height: 96px; padding: 12px; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 10px; background: var(--paper); color: var(--ink); font: 17px/1.5 var(--serif); resize: none; }
+.note-sheet > p { margin: 0 0 8px; font: 17px/1.5 var(--serif); overflow-wrap: anywhere; }
+.note-sheet .note-acts { display: flex; flex-direction: column; margin-top: 8px; }
+/* Find: one line on top of the keyboard (at the foot of the screen while it is closed). */
+.find-line { position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); z-index: 60; box-sizing: border-box; padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: var(--paper); color: var(--ink); box-shadow: 0 -8px 24px -16px rgba(38, 36, 32, .4); font: 15px/1.4 var(--sans); animation: pho-fade var(--t-show) var(--e-out); }
+html[data-keyboard] .find-line { padding-bottom: 6px; }
+.find-line-row { display: flex; align-items: center; gap: 2px; }
+.find-line-row + .find-line-row, .find-line > p + .find-line-row, .find-line-chips + .find-line-row { margin-top: 6px; }
+.find-line > p { margin: 6px 4px 0; color: var(--muted); font-size: 14px; } .find-line > p.document-find-error { color: var(--wrong); }
+.find-line-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding-right: 10px; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 12px; background: var(--paper); }
+.find-line-field:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+.find-line-field > span { flex: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; } .find-line-field > span:empty { display: none; }
+html:root .find-line input { flex: 1; box-sizing: border-box; width: 0; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--field-line, var(--hair-strong)); border-radius: 12px; background: none; color: var(--ink); font: 16px var(--sans); }
+html:root .find-line-field > input { border: 0; outline: none; box-shadow: none; }
+html:root .find-line-btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ink); }
+html:root .find-line-btn[aria-expanded="true"] { color: var(--accent-text, var(--ink)); }
+html:root .find-line-act { flex: none; min-width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--accent-text, var(--ink)); font: 600 15px var(--sans); }
+.find-line button:disabled { opacity: .4; }
+.find-line-chips { display: flex; gap: 8px; margin: 0 -8px; padding: 2px 8px; overflow-x: auto; scrollbar-width: none; } .find-line-chips::-webkit-scrollbar { display: none; }
+html:root .find-line-chips > button { flex: none; height: 44px; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid var(--hair-strong); border-radius: 22px; background: var(--paper); color: var(--ink); font: 500 14px var(--sans); }
+html:root .find-line-chips > :is(button[aria-pressed='true'], .on) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text, var(--ink)); }
+body:is(:has(> .find-line), :has(.lfo-bar)) :is(.wbar, .pho-main, .phone-foot) { display: none; }
+.find-more > section > label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.find-more .document-find-chip { min-height: 44px; font-size: 15px; } .find-more .document-find-chip input { width: 22px; height: 22px; }
+.find-more .document-find-codes { grid-template-columns: 1fr; } html:root .find-more .document-find-codes > button { display: flex; align-items: center; gap: 12px; text-align: left; }
+/* An earlier version, over the document: the way back and its name at the top, Restore at the foot. */
+.dh-top { position: fixed; inset: 0 0 auto; z-index: 90; background: var(--paper); }
+.dh-top .pho-names b { display: block; overflow: hidden; font: 500 17px/1.25 var(--serif); text-overflow: ellipsis; white-space: nowrap; }
+html:root .dh-top .dh-what { flex: none; height: 44px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 22px; background: var(--paper); color: var(--ink); font: 500 14px var(--sans); white-space: nowrap; }
+html:root .dh-top .dh-what[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--paper)); color: var(--accent-text, var(--ink)); }
+.dh-sheet { height: 72dvh; } .dh-sheet .dh-list { padding: 0; overflow: visible; }
+.dh-sheet .dh-row { min-height: 56px; } .dh-sheet .dh-row .dh-pick { min-height: 56px; justify-content: center; font-size: 16px; } .dh-sheet .dh-pick small, .dh-sheet .dh-list h3 { font-size: 14px; }
+html:root .dh-sheet .dh-row > :is(.btn, .more-btn) { min-width: 44px; min-height: 44px; font-size: 15px; } .dh-sheet .dh-foot { padding: 12px 8px; font-size: 14px; }
+.dh-sheet > .error { margin: 0 0 8px; }
+/* Line focus */
+html[data-phone] .lfo-bar { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); transform: none; max-width: none; padding: 8px; }
+html:root[data-phone] .lfo-bar > .lfo-seg { flex: 1 1 100%; height: auto; } html:root[data-phone] .lfo-bar .lfo-seg button { flex: 1; height: 44px; padding: 0 4px; font-size: 14px; }
+html[data-phone] .lfo-hint { flex: 1; font-size: 14px; } html:root[data-phone] .lfo-bar > .btn { height: 44px; min-height: 44px; font-size: 14px; }
+html:root .lfo-step { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); }
+
+/* Page setup. */
+html[data-phone] .ps-part { padding: 0 0 16px; display: grid; gap: 20px; } html[data-phone] .ps-sheet .ps-radio, html[data-phone] .ps-sheet .ps-check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; } html[data-phone] .ps-sheet :is(input[type='radio'], input[type='checkbox']) { width: 22px; height: 22px; }
+html[data-phone] .ps-sheet :is(.ps-num, .ps-sel, .ps-units button, .ps-chip, .btn) { min-height: 44px; font-size: 16px; } html[data-phone] .ps-sheet .ps-swatch { width: 44px; height: 44px; } html[data-phone] .ps-sheet .ps-inline { gap: 24px; } html[data-phone] .ps-sheet .ps-units { height: auto; } html[data-phone] .ps-sheet .ps-grid { grid-template-columns: 1fr 1fr; }
+.ps-foot { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 8px; padding: 12px 0 8px; background: var(--paper); } .ps-foot .btn { justify-content: center; }
+/* All the text settings, tab stops, and a header or footer. */
+.tab-stop { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 16px; } .tab-stop > :first-child { flex: 1; min-width: 0; } .tab-stop input { height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 16px var(--sans); }
+.all-text .task-side, .all-text .el-win { width: auto; background: none; } .all-text .el-win-body, .run-sheet .el-win-body { overflow: visible; }
+.run-sheet > .pho-seg, .run-which { margin: 0 0 12px; } .run-which { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .run-which button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--hair-strong); border-radius: 22px; background: none; color: var(--ink); font: 500 15px var(--sans); } .run-which button[aria-pressed='true'] { border-color: var(--accent-text); color: var(--accent-text); font-weight: 700; }
+.run-text { margin: 0; min-height: 64px; padding: 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); } .run-text .ProseMirror { min-height: 40px; outline: 0; font-size: 16px; } .run-text:focus-within { border-color: var(--accent-text); }
+.run-tools { display: flex; align-items: center; margin: 4px 0 8px; overflow-x: auto; scrollbar-width: none; } .run-tools .tool { flex: 1 0 44px; height: 44px; font-size: 17px; } .run-tools .tool:has(> span) { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; }
+.run-sheet > .pho-seg > button { flex: 1; min-width: 0; } .run-tools .tool { display: grid; place-items: center; }
+html:root[data-phone] :is(.run-sheet, .all-text) :is(.el-win-body, .el-panel, .el-panel-in) { padding-left: 0; padding-right: 0; } html:root[data-phone] .run-sheet .el-panel .el-field input:not([type='checkbox']) { height: 44px; min-height: 44px; }
+html:root[data-phone] .cd-notes-sheet .cd-tabs { height: auto; } html:root[data-phone] .cd-notes-sheet .cd-tabs > button { height: 44px; min-height: 44px; font-size: 14px; }
+html:root[data-phone] .dn :is(.dn-close, .dn-add, .dn-more) { width: 44px; min-width: 44px; height: 44px; } html:root[data-phone] .dn { font-size: 15px; } html:root[data-phone] .dn :is(.dn-tab-btn, .dn-head, .dn-h, .dn-empty) { font-size: 15px; }

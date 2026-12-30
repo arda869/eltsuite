@@ -2,6 +2,7 @@ import { newIpa, type Accent } from './Ipa';
 import { Glyph } from '../components/CommandIcons';
 import { registerElement } from './elementKinds';
 import { OPEN_MARK } from './markClicks';
+import { ToolSheet } from '../components/phone/ToolSheet';
 import { newStress } from './Stress';
 import { Mark, mergeAttributes, Node } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
@@ -245,8 +246,9 @@ const ToneIcon = ({ d }: { d: string }) => (
 /** Set on a field that holds one line of words and nothing larger (`fieldAttrs`). */
 export const ONE_LINE = 'data-one-line';
 export const oneLine = (editor: Editor) => !editor.isDestroyed && editor.view.dom.hasAttribute(ONE_LINE);
-export function ProsodyTool({ editor }: { editor: Editor }) {
-  const [open, setOpen] = useState(false);
+/** `sheet`: on a phone, only what the button opens, as a sheet, and what closes it. */
+export function ProsodyTool({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
+  const [popped, setPopped] = useState(false), open = !!sheet || popped, setOpen = (on: boolean) => (sheet ? !on && sheet() : setPopped(on));
   const [looks, setLooks] = useState<Looks>(DEFAULT_LOOKS);
   const [to, setTo] = useState('');
   const [, tick] = useState(0);
@@ -254,6 +256,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
   const popStyle = usePopPos(ref, open, 340);
   // Clicking words with a pronunciation mark opens this panel for them (MarkClicks).
   useEffect(() => {
+    if (sheet) return;
     const dom = editor.view.dom;
     const show = (e: Event) => ['sstress', 'inton', 'speechSound'].includes((e as CustomEvent<string>).detail) && setOpen(true);
     dom.addEventListener(OPEN_MARK, show);
@@ -264,8 +267,8 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
     setLooks(looksIn(editor));
     // It stays while the next words are chosen in the text, so a sentence can be marked in one go. Writing,
     // Escape or a click anywhere else closes it.
-    const close = (e: MouseEvent) => { const t = e.target as globalThis.Node; if (ref.current && !ref.current.contains(t) && !editor.view.dom.contains(t)) setOpen(false); };
-    const write = (e: KeyboardEvent) => { if (e.key === 'Escape' || (editor.view.dom.contains(e.target as globalThis.Node) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || ['Enter', 'Backspace', 'Delete'].includes(e.key)))) setOpen(false); };
+    const close = (e: MouseEvent) => { const t = e.target as globalThis.Node; if (!sheet && ref.current && !ref.current.contains(t) && !editor.view.dom.contains(t)) setOpen(false); };
+    const write = (e: KeyboardEvent) => { if (!sheet && (e.key === 'Escape' || (editor.view.dom.contains(e.target as globalThis.Node) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || ['Enter', 'Backspace', 'Delete'].includes(e.key))))) setOpen(false); };
     const sel = () => tick((x) => x + 1);
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', write);
@@ -322,13 +325,7 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
   );
   const keep = (e: React.MouseEvent) => e.preventDefault();
 
-  return (
-    <span className="hl-tool pro-tool" ref={ref}>
-      <button type="button" className={'tool' + (open || ss || it || sd ? ' on' : '')} data-tip="Pronunciation: IPA, word stress, sentence stress, intonation, linking and sounds" aria-label="Pronunciation" data-closes-itself aria-haspopup="dialog" aria-expanded={open} onMouseDown={keep} onClick={() => setOpen((o) => !o)}>
-        <Glyph icon="ipa" />
-      </button>
-      {open && (
-        <span className="hl-pop pro-pop" style={popStyle} role="dialog" aria-label="Pronunciation">
+  const body = <>
           <span className="pro-sec">
             <span className="pro-h">Add</span>
             <span className="pro-row pro-adds">
@@ -437,8 +434,14 @@ export function ProsodyTool({ editor }: { editor: Editor }) {
             {seg('drop', [{ k: 'cross', label: 'Crossed out' }, { k: 'bracket', label: 'In brackets' }], 'Dropped sounds')}
           </span>
           <span className="hint">Use the same mark for the same thing all through this task, so learners know what it means.</span>
-        </span>
-      )}
+  </>;
+  if (sheet) return <ToolSheet editor={editor} title="Pronunciation" className="pro-pop" onClose={sheet}>{body}</ToolSheet>;
+  return (
+    <span className="hl-tool pro-tool" ref={ref}>
+      <button type="button" className={'tool' + (open || ss || it || sd ? ' on' : '')} data-tip="Pronunciation: IPA, word stress, sentence stress, intonation, linking and sounds" aria-label="Pronunciation" data-closes-itself aria-haspopup="dialog" aria-expanded={open} onMouseDown={keep} onClick={() => setOpen(!open)}>
+        <Glyph icon="ipa" />
+      </button>
+      {open && <span className="hl-pop pro-pop" style={popStyle} role="dialog" aria-label="Pronunciation">{body}</span>}
     </span>
   );
 }

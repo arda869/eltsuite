@@ -1,0 +1,24 @@
+/* A teacher's lesson on a phone: looked through, and written (LessonEditor.tsx). Teaching has its own (phone-teach.css). */
+
+/* The panels of a computer. What they hold comes up in sheets. */
+html[data-phone]:not([data-phone-teach]) .lesson-editor-shell > :is(.task-list, .pane-resizer), html[data-phone]:not([data-phone-teach]) .lesson-editor-shell .panel-toggles { display: none; }
+
+/* The foot of a task: 44 px to the task before and the next one. */
+html:root[data-phone] .lesson-editor-shell .foot-acts .icon-tool.nav-arrow.nav-arrow { width: 44px; height: 44px; min-width: 44px; }
+html:root[data-phone] .lesson-editor-shell .foot-acts > .btn { height: 44px; min-height: 44px; flex: none; padding: 0 20px; font-size: 16px; }
+html:root[data-phone] .lesson-editor-shell .frame-foot > .foot-acts { flex: 1; display: flex; } html:root[data-phone] .lesson-editor-shell .foot-acts > .btn { margin-left: auto; }
+html[data-phone] .lesson-editor-shell .frame-foot > .hint { font-size: 13px; white-space: nowrap; }
+html:root[data-phone] .lesson-editor-shell .apps-grid-anchor { display: none; }
+/* On its side: one thin line. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-phone] .lesson-editor-shell .frame-foot { min-height: 0; padding-block: 0 env(safe-area-inset-bottom); }
+  html[data-phone] .lesson-editor-shell .frame-foot .foot-long { display: none; }
+  html[data-phone] .lesson-editor-shell .frame-foot .foot-short { display: inline; }
+  html[data-phone] .lesson-editor-shell .frame-head { padding-block: 8px; }
+}
+
+/* An empty lesson, or an empty task: the ways to begin, one under the other. */
+.empty:has(> .ptl-ways) { text-align: center; } .empty > .ptl-ways { margin-top: 16px; }
+.ptl-start { display: grid; box-sizing: border-box; width: 100%; gap: 16px; padding: 24px 0; text-align: center; } .ptl-start > b { font: 600 20px/28px var(--serif); }
+.ptl-ways { display: grid; gap: 12px; width: min(100%, 360px); margin-inline: auto; }
+html:root .ptl-ways > .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: auto; min-height: 48px; padding: 8px 16px; border-radius: 12px; font: 600 16px/1.3 var(--sans); }

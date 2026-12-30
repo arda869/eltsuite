@@ -122,7 +122,7 @@ async function pdf(s, BASE, axe) {
   const d = await phone(s, 740, 360), edit = d.getByRole('button', { name: 'Edit', exact: true }), at = 'on its side';
   await d.goto(`${BASE}/doc/${id}`); await edit.waitFor(); await d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' });
   await fingers(d, '.dp-bar', `the top line ${at}`); await apart(d, at); await fingers(d, '.pds-rail', `the buttons ${at}`); await wide(d, at);
-  const signs = await d.locator('.pds-rail button svg').evaluateAll((all) => all.filter((x) => x.getClientRects().length).map((x) => Math.round(x.getBoundingClientRect().left + x.getBoundingClientRect().width / 2))); assert.ok(signs.length === 3 && Math.max(...signs) - Math.min(...signs) <= 1, `the signs aren’t under one another: ${signs}`);
+  const signs = await d.locator('.pds-rail button svg').evaluateAll((all) => all.filter((x) => x.getClientRects().length).map((x) => Math.round(x.getBoundingClientRect().left + x.getBoundingClientRect().width / 2))); assert.ok(signs.length === 4 && Math.max(...signs) - Math.min(...signs) <= 1, `the signs aren’t under one another: ${signs}`);
   await pic(d, 'pdf-side'); await edit.tap(); await d.locator('.pds-quick').waitFor(); await d.waitForTimeout(400); await fingers(d, '.pds-quick', `the tools ${at}`);
   const [undo, redo] = await Promise.all(['Undo', 'Redo'].map((n) => d.locator('.pds-quick').getByRole('button', { name: new RegExp(`^${n}`) }).boundingBox())); assert.ok(redo.x - undo.x < 60, `Redo is far from Undo: ${redo.x - undo.x} px`);
   await pic(d, 'pdf-side-tools'); await d.context().close();

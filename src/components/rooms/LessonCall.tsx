@@ -809,7 +809,7 @@ export function LessonCall(p: Props) {
   );
   // “End the lesson” ends the video too, so leaving the video alone is in the menu, not a red button beside it.
   function controls(small: boolean, extra?: ReactNode) {
-    return <CallControls s={s} call={open!} small={small} extra={extra} record={p.record} more={<button type="button" role="menuitem" onClick={leave}><span className="ks-tick" />Leave the video</button>} />;
+    return <CallControls s={s} call={open!} small={small} extra={extra} record={p.record} more={<button type="button" role="menuitem" onClick={leave}><span className="ks-tick" />Leave the video</button>} rows={[{ icon: 'leave', label: 'Leave the video', go: () => void leave() }]} />;
   }
   const stageNode = p.sharing && !p.own && (stage === 'board' || stage === 'listen') ? null : stage === 'video' ? video : stage === 'board' && running ? board : stage === 'listen' ? listen : stage === 'compare' ? compareStage : null;
   return (

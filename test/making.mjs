@@ -19,7 +19,8 @@ export async function makingThings(s, base) {
     };
     f();
   });
-  const looks = () => p.evaluate(() => window.__made);
+  // The watch looks once a frame: let the last frame be seen.
+  const looks = () => p.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return window.__made; });
   const card = (name) => p.locator('.mk-cards').getByRole('button', { name });
 
   await p.goto(base + '/flashcards'); await card(/^Blank set/).waitFor(); await p.waitForTimeout(900);

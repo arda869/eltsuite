@@ -103,7 +103,7 @@ export function LinkPop({ editor, open, onClose, places }: { editor: Editor; ope
     if (!open) return;
     // A web address typed but not added yet is kept when the panel closes.
     const keepWeb = () => { if (tab === 'web' && url && url !== (editor.getAttributes('link').href ?? '')) web(); };
-    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list') && (keepWeb(), onClose());
+    const down = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('.sel-list, .pick-over') && (keepWeb(), onClose());
     // Escape closes this panel only, keeps the address, and the cursor goes back to the text.
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), keepWeb(), onClose(), editor.commands.focus());
     document.addEventListener('mousedown', down);

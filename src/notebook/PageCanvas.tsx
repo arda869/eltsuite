@@ -231,7 +231,9 @@ export const PageCanvas = forwardRef<CanvasHandle, {
   const widest = useRef(0);
   widest.current = extent.w;
   const fit = useCallback((least = 0.3) => { const el = scroller.current; if (el) setZoom(Math.max(least, Math.min(1, el.clientWidth / Math.max(320, widest.current + 24)))); }, [setZoom]);
-  useEffect(() => { page.provider.whenSynced(() => { if ((scroller.current?.clientWidth ?? 999) < PHONE) window.setTimeout(() => fit(0.6), 60); }); }, [page, fit]);
+  // A page chosen while its list is showing has no size yet: it is fitted when it is seen.
+  const seen = view.w > 0;
+  useEffect(() => { if (seen) page.provider.whenSynced(() => { if ((scroller.current?.clientWidth || 999) < PHONE) window.setTimeout(() => fit(0.6), 60); }); }, [page, fit, seen]);
 
   const newNote = useCallback(() => {
     const low = page.all().filter((i) => i.k !== 'ink').reduce((m, i) => { const b = box(i); return Math.max(m, b.y + b.h); }, 0);

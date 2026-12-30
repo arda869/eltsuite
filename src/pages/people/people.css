@@ -8,9 +8,10 @@
 
 :root .shell.pp-shell:has(> .msg) { gap: 16px; padding-bottom: 16px; }
 .pp-shell > .msg.pp { --pp-side: calc(var(--page-gutter) - var(--suite-gutter)); --pp-l: max(260px, var(--lw, 332px)); --pp-r: max(240px, var(--rw, 304px)); display: grid; grid-template-columns: var(--pp-l) 16px minmax(0, 1fr); gap: 0; margin: 0 var(--pp-side); min-height: 0; overflow: visible; border-radius: 0; background: none; box-shadow: none; }
-@media (min-width: 821px) { .pp-shell > .msg.pp { position: relative; } }
+/* A phone on its side is wider than 820 px, and still shows one pane at a time (PHONE in lib/useMedia.ts). */
+@media (min-width: 951px), (min-width: 821px) and (min-height: 501px), (min-width: 821px) and (pointer: fine), (min-width: 821px) and (pointer: none) { .pp-shell > .msg.pp { position: relative; } }
 /* The list and the person fold away by the handles on the dividers (PanelToggles.tsx), with the movement of the panes beside a lesson. */
-@media (min-width: 821px) {
+@media (min-width: 951px), (min-width: 821px) and (min-height: 501px), (min-width: 821px) and (pointer: fine), (min-width: 821px) and (pointer: none) {
   .pp > .pp-side { grid-column: 1; width: var(--pp-l); justify-self: end; }
   .pp > :is(.pp-main, .panel-toggles) { grid-column: 3; }
   .pp > * { grid-row: 1; }
@@ -218,7 +219,7 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 @media (prefers-reduced-motion: reduce) { .pp > .pp-pan.is-over { animation: none; } }
 
 /* ---- one pane at a time */
-@media (max-width: 820px) {
+@media (max-width: 820px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse) {
   .pp-shell > .msg.pp { grid-template-columns: minmax(0, 1fr); }
   .pp-shell > .msg.pp.has-main > .pp-side { display: none; }
   .pp-shell > .msg.pp.has-main > .pp-main { display: flex; }
@@ -265,3 +266,25 @@ html:root:not([data-theme='dark']) .pp-shell.is-learner > .suite-topbar .suite-m
 
 /* Block and Report, at the foot of a person's pane. */
 .pp-safety { display: grid; justify-items: start; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+html[data-phone] .pp-inv-link { gap: 12px; } html[data-phone] .pp-inv-link .btn { flex: 1 1 40%; justify-content: center; } html[data-phone] .pp-inv-link .btn.primary { flex-basis: 100%; height: 48px; min-height: 48px; font-size: 16px; }
+html[data-phone] .pp-invite .btn.link { min-height: 44px; } html[data-phone] .pp-make { width: 100%; justify-content: center; }
+html[data-phone] .pp-steps { gap: 0; } html[data-phone] .pp-steps li { position: relative; padding: 12px 0 12px 44px; border: 0; border-top: 1px solid var(--hair); border-radius: 0; } html[data-phone] .pp-steps li::before { position: absolute; top: 12px; left: 0; margin: 0; } html[data-phone] .pp-steps .hint { font-size: 14px; }
+
+/* ---- a phone: the list is the page itself, from edge to edge, and it all moves together */
+html[data-phone] .pp-shell > .msg.pp:not(.has-chat) { margin: 0 calc(-1 * var(--suite-gutter)); }
+html[data-phone] .pp-shell > .msg.pp:not(.has-chat) > :is(.pp-side, .pp-main) { border: 0; border-radius: 0; background: none; box-shadow: none; }
+html[data-phone] .pp-shell > .msg.pp > .pp-side { padding: 8px max(4px, env(safe-area-inset-right)) 88px max(4px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+html[data-phone] .pp-side > :is(.pp-find, .pp-bar, .pp-swipes, .pp-none) { flex: none; } html[data-phone] .pp-side > .pp-swipes { overflow-x: clip; } html[data-phone] .pp-side .pp-list { flex: none; overflow: visible; }
+html[data-phone] .pp-side .pp-row { height: 64px; padding: 0 8px; }
+html[data-phone] .pp-side .pp-row-t > b { font-size: 16px; } html[data-phone] .pp-side .pp-row-t > span { font-size: 14px; } html[data-phone] .pp-side .pp-row-m time { font-size: 13px; }
+
+/* ---- a phone: about a person or a group is a page of its own */
+html[data-phone] .pp-shell > .msg.pp > .pp-pan.is-over { width: 100%; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); border: 0; border-radius: 0; box-shadow: none; }
+html[data-phone] .pp-pan.is-over > .pho-head { position: sticky; top: 0; z-index: 2; margin: 0 -16px; background: var(--paper); }
+html[data-phone] .pp-pan.is-over :is(.pp-k, .pp-text, .pp-none) { margin-inline: 0; padding-inline: 0; }
+html[data-phone] .pp-pan.is-over .pp-who-edit { width: 44px; height: 44px; }
+html[data-phone] .pp-pan.is-over .pp-safety { display: block; margin-top: 24px; padding: 0; border: 0; }
+html[data-phone] .pp-pan.is-over a.pho-row { text-decoration: none; }
+html[data-phone] .msg-after { gap: 8px; padding: 8px 4px 16px; font-size: 16px; }
+html:root[data-phone] .shell.pp-shell:has(> .msg) { gap: 8px; padding-bottom: 0; }
+html[data-phone] .pp-pan.is-over :is(.pp-about, .pp-sub, .pp-things .pp-thing-main) { margin-inline: 0; padding-inline: 0; }

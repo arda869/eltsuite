@@ -56,3 +56,31 @@
 .pubhub-find .rh-search input::placeholder { color: #66615b; }
 /* On a phone the box opens under the row of buttons, never off the screen. */
 @media (max-width: 760px) { .pa-actions { position: relative; } .pa-ask-wrap { position: static; } .pa-panel { right: 0; width: auto; } }
+
+/* On a phone: one Filters button, an activity's buttons in two rows, and the preview as a screen of its own. */
+html[data-phone] :is(.pubhub, .pa) { padding: 24px 16px 40px; gap: 20px; }
+html[data-phone] .pubhub-find .rh-quick-chip { justify-self: start; height: 44px; padding: 0 16px; border-radius: 12px; font-size: 16px; }
+.pubhub-find .rh-quick-chip > b { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: #525b25; color: #fff; font: 700 13px/1 var(--sans); }
+html[data-phone] .pubhub-chip { min-height: 44px; font-size: 14px; }
+html[data-phone] :is(.pubhub-access, .nh-placeholder) { font-size: 13px; }
+.pubhub-choice { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 8px 0; font: 600 14px/1.4 var(--sans); }
+.pubhub-choice .rh-filter, .pubhub-choice .rh-filter > *, html:root .pubhub-choice .rh-filter button { width: 100%; }
+html:root .pubhub-choice .rh-filter button { min-height: 48px; font-size: 16px; }
+.pubhub-sheet > .pub-button, .pa-sheet .pub-main-button { width: 100%; min-height: 48px; margin-top: 12px; border: 0; border-radius: 12px; background: #33302c; color: #fff; font: 700 16px/1 var(--sans); cursor: pointer; }
+.pa-sheet > p { margin: 0 0 4px; font: 16px/1.5 var(--sans); }
+html[data-phone] .pa-back { min-height: 44px; }
+html[data-phone] .pa-actions { gap: 8px; }
+html[data-phone] .pa-actions > * { flex: 1 1 auto; min-height: 48px; }
+html[data-phone] .pa-actions > .pub-button { flex-basis: 100%; }
+html[data-phone] .pa-tabs { overflow-x: auto; scrollbar-width: none; }
+html[data-phone] .pa-tabs button { flex: none; min-height: 44px; padding: 0 12px; }
+.pa-preview-top { background: #fff; }
+.pa-preview-top > p { padding: 8px 16px; border-bottom: 1px solid #e4e2df; color: #4a4642; font-size: 14px; }
+html[data-phone] .pa-preview-body { padding-bottom: env(safe-area-inset-bottom); }
+html[data-phone] .pa-preview-body .rhe-class-preview :is(.rhe-preview-task-nav, .rhe-preview-task-top, .rhe-preview-version-name) { font-size: 13px; }
+html[data-phone] .pa-preview-body .rhe-preview-task-top span:last-child { display: none; }
+html[data-phone] .pa-preview-body .rhe-class-preview button { min-height: 44px; }
+html[data-phone] .pa-preview-body .rhe-class-preview :is(.rhe-preview-expand, .rhe-paper-icon) { display: none; }
+html[data-phone] .pa-preview-body .rhe-class-preview :is(.rhe-preview-versions > span, .rhe-preview-versions button) { font-size: 14px; }
+html[data-phone] .pa-preview-body .rhe-class-preview .rhe-preview-task-nav button { min-width: 44px; }
+html[data-phone] .pa-preview-body .rhe-paper-bar { display: none; }

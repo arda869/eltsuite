@@ -1,4 +1,5 @@
 import './document-history.css';
+import './doc-sheet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Editor, JSONContent } from '@tiptap/react';
 import { onValue, push, set, serverTimestamp, query, limitToLast } from 'firebase/database';
@@ -8,6 +9,11 @@ import { ask, askText } from '../lib/ask';
 import { showUndo } from '../components/UndoToast';
 import { WinCloseIcon } from '../components/Window';
 import { MoreButton } from '../components/MoreButton';
+import { PhoneMain } from '../components/phone/PhoneMain';
+import { PhoneSheet } from '../components/phone/PhoneSheet';
+import { UiIcon } from '../components/UiIcon';
+import { useBackCloses } from '../lib/touch';
+import { usePhone } from '../lib/useMedia';
 import type { Layout } from './documentLayout';
 import { compareDocs } from './word/compare';
 import { addTab, readTabs, type DocTab } from './tabs';
@@ -156,26 +162,10 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
     e.preventDefault();
     all[i + step]?.focus(); all[i + step]?.click();
   };
-  return {
-    open: () => setOpen(true),
-    close,
-    canKeep,
-    keep: save,
-    isOpen: open,
-    shown: open ? shown : null,
-    /** No version of what is open can be kept: the page says so. */
-    tooLong,
-    /** Stands where the toolbar does while an earlier version is on the page. */
-    bar: open && cur && shown && <div className="ne-bar cd-bar cd-pagebar single-toolbar dh-bar" role="region" aria-label="The version on the page">
-      <span className="dh-bar-t"><b>{named(cur) || `${dayName(cur.at)}, ${clock(cur.at)}`}</b><small>{named(cur) ? `${dayName(cur.at)}, ${clock(cur.at)} · ` : ''}{of(cur)}{cur.author}</small></span>
-      {before && <label className="dh-marks"><input type="checkbox" className="switch" checked={marked} onChange={(e) => setMarked(e.target.checked)} />Show what changed{shown.changes ? <em>{shown.changes}</em> : null}</label>}
-      <button type="button" className="btn" onClick={() => setAt('')}>Back to the current version</button>
-      {canEdit && <button type="button" className="btn primary" disabled={busy} onClick={() => void restore(cur)}>Restore this version</button>}
-    </div>,
-    panel: open && <section className="dh" role="dialog" aria-label="Version history">
-      <header className="dh-h"><h2>Version history</h2><button type="button" className="win-x" aria-label="Close version history" data-tip="Close" onClick={close}><WinCloseIcon /></button></header>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="dh-list" ref={list} onKeyDown={move}>
+  // On a phone the list is a sheet. The version chosen takes the whole screen, and Back brings the list again.
+  const phone = usePhone();
+  useBackCloses(phone && open && !!at, () => setAt(''));
+  const rows = <div className="dh-list" ref={list} onKeyDown={move}>
         <div className={'dh-row' + (at ? '' : ' on')}>
           <button type="button" className="dh-pick" aria-pressed={!at} onClick={() => setAt('')}><b>Now</b><small>Current version</small></button>
           {canEdit && <button type="button" className="btn small-btn dh-keep" disabled={busy || !synced} onClick={() => void name()}>Save version</button>}
@@ -192,8 +182,40 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
             ]} />}
           </div>)}
         </section>)}
-      </div>
-<p className="dh-foot">{tooLong ? 'This tab is now too long, so we can’t keep new versions. Download a copy, or move part of it to another document.' : versions.length ? 'While you write, we save a version every five minutes and keep the latest 50.' : 'No earlier versions yet. We save one every five minutes while you write.'}</p>
-    </section>,
+      </div>;
+  const foot = tooLong ? 'This tab is now too long, so we can’t keep new versions. Download a copy, or move part of it to another document.' : versions.length ? 'While you write, we save a version every five minutes and keep the latest 50.' : 'No earlier versions yet. We save one every five minutes while you write.';
+  return {
+    open: () => setOpen(true),
+    close,
+    canKeep,
+    keep: save,
+    isOpen: open,
+    shown: open ? shown : null,
+    /** No version of what is open can be kept: the page says so. */
+    tooLong,
+    /** Stands where the toolbar does while an earlier version is on the page. */
+    bar: open && cur && shown && (phone ? <>
+      <header className="dh-top pho-head" role="region" aria-label="The version on the page">
+        <button type="button" className="pho-back" aria-label="Back to the version history" onClick={() => setAt('')}><UiIcon name="back" size={22} /></button>
+        <span className="pho-names"><b>{named(cur) || `${dayName(cur.at)}, ${clock(cur.at)}`}</b><small>{named(cur) ? `${dayName(cur.at)}, ${clock(cur.at)} · ` : ''}{of(cur)}{cur.author}</small></span>
+        {before && shown.changes > 0 && <button type="button" className="dh-what" aria-pressed={marked} onClick={() => setMarked(!marked)}>Show changes</button>}
+      </header>
+      {canEdit && !busy && <PhoneMain icon="history" label="Restore" onClick={() => void restore(cur)} />}
+    </> : <div className="ne-bar cd-bar cd-pagebar single-toolbar dh-bar" role="region" aria-label="The version on the page">
+      <span className="dh-bar-t"><b>{named(cur) || `${dayName(cur.at)}, ${clock(cur.at)}`}</b><small>{named(cur) ? `${dayName(cur.at)}, ${clock(cur.at)} · ` : ''}{of(cur)}{cur.author}</small></span>
+      {before && <label className="dh-marks"><input type="checkbox" className="switch" checked={marked} onChange={(e) => setMarked(e.target.checked)} />Show what changed{shown.changes ? <em>{shown.changes}</em> : null}</label>}
+      <button type="button" className="btn" onClick={() => setAt('')}>Back to the current version</button>
+      {canEdit && <button type="button" className="btn primary" disabled={busy} onClick={() => void restore(cur)}>Restore this version</button>}
+    </div>),
+    panel: open && (phone ? !at && <PhoneSheet title="Version history" className="dh-sheet" onClose={close}>
+      {error && <p className="error" role="alert">{error}</p>}
+      {rows}
+      <p className="dh-foot">{foot}</p>
+    </PhoneSheet> : <section className="dh" role="dialog" aria-label="Version history">
+      <header className="dh-h"><h2>Version history</h2><button type="button" className="win-x" aria-label="Close version history" data-tip="Close" onClick={close}><WinCloseIcon /></button></header>
+      {error && <p className="error" role="alert">{error}</p>}
+      {rows}
+      <p className="dh-foot">{foot}</p>
+    </section>),
   };
 }

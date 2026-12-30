@@ -77,6 +77,7 @@ import type { Writer } from '../predict/live';
 import { Predict } from '../predict/ghost';
 import { AutoCorrect, isAsWritten, toggleAsWritten } from './writing/autoCorrect';
 import { useCorrections } from './writing/settings';
+import { OPEN_MARK } from '../editor/markClicks';
 import { useThesaurus } from './thesaurus/Thesaurus';
 import { useMailMerge } from './merge/MailMerge';
 import { partsToRead, ReadBar } from './ReadAloud';
@@ -147,10 +148,16 @@ import { useOnePanel } from '../components/SidePanel';
 import { RunningPane } from './RunningPane';
 import { DocNav, DocTabStrip } from './DocNav';
 import { NARROW, useMedia, usePhone } from '../lib/useMedia';
-import { useBackCloses } from '../lib/touch';
-import { PhoneMain, PhoneSheet, TextChoices, WritingBar } from '../components/phone';
+import { byTouch, useBackCloses } from '../lib/touch';
+import { ToolSheet } from '../components/phone/ToolSheet';
+import { BarEnd, RunningSheet, TabStops } from './PhoneDoc';
+import { backToText } from './SideWindow';
+import { EmojiPicker } from '../emoji/EmojiPicker';
+import { insertEmoji } from '../emoji/EmojiText';
+import { PhoneHead, PhoneMain, PhoneSheet, SheetRow, TextChoices, WritingBar } from '../components/phone';
 import './narrow.css';
 import './phone-file.css';
+import './phone-task.css';
 import { savedPageDefault } from './PageSetup';
 import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
@@ -312,10 +319,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Nothing here yet, and the text it starts with comes from somebody who can edit, or from the lesson in a moment.
   const [waiting, setWaiting] = useState(false);
   // On a phone a document opens to be read. The pen (Edit) brings the keyboard and the writing bar; Done, or Back, puts it down.
-  const phone = usePhone(), handheld = !!page && phone, [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false);
-  const eff: CollabMode = locked || waiting ? 'view' : mode, writes = eff === 'edit' || eff === 'suggest', reading = handheld && writes && !pen;
-  useBackCloses(handheld && pen, () => setPen(false));
-  useEffect(() => { if (!pen) setTextOpen(false); }, [pen]);
+  // In a task the words are read where they stand, and written on a page of their own: the same one, the same way (`big`).
+  const phone = usePhone(), own = phone && !page, [big, setBig] = useState(false), handheld = phone && (!!page || big), [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false), [toolOpen, setToolOpen] = useState<ToolName | ''>(''), [allText, setAllText] = useState<'' | 'all' | 'Paragraph'>('');
+  const eff: CollabMode = locked || waiting ? 'view' : mode, writes = eff === 'edit' || eff === 'suggest', reading = phone && writes && !(page ? pen : big);
+  useBackCloses(!!page && phone && pen, () => setPen(false));
+  useBackCloses(big, () => setBig(false));
+  useEffect(() => { if (!pen && !big) setTextOpen(false); }, [pen, big]);
+  useEffect(() => { if (!big && own) setSide('none'); }, [big]); // eslint-disable-line react-hooks/exhaustive-deps
   const started = useRef(false); // an empty document opens to be written in
   const pasteRef = useRef({ teacher, eff, space: '' });
   pasteRef.current = { teacher, eff, space: mediaSpace || classId };
@@ -324,7 +334,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [synced, setSynced] = useState(false);
   useWaiting(!!page && !synced, undefined, 8000); // then the page itself says that it isn't there yet
   const [defOpen, setDefOpen] = useState(false);
-  const [big, setBig] = useState(display === 'full' ? false : false);
   const [paperAppearance, setPaperAppearance] = useState<'auto' | 'white' | 'black'>(() => {
     try { const v = localStorage.getItem('ll.paperAppearance'); return v === 'white' || v === 'black' ? v : 'auto'; } catch { return 'auto'; }
   });
@@ -449,7 +458,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         CommentMark,
         Suggestions.configure({ get: () => live.current, denied: () => notWords.current() }),
         CommentPlaces.configure({ get: () => places.current }),
-        Placeholder.configure({ placeholder: ({ node }) => (node.childCount ? '' /* a picture on its own has no words, but the line isn’t empty */ : node.type.name === 'heading' ? 'Heading' : 'Type / to add a heading, table, picture, IPA and more'), showOnlyCurrent: true }),
+        Placeholder.configure({ placeholder: ({ node }) => (node.childCount ? '' /* a picture on its own has no words, but the line isn’t empty */ : node.type.name === 'heading' ? 'Heading' : byTouch() ? 'Tap + to add a heading, table or picture' : 'Type / to add a heading, table, picture, IPA and more'), showOnlyCurrent: true }),
         Collaboration.configure({ document: session.doc, field: fieldOf(tabId) }),
         KeepRedo,
         CaretKept.configure({ awareness: session.provider.awareness }),
@@ -657,7 +666,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (!wcOpen) return;
     const f = () => tick((n) => n + 1);
     // A click anywhere else closes it.
-    const away = (e: MouseEvent) => !(e.target as HTMLElement).closest?.('.cd-wc-wrap') && setWcOpen(false);
+    const away = (e: MouseEvent) => !(e.target as HTMLElement).closest?.('.cd-wc-wrap, .pho-over') && setWcOpen(false);
     document.addEventListener('selectionchange', f);
     document.addEventListener('mousedown', away);
     return () => (document.removeEventListener('selectionchange', f), document.removeEventListener('mousedown', away));
@@ -730,7 +739,14 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const tab = tabOfComment(session.doc, id, threads[id].spot);
     if (tab && tab !== tabId) openTab(tab);
   }, [editor, synced, threads]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!editor || !synced || started.current) return; started.current = true; if (handheld && writes && editor.isEmpty) setPen(true); }, [editor, synced, writes]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editor || !synced || started.current) return; started.current = true; if (page && phone && writes && editor.isEmpty) setPen(true); }, [editor, synced, writes]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A press on words with a pronunciation mark or a grammar label opens the tool they came from.
+  useEffect(() => {
+    if (!handheld || !editor) return;
+    const dom = editor.view.dom, show = (e: Event) => { const m = (e as CustomEvent<string>).detail; if (m === 'glabel') setToolOpen('Grammar'); else if (['sstress', 'inton', 'speechSound'].includes(m)) setToolOpen('Pronunciation'); };
+    dom.addEventListener(OPEN_MARK, show);
+    return () => dom.removeEventListener(OPEN_MARK, show);
+  }, [handheld, editor]);
   if (!editor) return <div className="cd cd-wait" />;
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
   // An earlier version, chosen in Version history, stands on the page in place of the document until it is put away.
@@ -814,10 +830,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setActiveComment(null); // words written for a comment that was never sent stay in the box
   };
   commentNow.current = startComment;
+  // The press itself can let go of the words chosen: a comment is about those there were as the finger went down.
+  const near = useRef<{ from: number; to: number } | null>(null);
   // The Add window's Go to rows in a document: what the Insert menu does, found by search.
   const docGoTo = (() => {
     const go = (f: () => void) => () => { setGallery(null); window.setTimeout(f, 0); };
-    const tool = (label: string) => go(() => document.querySelector<HTMLButtonElement>(`.cd-bar button[aria-label="${label}"], .pb-g button[aria-label="${label}"]`)?.click());
+    const tool = (label: string) => go(() => handheld ? setToolOpen(label as ToolName) : document.querySelector<HTMLButtonElement>(`.cd-bar button[aria-label="${label}"], .pb-g button[aria-label="${label}"]`)?.click());
     const rows: { id: string; run: () => void }[] = [
       { id: 'page-break', run: go(() => { insertPageBreak(editor); }) },
       { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Put the cursor in a paragraph outside any list, table or box to start a new section.'); }) },
@@ -903,6 +921,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const wordCountRow: DocumentMenuItem = { label: 'Word count', icon: 'wordCount', keys: ['how many words', 'characters', 'details', 'reading time'], run: () => setWcOpen(true) };
   const readRow: DocumentMenuItem = { label: aloud ? 'Stop reading aloud' : 'Read aloud', icon: 'readAloud', run: () => {
     if (aloud) return setAloud(null);
+    // Reading on a phone there is no cursor: from the first line on the screen.
+    if (reading && editor.state.selection.empty) { const seen = editor.view.posAtCoords({ left: 24, top: 96 }); if (seen) editor.commands.setTextSelection(seen.pos); }
     const parts = partsToRead(editor);
     if (!parts.length) return void tell('Select some text, or put the cursor where you want to start.');
     wakeVoice(); setAloud(parts);
@@ -956,6 +976,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const showText = () => { setSide('none'); if (docked && !panels.right) panels.toggleRight(); };
   // Format → Paragraph…: the settings are in the pane, so it comes to them; a window without the pane has a small window.
   const showParagraph = () => {
+    if (handheld) return setAllText('Paragraph');
     if (!docked) return setParagraphOpen('indents');
     closeFront(); frontElementTab(false); showText();
     window.setTimeout(() => { const at = document.querySelector<HTMLElement>('.text-pane section[aria-label="Paragraph"]'); at?.scrollIntoView({ block: 'start' }); at?.querySelector<HTMLElement>('[role=radio][aria-checked=true], button')?.focus({ preventScroll: true }); }, 60);
@@ -968,6 +989,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     for (let d = $at.depth; d > 0; d--) if ($at.node(d).isTextblock) at = $at.end(d);
     editor.setEditable(true);
     if (state.selection.empty) editor.commands.setTextSelection(at);
+    editor.view.dom.focus({ preventScroll: true });
+  };
+  // The same in a task: its page opens with the press, and the keyboard comes with it.
+  const openOwn = () => {
+    if (!own || !writes) return setBig(true);
+    flushSync(() => setBig(true));
+    editor.setEditable(true);
     editor.view.dom.focus({ preventScroll: true });
   };
   const togglePane = () => {
@@ -1022,7 +1050,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     {gate('icons') !== 'hide' && <EmojiTool editor={editor} />}
   </>);
   const addPhonemic = () => editor.chain().focus().insertContent([{ type: 'text', text: ' ' }, newIpa('RP')]).run();
-  const pressTool = (label: string) => () => host?.closest('.dp')?.querySelector<HTMLButtonElement>(`.cd-pagebar [aria-label="${label}"]`)?.click();
+  const pressTool = (label: ToolName) => () => handheld ? setToolOpen(label) : host?.closest('.dp')?.querySelector<HTMLButtonElement>(`.cd-pagebar [aria-label="${label}"]`)?.click();
   const languageRows = [
     ...(gate('pron') !== 'hide' ? [
       { label: 'Phonemic symbols (IPA)', icon: 'ipa', disabled: !writing, run: () => { addPhonemic(); } },
@@ -1090,6 +1118,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             <UiIcon name="discuss" size={17} />
             {nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}
           </button>
+          {handheld && writing && eff === 'suggest' && <span className="cd-suggesting">Suggesting</span>}
           {handheld && writing && <button type="button" className="cd-done" onClick={() => { editor.commands.blur(); setPen(false); }}>Done</button>}
           {locked ? <span className="cd-locked"><UiIcon name="lock" size={14} /> Locked</span> : handheld ? null : <span className="cd-mode"><Select value={mode} options={allowed.map((m) => ({ v: m, label: MODE_LABEL[m].label, icon: MODE_LABEL[m].icon }))} onChange={setMode} label="Document mode" search={false} /></span>}
         </>,
@@ -1146,7 +1175,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 </span>
               )}
               <CommentList notes={notes} open={activeComment} onOpen={(id) => (id ? openComment(id) : setActiveComment(null))} onHover={setPointed} placeKey={docKey} typing={writingNow} accept={acceptChange}
-                empty={eff === 'suggest' ? 'Type to suggest a change. Others see it in your colour.' : canComment ? 'No comments yet. Select some words, a picture or a table, then press the button beside your selection.' : 'Suggestions and comments will appear here.'} />
+                empty={eff === 'suggest' ? 'Type to suggest a change. Others see it in your colour.' : canComment ? 'No comments yet. Select some words, a picture or a table, then ' + (handheld ? 'choose Comment.' : 'press the button beside your selection.') : 'Suggestions and comments will appear here.'} />
             </>
           )}
   </>;
@@ -1166,7 +1195,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const body = (
     <div className={'cd' + (big ? ' big' : '') + ' m-' + eff + (locked ? ' is-locked' : '') + (paneOpen ? ' has-pane' : '')} style={docked ? { ['--rw' as string]: `min(${paneWidth}px, max(${PANE_WIDTHS.right}px, 100vw - 760px))` } : undefined}>
       {pageTools}
-      {!(page && toolSlot) && <div className="cd-top">
+      {own && big && <PhoneHead back={{ label: 'the task', onClick: () => setBig(false) }} title={title || 'Shared document'}>
+        <button type="button" className="pho-tool cd-own-cmt" onClick={() => setSide(side === 'none' ? 'notes' : 'none')} aria-label="Comments and suggestions"><UiIcon name="discuss" size={22} />{nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}</button>
+        {writes && <button type="button" className="btn link cd-own-done" onClick={() => setBig(false)}>Done</button>}
+      </PhoneHead>}
+      {!(page && toolSlot) && !(own && big) && <div className="cd-top">
         <span className="cd-title">
           <UiIcon name="task" size={16} />
           {title || 'Shared document'}
@@ -1204,15 +1237,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           </button>
         )}
         <span className="cd-words" data-tip="Without the reference list"><WordsNow editor={editor} /> words</span>
-        {display !== 'inline' || big ? (
-          <button type="button" className="cd-icon" onClick={() => setBig(!big)} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
+        {(display !== 'inline' || big) && !reading ? (
+          <button type="button" className="cd-icon" onClick={() => (big ? setBig(false) : openOwn())} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
             <UiIcon name={big ? 'fullscreenOff' : 'fullscreen'} size={16} />
           </button>
         ) : null}
       </div>}
       {page && writing && <span className="document-page-setup"><EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}><PageTools editor={editor} layout={{ ...layout, pageNumbers: hf.numbered }} setLayout={applySetup} part="setup" openRequest={pageSetupRequest} onRunning={eff === 'edit' && !locked ? () => void hf.write('header') : undefined} /></EditorClassContext.Provider></span>}
       {page && writing && profileTeacher && <span className="document-citation"><CiteTool editor={editor} openRequest={citationRequest} /></span>}
-      {page && !writing && wcOpen && <span className="cd-wc-wrap is-free">{countCard}</span>}
+      {page && wcOpen && (handheld ? <PhoneSheet title="Word count" className="count-sheet" onClose={() => setWcOpen(false)}>{countCard}</PhoneSheet> : !writing && <span className="cd-wc-wrap is-free">{countCard}</span>)}
       {page && inBar(<DocumentMenuBar editor={writingIn} menus={[
         { label: 'File', items: [
           ...(fileRows ? [...fileRows.first, 'sep' as const] : []),
@@ -1403,7 +1436,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         ] },
         ])(writingIn),
         ])),
-      ]} oneButton={phone} first={handheld ? [
+      ]} oneButton={phone} short={handheld ? ['Share', 'Find', 'Read aloud', 'Page setup', 'Version history', 'Download', 'Print', 'Word count'] : undefined} first={handheld ? [
         { label: 'Tabs and outline', icon: 'toc', run: () => setNavOver(true) },
         { label: nSugg + open.length ? `Comments and suggestions (${nSugg + open.length})` : 'Comments and suggestions', icon: 'comments', run: () => showNotes() },
         ...(!locked && allowed.filter((m) => m !== 'view').length > 1 ? [{ label: 'Document mode', icon: 'review', items: allowed.filter((m) => m !== 'view').map((m) => ({ label: MODE_LABEL[m].label, checked: mode === m, run: () => setMode(m) })) }] : []),
@@ -1439,13 +1472,20 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {page && !docked && history.panel}
       {page && <div className={'cd-top-back' + (paged && showRuler && !past ? ' has-ruler' : '')} aria-hidden="true" />}
       {writing && page && !phone && PageBar()}
-      {writing && handheld && createPortal(<WritingBar editor={writingIn} onText={() => setTextOpen(true)} textOpen={textOpen} onPicture={() => pickPictures(writingIn)} onAdd={() => setGallery({})} />, document.body)}
+      {writing && handheld && createPortal(<WritingBar editor={writingIn} onText={() => setTextOpen(true)} textOpen={textOpen} onPicture={() => pickPictures(writingIn)} onAdd={() => setGallery({})} end={<BarEnd editor={writingIn} onComment={canComment && quote && !inRunning ? startComment : undefined} />} />, document.body)}
+      {handheld && inRunning && <RunningSheet hf={hf} body={editor} />}
+      {writing && handheld && allText && <ToolSheet editor={writingIn} title="Text settings" className="all-text" onClose={() => { setAllText(''); writingIn.commands.focus(); }}><ScrollTo to={allText}><TextPane editor={writingIn} layout={layout} setLayout={stepLayout} canEdit={eff === 'edit'} running={false} paged={layout.paged} styles={styles} onPickRef={() => setRefOpen(true)} />{eff === 'edit' && !locked && <TabStops layout={layout} setLayout={stepLayout} />}</ScrollTo></ToolSheet>}
       {writing && handheld && textOpen && <PhoneSheet title="Text" clear onClose={() => { setTextOpen(false); writingIn.commands.focus(); }}>
-        <TextChoices editor={writingIn} style={styles.now()} onStyle={styles.use} styles={PHONE_STYLES} font={<PageTools editor={writingIn} layout={layout} setLayout={setLayout} part="fonts" />} />
+        <TextChoices editor={writingIn} style={styles.now()} onStyle={styles.use} styles={PHONE_STYLES} font={page && <PageTools editor={writingIn} layout={layout} setLayout={setLayout} part="fonts" />} />
+        {page && <SheetRow icon="tools" label="More text settings" hint="Styles, spacing, borders and tab stops" onClick={() => { setTextOpen(false); setAllText('all'); }} />}
       </PhoneSheet>}
-      {reading && !past && synced && !aloud && <PhoneMain icon="edit" label={eff === 'suggest' ? 'Suggest' : 'Edit'} onClick={takePen} />}
+      {writing && handheld && toolOpen === 'Pronunciation' && <ProsodyTool editor={writingIn} sheet={() => setToolOpen('')} />}
+      {writing && handheld && toolOpen === 'Grammar' && <SymbolTool editor={writingIn} sheet={() => setToolOpen('')} />}
+      {writing && handheld && toolOpen === 'Emoji' && <ToolSheet editor={writingIn} title="Emoji" className="emoji-sheet" onClose={() => setToolOpen('')}><EmojiPicker onPick={(emoji) => { insertEmoji(writingIn, emoji); setToolOpen(''); }} /></ToolSheet>}
+      {page && reading && !past && synced && !aloud && <PhoneMain icon={quote ? 'discuss' : 'edit'} label={quote ? 'Comment' : eff === 'suggest' ? 'Suggest' : 'Edit'} onNear={() => { near.current = quote ? { from: sel.from, to: sel.to } : null; }}
+        onClick={() => { const at = near.current; if (!at) return takePen(); editor.commands.setTextSelection(at); window.setTimeout(() => commentNow.current(), 0); }} />}
       {page && history.bar}
-      {writing && !page && (
+      {writing && !page && !phone && (
         <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
           {undoTools}
           {textTools}
@@ -1556,15 +1596,15 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         </div>
         {pageEl && !inRunning && <DocComments
           host={pageEl} page={!!page} editor={editor} aw={session.provider.awareness} me={{ id: me.uid, name: author.name }} notes={notes} spots={spots} sugg={sugg} people={everyone} typing={writingNow} viewing={viewing} docKey={docKey} tab={tabId}
-          draft={draft && draft.tab === tabId ? { n: draft.n, quote: draft.quote || wholeName(draft.about), from: draft.from, to: draft.to } : null} text={draftText} setText={setDraftText} post={postComment} cancel={() => { setDraft(null); setDraftText(''); editor.commands.focus(); }} begin={startComment}
+          draft={draft && draft.tab === tabId ? { n: draft.n, quote: draft.quote || wholeName(draft.about), from: draft.from, to: draft.to } : null} text={draftText} setText={setDraftText} post={postComment} cancel={() => { setDraft(null); setDraftText(''); backToText(editor); }} begin={startComment}
           open={activeComment} setOpen={setActiveComment} reply={reply} edit={editComment} remove={deleteThis} react={reactTo} done={canComment ? resolve : undefined} reopen={canComment ? (id) => void reopen(id) : undefined}
           accept={acceptChange} canComment={canComment} />}
         {pointed && pointed !== activeComment && <style>{`.cm-mark[data-comment="${pointed.replace(/[^\w-]/g, '')}"]{ background: color-mix(in srgb, var(--accent) 30%, transparent) !important; box-shadow: 0 2px 0 var(--accent); }`}</style>}
         {inRunning && (docked || hf.pane) && <RunningPane hf={hf} docked={docked} />}
         {page && <ElementPaneOpener open={docked && writing && (!paneOpen || !!paneFront) ? openPane : null} floats={!docked && !showSide && !narrow && !history.isOpen && !inRunning} />}
         {/* In a narrower window, and in a class document inside a lesson, the comments stand by themselves. */}
-        {handheld && showSide && <PhoneSheet title={side === 'people' ? 'Who wrote what' : 'Comments and suggestions'} className="cd-notes-sheet" onClose={() => setSide('none')}>{commentsBody()}</PhoneSheet>}
-        {(!page || (!docked && !phone && showSide)) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
+        {handheld && (page ? showSide : side !== 'none') && <PhoneSheet title={side === 'people' ? 'Who wrote what' : 'Comments and suggestions'} className="cd-notes-sheet" onClose={() => setSide('none')}>{commentsBody()}</PhoneSheet>}
+        {(page ? !docked && !phone && showSide : !(own && big)) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
           <ElementTabs first="Comments" off={!page || narrow}>
           {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => setSide('none')}><UiIcon name="close" size={17} /></button>}
           {commentsBody()}
@@ -1574,6 +1614,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       </EditorClassContext.Provider>
+      {own && reading && !past && synced && <div className="cd-own-foot"><button type="button" className="btn" onClick={openOwn}><UiIcon name="edit" size={18} />{eff === 'suggest' ? 'Suggest changes' : 'Write'}</button></div>}
       <LinkPop editor={writingIn} open={linkOpen} onClose={() => setLinkOpen(false)} places={[]} />
       {(page || teacher) && writing && (
         <EditorContextMenu
@@ -1628,7 +1669,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   );
   if (display === 'full' && !big)
     return (
-      <button type="button" className="cd-open" onClick={() => setBig(true)}>
+      <button type="button" className="cd-open" onClick={openOwn}>
         <span className="cd-open-icon">
           <UiIcon name="task" size={22} />
         </span>
@@ -1639,9 +1680,18 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         <UiIcon name="fullscreen" size={18} />
       </button>
     );
-  return big ? createPortal(<div className="cd-overlay">{body}</div>, document.body) : body;
+  return big ? createPortal(<div className={'cd-overlay' + (own ? ' is-own' : '')}>{body}</div>, document.body) : body;
 }
 
+
+/** What a phone's sheet can open of the computer's toolbar: the names of its buttons. */
+type ToolName = 'Pronunciation' | 'Grammar' | 'Emoji';
+/** The text settings, from the part asked for. */
+function ScrollTo({ to, children }: { to: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { const id = window.setTimeout(() => box.current?.querySelector(`section[aria-label="${to}"]`)?.scrollIntoView({ block: 'start' }), 60); return () => window.clearTimeout(id); }, [to]);
+  return <div ref={box}>{children}</div>;
+}
 
 function DownloadMenu({ onExport, teacher, size, review }: { size?: number; onExport: (kind: 'word' | 'pdf', o: ExportOpts, keep: boolean) => void; teacher: boolean; review: () => Review | null }) {
   const [keep, setKeep] = useState(false);

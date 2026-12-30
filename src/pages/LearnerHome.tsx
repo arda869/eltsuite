@@ -19,7 +19,9 @@ import { useAuth } from '../lib/auth';
 import { AnnouncementBoard } from '../components/AnnouncementBoard';
 import { useMyRecaps } from '../lib/recap';
 import { LearnerBar } from '../components/LearnerBar';
-import { usePhone } from '../components/phone';
+import { PhoneHead, usePhone } from '../components/phone';
+import { Full } from '../flash/Full';
+import './learner-home-phone.css';
 import { CoverArt } from '../components/Covers';
 import { isProxyTab } from '../lib/proxy';
 import { useMyClassChats } from '../messages/classChat/useClassChats';
@@ -112,7 +114,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   }, [classId]);
 
   // On a phone the lessons have a place of their own in the bar.
-  const [params, setParams] = useSearchParams(), shelf = onGamePhone(), onGames = shelf && params.get('part') === 'games', onlyLessons = usePhone() && params.get('show') === 'lessons';
+  const [params, setParams] = useSearchParams(), shelf = onGamePhone(), onGames = shelf && params.get('part') === 'games', phone = usePhone(), onlyLessons = phone && params.get('show') === 'lessons';
   const t = theme(c?.themeColor);
   const visible = shownItems(items, topics);
   // A lesson with printouts is done on paper in class: it shows its name and date, and doesn't open. A
@@ -260,6 +262,41 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             )}
           </section>}
     </>
+  );
+  const words = user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />;
+  const talk = talks && <section className="lh-card">
+              <span className="row-between">
+                <h2>Discussion</h2>
+                <Link className="btn link small" to="/discuss">
+                  Open{unreadThreads ? ` · ${unreadThreads} new` : ''}
+                </Link>
+              </span>
+              {latestThreads.length ? (
+                <ul className="lh-threads">
+                  {latestThreads.map((x) => (
+                    <li key={x.id}>
+                      <Link to={`/discuss/${x.id}`}>
+                        <span>{x.title}</span>
+                        <span className="hint">
+                          {x.replyCount} {x.replyCount === 1 ? 'reply' : 'replies'}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="hint">Nothing here yet.</span>
+              )}
+            </section>;
+  // On a phone the lessons have a place of their own, so Home has only the three newest.
+  const latest = visible.filter((i) => i.type === 'lesson' && !lockedItem(i) && !onPaper(i)).sort((a, b) => madeAt(b) - madeAt(a) || b.order - a.order).slice(0, 3);
+  const newest = (
+    <section className="lh-card lh-newest">
+      <span className="row-between"><h2>Lessons</h2><Link className="btn link small" to="/?show=lessons">All lessons</Link></span>
+      {latest.length ? <ul className="items">
+        {latest.map((i) => <li key={i.id} className="item"><ItemTile item={i} size="sm" label /><Link to={`/learn/${i.id}`} className="title">{i.title}</Link><Mark m={markOf(i, itemResult(i, answers, learnerId))} /></li>)}
+      </ul> : <span className="hint">{tr('No lessons yet. They’ll be here when your teacher shares them.')}</span>}
+    </section>
   );
   // What to do now comes first: the class that is about to start, else the work they have begun.
   const classSoon = !!nextSession && isNow(nextSession, 15);
@@ -436,10 +473,10 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-          {lists}
+          {phone ? <>{words}{talk}{onGames ? lists : newest}</> : lists}
           </div>
           <aside className="lh-side">
-            {user && profile?.role === 'learner' && <MyWords classId={classId} uid={user.uid} name={profile.displayName} learnerId={profile.learnerId} sets={visible.filter((i) => i.type === 'flashcards' && !lockedItem(i))} tagged={tagged} open={!!practising} onOpen={() => setPractising('cards')} onMistakes={() => setPractising('review')} />}
+            {!phone && words}
             <section className="lh-card lh-progress">
               <h2>My progress</h2>
               <div className="lh-bar" role="img" aria-label={`${lessonsDone} of ${lessons.length} lessons done`}>
@@ -482,30 +519,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
             </section>
           )}
 
-            {talks && <section className="lh-card">
-              <span className="row-between">
-                <h2>Discussion</h2>
-                <Link className="btn link small" to="/discuss">
-                  Open{unreadThreads ? ` · ${unreadThreads} new` : ''}
-                </Link>
-              </span>
-              {latestThreads.length ? (
-                <ul className="lh-threads">
-                  {latestThreads.map((x) => (
-                    <li key={x.id}>
-                      <Link to={`/discuss/${x.id}`}>
-                        <span>{x.title}</span>
-                        <span className="hint">
-                          {x.replyCount} {x.replyCount === 1 ? 'reply' : 'replies'}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <span className="hint">Nothing here yet.</span>
-              )}
-            </section>}
+            {!phone && talk}
           </aside>
           </div>
         </PageFrame>
@@ -603,6 +617,8 @@ function PractiseWords({ classId, uid, name, learnerId, start, tagged, onClose }
   // It opens at the top of the page, and the button that opened it may be far below.
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { ref.current?.scrollIntoView({ block: 'start' }); ref.current?.focus({ preventScroll: true }); }, [start]);
+  const phone = usePhone(), title = start === 'review' ? 'Practise my mistakes' : 'Practise my words';
+  if (phone) return <Full label={title} className="lh-full" onClose={onClose} head={<PhoneHead back={{ label: 'Home', onClick: onClose }} title={title} />}><Practise classId={classId} uid={uid} entries={[...entries, ...tagged]} mine={mine} start={start} /></Full>;
   return (
     <section ref={ref} tabIndex={-1} className="lh-card lh-practise" aria-label={start === 'review' ? 'Practise my mistakes' : 'Practise my words'}>
       <span className="row-between">

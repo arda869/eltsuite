@@ -7,6 +7,9 @@ import { openMenuAt } from '../components/ContextMenu';
 import { Chevron } from '../components/Chevron';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
+import { PhoneSheet, usePhone } from '../components/phone';
+import { MoreButton } from '../components/MoreButton';
+import { NSelect } from '../components/Select';
 import './resource-activity-directory.css';
 
 type ActivityRow = { id: string; draft?: HubResourceDraft; edition?: HubResourceEdition };
@@ -18,7 +21,7 @@ const publishedAt = (row: ActivityRow) => row.edition?.publishedAt ?? row.draft?
 
 /** Every lesson and activity in Publishing. Its details are changed in one place, its own page. */
 export function ResourceActivityDirectory({ drafts, published }: { drafts: HubResourceDraft[] | null; published: HubResourceEdition[] | null }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(''), phone = usePhone(), [sorting, setSorting] = useState(false);
   const [filter, setFilter] = useState('all');
   const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
   const [openColumn, setOpenColumn] = useState<string | null>(null);
@@ -71,10 +74,30 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
     catch { setFailed({ id: row.id, message: `We couldn’t delete this ${kind}. Check your connection and try again.` }); }
     finally { setDeleting(null); }
   };
-  const more = (row: ActivityRow, button: HTMLElement) => openMenuAt(button, [
+  const menuOf = (row: ActivityRow) => [
     ...(row.edition ? [{ label: 'Open in Resource Hub', icon: 'link', onClick: () => void window.open(viewLink(row), '_blank', 'noopener') }, 'sep' as const] : []),
     { label: `Delete ${kindOf(row)}…`, icon: 'trash', danger: true, onClick: () => void remove(row) },
-  ]);
+  ];
+  const more = (row: ActivityRow, button: HTMLElement) => openMenuAt(button, menuOf(row));
+  const set = (filter === 'all' ? 0 : 1) + Object.values(columnFilters).filter(Boolean).length + (sort ? 1 : 0), none = <p className="rad-empty">{rows.length ? phone ? 'Nothing matches. Try fewer words, or clear the filters.' : 'Nothing matches this search. Try fewer words, or clear the column filters.' : 'Nothing here yet. Link a lesson or load a prepared one to start.'}</p>;
+
+  if (phone) return <section className="rad-directory" aria-labelledby="rad-heading">
+    <div className="rad-heading"><div><h2 id="rad-heading">All resources</h2><p>Open an activity to change its details or publish it. Teachers see the published copy until you publish again.</p></div></div>
+    <div className="rad-toolbar"><label className="rad-search"><span className="sr-only">Search activities</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search" type="search" enterKeyHint="search" /></label><button type="button" className="btn" aria-haspopup="dialog" onClick={() => setSorting(true)}><UiIcon name="filter" size={18} />Filter and sort{set > 0 && ` (${set})`}</button></div>
+    <ul className="rad-rows" aria-label="Resources">{visible.map(row => {
+      const item = (row.draft ?? row.edition)!, title = item.title || `Untitled ${kindOf(row)}`;
+      const words = <><b>{title}</b><span>{[deleting === row.id ? 'Deleting…' : columnValue(row, 'status'), isLesson(row) ? 'Lesson' : item.number, item.level, item.focus].filter(Boolean).join(' · ')}</span>{failed?.id === row.id && <span className="rad-cell-error" role="alert">{failed.message}</span>}</>;
+      return <li key={row.id} data-menu-row="">{row.draft ? <Link to={`/resource-hub/admin/${row.id}`}>{words}</Link> : <div>{words}</div>}<MoreButton label={`More for ${title}`} items={() => menuOf(row)} /></li>;
+    })}</ul>
+    {!visible.length && (rows.length > 0 || (drafts && published)) && none}
+    {sorting && <PhoneSheet title="Filter and sort" onClose={() => setSorting(false)}><div className="rad-sheet">
+      <label>Show<NSelect value={filter} aria-label="Show" onChange={event => setFilter(event.target.value)}><option value="all">Everything</option><option value="published">Published</option><option value="draft">Drafts</option></NSelect></label>
+      <label>Sort by<NSelect value={sort?.key ?? ''} aria-label="Sort by" onChange={event => setSort(event.target.value ? { key: event.target.value, descending: event.target.value === 'published' } : null)}><option value="">Changed last</option>{COLUMNS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</NSelect></label>
+      {sort && <label>Order<NSelect value={sort.descending ? 'down' : 'up'} aria-label="Order" onChange={event => setSort({ ...sort, descending: event.target.value === 'down' })}><option value="up">{sort.key === 'published' ? 'Oldest first' : sort.key === 'time' ? 'Shortest first' : 'A to Z'}</option><option value="down">{sort.key === 'published' ? 'Newest first' : sort.key === 'time' ? 'Longest first' : 'Z to A'}</option></NSelect></label>}
+      {COLUMNS.filter(([key]) => key !== 'activity' && key !== 'status').map(([key, label]) => <label key={key}>{label}<input value={columnFilters[key] ?? ''} onChange={event => setColumnFilters(current => ({ ...current, [key]: event.target.value }))} placeholder={`Find ${label.toLowerCase()}…`} /></label>)}
+      <div className="rad-sheet-foot"><button type="button" className="btn" disabled={!set} onClick={() => { setFilter('all'); setColumnFilters({}); setSort(null); }}>Clear all</button><button type="button" className="btn primary" onClick={() => setSorting(false)}>Show {visible.length} {visible.length === 1 ? 'resource' : 'resources'}</button></div>
+    </div></PhoneSheet>}
+  </section>;
 
   return <section className="rad-directory" aria-labelledby="rad-heading">
     <div className="rad-heading"><div><h2 id="rad-heading">All resources</h2><p>Open an activity to change its details or publish it. Teachers see the published copy until you publish again.</p></div><span className="rad-count">{rows.length} {rows.length === 1 ? 'resource' : 'resources'}</span></div>
@@ -93,7 +116,7 @@ export function ResourceActivityDirectory({ drafts, published }: { drafts: HubRe
         <td className="rad-date">{columnValue(row, 'published') || '—'}</td>
         <td className="rad-actions-cell"><div className="rad-actions">{row.draft && <Link className="rad-edit" aria-label={`Edit ${title}`} to={`/resource-hub/admin/${row.id}`}><UiIcon name="edit" size={14} />Edit</Link>}<button type="button" className="rad-more" aria-label={`More for ${title}`} data-tip="More" disabled={deleting === row.id} onClick={event => more(row, event.currentTarget)}><UiIcon name="more" size={16} /></button></div></td>
       </tr>;
-    })}</tbody></table>{!visible.length && (rows.length ? <p className="rad-empty">Nothing matches this search. Try fewer words, or clear the column filters.</p> : drafts && published && <p className="rad-empty">Nothing here yet. Link a lesson or load a prepared one to start.</p>)}</div>
+    })}</tbody></table>{!visible.length && (rows.length > 0 || (drafts && published)) && none}</div>
     {openColumn && createPortal(<div className="rad-column-filter rad-filter-popover" style={{ left: Math.max(8, filterPosition.left), top: filterPosition.top }} role="dialog" aria-label={`Filter ${nameOf(openColumn)}`}><label><span>Filter {nameOf(openColumn).toLowerCase()}</span><input autoFocus value={columnFilters[openColumn] ?? ''} onChange={event => setColumnFilters(current => ({ ...current, [openColumn]: event.target.value }))} placeholder={`Find ${nameOf(openColumn).toLowerCase()}…`} /></label><div><button type="button" onClick={() => setColumnFilters(current => { const next = { ...current }; delete next[openColumn]; return next; })}>Clear</button><button type="button" onClick={() => setOpenColumn(null)}>Done</button></div></div>, document.body)}
   </section>;
 }

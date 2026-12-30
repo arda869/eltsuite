@@ -62,11 +62,10 @@ export async function teacherPanel(s, BASE, axe, found) {
   await panel.getByText('Plan and space come from Hill School.').waitFor(); await panel.getByRole('button', { name: 'Open their role' }).waitFor();
   await panel.getByText('Decided by Hill School').click(); await panel.getByRole('button', { name: 'Open Rules for Hill School' }).waitFor();
   need(!await panel.locator('.hq-dl [role=switch]').count(), 'The organisation’s decisions can be changed in the panel.');
-  // On a phone each line of the list says what it is.
-  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/admin?tab=teachers`); const anyway = p.getByRole('button', { name: 'Open it anyway' }), rows = p.locator('.hq-table tbody tr');
-  await anyway.or(rows.first()).first().waitFor(); if (await anyway.count()) await anyway.click(); await rows.first().waitFor();
-  const label = (name) => rows.filter({ hasText: name }).locator('td').nth(2).getAttribute('data-label');
-  need(await label('Maya Lindqvist') === 'Plan' && await label('Priya Raman') === 'Organisation', 'The list calls a plan an organisation.');
+  // On a phone each row says the plan, or the organisation.
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/admin?tab=teachers`); const rows = p.locator('.hq-rows > li'); await rows.first().waitFor();
+  const line = (name) => rows.filter({ hasText: name }).locator('.hq-rows-t > span').first().innerText();
+  need(/ plan( |$)/.test(await line('Maya Lindqvist')) && /^Hill School/.test(await line('Priya Raman')), `The list doesn’t say whose plan it is: ${await line('Maya Lindqvist')} / ${await line('Priya Raman')}`);
   return s;
 }
 

@@ -112,3 +112,14 @@
 @media (max-width: 1100px) { .ram-grid3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .ram-summary { grid-template-columns: 1fr 1fr; } .ram-grid3, .ram-grid2 { grid-template-columns: 1fr; } .ram-terms { columns: 1; } .ram-tile { min-height: 100px; } }
 @media (prefers-reduced-motion: reduce) { .ram-chart g { transition: none; } }
+
+/* On a phone the figures are as wide as the screen. The periods move sideways in their own row. */
+@media (max-width: 700px) { .ram { grid-template-columns: minmax(0, 1fr); padding: 16px; } .ram-head > div { min-width: 0; max-width: 100%; } .ram-seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .ram-seg button { flex: none; } }
+html[data-phone] .ram-seg { height: 52px; flex: 1 1 100%; }
+html[data-phone] .ram-seg button { flex: 1 0 auto; min-width: 44px; font-size: 14px; }
+html[data-phone] .ram-btn { height: 44px; font-size: 14px; }
+html[data-phone] .ram-btn.ram-icon { width: 44px; }
+html[data-phone] .ram-find { flex: 1 1 100%; height: 44px; font-size: 16px; }
+html[data-phone] .ram-table-scroll { max-height: none; overflow: auto hidden; }
+html[data-phone] .ram thead th button { height: 44px; }
+html[data-phone] .ram :is(.ram-axis, .ram-yaxis, .ram-legend, .ram-tip, .ram-delta, .ram-rank, .ram-tile-label, .ram-seg button, small, thead th button) { font-size: 13px; }

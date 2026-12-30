@@ -21,6 +21,8 @@ export const BACKGROUNDS: Background[] = [
   { k: 'rooms/living-room', label: 'Living room' },
   { k: 'rooms/garden-room', label: 'Garden room' },
 ];
+/** What a choice is called. */
+export const backgroundName = (k: string) => (k === 'none' ? 'None' : k === 'blur' ? 'Blur' : k === 'own' ? 'Your own picture' : BACKGROUNDS.find((b) => b.k === k)?.label);
 const BEFORE = new Map([['study', 'reading-corner'], ['evening', 'evening-in'], ['harbour', 'waves'], ['sage', 'sunrise'], ['paper', 'valley']]);
 /** What to draw for a remembered choice. One nobody knows any more is blurred: a room that was hidden stays hidden. */
 export const backgroundNow = (k: string) => (k === 'none' || k === 'blur' || BACKGROUNDS.some((b) => b.k === k) ? k : BEFORE.get(k) ?? 'blur');

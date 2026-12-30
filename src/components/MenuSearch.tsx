@@ -1,3 +1,4 @@
+import { byTouch } from '../lib/touch';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flatCommands, type DocumentMenuItem, type DocumentMenuCommand } from './DocumentMenuBar';
 
@@ -53,7 +54,7 @@ export function MenuSearch({ menus, onClose }: { menus: Menu[]; onClose: () => v
         ))}
       </ul>
       {words.length > 0 && !hits.length && <p className="ms-empty">Nothing in the menus matches “{q}”. Try another word.</p>}
-      {!words.length && <p className="ms-empty">Type what you want to do. Enter chooses the first match.</p>}
+      {!words.length && <p className="ms-empty">Type what you want to do.{byTouch() ? '' : ' Enter chooses the first match.'}</p>}
     </dialog>
   );
 }

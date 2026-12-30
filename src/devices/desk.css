@@ -7,7 +7,7 @@
 .dv-row > .dv-device { margin-left: 16px; }
 .dv-room { position: relative; flex: 1; min-height: 0; }
 .dv-room > .empty { text-align: center; padding-top: 64px; }
-.dv-device { position: absolute; transition: left .2s, top .2s; }
+.dv-device { position: absolute; transition: left var(--t-move) var(--e-move), top var(--t-move) var(--e-move); }
 .dv-device[hidden] { display: block; visibility: hidden; pointer-events: none; }
 .dv-head { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .dv-head > .dv-who { flex: 0 1 auto; min-width: 0; max-width: 220px; }

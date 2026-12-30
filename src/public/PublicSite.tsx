@@ -6,6 +6,7 @@ import { Wordmark } from '../components/Wordmark';
 import { useAuth } from '../lib/auth';
 import { useSignUpOpen } from '../lib/signup';
 import { useAlwaysLight } from '../lib/theme';
+import { useBackCloses } from '../lib/touch';
 import { AskForInvitation } from './AskInvitation';
 import { EmailLink, mail } from './EmailLink';
 import './public.css';
@@ -44,7 +45,15 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
   const [menu, setMenu] = useState(false);
   const { user, profile } = useAuth(), inside = !!user && !!profile;
   const location = useLocation();
-  const toggle = useRef<HTMLButtonElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null), header = useRef<HTMLElement>(null);
+  // The menu closes with the phone's Back and with a press on the page.
+  useBackCloses(menu, () => setMenu(false));
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => { if (!header.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [menu]);
   useAlwaysLight();
   useLayoutEffect(publicPageOpen, []); // a phone may zoom a public page
   // Before the page is drawn, so it never takes back a scroll someone has already made.
@@ -70,7 +79,7 @@ export function PublicLayout({ children, title, about = DESCRIPTION, found = fal
   return (
     <div className="pub pub-v2">
       <a className="pub-skip" href="#public-main">Skip to content</a>
-      <header className="pub-header" onKeyDown={(e) => { if (e.key === 'Escape' && menu) { setMenu(false); toggle.current?.focus(); } }}>
+      <header ref={header} className="pub-header" onKeyDown={(e) => { if (e.key === 'Escape' && menu) { setMenu(false); toggle.current?.focus(); } }}>
         <Link to="/" className="pub-home-link" aria-label="ELT Suite home"><Wordmark /></Link>
         <nav id="public-nav" className={menu ? 'is-open' : ''} aria-label="Main navigation">
           {NAV.map(([to, label, paths]) => <Link key={to} to={to} aria-current={paths.includes(location.pathname) ? 'page' : undefined}>{label}</Link>)}

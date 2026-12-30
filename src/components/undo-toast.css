@@ -18,3 +18,7 @@ html[data-phone]:not([data-messages]) :is(.undo-toast, .wn-toast) { box-sizing: 
 html[data-phone][data-theme='light'] .wn-toast, html[data-phone]:not([data-theme='dark']) .wn-toast { background: #262420; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); font-weight: 400; }
 html[data-phone][data-theme='dark'] .wn-toast { background: #f3f1ec; color: #262420; font-weight: 400; }
 html:root[data-phone][data-said][data-said] :is(.shell.shell > .page-frame, .lib-shell.lib-shell) { padding-bottom: 152px; }
+/* With a window or a sheet open they stand at the top of the screen, and what is open leaves them that room: no title, row or
+   button is ever under one. */
+html:root[data-phone][data-sheet][data-sheet][data-sheet] :is(.undo-toast-wrap, .wn-toast-wrap, .toasts, .ma-toast, .hq-toast, .ttb-toast, .spelling-toast) { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
+html:root[data-phone][data-sheet]:has(.undo-toast, .wn-toast) { --wn-max: calc(100dvh - 92px - env(safe-area-inset-top)); .pho-sheet { max-height: var(--wn-max); } }

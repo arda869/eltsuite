@@ -11,6 +11,8 @@ import { clockText, nameList, type Voice } from '../../lib/roomPlan';
 import { Avatar } from '../avatars';
 import { useCallKeys, Video, Voices } from '../CallScreen';
 import { AllowSteps } from '../JoinPreview';
+import { usePhone } from '../../lib/useMedia';
+import { PhoneSheet } from '../phone';
 import { classRoomUrl, joinClassVideo, previewClassVideo } from '../VideoCall';
 import { UiIcon } from '../UiIcon';
 import { FoldPictures, useVideoFolded } from './ClassVideo';
@@ -89,9 +91,11 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
   const wholeClass = isOwnClass(open?.url ?? '') && !open?.group;
   const [chose, setChose] = useState<boolean | null>(() => { try { const v = localStorage.getItem('ll.seeEveryone'); return v ? v === '1' : null; } catch { return null; } });
   const [once, setOnce] = useState(false);
-  const all = wholeClass ? chose ?? window.innerWidth > 700 : once;
+  // A phone's screen is for the task: everybody is in a sheet over it, one press away.
+  const phone = usePhone();
+  const all = wholeClass && !phone ? chose ?? window.innerWidth > 700 : once;
   const setAll = () => {
-    if (!wholeClass) return setOnce((v) => !v);
+    if (!wholeClass || phone) return setOnce((v) => !v);
     setChose(!all);
     try { localStorage.setItem('ll.seeEveryone', all ? '0' : '1'); } catch { /* this time only */ }
   };
@@ -141,13 +145,15 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
     if ((await retryMic()) && micsOff && !mine) setMic(false); // it works; it stays off while the teacher explains
     setTrying(false);
   };
+  const leave = <button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button>;
+  const everyone = (phone ? [...s.tiles].sort((a, b) => Number(b.role === 'teacher') - Number(a.role === 'teacher') || Number(a.local) - Number(b.local)) : s.tiles).map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} />);
   return (
     <>
       <Voices tiles={s.tiles} />
       <div className={'rm-strip' + (folded ? ' is-folded' : '')} role="region" aria-label="The call">
         <RecordingNotice call={open} />
         <div className="rm-strip-top">
-          {!(wholeClass && all) && <div className="rm-faces" hidden={folded}>
+          {!((wholeClass || phone) && all) && <div className="rm-faces" hidden={folded}>
           {gone && <span className="rm-tile"><span className="rm-off"><Avatar name={gone.name} size={40} /></span><span className="rm-name">{gone.name}</span><span className="rm-over"><Ic n="plug" s={13} />Coming back…</span></span>}
           {row.slice(0, 4).map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} face={40} />)}
           </div>}
@@ -158,9 +164,10 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
             </span>
             <CallControls s={s} call={open} small
               extra={<>
-                {wholeClass && !folded && <button type="button" className={all ? 'on' : ''} aria-pressed={all} aria-label="See everyone" data-tip={all ? 'See fewer' : 'See everyone'} onClick={setAll}><Ic n="grid" s={17} /></button>}
-                <button type="button" className="leave" aria-label="Leave the call" data-tip="Leave the call" onClick={leaveCall}><Ic n="leave" s={17} /><span>Leave</span></button>
+                {(phone ? s.tiles.length > 1 : wholeClass && !folded) && <button type="button" className={all ? 'on' : ''} aria-pressed={all} aria-label="See everyone" data-tip={all ? 'See fewer' : 'See everyone'} onClick={setAll}><Ic n="grid" s={17} /></button>}
+                {!phone && leave}
               </>}
+              last={phone && leave} rows={[{ icon: 'grid', label: 'See everyone', go: () => setOnce(true) }]}
               more={<button type="button" role="menuitemcheckbox" aria-checked={all} onClick={setAll}><span className="ks-tick">{all && <Ic n="check" s={14} />}</span>See everyone</button>} />
           </div>
           <FoldPictures folded={folded} onFold={setFolded} />
@@ -175,7 +182,8 @@ export function LearnerCall({ c, live, itemId, uid, learnerId, openTask, onStrip
         {listenOnly && s.micBlocked && <div className="rm-row rm-muted"><span className="g rm-soft">You can listen. Your group can’t hear you.</span><Btn size="sm" onClick={() => setListenOnly(false)}>Turn on my microphone</Btn></div>}
         {screen && <div className="rm-shared"><Video track={screen.screenTrack} fit="contain" /><span className="rm-name">{first(screen.name)}’s screen</span></div>}
         {!screen && watch && <div className="rm-shared" hidden={folded}><RTile t={watch} s={s} name={first(watch.name)} face={72} /></div>}
-        {all && <div className="rm-grid all" hidden={folded}>{s.tiles.map((t) => <RTile key={t.id} t={t} s={s} name={t.local ? 'You' : first(t.name)} />)}</div>}
+        {all && !phone && <div className="rm-grid all" hidden={folded}>{everyone}</div>}
+        {all && phone && <PhoneSheet title="Everyone in the lesson" onClose={() => setOnce(false)} className="rm-all-sheet"><div className="rm-grid">{everyone}</div></PhoneSheet>}
       </div>
       {card}
       {help && (

@@ -26,7 +26,9 @@ import { PhoneMain, PhoneSheet, usePhone } from '../components/phone';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type Item } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
-import { addMonths, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
+import { PickSheet } from '../components/phone/PickSheet';
+import { PhoneMonth } from './timetable/PhoneMonth';
+import { addMonths, clockRange, lengthText, longDay, MINS, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
 import { HOUR, hourFits, HOURS_FROM, HOURS_TO, TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { MiniMonth, Schedule } from './timetable/Schedule';
@@ -115,7 +117,7 @@ function Week() {
     if (linked) return 'day';
     const saved = VIEWS.find((v) => v.k === store.get('view'))?.k;
     // A phone starts with what is coming up; an empty day says nothing. After that, the view chosen last.
-    return narrowNow() ? (saved && saved !== 'week' && saved !== 'month' ? saved : 'schedule') : saved ?? 'week';
+    return saved ?? (narrowNow() ? 'schedule' : 'week');
   });
   const [anchor, setAnchor] = useState(() => linked ?? startOfDay(Date.now()));
   const [dir, setDir] = useState(0);
@@ -141,7 +143,7 @@ function Week() {
   useBackCloses(drawer && !phone, () => setDrawer(false)); // a phone's sheet has its own
   // Phones show a day, three days or the schedule; weeks and months need a bigger screen.
   useEffect(() => {
-    if (narrow && (view === 'week' || view === 'month')) setViewNow('day');
+    if (narrow && !phone && (view === 'week' || view === 'month')) setViewNow('day');
   }, [narrow, view]);
   // The teacher's time zone; and sessions from before time zones were kept get theirs, once.
   useEffect(() => void (uid && saveMyZone(uid)), [uid]);
@@ -231,6 +233,7 @@ function Week() {
     return new Set([...occurrences(sessions, a, addMonths(a, 5)), ...learning.flatMap((c) => occurrences(c.sessions, a, addMonths(a, 5)))].map((o) => startOfDay(o.start)));
   }, [sessions, learning, anchor]);
 
+  const [long, setLong] = useState<GridEv | null>(null); // whose length is being chosen, on a phone
   const closeAll = () => (setPending(null), setPicked(null), setMore(null), setPhoning(null));
   const go = (d: number) => (closeAll(), setDir(d), setAnchor((a) => step(view, a, d)));
   const page = useRef<HTMLDivElement>(null);
@@ -367,11 +370,11 @@ function Week() {
   useNewHere([{ label: 'Class or meeting', letter: 'C', icon: 'calendar', run: addNew }]);
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || typingIn(e.target) || editing || scope || grouping || covered() || document.querySelector('.sel-list, [role="menu"]')) return;
+    if (e.defaultPrevented || typingIn(e.target) || editing || scope || grouping || covered() || document.querySelector('.sel-list, .pick-over, [role="menu"]')) return;
     const t = e.target as HTMLElement;
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-occ]')?.dataset.occ;
     const target = picked?.ev ?? evs.find((x) => x.key === focused);
-    const inCard = !!t.closest?.('.ttb-pop'), view = VIEWS.find((v) => v.key && pressed(e, v.key));
+    const inCard = !!t.closest?.('.ttb-pop, .ttb-pop-sheet'), view = VIEWS.find((v) => v.key && pressed(e, v.key));
     const act = pressed(e, 'today') ? () => jump(startOfDay(Date.now()))
       : view ? () => setView(view.k)
       : !inCard && !t.closest?.('[role="radiogroup"], [role="tablist"], [role="grid"]') && pressed(e, 'before') ? () => go(-1)
@@ -402,6 +405,7 @@ function Week() {
     return [
       ...(go ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
       ...(ev.edit ? [{ label: 'Edit', icon: 'edit', onClick: () => edit(ev) }] : []),
+      ...(phone && ev.edit ? [{ label: 'How long…', icon: 'timer', onClick: () => { closeAll(); setLong(ev); } }] : []),
       'sep',
       ...(ev.edit && !ev.o.s.id.startsWith('i:') ? [{ label: 'Remove', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void takeOut(ev) }] : []),
     ];
@@ -517,7 +521,7 @@ function Week() {
             </h2>
             <span className="ttb-bar-r">
               <span className="seg ttb-views" role="radiogroup" aria-label="View">
-                {VIEWS.filter((v) => !narrow || v.k === 'day' || v.k === 'three-days' || v.k === 'schedule').map((v) => (
+                {VIEWS.filter((v) => !narrow || phone || v.k === 'day' || v.k === 'three-days' || v.k === 'schedule').map((v) => (
                   <button key={v.k} type="button" role="radio" aria-checked={view === v.k} className={view === v.k ? 'on' : ''} onClick={() => setView(v.k)} data-tip={v.key ? tipOf(v.label, v.key) : v.label}>
                     {v.label}
                   </button>
@@ -527,9 +531,11 @@ function Week() {
             </span>
           </header>
           <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
-            {classes && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
+            {classes && !everything.length && !evs.length && view !== 'schedule' && !(phone && view === 'month') && <p className="ttb-nothing">Nothing here yet. Choose a time{phone ? '' : ', or drag across the hours,'} to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
+            ) : view === 'month' && phone ? (
+              <PhoneMonth days={days} month={monthStart(anchor)} day={anchor} evs={evs} picked={pickedKey} dir={dir} onSelect={(d) => (closeAll(), setDir(monthStart(d) === monthStart(anchor) ? 0 : d > anchor ? 1 : -1), setAnchor(d))} onPick={onPick} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : view === 'month' ? (
               <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = offered(d, newFor()); onCreate(st, st + 3600e3, at); }} onEmptyMenu={(e, d, at) => { const st = offered(d, newFor()); onEmptyMenu(e, st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : (
@@ -568,7 +574,7 @@ function Week() {
         </Pop>
       )}
       {picked && ps && (
-        <Pop key={picked.ev.key} at={picked.at} label={nameOf(picked.ev.o) || 'Session'} onClose={() => setPicked(null)} width={380}>
+        <Pop key={picked.ev.key} at={picked.at} label={(phone && ps.kind === 'class' && cls(ps.classId)?.name) || nameOf(picked.ev.o) || 'Session'} onClose={() => setPicked(null)} width={380}>
           <SessionPop
             o={picked.ev.o}
             c={cls(ps.classId)}
@@ -597,10 +603,11 @@ function Week() {
       )}
       {grouping && <SessionGroups classId={grouping.classId} roster={rosterOf(grouping.classId)} activeId={live[grouping.classId]?.groupSetId ?? null} onClose={() => (setGrouping(null), window.setTimeout(() => setPicked(grouping.back)))} />}
       {more && (
-        <Pop at={more.at} label={`Sessions on ${shortDay(more.day)}`} onClose={() => setMore(null)} width={280}>
+        <Pop at={more.at} label={phone ? longDay(more.day) : `Sessions on ${shortDay(more.day)}`} onClose={() => setMore(null)} width={280}>
           <MoreList day={more.day} list={more.list} onPick={(ev, at) => (setMore(null), setPicked({ ev, at }))} />
         </Pop>
       )}
+      {long && (() => { const now = Math.round((long.o.end - long.o.start) / 60000); return <PickSheet title="How long" options={[...new Set([...MINS, now])].sort((a, b) => a - b).map((m) => ({ v: String(m), label: lengthText(m), hint: clockRange(long.o.start, long.o.start + m * 60000) }))} chosen={[String(now)]} onClose={() => setLong(null)} onPick={(v) => { const ev = long; setLong(null); if (Number(v) !== now) void change(ev, ev.o.start, Number(v)); }} />; })()}
       {editing && (
         <SessionDialog
           init={editing}

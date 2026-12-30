@@ -29,7 +29,9 @@ import { PageCanvas, type CanvasHandle } from './PageCanvas';
 import { NotebookBar, type BarTab } from './Toolbar';
 import { PhoneNotebook } from './PhoneNotebook';
 import { usePhone } from '../components/phone';
-import { useBackCloses } from '../lib/touch';
+import { onPhone } from '../lib/useMedia';
+import { mayCarry, useBackCloses } from '../lib/touch';
+import { carryRow } from '../components/phone/carryRow';
 import { flushSync } from 'react-dom';
 import type { Tool } from './tools';
 import './notebook.css';
@@ -57,7 +59,7 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
   const ready = tree.loaded && lessonsReady;
   const tabs = useMemo(() => tabsOf(tree, lessons, teacher).filter((t) => (!only || t.id === start?.sid) && !away?.includes(t.itemId ?? t.doc?.itemId ?? '')), [tree, lessons, away, teacher, only, start?.sid]);
   const [place, setPlace] = useState<Place>({ sid: start?.sid ?? '', pid: start?.pid ?? null });
-  const [panel, setPanel] = useState<'' | 'sections' | 'pages'>(''); // the sliding lists, where there is no room for both beside the page
+  const [panel, setPanel] = useState<'' | 'sections' | 'pages'>(() => (onPhone() && !onReading && !only && !start?.pid ? 'pages' : '')); // the sliding lists, where there is no room for both beside the page
   const root = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
   useEffect(() => {
@@ -130,14 +132,18 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
   }, [ready, only, teacher, writes, tabs, tree, classId, me]);
 
   const mayWrite = writes && !!meta && (teacher || !meta.locked);
-  // On a learner's phone: the lists, or the page, which is read until they press Write.
-  const phone = usePhone() && !!onReading, [writing, setWriting] = useState(false), [came, setCame] = useState(false);
+  // On a phone: the lists, or the page, which is read until they press Write.
+  // Except on a learner's own page, which has nothing else, an open page covers what it is in (`full`). While the
+  // teacher moves the class it stays in the lesson, under its bar.
+  const phone = usePhone(), full = !onReading && !(only && !onBack), [writing, setWriting] = useState(false), [came, setCame] = useState(false);
   const reading = phone && !panel, says = useRef(onReading);
   says.current = onReading;
   useLayoutEffect(() => { says.current?.(reading); }, [reading]);
   useEffect(() => () => says.current?.(false), []);
   const stopWriting = () => { (document.activeElement as HTMLElement | null)?.blur(); setTool({ k: 'type' }); setWriting(false); };
-  useBackCloses(reading && came, () => { setPanel('pages'); setCame(false); });
+  // In a class, its pages come first; in a lesson, Back goes to the task.
+  useBackCloses(phone && !!onBack, () => onBack?.());
+  useBackCloses(reading && (came || (full && !only)), () => { setPanel('pages'); setCame(false); });
   useBackCloses(reading && writing, stopWriting);
   const page = usePageDoc(classId, meta ? meta.id : null, useSteady(me, teacher), mayWrite);
   const people = usePeople(page);
@@ -280,16 +286,17 @@ export function ClassNotebook({ classId, me, lessons, away, lessonsReady = true,
     </nav>
   );
   const pageList = (
-    <PageList foot={only && !follow ? toBin : null} list={list} place={place} teacher={teacher && writes} title={tab?.title ?? ''} onBack={wide || only ? undefined : () => setPanel('sections')}
+    <PageList foot={only && !follow ? toBin : null} list={list} place={place} teacher={teacher && writes} title={tab?.title ?? ''} onBack={phone && only ? onBack : wide || only ? undefined : () => setPanel('sections')} backTo={phone && only ? 'Back to the task' : undefined}
       onOpen={(p) => { setBin(false); setPlace({ sid: p.sid, pid: p.id }); setPanel(''); setCame(true); }} locked={!!follow} onAdd={writes && tab && !follow ? () => void newPage() : undefined}
       menu={writes ? pageMenu : undefined} onMove={(id, before) => void movePage(classId, list, id, before).catch(fail)} />
   );
   return (
     <EditorClassContext.Provider value={{ classId, classmates: [] }}>
-      <div ref={root} data-own-keys="" className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '') + (phone ? ' is-phone' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
-        {reading && <PhoneNotebook page={page} editor={editor} tool={tool} setTool={setTool} title={meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Notebook')} onBack={() => { setPanel('pages'); setCame(false); }} find={find} onFind={() => setFind(!find)}
+      <div ref={root} data-own-keys="" className={'cnb' + (wide ? ' is-wide' : ' is-narrow') + (panel ? ' has-panel' : '') + (phone ? ' is-phone' : '') + (phone && !onReading ? ' is-host' : '') + (reading && full ? ' is-full' : '')} style={{ ['--c' as string]: accent } as CSSProperties} onKeyDownCapture={keys}>
+        {reading && <PhoneNotebook page={page} editor={editor} tool={tool} setTool={setTool} title={meta?.title || (meta ? 'Untitled page' : tab?.title ?? 'Notebook')} onBack={!only || came ? () => { setPanel('pages'); setCame(false); } : onBack} backTo={!only || came ? 'the list of pages' : 'the task'} small={only ? 'Notebook' : tab?.title} find={find} onFind={() => setFind(!find)}
           may={mayWrite} writing={writing} onWrite={() => { flushSync(() => { setFind(false); setTool({ k: 'type' }); setWriting(true); }); canvas.current?.write(); }} onDone={stopWriting} items={meta && writes ? pageMenu(meta) : []} settings={pageSettings} color={accent}
-          onNew={writes && tab ? () => void newPage() : undefined} onPrint={meta && !writes ? () => setPrint('page') : undefined} onFit={meta ? () => canvas.current?.fit() : undefined} onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink} />}
+          onPages={only && !came && !follow ? () => setPanel('pages') : undefined} onSound={teacher ? (from) => setSound({ from }) : undefined} onFile={teacher ? () => fileInput.current?.click() : undefined} points={teacher} here={[...new Map(people.map((p) => [p.uid, p.name])).values()]}
+          onNew={writes && tab && !follow ? () => void newPage() : undefined} onPrint={meta && !writes ? () => setPrint('page') : undefined} onFit={meta ? () => canvas.current?.fit() : undefined} onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onDefinition={() => setDefine(true)} onLink={onLink} />}
         {phone && <Status provider={page?.provider} />}
         {!bin && !phone && <NotebookBar page={page} empty={ready && !meta && !list.length} editor={editor} writes={mayWrite} tool={tool} setTool={setTool} tab={bar} setTab={setBar} zoom={zoom} setZoom={setZoom} onFit={() => canvas.current?.fit()}
           onNote={() => canvas.current?.newNote()} onPicture={() => setPicture(true)} onSound={teacher ? (from) => setSound({ from }) : undefined} onFile={teacher ? () => fileInput.current?.click() : undefined} onDefinition={() => setDefine(true)} onLink={onLink} onPrint={() => setPrint('page')}
@@ -368,8 +375,8 @@ function NotYet() {
   return late ? <div className="cnb-empty" role="status"><p>Your teacher is on a page that isn’t ready yet. It will open here when it is.</p></div> : <Loader full label="Opening the page" />;
 }
 
-function PageList({ foot, list, place, teacher, title, locked, onBack, onOpen, onAdd, menu, onMove }: {
-  /** Under the pages, in a lesson: the bin. */ foot?: ReactNode;
+function PageList({ backTo, foot, list, place, teacher, title, locked, onBack, onOpen, onAdd, menu, onMove }: {
+  /** Words for the way back, when it isn't the section's name. */ backTo?: string; /** Under the pages, in a lesson: the bin. */ foot?: ReactNode;
   list: Page[]; place: Place; teacher: boolean; title: string; /** The teacher is moving the class. */ locked?: boolean; onBack?: () => void; onOpen: (p: Page) => void; onAdd?: () => void; menu?: (p: Page) => MenuItem[]; onMove: (id: string, before: string | null) => void;
 }) {
   const [drag, setDrag] = useState<string | null>(null);
@@ -377,11 +384,11 @@ function PageList({ foot, list, place, teacher, title, locked, onBack, onOpen, o
   const drop = (e: DragEvent) => { e.preventDefault(); if (drag && over !== null && over !== drag) onMove(drag, over || null); setDrag(null); setOver(null); };
   return (
     <nav className="cnb-pages" aria-label="Pages">
-      {onBack && <button type="button" className="cnb-back" onClick={onBack}><UiIcon name="back" size={16} /><span>{title}</span></button>}
+      {onBack && <button type="button" className="cnb-back" onClick={onBack}><UiIcon name="back" size={16} /><span>{backTo ?? title}</span></button>}
       {onAdd && <button type="button" className="cnb-add" onClick={onAdd}><UiIcon name="plus" size={16} /> Add a page</button>}
-      <ul onDragOver={(e) => { if (drag) { e.preventDefault(); if (e.target === e.currentTarget) setOver(''); } }} onDrop={drop}>
+      <ul ref={mayCarry} onDragOver={(e) => { if (drag) { e.preventDefault(); if (e.target === e.currentTarget) setOver(''); } }} onDrop={drop}>
         {list.map((p) => (
-          <li key={p.id} className={(over === p.id && drag ? 'is-over' : '') + (drag === p.id ? ' is-dragged' : '')} draggable={teacher} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.title); setDrag(p.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}
+          <li key={p.id} className={(over === p.id && drag ? 'is-over' : '') + (drag === p.id ? ' is-dragged' : '')} draggable={teacher} data-pid={p.id} onPointerDown={teacher ? (e) => { if (!(e.target as Element).closest('.cnb-more')) carryRow(e, { name: p.title || 'Untitled page', onto: '.cnb-pages li', within: e.currentTarget.parentElement, drop: (to, after) => { const i = list.findIndex((x) => x.id === to.dataset.pid) + (after ? 1 : 0); if (to.dataset.pid !== p.id && list[i]?.id !== p.id) onMove(p.id, list[i]?.id ?? null); } }); } : undefined} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.title); setDrag(p.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}
             onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), i = list.indexOf(p); setOver(e.clientY < r.top + r.height / 2 ? p.id : list[i + 1]?.id ?? ''); }}>
             <button type="button" className={'cnb-page' + (p.id === place.pid ? ' on' : '')} style={{ paddingLeft: 12 + p.level * 16 }} aria-current={p.id === place.pid ? 'page' : undefined} disabled={locked && p.id !== place.pid} data-tip={locked && p.id !== place.pid ? 'Your teacher is moving the class' : undefined} onClick={() => onOpen(p)} onContextMenu={(e) => menu && openMenu(e, menu(p))}>
               <span className="cnb-page-name">{p.title || 'Untitled page'}</span>

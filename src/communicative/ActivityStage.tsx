@@ -1,3 +1,4 @@
+import { settingsWords } from '../lib/useMedia';
 import { Enlarge } from '../components/Enlarge';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Avatar } from '../components/avatars';
@@ -81,7 +82,7 @@ export function Picture({ item, givesWay }: { item: ActivityItem; /** It is draw
   if (!src && givesWay && item.picture?.src) return <span ref={img} className={cls} data-gives-way="" role="img" aria-label={item.picture.alt} />;
   return src ? <img ref={img} className={cls} data-gives-way={gives} src={src} alt={item.picture?.alt} style={{ objectFit: item.picture?.fit ?? 'cover', objectPosition: item.picture?.position ?? '50% 50%' }} /> : null;
 }
-function SpotPicture({ picture }: { picture: ActivityPicture }) { const url = useImageSrc(useContext(MediaClass), picture.src); if (!picture.src) return <p className="ca-spot-none">No picture yet. Add one on the right.</p>; return url ? <img className="pic" src={url} alt={picture.alt} style={{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:0,objectFit:picture.fit ?? 'cover',objectPosition:picture.position ?? '50% 50%'}} /> : <p role="status">Loading your picture…</p>; }
+function SpotPicture({ picture }: { picture: ActivityPicture }) { const url = useImageSrc(useContext(MediaClass), picture.src); if (!picture.src) return <p className="ca-spot-none">{settingsWords('No picture yet. Add one on the right.')}</p>; return url ? <img className="pic" src={url} alt={picture.alt} style={{width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:0,objectFit:picture.fit ?? 'cover',objectPosition:picture.position ?? '50% 50%'}} /> : <p role="status">Loading your picture…</p>; }
 function Useful({ text, item }: { text?: string; item?: ActivityItem }) {
   const lines = (text ?? '').split('\n').filter(Boolean);
   return text?.trim() ? <div className="ca-useful"><span>Useful language</span><ul>{(item ? listWords(item, 'useful', lines, /\s*·\s*|\n/) : lines).map((line, n) => <li key={n}>{line}</li>)}</ul></div> : null;

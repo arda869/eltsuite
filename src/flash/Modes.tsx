@@ -12,8 +12,8 @@ import { ask } from '../lib/ask';
 import type { Card, FlashConfig } from '../lib/flash';
 import { FlashCard } from './FlashCard';
 import { useCardSwipe } from './swipeCard';
-import { byTouch, useBackCloses } from '../lib/touch';
-import { PhoneHead, PhoneSheet, SheetRow, usePhone } from '../components/phone';
+import { byTouch } from '../lib/touch';
+import { PhoneFoot, PhoneHead, PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import { Full } from './Full';
 import { askedIn, QuestionCard, RoundEnd, Steps } from './QuestionCard';
 import { PractiseSession, sessionReady } from './Session';
@@ -115,6 +115,10 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
   if (asked && straight) return asked;
   // On a phone the cards have the whole screen.
   if (mode === 'flashcards' && phone && pool.length) return <MarksOf cfg={cfg} cards={cards}><Flashcards {...props} full={{ name: name ?? title, back: list.length === 1 ? 'your progress' : 'all ways to study', leave }} /></MarksOf>;
+  if (mode && !Asked && phone && pool.length) {
+    const full: OnPhone = { name: name ?? title, back: list.length === 1 ? 'your progress' : 'all ways to study', leave };
+    return <MarksOf cfg={cfg} cards={cards}>{mode === 'test' ? <Test {...props} full={full} /> : mode === 'match' ? <Match {...props} full={full} /> : <Review {...props} full={full} />}</MarksOf>;
+  }
   if (mode && !Asked) {
     return (
       <MarksOf cfg={cfg} cards={cards}>
@@ -295,14 +299,27 @@ function Done({ title, children, actions, art }: { title: string; children?: Rea
   return <div className="st-done" role="status">{art ?? <span className="st-done-ic"><UiIcon name="check" size={22} /></span>}<h3>{title}</h3>{children}<div className="st-done-a">{actions}</div></div>;
 }
 
+// Test, Match and Review have the whole screen on a phone too, with the same top row as the cards. The way back asks
+// first while there are answers it would lose.
+type OnPhone = { name?: string; back: string; leave: () => void };
+function Whole({ full, title, lose, foot, end, children }: { full?: OnPhone; title: string; /** What is asked before it closes. */ lose?: string; foot?: ReactNode; end?: ReactNode; children: ReactNode }) {
+  if (!full) return <>{children}</>;
+  const close = () => { if (lose) void ask(lose, { ok: 'Leave', cancel: 'Stay' }).then((yes) => { if (yes) full.leave(); }); else full.leave(); };
+  return (
+    <Full label={full.name ? `${full.name}. ${title}` : title} className="fcp is-long" onClose={close} foot={foot && <PhoneFoot label={title}>{foot}</PhoneFoot>}
+      head={<PhoneHead back={{ label: full.back, onClick: close }} small={full.name} title={title}>{end}</PhoneHead>}>
+      {children}
+    </Full>
+  );
+}
+
 // ------------------------------------------------------------------ flashcards
 
-function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a phone: the whole screen, with one top row. */ full?: { name?: string; back: string; leave: () => void } }) {
+function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a phone: the whole screen, with one top row. */ full?: OnPhone }) {
   const finger = byTouch(), place = useRef<HTMLDivElement>(null);
   // The last card sorted, as it was, so one answer can be taken back.
   const [last, setLast] = useState<{ id: string; i: number; was: CardProgress | undefined; round: { know: string[]; learn: string[] } } | null>(null);
   const [more, setMore] = useState(false);
-  useBackCloses(!!full, () => full?.leave());
   const attempt = useAttempts(study, 'flashcards', opts.ask);
   const [order, setOrder] = useState(() => cards.map((c) => c.id));
   const [i, setI] = useState(0);
@@ -588,29 +605,32 @@ function Write({ cfg, cards, study, opts, onClose }: AskProps) {
 
 // ------------------------------------------------------------------ test
 
-function Test({ cfg, cards, all, study, opts }: ModeProps) {
+function Test({ cfg, cards, all, study, opts, full }: ModeProps & { full?: OnPhone }) {
   const attempt = useAttempts(study, 'test', opts.ask);
   const [setup, setSetup] = useState({ count: Math.min(20, cards.length), kinds: { truefalse: true, choice: true, written: true, match: cards.length >= 4 } as Record<Question['kind'], boolean> });
   const [test, setTest] = useState<Question[] | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [matchPick, setMatchPick] = useState<Record<string, string>>({});
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(false), top = useRef<HTMLDivElement>(null);
   // A test needs cards with something to ask and an answer: without them it would have no questions.
   const usable = useMemo(() => askable(cfg, cards, opts.ask).length, [cfg, cards, opts.ask]);
-  if (!usable) return <div className="ma-empty"><strong>Test needs words on both sides of the cards</strong></div>;
+  if (!usable) return <Whole full={full} title="Test"><div className="ma-empty"><strong>Test needs words on both sides of the cards</strong></div></Whole>;
   if (!test) {
     const kinds = (Object.keys(setup.kinds) as Question['kind'][]).filter((k) => setup.kinds[k]);
+    const begin = <button type="button" className="btn primary" disabled={!kinds.length || !setup.count} onClick={() => { const made = makeTest(cfg, cards, { count: setup.count, kinds, ask: opts.ask }); if (!made.length) return; setTest(made); setAnswers({}); setMatchPick({}); setDone(false); }}>Start the test</button>;
     return (
+      <Whole full={full} title="Test" foot={begin}>
       <div className="st-setup">
         <h3>Set up your test</h3>
         <label className="st-row">Questions <input type="range" min={Math.min(1, cards.length)} max={cards.length} value={setup.count} onChange={(e) => setSetup({ ...setup, count: +e.target.value })} aria-label="Number of questions" /> <b>{setup.count}</b></label>
         <fieldset className="st-row"><legend>Question types</legend>
           {([['truefalse', 'True or false'], ['choice', 'Multiple choice'], ['written', 'Written'], ['match', 'Matching']] as const).map(([k, l]) => (
-            <label key={k} className="st-check"><input type="checkbox" checked={setup.kinds[k]} disabled={k === 'match' && cards.length < 4} onChange={(e) => setSetup({ ...setup, kinds: { ...setup.kinds, [k]: e.target.checked } })} /> {l}</label>
+            <label key={k} className="st-check"><input type="checkbox" className={full ? 'switch' : undefined} checked={setup.kinds[k]} disabled={k === 'match' && cards.length < 4} onChange={(e) => setSetup({ ...setup, kinds: { ...setup.kinds, [k]: e.target.checked } })} /> {l}</label>
           ))}
         </fieldset>
-        <button type="button" className="btn primary" disabled={!kinds.length || !setup.count} onClick={() => { const made = makeTest(cfg, cards, { count: setup.count, kinds, ask: opts.ask }); if (!made.length) return; setTest(made); setAnswers({}); setMatchPick({}); setDone(false); }}>Start the test</button>
+        {!full && begin}
       </div>
+      </Whole>
     );
   }
   // One outcome for each question gives the score, the answer review and the progress. A blank is
@@ -646,13 +666,16 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
     // the test asked about enough of the whole set (classReport.ts).
     const pct = testPercent(score, each.length);
     if (pct !== null) study.scored(pct, each.length, all.length);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (full) top.current?.scrollIntoView(); else window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const given = each.filter((x) => x.given).length;
+  const lastly = done ? <button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button> : <button type="button" className="btn primary" onClick={finish}>Check my answers</button>;
   return (
-    <div className="st-test">
+    <Whole full={full} title="Test" lose={!done && given ? 'Leave this test? Your answers aren’t saved until you check them.' : undefined} foot={lastly} end={!done && <span className="fcp-n">{given} of {each.length}</span>}>
+    <div className="st-test" ref={top}>
       {done && (
         <div className="st-score" role="status"><span className="st-score-n">{Math.round(testPercent(score, each.length) ?? 0)}%</span><span><b>{score}</b> of {each.length} right.{skipped ? ` ${skipped} not answered.` : ''} {score === each.length ? 'Every answer is right.' : 'The right answers are under each question.'}</span>
-          <span className="st-done-a"><button type="button" className="btn primary" onClick={() => setTest(null)}>Make a new test</button></span></div>
+          {!full && <span className="st-done-a">{lastly}</span>}</div>
       )}
       {done && (() => {
         const words = (...of: Outcome[]) => each.filter((x) => of.includes(x.out)).map((x) => <Words t={sidesOf(cfg, x.card).front || 'A picture card'} />);
@@ -703,8 +726,9 @@ function Test({ cfg, cards, all, study, opts }: ModeProps) {
           </li>
         ))}
       </ol>
-      {!done && <div className="st-test-end"><span className="hint">{each.filter((x) => x.given).length} of {each.length} answered</span><button type="button" className="btn primary" onClick={finish}>Check my answers</button></div>}
+      {!done && !full && <div className="st-test-end"><span className="hint">{given} of {each.length} answered</span>{lastly}</div>}
     </div>
+    </Whole>
   );
 }
 
@@ -725,7 +749,7 @@ function readBest(set: string, who: string | null): number {
   } catch { /* fine */ }
   return 0;
 }
-function Match({ set, cfg, cards, study, opts }: ModeProps) {
+function Match({ set, cfg, cards, study, opts, full }: ModeProps & { full?: OnPhone }) {
   const PAIRS = 6;
   const deal = () => {
     const pick = shuffle(cards.filter((c) => { const s = promptOf(sidesOf(cfg, c), opts.ask); return (s.front || s.frontPic) && s.back; })).slice(0, PAIRS);
@@ -755,9 +779,10 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
       if (study.who) try { localStorage.setItem(`ll.matchBest.${set}::${study.who}`, String(time)); } catch { /* fine */ }
     }
   }, [finished, best, time, set, study.who]);
-  if (tiles.length < 4) return <div className="ma-empty"><strong>Match needs at least two cards with words on both sides</strong></div>;
-  if (!start) return <Done title="Match the pairs" actions={<button type="button" className="btn primary" onClick={() => (setStart(Date.now()), setNow(Date.now()))}>Start</button>}><p className="st-done-p">Match each word with its pair as quickly as you can. A wrong match adds a second.{best ? ` Your best time is ${best.toFixed(1)} seconds.` : ''}</p></Done>;
-  if (finished) return <Done title={`${time.toFixed(1)} seconds`} actions={<button type="button" className="btn primary" onClick={() => (setTiles(deal()), setGone([]), setSel(null), setPenalty(0), setFinishedAt(null), setStart(Date.now()), setNow(Date.now()))}>Play again</button>}><p className="st-done-p">{!best || time <= best ? 'That’s your best time.' : `Your best time is ${best.toFixed(1)} seconds.`}</p></Done>;
+  if (tiles.length < 4) return <Whole full={full} title="Match"><div className="ma-empty"><strong>Match needs at least two cards with words on both sides</strong></div></Whole>;
+  const begin = <button type="button" className="btn primary" onClick={() => (setStart(Date.now()), setNow(Date.now()))}>Start</button>, again = <button type="button" className="btn primary" onClick={() => (setTiles(deal()), setGone([]), setSel(null), setPenalty(0), setFinishedAt(null), setStart(Date.now()), setNow(Date.now()))}>Play again</button>;
+  if (!start) return <Whole full={full} title="Match" foot={begin}><Done title="Match the pairs" actions={!full && begin}><p className="st-done-p">Match each word with its pair as quickly as you can. A wrong match adds a second.{best ? ` Your best time is ${best.toFixed(1)} seconds.` : ''}</p></Done></Whole>;
+  if (finished) return <Whole full={full} title="Match" foot={again}><Done title={`${time.toFixed(1)} seconds`} actions={!full && again}><p className="st-done-p">{!best || time <= best ? 'That’s your best time.' : `Your best time is ${best.toFixed(1)} seconds.`}</p></Done></Whole>;
   const tap = (key: string) => {
     if (gone.includes(key) || key === sel) return setSel(null);
     if (!sel) return setSel(key);
@@ -771,12 +796,14 @@ function Match({ set, cfg, cards, study, opts }: ModeProps) {
     else { played(a.id, 'match', 'choices', 'wrong', 'game'); setBad([a.key, b.key]); setPenalty((p) => p + 1); setSel(null); window.setTimeout(() => setBad([]), 450); }
   };
   return (
+    <Whole full={full} title="Match" lose={gone.length ? 'Leave this game? You’ll start again next time.' : undefined}>
     <div className="st-match" ref={board}>
       <div className="st-match-top"><span className="st-timer" aria-live="off">{time.toFixed(1)}</span><span className="hint">{gone.length / 2} of {tiles.length / 2} pairs</span></div>
       <div className="st-tiles">
         {tiles.map((t) => <button key={t.key} type="button" className={'st-tile' + (gone.includes(t.key) ? ' gone' : '') + (sel === t.key ? ' sel' : '') + (bad.includes(t.key) ? ' bad' : '')} disabled={gone.includes(t.key)} aria-pressed={sel === t.key} onClick={() => tap(t.key)}>{t.pic && <img src={t.pic} alt="" />}<Words t={t.text} /></button>)}
       </div>
     </div>
+    </Whole>
   );
 }
 
@@ -828,7 +855,7 @@ export function Letters({ typed, answer }: { typed: string; answer: string }) {
 // due cards). “Again” brings a card back later in the same review. New cards are a separate choice,
 // offered when the due cards are done or when nothing is due. Each button says what it means and
 // when the card comes back.
-function Review({ cfg, cards, study, opts }: ModeProps) {
+function Review({ cfg, cards, study, opts, full }: ModeProps & { full?: OnPhone }) {
   const attempt = useAttempts(study, 'review', opts.ask);
   // cards is already the starred cards when the learner studies starred cards only.
   const [plan] = useState(() => reviewPlan(cards, study.progress));
@@ -864,16 +891,17 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
     const again = now.due.length ? <button type="button" className="btn" onClick={() => (setQueue(shuffle(now.due).map((x) => x.id)), setI(0), setShown(false), setPhase('due'))}>Review {now.due.length === 1 ? '1 card' : `${now.due.length} cards`} due today</button> : null;
     const nextTime = now.next ? ` Your next review is ${whenLabel(now.next)}.` : '';
     const reviewed = new Set(queue).size;
-    if (!queue.length) return <Done title="Nothing to review now" actions={<>{startNew}</>}><p className="st-done-p">Cards are here when it’s time to review them.{nextTime}{fresh.length ? ' You can also start new cards here, one at a time.' : ''}</p></Done>;
+    if (!queue.length) return <Whole full={full} title="Review"><Done title="Nothing to review now" actions={<>{startNew}</>}><p className="st-done-p">Cards are here when it’s time to review them.{nextTime}{fresh.length ? ' You can also start new cards here, one at a time.' : ''}</p></Done></Whole>;
     return (
-      <Done title={phase === 'new' ? 'You’ve finished the new cards' : 'You’ve finished today’s review'} actions={<>{again}{startNew}</>}>
+      <Whole full={full} title="Review"><Done title={phase === 'new' ? 'You’ve finished the new cards' : 'You’ve finished today’s review'} actions={<>{again}{startNew}</>}>
         <p className="st-done-p">You {phase === 'new' ? 'studied' : 'reviewed'} {reviewed === 1 ? '1 card' : `${reviewed} cards`}. You’ll see them again on their next review day.{now.due.length ? '' : nextTime}</p>
-      </Done>
+      </Done></Whole>
     );
   }
   const p = study.progress[c.id];
   const left = queue.length - i;
   return (
+    <Whole full={full} title="Review">
     <div className="st-review">
       <div className="st-learn-top"><div className="st-meter" aria-hidden="true"><i style={{ width: `${(i / queue.length) * 100}%` }} /></div><span className="hint">{phase === 'new' ? `${left} new ${left === 1 ? 'card' : 'cards'} left` : `${left} left today`}</span></div>
       <div className="st-q st-rev-card">
@@ -895,6 +923,7 @@ function Review({ cfg, cards, study, opts }: ModeProps) {
         </div>
       )}
     </div>
+    </Whole>
   );
 }
 
