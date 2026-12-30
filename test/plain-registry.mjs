@@ -18,6 +18,8 @@ try {
   const result = await page.evaluate(async (saved) => {
     const editor = document.querySelector('.ProseMirror').editor, P = window.plain, labels = window.SUITE_TYPES;
     const empty = { type: 'doc', content: [{ type: 'paragraph' }] }, issues = [], nothing = [], contents = {}, stale = [];
+    // A new AI conversation gets one of its partners by chance, so who it is doesn't count.
+    const anyone = (nodes) => nodes.map((n) => n.type === 'speakingPractice' && n.attrs.partner ? { ...n, attrs: { ...n.attrs, partner: 'curls' } } : n);
     for (const command of window.COMMANDS) {
       editor.commands.setContent(empty); editor.commands.focus('start');
       command.run(editor);
@@ -25,7 +27,7 @@ try {
       const { content } = editor.getJSON();
       if (JSON.stringify(content) === JSON.stringify(empty.content)) { nothing.push(command.key); continue; }
       contents[command.key] = { label: command.label, content };
-      if (!saved[command.key] || saved[command.key].label !== command.label || !P.sameContent(saved[command.key].content, content)) stale.push(command.key);
+      if (!saved[command.key] || saved[command.key].label !== command.label || !P.sameContent(anyone(saved[command.key].content), anyone(content))) stale.push(command.key);
       const text = P.writeBlocks(content), back = P.readBlocks(text);
       if (/kept:/.test(text)) issues.push(`${command.key}: its words don’t say it all\n${text}`);
       if (back.notes.length) issues.push(`${command.key}: ${back.notes.map((n) => n.text).join(' ')}\n${text}`);

@@ -102,8 +102,9 @@ export function track(s: Sheet): World {
     load: (i, from, mark) => {
       const p = play(); if (!p) return; now = seen = Math.max(from, api.now()?.g ?? from); old = null;
       if (ahead && ahead.i === i && Math.abs(ahead.from - from) < 0.06) { old = course; course = ahead; ahead = null; } else { ahead = null; course = build(i, from); }
-      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; waits = null; told = false; asked = false; stars = 0; api.tally(0);
+      over = !!mark.r || !!api.now()?.ended; won = !!mark.r; overAt = over ? mark.t ?? now : 0; owed = null; told = false; asked = false; stars = 0; api.tally(0);
       const it = linesIn(api.game, api.seed)[i]; answers = gatesOf(api.game, it, keyOf(api.seed, i, from)); right = questionOf(it).right; hits();
+      if (waits) { const to = waits; waits = null; send(to); }
     },
     change: (mark: MiniMark, before: MiniMark) => {
       if (over || (mark.t === before.t && !mark.r) || !course) return; over = true; won = !!mark.r; overAt = now; owed = null; told = true; stars = 0; api.tally(0); if (!calm) through = pose(now).lane;
