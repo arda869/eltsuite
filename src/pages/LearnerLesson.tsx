@@ -56,8 +56,13 @@ import { useSoundsReady } from '../media/soundReady';
 import { AnswersIn, HearAlike, KeepPlays } from '../media/HearAlike';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useBackCloses } from '../lib/touch';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { byTouch, useBackCloses } from '../lib/touch';
+import { useAskToLeave } from '../lib/askToLeave';
+import { nearTap } from '../lib/nearTap';
+
+/** The list opens with the task the learner is in. */
+const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
 import { showToast } from '../components/Window';
 import { glide, useSwipe, type Way } from '../lib/touch';
 import { NoGestures } from '../pdf/given/PhonePages';
@@ -98,7 +103,7 @@ import {
   type Task,
 } from '../lib/tasks';
 import { answeredOf, unansweredIn } from '../lib/questionNames';
-import { SheetRow, usePhone } from '../components/phone';
+import { PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import './learner-lesson-phone.css';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
@@ -821,9 +826,12 @@ export function LearnerLesson() {
   const examIn = scope?.kind === 'item' && (examState === 'submitted' || examState === 'released');
   useEffect(() => { if (linked && examState !== 'loading') { if (examIn) setExamSeen(examState); setLinked(false); } }, [linked, examState]); // eslint-disable-line react-hooks/exhaustive-deps
   const examEnd = examIn && !synced && !linked && !item?.locked && examSeen !== examState;
+  useAskToLeave(examState === 'running' && byTouch(), left === null ? 'Leave the exam? Your answers are kept.' : 'Leave the exam? Your time keeps running.');
   // An exam is done without the notebook.
   const canNotebook = !session && !!c && !!user && !!item && !item.locked && item.type !== 'exam' && examState !== 'running' && examState !== 'before';
   const nb = useLearnerNotebook(live, liveHere, synced, canNotebook);
+  useBackCloses(nb.open && !synced, nb.back);
+  useBackCloses(taskListOpen && !phone, () => setTaskListOpen(false)); // a phone's sheet has its own
   const examLocked = (examState === 'running' && left === 0) || examState === 'before' || examState === 'submitted' || examState === 'loading' || (examState === 'released' && !checked);
   examLockedRef.current = examLocked;
   // Until Start, an exam shows only what it is: its first part, the list and the arrows wait. A task that is an exam in
@@ -947,6 +955,8 @@ export function LearnerLesson() {
     if (examState === 'released' && answerReady && !checked && !busy && base && qs.length) void check(true);
   }, [examState, answerReady, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Under the words on a computer, and where every phone screen has its main button on a phone.
+  const startIt = scope && <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError('We couldn’t start your exam. Check your connection and try again.')); }}>Start the exam</button>;
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
   // A phone: Check says first what has no answer. Those questions are marked until they have one.
   const [asked, setAsked] = useState<{ task: string; answered: number; open: boolean; finish?: boolean } | null>(null), justChecked = useRef(0);
@@ -1074,6 +1084,7 @@ export function LearnerLesson() {
     swiped.current = 0;
     if (way) words().forEach((el) => glide(el, { from: { translate: `${-way * (frame.current?.offsetWidth ?? 0)}px 0` }, to: { translate: '0px 0' } }));
   }, [current]);
+  const inSheet = (list: ReactNode) => (!phone ? list : taskListOpen && <PhoneSheet title={wholeExam ? 'Parts' : 'Tasks'} sub={doneSay || undefined} className="lp-tasks" style={{ ['--accent' as string]: th.accent, ['--accent-text' as string]: th.text }} onClose={() => setTaskListOpen(false)}>{list}</PhoneSheet>);
   if (item?.type === 'flashcards') return <FlashItemLearner c={c} item={item} />;
   if (item?.givenPdf) return <GivenPdfLearner key={item.id} c={c} item={item} />;
   if (onPaper && item && !item.locked) {
@@ -1118,20 +1129,20 @@ export function LearnerLesson() {
       {liveHere && live?.poll && user && <PollCard classId={classId} itemId={itemId} poll={live.poll} me={{ uid: user.uid, learnerId, name: profile?.role === 'learner' ? profile.displayName : '' }} />}
       <NoticeToasts classId={classId} to={learnerId} link={(i, t) => (i === 'disc' ? `/discuss/${t}` : `/learn/${i}?task=${t}`)} />
       <div className={'lesson-layout learner' + panels.cls} data-still={scope ? '' : undefined}>
-        {!allNotBegun && <><button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-controls="learner-task-list" onClick={() => setTaskListOpen((open) => !open)}>
+        {!allNotBegun && <><button type="button" className="mobile-task-toggle" aria-expanded={taskListOpen} aria-haspopup={phone ? 'dialog' : undefined} aria-controls={phone ? undefined : 'learner-task-list'} onClick={() => setTaskListOpen((open) => !open)}>
           {phone ? <span className="lp-at"><b><span className="sr-only">Task </span>{taskNo && !ended && !examEnd && !nb.open ? `${taskNo} of ${numberedTasks}` : nb.open ? 'Class notebook' : 'Tasks'}</b><span className="lp-line" aria-hidden="true">{taskList.filter((t) => t.kind !== 'section').map((t) => <i key={t.id} className={pieceOf(t.id)} />)}</span>{doneSay && <span className="sr-only">, {doneSay}</span>}</span>
             : <span><strong>Tasks</strong><span>{examEnd ? 'Choose a part' : ended ? 'Choose a task' : nb.open ? 'Class notebook' : task?.title || 'Choose a task'}</span></span>}
           <Chevron open={taskListOpen} />
         </button>
-        <nav id="learner-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks">
-          {doneSay && <span className="task-count">{doneSay}</span>}
+        {inSheet(<nav id="learner-task-list" className={'task-list' + (taskListOpen ? ' mobile-open' : '')} aria-label="Tasks">
+          {doneSay && !phone && <span className="task-count">{doneSay}</span>}
           {taskList.map((t) =>
             t.kind === 'section' ? (
               <span key={t.id} className="section-label">
                 {t.title}
               </span>
             ) : (
-            <div key={t.id} className={'task-row' + (t.id === current && !ended && !examEnd && !nb.open ? ' on' : '')}>
+            <div key={t.id} ref={phone && t.id === current ? inView : undefined} className={'task-row' + (t.id === current && !ended && !examEnd && !nb.open ? ' on' : '')}>
               <button type="button" className={'task-pick' + (t.locked ? ' is-locked' : '')} aria-current={t.id === current && !ended && !examEnd && !nb.open ? 'step' : undefined} disabled={t.locked || (synced && (t.id !== current || nb.open))} title={t.locked ? tr('Your teacher will open this task soon') : synced ? tr('Your teacher is leading the class') : undefined} onClick={() => go(t.id)}>
                 <span className="n">{numberOf(t.id)}</span>
                 <span>{t.title}</span>
@@ -1155,7 +1166,7 @@ export function LearnerLesson() {
           )}
           {taskList.length === 0 && <span className="hint" style={{ padding: '0 10px' }}>{itemUnavailable || item?.locked ? '' : tasksLoading ? 'One moment…' : taskLoadError ? 'We couldn’t load the tasks. Open the page again.' : 'No tasks yet.'}</span>}
           {canLookAgain && !ended && !examEnd && !nb.open && <SheetRow icon="flag" label={taskNo ? `Look at task ${taskNo} again` : 'Look at this task again'} hint="The list shows a flag beside the task" checked={flags.length > 0} onClick={() => keepFlags(flags.length ? [] : [WHOLE])} />}
-        </nav></>}
+        </nav>)}</>}
 
         <div className="center-col">
         {!allNotBegun && <div className="panel-toggles">
@@ -1246,7 +1257,7 @@ export function LearnerLesson() {
                 </div>
               )}
               {boardOpen && onBoard && user && item && <div className="board-pane"><LessonBoard classId={classId} item={item} uid={user.uid} teacher={false} page={live?.board?.page || firstPage(item)} /></div>}
-              <div className="frame-body" ref={bodyRef} hidden={boardOpen && onBoard}>
+              <div className="frame-body" ref={bodyRef} hidden={boardOpen && onBoard} onClick={phone ? nearTap : undefined}>
                 {liveHere && <SpotlightCard spotlight={live?.spotlight} taskId={task.id} />}
                 {NOTEBOOK && nbMe && <SelectionNote container={bodyRef} c={c} me={nbMe} onAdd={toNotebook} />}
                 <AnnotationLayer itemId={itemId} container={bodyRef} annotations={anns} classId={classId} taskId={task.id} canAnnotate={false} me={{ uid: user?.uid ?? '', name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} />
@@ -1288,9 +1299,7 @@ export function LearnerLesson() {
                       <dd>{tr('Your teacher will share the answers. You won’t see them before then.')}</dd>
                     </dl>
                     <p className="exam-note">When you hand in the exam{scope.minutes ? ' or the time is up' : ''}, you can’t change your answers any more.</p>
-                    <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError('We couldn’t start your exam. Check your connection and try again.')); }}>
-                      Start the exam
-                    </button>
+                    {!phone && startIt}
                   </div>
                 ) : task.needsLevel && task.levels ? (
                   <div className="lvl-choose">
@@ -1352,7 +1361,7 @@ export function LearnerLesson() {
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>
-              {!allNotBegun && <div className="frame-foot">
+              {allNotBegun && phone ? <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && <div className="frame-foot">
                 <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
                 {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check anyway?'}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
@@ -1394,7 +1403,7 @@ export function LearnerLesson() {
                       nextPart ? null : <button className="btn primary" disabled={submittingExam} onClick={() => submitNow()}>
                         {submittingExam ? 'One moment…' : scope.kind === 'item' ? 'Hand in the exam' : 'Hand in'}
                       </button>
-                    ) : null
+                    ) : notBegun && phone ? startIt : null
                   ) : sides?.unseen && !checked ? (
                     <button type="button" className="btn primary" onClick={toQuestions}>Go to the questions</button>
                   ) : savesItself ? (

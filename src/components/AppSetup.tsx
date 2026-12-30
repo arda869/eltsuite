@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { disablePush, enablePush, isStandalone, lastPushDiagnostic, pushErrorText, pushState, type PushState } from '../lib/push';
+import { byTouch } from '../lib/touch';
 import { Window } from './Window';
 
 // "ELT Suite on this device": put it on the home screen like an app, and turn on notifications.
@@ -77,7 +78,7 @@ export function AppSetupDialog({ onClose }: { onClose: () => void }) {
                 Install ELT Suite
               </button>
             ) : (
-              <span className="hint">In your browser’s menu, choose “Install app” or “Add to Home screen”. On a computer this step is optional.</span>
+              <span className="hint">In your browser’s menu, choose “Install app” or “Add to Home screen”.{byTouch() ? '' : ' On a computer this step is optional.'}</span>
             )}
           </div>
         </div>

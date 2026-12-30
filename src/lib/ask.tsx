@@ -154,7 +154,7 @@ function AskBox({ r, done }: { r: Req; done: (v: unknown) => void }) {
   const page = !!(rest || r.list?.length || r.after || r.kind === 'text');
   return (
     <Window
-      size="xs" role={r.kind === 'tell' ? 'alertdialog' : 'dialog'} className={'ask' + (r.danger ? ' danger' : '')} backClassName="ask-scrim"
+      size="xs" role={r.kind === 'tell' ? 'alertdialog' : 'dialog'} className={'ask' + (r.danger ? ' danger' : '') + (r.stay ? ' is-stay' : '')} backClassName="ask-scrim"
       title={<span className="ask-head">{head}</span>} label={head} onClose={no} bare={!page} note={r.foot}
       actions={<>
         {r.kind !== 'tell' && r.cancel && <button type="button" ref={r.stay ? okRef : undefined} className={'btn' + (r.stay ? ' primary' : '')} onClick={no}>{r.cancel}</button>}

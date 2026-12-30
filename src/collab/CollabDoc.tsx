@@ -148,9 +148,10 @@ import { RunningPane } from './RunningPane';
 import { DocNav, DocTabStrip } from './DocNav';
 import { NARROW, useMedia, usePhone } from '../lib/useMedia';
 import { useBackCloses } from '../lib/touch';
-import { PhoneMain, PhoneSheet, TextChoices, WritingBar } from '../components/phone';
+import { PhoneHead, PhoneMain, PhoneSheet, TextChoices, WritingBar } from '../components/phone';
 import './narrow.css';
 import './phone-file.css';
+import './phone-task.css';
 import { savedPageDefault } from './PageSetup';
 import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
@@ -312,10 +313,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // Nothing here yet, and the text it starts with comes from somebody who can edit, or from the lesson in a moment.
   const [waiting, setWaiting] = useState(false);
   // On a phone a document opens to be read. The pen (Edit) brings the keyboard and the writing bar; Done, or Back, puts it down.
-  const phone = usePhone(), handheld = !!page && phone, [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false);
-  const eff: CollabMode = locked || waiting ? 'view' : mode, writes = eff === 'edit' || eff === 'suggest', reading = handheld && writes && !pen;
-  useBackCloses(handheld && pen, () => setPen(false));
-  useEffect(() => { if (!pen) setTextOpen(false); }, [pen]);
+  // In a task the words are read where they stand, and written on a page of their own: the same one, the same way (`big`).
+  const phone = usePhone(), own = phone && !page, [big, setBig] = useState(false), handheld = phone && (!!page || big), [pen, setPen] = useState(false), [textOpen, setTextOpen] = useState(false);
+  const eff: CollabMode = locked || waiting ? 'view' : mode, writes = eff === 'edit' || eff === 'suggest', reading = phone && writes && !(page ? pen : big);
+  useBackCloses(!!page && phone && pen, () => setPen(false));
+  useBackCloses(big, () => setBig(false));
+  useEffect(() => { if (!pen && !big) setTextOpen(false); }, [pen, big]);
+  useEffect(() => { if (!big && own) setSide('none'); }, [big]); // eslint-disable-line react-hooks/exhaustive-deps
   const started = useRef(false); // an empty document opens to be written in
   const pasteRef = useRef({ teacher, eff, space: '' });
   pasteRef.current = { teacher, eff, space: mediaSpace || classId };
@@ -324,7 +328,6 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const [synced, setSynced] = useState(false);
   useWaiting(!!page && !synced, undefined, 8000); // then the page itself says that it isn't there yet
   const [defOpen, setDefOpen] = useState(false);
-  const [big, setBig] = useState(display === 'full' ? false : false);
   const [paperAppearance, setPaperAppearance] = useState<'auto' | 'white' | 'black'>(() => {
     try { const v = localStorage.getItem('ll.paperAppearance'); return v === 'white' || v === 'black' ? v : 'auto'; } catch { return 'auto'; }
   });
@@ -730,7 +733,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const tab = tabOfComment(session.doc, id, threads[id].spot);
     if (tab && tab !== tabId) openTab(tab);
   }, [editor, synced, threads]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!editor || !synced || started.current) return; started.current = true; if (handheld && writes && editor.isEmpty) setPen(true); }, [editor, synced, writes]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editor || !synced || started.current) return; started.current = true; if (page && phone && writes && editor.isEmpty) setPen(true); }, [editor, synced, writes]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!editor) return <div className="cd cd-wait" />;
   // Viewing: the document as learners see it when it is presented, without suggestions still open.
   // An earlier version, chosen in Version history, stands on the page in place of the document until it is put away.
@@ -970,6 +973,13 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     if (state.selection.empty) editor.commands.setTextSelection(at);
     editor.view.dom.focus({ preventScroll: true });
   };
+  // The same in a task: its page opens with the press, and the keyboard comes with it.
+  const openOwn = () => {
+    if (!own || !writes) return setBig(true);
+    flushSync(() => setBig(true));
+    editor.setEditable(true);
+    editor.view.dom.focus({ preventScroll: true });
+  };
   const togglePane = () => {
     if (!paneOpen) return writing ? panels.toggleRight() : showNotes();
     closeFront(); setSide('none');
@@ -1166,7 +1176,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const body = (
     <div className={'cd' + (big ? ' big' : '') + ' m-' + eff + (locked ? ' is-locked' : '') + (paneOpen ? ' has-pane' : '')} style={docked ? { ['--rw' as string]: `min(${paneWidth}px, max(${PANE_WIDTHS.right}px, 100vw - 760px))` } : undefined}>
       {pageTools}
-      {!(page && toolSlot) && <div className="cd-top">
+      {own && big && <PhoneHead back={{ label: 'the task', onClick: () => setBig(false) }} title={title || 'Shared document'}>
+        <button type="button" className="pho-tool cd-own-cmt" onClick={() => setSide(side === 'none' ? 'notes' : 'none')} aria-label="Comments and suggestions"><UiIcon name="discuss" size={22} />{nSugg + open.length > 0 && <b>{nSugg + open.length}</b>}</button>
+        {writes && <button type="button" className="btn link cd-own-done" onClick={() => setBig(false)}>Done</button>}
+      </PhoneHead>}
+      {!(page && toolSlot) && !(own && big) && <div className="cd-top">
         <span className="cd-title">
           <UiIcon name="task" size={16} />
           {title || 'Shared document'}
@@ -1204,8 +1218,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           </button>
         )}
         <span className="cd-words" data-tip="Without the reference list"><WordsNow editor={editor} /> words</span>
-        {display !== 'inline' || big ? (
-          <button type="button" className="cd-icon" onClick={() => setBig(!big)} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
+        {(display !== 'inline' || big) && !reading ? (
+          <button type="button" className="cd-icon" onClick={() => (big ? setBig(false) : openOwn())} aria-label={big ? 'Back to the task' : 'Full screen'} data-tip={big ? 'Back to the task (Esc)' : 'Full screen'}>
             <UiIcon name={big ? 'fullscreenOff' : 'fullscreen'} size={16} />
           </button>
         ) : null}
@@ -1441,11 +1455,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {writing && page && !phone && PageBar()}
       {writing && handheld && createPortal(<WritingBar editor={writingIn} onText={() => setTextOpen(true)} textOpen={textOpen} onPicture={() => pickPictures(writingIn)} onAdd={() => setGallery({})} />, document.body)}
       {writing && handheld && textOpen && <PhoneSheet title="Text" clear onClose={() => { setTextOpen(false); writingIn.commands.focus(); }}>
-        <TextChoices editor={writingIn} style={styles.now()} onStyle={styles.use} styles={PHONE_STYLES} font={<PageTools editor={writingIn} layout={layout} setLayout={setLayout} part="fonts" />} />
+        <TextChoices editor={writingIn} style={styles.now()} onStyle={styles.use} styles={PHONE_STYLES} font={page && <PageTools editor={writingIn} layout={layout} setLayout={setLayout} part="fonts" />} />
       </PhoneSheet>}
-      {reading && !past && synced && !aloud && <PhoneMain icon="edit" label={eff === 'suggest' ? 'Suggest' : 'Edit'} onClick={takePen} />}
+      {page && reading && !past && synced && !aloud && <PhoneMain icon="edit" label={eff === 'suggest' ? 'Suggest' : 'Edit'} onClick={takePen} />}
       {page && history.bar}
-      {writing && !page && (
+      {writing && !page && !phone && (
         <div className="ne-bar cd-bar" role="toolbar" aria-label="Formatting">
           {undoTools}
           {textTools}
@@ -1563,8 +1577,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         {inRunning && (docked || hf.pane) && <RunningPane hf={hf} docked={docked} />}
         {page && <ElementPaneOpener open={docked && writing && (!paneOpen || !!paneFront) ? openPane : null} floats={!docked && !showSide && !narrow && !history.isOpen && !inRunning} />}
         {/* In a narrower window, and in a class document inside a lesson, the comments stand by themselves. */}
-        {handheld && showSide && <PhoneSheet title={side === 'people' ? 'Who wrote what' : 'Comments and suggestions'} className="cd-notes-sheet" onClose={() => setSide('none')}>{commentsBody()}</PhoneSheet>}
-        {(!page || (!docked && !phone && showSide)) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
+        {handheld && (page ? showSide : side !== 'none') && <PhoneSheet title={side === 'people' ? 'Who wrote what' : 'Comments and suggestions'} className="cd-notes-sheet" onClose={() => setSide('none')}>{commentsBody()}</PhoneSheet>}
+        {(page ? !docked && !phone && showSide : !(own && big)) && <aside className={'cd-side' + (side === 'none' && !sugg.length && !open.length ? ' empty' : '')}>
           <ElementTabs first="Comments" off={!page || narrow}>
           {page && narrow && <button type="button" className="win-btn cd-side-x" aria-label="Close comments and suggestions" onClick={() => setSide('none')}><UiIcon name="close" size={17} /></button>}
           {commentsBody()}
@@ -1574,6 +1588,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       <EditorClassContext.Provider value={{ classId: mediaSpace || classId, classmates: [] }}>
         <DefinitionPop editor={editor} open={defOpen} onClose={() => setDefOpen(false)} />
       </EditorClassContext.Provider>
+      {own && reading && !past && synced && <div className="cd-own-foot"><button type="button" className="btn" onClick={openOwn}><UiIcon name="edit" size={18} />{eff === 'suggest' ? 'Suggest changes' : 'Write'}</button></div>}
       <LinkPop editor={writingIn} open={linkOpen} onClose={() => setLinkOpen(false)} places={[]} />
       {(page || teacher) && writing && (
         <EditorContextMenu
@@ -1628,7 +1643,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   );
   if (display === 'full' && !big)
     return (
-      <button type="button" className="cd-open" onClick={() => setBig(true)}>
+      <button type="button" className="cd-open" onClick={openOwn}>
         <span className="cd-open-icon">
           <UiIcon name="task" size={22} />
         </span>
@@ -1639,7 +1654,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         <UiIcon name="fullscreen" size={18} />
       </button>
     );
-  return big ? createPortal(<div className="cd-overlay">{body}</div>, document.body) : body;
+  return big ? createPortal(<div className={'cd-overlay' + (own ? ' is-own' : '')}>{body}</div>, document.body) : body;
 }
 
 
