@@ -8794,7 +8794,7 @@ const J = {
       const prefs = JSON.parse(localStorage.getItem('mockfs'))['users/teacher1']?.msgPrefs;
       return prefs?.after === 15;
     });
-    if (!await s.p.getByRole('menu').filter({ hasText: 'How long to wait before sending' }).isVisible()) throw Error('Choosing a delay closed Message settings');
+    if (!await s.p.getByRole('dialog', { name: 'Message settings' }).isVisible()) throw Error('Choosing a delay closed Message settings');
     if (!await delay.getByText('15 minutes').isVisible()) throw Error('The selected delay did not update');
     await s.p.reload();
     await s.p.getByRole('button', { name: 'Message settings' }).click();
