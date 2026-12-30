@@ -177,6 +177,10 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
   const run = l.run, detail = song ? (s.making === 'lyrics' ? 'Writing the lyrics…' : s.busy ? 'Making the song…' : 'Making the sing-along…') : run ? `Making the voices… ${Math.min(run.done + 1, run.ids.length)} of ${run.ids.length}` : 'Writing the script…';
   const activity = useAiActivity({ inWindow: true, active: working, title: song ? 'Your song' : 'Your listening', detail, error, progress: run ? run.done / run.ids.length : song && s.separating && !s.busy ? s.stems?.progress : undefined, enabled: true });
   useEffect(() => { makerShown(kind, !activity.minimised); }, [kind, activity.minimised]);
+  // Its recording was closed while this carried on out of sight: it goes in My Files without being asked for again.
+  // Fast and messy is heard first, so that one waits in the corner.
+  const arrives = place.into === 'files' && !!place.alone && activity.minimised && !working && !failed && !error && step === 2 && !!out && !listenFirst && (!song || !!s.version?.asOne || s.stems?.status === 'complete');
+  useEffect(() => { if (arrives) void finish(); }, [arrives]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (activity.minimised) activity.restore(); }, [maker.asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = async () => {
     if (busy) return activity.minimise();
@@ -237,7 +241,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
       <Field label="Name"><input value={song ? s.version?.brief.title ?? '' : l.work.title} maxLength={100} disabled={off} onChange={(e) => { const t = e.target.value; if (!song) return l.patch({ title: t }); s.patch({ brief: { ...s.work.brief, title: t }, versions: s.work.versions.map((v, i) => (i === s.work.at ? { ...v, brief: { ...v.brief, title: t } } : v)) }); }} /></Field>
       {song && <Versions s={s} />}
       {song && !s.current && <button type="button" className="mks-link" disabled={off} onClick={() => s.choose(s.work.at)}>Use this song’s words and settings again</button>}
-      {head !== null && <fieldset className="mks-where" disabled={off}><legend>Position</legend>{([['head', `At the playhead · ${short(head)}`], ['end', 'At the end']] as const).map(([k, label]) => <label key={k}><input type="radio" name={'mks-where-' + kind} checked={where === k} onChange={() => setWhere(k)} />{label}</label>)}</fieldset>}
+      {head !== null && <fieldset className="mks-where" disabled={off}><legend>Position</legend>{([['head', `At the ${phone ? 'line' : 'playhead'} · ${short(head)}`], ['end', 'At the end']] as const).map(([k, label]) => <label key={k}><input type="radio" name={'mks-where-' + kind} checked={where === k} onChange={() => setWhere(k)} />{label}</label>)}</fieldset>}
       <div className="mks-stack">
         {place.into !== 'recording' && place.into !== 'files' && <button type="button" className="btn" disabled={off || !out || listenFirst || stored?.key === savedIs} onClick={send}>{stored?.key === savedIs ? 'In My Files' : 'Save to My Files'}</button>}
         {place.into !== 'recording' && !phone && <button type="button" className="btn" disabled={off || !out} onClick={() => void toEditor()}>Open in Media Editor</button>}

@@ -1,3 +1,5 @@
+import { PhoneTool, SwatchSheet } from '../components/phone/PhoneTool';
+import { usePhone } from '../lib/useMedia';
 import { Mark, mergeAttributes } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { usePopPos } from './usePopPos';
@@ -78,6 +80,10 @@ export function Swatches({ editor, onDone, compact, mixed }: { editor: Editor; o
 
 // Toolbar button: applies the last colour; the small arrow opens the colours.
 export function HighlightTool({ editor }: { editor: Editor }) {
+  const phone = usePhone();
+  return phone ? <PhoneTool editor={editor} label="Highlight" icon="highlight" on={editor.isActive('highlight')} bar={highlightBg(editor.getAttributes('highlight').color)}>{(close) => <SwatchSheet editor={editor} title="Highlight" onClose={close}><Swatches editor={editor} onDone={close} /></SwatchSheet>}</PhoneTool> : <HighlightButton editor={editor} />;
+}
+function HighlightButton({ editor }: { editor: Editor }) {
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState('yellow');
   const ref = useRef<HTMLSpanElement>(null);

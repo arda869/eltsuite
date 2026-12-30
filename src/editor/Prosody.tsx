@@ -1,3 +1,5 @@
+import { PhoneTool } from '../components/phone/PhoneTool';
+import { usePhone } from '../lib/useMedia';
 import { newIpa, type Accent } from './Ipa';
 import { Glyph } from '../components/CommandIcons';
 import { registerElement } from './elementKinds';
@@ -248,6 +250,10 @@ export const ONE_LINE = 'data-one-line';
 export const oneLine = (editor: Editor) => !editor.isDestroyed && editor.view.dom.hasAttribute(ONE_LINE);
 /** `sheet`: on a phone, only what the button opens, as a sheet, and what closes it. */
 export function ProsodyTool({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
+  const phone = usePhone();
+  return phone && !sheet ? <PhoneTool editor={editor} label="Pronunciation" icon="ipa" on={['sstress', 'inton', 'speechSound'].some((m) => editor.isActive(m))}>{(close) => <ProsodyPanel editor={editor} sheet={close} />}</PhoneTool> : <ProsodyPanel editor={editor} sheet={sheet} />;
+}
+function ProsodyPanel({ editor, sheet }: { editor: Editor; sheet?: () => void }) {
   const [popped, setPopped] = useState(false), open = !!sheet || popped, setOpen = (on: boolean) => (sheet ? !on && sheet() : setPopped(on));
   const [looks, setLooks] = useState<Looks>(DEFAULT_LOOKS);
   const [to, setTo] = useState('');
@@ -294,10 +300,15 @@ export function ProsodyTool({ editor, sheet }: { editor: Editor; sheet?: () => v
   const it = cur('inton');
   const sd = cur('speechSound');
 
-  // A link replaces the space next to the cursor, so the arc joins the two words.
+  // A link replaces the space next to the cursor, so the arc joins the two words. With words chosen it goes in the only
+  // space between them, or after them: it never takes their place.
   const link = (k: LinkKind) => {
     const { state } = editor;
-    const { from, to: end } = state.selection;
+    let { from, to: end } = state.selection;
+    if (state.doc.textBetween(from, end).trim()) {
+      const spaces = Array.from({ length: end - from }, (_, i) => from + i).filter((at) => state.doc.textBetween(at, at + 1) === ' ');
+      if (spaces.length === 1 && spaces[0] > from && spaces[0] < end - 1) { from = spaces[0]; end = from + (k === 'pause' || k === 'stop' ? 0 : 1); } else from = end;
+    }
     // It keeps the size of the text it goes in, so a link in large words is large too.
     const near = state.doc.resolve(end).marks().find((m) => m.type.name === 'fontStyle');
     const node = { type: 'plink', attrs: { k, s: looks.arc }, ...(near ? { marks: [near.toJSON()] } : {}) };
