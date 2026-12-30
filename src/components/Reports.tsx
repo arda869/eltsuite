@@ -14,7 +14,7 @@ import { UiIcon } from './UiIcon';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
-import { GROUP_LABEL, GROUP_ONE, groupOf, toolOf, type Group } from '../lib/itemKind';
+import { GROUP_LABEL, GROUP_ONE, groupOf, kindLabel, toolOf, type Group } from '../lib/itemKind';
 import { hasReports, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
 import { answersToRead, namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
@@ -47,7 +47,7 @@ const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkW
 // Set work with a date that learners do on screen. Flashcards and a PDF given to the class have their own page with this on it;
 // an exam whose results are out is over.
 const canRemind = (i: Item) => !!i.due && i.type !== 'flashcards' && !i.givenPdf && !i.examReleased && learnersOpenIt(modeOfItem(i));
-const typeName = (i: Item) => GROUP_ONE[groupOf(i.type)];
+const typeName = (i: Item) => (toolOf(i) ? kindLabel(i) : GROUP_ONE[groupOf(i.type)]);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 // Work still in progress has a last answer, never a day it was handed in.
 const handedIn = (r: ItemResult) => (isIn(r.status) && when(r.submittedAt)) || '–';
@@ -424,7 +424,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                       people={rs.filter(({ l, r }) => r.status === 'not-started' && learnerCount(item, answers, l.id)?.of !== 0).map(({ l }) => ({ id: l.id, name: l.displayName }))}
                       text={reminderText(item.title, item.due, serverNow())} link={location.protocol === 'https:' ? `${location.origin}/learn/${item.id}` : ''} />}
                   </span>
-                  {canMark && !c.session && <PractiseAgain key={item.id} c={c} item={item} learners={roster} answers={kept} early={mistakes} ready={markedFor} />}
+                  {canMark && !c.session && toolOf(item) !== 'minigame' && <PractiseAgain key={item.id} c={c} item={item} learners={roster} answers={kept} early={mistakes} ready={markedFor} />}
                   {/* A game's own table, with the scores, is under this one. */}
                   {toolOf(item) === 'minigame' && canMark ? null : phone ? <PhonePeople label={tr('Learners')} rows={[...rs, ...gone.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => x.r.tasksDone > 0 || isIn(x.r.status))].map(({ l, r }) => {
                     const work = answersIn(item, l);

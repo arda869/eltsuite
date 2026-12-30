@@ -2911,7 +2911,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
       exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
       time={paperView || task.kind === 'section' ? undefined : lessonTime.setting(fam[0]?.id ?? task.id)}
-      paper={pane.paper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
+      paper={pane.paper && !gameAlone ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
     />;
   // The lesson's title, once, in the top bar: renamed where it shows.
   // A lesson file’s name is in DocPage’s bar, which renames it as every other file.
