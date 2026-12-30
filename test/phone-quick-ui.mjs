@@ -69,6 +69,17 @@ try {
   assert.ok((await p.evaluate(() => window.slides)).every((x) => x === 'free'), 'A slide was held back.');
   await p.evaluate(() => sessionStorage.removeItem('mockfs-lag'));
 
+  // The phone's own Back: the page says that it heard while it is still there, and only then goes. Closing what is open over
+  // the page is not leaving it.
+  await place('Home').tap(); await at('/'); await p.locator('a[href*="/class/"]').first().waitFor(); await place('Classes').tap(); await at('/classes'); await row.waitFor();
+  const dims = () => p.evaluate(() => { window.dims = []; new MutationObserver(() => { if (document.documentElement.dataset.leaves !== undefined) window.dims.push(document.querySelector('#root > *')?.className ?? ''); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-leaves'] }); });
+  await dims(); const page = await p.evaluate(() => document.querySelector('#root > *').className);
+  await p.goBack(); await at('/'); await p.locator('a[href*="/class/"]').first().waitFor();
+  assert.deepEqual(await p.evaluate(() => window.dims), [page], 'Back isn’t answered before the next page is drawn.');
+  assert.equal(await p.evaluate(() => document.documentElement.dataset.leaves), undefined, 'The page stays dim after Back.');
+  await p.locator('.account-anchor .avatar').first().tap(); await p.locator('.pho-sheet').waitFor(); await p.goBack(); await p.locator('.pho-sheet').waitFor({ state: 'detached' });
+  assert.equal(await p.evaluate(() => window.dims.length), 1, 'Back that only closes a sheet dims the page.');
+  await place('People').tap(); await at('/people');
   // A long chat: the newest first, the rest above them a moment later, and the last one still at the foot of the screen.
   await p.evaluate(() => { const n = () => document.querySelectorAll('.chat-body .bub').length; const o = new MutationObserver(() => { if (n()) { o.disconnect(); window.first = n(); } }); o.observe(document.body, { childList: true, subtree: true }); });
   await p.getByText('Message 79').first().tap(); await p.locator('.chat-body .bub').first().waitFor();

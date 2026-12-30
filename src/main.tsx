@@ -25,14 +25,14 @@ import { startAutogrow } from './lib/autogrow';
 import { startEmoji } from './emoji/fields';
 import { startOutsideClose } from './lib/outsideClose';
 import { AFTER_SIGN_IN, canGoBackTo, forLearnersOnly, keepAddress, keptAddress } from './lib/afterSignIn';
-import { StrictMode, Suspense, createContext, lazy, useContext, useEffect, useLayoutEffect, useState } from 'react';
+import { StrictMode, Suspense, createContext, lazy, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './lib/leaveGuard'; // before the router, so an editor hears of Back first
 import { HomePage, TeacherHome, ClassPage, LessonEditor, MediaArchive, AppFiles, DocPage, TimetablePage, PeoplePage, ResourceHubPage, LearnerHome, LearnerLesson, LearnerNotebookPage } from './lib/pages';
 import { useSlidingPage } from './lib/pageSlide';
 import './lib/backStep'; // and before the router too: Back closes a window first
 import { createRoot } from 'react-dom/client';
 import { KeptScroll } from './lib/phoneWay';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { UNSAFE_LocationContext as LocationContext, BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { UpdateBanner } from './components/UpdateBanner';
 import { AppGate } from './components/AppGate';
 import { ConnectionBanner } from './components/ConnectionBanner';
@@ -209,7 +209,12 @@ function ClassAssistantRedirect() {
 
 // On a phone, opening something and going back slide: the page before stays a moment (lib/pageSlide.ts).
 const Held = createContext<ReturnType<typeof useSlidingPage>>(undefined);
-const Pages = ({ children }: { children: React.ReactNode }) => <Routes location={useContext(Held)}>{children}</Routes>;
+// It is told nothing of the new address meanwhile, so it isn't drawn again on its way out.
+function Pages({ children }: { children: React.ReactNode }) {
+  const now = useContext(LocationContext), held = useContext(Held), kept = useRef(now);
+  if (!held || held === now.location) kept.current = now;
+  return <LocationContext.Provider value={kept.current}><Routes>{children}</Routes></LocationContext.Provider>;
+}
 
 function RouteErrorBoundary({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
