@@ -117,6 +117,11 @@ function Desk({ v, stock, pick, children }: { v: VideoDesk; stock: boolean; pick
       });
     };
   };
+  // Why Split is off, said when it is tapped.
+  const noSplit = () => {
+    const near = row?.clips.find((c) => Math.abs(at - c.at) <= 0.11 || Math.abs(at - end(c)) <= 0.11);
+    v.say(near ? `The line is at the ${Math.abs(at - near.at) <= 0.11 ? 'start' : 'end'} of “${nameOf(near)}”. Move the line into the clip to split it.` : 'There’s no clip at the line. Move a clip under the line to split it.');
+  };
   const tools: [string, ReactNode, () => void, boolean?][] = [
     ['Add', TOOL.add, () => setSheet({ k: 'add' })], ['Split', TOOL.split, () => under && split(under), !under], ['Words', TOOL.words, () => setSheet({ k: 'words' })],
     ['Voice', TOOL.voice, v.voice], ['More', TOOL.more, () => setSheet({ k: 'more' })],
@@ -165,7 +170,7 @@ function Desk({ v, stock, pick, children }: { v: VideoDesk; stock: boolean; pick
         </div>
       </main>
       {v.take !== null ? <div className="phv-take"><span role="timer">Recording your voice <b>{tenths(v.take)}</b></span><button type="button" className="btn" onClick={v.voice}><i aria-hidden="true" />Stop</button></div> : (
-        <nav className="pe-tools" aria-label="Change the video">{tools.map(([label, icon, act, off]) => <button key={label} type="button" disabled={off || v.locked} onClick={() => { v.pause(); act(); }}>{icon}<span>{label}</span></button>)}</nav>
+        <nav className="pe-tools" aria-label="Change the video">{tools.map(([label, icon, act, off]) => <button key={label} type="button" disabled={v.locked} aria-disabled={off || undefined} onClick={() => { v.pause(); if (off) noSplit(); else act(); }}>{icon}<span>{label}</span></button>)}</nav>
       )}
       {children}
 

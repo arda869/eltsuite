@@ -70,7 +70,7 @@ import { worldOf } from '../minigames/worlds';
 import { asksFirst, makeLabel, useMake } from '../startPages/useMake';
 import type { StartTemplate } from '../startPages/types';
 import { FEEDBACK_WORD, isFeedback, usedLine, type ToolKind } from '../tools/model';
-import { FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
+import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
 import './app-files.css';
@@ -294,6 +294,7 @@ export function AppFiles({ app }: { app: AppKey }) {
 
   // The row at the top: blank first, then what is ready to change. Media Editor's are ways to start.
   const starts = app === 'media' || app === 'reading' || app === 'feedback' ? null : app;
+  const gameCard = (g: ReturnType<typeof miniGroups>[number]['games'][number]): MakeCard => ({ id: g.k, name: g.name, about: g.line, keep: true, under: <PlayWays ways={waysOfMini(g.k)} />, art: <GameWorld game={g.k} />, onPick: () => starter.blankMini(g.k) });
   const cards: MakeCard[] = app === 'media' ? [
     handheld ? { id: 'recording', name: 'Record', about: 'Your voice, kept in My Files', art: <RecordingArt />, onPick: record } : { id: 'recording', name: 'Blank recording', about: 'Record your voice or add sounds', art: <RecordingArt />, onPick: () => makeMedia('recording') },
     { id: 'video', name: 'Blank video', about: 'Pictures, video, sound and captions', art: <VideoArt />, onPick: () => makeMedia('video') },
@@ -305,7 +306,7 @@ export function AppFiles({ app }: { app: AppKey }) {
     { id: 'new', name: tool.blank[0], about: tool.blank[1], art: <BlankPage />, onPick: () => blankOf(tool.kind) },
     ...(TEMPLATES[starts] as StartTemplate[]).map((t) => starter.card(t)),
   ] : starts === 'pdf' ? pdfs.cards : starts === 'minigames' ? [
-    ...(miniGroups().find((g) => g.k === gameGroup)?.games ?? []).map((g): MakeCard => ({ id: g.k, name: g.name, about: g.line, keep: true, under: <PlayWays ways={waysOfMini(g.k)} />, art: <GameWorld game={g.k} />, onPick: () => starter.blankMini(g.k) })),
+    ...(miniGroups().find((g) => g.k === gameGroup)?.games ?? []).map(gameCard),
     ...TEMPLATES.minigames.filter((t) => miniGroup(t.game) === gameGroup).map((t) => starter.card(t)),
   ] : [
     starts === 'lessons' ? { id: 'new', name: 'Blank lesson', about: 'Start from nothing', art: <BlankPage />, menu: true, onPick: starter.blankLesson }
@@ -313,8 +314,8 @@ export function AppFiles({ app }: { app: AppKey }) {
     ...(TEMPLATES[starts] as StartTemplate[]).map((t) => starter.card(t)),
   ];
 
-  // On a phone the files come first, and making one is a button that opens a sheet. A minigame is chosen from its pictures.
-  const sheeted = handheld && (app === 'media' || (!!starts && starts !== 'minigames'));
+  // On a phone the files come first, and making one is a button that opens a sheet.
+  const sheeted = handheld && (app === 'media' || language || !!starts);
   // Media Editor on a phone is Record and your recordings. Everything else is behind See all.
   const front = handheld && app === 'media' && !params.has('show') && !params.has('all');
   const say = (what: string) => () => void tell(`We couldn’t ${what}. Check your connection and try again.`);
@@ -454,10 +455,10 @@ export function AppFiles({ app }: { app: AppKey }) {
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
         {front ? <PhoneMedia uid={uid} list={archive === null ? null : lists.recent.filter((e) => e.media).map((e) => ({ id: e.id, to: e.to, video: e.media!.is === 'video', name: e.title, who: e.who, long: longOf(e), at: e.at }))} onRecord={record} onMake={() => setMakeOpen(true)} onAll={() => setParams({ all: '1' })} menu={(id) => { const e = lists.recent.find((x) => x.id === id); return e ? menuFor(e) : []; }} /> : <>
+        {language && <><FeedbackStart due={toCheck} cards={!sheeted} onMake={(k) => starter.blankTool(k)} onNear={() => starter.near('write')} />
+          <div className="fbs-show">{choice}<LateToCheck due={toCheck} /></div></>}
         {sheeted ? <PhoneMain label="Make" onClick={() => setMakeOpen(true)} style={{ ['--pho-on' as string]: a.color }} /> : app !== 'reading' ? (
-          <>{language && <FeedbackStart due={toCheck} onMake={(k) => starter.blankTool(k)} onNear={() => starter.near('write')} />}
-          {language && <div className="fbs-show">{choice}<LateToCheck due={toCheck} /></div>}
-          <MakeRow app={app} title={MAKE[app]} cards={cards} busy={!!busy} onNear={() => starter.near(APP[app].kinds[0])} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(language ? { things: 'tasks' } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={language ? part === 'all' && !handheld && !everyReady && <button type="button" className="btn ghost mk-more" onClick={() => setEveryReady(true)}>Show all {cards.length}</button> : buttons.length ? <span className="af-head" data-called={MAKE[app]}>{buttons}</span> : undefined} /></>
+          <MakeRow app={app} title={MAKE[app]} cards={cards} busy={!!busy} onNear={() => starter.near(APP[app].kinds[0])} across={starts === 'minigames' ? Math.max(...miniGroups().map((g) => g.games.length)) : undefined} kinds={starts === 'minigames' ? { label: 'Kinds of game', list: miniGroups(), on: gameGroup, onPick: (k) => setGameGroup(k as MiniGroup) } : undefined} {...(language ? { things: 'tasks' } : starts ? { more: () => setBrowsing(true) } : { things: 'ways to start' })} actions={language ? part === 'all' && !handheld && !everyReady && <button type="button" className="btn ghost mk-more" onClick={() => setEveryReady(true)}>Show all {cards.length}</button> : buttons.length ? <span className="af-head" data-called={MAKE[app]}>{buttons}</span> : undefined} />
         ) : (
           <header className="af-head">
             <span className="af-grow" />
@@ -483,12 +484,13 @@ export function AppFiles({ app }: { app: AppKey }) {
               </button>
             ))}
           </span>
-          <FindBox label={FILTER[app]} value={q} onChange={setQ} />
+          {/* On a phone a few recordings need no filter. */}
+          {(!handheld || app !== 'media' || !!q || lists.recent.length > 8) && <FindBox label={FILTER[app]} value={q} onChange={setQ} />}
           {!handheld && <ViewSwitch value={view} onPick={(k) => setStartPrefs({ view: k === 'list' ? 'list' : 'cards' })} />}
         </div>
         </div>
         <PickHow />
-        {!language && !loading && choice}
+        {!language && !loading && (!handheld || show !== 'all' || new Set(lists.recent.map((e) => e.media?.is)).size > 1 || app !== 'media') && choice}
         <span className={'af-busy' + (busy ? ' on' : '')} role="status">{busy}</span>
         {loading ? (
           <Loader label={`Opening ${a.name}`} />
@@ -546,7 +548,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         </>}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
-      {sheeted && makeOpen && <MakeSheet title={MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : cards.slice(0, starts === 'pdf' ? 5 : app === 'media' ? 6 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
+      {sheeted && makeOpen && <MakeSheet title={language ? 'Make a task' : MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} ways={language ? feedbackWays((k) => starter.blankTool(k)) : undefined} groups={starts === 'minigames' ? miniGroups().map((g) => ({ name: g.name, cards: g.games.map(gameCard) })) : undefined} cards={language ? readyMade.all.map((t) => starter.card(t)) : starts === 'minigames' ? TEMPLATES.minigames.slice(0, 4).map((t) => starter.card(t)) : tool ? cards : cards.slice(0, starts === 'pdf' ? 5 : app === 'media' ? 6 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' || language ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}

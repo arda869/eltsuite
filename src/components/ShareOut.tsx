@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { copyText } from '../lib/copyText';
-import { usePhone } from '../lib/useMedia';
+import { onPhone, usePhone } from '../lib/useMedia';
 import { UiIcon } from './UiIcon';
 import { showToast } from './Window';
 
@@ -27,3 +27,8 @@ export function ShareOut({ link, title, className = 'btn', role, onSaid }: { lin
   };
   return <button type="button" role={role} className={className} disabled={busy} onClick={() => void go()}><UiIcon name="share" size={16} /> Share in another app…</button>;
 }
+
+/** The same, as a row of a menu, for a link that is already made. */
+export const shareRows = (link: string, title: string) => (onPhone() && typeof navigator.share === 'function' ? [{ label: 'Share in another app…', icon: 'share', onClick: () => void navigator.share({ title, url: link }).catch(async (e: Error) => {
+  if (e.name !== 'AbortError' && await copyText(link)) showToast('We couldn’t share the link, so we copied it. You can paste it in a message.');
+}) }] : []);

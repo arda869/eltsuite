@@ -121,7 +121,17 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
         drop: (place) => { if (!place || !el.isConnected) return; const to = clip.at + (x1 - x0) / scale.current; c.edit('The sound is in its new place.', (y) => ({ p: moveClip(y.p, clip.id, to, place.dataset.track ?? null, [line()], 12 / scale.current) })); } });
     };
   };
-  const status = c.failed || c.busy || c.last || c.told;
+  // Why Split is off, said when it is tapped, until the line moves.
+  const [why, setWhy] = useState<{ t: number; words: string } | null>(null);
+  const noSplit = () => {
+    const t = line();
+    for (const tr of p.tracks) for (const x of tr.clips) {
+      const start = Math.abs(t - x.at) <= 0.03;
+      if (start || Math.abs(t - clipEnd(x)) <= 0.03) return `The line is at the ${start ? 'start' : 'end'} of ${isSilence(x) ? 'a silence' : `“${tr.kind === 'voice' ? tr.name : shape.names[x.src] ?? tr.name}”`}. Move the line into the sound to split it.`;
+    }
+    return 'There’s no sound at the line. Move a sound under the line to split it.';
+  };
+  const status = c.failed || c.busy || (why?.t === at && why.words) || c.last || c.told;
   return (
     <div className="pm pe">
       <PhoneMediaBar title={name} label="Recording" onBack={onClose} end={<button type="button" className="pm-more" aria-label="Undo" disabled={!c.undo || !!c.busy} onClick={c.undo}>{TOOL.undo}</button>} />
@@ -161,7 +171,7 @@ function Desk({ c, shape, name, uid, onOpen, onClose }: { c: Changes; shape: Sha
       </main>
       <nav className="pe-tools" aria-label="Change the recording">
         {([['Trim', TOOL.trim, () => setSheet({ k: 'trim' })], ['Split', TOOL.split, () => c.edit(`Split at ${tenths(line())}.`, (x) => ({ p: splitAt(x.p, line(), newId) })), !cutsAt(p, at)], ['Silence', TOOL.silence, () => { const t = line(); c.edit(`A silence of 2 seconds is at ${tenths(t)}. Tap the silence to change it.`, (x, r) => ({ p: silenceAt(x.p, t, 2, newId), more: x.raw.silence ? undefined : { id: 'silence', samples: new Float32Array(Math.round(r * 120)), name: 'Silence' } })); }], ['Add', TOOL.add, () => setSheet({ k: 'add' })], ['More', TOOL.more, () => setSheet({ k: 'more' })]] as [string, ReactNode, () => void, boolean?][])
-          .map(([label, icon, act, off]) => <button key={label} type="button" disabled={off} onClick={() => { stop(); act(); }}>{icon}<span>{label}</span></button>)}
+          .map(([label, icon, act, off]) => <button key={label} type="button" aria-disabled={off || undefined} onClick={() => { stop(); if (off) setWhy({ t: at, words: noSplit() }); else act(); }}>{icon}<span>{label}</span></button>)}
       </nav>
       <input ref={file} type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) fromFile(f); }} />
 

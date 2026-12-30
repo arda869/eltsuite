@@ -88,4 +88,27 @@ const cards = (axe) => async (s, BASE) => {
     await win.getByRole('button', { name: 'Add 2 cards' }).tap(); await win.waitFor({ state: 'detached' }); await until(d, `the cards aren’t added ${at}`, async () => (await words()).includes('look after')); await wide(d, `a set ${at}`); await d.context().close();
   }
 };
-export const phoneMakingJourneys = (axe) => ({ 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });
+// The start pages have your own files first and Make in the corner. An activity in the Hub shows its page soon, and what can be done with it at the foot.
+const starts = (axe) => async (s, BASE) => {
+  await s.p.goto(`${BASE}/files`); await s.p.locator('body').waitFor(); await s.p.evaluate(async () => (await import('/test/hub-home-seed.ts')).seedHubHome());
+  await made(s, ['minigames', 'talks']);
+  for (const [w, h, scheme] of [[390, 844], [320, 568, 'dark'], [844, 390]]) {
+    const at = `at ${w} px`, d = await phone(s, w, h, scheme), make = d.locator('.pho-main'), sheet = d.locator('.pho-sheet.mks'), ready = () => d.locator('.wait-cover:not([data-leaving])').waitFor({ state: 'detached' });
+    const first = async (path, row) => { await d.goto(BASE + path); await d.locator(row).first().waitFor({ timeout: 60000 }); await ready(); assert.equal(await d.locator('.mk-make, .fbs').count(), 0, `cards stand over your files ${at}`); if (h > 600) assert.ok((await d.locator(row).first().boundingBox()).y < 420, `your files are far down ${path} ${at}`); await wide(d, `${path} ${at}`); await make.tap(); await sheet.waitFor(); await d.waitForTimeout(400); };
+    await first('/minigames', '.af-row, .af-table [data-sel]'); for (const name of ['Words', 'Or start from a template']) await sheet.getByRole('heading', { name, exact: true }).waitFor(); await axe(d, `Make a minigame ${at}`); await pic(d, `make-game-${w}`);
+    await d.goBack(); await sheet.waitFor({ state: 'detached' }); assert.match(d.url(), /\/minigames$/);
+    await make.tap(); await sheet.getByRole('button', { name: /^Word bridge/ }).first().tap(); await d.waitForURL(/\/doc\//, { timeout: 60000 }); await d.locator('.phone-foot').waitFor({ timeout: 60000 });
+    await first('/language-feedback', '.af-row, .af-table [data-sel]'); for (const name of [/^Writing/, /^A conversation/, /^Pronunciation/]) assert.ok((await sheet.locator('.mks-way').filter({ hasText: name }).boundingBox()).height >= 44); await axe(d, `Make a task ${at}`); await pic(d, `make-task-${w}`);
+    await sheet.locator('.mks-way').filter({ hasText: /^A conversation/ }).tap(); await d.locator('.xt-form').waitFor({ timeout: 60000 }); assert.match(d.url(), /\/doc\//);
+
+    await d.goto(`${BASE}/resource-hub`); await d.locator('.hb-card h3 button').first().waitFor({ timeout: 60000 }); await ready(); await d.locator('.hb-card h3 button').first().tap(); const win = d.locator('.hb-pv'), page = win.locator('.hb-pv-left'); await win.waitFor(); await page.locator('img.hb-pv-page').first().waitFor({ timeout: 60000 });
+    if (h > 600) assert.ok((await page.boundingBox()).y < 400, `the page of an activity is far down ${at}`);
+    const small = await win.locator('button:visible').evaluateAll((l) => l.map((e) => [e.getAttribute('aria-label') || e.innerText, e.getBoundingClientRect()]).filter(([, r]) => r.height < 43.5).map(([n]) => n)); assert.deepEqual(small, [], `small buttons in an activity ${at}`); await wide(d, `an activity ${at}`); await axe(d, `An activity ${at}`);
+    await win.getByRole('radio', { name: 'As a learner' }).tap(); await page.and(d.locator('.is-learner')).waitFor(); assert.equal(await win.getByText('With a keyboard').count(), 0); await win.getByRole('radio', { name: 'Paper', exact: true }).tap();
+    const more = win.getByRole('button', { name: /^More for/ }), row = (name) => d.getByRole('menuitem', { name, exact: true });
+    await more.tap(); for (const name of ['Download PDF', 'Save', 'Copy link']) await row(name).waitFor(); await row('Save').tap(); await d.locator('.ctx-menu').waitFor({ state: 'detached' }); await more.tap(); await row('Remove from Saved').tap(); await d.locator('.ctx-menu').waitFor({ state: 'detached' });
+    await win.locator('.phone-foot').getByRole('button', { name: 'Add to a class' }).tap(); const add = d.getByRole('dialog').last(); await d.waitForTimeout(600); assert.notEqual(await add.evaluate((e) => e.classList.contains('hb-pv')), true); await d.goBack(); await d.waitForTimeout(600); assert.equal(await win.count(), 1, `Back from adding leaves the activity ${at}`);
+    await d.goBack(); await win.waitFor({ state: 'detached' }); assert.match(d.url(), /\/resource-hub/); await d.context().close();
+  }
+};
+export const phoneMakingJourneys = (axe) => ({ 'Phone making: a map, a chart, a conversation, a game and a set of cards': tools(axe), 'Phone making: Make in the corner, and an activity in the Hub': starts(axe), 'Phone making: a card held, carried and swiped, one list for a set, and Import cards': cards(axe) });

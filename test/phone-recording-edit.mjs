@@ -34,6 +34,7 @@ const cutting = (axe) => async (s, BASE) => {
     // It plays, and a touch on the sound stops it.
     await button(d, 'Play').tap(); await button(d, 'Pause').waitFor(); await d.waitForTimeout(600); await button(d, 'Pause').tap(); assert.notEqual(await d.locator('.pe-time strong').innerText(), '0:00.0');
     // Split and a silence at the line, and the silence made longer. Undo goes back a step at a time.
+    await d.waitForTimeout(600); await to(d, 0); await button(d, 'Split').tap({ force: true }); await said(d, /^The line is at the start of “.+”\. Move the line into the sound to split it\.$/);
     const n = await clip.count(); await to(d, .6); await button(d, 'Split').tap(); await said(d, /^Split at/); assert.equal(await clip.count(), n + 1);
     await button(d, 'Silence').tap(); await said(d, /^A silence of 2 seconds/); assert.ok(Math.abs((await total(d)) - 6) < 0.15); await d.locator('.pe-clip.is-silence').tap(); await axe(d, `A silence ${at}`); await button(d, 'Length: more').tap(); await said(d, 'The silence is 2.5 seconds long.'); await shut(d);
     await button(d, 'Undo').tap(); await until(d, `the silence isn’t as it was ${at}`, async () => Math.abs((await total(d)) - 6) < 0.15); await button(d, 'Undo').tap(); await until(d, `the silence is still there ${at}`, async () => !(await d.locator('.pe-clip.is-silence').count()));
