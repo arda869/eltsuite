@@ -13,7 +13,7 @@ const port = Number(process.env.DEVICE_PORT || 5342), base = process.env.BASE_UR
 if (shots) mkdirSync(shots, { recursive: true });
 const server = process.env.BASE_URL ? null : spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--config', 'test/vite.config.ts', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore' });
 let browser, step = 'setup', page;
-const errors = [], asked = [], arrived = [];
+const lostFiles = [], errors = [], asked = [], arrived = [];
 // Somewhere outside our own files. Anything that reaches it is a leak.
 const outside = createServer((q, r) => { arrived.push(`${q.method} ${q.url}`); r.setHeader('access-control-allow-origin', '*'); r.end('x'); }).listen(0, '127.0.0.1');
 const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.jpg`, type: 'jpeg', quality: 82 }); };
@@ -44,6 +44,7 @@ try {
   await ctx.addInitScript(watch);
   page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
+  page.on('requestfailed', (r) => lostFiles.push(`${r.failure()?.errorText} ${r.url()}`)); page.on('console', (m) => m.type() === 'error' && lostFiles.push(m.text().slice(0, 300)));
   page.on('crash', () => { errors.push('the page crashed'); console.error(`the page crashed: ${step}`); });
   const isDevice = (r) => { try { let f = r.frame(); while (f) { if (new URL(f.url() || 'about:blank').pathname !== 'blank' && f.parentFrame()) return true; f = f.parentFrame(); } } catch { /* a worker's */ } return false; };
   page.on('request', (r) => { const u = r.url(); if (isDevice(r) && /^(http|ws)/.test(u) && !u.startsWith(base) && !/^https:\/\/fonts\./.test(u) && !u.endsWith('/leak')) asked.push(u); });
@@ -260,6 +261,7 @@ try {
 } catch (e) {
   console.error(`✗ ${step}\n${e.stack}`, errors.slice(0, 4));
   if (page && shots) await shot('failed').catch(() => {});
+  console.error('The last things that failed to load, or were said as errors:', lostFiles.filter((x) => !/fonts\.|ERR_ABORTED.*\/leak/.test(x)).slice(-8));
   // What each device had: its page, whether it has its line to the desk, and what it says.
   if (page) console.error(await page.evaluate(() => [...document.querySelectorAll('iframe[data-device-frame]')].map((f) => ({ name: f.title, src: f.getAttribute('src'), line: !!f.line, waits: !!f.given, at: f.contentWindow?.location.href, ready: f.contentDocument?.readyState, device: !!f.contentDocument?.documentElement.hasAttribute('data-device'), files: f.contentWindow?.performance.getEntriesByType('resource').length, says: f.contentDocument?.body?.innerText.slice(0, 200), root: f.contentDocument?.getElementById('root')?.innerHTML.slice(0, 300), left: f.contentWindow?.performance.now() }))).catch((x) => x.message));
   process.exitCode = 1;
