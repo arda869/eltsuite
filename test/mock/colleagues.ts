@@ -20,6 +20,14 @@ const OUTSIDE: T[] = [
   { id: 't-yuki', name: 'Yuki Tanaka', email: 'yuki@sakura.example', title: '', face: 'whale' },
 ];
 
+// Two silent seconds that really play, so a player shows no error.
+const quietSound = () => {
+  const n = 16000, v = new DataView(new ArrayBuffer(44 + n)), w = (at: number, t: string) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return 'data:audio/wav;base64,' + btoa(String.fromCharCode(...new Uint8Array(v.buffer)));
+};
+
 export async function seedColleagues() {
   const now = Date.now();
   const me = 'teacher1';
@@ -64,6 +72,9 @@ export async function seedColleagues() {
   await share('sh-travel', ORG[0], 'lesson', 'Talking about travel', [me], 2 * D);
   await share('sh-writing', ORG[1], 'task', 'IELTS Task 2: opinion essay plan', [me, 't-lena'], 5 * D);
   await share('sh-songs', ORG[3], 'media', 'Phonics song: short a', [me], 9 * D);
+  // A recording with its sound and script, as Share copies them.
+  await updateDoc(doc({}, 'shares', 'sh-songs'), { archive: { kind: 'audio', name: 'Phonics song: short a', home: { classId: 'share:sh-songs', mediaId: 'song' }, duration: 67 } });
+  await setDoc(doc({}, 'shares', 'sh-songs', 'media', 'song'), { url: quietSound(), kind: 'link', size: 0, title: 'Phonics song: short a', duration: 67, script: [{ text: 'A cat sat on a mat.', t: 0 }] });
   await share('sh-mine', null, 'lesson', 'Present perfect: experiences', ['t-lena', 't-tomas'], 1 * D);
   const sdoc = (id: string, owner: T | null, kind: string, title: string, members: Record<string, { role: string; name: string }>, ago: number) =>
     setDoc(doc({}, 'sharedDocs', id), { owner: owner?.id ?? me, ownerName: owner?.name ?? 'Arda', kind, title, docKey: 'f' + id, members: Object.fromEntries(Object.entries(members).map(([k, m]) => [k, { ...m, kind: 'teacher' }])), memberIds: Object.keys(members), createdAt: Timestamp.fromMillis(now - ago - D), updatedAt: Timestamp.fromMillis(now - ago) });
