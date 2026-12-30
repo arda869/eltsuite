@@ -15,30 +15,30 @@ import { keepSound, nameSound, LEFT, makeSound, whenFree, WHERE, writeScript } f
 import { dayName, firstWords } from '../../lib/recordingName';
 import './phone-media.css';
 
-// Media Editor on a phone: Record, then your recordings. Tap one and it plays. The rest is behind See all.
+// Media Editor on a phone: Record, then your recordings and videos. Tap a recording and it plays. The rest is behind See all.
 
-type Row = { id: string; to: string; name: string; who: string; long: string; at: number };
+type Row = { id: string; video: boolean; to: string; name: string; who: string; long: string; at: number };
 export function PhoneMedia({ uid, list, menu, onRecord, onMake, onAll }: { uid: string; list: Row[] | null; menu: (id: string) => MenuItem[]; onRecord: () => void; /** The other ways to start. */ onMake: () => void; onAll: () => void }) {
   return (
     <div className="pm-home">
       <button type="button" className="pm-big" onClick={onRecord}><i aria-hidden="true" /><span>Record</span></button>
       <button type="button" className="btn pm-else" onClick={onMake}>Make something else</button>
       <LeftTakes uid={uid} />
-      <div className="pm-head"><h2>Your recordings</h2><button type="button" onClick={onAll}>See all</button></div>
+      <div className="pm-head"><h2>Recordings and videos</h2><button type="button" onClick={onAll}>See all</button></div>
       {!list ? <Loader label="Opening Media Editor" /> : list.length ? (
         <div className="pm-rows">
           <RowSwipe menu={menu} />
           <ul>{list.slice(0, 20).map((r) => (
             <li key={r.id} data-row={r.id} data-menu-row>
               <FileLink to={r.to}>
-                <i aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a.9.9 0 0 0 1.4.8l10-6.8a.9.9 0 0 0 0-1.6l-10-6.8a.9.9 0 0 0-1.4.8z" /></svg></i>
+                <i aria-hidden="true">{r.video ? <UiIcon name="video" size={22} /> : <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6a.9.9 0 0 0 1.4.8l10-6.8a.9.9 0 0 0 0-1.6l-10-6.8a.9.9 0 0 0-1.4.8z" /></svg>}</i>
                 <span><b>{r.name}</b><small>{[r.long, r.at ? ago(r.at) : '', r.who && `From ${r.who}`].filter(Boolean).join(' · ')}</small></span>
               </FileLink>
               <button type="button" ref={moreRef(() => menu(r.id))} className="af-more" aria-label={`More for ${r.name}`} aria-haspopup="menu" onClick={(e) => openMore(e.currentTarget, menu(r.id))}><UiIcon name="more" size={22} /></button>
             </li>
           ))}</ul>
         </div>
-      ) : <p className="pm-none">No recordings yet. Press Record to make one.</p>}
+      ) : <p className="pm-none">No recordings or videos yet. Press Record to make a recording.</p>}
     </div>
   );
 }

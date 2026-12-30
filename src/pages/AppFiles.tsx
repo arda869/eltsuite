@@ -453,7 +453,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       <TopBar {...(extra ? { kicker: <span className="suite-k">Extra tools</span> } : app === 'reading' ? { title: a.name, path: [{ label: 'My Files', to: '/my-files' }] } : {})}><MainNav on="" /></TopBar>
       <PageFrame className="af" label={a.name}>
         <h1 className="sr-only">{a.name}</h1>
-        {front ? <PhoneMedia uid={uid} list={archive === null ? null : lists.recent.filter((e) => e.media?.is === 'audio').map((e) => ({ id: e.id, to: e.to, name: e.title, who: e.who, long: longOf(e), at: e.at }))} onRecord={record} onMake={() => setMakeOpen(true)} onAll={() => setParams({ show: SHOWS.find((x) => x.k === 'audio')!.param, all: '1' })} menu={(id) => { const e = lists.recent.find((x) => x.id === id); return e ? menuFor(e) : []; }} /> : <>
+        {front ? <PhoneMedia uid={uid} list={archive === null ? null : lists.recent.filter((e) => e.media).map((e) => ({ id: e.id, to: e.to, video: e.media!.is === 'video', name: e.title, who: e.who, long: longOf(e), at: e.at }))} onRecord={record} onMake={() => setMakeOpen(true)} onAll={() => setParams({ all: '1' })} menu={(id) => { const e = lists.recent.find((x) => x.id === id); return e ? menuFor(e) : []; }} /> : <>
         {sheeted ? <PhoneMain label="Make" onClick={() => setMakeOpen(true)} style={{ ['--pho-on' as string]: a.color }} /> : app !== 'reading' ? (
           <>{language && <FeedbackStart due={toCheck} onMake={(k) => starter.blankTool(k)} onNear={() => starter.near('write')} />}
           {language && <div className="fbs-show">{choice}<LateToCheck due={toCheck} /></div>}
@@ -546,7 +546,7 @@ export function AppFiles({ app }: { app: AppKey }) {
         </>}
       </PageFrame>
       {app === 'pdf' && <>{pdfs.inputs}<PdfDrop onDrop={pdfs.drop} />{pdfs.joining && <JoinPdfs key={pdfs.joining} photos={pdfs.joining === 'photos'} making={pdfs} onClose={() => pdfs.setJoining('')} />}</>}
-      {sheeted && makeOpen && <MakeSheet title={MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : (app === 'media' ? cards.filter((c) => c.id !== 'video') : cards).slice(0, starts === 'pdf' ? 5 : app === 'media' ? 6 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
+      {sheeted && makeOpen && <MakeSheet title={MAKE[starts ?? 'media']} colour={a.color} busy={busy} onClose={() => setMakeOpen(false)} cards={tool ? cards : cards.slice(0, starts === 'pdf' ? 5 : app === 'media' ? 6 : 3)} or={starts === 'pdf' || app === 'media' ? 'Or start another way' : 'Or start from a template'} onAll={app === 'media' ? undefined : () => setBrowsing(true)} goes={(c) => app === 'media' || starts === 'pdf' && ['new', 'photos', 'join'].includes(c.id)} />}
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}

@@ -3,6 +3,7 @@ import { NSelect } from '../components/Select';
 import { findUses, formatBytes, type ArchiveItem } from '../lib/archive';
 import { Window } from '../components/Window';
 import { captionScript, LIBRARY_LIMIT, minutes, mp4Possible, pictureEnd, sameShape, sizeName, sizeOf, VIDEO_SIZES, type FinishChoices, type VideoFormat } from './finish';
+import { usePhone } from '../lib/useMedia';
 import { duration, type VideoProject } from './model';
 
 // Finish (Ctrl E): one window that makes the finished video, for My Files and lessons, to download, or both.
@@ -76,13 +77,13 @@ export const makingWords = (m: Making) => WHAT[m.stage];
 
 // While it is made. Only the first part needs this tab: after that the teacher can go on working.
 export function MakingWindow({ m, onStop, onHide }: { m: Making; onStop: () => void; onHide: () => void }) {
-  const here = m.stage === 'record';
+  const here = m.stage === 'record', phone = usePhone();
   return (
     <Window title="Making your video…" label="Making your video" size="sm" className="vf" contained="keys" onClose={onHide} closeDisabled={here}
       actions={here ? <button type="button" className="btn" onClick={onStop}>Stop</button> : <button type="button" className="btn primary" onClick={onHide}>Carry on working</button>}>
         <div className="vf-bar" role="progressbar" aria-label="Making your video" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(m.p * 100)}><span style={{ width: `${Math.round(m.p * 100)}%` }} /></div>
         <div className="vf-now" role="status"><span>{WHAT[m.stage]}</span>{here ? <span>{minutes(m.p * m.seconds)} of {minutes(m.seconds)}</span> : m.stage !== 'convert' && <span>{Math.round(m.p * 100)}%</span>}</div>
-        <p>{here ? 'Keep this tab open and in front until it’s ready.' : 'You can carry on working. Keep this tab open, and we’ll tell you when the video is ready.'}</p>
+        <p>{here ? phone ? 'Stay on this page until the video is ready.' : 'Keep this tab open and in front until it’s ready.' : phone ? 'You can carry on working here, and we’ll tell you when the video is ready.' : 'You can carry on working. Keep this tab open, and we’ll tell you when the video is ready.'}</p>
     </Window>
   );
 }
