@@ -16,6 +16,8 @@ export type Seat = Shape & { id: string; person: string };
 export const MOST = 6;
 const NAMES: Record<Kind, string> = { laptop: 'Laptop', tablet: 'Tablet', phone: 'Phone' };
 const KINDS: Kind[] = ['laptop', 'tablet', 'phone'];
+/** The room the buttons need, and the row they have when there is none beside the names. */
+const TOOLS = 240, SLIM = 34;
 const newId = () => Math.random().toString(36).slice(2, 8);
 
 const keyOf = (l: Lesson) => 'll.desk:' + (l.file ? 'file' : l.classId);
@@ -76,7 +78,12 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
     return () => o.disconnect();
   }, []);
   const alone = seats.find((s) => s.id === large);
-  const places = useMemo(() => layOut(alone ? [alone] : seats, size.w, size.h), [seats, alone, size.w, size.h]);
+  // Start again and Add a device stand at the right of the names when the devices leave room there, or in a slim row.
+  const { places, wide, slim } = useMemo(() => {
+    const shapes = alone ? [alone] : seats, all = layOut(shapes, size.w, size.h);
+    if (shapes.length === 1 || !all.places.some((p) => p.y < HEAD && p.x + p.w > size.w - TOOLS)) return { ...all, slim: false };
+    return { ...layOut(shapes, size.w, size.h - SLIM), slim: true };
+  }, [seats, alone, size.w, size.h]);
   useEffect(() => {
     if (!alone) return;
     const back = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role=menu], [role=listbox], [role=dialog]')) { e.preventDefault(); setLarge(''); } };
@@ -120,8 +127,9 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
 
   return (
     <section className="dv-desk" aria-label="As a learner">
-      {!single && <div className="dv-bar">{tools}</div>}
       <div className="dv-room" ref={box}>
+        {!single && <div className="dv-bar" style={{ height: slim ? 30 : HEAD }}>{tools}</div>}
+        <div className={'dv-row' + (wide > size.w ? ' scrolls' : '')} style={{ top: slim ? SLIM : 0 }} tabIndex={wide > size.w ? -1 : undefined}>
         {failed && <p className="empty">We couldn’t open the preview just now. Check your connection. <button type="button" className="btn small-btn" onClick={again}>Try again</button></p>}
         {!failed && size.w > 0 && seats.map((s) => {
           const shown = !alone || alone.id === s.id, place = places[alone ? 0 : seats.indexOf(s)];
@@ -129,12 +137,18 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
           const name = nameOf(s.person), label = `${name}, ${NAMES[s.kind].toLowerCase()}`, extra = isMade(s.person) && parts(s).length > 0;
           return (
             <section key={s.id} className="dv-device" aria-label={label} hidden={!shown} style={{ left: place.x, top: place.y, width: place.w }}>
-              <header className={'dv-head' + (single ? ' single' : '')} style={{ height: HEAD }}>
+              <header className={'dv-head' + (single ? ' single' : '')} style={{ height: HEAD }} onKeyDownCapture={(e) => {
+                // Enter on the name makes the device larger, and all of them come back the same way. The arrows open the list.
+                const at = (e.target as HTMLElement).closest('.dv-who');
+                if (e.key !== 'Enter' || seats.length < 2 || !at || at.getAttribute('aria-expanded') === 'true' || at.querySelector('[aria-expanded=true]')) return;
+                e.preventDefault(); e.stopPropagation(); setLarge(alone ? '' : s.id);
+              }} onDoubleClick={(e) => { if (seats.length > 1 && !(e.target as HTMLElement).closest('button')) setLarge(alone ? '' : s.id); }}>
                 <Select className="dv-who" value={s.person} options={choices} onChange={(person) => { setUp((u) => u.filter((x) => x !== s.id)); set(s.id, { person }); }} label={`Whose ${NAMES[s.kind].toLowerCase()} this is`} listWidth={220} />
                 {extra && <MenuBtn label={`${name}: ${partName(s)}`} items={() => parts(s)}><span className="dv-part">{partName(s)}</span></MenuBtn>}
                 <span className="dv-acts">
                   <MenuBtn label={`${name}: ${NAMES[s.kind].toLowerCase()}. Change the device`} tip={NAMES[s.kind]} items={() => kinds(s)}><DeviceIcon kind={s.kind} turned={s.turned} /></MenuBtn>
-                  {seats.length > 1 && <IconBtn icon={alone ? 'fullscreenOff' : 'fullscreen'} label={alone ? 'Show all devices' : `Make larger: ${label}`} data-tip={alone ? 'Show all devices' : 'Make larger'} onClick={() => setLarge(alone ? '' : s.id)} />}
+                  {alone && <button type="button" className="btn small-btn" onClick={() => setLarge('')}>Show all devices</button>}
+                  {seats.length > 1 && !alone && <IconBtn icon="fullscreen" label={`Make larger: ${label}`} data-tip="Make larger" onClick={() => setLarge(s.id)} />}
                   {seats.length > 1 && !alone && <IconBtn icon="close" label={`Take away: ${label}`} data-tip="Take away" onClick={() => remove(s.id)} />}
                   {single && tools}
                 </span>
@@ -143,6 +157,7 @@ export function LearnerDesk({ lesson, me, people = [], taskId, ready, roles = 0 
             </section>
           );
         })}
+        </div>
       </div>
     </section>
   );

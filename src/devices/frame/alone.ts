@@ -51,8 +51,11 @@ export function alone(line: Line, theme: string | null) {
     if (a.origin === location.origin && !a.hasAttribute('download') && !a.href.startsWith('blob:')) { history.pushState(null, '', a.href); window.dispatchEvent(new PopStateEvent('popstate', { state: null })); }
   });
   mine('print', () => {});
+  // The page is drawn smaller than it is: the edge of a part that stays in place would show a line of another colour.
+  style('.frame-foot{outline:1px solid transparent}');
   if (line.touch) fingers();
 }
+const style = (css: string) => { const el = document.createElement('style'); el.textContent = css; document.head.append(el); };
 
 /** A phone or a tablet, on a computer with a mouse: what the page asks about the pointer is answered as there, in its
  *  code and in its styles. Its size is the frame's own. */
@@ -65,7 +68,5 @@ function fingers() {
   const rules = (list: CSSRuleList) => { for (const r of list) { if (r instanceof CSSMediaRule && said(r.media.mediaText) !== r.media.mediaText) r.media.mediaText = said(r.media.mediaText); if ('cssRules' in r) rules(r.cssRules as CSSRuleList); } };
   const look = () => { for (const s of document.styleSheets) if (!done.has(s)) { try { rules(s.cssRules); done.add(s); } catch { /* not ours, or on its way */ } } };
   new MutationObserver((all) => { look(); for (const m of all) for (const n of m.addedNodes) if (n instanceof HTMLLinkElement) n.addEventListener('load', look); }).observe(document.head, { childList: true });
-  const bars = document.createElement('style');
-  bars.textContent = '*{scrollbar-width:none!important}';
-  document.head.append(bars);
+  style('*{scrollbar-width:none!important}');
 }

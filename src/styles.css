@@ -8117,6 +8117,7 @@ html:root .is-sized :is(.ProseMirror, .cd-view, .pg-hf) table:is(.look-simple, :
 .st-check-result { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 9px; color: var(--accent-text); font: 600 13px var(--sans); }
 .mobile-task-toggle { display: none; }
 @media (max-width: 900px) {
+  .lesson-layout.learner > .center-col > .panel-toggles { display: none; } /* the list opens from its own button here */
   .lesson-layout.learner > .mobile-task-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--card); color: var(--ink); text-align: left; font: 500 14px var(--sans); cursor: pointer; }
   .mobile-task-toggle > span:first-child { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .mobile-task-toggle > span:first-child > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
