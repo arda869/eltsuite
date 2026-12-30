@@ -70,7 +70,7 @@ export const AI_IN_PREVIEW = 'AI doesn’t run in this preview.';
 /** Runs AI work once this person has agreed. `first` asks before anything is called, for a job a press has just started.
  *  Without it the server is asked and the window opens only if it says so: many of these calls only look something up. */
 export async function withAiYes<T>(work: () => Promise<T>, { first = false } = {}): Promise<T> {
-  if (onDevice) throw new Error(AI_IN_PREVIEW);
+  if (onDevice) return work().catch(() => { throw new Error(AI_IN_PREVIEW); });
   const answer = aiAnswer();
   if (first && !learner && answer !== undefined && answer !== 'yes' && !(await askAiYes())) throw new AiNotYet();
   try { return await work(); } catch (e) {

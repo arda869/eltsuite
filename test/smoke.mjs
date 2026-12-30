@@ -4881,7 +4881,7 @@ const J = {
     await p.keyboard.press('Escape');
     await p.getByRole('button',{name:'Try it as a learner'}).click();
     await p.getByRole('dialog').getByText('This is a preview. Your answers won’t be saved.').waitFor();
-    if(await p.getByRole('dialog').getByRole('button',{name:'Learner A',exact:true}).evaluate(e=>getComputedStyle(e).borderStyle)!=='solid')throw Error('Learner A and Learner B have no styles in the preview');
+    for(const who of ['Learner A','Learner B'])if(!(await p.getByRole('dialog').locator('.rhe-preview-version-name').getByText(who,{exact:true}).first().evaluate(e=>+getComputedStyle(e).fontWeight)>=600))throw Error(`${who}’s part has no name with its style in the preview`);
     await p.getByRole('button',{name:'Close the preview'}).click();
     await p.locator('.pub-header').getByRole('link',{name:'Sign in',exact:true}).click();
     if(await p.evaluate(()=>sessionStorage.getItem('ll.afterSignIn'))!=='/resource-hub?activity=upr-051')throw Error('Signing in does not come back to the activity');

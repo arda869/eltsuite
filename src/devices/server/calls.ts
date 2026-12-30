@@ -44,6 +44,8 @@ export async function callServer(store: Store, who: Who, name: string, d: Data):
       store.treeWrite([[`notebookAccess/${d.classId}/who/${who.uid}`, role]]);
       return { role };
     }
+    // An investigation in a training task is only read, with the teacher's own rights. Everything else of it is refused.
+    case 'appliedLinguistics': if (d.action === 'openEmbed') return (await import('../../linguistics/model')).api('openEmbed', { id: d.id }); break;
     case 'submitAnonymousSurvey': {
       const done = `classes/${d.classId}/surveyDone/${d.surveyId}_${who.uid}`;
       if (await store.load(done)) return { saved: true, alreadyDone: true };

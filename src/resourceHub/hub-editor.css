@@ -123,7 +123,6 @@
 .rhe-preview-learner { margin-bottom:12px; border:1px solid var(--rh-border); border-radius:10px; }
 .rhe-preview-paper header,.rhe-preview-learner header { margin-bottom:16px; border-bottom:1px solid var(--rh-border); }
 .rhe-preview-paper header span,.rhe-preview-learner header span { display:block; color:var(--rh-muted); font:700 10px var(--sans); letter-spacing:.08em; text-transform:uppercase; }
-.rhe-preview-version-name { display:inline-block; margin-top:7px; padding:3px 7px; border:1px solid var(--rh-border); border-radius:5px; color:var(--rh-olive); font:700 11px var(--sans); }
 .rhe-preview-paper h4,.rhe-preview-learner h4 { margin:7px 0; font:600 20px/1.2 var(--serif); }
 .rhe-preview-paper header p,.rhe-preview-learner header p { margin:7px 0 14px; font:500 12px/1.45 var(--sans); }
 .rhe-preview-paper :is(img,svg,canvas,table),.rhe-preview-learner :is(img,svg,canvas,table) { max-width:100%; }
