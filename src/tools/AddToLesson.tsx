@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { collection, getDocs } from 'firebase/firestore';
 import { showDone } from '../components/UndoToast';
@@ -20,8 +20,6 @@ import type { SharedDoc } from '../lib/sharedDocs';
 import { isTool, mapOf, chartOf, shownName, standsAlone, toolMissing, type Into, type ToolContent, type ToolKind } from './model';
 import { chartQuestions, lettersOn, type Way } from './nodes';
 import { addToLesson, CLASS_USE, type Place } from './toLesson';
-import { Chevron } from '../components/Chevron';
-import { DeckUseSettings, useInWords } from '../flash/DeckUseSettings';
 import type { ArchiveItem } from '../lib/archive';
 import '../feedback/feedback.css';
 import './tools.css';
@@ -30,6 +28,8 @@ import './tools.css';
 // what learners do with it. Flashcards and AI Language Feedback's tasks can also stand on their own in a class, beside its
 // lessons, so for them the button is “Add to a class” and the window asks which. The lesson gets a copy, so a change here later never changes what learners have.
 // Only a recording can change in its lessons later, when the teacher chooses Update lessons.
+
+const HowUsed = lazy(() => import('../flash/HowUsed'));
 
 const LAST = 'll.toolClass';
 const day = (at: number) => {
@@ -74,7 +74,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
   const canStand = !task && !media && standsAlone(kind);
   const [alone, setAlone] = useState(canStand), [ids, setIds] = useState<string[]>([]);
   const [topicId, setTopicId] = useState(into?.topicId ?? ''), [due, setDue] = useState(into?.at ?? '');
-  const [use, setUse] = useState(CLASS_USE), [how, setHow] = useState(false);
+  const [use, setUse] = useState(CLASS_USE);
   const next = useNextLesson(ids.length === 1 ? ids[0] : undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -175,10 +175,7 @@ export function AddToLesson({ d: file, tool = file?.tool, media, task, onAdded, 
             <TopicChoice topics={units} value={topicId} onChange={setTopicId} />
             <DateTimeField label="Due (optional)" time="23:59" value={due} onChange={setDue} next={next} />
           </div>
-          {kind === 'flash' && <div className="fsx-how">
-            <button type="button" className="fsx-how-h" aria-expanded={how} disabled={busy} onClick={(e) => { const at = e.currentTarget; setHow(!how); if (!how) requestAnimationFrame(() => at.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}><span>How learners practise{!how && <span>{useInWords(use)}</span>}</span><Chevron /></button>
-            {how && <DeckUseSettings deck={null} use={use} onUse={setUse} />}
-          </div>}
+          {kind === 'flash' && <Suspense fallback={<p className="xt-wait" role="status">One moment…</p>}><HowUsed use={use} onUse={setUse} disabled={busy} /></Suspense>}
           <p className="xt-note">{NOTE_ALONE[kind]}</p>
         </> : <>
         {!task && <label className="field"><span>Class</span>
