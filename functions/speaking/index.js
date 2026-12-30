@@ -8,6 +8,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { validateActivity, selectFocus, roleplayInstructions, feedbackSchema, feedbackInstructions, saidNothing, validateTurns } from './contract.js';
+import { voiceOf } from './partners.js';
 import { checkChoice, choiceInstructions, choiceSchema, givenFeedback, teacherCrit } from './feedback.js';
 import { checkMistakes } from '../ai/class-mistakes.js';
 import { holdForTeacher } from '../learning/feedback-checks.js';
@@ -51,6 +52,12 @@ export async function openSpeakingConnection(sdp, session, uid, { apiKey, fetchI
 }
 // The older models take one language, the newer one a list of the languages to expect (OpenAI's Realtime reference).
 const hearing = model => (model === 'gpt-transcribe' ? { model, languages: ['en'] } : { model, language: 'en' });
+// How long the partner waits before it takes a pause for the end of a turn. Learners stop to think in the middle of a
+// sentence; only the most advanced get the usual wait.
+const patience = level => (/^\s*c/i.test(level ?? '') ? 'medium' : 'low');
+// About half a minute of speech. The instructions keep turns to a sentence or two; this only stops a turn that runs away,
+// so it must never be so low that it cuts a sentence off.
+const LONGEST_TURN = 700;
 export async function prepareSpeakingSession(config, { db, now } = {}) {
   const [model, transcriptionModel] = await Promise.all([
     liveMediaModelFor('speaking_conversation', 'gpt-realtime-2.1-mini', { db, now }),
@@ -60,8 +67,8 @@ export async function prepareSpeakingSession(config, { db, now } = {}) {
   // Keep the existing default guard and reserve the higher rate before connecting.
   const ceilingMicroUsd = 2_000_000 * Math.max(model === 'gpt-realtime-2.1' ? 10 : 1, transcriptionModel === 'gpt-4o-mini-transcribe' ? 1 : 2);
   return { model, transcriptionModel, ceilingMicroUsd, session: {
-    type: 'realtime', model, instructions: roleplayInstructions(config), output_modalities: ['audio'], max_output_tokens: 250,
-    audio: { input: { transcription: hearing(transcriptionModel), turn_detection: { type: 'semantic_vad', eagerness: 'medium', create_response: true, interrupt_response: true } }, output: { voice: 'marin' } },
+    type: 'realtime', model, instructions: roleplayInstructions(config), output_modalities: ['audio'], max_output_tokens: LONGEST_TURN,
+    audio: { input: { transcription: hearing(transcriptionModel), noise_reduction: { type: 'far_field' }, turn_detection: { type: 'semantic_vad', eagerness: patience(config.level), create_response: true, interrupt_response: true } }, output: { voice: voiceOf(config) } },
   } };
 }
 // Feedback as the teacher chose it. What comes back is checked against what was said; a reply that doesn't hold is asked
@@ -112,6 +119,8 @@ export const speakingTask = onCall(options,async req=>{
     }
     batch.set(activity,{...config,enabled:d.enabled!==false,updatedAt:Date.now(),updatedBy:uid});await batch.commit();return {saved:true};
   }
+  // The learner is about to start: this only wakes the service up. It opens no conversation and costs nothing.
+  if (d.action==='wake') return {awake:true};
   const snap=await activity.get();
   if (!snap.exists) throw new HttpsError('failed-precondition','Your teacher needs to save this speaking task first.');
   if (d.action==='start') {
@@ -138,12 +147,13 @@ export const speakingTask = onCall(options,async req=>{
     if(!callId)throw new HttpsError('unavailable','The voice service did not return a session identifier.');
     const startedAt=Date.now(), deadline=startedAt+config.seconds*1000;
     try {
-      await session.set({uid,name:c.name,preview:d.preview===true,status:'connecting',startedAt,deadline,updatedAt:startedAt,config,turns:[],help:false,model:routed.model,transcriptionModel:routed.transcriptionModel});
-      await db.doc(`speakingCalls/${session.id}`).set({callId,sessionPath:session.path,deadline:deadline+10000,status:'open',model:routed.model,transcriptionModel:routed.transcriptionModel,...(costAttempt?{costAttemptId:costAttempt.id}:{})});
+      const both=db.batch();
+      both.set(session,{uid,name:c.name,preview:d.preview===true,status:'connecting',startedAt,deadline,updatedAt:startedAt,config,turns:[],help:false,model:routed.model,transcriptionModel:routed.transcriptionModel});
+      both.set(db.doc(`speakingCalls/${session.id}`),{callId,sessionPath:session.path,deadline:deadline+10000,status:'open',model:routed.model,transcriptionModel:routed.transcriptionModel,...(costAttempt?{costAttemptId:costAttempt.id}:{})});await both.commit();
       if(costAttempt){
        costContext.getStore().deferred.add(costAttempt.generationId);
        // Do not release the SDP until server-side usage capture is connected.
-       let ready=false;for(let n=0;n<40;n++){if((await db.doc(`speakingCalls/${session.id}`).get()).get('costMonitorReady')){ready=true;break;}await new Promise(r=>setTimeout(r,500));}
+       let ready=false;const until=Date.now()+20000;for(let n=0;Date.now()<until;n++){if((await db.doc(`speakingCalls/${session.id}`).get()).get('costMonitorReady')){ready=true;break;}await new Promise(r=>setTimeout(r,n<20?150:500));}
        if(!ready)throw new HttpsError('unavailable','We couldn’t start the conversation. Try again.');
       }
     } catch(e){await hangup(callId).catch(()=>{});await settleAttempt(costAttempt,{status:'failed',failureCode:'session_setup'});if(costAttempt)costContext.getStore().deferred.delete(costAttempt.generationId);throw e;}

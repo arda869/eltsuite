@@ -1006,11 +1006,12 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'speakingTask') {
     const {setDoc,doc,getDoc}=await import('./firestore');
     if(d.action==='configure'){await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId),{...d.config,enabled:d.enabled!==false});return {data:{saved:true}};}
+    if(d.action==='wake')return {data:{awake:true}};
     if(d.action==='start'&&localStorage.getItem('mockTeachersAiUsed'))throw Object.assign(Error('Your teacher’s AI help has run out for this week. Your work is safe. Your teacher can tell you what to do next.'),{code:'functions/resource-exhausted',details:{weekly:true,learner:true}});
     if(d.action==='start'){
       const config=(await getDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId))).data();
       const focus=config.feedbackMode==='learner'?config.focusOptions[d.focusChoice]:config.focus;
-      const deadline=Date.now()+(new URLSearchParams(location.search).has('fakeRtc')?4000:config.seconds*1000);
+      const deadline=Date.now()+(new URLSearchParams(location.search).has('fakeRtc')?(Number(new URLSearchParams(location.search).get('talkFor'))||4)*1000:config.seconds*1000);
       const {getAuth}=await import('./auth');const uid=getAuth().currentUser?.uid;
       await setDoc(doc({},'classes',d.classId,'speakingActivities',d.activityId,'sessions','test-session'),{uid,name:'Mia',preview:d.preview===true,config:{...config,focus},startedAt:Date.now(),deadline,status:'connecting',turns:[]});
       return {data:{sdp:'test-answer',sessionId:'test-session',deadline,seconds:config.seconds,focus}};
