@@ -1,3 +1,5 @@
+import { keepKnown, lastKnown } from '../lib/lastKnown';
+import { said } from '../lib/said';
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, time } from '../lib/days';
 import { serverNow, useServerOffset } from '../lib/serverTime';
@@ -76,9 +78,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   useServerOffset();
   usePresenceBeat(classId, user?.uid, { name, learnerId: profile?.role === 'learner' ? profile.learnerId : '', itemId: '', taskId: '', avatar: profile?.avatar });
   const navigate = useNavigate();
-  const [c, setC] = useState<ClassDoc | null | undefined>(undefined);
-  const [topicsData, setTopics] = useState<Topic[] | null>(null);
-  const [itemsData, setItems] = useState<Item[] | null>(null);
+  const [c, setC] = useState<ClassDoc | null | undefined>(() => lastKnown(`learner class ${classId}`));
+  const [topicsData, setTopics] = useState<Topic[] | null>(() => lastKnown(`learner topics ${classId}`) ?? null);
+  const [itemsData, setItems] = useState<Item[] | null>(() => lastKnown(`learner items ${classId}`) ?? null);
   const [loadError, setLoadError] = useState(false);
   const topics = topicsData ?? [];
   const items = itemsData ?? [];
@@ -99,14 +101,16 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   useEffect(() => { if (!inLesson) setPictureTime(true); }, [inLesson]);
 
   useEffect(() => {
-    setC(undefined);
-    setTopics(null);
-    setItems(null);
+    setC(lastKnown(`learner class ${classId}`));
+    setTopics(lastKnown(`learner topics ${classId}`) ?? null);
+    setItems(lastKnown(`learner items ${classId}`) ?? null);
     setLoadError(false);
+    // What can't be read any more isn't shown from memory either.
+    const gone = () => { for (const k of ['class', 'topics', 'items']) keepKnown(`learner ${k} ${classId}`, undefined); setLoadError(true); };
     const unsubs = [
-      onSnapshot(doc(db, 'classes', classId), (s) => setC(s.exists() ? ({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }) : null), () => setLoadError(true)),
-      onSnapshot(query(collection(db, 'classes', classId, 'topics'), where('hidden', '==', false)), (s) => setTopics(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Topic)), () => setLoadError(true)),
-      onSnapshot(query(collection(db, 'classes', classId, 'items'), where('hidden', '==', false)), (s) => setItems(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Item)), () => setLoadError(true)),
+      onSnapshot(doc(db, 'classes', classId), (s) => setC(keepKnown(`learner class ${classId}`, s.exists() ? ({ id: s.id, ...(s.data() as Omit<ClassDoc, 'id'>) }) : null)), gone),
+      onSnapshot(query(collection(db, 'classes', classId, 'topics'), where('hidden', '==', false)), (s) => setTopics(keepKnown(`learner topics ${classId}`, s.docs.map((d) => ({ id: d.id, ...d.data() }) as Topic))), gone),
+      onSnapshot(query(collection(db, 'classes', classId, 'items'), where('hidden', '==', false)), (s) => setItems(keepKnown(`learner items ${classId}`, s.docs.map((d) => ({ id: d.id, ...d.data() }) as Item))), gone),
     ];
     unsubs.push(onSnapshot(liveRef(classId), (s) => setLiveState(s.exists() ? (s.data() as LiveState) : null), () => setLiveState((was) => was ?? null)));
     return () => unsubs.forEach((u) => u());
@@ -127,7 +131,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const tagged = useTaggedWords(classId, profile?.role === 'learner' ? user?.uid ?? '' : '');
   const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
   const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
-  const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid);
+  const { list: answers, loaded: answersLoaded, error: answersError } = useMyAnswersState(classId, user?.uid, false, '', true);
   const recaps = useMyRecaps(classId, user?.uid);
   useMyClassChats(learnerId, c && !isProxyTab() && !c.session && messageRules(c).chat ? classId : undefined);
   const talks = discussionIsOn(c, useOrgShown(c?.org));
@@ -247,7 +251,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             </Link>
                           )}
                           <span className="status">
-                            {i.type === 'lesson' && i.schedule?.at ? new Date(i.schedule.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
+                            {i.type === 'lesson' && i.schedule?.at ? said(i.schedule.at, { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
@@ -508,7 +512,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                     <Link to={`/recap/${r.itemId}`}>
                       <span className="recap-list-title">{r.lessonTitle}</span>
                       <span className="hint">
-                        {new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                        {said(r.date, { day: 'numeric', month: 'short' })}
                         {r.comment ? tr(' · with a comment from your teacher') : ''}
                       </span>
                     </Link>

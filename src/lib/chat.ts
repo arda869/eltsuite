@@ -161,17 +161,19 @@ export function useUnread(me?: string) {
 }
 
 export function useMessageHistory(chatId?: string) {
-  const [list, setList] = useState<Msg[] | null>(null);
+  const [list, setList] = useState<Msg[] | null>(() => (chatId ? lastKnown(`messages ${chatId}`) ?? null : null));
   const [pageSize, setPageSize] = useState(200);
   const [hasOlder, setHasOlder] = useState(false);
-  useEffect(() => { setList(null); setPageSize(200); setHasOlder(false); }, [chatId]);
+  useEffect(() => { setList(chatId ? lastKnown(`messages ${chatId}`) ?? null : null); setPageSize(200); setHasOlder(false); }, [chatId]);
   useEffect(() => {
     if (!chatId) return;
     return onSnapshot(query(msgsCol(chatId), orderBy('at', 'desc'), limit(pageSize)), { includeMetadataChanges: true }, (s) => {
       if (s.empty && s.metadata.fromCache) return;
       setHasOlder(s.docs.length === pageSize);
-      setList(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>), ...(d.metadata.hasPendingWrites ? { waiting: true } : {}) })).reverse());
-    }, () => { setList([]); setHasOlder(false); });
+      const now = s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Msg, 'id'>), ...(d.metadata.hasPendingWrites ? { waiting: true } : {}) })).reverse();
+      keepKnown(`messages ${chatId}`, now.slice(-200));
+      setList(now);
+    }, () => { keepKnown(`messages ${chatId}`, undefined); setList([]); setHasOlder(false); });
   }, [chatId, pageSize]);
   return { msgs: list, hasOlder, loadOlder: () => setPageSize((size) => size + 200) };
 }

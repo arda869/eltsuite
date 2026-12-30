@@ -1,3 +1,4 @@
+import { said } from './said';
 import { allKnown, keepKnown, lastKnown } from './lastKnown';
 import { collection, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch, type DocumentReference, type Unsubscribe, type WriteBatch } from 'firebase/firestore';
 import { isSupportTab } from './proxy';
@@ -345,14 +346,14 @@ export function useNextLesson(classId?: string) {
 }
 /** The same, null until they are in (none, when they can't be read). */
 export function useClassSessionsState(classId?: string) {
-  const [list, setList] = useState<Session[] | null>(null);
+  const [list, setList] = useState<Session[] | null>(() => (classId ? lastKnown(`class sessions ${classId}`) ?? null : null));
   useEffect(() => {
-    setList(null);
+    setList(classId ? lastKnown(`class sessions ${classId}`) ?? null : null);
     if (!classId) return;
     return onSnapshot(
       query(col, where('classId', '==', classId)),
-      (s) => setList(s.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id })).filter((x) => !x.cancelled)),
-      () => setList([]),
+      (s) => setList(keepKnown(`class sessions ${classId}`, s.docs.map((d) => ({ ...(d.data() as Omit<Session, 'id'>), id: d.id })).filter((x) => !x.cancelled))),
+      () => (keepKnown(`class sessions ${classId}`, undefined), setList([])),
     );
   }, [classId]);
   return list;
@@ -374,7 +375,7 @@ export async function letGo(sessions: Session[], itemId: string, at: number | nu
 }
 
 export const dayKey = (t: number) => new Date(t).toDateString();
-export const timeText = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+export const timeText = (t: number) => said(t, { hour: 'numeric', minute: '2-digit' });
 export const whenText = (t: number) => dayAndTime(t);
 
 // Each teacher's time zone, kept on their profile and in zones/{uid}, which colleagues can read
