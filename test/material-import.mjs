@@ -73,7 +73,43 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Import existing materials' }).count(), 0, 'lesson assistant must not offer lesson-level import');
   await page.goto(`${base}/class/${demo.classId}`);
   assert.equal(await page.getByRole('button', { name: 'Import existing materials' }).count(), 0, 'lessons tab must not offer lesson-level import');
-  console.log('PASS: task import journey, DOCX/PPTX/XLSX/HTML/image/PDF readers and removed lesson-level entry points. AI/Firebase simulated.');
+  // A page with three exercises comes in as three tasks. The teacher starts a new task at a step, joins two, and one Undo takes everything out.
+  await page.evaluate(async () => {
+    const { doc, setDoc } = await import('/test/mock/firestore.ts');
+    await setDoc(doc({}, 'sharedDocs', 'import-several'), { owner: 'teacher1', ownerName: 'Arda', title: 'Page 24', kind: 'lesson', standaloneLesson: true, docKey: 'several-key', members: {}, memberIds: [] });
+    await setDoc(doc({}, 'sharedDocs', 'import-several', 'tasks', 'first'), { order: 0, kind: 'task', title: 'First task', instructions: 'Talk.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello.' }] }] } });
+  });
+  await page.goto(`${base}/doc/import-several`);
+  await page.locator('.task-insert').last().locator('summary').click();
+  await page.getByRole('tab', { name: 'Import a task' }).click();
+  await dialog.getByLabel('Upload existing materials').setInputFiles({ name: 'page-24.txt', mimeType: 'text/plain', buffer: Buffer.from('SEVERAL_IMPORT_VERIFICATION\n1 The night market\n2 Choose the correct word\n3 Complete the sentences') });
+  await dialog.getByRole('button', { name: 'Next: mark the part' }).click();
+  await dialog.getByLabel('I have permission to use and adapt these materials.').check();
+  await dialog.getByRole('button', { name: 'Make the task', exact: true }).click();
+  const tasks = dialog.locator('.mi-task'), named = async () => (await tasks.locator(':scope > summary').allInnerTexts()).map(t => t.trim());
+  await tasks.nth(2).waitFor({ timeout: 30000 });
+  assert.deepEqual(await named(), ['1. The night market', '2. Choose the correct word', '3. Complete the sentences'], 'the numbers of the page are kept');
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: process.env.SHOTS_DIR + '/new-import-1-three-tasks.png' });
+  await tasks.first().locator(':scope > summary').click();
+  assert.deepEqual(await tasks.first().getByRole('list', { name: 'Parts of this task' }).getByRole('button').allInnerTexts(), ['Start a new task here', 'Make this a task of its own']);
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: process.env.SHOTS_DIR + '/new-import-2-parts.png' });
+  await tasks.first().getByRole('button', { name: 'Make this a task of its own' }).click();
+  await tasks.nth(3).waitFor();
+  assert.equal((await named())[1], '2. Complete the sentences with the past simple');
+  await dialog.getByRole('button', { name: 'Join with task 3', exact: true }).click();
+  await tasks.nth(3).waitFor({ state: 'detached' });
+  assert.equal(await tasks.count(), 3);
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: process.env.SHOTS_DIR + '/new-import-3-joined.png' });
+  await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
+  await dialog.getByRole('button', { name: 'Add to the lesson', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem('mockMaterialMoves'))), [{ split: [0, 2] }, { join: 3 }], 'the server does the same again to the tasks it checked');
+  const rows = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => /^sharedDocs\/import-several\/tasks\/[^/]+$/.test(k)).sort((a, b) => a[1].order - b[1].order).map(([, v]) => v.title));
+  assert.deepEqual(await rows(), ['First task', 'The night market', 'Complete the sentences with the past simple', 'Choose the correct word']);
+  await page.getByText('The 3 tasks are in your lesson.').waitFor();
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k => /^sharedDocs\/import-several\/tasks\/[^/]+$/.test(k)).length === 1);
+  console.log('PASS: task import journey, several tasks split, joined and undone in one step, DOCX/PPTX/XLSX/HTML/image/PDF readers and removed lesson-level entry points. AI/Firebase simulated.');
   await context.close();
 } finally {
   await browser?.close();

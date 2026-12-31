@@ -11,6 +11,10 @@
 //
 //   node ../scripts/ai-compare.mjs --summarise ratings.json
 //
+// Either model can be one of Anthropic's: set ANTHROPIC_API_KEY too, and the request is turned into theirs by the
+// app's own code. --has "ONE PASS" keeps only requests whose instructions have those words (the task writer shares its
+// job, activities, with whole lessons). For those the page also says what our own checks would send back.
+//
 // A job can move to model B when B is rated no worse in at least 90% of pairs, has no answer
 // marked wrong that A got right, and is faster. Nothing here changes the live app.
 import fs from 'node:fs';
@@ -39,40 +43,57 @@ if (arg('summarise')) {
 const { initializeApp } = await import('firebase-admin/app');
 const { getFirestore } = await import('firebase-admin/firestore');
 const db = getFirestore(initializeApp());
-const key = process.env.OPENAI_API_KEY;
-if (!key) throw Error('Set OPENAI_API_KEY.');
+const { TEXT_MODELS } = await import('../functions/ai/models.js');
+const { ANTHROPIC_VERSION, anthropicRequestBody } = await import('../functions/ai/anthropic-provider.js');
+const { faultsIn, putRight } = await import('../functions/ai/task-put-right.js');
 const jobs = String(arg('jobs', '')).split(',').filter(Boolean);
 const perJob = Number(arg('per-job', '20'));
-const A = arg('a', 'gpt-6.1-sol'), B = arg('b', 'gpt-6.1-terra');
+const A = arg('a', 'gpt-6.1-sol'), B = arg('b', 'gpt-6.1-terra'), HAS = arg('has', '');
+const KEYS = { openai: ['OPENAI_API_KEY', process.env.OPENAI_API_KEY], anthropic: ['ANTHROPIC_API_KEY', process.env.ANTHROPIC_API_KEY] };
+const apiOf = (model) => TEXT_MODELS[model]?.api ?? (TEXT_MODELS[model]?.provider === 'OpenAI' ? 'openai' : '');
+for (const model of [A, B]) {
+  const needs = KEYS[apiOf(model)];
+  if (!needs) throw Error(`${model} can't be compared here. Choose a model from OpenAI or Anthropic in functions/ai/models.js.`);
+  if (!needs[1]) throw Error(`Set ${needs[0]}.`);
+}
 
 async function send(body, model) {
-  const started = Date.now();
-  const res = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, model, store: false }), signal: AbortSignal.timeout(300000) });
+  const started = Date.now(), claude = apiOf(model) === 'anthropic', key = KEYS[apiOf(model)][1], post = (url, headers, value) => fetch(url, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(value), signal: AbortSignal.timeout(300000) });
+  const res = claude ? await post('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION }, anthropicRequestBody({ ...body, model }))
+    : await post('https://api.openai.com/v1/responses', { Authorization: `Bearer ${key}` }, { ...body, model, store: false });
   const json = await res.json().catch(() => ({}));
-  const text = (json.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === 'output_text').map((c) => c.text).join('');
+  const text = claude ? (json.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('') : (json.output ?? []).flatMap((o) => o.content ?? []).filter((c) => c.type === 'output_text').map((c) => c.text).join('');
   let parsed = null;
   try { parsed = JSON.parse(text); } catch { /* shown as not valid */ }
-  return { ms: Date.now() - started, ok: res.ok && json.status === 'completed' && !!parsed, output: parsed ?? (json.error?.message || text || 'No answer'), usage: json.usage ?? null };
+  return { ms: Date.now() - started, ok: res.ok && (claude ? json.stop_reason === 'end_turn' : json.status === 'completed') && !!parsed, output: parsed ?? (json.error?.message || text || 'No answer'), usage: json.usage ?? null };
+}
+// What our own checks would send back to be written again, after the small faults they put right themselves.
+function faults(body, answer) {
+  if (!answer.ok || !String(body.instructions).includes('ONE PASS')) return null;
+  try { const asked = JSON.parse(typeof body.input === 'string' ? body.input : body.input[0].content[0].text), made = putRight(answer.output, { minutes: asked.minutes ?? null }); return faultsIn(made, { level: asked.level ?? '', direction: asked.teacherDirection ?? '', minutes: asked.minutes ?? null, howMany: asked.howMany ?? null }).map((f) => f.issue); } catch (e) { return ['Not usable: ' + e.message]; }
 }
 
 const pairs = [];
 for (const job of jobs) {
-  const snap = await db.collection('aiCaptures').where('name', '==', job).limit(perJob).get();
+  const snap = await db.collection('aiCaptures').where('name', '==', job).limit(HAS ? 400 : perJob).get();
   for (const doc of snap.docs) {
     const c = doc.data();
     const body = JSON.parse(c.body);
+    if (HAS && !String(body.instructions).includes(HAS)) continue;
+    if (pairs.filter((p) => p.job === job).length >= perJob) break;
     if (c.images) {
       const imgs = (await doc.ref.collection('aiCaptureImages').get()).docs.sort((x, y) => Number(x.id) - Number(y.id)).map((d) => d.data().data);
       body.input = [{ role: 'user', content: [{ type: 'input_text', text: body.input }, ...imgs.map((image_url) => ({ type: 'input_image', image_url, detail: 'high' }))] }];
     }
     const [a, b] = await Promise.all([send(body, A), send(body, B)]);
+    for (const one of [a, b]) one.faults = faults(body, one);
     pairs.push({ id: doc.id, job, request: String(body.input?.[0]?.content?.[0]?.text ?? body.input).slice(0, 4000), images: c.images, a, b, flip: Math.random() < 0.5 });
     console.log(job, doc.id, `${A} ${(a.ms / 1000).toFixed(1)}s`, `${B} ${(b.ms / 1000).toFixed(1)}s`);
   }
 }
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-const show = (r) => `<pre>${esc(typeof r.output === 'string' ? r.output : JSON.stringify(r.output, null, 2))}</pre>${r.ok ? '' : '<p class="bad">Not a valid answer</p>'}`;
+const show = (r) => `<pre>${esc(typeof r.output === 'string' ? r.output : JSON.stringify(r.output, null, 2))}</pre>${r.ok ? '' : '<p class="bad">Not a valid answer</p>'}${r.faults ? `<p>${r.faults.length ? 'Our checks would send back: ' + esc(r.faults.join(' ')) : 'Our checks found nothing to send back.'}</p>` : ''}`;
 const html = `<!doctype html><meta charset="utf-8"><title>Model comparison</title>
 <style>body{font:15px/1.5 system-ui;margin:24px;max-width:1300px}section{border:1px solid #ddd;border-radius:12px;padding:16px;margin:16px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}pre{white-space:pre-wrap;max-height:420px;overflow:auto;background:#f7f6f3;padding:10px;border-radius:8px;font-size:12.5px}.bad{color:#a33}details pre{max-height:200px}label{margin-right:14px}</style>
 <h1>Which answer is better?</h1><p>Each pair answers the same real request. You aren't told which model wrote which. Pick the better one, or "Same", and tick if an answer is wrong. Ratings are kept in this browser until you download them.</p>
