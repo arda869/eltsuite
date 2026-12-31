@@ -33,7 +33,7 @@ export function Way({ motif, tone, i, n: all, end }: { motif: Art; tone: string;
   const el = useRef<HTMLDivElement>(null), [w, setW] = useState(0), t = tones(tone);
   useLayoutEffect(() => { const o = new ResizeObserver(([e]) => setW(e.contentRect.width)); o.observe(el.current!); return () => o.disconnect(); }, []);
   // A long survey has fewer marks than pages, so they never stand on each other.
-  const big = w > 700, k = big ? 1 : .62, n = Math.min(all, big ? 12 : 8), now = all <= n ? i : Math.min(n - 1, Math.floor(((i + 1) / all) * n) - (i + 1 < all ? 1 : 0));
+  const big = w > 700, k = big ? 1 : .62, n = Math.min(all, big ? 12 : 6), now = all <= n ? i : Math.min(n - 1, Math.floor(((i + 1) / all) * n) - (i + 1 < all ? 1 : 0));
   const line = (base: number, a: number, len: number, off: number) => Array.from({ length: Math.ceil(w / 60) + 3 }, (_, j) => { const x = (j - 1) * 60; return [x, base + Math.sin((x + off) / len) * a] as Pt; });
   const hill = (p: Pt[]) => `${curve(p)}V${H + 20}H-60Z`, y = (x: number) => 196 + Math.sin((x + 90) / 210) * 12, px = big ? w - 190 : w - 52, from = big ? 96 : 26, to = px - (big ? 120 : 66);
   const places = Array.from({ length: n }, (_, j) => (n > 1 ? from + ((to - from) * j) / (n - 1) : from)), hereX = places[Math.max(0, now)] ?? from;

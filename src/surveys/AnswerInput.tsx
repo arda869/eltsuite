@@ -94,7 +94,7 @@ export function AnswerInput({ q, value, other = '', onChange, onOther, labelled,
       const cols = choicesOf(q), got = Array.isArray(value) ? value : [];
       const set = (r: number, c: number) => { const next = (q.rows ?? []).map((_, i) => got[i] ?? -1); next[r] = next[r] === c && !q.needed ? -1 : c; onChange(next.some((x) => x >= 0) ? next : undefined); };
       return (
-        <div className="svq-grid" data-n={cols.length} role="group" {...about} style={{ ['--cols' as string]: cols.length }}>
+        <div className="svq-grid" data-n={cols.length} data-wordy={cols.length > 2 && cols.some((c) => c.split(/\s+/).some((w) => w.length > 9)) ? '' : undefined} role="group" {...about} style={{ ['--cols' as string]: cols.length }}>
           <div className="svq-grid-head" aria-hidden="true"><span />{cols.map((c, i) => <span key={i}>{c}</span>)}</div>
           {(q.rows ?? []).map((r, i) => (
             <div key={i} className="svq-row" role="radiogroup" aria-label={r} data-left={problem && !(got[i] >= 0) ? '' : undefined}><b aria-hidden="true">{r}</b>

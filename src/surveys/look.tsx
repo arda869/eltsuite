@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useState, type ComponentType, type RefObject } from 'react';
 import type { SurveyArt, SurveyForm, SurveyLook } from '../../functions/surveys/model.js';
 
 // How a survey looks: Professional unless its maker chose another. A look only changes what is seen, never a question, an
@@ -27,6 +27,18 @@ export function useLook(k: SurveyLook): { k: SurveyLook; parts: LookParts } | nu
     FILES[k]().then((m) => { have.set(k, m.LOOK_PARTS); show(m.LOOK_PARTS); }, () => show(PLAIN)).finally(() => clearTimeout(late));
     return () => { on = false; clearTimeout(late); };
   }, [k]);
+  return got;
+}
+
+/** Where something on the page starts, from the top, and whether the page is wide: for a picture that goes with it. `el` is the look's own Page. */
+export function useBeside(el: RefObject<HTMLElement>, what: string, at: string) {
+  const [got, set] = useState({ top: -1, wide: false });
+  useLayoutEffect(() => {
+    const back = el.current!, page = back.parentElement!, it = page.querySelector<HTMLElement>(what);
+    const o = new ResizeObserver(() => { const top = it ? it.offsetTop + ((it.offsetParent as HTMLElement | null)?.offsetTop ?? 0) : 0, wide = back.clientWidth >= 900 && back.clientHeight >= 520; set((g) => (g.top === top && g.wide === wide ? g : { top, wide })); });
+    [back, it, page.querySelector('.svy-open')].forEach((x) => x && o.observe(x));
+    return () => o.disconnect();
+  }, [el, what, at]);
   return got;
 }
 

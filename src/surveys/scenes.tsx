@@ -23,10 +23,10 @@ export function along(p: Pt[], n: number): Pt[] {
 const land = (p: Pt[]) => `${curve(p)}V1100H${p[0][0]}Z`;
 
 /** A sheet to cut from: three soft shadows, for paper that lies close, over or held up. */
-export function Paper({ box, className, children, fit = 'xMidYMax slice' }: { box: string; className?: string; children: (s: (k: 1 | 2 | 3) => string) => ReactNode; fit?: string }) {
+export function Paper({ box, className, high, children, fit = 'xMidYMax slice' }: { box: string; className?: string; high?: number; children: (s: (k: 1 | 2 | 3) => string) => ReactNode; fit?: string }) {
   const id = useId().replace(/:/g, '');
   return (
-    <svg className={className} viewBox={box} preserveAspectRatio={fit} aria-hidden="true">
+    <svg className={className} style={high ? { height: high } : undefined} viewBox={box} preserveAspectRatio={fit} aria-hidden="true">
       <defs>{([[1, 2, 2.2, .24], [2, 5, 5, .24], [3, 9, 10, .26]] as const).map(([k, y, b, a]) => <filter key={k} id={`${id}${k}`} x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy={y} stdDeviation={b} floodColor="#2b2118" floodOpacity={a} /></filter>)}</defs>
       {children((k) => `url(#${id}${k})`)}
     </svg>
@@ -78,7 +78,7 @@ function Needs({ t, s, end }: Art) {
     <path d={land([[-80, 720], [220, 690], [520, 740], [820, 670], [1140, 720], [1700, 690]])} fill={t.mid} filter={s(2)} />
     {[[70, 716, .8], [150, 704, 1], [820, 690, .9], [900, 700, 1.150], [1240, 720, 1]].map(([x, y, k]) => <Tree key={x} x={x} y={y} s={k} f={s(1)} />)}
     <path d={land([[-80, 800], [260, 822], [560, 780], [900, 810], [1300, 780], [1700, 810]])} fill={C.wood} filter={s(2)} />
-    <path d="M330 1100C360 960 440 900 470 842 440 800 250 800-80 760V716C260 752 470 750 520 800 640 760 860 760 1100 716V762C860 796 640 806 585 852 640 910 760 980 800 1100Z" fill={C.sand} filter={s(1)} />
+    <path d="M330 1100C360 960 440 900 470 842 440 800 250 800-80 760V716C260 752 470 750 520 800 640 760 860 760 1100 716 1300 690 1500 694 1700 680V724C1500 738 1300 734 1100 762 860 796 640 806 585 852 640 910 760 980 800 1100Z" fill={C.sand} filter={s(1)} />
     <path d="M486 270a14 14 0 0 1 28 0V880H486Z" fill={C.brick} filter={s(2)} /><path d="M501 256a14 14 0 0 1 13 14V880H501Z" fill="#8c452b" />
     {end && <g className="cut-up"><g filter={s(3)}><circle cx="500" cy="212" r="74" fill={C.wood} /></g><path d={TICK} transform="translate(500 212) scale(1.150)" fill="none" stroke={C.cream} strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" /></g>}
     {board(356, 1, C.red, C.rust, <path d="M-58 8 30-6 6-44H24L62-10 88-14c14-2 16 12 2 16L-34 26Z" fill={C.cream} />, -2)}
@@ -154,7 +154,7 @@ function Plain({ t, s, end }: Art) {
 }
 const SCENES: Record<Pic, (a: Art) => ReactNode> = { mountain: End, signpost: Needs, boat: Lesson, houses: Parents, birds: Observation, tools: Workshop, hills: Plain };
 
-export function Scene({ motif, tone, box, fit, n = 8, done = 0, end, className }: { motif: Pic; tone: string; box: string; fit?: string; n?: number; done?: number; end?: boolean; className?: string }) {
+export function Scene({ motif, tone, box, fit, n = 8, done = 0, end, className, high }: { /** How tall, when its style sheet doesn't say. */ high?: number; motif: Pic; tone: string; box: string; fit?: string; n?: number; done?: number; end?: boolean; className?: string }) {
   const t = tones(tone), Draw = SCENES[motif];
-  return <Paper box={box} fit={fit} className={className}>{(s) => <><rect x="-400" y="-400" width="2400" height="1800" fill={t.sky} /><Draw t={t} s={s} n={n} done={done} end={end} /></>}</Paper>;
+  return <Paper box={box} fit={fit} className={className} high={high}>{(s) => <><rect x="-400" y="-400" width="2400" height="1800" fill={t.sky} /><Draw t={t} s={s} n={n} done={done} end={end} /></>}</Paper>;
 }
