@@ -2,9 +2,9 @@
 // Super Admin → Errors. What goes is where it was, what kind of mistake and the error's own words, cleaned here first
 // (clean.js), so nobody's name or work leaves the page. No other company's service has a part in it.
 import { inApp } from './whichApp';
+import { BUILD_ID } from './build';
 import { cleanWords, isFault, linesOf, placeAt, type FaultKind } from '../../functions/errors/clean.js';
 
-declare const __BUILD__: string;
 const MOST = 12; // from one page, until it is opened again
 const told = new Map<string, number>();
 let sent = 0;
@@ -26,7 +26,7 @@ async function send(kind: FaultKind, name: string, words: string, lines: string[
   try {
     const [{ getFunctions, httpsCallable }, { app, auth }, { isLearnerEmail }] = await Promise.all([import('firebase/functions'), import('./firebase'), import('./learners')]);
     const user = auth.currentUser, who = !user ? 'visitor' : user.isAnonymous || isLearnerEmail(user.email) ? 'learner' : 'teacher';
-    await httpsCallable(getFunctions(app, 'us-central1'), 'reportError', { timeout: 15_000 })({ kind, name, words, lines, place, who, browser: browserOf(navigator.userAgent, navigator.maxTouchPoints), build: Number(__BUILD__) || 0 });
+    await httpsCallable(getFunctions(app, 'us-central1'), 'reportError', { timeout: 15_000 })({ kind, name, words, lines, place, who, browser: browserOf(navigator.userAgent, navigator.maxTouchPoints), build: Number(BUILD_ID) || 0 });
   } catch { /* the page is in trouble already: this never adds to it */ }
 }
 /** Something caught that the person sees as a page, or a part of one, that has gone. */

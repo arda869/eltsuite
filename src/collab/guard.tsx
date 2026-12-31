@@ -4,14 +4,14 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { ySyncPluginKey } from 'y-prosemirror';
 import type { Awareness } from 'y-protocols/awareness';
 import type { Node as PMNode } from '@tiptap/pm/model';
+import { BUILD_ID } from '../lib/build';
 
 // A document can be open in an older copy of ELT Suite (a tab left open from before an update,
 // or the app on another device). That copy does not know the newer elements, such as diagrams,
 // and removes them for everyone. Each copy says which version it is; when an older one is
 // here, we say so, and keep what it removed so it can be put back.
 
-declare const __BUILD__: string;
-export const BUILD = Number(__BUILD__) || 0;
+export const BUILD = Number(BUILD_ID) || 0;
 // Elements older copies of the app may not know.
 const NEWER = new Set(['studioForm', 'diagram', 'docPageBreak', 'docSection', 'docShape', 'equation', 'mergeField', 'crossRef', 'indexEntry']);
 

@@ -2,6 +2,7 @@
 // without a word, and their pages stay light.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import * as server from '../functions/learning/question-core.js';
 
@@ -40,4 +41,12 @@ test('the last line of a message says where it ends', async () => {
   const { endsFromRight } = await load("export { endsFromRight } from './src/lib/direction.ts'");
   for (const words of ['مرحبا؟', '9 مرحبا', 'Hello\nشكرا', 'שלום!']) assert.equal(endsFromRight(words), true, words);
   for (const words of ['Hello', 'شكرا\nHello', '😀 9?', '', 'The word مكتبة', 'été']) assert.equal(endsFromRight(words), false, words);
+});
+
+test('the build number is in the page and not in the code, so code that didn’t change keeps its name', async () => {
+  const config = readFileSync('vite.config.ts', 'utf8');
+  assert.match(config, /define: \{ __BUILD__: '"page"' \}/); assert.match(config, /name: 'elt-build', content: BUILD/); assert.match(config, /JSON\.stringify\(\{ build: BUILD \}\)/);
+  const code = async (is) => (await build({ entryPoints: ['src/lib/build.ts'], bundle: true, format: 'esm', write: false, logLevel: 'error', define: { __BUILD__: JSON.stringify(is) } })).outputFiles[0].text;
+  const read = async (is) => { globalThis.document = { querySelector: (q) => (q === 'meta[name="elt-build"]' ? { content: '1767225600000' } : null) }; try { return (await import('data:text/javascript,' + encodeURIComponent(await code(is)))).BUILD_ID; } finally { delete globalThis.document; } };
+  assert.equal(await read('page'), '1767225600000'); assert.equal(await read('dev'), 'dev');
 });
