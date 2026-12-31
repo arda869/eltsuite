@@ -42,3 +42,8 @@ test('a lesson is Today or Tomorrow everywhere, on the clock of the person readi
   assert.deepEqual(there('Europe/London', `const now = at('2027-03-27T23:30'); return ['2027-03-26T18:00', '2027-03-27T23:45', '2027-03-28T09:00', '2027-03-29T09:00', '2028-03-29T09:00'].map((d) => dayAndTime(at(d), now))`),
     ['Yesterday, 18:00', 'Today, 23:45', 'Tomorrow, 09:00', 'Mon 29 March, 09:00', 'Wed 29 March 2028, 09:00']);
 });
+
+test('how long ago somebody was last here: one is one, and more is more', () => {
+  const said = there('Europe/London', `const now = at('2026-12-31T12:00:00Z'), H = 36e5; return [0, 5 / 60, 1, 23.9, 24, 47, 48, 24 * 9].map((h) => agoShort(now - h * H, now));`);
+  assert.deepEqual(said, ['1 min ago', '5 min ago', '1 h ago', '23 h ago', '1 day ago', '1 day ago', '2 days ago', '9 days ago']);
+});

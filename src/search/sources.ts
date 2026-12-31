@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import { PHONE } from '../lib/useMedia';
 import { MINI_ENTRIES } from './miniEntries';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -311,7 +312,7 @@ export function useSearchIndex(active: boolean): { entries: Indexed[]; status: s
     }
     for (const c of has('messages') ? chats ?? [] : []) {
       const people = Object.entries(c.names).filter(([k]) => k !== me).map(([, v]) => v);
-      out.push({ key: 'chat:' + c.id, group: 'Chats', title: chatTitle(c, me ?? ''), sub: c.shut ? 'Past class' : c.kind === 'group' ? `${c.members.length} people` : 'Chat', text: [...people, c.shut?.name].filter(Boolean).join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
+      out.push({ key: 'chat:' + c.id, group: 'Chats', title: chatTitle(c, me ?? ''), sub: c.shut ? 'Past class' : c.kind === 'group' ? plural(c.members.length, 'person', 'people') : 'Chat', text: [...people, c.shut?.name].filter(Boolean).join(', '), to: `/people?c=${encodeURIComponent(c.id)}`, at: c.lastAt, icon: 'message' });
     }
     out.push(...(has('classes') ? nbEntries : []), ...(has('messages') ? msgEntries : []));
     return out.map(indexed);

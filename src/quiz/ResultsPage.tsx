@@ -1,6 +1,7 @@
 // Results of one game: who played, their points and place, each question right or wrong, and the
 // questions the room found hardest. Kept for as long as the teacher wants it, with a spreadsheet download.
 // In a class, each learner's answers are also in the class's answers, like any other task.
+import { plural } from '../lib/count';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -92,7 +93,7 @@ export function ResultsPage() {
         {players[0] && (
           <div className="qr-fact">
             <b>{players[0].name}</b>
-            <span>{(players[0].score || 0) > 0 ? `top score: ${fmt(players[0].score || 0)} points` : 'no points this round'}</span>
+            <span>{(players[0].score || 0) > 0 ? `top score: ${plural(players[0].score || 0, 'point', 'points', fmt(players[0].score || 0))}` : 'no points this round'}</span>
           </div>
         )}
       </div>

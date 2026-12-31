@@ -142,7 +142,7 @@ function repeatText(s, tz, withEnd = true) {
     else what = r.freq === "year" ? `${head} on ${d0.d} ${MONTHS[d0.mo - 1]}` : `${head} on day ${d0.d}`;
   }
   if (!withEnd) return what;
-  if (r.end === "count") return `${what}, ${r.count ?? 1} times`;
+  if (r.end === "count") return `${what}, ${r.count ?? 1} ${(r.count ?? 1) === 1 ? "time" : "times"}`;
   if (r.end === "until" && r.until) {
     const [y, m, d] = r.until.split("-").map(Number);
     return `${what}, until ${d} ${MONTHS[(m || 1) - 1]}${y !== w.y ? " " + y : ""}`;

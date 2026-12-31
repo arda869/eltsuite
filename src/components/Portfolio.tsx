@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import './portfolio.css';
 import { Link } from 'react-router-dom';
 import { Window } from './Window';
@@ -166,7 +167,7 @@ function AddPiece({ first, works, onClose, onSave }: { first: string; works: { i
       </>}>
       {works.length > 0 && <div role="radiogroup" aria-label={`${first}’s work`} className="pfo-pick">
         {works.map(({ i, r }) => <button type="button" key={i.id} role="radio" aria-checked={from?.id === i.id} onClick={() => { setFrom(i); setOther(false); setTitle(i.title); }}>
-          <span><b>{i.title}</b><small>{r.submittedAt ? `Handed in ${when(r.submittedAt)}` : `${r.tasksDone} tasks done`}</small></span>
+          <span><b>{i.title}</b><small>{r.submittedAt ? `Handed in ${when(r.submittedAt)}` : `${plural(r.tasksDone, 'task')} done`}</small></span>
           {r.pct !== null && <em>{nowPct(r)}%</em>}
         </button>)}
         <button type="button" role="radio" aria-checked={other} onClick={() => { setFrom(null); setOther(true); setTitle(''); }}><span><b>Something else</b><small>A talk, a project, or work on paper</small></span></button>

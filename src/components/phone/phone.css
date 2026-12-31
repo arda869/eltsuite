@@ -61,6 +61,8 @@ html[data-keyboard] .pho-main { display: none; }
 .pho-over { position: fixed; inset: 0; z-index: 1440; background: rgba(38, 36, 32, .4); animation: pho-fade var(--t-show) var(--e-out); }
 .pho-over.is-clear { background: rgba(38, 36, 32, .12); }
 .pho-sheet { position: absolute; inset: auto 0 0; box-sizing: border-box; width: 100%; max-width: 640px; max-height: calc(100% - 56px - env(safe-area-inset-top)); margin: 0 auto; overflow: auto; overscroll-behavior: contain; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--paper); color: var(--ink); outline: none; animation: pho-rise var(--t-pane) var(--e-out); }
+/* A list that fits inside a sheet has nothing to scroll of its own: the finger scrolls the sheet. The sheet keeps the page still. */
+html[data-phone] .pho-sheet * { overscroll-behavior-y: auto; }
 html[data-keyboard] .pho-sheet { bottom: var(--kb, 0px); max-height: calc(var(--vv-h, 100%) - 24px); }
 @media (orientation: landscape) and (max-height: 500px) { .pho-sheet { max-height: calc(100% - 12px); } }
 html:root body .pho-sheet:focus-visible { outline: none; }

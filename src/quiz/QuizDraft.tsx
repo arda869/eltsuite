@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import { ClassSelect, type PickClass } from '../components/ClassPick';
 import { teacherPanel } from '../ai/teacherPanel';
 // Questions for a live quiz, drafted by AI from a short description and, if you like, a class and a lesson.
@@ -48,7 +49,7 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
   const use = (append: boolean) => {
     if (!draft) return;
     onApply(draft, append);
-    setDone(append ? `${draft.length} questions added. Check them below, then save.` : `${draft.length} questions are in the editor. Check them below, then save.`);
+    setDone(append ? `${plural(draft.length, 'question')} added. Check them below, then save.` : `${plural(draft.length, 'question')} ${draft.length === 1 ? 'is' : 'are'} in the editor. Check ${draft.length === 1 ? 'the question' : 'them'} below, then save.`);
     setDraft(null);
   };
   const className = classes.find(c => c.id === classId)?.name, lessonName = lessons.find(l => l.id === lessonId)?.name;
@@ -85,12 +86,12 @@ function QuizDraftPanel({ gameId, existingCount = 0, onApply }: { gameId: string
         : <AiActions note={description.trim()?undefined:"Describe the questions or choose an example to begin."}><AiButton type="button" className="btn primary" disabled={!description.trim()} credits={1} uses="quiz" onClick={() => void create()}>Write questions</AiButton></AiActions>}
       {error && <AiNotice kind="error" action={() => void create()} actionDisabled={busy || !description.trim()}>{error} Your description is still here.</AiNotice>}
     </>}
-    {draft && <AiDraft title={`${draft.length} questions`} meta={description.slice(0, 80)} actions={<>
+    {draft && <AiDraft title={plural(draft.length, 'question')} meta={description.slice(0, 80)} actions={<>
       <button type="button" className="btn primary" onClick={() => use(false)}>{existingCount ? 'Replace my questions' : 'Use these questions'}</button>
       {existingCount > 0 && <button type="button" className="btn" onClick={() => use(true)}>Add to my questions</button>}
       <AiButton type="button" className="btn" disabled={busy} credits={1} uses="quiz" onClick={() => { setDraft(null); void create(); }}>Write another set</AiButton>
       <button type="button" className="btn link" onClick={() => setDraft(null)}>Discard</button>
-    </>} note={existingCount > 0 ? `You already have ${existingCount} questions. Replace them, or add these at the end. You can edit everything before you save.` : 'You can edit every question before you save.'}>
+    </>} note={existingCount > 0 ? `You already have ${plural(existingCount, 'question')}. Replace ${existingCount === 1 ? 'that one' : 'them'}, or add these at the end. You can edit everything before you save.` : 'You can edit every question before you save.'}>
       <ol className="aik-items">{draft.map(r => <li key={r.id}><span>{r.prompt}<br /><span className="aik-item-answer">{r.answer}</span>{r.choices.length > 0 && <p className="aik-item-sub">Other options: {r.choices.join(' · ')}</p>}</span></li>)}</ol>
     </AiDraft>}
     {done && <AiNotice kind="success" onDismiss={() => setDone('')}>{done}</AiNotice>}
