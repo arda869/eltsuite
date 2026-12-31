@@ -3654,10 +3654,14 @@ const J = {
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.family==='tool-source'&&v.variant==='B'),s.demo);
     await openPlanning(s.p);await aiJob(s.p,'Suggest next task').click();await reviewAi(s.p,'Suggest next task');
     dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
-    await dialog.getByRole('button',{name:'Give me two ideas',exact:true}).click();
-    await dialog.getByRole('button',{name:/^Plan a weekend/}).click();
-    await dialog.getByRole('button',{name:'Make this task'}).click();await reviewAi(s.p,'Suggest next task');
-    await dialog.getByRole('button',{name:'Add it to the lesson',exact:true}).click();
+    // One press on an idea fills the box, one more makes the task: nothing is waited for in between.
+    await dialog.getByRole('group',{name:'Ideas for this lesson'}).getByRole('button').first().click();
+    if(!await dialog.getByRole('textbox',{name:'What should learners do?'}).inputValue())throw Error('The idea did not fill the box');
+    await axe(s.p,'Make a task with AI: what should learners do',A11Y_FOUND);
+    await dialog.getByRole('button',{name:'Make the task',exact:true}).click();
+    await dialog.getByRole('button',{name:'Add to the lesson',exact:true}).waitFor();
+    await axe(s.p,'Make a task with AI: the new task',A11Y_FOUND);
+    await dialog.getByRole('button',{name:'Add to the lesson',exact:true}).click();
     await dialog.waitFor({state:'hidden'});
     await s.p.waitForFunction(({classId,itemId})=>Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k,v])=>k.startsWith('classes/'+classId+'/items/'+itemId+'/tasks/')&&v.title==='Our next plan'&&v.order===1),s.demo);
     await s.p.reload();await openPlanning(s.p);await aiJob(s.p,'Suggest next task').waitFor();await s.p.keyboard.press('Escape');
@@ -3677,7 +3681,7 @@ const J = {
     await openPlanning(s.p);
     await aiJob(s.p,'Suggest next task').click();
     const dialog=s.p.getByRole('dialog',{name:'Make a task with AI'});
-    await dialog.getByRole('button',{name:'Check progress'}).click();
+    // A draft that was left opens as it is.
     await dialog.getByRole('alert').getByText(/voice service has run out of credit/).waitFor();
     const retry=dialog.getByRole('button',{name:'Retry after credit is restored'});
     await retry.waitFor();

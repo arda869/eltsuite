@@ -30,30 +30,29 @@ export function useTaskJob({ storageKey, first, make, status }: {
   const [draft, setDraft] = useState<Draft | null>(null), [asking, setAsking] = useState(false), [error, setError] = useState(''), [failed, setFailed] = useState(false);
   const keep = (k: Kept | null) => { setKept(k); try { if (k) localStorage.setItem(storageKey, JSON.stringify(k)); else localStorage.removeItem(storageKey); } catch { /* A private window: it lasts as long as the page. */ } };
   const fns = useRef({ make, status }); fns.current = { make, status };
+  // What was made stays until the changed one is here.
+  const before = useRef<{ kept: Kept; draft: Draft } | null>(null), misses = useRef(0);
+  const back = (why: string) => { const was = before.current; before.current = null; if (was) { keep(was.kept); setDraft(was.draft); } setError(why); setFailed(!was && !!why); if (!was && !why) keep(null); };
   const accept = (r: JobReply) => {
-    if (r.status === 'failed') { setError(r.error || FAILED); setFailed(true); return false; }
-    if (r.draft) { setDraft(r.draft); setError(''); }
+    if (r.status === 'failed') { back(r.error || FAILED); return false; }
+    if (r.draft) { before.current = null; setDraft(r.draft); setError(''); }
     return !!r.draft;
   };
   const start = async (change?: string) => {
     if (asking || live.showing) return false;
     const was = change && kept && draft ? { kept, draft } : null, id = crypto.randomUUID(), asked = was ? { ...request, direction: change! } : request;
-    // What was made stays until the changed one is here.
-    const back = (why: string) => { if (was) { keep(was.kept); setDraft(was.draft); setFailed(false); } else keep(null); setError(why); };
+    before.current = was; misses.current = 0;
     setAsking(true); setError(''); setFailed(false); setDraft(null);
     keep({ id, request });
     try {
-      const reply = await fns.current.make(live, id, asked, was?.kept.id);
-      if (accept(reply)) return true;
-      if (reply.status === 'failed' && was) back(reply.error || FAILED);
+      return accept(await fns.current.make(live, id, asked, was?.kept.id));
     } catch (e) {
       if (wasStopped(e)) back('');
       else {
         // The connection may be all that was lost: the server says whether there is a job, and it is looked up until it ends.
         const now = await fns.current.status(id).catch(() => null);
-        if (!now) { if (was) back((e as Error).message || FAILED); else { setError((e as Error).message || FAILED); setFailed(true); } }
-        else if (accept(now)) return true;
-        else if (now.status === 'failed' && was) back(now.error || FAILED);
+        if (now) return accept(now);
+        if (!/unavailable|internal|deadline|cancelled/.test(String((e as { code?: string }).code ?? ''))) back((e as Error).message || FAILED);
       }
     } finally { setAsking(false); }
     return false;
@@ -63,7 +62,11 @@ export function useTaskJob({ storageKey, first, make, status }: {
   useEffect(() => {
     if (!kept || !waiting && !preparing) return;
     let on = true;
-    const ask = () => fns.current.status(kept.id).then((r) => { if (on) accept(r); }, () => { if (on) setError(LOST); });
+    const ask = () => fns.current.status(kept.id).then((r) => { misses.current = 0; if (on) accept(r); }, (e: Error) => {
+      if (!on) return;
+      // Not there after three looks: it never started, or it was kept too long ago.
+      if (waiting && /find this draft|not found/i.test(e?.message ?? '') && ++misses.current >= 3) back(FAILED); else setError(LOST);
+    });
     if (waiting) void ask();
     const timer = window.setInterval(ask, 4000);
     return () => { on = false; window.clearInterval(timer); };

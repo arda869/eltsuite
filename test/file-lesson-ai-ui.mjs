@@ -36,7 +36,7 @@ try {
   await page.getByRole('dialog', { name: 'Make a task with AI' }).getByRole('button', { name: 'Close', exact: true }).click();
   await (await openTools(page)).getByRole('menuitem', { name: 'Resume AI draft…', exact: true }).click();
   await page.getByRole('heading', { name: 'A new question' }).waitFor();
-  await page.getByRole('button', { name: 'Add it to the lesson' }).click();
+  await page.getByRole('button', { name: 'Add to the lesson' }).click();
   await page.getByRole('button', { name: /A new question/ }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: /A new question/ }).click();
@@ -71,17 +71,21 @@ try {
   });
   await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
   const reviewDialog = page.getByRole('dialog', { name: 'Make a task with AI' });
+  // The time is in More settings, which stands open or folded.
+  const more = async () => { const row = reviewDialog.getByRole('button', { name: 'More settings' }); if (await row.getAttribute('aria-expanded') !== 'true') await row.click(); };
   const request = 'A 60-minute IELTS Academic reading lesson, with a lead-in, True/False/Not Given tasks and final discussion.';
-  await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
-  assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), 'You decide');
+  await reviewDialog.getByRole('textbox', { name: 'What should learners do?' }).fill(request);
+  await more();
+  assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), 'AI decides');
   await reviewDialog.getByRole('button', { name: 'How long' }).click();
   await page.getByRole('option', { name: '60 minutes', exact: true }).click();
   await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
   await reviewDialog.getByRole('heading', { name: 'Urban wildlife: reading claims precisely' }).waitFor();
   const firstRequest = await page.evaluate(() => JSON.parse(localStorage.getItem('fileAi.request')));
   assert.equal(firstRequest.minutes, 60, 'chosen duration reaches the callable');
-  await reviewDialog.getByRole('button', { name: 'Change', exact: true }).click();
-  assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'retry preserves the teacher brief');
+  await reviewDialog.getByRole('button', { name: 'Back', exact: true }).click();
+  await more();
+  assert.equal(await reviewDialog.getByRole('textbox', { name: 'What should learners do?' }).inputValue(), request, 'retry preserves the teacher brief');
   assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), '60 minutes', 'retry preserves chosen duration');
   await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
   await reviewDialog.getByRole('heading', { name: 'Urban wildlife: reading claims precisely' }).waitFor();
@@ -95,7 +99,7 @@ try {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 850 });
     const layout = await reviewDialog.evaluate(dialog => {
-      const review = dialog.querySelector('.ai-task-see');
+      const review = dialog.querySelector('.mkt-made');
       const passage = review.querySelector('.tbox-body p');
       const box = review.getBoundingClientRect();
       return { scroll: dialog.scrollWidth, client: dialog.clientWidth, left: box.left, right: box.right, wrapping: getComputedStyle(passage).whiteSpace, passageHeight: passage.getBoundingClientRect().height };
@@ -106,7 +110,7 @@ try {
     assert.ok(layout.passageHeight > 150, 'long passage wraps onto several readable lines');
   }
   await page.setViewportSize({ width: 1280, height: 850 });
-  await reviewDialog.getByRole('button', { name: 'Add it to the lesson' }).click();
+  await reviewDialog.getByRole('button', { name: 'Add to the lesson' }).click();
   await page.getByRole('button', { name: /Urban wildlife: reading claims precisely/ }).click();
   assert.equal(await page.getByRole('button', { name: 'As a learner', exact: true }).getAttribute('aria-pressed'), 'false', 'a window made narrow and wide again goes back to editing');
   await page.getByRole('button', { name: 'As a learner', exact: true }).click();
@@ -122,7 +126,8 @@ try {
   await page.getByRole('button', { name: 'As a learner', exact: true }).click();
   await page.evaluate(()=>(localStorage.setItem('ll.sheetView',''),window.dispatchEvent(new CustomEvent('elt:lesson-view',{detail:'screen'}))));
   await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
-  await reviewDialog.getByRole('textbox', { name: /What would you like/ }).fill(request);
+  await reviewDialog.getByRole('textbox', { name: 'What should learners do?' }).fill(request);
+  await more();
   await reviewDialog.getByRole('button', { name: 'How long' }).click();
   await page.getByRole('option', { name: '60 minutes', exact: true }).click();
   for (const throwDraft of [false, true]) {
@@ -131,19 +136,17 @@ try {
       localStorage.setItem('fileAi.statusChecks', '0');
     }, throwDraft);
     await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
-    // One AI progress card (December): a failed draft turns the card into the alert, with the problem in it.
-    await reviewDialog.getByRole('alert').filter({ hasText: 'We couldn’t finish this draft' }).waitFor();
+    // The window goes back to the request at once, with the problem beside the button.
+    await reviewDialog.getByRole('alert').filter({ hasText: 'The model returned an incomplete draft.' }).waitFor();
     assert.equal(await reviewDialog.getByText(/Making your task…|It can take a few minutes/).count(), 0, 'a failed draft never says it is still being prepared');
     assert.equal(await reviewDialog.getByRole('alert').count(), 1, 'the failure is shown once');
-    assert.equal(await reviewDialog.getByRole('alert').locator('.ai-steps-error').innerText(), 'The model returned an incomplete draft.');
-    assert.equal(await reviewDialog.getByRole('button', { name: 'Add it to the lesson' }).count(), 0, 'failed generation cannot be applied');
+    assert.equal(await reviewDialog.getByRole('button', { name: 'Add to the lesson' }).count(), 0, 'failed generation cannot be applied');
     const statusChecks = await page.evaluate(() => localStorage.getItem('fileAi.statusChecks'));
     await page.waitForTimeout(4200);
     assert.equal(await page.evaluate(() => localStorage.getItem('fileAi.statusChecks')), statusChecks, 'terminal failures stop polling');
-    await reviewDialog.getByRole('button', { name: 'Change', exact: true }).click();
-    assert.equal(await reviewDialog.getByRole('textbox', { name: /What would you like/ }).inputValue(), request, 'failed retry retains the teacher brief');
+    assert.equal(await reviewDialog.getByRole('textbox', { name: 'What should learners do?' }).inputValue(), request, 'failed retry retains the teacher brief');
+    await more();
     assert.equal(await reviewDialog.getByRole('button', { name: 'How long' }).innerText(), '60 minutes', 'failed retry retains duration');
-    assert.equal(await reviewDialog.getByRole('alert').count(), 0, 'retry clears the previous failure');
   }
   // Closed while it works: the ways to start stay, and a quiet line where the task will be opens the window again.
   await page.evaluate(async () => {
@@ -169,7 +172,7 @@ try {
   await page.reload();
   await line.getByText('Your task is ready to check.').waitFor({ timeout: 30000 });
   await line.getByRole('button', { name: 'Open' }).click();
-  await reviewDialog.getByRole('button', { name: 'Add it to the lesson' }).click();
+  await reviewDialog.getByRole('button', { name: 'Add to the lesson' }).click();
   await page.locator('.task-row.on').filter({ hasText: 'Made while closed' }).waitFor();
   await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k => /^sharedDocs\/closed-while-making\/tasks\/[^/]+$/.test(k)).length === 1);
   assert.equal(await line.count(), 0, 'the line goes once the task is there');
@@ -180,6 +183,44 @@ try {
   await reviewDialog.getByRole('button', { name: 'Make the task' }).click();
   await reviewDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await page.locator('.task-list > .ai-draft-line').getByText('Your task is being made.').waitFor();
+  // Two tasks from one request, changed once, added in order in one step, and one Undo takes both out.
+  await page.evaluate(async () => {
+    const { db } = await import('/src/lib/firebase.ts');
+    const { doc, setDoc } = await import('/test/mock/firestore.ts');
+    await setDoc(doc(db, 'sharedDocs', 'two-at-once'), { owner: 'teacher1', ownerName: 'Teacher', title: 'Two at once', kind: 'lesson', standaloneLesson: true, docKey: 'two-key', members: {}, memberIds: [] });
+    const text = t => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: t }] }] }), one = (title, words) => ({ title, instructions: 'Talk.', content: text(words), key: {}, notes: 'Notes for ' + title });
+    await setDoc(doc(db, 'sharedDocs', 'two-at-once', 'tasks', 'first'), { order: 0, kind: 'task', ...one('First task', 'Hello.') });
+    localStorage.setItem('fileAi.fixture', JSON.stringify({ result: { ...one('Read it', 'A text.'), more: [one('Then the grammar', 'Some sentences.')] } }));
+  });
+  await page.goto(`${base}/doc/two-at-once`);
+  await (await openTools(page)).getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
+  // An idea fills the box; the arrow keys choose how many; Ctrl+Enter makes the tasks.
+  const idea = reviewDialog.getByRole('group', { name: /Ideas for this lesson/ }).getByRole('button').first(), said = await idea.innerText();
+  await idea.click();
+  assert.equal(await reviewDialog.getByRole('textbox', { name: 'What should learners do?' }).inputValue(), said);
+  await reviewDialog.getByRole('radio', { name: 'AI decides' }).press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  assert.equal(await reviewDialog.getByRole('radio', { name: '2', exact: true }).getAttribute('aria-checked'), 'true');
+  const size = () => reviewDialog.evaluate(d => `${d.offsetWidth} × ${d.offsetHeight}`), before = await size();
+  await reviewDialog.getByRole('textbox', { name: 'What should learners do?' }).press('Control+Enter');
+  await reviewDialog.getByRole('heading', { name: 'Then the grammar' }).waitFor();
+  assert.equal(await size(), before, 'the window keeps one size');
+  const sent = () => page.evaluate(() => JSON.parse(localStorage.getItem('fileAi.request')));
+  const made = await sent();
+  assert.equal(made.howMany, 2); assert.equal(made.direction, said);
+  await reviewDialog.getByRole('textbox', { name: 'What should change?' }).fill('Make task 2 shorter.');
+  await reviewDialog.getByRole('button', { name: 'Change the tasks' }).click();
+  await page.waitForFunction(id => JSON.parse(localStorage.getItem('fileAi.request')).requestId !== id, made.requestId);
+  const again = await sent();
+  assert.equal(again.basedOn, made.requestId, 'the change is made to the draft in front of the teacher'); assert.match(again.direction, /Make task 2 shorter\./);
+  await reviewDialog.getByRole('button', { name: 'Add 2 tasks' }).click();
+  await reviewDialog.waitFor({ state: 'detached' });
+  const titles = () => page.evaluate(() => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k]) => /^sharedDocs\/two-at-once\/tasks\/[^/]+$/.test(k)).sort((a, b) => a[1].order - b[1].order).map(([, v]) => v.title));
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k => /^sharedDocs\/two-at-once\/tasks\/[^/]+$/.test(k)).length === 3);
+  assert.deepEqual(await titles(), ['First task', 'Read it', 'Then the grammar']);
+  await page.getByText('The 2 tasks are in your lesson.').waitFor();
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).filter(k => /^sharedDocs\/two-at-once\/tasks\/[^/]+$/.test(k)).length === 1);
+  assert.deepEqual(await titles(), ['First task'], 'one Undo takes both out');
   console.log('PASS standalone file AI menu, blank optional direction, reviewed draft, explicit Apply, and reloaded task/key (mock callable).');
 } finally {
   await browser.close();

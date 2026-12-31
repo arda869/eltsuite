@@ -62,19 +62,19 @@ try {
     return d;
   });
 
-  // 1. In the lesson editor: the AI windows that write a version, fill a key or suggest what comes next.
+  // 1. In the lesson editor: the AI windows that write a version, fill a key.
   await p.goto(`${base}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('textbox', { name: 'Task title', exact: true }).first().waitFor({ timeout: 60000 });
   const planning = p.locator('.lesson-support-tools');
   const openPlanning = async () => { if (await planning.getAttribute('open') === null) await planning.locator(':scope > summary').click(); };
-  for (const [name, file] of [['Fill in the answer key', 'fill-in-the-answer-key'], ['Suggest next task', 'suggest-next-task']]) {
+  for (const [name, file] of [['Fill in the answer key', 'fill-in-the-answer-key']]) {
     await openPlanning();
     const opener = p.getByRole('button', { name, exact: true });
     await opener.click();
     const win = p.getByRole('dialog', { name, exact: true });
     await win.waitFor();
     assert.match(await win.getAttribute('class'), /wn-assist-win/, name + ' uses the shared AI window');
-    // The footer says what it costs, or what to do first (Suggest next waits for an idea).
+    // The footer says what it costs, or what to do first.
     await win.locator('.wn-note').getByText(/credit|Choose an option/).first().waitFor();
     await tabStaysInside(p, 10);
     await shot(p, '5.03-' + file);
