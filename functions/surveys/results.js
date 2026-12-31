@@ -93,7 +93,13 @@ const scoreOf = (def, rows) => {
   return { counts: [...counts, none], n: totals.length, ...(mean !== null ? { mean } : {}) };
 };
 /** Everything, for a survey with names. */
-export const openView = (def, rows) => ({ n: rows.length, questions: summarise(questionsOf(def), rows), ...(def.score?.on ? { score: scoreOf(def, rows) } : {}) });
+export const openView = (def, rows) => {
+  const questions = summarise(questionsOf(def), rows), asked = {};
+  for (const r of rows) for (const q of pathOf(def, r.answers).questions) asked[q.id] = (asked[q.id] ?? 0) + 1;
+  // Somebody whose answers led past a question wasn't asked it: they are not somebody who left it out.
+  for (const id of Object.keys(questions)) questions[id].asked = asked[id] ?? 0;
+  return { n: rows.length, questions, ...(def.score?.on ? { score: scoreOf(def, rows) } : {}) };
+};
 
 const FEW = { few: true };
 /** Everyone together, for an anonymous round: the people in it were let in FEWEST or more at a time. */
@@ -203,6 +209,26 @@ export function inPlainWords(q, answers) {
   if (q.type === 'rank') return v.map(i => names[i]).join(' > ');
   if (q.type === 'grid') return v.map((x, i) => (x >= 0 ? `${q.rows[i]}: ${names[x]}` : '')).filter(Boolean).join('; ');
   return String(v);
+}
+export const NOT_ASKED = 'Not asked';
+/** A survey with names as a spreadsheet: a line for each person, and a column for each thing they were asked: each statement,
+ *  each choice people can tick and each item they put in order has its own. No answer is empty; a question their answers led
+ *  past says so. `zone` is the maker's own, and the heading names it. */
+export function peopleTable(def, rows, { place, zone }) {
+  let how = { timeZone: zone || 'UTC' };
+  try { new Intl.DateTimeFormat('sv-SE', how); } catch { how = { timeZone: 'UTC' }; }
+  const clock = new Intl.DateTimeFormat('sv-SE', { ...how, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }), city = how.timeZone === 'UTC' ? 'UTC' : `${how.timeZone.split('/').at(-1).replace(/_/g, ' ')} time`;
+  const columns = questionsOf(def).flatMap(q => {
+    const names = choicesOf(q), one = (name, get) => ({ q, name: name ? `${q.prompt}: ${name}` : q.prompt, get });
+    if (q.type === 'grid') return q.rows.map((r, i) => one(r, v => (v[i] >= 0 ? names[v[i]] : '')));
+    if (q.type === 'multi') return names.map((c, i) => one(c, (v, a) => (!v.includes(i) ? 'No' : q.other && i === names.length - 1 ? a[otherKey(q.id)] || 'Yes' : 'Yes')));
+    if (q.type === 'rank') return names.map((c, i) => one(c, v => v.indexOf(i) + 1));
+    return [one('', (v, a) => (q.type === 'scale' ? v + 1 : ['nps', 'number'].includes(q.type) ? v : inPlainWords(q, a)))];
+  });
+  return [['Name', 'From', `Answered (${city})`, ...columns.map(c => c.name)], ...rows.map(x => {
+    const asked = new Set(pathOf(def, x.answers).questions.map(q => q.id));
+    return [x.n ?? '', place(x.f), clock.format(new Date(x.t)).replace(',', ''), ...columns.map(c => { const v = x.answers[c.q.id]; return answered(v) ? c.get(v, x.answers) : asked.has(c.q.id) ? '' : NOT_ASKED; })];
+  })];
 }
 /** An anonymous round as a spreadsheet: totals, then what was written, never a line for a person. */
 export function totalsTable(def, view) {

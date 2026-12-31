@@ -141,6 +141,15 @@ html:root[data-phone][data-phone] body .mk-about { font-size: var(--t13); }
 /* A ready-made survey: its cover, then its first question. */
 .mk-survey { height: 100%; background: #fff; color: #262420; text-align: left; }
 .mk-survey > b { display: flex; align-items: flex-end; box-sizing: border-box; height: 400px; padding: 56px; background: var(--app); color: #fff; font: 600 84px/1.1 var(--serif); }
+/* Every question of the survey that is chosen, in place of its page. */
+.mk-asks { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.mk-asks h4 { margin: 0 0 8px; font: 700 14px/1.3 var(--sans); }
+.mk-asks section + section { margin-top: 16px; }
+.mk-asks ol { margin: 0; padding-left: 28px; }
+.mk-asks li { margin-top: 8px; }
+.mk-asks li::marker { font-weight: 700; color: var(--app); }
+.mk-asks span { display: block; font: 400 16px/1.35 var(--serif); }
+.mk-asks small { display: block; margin-top: 4px; color: var(--ink-soft); font: 400 13px/1.4 var(--sans); }
 .mk-survey > div { padding: 48px 56px; }
 .mk-survey strong { display: block; margin-bottom: 28px; font: 600 46px/1.2 var(--serif); }
 .mk-survey span { display: block; margin-top: 12px; padding: 16px 28px; border: 3px solid #d6d3cd; border-radius: 20px; font: 32px/1.2 var(--sans); }

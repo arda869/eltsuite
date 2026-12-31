@@ -90,7 +90,8 @@ export function AddToLesson({ stand, d: file, tool = file?.tool, media, task, on
       const live = l.filter((c) => (task ? c.id === task.classId : c.status === 'active')).sort((a, b) => a.name.localeCompare(b.name));
       setClasses(live);
       const first = live.find((c) => c.id === (into?.classId ?? localStorage.getItem(LAST)))?.id ?? live[0]?.id ?? '';
-      setClassId(first); setIds(first ? [first] : []);
+      // Nobody gets anything by accident: a class is ticked only when this was opened from it.
+      setClassId(first); setIds(into?.classId && first === into.classId ? [first] : []);
     }, () => { setClasses([]); setError('We couldn’t open your classes. Check your connection and try again.'); });
   }, [user]);
   useEffect(() => {

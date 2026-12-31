@@ -14,16 +14,18 @@ import { useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { audioUrl } from '../lib/media';
 import type { SharedDoc } from '../lib/sharedDocs';
+import { useBackCloses } from '../lib/touch';
 import { useKept } from '../tools/useTool';
 import { Answering } from './Answering';
 import { Answers } from './Answers';
 import { askKind, Canvas, type Sel } from './Canvas';
 import { Dashboard } from './Dashboard';
 import { DashShare } from './DashShare';
+import { useHistory } from './history';
 import { blankSurvey, mapSection, surveyOf } from './making';
 import { ChosenSettings, SurveySettings } from './Settings';
-import { answersCount, ShareSurvey } from './ShareSurvey';
-import { desk, openNow, roundNow, useSurveyState, whyNot } from './store';
+import { ShareSurvey } from './ShareSurvey';
+import { answersCount, desk, openNow, roundNow, useSurveyState, whyNot } from './store';
 
 // A survey's page: the survey in the middle, written as people will see it, and its settings on the right. It saves on its
 // own. Sharing it asks people to answer; the file itself is shared with colleagues from the same window.
@@ -38,9 +40,11 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
   const [qs, setQs] = useSearchParams(), here = qs.get('tab') as Page | null, page: Page = mine && (here === 'answers' || here === 'dashboard') ? here : 'questions';
   const go = (p: Page) => setQs((q) => { if (p === 'questions') q.delete('tab'); else q.set('tab', p); return q; }, { replace: true });
   const kept = useMemo(() => (d.survey ? surveyOf(d.survey) : undefined), [d.survey]);
-  const { value: survey, change, status, save } = useKept<SurveyForm>(d.id, 'survey', kept, blankSurvey);
+  const { value: survey, change: keep, status, save } = useKept<SurveyForm>(d.id, 'survey', kept, blankSurvey);
   const state = useSurveyState(d.id, mine), org = useMyOrg(), phone = usePhone(), panels = usePanels('ll.surveyPanels', 1100);
   const [tab, setTab] = useState<Tab>('question'), [sel, setSel] = useState<Sel>(() => { const q = questionsOf(survey)[0]; return q ? { q: q.id } : null; }), [trying, setTrying] = useState(false), [placing, setPlacing] = useState(false), [note, setNote] = useState('');
+  const { change, undo, canUndo, latest } = useHistory(survey, keep, surveyOf, canEdit && page === 'questions' && !trying);
+  useBackCloses(trying, () => setTrying(false));
   const anonymous = state?.locked ? state.anonymous : survey.anonymous, round = roundNow(state), open = openNow(round), space = 'doc:' + d.id;
   const load = useCallback((m: string) => audioUrl(space, m), [space]);
   const about = { title, by: d.ownerName ?? '', org: mine ? org?.name ?? '' : '', logo: mine ? org?.brand?.wide || org?.brand?.logo || '' : '', colour: survey.colour ?? '', anonymous };
@@ -67,7 +71,7 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
   useEffect(() => { if (!sharing || page === 'dashboard') return setSure(false); let on = true; void look().then((ok) => { if (!on) return; if (ok) { setNote(''); setSure(true); } else onShared(); }); return () => void (on = false); }, [sharing, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const preview = <button type="button" className="btn" onClick={() => setTrying(true)}><UiIcon name="eye" size={16} /> Preview</button>;
-  const tried = (close?: () => void) => <Answering survey={ready} about={about} load={load} preview={{ onClose: close }} onSend={async (answers) => ({ saved: true, result: survey.score?.show ? resultFor(ready, answers) : null })} />;
+  const tried = (close?: () => void) => <Answering survey={ready} about={about} load={load} preview={{ onClose: close }} asksName={!!state?.link && !anonymous} onSend={async (answers) => ({ saved: true, result: survey.score?.show ? resultFor(ready, answers) : null })} />;
   if (!canEdit) return <div className="sv-read">{tried()}</div>;
 
   const settings = (t?: Tab) => { if (t) setTab(t); if (!panels.right) panels.toggleRight(); };
@@ -75,12 +79,12 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
   return (
     <div className="sv-file side-pane-shell">
       {slot && !phone && page === 'questions' && createPortal(preview, slot)}
-      {phone && menuSlot && page === 'questions' && createPortal(<button type="button" className="btn document-menu-one" aria-label="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Survey settings', icon: 'settings', onClick: () => settings('survey') }, { label: 'Preview', icon: 'eye', onClick: () => setTrying(true) }, ...(onAdd ? [{ label: 'Add to a class…', icon: 'classes', onClick: onAdd }] : [])])}><UiIcon name="more" size={24} /></button>, menuSlot)}
+      {phone && menuSlot && page === 'questions' && createPortal(<button type="button" className="btn document-menu-one" aria-label="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [...(canUndo ? [{ label: 'Undo', icon: 'undo', onClick: undo }] : []), { label: 'Survey settings', icon: 'settings', onClick: () => settings('survey') }, { label: 'Preview', icon: 'eye', onClick: () => setTrying(true) }, ...(onAdd ? [{ label: 'Add to a class…', icon: 'classes', onClick: onAdd }] : [])])}><UiIcon name="more" size={24} /></button>, menuSlot)}
       {mine && <div className="sv-tabs" role="tablist" aria-label="This survey" onKeyDown={(e) => { const w = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!w) return; e.preventDefault(); const i = (PAGES.findIndex(([k]) => k === page) + w + PAGES.length) % PAGES.length; go(PAGES[i][0]); (e.currentTarget.children[i] as HTMLElement).focus(); }}>{PAGES.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={page === k} tabIndex={page === k ? 0 : -1} onClick={() => go(k)}>{name}{k === 'answers' && !!round?.count && <small>{round.count}</small>}</button>)}</div>}
       {page === 'answers' && <Answers id={d.id} title={title} state={state} uid={d.owner} colour={survey.colour} before={save} onShare={onShare} />}
       {page === 'dashboard' && <Dashboard d={d} title={title} state={state} survey={ready} colour={survey.colour} onAnswers={() => go('answers')} onShare={() => { go('questions'); onShare(); }} />}
       {page === 'questions' && <SidePaneLayout panels={panels} label="Survey settings" sheet="58dvh" tabs={[['question', sel && typeof sel === 'object' && 's' in sel ? 'Section' : 'Question'], ['survey', 'Survey']]} tab={tab} onTab={setTab}
-        pane={<div className="el-panel svs">{tab === 'question' ? <ChosenSettings survey={survey} change={change} sel={sel} /> : <SurveySettings survey={survey} change={change} anonymous={anonymous} locked={!!state?.locked} />}</div>}>
+        pane={<div className="el-panel svs" data-history="">{tab === 'question' ? <ChosenSettings survey={survey} change={change} sel={sel} /> : <SurveySettings survey={survey} change={change} anonymous={anonymous} locked={!!state?.locked} />}</div>}>
         <SaveState className="svc-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>
         {(note || open) && <div className="svc-now" role="status">
           {note ? <span>{note}</span> : newer ? fits
@@ -89,7 +93,7 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
             : <span><b>Open.</b> {answersCount(round!.count)} so far.</span>}
           {note && <button type="button" className="btn small-btn" onClick={() => setNote('')}>Close</button>}
         </div>}
-        <Canvas survey={survey} change={change} sel={sel} onSel={pick} space={space} title={title} name={onRename && onTitle ? <FileName label="Survey name" className="svc-name" value={title} onType={onTitle} onSave={onRename} /> : undefined} by={about.by} colour={survey.colour} anonymous={anonymous} toSettings={() => settings(sel && typeof sel === 'object' ? 'question' : 'survey')} />
+        <Canvas survey={survey} change={change} latest={latest} asksName={!!state?.link} sel={sel} onSel={pick} space={space} title={title} name={onRename && onTitle ? <FileName label="Survey name" className="svc-name" value={title} onType={onTitle} onSave={onRename} /> : undefined} by={about.by} colour={survey.colour} anonymous={anonymous} toSettings={() => settings(sel && typeof sel === 'object' ? 'question' : 'survey')} />
       </SidePaneLayout>}
       {phone && page === 'questions' && <PhoneFoot label="Survey">
         <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => { const s = survey.sections.find((x) => sel && typeof sel === 'object' && ('q' in sel ? x.questions.some((q) => q.id === sel.q) : x.id === sel.s)) ?? survey.sections.at(-1)!, i = sel && typeof sel === 'object' && 'q' in sel ? s.questions.findIndex((q) => q.id === sel.q) + 1 : s.questions.length; askKind(e.currentTarget, (q) => { change(mapSection(survey, s.id, (x) => ({ ...x, questions: [...x.questions.slice(0, i), q, ...x.questions.slice(i)] }))); pick({ q: q.id }); }); }}><UiIcon name="plus" size={20} /> Add a question</button>

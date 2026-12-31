@@ -50,6 +50,7 @@ export function autoBoard(def, themed = []) {
   for (const q of qs.filter(x => ['scale', 'nps', 'number'].includes(x.type)).slice(0, def.score?.on ? 2 : 3)) add(q.id, 'number', 1, 1, '-n');
   // The first row is always full.
   blocks[0].w = [4, 2, 2, 1][blocks.length - 1]; if (blocks.length === 2) blocks[1].w = 2;
+  const top = blocks.length;
   if (def.score?.on) add('score', 'bars', 2, 2);
   const big = q => q.type === 'grid' || isWritten(q), look = q => (themed.includes(q.id) ? 'themes' : looksFor(q.type)[0]);
   // Those that fill a row come after a pair, so no row is left half empty.
@@ -59,6 +60,8 @@ export function autoBoard(def, themed = []) {
     add(q.id, looksFor(q.type)[0], 2, 2); open++;
     if (open % 2 === 0) { for (const l of later) add(l.id, look(l), 4, 1); later = []; }
   }
+  // So does one with nothing beside it at the end.
+  if (open % 2) { const alone = blocks.findLastIndex((b, i) => i >= top && b.w === 2); if (alone >= 0) blocks[alone].w = 4; }
   for (const l of later) add(l.id, look(l), 4, 1);
   return cleanBoard({ blocks });
 }
@@ -103,7 +106,7 @@ export function readBoard({ main, split = null, others = [], by = '', rounds, na
     if (no.length) { out.changed.score = no; out.groups = out.groups.map(g => (no.includes(Number(g.key)) ? { ...g, view: { ...g.view, score: undefined } } : g)); }
   } else if (by) {
     if (!split?.view?.groups?.length) return { ...out, compare: split?.why ?? 'none' };
-    out.compare = 'parts'; out.hidden = split.view.hidden === true;
+    out.compare = 'parts'; out.hidden = split.view.hidden === true; out.from = splitQuestion(split.form, by)?.q.prompt ?? '';
     out.groups = split.view.groups.map(g => ({ key: g.key, name: partName(split.form, by, g.key, names), n: g.n, view: g }));
   }
   return out;
@@ -128,7 +131,7 @@ export function sharedView(view, ids, words) {
   const one = r => {
     if (r.few || r.self || r.together) return r;
     if (r.n !== undefined && r.n > 0 && r.n < FEWEST) return FEW;
-    const { texts, other, more, min: _min, max: _max, themes, ...rest } = r, folded = themes && foldThemes(themes);
+    const { texts, other, more, min: _min, max: _max, asked: _asked, themes, ...rest } = r, folded = themes && foldThemes(themes);
     return { ...rest, ...(r.rows ? { rows: r.rows.map(one) } : {}), ...(words && texts ? { texts } : {}), ...(words && other ? { other } : {}), ...(words && more ? { more } : {}), ...(!words && texts ? { kept: true } : {}), ...(folded ? { themes: { ...folded, list: folded.list.map(({ texts: said, ...t }) => (words ? { ...t, texts: said } : t)) } } : {}) };
   };
   return { ...view, questions: Object.fromEntries(Object.entries(view.questions).filter(([id]) => ids.has(id)).map(([id, r]) => [id, one(r)])), ...(view.score && ids.has('score') ? { score: view.score.n < FEWEST && view.score.n > 0 ? FEW : view.score } : { score: undefined }) };

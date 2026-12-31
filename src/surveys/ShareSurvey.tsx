@@ -14,13 +14,12 @@ import { surveyPolicy } from '../../functions/surveys/model.js';
 import { placeCard, sendEach } from '../lib/sendMaterial';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { surveyOf } from './making';
-import { answerPath, desk, linkTo, openNow, roundNow, useSurveyState, whyNot, type SurveyState } from './store';
+import { answerPath, answersCount, desk, linkTo, openNow, roundNow, useSurveyState, whyNot, type SurveyState } from './store';
 
 // Who is asked: classes, colleagues, or anyone with a link, in the one Share window. Sending it opens the survey; a card
 // with its link goes to each person in Messages. When it stops taking answers is here too.
 
 const local = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-export const answersCount = (n: number) => (n === 1 ? '1 answer' : `${n} answers`);
 const day = (t: number) => new Date(t).toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 export function ShareSurvey({ id, title, state, anonymous, uid, before, onColleague, onClose }: { id: string; title: string; state: SurveyState | null; anonymous: boolean; uid: string; /** Changes still to be kept go first. */ before: () => Promise<unknown>; /** To write it together, not to answer it. */ onColleague: () => void; onClose: () => void }) {
@@ -50,7 +49,7 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
     const names = picked.map((k) => options.find((o) => o.key === k)?.name ?? '').filter(Boolean).join(', ');
     setPicked([]); setNote('');
     if (!(tell && messages && dir)) return setSaid(`${names} can answer it now. Nobody has been sent a message.`);
-    const words = note.trim() || `Please answer this survey: ${title}. ${anonymous ? 'Your answers are anonymous.' : 'Your name goes with your answers.'}`;
+    const words = note.trim() || `Please answer this survey: ${title}. ${anonymous ? 'Your answers are anonymous.' : 'I can see your name with your answers.'}`;
     let missed = 0;
     const post = async (list: Person[], classId?: string) => { if (!list.length) return; const t = await sendEach(dir.me, list, () => placeCard({ kind: 'survey', title, to: answerPath(id, classId) }, dir.me, words, note)).catch(() => ({ sent: [], notAllowed: [], failed: list })); missed += t.failed.length + t.notAllowed.length; };
     setBusy(true);

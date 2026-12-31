@@ -4,6 +4,8 @@ import { CantOpen } from '../components/CantOpen';
 import { useAuth } from '../lib/auth';
 import { EmailLink, mail } from '../public/EmailLink';
 import { Answering } from './Answering';
+import { keepUnsent, unsentFor } from './unsent';
+import { dropUnsent, placeOf } from './unsentPlaces';
 import { doorPicture, lookIn, sendTo, whyNot, type Door, type Look, type Shut } from './store';
 
 // What a survey's link opens, for anyone, without an account (/survey/…), and the same survey for somebody who is signed in
@@ -38,7 +40,7 @@ function SurveyDoor({ door, open = false }: { door: Door; /** Anyone may be here
     lookIn(door).then((l) => { if (!on) return; setLook(l); document.title = `${l.about?.title || 'Survey'} · ELT Suite`; }, (e) => on && setLost(whyNot(e, 'Check your connection and try again.')));
     return () => void (on = false);
   }, [door, open, ready, user?.uid, again]);
-  const load = useCallback((m: string) => doorPicture(door)(m), [door]);
+  const load = useCallback((m: string) => doorPicture(door)(m), [door]), place = placeOf(door, user?.uid), had = useMemo(() => unsentFor(place, look), [look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (lost) return <CantOpen title="We couldn’t open this survey" actions={<button type="button" className="btn primary" onClick={() => setAgain((n) => n + 1)}>Try again</button>}>{lost}</CantOpen>;
   if (!look) return <p className="sr-only" role="status">One moment…</p>;
@@ -48,8 +50,9 @@ function SurveyDoor({ door, open = false }: { door: Door; /** Anyone may be here
   }
   const { about, survey } = look;
   return (
-    <Answering survey={survey} about={about} load={load} asksName={look.asksName} mine={look.mine} done={open ? undefined : { label: 'Done', go: () => nav('/') }}
+    <main className="svy-main"><Answering survey={survey} about={about} load={load} asksName={look.asksName} mine={look.mine} done={open ? undefined : { label: 'Done', go: () => nav('/') }}
       foot={open ? <><p>Never give passwords in a survey.</p><p>Made with <a href="/" target="_blank" rel="noopener">ELT Suite</a>. <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <EmailLink href={mail('A survey to check', [`The survey: ${location.href}`, '', 'What is wrong with it?', ''])} title="Report this survey" hint="Tell us what is wrong with this survey. We’ll look at it and stop it if we need to.">Report this survey</EmailLink></p></> : undefined}
-      onSend={sendTo(door, look, once)} />
+      unsent={{ had, keep: (u) => keepUnsent(place, look, u), drop: () => dropUnsent(place), short: open }} changeable={!open && !about.anonymous}
+      onSend={sendTo(door, look, once)} /></main>
   );
 }

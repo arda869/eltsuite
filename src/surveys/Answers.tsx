@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { questionsOf, answered, isWritten, type SurveyAnswers, type SurveyForm } from '../../functions/surveys/model.js';
+import { questionsOf, answered, isWritten, pathOf, type SurveyAnswers, type SurveyForm } from '../../functions/surveys/model.js';
 import { looksFor, placeName, roundName, type Block } from '../../functions/surveys/board.js';
-import { inPlainWords } from '../../functions/surveys/results.js';
+import { inPlainWords, NOT_ASKED } from '../../functions/surveys/results.js';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { usePhone } from '../components/phone';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
-import { saveBlob } from '../lib/worksheet';
-import { useAsked } from './asked';
+import { saveXlsx } from '../lib/reportFiles';
+import { localZone } from '../lib/tz';
+import { turnoutLine, useAsked, useTurnout } from './asked';
 import { Chart, answeredBy, people } from './charts';
 import './charts.css';
 import './answers.css';
 import { surveyColour } from './colour';
-import { answersCount } from './ShareSurvey';
+import { answersCount } from './store';
+import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { ThemesBar } from './Themes';
 import { desk, openNow, whyNot, type SurveyState } from './store';
 import { useReading } from './useReading';
@@ -27,12 +29,14 @@ type How = 'questions' | 'person' | 'table';
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 export function Answers({ id, title, state, uid, colour, before, onShare }: { id: string; title: string; state: SurveyState | null | undefined; uid: string; colour?: string; before: () => Promise<unknown>; onShare: () => void }) {
-  const [how, setHow] = useState<How>('questions'), [n, setN] = useState<number | null>(null), [note, setNote] = useState<{ t: string; bad?: boolean; tell?: boolean } | null>(null), [busy, setBusy] = useState(false), [who, setWho] = useState(''), [flat, setFlat] = useState<Record<string, boolean>>({});
+  const [chose, setHow] = useState<How | undefined>(() => lastKnown<How>('surveyAnswers')), first = useRef<How>(), [n, setN] = useState<number | null>(null), [note, setNote] = useState<{ t: string; bad?: boolean; tell?: boolean } | null>(null), [busy, setBusy] = useState(false), [who, setWho] = useState(''), [flat, setFlat] = useState<Record<string, boolean>>({});
   const phone = usePhone(), last = state?.rounds.at(-1), round = state?.rounds.find((r) => r.n === n) ?? last, open = openNow(round), names = useMemo(() => Object.fromEntries(Object.entries(state?.to.classes ?? {}).map(([c, x]) => [c, x.name])), [state]);
   const { reading, wrong, again: retry } = useReading(id, state, useMemo(() => ({ compare: '', where: [], ...(round ? { round: round.n } : {}) }), [round?.n])); // eslint-disable-line react-hooks/exhaustive-deps
-  const { asked, left, tell, on } = useAsked(id, title, state, uid);
+  const { asked, left, tell, did, on } = useAsked(id, title, state, uid), turnout = useTurnout(id, state, { asked, did });
   const [table, setTable] = useState<Rows | null>(null), [lost, setLost] = useState(''), rowsFor = useRef('');
-  const named = !!state && !state.anonymous;
+  if (round?.count) first.current ??= round.count < 5 ? 'person' : 'questions';
+  // A few answers with names are read one person at a time; more of them, question by question. The last choice is kept.
+  const named = !!state && !state.anonymous, how: How = !named ? 'questions' : chose ?? first.current ?? 'questions', show = (h: How) => { setHow(h); keepKnown('surveyAnswers', h); };
   const need = named && how !== 'questions', mark = `${round?.n}.${round?.count}`;
   const load = async (from = 0) => { try { const t = await desk<Rows>(id, 'table', { round: round!.n, from }); setTable((was) => (from && was ? { ...t, rows: [...was.rows, ...t.rows] } : t)); setLost(''); } catch (e) { setLost(whyNot(e, 'We couldn’t get the answers. Check your connection and try again.')); } };
   useEffect(() => { if (!need || !round || rowsFor.current === mark) return; rowsFor.current = mark; void load(); }, [need, mark]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,39 +56,45 @@ export function Answers({ id, title, state, uid, colour, before, onShare }: { id
   }, 'We couldn’t send the reminder. Check your connection and try again.');
   const repeat = () => run(async () => {
     if (!(await ask(`Ask “${title}” again? Round ${last!.n + 1} starts with the questions as they are now, and round ${last!.n} closes. The same people can answer, and your answers so far stay.`, { ok: 'Ask again' }))) return;
-    await before(); await desk(id, 'again'); setN(null); setHow('questions');
-    setNote({ t: `Round ${last!.n + 1} is open.${asked.length && on ? ' Nobody has been told yet.' : ' Share the link again, or ask a class.'}`, tell: asked.length > 0 && on });
+    await before(); await desk(id, 'again'); setN(null);
+    setNote({ t: `Round ${last!.n + 1} is open.${asked.length && on ? ' Nobody has been told yet.' : ' Share the link again, or ask a class.'}${shared ? ` The dashboard you shared still shows ${shared}. You can change that in Share, on Dashboard.` : ''}`, tell: asked.length > 0 && on });
   }, 'We couldn’t start a new round. Check your connection and try again.');
   const sheet = () => run(async () => {
-    const { text } = await desk<{ text: string }>(id, 'sheet', { round: round.n });
-    if (!text) return setNote({ t: 'There’s nothing to download until five people have answered.' });
-    saveBlob(`${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Survey'}${state.rounds.length > 1 ? `, round ${round.n}` : ''}.csv`, new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
+    const { rows } = await desk<{ rows: (string | number)[][] }>(id, 'sheet', { round: round.n, zone: localZone() });
+    if (!rows.length) return setNote({ t: 'There’s nothing to download until five people have answered.' });
+    await saveXlsx({ title: state.rounds.length > 1 ? `Answers, round ${round.n}` : 'Answers', context: title.trim() || 'Survey', columns: rows[0].map(String), rows: rows.slice(1), ...(named ? { note: 'An empty cell is no answer. “Not asked” means their answers led past the question.' } : {}) }, surveyColour(colour));
   }, 'We couldn’t make the spreadsheet. Check your connection and try again.');
   const drop = async (r: Row) => {
     if (!(await ask(`Delete ${r.name ? `${r.name}’s answers` : 'these answers'}? They go from every total and chart too. You can’t undo this.`, { ok: 'Delete the answers', danger: true }))) return;
     await run(async () => { await desk(id, 'drop', { answer: r.id }); rowsFor.current = ''; setWho(''); await load(); }, 'We couldn’t delete these answers. Check your connection and try again.');
   };
+  const board = state.board, shared = board?.round && (board.link || Object.keys(board.people).length) ? `round ${board.round}` : '';
   const latest = round === last, items: MenuItem[] = [
-    ...(on && open && latest ? [{ label: 'Remind people', icon: 'bell', onClick: () => void remind(), disabled: busy }] : []),
+    ...(on && open && latest && asked.length ? [{ label: 'Remind people', icon: 'bell', onClick: () => void remind(), disabled: busy }] : []),
     ...(latest && last!.count > 0 ? [{ label: 'Ask again', icon: 'refresh', onClick: () => void repeat(), disabled: busy }] : []),
     { label: 'Download a spreadsheet', icon: 'download', onClick: () => void sheet(), disabled: busy },
   ];
+  const asks = (r: Row) => new Set(pathOf(table!.form, r.answers).questions.map((q) => q.id));
   const at = Math.max(0, table?.rows.findIndex((r) => r.id === who) ?? 0), person = table?.rows[at], qs = table ? questionsOf(table.form) : [];
   const step = async (to: number) => { if (!table) return; if (to >= table.rows.length && to < table.n) await load(table.rows.length); setTable((t) => { const r = t?.rows[to]; if (r) setWho(r.id); return t; }); };
   return (
     <div className="sva"><div className="sva-page">
       <div className="sva-bar">
         {state.rounds.length > 1 && <NSelect aria-label="Which round" value={String(round.n)} onChange={(e) => { setN(Number(e.target.value)); setWho(''); setTable(null); rowsFor.current = ''; }}>{[...state.rounds].reverse().map((r) => <option key={r.n} value={String(r.n)}>{roundName(r)}</option>)}</NSelect>}
-        {named && <div className="seg" role="group" aria-label="How the answers show">{([['questions', 'By question'], ['person', 'By person'], ['table', 'Table']] as const).map(([k, t]) => <button key={k} type="button" className={how === k ? 'on' : ''} aria-pressed={how === k} onClick={() => setHow(k)}>{t}</button>)}</div>}
-        <p className="sva-count">{answersCount(round.count)}{open ? ', open' : ', closed'}</p>
+        {named && <div className="seg" role="group" aria-label="How the answers show">{([['questions', 'By question'], ['person', 'By person'], ['table', 'Table']] as const).map(([k, t]) => <button key={k} type="button" className={how === k ? 'on' : ''} aria-pressed={how === k} onClick={() => show(k)}>{t}</button>)}</div>}
+        <p className="sva-count">{latest && turnout ? turnoutLine(turnout) : answersCount(round.count)}{open ? ', open' : ', closed'}</p>
         <span className="sva-gap" />
         {phone ? <button type="button" className="btn" aria-haspopup="menu" aria-label="More for these answers" onClick={(e) => openMenuAt(e.currentTarget, items)}><UiIcon name="more" size={20} /></button> : items.map((x) => (x === 'sep' ? null : <button key={(x as { label: string }).label} type="button" className="btn" disabled={busy} onClick={(x as { onClick: () => void }).onClick}>{(x as { label: string }).label}</button>))}
       </div>
-      <div role="status">{note && <p className="sva-note" data-bad={note.bad || undefined}><span>{note.t}</span>{note.tell && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void run(() => send(asked, `Please answer this survey again: ${title}. ${state.anonymous ? 'Your answers are anonymous.' : 'Your name goes with your answers.'}`), 'We couldn’t send the messages. Check your connection and try again.')}>Tell them in Messages</button>}<button type="button" className="btn small-btn" onClick={() => setNote(null)}>Close</button></p>}</div>
+      <div role="status">{note && <p className="sva-note" data-bad={note.bad || undefined}><span>{note.t}</span>{note.tell && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void run(() => send(asked, `Please answer this survey again: ${title}. ${state.anonymous ? 'Your answers are anonymous.' : 'I can see your name with your answers.'}`), 'We couldn’t send the messages. Check your connection and try again.')}>Tell them in Messages</button>}<button type="button" className="btn small-btn" onClick={() => setNote(null)}>Close</button></p>}</div>
+      {latest && turnout && turnout.done < turnout.of && (
+        <details className="sva-left"><summary>Who hasn’t answered ({turnout.of - turnout.done})</summary>
+          <dl>{turnout.groups.map((g) => <div key={g.key}><dt>{g.name}<small>{g.done} of {g.of} answered</small></dt><dd>{g.left.length ? g.left.sort((a, b) => a.localeCompare(b)).join(', ') : 'Everyone has answered.'}</dd></div>)}</dl></details>
+      )}
       {how === 'questions' && (wrong ? <p className="sva-note" role="alert"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={retry}>Try again</button></p>
         : !reading ? <p className="sva-wait" role="status">One moment…</p>
         : !reading.all || !round.count ? <div className="sva-empty"><h2>{round.count ? `${answersCount(round.count)} so far` : 'No answers in this round yet'}</h2><p>{state.anonymous ? `The survey is anonymous, so results stay hidden until five people have answered.` : 'Answers appear here as they come in.'}</p></div>
-        : <div className="svd sva-list" style={{ ['--svd' as string]: surveyColour(colour) }}>
+        : <div className="svd sva-list" style={{ ['--svd-own' as string]: surveyColour(colour) }}>
           {reading.waiting > 0 && <p className="svd-note">{reading.waiting === 1 ? '1 new answer is' : `${reading.waiting} new answers are`} waiting. {'To keep people hidden, new answers join the results five or more at a time.'}</p>}
           {questionsOf(reading.form).map((q, i) => { const got = reading.all!.questions[q.id], themes = !flat[q.id] && !!got?.themes, b: Block & { kind: 'chart' } = { id: q.id, kind: 'chart', q: q.id, show: themes ? 'themes' : looksFor(q.type)[0], w: 4, h: 1 }; return (
             <section key={q.id} className="sva-q" aria-labelledby={`sva-${q.id}`}><header><span aria-hidden="true">{i + 1}</span><h2 id={`sva-${q.id}`}>{q.prompt}</h2><small>{answeredBy(reading, b)}</small></header>{isWritten(q) && got?.texts && <ThemesBar id={id} state={state} round={round} q={q.id} prompt={q.prompt} n={got.n ?? 0} rest={got.themes?.rest ?? 0} showing={themes} show={(on) => setFlat((f) => ({ ...f, [q.id]: !on }))} />}<Words id={id} round={round.n} q={q.id} total={(got?.texts?.length ?? 0) + (got?.more ?? 0)}>{(most, more) => <Chart block={b} reading={reading} colour={surveyColour(colour)} most={most} more={more} />}</Words></section>
@@ -97,12 +107,12 @@ export function Answers({ id, title, state, uid, colour, before, onShare }: { id
           <article className="sva-person">
             <header><div><h2>{person.name || 'No name'}</h2><p>{placeName(person.from, names)}, {when(person.at)}</p></div>
               <div className="sva-step"><button type="button" className="btn" aria-label="The person before" disabled={at === 0} onClick={() => void step(at - 1)}><UiIcon name="prev" size={16} /></button><span>{at + 1} of {table.n}</span><button type="button" className="btn" aria-label="The next person" disabled={at + 1 >= table.n} onClick={() => void step(at + 1)}><UiIcon name="next" size={16} /></button></div></header>
-            <dl>{qs.map((q, i) => { const has = answered(person.answers[q.id]), v = person.answers[q.id]; return <div key={q.id}><dt><span aria-hidden="true">{i + 1}</span>{q.prompt}</dt><dd data-none={!has || undefined}>{!has ? 'No answer' : q.type === 'grid' && Array.isArray(v) ? <ul>{(q.rows ?? []).map((r, k) => <li key={k}><span>{r}</span><b>{v[k] >= 0 ? q.options?.[v[k]] : 'No answer'}</b></li>)}</ul> : q.type === 'rank' && Array.isArray(v) ? <ol>{v.map((x) => <li key={x}>{q.options?.[x]}</li>)}</ol> : `${inPlainWords(q, person.answers)}${q.type === 'scale' ? ` out of ${q.max ?? 5}` : q.type === 'nps' ? ' out of 10' : q.type === 'number' && q.unit ? ` ${q.unit}` : ''}`}</dd></div>; })}</dl>
+            <dl>{((was) => qs.map((q, i) => { const has = answered(person.answers[q.id]), v = person.answers[q.id]; return <div key={q.id}><dt><span aria-hidden="true">{i + 1}</span>{q.prompt}</dt><dd data-none={!has || undefined}>{!has ? was.has(q.id) ? 'No answer' : NOT_ASKED : q.type === 'grid' && Array.isArray(v) ? <ul>{(q.rows ?? []).map((r, k) => <li key={k}><span>{r}</span><b>{v[k] >= 0 ? q.options?.[v[k]] : 'No answer'}</b></li>)}</ul> : q.type === 'rank' && Array.isArray(v) ? <ol>{v.map((x) => <li key={x}>{q.options?.[x]}</li>)}</ol> : `${inPlainWords(q, person.answers)}${q.type === 'scale' ? ` out of ${q.max ?? 5}` : q.type === 'nps' ? ' out of 10' : q.type === 'number' && q.unit ? ` ${q.unit}` : ''}`}</dd></div>; }))(asks(person))}</dl>
             <button type="button" className="btn" disabled={busy} onClick={() => void drop(person)}>Delete these answers</button>
           </article>
         ) : (
           <><div className="sva-scroll" tabIndex={0} role="group" aria-label="Everybody’s answers"><table><thead><tr><th scope="col">Name</th><th scope="col">From</th><th scope="col">Answered</th>{qs.map((q) => <th key={q.id} scope="col">{q.prompt}</th>)}</tr></thead>
-            <tbody>{table.rows.map((r) => <tr key={r.id}><th scope="row"><button type="button" onClick={() => { setWho(r.id); setHow('person'); }}>{r.name || 'No name'}</button></th><td>{placeName(r.from, names)}</td><td>{when(r.at)}</td>{qs.map((q) => <td key={q.id}><span>{inPlainWords(q, r.answers)}</span></td>)}</tr>)}</tbody></table></div>
+            <tbody>{table.rows.map((r) => ((was) => <tr key={r.id}><th scope="row"><button type="button" onClick={() => { setWho(r.id); show('person'); }}>{r.name || 'No name'}</button></th><td>{placeName(r.from, names)}</td><td>{when(r.at)}</td>{qs.map((q) => <td key={q.id} data-none={!was.has(q.id) || undefined}><span>{answered(r.answers[q.id]) ? inPlainWords(q, r.answers) : was.has(q.id) ? '' : NOT_ASKED}</span></td>)}</tr>)(asks(r)))}</tbody></table></div>
             {table.rows.length < table.n && <button type="button" className="btn" onClick={() => void load(table.rows.length)}>Show more</button>}</>
         ))}
     </div></div>

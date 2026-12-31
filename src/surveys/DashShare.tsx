@@ -1,5 +1,6 @@
 import './making.css';
 import { useMemo, useState } from 'react';
+import { roundName } from '../../functions/surveys/board.js';
 import { surveyPolicy } from '../../functions/surveys/model.js';
 import { AccessRow, AddPeople, GeneralAccess, ShareShell } from '../components/ShareShell';
 import { PersonFace } from '../components/avatars';
@@ -50,8 +51,9 @@ export function DashShare({ id, title, state, uid, onAsk, onClose }: { id: strin
             <NSelect className="s2-sel" aria-label="Who can open it with the link" value={url ? 'on' : 'off'} disabled={busy || (!url && closed)} onChange={(e) => void link(e.target.value === 'on')}><option value="off">Only the people above</option><option value="on">Anyone with the link</option></NSelect>
           </GeneralAccess>
           <section className="svsh-when"><h3 className="wn-label">What they see</h3>
+            {state.rounds.length > 1 && !!board.round && <div className="svsh-row"><span>The round</span><NSelect aria-label="The round they see" value={String(board.round)} disabled={busy} onChange={(e) => { const round = Number(e.target.value); void run(() => desk(id, 'board', { round })); }}>{[...state.rounds].reverse().map((r) => <option key={r.n} value={String(r.n)}>{roundName(r)}</option>)}</NSelect></div>}
             <label className="el-check"><input type="checkbox" checked={board.words} disabled={busy} onChange={(e) => { const words = e.target.checked; void run(() => desk(id, 'board', { words })); }} /><span>Show what people wrote</span></label>
-            <p className="hint">They see the charts on your dashboard, with the filters and comparison you chose. They never see who answered, or results for fewer than five people.</p></section>
+            <p className="hint">{state.rounds.length > 1 ? 'When you ask again, they go on seeing this round until you change it here. ' : ''}They see the charts on your dashboard, with the filters and comparison you chose. They never see who answered, or results for fewer than five people.</p></section>
         </>
       )}
     </ShareShell>

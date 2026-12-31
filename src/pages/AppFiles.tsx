@@ -74,6 +74,7 @@ import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedbac
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
 import { AddDoc, AddMedia, AddSurvey } from '../beside/Adds';
+import { stateLine, useMySurveys } from '../surveys/store';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
@@ -178,7 +179,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [placing, setPlacing] = useState<SharedDoc | null>(null);
   const [placingMedia, setPlacingMedia] = useState<ArchiveItem | null>(null);
   const toolNews = useToolNews(language ? mine : null);
-  const starter = useMake();
+  const starter = useMake(), sent = useMySurveys(app === 'surveys' ? uid : undefined);
   const blankOf = (kind: ToolKind | 'flash') => (kind === 'flash' ? starter.blankCards() : starter.blankTool(kind));
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const offline = useOfflineGame();
@@ -226,8 +227,10 @@ export function AppFiles({ app }: { app: AppKey }) {
   const now = instant.steps.reduce((l, step) => l.flatMap((e) => { const c = step.files?.[e.id]; return c?.gone ? [] : c?.name ? [{ ...e, title: c.name }] : [e]; }), lists[tab]);
   const found = now.filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
   const listed = app === 'media' && show !== 'all' ? found.filter((e) => e.media?.is === show) : language && part !== 'all' ? found.filter((e) => partOf(e.kind) === part) : found;
-  const whereText = (e: Entry) => extra && e.doc ? (e.doc.owner === uid ? toolNews[e.doc.id]?.line || (tool?.kind === 'flash' && !Object.keys(e.doc.used ?? {}).length ? '' : usedLine(e.doc.used)) : '') : whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
-  const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? (extra ? whereText(e) : whereOf(e)) : e.who);
+  /** Whether your own survey is open, and how many have answered. */
+  const surveyLine = (e: Entry) => (app === 'surveys' && e.doc?.owner === uid ? stateLine(sent[e.doc.id]) : '');
+  const whereText = (e: Entry) => app === 'surveys' ? surveyLine(e) : extra && e.doc ? (e.doc.owner === uid ? toolNews[e.doc.id]?.line || (tool?.kind === 'flash' && !Object.keys(e.doc.used ?? {}).length ? '' : usedLine(e.doc.used)) : '') : whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
+  const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? (extra || app === 'surveys' ? whereText(e) : whereOf(e)) : e.who);
   // A missing place or owner goes last, whichever way round.
   const shown = !sort ? listed : [...listed].sort((x, y) => {
     const [a1, b1] = sort.by === 'at' || sort.by === 'length' ? ['', ''] : [cell(x), cell(y)];
@@ -507,13 +510,13 @@ export function AppFiles({ app }: { app: AppKey }) {
               <FileTile key={e.id} id={e.id} name={e.title} className="af-card" picks={picks} to={e.to} menu={() => menuFor(e)} acts={star(e)}
                 icon={e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={20} />}
                 preview={app === 'pdf' ? <PdfPicture id={e.id} at={e.at} instead={preview(e)} /> : preview(e)}
-                note={[app === 'pdf' ? '' : wordsIn(e), e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')} />
+                note={[app === 'pdf' ? '' : wordsIn(e), surveyLine(e), e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')} />
             ))}
           </div>
         ) : shown.length ? (
           <div className={'af-table' + (language ? ' is-tasks' : '')}>
             {handheld && <RowSwipe menu={(k) => { const e = shown.find((x) => x.id === k); return e ? menuFor(e) : []; }} />}
-            <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', extra ? 'Used in' : 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
+            <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', app === 'surveys' ? 'Answers' : extra ? 'Used in' : 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
             <ul className="af-list">
               {shown.map((e) => (
                 <li key={e.id} className={'af-row' + (picks.sel.has(e.id) ? ' chosen' : '')} data-sel={e.id} onContextMenu={picks.menu(e.id, (ev) => openMenu(ev, picks.several(e.id, menuFor(e))))}>
@@ -522,7 +525,7 @@ export function AppFiles({ app }: { app: AppKey }) {
                     {icon(e)}
                     <span className="af-t">
                       <b title={e.title}>{e.title}{handheld && stars[e.star] && <span className="af-starred" role="img" aria-label="Starred"><UiIcon name="star" size={15} /></span>}</b>
-                      <span>{!handheld && due(e)}{(handheld ? language ? [isFeedback(e.kind) ? FEEDBACK_WORD[e.kind].split(' · ').at(-1) : ''] : [a.kinds.length > 1 || e.lesson || e.doc?.mini ? kindWord(e) : '', longOf(e), e.at ? ago(e.at) : '', wordsIn(e), e.media?.line, people(e.doc)] : [kindWord(e), wordsIn(e), e.media?.line, people(e.doc)]).filter(Boolean).join(' · ')}</span>
+                      <span>{!handheld && due(e)}{(handheld ? language ? [isFeedback(e.kind) ? FEEDBACK_WORD[e.kind].split(' · ').at(-1) : ''] : [a.kinds.length > 1 || e.lesson || e.doc?.mini ? kindWord(e) : '', longOf(e), surveyLine(e), e.at ? ago(e.at) : '', wordsIn(e), e.media?.line, people(e.doc)] : [kindWord(e), wordsIn(e), e.media?.line, people(e.doc)]).filter(Boolean).join(' · ')}</span>
                       {handheld && language && <span>{whereText(e)}</span>}
                     </span>
                     {handheld && due(e)}

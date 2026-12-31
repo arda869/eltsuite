@@ -58,6 +58,8 @@ import { says, tasksSay, type WorkUnit } from '../lib/lessonWork';
 import { UiIcon } from '../components/UiIcon';
 import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
 import { shortDay } from '../pdf/given/words';
+import { answerPath } from '../surveys/store';
+import { useClassAsks } from '../surveys/useClassAsks';
 import { PdfTile } from '../pdf/given/PdfTile';
 
 // A learner's games, on a phone: its code comes with the first look at it.
@@ -134,6 +136,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // The games are in the address, so leaving one comes back to them.
   const showGames = (on: boolean) => setParams((p) => { const n = new URLSearchParams(p); if (on) n.set('part', 'games'); else n.delete('part'); return n; }, { replace: true });
   const setSection = (g: Group) => { setPart(g); if (onGames) showGames(false); };
+  const asks = useClassAsks(classId, visible.flatMap((i) => (i.tool === 'survey' && i.survey?.survey ? [i.survey.survey] : [])), profile?.role === 'learner');
   const tagged = useTaggedWords(classId, profile?.role === 'learner' ? user?.uid ?? '' : '');
   const [practising, setPractising] = useState<'cards' | 'review' | null>(null);
   const learnerId = profile?.role === 'learner' ? profile.learnerId : undefined;
@@ -184,6 +187,12 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     const r = itemResult(i, answers, learnerId), status = i.type === 'flashcards' ? decks![i.id] : finished(i, r) ? 'submitted' as const : r.status;
     return { i, r, status, due: i.givenPdf || todo.some((t) => t.i.id === i.id) ? i.due : null, at: lastAt(i.id), made: madeAt(i) };
   });
+  // A survey the class is asked is something to do too: in its own row, or one of its own when it was sent without one.
+  const askOf = (i: Item) => (i.tool === 'survey' ? asks.find((a) => a.id === i.survey?.survey) : undefined);
+  const openRow = visible.filter((i) => i.tool === 'survey' && !lockedItem(i)), bare: Item[] = asks.filter((a) => a.direct && !openRow.some((i) => i.survey?.survey === a.id)).map((a) => ({ id: `survey:${a.id}`, title: a.title, type: 'material', tool: 'survey', topicId: null, order: -a.at, survey: { survey: a.id } }) as unknown as Item);
+  const pathOf = (i: Item) => (i.id.startsWith('survey:') ? answerPath(i.id.slice(7), classId) : `/learn/${i.id}`);
+  const askMark = (i: Item): LessonMark | null => { const a = askOf(i); return a ? a.done ? { state: 'done', text: 'Done' } as LessonMark : { state: 'new', text: 'New' } as LessonMark : null; };
+  for (const i of [...openRow, ...bare]) { const a = askOf(i); if (a && (a.open || a.done)) work.push({ i, r: itemResult(i, [], learnerId), status: a.done ? 'submitted' : 'not-started', due: null, at: 0, made: a.at }); }
   const nextUp = whatNext(work.filter((w) => w.status !== 'not-started' || w.i.type !== 'lesson' || !(w.i.schedule?.at && w.i.schedule.at > serverNow())));
   const allDone = !nextUp && !!decks && work.some((w) => isIn(w.status));
   // The newest dozen begun and not saying what is in them: an older one is counted by its number of tasks.
@@ -211,7 +220,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     <>
           <nav className="tabs home-tabs" aria-label="Sections">
             {GROUPS.map((t) => {
-              const n = visible.filter((i) => isWork(i) && groupOf(i) === t).length;
+              const n = [...visible.filter((i) => (isWork(i) || askOf(i)) && groupOf(i) === t), ...(t === 'lesson' ? bare : [])].length;
               if ((t === 'exam' || t === 'test') && !n) return null;
               return (
                 <button key={t} className={section === t && !onGames ? 'on' : ''} onClick={() => setSection(t)}>
@@ -224,7 +233,8 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           {onGames ? <Suspense fallback={<p className="hint" role="status">One moment…</p>}><GamesShelf classId={classId} items={visible.filter((i) => isWork(i) && i.type !== 'exam' && i.type !== 'flashcards' && !i.givenPdf && !lockedItem(i) && !onPaper(i))} answers={answers} learnerId={learnerId ?? ''} look={miniLookOf(c)}
             me={learnerId && !isProxyTab() ? { key: learnerId, name, role: 'learner', classId, authUid: user?.uid } : null} /></Suspense> :
           <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {groups.length === 0 ? (
+            {section === 'lesson' && bare.length > 0 && <div className="topic"><div className="topic-head"><span className="topic-name static">Surveys</span></div><ul className="items">{bare.map((i) => <li key={i.id} className="item"><ItemTile item={i} size="sm" label={false} />{askOf(i)!.open ? <Link to={pathOf(i)} className="title">{i.title}</Link> : <span className="title">{i.title}</span>}<span className="status">{kindLine(i)}</span><Mark m={askMark(i)!} /></li>)}</ul></div>}
+            {groups.length === 0 ? bare.length > 0 && section === 'lesson' ? null : (
               <p className="sub" style={{ margin: 0 }}>
                 {section === 'lesson' ? tr('No lessons yet. They’ll be here when your teacher shares them.') : `No ${GROUP_LABEL[section].toLowerCase()} yet.`}
               </p>
@@ -270,6 +280,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
                           {!onPaper(i) && !lockedItem(i) && !inWords(i) && isWork(i) && <Mark m={markOf(i, r)} />}
+                          {!lockedItem(i) && askMark(i) && <Mark m={askMark(i)!} />}
                         </li>
                       );
                     })}
@@ -318,11 +329,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // What to do now comes first: the class that is about to start, else the work they have begun.
   const classSoon = !!nextSession && isNow(nextSession, 15);
   const nextWhy = nextUp && [
-    nextUp.i.type === 'exam' && GROUP_ONE[groupOf(nextUp.i)], nextUp.due ? dueText(nextUp.due, serverNow()) : nextUp.status === 'not-started' && 'New',
+    nextUp.i.type === 'exam' ? GROUP_ONE[groupOf(nextUp.i)] : nextUp.i.tool === 'survey' && 'Survey', nextUp.due ? dueText(nextUp.due, serverNow()) : nextUp.status === 'not-started' && 'New',
     nextUp.r.again ? learnerStatusText(nextUp.i, nextUp.r) : nextUp.status === 'in-progress' && (countOf(nextUp.i)?.of ? tasksSay(countOf(nextUp.i)!) : 'You’ve started this'),
   ].filter(Boolean).join(' · ');
   const nextCard = liveNow ? null : nextUp ? (
-            <Link className="lh-carry" to={`/learn/${nextUp.i.id}`}>
+            <Link className="lh-carry" to={pathOf(nextUp.i)}>
               <span className="eyebrow">What’s next?</span>
               <span className="lh-carry-title">{nextUp.i.title}</span>
               <span className="hint">{nextWhy}</span>

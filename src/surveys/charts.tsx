@@ -18,6 +18,8 @@ const monthName = (m: string) => new Date(m + '-01T00:00:00Z').toLocaleDateStrin
 export const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 const list = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 
+/** Yes in the full colour, No in grey: neither is more of the other. */
+const YES_NO = (hex: string) => [{ back: hex, ink: '#fff' }, { back: '#a9a49d', ink: '#262420' }];
 /** Steps of one colour, light to dark, for answers that have an order. */
 function steps(hex: string, k: number) {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -84,8 +86,8 @@ function Columns({ labels, parts, share, ends }: { labels: string[]; parts: Part
 const SMALL = 12, said = (n: number, of: number) => (pc(n, of) ? `${pc(n, of)}%` : 'under 1%');
 /** Each line is all the answers, in parts, light to dark in the order of the choices. A part too narrow for its number has
  *  it under the line, with its name. */
-function Whole({ labels, lines, colour }: { labels: string[]; lines: { key: string; name: string; r?: R }[]; colour: string }) {
-  const shades = steps(colour, labels.length);
+function Whole({ labels, lines, colour, two }: { /** Yes and No. */ two?: boolean; labels: string[]; lines: { key: string; name: string; r?: R }[]; colour: string }) {
+  const shades = two ? YES_NO(colour) : steps(colour, labels.length);
   return (
     <><ul className="svd-key">{labels.map((l, i) => <li key={i}><i style={{ background: shades[i].back }} aria-hidden="true" />{l}</li>)}</ul>
       <ul className="svd-wholes">{lines.map((x) => {
@@ -147,6 +149,13 @@ export function nameOfBlock(form: SurveyForm, b: Block): string {
   return b.q === 'count' ? 'People who answered' : b.q === 'score' ? 'Score' : aboutOf(form, b)?.q?.prompt ?? 'A question that has gone';
 }
 
+/** What a chart draws: the parts being compared, or everyone together. Said once, for the chart and the number beside its name. */
+function drawn(reading: Reading, id: string, type: AboutType): { split: boolean; got: Part[]; compared: boolean; parts: Part[] } {
+  const split = type !== 'short' && type !== 'text' && type !== 'date' && reading.groups.length > 0, got: Part[] = split ? reading.groups.map((g) => ({ key: g.key, name: g.name, n: g.n, r: viewOf(g.view, id) })) : [];
+  const usable = got.filter((p) => p.r), compared = usable.length > 1 && !usable.every((p) => p.r!.self || p.r!.together || p.r!.few);
+  return { split, got, compared, parts: compared ? usable : [{ key: 'all', name: '', n: reading.n, r: viewOf(reading.all, id) }] };
+}
+
 /** One block's chart. `most`: how many written answers show. */
 export function Chart({ block, reading, colour, most = 6, more }: { block: Block & { kind: 'chart' }; reading: Reading; colour: string; most?: number; /** Under written answers, where there are more. */ more?: ReactNode }) {
   const about = aboutOf(reading.form, block);
@@ -154,10 +163,8 @@ export function Chart({ block, reading, colour, most = 6, more }: { block: Block
   const { type, q } = about, id = block.q, all = viewOf(reading.all, id), changed = reading.changed[id];
   if (type === 'count') return reading.groups.length && !reading.changed.count ? <ul className="svd-means">{reading.groups.map((g) => <li key={g.key}><span className="svd-label">{g.name}</span><b>{g.n}</b></li>)}</ul> : <p className="svd-big"><b>{reading.n}</b> <span>{reading.n === 1 ? 'person' : 'people'}</span></p>;
   if (!reading.all) return <p className="svd-hush">{reading.why === 'none' ? 'No answers yet.' : 'This shows when five people have answered.'}</p>;
-  const split = type !== 'short' && type !== 'text' && type !== 'date' && reading.groups.length > 0, got: Part[] = split ? reading.groups.map((g) => ({ key: g.key, name: g.name, n: g.n, r: viewOf(g.view, id) })) : [];
-  const usable = got.filter((p) => p.r), compared = usable.length > 1 && !usable.every((p) => p.r!.self || p.r!.together || p.r!.few), parts: Part[] = compared ? usable : [{ key: 'all', name: '', n: reading.n, r: all }];
-  const inThemes = block.show === 'themes' && (type === 'short' || type === 'text'), themes = inThemes && !all?.few ? all?.themes : undefined, said = compared || (themes && all?.kept) ? '' : gap(all), look = lookNow(type, block.show, reading, compared ? parts.length : 0), share = block.share ?? compared, r = all!;
-  const note = <>{changed?.length ? <p className="svd-note">This question was different in {list(changed.map((n) => `round ${n}`))}, so {compared ? `${changed.length === 1 ? 'that round isn’t' : 'those rounds aren’t'} compared` : 'the rounds aren’t compared'}.</p> : null}{split && !compared && !changed?.length && got[0]?.r?.few ? <p className="svd-note">Some parts are too small to compare here. This is everyone together.</p> : null}{split && !compared && got[0]?.r?.self ? <p className="svd-note">The answers are split by this question. This is everyone together.</p> : null}</>;
+  const { split, got, compared, parts } = drawn(reading, id, type), inThemes = block.show === 'themes' && (type === 'short' || type === 'text'), themes = inThemes && !all?.few ? all?.themes : undefined, said = compared || (themes && all?.kept) ? '' : gap(all), look = lookNow(type, block.show, reading, compared ? parts.length : 0), share = block.share ?? compared, r = all!;
+  const note = <>{type === 'date' && reading.compare === 'rounds' && !changed?.length ? <p className="svd-note">Dates aren’t compared. These are from {reading.groups.at(-1)!.name}.</p> : null}{changed?.length ? <p className="svd-note">This question was different in {list(changed.map((n) => `round ${n}`))}, so {compared ? `${changed.length === 1 ? 'that round isn’t' : 'those rounds aren’t'} compared` : 'the rounds aren’t compared'}.</p> : null}{split && !compared && !changed?.length && got[0]?.r?.few ? <p className="svd-note">Some parts are too small to compare here. This is everyone together.</p> : null}{split && !compared && got[0]?.r?.self ? <p className="svd-note">The answers are split by this question. This is everyone together.</p> : null}</>;
   if (said) return <><p className="svd-hush">{said}</p>{note}</>;
   // A part too small to show stays named, and says so.
   const quiet = compared ? parts.filter((p) => gap(p.r)) : [], seen = parts.filter((p) => !quiet.includes(p)), tell = quiet.length ? <p className="svd-note">{list(quiet.map((p) => p.name))}: {gap(quiet[0].r)}</p> : null;
@@ -173,19 +180,19 @@ export function Chart({ block, reading, colour, most = 6, more }: { block: Block
   else if (type === 'rank' || look === 'table') body = <Table type={type} labels={labels} parts={compared ? parts : seen} share={share} first={type === 'rank' ? 'Average place, 1 is first' : 'Answer'} />;
   else if (look === 'number') body = <Numbers alone={!compared} parts={compared ? parts : seen} unit={type === 'scale' ? `out of ${q!.max ?? 5}` : type === 'nps' ? 'out of 10' : q?.unit ?? ''} />;
   else if (look === 'line') { const v = seen.flatMap((p) => (p.r!.mean === undefined ? [] : [p.r!.mean])), low = type === 'scale' ? 1 : type === 'nps' ? 0 : Math.floor(Math.min(...v)), high = type === 'scale' ? q!.max ?? 5 : type === 'nps' ? 10 : Math.max(low + 1, Math.ceil(Math.max(...v))); body = <Line parts={parts} low={low} high={high} colour={colour} />; }
-  else if (look === 'whole') body = <Whole labels={labels} colour={colour} lines={seen.map((p) => ({ key: p.key, name: p.name, r: p.r }))} />;
+  else if (look === 'whole') body = <Whole two={type === 'yesno'} labels={labels} colour={colour} lines={seen.map((p) => ({ key: p.key, name: p.name, r: p.r }))} />;
   else if (look === 'columns') body = <Columns labels={labels} parts={seen} share={share} ends={type === 'scale' || type === 'nps' ? [q!.low ?? '', q!.high ?? ''] : undefined} />;
   else body = <Bars labels={labels} parts={seen} share={share} />;
   return <>{body}{tell}{!compared && others}{note}</>;
 }
-/** How many people a block is about, in words. */
+/** How many people a chart is about, in words, where that isn't everybody who answered. Only those who are drawn are counted. */
 export function answeredBy(reading: Reading, b: Block & { kind: 'chart' }) {
-  const r = viewOf(reading.all, b.q);
-  if (b.q === 'count' || !r?.n || r.few) return '';
-  // Two rounds together aren't a number of people: some of them answered both.
-  if (reading.compare === 'rounds' && reading.groups.length) {
-    if (r.texts) return `${reading.groups.at(-1)!.name}: ${people(r.n)} answered`;
-    return `${reading.groups.reduce((n, g) => n + (viewOf(g.view, b.q)?.n ?? 0), 0)} answers`;
-  }
-  return `${people(r.n)} answered`;
+  const type = aboutOf(reading.form, b)?.type;
+  if (!type || type === 'count' || !reading.all) return '';
+  const { compared, parts } = drawn(reading, b.q, type), seen = parts.filter((p) => !gap(p.r) || p.r?.n === 0), sum = (of: (p: Part) => number | undefined) => seen.reduce((n, p) => n + (of(p) ?? 0), 0), n = sum((p) => p.r?.n);
+  if (!n) return '';
+  if (reading.compare === 'rounds' && reading.groups.length) return compared ? `${n} answers` : `${reading.groups.at(-1)!.name}: ${people(n)} answered`;
+  const of = sum((p) => p.n), asked = seen.every((p) => p.r?.asked !== undefined) ? sum((p) => p.r!.asked) : reading.anonymous || type === 'score' ? undefined : of;
+  if (n === of) return compared && of < reading.n ? `${people(n)} answered` : '';
+  return asked === undefined ? `${people(n)} answered` : n === asked ? `${n === 1 ? '1 person was' : `${n} people were`} asked this` : `${n} of ${asked} answered`;
 }

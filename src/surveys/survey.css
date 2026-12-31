@@ -25,11 +25,15 @@ html:root .svy-preview .btn { flex: none; height: 30px; background: #fff; border
 .svy-who b { display: block; }
 .svy-ai { margin: 0; color: var(--muted, #66615b); font-size: 14px; }
 .svy-name { display: flex; flex-direction: column; gap: 8px; font-weight: 700; font-size: 16px; }
-.svy-long { color: var(--muted); font-size: 15px; text-align: center; }
+.svy-long, .svy-sent { color: var(--muted); font-size: 15px; text-align: center; }
+.svy .svy-sent { color: var(--ink); font-size: 17px; }
+.svy-kept { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: -8px; font-size: 15px; color: var(--muted); }
+.svy-kept .svy-back { min-height: 44px; margin-left: -8px; padding: 0 8px; color: var(--ink); font-size: 16px; }
+.svy-kept span { display: flex; gap: 16px; }
 .svy-go { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 28px; border: 0; border-radius: 14px; background: var(--svy); color: #fff; font: 700 17px/1 var(--sans); cursor: pointer; transition: background-color var(--t-show) var(--e-move); }
 .svy-go:hover:not(:disabled) { background: color-mix(in srgb, var(--svy) 88%, #000); }
 .svy-go:disabled { background: var(--surface); color: var(--muted); cursor: default; }
-.svy :is(button, input, textarea, a):focus-visible, .svq-opt:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--svy) 55%, #fff); outline-offset: 2px; }
+.svy :is(button, input, textarea, a):focus-visible, .svq-opt:has(input:focus-visible) { outline: 3px solid var(--svy); outline-offset: 2px; }
 .svy-foot { padding-top: 16px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 14px; line-height: 1.5; }
 .svy-foot :is(a, button) { color: var(--ink); }
 
@@ -100,7 +104,7 @@ textarea.svq-field { display: block; min-height: 128px; resize: none; overflow: 
 .svq-ends { display: flex; justify-content: space-between; gap: 24px; margin-top: 8px; color: var(--muted); font-size: 15px; }
 .svq-ends > :last-child { text-align: right; }
 .svq-faces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.svq-faces .svq-opt { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 104px; padding: 12px 4px 8px; font-size: 15px; line-height: 1.2; }
+.svq-faces .svq-opt { overflow-wrap: normal; flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 104px; padding: 12px 4px 8px; font-size: 15px; line-height: 1.2; }
 .svq-faces i { display: block; line-height: 0; }
 .svq-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .svq-pics .svq-opt { flex-direction: column; align-items: stretch; gap: 0; padding: 8px; }
@@ -143,7 +147,14 @@ textarea.svq-field { display: block; min-height: 128px; resize: none; overflow: 
   .svq-scale:is([data-n='10'], [data-n='11']) .svq-opt { min-height: 52px; }
   .svq-pics { grid-template-columns: 1fr 1fr; gap: 8px; }
   .svq-faces { gap: 4px; }
-  .svq-faces .svq-opt { font-size: 13px; }
+  .svq-faces .svq-opt { padding: 12px 0 8px; font-size: 13px; }
+  .svq-grid:is([data-n='4'], [data-n='5']) .svq-opt { padding: 8px 2px; font-size: 13px; }
+  /* On two rows each end's words stand by its own number: over the first, and under the last. */
+  .svq-scale:is([data-n='10'], [data-n='11']) { display: flex; flex-direction: column; }
+  .svq-scale:is([data-n='10'], [data-n='11']) .svq-ends { display: contents; }
+  .svq-scale:is([data-n='10'], [data-n='11']) .svq-ends > :first-child { order: -1; margin-bottom: 8px; }
+  .svq-scale:is([data-n='10'], [data-n='11']) .svq-ends > :last-child { margin-top: 8px; }
+  .svq-scale[data-n='11'] .svq-ends > :last-child { width: calc(500% / 6); }
   .svy-step { padding: 24px 16px; }
 }
 @media (min-width: 900px) and (min-height: 520px) {
@@ -158,3 +169,5 @@ textarea.svq-field { display: block; min-height: 128px; resize: none; overflow: 
   .svy-way { flex: 0 1 280px; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { .svy-body { animation: none; } .svy *, .svq * { transition: none !important; } }
+@media (max-width: 380px) { .svq-faces .svq-opt { font-size: 12px; } }
+.svy-main { display: contents; }

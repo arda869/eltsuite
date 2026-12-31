@@ -59,7 +59,7 @@ function QuestionSettings({ survey, change, q }: P & { q: SurveyQ }) {
         <PSection title="Points">
           <PCheck on={!q.unscored} set={(v) => put({ unscored: v ? undefined : true })}>Count this question</PCheck>
           {scored && (list ? <PRows>{(q.type === 'yesno' ? optionsOf(q) : q.options ?? []).map((o, i) => <PRow key={i} name="points"><span className="el-crit"><span>{o.trim() || `Choice ${i + 1}`}</span><span className="is-n"><PointsInput q={q} at={i} label={`Points for ${o.trim() || `choice ${i + 1}`}`} onChange={(points) => put({ points })} /></span></span></PRow>)}</PRows>
-            : <StepPoints q={q.type === 'nps' ? { ...q, type: 'scale', max: 11, points: q.points ?? optionsOf(q).map((_, i) => i) } : q} onChange={(points) => put({ points })} />)}
+            : <StepPoints words={optionsOf(q)} q={q.type === 'nps' ? { ...q, type: 'scale', max: 11, points: q.points ?? optionsOf(q).map((_, i) => i) } : q} onChange={(points) => put({ points })} />)}
         </PSection>
       )}
     </>

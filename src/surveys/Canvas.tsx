@@ -9,8 +9,9 @@ import { showUndo } from '../components/UndoToast';
 import { AnswerInput, Mark } from './AnswerInput';
 import { surveyColour } from './colour';
 import { gripRow } from './grip';
+import { KindMark } from './KindMark';
 import { Grow } from './Grow';
-import { condWords, copyQuestion, kindName, KINDS, mapQuestion, mapSection, moveQuestion, newQuestion, newSection, nudge, removeQuestion, sectionName, tidyRules } from './making';
+import { condWords, copyQuestion, kindName, KINDS, mapQuestion, mapSection, moveQuestion, newQuestion, newSection, nudge, putBack, removeQuestion, removeSection, sectionBack, sectionName } from './making';
 import { SurveyPicture } from './SurveyPicture';
 import './survey.css';
 import './making.css';
@@ -24,9 +25,11 @@ export const Grip = ({ label, onPointerDown, onKeyDown }: { label: string; onPoi
 );
 const Cross = ({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) => <button type="button" className="svc-x" aria-label={label} data-tip={label} disabled={disabled} onClick={onClick}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>;
 /** Asks which kind of question to add, beside the button. */
-export const askKind = (el: HTMLElement, then: (q: SurveyQ) => void, more: { label: string; icon?: string; onClick: () => void }[] = []) => openMenuAt(el, [...KINDS.map((k) => ({ label: k.name, tip: k.about, onClick: () => then(newQuestion(k.k)) })), ...(more.length ? ['sep' as const, ...more] : [])]);
+export const askKind = (el: HTMLElement, then: (q: SurveyQ) => void, more: { label: string; icon?: string; onClick: () => void }[] = []) => openMenuAt(el, [...KINDS.map((k) => ({ label: k.name, drawn: <KindMark kind={k.k} />, group: k.group, onClick: () => then(newQuestion(k.k)) })), ...(more.length ? ['sep' as const, ...more] : [])]);
 
 type Shared = { survey: SurveyForm; change: (s: SurveyForm) => void; space: string };
+/** The survey as it is when Undo is pressed, not when something was deleted. */
+type Latest = { current: SurveyForm };
 
 /** Choices written in place: Enter goes on to a new one, Backspace in an empty one takes it away, and a pasted list becomes many. */
 function Rows({ list, set, name, least, most, mark, onOrder, other }: { list: string[]; /** Words only. */ set: (l: string[]) => void; name: string; least: number; most: number; mark: (i: number) => ReactNode; /** The old place of each one, -1 for a new one: `words` are theirs now. */ onOrder: (order: number[], words: string[]) => void; /** After the last one: “Other…”. */ other?: ReactNode }) {
@@ -49,7 +52,7 @@ function Rows({ list, set, name, least, most, mark, onOrder, other }: { list: st
         </div>
       ))}
       {other}
-      {list.length < most && <button type="button" className="svc-add" onClick={() => insert(list.length, [''])}><span className="svc-plus" aria-hidden="true">+</span> Add a {name}</button>}
+      {list.length < most && <button type="button" className="svc-add" onClick={() => insert(list.length, [''])}><span className="svc-plus" aria-hidden="true">+</span> Add {name === 'answer' ? 'an' : 'a'} {name}</button>}
     </div>
   );
 }
@@ -97,7 +100,7 @@ function Body({ q, survey, change, space }: { q: SurveyQ } & Shared) {
   );
 }
 
-export function Canvas({ survey, change, sel, onSel, space, title, name, by, colour, anonymous, toSettings }: Shared & { sel: Sel; onSel: (s: Sel) => void; title: string; /** The file's name, renamed on the cover too. */ name?: ReactNode; by: string; colour?: string; anonymous: boolean; toSettings: () => void }) {
+export function Canvas({ survey, change, sel, onSel, space, title, name, by, colour, anonymous, asksName, latest, toSettings }: Shared & { latest: Latest; /** Its link is on, with names: people write theirs first. */ asksName?: boolean; sel: Sel; onSel: (s: Sel) => void; title: string; /** The file's name, renamed on the cover too. */ name?: ReactNode; by: string; colour?: string; anonymous: boolean; toSettings: () => void }) {
   const box = useRef<HTMLDivElement>(null), all = questionsOf(survey), many = survey.sections.length > 1;
   const said = useMemo(() => {
     const lost = new Set(unreachable(survey).ids), broken = brokenRules(survey), no = new Map(refused({ ...survey, anonymous }, title).map((x) => [x.id, x.why]));
@@ -112,8 +115,8 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, by, col
     onSel({ s: s.id });
     window.setTimeout(() => box.current?.querySelector<HTMLTextAreaElement>(`[data-section="${s.id}"] .svc-sec-title`)?.focus(), 30);
   };
-  const removeQ = (q: SurveyQ) => { const was = survey, i = all.indexOf(q); change(removeQuestion(survey, q.id)); const near = all[i + 1] ?? all[i - 1]; onSel(near ? { q: near.id } : null); showUndo('Question deleted.', () => change(was)); };
-  const removeS = (s: SurveySection, i: number) => { const was = survey, into = survey.sections[i - 1] ?? survey.sections[i + 1]; change(tidyRules({ ...survey, sections: survey.sections.filter((x) => x !== s).map((x) => (x === into ? { ...x, questions: i > 0 ? [...x.questions, ...s.questions] : [...s.questions, ...x.questions] } : x)).map((x) => { const next = x.next?.filter((j) => j.to !== s.id); return { ...x, next: next?.length ? next : undefined }; }) })); onSel(null); showUndo('Section removed. Its questions are in the section beside it.', () => change(was)); };
+  const removeQ = (q: SurveyQ) => { const was = survey, i = all.indexOf(q); change(removeQuestion(survey, q.id)); const near = all[i + 1] ?? all[i - 1]; onSel(near ? { q: near.id } : null); showUndo('Question deleted.', () => { change(putBack(was, latest.current, q.id)); onSel({ q: q.id }); }); };
+  const removeS = (s: SurveySection) => { const was = survey; change(removeSection(survey, s.id)); onSel(null); showUndo('Section removed. Its questions are in the section beside it.', () => { change(sectionBack(was, latest.current, s.id)); onSel({ s: s.id }); }); };
   const step = (id: string, way: -1 | 1) => { change(nudge(survey, id, way)); window.setTimeout(() => box.current?.querySelector<HTMLElement>(`[data-card="${id}"]`)?.scrollIntoView({ block: 'nearest' }), 30); };
   const chosen = (id: string) => typeof sel === 'object' && !!sel && (('q' in sel && sel.q === id) || ('s' in sel && sel.s === id));
   const plus = (section: SurveySection, si: number, at: number) => (
@@ -152,13 +155,14 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, by, col
   };
 
   return (
-    <div className="svc svq" ref={box} style={{ ['--svy' as string]: surveyColour(colour) }} data-light-ok="" onClick={(e) => { if (e.target === e.currentTarget) onSel(null); }}>
+    <div className="svc svq" data-history="" ref={box} style={{ ['--svy' as string]: surveyColour(colour) }} data-light-ok="" onClick={(e) => { if (e.target === e.currentTarget) onSel(null); }}>
       <div className="svc-page" onClick={(e) => { if (e.target === e.currentTarget) onSel(null); }}>
         <header className="svc-cover" data-on={sel === 'cover' || undefined} onClickCapture={() => onSel('cover')}>
           <div className="svc-front">{name ?? <h1>{title}</h1>}<p>{by}</p></div>
           <div className="svc-lead">
             <Grow className="svc-in" value={survey.intro} aria-label="Introduction" placeholder="Say what the survey is for, if you like" onText={(intro) => change({ ...survey, intro })} />
             <button type="button" className="svc-who" onClick={toSettings}><UiIcon name={anonymous ? 'lock' : 'person'} size={16} /> {anonymous ? 'Anonymous' : 'With names'}</button>
+            {asksName && !anonymous && <p className="svc-says"><span>People who open the link write their name first, so you don’t need to ask for it.</span></p>}
           </div>
         </header>
         {survey.sections.map((s, si) => (
@@ -170,7 +174,7 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, by, col
                 {(chosen(s.id) || s.text) && <Grow className="svc-in svc-help" value={s.text} aria-label={`Section ${si + 1}: words under the title`} placeholder="Add a few words, if they help" onText={(t) => change(mapSection(survey, s.id, (x) => ({ ...x, text: t })))} />}
                 {s.next?.map((j, k) => <p key={k} className="svc-says"><span>When {condWords(survey, j.when)}, go to {sectionName(survey, j.to)}</span></p>)}
                 {said.broken.has(s.id) && <p className="svc-note" role="status"><UiIcon name="info" size={16} /> This section skips back, or depends on a later question. Change its rule.</p>}
-                {chosen(s.id) && many && <div className="svc-foot"><span /><button type="button" className="svc-act" onClick={() => removeS(s, si)}>Remove section</button><button type="button" className="svc-act is-settings" onClick={toSettings}>Settings</button></div>}
+                {chosen(s.id) && many && <div className="svc-foot"><span /><button type="button" className="svc-act" onClick={() => removeS(s)}>Remove section</button><button type="button" className="svc-act is-settings" onClick={toSettings}>Settings</button></div>}
               </div>
             )}
             {!s.questions.length && <p className="svc-empty">No questions here yet. Choose Add a question, or drag one here.</p>}

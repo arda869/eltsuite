@@ -5,8 +5,11 @@
 // No React or Firebase here.
 // Points, totals and choices are the one model of a survey, shared with the Surveys app and our server
 // (functions/surveys/model.js). What is here is the wording for a questionnaire in a lesson and on paper.
-import { FACES, MAX_PROFILES, POINTS, THUMBS, cleanProfiles, isScoredType, optionsOf, pointAt, pointsOf, profileCounts, profileFor, questionScore, standardPoints, surveyScore, type SurveyProfile, type SurveyQ } from '../../functions/surveys/model.js';
-export { FACES, MAX_PROFILES, POINTS, THUMBS, cleanProfiles, isScoredType, optionsOf, pointAt, pointsOf, profileCounts, profileFor, questionScore, standardPoints, surveyScore };
+import { FACES, MAX_PROFILES, POINTS, cleanProfiles, isScoredType, optionsOf as shownOptions, pointAt, pointsOf, profileCounts, profileFor, questionScore, standardPoints, surveyScore, type SurveyProfile, type SurveyQ } from '../../functions/surveys/model.js';
+/** A class survey in a lesson says what its thumbs are; the Surveys app says what they mean. */
+export const THUMBS = ['Thumbs down', 'Not sure', 'Thumbs up'];
+export const optionsOf = (q: SurveyQ): string[] => (q.type === 'thumbs' ? THUMBS : shownOptions(q));
+export { FACES, MAX_PROFILES, POINTS, cleanProfiles, isScoredType, pointAt, pointsOf, profileCounts, profileFor, questionScore, standardPoints, surveyScore };
 /** A score range and what it means: "5 to 8: The free spirit. You decide on the day…" */
 export type { SurveyProfile };
 export type ScoreBounds = { min: number; max: number };

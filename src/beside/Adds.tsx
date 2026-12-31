@@ -19,7 +19,7 @@ export function AddDoc({ d, into, onClose }: { d: SharedDoc; into?: Into; onClos
   return <AddToLesson d={{ ...d, title: d.title || 'Document' }} into={into} onClose={onClose} stand={{ only: true, dated: docWrites(way.role), more: <DocHow way={way} set={setWay} />, give: (at) => giveDoc(d, way, at) }} />;
 }
 export function AddSurvey({ d, into, onClose }: { d: SharedDoc; into?: Into; onClose: () => void }) {
-  const note = `Learners open the survey from the class, and can answer as soon as you add it. ${surveyOf(d.survey).anonymous ? 'Their answers are anonymous, so the class needs five learners or more.' : 'Their names go with their answers.'}`;
+  const note = `Learners open the survey from the class, and can answer as soon as you add it. ${surveyOf(d.survey).anonymous ? 'Their answers are anonymous, so the class needs five learners or more.' : 'You see each learner’s name with their answers.'}`;
   return <AddToLesson d={{ ...d, title: d.title || 'Survey' }} into={into} onClose={onClose} stand={{ note, give: (at) => giveSurvey(d.id, at) }} />;
 }
 export function AddMedia({ media, onClose }: { media: ArchiveItem; onClose: () => void }) {

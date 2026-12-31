@@ -6,7 +6,7 @@ import { cleanSurvey } from '../../functions/surveys/model.js';
 export type ReadySurvey = { id: string; name: string; /** What it is for, on its card. */ about: string; group: string; colour: string; form: () => SurveyForm };
 
 type Q = Partial<SurveyQ> & { type: SurveyQ['type']; prompt: string };
-const AGREE = ['Disagree', 'Not sure', 'Agree'], OFTEN = ['Never', 'Sometimes', 'Often', 'Always'];
+const AGREE = ['Disagree', 'Partly agree', 'Agree'], OFTEN = ['Never', 'Sometimes', 'Often', 'Always'];
 const make = (intro: string, end: [string, string], sections: { title?: string; text?: string; qs: Q[] }[], more: Partial<SurveyForm> = {}) => (): SurveyForm => cleanSurvey({ intro, end: { title: end[0], text: end[1] }, layout: 'one', ...more, sections: sections.map((s, i) => ({ id: `part${i + 1}`, title: s.title ?? '', text: s.text ?? '', questions: s.qs.map((q, k) => ({ id: `p${i + 1}q${k + 1}`, ...q })) })) });
 const when = (q: string, is: SurveyRule['is'], a?: number | 'other') => ({ any: false, rules: [{ q, is, ...(a === undefined ? {} : { a }) }] });
 const five = (prompt: string, low: string, high: string, more: Partial<SurveyQ> = {}): Q => ({ type: 'scale', prompt, max: 5, low, high, ...more });
@@ -17,11 +17,12 @@ export const READY_SURVEYS: ReadySurvey[] = [
     form: make('Your answers help your teacher plan the course for you. There are no right or wrong answers.', ['Thank you', 'Your teacher will use your answers to plan the lessons.'], [
       { title: 'You and English', qs: [
         { type: 'single', prompt: 'Why are you learning English?', needed: true, other: true, options: ['For work', 'For study or an exam', 'To travel', 'To talk to friends or family', 'Because I enjoy it'] },
-        { type: 'short', prompt: 'Which exam, and when is it?', showIf: when('p1q1', 'is', 1) },
-        { type: 'multi', prompt: 'Where do you use English now?', help: 'Choose all the answers that fit.', other: true, options: ['At work', 'At school or university', 'Online or in games', 'On holiday', 'Only in class'] },
+        { type: 'short', prompt: 'Which exam?', showIf: when('p1q1', 'is', 1) },
+        { type: 'short', prompt: 'When is your exam?', help: 'If you don’t have a date, leave this empty.', showIf: when('p1q1', 'is', 1) },
+        { type: 'multi', prompt: 'Where do you use English now?', other: true, options: ['At work', 'At school or university', 'Online or in games', 'On holiday', 'Only in class'] },
       ] },
       { title: 'Your lessons', qs: [
-        { type: 'grid', prompt: 'How easy are these for you?', rows: ['Speaking', 'Listening', 'Reading', 'Writing', 'Grammar', 'New words'], options: ['Hard', 'Not easy', 'OK', 'Easy'] },
+        { type: 'grid', prompt: 'How easy are these for you?', rows: ['Speaking', 'Listening', 'Reading', 'Writing', 'Grammar', 'New words'], options: ['Very hard', 'Hard', 'OK', 'Easy'] },
         { type: 'rank', prompt: 'What do you want to do most in class?', options: ['Talk in pairs and groups', 'Learn new words', 'Practise grammar', 'Listen to real English', 'Write and get feedback'] },
         { type: 'number', prompt: 'How many hours can you study at home each week?', least: 0, most: 40, unit: 'hours' },
         { type: 'text', prompt: 'Is there anything else your teacher should know?' },
@@ -30,21 +31,21 @@ export const READY_SURVEYS: ReadySurvey[] = [
   },
   {
     id: 'end', name: 'End of course', about: 'What worked and what to change', group: 'Learners', colour: 'flame',
-    form: make('The course is nearly over. Tell us what was good and what we can do better.', ['Thank you', 'We read every answer. Good luck with your English.'], [
+    form: make('The course is nearly over. Tell us what was good and what we can do better.', ['Thank you', 'Your answers help us plan the next course. Good luck with your English.'], [
       { title: 'The course', qs: [
         five('How useful was this course for you?', 'Not useful', 'Very useful', { needed: true }),
-        { type: 'grid', prompt: 'What do you think about these?', rows: ['The lessons were clear', 'I had enough time to speak', 'The self-practice helped me', 'I felt comfortable in class'], options: AGREE },
+        { type: 'grid', prompt: 'What do you think about these?', rows: ['The lessons were clear', 'I wanted more time to speak', 'The work I did at home helped me', 'I felt comfortable in class'], options: AGREE },
         { type: 'single', prompt: 'How was the speed of the lessons?', options: ['Too slow', 'Just right', 'Too fast'] },
       ] },
       { title: 'You', qs: [
-        { type: 'multi', prompt: 'What are you better at now?', options: ['Speaking', 'Listening', 'Reading', 'Writing', 'Grammar', 'Vocabulary'] },
+        { type: 'multi', prompt: 'What are you better at now?', options: ['Speaking', 'Listening', 'Reading', 'Writing', 'Grammar', 'New words', 'Nothing yet'] },
         { type: 'text', prompt: 'What was the best part of the course?' },
         { type: 'text', prompt: 'What should we change?' },
         { type: 'nps', prompt: 'How likely are you to tell a friend to take this course?', low: 'Not likely', high: 'Very likely' },
         { type: 'yesno', prompt: 'Would you like to study with us again?' },
         { type: 'short', prompt: 'What would you like to study next?', showIf: when('p2q5', 'is', 0) },
       ] },
-    ]),
+    ], { anonymous: true }),
   },
   {
     id: 'lesson', name: 'After a lesson', about: 'Four quick questions, in one minute', group: 'Learners', colour: 'ochre',

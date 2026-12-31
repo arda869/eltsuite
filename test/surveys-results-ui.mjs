@@ -1,7 +1,7 @@
 // The answers to a survey and its dashboard (src/surveys/Answers.tsx, Dashboard.tsx, DashView.tsx). Journeys of test/smoke.mjs,
 // joined in surveys-ui.mjs. The answers are sent through the server's own code (functions/surveys/core.js), as a class would.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import ExcelJS from 'exceljs';
 
 const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const idOf = (p) => new URL(p.url()).pathname.split('/')[2];
@@ -39,6 +39,8 @@ async function sent(p, BASE, { anonymous = false } = {}) {
 }
 const tab = (p, name) => p.getByRole('tab', { name }).click();
 const pick = async (p, label, option) => { await p.getByLabel(label, { exact: true }).first().click(); await p.getByRole('option', { name: option }).click(); };
+/** How many people the dashboard is about: said once, and beside a chart only where it is another number. */
+const total = (p, n) => block(p, 'People who answered').getByText(`${n} people`, { exact: true });
 const block = (p, name) => p.locator('.dsh-block').filter({ has: p.getByRole('heading', { name, exact: true }) });
 
 async function answers({ p, errors }, BASE, axe) {
@@ -46,15 +48,15 @@ async function answers({ p, errors }, BASE, axe) {
   await tab(p, 'Answers'); await p.getByRole('heading', { name: 'No answers yet' }).waitFor(); await axe(p, 'Answers with none yet');
   await answer(9, { wrote: (k) => (k === 0 ? '=HYPERLINK("x")' : `Part ${k}`) });
   // By question, and one person at a time with the arrows.
-  await p.getByRole('heading', { name: 'How was the speed?' }).waitFor(); await p.getByText('9 answers, open').waitFor(); await axe(p, 'Answers by question');
+  await p.getByRole('heading', { name: 'How was the speed?' }).waitFor(); await p.getByText(/^0 of \d+ answered, and 9 more, open$/).waitFor(); await axe(p, 'Answers by question');
   await p.getByRole('button', { name: 'By person' }).click(); await p.getByText('1 of 9').waitFor(); const first = await p.locator('.sva-person h2').textContent();
   await p.getByRole('button', { name: 'The next person' }).click(); await p.getByText('2 of 9').waitFor(); assert.notEqual(await p.locator('.sva-person h2').textContent(), first); await axe(p, 'One person’s answers');
   // Taken away, they go from the totals too.
   const gone = await p.locator('.sva-person h2').textContent();
-  await p.getByRole('button', { name: 'Delete these answers' }).click(); await p.getByText('They go from every total and chart too. You can’t undo this.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Delete the answers' }).click(); await p.getByText('8 answers, open').waitFor();
+  await p.getByRole('button', { name: 'Delete these answers' }).click(); await p.getByText('They go from every total and chart too. You can’t undo this.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Delete the answers' }).click(); await p.getByText(/^0 of \d+ answered, and 8 more, open$/).waitFor();
   await p.getByRole('button', { name: 'Table', exact: true }).click(); await p.locator('.sva-scroll tbody tr').nth(7).waitFor(); assert.equal(await p.locator('.sva-scroll tbody tr').count(), 8); assert.equal(await p.getByRole('button', { name: gone, exact: true }).count(), 0); await axe(p, 'The table of answers');
-  const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download a spreadsheet' }).click()]), text = await readFile(await file.path(), 'utf8');
-  assert.match(file.suggestedFilename(), /^After the course.*\.csv$/); assert.equal(text.codePointAt(0), 0xfeff); assert.match(text, /How was the speed\?/); assert.doesNotMatch(text, /(^|,|")=HYPERLINK/m, 'nothing in it runs as a formula');
+  const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download a spreadsheet' }).click()]); const book = new ExcelJS.Workbook(); await book.xlsx.readFile(await file.path()); const cells = []; book.eachSheet((w) => w.eachRow((r) => r.eachCell((c) => cells.push(c)))); const text = cells.map((c) => String(c.value)).join('\n');
+  assert.match(file.suggestedFilename(), /^After the course.*\.xlsx$/); assert.match(text, /Answered \(.+\)/, 'the time says its zone'); assert.match(text, /How was the speed\?/); assert.ok(cells.some((c) => /HYPERLINK/.test(String(c.value))) && cells.every((c) => !c.formula && typeof c.value !== 'object'), 'nothing in it runs as a formula');
   // A reminder goes to those who haven't answered, once for each press.
   await p.getByRole('button', { name: 'Remind people' }).click(); await p.getByText(/haven’t answered yet\?|who hasn’t answered yet\?/).waitFor(); await p.getByRole('button', { name: 'Send the reminder' }).click(); await p.getByText(/^Sent to /).waitFor();
   // Another round starts with the same questions, and the one before stays.
@@ -67,7 +69,7 @@ async function answers({ p, errors }, BASE, axe) {
 async function dashboard(s, BASE, axe) {
   const { p, errors } = s, { id, desk, answer } = await sent(p, BASE);
   await tab(p, 'Dashboard'); await p.getByText('No answers yet. The charts fill as people answer.').waitFor();
-  await answer(12); await block(p, 'How was the speed?').getByText('12 people answered').waitFor(); await axe(p, 'The dashboard a survey has by itself');
+  await answer(12); await total(p, 12).waitFor(); assert.equal(await p.getByText('12 people answered').count(), 0); await axe(p, 'The dashboard a survey has by itself');
   assert.equal(await dash(p, id), undefined, 'looking at it keeps nothing');
   // A click only selects; the arrow keys on its handle and corner move it and change its size.
   const speed = block(p, 'How was the speed?'), order = () => p.locator('.dsh-block').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')));
@@ -85,8 +87,8 @@ async function dashboard(s, BASE, axe) {
   const n = await p.locator('.dsh-block').count(); await p.getByRole('button', { name: 'Remove block' }).click(); assert.equal(await p.locator('.dsh-block').count(), n - 1); await p.getByRole('button', { name: 'Undo' }).click(); await p.locator('.dsh-block textarea').waitFor();
   // Two classes, a filter, then two rounds.
   await pick(p, 'Compare', 'Compare classes and groups'); await block(p, 'How useful was it?').first().getByText('B1 Evening').first().waitFor(); await axe(p, 'Two classes compared');
-  await pick(p, 'Compare', 'Everyone together'); await p.getByRole('button', { name: 'Filter', exact: true }).click(); await p.getByRole('menuitem', { name: 'Classes and groups' }).click(); await pick(p, 'Classes and groups: show', 'B1 Evening'); await speed.getByText('6 people answered').waitFor();
-  await p.getByRole('button', { name: 'Remove the filter: Classes and groups' }).click(); await speed.getByText('12 people answered').waitFor();
+  await pick(p, 'Compare', 'Everyone together'); await p.getByRole('button', { name: 'Filter', exact: true }).click(); await p.getByRole('menuitem', { name: 'Classes and groups' }).click(); await pick(p, 'Classes and groups: show', 'B1 Evening'); await total(p, 6).waitFor();
+  await p.getByRole('button', { name: 'Remove the filter: Classes and groups' }).click(); await total(p, 12).waitFor();
   await desk({ do: 'again' }); await answer(8); await pick(p, 'Compare', 'Compare rounds'); await speed.getByText('20 answers').waitFor(); await axe(p, 'Two rounds compared');
   await until(p, async () => (await dash(p, id))?.compare === 'rounds', 'the comparison'); await p.reload(); await speed.getByText('20 answers').waitFor(); assert.equal((await order())[0], 'How was the speed?');
   // Shown to anyone with a link: the charts, never the names, and what people wrote only when the maker says so.
@@ -104,7 +106,7 @@ async function anonymous({ p, errors }, BASE, axe) {
   const { id, answer } = await sent(p, BASE, { anonymous: true });
   await answer(4); await tab(p, /^Answers/); await p.getByText('results stay hidden until five people have answered', { exact: false }).waitFor(); assert.equal(await p.getByRole('button', { name: 'By person' }).count(), 0); assert.equal(await p.getByText('Part 1').count(), 0);
   await tab(p, 'Dashboard'); await p.getByText('Results show when five people have answered.').waitFor(); assert.equal(await p.getByRole('button', { name: 'Filter', exact: true }).count(), 0);
-  await answer(16, { from: 4 }); await block(p, 'How was the speed?').getByText('20 people answered').waitFor(); await axe(p, 'An anonymous dashboard');
+  await answer(16, { from: 4 }); await total(p, 20).waitFor(); await axe(p, 'An anonymous dashboard');
   // While it is open there is nothing to compare; when it has closed, the maker is told what comparing does.
   await p.getByLabel('Compare', { exact: true }).first().click(); assert.deepEqual(await p.getByRole('option').allTextContents(), ['Everyone together']); await p.keyboard.press('Escape');
   await p.evaluate(async (id) => { const S = await import('/functions/surveys/core.js'), { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await S.surveyDeskFor({ db, caller: { uid: 'teacher1', token: {} }, data: { id, do: 'stop' }, now: Date.now() }); }, id);
@@ -117,7 +119,7 @@ async function anonymous({ p, errors }, BASE, axe) {
 async function phone({ p, errors }, BASE, axe) {
   const { id, answer } = await sent(p, BASE); await answer(12);
   for (const width of [390, 320]) {
-    await p.setViewportSize({ width, height: 700 }); await p.goto(`${BASE}/doc/${id}?tab=dashboard`); const speed = block(p, 'How was the speed?'), foot = p.getByRole('group', { name: 'Dashboard', exact: true }); await speed.getByText('12 people answered').waitFor(); assert.ok(await wide(p) <= 0, `dashboard sideways at ${width}`); await axe(p, `A dashboard at ${width} px`);
+    await p.setViewportSize({ width, height: 700 }); await p.goto(`${BASE}/doc/${id}?tab=dashboard`); const speed = block(p, 'How was the speed?'), foot = p.getByRole('group', { name: 'Dashboard', exact: true }); await total(p, 12).waitFor(); assert.ok(await wide(p) <= 0, `dashboard sideways at ${width}`); await axe(p, `A dashboard at ${width} px`);
     await speed.locator('h3').click(); for (const b of await foot.getByRole('button').all()) { const r = await b.boundingBox(); assert.ok(r.height >= 44 && r.x >= 0 && r.x + r.width <= width, `${await b.getAttribute('aria-label')} at ${width}`); }
     const place = () => p.locator('.dsh-block').evaluateAll((l) => l.findIndex((x) => x.getAttribute('aria-label') === 'How was the speed?')), was = await place(); await foot.getByRole('button', { name: 'Move later' }).click(); assert.equal(await place(), was + 1); await foot.getByRole('button', { name: 'Move earlier' }).click(); assert.equal(await place(), was);
     await foot.getByRole('button', { name: 'Settings' }).click(); const sheet = p.getByRole('dialog', { name: 'Dashboard settings' }); await sheet.getByText('Tall', { exact: true }).click(); await until(p, async () => (await dash(p, id))?.blocks.find((b) => b.q === 'q1').h === 3, 'a taller block'); await axe(p, `A block’s settings at ${width} px`); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' });
@@ -125,7 +127,7 @@ async function phone({ p, errors }, BASE, axe) {
     await p.getByRole('button', { name: 'Table', exact: true }).click(); await p.locator('.sva-scroll tbody tr').first().waitFor(); assert.ok(await wide(p) <= 0); await p.getByRole('button', { name: 'More for these answers' }).click(); await p.getByText('Download a spreadsheet', { exact: true }).waitFor(); await p.keyboard.press('Escape');
   }
   // Held with a finger, a block comes away from the page and goes where it is put down.
-  const cdp = await p.context().newCDPSession(p); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}?tab=dashboard`); const speed = block(p, 'How was the speed?'); await speed.getByText('12 people answered').waitFor(); await speed.scrollIntoViewIfNeeded();
+  const cdp = await p.context().newCDPSession(p); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}?tab=dashboard`); const speed = block(p, 'How was the speed?'); await total(p, 12).waitFor(); await speed.scrollIntoViewIfNeeded();
   const from = await speed.locator('h3').boundingBox(), first = p.locator('.dsh-block').first(); if ((await first.boundingBox()).y < 100) await p.locator('.dsh').evaluate((e) => { e.scrollTop = 0; });
   const a = await speed.locator('h3').boundingBox() ?? from, to = await first.boundingBox(), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   await touch('touchStart', a.x + 20, a.y + 8); await p.waitForTimeout(600); assert.equal(await p.locator('.dsh-block[data-svy-held]').count(), 1); for (let i = 1; i <= 8; i++) { await touch('touchMove', a.x + 20, a.y + 8 + ((to.y + 6 - a.y - 8) * i) / 8); await p.waitForTimeout(30); } await touch('touchEnd');
@@ -164,7 +166,7 @@ async function many(s, BASE, axe) {
     for (let k = 0; k < 10; k++) await db.doc(`surveys/${id}/packs/${r.n}_in0_${k}`).set({ round: r.n, side: 'in', batch: 0, uids: [], rows: JSON.stringify(Array.from({ length: per }, (_, i) => ({ i: `${k}x${i}`, f: s.classIds[i % 2], d: '2026-12-01', t: 1, n: 'A person', a: { q1: i % 3, q2: i % 5, ...(i % 4 ? {} : { q3: `Said ${i % 40}` }) } }))) });
     await db.doc(`surveys/${id}`).set({ ...s, locked: true, rounds: [{ ...r, count: 5000, packs: 10, v: r.v + 1, by: { [s.classIds[0]]: 2500, [s.classIds[1]]: 2500 } }] });
   }, id);
-  const open = async (q, path) => { const t = Date.now(); await q.goto(BASE + path); await block(q, 'How was the speed?').getByText('5000 people answered').waitFor(); return Date.now() - t; };
+  const open = async (q, path) => { const t = Date.now(); await q.goto(BASE + path); await total(q, 5000).waitFor(); return Date.now() - t; };
   const first = await open(p, `/doc/${id}?tab=dashboard`), later = await open(p, `/doc/${id}?tab=dashboard`), big = await p.evaluate(async (id) => { const S = await import('/functions/surveys/core.js'), { adminDb: db } = await import('/test/mock/quiz-admin.ts'), t = performance.now(), r = await S.surveyDeskFor({ db, caller: { uid: 'teacher1', token: {} }, data: { id, do: 'results' }, now: Date.now() }); return { size: JSON.stringify(r).length, ms: Math.round(performance.now() - t) }; }, id);
   assert.ok(big.size < 40000, `what the page is sent stays small: ${big.size}`); assert.ok(later < 20000, `${later} ms`); console.log(`  5000 answers: ${first} ms the first time, ${later} ms again, page and all; ${big.size} characters sent, ${big.ms} ms to get them`);
   await pick(p, 'Compare', 'Compare classes and groups'); await block(p, 'How useful was it?').first().getByText('B1 Evening').first().waitFor(); await axe(p, 'A dashboard of 5000 answers');
@@ -174,7 +176,7 @@ async function many(s, BASE, axe) {
   for (const [who, sees] of [['mate1', true], ['mate2', false]]) {
     const v = await s.ctx.newPage(); await v.addInitScript((u) => sessionStorage.setItem('mockuid', u), who); await v.goto(`${BASE}/surveys/${id}/dashboard`);
     if (!sees) { await v.getByRole('heading', { name: 'You can’t open this dashboard' }).waitFor(); await v.close(); continue; }
-    await v.getByRole('heading', { name: 'After the course', level: 1 }).waitFor(); await block(v, 'How was the speed?').getByText('5000 people answered').waitFor(); await v.getByText('B1 Evening').first().waitFor(); assert.doesNotMatch(await v.locator('body').innerText(), /A person|Said \d/); assert.equal(await v.getByRole('button', { name: 'Add a block' }).count(), 0);
+    await v.getByRole('heading', { name: 'After the course', level: 1 }).waitFor(); await block(v, 'People who answered').getByText('2500').first().waitFor(); await v.getByText('B1 Evening').first().waitFor(); assert.doesNotMatch(await v.locator('body').innerText(), /A person|Said \d/); assert.equal(await v.getByRole('button', { name: 'Add a block' }).count(), 0);
     for (const w of [1280, 390, 320]) { await v.setViewportSize({ width: w, height: 800 }); assert.ok(await wide(v) <= 0, `sideways at ${w}`); } await axe(v, 'A dashboard a colleague was shown'); await v.close();
   }
   assert.equal(errors.length, 0, errors.join('; '));

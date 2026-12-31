@@ -6,7 +6,7 @@
 // “Other…” is the place after the last choice, with its words beside it under `<question>:other`.
 
 export const FACES = ['Very unhappy', 'Unhappy', 'OK', 'Happy', 'Very happy'];
-export const THUMBS = ['Thumbs down', 'Not sure', 'Thumbs up'];
+export const THUMBS = ['Not good', 'Not sure', 'Good'];
 export const YESNO = ['Yes', 'No'];
 /** The kinds a Class survey in a lesson has had from the start, then the ones the app adds. */
 export const LESSON_TYPES = ['scale', 'emoji', 'thumbs', 'single', 'multi', 'rank', 'text'];
@@ -262,7 +262,8 @@ function holds(rule, byId, given) {
   if (rule.is === 'none') return !has;
   if (AMOUNT.includes(rule.is)) { const n = amount(q, v); return n !== null && (rule.is === 'over' ? n > rule.a : n < rule.a); }
   const place = rule.a === 'other' ? optionsOf(q).length : rule.a, on = Array.isArray(v) ? v.includes(place) : v === place;
-  return rule.is === 'is' ? on : !on;
+  // “Is not” is about an answer too: somebody who left the question out hasn't said anything else.
+  return has && (rule.is === 'is' ? on : !on);
 }
 export const meets = (cond, byId, given) => !cond || (cond.any ? cond.rules.some(r => holds(r, byId, given)) : cond.rules.every(r => holds(r, byId, given)));
 

@@ -44,7 +44,9 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers 
   const see = (id: string) => window.setTimeout(() => box.current?.querySelector<HTMLElement>(`[data-block="${id}"]`)?.scrollIntoView({ block: 'nearest' }), 40);
   const add = (b: Block) => { change([...blocks.slice(0, at < 0 ? blocks.length : at + 1), b, ...blocks.slice(at < 0 ? blocks.length : at + 1)]); setOn(b.id); setTab('block'); see(b.id); if (b.kind === 'text') window.setTimeout(() => box.current?.querySelector<HTMLTextAreaElement>(`[data-block="${b.id}"] textarea`)?.focus(), 60); };
   const move = (id: string, to: number) => { const i = blocks.findIndex((b) => b.id === id), b = blocks[i]; if (to < 0 || to > blocks.length) return; const rest = blocks.filter((x) => x.id !== id), place = i < to ? to - 1 : to; change([...rest.slice(0, place), b, ...rest.slice(place)]); see(id); };
-  const remove = (b: Block) => { const was = raw; change(blocks.filter((x) => x.id !== b.id)); setOn(''); showUndo('Block removed. The answers are all still there.', () => keep(was)); };
+  const remove = (b: Block) => { const next = blocks[blocks.indexOf(b) + 1]?.id; change(blocks.filter((x) => x.id !== b.id)); setOn(''); showUndo('Block removed. The answers are all still there.', () => back.current(b, next)); };
+  // Undo puts the one block back where it was, in the dashboard as it is by then.
+  const back = useRef((_b: Block, _next?: string) => {}); back.current = (b, next) => { const i = blocks.findIndex((x) => x.id === next); if (!blocks.some((x) => x.id === b.id)) change([...blocks.slice(0, i < 0 ? blocks.length : i), b, ...(i < 0 ? [] : blocks.slice(i))]); };
   const size = (b: Block, w: number, h: number) => { w = Math.max(1, Math.min(WIDE, w)); h = Math.max(1, Math.min(TALL, h)); if (w !== b.w || h !== b.h) put(b.id, { w, h }); };
   const settings = (t: Tab) => { setTab(t); if (!panels.right) panels.toggleRight(); };
 
@@ -136,7 +138,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers 
           <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button>
           <button type="button" className="btn" aria-haspopup="menu" disabled={blocks.length >= MOST_BLOCKS} onClick={(e) => addMenu(e.currentTarget)}><UiIcon name="plus" size={16} /> Add a block</button></div>}
         <div role="status">{wrong ? <p className="dsh-wrong"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={again}>Try again</button></p> : state !== undefined && !state?.rounds.length ? <p className="dsh-say">Nobody has been asked yet. The charts fill as people answer. <button type="button" className="s2-link" onClick={onShare}>Share the survey</button></p> : sayOf(reading, board).map((t) => <p key={t} className="dsh-say">{t}</p>)}</div>
-        <div className="dsh-grid" style={{ ['--svd' as string]: ink }}>
+        <div className="dsh-grid" style={{ ['--svd-own' as string]: ink }}>
           {drawn.map((b) => { const i = blocks.indexOf(b), mine = b.id === on, name = b.kind === 'text' ? b.text.trim() || 'Text' : nameOfBlock(form, b); return (
             <section key={b.id} data-block={b.id} data-on={mine || undefined} className="dsh-block is-made" data-kind={b.kind} data-w={b.w} aria-label={short(name)} style={{ ['--w' as string]: b.w, ['--h' as string]: b.h }}
               onClickCapture={() => { if (!mine) { setOn(b.id); setTab('block'); } }} onFocusCapture={() => { if (!mine) { setOn(b.id); setTab('block'); } }}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { SurveyAnswers, SurveyForm } from '../../functions/surveys/model.js';
 import type { Board, Reading } from '../../functions/surveys/board.js';
@@ -10,7 +10,7 @@ import { learnOrigin } from '../lib/site';
 // and the two callables everything else goes through: the maker's desk and the door people answer at (functions/surveys).
 
 export type Round = { n: number; at: number; open: boolean; closedAt?: number; closesAt: number | null; most: number | null; count: number; by: Record<string, number>; waiting: { in: number; link: number }; splits: string[]; final: boolean; form: number; /** People were told that AI may sort what they write. */ ai?: boolean };
-export type SurveyState = { owner: string; anonymous: boolean; /** Somebody has answered: with names or anonymous is decided. */ locked: boolean; rounds: Round[]; to: { classes: Record<string, { name: string; at: number; /** Asked through these things in the class, not from Share: it can answer while one of them is open. */ via?: string[] }>; org: string | null; people: Record<string, string> }; classIds: string[]; /** Rounds, their written questions, and how far their themes are. */ themed?: Record<string, Record<string, 'draft' | 'checked'>>; themeV?: number; link: { token: string } | null; /** Who sees its dashboard, to read only. */ board?: { link: { token: string } | null; people: Record<string, string>; /** Written answers show there. */ words: boolean } };
+export type SurveyState = { owner: string; anonymous: boolean; /** Somebody has answered: with names or anonymous is decided. */ locked: boolean; rounds: Round[]; to: { classes: Record<string, { name: string; at: number; /** Asked through these things in the class, not from Share: it can answer while one of them is open. */ via?: string[] }>; org: string | null; people: Record<string, string> }; classIds: string[]; /** Rounds, their written questions, and how far their themes are. */ themed?: Record<string, Record<string, 'draft' | 'checked'>>; themeV?: number; link: { token: string } | null; /** Who sees its dashboard, to read only. */ board?: { link: { token: string } | null; people: Record<string, string>; /** Written answers show there. */ words: boolean; /** The round it shows, until it is moved to another. */ round?: number | null } };
 
 /** undefined while it is read; null when it was never opened. */
 export function useSurveyState(id: string, mine: boolean): SurveyState | null | undefined {
@@ -22,6 +22,22 @@ export function useSurveyState(id: string, mine: boolean): SurveyState | null | 
   }, [id, mine]);
   return state;
 }
+/** Every survey of this teacher that has been sent, by its id: whether it is open and how many have answered. */
+export function useMySurveys(uid: string | undefined): Record<string, SurveyState> {
+  const [all, setAll] = useState<Record<string, SurveyState>>({});
+  useEffect(() => {
+    setAll({});
+    if (!uid) return;
+    return onSnapshot(query(collection(db, 'surveys'), where('owner', '==', uid)), (s) => setAll(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as SurveyState]))), () => {});
+  }, [uid]);
+  return all;
+}
+/** “Open · 4 answers”, for a list. */
+export function stateLine(s?: SurveyState | null) {
+  const r = roundNow(s);
+  return !r ? 'Not sent yet' : [openNow(r) ? 'Open' : 'Closed', answersCount(r.count)].join(' · ');
+}
+export const answersCount = (n: number) => (n === 1 ? '1 answer' : `${n} answers`);
 export const roundNow = (s?: SurveyState | null) => s?.rounds.at(-1);
 export const openNow = (r?: Round, now = Date.now()) => !!r?.open && !(r.closesAt && now >= r.closesAt) && !(r.most && r.count >= r.most);
 
@@ -31,13 +47,13 @@ export const desk = <R = SurveyState,>(id: string, what: DeskJob, more: object =
 
 /** How a person came to it: a link, or signed in (and from which class). */
 export type Door = { token: string } | { id: string; classId?: string; /** What they opened it from in the class. */ itemId?: string };
-export type About = { title: string; by: string; org: string; logo: string; colour: string; young: boolean; anonymous: boolean; round: number; /** AI may sort what people write. */ ai?: boolean };
+export type About = { title: string; by: string; org: string; logo: string; colour: string; young: boolean; anonymous: boolean; round: number; /** AI may sort what people write. */ ai?: boolean; /** They were asked as a learner of its maker's class. */ inClass?: boolean };
 export type Shut = 'gone' | 'yours' | 'done' | 'closed' | 'date' | 'full' | /** The class can’t answer just now: what it was asked through is hidden, locked or deleted. */ 'paused';
 export type Look = { open: true; about: About; form: number; survey: SurveyForm; asksName: boolean; mine?: SurveyAnswers } | { open: false; why: Shut; about?: About };
 export type Sent = { saved: true; already?: boolean; changed?: boolean; result: { score: number; name: string; text: string } | null };
 export const lookIn = (door: Door) => call<Look>('surveyDoor', { do: 'look', ...door });
 export const send = (door: Door, what: { answers: SurveyAnswers; anonymous: boolean; round: number; form: number; once: string; name?: string }) => call<Sent>('surveyDoor', { do: 'send', ...door, ...what });
-export type SharedBoard = { open: true; about: Omit<About, 'young' | 'round' | 'ai'>; board: Board; filtered: boolean; reading: Reading } | { open: false; why: Shut };
+export type SharedBoard = { open: true; about: Omit<About, 'young' | 'round' | 'ai'>; board: Board; filtered: boolean; reading: Reading; /** Which round it is of how many, and when people answered it: `till` is null while it is open. */ round: { n: number; of: number; at: number; till: number | null } } | { open: false; why: Shut };
 export const boardAt = (door: Door) => call<SharedBoard>('surveyDoor', { do: 'board', ...door });
 export const doorPicture = (door: Door) => (media: string) => call<{ data: string | null }>('surveyDoor', { do: 'picture', ...door, media }).then((r) => r.data ?? '');
 
@@ -50,5 +66,8 @@ export const sendTo = (door: Door, look: Look & { open: true }, once: string) =>
   .catch((e): never => { throw new Error(whyNot(e, 'We couldn’t send your answers. Check your connection and try again. Your answers are still here.'), { cause: reasonOf(e) }); });
 
 export const linkTo = (token: string) => `${learnOrigin()}/survey/${token}`;
+/** One thing a learner's class is asked now, or that they have answered. `items`: what it is in, in the class; `direct`: it was sent to the class. */
+export type ClassAsk = { id: string; title: string; anonymous: boolean; at: number; round: number; items: string[]; direct: boolean; done: boolean; open: boolean };
+export const askedOf = (classId: string) => call<{ surveys: ClassAsk[] }>('surveyDoor', { do: 'asked', classId }).then((r) => r.surveys);
 export const dashboardLink = (token: string) => `${learnOrigin()}/dashboard/${token}`;
 export const answerPath = (id: string, classId?: string) => `/surveys/${id}/answer${classId ? `?c=${encodeURIComponent(classId)}` : ''}`;
