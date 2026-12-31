@@ -342,8 +342,8 @@ assert.doesNotMatch(JSON.stringify((await ackJob.get()).data()), /PRIVATE-CANARY
 
 // Several tasks from one request: one call, added in order in one step, and each with its own key and notes.
 const three = ['First', 'Second', 'Third'].map(title => ({ ...activity, title })), manyCalls = [];
-const several = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'several', mode: 'next', direction: 'Reading, then grammar, then speaking.', howMany: 3, taskFor: 'grammar', level: 'B2' } }, { ...duplicateDeps, generateFn: async args => {
-  manyCalls.push(args.name); assert.deepEqual([args.schema.properties.tasks.minItems, args.schema.properties.tasks.maxItems, args.input.howMany, args.input.level, args.input.taskFor], [3, 3, 3, 'B2', 'grammar']);
+const several = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'several', mode: 'next', direction: 'Reading, then grammar, then speaking.', howMany: 3, taskFor: 'grammar', level: 'B2', grouping: 'Individual' } }, { ...duplicateDeps, generateFn: async args => {
+  manyCalls.push(args.name); assert.match(args.input.teacherDirection, /then speaking\.[\s\S]*Individual/); assert.deepEqual([args.schema.properties.tasks.minItems, args.schema.properties.tasks.maxItems, args.input.howMany, args.input.level, args.input.taskFor], [3, 3, 3, 'B2', 'grammar']);
   return { value: { title: 'Three', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: three }, usage: { inputTokens: 100, outputTokens: 100 } };
 } });
 assert.deepEqual([several.result.title, ...several.result.more.map(task => task.title), manyCalls.length], ['First', 'Second', 'Third', 1]);
