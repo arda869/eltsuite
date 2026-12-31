@@ -1,4 +1,5 @@
 import { asShut, CLASS_SHUT } from '../messages/classChat/shut';
+import { inChatNow } from '../../functions/learning/cover-rules.js';
 import { keepKnown, lastKnown } from './lastKnown';
 import { justMade } from './motion';
 import { quietNow } from './status';
@@ -27,7 +28,7 @@ import { isHidden, lastAfter, lastIsHidden, previewOf, reopenedAt, type LastLine
 //
 // Everyone has a key: a teacher's sign-in id, or a learner's learner id.
 
-export type Person = { key: string; name: string; role: 'teacher' | 'learner'; classId?: string; authUid?: string; /** Messages are off in their class. */ quiet?: true };
+export type Person = { key: string; name: string; role: 'teacher' | 'learner'; classId?: string; authUid?: string; /** A cover teacher's last moment, for a learner who writes to them. */ until?: number; /** Messages are off in their class. */ quiet?: true };
 export type Chat = {
   id: string;
   members: string[];
@@ -39,6 +40,7 @@ export type Chat = {
   classId?: string | null; // set when learners are in it: their teachers can read it
   shut?: Shut; // people can only read it, under Past classes
   off?: true; // the class chat is off: its teachers read it, and nobody writes
+  cover?: Record<string, number>; // the last moment of a cover teacher in it: after it they are in it no more
   was?: string[]; // teachers who no longer teach its class, and aren't in it any more
   createdBy: string;
   at: number;
@@ -132,7 +134,7 @@ function useChatList(me?: string) {
       { includeMetadataChanges: true },
       (s) => {
         if (s.empty && s.metadata.fromCache) return;
-        setList(keepKnown(`chats ${me}`, s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me)).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt)));
+        setList(keepKnown(`chats ${me}`, s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).filter((c) => !isHidden(c, me) && inChatNow(c, me, serverNow())).map((c) => (lastIsHidden(c, me) ? { ...c, last: undefined } : c)).sort((a, b) => b.lastAt - a.lastAt)));
       },
       () => (keepKnown(`chats ${me}`, undefined), setList([])),
     );
@@ -216,7 +218,8 @@ export async function openChat(me: Person, others: Person[], title = ''): Promis
     const old = s?.exists() ? (s.data() as Chat) : null;
     // Only to read until now: the server opens it when they are in a class of mine again, or says why not.
     if (old?.shut) return me.role === 'teacher' ? serverChat({ me: me.name, people: named(people.slice(1)) }) : id;
-    if (!s?.exists()) await setDoc(ref, { ...base, kind: 'dm' }).catch((e: { code?: string }) => {
+    const covers = people.filter((p) => p.until).map((p) => [p.key, p.until]);
+    if (!s?.exists()) await setDoc(ref, { ...base, ...(covers.length ? { cover: Object.fromEntries(covers) } : {}), kind: 'dm' }).catch((e: { code?: string }) => {
       if (me.role !== 'teacher' || e?.code !== 'permission-denied') throw e;
       return serverChat({ me: me.name, people: named(people.slice(1)) });
     });

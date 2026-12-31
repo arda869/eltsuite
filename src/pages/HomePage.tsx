@@ -1,3 +1,4 @@
+import { coverUntil } from '../lib/cover';
 import { lineOf } from '../lib/chatLast';
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
@@ -329,6 +330,7 @@ export function HomePage() {
                     {pill(c)}
                     <span className="hm-cardin">
                       <span className="hm-cn"><b>{c.name}</b><small>{c.level}</small></span>
+                      {coverUntil(c, uid) && <small>{coverUntil(c, uid)}</small>}
                       <em>{soon?.title ?? last?.title ?? 'Nothing planned yet'}</em>
                       <small>{soon ? dayAndTime(soon.at) : last ? 'Last time' : classPhase(c) === 'soon' ? `Starts soon · ${classDates(c)}` : `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`}</small>
                     </span>

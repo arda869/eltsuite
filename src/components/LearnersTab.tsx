@@ -17,7 +17,7 @@ import { addLearners, removeLearner, resetPin, type Learner, type MovedLearner }
 import { MoveLearner, RenameLearner } from './LearnerChange';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
 import { type ClassDoc } from '../lib/classes';
-import { canEdit } from '../lib/coteach';
+import { canEdit, keepsClass } from '../lib/coteach';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from './avatars';
 import { useLearnerAvatars } from '../lib/avatars';
@@ -48,7 +48,8 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const presence = usePresence(manage ? '' : c.id);
   // On a phone a row is a name: the PIN, the languages and a message are in its •••.
   const phone = usePhone() && !manage, [sheet, setSheet] = useState<{ what: 'pin' | 'langs'; id: string } | null>(null), of = sheet && learners.find((l) => l.id === sheet.id);
-  const edits = manage || canEdit(c, user?.uid); // a colleague who can only look sees the list, not the PINs
+  const teaches = manage || canEdit(c, user?.uid);
+  const edits = manage || keepsClass(c, user?.uid); // a colleague who can only look, and a cover teacher, see the list, not the PINs
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const [adding, setAdding] = useState(startAdding);
   const [names, setNames] = useState('');
@@ -285,7 +286,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                   {manage ? <span className="title">{l.displayName}</span> : <button type="button" className="title" onClick={() => onOpen?.(l.id)}>{l.displayName}</button>}
                   <span className={'lr-when' + (on ? ' on' : '')}>{on ? 'Online now' : at ? `Here ${ago(at)}` : 'Hasn’t signed in yet'}{phone && !!l.langs?.length && <span className="lr-langs"> · {l.langs.join(', ')}</span>}</span>
                 </span>
-                {!manage && !phone && <LangChips classId={c.id} learner={l} all={learners} edits={edits} />}
+                {!manage && !phone && <LangChips classId={c.id} learner={l} all={learners} edits={teaches} />}
                 {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
                 {edits && !phone && <PinButton name={l.displayName} pin={pins[l.id]} own={own[l.id]} on={!!shown[l.id]} onPress={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))} />}
                 <span className="lr-acts">

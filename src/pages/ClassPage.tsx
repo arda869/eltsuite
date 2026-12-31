@@ -19,7 +19,7 @@ import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
 import { ClassInvite } from '../components/ClassInvite';
-import { canEdit, emailKey, roleIn } from '../lib/coteach';
+import { canEdit, emailKey, keepsClass, roleIn } from '../lib/coteach';
 import { updateClass, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner, MovedLearner } from '../lib/learners';
 import { theme } from '../lib/themes';
@@ -169,16 +169,17 @@ export function ClassPage() {
   const asked = !!c && !roleIn(c, user?.uid) && !!user?.email && !!c.invites?.[emailKey(user.email)];
   const ok = !!c && !asked;
   const edits = canEdit(c, user?.uid); // a colleague who can only look gets nothing they can’t do
+  const keeps = keepsClass(c, user?.uid); // settings, PINs and who is in it: not for a cover teacher
   const topicState = useCollection<Topic>(['classes', classId, 'topics'], ok);
   const itemState = useCollection<Item>(['classes', classId, 'items'], ok);
   const learnerState = useCollection<Learner>(['classes', classId, 'learners'], ok);
   const moved = useCollection<MovedLearner>(['classes', classId, 'movedLearners'], ok).rows; // without it only their names are missing
-  const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok && edits);
+  const secretState = useCollection<{ id: string; pin?: string; own?: boolean; kind?: string }>(['classes', classId, 'secrets'], ok && keeps);
   const topics = topicState.rows, items = itemState.rows, learners = learnerState.rows, secrets = secretState.rows;
   // One item's results, from the item itself (?item=).
   const wantsItem = params.get('item') ?? '', found = wantsItem ? items.find((i) => i.id === wantsItem) : undefined;
   useEffect(() => { if (found) setResultsItem((was) => was ?? found); }, [!!found]); // eslint-disable-line react-hooks/exhaustive-deps
-  const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || !edits || secretState.loaded);
+  const contentReady = topicState.loaded && itemState.loaded && learnerState.loaded && (tab !== 'learners' || !keeps || secretState.loaded);
   // A phone's row of tabs scrolls: the open one is brought into view.
   const tabRow = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -206,13 +207,14 @@ export function ClassPage() {
   // holds Invite learners too, so the class's name has room.
   const actions = (k: ClassDoc): MenuItem[] => [
     ...(phone ? [{ label: tr('Invite learners'), icon: 'person', onClick: () => setInviting(true) }, ...linkRows(`${siteOrigin()}/class/${k.id}`), 'sep' as const] : []),
-    ...(edits ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }, { label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
+    ...(keeps ? [{ label: 'Class settings', icon: 'settings', onClick: () => setSettings(true) }] : []),
+    ...(edits ? [{ label: 'Send an announcement', icon: 'announce', onClick: () => setAnnouncing(true) }] : []),
     ...(appOn('messages') && k.status === 'active' && learners.length && messageRules(k).chat ? [{ label: 'Message the class', icon: 'message', onClick: () => void (user && messageClass(user, k).then((to) => to && navigate(to))) }] : []),
     k.video?.url
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused || !!noVideoUntil(k), hint: noVideoUntil(k) ? `${VIDEO_USED}. ${startsAgain(noVideoUntil(k)!)}.` : k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
     ...(k.meeting?.url ? [{ label: 'Open the meeting link', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
-    ...(!edits ? [] : ['sep' as const, k.status === 'active'
+    ...(!keeps ? [] : ['sep' as const, k.status === 'active'
       ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
       : { label: 'Restore class', icon: 'archive', onClick: () => void updateClass(k, { status: 'active' }) }]),
     ...(k.teacherId === user?.uid ? [{ label: 'Delete class', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
@@ -242,7 +244,7 @@ export function ClassPage() {
           {why.code === 'deleted'
             ? 'It may have been deleted, or the link may be wrong.'
             : why.code === 'permission-denied'
-              ? tr('Your account doesn’t have access to this class. You may have left its organisation, a co-teacher may have removed you, or the class may belong to another of your accounts.')
+              ? tr('Your account doesn’t have access to this class. Your days as its cover teacher may be over, you may have left its organisation, a co-teacher may have removed you, or the class may belong to another of your accounts.')
               : why.code === 'unavailable'
                 ? 'Check your connection and try again.'
                 : 'We couldn’t open it. Try again in a moment.'}
@@ -270,10 +272,10 @@ export function ClassPage() {
             <p className="cw-archived">This class was deleted, so learners can’t open it. We’ll delete it for good after {DELETE_AFTER_DAYS} days. {c.teacherId === user?.uid && <button type="button" className="btn link" onClick={() => void restoreClass(c)}>Restore class</button>}</p>
           )}
           {c.status === 'archived' && (
-            <p className="cw-archived">This class is archived. {edits && <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button>}</p>
+            <p className="cw-archived">This class is archived. {keeps && <button type="button" className="btn link" onClick={() => void updateClass(c, { status: 'active' })}>Restore class</button>}</p>
           )}
 
-          {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={edits ? () => (setInviting(false), goLearners(true)) : undefined} onQr={() => (setInviting(false), setProjectQr(true))} />}
+          {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={keeps ? () => (setInviting(false), goLearners(true)) : undefined} onQr={() => (setInviting(false), setProjectQr(true))} />}
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 
@@ -304,7 +306,7 @@ export function ClassPage() {
         </PageFrame>
       )}
 
-      {settings && c && edits && <ClassSettingsDialog c={c} onClose={() => setSettings(false)} />}
+      {settings && c && keeps && <ClassSettingsDialog c={c} onClose={() => setSettings(false)} />}
     </div>
   );
 }

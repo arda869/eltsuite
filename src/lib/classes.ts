@@ -48,6 +48,7 @@ export type ClassDoc = {
   notebook?: { level: 'view' | 'add' | 'all'; review?: boolean; blocked?: string[] }; // who may add to the class notebook
   coTeachers?: Record<string, { role: 'co' | 'viewer'; email: string; name: string }>; // other teachers with access
   teacherIds?: string[]; // co-teacher uids, for queries
+  coverTeachers?: import('./cover').Covers; // who teaches it on set days (lib/cover.ts); only the server writes it
   invites?: Record<string, { role: 'co' | 'viewer'; by: string; at: number }>; // keyed by email with . replaced by ,
   inviteEmails?: string[];
   discussion?: import('../../functions/messaging/class-rules.js').ClassDiscussion;

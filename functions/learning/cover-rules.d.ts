@@ -1,0 +1,15 @@
+type Cover = { name: string; first: string; last: string; from: number; until: number };
+type Class = { teacherId?: string; coTeachers?: Record<string, { role?: string }>; coverTeachers?: Record<string, Cover> } | null | undefined;
+export function coversNow(c: Class, uid: string | null | undefined, now?: number): boolean;
+export function teachesNow(c: Class, uid: string | null | undefined, now?: number): boolean;
+export function coveringNow(c: Class, now?: number): [string, Cover][];
+export function inChatNow(chat: { members?: string[]; cover?: Record<string, number> } | null | undefined, key: string | null | undefined, now?: number): boolean;
+export function grantedNow(v: unknown, now?: number): boolean;
+export function isDay(d: unknown): boolean;
+export function isZone(tz: unknown): boolean;
+export function nextDay(d: string): string;
+export function dayIn(tz: string, now?: number): string;
+export function startOfDay(day: string, tz: string): number;
+export function dayWords(day: string): string;
+export function daysWords(first: string, last: string): string;
+export function coverLine(n: { what: string; you?: boolean; className?: string; name?: string; first: string; last: string }): string;

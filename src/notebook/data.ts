@@ -1,3 +1,4 @@
+import { serverNow } from '../lib/serverTime';
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, onSnapshot, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { get, onValue, ref, set, update } from 'firebase/database';
@@ -60,7 +61,7 @@ export function useNotebookAccess(classId: string, uid: string) {
     };
     const listen = () => {
       off = onValue(ref(rtdb, `notebookAccess/${classId}/who/${uid}`), (s) => {
-        const role = s.val() as Access | null;
+        const kept = s.val() as Access | number | null, role = typeof kept === 'number' ? (kept > serverNow() ? 'teacher' as Access : null) : kept; // a number: a cover teacher's last moment
         if (role) setState((x) => ({ ...x, role, failed: false }));
         else { setState((x) => ({ ...x, role: null })); askServer(); }
       }, askServer);

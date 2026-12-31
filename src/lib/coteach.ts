@@ -4,13 +4,15 @@ import { arrayRemove, arrayUnion, collection, deleteField, doc, getDocs, onSnaps
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
 import { notSession, type ClassDoc } from './classes';
+import { coveredClasses, coversNow, useCoveredClasses } from './cover';
+import { serverNow } from './serverTime';
 
 // Co-teachers. The class owner invites another teacher by email. When that teacher signs in,
 // the invitation appears on their Classes page and they accept it, which adds them to the class.
-// Co-teacher: full access, can teach live. Viewer: read-only.
+// Co-teacher: full access, can teach live. Viewer: read-only. A cover teacher (cover.ts) teaches it on set days.
 
 export type CoRole = 'co' | 'viewer';
-export type MyRole = 'owner' | CoRole | null;
+export type MyRole = 'owner' | CoRole | 'cover' | null;
 export type CoTeacher = { role: CoRole; email: string; name: string };
 
 export const emailKey = (email: string) => email.trim().toLowerCase().replace(/\./g, ',');
@@ -19,9 +21,13 @@ export const keyEmail = (k: string) => k.replace(/,/g, '.');
 export function roleIn(c: ClassDoc | null | undefined, uid?: string | null): MyRole {
   if (!c || !uid) return null;
   if (c.teacherId === uid) return 'owner';
-  return c.coTeachers?.[uid]?.role ?? null;
+  return c.coTeachers?.[uid]?.role ?? (coversNow(c, uid, serverNow()) ? 'cover' : null);
 }
-export const canEdit = (c: ClassDoc | null | undefined, uid?: string | null) => roleIn(c, uid) === 'owner' || roleIn(c, uid) === 'co';
+type Teaches = Pick<ClassDoc, 'teacherId'> & Partial<ClassDoc>;
+/** Teaches it: its lessons, marking and teaching live. A cover teacher too, on their days. */
+export const canEdit = (c: Teaches | null | undefined, uid?: string | null) => ['owner', 'co', 'cover'].includes(roleIn(c as ClassDoc, uid) ?? '');
+/** Looks after it: its settings, code, learners and PINs, and what is deleted. Not a cover teacher. */
+export const keepsClass = (c: Teaches | null | undefined, uid?: string | null) => ['owner', 'co'].includes(roleIn(c as ClassDoc, uid) ?? '');
 
 export async function inviteTeacher(c: ClassDoc, email: string, role: CoRole, byName: string) {
   const k = emailKey(email);
@@ -62,10 +68,11 @@ export async function syncLiveTeachers(c: ClassDoc) {
   await httpsCallable<{ classId: string }, { owner: string }>(getFunctions(app, 'us-central1'), 'claimLiveClass')({ classId: c.id });
 }
 
-// Every class a teacher can open: their own, plus the ones they were added to.
+// Every class a teacher can open: their own, the ones they were added to, and the ones they cover today.
 export function useTeacherClasses(uid?: string | null) {
   const [own, setOwn] = useState<ClassDoc[] | null>(() => lastKnown(`classes own ${uid}`) ?? null);
   const [shared, setShared] = useState<ClassDoc[] | null>(() => lastKnown(`classes shared ${uid}`) ?? null);
+  const { classes: covered } = useCoveredClasses(uid);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -100,10 +107,12 @@ export function useTeacherClasses(uid?: string | null) {
   const retry = () => (setError(''), setOwn(null), setShared(null), setAttempt((a) => a >= 3 ? 0 : a + 1));
   const classes = useMemo(() => {
     // None of their own yet: wait to hear about the ones shared with them, so nobody is shown an empty start by mistake.
-    if (!own || (!own.length && !shared)) return null;
+    if (!own || (!own.length && (!shared || (!shared.length && !covered)))) return null;
     const seen = new Set(own.map((c) => c.id));
-    return [...own, ...(shared ?? []).filter((c) => !seen.has(c.id))];
-  }, [own, shared]);
+    const all = [...own, ...(shared ?? []).filter((c) => !seen.has(c.id))];
+    for (const c of all) seen.add(c.id);
+    return [...all, ...(covered ?? []).filter((c) => !seen.has(c.id))];
+  }, [own, shared, covered]);
   return { classes, error, loading: classes === null, retry };
 }
 
@@ -118,9 +127,9 @@ export function useInvites(email?: string | null) {
 }
 
 export async function allTeacherClasses(uid: string) {
-  const [a, b] = await Promise.all([getDocs(query(collection(db, 'classes'), where('teacherId', '==', uid))), getDocs(query(collection(db, 'classes'), where('teacherIds', 'array-contains', uid))).catch(() => null)]);
+  const [a, b, covered] = await Promise.all([getDocs(query(collection(db, 'classes'), where('teacherId', '==', uid))), getDocs(query(collection(db, 'classes'), where('teacherIds', 'array-contains', uid))).catch(() => null), coveredClasses(uid)]);
   const seen = new Set<string>();
   const out: ClassDoc[] = [];
   for (const d of [...a.docs, ...(b?.docs ?? [])]) if (!seen.has(d.id)) (seen.add(d.id), out.push({ id: d.id, ...(d.data() as Omit<ClassDoc, 'id'>) }));
-  return out.filter(notSession);
+  return [...out, ...covered.filter((c) => !seen.has(c.id))].filter(notSession);
 }

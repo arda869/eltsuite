@@ -5,12 +5,14 @@ import { useOpenReports } from '../pages/admin/openReports';
 import { Loader } from './Loader';
 import { Window } from './Window';
 import { newsRead, useReportNews, type News } from '../lib/safety';
+import { coverLine } from '../lib/cover';
 import { UiIcon } from './UiIcon';
 import './report.css';
 
 const ReportList = lazy(() => import('../pages/admin/ReportList').then((m) => ({ default: m.ReportList })));
 
 export function newsLine(n: News) {
+  if (n.kind === 'cover') return coverLine(n);
   if (n.kind === 'class') return `Someone in ${n.className || 'your class'} sent a report. ${n.school || 'The ELT Suite team'} is reading it.`;
   const thing = n.what === 'post' || n.what === 'board' ? 'post' : 'message';
   if (n.result === 'down') return `We read your report. We took the ${thing} down.`;

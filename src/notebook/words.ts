@@ -1,3 +1,4 @@
+import { serverNow } from '../lib/serverTime';
 import { collection, getDocs, query as only, where } from 'firebase/firestore';
 import { get, limitToLast, query, ref } from 'firebase/database';
 import { getFunctions, httpsCallable } from 'firebase/functions';
@@ -14,7 +15,7 @@ type Cached = PageWords & { v: string };
 
 /** Someone who hasn't opened this notebook yet is let in to it first, the way opening it does. */
 export async function letIn(classId: string, uid: string) {
-  const had = await get(ref(rtdb, `notebookAccess/${classId}/who/${uid}`)).then((s) => !!s.val(), () => false);
+  const had = await get(ref(rtdb, `notebookAccess/${classId}/who/${uid}`)).then((s) => (typeof s.val() === 'number' ? s.val() > serverNow() : !!s.val()), () => false);
   if (!had) await httpsCallable<{ classId: string }, unknown>(getFunctions(app, 'us-central1'), 'openClassNotebook')({ classId }).catch(() => {});
 }
 async function version(classId: string, pid: string) {

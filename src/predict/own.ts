@@ -1,3 +1,4 @@
+import { coveredClasses } from '../lib/cover';
 import { collection, doc, getDoc, getDocFromCache, getDocs, getDocsFromCache, limit, orderBy, query, where, type DocumentData, type Query } from 'firebase/firestore';
 import { currentOrg } from '../lib/admin';
 import { db } from '../lib/firebase';
@@ -64,7 +65,7 @@ async function findPeople(uid: string, sure: boolean): Promise<string[]> {
   const [own, shared, colleagues] = await Promise.all([get(query(classes, where('teacherId', '==', uid)), 60), get(query(classes, where('teacherIds', 'array-contains', uid)), 20), get(collection(db, 'users', uid, 'colleagues'), 100)]);
   for (const c of colleagues) add(c.name);
   const seen = new Set<string>();
-  for (const c of [...own, ...shared]) {
+  for (const c of [...own, ...shared, ...(await coveredClasses(uid))] as ({ id: string } & Record<string, unknown>)[]) {
     if (seen.has(c.id)) continue;
     seen.add(c.id); add(...Object.values((c.coTeachers ?? {}) as Record<string, { name?: string }>).map((t) => t.name));
     for (const l of await get(collection(db, 'classes', c.id, 'learners'), 100)) add(l.displayName, l.realName);

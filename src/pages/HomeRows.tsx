@@ -5,7 +5,7 @@ import type { MenuItem } from '../components/ContextMenu';
 import { dismissUndo, showUndo } from '../components/UndoToast';
 import { askText, tell } from '../lib/ask';
 import type { ClassDoc, Item } from '../lib/classes';
-import { canEdit } from '../lib/coteach';
+import { keepsClass } from '../lib/coteach';
 import { copyBeside } from '../lib/copyFile';
 import { copying, setJob } from '../lib/fileJobs';
 import { nameFailed } from '../lib/fileNames';
@@ -52,7 +52,7 @@ export function useHomeRows(uid: string, name: string): { file: (d: SharedDoc) =
     return [
       { label: 'Open', icon: 'fullscreen', onClick: () => go(at) },
       { label: 'Go to the class', icon: 'classes', onClick: () => go(`/class/${c.id}`) },
-      ...(canEdit(c, uid) ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharing({ c, i }) }] : []),
+      ...(keepsClass(c, uid) ? [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharing({ c, i }) }] : []),
       ...linkRows(siteOrigin() + at),
     ];
   };

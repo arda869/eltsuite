@@ -1,3 +1,6 @@
+import { useMyOrg } from '../lib/admin';
+import { coversOf, daysWords } from '../lib/cover';
+import { CoverTeachers } from './CoverTeachers';
 import { NSelect } from './Select';
 import { ask } from '../lib/ask';
 import { useState } from 'react';
@@ -14,12 +17,13 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
   const owner = roleIn(c, user?.uid) === 'owner';
   const cos = Object.entries(c.coTeachers ?? {});
   const invites = Object.entries(c.invites ?? {});
+  const org = useMyOrg(), myOrg = org && c.org === org.id && c.status === 'active' ? org : null; // cover teachers come from the class's own organisation
   if (!owner) {
     return (
       <div className="field">
         <span>Teachers</span>
         <span className="hint">
-          {cos.length ? cos.map(([, t]) => `${t.name} (${t.role === 'co' ? 'co-teacher' : 'viewer'})`).join(' · ') : 'Only the class owner can invite other teachers.'}
+          {cos.length || coversOf(c).length ? [...cos.map(([, t]) => `${t.name} (${t.role === 'co' ? 'co-teacher' : 'viewer'})`), ...coversOf(c).map(([, x]) => `${x.name} (cover teacher, ${daysWords(x.first, x.last)})`)].join(' · ') : 'Only the class owner can invite other teachers.'}
         </span>
       </div>
     );
@@ -35,9 +39,10 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
     }
   };
   return (
+    <>
     <div className="field">
       <span>Teachers</span>
-      <span className="hint">A co-teacher can do everything you can, including teaching live. A viewer can only look, so it suits an observer. For a substitute teacher, choose co-teacher.</span>
+      <span className="hint">A co-teacher can do everything you can, including teaching live. A viewer can only look, so it suits an observer.{myOrg ? ' A cover teacher teaches the class for a few days, while you’re away.' : ' For a substitute teacher, choose co-teacher.'}</span>
       {cos.length > 0 && (
         <ul className="tp-list">
           {cos.map(([uid, t]) => (
@@ -84,5 +89,7 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
       </span>
       {msg && <span className="hint">{msg}</span>}
     </div>
+    {myOrg && <CoverTeachers c={c} org={myOrg} />}
+    </>
   );
 }

@@ -1,7 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { useTeacherClasses } from '../lib/coteach';
+import { tell } from '../lib/ask';
+import type { ClassDoc } from '../lib/classes';
+import { roleIn, useTeacherClasses } from '../lib/coteach';
+import { keepKnown } from '../lib/lastKnown';
 import { didWhat, useTags, type Tag } from '../lib/notices';
 import { useMessagesHidden } from './messagesList';
 import { UiIcon } from './UiIcon';
@@ -53,12 +56,30 @@ export function NoticeToasts({ classId, to, link }: { classId: string; to: strin
   return <TagCards classIds={classId ? [classId] : []} to={to} link={(n) => link(n.itemId, n.taskId)} />;
 }
 
+/** A cover teacher's days end while a page of the class is open: the page closes, and says why. */
+function useCoverEnds(classes: ClassDoc[] | null, uid?: string) {
+  const navigate = useNavigate(), at = useLocation().pathname, had = useRef(new Map<string, string>());
+  useEffect(() => {
+    if (!classes || !uid) return;
+    for (const [id, name] of had.current) {
+      if (classes.some((c) => c.id === id)) continue;
+      had.current.delete(id);
+      keepKnown(`class ${id}`, undefined);
+      if (at !== `/class/${id}` && !at.startsWith(`/class/${id}/`)) continue;
+      navigate('/classes', { replace: true });
+      void tell(`Your days as cover teacher of ${name} have ended. What you marked and wrote stays with the class.`);
+    }
+    had.current = new Map(classes.filter((c) => roleIn(c, uid) === 'cover').map((c) => [c.id, c.name]));
+  }, [classes, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 /** A teacher's, on every page and for all their classes. Not while teaching live: they wait until the lesson ends. */
 export function TeacherTags() {
   const { user, profile } = useAuth();
   const teacher = profile?.role === 'teacher';
   const { classes } = useTeacherClasses(teacher ? user?.uid : undefined);
   const live = useMessagesHidden();
+  useCoverEnds(classes, user?.uid);
   if (!teacher || live || !classes?.length) return null;
   return <TagCards classIds={classes.filter((c) => c.status === 'active').map((c) => c.id)} to="teacher" link={(n) => (n.itemId === 'check' ? n.link || `/class/${n.classId}` : n.itemId === 'disc' ? `/class/${n.classId}?tab=discussion&thread=${n.taskId}` : `/class/${n.classId}/lesson/${n.itemId}?task=${n.taskId}`)} />;
 }

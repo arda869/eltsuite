@@ -1,3 +1,4 @@
+import { canEdit } from '../lib/coteach';
 import { lessonLink } from '../lib/site';
 import { NSelect } from './Select';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -99,7 +100,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const mean = (uid: string) => averageOf(list.map((i) => itemResult(i, byLearner(uid)))), avg = (uid: string) => mean(uid).pct;
   // Writing that waits to be read, for the teachers who can mark in this class.
   const { user } = useAuth();
-  const canMark = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
+  const canMark = !!user && canEdit(c, user.uid);
   useKeptShared(c.id, canMark);
   useWaitingInStep(c.id, kept, all, canMark);
   const pieces = useMemo(() => (canMark ? piecesToMark(kept, all, everyone) : []), [canMark, kept, all, everyone]);

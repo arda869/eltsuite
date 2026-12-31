@@ -589,6 +589,14 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: await organisationTeacherService({ db: adminDb, rtdb: null, tools: {} } as never, (u ? { uid: u.uid, token: { email: u.email, email_verified: true } } : null) as never, d) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal'), details: (e as { details?: unknown }).details }); }
   }
+  // A cover teacher: the real service, against the mock databases. `mockCoverDown`: no answer from it.
+  if (name === 'coverTeacher') {
+    if (sessionStorage.getItem('mockCoverDown')) throw Object.assign(new Error('internal'), { code: 'functions/internal' });
+    const [{ coverTeacherService }, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/covers.js'), import('./quiz-admin'), import('./auth')]);
+    const u = getAuth().currentUser;
+    try { return { data: await coverTeacherService({ db: adminDb, tools: {} } as never, (u ? { uid: u.uid, token: { email: u.email, email_verified: true } } : null) as never, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + ((e as { code?: string }).code ?? 'internal') }); }
+  }
   if (name === 'resolveLearnerSignIn') {
     const record = (await getDoc(doc(db, 'classCodes', d.code))).data();
     const match = learnerNamed(record?.roster ?? [], d.name);
@@ -599,7 +607,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'openClassNotebook') {
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser!.uid, c = (await getDoc(doc(db, 'classes', d.classId))).data() as any;
-    const role = c.teacherId === uid ? 'teacher' : c.coTeachers?.[uid]?.role === 'co' ? 'teacher' : c.coTeachers?.[uid] ? 'viewer' : 'learner';
+    const cover = c.coverTeachers?.[uid], role = c.teacherId === uid ? 'teacher' : cover?.from <= Date.now() && cover?.until > Date.now() ? cover.until : c.coTeachers?.[uid]?.role === 'co' ? 'teacher' : c.coTeachers?.[uid] ? 'viewer' : 'learner';
     await set(ref(rtdb, `notebookAccess/${d.classId}/who/${uid}`), role);
     return { data: { role } };
   }
@@ -607,7 +615,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     const uid = getAuth().currentUser?.uid;
     const c = (await getDoc(doc(db, 'classes', d.classId))).data();
-    if (!uid || !c || (c.teacherId !== uid && c.coTeachers?.[uid]?.role !== 'co')) throw Error('Only this class’s teachers can control the live lesson.');
+    if (!uid || !c || (c.teacherId !== uid && c.coTeachers?.[uid]?.role !== 'co' && !(c.coverTeachers?.[uid]?.until > Date.now()))) throw Error('Only this class’s teachers can control the live lesson.');
     await set(ref(rtdb, `classOwners/${d.classId}`), c.teacherId);
     await set(ref(rtdb, `classTeachers/${d.classId}`), Object.fromEntries(Object.entries(c.coTeachers ?? {}).filter(([, entry]) => (entry as {role?:string}).role === 'co').map(([id]) => [id, true])));
     return { data: { owner: c.teacherId } };
