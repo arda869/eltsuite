@@ -25,9 +25,9 @@ service cloud.firestore {
     function classData(classId) { return get(/databases/$(database)/documents/classes/$(classId)).data; }
     function coRole(c) { return c.get('coTeachers', {}).get(request.auth.uid, {}).get('role', ''); }
     // A cover teacher (functions/learning/covers.js): one of the class's teachers from the first moment of their days to the
-    // last. Only the server writes `cover`, and the clock is the server's, so nothing has to happen for it to end.
+    // last. Only the server writes `coverTeachers` (`cover` is the class’s picture), and the clock is the server's, so nothing has to happen for it to end.
     function coversNow(c) {
-      let mine = c.get('cover', {}).get(request.auth.uid, {});
+      let mine = c.get('coverTeachers', {}).get(request.auth.uid, {});
       return mine.get('until', 0) > request.time.toMillis() && mine.get('from', 0) <= request.time.toMillis();
     }
     function teachesClass(classId) { return active() && (classData(classId).teacherId == request.auth.uid || coRole(classData(classId)) == 'co' || coversNow(classData(classId))); }
@@ -413,7 +413,7 @@ service cloud.firestore {
         || request.auth.uid in resource.data.get('teacherIds', []) || coversNow(resource.data)
         || request.auth.uid in resource.data.get('lessonEditorIds', [])
         || request.auth.token.get('email', '').lower() in resource.data.get('inviteEmails', []));
-      allow create: if !isSession(request.resource.data) && !('cover' in request.resource.data)
+      allow create: if !isSession(request.resource.data) && !('coverTeachers' in request.resource.data)
         && ((isTeacher() && request.resource.data.teacherId == request.auth.uid) || orgAdminFor(request.resource.data.get('org', null), request.resource.data.teacherId))
         && canStartTraining(request.resource.data)
         && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam', 'teen']
@@ -427,7 +427,7 @@ service cloud.firestore {
         && countedIn(request.resource.data.get('org', null), 'classes');
       allow update: if active()
         && isSession(request.resource.data) == isSession(resource.data)
-        && request.resource.data.get('cover', null) == resource.data.get('cover', null)
+        && request.resource.data.get('coverTeachers', null) == resource.data.get('coverTeachers', null)
         && (!isSession(resource.data) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'session', 'learnerCount', 'org', 'coTeachers', 'teacherIds', 'invites', 'inviteEmails', 'lessonEditorIds', 'messaging', 'discussion']))
         && (resource.data.get('kind', 'language') == 'training' || canStartTraining(request.resource.data))
         && request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam', 'teen']
@@ -1359,12 +1359,12 @@ service cloud.firestore {
     // Someone of a class this teacher teaches or looks in on, or that is their organisation's to run: one of its learners, or another of its teachers.
     // The last moment of a cover teacher's days, while they are on. Otherwise 0.
     function coverUntil(c, key) {
-      let theirs = c.get('cover', {}).get(key, {});
+      let theirs = c.get('coverTeachers', {}).get(key, {});
       return theirs.get('until', 0) > request.time.toMillis() && theirs.get('from', 0) <= request.time.toMillis() ? theirs.until : 0;
     }
     // A chat one of them starts, or a learner starts with one, says until when they are in it (inChat).
     function saysCover(c, cls, teacher) {
-      return c.get('cover', {}).keys().hasOnly([teacher]) && c.get('cover', {}).get(teacher, 0) == cls.get('cover', {}).get(teacher, {}).get('until', 0);
+      return c.get('cover', {}).keys().hasOnly([teacher]) && c.get('cover', {}).get(teacher, 0) == cls.get('coverTeachers', {}).get(teacher, {}).get('until', 0);
     }
     // Whoever asks is a teacher whose account is not paused (isTeacher), so that isn't looked at again: starting a chat is
     // near the thousand expressions one rule may work through.
@@ -1384,7 +1384,7 @@ service cloud.firestore {
     // off, their microphone and camera). Written by one person in the call; read only by the
     // teachers it belongs to (readers), never by learners.
     function logReaders(d) {
-      return d.kind == 'class' ? d.readers.toSet().difference([classData(d.classId).teacherId].toSet().union(classData(d.classId).get('coTeachers', {}).keys().toSet()).union(classData(d.classId).get('cover', {}).keys().toSet())).size() == 0
+      return d.kind == 'class' ? d.readers.toSet().difference([classData(d.classId).teacherId].toSet().union(classData(d.classId).get('coTeachers', {}).keys().toSet()).union(classData(d.classId).get('coverTeachers', {}).keys().toSet())).size() == 0
         : d.kind == 'chat' ? d.readers.hasOnly(chatOf(d.chatId).members)
         : d.kind == 'meeting' ? d.readers.toSet().difference([get(/databases/$(database)/documents/sessions/$(d.sessionId)).data.owner].toSet().union(get(/databases/$(database)/documents/sessions/$(d.sessionId)).data.get('attendees', []).toSet())).size() == 0
         : d.readers.hasOnly([get(/databases/$(database)/documents/callLinks/$(d.code)).data.by]);

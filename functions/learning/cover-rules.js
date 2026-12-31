@@ -1,18 +1,18 @@
-// A cover teacher: a teacher of the same organisation who teaches a class for set days. The class keeps them in `cover`,
+// A cover teacher: a teacher of the same organisation who teaches a class for set days. The class keeps them in `coverTeachers` (its `cover` is the picture),
 // apart from its co-teachers, so a place that doesn't ask about them stays closed to them:
-//   classes/{id}.cover = { [uid]: { name, first, last (days, 2027-01-04), from, until (moments) } }
+//   classes/{id}.coverTeachers = { [uid]: { name, first, last (days, 2027-01-04), from, until (moments) } }
 // Only the server writes it (covers.js). `from` and `until` are compared with the server's clock everywhere: here, in
 // firestore.rules (coversNow) and in database.rules.json, where a number in a teacher's place is a cover teacher's last moment.
 // The app reads this file too.
 
 export const coversNow = (c, uid, now = Date.now()) => {
-  const mine = uid ? c?.cover?.[uid] : null;
+  const mine = uid ? c?.coverTeachers?.[uid] : null;
   return !!mine && mine.from <= now && mine.until > now;
 };
 /** Teaches the class today: its teacher, a co-teacher or a cover teacher. */
 export const teachesNow = (c, uid, now = Date.now()) => !!c && !!uid && (c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co' || coversNow(c, uid, now));
 /** Who covers the class now, without anybody who has a place in it already: [uid, { name, until, … }]. */
-export const coveringNow = (c, now = Date.now()) => Object.entries(c?.cover ?? {}).filter(([k]) => k !== c.teacherId && !c.coTeachers?.[k] && coversNow(c, k, now));
+export const coveringNow = (c, now = Date.now()) => Object.entries(c?.coverTeachers ?? {}).filter(([k]) => k !== c.teacherId && !c.coTeachers?.[k] && coversNow(c, k, now));
 /** Whether somebody is in a chat now. `cover` on a chat is the last moment of a cover teacher in it. */
 export const inChatNow = (chat, key, now = Date.now()) => !!key && !!chat?.members?.includes(key) && !(chat.cover?.[key] <= now);
 

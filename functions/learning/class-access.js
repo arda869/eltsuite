@@ -31,7 +31,7 @@ export const claimLiveClass = onCall({ region: 'us-central1', maxInstances: 10 }
   return syncClassAccess(getFirestore(), getDatabase(undefined, RTDB), req.data?.classId, req.auth.uid);
 });
 
-const who = c => JSON.stringify([c?.teacherId, c?.coTeachers ?? {}, c?.cover ?? {}]);
+const who = c => JSON.stringify([c?.teacherId, c?.coTeachers ?? {}, c?.coverTeachers ?? {}]);
 export const classTeachingAccessChanged = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 10, retry: true }, async event => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();

@@ -9,7 +9,7 @@ import { coversNow, dayIn, daysWords, isDay, isZone, nextDay, startOfDay } from 
 
 // Cover teachers (cover-rules.js says who is one). An admin of the organisation or the class's teacher adds one, changes
 // the days or ends it. What there is:
-//   classes/{id}.cover.{uid}       what the rules and the functions ask, with the server's clock
+//   classes/{id}.coverTeachers.{uid}       what the rules and the functions ask, with the server's clock
 //   classes/{id}/coverNotes/{uid}  “What should they know?”, for the class's teachers and that cover teacher on their days
 //   classCovers/{classId}_{uid}    the same days for the cover teacher's own list, and what is still to do (`next`)
 //   coveredClasses/{uid}           the classes they have covered, for the day their account is deleted
@@ -65,10 +65,10 @@ async function setCover(at, me, data, now) {
     if (theirs?.suspended === true) fail('failed-precondition', `${nameIn(org, uid)}’s account is paused. Choose another teacher.`);
     if (c.teacherId === uid || c.coTeachers?.[uid]) fail('failed-precondition', c.coTeachers?.[uid]?.role === 'viewer' ? `${nameIn(org, uid)} can already look at this class. Make them a co-teacher, or remove them first.` : `${nameIn(org, uid)} already teaches this class.`);
     if (until <= now) fail('failed-precondition', 'The last day has already passed. Choose today or a later day.');
-    if (!c.cover?.[uid] && Object.keys(c.cover ?? {}).length >= MOST) fail('failed-precondition', `A class can have up to ${MOST} cover teachers. End one first.`);
+    if (!c.coverTeachers?.[uid] && Object.keys(c.coverTeachers ?? {}).length >= MOST) fail('failed-precondition', `A class can have up to ${MOST} cover teachers. End one first.`);
     if (was?.state === 'ending') fail('failed-precondition', 'We’re still ending their last cover. Try again in a minute.');
     const name = nameIn(org, uid), r = { classId, className: String(c.name ?? '').slice(0, 80), org: c.org, uid, name, first, last, zone, from, until, next: from > now ? from : until, state: from > now ? 'set' : 'on', by: me.uid, byName: nameIn(org, me.uid), at: now };
-    tx.update(ref, new FieldPath('cover', uid), { name, first, last, from, until });
+    tx.update(ref, new FieldPath('coverTeachers', uid), { name, first, last, from, until });
     tx.set(db.doc(recordOf(classId, uid)), r);
     tx.set(db.doc(`coveredClasses/${uid}`), { classes: FieldValue.arrayUnion(classId) }, { merge: true });
     if (note) tx.set(ref.collection('coverNotes').doc(uid), { note, by: me.uid, at: now }); else tx.delete(ref.collection('coverNotes').doc(uid));
@@ -80,7 +80,7 @@ async function setCover(at, me, data, now) {
     return { first, last, zone, from, until };
   });
   // The class is right by now. If the live tools and chats don't follow here, the class's own trigger does it again.
-  await settle(at, classId, coversNow({ cover: { [uid]: changed } }, uid, now) ? [] : [uid], now).catch((e) => console.error('A cover teacher’s live tools will follow by themselves.', classId, String(e?.message ?? e)));
+  await settle(at, classId, coversNow({ coverTeachers: { [uid]: changed } }, uid, now) ? [] : [uid], now).catch((e) => console.error('A cover teacher’s live tools will follow by themselves.', classId, String(e?.message ?? e)));
   return changed;
 }
 
@@ -99,11 +99,11 @@ async function chats(db, classId, stopped, now) {
 export async function endCover(at, classId, uid, { me = null, byName = '', now = Date.now() } = {}) {
   const { db } = at, ref = db.doc(`classes/${classId}`), record = db.doc(recordOf(classId, uid)), state = ref.collection('live').doc('state');
   const went = await db.runTransaction(async (tx) => {
-    const [cls, rec, live] = await tx.getAll(ref, record, state), c = cls.data(), r = rec.data(), mine = c?.cover?.[uid];
+    const [cls, rec, live] = await tx.getAll(ref, record, state), c = cls.data(), r = rec.data(), mine = c?.coverTeachers?.[uid];
     if (!mine && !r) return null;
     // Their days may have been changed while this was on its way.
     if (!me && r && r.state !== 'ending' && r.until > now && at.over) return null;
-    if (mine) tx.update(ref, new FieldPath('cover', uid), FieldValue.delete());
+    if (mine) tx.update(ref, new FieldPath('coverTeachers', uid), FieldValue.delete());
     tx.delete(ref.collection('coverNotes').doc(uid));
     if (!r) return { stays: true };
     const stays = !c || c.teacherId === uid || !!c.coTeachers?.[uid], ended = !stays && live.get('teaching') === true && live.get('teacherUid') === uid;
@@ -158,6 +158,6 @@ export async function coverTeacherService(at, auth, data, now = Date.now()) {
   if (data?.action !== 'end' || !validId(data.classId) || !validId(data.uid)) fail('invalid-argument', 'Choose what to do.');
   const c = await read(at.db, `classes/${data.classId}`), org = c?.org ? await read(at.db, `orgs/${c.org}`) : null;
   // The cover teacher can end it themselves too.
-  if (!c || !(mayChoose(me, c, org) || (c.cover?.[data.uid] && data.uid === me.uid))) fail('permission-denied', 'Only the class’s teacher or an admin of the organisation can end this.');
+  if (!c || !(mayChoose(me, c, org) || (c.coverTeachers?.[data.uid] && data.uid === me.uid))) fail('permission-denied', 'Only the class’s teacher or an admin of the organisation can end this.');
   return { ended: await endCover(at, data.classId, data.uid, { me, byName: org?.teachers?.[me.uid]?.name || data.byName, now }) };
 }

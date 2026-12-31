@@ -50,7 +50,7 @@ const classFor = async (db, me, id) => {
   return c;
 };
 async function inClass(db, c, key) {
-  if (teachersOf(c.data()).includes(key)) return { key, role: 'teacher', name: words(c.get('teacherId') === key ? c.get('teacherName') : c.get('coTeachers')?.[key]?.name ?? c.get('cover')?.[key]?.name, 120) };
+  if (teachersOf(c.data()).includes(key)) return { key, role: 'teacher', name: words(c.get('teacherId') === key ? c.get('teacherName') : c.get('coTeachers')?.[key]?.name ?? c.get('coverTeachers')?.[key]?.name, 120) };
   const l = await db.doc(`classes/${c.id}/learners/${key}`).get();
   return l.exists ? { key, role: 'learner', name: words(l.get('name'), 120), classId: c.id } : null;
 }

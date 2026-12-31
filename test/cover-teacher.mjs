@@ -51,7 +51,7 @@ async function start() {
   await put('orgs/hill', { name: 'Hill School', adminEmails: [mail('head')], teachers });
   await put('zones/ben', { tz: 'Europe/Istanbul', at: 1 });
   await put('users/u-mia', { role: 'learner', learnerId: 'mia', classId: 'eve' });
-  await put('classes/eve', { name: 'B1 Evening', teacherId: 'ben', teacherName: 'Ben', classCode: 'EVE-1', status: 'active', learnerCount: 1, org: 'hill', coTeachers: { cem: { role: 'co', name: 'Cem', email: mail('cem') }, eye: { role: 'viewer', name: 'Eye', email: mail('eye') } }, teacherIds: ['cem', 'eye'] });
+  await put('classes/eve', { name: 'B1 Evening', teacherId: 'ben', teacherName: 'Ben', classCode: 'EVE-1', status: 'active', learnerCount: 1, cover: 'media:sea', org: 'hill', coTeachers: { cem: { role: 'co', name: 'Cem', email: mail('cem') }, eye: { role: 'viewer', name: 'Eye', email: mail('eye') } }, teacherIds: ['cem', 'eye'] });
   await put('classes/day', { name: 'B1 Day', teacherId: 'ben', teacherName: 'Ben', classCode: 'DAY-1', status: 'active', learnerCount: 0, org: 'hill', coTeachers: {}, teacherIds: [] });
   await put('classCodes/EVE-1', { classId: 'eve', teacherId: 'ben', roster: [] });
   await put('classes/eve/learners/mia', { displayName: 'Mia' }); await put('classes/eve/members/u-mia', { learnerId: 'mia', displayName: 'Mia' }); await put('classes/eve/secrets/mia', { pin: '1234' });
@@ -92,7 +92,7 @@ async function everywhere(open, dmId = null) {
 /** What a cover teacher can't do on their days either. */
 async function never() {
   const ana = as('ana'), c = (p = '') => doc(ana, `classes/eve${p}`);
-  await assertFails(deleteDoc(c())); await assertFails(updateDoc(c(), { name: 'Mine' })); await assertFails(updateDoc(c(), { lessonStyle: 'young' })); await assertFails(updateDoc(c(), { 'cover.ana.until': Date.now() + 9e11 }));
+  await assertFails(deleteDoc(c())); await assertFails(updateDoc(c(), { name: 'Mine' })); await assertFails(updateDoc(c(), { lessonStyle: 'young' })); await assertFails(updateDoc(c(), { 'coverTeachers.ana.until': Date.now() + 9e11 }));
   await assertFails(updateDoc(c(), { 'coTeachers.ana': { role: 'co', name: 'Ana', email: mail('ana') } })); await assertFails(updateDoc(c(), { teacherId: 'ana' }));
   await assertFails(deleteDoc(c('/items/one'))); await assertFails(deleteDoc(c('/topics/t'))); await assertFails(updateDoc(c('/items/one'), { editors: { ana: { name: 'Ana' } } })); await assertFails(setDoc(c('/items/own'), { title: 'x', editors: { ana: { name: 'Ana' } } }));
   await assertFails(deleteDoc(c('/learners/mia'))); await assertFails(setDoc(c('/learners/new'), { displayName: 'New' })); await assertFails(getDoc(c('/secrets/mia'))); await assertFails(setDoc(c('/secrets/mia'), { pin: '0000' })); await assertFails(deleteDoc(c('/members/u-mia')));
@@ -101,7 +101,7 @@ async function never() {
 /** The days as they are in the database, with their last moment in `ms`: a real clock, without waiting for midnight. */
 async function endsIn(ms) {
   const until = Date.now() + ms;
-  await db.doc('classes/eve').update({ 'cover.ana.until': until }); await db.doc('classCovers/eve_ana').update({ until, next: until }); await settle(at(), 'eve');
+  await db.doc('classes/eve').update({ 'coverTeachers.ana.until': until }); await db.doc('classCovers/eve_ana').update({ until, next: until }); await settle(at(), 'eve');
   return () => sleep(Math.max(0, until - Date.now()) + 60);
 }
 
@@ -124,11 +124,14 @@ try {
     await assert.rejects(ask('ben', { ...set, uid: 'eye' }), says('failed-precondition', /look at/)); await assert.rejects(add(day(2), day(1)), says('failed-precondition', /before the first/)); await assert.rejects(add(yesterday, yesterday), says('failed-precondition', /passed/));
     await assert.rejects(add('2027-02-31', '2027-03-01'), says('invalid-argument')); await assert.rejects(add(today, '2099-01-01'), says('failed-precondition', /year/));
     await db.doc('accounts/ana').update({ suspended: true }); await assert.rejects(add(), says('failed-precondition', /paused/)); await db.doc('accounts/ana').update({ suspended: false });
-    assert.equal((await read('classes/eve')).cover, undefined); await ask('head', set); assert.ok((await read('classes/eve')).cover.ana);
+    assert.equal((await read('classes/eve')).coverTeachers, undefined); await ask('head', set); assert.ok((await read('classes/eve')).coverTeachers.ana);
+    // The class's own picture is kept in `cover`: a cover teacher never touches it, and its teacher still changes it.
+    assert.equal((await read('classes/eve')).cover, 'media:sea'); await assertSucceeds(updateDoc(doc(as('ben'), 'classes/eve'), { cover: 'preset:waves' })); assert.ok((await read('classes/eve')).coverTeachers.ana);
+    await assertSucceeds(setDoc(doc(as('ben'), 'classes/pic'), { name: 'New', teacherId: 'ben', status: 'active', cover: 'preset:waves' })); await db.doc('classes/pic').delete();
     // Nobody writes the days from a browser: not the class's teacher, a co-teacher, an admin or whoever makes a class.
-    for (const who of ['ben', 'cem', 'head']) await assertFails(updateDoc(doc(as(who), 'classes/eve'), { 'cover.cem': { from: 0, until: 9e15 } }));
+    for (const who of ['ben', 'cem', 'head']) await assertFails(updateDoc(doc(as(who), 'classes/eve'), { 'coverTeachers.cem': { from: 0, until: 9e15 } }));
     await assertSucceeds(updateDoc(doc(as('ben'), 'classes/eve'), { name: 'B1 Evenings' })); await assertSucceeds(updateDoc(doc(as('cem'), 'classes/eve'), { name: 'B1 Evening' }));
-    await assertFails(setDoc(doc(as('ben'), 'classes/new'), { name: 'New', teacherId: 'ben', status: 'active', cover: { ana: { from: 0, until: 9e15 } } })); await assertFails(setDoc(doc(as('ana'), 'classCovers/x'), { uid: 'ana' })); await assertFails(deleteDoc(doc(as('ana'), 'classCovers/eve_ana')));
+    await assertFails(setDoc(doc(as('ben'), 'classes/new'), { name: 'New', teacherId: 'ben', status: 'active', coverTeachers: { ana: { from: 0, until: 9e15 } } })); await assertFails(setDoc(doc(as('ana'), 'classCovers/x'), { uid: 'ana' })); await assertFails(deleteDoc(doc(as('ana'), 'classCovers/eve_ana')));
   });
 
   await test('before, during and after: every place opens on the first day and closes at the last moment by itself', async () => {
@@ -137,9 +140,9 @@ try {
     const mine = await getDocs(query(collection(as('ana'), 'classCovers'), where('uid', '==', 'ana'))); assert.deepEqual(mine.docs.map((d) => [d.data().className, d.data().first]), [['B1 Evening', day(1)]], 'they know it is coming');
     await everywhere(false); await assertFails(getDoc(doc(as('cem'), 'classCovers/eve_ana'))); await assert.rejects(ask('eye', { action: 'end' }), says('permission-denied'));
     // The first day comes. Only the days change; the job of that minute opens the live tools.
-    const from = Date.now() - 1; await db.doc('classes/eve').update({ 'cover.ana.from': from }); await db.doc('classCovers/eve_ana').update({ from, next: from }); assert.equal(await coversDue(at()), 1);
+    const from = Date.now() - 1; await db.doc('classes/eve').update({ 'coverTeachers.ana.from': from }); await db.doc('classCovers/eve_ana').update({ from, next: from }); assert.equal(await coversDue(at()), 1);
     assert.equal((await read('classCovers/eve_ana')).state, 'on'); assert.equal(await coversDue(at()), 0, 'once');
-    const until = (await read('classes/eve')).cover.ana.until;
+    const until = (await read('classes/eve')).coverTeachers.ana.until;
     await assertFails(setDoc(doc(as('ana'), `chats/${DM}`), dm())); await assertFails(setDoc(doc(as('ana'), `chats/${DM}`), dm(until + 1))); await assertSucceeds(setDoc(doc(as('ana'), `chats/${DM}`), dm(until))); await put(`chats/${DM}/msgs/m1`, message('mia'));
     await everywhere(true, DM); await never();
     assert.equal((await getDoc(doc(as('ana'), 'classes/eve/coverNotes/ana'))).data().note, 'Mia needs more time.');
@@ -147,12 +150,12 @@ try {
     await assertFails(getDoc(doc(as('ana'), 'classes/day'))); await assertFails(getDoc(doc(as('out'), 'classes/eve')));
     const over = await endsIn(6000); await everywhere(true, DM);
     await over(); await everywhere(false, DM);
-    assert.ok((await read('classes/eve')).cover.ana, 'and no job has run');
+    assert.ok((await read('classes/eve')).coverTeachers.ana, 'and no job has run');
     // What the clock can't do, the job does within a minute.
     await db.doc('classes/eve/live/state').set({ teaching: true, teacherUid: 'ana', itemId: 'one', updatedAt: Timestamp.now() }); await put('sessions/s2', { classId: 'eve', owner: 'ana', attendees: [], title: 'Made by Ana' });
     await put('callLogs/c1', { classId: 'eve', kind: 'class', readers: ['ben', 'ana'] });
     await coversDue(at()); await everywhere(false, DM);
-    const c = await read('classes/eve'); assert.deepEqual(c.cover, {}); assert.deepEqual(Object.keys(c.coTeachers).sort(), ['cem', 'eye']); assert.deepEqual(c.teacherIds, ['cem', 'eye']);
+    const c = await read('classes/eve'); assert.deepEqual(c.coverTeachers, {}); assert.deepEqual(Object.keys(c.coTeachers).sort(), ['cem', 'eye']); assert.deepEqual(c.teacherIds, ['cem', 'eye']);
     assert.equal((await read('classes/eve/live/state')).teaching, false, 'the lesson they were teaching ends'); assert.equal((await read('sessions/s2')).owner, 'ben'); assert.deepEqual((await read('callLogs/c1')).readers, ['ben']); assert.equal(await read('classCovers/eve_ana'), undefined);
     // What they marked and wrote stays with the class, under their name.
     assert.deepEqual((await read('classes/eve/answers/k_u-mia')).marks, { q1: 1 }); assert.equal((await read('classes/eve/portfolio/x')).by, 'ana'); assert.equal((await read('classes/eve/items/new')).title, 'Made by Ana');
@@ -177,19 +180,19 @@ try {
   });
 
   await test('the days change, and it is ended now', async () => {
-    await add(today, day(1)); await add(today, day(5)); assert.equal((await read('classes/eve')).cover.ana.last, day(5)); assert.equal(await val('classTeachers/eve/ana'), startOfDay(day(6), 'Europe/Istanbul')); await everywhere(true);
+    await add(today, day(1)); await add(today, day(5)); assert.equal((await read('classes/eve')).coverTeachers.ana.last, day(5)); assert.equal(await val('classTeachers/eve/ana'), startOfDay(day(6), 'Europe/Istanbul')); await everywhere(true);
     await add(day(2), day(5)); assert.equal(await val('classTeachers/eve/ana'), null); assert.ok(!(await read('chats/class_eve')).members.includes('ana')); await everywhere(false);
     await add(today, day(5)); await everywhere(true); assert.deepEqual(await ask('head', { action: 'end' }), { ended: true }); await everywhere(false); assert.deepEqual(await ask('head', { action: 'end' }), { ended: false });
     const told = (await db.collection('reportNews').get()).docs.map((d) => [d.get('to'), d.get('what'), d.get('you')]).sort(); assert.deepEqual(told, [['ana', 'ended', true], ['ben', 'ended', false]]);
     assert.deepEqual((await db.collection('orgs/hill/log').get()).docs.map((d) => d.get('what')).sort(), ['Added a cover teacher', 'Changed a cover teacher’s days', 'Changed a cover teacher’s days', 'Changed a cover teacher’s days', 'Ended a cover']);
     await assertSucceeds(getDocs(query(collection(as('ana'), 'reportNews'), where('to', '==', 'ana')))); await assertSucceeds(deleteDoc(doc(as('ana'), 'reportNews/cover_eve_ana_ana')));
-    await add(); await ask('ana', { action: 'end' }); assert.deepEqual((await read('classes/eve')).cover, {}, 'the cover teacher can stop too');
+    await add(); await ask('ana', { action: 'end' }); assert.deepEqual((await read('classes/eve')).coverTeachers, {}, 'the cover teacher can stop too');
   });
 
   await test('a learner writes to the cover teacher on their days only, and reports go with them', async () => {
     const c = async (cover) => setDoc(doc(as('u-mia'), `chats/${DM}`), { ...dm(cover), createdBy: 'mia' });
     const own = { ...dm(), members: ['ben', 'mia'], names: { ben: 'Ben', mia: 'Mia' }, roles: { ben: 'teacher', mia: 'learner' }, createdBy: 'ben' };
-    await assertFails(c()); await add(); await assertSucceeds(setDoc(doc(as('ben'), 'chats/dm_ben_mia'), own)); await assertFails(setDoc(doc(as('ben'), 'chats/dm_ben_mia2'), { ...own, cover: { mia: 1 } })); const until = (await read('classes/eve')).cover.ana.until; await assertFails(c()); await assertSucceeds(c(until));
+    await assertFails(c()); await add(); await assertSucceeds(setDoc(doc(as('ben'), 'chats/dm_ben_mia'), own)); await assertFails(setDoc(doc(as('ben'), 'chats/dm_ben_mia2'), { ...own, cover: { mia: 1 } })); const until = (await read('classes/eve')).coverTeachers.ana.until; await assertFails(c()); await assertSucceeds(c(until));
     await sendReportFor(db, tok('u-mia'), { kind: 'person', key: 'mia', classId: 'eve', reason: 'other', note: '' }).catch(() => {});
     await put('reports/r', { org: null, suite: false, teachers: ['ben', 'ana'], readIn: 'eve' }); await assertSucceeds(getDoc(doc(as('ana'), 'reports/r')));
     const over = await endsIn(1500); await over(); await assertFails(getDoc(doc(as('ana'), 'reports/r'))); await coversDue(at()); assert.deepEqual((await read('reports/r')).teachers, ['ben']);
@@ -197,7 +200,7 @@ try {
   });
 
   await test('a group and a chat made by the server say the last moment too', async () => {
-    await add(); const until = (await read('classes/eve')).cover.ana.until;
+    await add(); const until = (await read('classes/eve')).coverTeachers.ana.until;
     const { id } = await startChatFor(db, tok('ana'), { people: [{ key: 'mia', name: 'Mia', classId: 'eve' }, { key: 'ben', name: 'Ben' }], title: 'Project' }); assert.deepEqual((await read(`chats/${id}`)).cover, { ana: until });
     const one = await startChatFor(db, tok('ana'), { people: [{ key: 'mia', name: 'Mia', classId: 'eve' }] }); assert.deepEqual((await read(`chats/${one.id}`)).cover, { ana: until });
     const over = await endsIn(1500); assert.ok((await read(`chats/${id}`)).cover.ana < until, 'the days changed, and so did the chats'); await over(); await assertFails(getDoc(doc(as('ana'), `chats/${id}`)));
@@ -206,7 +209,7 @@ try {
   });
 
   await test('leaving the organisation, a paused or deleted account and a deleted class end it at once', async () => {
-    await add(); await organisationTeacherService(at(), tok('head'), { org: 'hill', action: 'leave', uid: 'ana', give: {} }); await everywhere(false); assert.deepEqual((await read('classes/eve')).cover, {});
+    await add(); await organisationTeacherService(at(), tok('head'), { org: 'hill', action: 'leave', uid: 'ana', give: {} }); await everywhere(false); assert.deepEqual((await read('classes/eve')).coverTeachers, {});
     await start(); await add(); await db.doc('accounts/ana').update({ suspended: true }); await assertFails(getDoc(doc(as('ana'), 'classes/eve/learners/mia'))); await assertFails(updateDoc(doc(as('ana'), 'classes/eve/items/one'), { title: 'x' }));
     assert.equal(await endCoversOf(at(), { uid: 'ana' }), 1); await db.doc('accounts/ana').update({ suspended: false }); await everywhere(false);
     await add(); assert.equal(await endCoversOf(at(), { classId: 'eve' }), 1); await everywhere(false);

@@ -82,7 +82,7 @@ async function letIn({ db, rtdb, turn, uid, cls, id, room, me, host, now }) {
   const name = String(me.user.displayName || (me.user.role === 'teacher' ? 'Teacher' : 'Learner')).slice(0, 120), role = me.user.role;
   // A learner has a seat in one of the class's rooms at a time, so nobody goes on listening to a group they were moved from.
   if (!host) await Promise.all([room?.call, ...Object.values(room?.groups ?? {})].filter((x) => x && x !== id).map((x) => live(rtdb, x).update({ [`who/${uid}`]: null, [`here/${uid}`]: null, [`on/${uid}`]: null, [`sfu/${uid}`]: null })));
-  await live(rtdb, id, `who/${uid}`).set({ key: me.key, name, role, host, at: now, until: Math.min(c.at + CALL_MS, coversNow(cls, uid, now) ? cls.cover[uid].until : Infinity) });
+  await live(rtdb, id, `who/${uid}`).set({ key: me.key, name, role, host, at: now, until: Math.min(c.at + CALL_MS, coversNow(cls, uid, now) ? cls.coverTeachers[uid].until : Infinity) });
   if ((await read(db, `ownCalls/${id}`))?.state !== 'on') { await live(rtdb, id, `who/${uid}`).remove(); return null; }
   // Through the relay only where a network lets nothing else out: Cloudflare is between everyone already.
   const ice = turn ? await turn.servers(PASS_SECONDS).then((x) => x.ice, () => STUN) : STUN;

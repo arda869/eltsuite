@@ -29,9 +29,9 @@ export const coverAccountChanged = onDocumentWritten({ document: 'accounts/{uid}
 /** The class is deleted, or its cover teacher has a place in it of their own now. */
 export const coverClassChanged = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', secrets, maxInstances: 5, retry: true }, async (event) => {
   const was = event.data?.before.data(), now = event.data?.after.data(), classId = event.params.classId;
-  if (!Object.keys(was?.cover ?? {}).length) return;
+  if (!Object.keys(was?.coverTeachers ?? {}).length) return;
   if (!now || now.status === 'deleted') return void (await endCoversOf(here(), { classId }));
-  const own = Object.keys(now.cover ?? {}).filter((k) => now.teacherId === k || now.coTeachers?.[k]);
+  const own = Object.keys(now.coverTeachers ?? {}).filter((k) => now.teacherId === k || now.coTeachers?.[k]);
   for (const uid of own) await endCoversOf(here(), { classId, uid });
   if (own.length) await settle(here(), classId);
 });

@@ -113,11 +113,11 @@ export async function openClassChatsFor(db, auth, data) {
 }
 export const openClassChats = onCall({ region: 'us-central1', maxInstances: 5, timeoutSeconds: 120 }, (req) => openClassChatsFor(getFirestore(), req.auth, req.data));
 
-const shapes = (c) => [c?.name, c?.teacherId, c?.coTeachers ?? {}, c?.cover ?? {}, c?.messaging?.mode === 'off', c?.messaging?.chat ?? true, c?.status, c?.org ?? null];
+const shapes = (c) => [c?.name, c?.teacherId, c?.coTeachers ?? {}, c?.coverTeachers ?? {}, c?.messaging?.mode === 'off', c?.messaging?.chat ?? true, c?.status, c?.org ?? null];
 /** The class's name, teachers or class chat changed. A new class gets its chat with it. */
 export const classChatFollows = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 5, retry: true }, async (event) => {
   const before = event.data?.before.data(), after = event.data?.after.data();
-  if (before && (shutState(before) !== shutState(after) || !same(before.cover, after?.cover) || String(teachersIn(before).sort()) !== String(teachersIn(after).sort()))) await chatsFollowClass(getFirestore(), event.params.classId, FieldValue.delete(), [...teachersIn(before), ...Object.keys(before.cover ?? {})]);
+  if (before && (shutState(before) !== shutState(after) || !same(before.coverTeachers, after?.coverTeachers) || String(teachersIn(before).sort()) !== String(teachersIn(after).sort()))) await chatsFollowClass(getFirestore(), event.params.classId, FieldValue.delete(), [...teachersIn(before), ...Object.keys(before.cover ?? {})]);
   if (!open(after) || (before && same(shapes(before), shapes(after)))) return;
   await classChatFor(getFirestore(), event.params.classId, { make: !before || messageRules(after).chat !== messageRules(before).chat });
 });

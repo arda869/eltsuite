@@ -105,7 +105,7 @@ export async function postEmailReply(db, thread, text, messageId, at = Date.now(
     // What the rules ask of a message written in the app (canReach, mayWrite and goodWords in firestore.rules).
     if (blocked.exists || Number(stop.get('until') ?? 0) > at || hasWords(words.get('plain') ?? '', text)) return false;
     if (!classSnap.exists || !teacherStillTeaches({
-      teacherId: classSnap.get('teacherId'), coTeachers: classSnap.get('coTeachers'), cover: classSnap.get('cover'), status: classSnap.get('status'),
+      teacherId: classSnap.get('teacherId'), coTeachers: classSnap.get('coTeachers'), coverTeachers: classSnap.get('coverTeachers'), status: classSnap.get('status'),
     }, thread.teacher)) return false;
     if (!learnerSnap.exists || learnerSnap.get('role') !== 'learner' ||
       learnerSnap.get('classId') !== thread.classId || learnerSnap.get('learnerId') !== thread.learnerId ||
