@@ -5,6 +5,7 @@ import { CLASS_CHAT } from '../messaging/class-rules.js';
 import { chatsFollowClass } from '../messaging/class-shut.js'; // its chat follows the class by itself (messaging/class-chat.js)
 import { looseName } from '../learning/learner-name.js';
 import { lessonTakes } from '../learning/assessment.js';
+import { minutesFor } from '../learning/extra-time.js';
 
 // A learner's name changes, or they move to another class. Both are one write here on the server: the class list, the
 // learner's own record and the list that signing in reads can't disagree, and a learner is never in two classes or in
@@ -131,7 +132,7 @@ async function examOpen(root, uid, now) {
     }
     if (!item?.exists) continue;
     const minutes = (whole ? item : task).get('exam')?.minutes;
-    if (minutes && now >= run.startMs + minutes * 60_000) continue; // over: it hands itself in, wherever they are
+    if (minutes && now >= run.startMs + minutesFor(minutes, run.extra) * 60_000) continue; // over: it hands itself in, wherever they are
     if (await lessonTakes(root, item, task, now)) return { title: String((task ?? item).get('title') || item.get('title') || 'an exam') };
   }
   return null;

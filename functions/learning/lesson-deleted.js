@@ -8,7 +8,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 // Pronunciation recordings are the exception: they are learners' voices, and go with the lesson.
 
 /** What is kept beside the lesson and says which lesson it is about. */
-const WITH_ITEM = ['answers', 'mistakes', 'surveyResponses', 'activities', 'feedbackChecks', 'sayChecks', 'examMarks', 'penMarks', 'penGiven', 'privateNotes', 'plays', 'caught', 'replays'];
+const WITH_ITEM = ['answers', 'mistakes', 'surveyResponses', 'activities', 'feedbackChecks', 'sayChecks', 'examMarks', 'extraTime', 'penMarks', 'penGiven', 'privateNotes', 'plays', 'caught', 'replays'];
 
 async function clear(db, query) {
   for (;;) {

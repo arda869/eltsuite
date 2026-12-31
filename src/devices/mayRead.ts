@@ -40,7 +40,7 @@ async function mayHaveKey(l: Look, c: string, itemId: string, taskId: string, ta
 const CLASS = new Set(['groupSets', 'surveyResults', 'ttnotes', 'nbFiles', 'nbMedia', 'collabs', 'media', 'avatars', 'boards', 'picks', 'live', 'presence', 'speakingActivities']);
 // Only what is the learner's own, by one of its fields.
 const OWN = new Set(['answers', 'gameAttempts', 'surveyResponses', 'surveyDone', 'deckProgress', 'privateNotes', 'myNotes', 'portfolio', 'attendance', 'mistakes', 'examRuns', 'plays', 'caught', 'levelChoices', 'files']);
-const CLOSED = new Set(['learners', 'secrets', 'examMarks', 'mediaScripts', 'activities', 'feedbackChecks', 'learningEvidence', 'learningReports', 'activityMedia']);
+const CLOSED = new Set(['learners', 'secrets', 'examMarks', 'extraTime', 'mediaScripts', 'activities', 'feedbackChecks', 'learningEvidence', 'learningReports', 'activityMedia']);
 const SHARED = /^(admin|publicSettings|faces|photos|classCodes|phonemeAudio|sfxAudio|teacherSfx|teacherSounds|quizMusic|voicePreviews|videoAssets|quizRuns|quizCodes)\//;
 
 export async function mayList(l: Look, place: string): Promise<boolean> {
@@ -74,6 +74,7 @@ export async function mayRead(l: Look, path: string, row: Row | null): Promise<b
   if (kind === 'topics') return row?.hidden === false;
   if (kind === 'members' || kind === 'ready') return id === who.uid;
   if (kind === 'groupRooms') return id === who.learnerId;
+  if (kind === 'extraTime') return id.endsWith('_' + who.learnerId);
   if (kind === 'penGiven') return id.endsWith('_' + who.uid);
   if (kind === 'activities') {
     if (sub !== 'views' || subId !== who.uid) return false;
