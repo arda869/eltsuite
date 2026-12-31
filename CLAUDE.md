@@ -164,17 +164,6 @@ recounted every 15 minutes by `scripts/space.mjs`; call minutes come from Daily 
 which also pauses the organisation's class rooms past the limit (`video.paused`); the rules stop new
 calls (`callRooms`), new teachers joining and codes being made past the limits.
 
-## Payments
-
-Teachers pay for a plan through Paddle, the merchant of record. Off until a super admin turns it on (Super Admin → Payments;
-the sandbox shows only to super admins). Keys are in Secret Manager; `admin/payments` holds only what a browser needs. Only
-Paddle's signed events change a plan (`functions/payments/webhook.js`, `apply.js`): browsers and `teacher.js` only ask.
-`accounts/{uid}.paidPlan` remembers the plan underneath, so a payment never lowers one set by hand and nothing of a teacher's is
-deleted. A late payment and a cancellation keep the plan until Paddle ends it; a full refund ends it at once. The iPhone app never
-shows a price, a plan to buy or a link to one (`inApp()` in `MyPlan.tsx`). Prices are in `functions/payments/plans.js`, `src/lib/plans.ts` and
-Paddle: change all three. Before turning live payments on, bring the Pricing and Trust pages up to date. Tests play Paddle with
-`test/fake-paddle.mjs` and never call it.
-
 ## Pictures
 
 A picture is added from one window everywhere (`src/editor/Picture.tsx`): My Files, Upload, Make a
