@@ -95,6 +95,12 @@ export const timeLeft = (game: MiniGame, g: number): number | null => (wholeTime
 
 /** The word being asked, by its place in the list (`baseOf`, for one that has come back), or null when the game is over. Every word is asked
  * once before a missed one comes back, the one that has waited longest first. */
+/** Where a question stands among those asked with it: in the whole game, or among the ones that are back. */
+export function numberOf(game: MiniGame, play: MiniPlay, i: number): { n: number; of: number } {
+  const all = orderOf(game, play), w = baseOf(i); if (!isBack(i)) return { n: all.indexOf(w) + 1, of: all.length };
+  const before = i - w - ROUND, back = all.filter((x) => missed(game.game, markOf(play, x + before))), t = (x: number) => markOf(play, x + before).t ?? 0;
+  return { n: back.filter((x) => t(x) < t(w)).length + 1, of: back.length };
+}
 export function currentWord(game: MiniGame, play: MiniPlay): number | null {
   if (play.d) return null;
   const all = orderOf(game, play), open = all.filter((i) => !closed(markOf(play, i)));
