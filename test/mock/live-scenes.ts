@@ -4,7 +4,7 @@ import { readingNotes, reviewNotes } from '../../functions/ai/live-notes.js';
 
 scene('lessonAssistant:fileTaskAiDraft', async (live, d, signal) => {
   if (!['next', 'differentiate'].includes(d.mode)) return undefined;
-  const result = await taskScene(live, signal);
+  const result = await taskScene(live, signal, undefined, d.howMany);
   const error = localStorage.getItem('mockLive') === 'fail' ? 'We couldn’t finish this draft. Your lesson hasn’t changed. Try again.' : undefined;
   localStorage.setItem('fileAi.fixture', JSON.stringify({ result, error }));
   await pause(50, signal);
@@ -54,9 +54,10 @@ scene('lessonAssistant:activities', async (live, d, signal, answer) => {
 // ---- Tasks in a class lesson
 scene('lessonAssistant:taskTools', async (live, d, signal, answer) => {
   if (localStorage.getItem('mockLive') === 'fail' || !['next', 'differentiate'].includes(d.mode) || d.step === 'ideas') return undefined;
-  const made = await taskScene(live, signal), reply = await answer!();
+  const made = await taskScene(live, signal, undefined, d.howMany), reply = await answer!();
   reply.result.activity = { ...reply.result.activity, title: made.title, instructions: made.instructions };
   reply.result.native = { content: made.content, key: made.key, notes: made.notes };
+  if (made.more) reply.result.more = made.more.map((one: any) => ({ activity: { title: one.title, instructions: one.instructions }, native: { content: one.content, key: one.key, notes: one.notes } }));
   const all = JSON.parse(localStorage.getItem('mockLessonToolJobs') || '{}'); all[d.requestId] = reply; localStorage.setItem('mockLessonToolJobs', JSON.stringify(all));
   return reply;
 });

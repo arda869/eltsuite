@@ -47,7 +47,7 @@ export function AiLive({ live, title, doneTitle = 'Your draft is ready', detail 
   const follow = useFollow(scroller, sheet, still, changing ? active?.id ?? '' : stage === 'write' ? 'pen' : '');
   const note = noteFor(active, live.changes.at(-1)?.notes ?? []);
   const callout = useCallout(box, scroller, active?.id ?? '', !!note.length && !still);
-  const state = finished ? 'Checked' : reading ? 'Being read through' : changing ? 'Being changed' : draftWord;
+  const state = finished ? 'Checked' : reading ? 'Being checked' : changing ? 'Being changed' : draftWord;
   const checked = live.seen.includes('check');
   return <div ref={box} className={'ai-live ' + className} data-page={onPage ? '' : undefined} data-narrow={narrow ? '' : undefined} data-stage={finished ? 'done' : stage ?? 'start'}>
     {onPage && <div className="ai-live-desk">

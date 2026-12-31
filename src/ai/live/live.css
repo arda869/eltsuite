@@ -126,7 +126,7 @@
 .ai-live[data-page][data-narrow] .ai-steps-list li:not([data-step=now]) { display: none; }
 .ai-live[data-page][data-narrow] .ai-steps-list li::after { display: none; }
 .ai-live[data-page][data-narrow] .ai-live-side .ai-steps { display: block; position: relative; }
-.ai-live[data-page][data-narrow] .ai-steps-notes, .ai-live[data-page][data-narrow] .ai-live-why { box-sizing: border-box; margin: 8px 0 0; height: 41px; }
+.ai-live[data-page][data-narrow] .ai-steps-notes, .ai-live[data-page][data-narrow] .ai-live-why { box-sizing: border-box; margin: 8px 80px 0 0; height: 41px; }
 .ai-live[data-page][data-narrow] .ai-steps-notes li { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ai-live[data-page][data-narrow] .ai-live-why { display: block; padding-left: 12px; border-left: 2px solid var(--accent-text); font: 14px/1.45 var(--serif); animation: ai-live-in .4s var(--ai-ease) both; }
 .ai-live[data-page][data-narrow] .ai-steps-notes:has(~ .ai-live-why) { display: none; }

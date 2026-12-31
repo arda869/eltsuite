@@ -284,6 +284,7 @@ import { calledName, shortName } from '../lib/shortNames';
 import { fetchLessonWindows, fetchNextPage } from '../lib/fetchAhead';
 import { later } from '../components/later';
 const MaterialImport = later(() => import('../materials/MaterialImport').then((m) => m.MaterialImport));
+const MakeTaskDialog = later(() => import('../ai/LessonTools').then((m) => m.MakeTaskDialog));
 const LessonToolDialog = later(() => import('../ai/LessonTools').then((m) => m.LessonToolDialog));
 const ShareDialog = later(() => import('../components/ShareDialog').then((m) => m.ShareDialog));
 const AnnounceDialog = later(() => import('../components/AnnounceDialog').then((m) => m.AnnounceDialog));
@@ -919,7 +920,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useBackCloses(exportOpen && !toolsOpen && !phone, () => setExportOpen(false));
   // The AI tools menu closes when a tool is picked, on a click elsewhere and on Escape.
   const aiMenuRef = useRef<HTMLDetailsElement>(null);
-  const [actionTool, setActionTool] = useState<'edit' | 'answers' | 'next' | null>(null);
+  const [actionTool, setActionTool] = useState<'edit' | 'answers' | null>(null);
   const [insightsOpen, setInsightsOpen] = useState(false);
   useEffect(() => {
     const away = (e: Event) => { const d = aiMenuRef.current; if (d?.open && !(e.target instanceof Node && d.contains(e.target))) d.open = false; };
@@ -954,7 +955,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // On a phone, the ••• menu imports a task from a picture: its camera opens at once.
   const phoneImport=phone&&canMakeHere&&canEdit&&!viewer&&!session&&(isFile||c?.status==='active')?()=>{setExportOpen(false);insertBefore.current=null;setMaterialImport(true);}:undefined;
   const [hubOpen,setHubOpen]=useState(false);
-  const [taskStart,setTaskStart]=useState(false);
+  const [taskStart,setTaskStart]=useState<boolean|string>(false); // or the task it comes after
   const [openTaskInsert,setOpenTaskInsert]=useState<string|null>(null);
   // Made in AI Language Feedback and on its own in the class (lib/itemKind.ts): no list of tasks beside it, and its results
   // one press away. With a second task added it is ordinary self-practice.
@@ -1884,14 +1885,21 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // The line that says it is on its way is where the task will be: in the empty task it takes the place of, else in the list.
   const draftInTask=!!fileDraft&&mode==='edit'&&!startHidden&&isBlankContent&&(aiPlace.current?.blank??task?.id)===task?.id;
   const draftInList=!fileDraft||viewer||draftInTask?'':tasks.find(t=>t.id===aiPlace.current?.before)?.id??'end';
-  const fileAiApplied=async(id:string,kind:string)=>{
+  const fileAiApplied=async(ids:string[],kind:string)=>{
+    const id=ids[0];
     if(kind==='next'||kind==='differentiate'){
       const place=aiPlace.current,start=rawTasks.find(t=>t.id==='start');aiPlace.current=null;
       insertBefore.current=place?.before??null;replaceBlank.current=place?.blank??(start&&isBlankTask(start)?'start':null);
-      return finishInserted([id]);
+      return addedByAi(ids);
     }
     if(id!==task?.id&&tasks.some(t=>t.id===id))return void select(id);
     if(task)await takeAiChange(task.id,kind==='edit');
+  };
+  /** Tasks AI made or an import brought in: one Undo takes them all out again. */
+  const addedByAi=async(ids:string[])=>{
+    const from=selected;
+    await finishInserted(ids);
+    madeWithUndo(classId,itemId,ids.length===1?'Take out the new task':`Take out the ${ids.length} new tasks`,ids.length===1?'The task is in your lesson.':`The ${ids.length} tasks are in your lesson.`,ids,keep,()=>{letGo(ids);if(ids.includes(selectedNow.current))setSelected(ids.includes(from)?'':from);});
   };
   /** Where what is being added goes, for whoever asked last: before a task, in place of an empty one, or at the end. */
   const takePlace=()=>{const at={before:insertBefore.current,blank:replaceBlank.current};insertBefore.current=replaceBlank.current=null;return at;};
@@ -2574,12 +2582,12 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const onlyOpens = phone && !viewer && !teachingHere && item?.type === 'lesson' && canTeachLive(lessonMode);
   // In a phone's sheet each row has its icon, as in every sheet.
   const ic = (name: string) => phone && <UiIcon name={name} size={22} />;
-  const openTool = (tool: 'edit' | 'answers' | 'next') => void whenSaved(() => { setActionTool(tool); });
+  const openTool = (tool: 'edit' | 'answers') => void whenSaved(() => { setActionTool(tool); });
   const aiJobs: ActionTile[] = [
     { id: 'make', icon: 'plus', name: 'Make a task with AI', what: 'Describe a task and we’ll make a draft for you to check.', disabled: !aiPilot || viewer || teachingHere, why: !aiPilot ? 'AI isn’t switched on for your account yet.' : undefined, onClick: () => void insertAt(null, 'ai') },
     { id: 'edit', icon: 'edit', name: 'Edit with AI', what: 'Change the selected task’s wording, instructions or questions.', disabled: viewer || !task, why: !task ? 'Select a task first.' : undefined, onClick: () => openTool('edit') },
     { id: 'answers', icon: 'answers', name: 'Fill in the answer key', what: 'Add missing answers. Your own answers stay as they are.', disabled: viewer, onClick: () => openTool('answers') },
-    { id: 'next', icon: 'next', name: 'Suggest next task', what: 'See two ideas for the next lesson, then make one.', disabled: viewer, onClick: () => openTool('next') },
+    { id: 'next', icon: 'next', name: 'Suggest next task', what: 'Start from an idea that follows the task you have open.', disabled: viewer, onClick: () => void whenSaved(() => { insertBefore.current = null; setTaskStart(task && task.kind !== 'section' ? task.id : true); }) },
   ];
   // The AI jobs of a computer's Tools menu. A lesson file has its own (FileLessonAi).
   const phoneAi = phone && !isFile && canEdit && !viewer && !session && !teachScreen ? aiJobs : [];
@@ -3036,7 +3044,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {isFile && menuBar && besideSlot && createPortal(besideName, besideSlot)}
       {isFile && file && headerSlot && createPortal(<div className="lf-header-controls">
         {!(menuBar && besideSlot) && besideName}
-        {canEdit && <FileLessonAi onTiles={phone || (menuBar && menuSlot) ? setFileAiTiles : undefined} fileId={file.id} onOwnAi={mode === 'edit' ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} selectedTask={task && task.kind !== 'section' ? task : undefined} beforeOpen={async () => { await flush(); }} onDraft={setFileDraft} onApplied={(id, kind) => void fileAiApplied(id, kind)} />}
+        {canEdit && <FileLessonAi onTiles={phone || (menuBar && menuSlot) ? setFileAiTiles : undefined} fileId={file.id} onOwnAi={mode === 'edit' ? openOwnAi : undefined} selectedTaskId={task && task.kind !== 'section' ? task.id : undefined} selectedTask={task && task.kind !== 'section' ? task : undefined} lesson={item?.title} tasks={tasks.filter((t) => t.kind !== 'section' && !isVariant(t))} beforeOpen={async () => { await flush(); }} onDraft={setFileDraft} onApplied={(ids, kind) => void fileAiApplied(ids, kind)} />}
         <FileLessonMenu onItems={menuBar && menuSlot ? setFileRows : undefined} phone={phone && profile?.role === 'teacher'} ai={phone ? fileAiTiles : undefined} d={file} canEdit={canEdit} hasTasks={tasks.some(t => t.kind !== 'section')} beforeLive={flush} onWorksheet={canPrint(lessonMode) ? () => void whenSaved(() => { setWorksheet(true); }) : undefined} onPhonePicture={phoneImport} onAsLearner={phone && canTryAsLearner(lessonMode) ? () => setAsOpen(true) : undefined} undo={phone ? taskUndo : null} />
       </div>, headerSlot)}
       {isFile && file && viewSlot && createPortal(<>
@@ -3604,8 +3612,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {copyingLesson && item && <CopyDialog kind="lesson" fromClass={classId} itemId={itemId} title={item.title} onClose={() => setCopyingLesson(false)} onDone={showToast} />}
       {sharingLesson && item && <ShareDialog what={{ kind: 'lesson', title: item.title, src: { classId, itemId }, item: Object.fromEntries(Object.entries(item).filter(([k, v]) => v !== undefined && !['id', 'createdAt', 'updatedAt', 'teachingAt'].includes(k))) }} onClose={() => setSharingLesson(false)} />}
       {copyTask && <CopyDialog kind="task" fromClass={classId} itemId={itemId} taskId={copyTask.id} title={copyTask.title || 'Untitled task'} tasks={tasks.filter((t) => t.kind !== 'section' && !isVariant(t)).length} onClose={() => setCopyTask(null)} onDone={showToast} />}
-      {taskStart&&<LessonToolDialog classId={classId} itemId={itemId} mode="next" onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={id=>{void finishInserted([id]);setTaskTry(n=>n+1);}}/>}
-      {materialImport&&<MaterialImport phone={phone&&(materialImport==='page'?'page':true)} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,id)=>{setMaterialImport(false);void finishInserted([id]);showToast('The task is in your lesson.');}}/>}
+      {taskStart&&<MakeTaskDialog classId={classId} itemId={itemId} lesson={item?.title} after={taskStart===true?undefined:taskStart} placed={!!insertBefore.current||!!replaceBlank.current} onClose={()=>{setTaskStart(false);insertBefore.current=null;}} onApplied={ids=>{void addedByAi(ids);setTaskTry(n=>n+1);}}/>}
+      {materialImport&&<MaterialImport phone={phone&&(materialImport==='page'?'page':true)} lesson={item?.title??''} classId={media} fileId={file?.id} itemId={itemId} creationType={item?.type||'lesson'} onClose={()=>{setMaterialImport(false);insertBefore.current=null;}} onDone={(_,ids)=>{setMaterialImport(false);void addedByAi(ids);}}/>}
       {hubOpen && <HubPicker classLevel={c?.level ?? ''} onClose={() => { setHubOpen(false); insertBefore.current = null; replaceBlank.current = null; }} onAdd={addFromHub} />}
       {importing && <ImportTasksDialog classId={classId} itemId={itemId} title={item?.title ?? 'this lesson'} onClose={() => {setImporting(false);insertBefore.current=null;}} onStart={copyingIn} />}
       {copyMsg && (

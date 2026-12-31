@@ -18,6 +18,12 @@ export async function mockLessonTools(d:any) {
    await setDoc(doc(db,...to,'tasks',taskId),{kind:'task',title:activity.title,instructions:activity.instructions,content:native.content,order:after?after.order+.5:Math.max(-1,...there.map(t=>t.order??0))+1,hidden:false,locked:false});
    await setDoc(doc(db,...to,'tasks',taskId,'private','key'),native.key);return {data:{applied:true,taskId,itemId}};
   }
+  if(job.mode==='next'){
+   localStorage.setItem('mockLessonToolApply',JSON.stringify(d));
+   const there=(await getDocs(collection(db,...path))).docs.map(x=>({id:x.id,...x.data()} as any)),after=there.find(t=>t.id===d.afterTaskId),from=after?after.order:Math.max(-1,...there.map(t=>t.order??0)),taskIds=[];
+   for(const [i,made] of [job.result,...(job.result.more??[])].entries()){const id='tool_'+d.requestId+(i?'_'+i:'');taskIds.push(id);await setDoc(doc(db,...path,id),{kind:'task',title:made.activity.title,instructions:made.activity.instructions,content:made.native.content,order:after?from+(i+1)/10:from+1+i,hidden:false,locked:false});await setDoc(doc(db,...path,id,'private','key'),made.native.key);if(made.activity.teacherNotes)await setDoc(doc(db,...path,id,'private','notes'),{text:made.activity.teacherNotes});}
+   return {data:{applied:true,taskId:taskIds[0],taskIds}};
+  }
   const source=(await getDoc(doc(db,...path,job.taskId))).data()??{},id='tool_'+d.requestId;
   const native=job.result.native;
   const tasks=(await getDocs(collection(db,...path))).docs.map(x=>({id:x.id,...x.data()}));
@@ -45,6 +51,7 @@ export async function mockLessonTools(d:any) {
   for(const t of tasks){const k=(await getDoc(doc(db,...path,t.id,'private','key'))).data()??{};for(const [qid,key]of Object.entries(k))if((key as any).kind==='gap'&&!(key as any).answers?.length)entries.push({taskId:t.id,questionId:qid,key:{kind:'gap',answers:['went']},reason:'The sentence refers to yesterday.'});}
   result={entries,issues:[]};
  }else result={activity:{title:d.mode==='differentiate'?'Supported past tense':'Our next plan',instructions:'Choose the correct word.'},native:{content:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Yesterday I '},{type:'choice',attrs:{id:'new-choice',options:['went','go'],correct:-1}},{type:'text',text:' to the park.'}]}]},key:{'new-choice':{kind:'mcq',correct:0}},notes:'Keep the same aim.'}};
+ if(d.mode==='next'){localStorage.setItem('mockLessonToolRequest',JSON.stringify(d));if(d.howMany>1&&!result.more)result.more=Array.from({length:d.howMany-1},(_,i)=>({...result,activity:{...result.activity,title:result.activity.title+' '+(i+2)}}));}
  // A prepared recording, set by a test: it speaks the way that was asked for.
  localStorage.setItem('mockLessonToolWay',d.listeningWay??'');
  const media=d.step!=='ideas'&&localStorage.getItem('mockLessonToolMedia')?JSON.parse(localStorage.getItem('mockLessonToolMedia')!).map((a:any)=>({...a,way:d.listeningWay})):[];

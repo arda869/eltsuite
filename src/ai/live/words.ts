@@ -1,13 +1,13 @@
 import type { LiveStage } from './run';
 
 /** What the live card says for a task job, the same in a class lesson and in a lesson in My Files. */
-export function taskWork(mode: 'answers' | 'differentiate' | 'next' | 'edit' | 'practice', step: 'ideas' | 'generate' = 'generate') {
+export function taskWork(mode: 'answers' | 'differentiate' | 'next' | 'edit' | 'practice', step: 'ideas' | 'generate' = 'generate', many = 1) {
   const checked: LiveStage[] = ['read', 'write', 'check'], plain: LiveStage[] = ['read', 'write'];
   if (step === 'ideas') return { title: 'Thinking of two options…', doneTitle: 'Your options are ready', expected: plain, words: { write: 'Writing two options' }, draftWord: 'Options so far', waiting: 'Your options appear here as they’re written.' };
   if (mode === 'answers') return { title: 'Filling in the answers…', doneTitle: 'The answers are ready', expected: plain, words: { write: 'Solving each question' }, draftWord: 'Answers so far', waiting: 'The answers appear here as they’re found.' };
   if (mode === 'edit') return { title: 'Making your changes…', doneTitle: 'Your changes are ready', expected: plain, words: { read: 'Reading your task', write: 'Rewriting the task' }, draftWord: 'Changing your task', waiting: undefined };
-  if (mode === 'practice') return { title: 'Making the practice task…', doneTitle: 'Your draft is ready', expected: checked, words: { read: 'Reading what learners got wrong', write: 'Writing new sentences', check: 'Reading them through and checking the answers' }, draftWord: 'First draft', waiting: undefined };
-  return { title: mode === 'differentiate' ? 'Making the new version…' : 'Making your task…', doneTitle: 'Your draft is ready', expected: checked, words: { write: 'Writing the task', check: 'Reading it through and checking the answers' }, draftWord: 'First draft', waiting: undefined };
+  if (mode === 'practice') return { title: 'Making the practice task…', doneTitle: 'Your draft is ready', expected: checked, words: { read: 'Reading what learners got wrong', write: 'Writing new sentences', check: 'Checking the answers', again: 'Checking it again' }, draftWord: 'First draft', waiting: undefined };
+  return { title: mode === 'differentiate' ? 'Making the new version…' : many > 1 ? `Making your ${many} tasks…` : 'Making your task…', doneTitle: 'Your draft is ready', expected: checked, words: { write: many > 1 ? 'Writing the tasks' : 'Writing the task', check: 'Checking the answers', again: many > 1 ? 'Checking them again' : 'Checking it again' }, draftWord: 'First draft', waiting: undefined };
 }
 
 /** The same for a whole lesson: the outline, the plan, then the activities. */

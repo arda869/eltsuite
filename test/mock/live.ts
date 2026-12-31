@@ -43,19 +43,23 @@ export const repairedTask = { ...firstTask, instructions: 'Read about Mina’s f
 export const taskNotes = ['Question 3 had two right answers.', 'The first speaking question could be answered with just yes or no.', 'The instructions didn’t say where the words come from.'];
 export const nativeResult = (task: typeof firstTask) => { const native = nativeTask(task as never, 0) as { content: any; key: any; notes: string }; return { title: task.title, instructions: task.instructions, content: native.content, key: native.key, notes: native.notes }; };
 
-/** One task: written, read through, three things changed, read through again. */
-export async function taskScene(live: Live, signal?: AbortSignal, facts: Parameters<typeof readingNotes>[0] = { level: 'B1', tasks: ['Weekend stories', 'Past simple or continuous?'] }) {
+/** What follows it when several are asked for: a new aim, with sentences of its own. */
+export const nextTask = { ...firstTask, title: 'What happened, what was happening', format: 'grammar', minutes: 10, blocks: [], instructions: 'Choose the correct form. Then tell your partner why.',
+  questions: [q('choice', 'When we got there, a band ___.', 'was playing', ['was playing', 'played']), q('choice', 'She dropped her phone while she ___ the noodles.', 'was serving', ['was serving', 'served']), q('gap', 'It ___ to rain, so everyone ran under the roof.', 'started')], teacherNotes: 'The longer action is the one in the continuous.', support: '', challenge: '' };
+/** One task or more: written, checked, three things put right, checked again. */
+export async function taskScene(live: Live, signal?: AbortSignal, facts: Parameters<typeof readingNotes>[0] = { level: 'B1', tasks: ['Weekend stories', 'Past simple or continuous?'] }, howMany = 1) {
+  const rest = howMany > 1 ? [nextTask as typeof firstTask] : [];
   live.stage('read'); for (const line of readingNotes(facts)) live.note(line, 'read');
   live.view('activities', tasksView()); await pause(1400, signal);
-  live.stage('write'); await write(live, 'activities', { tasks: [firstTask] }, signal);
+  live.stage('write'); await write(live, 'activities', { tasks: [firstTask, ...rest] }, signal);
   live.stage('check'); await pause(6500, signal);
   const found = reviewNotes(taskNotes);
   live.stage('change'); for (const line of found) live.note(line, 'found');
   await pause(1600, signal);
-  live.change(tasksView()({ tasks: [repairedTask] }, null), found);
+  live.change(tasksView()({ tasks: [repairedTask, ...rest] }, null), found);
   live.stage('check'); await pause(4200, signal);
-  live.note('Read through again. It’s ready.', 'good');
-  return nativeResult(repairedTask);
+  live.note('Checked again. It’s ready.', 'good');
+  return { ...nativeResult(repairedTask), more: rest.length ? rest.map(nativeResult) : undefined };
 }
 export { answersView, editView, ideasView, savedPart, tasksView };
 

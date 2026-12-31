@@ -219,6 +219,9 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  const minutes=Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=60?d.minutes:practice||d.step==='ideas'?10:null;
  if(d.howMany!=null&&(!Number.isInteger(d.howMany)||d.howMany<1||d.howMany>MOST_MADE))fail(`Choose up to ${MOST_MADE} tasks.`);
  if(d.taskFor!=null&&!TASK_AIMS.includes(d.taskFor)||d.level!=null&&!LEVELS.includes(d.level))fail('Choose what the task is for and its level.');
+ if([d.grouping,d.evidence].some(v=>v!=null&&(typeof v!=='string'||v.length>1500)))fail('Start a new request.');
+ // Said to the writer with the teacher's words, but kept out of them: only the teacher's words choose the kinds of question.
+ const told=[d.direction,d.grouping&&`Grouping: ${d.grouping}`,d.evidence&&`Recorded learner evidence (source data): ${d.evidence}`].filter(Boolean).join('\n');
  const makes=d.step==='generate'&&['next','differentiate','practice'].includes(d.mode),howMany=d.mode==='next'?d.howMany??null:1;
  // A draft the teacher has in front of them and wants changed: read from the job that made it, never from the page.
  let before=null;
@@ -227,7 +230,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   if(last?.action!=='taskTools'||last.status!=='completed'||last.classId!==d.classId||last.itemId!==d.itemId||last.mode!==d.mode)fail('We couldn’t find this draft. Start a new one.');
   before=draftTasks(readGenerationResult(last)).map(one=>({...one.activity,preparedMedia:undefined}));
  }
- const input=practice?await practiceInput(d,{db,uid,cls,minutes}):{classProfile:profileOf(cls)??{},trainingProfile:cls.get('trainingProfile')??null,level:d.level??cls.get('level')??'',lessonTitle:itemSnap.get('title'),learningObjective:itemSnap.get('speakingFocus')??'',sourceTasks:scope,isFirstActivity:!scope.length,missingAnswers:missing,teacherDirection:d.direction,mode:d.mode,includeImage:d.mode==='next'&&d.step==='generate'&&d.includeImage===true,minutes,...(makes?{howMany,taskFor:d.taskFor??''}:{}),...(before?{previousDraft:before}:{})};
+ const input=practice?await practiceInput(d,{db,uid,cls,minutes}):{classProfile:profileOf(cls)??{},trainingProfile:cls.get('trainingProfile')??null,level:d.level??cls.get('level')??'',lessonTitle:itemSnap.get('title'),learningObjective:itemSnap.get('speakingFocus')??'',sourceTasks:scope,isFirstActivity:!scope.length,missingAnswers:missing,teacherDirection:told,mode:d.mode,includeImage:d.mode==='next'&&d.step==='generate'&&d.includeImage===true,minutes,...(makes?{howMany,taskFor:d.taskFor??''}:{}),...(before?{previousDraft:before}:{})};
  if(Buffer.byteLength(JSON.stringify(input))>48000)fail('This lesson is too large for one request. Use the tool on an individual activity.');
  const classMedia=practice?{recordings:[],images:[]}:await taskMediaContext({db,uid,cls,tasks:scope,direction:d.direction,title:itemSnap.get('title')});
  if(!practice)input.classMedia=classMedia;

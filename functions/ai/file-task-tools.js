@@ -118,7 +118,7 @@ export function fileTaskFailure(error) {
 export function fileTaskRequestFingerprint(data) {
   return hash({ action: 'fileTaskAiDraft', fileId: data.fileId, mode: data.mode,
     taskId: data.mode === 'next' ? '' : data.taskId ?? '', direction: data.direction,
-    minutes: data.minutes ?? null, ...Object.fromEntries(['howMany', 'taskFor', 'level', 'basedOn'].filter(name => data[name] != null).map(name => [name, data[name]])),
+    minutes: data.minutes ?? null, ...Object.fromEntries(['howMany', 'taskFor', 'level', 'basedOn', 'grouping'].filter(name => data[name] != null).map(name => [name, data[name]])),
     variantLabel: data.mode === 'differentiate' ? (data.variantLabel === 'Stretch' ? 'Stretch' : 'Supported') : null });
 }
 
@@ -236,6 +236,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
   const minutes = d.minutes ?? null, makes = ['next', 'differentiate'].includes(d.mode);
   if (d.howMany != null && (!Number.isInteger(d.howMany) || d.howMany < 1 || d.howMany > MOST_MADE)) fail(`Choose up to ${MOST_MADE} tasks.`);
   if (d.taskFor != null && !TASK_AIMS.includes(d.taskFor) || d.level != null && !LEVELS.includes(d.level)) fail('Choose what the task is for and its level.');
+  if (d.grouping != null && (typeof d.grouping !== 'string' || d.grouping.length > 100)) fail('Start a new request.');
   const howMany = d.mode === 'next' ? d.howMany ?? null : 1;
   // A draft the teacher has in front of them and wants changed: read from the job that made it, never from the page.
   let before = null;
@@ -280,7 +281,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
       ({ schema, instructions } = fileTaskCreationContract(minutes, { howMany, version: d.mode === 'differentiate', direction: d.direction, aim: d.taskFor ?? '', level: d.level ?? '', near: selected && d.mode === 'differentiate' ? kindsIn(selected.content) : [] })); name = 'activities';
       if (before) instructions += CHANGE_LAST;
     }
-    const input = { lessonTitle: saved.get('title') ?? 'Lesson', sourceTasks: scope, selectedTask: selected ?? null, teacherDirection: d.direction, mode: d.mode, minutes, ...(makes ? { howMany, level: d.level ?? '', taskFor: d.taskFor ?? '' } : {}), ...(before ? { previousDraft: before } : {}), isFirstActivity: all.length === 0, editableFields: d.mode === 'edit' ? editableTaskFields(selected) : [], missingAnswers: d.mode === 'answers' ? scope.flatMap(row => [...taskQuestions(row.content)].filter(([id, node]) => !hasAnswer(row.key[id])).map(([id, node]) => ({ taskId: row.id, questionId: id, type: node.type, attrs: node.attrs }))) : [] };
+    const input = { lessonTitle: saved.get('title') ?? 'Lesson', sourceTasks: scope, selectedTask: selected ?? null, teacherDirection: d.grouping ? `${d.direction}\nGrouping: ${d.grouping}`.trim() : d.direction, mode: d.mode, minutes, ...(makes ? { howMany, level: d.level ?? '', taskFor: d.taskFor ?? '' } : {}), ...(before ? { previousDraft: before } : {}), isFirstActivity: all.length === 0, editableFields: d.mode === 'edit' ? editableTaskFields(selected) : [], missingAnswers: d.mode === 'answers' ? scope.flatMap(row => [...taskQuestions(row.content)].filter(([id, node]) => !hasAnswer(row.key[id])).map(([id, node]) => ({ taskId: row.id, questionId: id, type: node.type, attrs: node.attrs }))) : [] };
     if (Buffer.byteLength(JSON.stringify(input)) > 48000) throw new GenerationError('input_limit');
     const args = { apiKey, model, schema, name, input, instructions, timeoutMs: makes ? 600000 : 180000 };
     showTaskWork({ name, mode: d.mode, scope, tasks: all, first: !all.length, level: d.level ?? '' });
