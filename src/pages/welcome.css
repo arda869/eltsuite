@@ -29,3 +29,6 @@
   .signin > .inv-intro > :is(.inv-more, .inv-benefits) { order: 2; }
   .signin > .inv-intro > .inv-more { margin-top: 16px; }
 }
+/* The box for news and tips, on the form for a new account only. */
+.news-ask.news-ask { align-items: flex-start; gap: 12px; min-height: 44px; box-sizing: border-box; padding: 4px 0; font: 14px/1.4 var(--sans); color: var(--ink); }
+.news-ask input { flex: none; margin: 1px 0 0; } .news-ask b { display: block; font-weight: 600; } .news-ask span span { color: var(--muted); font-size: 13px; }

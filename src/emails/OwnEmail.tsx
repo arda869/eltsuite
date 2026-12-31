@@ -121,7 +121,7 @@ function Page({ id, saved }: { id: string; saved: OwnEmail }) {
           ))}</ol>
           {!closed && plan.steps.length < MOST_STEPS && <button type="button" className="btn small-btn oe-add" onClick={() => change({ steps: [...plan.steps, { id: 's' + Math.random().toString(36).slice(2, 9), n: 3, u: 'day', still: true }] })}>Add another email to the series</button>}
         </Panel>
-        <p className="oe-hint oe-foot">{`These emails go only to teachers who switched on “ELT Suite news and tips” in Settings${choices ? `: ${choices.news} of ${choices.teachers} now` : ''}. A teacher gets one of them a day at most, and up to ${MOST_A_DAY} go out in a day. Learners never get them.`}</p>
+        <p className="oe-hint oe-foot">{`These emails go only to teachers who have “ELT Suite news and tips” on${choices ? `: ${choices.news} of ${choices.teachers} now` : ''}. A teacher gets one of them a day at most, and up to ${MOST_A_DAY} go out in a day. Learners never get them.`}</p>
       </main>
       {phone && <PhoneFoot label="Email">{stopButton}{main}</PhoneFoot>}
       {starting && count && <Sheet title={event ? 'Start this email?' : `Send to ${plural(count.get, 'teacher')}?`} onClose={() => setStarting(false)}>

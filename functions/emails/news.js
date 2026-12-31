@@ -1,6 +1,6 @@
 // “ELT Suite news and tips”: whether a teacher gets the emails the owner makes, and the link in each of them that stops them.
 // What a teacher who never chose gets is in news-default.js. The emails a teacher needs (invitations, sign-in links, unread messages) never ask this.
-//   users/{uid}.news = { on, at, from: 'settings' | 'link' }   what the teacher chose, and when
+//   users/{uid}.news = { on, at, from: 'signup' | 'settings' | 'link' }   what the teacher chose, and when
 //   emailNews/{uid}  = { key, last }   the secret in their links, and when the last of these emails went. Server only
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { SITE } from '../notifications/email-layout.js';

@@ -259,14 +259,20 @@ service cloud.firestore {
 
     // Profiles: teachers create their own; teachers create learner profiles for their class
     match /users/{uid} {
+      // The box for news and tips on the form for a new account: what it said, when and where. Without it nothing is saved, and
+      // nobody is emailed.
+      function newsAtSignUp(n) {
+        return n == null || (n is map && n.keys().hasOnly(['on', 'at', 'from']) && n.get('on', null) is bool && n.get('at', null) is int && n.get('from', '') == 'signup');
+      }
       allow read: if isSelf(uid) || isOwner()
         || (signedIn() && resource.data.role == 'learner' && teachesClass(resource.data.classId));
       // Teachers join by invitation for now: an invitation code (used up by one in the same write),
       // an organisation's invitation (its id comes with the profile), or they run ELT Suite. When a
       // super admin turns on Open sign-up (publicSettings/signup), anyone may make a teacher account.
       allow create: if (isSelf(uid) && !learnerAccount() && request.resource.data.role == 'teacher'
-          && (codeUsedNow(request.resource.data.get('code', null)) || invitedHere(request.resource.data.get('invite', null)) || isOwner() || signUpIsOpen()))
-        || (request.resource.data.role == 'learner' && isTeacher() && managesLearners(request.resource.data.classId)
+          && (codeUsedNow(request.resource.data.get('code', null)) || invitedHere(request.resource.data.get('invite', null)) || isOwner() || signUpIsOpen())
+          && newsAtSignUp(request.resource.data.get('news', null)))
+        || (request.resource.data.role == 'learner' && !('news' in request.resource.data) && isTeacher() && managesLearners(request.resource.data.classId)
             && countedIn(classData(request.resource.data.classId).get('org', null), 'learners'));
       allow update: if isSelf(uid) && request.resource.data.role == resource.data.role
         && request.resource.data.get('classId', null) == resource.data.get('classId', null)

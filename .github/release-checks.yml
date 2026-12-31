@@ -10,7 +10,7 @@ steps:
   - name: Push registration and delivery regression checks
     run: node test/push-notifications.mjs
   - name: Invitation template and delivery checks
-    run: node test/invitation-emails.mjs && node test/invitation-delivery.mjs && node --test functions/test/invite-code-names.mjs && node --test test/email-templates.test.mjs test/own-email-filters.test.mjs
+    run: node test/invitation-emails.mjs && node test/invitation-delivery.mjs && node --test functions/test/invite-code-names.mjs && node --test test/email-templates.test.mjs test/own-email-filters.test.mjs test/news-at-sign-up.test.mjs
   - name: Class email reply boundaries
     run: node --test test/mail-replies.mjs
   - name: Account email privacy and retry checks

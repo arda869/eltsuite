@@ -13,7 +13,7 @@ const output = 'test/.onboarding-built.mjs';
 const storage = new Map();
 globalThis.sessionStorage = { getItem: k => storage.get(k) || null, setItem: (k,v) => storage.set(k,String(v)), removeItem: k => storage.delete(k) };
 try {
-  await build({ stdin: { contents: "export * from './src/lib/teacherProfile'; export { joinWithCode, readCode } from './src/lib/codes';", resolveDir: process.cwd(), loader: 'ts' }, outfile: output, bundle: true, format: 'esm', platform: 'node', external: ['firebase/firestore', 'react'], plugins: [{ name: 'session', setup(b) {
+  await build({ stdin: { contents: "export * from './src/lib/teacherProfile'; export { joinWithCode, readCode } from './src/lib/codes'; export { withNews } from './src/lib/newsAtSignUp';", resolveDir: process.cwd(), loader: 'ts' }, outfile: output, bundle: true, format: 'esm', platform: 'node', external: ['firebase/firestore', 'react'], plugins: [{ name: 'session', setup(b) {
     b.onResolve({filter: /^firebase\/firestore$/}, () => ({path: deps.resolve('firebase/firestore'), external: true}));
     b.onResolve({filter: /^\.\/firebase$/}, () => ({path: 'firebase', namespace: 'session'}));
     b.onResolve({filter: /^\.\/learners$/}, () => ({path: 'learners', namespace: 'session'}));
@@ -96,6 +96,23 @@ try {
   assert.equal((await getDoc(publicSetting)).data().open, true);
   const open = await as('open-signup', 'open@example.com');
   assert.equal((await open.api.ensureProfile(open.user))?.role, 'teacher');
+  // “ELT Suite news and tips” on the form for a new account: what the box said is on the profile the account starts with, and without it nothing is.
+  const news = async (uid) => (await getDoc(doc(env.authenticatedContext(uid, { email: uid + '@example.com' }).firestore(), 'users', uid))).data()?.news;
+  for (const [uid, box] of [['news-yes', true], ['news-no', false]]) {
+    const t = await as(uid, uid + '@example.com'); await t.api.withNews(box, async () => ({ user: t.user })); await t.api.ensureProfile(t.user);
+    const n = await news(uid); assert.deepEqual([n.on, n.from, Number.isInteger(n.at)], [box, 'signup', true]);
+  }
+  assert.equal(await news('open-signup'), undefined, 'the box wasn’t shown: nothing is saved');
+  const other = await as('news-other', 'news-other@example.com'); await other.api.withNews(true, async () => ({ user: { uid: 'somebody-else' } })); await other.api.ensureProfile(other.user); assert.equal(await news('news-other'), undefined, 'somebody else’s yes');
+  const raw = async (uid, data) => setDoc(doc((await as(uid, uid + '@example.com')).db, 'users', uid), { displayName: 'X', email: uid + '@example.com', ...data }), yes = { on: true, at: 1, from: 'signup' };
+  for (const bad of [true, 'yes', {}, [], { on: true }, { ...yes, on: 'true' }, { ...yes, at: 'now' }, { ...yes, at: 1.5 }, { ...yes, from: 'settings' }, { ...yes, from: 'link' }, { ...yes, by: 'x' }]) await assertFails(raw('news-raw', { role: 'teacher', news: bad }));
+  await raw('news-raw', { role: 'teacher', news: yes });
+  await assertFails(raw('news-kid', { role: 'learner', news: yes }));
+  // A teacher adds a learner to their class as before, and never with news and tips.
+  await admin(db => setDoc(doc(db, 'classes', 'newsclass'), { teacherId: 'news-raw', name: 'B1', status: 'active' }));
+  const teacherDb = env.authenticatedContext('news-raw', { email: 'news-raw@example.com', email_verified: true }).firestore(), kid = { role: 'learner', classId: 'newsclass', learnerId: 'k', displayName: 'Kid' };
+  await assertFails(setDoc(doc(teacherDb, 'users', 'kid1'), { ...kid, news: yes }));
+  await setDoc(doc(teacherDb, 'users', 'kid1'), kid);
   const learnerTry = await as('open-learner', 'open-learner@example.com');
   await assertFails(setDoc(doc(learnerTry.db, 'users', 'open-learner'), { role: 'learner', displayName: 'X', email: 'open-learner@example.com' }));
   await setDoc(signupSetting, { open: false, at: serverTimestamp() });

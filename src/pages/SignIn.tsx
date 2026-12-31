@@ -14,6 +14,7 @@ import { signInWithApple, signInWithGoogle } from '../lib/providerSignIn';
 import { friendlyAuthError } from '../lib/authErrors';
 import { useAuth } from '../lib/auth';
 import { cleanCode, codeProblem, codeState, keepCode, keepName, readCode, type InviteCode } from '../lib/codes';
+import { forgetNews, withNews } from '../lib/newsAtSignUp';
 import { AskForInvitation, PublicLayout } from '../public/PublicSite';
 import { useSignUp } from '../lib/signup';
 import './welcome.css';
@@ -101,6 +102,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   const [code, setCode] = useState<InviteCode | null>(null);
   const [password, setPassword] = useState(''), [seen, setSeen] = useState(false);
   const phone = usePhone(), form1 = useRef<HTMLFormElement>(null);
+  const [news, setNews] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // The address a link was just sent to: the form then says to look there.
@@ -120,6 +122,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
   // A new step starts from its top. With one field to fill in, that field is ready on a phone.
   const go = (m: Mode) => {
     setMode(m);
+    setNews(false);
     setError('');
     setSent('');
     if (!onPhone()) return;
@@ -143,8 +146,10 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
     }
   }
 
-  const google = () => run(async () => void (await signInWithGoogle()));
-  const apple = () => run(async () => void (await signInWithApple()));
+  // Only the form for a new account asks about news and tips. Signing in anywhere else brings no choice with it.
+  const enter = <T extends { user: { uid: string } }>(signIn: () => Promise<T>) => { if (mode === 'create') return withNews(news, signIn); forgetNews(); return signIn(); };
+  const google = () => run(async () => void (await enter(signInWithGoogle)));
+  const apple = () => run(async () => void (await enter(signInWithApple)));
 
   // An invitation code: looked up, then the form to make the account, with what the code says.
   async function openInvitation(text: string, fromLink = false) {
@@ -183,7 +188,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       if(cleanCode(typed).length < 8) return setError('Enter the eight-character code from your invitation.');
       void openInvitation(typed);
     } else if (mode === 'signin') {
-      run(async () => void (await signInWithEmailAndPassword(auth, address, password)));
+      run(async () => void (await enter(() => signInWithEmailAndPassword(auth, address, password))));
     } else if (mode === 'create') {
       if (password.length < 8) return setError('Your password needs at least 8 characters.');
       if (code) {
@@ -192,7 +197,7 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
       }
       keepName(name);
       run(async () => {
-        const cred = await createUserWithEmailAndPassword(auth, address, password);
+        const cred = await enter(() => createUserWithEmailAndPassword(auth, address, password));
         const displayName = name.trim();
         if (displayName) {
           // Profile creation is owned by AuthProvider. Never reset its onboarding progress here.
@@ -255,6 +260,14 @@ export function SignIn({ intro, start }: { intro?: React.ReactNode; start?: { mo
             Invitation code
             <input className="code-in" value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={() => setTyped((t) => cleanCode(t) || t)} placeholder="ABCD-EF23" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} autoFocus enterKeyHint="go" />
             <span className="hint">The code is in your invitation email. If you can’t find it, ask the person who invited you.</span>
+          </label>
+        )}
+
+        {/* Above both ways to make the account, so it is seen before either is pressed. Never ticked for them. */}
+        {mode === 'create' && (
+          <label className="check-row news-ask">
+            <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} aria-label="Send me ELT Suite news and tips" aria-describedby="news-ask-more" />
+            <span><b>Send me ELT Suite news and tips</b><span id="news-ask-more">By email. You can change this in Settings.</span></span>
           </label>
         )}
 
