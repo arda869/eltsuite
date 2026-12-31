@@ -98,7 +98,7 @@ function Editor({ def, saved }: { def: EmailDef; saved: Saved }) {
   const addItems = (after: number): MenuItem[] => [...KINDS.map((k) => ({ label: k.name, onClick: () => add(k.k, after) })), ...(def.parts ?? []).filter((p) => !blocks.some((x) => x.k === p.k)).map((p) => ({ label: p.label, onClick: () => add('part', after, p.k) }))];
   const blockMenu = (n: number): MenuItem[] => [
     { label: 'Add a block below…', icon: 'plus', onClick: () => window.setTimeout(() => { const el = document.querySelector<HTMLElement>(`#em-${blocks[n].id} .em-grip`); if (el) openMenuAt(el, addItems(n)); }) },
-    ...(n ? [{ label: 'Move up', icon: 'move', onClick: () => move(n, n - 1) }] : []), ...(n < blocks.length - 1 ? [{ label: 'Move down', icon: 'move', onClick: () => move(n, n + 1) }] : []),
+    ...(n ? [{ label: 'Move up', icon: 'moveUp', onClick: () => move(n, n - 1) }] : []), ...(n < blocks.length - 1 ? [{ label: 'Move down', icon: 'moveDown', onClick: () => move(n, n + 1) }] : []),
     ...(blocks[n].type === 'part' ? [] : [{ label: 'Duplicate', icon: 'duplicate', onClick: () => { const x = { ...structuredClone(blocks[n]), id: newId() }; change({ ...latest.current, blocks: [...blocks.slice(0, n + 1), x, ...blocks.slice(n + 1)] }); setSel(x.id); } }]),
     { label: 'Settings', icon: 'settings', onClick: () => { setSel(blocks[n].id); setAt(null); if (!panels.right) panels.toggleRight(); } },
     { label: 'Delete', icon: 'trash', danger: true, onClick: () => take(n) },
