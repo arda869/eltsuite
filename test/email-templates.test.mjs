@@ -48,7 +48,7 @@ test('every email is in the list, with the same words, links and inbox line from
     const was = make(null), is = make(EMAIL[key].original);
     assert.equal(is.subject, was.subject, key); assert.equal(body(is.html), body(was.html), key); assert.equal(inbox(is.html), inbox(was.html), key + ': the line in the inbox');
     for (const l of links(was.html)) { assert.ok(links(is.html).includes(l), `${key}: ${l}`); if (l !== 'https://eltsuite.com') assert.ok(is.text.includes(l), `${key}, plain words: ${l}`); }
-    assert.equal(is.icalEvent?.content, was.icalEvent?.content);
+    const ics = (m) => m.icalEvent?.content.replace(/DTSTAMP:.*/, ''); assert.equal(ics(is), ics(was), key); // DTSTAMP is the second it was made
   }
 });
 test('the template is what goes: a changed word is in the email', () => {

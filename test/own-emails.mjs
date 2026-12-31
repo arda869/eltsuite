@@ -109,6 +109,7 @@ try {
   for (const path of [`ownEmails/${id}`, `ownEmails/${id}/people/m1`]) { await assertSucceeds(getDoc(doc(as('sam'), path))); await assertFails(getDoc(doc(as('m1'), path))); for (const u of ['sam', 'm1']) { await assertFails(setDoc(doc(as(u), path), { state: 'on' })); await assertFails(deleteDoc(doc(as(u), path))); } }
   await assertSucceeds(getDocs(collection(as('sam'), 'ownEmails'))); for (const path of ['emailNews/m1', 'emailNewsDays/2027-01-11', 'ownEmailMarks/examples']) for (const u of ['sam', 'm1']) { await assertFails(getDoc(doc(as(u), path))); await assertFails(setDoc(doc(as(u), path), { key: 'x' })); }
   await assertSucceeds(setDoc(doc(as('m1'), 'users/m1'), { news: { on: false, at: 1, from: 'settings' } }, { merge: true })); await assertFails(setDoc(doc(as('m2'), 'users/m1'), { news: { on: true } }, { merge: true }));
+  const byUs = env.authenticatedContext('m1', { ...auth('m1').token, proxyBy: 'sam' }).firestore(); await assertFails(setDoc(doc(byUs, 'users/m1'), { news: { on: true, at: 2, from: 'settings' } }, { merge: true })); await assertSucceeds(setDoc(doc(byUs, 'users/m1'), { displayName: 'M' }, { merge: true }));
   ok('Super admins read; only our server writes; nobody reads the secret in a link; each teacher’s switch is their own');
   console.log('Your emails: all checks passed. No email was sent.');
 } finally { await env.cleanup(); await deleteApp(app); }

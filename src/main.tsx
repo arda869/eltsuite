@@ -135,6 +135,8 @@ const ListenPage = lazy(() => import('./pages/ListenPage').then((m) => ({ defaul
 const CameraPage = lazy(() => import('./pages/CameraPage').then((m) => ({ default: m.CameraPage })));
 const PlayPage = lazy(() => import('./pages/PlayPage').then((m) => ({ default: m.PlayPage })));
 const EmailEditor = lazy(() => import('./emails/EmailEditor'));
+const OwnEmailPage = lazy(() => import('./emails/OwnEmail'));
+const NewsStop = lazy(() => import('./emails/NewsStop'));
 const ResourceHubAdminPage = lazy(() => import('./resourceHub/ResourceHubAdminPage'));
 const ResourceLessonHistory = lazy(() => import('./resourceHub/ResourceLessonHistory').then(m => ({ default: m.ResourceLessonHistory })));
 const ResourceLessonLiveLearner = lazy(() => import('./resourceHub/ResourceLessonLiveLearner').then(m => ({ default: m.ResourceLessonLiveLearner })));
@@ -497,6 +499,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/archive" element={<OldFilesAddress />} />
           <Route path="/resource-hub" element={<TeacherOnly><AppGate app="resourcehub"><ResourceHubPage /></AppGate></TeacherOnly>} />
           <Route path="/admin/email/:key" element={<TeacherOnly><EmailEditor /></TeacherOnly>} />
+          <Route path="/admin/own-email/:id" element={<TeacherOnly><OwnEmailPage /></TeacherOnly>} />
+          <Route path="/news/stop" element={<NewsStop />} />
           <Route path="/resource-hub/admin" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
           <Route path="/resource-hub/admin/:id" element={<TeacherOnly><ResourceHubAdminPage /></TeacherOnly>} />
           <Route path="/resource-hub/lesson/live/:runId" element={<Navigate to="/resource-hub" replace />} />

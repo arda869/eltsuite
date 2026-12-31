@@ -13,7 +13,6 @@ export function whyNot(profile, account, login) {
   if (!login.email || login.email.endsWith('@learners.lesson-lit.firebaseapp.com') || login.emailVerified !== true) return 'unconfirmed';
   return wantsNews(profile) ? '' : 'news';
 }
-export const WHY_WORDS = { gone: 'has no account now', paused: 'account paused or being deleted', unconfirmed: 'email address not confirmed', news: 'news and tips are off', who: 'no longer matches “Who gets it”', only: 'this email’s own filters weren’t true', words: 'something the email needs was missing' };
 
 /** The facts the filters ask about, for one teacher. */
 export async function factsOf(db, uid, needs, { profile, account, login }) {

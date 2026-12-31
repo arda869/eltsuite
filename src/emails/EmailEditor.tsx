@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { EMAIL, PICTURES } from '../../functions/emails/catalogue.js';
+import { OWN_KEY, ownDef, type OwnEmail } from '../../functions/emails/own-def.js';
 import { cantPublish, MOST_BLOCKS, safeLink, type Block, type BlockType, type EmailDef, type Run, type Template } from '../../functions/emails/render.js';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { PhoneFoot, usePhone } from '../components/phone';
@@ -18,7 +19,8 @@ import { app, db } from '../lib/firebase';
 import { ago, NotYours, Sheet, useNote } from '../pages/admin/ui';
 import { BlockSettings, kindName, KINDS, whenWords } from './BlockSettings';
 import { Preview } from './Preview';
-import { chipName, chipNode, setChip, Words, type WordsAt } from './Words';
+import { chipName } from './chipName';
+import { chipNode, setChip, Words, type WordsAt } from './Words';
 import '../pages/admin.css';
 import './email-editor.css';
 
@@ -35,18 +37,24 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const newId = () => 'n' + Math.random().toString(36).slice(2, 10);
 
 export default function EmailEditor() {
-  const { key = '' } = useParams(), def = Object.hasOwn(EMAIL, key) ? EMAIL[key] : null, isSuper = useSuper();
+  const { key = '' } = useParams(), isSuper = useSuper(), of = OWN_KEY.exec(key), id = of?.[1] ?? '';
+  // One of the owner's own emails (OwnEmail.tsx): its page is one step up. null: it isn't there.
+  const [mine, setMine] = useState<OwnEmail | null | undefined>(undefined), nth = mine ? mine.plan.steps.findIndex((s) => s.id === of?.[2]) : -1, name = !mine || nth < 0 ? '' : mine.plan.steps.length > 1 ? `Email ${nth + 1}` : 'The email';
+  useEffect(() => (id && isSuper ? onSnapshot(doc(db, 'ownEmails', id), (s) => setMine((s.data() as OwnEmail) ?? null), () => setFailed(true)) : undefined), [id, isSuper]);
+  const def = useMemo(() => (Object.hasOwn(EMAIL, key) ? EMAIL[key] : name ? ownDef(key, name) : null), [key, name]);
+  const path = [{ label: 'Super Admin', to: '/admin' }, { label: 'Emails', to: '/admin?tab=emails' }, ...(mine ? [{ label: mine.name, to: `/admin/own-email/${id}` }] : [])];
   const [saved, setSaved] = useState<Saved | null>(null), [failed, setFailed] = useState(false);
   useEffect(() => (def && isSuper ? onSnapshot(doc(db, 'emailTemplates', def.key), (s) => setSaved((s.data() as Saved) ?? {}), () => setFailed(true)) : undefined), [def, isSuper]);
-  const bar = (words: string) => <div className="shell"><TopBar title={def?.name ?? 'Email'} path={[{ label: 'Super Admin', to: '/admin' }, { label: 'Emails', to: '/admin?tab=emails' }]} /><p className="placeholder" role="status">{words}</p></div>;
+  const bar = (words: string) => <div className="shell"><TopBar title={def?.name ?? 'Email'} path={path} /><p className="placeholder" role="status">{words}</p></div>;
   if (isSuper === false) return <div className="shell"><TopBar /><NotYours title="Super Admin is only for the super admins of ELT Suite" text="You can run your own organisation from Organisation admin, if you’re one of its admins." /></div>;
-  if (!def) return bar('We couldn’t find this email. Open Emails in Super Admin to see them all.');
+  if (id && mine === undefined && !failed) return bar('One moment…');
   if (failed) return bar('We couldn’t open this email. Check your connection and open the page again.');
+  if (!def) return bar('We couldn’t find this email. Open Emails in Super Admin to see them all.');
   if (!saved || !isSuper) return bar('One moment…');
-  return <Editor key={def.key} def={def} saved={saved} />;
+  return <Editor key={def.key} def={def} saved={saved} path={path} />;
 }
 
-function Editor({ def, saved }: { def: EmailDef; saved: Saved }) {
+function Editor({ def, saved, path }: { def: EmailDef; saved: Saved; path: { label: string; to: string }[] }) {
   const first = saved.draft ?? saved.published ?? def.original;
   const [t, setT] = useState<Template>(first), [sel, setSel] = useState(''), [at, setAt] = useState<WordsAt | null>(null), [example, setExample] = useState(0);
   const [status, setStatus] = useState<SaveStatus>('saved'), [trouble, setTrouble] = useState(''), [stale, setStale] = useState(false), [busy, setBusy] = useState(''), [versions, setVersions] = useState(false);
@@ -98,7 +106,7 @@ function Editor({ def, saved }: { def: EmailDef; saved: Saved }) {
   const addItems = (after: number): MenuItem[] => [...KINDS.map((k) => ({ label: k.name, onClick: () => add(k.k, after) })), ...(def.parts ?? []).filter((p) => !blocks.some((x) => x.k === p.k)).map((p) => ({ label: p.label, onClick: () => add('part', after, p.k) }))];
   const blockMenu = (n: number): MenuItem[] => [
     { label: 'Add a block below…', icon: 'plus', onClick: () => window.setTimeout(() => { const el = document.querySelector<HTMLElement>(`#em-${blocks[n].id} .em-grip`); if (el) openMenuAt(el, addItems(n)); }) },
-    ...(n ? [{ label: 'Move up', icon: 'move', onClick: () => move(n, n - 1) }] : []), ...(n < blocks.length - 1 ? [{ label: 'Move down', icon: 'move', onClick: () => move(n, n + 1) }] : []),
+    ...(n ? [{ label: 'Move up', icon: 'moveUp', onClick: () => move(n, n - 1) }] : []), ...(n < blocks.length - 1 ? [{ label: 'Move down', icon: 'moveDown', onClick: () => move(n, n + 1) }] : []),
     ...(blocks[n].type === 'part' ? [] : [{ label: 'Duplicate', icon: 'duplicate', onClick: () => { const x = { ...structuredClone(blocks[n]), id: newId() }; change({ ...latest.current, blocks: [...blocks.slice(0, n + 1), x, ...blocks.slice(n + 1)] }); setSel(x.id); } }]),
     { label: 'Settings', icon: 'settings', onClick: () => { setSel(blocks[n].id); setAt(null); if (!panels.right) panels.toggleRight(); } },
     { label: 'Delete', icon: 'trash', danger: true, onClick: () => take(n) },
@@ -129,11 +137,11 @@ function Editor({ def, saved }: { def: EmailDef; saved: Saved }) {
   });
 
   // ---- sending
-  const why = cantPublish(def, t), changed = !same(t, saved.published ?? def.original);
+  const why = cantPublish(def, t), changed = !same(t, saved.published ?? (def.own ? null : def.original));
   const publish = async () => {
-    if (!(await ask(`Publish “${def.name}”? From now on this email goes out with these words. You can bring back an earlier version at any time.`, { ok: 'Publish' }))) return;
+    if (!(await ask(def.own ? 'Publish these words? This email goes out with them from now on. Publishing doesn’t send it: you start it on its own page.' : `Publish “${def.name}”? From now on this email goes out with these words. You can bring back an earlier version at any time.`, { ok: 'Publish' }))) return;
     setBusy('publish');
-    try { const mine = latest.current; await send({ do: 'publish', template: mine }); kept.current = JSON.stringify(mine); setStatus('saved'); setTrouble(''); tell('Published. This is the email people get from now on.'); }
+    try { const mine = latest.current; await send({ do: 'publish', template: mine }); kept.current = JSON.stringify(mine); setStatus('saved'); setTrouble(''); tell(def.own ? 'Published. Start the email on its own page.' : 'Published. This is the email people get from now on.'); }
     catch (e) { setStale((e as { code?: string }).code === 'functions/aborted'); tell(said(e, 'We couldn’t publish the email. Check your connection and try again. Your changes are still here.')); } finally { setBusy(''); }
   };
   const test = async () => {
@@ -149,7 +157,7 @@ function Editor({ def, saved }: { def: EmailDef; saved: Saved }) {
   const more = (el: HTMLElement) => openMenuAt(el, [
     ...(phone ? [{ label: 'Send me a test', icon: 'mail', onClick: () => void test() }] : []),
     { label: 'Earlier versions…', icon: 'history', onClick: () => setVersions(true) },
-    ...(saved.published || changed ? [{ label: 'Go back to the original words…', icon: 'sync', onClick: () => void original() }] : []),
+    ...(!def.own && (saved.published || changed) ? [{ label: 'Go back to the original words…', icon: 'sync', onClick: () => void original() }] : []),
   ]);
 
   // ---- the page
@@ -208,15 +216,15 @@ function Editor({ def, saved }: { def: EmailDef; saved: Saved }) {
       {b ? <BlockSettings key={b.id} def={def} b={b} put={(x) => put(x, 'set-' + x.id)} /> : !chip && <>
         <PSection title="This email"><PHint>{def.about}</PHint>{def.ends && <PHint>{def.ends}</PHint>}</PSection>
         <PSection title="Always in the email"><PHint>{`This email can’t work without: ${need.join(', ')}.`}</PHint></PSection>
-        <PSection title="What is sent now"><PHint>{saved.published ? `Your version, published ${ago(saved.publishedAt)}${saved.publishedBy ? ` by ${saved.publishedBy}` : ''}.` : 'The original words.'}</PHint></PSection>
+        <PSection title="What is sent now"><PHint>{saved.published ? `Your version, published ${ago(saved.publishedAt)}${saved.publishedBy ? ` by ${saved.publishedBy}` : ''}.` : def.own ? 'Nothing: these words aren’t published yet.' : 'The original words.'}</PHint></PSection>
       </>}
     </div>
   );
   return (
     <div className="em-page side-pane-shell">
-      <TopBar file heading short={phone} title={def.name} path={[{ label: 'Super Admin', to: '/admin' }, { label: 'Emails', to: '/admin?tab=emails' }]}
+      <TopBar file heading short={phone} title={def.name} path={path}
         end={<span className="em-acts">
-          {!phone && <span className="em-state">{changed ? 'Changes not published' : saved.published ? 'Published' : 'Original words'}</span>}
+          {!phone && <span className="em-state">{changed ? (def.own && !saved.published ? 'Not published' : 'Changes not published') : saved.published ? 'Published' : 'Original words'}</span>}
           <button type="button" className="btn em-more" aria-label="More" aria-haspopup="menu" onClick={(e) => more(e.currentTarget)}><UiIcon name="more" size={18} /></button>
           {!phone && <button type="button" className="btn" disabled={!!busy} onClick={() => void test()}>{busy === 'test' ? 'Sending…' : 'Send me a test'}</button>}
           {!phone && publishButton}
@@ -248,7 +256,8 @@ function Versions({ def, onUse, onClose }: { def: EmailDef; onUse: (t: Template)
       {failed ? <p className="error" role="alert">We couldn’t open the earlier versions. Check your connection and try again.</p> : !list ? <p role="status">One moment…</p> : (
         <ul className="em-versions">
           {list.map((v) => <li key={v.id}><span><b>{day(v.at)}</b><span>{v.original ? 'Back to the original words' : 'Published'}{v.by ? ` by ${v.by}` : ''}</span></span>{v.template && <button type="button" className="btn small-btn" onClick={() => onUse(v.template!)}>Bring back</button>}</li>)}
-          <li><span><b>The original words</b><span>Every email starts with these.</span></span><button type="button" className="btn small-btn" onClick={() => onUse(def.original)}>Bring back</button></li>
+          {!def.own && <li><span><b>The original words</b><span>Every email starts with these.</span></span><button type="button" className="btn small-btn" onClick={() => onUse(def.original)}>Bring back</button></li>}
+          {def.own && !list.length && <li>No earlier versions yet. Each time you publish, that version is kept here.</li>}
         </ul>
       )}
     </Sheet>

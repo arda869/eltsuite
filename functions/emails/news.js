@@ -4,11 +4,11 @@
 //   emailNews/{uid}  = { key, last }   the secret in their links, and when the last of these emails went. Server only
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { SITE } from '../notifications/email-layout.js';
+import { STOP_URL } from './news-default.js';
 
-const FN = 'https://us-central1-lesson-lit.cloudfunctions.net/emailNewsStop';
 const query = (uid, key, id) => new URLSearchParams({ u: uid, k: key, e: id }).toString();
 /** page: the link in the email, a page with one button (a mail scanner that opens links stops nothing). press: what mail apps’ own Unsubscribe calls. */
-export const stopLinks = (uid, key, id) => ({ page: `${SITE}/news/stop?${query(uid, key, id)}`, press: `${FN}?${query(uid, key, id)}` });
+export const stopLinks = (uid, key, id) => ({ page: `${SITE}/news/stop?${query(uid, key, id)}`, press: `${STOP_URL}?${query(uid, key, id)}` });
 export const stopHeaders = (press) => ({ 'List-Unsubscribe': `<${press}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
 
 /** The secret in this teacher's links, made once. */

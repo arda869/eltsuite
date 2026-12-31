@@ -270,7 +270,9 @@ service cloud.firestore {
             && countedIn(classData(request.resource.data.classId).get('org', null), 'learners'));
       allow update: if isSelf(uid) && request.resource.data.role == resource.data.role
         && request.resource.data.get('classId', null) == resource.data.get('classId', null)
-        && request.resource.data.get('learnerId', null) == resource.data.get('learnerId', null);
+        && request.resource.data.get('learnerId', null) == resource.data.get('learnerId', null)
+        // Only they say yes to emails with news and tips, never a super admin signed in as them.
+        && (request.auth.token.get('proxyBy', null) == null || request.resource.data.get('news', null) == resource.data.get('news', null));
       allow delete: if active() && resource.data.role == 'learner' && managesLearners(resource.data.classId);
 
       // Classes where a teacher is a learner. The server makes and removes these links (functions/learning/learning-core.js);

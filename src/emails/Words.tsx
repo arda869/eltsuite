@@ -8,6 +8,7 @@ import type { EmailDef, Run } from '../../functions/emails/render.js';
 import { safeLink } from '../../functions/emails/render.js';
 import { MentionMenu, useMentionMenu } from '../editor/Mention';
 import { composing } from '../lib/keys';
+import { chipName } from './chipName';
 
 // The words of one block of an email, with its chips in the text. What is typed is kept as runs (functions/emails/render.js),
 // never as HTML. @ lists the chips.
@@ -26,11 +27,10 @@ const Goes = Mark.create({
   renderHTML: ({ mark, HTMLAttributes: _ }) => ['span', mergeAttributes({ class: 'em-goes', title: mark.attrs.u ?? '' }), 0],
 });
 
-const nameOf = (def: EmailDef, r: { c?: string; a?: string }) => (r.a ? def.links?.find((x) => x.k === r.a) : def.chips.find((x) => x.k === r.c))?.label ?? 'Chip';
 const marksOf = (r: Run) => [...(r.b ? [{ type: 'bold' }] : []), ...(r.i ? [{ type: 'italic' }] : []), ...(r.l || r.u ? [{ type: 'goes', attrs: { l: r.l ?? null, u: r.u ?? null } }] : [])];
 const toDoc = (def: EmailDef, runs: Run[]): JSONContent => ({ type: 'doc', content: [{ type: 'paragraph', content: runs.flatMap((r): JSONContent[] => {
   const marks = marksOf(r);
-  if (r.c || r.a) return [{ type: 'chip', attrs: { c: r.c ?? '', a: r.a ?? '', p: r.p ?? '', e: r.e ?? '', label: nameOf(def, r) }, marks }];
+  if (r.c || r.a) return [{ type: 'chip', attrs: { c: r.c ?? '', a: r.a ?? '', p: r.p ?? '', e: r.e ?? '', label: chipName(def, r) }, marks }];
   return (r.s ?? '').split('\n').flatMap((s, i) => [...(i ? [{ type: 'hardBreak' }] : []), ...(s ? [{ type: 'text', text: s, marks }] : [])]);
 }) }] });
 function toRuns(doc: JSONContent): Run[] {
@@ -93,8 +93,7 @@ export function Words({ def, runs, onRuns, label, placeholder, className = '', l
   const menu = useMentionMenu(editor, items, false, (x) => chipNode(def, x));
   return <div className={'em-w ' + className} id={id} data-words=""><EditorContent editor={editor} /><MentionMenu menu={menu} things="Chips" /></div>;
 }
-export const chipNode = (def: EmailDef, x: string): JSONContent => { const [w, k] = [x.slice(0, 1), x.slice(2)], r = w === 'a' ? { a: k } : { c: k }; return { type: 'chip', attrs: { c: '', a: '', p: '', e: '', ...r, label: nameOf(def, r) } }; };
-export const chipName = nameOf;
+export const chipNode = (def: EmailDef, x: string): JSONContent => { const [w, k] = [x.slice(0, 1), x.slice(2)], r = w === 'a' ? { a: k } : { c: k }; return { type: 'chip', attrs: { c: '', a: '', p: '', e: '', ...r, label: chipName(def, r) } }; };
 /** The words before a chip, or the ones for when it is empty. The chip stays chosen. */
 export function setChip({ editor, pos }: ChipAt, words: { p?: string; e?: string }) {
   editor.commands.command(({ tr }) => { const n = tr.doc.nodeAt(pos); if (n?.type.name !== 'chip') return false; tr.setNodeMarkup(pos, undefined, { ...n.attrs, ...words }); tr.setSelection(NodeSelection.create(tr.doc, pos)); return true; });

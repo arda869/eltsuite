@@ -8,7 +8,7 @@ export type Example = { name: string; values: Record<string, string>; links?: Re
 export type Named = { k: string; label: string; about?: string };
 /** Something true or not about an email, both ways in words: “they’ll be an admin”, “they won’t be an admin”. */
 export type Fact = { k: string; yes: string; no: string };
-export type EmailDef = { key: string; group: string; name: string; about: string; ends?: string; chips: Named[]; links?: Named[]; parts?: Named[]; facts?: Fact[]; must: { l?: string; k?: string; c?: string; s?: string }[]; original: Template; examples: Example[] };
+export type EmailDef = { key: string; group: string; name: string; about: string; ends?: string; chips: Named[]; links?: Named[]; parts?: Named[]; facts?: Fact[]; must: { l?: string; k?: string; c?: string; s?: string }[]; /** One the owner made (own-def.js). */ own?: boolean; original: Template; examples: Example[] };
 export const MOST_BLOCKS: number;
 export class TemplateError extends Error {}
 export function safeLink(v: unknown): string;

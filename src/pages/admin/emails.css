@@ -11,3 +11,6 @@
 html[data-phone] .em-list li a { flex-wrap: wrap; gap: 4px 16px; min-height: 44px; }
 html[data-phone] .em-list li a > span { flex-basis: 100%; }
 html[data-phone] .em-list li em.is-first { display: none; }
+.em-list li em.is-kept { color: var(--muted); }
+html[data-phone] .em-list li em.is-kept { display: inline; }
+.em-none { margin: 0; color: var(--muted); }

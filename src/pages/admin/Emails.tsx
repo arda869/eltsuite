@@ -5,6 +5,7 @@ import { db } from '../../lib/firebase';
 import { EMAILS, GROUPS } from '../../../functions/emails/catalogue.js';
 import type { Template } from '../../../functions/emails/render.js';
 import { ago, PageHead, Panel } from './ui';
+import { OwnEmails } from '../../emails/OwnEmails';
 import './emails.css';
 
 type Saved = { published?: Template | null; draft?: Template | null; publishedAt?: number };
@@ -15,8 +16,9 @@ export function Emails() {
   useEffect(() => onSnapshot(collection(db, 'emailTemplates'), (s) => setSaved(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as Saved]))), () => setFailed(true)), []);
   return (
     <div className="hq-page em-list">
-      <PageHead title="Emails" lede="Every email ELT Suite sends. Open an email to change its words, pictures and buttons. People get your version when you publish it." />
+      <PageHead title="Emails" lede="Your own emails to teachers, and every email ELT Suite sends by itself. Open one to change its words, pictures and buttons. People get your version when you publish it." />
       {failed && <p className="error" role="alert">We couldn’t see which emails have changed. Check your connection and open the page again.</p>}
+      <OwnEmails />
       {GROUPS.map((g) => (
         <Panel key={g.k} title={g.label}>
           <ul>{EMAILS.filter((e) => e.group === g.k).map((e) => {
