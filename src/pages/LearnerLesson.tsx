@@ -1412,7 +1412,7 @@ export function LearnerLesson() {
               {allNotBegun && phone ? <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && !endsItself && <div className="frame-foot">
                 {checkSaid}
                 <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
-                {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check anyway?'}</span> : scope && examState === 'running' ? (
+                {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check now?'}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {phone && left !== null && numbered > 0 ? '' : left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && `${phone && left !== null ? '' : ' · '}${answered} of ${numbered} answered`}
                   </span>{notSaved}</span>
@@ -1443,8 +1443,8 @@ export function LearnerLesson() {
                   </span>
                 )}
                 {askingNow ? <span className="foot-acts is-asking">
-                  <button type="button" className="btn" disabled={busy} onClick={() => { setAsked({ ...asked!, open: false }); void (asked!.finish ? checkAndFinish() : check()); }}>{asked!.finish ? 'Finish anyway' : handsIn(task.content, qs) ? 'Hand in anyway' : 'Check anyway'}</button>
-                  <button type="button" className="btn primary" onClick={answerThem}>Answer the rest</button>
+                  <button type="button" className="btn" disabled={busy} onClick={() => { setAsked({ ...asked!, open: false }); void (asked!.finish ? checkAndFinish() : check()); }}>{asked!.finish ? 'Finish anyway' : handsIn(task.content, qs) ? 'Hand in anyway' : 'Check now'}</button>
+                  <button type="button" className="btn primary" onClick={answerThem}>Go back</button>
                 </span> : <span className="foot-acts">
                   {!solo && <IconBtn icon="prev" label={synced ? tr('Your teacher is moving the class') : 'Previous task'} className="nav-arrow foot-prev" disabled={!prevOpen || synced} onClick={() => prevOpen && go(prevOpen.id)} />}
                   {scope ? (

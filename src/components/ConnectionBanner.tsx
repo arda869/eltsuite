@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../lib/auth';
+import { thisDevice } from '../lib/useMedia';
 
 // While the device is offline: work is kept and sent later. At the bottom, so it covers no search and no title;
 // on a small screen it is a strip under a task's buttons, never over them.
 export function ConnectionBanner() {
+  const learner = useAuth().profile?.role === 'learner';
   const [online, setOnline] = useState(() => navigator.onLine);
   const [back, setBack] = useState(false);
   useEffect(() => {
@@ -33,7 +36,7 @@ export function ConnectionBanner() {
   return (
     <div ref={ref} className={'conn-banner' + (online ? ' ok' : '')} role="status">
       <span className="conn-dot" aria-hidden="true" />
-      {online ? 'You’re back online.' : 'You’re offline. Your work is saved on this device.'}
+      {online ? 'You’re back online.' : learner ? `No internet. Your answers are saved on this ${thisDevice()}.` : 'You’re offline. Your work is saved on this device.'}
     </div>
   );
 }
