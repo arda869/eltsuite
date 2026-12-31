@@ -40,7 +40,7 @@ try {
   assert.equal(calls, at, 'something was sent for somebody with no AI');
   console.log('PASS not agreed to, a learner, turned off, or today’s used: nothing is sent');
 } finally { globalThis.fetch = oldFetch; }
-// The last refusal gives back what it had locked without being waited for. Leaving at once would keep the month’s record
-// locked for the test after this one.
-await new Promise((done) => setTimeout(done, 500));
+// A refusal lets go of what it read a moment after it answers. Leaving before that keeps those records locked for the next test,
+// so this waits until the month's money can be written again.
+await db.doc('interactionBudgets/' + day.slice(0, 7)).delete();
 process.exit(0);
