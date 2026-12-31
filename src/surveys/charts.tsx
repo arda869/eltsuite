@@ -176,7 +176,8 @@ export function wordsOf(r: { texts?: string[]; more?: number }) {
   if (r.more) return all.map((t) => ({ t, n: 1 }));
   const out = new Map<string, { t: string; n: number }>();
   for (const t of all) { const k = t.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, ''), was = out.get(k); if (was) was.n++; else out.set(k, { t, n: 1 }); }
-  return [...out.values()];
+  // What most people wrote comes first; the rest stay in the order they had.
+  return [...out.values()].sort((a, b) => b.n - a.n);
 }
 /** One block's chart. `most`: how many written answers show. */
 export function Chart({ block, reading, colour, most = 6, more, fine }: { fine?: boolean; block: Block & { kind: 'chart' }; reading: Reading; colour: string; most?: number; /** Under written answers, where there are more. */ more?: ReactNode }) {

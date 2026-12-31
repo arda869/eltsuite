@@ -35,6 +35,8 @@ body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - v
 .svc-sheet .svc-name.svc-name { display: block; box-sizing: border-box; width: calc(100% + 16px); max-width: none; height: auto; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit; resize: none; overflow: hidden; }
 .svc-sheet .svc-name.svc-name:hover { background: rgb(128 120 110 / .12); }
 .svy-q h2 .svc-prompt { flex: 1; }
+/* The tails of large letters hang below a tight line, so the box is a little deeper than its words. */
+:is(h1, h2) > textarea.svc-in { padding-bottom: .2em; margin-bottom: -.2em; }
 .svy-end :is(h1, .svy-intro) { width: 100%; }
 
 .svc-cover, .svc-card, .svc-endcard { position: relative; scroll-margin: 16px; }
@@ -79,6 +81,9 @@ body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - v
 .svc-add { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: color-mix(in srgb, var(--svy) 78%, #000); font: 700 16px/1.2 var(--sans); cursor: pointer; }
 .svc-add:hover { background: rgb(128 120 110 / .12); }
 .svc-add.is-quiet { color: #57514b; font-weight: 600; }
+/* On the survey's full colour, the page's own buttons are white; what stands on a white choice is not. */
+[data-sv-look='bold'] .svc-add.svc-add { color: #fff; } [data-sv-look='bold'] .svc-row .svc-in { color: #262420; }
+[data-sv-look='bold'] .svy[data-quiet] { --act: #fff; } [data-sv-look='bold'] .svy[data-quiet] .svc-card[data-on] { background: rgb(255 255 255 / .12); box-shadow: 0 0 0 3px #fff; }
 .svc-plus { position: relative; top: -1px; font-size: 20px; line-height: 1; }
 .svc-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px; font-size: 17px; }
 [data-sv-look='professional'] .svy[data-layout='one'] .svc-grid { grid-template-columns: 1fr; }

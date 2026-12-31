@@ -76,6 +76,7 @@
 .svd-table tfoot :is(th, td) { border: 0; color: var(--svd-soft, #66615b); font-weight: 500; }
 .svd-words { display: flex; flex-direction: column; gap: 8px; }
 .svd-words li, .svd-other li { padding: 8px 12px; border-left: 2px solid var(--svd); font: 400 15px/1.5 Fraunces, serif; white-space: pre-line; overflow-wrap: anywhere; }
+.svd-words li small { display: block; color: var(--svd-soft, #66615b); font: 500 13px/1.5 var(--sans, Karla), sans-serif; }
 .svd-other ul { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .svd-other li { padding: 2px 12px; font-size: 14px; }
 .svd-line svg { display: block; width: 100%; height: auto; max-height: 260px; overflow: visible; }
