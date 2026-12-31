@@ -146,7 +146,7 @@ export function ArchiveTasks({ uid }: { uid: string }) {
                     {t.className}
                   </span>
                   <span>
-                    {GROUP_ONE[groupOf(t.itemType)]} · {t.itemTitle}
+                    {GROUP_ONE[groupOf({ type: t.itemType })]} · {t.itemTitle}
                   </span>
                   {t.kinds.slice(0, 4).map((k) => (
                     <span key={k} className="ld-tag">

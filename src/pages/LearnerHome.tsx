@@ -48,11 +48,11 @@ import { ItemTile } from '../components/LessonModeSwitch';
 import { hostOf } from '../editor/linkUrl';
 import { AskLearner } from '../beside/AskCard';
 import { NoteText } from '../beside/noteText';
-import { GROUP_LABEL, groupOf, isAlone, isWork, isSelfPractice, kindLine, toolOf, type Group } from '../lib/itemKind';
+import { examWord, GROUP_LABEL, GROUP_ONE, groupOf, GROUPS, isAlone, isWork, isSelfPractice, kindLine, toolOf, type Group } from '../lib/itemKind';
 import { hasVideoRoom, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { useOf } from '../flash/deck';
 import { DEFAULT_DONE, learnerStatus, type LearnerRecord } from '../flash/classReport';
-import { itemResult, learnerStatusText, isIn, useMyAnswersState, type ItemResult, type Status } from '../lib/reports';
+import { itemResult, learnerStatusText, isIn, nowPct, useMyAnswersState, type ItemResult, type Status } from '../lib/reports';
 import { says, tasksSay, type WorkUnit } from '../lib/lessonWork';
 import { UiIcon } from '../components/UiIcon';
 import { learnerCount, lessonMark, useReadUnits, type LessonMark } from '../lib/learnerCount';
@@ -141,7 +141,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const talks = discussionIsOn(c, useOrgShown(c?.org));
   const threads = useThreads(talks ? classId : '', user && profile?.role === 'learner' ? { uid: user.uid, name: profile.displayName, learnerId: profile.learnerId, teacher: false } : null);
   const unreadThreads = useUnreadThreads(classId, threads, user?.uid);
-  const inSection = visible.filter((i) => groupOf(i.type) === section);
+  const inSection = visible.filter((i) => groupOf(i) === section);
   const groups = [
     ...[...topics].filter((tp) => !tp.hidden).sort((a, b) => a.order - b.order).map((tp) => ({ tp, list: inSection.filter((i) => i.topicId === tp.id).sort((a, b) => a.order - b.order) })),
     { tp: { id: '_none', name: 'Other', order: 9999 } as Topic, list: inSection.filter((i) => !i.topicId || !topics.some((tp) => tp.id === i.topicId)).sort((a, b) => a.order - b.order) },
@@ -208,9 +208,9 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   const lists = (
     <>
           <nav className="tabs home-tabs" aria-label="Sections">
-            {(['lesson', 'self', 'exam'] as const).map((t) => {
-              const n = visible.filter((i) => isWork(i) && groupOf(i.type) === t).length;
-              if (t === 'exam' && !n) return null;
+            {GROUPS.map((t) => {
+              const n = visible.filter((i) => isWork(i) && groupOf(i) === t).length;
+              if ((t === 'exam' || t === 'test') && !n) return null;
               return (
                 <button key={t} className={section === t && !onGames ? 'on' : ''} onClick={() => setSection(t)}>
                   {GROUP_LABEL[t]} {n > 0 && <span className="count">{n}</span>}
@@ -264,7 +264,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                             {isAlone(i) ? kindLine(i) : ''}
                             {i.type === 'lesson' && i.schedule?.at ? said(i.schedule.at, { weekday: 'short', day: 'numeric', month: 'short' }) + (onPaper(i) ? ' · On paper in class' : '') : onPaper(i) ? 'On paper in class' : ''}
                             {isAlone(i) && ((i.type === 'practice' && r.pct !== null) || (inWords(i) && r.status !== 'not-started')) ? ' · ' : ''}
-                            {i.type === 'practice' && r.pct !== null ? `Last: ${r.pct}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
+                            {i.type === 'practice' && r.pct !== null ? `Last: ${nowPct(r)}%` : inWords(i) && r.status !== 'not-started' ? learnerStatusText(i, r) : ''}
                             {i.due ? ` · ${dueText(i.due, serverNow())}` : ''}
                           </span>
                           {!onPaper(i) && !lockedItem(i) && !inWords(i) && isWork(i) && <Mark m={markOf(i, r)} />}
@@ -316,7 +316,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
   // What to do now comes first: the class that is about to start, else the work they have begun.
   const classSoon = !!nextSession && isNow(nextSession, 15);
   const nextWhy = nextUp && [
-    nextUp.i.type === 'exam' && 'Exam', nextUp.due ? dueText(nextUp.due, serverNow()) : nextUp.status === 'not-started' && 'New',
+    nextUp.i.type === 'exam' && GROUP_ONE[groupOf(nextUp.i)], nextUp.due ? dueText(nextUp.due, serverNow()) : nextUp.status === 'not-started' && 'New',
     nextUp.r.again ? learnerStatusText(nextUp.i, nextUp.r) : nextUp.status === 'in-progress' && (countOf(nextUp.i)?.of ? tasksSay(countOf(nextUp.i)!) : 'You’ve started this'),
   ].filter(Boolean).join(' · ');
   const nextCard = liveNow ? null : nextUp ? (
@@ -324,7 +324,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="eyebrow">What’s next?</span>
               <span className="lh-carry-title">{nextUp.i.title}</span>
               <span className="hint">{nextWhy}</span>
-              <span className="lh-carry-go">{nextUp.i.type === 'exam' ? 'Open the exam' : nextUp.status === 'in-progress' ? 'Carry on' : 'Start'}</span>
+              <span className="lh-carry-go">{nextUp.i.type === 'exam' ? `Open the ${examWord(nextUp.i)}` : nextUp.status === 'in-progress' ? 'Carry on' : 'Start'}</span>
             </Link>
           ) : allDone && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
   return (

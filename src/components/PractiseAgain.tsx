@@ -8,7 +8,7 @@ import { DEFAULT_CODES, type Annotation } from '../lib/annotations';
 import type { ClassDoc, Item } from '../lib/classes';
 import { db } from '../lib/firebase';
 import { useTaskBodies } from '../lib/groups';
-import { isSelfPractice } from '../lib/itemKind';
+import { examWord, isSelfPractice } from '../lib/itemKind';
 import type { Learner } from '../lib/learners';
 import type { Mistake } from '../lib/mistakes';
 import { isMarked } from '../lib/needs';
@@ -83,7 +83,7 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
         : !points.length ? <p className="cw-topic rp-empty">{read
           ? empty.length ? `${uids.length > 2 ? 'No question was wrong for two or more learners' : 'No question was answered wrongly'}, but some were left empty.`
           : `No question was a problem for the class so far. A question appears here when ${uids.length > 2 ? 'two or more learners get' : 'a learner gets'} the answer wrong.`
-          : exam ? 'Nothing here yet. When the exam is marked, the questions your learners got wrong most often appear here.'
+          : exam ? `Nothing here yet. When the ${examWord(item)} is marked, the questions your learners got wrong most often appear here.`
           : 'Nothing here yet. When learners check their answers, the questions most of them got wrong appear here.'}</p>
         : <>
           <p className="hint">The questions your learners got wrong most often come first. {self ? 'An answer put right later still counts.' : exam ? '' : 'If a learner tried again, their newest answer counts.'} Only teachers see this list.</p>

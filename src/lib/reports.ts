@@ -118,7 +118,7 @@ export function pointsOf(checked: AnswerDoc[]) {
 // One learner's result on one item.
 export const isIn = (s: Status) => s === 'submitted' || s === 'marked';
 /** `toMark`: in a handed-in exam, how many pieces of writing or files wait for the teacher. Until none do, there is no total. */
-export type ItemResult = { /** A teacher opened the exam again. */ again: boolean; /** Handed in again since the results, which aren't released for this learner. */ held: boolean; toMark: number; status: Status; score: number; total: number; pct: number | null; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
+export type ItemResult = { /** A teacher opened the exam again. */ again: boolean; /** Handed in again since the results, which aren't released for this learner. */ held: boolean; toMark: number; status: Status; score: number; total: number; /** What counts in averages: the first try where it is known, else the only score there is. */ pct: number | null; /** The first try, when the latest one is different. */ first?: { score: number; total: number }; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
 export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string): ItemResult {
   const mine = answers.filter((a) => a.itemId === item.id);
   // What this learner has to do, when the lesson says: a text to read or a classmate's task is never waited for.
@@ -133,9 +133,23 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null) || Object.values(a.marks ?? {}).some((m) => m.given && m.fields));
   const status: Status = again ? 'in-progress' : examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
   const outOf = total + blank;
-  const pct = outOf > 0 && !toMark && !again ? Math.round((score / outOf) * 100) : null;
-  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct, late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+  const pct = outOf > 0 && !toMark && !again ? percent({ score, total: outOf }) : null;
+  // Work done again counts as it was the first time. One task whose first try isn't known, and the lesson's isn't.
+  const known = item.type !== 'exam' && pct !== null && checked.some((a) => a.first) && checked.every((a) => a.first || !((a.attempts ?? 1) > 1));
+  const was = known ? pointsOf(checked.map((a) => (a.first ? { ...a, score: a.first.score, total: a.first.total } : a))) : null, wasOf = was ? was.total + was.blank : 0;
+  const first = was && wasOf > 0 && (was.score !== score || wasOf !== outOf) ? { score: was.score, total: wasOf } : undefined;
+  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct: first ? percent(first) : pct, ...(first ? { first } : {}), late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
 }
+
+const percent = (r: { score: number; total: number }) => Math.round((r.score / r.total) * 100);
+/** The latest try, in percent: what the learner has now. */
+export const nowPct = (r: Pick<ItemResult, 'pct' | 'first' | 'score' | 'total'>) => (r.first ? percent(r) : r.pct);
+/** “First 2 of 8, now 8 of 8”, or nothing when there is one score to tell. */
+export const triesSay = (r: Pick<ItemResult, 'first' | 'score' | 'total'>) => (r.first ? `First ${r.first.score} of ${r.first.total}, now ${r.score} of ${r.total}` : '');
+/** The score, in a table and a download. */
+export const scoreSays = (r: Pick<ItemResult, 'pct' | 'first' | 'score' | 'total'>) => (r.pct === null ? '' : triesSay(r) || `${r.score} / ${r.total}`);
+/** Said once, by results where a learner's first and latest tries differ. */
+export const FIRST_COUNTS = 'Averages count the first try.';
 
 /** The class's average on one item: the mean of its learners' own results, whatever the number of their tasks. */
 export function itemAverage(results: Pick<ItemResult, 'pct'>[]): number | null {

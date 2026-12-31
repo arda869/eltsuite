@@ -104,6 +104,7 @@ export const FILE_LOOK: Record<string, FileLook> = {
   homework: { icon: 'self', colour: A.classes },
   practice: { icon: 'self', colour: A.classes },
   exam: { icon: 'exam', colour: '#66615b' },
+  test: { icon: 'exam', colour: '#66615b' },
   task: { icon: 'task', colour: A.lessons },
   doc: { icon: 'collab', colour: A.collab },
   pdf: { icon: 'pdf', colour: A.pdf },

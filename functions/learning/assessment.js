@@ -5,6 +5,7 @@ import { isAnswered, isHandedIn, isMarkedByHand, keyWithSame, questionIds, score
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { markOutOf } from '../ai/guides.js';
 import { firstHandIn, isLate, runLate } from './late.js';
+import { firstTry } from './first-try.js';
 import { cleanExtra, minutesFor } from './extra-time.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
@@ -188,7 +189,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       const again = t.afterCheck === 'retry' || (i.type === 'practice' && all && t.afterCheck !== 'none');
       if (!answer.get('checked') || !again || scope) throw denied();
       // Their writing and files always stay, ready to change, and the teacher keeps what was handed in (versions.js).
-      const kept = {}, version = keptVersion(answer.data(), questions);
+      const kept = {}, version = keptVersion(answer.data(), questions), first = firstTry(answer.data(), questions);
       for (const q of questions) {
         if (all && !isHandedIn(q)) continue;
         const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
@@ -196,7 +197,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
           if (Object.hasOwn(responses, q.id)) kept[q.id] = responses[q.id];
       }
       tx.update(answerRef, { responses: kept, checked: false, checkedParts: [], score: FieldValue.delete(), total: FieldValue.delete(),
-        ...(version ? { handedIn: version } : { toMark: [], waiting: waitingFor([], null, answer.get('corrections')) }), updatedAt: FieldValue.serverTimestamp() });
+        ...(first ? { first } : {}), ...(version ? { handedIn: version } : { toMark: [], waiting: waitingFor([], null, answer.get('corrections')) }), updatedAt: FieldValue.serverTimestamp() });
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {

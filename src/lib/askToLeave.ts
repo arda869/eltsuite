@@ -10,7 +10,8 @@ import { isHere } from './whichApp';
 const pathOf = (to: unknown) => new URL(typeof to === 'string' ? to : (to as { pathname?: string }).pathname || location.pathname, location.href).pathname;
 
 const words = { now: '' };
-const asked = (question: string) => ask(question, { ok: 'Leave the exam', cancel: 'Stay', stay: true });
+// “Leave the test? …”: the button says the same as the question.
+const asked = (question: string) => ask(question, { ok: question.split('?')[0], cancel: 'Stay', stay: true });
 /** For what leaves without going to another page, as signing out. */
 export const mayLeave = async () => !words.now || asked(words.now);
 
