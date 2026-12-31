@@ -3,7 +3,7 @@
   .lka-back { position: absolute; inset: 0; overflow: hidden; }
   .lka-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
   .svy-page, .svy-nav { position: relative; }
-  .svy { background: #fff8ef; }
+  .svy { --wrong: #8a4238; background: #fff8ef; }
   .cut-up { transform-box: fill-box; transform-origin: 0 100%; animation: cut-up 520ms var(--e-out) both; }
   .cut-rise { animation: cut-rise 1100ms var(--e-out) both; }
 

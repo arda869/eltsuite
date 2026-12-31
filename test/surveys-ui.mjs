@@ -256,7 +256,54 @@ async function closedInClass(s, BASE, axe) {
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
+/** The four looks: chosen in the pane, taken back with Undo, seen in Preview, and worn by everything a person answering sees. */
+const LOOKS = [['professional', 'Professional'], ['paper', 'Cut paper'], ['bold', 'Bold colour'], ['letter', 'Letter']];
+const worn = (p, k) => p.locator(`[data-sv-look="${k}"]`).first().waitFor();
+async function looks(s, BASE, axe) {
+  const { p, errors } = s, id = await start(p, BASE, /^End of course/), was = (await kept(p, id)).file; assert.deepEqual([was.look, was.art], ['professional', 'mountain']);
+  await p.getByRole('tab', { name: 'Survey', exact: true }).click(); const all = p.getByRole('radiogroup', { name: 'Look', exact: true }), one = (n) => all.getByRole('radio', { name: n, exact: true });
+  assert.deepEqual(await all.getByRole('radio').allTextContents(), LOOKS.map((l) => l[1])); assert.ok(await one('Professional').isChecked()); assert.equal(await p.getByRole('radiogroup', { name: 'Picture' }).count(), 0, 'Professional has no picture');
+  for (const [k] of LOOKS) await all.locator(`[data-sv-look="${k}"]`).first().waitFor(); await axe(p, 'Choosing how a survey looks');
+  // One press, or the arrow keys, and only the look changes. Undo takes it back.
+  await one('Cut paper').click(); await until(p, id, (x) => x.file.look === 'paper', 'the look'); await p.keyboard.press('ArrowRight'); await until(p, id, (x) => x.file.look === 'bold', 'the look by keyboard'); assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Bold colour');
+  const { look: _l, ...rest } = (await kept(p, id)).file, { look: _w, ...before } = was; assert.deepEqual(rest, before);
+  await p.locator('.suite-mark').first().hover(); await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('Control+z'); await until(p, id, (x) => x.file.look === 'paper', 'Undo');
+  await p.getByRole('radiogroup', { name: 'Picture' }).getByRole('radio').nth(2).click(); await until(p, id, (x) => x.file.art !== 'mountain', 'the picture'); await axe(p, 'Choosing a picture for a survey');
+  for (const [k, name] of LOOKS) { await one(name).click(); await p.getByRole('button', { name: 'Preview' }).click(); await p.getByRole('button', { name: 'Start' }).waitFor(); await worn(p, k); await axe(p, `The preview of a survey in ${name}`); await pic(p, `preview-${k}`); await p.getByRole('region', { name: 'Preview' }).getByRole('button', { name: 'Close', exact: true }).click(); await cards(p).first().waitFor(); }
+  // Sent out, it can still change: the round stays open, with the answers it has.
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); const win = p.getByRole('dialog', { name: 'Send “End of course”' }); await win.getByRole('button', { name: 'A link or QR code' }).click(); await win.getByLabel('Who can open it with the link').click(); await p.getByRole('option', { name: 'Anyone with the link' }).click(); await win.getByText('Anyone with the link can answer, without an account.').waitFor(); await p.keyboard.press('Escape'); await win.waitFor({ state: 'detached' });
+  const token = (await kept(p, id)).state.link.token; let v;
+  for (const [n, [k, name]] of LOOKS.entries()) {
+    await p.bringToFront(); const state = JSON.stringify((await kept(p, id)).state.rounds); await one(name).click(); await until(p, id, (x) => x.file.look === k, name); assert.equal(JSON.stringify((await kept(p, id)).state.rounds), state, 'the round is as it was');
+    v = await person(s, BASE, 'signedout', `/survey/${token}`, [{ width: 390, height: 844 }, { width: 1280, height: 800 }, { width: 320, height: 640 }, { width: 390, height: 844 }][n]); await v.getByRole('button', { name: 'Start' }).waitFor(); await worn(v, k);
+    assert.ok(await wide(v) <= 0, `${name}: sideways`); await axe(v, `A survey in ${name}: its first page`); await pic(v, `look-${k}`); await v.getByRole('button', { name: 'Start' }).click(); const seen = new Set();
+    for (let i = 0; i < 20 && !(await v.locator('.svy-end').count()); i++) {
+      const q = v.locator('.svy-q'), kind = await q.getAttribute('data-kind'), at = await q.getAttribute('data-q');
+      if (!seen.has(kind)) { seen.add(kind); await v.waitForTimeout(500); assert.ok(await wide(v) <= 0, `${name}, ${kind}: sideways`); await axe(v, `A survey in ${name}: ${kind}`); }
+      if (kind === 'grid') for (const r of await v.locator('.svq-row').all()) await r.getByRole('radio').first().check({ force: true });
+      else if (await q.locator('input:is([type=radio], [type=checkbox])').count()) await q.locator('input:is([type=radio], [type=checkbox])').first().check({ force: true });
+      else if (kind === 'text') await q.locator('textarea').fill('Everything was clear.');
+      await next(v); await v.waitForFunction((at) => document.querySelector('.svy-q')?.getAttribute('data-q') !== at, at);
+    }
+    await v.getByRole('heading', { name: 'Thank you' }).waitFor(); await worn(v, k); await v.waitForTimeout(700); await axe(v, `A survey in ${name}: thank you`); assert.ok(await wide(v) <= 0); await v.close();
+  }
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+/** A survey from before there were looks opens as Professional in the shade it had, and nothing is written into it by opening. */
+async function olderLook(s, BASE, axe) {
+  const { p, errors } = s, id = await start(p, BASE, /^End of course/);
+  await p.evaluate(async (id) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'), r = db.doc(`sharedDocs/${id}`), { look, art, ...survey } = (await r.get()).data().survey; await r.update({ survey }); }, id); await p.reload(); await cards(p).first().waitFor();
+  await p.getByRole('tab', { name: 'Survey', exact: true }).click(); assert.ok(await p.getByRole('radio', { name: 'Professional', exact: true }).isChecked()); await p.waitForTimeout(800); assert.equal((await kept(p, id)).file.look, undefined);
+  await p.getByRole('button', { name: 'Preview' }).click(); await p.getByRole('button', { name: 'Start' }).waitFor(); await worn(p, 'professional'); await axe(p, 'The preview of an older survey');
+  // On a phone the same choice is in the settings.
+  await p.getByRole('button', { name: 'Close', exact: true }).first().click(); await p.setViewportSize({ width: 390, height: 844 }); await p.reload(); await cards(p).first().waitFor(); await cards(p).first().getByRole('button', { name: 'Settings' }).click(); const sheet = p.getByRole('dialog', { name: 'Survey settings' }); await sheet.getByRole('tab', { name: 'Survey', exact: true }).click();
+  await sheet.getByRole('radio', { name: 'Letter', exact: true }).click(); await until(p, id, (x) => x.file.look === 'letter', 'a look chosen on a phone'); await axe(p, 'Choosing how a survey looks, on a phone'); assert.ok(await wide(p) <= 0);
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+
 export const surveyJourneys = {
+  'Surveys: four looks, chosen by the teacher and worn by every page': looks,
+  'Surveys: one from before the looks, and the choice on a phone': olderLook,
   'Surveys: hidden, locked or deleted in a class, and what a colleague sees': closedInClass,
   'Surveys: beside the lessons of a class, answered from there': besideLessons,
   'Surveys: in a lesson, the class is asked and a learner answers there': inALesson,

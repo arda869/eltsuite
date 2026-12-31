@@ -20,7 +20,7 @@
   .svy :is(button, input, textarea, a):focus-visible, .svq-opt:has(input:focus-visible) { outline-color: #fff; outline-offset: 3px; }
   .svy-front { position: relative; min-height: min(340px, 43cqh); } .svy-logo { position: absolute; inset-inline-start: 24px; top: 20px; z-index: 1; }
   .svy-cover { overflow-x: clip; } .svy-front > div:last-child, .svy-open { position: relative; }
-  .lkb-mark { pointer-events: none; flex: 1 1 0; min-height: 0; margin: -120px -72px 0 auto; } .lkb-mark svg { display: block; height: 100%; aspect-ratio: 400 / 428; }
+  .lkb-mark { pointer-events: none; flex: 1 1 0; min-height: 96px; /* what its margin takes back, or the name would go up under the logo */ margin: -120px -72px 0 auto; } .lkb-mark svg { display: block; height: 100%; aspect-ratio: 400 / 428; }
 
   /* The questions: large words, and answers that light up. */
   .svy[data-layout='one'] .svy-q h2 { font-size: clamp(38px, 11.4cqw, 48px); line-height: 1.02; letter-spacing: -.03em; flex-direction: column; gap: 12px; }
@@ -55,7 +55,7 @@
     .svy-open { flex: none; max-width: none; margin: 32px 0 0; padding: 24px 0 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: 40px; row-gap: 8px; align-items: end; }
     .svy-open > :is(.svy-intro, .svy-who, .svy-name, .svy-go) { grid-row: 1; } .svy-open > .svy-intro { font-size: 20px; line-height: 1.4; } .svy-open > .svy-go { align-self: end; min-height: 56px; min-width: 184px; font-size: 19px; }
     .svy-open > :is(.svy-intro, .svy-who) { align-self: end; } .svy-open > .svy-go { grid-column: 4; } .svy-open > .svy-long { grid-row: 2; grid-column: 4; text-align: center; } .svy-open > :is(.svy-kept, .svy-ai, p:not([class])) { grid-column: 1 / 4; margin: 0; } .svy-open > .svy-leave { grid-column: 4; } .svy-open > .svy-foot { grid-row: 2; grid-column: 1 / 4; border: 0; padding: 0; display: flex; gap: 16px; }
-    .lkb-mark { position: absolute; margin: 0; width: min(640px, 68cqh); height: auto; inset-inline-end: -72px; top: -72px; } .lkb-mark svg { width: 100%; height: auto; aspect-ratio: auto; } .svy-front, .svy-cover { position: static; } .svy-cover { overflow: visible; } .svy-page { overflow-x: hidden; }
+    .lkb-mark { position: absolute; min-height: 0; margin: 0; width: min(640px, 68cqh); height: auto; inset-inline-end: -72px; top: -72px; } .lkb-mark svg { width: 100%; height: auto; aspect-ratio: auto; } .svy-front, .svy-cover { position: static; } .svy-cover { overflow: visible; } .svy-page { overflow-x: hidden; }
     .svy[data-layout='one'] .svy-step { max-width: 1120px; padding: 32px 48px; }
     .svy[data-layout='one'] .svy-q h2 { font-size: 88px; line-height: .98; } .svy[data-layout='one'][data-words='mid'] .svy-q h2 { font-size: 60px; } .svy[data-layout='one'][data-words='long'] .svy-q h2 { font-size: 40px; }
     .svy[data-layout='one'] .svy-section h3 { font-size: 20px; }
@@ -75,9 +75,10 @@
   @container svy (min-width: 900px) and (min-height: 520px) and (max-height: 740px) { .svy[data-layout='one'] .svy-q h2 { font-size: 60px; } .svq-steps .svq-opt { height: calc(64px + var(--up, 0) * 20px); font-size: 40px; padding-bottom: 12px; } .svy-nav { padding-block: 12px 16px; } }
 
   /* The dashboard: the poster over it, and numbers you can read from the back of the room. */
-  .lkb-dash { position: relative; height: 176px; margin-bottom: 16px; padding: 24px; box-sizing: border-box; display: flex; align-items: flex-end; border-radius: 16px; overflow: hidden; color: #fff; }
-  .lkb-dash b { font: 600 88px/.9 Fraunces, serif; letter-spacing: -.035em; max-width: 9em; } .lkb-dash svg { position: absolute; inset-inline-end: -24px; top: -56px; width: 320px; height: 323px; color: var(--lift); }
-
+  .lkb-dash { position: relative; min-height: 176px; margin-bottom: 16px; padding: 24px; box-sizing: border-box; display: flex; align-items: flex-end; border-radius: 16px; overflow: hidden; color: #fff; }
+  .lkb-dash b { position: relative; font: 600 clamp(38px, 9cqw, 88px)/.96 Fraunces, serif; letter-spacing: -.035em; max-width: 9em; overflow-wrap: anywhere; } .lkb-dash svg { position: absolute; inset-inline-end: -24px; top: -56px; width: 320px; height: 323px; color: var(--lift); }
+  &[data-title='mid'] .lkb-dash b { font-size: clamp(30px, 6cqw, 60px); max-width: 11em; } &:is([data-title='long'], [data-title='most']) .lkb-dash svg { opacity: .45; } &[data-title='long'] .lkb-dash b { font-size: clamp(25px, 4cqw, 40px); line-height: 1.06; max-width: 18em; letter-spacing: -.02em; } &[data-title='most'] .lkb-dash b { font-size: clamp(20px, 2.8cqw, 28px); line-height: 1.16; max-width: 26em; letter-spacing: -.01em; }
+  @container dash (max-width: 560px) { .lkb-dash svg { opacity: .45; } }
   .lkb-pic svg { height: 68%; }
   @media (prefers-reduced-motion: reduce) { .lkb-tide { transition: none; } .svy-end h1::after { animation: none; } }
 }

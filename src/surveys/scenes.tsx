@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { mix, type Art as Pic } from './look';
 
-// Look A: cut-paper scenes, one for each ready-made survey, drawn in 1600 by 1000 with what matters in the left two thirds.
+// Cut paper: scenes, one for each ready-made survey, drawn in 1600 by 1000 with what matters in the left two thirds.
 // The sky and the land take the survey's colour; what stands on them keeps the colours of the minigames' box of paper.
 
 export const C = { ink: '#262420', cream: '#fffdf8', card: '#fff6e4', wood: '#5f9c84', deep: '#47806a', pine: '#2f6553', moss: '#a9d3b4', leaf: '#7fb08d', brick: '#a9593a', sand: '#f3dfb8', kraft: '#d9b487', red: '#e4694a', rust: '#c24f33', yellow: '#f4bf4f', gold: '#dda035', teal: '#3f93a0', sea: '#7cc0cc', tide: '#2b7482', peach: '#ef8f6b', slate: '#4d5a66', lilac: '#c9b7e8', purple: '#8b78c6' };
@@ -130,7 +130,7 @@ function Observation({ t, s, end }: Art) {
 }
 function Workshop({ t, s, end }: Art) {
   return <>
-    <rect x="-80" y="0" width="1760" height="1000" fill={t.haze} />{Array.from({ length: 26 }, (_, i) => Array.from({ length: 9 }, (_, k) => <circle key={`${i}-${k}`} cx={20 + i * 64} cy={190 + k * 64} r="5" fill={t.mid} />))}
+    <rect x="-400" y="-400" width="2400" height="1400" fill={t.haze} />{Array.from({ length: 26 }, (_, i) => Array.from({ length: 9 }, (_, k) => <circle key={`${i}-${k}`} cx={20 + i * 64} cy={190 + k * 64} r="5" fill={t.mid} />))}
     <g transform="translate(236 230) rotate(-6)" filter={s(3)}><rect x="-16" y="60" width="32" height="330" rx="14" fill={C.yellow} /><rect x="0" y="60" width="16" height="330" rx="8" fill={C.gold} /><path d="M-92 0H56C84 0 100 18 104 44H70L56 66H-92a12 12 0 0 1-12-12V12A12 12 0 0 1-92 0Z" fill={C.slate} /></g>
     <g transform="translate(520 236)" filter={s(3)}><path d="M-22 196-64 10C-68-14-40-14-34 4L14 180Z" fill="#e9edf0" /><path d="M22 196 64 10C68-14 40-14 34 4L-14 180Z" fill="#cfd8dd" /><circle cy="188" r="11" fill={C.slate} /><path d="M-16 200C-50 210-92 250-84 306-78 352-26 356-8 312 4 280 2 240 6 208ZM-34 240C-16 250-18 316-42 318-66 316-62 262-34 240Z" fill={C.red} fillRule="evenodd" /><path d="M16 200C50 210 92 250 84 306 78 352 26 356 8 312-4 280-2 240-6 208ZM34 240C16 250 18 316 42 318 66 316 62 262 34 240Z" fill={C.rust} fillRule="evenodd" /></g>
     <g transform="translate(800 226) rotate(5)" filter={s(3)}><rect x="-20" y="160" width="40" height="230" rx="16" fill={C.teal} /><rect x="0" y="160" width="20" height="230" rx="10" fill={C.tide} /><rect x="-46" y="104" width="92" height="66" rx="6" fill="#cfd8dd" /><path d="M-46 108C-44 50-30 20 0-14 30 20 44 50 46 108Z" fill={C.card} /><path d="M-32 46C-22 20-12 0 0-14 12 0 22 20 32 46Z" fill={C.red} /></g>

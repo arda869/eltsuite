@@ -53,6 +53,7 @@
   .svy[data-title='mid'] .svy-front h1 { font-size: 42px; } .svy[data-title='long'] .svy-front h1 { font-size: 34px; line-height: 1.08; } .svy[data-title='most'] .svy-front h1 { font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
   @container svy (min-width: 900px) and (min-height: 520px) { .svy[data-title='mid'] .svy-front h1 { font-size: 80px; line-height: .98; } .svy[data-title='long'] .svy-front h1 { font-size: 56px; line-height: 1.02; } .svy[data-title='most'] .svy-front h1 { font-size: 40px; line-height: 1.12; } }
 
-  .lkp-dash { margin-bottom: 16px; padding: 8px 0 16px; border-bottom: 4px solid var(--svy); color: var(--ink); } .lkp-dash b { font: 600 44px/1.05 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .lkp-dash { margin-bottom: 16px; padding: 8px 0 16px; border-bottom: 4px solid var(--svy); color: var(--ink); } .lkp-dash b { font: 600 clamp(30px, 5cqw, 44px)/1.05 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
+  &[data-title='long'] .lkp-dash b { font-size: clamp(24px, 3.4cqw, 34px); line-height: 1.12; } &[data-title='most'] .lkp-dash b { font-size: clamp(20px, 2.6cqw, 26px); line-height: 1.2; }
   @media (prefers-reduced-motion: reduce) { .lkp-band i { transition: none; } }
 }

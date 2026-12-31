@@ -5,6 +5,8 @@ import { useAuth } from '../lib/auth';
 import { EmailLink, mail } from '../public/EmailLink';
 import { ReadBlocks, sayOf } from './Blocks';
 import { surveyColour } from './colour';
+import { DashHead } from './DashHead';
+import { lookOf } from './look';
 import { boardAt, whyNot, type Door, type SharedBoard } from './store';
 
 // A survey's dashboard as it is shared: to read and to print. The server draws it from its maker's own blocks and sends only
@@ -31,8 +33,9 @@ function View({ door, open = false }: { door: Door; open?: boolean }) {
   const form = reading?.form ?? {}, ink = surveyColour(about.colour, form.look);
   return (
     <div className="dshv">
-      <header><div>{about.logo && <img src={about.logo} alt={about.org} />}<div><h1>{about.title}</h1><p>{[about.by, about.org, about.anonymous ? 'Anonymous answers' : ''].filter(Boolean).join(' · ')}</p><p>{[round.of > 1 ? `Round ${round.n}` : '', dates].filter(Boolean).join(' · ')}</p></div><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></header>
+      <header><div>{about.logo && <img src={about.logo} alt={about.org} />}<div><h1 data-over={lookOf(form) === 'paper' ? undefined : ''}>{about.title}</h1><p>{[about.by, about.org, about.anonymous ? 'Anonymous answers' : ''].filter(Boolean).join(' · ')}</p><p>{[round.of > 1 ? `Round ${round.n}` : '', dates].filter(Boolean).join(' · ')}</p></div><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></header>
       <main className="dsh"><div className="dsh-page">
+        <DashHead title={about.title} survey={form} tone={ink} />
         {[...(got.filtered ? ['These are some of the answers: the person who shared this has filtered them.'] : []), ...sayOf(reading, board)].map((t) => <p key={t} className="dsh-say">{t}</p>)}
         <ReadBlocks board={board} reading={reading} colour={ink} />
       </div></main>
