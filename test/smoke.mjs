@@ -221,9 +221,12 @@ async function lessonTypeNow(p) {
 async function session(browser, { as = 'teacher', owner = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1300, height: 900 }, deviceScaleFactor: Number(process.env.SMOKE_SCALE) || 1 });
   const errors = [];
+  // A page that keeps drawing itself again: React says so, but not which part it is. The way to it says that.
+  await ctx.addInitScript(() => { const say = console.error; console.error = (...a) => { say(...a); if (/update depth/.test(String(a[0]))) console.log('DEPTH ' + new Error().stack); }; });
   const watch = (pg) => {
+    pg.on('console', (m) => { if (m.text().startsWith('DEPTH ')) console.log(m.text().replace(/\s+/g, ' ').slice(0, 3000)); });
     pg.on('pageerror', (e) => errors.push('Crash: ' + e.message));
-    pg.on('console', (m) => m.type() === 'error' && !NOISE.some((n) => n.test(m.text())) && errors.push('Error: ' + m.text().slice(0, 500)) && /update depth/.test(m.text()) && console.log('DEPTH ' + pg.url() + ' ' + m.text().slice(200, 2600).replace(/\s+/g, ' ')));
+    pg.on('console', (m) => m.type() === 'error' && !NOISE.some((n) => n.test(m.text())) && errors.push('Error: ' + m.text().slice(0, 500)));
   };
   ctx.on('page', watch);
   const p = await ctx.newPage();
