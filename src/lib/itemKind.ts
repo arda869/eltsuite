@@ -66,7 +66,11 @@ export type Group = 'lesson' | 'self' | 'test' | 'exam';
 export const GROUPS: Group[] = ['lesson', 'self', 'test', 'exam'];
 export const GROUP_LABEL: Record<Group, string> = { lesson: 'Lessons', self: SELF_PRACTICE, test: 'Tests', exam: 'Exams' };
 export const GROUP_ONE: Record<Group, string> = { lesson: 'Lesson', self: SELF_PRACTICE, test: 'Test', exam: 'Exam' };
-export const groupOf = (x: Kinded): Group => (x?.type === 'exam' ? examWord(x) : isSelfPractice(x?.type) ? 'self' : 'lesson');
+/** Of an item, or of its type alone (which can't tell a test from an exam). */
+export function groupOf(of: Kinded | string): Group {
+  const x = typeof of === 'string' ? { type: of } : of;
+  return x?.type === 'exam' ? examWord(x) : isSelfPractice(x?.type) ? 'self' : 'lesson';
+}
 
 // New exams can't be made, so a copy of one is self-practice and a copied task has no exam mode. The
 // exam that was copied keeps both. A copy of a test is a test nobody has taken yet, with the same time limit.
