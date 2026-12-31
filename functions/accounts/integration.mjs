@@ -62,10 +62,13 @@ db.recursiveDelete = async ref => {
  if(ref.path === 'classes/owned' && !interrupted){ interrupted=true; await ref.delete(); throw Error('interrupted after parent removal'); }
  return originalDelete(ref);
 };
+// The emails with news and tips: what this teacher was sent, and the secret in their links.
+for(const u of ['teacher','other']){await db.doc(`ownEmails/e/people/${u}`).set({uid:u});await db.doc(`emailNews/${u}`).set({key:'k'})}await db.doc('ownEmails/e').set({name:'News'});
 await assert.rejects(processDeletion(db,identities,realtime,'teacher'));
 assert.equal((await db.doc('classes/owned').get()).exists,false);
 assert.equal((await db.doc('classes/owned/items/i/tasks/t/versions/v').get()).exists,true);
 await processDeletion(db,identities,realtime,'teacher');
+for(const [u,there] of [['teacher',false],['other',true]])assert.deepEqual([(await db.doc(`ownEmails/e/people/${u}`).get()).exists,(await db.doc(`emailNews/${u}`).get()).exists],[there,there]);
 assert.equal((await db.doc('accountDeletions/teacher').get()).get('status'),'complete');
 assert.deepEqual(deleted.sort(),['guest','learner','teacher']);
 for(const path of ['teacherNotes/teacher','classes/live','classes/live/learners/g','users/guest','resourceLessonCodes/111111','resourceLessonRuns/old','resourceLessonRuns/old/participants/p','resourceLessonCodes/222222','resourceLessonRuns/reused','users/teacher','users/teacher/media/m','users/teacher/learning/elsewhere','classes/owned','classes/owned/items/i/tasks/t/versions/v','classCodes/OWN','sharedDocs/mine','teachingCoach/teacher/conversations/c/turns/t'])assert.equal((await db.doc(path).get()).exists,false,path);
@@ -76,6 +79,7 @@ assert.deepEqual((await db.doc('orgs/o').get()).get('adminEmails'),['other@examp
 assert.ok(realRemoved.includes('collab/owned_doc'));
 assert.equal(realRemoved.includes('collab/their-words'),false);
 await processDeletion(db,identities,realtime,'teacher');
+for(const [u,there] of [['teacher',false],['other',true]])assert.deepEqual([(await db.doc(`ownEmails/e/people/${u}`).get()).exists,(await db.doc(`emailNews/${u}`).get()).exists],[there,there]);
 assert.equal(deleted.length,3);
 await assert.rejects(submit(login('admin'),'other'));
 await db.doc('orgs/o').update({adminEmails:['other@example.com','admin@example.com']});
