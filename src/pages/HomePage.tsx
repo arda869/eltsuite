@@ -27,7 +27,7 @@ import { FileIcon, type FileKind } from '../components/FileIcon';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails, useClassWaiting } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { classDates, classPhase, type ClassDoc, type Item } from '../lib/classes';
+import { classDates, classPhase, isDemo, type ClassDoc, type Item } from '../lib/classes';
 import { isTaught } from '../lib/classList';
 import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { newFileRows } from '../lib/newFileMenu';
@@ -103,7 +103,7 @@ export function HomePage() {
   const cardMenu = useClassCardMenu(active);
   // Their own class before one a colleague shares with them.
   const mine = active.filter((c) => c.teacherId === uid);
-  const addTo = mine.find((c) => !c.learnerCount) ?? mine[0];
+  const own = mine.filter((c) => !isDemo(c)), addTo = own.find((c) => !c.learnerCount) ?? own[0];
   const waiting = useClassWaiting(ids), checks = useWaitingChecks(ids);
   const docs = useMyDocs(uid);
   const chats = useChats(withChats ? uid : undefined);
@@ -340,11 +340,11 @@ export function HomePage() {
 
         {drawn && withClasses && uid && <OverPage><Suspense fallback={null}><LearningOnHome uid={uid} /></Suspense></OverPage>}
 
-        {/* The first Home already says the first step: the rest of them follow the first class. */}
+        {/* The first Home already says the first step: the rest of them follow the first class. The demo class ticks nothing. */}
         {ready && !first && <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
-          class: (classes?.length ?? 0) > 0,
-          learners: active.some((c) => (c.learnerCount ?? 0) > 0),
-          lesson: Object.values(items).some((list) => list.some((i) => i.type === 'lesson')),
+          class: !!classes?.some((c) => !isDemo(c)),
+          learners: active.some((c) => !isDemo(c) && (c.learnerCount ?? 0) > 0),
+          lesson: active.some((c) => !isDemo(c) && !!items[c.id]?.some((i) => i.type === 'lesson')),
           doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
         }} />}
       </PageFrame>

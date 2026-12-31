@@ -43,7 +43,21 @@
   </head>
   <body>
     <div id="root"><div class="boot" role="status" aria-label="Loading"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#d98f63"/><rect x="14" y="12" width="5.5" height="24" rx="2.75" fill="#fff"/><rect x="14" y="12" width="21" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="21.25" width="15" height="5.5" rx="2.75" fill="#fff"/><rect x="14" y="30.5" width="21" height="5.5" rx="2.75" fill="#fff"/></svg></div></div>
-    <style>.boot{position:fixed;inset:0;display:grid;place-items:center;background:#f8f8f9}[data-theme=dark] .boot{background:#1f1d1b}.boot svg{animation:boot 1.2s ease-in-out infinite}@keyframes boot{50%{opacity:.55;transform:scale(.94)}}</style>
+    <style>.boot{position:fixed;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;background:#f8f8f9}[data-theme=dark] .boot{background:#1f1d1b}.boot svg{animation:boot 1.2s ease-in-out infinite}@keyframes boot{50%{opacity:.55;transform:scale(.94)}}.boot.late{align-content:center;padding:24px;text-align:center}.boot.late svg{animation:none}.boot p{max-width:360px;margin:16px auto 0;font:16px/1.5 Karla,system-ui,sans-serif;color:#262420}[data-theme=dark] .boot p{color:#ece8e2}.boot a{color:inherit}</style>
+    <script>
+      /* Still only the logo after 10 seconds: ELT Suite couldn't start here, so say what to do. Written for old browsers, which never run the script below. */
+      setTimeout(function () {
+        var b = document.querySelector('#root > .boot');
+        if (!b) return;
+        var app = false;
+        try { app = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}
+        var say = function (html) { var p = document.createElement('p'); p.innerHTML = html; b.appendChild(p); };
+        b.className = 'boot late';
+        b.removeAttribute('aria-label');
+        say('ELT Suite hasn’t opened yet. Check your internet connection, then ' + (app ? 'close the app and open it again.' : '<a href="">reload the page</a>.'));
+        say((app ? 'If that doesn’t help, update the app in the App Store.' : 'If that doesn’t help, update your browser or try another one.') + ' You can also write to us at <a href="mailto:arda@eltsuite.com">arda@eltsuite.com</a>.');
+      }, 10000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,12 +1,19 @@
-import { ask } from './ask';
+import { getDoc } from 'firebase/firestore';
+import { ask, tell } from './ask';
 import type { Item } from './classes';
 import { GROUP_ONE, groupOf, isAlone, isMaterial, kindNoun, toolOf } from './itemKind';
+import { isLive, liveRef, type LiveState } from './live';
 import { hasNotes } from './privateNotes';
 
 /** Asks before a lesson (or a practice, exam or set of cards) is deleted, the same from the class and from the lesson. The
  *  server takes everything that goes with it (functions/learning/lesson-deleted.js), every teacher's notes too. Only your
- *  own can be named here: a colleague's are theirs to know about. */
+ *  own can be named here: a colleague's are theirs to know about. A lesson being taught stays: learners are in it. */
 export async function askDelete(classId: string, item: Pick<Item, 'id' | 'title' | 'type' | 'tool'>, uid?: string) {
+  const live = await getDoc(liveRef(classId)).then((s) => s.data() as LiveState | undefined, () => undefined);
+  if (isLive(live) && live?.itemId === item.id) {
+    await tell(`“${item.title}” is being taught now, so you can’t delete the lesson yet. Open the lesson and press End the lesson. Then you can delete the lesson.`);
+    return false;
+  }
   if (isMaterial(item)) {
     const tool = toolOf(item);
     const what = tool === 'ask' ? 'Your learners’ answers will be deleted too.' : tool === 'survey' ? 'Learners can’t answer it from here any more. The survey and the answers it has stay in Surveys.' : tool === 'note' ? '' : tool === 'link' ? 'Learners won’t see the link any more.' : 'Learners can’t open it any more. Yours stays in My Files.';

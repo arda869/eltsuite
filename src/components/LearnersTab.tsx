@@ -28,6 +28,7 @@ import { isOnline, usePresence } from '../lib/presence';
 import { ago } from '../lib/activity';
 import { LearnerDetail } from './LearnerDetail';
 import { MoreButton } from './MoreButton';
+import { PinButton } from './PinButton';
 import { PhoneSheet, RowSwipe, SheetRow } from './phone';
 import { PickSheet } from './phone/PickSheet';
 import { usePhone } from '../lib/useMedia';
@@ -284,13 +285,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                 </span>
                 {!manage && !phone && <LangChips classId={c.id} learner={l} all={learners} edits={edits} />}
                 {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
-                {!edits || phone ? null : own[l.id] ? (
-                  <span className="lr-own" title={tr('Only the learner knows their password. If they forget it, you can remove them and add them again, but they’ll have a new account without their work.')}>Own {own[l.id]}</span>
-                ) : (
-                  <button type="button" className={'lr-pin' + (shown[l.id] ? ' on' : '')} aria-label={shown[l.id] ? `Hide ${first}’s PIN, ${(pins[l.id] ?? '').split('').join(' ')}` : `Show ${first}’s PIN`} onClick={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))}>
-                    {shown[l.id] ? <b>{pins[l.id] ?? '—'}</b> : 'Show PIN'}
-                  </button>
-                )}
+                {edits && !phone && <PinButton name={l.displayName} pin={pins[l.id]} own={own[l.id]} on={!!shown[l.id]} onPress={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))} />}
                 <span className="lr-acts">
                   {!manage && !(phone && edits) && <button type="button" className="cw-more" aria-label={`Message ${first}`} data-tip={`Message ${first}`} onClick={() => void message(l)}><UiIcon name="message" size={18} /></button>}
                   {edits && <MoreButton label={`More for ${l.displayName}`} items={() => menu(l)} />}

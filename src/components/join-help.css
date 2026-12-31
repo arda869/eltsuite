@@ -1,0 +1,9 @@
+/* Help them join (JoinHelp.tsx): what a learner who isn't here needs, under their name in People. */
+.jh-open { flex: none; margin-left: auto; white-space: nowrap; }
+.jh { flex: none; box-sizing: border-box; width: 100%; margin: 0 0 8px; padding: 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--card, var(--paper)); color: var(--ink); font: 13px/1.4 var(--sans); }
+.jh dl { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.jh dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.jh dt { flex: none; color: var(--muted); }
+.jh dd { margin: 0; min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.jh p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.jh-under { display: flex; padding-left: 36px; margin-bottom: 8px; } .jh-under .jh-open { margin-left: 0; }

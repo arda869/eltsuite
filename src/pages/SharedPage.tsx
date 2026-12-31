@@ -61,6 +61,7 @@ function SignInFirst({ what, from }: { what: string; /** An invitation from a co
       <UiIcon name={from === undefined ? 'lock' : 'groups'} size={26} />
       <h1 className="page-title">{from === undefined ? `Sign in to open ${what}` : `${from || 'A teacher'} invites you to be colleagues`}</h1>
       {from !== undefined && <p>Colleagues on ELT Suite can share lessons and files, and write to each other.</p>}
+      {from === undefined && <p>This link is for teachers. If you’re a learner, ask your teacher for the learners’ link, or <Link to="/join">join your class</Link>.</p>}
       <p className="hint">Sign in and you’ll come straight back here{from === undefined ? '' : ' to accept'}.{open ? ' No account yet? You can make a free one on the next page.' : ''}</p>
       <span className="sp-ways">
         <button type="button" className="btn primary" onClick={() => go('/signin')}>Sign in</button>
@@ -80,6 +81,13 @@ function Shell({ title = 'Shared with you', children }: { title?: string; childr
   );
 }
 
+/** A learner who opens a teacher's link. */
+const ForTeachers = () => (
+  <CantOpen account title="This link is for teachers" actions={<Link className="btn primary" to="/">Go to my class</Link>}>
+    You can’t open the link as a learner. Ask your teacher for the learners’ link.
+  </CantOpen>
+);
+
 export function SharedPage() {
   const { id = '' } = useParams(), phone = usePhone();
   const { user, ready } = useAuth();
@@ -88,7 +96,7 @@ export function SharedPage() {
   const [cur, setCur] = useState(0);
   // “Make a copy” in Shared opens the page with the window that asks where.
   const [copying, setCopying] = useState(() => new URLSearchParams(location.search).has('copy'));
-  const teacher = !!user && !isLearnerEmail(user.email);
+  const teacher = !!user && !user.isAnonymous && !isLearnerEmail(user.email);
   useEffect(() => {
     if (!teacher) return;
     readShare(id).then((s) => {
@@ -100,6 +108,7 @@ export function SharedPage() {
     });
   }, [id, teacher]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return <Loader label="Opening" />;
+  if (user && !teacher) return <ForTeachers />;
   if (!teacher) return <Shell>{<SignInFirst what="something a colleague shared" />}</Shell>;
   if (sh === undefined) return <Shell>{<Loader label="Opening the shared file" />}</Shell>;
   if (sh === null || sh === 'denied')
@@ -361,11 +370,12 @@ export function ColleagueJoin() {
   const { user, ready } = useAuth();
   const [from, setFrom] = useState<{ name: string; email?: string; from: string } | null | undefined>(undefined);
   const [state, setState] = useState<'' | 'busy' | 'done' | 'self' | 'org' | 'error'>('');
-  const teacher = !!user && !isLearnerEmail(user.email);
+  const teacher = !!user && !user.isAnonymous && !isLearnerEmail(user.email);
   useEffect(() => {
     if (teacher) readColleagueLink(token).then(setFrom, () => setFrom(null));
   }, [token, teacher]);
   if (!ready) return <Loader label="Opening" />;
+  if (user && !teacher) return <ForTeachers />;
   if (!teacher) return <Shell title="Invitation">{<SignInFirst what="this invitation" from={nameInLink(window.location.hash)} />}</Shell>;
   if (from === undefined) return <Shell title="Invitation">{<Loader label="Opening the invitation" />}</Shell>;
   if (from === null) return <CantOpen title="This invitation has ended" actions={<Link className="btn primary" to="/people">Go to People</Link>}>Ask your colleague for a new link.</CantOpen>;

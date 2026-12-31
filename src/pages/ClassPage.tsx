@@ -14,7 +14,7 @@ import { Loader } from '../components/Loader';
 import { sendKeptMarks } from '../lib/giveMarks';
 import { sendKeptNotes } from '../lib/giveNotes';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { DELETE_AFTER_DAYS, restoreClass } from '../lib/deletion';
@@ -46,6 +46,7 @@ import { ClassRecordings } from '../components/Recordings';
 import { rememberPlace } from '../lib/phoneWay';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
+import { ClassMissing } from '../components/ClassMissing';
 import { JoinProjector } from '../components/JoinProjector';
 import { later } from '../components/later';
 const AnnounceDialog = later(() => import('../components/AnnounceDialog').then((m) => m.AnnounceDialog));
@@ -236,29 +237,16 @@ export function ClassPage() {
       </TopBar>
 
       {c === null && (
-        <div className="class-missing">
-          <h1 className="page-title">{why.code === 'deleted' ? 'We couldn’t find this class' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}</h1>
-          <p className="hint">
-            {why.code === 'deleted'
-              ? 'It may have been deleted, or the link may be wrong.'
-              : why.code === 'permission-denied'
-                ? tr('Your account doesn’t have access to this class. You may have left its organisation, a co-teacher may have removed you, or the class may belong to another of your accounts.')
-                : why.code === 'unavailable'
-                  ? 'Check your connection and try again.'
-                  : 'We couldn’t open it. Try again in a moment.'}
-          </p>
-          {why.code !== 'deleted' && <span className="hint small">
-            Class {classId} · {why.code || 'unknown'}
-          </span>}
-          <span style={{ display: 'flex', gap: 8 }}>
-            {why.code !== 'deleted' && <button type="button" className="btn" onClick={() => (setC(undefined), setWhy({ code: '', attempt: 0 }))}>
-              Try again
-            </button>}
-            <Link to="/classes" className="btn primary">
-              Back to your classes
-            </Link>
-          </span>
-        </div>
+        <ClassMissing title={why.code === 'deleted' ? 'We couldn’t find this class' : why.code === 'unavailable' ? 'We couldn’t reach the class' : 'This class can’t be opened'}
+          detail={why.code === 'deleted' ? undefined : `Class ${classId} · ${why.code || 'unknown'}`} onRetry={why.code === 'deleted' ? undefined : () => (setC(undefined), setWhy({ code: '', attempt: 0 }))} back={{ label: 'Back to your classes', to: '/classes' }}>
+          {why.code === 'deleted'
+            ? 'It may have been deleted, or the link may be wrong.'
+            : why.code === 'permission-denied'
+              ? tr('Your account doesn’t have access to this class. You may have left its organisation, a co-teacher may have removed you, or the class may belong to another of your accounts.')
+              : why.code === 'unavailable'
+                ? 'Check your connection and try again.'
+                : 'We couldn’t open it. Try again in a moment.'}
+        </ClassMissing>
       )}
       {c === undefined && <Loader full label="Opening the class" />}
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
