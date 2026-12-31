@@ -9,7 +9,7 @@ import type { MiniGame, MiniItem } from './model';
 import { pastedRows, useOneStep } from './pasted';
 import { MOST_ANSWERS, partsOf, withPart } from './prizeRules';
 
-// The questions of Top prize and Double or nothing: each with a box for the question, one for the right answer and one for each
+// The questions of Top prize and Double up: each with a box for the question, one for the right answer and one for each
 // wrong one. They are kept in one line, the right answer first (prizeRules.ts, partsOf); a teacher never sees that.
 
 type Fields = { game: MiniGame; onChange: (g: MiniGame) => void; space?: string; /** The most questions a game holds. */ most: number; /** Which of them won’t be in the game, in words. */ left: string };

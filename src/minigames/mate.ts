@@ -1,12 +1,12 @@
 import { mateOf, pairOf, votesOf, type Here } from './classicRules';
 import { kindOf } from './kinds';
 import type { MiniGame } from './model';
-import { moneyOf, teacherClimb, teacherWorth, full } from './prizeRules';
+import { moneyOf, teacherClimb, teacherRight, teacherWorth, full } from './prizeRules';
 import { markOf, scoreOf, takesTurns, turnOf, type MiniPlay } from './rules';
 import type { Mood, Rival, Versus } from './rival';
 
 // A teacher and one learner who play a minigame together (classicRules.ts, pairOf). In most games they take turns, a question each, in one
-// game on both screens (rules.ts, turnOf). In Top prize and Double or nothing both answer the same question, and nothing of the other's is
+// game on both screens (rules.ts, turnOf). In Top prize and Double up both answer the same question, and nothing of the other's is
 // seen until both have. Noughts and crosses and Hot potato have two players of their own. What the teacher does is marked `c` in the play, as the
 // computer's go is, or is kept in `tv`: nothing that counts a learner's answers meets it.
 
@@ -21,7 +21,7 @@ export const matesScore = (game: MiniGame, people: Here[]) => !!pairOf(people) &
 /** What the teacher has, in what the learner's is counted in. */
 export function teacherScore(game: MiniGame, play: MiniPlay): number {
   if (game.game === 'ladder') return teacherClimb(game, play).money;
-  if (game.game === 'double') return teacherWorth(game, play);
+  if (game.game === 'double') return teacherWorth(play);
   return Object.values(play.a).reduce((n, m) => n + (m.r && m.c ? (m.n ? 10 : 20) + (m.b ?? 0) : 0), 0);
 }
 /** The score of whoever is at this screen: their own where the teacher plays, and the learner's everywhere else. */
@@ -38,7 +38,7 @@ export function mateNow(game: MiniGame, play: MiniPlay | null, moment: { i: numb
     if (turnOf(game, play, moment.i, people) !== mate.id) return say('ready', '');
     return !moment.ended ? say('thinks', 'Playing now') : mark.r ? say(mark.n ? 'later' : 'right', mark.n ? 'Got it in the end' : 'Got it') : say('missed', 'Missed it');
   }
-  if (moment.ended) { const ok = mate.teacher ? play.tv?.at(-1) === '2' : !!mark.r; return say(ok ? 'right' : 'missed', ok ? 'Right' : 'Not right'); }
+  if (moment.ended) { const ok = mate.teacher ? teacherRight(play) : !!mark.r; return say(ok ? 'right' : 'missed', ok ? 'Right' : 'Not right'); }
   if (mate.teacher && game.game === 'ladder' && teacherClimb(game, play).out) return say('out', 'Out');
   return votesOf(mark, [mate]).length ? say('ready', 'Has chosen') : say('thinks', 'Choosing');
 }

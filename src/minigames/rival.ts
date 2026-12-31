@@ -3,7 +3,7 @@ import { blocksOf, legOf, linesIn } from './dashRules';
 import { kindOf } from './kinds';
 import type { MiniGame, MiniKind } from './model';
 import { trayNow } from './classicKinds';
-import { FIRST, full, linesOf, mayKeep, moneyOf, prizesFor, safeFor } from './prizeRules';
+import { FIRST, full, linesOf, moneyOf, prizesFor, safeFor } from './prizeRules';
 import { choicesFor, markOf, scoreOf, seedOf, wordsOf, type MiniPlay } from './rules';
 import { chance } from './soundRules';
 
@@ -22,7 +22,7 @@ export const hasRival = (k: MiniKind) => !WITHOUT.has(k);
 export const rivalPlays = (game: MiniGame, people: Here[]) => !!game.settings.computer && hasRival(game.game) && alone(people);
 
 /** How often it is right at once: easy, fair, hard. In Top prize one mistake ends its go, so it makes fewer. */
-const RIGHT = [0.36, 0.55, 0.77], CLIMBS = [0.7, 0.82, 0.92], DOUBLES = [0.52, 0.68, 0.84];
+const RIGHT = [0.36, 0.55, 0.77], CLIMBS = [0.7, 0.82, 0.92];
 /** How much it slows down when it is ahead, and tries harder when it is behind. On hard it hardly slows down. */
 const EASES = [1, 0.8, 0.5];
 /** How many questions of this play are over. One that comes back later counts once: the computer answers it the first time. */
@@ -32,7 +32,7 @@ const answered = (play: MiniPlay) => (play.vs ?? '').split('') as Did[];
 /** What it does with question number `n`, from the scores before it. */
 export function didAt(game: MiniGame, play: MiniPlay, n: number): Did {
   const level = levelOf(game.settings), luck = (what: string) => chance(`${seedOf(play)}:${n}:${what}`);
-  if (game.game === 'ladder' || game.game === 'double') return luck('computer') < (game.game === 'ladder' ? CLIMBS : DOUBLES)[level] ? '2' : '0';
+  if (game.game === 'ladder' || game.game === 'double') return luck('computer') < (game.game === 'ladder' ? CLIMBS : RIGHT)[level] ? '2' : '0';
   const lead = (rivalScore(game, play) - scoreOf(play, game)) / 20, ease = lead > 1 ? -0.12 * Math.min(3, lead - 1) * EASES[level] : lead < -1 ? 0.07 * Math.min(3, -lead - 1) : 0;
   if (luck('computer') < Math.min(0.96, RIGHT[level] + ease)) return '2';
   return game.settings.lives !== 1 && luck('again') < 0.5 ? '1' : '0';
@@ -58,24 +58,14 @@ export function rivalClimb(game: MiniGame, play: MiniPlay): RivalClimb {
   const end = did.indexOf('0'), done = Math.min(steps, end < 0 ? did.length : end), safe = safeFor(steps).filter((i) => i < done).pop();
   return { done, out: end >= 0, top: done >= steps, money: end >= 0 ? (safe === undefined ? 0 : prizes[safe]) : done ? prizes[done - 1] : 0 };
 }
-export type RivalPile = { pile: number; kept: number; best: number; /** It has just put its coins away. */ keeps: number };
-/** Its own piles in Double or nothing. Before each question it may keep what it has: the better it is, the longer it dares to wait. */
-export function rivalPile(game: MiniGame, play: MiniPlay): RivalPile {
-  const p: RivalPile = { pile: FIRST, kept: 0, best: 0, keeps: 0 }, all = linesOf(game, play).length, did = answered(play), dares = [400, 1600, 3200][levelOf(game.settings)];
-  for (let n = 0; n <= did.length && n < all; n++) {
-    const luck = chance(`${seedOf(play)}:${n}:keeps`); p.keeps = 0;
-    if (mayKeep(game) && p.pile > FIRST && (p.pile >= dares ? luck < 0.8 : luck < 0.12 || (n === all - 1 && luck < 0.6))) { p.keeps = p.pile; p.kept += p.pile; p.pile = FIRST; }
-    if (n === did.length) break;
-    if (did[n] === '0') p.pile = FIRST; else { p.pile *= 2; p.best = Math.max(p.best, p.pile); }
-  }
-  return p;
-}
+/** Its own coins in Double up: twice as many after each right answer. */
+export const rivalPile = (play: MiniPlay) => answered(play).reduce((n, d) => (d === '0' ? n : n * 2), FIRST);
 /** The stars it picks up on the way to a gate in Track dash: some of those that lie there. */
 const starsAt = (game: MiniGame, play: MiniPlay, n: number) => Math.round([6, 9, 18][blocksOf(game.settings)] * ([0.2, 0.3, 0.4][levelOf(game.settings)] + chance(`${seedOf(play)}:${n}:stars`) * 0.2));
 /** Its score, in what the learner's is counted in. */
 export function rivalScore(game: MiniGame, play: MiniPlay): number {
   if (game.game === 'ladder') return rivalClimb(game, play).money;
-  if (game.game === 'double') { const p = rivalPile(game, play); return mayKeep(game) ? p.kept + (p.pile > FIRST ? p.pile : 0) : p.best; }
+  if (game.game === 'double') { const n = rivalPile(play); return n > FIRST ? n : 0; }
   let run = 0;
   return answered(play).reduce((sum, d, n) => {
     run = d === '2' ? run + 1 : 0;
@@ -110,7 +100,7 @@ export type Rival = {
   /** How far it is ahead, in points. */ lead: number;
 };
 const GOT: Partial<Record<MiniKind, string>> = { bridge: 'Bridge built', maze: 'Got there', ladder: 'Up a step', double: 'Doubled', train: 'Right order', sort: 'Right truck', safari: 'Got a photo', drums: 'Right rhythm', echo: 'All of it', bugs: 'Corrected' };
-const NOT: Partial<Record<MiniKind, string>> = { bridge: 'Fell in', maze: 'Caught', ladder: 'It’s out', double: 'Lost its pile', train: 'Too late', sort: 'Wrong truck', safari: 'Wrong animal', drums: 'Off the beat', echo: 'Forgot it' };
+const NOT: Partial<Record<MiniKind, string>> = { bridge: 'Fell in', maze: 'Caught', ladder: 'It’s out', train: 'Too late', sort: 'Wrong truck', safari: 'Wrong animal', drums: 'Off the beat', echo: 'Forgot it' };
 /** The computer at this moment. null: it doesn't play. */
 export function rivalNow(game: MiniGame, play: MiniPlay | null, moment: { i: number; from: number; ended: boolean } | null, g: number, people: Here[]): Rival | null {
   if (!play || !rivalPlays(game, people)) return null;
@@ -121,8 +111,8 @@ export function rivalNow(game: MiniGame, play: MiniPlay | null, moment: { i: num
   const again = !!moment && !moment.ended && mark!.t !== undefined, came = moment?.ended ? last : undefined, back = !!moment?.ended && (mark!.n ?? 0) + (mark!.k ?? 0) > (mark!.r ? 0 : 1) && !!kindOf(game.game).later;
   if (came && !back) return { ...now, mood: came === '2' ? 'right' : came === '1' ? 'later' : 'missed', says: came === '2' ? GOT[game.game] ?? 'Got it' : came === '1' ? 'Second try' : NOT[game.game] ?? 'Missed it' };
   if (!moment || again || back) return { ...now, mood: 'ready', says: '' };
-  const at = g - moment.from, time = rivalTime(game, play, moment.i, moment.from), read = readingTime(game, play, moment.i), parts = kindOf(game.game).steps(wordsOf(game, play)[moment.i]).length, keeps = game.game === 'double' ? rivalPile(game, play).keeps : 0;
-  return { ...now, mood: at >= time ? 'ready' : 'thinks', says: keeps ? `Keeps ${full(keeps)}` : at >= time ? 'Ready' : '', built: parts > 1 ? Math.floor(Math.min(1, Math.max(0, (at - read) / (time - read))) * parts) / parts : null };
+  const at = g - moment.from, time = rivalTime(game, play, moment.i, moment.from), read = readingTime(game, play, moment.i), parts = kindOf(game.game).steps(wordsOf(game, play)[moment.i]).length;
+  return { ...now, mood: at >= time ? 'ready' : 'thinks', says: at >= time ? 'Ready' : '', built: parts > 1 ? Math.floor(Math.min(1, Math.max(0, (at - read) / (time - read))) * parts) / parts : null };
 }
 
 /** How it ended. */

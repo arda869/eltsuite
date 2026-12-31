@@ -112,10 +112,10 @@ async function minigames({ p, ctx, demo, errors }, BASE, axe) {
   await p.goto(home); await p.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByRole('menuitem', { name: 'Minigame', exact: true }).click();
   const w = p.getByRole('dialog', { name: 'Minigame' }), potato = w.getByRole('radio', { name: /My Hot potato/ }); await potato.waitFor();
   assert.ok(await potato.isDisabled(), 'nobody passes a potato to themselves'); assert.match(await potato.innerText(), /Hot potato is for groups\. Add it in a lesson\./);
-  await w.getByRole('radio', { name: /My Double or nothing/ }).click(); await axe(p, 'Add a minigame to a class'); await pic(p, 'game-window');
+  await w.getByRole('radio', { name: /My Double up/ }).click(); await axe(p, 'Add a minigame to a class'); await pic(p, 'game-window');
   await w.getByRole('button', { name: 'Add minigame', exact: true }).click(); await w.waitFor({ state: 'detached' });
   const game = await found(p, c, (x) => x.tool === 'minigame'); assert.equal(game.type, 'practice'); assert.equal(game.game, 'double'); assert.ok(!game.hidden);
-  await row(game.id).getByText('Double or nothing', { exact: true }).waitFor(); await pic(p, 'game-class');
+  await row(game.id).getByText('Double up', { exact: true }).waitFor(); await pic(p, 'game-class');
 
   // From its own page: on its own is chosen already. Hot potato goes in a lesson, and the window says why.
   await p.goto(`${BASE}/doc/${files.bridge}`); await p.locator('.dp-add').click(); const win = p.getByRole('dialog', { name: 'Add to a class' }); await win.getByRole('checkbox').first().waitFor(); await axe(p, 'Add a minigame from its page'); await pic(p, 'game-from-page');
@@ -136,7 +136,7 @@ async function minigames({ p, ctx, demo, errors }, BASE, axe) {
   await p.getByRole('button', { name: 'Play in class' }).click(); const big = p.getByRole('dialog', { name: /played in class/ }); await big.locator('.mini-quiz-answers button').first().waitFor({ timeout: 60000 }); await axe(p, 'Play in class'); await pic(p, 'game-in-class'); await big.getByRole('button', { name: 'Close', exact: true }).click(); await big.waitFor({ state: 'detached' });
   // It never prints. It can still be downloaded to open without the internet, and a copy of it is the same thing.
   await p.getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menuitem', { name: 'Download', exact: true }).waitFor(); assert.equal(await p.getByRole('menuitem', { name: /^(Print|Worksheet…)$/ }).count(), 0, 'a minigame can’t be printed');
-  await p.getByRole('menuitem', { name: 'Download', exact: true }).click(); const [file] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('menuitem', { name: /^Offline lesson/ }).click()]); assert.match(fs.readFileSync(await file.path(), 'utf8'), /My Double or nothing/);
+  await p.getByRole('menuitem', { name: 'Download', exact: true }).click(); const [file] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.getByRole('menuitem', { name: /^Offline lesson/ }).click()]); assert.match(fs.readFileSync(await file.path(), 'utf8'), /My Double up/);
   const copied = await p.evaluate(async ({ c, id }) => { const { copyLesson } = await import('/src/lib/copy.ts'), to = await copyLesson(c, id, c, { title: 'The copy' }), x = JSON.parse(localStorage.mockfs)[`classes/${c}/items/${typeof to === 'string' ? to : to?.id}`] ?? Object.values(JSON.parse(localStorage.mockfs)).find((y) => y.title === 'The copy' && y.tool); return x && [x.type, x.tool, x.game, x.taskCount]; }, { c, id: game.id }); assert.deepEqual(copied, ['practice', 'minigame', 'double', 1]);
   await p.getByRole('link', { name: 'Who has played' }).click(); await p.getByText('These scores don’t count as marks.').waitFor({ timeout: 30000 }); await p.locator('.rp-game').getByText('Mia').first().waitFor();
   assert.match(await p.locator('.rp-summary').innerText(), /1\s*of 6 played/, 'a game finished once stays played while it is played again'); assert.doesNotMatch(await p.locator('.rp-summary').innerText(), /average|handed in|mark/i); await axe(p, 'Who has played'); await pic(p, 'game-results');
@@ -146,7 +146,7 @@ async function minigames({ p, ctx, demo, errors }, BASE, axe) {
   await f.goto(`${BASE}/?show=lessons`); await f.getByRole('button', { name: 'Later', exact: true }).tap({ timeout: 8000 }).catch(() => {}); await f.getByRole('button', { name: /^Self-practice/ }).first().tap({ timeout: 60000 }); await f.locator(`a[href="/learn/${game.id}"]`).first().waitFor({ timeout: 60000 }); await f.getByText('Played', { exact: true }).waitFor(); await pic(f, 'game-phone-class'); await f.locator(`a[href="/learn/${game.id}"]`).first().tap();
   await f.locator('.mini.is-app').waitFor({ timeout: 60000 }); await axe(f, 'A minigame opened from the class on a phone'); await pic(f, 'game-phone');
   await f.goBack(); await f.locator('.mini.is-app').waitFor({ state: 'detached' }); await f.waitForURL((u) => !u.pathname.startsWith('/learn/'));
-  await f.goto(`${BASE}/?part=games`); await f.locator('.gs-tile').filter({ hasText: 'My Double or nothing' }).first().waitFor({ timeout: 30000 }); assert.equal(await f.locator('.gs-tile').filter({ hasText: 'My Double or nothing' }).count(), 1);
+  await f.goto(`${BASE}/?part=games`); await f.locator('.gs-tile').filter({ hasText: 'My Double up' }).first().waitFor({ timeout: 30000 }); assert.equal(await f.locator('.gs-tile').filter({ hasText: 'My Double up' }).count(), 1);
   assert.equal(errors.length, 0, errors.join('; '));
 }
 

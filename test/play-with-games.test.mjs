@@ -78,7 +78,7 @@ test('noughts and crosses: both were on one side in an earlier game, and now the
   assert.deepEqual([p.j.mia, p.j.t], [1, 0]);
 });
 for (const k of ['ladder', 'double']) test(`${k}: both answer the same question, and neither sees the other’s answer first`, () => {
-  const g = gameOf(k, { keep: true }); let p = r.newPlay('s', 0, null, g), at = 1; const see = (me) => r.ctxOf(g, p, at, me, two), say = (me, v) => { p = r.replied(g, p, v, at, me, two); };
+  const g = gameOf(k); let p = r.newPlay('s', 0, null, g), at = 1; const see = (me) => r.ctxOf(g, p, at, me, two), say = (me, v) => { p = r.replied(g, p, v, at, me, two); };
   const q = prize.quizNow(see('mia')), wrong = q.options.find((o) => o.w !== q.right).w;
   say('t', 'a:' + q.right); assert.equal(p.a[q.i].r, undefined); assert.deepEqual(prize.choicesNow(see('mia')), []); assert.equal(prize.choicesNow(see('t')).length, 1);
   assert.equal(m.noteOf(see('mia')), 'Ann has chosen. Now you choose.'); assert.equal(m.noteOf(see('t')), 'You’ve chosen. Waiting for Mia.');
@@ -93,10 +93,9 @@ for (const k of ['ladder', 'double']) test(`${k}: both answer the same question,
   // The teacher has gone: the learner answers alone.
   at += 6; const q4 = prize.quizNow(see('mia')); p = r.replied(g, p, 'a:' + wrong, at, 'mia', two); p = r.tidy(g, p, at, 'mia', [mia]); if (q4.options.some((o) => o.w === wrong)) assert.ok(p.a[q4.i].n || p.a[q4.i].x || p.a[q4.i].r, 'what the learner had chosen is lost');
 });
-test('in Double or nothing the teacher keeps coins of their own', () => {
-  const g = gameOf('double', { keep: true }); let p = { ...r.newPlay('s', 0, null, g), tv: '22' }; const say = (v) => { p = r.replied(g, p, v, 1, 't', two); };
-  assert.equal(prize.teacherPile(p).pile, 400); say('keep'); assert.equal(p.tv, '22k'); assert.equal(prize.teacherPile(p).kept, 400); say('keep'); assert.equal(p.tv, '22k', 'the first coins can’t be kept');
-  assert.equal(prize.pileOf(p).kept, 0, 'the learner’s pile changed');
+test('in Double up the teacher has coins of their own', () => {
+  const g = gameOf('double'), p = { ...r.newPlay('s', 0, null, g), tv: '2201' };
+  assert.equal(prize.teacherPile(p), 500); assert.equal(prize.teacherWorth(p), 500); assert.equal(prize.teacherWorth({ ...p, tv: '0' }), 0); assert.equal(prize.pileOf(p).pile, 100, 'the learner’s coins changed');
 });
 test('a teacher who only looks on changes nothing, and neither does one who plays beside two learners', () => {
   for (const k of all) for (const people of [[mia, ann], [mia, leo, ann]]) { const g = gameOf(k), p = r.newPlay('s', 0, null, g), i = r.currentWord(g, p); assert.equal(r.turnOf(g, p, i, people), null, k); assert.equal(mate.mateNow(g, p, r.momentOf(g, p, 1), people, 'mia'), null, k); }

@@ -16,7 +16,7 @@ export type MiniFinal = { up: 1 | 0; t: number; r: number; l?: FinalLine[] };
 // The score and its unit: the one place to change for a game that is not played for points.
 type Unit = { of: (p: MiniPlay, game: MiniGame) => number; /** As it stands in the list. */ show: (n: number) => string; /** In a sentence. */ say: (n: number) => string };
 const POINTS: Unit = { of: scoreOf, show: String, say: (n) => `${n} ${n === 1 ? 'point' : 'points'}` };
-/** Top prize and Double or nothing are played for coins. */
+/** Top prize and Double up are played for coins. */
 const COINS: Unit = { of: scoreOf, show: full, say: coins };
 export const unitOf = (game: Pick<MiniGame, 'game'>): Unit => (game.game === 'ladder' || game.game === 'double' ? COINS : POINTS);
 

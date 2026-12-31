@@ -2,10 +2,10 @@ import { besideWords, picturedClue } from './dress';
 import type { Ctx, KindRules } from './kinds';
 import type { MiniItem } from './model';
 import { mateOf } from './classicRules';
-import { breathOf, choicesNow, choosers, chooseTogether, climbOf, clueFor, FIRST, full, HELP, KEPT, linesOf, mayKeep, moneyOf, optionsOf, pileOf, prizesFor, quizAuto, quizNow, mateChose, quizReply, rightOf, safeFor, stepOf, teacherClimb, teacherPile, teachersOwn } from './prizeRules';
+import { breathOf, choicesNow, choosers, chooseTogether, climbOf, clueFor, coinsNow, full, HELP, linesOf, moneyOf, optionsOf, prizesFor, quizAuto, quizNow, mateChose, quizReply, rightOf, safeFor, stepOf, teacherClimb, teacherRight, teachersOwn } from './prizeRules';
 import { rightCount } from './rules';
 
-// Top prize and Double or nothing, as the rules, the card with the question and the teacher's pane know them (kinds.ts).
+// Top prize and Double up, as the rules, the card with the question and the teacher's pane know them (kinds.ts).
 
 export const coins = (n: number) => `${full(n)} ${n === 1 ? 'coin' : 'coins'}`;
 const quoted = (s: string) => `“${s}”`;
@@ -14,8 +14,8 @@ export function noteOf(c: Ctx): string {
   const q = quizNow(c), mate = mateOf(c.people, c.me);
   // The teacher's own coins, where they play with one learner.
   if (mate && teachersOwn(c) && c.ended) {
-    const ok = c.play.tv?.at(-1) === '2', head = ok ? 'You were right.' : `The answer is ${quoted(q.right)}.`;
-    if (c.game.game === 'double') { const p = teacherPile(c.play); return ok ? `${head} Your pile is now ${coins(p.pile)}.` : `${head} You lost this pile.${p.kept ? ` You still have the ${coins(p.kept)} you kept.` : ''}`; }
+    const ok = teacherRight(c.play), head = ok ? 'You were right.' : `The answer is ${quoted(q.right)}.`;
+    if (c.game.game === 'double') return `${head} You ${ok ? 'now' : 'still'} have ${coins(coinsNow(c).pile)}.`;
     const { out, money } = teacherClimb(c.game, c.play); return !out ? `${head} You have ${coins(money)}.` : `The answer is ${quoted(q.right)}. ${money ? `You keep ${coins(money)}.` : 'You have no coins this time.'}`;
   }
   if (c.game.game === 'ladder') {
@@ -23,9 +23,9 @@ export function noteOf(c: Ctx): string {
     if (c.ended && q.got) return step === now.steps - 1 ? `Right. You have the top prize: ${coins(prize)}.` : `Right. You have ${coins(prize)}${safeFor(now.steps).includes(step) ? ', and they are safe' : ''}.`;
     if (c.ended) return `The answer is ${quoted(q.right)}. ${now.money ? `You keep ${coins(now.money)}.` : 'You have no coins this time.'}`;
   } else {
-    const p = pileOf(c.play);
-    if (c.ended) return q.got ? `Right. Your pile is now ${coins(p.pile)}.` : `The answer is ${quoted(q.right)}. You lost this pile.${p.kept ? ` You still have the ${coins(p.kept)} you kept.` : ''}`;
-    if ((q.k.s ?? 0) & KEPT) return `You kept ${coins(p.kept)} in all. Your new pile is ${coins(FIRST)}.`;
+    const now = coinsNow(c);
+    if (c.ended) return q.got ? `Right. You now have ${coins(now.pile)}.` : `The answer is ${quoted(q.right)}. You still have ${coins(now.pile)}.`;
+    if (now.again && !mate && !chooseTogether(c)) return `This question is back, now for ${coins(now.gain)}.`;
   }
   const helps = [(q.k.s ?? 0) & HELP.half ? `Not ${q.gone.map(quoted).join(' or ')}.` : '', (q.k.s ?? 0) & HELP.clue ? clueFor(q.options, q.right, q.gone) || clueFor(q.options, q.right) : ''].filter(Boolean).join(' ');
   if (helps) return helps;
@@ -53,10 +53,6 @@ export const LADDER: Partial<KindRules> = {
 };
 export const DOUBLE: Partial<KindRules> = {
   ...SAME, later: true,
-  result: (c) => {
-    const p = pileOf(c.play), worth = moneyOf(c.game, c.play);
-    if (mayKeep(c.game)) return { title: worth ? `You kept ${coins(worth)}` : 'No coins this time', line: p.best ? `Biggest pile ${full(p.best)}` : '' };
-    return { title: worth ? `Biggest pile: ${coins(worth)}` : 'No coins this time', line: worth && p.pile < worth ? `You finish with ${full(p.pile)}` : '' };
-  },
-  progress: (g, play) => `${rightCount(play)} of ${linesOf(g, play).length} right · ${mayKeep(g) ? 'kept' : 'best'} ${coins(moneyOf(g, play))}`,
+  result: (c) => { const worth = moneyOf(c.game, c.play); return { title: worth ? `You have ${coins(worth)}` : 'No coins this time', line: '' }; },
+  progress: (g, play) => `${rightCount(play)} of ${linesOf(g, play).length} right · ${coins(moneyOf(g, play))}`,
 };

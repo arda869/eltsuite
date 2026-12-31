@@ -167,7 +167,7 @@ const EVERY = {
   // What has gone is one of these; any number of tries here.
   missing: ['a cup:|a plate:|an egg:|some bread:|a knife:|some milk:|a spoon:', async (page) => { await page.locator('.mini-ask input').waitFor({ timeout: 30000 }); await say(page, 'a lorry'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); for (const w of ['a cup', 'a plate', 'an egg', 'some bread', 'a knife', 'some milk', 'a spoon']) { const n = (await log(page)).length; await say(page, w); await until(page, 'an answer', async () => (await log(page)).length > n); if ((await oks(page)).at(-1)) return; } throw new Error('Nothing that was there is right.'); }, '', { lives: 0 }],
   track: ['', async (page) => { await tap(page, 'are'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); await until(page, 'the next question', async () => /late/.test(await asked(page))); await tap(page, 'are'); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); }, `&items=${encodeURIComponent(JSON.stringify([{ w: 'is | are | am', c: 'She … ill.' }, { w: 'are | is | am', c: 'We … late.' }]))}`],
-  // A wrong answer ends Top prize, so the right one comes first. In Double or nothing the question comes back.
+  // A wrong answer ends Top prize, so the right one comes first. In Double up the question comes back.
   ladder: [QUIZ, async (page) => { await pick(page, 'is'); await until(page, 'the money', async () => /You have 500 coins/.test(await page.locator('.mini-quiz-note').innerText())); await until(page, 'the next question', async () => /late/.test(await page.locator('.mini-quiz-ask').innerText())); await pick(page, 'be'); await until(page, 'the end', async () => (await page.getByRole('dialog', { name: 'Your result' }).count()) === 1); assert.deepEqual((await oks(page)).filter((x) => x !== undefined), [true, false]); }],
   double: [QUIZ, async (page) => { await pick(page, 'are'); await until(page, 'the wrong answer', async () => (await oks(page)).at(-1) === false); await until(page, 'the next question', async () => /late/.test(await page.locator('.mini-quiz-ask').innerText())); await pick(page, 'are'); await until(page, 'the right answer', async () => (await oks(page)).at(-1) === true); }],
 };
@@ -186,7 +186,7 @@ await check('ladder: Ask the class is counted with the keyboard, and only what w
   await tab('counted'); await page.keyboard.press('Enter'); await page.locator('.mini-quiz-hands').first().waitFor(); await until(page, 'the focus is lost after counting', async () => (await at()) === 'a0'); assert.deepEqual(await page.locator('.mini-quiz-hands').allInnerTexts(), ['0', '2', '0', '1']); assert.equal(await at(), 'a0'); assert.match(await page.locator('.mini > [role=status]').innerText(), /Hands: A, 0\. B, 2\. C, 0\. D, 1/);
   assert.equal(await page.locator('[data-point=help-ask]').getAttribute('aria-disabled'), 'true');
 });
-await check('double: the questions are set up in boxes, from the keyboard and from a spreadsheet, and the money can be kept or not', {}, async (page) => {
+await check('double: the questions are set up in boxes, from the keyboard and from a spreadsheet, and coins are never at stake', {}, async (page) => {
   const items = () => page.evaluate(() => window.miniGame.items), box = (n, i = 1) => page.getByRole('textbox', { name: `${n}, question ${i}`, exact: true });
   await page.goto(`${BASE}?game=double&fields=1&words=${encodeURIComponent('is:She ___ ill.')}`); await box('Question').waitFor({ timeout: 60000 });
   await box('Question').fill('They ___ ill.'); await page.keyboard.press('Enter'); await page.keyboard.press('Control+a'); await page.keyboard.type('are'); await page.keyboard.press('Enter'); await page.keyboard.type('is'); await page.keyboard.press('Enter'); await page.keyboard.type('a|m');
@@ -194,7 +194,7 @@ await check('double: the questions are set up in boxes, from the keyboard and fr
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter'); assert.equal((await items()).length, 2, 'Enter in the last box does not add a question');
   await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'We ___ late.\tare\tis\tam\tbe\nI ___ here.\tam\tis'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   assert.deepEqual((await items()).slice(1), [{ w: 'are | is | am | be', c: 'We ___ late.' }, { w: 'am | is', c: 'I ___ here.' }]);
-  const keep = page.getByRole('switch', { name: 'Learners can keep the money' }).or(page.getByRole('checkbox', { name: 'Learners can keep the money' })); assert.ok(await keep.isChecked(), 'the money cannot be kept unless the teacher says so'); await keep.click(); assert.equal(await page.evaluate(() => window.miniGame.settings.keep), false);
+  assert.equal(await page.getByText('Learners can keep the money').count(), 0);
 });
 // The three games round a table and on a grid have the same look, in the same paper.
 const ROOT = BASE.replace('/test/minigames.html', ''), table = async (page, path) => {

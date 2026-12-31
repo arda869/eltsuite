@@ -8,15 +8,15 @@
 .gd :is(.gd-star, .gd-dot, .gd-tri) { stroke: none; } .gd-star { fill: #d9820f; } .gd-dot { fill: #2f6fb5; } .gd-tri { fill: #a03c78; }
 .gd-tile { fill: #fff8e6; stroke: #0f2f42; stroke-width: 1.500; } .gd-card { fill: #ffd44a; stroke: #0f2f42; stroke-width: 1.500; } .gd-card ~ .gd-star { fill: #9a4d00; }
 .gd-slot { fill: #ffffff1f; stroke: #fff; stroke-width: 1.500; stroke-dasharray: 4 3; }
-.gd-line, .gd-body, .gd-lanes, .gd-look, .gd-words, .gd-legs, .gd-arc, .gd-wave, .gd-arrow, .gd-x, .gd-lock, .gd-win, .gd-path, .gd-stairs, .gd-wheels { fill: none; stroke: #fff; stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
-.gd-lanes { opacity: .4; } .gd-look, .gd-words, .gd-legs { stroke: #17334a; } .gd-lock { stroke: #17334a; stroke-width: 4; } .gd-arc { opacity: .5; stroke-dasharray: 3 5; }
+.gd-line, .gd-body, .gd-lanes, .gd-look, .gd-words, .gd-legs, .gd-arc, .gd-wave, .gd-arrow, .gd-x, .gd-win, .gd-path, .gd-stairs, .gd-wheels { fill: none; stroke: #fff; stroke-width: 2.500; stroke-linecap: round; stroke-linejoin: round; }
+.gd-lanes { opacity: .4; } .gd-look, .gd-words, .gd-legs { stroke: #17334a; } .gd-arc { opacity: .5; stroke-dasharray: 3 5; }
 .gd-path { stroke: #ffffff38; stroke-width: 20; } .gd-wheels { stroke-width: 7; } .gd-stairs { stroke-width: 3; } .gd-win { stroke: #ffd44a; stroke-width: 4; }
 .gd-arrow { stroke: #ffd44a; stroke-width: 4; } .gd-cab { fill: #9fc3d6; stroke: #0f2f42; stroke-width: 1.500; }
 .gd-n { font: 700 15px Karla, sans-serif; letter-spacing: 0; text-anchor: middle; fill: #17334a; }
 .gd-head { fill: #ffd9b8; } .gd-body { stroke: #ff8a4c; stroke-width: 5; } .gd-dot-run { fill: #ffd44a; stroke: #0f2f42; stroke-width: 1.500; } .gd-chaser { fill: #e0492f; }
 .gd-block { fill: #e0492f; } .gd-speaker { fill: #fff; } .gd-wave { stroke: #ffd44a; stroke-width: 3; }
-.gd-coin { fill: #ffd44a; stroke: #b07a00; stroke-width: 2; } .gd-none { fill: none; stroke: #ffffff80; stroke-width: 2; stroke-dasharray: 3 3; }
-.gd-no { fill: #c93a2a; } .gd-face { fill: #ffd9b8; } .gd-potato { fill: #b9793f; stroke: #5d3714; stroke-width: 1.500; } .gd-chest { fill: #b9793f; stroke: #5d3714; stroke-width: 2; }
+.gd-coin { fill: #ffd44a; stroke: #b07a00; stroke-width: 2; }
+.gd-no { fill: #c93a2a; } .gd-face { fill: #ffd9b8; } .gd-potato { fill: #b9793f; stroke: #5d3714; stroke-width: 1.500; }
 .gd-drum { fill: #c93a2a; } .gd-skin { fill: #fff8e6; } .gd-beat { fill: #ffd44a; } .gd-bug { fill: #e0492f; } .gd-legs { stroke: #fff; stroke-width: 1.800; }
 .gd-o { fill: none; stroke: #1b62b8; stroke-width: 3.500; } .gd-eye { fill: #fff; } .gd-pupil { fill: #17334a; }
 .gd-sea { fill: #5fa3c7; stroke: #0f2f42; } .gd-ship { fill: #e8e3d8; stroke: #0f2f42; stroke-width: 1.500; stroke-linejoin: round; } .gd-hit, .gd-draw { fill: none; stroke: #e0492f; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .gd-draw { stroke: #ffd44a; stroke-dasharray: 160; } .gd-point { fill: #fff; } .gd-point.is-on { fill: #ffd44a; } .gd-look.is-ask { stroke-width: 3; }
@@ -34,11 +34,11 @@
 
 /* Where each thing is at the end: what is seen when nothing moves. */
 .gd-hand.is-tap { transform: translate(var(--x), var(--y)); } .gd-hand.is-three { transform: translate(var(--x3), var(--y3)); } .gd-hand.is-carry, .gd-carry, .gd-put { transform: translate(var(--tx), var(--ty)); }
-.gd-dot-run { transform: translate(78px, 26px); } .gd-chaser { transform: translate(40px, 66px); } .gd-climb { transform: translate(96px, 22px); } .gd-save { transform: translate(48px, 32px); } .gd-save.is-2 { transform: translate(72px, 32px); }
+.gd-dot-run { transform: translate(78px, 26px); } .gd-chaser { transform: translate(40px, 66px); } .gd-climb { transform: translate(96px, 22px); }
 .gd-block.is-low { transform: translateX(78px); } .gd-block.is-high { transform: translateX(24px); } .gd-pass { transform: translate(98px, 60px); } .gd-gone { opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .gd :is(.gd-hand, .gd-touch, .gd-ok, .gd-tick, .gd-put, .gd-carry, .gd-run, .gd-dot-run, .gd-chaser, .gd-block, .gd-climb, .gd-save, .gd-pass, .gd-gone, .gd-beat, .gd-more, .gd-coin.is-more, .gd-talk, .gd-said, .gd-pupil, .gd-arrow, .gd-key) { animation: 3.600s ease-in-out infinite; }
+  .gd :is(.gd-hand, .gd-touch, .gd-ok, .gd-tick, .gd-put, .gd-carry, .gd-run, .gd-dot-run, .gd-chaser, .gd-block, .gd-climb, .gd-pass, .gd-gone, .gd-beat, .gd-more, .gd-coin.is-more, .gd-talk, .gd-said, .gd-pupil, .gd-arrow, .gd-key) { animation: 3.600s ease-in-out infinite; }
   .gd-hand.is-tap { animation-name: gd-tap; } .gd-hand.is-tap .gd-touch { animation-name: gd-touch; }
   .gd-ok { animation-name: gd-ok; } .gd-ok.is-late { animation-name: gd-ok-late; } .gd-tick { animation-name: gd-tick; } .gd-tick.is-late { animation-name: gd-tick-late; }
   .gd-hand.is-three { animation-name: gd-three; } .gd-put.is-1 { animation-name: gd-put-1; } .gd-put.is-2 { animation-name: gd-put-2; } .gd-put.is-3 { animation-name: gd-put-3; }
@@ -49,7 +49,7 @@
   .gd-block.is-low { animation-name: gd-block-low; animation-timing-function: linear; } .gd-block.is-high { animation-name: gd-block-high; animation-timing-function: linear; }
   .gd-hand.is-four { animation-name: gd-four; } .gd-arrow.is-first { animation-name: gd-first; } .gd-arrow.is-second { animation-name: gd-second; }
   .gd :is(.gd-arrow, .gd-key).is-left { animation-name: gd-on-1; } .gd :is(.gd-arrow, .gd-key).is-up { animation-name: gd-on-2; } .gd :is(.gd-arrow, .gd-key).is-right { animation-name: gd-on-3; } .gd :is(.gd-arrow, .gd-key).is-down { animation-name: gd-on-4; }
-  .gd-dot-run { animation-name: gd-maze; } .gd-chaser { animation-name: gd-chase; } .gd-climb { animation-name: gd-climb; } .gd-save.is-1 { animation-name: gd-save-1; } .gd-save.is-2 { animation-name: gd-save-2; }
+  .gd-dot-run { animation-name: gd-maze; } .gd-chaser { animation-name: gd-chase; } .gd-climb { animation-name: gd-climb; }
   .gd-pass { animation-name: gd-pass; } .gd-gone { animation-name: gd-gone; } .gd-coin.is-more { animation-name: gd-tick; } .gd-talk, .gd-said { animation-name: gd-talk; } .gd-pupil { animation-name: gd-look; }
   .gd-draw { animation: gd-draw 3.600s ease-in-out infinite; } .gd-point.is-on { animation: gd-tick 3.600s infinite; }
   .gd-wave { animation: gd-wave 1.200s ease-out infinite; } .gd-wave.is-2 { animation-delay: .2s; }
@@ -79,8 +79,6 @@
 @keyframes gd-maze { 0%, 6% { transform: translate(34px, 66px); } 22% { transform: translate(62px, 66px); } 40% { transform: translate(62px, 26px); } 58%, 92% { transform: translate(100px, 26px); opacity: 1; } 96% { transform: translate(100px, 26px); opacity: 0; } 97% { transform: translate(34px, 66px); opacity: 0; } 100% { transform: translate(34px, 66px); opacity: 1; } }
 @keyframes gd-chase { 0%, 6% { transform: translate(14px, 66px); } 34% { transform: translate(62px, 66px); } 56%, 92% { transform: translate(62px, 40px); opacity: 1; } 96% { transform: translate(62px, 40px); opacity: 0; } 97% { transform: translate(14px, 66px); opacity: 0; } 100% { transform: translate(14px, 66px); opacity: 1; } }
 @keyframes gd-climb { 0%, 12% { transform: translate(22px, 64px); } 28%, 34% { transform: translate(46px, 50px); } 50%, 56% { transform: translate(70px, 36px); } 72%, 92% { transform: translate(96px, 22px); } 100% { transform: translate(22px, 64px); } }
-@keyframes gd-save-1 { 0%, 42% { transform: translate(48px, 18px); opacity: 1; } 58% { transform: translate(54px, 46px); opacity: 1; } 62%, 94% { transform: translate(54px, 46px); opacity: 0; } 95% { transform: translate(48px, 18px); opacity: 0; } 100% { transform: translate(48px, 18px); opacity: 1; } }
-@keyframes gd-save-2 { 0%, 46% { transform: translate(70px, 18px); opacity: 1; } 62% { transform: translate(66px, 46px); opacity: 1; } 66%, 94% { transform: translate(66px, 46px); opacity: 0; } 95% { transform: translate(70px, 18px); opacity: 0; } 100% { transform: translate(70px, 18px); opacity: 1; } }
 @keyframes gd-pass { 0%, 42% { transform: translate(22px, 58px); } 52% { transform: translate(60px, 24px); } 64%, 92% { transform: translate(98px, 58px); opacity: 1; } 96% { transform: translate(98px, 58px); opacity: 0; } 97% { transform: translate(22px, 58px); opacity: 0; } 100% { transform: translate(22px, 58px); opacity: 1; } }
 @keyframes gd-gone { 0%, 30%, 100% { opacity: 1; } 42%, 94% { opacity: 0; } } @keyframes gd-talk { 0%, 10%, 100% { opacity: 0; } 24%, 88% { opacity: 1; } } @keyframes gd-look { 0%, 10%, 100% { transform: none; } 24%, 36% { transform: translateX(-9px); } 60%, 72% { transform: translateX(9px); } }
 @keyframes gd-wave { 0%, 100% { opacity: .2; } 40% { opacity: 1; } } @keyframes gd-float { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
