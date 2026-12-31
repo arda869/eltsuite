@@ -123,7 +123,7 @@ async function sentWithDone(s, BASE) {
   await T.goto(`${BASE}/`); await T.waitForTimeout(3000); assert.equal(await card.count(), 0, 'the card stays after the file is marked');
 
   // Nothing written: nothing is said about writing.
-  await M.goto(`${BASE}/learn/sent?task=sent-2`); await M.getByRole('textbox', { name: 'Question 1', exact: true }).fill('like'); await M.getByRole('button', { name: 'Check answers', exact: true }).click();
+  await M.goto(`${BASE}/learn/sent?task=sent-2`); await M.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('like'); await M.getByRole('button', { name: 'Check answers', exact: true }).click();
   const foot = M.locator('.frame-foot .score'); await foot.getByText('right', { exact: false }).waitFor(); assert.doesNotMatch(await foot.innerText(), /writing|handed in/i);
   await M.close();
 }
@@ -134,17 +134,17 @@ async function gapsAndFoot(s, BASE) {
   await practice(T, d, 'keys', [{ title: 'Phrases', content: [...['g1', 'g2', 'g3'].map(line), choice, ...Array.from({ length: 14 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: 'More to read.' }] }))], key: { ...Object.fromEntries(['g1', 'g2', 'g3'].map((id) => [id, { kind: 'gap', answers: ['like'] }])), c: { kind: 'mcq', correct: 0 } } }, letter]);
   const M = await asLearner(ctx, BASE); M.on('pageerror', (e) => s.errors.push('Crash: ' + e.message));
   await M.goto(`${BASE}/learn/keys?task=keys-0`);
-  const q = (n) => M.getByRole('textbox', { name: `Question ${n}`, exact: true }), now = () => M.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+  const q = (n) => M.getByRole('textbox', { name: new RegExp(`^Question ${n}(:|$)`) }), now = () => M.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
   await q(1).click(); await M.keyboard.type('one'); await M.keyboard.press('Tab'); await M.keyboard.type('two'); await M.keyboard.press('Tab'); await M.keyboard.type('three');
   assert.deepEqual([await q(1).inputValue(), await q(2).inputValue(), await q(3).inputValue()], ['one', 'two', 'three'], 'Tab lost a word');
-  await M.keyboard.press('Shift+Tab'); assert.equal(await now(), 'Question 2');
+  await M.keyboard.press('Shift+Tab'); assert.equal(await now(), await q(2).getAttribute('aria-label'));
   // The numbers are still in reach: the first by Tab, the others with the arrow keys.
   await M.keyboard.press('Shift+Tab'); await M.keyboard.press('Shift+Tab'); assert.match(await now(), /^Question 1: mark it/);
   await M.keyboard.press('ArrowDown'); assert.match(await now(), /^Question 2: mark it/); await M.keyboard.press('Enter');
   assert.equal(await M.getByRole('button', { name: /^Question 2: you marked it/ }).getAttribute('aria-pressed'), 'true');
-  await M.keyboard.press('Tab'); assert.equal(await now(), 'Question 2');
+  await M.keyboard.press('Tab'); assert.equal(await now(), await q(2).getAttribute('aria-label'));
   // After the last gap Tab goes on to whatever is next.
-  await q(3).focus(); await M.keyboard.press('Tab'); assert.notEqual(await now(), 'Question 3');
+  await q(3).focus(); await M.keyboard.press('Tab'); assert.notEqual(await now(), await q(3).getAttribute('aria-label'));
 
   // A phone, offline: the message covers no button, wherever the page is scrolled to.
   await M.setViewportSize({ width: 390, height: 700 });

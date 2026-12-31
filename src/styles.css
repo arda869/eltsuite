@@ -2698,6 +2698,11 @@ input.rp-min { width: 56px; height: 28px; min-height: 0; box-sizing: border-box;
 .lh-mark.is-done { color: var(--accent-text); font-weight: 600; }
 .lh-mark.is-new { color: var(--ink); font-weight: 600; }
 
+/* The first stop for the keyboard on a lesson: past the bar and the task list, to the task. */
+.skip-task { position: fixed; left: 16px; top: -64px; z-index: 1500; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--paper); font: 700 15px/1.4 var(--sans); text-decoration: none; }
+.skip-task:focus { top: 12px; }
+.task-frame h1[tabindex='-1']:focus { outline: 0; } /* it is moved to, not pressed */
+
 /* Reading comfort */
 :root { --rd-letter: 0; --rd-line: 1; }
 .ts-pop { min-width: 300px; }
@@ -2717,9 +2722,20 @@ input.rp-min { width: 56px; height: 28px; min-height: 0; box-sizing: border-box;
 .rd-contrast .task-frame, .rd-contrast .nb-card, .rd-contrast .btn { border-color: var(--ink); }
 .rd-contrast .gap-input { border-bottom-color: var(--ink); }
 .rd-focus .frame-body.teach-view > *, .rd-focus .learner-body .task-body > * { transition: opacity var(--t-show) var(--e-move); }
-.rd-focus .task-body > *:not(:hover) { opacity: 0.35; }
-.rd-focus .task-body > *:hover { opacity: 1; }
-.rd-focus .task-body:not(:hover) > * { opacity: 1; }
+/* Line focus: the paragraph under the pointer, or the one the keyboard is in, stays clear. Nothing fades until there is one. */
+@media (hover: hover) { .rd-focus .task-body:has(> :is(:hover, :focus-within)) > :not(:hover, :focus-within) { opacity: 0.35; } }
+/* A finger leaves the page to read on, so nothing fades there: the place that was tapped has a line beside it. */
+@media (hover: none) { .rd-focus .task-body > :is(:hover, :focus-within) { box-shadow: -6px 0 0 var(--card), -9px 0 0 var(--accent); } }
+
+/* The same reading settings outside a task: its title and instruction, the task list, a learner's Home and flashcards.
+   Each rule waits for its setting, so nothing changes for anyone who hasn't chosen one. The task's title and
+   instruction already have the text size, from .frame-inner. */
+.rd-clear :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --hand: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; }
+.rd-clear :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) :not(svg, svg *, .ipa, .fl-ipa) { font-family: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif !important; }
+.rd-letters :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) :not(svg, svg *) { letter-spacing: var(--rd-letter) !important; }
+.rd-lines :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) :is(p, li, h2, h3, .hint, .task-instr, .task-pick, .st-opt, .fl-ask, .fl-opt) { line-height: calc(1.3 * var(--rd-line)) !important; }
+.rd-contrast .frame-head .task-instr, .rd-contrast .frame-head .task-instr * { color: var(--ink) !important; }
+.rd-sized :is(.lh > *, .lesson-layout.learner > .task-list > *, .lp-tasks .task-list > *, .deck-shell.is-learner > .deck-page, .fl-full > .fl-full-b) { zoom: var(--rd-size); }
 .sel-listen { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: var(--surface); color: var(--ink); cursor: pointer; } .sel-note button + button { background: var(--surface); color: var(--ink); } .sel-note .sel-listen + button { background: var(--ink); color: var(--on-ink); }
 
 /* Flashcards and review */
