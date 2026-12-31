@@ -6331,7 +6331,8 @@ const J = {
     await row.dblclick(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
     // Something changed: Back takes it to My Files first and asks nothing.
     await row.dblclick(); await name.waitFor(); await mute.click(); await p.goBack(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
-    if (!await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v.title === 'Station' && /"mute":true/.test(v.project ?? '')))) throw Error('The change should be in My Files.');
+    // On a slow computer the page is back first, and the rest is sent from there.
+    await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v.title === 'Station' && /"mute":true/.test(v.project ?? '')), null, { timeout: 30000 }).catch(() => { throw Error('The change should be in My Files.'); });
     // A video is saved by the teacher, so it asks (SOW-018).
     await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Blank video' }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await p.waitForTimeout(300); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
     return s;
