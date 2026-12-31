@@ -1,5 +1,5 @@
 import { kindOf } from '../kinds';
-import { chasers, choicesFor, DOORS, MAZE, mix, runFrom, runner, runTo, runWay, SAFE, START, touching, wordsOf, type Cell, type MiniMark, type MiniSteer, type Run } from '../rules';
+import { baseOf, chasers, choicesFor, DOORS, MAZE, mix, runFrom, runner, runTo, runWay, SAFE, START, touching, wordsOf, type Cell, type MiniMark, type MiniSteer, type Run } from '../rules';
 import type { World } from '../world';
 import { flower } from './parts';
 import { C, clamp, DYES, scatter, shake, tilt, type Cutter, type Sheet } from './sheet';
@@ -56,7 +56,7 @@ export function maze(s: Sheet): World {
   return {
     load: (i, start, mark) => {
       ready = true; from = start; now = seen = start; over = !!(mark.r || mark.x); won = mark.r ? 0 : 9; bad = null; done = false; owed = null; dizzy = 9; sentKey = '';
-      answer = kind.answer(words[i]); signs = ['', '', '', '']; choicesFor(api.game, i, 4, api.seed).forEach((w, k) => { signs[k] = w; });
+      answer = kind.answer(words[baseOf(i)]); signs = ['', '', '', '']; choicesFor(api.game, i, 4, api.seed).forEach((w, k) => { signs[k] = w; });
       sizes();
       flip = mix([0, 1], `${api.seed}:${i}:way`)[0] === 1; run = runFrom([START]); sent = home = start; dress(mark.w ?? []); hits();
     },

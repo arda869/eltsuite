@@ -30,7 +30,7 @@ export function endOf(game: MiniGame, play: MiniPlay): Pick<ChatPlay, 's' | 'r' 
   const said = kind.result?.({ game, play, words: wordsOf(game, play), i: -1, from: 0, g: play.e, ended: true, me: '', people: [] } as never)?.stars;
   const of = whole(x.total, 1000), r = whole(x.right, of);
   // The usual stars: as the player gives them.
-  const st = kind.talk || said === null ? undefined : said ?? (!r ? 0 : !x.missed.length ? 3 : r / of >= 0.6 ? 2 : 1);
+  const st = kind.talk || said === null ? undefined : said ?? (!r ? 0 : x.full ? 3 : r / of >= 0.6 ? 2 : 1);
   return { s: whole(scoreOf(play, game), 1_000_000), r, of, sec: whole(x.seconds, 86_400), ...(st === undefined ? {} : { st }) };
 }
 /** “90 points”, “6 of 10” for a game that isn't played for points, or “Finished” where people only talk. */

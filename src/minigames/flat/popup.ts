@@ -1,6 +1,6 @@
 import { kindOf } from '../kinds';
 import { popAt, popRise, popTimes, popWords } from '../more';
-import { choicesFor, mix, orderOf, wordsOf, type MiniMark } from '../rules';
+import { baseOf, choicesFor, mix, orderOf, wordsOf, type MiniMark } from '../rules';
 import type { World } from '../world';
 import { whole, type Zones } from '../playPlan';
 import { boards, COAT, friend, FRIENDS } from './parts';
@@ -45,8 +45,8 @@ export function popup(s: Sheet): World {
   return {
     resize: () => { at = bookIn(api.zones()); hits(); },
     load: (i, start, mark) => {
-      ready = true; index = i; from = start; wave = -1; over = !!(mark.r || mark.x); won = 9; tried = mark.w ?? []; answer = kind.answer(words[i]); others = choicesFor(api.game, i, 8, api.seed).filter((w) => w !== answer);
-      { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); long = popTimes(order.indexOf(i), order.length, [answer, ...[...others].sort((a, b) => b.length - a.length).slice(0, 2)]); }
+      ready = true; index = i; from = start; wave = -1; over = !!(mark.r || mark.x); won = 9; tried = mark.w ?? []; answer = kind.answer(words[baseOf(i)]); others = choicesFor(api.game, i, 8, api.seed).filter((w) => w !== answer);
+      { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); long = popTimes(order.indexOf(baseOf(i)), order.length, [answer, ...[...others].sort((a, b) => b.length - a.length).slice(0, 2)]); }
       dens.forEach((d) => { d.gone = true; d.joy = false; }); if (over) { dens[2].word = answer; dens[2].gone = false; dens[2].joy = !!mark.r; } hits();
     },
     change: (mark: MiniMark, before: MiniMark) => {

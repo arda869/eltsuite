@@ -2,10 +2,10 @@ import { lazy, Suspense, useId, useState } from 'react';
 import { NSelect } from '../components/Select';
 import { UiIcon } from '../components/UiIcon';
 import { showUndo } from '../components/UndoToast';
-import { BY, CHANGE, levelOf, roundsOf, SET, TRAY, WHY } from './classicRules';
+import { answersBy, BY, CHANGE, levelOf, roundsOf, SET, TRAY, WHY } from './classicRules';
 import { blocksOf, paceOf } from './dashRules';
 import { aboutAt, markOdd, partsIn, pictureAt, pictureIn, withPicture, type About, type Side } from './dress';
-import type { MiniGame, MiniItem, MiniKind, MiniSettings } from './model';
+import type { MiniGame, MiniItem, MiniKind, MiniLook, MiniSettings } from './model';
 import { ROUNDS } from './prizeRules';
 import { hasRival } from './rival';
 import { MINI_SETS, setGame } from './sets';
@@ -104,7 +104,7 @@ export function ComputerFields({ game, onChange }: Whole) {
 }
 
 /** How one of the classroom games goes. */
-export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (g: MiniGame) => void }) {
+export function ClassicOptions({ game, look, onChange }: { game: MiniGame; look: MiniLook; onChange: (g: MiniGame) => void }) {
   const s = game.settings, id = useId(), set = (patch: Partial<MiniSettings>) => onChange({ ...game, settings: { ...s, ...patch } });
   const pick = (label: string, value: number, all: [number, string][], put: (n: number) => void, hint = '') => (
     <div><label className="field"><span>{label}</span>
@@ -113,14 +113,14 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
   );
   if (game.game === 'noughts') return <>
     {pick('Board', s.size === 4 ? (s.row === 4 ? 44 : 43) : 33, [[33, '3 by 3, three in a row'], [43, '4 by 4, three in a row'], [44, '4 by 4, four in a row']], (n) => set({ size: Math.floor(n / 10), row: n % 10 }))}
-    {pick('Games', s.best ?? 1, [[1, 'One game'], [3, 'Best of three'], [5, 'Best of five']], (n) => set({ best: n }))}
+    {pick('Games', s.best ?? 0, [[0, 'One, or best of three alone'], [1, 'One game'], [3, 'Best of three'], [5, 'Best of five']], (n) => set({ best: n }), s.best ? '' : 'A learner on their own plays the computer in the best of three. With other people, it’s one game.')}
     <label className="switch-row"><span>A wrong answer loses the square</span><input type="checkbox" role="switch" checked={!!s.give} aria-describedby={id + 'g'} onChange={(e) => set({ give: e.target.checked })} /></label>
     <p className="hint" id={id + 'g'}>{s.give ? 'The other side gets the square.' : 'The square stays open, and it is the other side’s turn.'}</p>
     <ComputerLevel game={game} onChange={onChange} hint="The computer plays when a learner is alone." />
   </>;
   if (game.game === 'track') return <>
     {pick('Speed', paceOf(s), [[0, 'Calm'], [1, 'Normal'], [2, 'Fast']], (n) => set({ pace: n }), 'There’s always time to read. The game gets a little faster after right answers.')}
-    {pick('Obstacles', blocksOf(s), [[0, 'None'], [1, 'Some'], [2, 'Many']], (n) => set({ blocks: n }), 'Obstacles come between the questions. If learners hit one, they lose stars but not a life.')}
+    {pick('Obstacles', blocksOf(s), [[0, 'None'], [1, 'Some'], [2, 'Many']], (n) => set({ blocks: n }), 'Obstacles come between the questions. If learners hit one, they lose stars, not hearts.')}
     {pick('Questions', s.rounds ?? 0, [[0, 'All'], ...[5, 8, 10, 12, 15, 20].map((n): [number, string] => [n, String(n)])], (n) => set({ rounds: n }), 'If a learner gets a question wrong, they see it again later.')}
   </>;
   if (game.game === 'ladder') return <p className="hint">Each game has up to ten questions. If you have more, learners get the others in the next game. Turn off shuffle to keep your order, so you can start easy and end hard.</p>;
@@ -131,7 +131,7 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
     {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'Learners get a little less time with each set.' : '')}
     {pick('The reason', s.why ?? WHY.choose, [[WHY.choose, 'Choose it from three'], [WHY.say, 'Say the reason'], [WHY.none, 'Don’t ask for a reason']], (n) => set({ why: n }), (s.why ?? WHY.choose) === WHY.choose ? 'Wrong reasons come from your other sets.' : s.why === WHY.say ? 'In a group, the others decide if the reason is good.' : '')}
   </>;
-  const by = s.by ?? BY.choose, frame = s.frame ?? '';
+  const by = answersBy(s, look), frame = s.frame ?? '';
   return <>
     {pick('What changes', s.change ?? CHANGE.goes, [[CHANGE.goes, 'One thing disappears'], [CHANGE.two, 'Two things go'], [CHANGE.moves, 'One thing moves'], [CHANGE.swapped, 'One thing is swapped'], [CHANGE.mix, 'A mix, harder each time']], (n) => set({ change: n }))}
     {pick('Maximum number of things', Math.min(TRAY.most, s.things ?? 10), Array.from({ length: TRAY.most - TRAY.min + 1 }, (_, i): [number, string] => [TRAY.min + i, String(TRAY.min + i)]), (n) => set({ things: n }), 'It starts with a few and adds more.')}

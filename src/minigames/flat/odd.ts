@@ -1,6 +1,6 @@
 import { shownSet, votesOf, type Thing } from '../classicRules';
 import { playable } from '../model';
-import { markOf, seedOf } from '../rules';
+import { baseOf, markOf, seedOf } from '../rules';
 import { cellsOf } from '../playPlan';
 import type { World } from '../world';
 import { bloom, grass, house } from './parts';
@@ -19,7 +19,7 @@ export function odd(s: Sheet): World {
   const cells = (n: number) => cellsOf(n, api.zones()).map((b) => ({ x: b.x * s.w, y: b.y * s.h, w: b.w * s.w, h: b.h * s.h }));
   const shirt = (w: number, h: number) => (c: Cutter, [a, b]: Dye) => { const k = w / 2, d = `M${-k * 0.3} 0H${k * 0.3}Q${k * 0.72} 4 ${k} ${h * 0.34}L${k * 0.9} ${h * 0.56}H${k * 0.84}V${h}H${-k * 0.84}V${h * 0.56}H${-k * 0.9}L${-k} ${h * 0.34}Q${-k * 0.72} 4 ${-k * 0.3} 0Z`; c.cut(d, a, 2).inside(d, () => c.rect(-k, h - 16, w, 16, b, 0, 0)).cut(`M${-k * 0.2} 0Q0 ${h * 0.13} ${k * 0.2} 0Z`, b, 0); };
   const show = () => {
-    const c = api.now(); if (!c || !all[c.i]) return false; const k = markOf(c.play, c.i), set = shownSet(all[c.i], c.i, seedOf(c.play)), list = JSON.stringify([c.i, set, api.zones().tray]);
+    const c = api.now(); if (!c || !all[baseOf(c.i)]) return false; const k = markOf(c.play, c.i), set = shownSet(all[baseOf(c.i)], c.i, seedOf(c.play)), list = JSON.stringify([c.i, set, api.zones().tray]);
     if (list !== words) { words = list; i = c.i; things = set; state = set.map(() => ({ how: 'idle', q: 9 })); }
     found = !!k.p || !!k.r; ended = c.ended; if (k.r && !won) party = fresh ? 9 : 0; won = !!k.r;
     set.forEach((t, x) => { const is = found ? (k.q !== undefined ? k.q === x : t.odd) : ended && t.odd, next: State = is ? 'odd' : found || ended ? (k.w?.includes(t.w) ? 'wrong' : 'rest') : k.w?.includes(t.w) ? 'wrong' : 'idle'; if (next !== state[x].how) state[x] = { how: next, q: fresh ? 9 : 0 }; });

@@ -1,5 +1,5 @@
 import { complete, couple, endOf, layOut, lineIn, looseOf, rowsFor, sentenceOf, textOf, trainLeaves, trainOf, trainPlan, tried, type Line } from '../sentences';
-import { wordsOf, type MiniMark } from '../rules';
+import { baseOf, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { bloom, clockAt, grass, house, WALLS } from './parts';
 import { C, clamp, ease, scatter, shake, type Cutter, type Sheet } from './sheet';
@@ -79,7 +79,7 @@ export function train(s: Sheet): World {
         const said = m.w?.at(-1) ?? '', last = said.split(' ').at(-1), c = cars.find((q) => q.inTrain < 0 && q.shake > 8 && q.word.split(' ').at(-1) === last && said.endsWith(q.word)); if (c) { c.shake = 0; c.held = null; }
         api.sound('wrong'); api.say(`${c ? c.word : last ?? ''} is not next.`);
       }
-      if (m.r && !before.r) { over = 'right'; since = m.t ?? now; api.sound('word'); void api.read(sentenceOf(words[index].w)); } else if (m.x && !before.x) { over = m.o ? 'late' : 'missed'; since = m.t ?? now; api.sound('lost'); }
+      if (m.r && !before.r) { over = 'right'; since = m.t ?? now; api.sound('word'); void api.read(sentenceOf(words[baseOf(index)].w)); } else if (m.x && !before.x) { over = m.o ? 'late' : 'missed'; since = m.t ?? now; api.sound('lost'); }
       say();
     },
     drag: (id, x, y, done) => { const c = cars.find((q) => q.hit.id === id); if (!c || over || c.inTrain >= 0) return; if (done) { c.held = null; if (y < plan().track + 0.04 && y > 0) press(id); return; } c.held = [x * s.w, y * s.h + high() / 2]; },

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { shownSet, votesOf } from '../classicRules';
 import { playable } from '../model';
-import { markOf, seedOf } from '../rules';
+import { baseOf, markOf, seedOf } from '../rules';
 import type { World } from '../world';
 import { glowing, spot } from './adult';
 import { face, grain, herringbone, metal, surfaced, turned, type Face } from './classic';
@@ -24,8 +24,8 @@ function shown(stage: Stage, r: Place): World {
   const { api } = stage, all = playable(api.game.items ?? [], 'odd');
   let n = 0, seen = '', words = '', fresh = true;
   const show = () => {
-    const c = api.now(); if (!c || !all[c.i]) return null;
-    const k = markOf(c.play, c.i), set = shownSet(all[c.i], c.i, seedOf(c.play)), list = JSON.stringify([c.i, set, api.zones().tray]);
+    const c = api.now(); if (!c || !all[baseOf(c.i)]) return null;
+    const k = markOf(c.play, c.i), set = shownSet(all[baseOf(c.i)], c.i, seedOf(c.play)), list = JSON.stringify([c.i, set, api.zones().tray]);
     if (list !== words) {
       words = list; n = set.length; const places = r.lay(n, c.i, api.zones()), size = stage.kit.oneSize(set.map((t) => t.w), r.aspect);
       r.stands.forEach((s, x) => { s.g.visible = x < n; if (x >= n) return; s.home.set(...places[x].p); s.g.position.copy(s.home); s.g.scale.setScalar(places[x].s); s.face.set(set[x], undefined, size); s.state = 'idle'; s.q = 9; });

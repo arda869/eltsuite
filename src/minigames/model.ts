@@ -19,7 +19,7 @@ export type MiniLook = 'young' | 'adult' | 'simple';
 export const MINI_LOOKS: [MiniLook, string][] = [['young', 'Young learner'], ['adult', 'Adult'], ['simple', 'Simple']];
 export const isMiniLook = (v: unknown): v is MiniLook => MINI_LOOKS.some(([k]) => k === v);
 // rush: the game's own hurry (Word bridge crumbles), on unless the teacher turns it off.
-// time: seconds for the whole game, 0 for none. lives: 0 for as many tries as they like.
+// time: seconds for the whole game, 0 for none. lives: kept from older games, and no longer read: hearts are for one word now (rules.ts, LIVES).
 // The rest belong to one game each, and are left out until a teacher changes them (classicRules.ts says what they start as).
 // computer: it plays against a learner who is alone (rival.ts). level: how good it is, 0 easy, 1 fair, 2 hard. In Noughts and crosses it
 // always plays when nobody else is there.
@@ -46,7 +46,7 @@ export type MiniSound = { say: string; audioId: string; by: 'voice' | 'own' };
 // aside: lists typed for games that need another kind of list (change.ts).
 export type MiniGame = { game: MiniKind; title: string; items: MiniItem[]; settings: MiniSettings; sounds?: MiniSound[]; look?: MiniLook; aside?: Aside; /** The lines a new game came with (samples.ts). */ sample?: { name: string; lines: string[] } };
 // What a finished game hands back. missed holds the words that took more than one try.
-export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[] };
+export type MiniResult = { score: number; right: number; total: number; seconds: number; missed: string[]; /** Every one was got at once, the first time or when it came back: three stars. */ full: boolean };
 
 // labels: what the two columns are called, where they aren't a word and its clue. group: the part of the start
 // page and the settings a game stands in; one that says nothing is a word game. words: what else a teacher may

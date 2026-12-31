@@ -57,8 +57,10 @@ export type KindRules = {
   noun: [string, string];
   /** Seconds more to show how an item ended, for one that is played back. */
   hold: (it: MiniItem, at?: { game: MiniGame; play: MiniPlay; i: number }) => number;
-  /** The tries are for each word, not for the whole game. */
-  perWord: boolean;
+  /** Its answer is built from parts, so a wrong part on the way is not a missed word: only one that wasn't got comes back. */
+  built?: true;
+  /** What to ask again for a missed one, in “Play the ones you missed”, where that isn't its place in the list: this game's `list` picks what is asked. */
+  picks?: (game: MiniGame, play: MiniPlay, i: number) => number[];
   /** Under Time, where each one has a time of its own that no setting turns off. */ each?: string;
   /** The plain version, for a device that can't draw the world: letters or words to put in order, or answers to choose from. */
   plain: 'letters' | 'choose' | 'drums' | 'potato' | 'order' | 'mend' | 'classic';
@@ -73,7 +75,7 @@ export type KindRules = {
   list?: (game: MiniGame, play: MiniPlay | null) => MiniItem[];
   /** They are asked in that order, never shuffled. */
   fixed?: true;
-  /** One that was wrong comes back later, after the others, and is only over when it is right. */
+  /** One that was wrong comes back later, after the others, as the same question: over when it is right, or wrong three times. */
   later?: true;
   /** It is steered like a runner: buttons for left, right, up and down stand in the picture, for a mouse or a thumb. */
   steers?: true;
@@ -100,24 +102,23 @@ export type KindRules = {
   /** The teacher's one line about it. */
   progress?: (game: MiniGame, play: MiniPlay) => string;
 };
-const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, name: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, perWord: false, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
-// A sentence is read aloud when it is right, so its end stays a little longer. One hard one never ends the game.
+const USUAL: KindRules = { ask: (i) => i.c, answer: (i) => i.w, name: (i) => i.w, steps: () => [], listen: false, noun: ['word', 'words'], hold: () => 0, plain: 'choose', choices: 4, touch: 'Tap the right word.', keys: 'Tab to a word, then Enter.' };
+// A sentence is read aloud when it is right, so its end stays a little longer.
 const SENTENCE = (game: 'train' | 'bugs' | 'echo'): Partial<KindRules> => ({
-  perWord: true, answer: (i) => sentenceOf(i.w), name: (i) => sentenceOf(i.w), noun: ['sentence', 'sentences'], plain: 'order', steps: (i) => tokensOf(sentenceOf(i.w)), hold: (i) => 0.6 + tokensOf(sentenceOf(i.w)).length * 0.35,
+  built: true, answer: (i) => sentenceOf(i.w), name: (i) => sentenceOf(i.w), noun: ['sentence', 'sentences'], plain: 'order', steps: (i) => tokensOf(sentenceOf(i.w)), hold: (i) => 0.6 + tokensOf(sentenceOf(i.w)).length * 0.35,
   problem: (items) => (playableLines(game, items).length ? '' : items.map((i) => lineProblem(game, i)).find(Boolean) ?? ''),
 });
 const KINDS: Partial<Record<MiniKind, Partial<KindRules>>> = {
-  // One hard word never ends Word bridge.
-  bridge: { perWord: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'The bridge falls slowly behind the runner. Learners get more time for long words.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
+  bridge: { built: true, steps: (i) => lettersToPlace(i.w), rush: { name: 'The bridge crumbles', hint: 'The bridge falls slowly behind the runner. Learners get more time for long words.', ends: bridgeEnds }, plain: 'letters', touch: 'Tap the letters in order, or drag them.', keys: 'Or type the word.' },
   popup: { touch: 'Tap the word that fits the clue.', keys: 'Or press the number on the word: 1, 2, 3…' },
   maze: { touch: 'Swipe to run, or tap where to go.', keys: 'Or use the arrow keys, or W, A, S and D.' },
   balloon: { touch: 'Pop the balloon with the right word.', keys: 'Or press the number on the balloon: 1, 2, 3…' },
   fruit: { touch: 'Tap the fruit with the right word.', keys: 'Or press the number on the fruit: 1, 2, 3…' },
   // The word is asked, and its group is the answer.
   sort: { ask: (i) => i.w, answer: (i) => i.c, shown: true, choices: MOST_GROUPS, touch: 'Drag the word to its truck, or tap the truck.', keys: 'Or press the truck’s number: 1, 2, 3…', problem: sortProblem },
-  // It is over for a word when it has walked past too often, so one word never ends the game.
-  safari: { tall: true, each: 'Each animal keeps walking, so learners can miss a word. They’ll see it again later.', ask: () => 'Which word do you hear?', perWord: true, listen: true, among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the word you hear.', keys: 'Or press the number beside the word: 1, 2, 3…' },
-  drums: { tall: true, ask: (i) => i.w, perWord: true, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for the small drum and 2 for the big one.' },
+  // It is over for a word when it has walked past three times.
+  safari: { tall: true, each: 'Each animal keeps walking, so learners can miss a word. They’ll hear it again later.', ask: () => 'Which word do you hear?', listen: true, hold: (_, at) => (at?.play.a[at.i]?.r ? -0.6 : 0), among: (words, i, seed) => herd(words, i, 0, seed).signs, touch: 'Listen, then tap the word you hear.', keys: 'Or press the number beside the word: 1, 2, 3…' },
+  drums: { tall: true, ask: (i) => i.w, listen: 'after', hold: () => 2.6, plain: 'drums', touch: 'One tap for each syllable: the small drum, or the big one for the strong syllable.', keys: 'Or press 1 for the small drum and 2 for the big one.' },
   potato: { auto: (c) => dressed(c.play, c.people), tall: true, ask: (i) => i.w + (i.c ? ` (${i.c}…)` : ''), noun: ['round', 'rounds'], talk: ['pass', 'passes'], ends: fuse, with: (seed, i, play, people) => holder(people.map((id) => ({ id, name: '' })), seed, i, passedTo(play.m)), hold: () => 1.4, plain: 'potato', touch: 'Say an answer aloud, then tap the potato to pass it on.', keys: 'Or press the space bar.' },
   train: { tall: true, ...SENTENCE('train'), ask: (i) => i.c || 'Put the words in order.', rush: { name: 'The train leaves', hint: 'The train waits longer for a longer sentence. If you turn this setting off, the train waits until the sentence is ready.', ends: (i) => trainLeaves(tokensOf(sentenceOf(i.w)).length) }, touch: 'Tap the words in order, or drag them to the train.', keys: 'Or press the first letter of a word.' },
   bugs: { tall: true, ...SENTENCE('bugs'), ask: (i) => { const n = huntOf(i).bugs.length; return n === 1 ? 'Find the mistake and correct it.' : `Find ${n} mistakes and correct them.`; }, plain: 'mend', steps: (i) => huntOf(i).bugs.map((b) => b.put.join(' ')), touch: 'Tap a word that is wrong, then choose the right one. Some bugs sit on words that are fine.', keys: 'Or use the arrow keys and Enter, then press the number of the right words.' },

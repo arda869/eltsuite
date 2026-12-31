@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { wordsOf, type MiniMark } from '../rules';
+import { baseOf, wordsOf, type MiniMark } from '../rules';
 import { herd, walkTime, WALK } from '../soundRules';
 import { beastAt, beastHit, inSight, pastEdge, SAFARI, safariPlan, signSize, signUp, strollAt } from '../places';
 import type { Hit, World } from '../world';
@@ -167,13 +167,13 @@ export function safariWorld(stage: Stage): World {
   const confetti = kit.confetti(api.calm ? 0 : 40, set.confetti); scene.add(confetti);
 
   let count = 3, index = 0, from = 0, walk = 0, start = 0, long = 1, to: 1 | -1 = 1, over: '' | 'right' | 'missed' = '', done = 9, now = 0, tried: string[] = [], mark: MiniMark = {}, aim: { w: Walker; q: number } | null = null, again = 0;
-  const REST = 1.1; let same: number | undefined;
+  let same: number | undefined;
   const past = () => pastEdge(api.zones());
   const say = () => api.hits(over ? [] : walkers.filter((w, i) => w.word && !tried.includes(w.word) && inSight(i, w.x, stage.tall, past())).map((w) => w.hit));
   /** The animals of the walk that is on now. */
   const setWalk = (k: number) => {
-    walk = k; start = from + 0.9;
-    for (let j = 0; j < k; j++) start += walkTime(herd(words, index, j, api.seed).signs.length) + REST;
+    walk = k; start = from + WALK.lead;
+    for (let j = 0; j < k; j++) start += walkTime(herd(words, index, j, api.seed).signs.length) + WALK.rest;
     const h = herd(words, index, k, api.seed); to = h.to; long = walkTime(h.signs.length); count = h.signs.length; same = kit.oneSize(h.signs, SIGN.w / SIGN.h);
     walkers.forEach((w, i) => {
       w.g.remove(w.beast); w.beast = beasts[(i * 1 + index * 2 + k * 3) % beasts.length]; w.word = h.signs[i] ?? ''; w.out = 0; w.shy = 9;
@@ -193,10 +193,10 @@ export function safariWorld(stage: Stage): World {
     });
   };
   const showPhoto = (kind: 'right' | 'missed') => {
-    const w = walkers.find((x) => x.word === words[index].w), b = w?.beast ?? beasts[0];
+    const w = walkers.find((x) => x.word === words[baseOf(index)].w), b = w?.beast ?? beasts[0];
     hero.clear(); const copy = b.clone(); copy.position.set(0, 0, 0); copy.scale.setScalar(0.94); copy.rotation.y = set.yaw; hero.add(copy); hero.position.set(-0.1, -1.2, 0.5);
     if (w && kind === 'right') w.g.visible = false;
-    caption.set(words[index].w); photo.visible = true;
+    caption.set(words[baseOf(index)].w); photo.visible = true;
   };
   const load = (i: number, f: number, m: MiniMark) => {
     index = i; from = f; mark = m; tried = m.w ?? []; over = m.r ? 'right' : m.x ? 'missed' : ''; done = over ? 1 : 9; aim = null; again = 0;
@@ -211,7 +211,7 @@ export function safariWorld(stage: Stage): World {
     change: (m, before) => {
       mark = m; tried = m.w ?? [];
       if ((m.n ?? 0) > (before.n ?? 0)) { const w = walkers.find((x) => x.word === tried[tried.length - 1]); if (w) { w.shy = 0; w.sign.say(w.word, set.faded, same); aim = { w, q: 0 }; } api.sound('wrong'); if (!m.x) again = 0.9; }
-      if (m.r && !before.r) { over = 'right'; done = 0; const w = walkers.find((x) => x.word === words[index].w); if (w) aim = { w, q: 0 }; showPhoto('right'); api.sound('word'); again = 0.7; }
+      if (m.r && !before.r) { over = 'right'; done = 0; const w = walkers.find((x) => x.word === words[baseOf(index)].w); if (w) aim = { w, q: 0 }; showPhoto('right'); api.sound('word'); again = 0.7; }
       else if (m.x && !before.x) { over = 'missed'; done = 0; showPhoto('missed'); api.sound('lost'); again = 0.7; }
       else if ((m.h ?? 0) > (before.h ?? 0)) { api.sound('caught'); setWalk(m.h ?? 0); again = 0.5; }
       say();
@@ -219,7 +219,7 @@ export function safariWorld(stage: Stage): World {
     press: (id) => {
       const w = walkers.find((x) => x.hit.id === id); if (!w?.word || over || tried.includes(w.word)) return;
       api.sound('shutter');
-      if (w.word === words[index].w) api.right(); else api.wrong(w.word);
+      if (w.word === words[baseOf(index)].w) api.right(); else api.wrong(w.word);
     },
     tick: (dt, g) => {
       now = g;

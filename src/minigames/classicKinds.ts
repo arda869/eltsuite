@@ -1,11 +1,11 @@
 import type { Ctx, KindRules, Panel } from './kinds';
 import { playable, type MiniGame, type MiniItem } from './model';
 import {
-  agreed, alone, answerOf, asksFrom, besideOf, bonusFor, boardOf, BY, COMPUTER, computerGo, computersTurn, joined, matchOf, mateOf, mayAnswer, namesThing, promptAt, pairOf, QUESTION, reasonsFor, roundsOf,
+  agreed, alone, answerOf, asksFrom, besideOf, bonusFor, boardOf, BY, COMPUTER, computerGo, computersTurn, joined, matchOf, mateOf, mayAnswer, namesThing, promptAt, pairOf, QUESTION, reasonsFor, roundsIn,
   sameWords, sentenceFor, setOf, setTime, shownSet, sideOf, SIDES, streakOf, trayAt, trayChoices, votesOf, whyOf, winnerOf, type Here, type Side, type Tray,
 } from './classicRules';
 import { chance } from './soundRules';
-import { answerRight, answerWrong, lostTurn, markOf, noted, rightCount, seedOf, type MiniPlay } from './rules';
+import { answerRight, answerWrong, baseOf, lostTurn, markOf, noted, rightCount, seedOf, type MiniPlay } from './rules';
 
 // How the three classroom games are played, in the words the rest of the minigames know them by (kinds.ts). What a learner does is
 // one short text (`reply`), and what comes of it is worked out here, on the play: nothing in it depends on one screen.
@@ -91,7 +91,7 @@ export const NOUGHTS: Partial<KindRules> = {
     return k.q === undefined && at >= go.after * 0.4 ? noted(play, c.i, { q, c: 1 }, c.g) : play;
   },
   facts: (c) => {
-    const m = matchNow(c.game, c.play), many = boardOf(c.game.settings).best > 1, at = c.ended ? m.turns[c.i]?.side : m.side;
+    const m = matchNow(c.game, c.play), many = boardOf(c.game.settings, c.play.bo).best > 1, at = c.ended ? m.turns[c.i]?.side : m.side;
     return ([0, 1] as Side[]).map((s) => {
       const name = byName(c) ? sideName(c, s).replace('The computer', 'Computer') : SIDES[s] + (crowd(c.people).some((p) => p.id === c.me) && sideOf(c.play, c.me) === s ? ' (you)' : '');
       return { icon: s ? 'o' as const : 'x' as const, text: many ? `${name} ${m.wins[s]}` : name, now: !m.over && at === s };
@@ -106,7 +106,7 @@ export const NOUGHTS: Partial<KindRules> = {
 
 // Odd one out --------------------------------------------------------------------------------------
 
-const oddNow = (c: Ctx) => { const all = things(c.game), it = all[c.i], k = markOf(c.play, c.i), shown = shownSet(it, c.i, seedOf(c.play)); return { all, it, k, shown, found: k.p ? shown[k.q ?? -1] ?? null : null, why: whyOf(all, it, c.game.settings) }; };
+const oddNow = (c: Ctx) => { const all = things(c.game), it = all[baseOf(c.i)], k = markOf(c.play, c.i), shown = shownSet(it, c.i, seedOf(c.play)); return { all, it, k, shown, found: k.p ? shown[k.q ?? -1] ?? null : null, why: whyOf(all, it, c.game.settings) }; };
 const many = (c: Ctx) => crowd(c.people).length > 1;
 /** One of several people has chosen. When more than half agree, it is the group's answer. */
 const settleVotes = (c: Ctx, play: MiniPlay): MiniPlay => {
@@ -167,10 +167,11 @@ const agree = (n: number, c: Ctx) => (n ? `${n} of ${crowd(c.people).length} hav
 export const trayNow = (g: MiniGame, seed: string, i: number): Tray => trayAt(things(g), g.settings, seed, i);
 const whole = (g: MiniGame, all: MiniItem[], t: Tray, k: number) => sentenceFor(g.settings.frame ?? '', all[t.answers[k]].w, besideOf(all, t, k));
 export const MISSING: Partial<KindRules> = {
-  noun: ['round', 'rounds'], plain: 'classic', fixed: true, perWord: true, hide: ['time', 'shuffle'], ask: () => 'What’s missing?', answer: (i) => i.c,
-  touch: 'Look at everything. Then choose the missing thing.', keys: 'Or press the number of the answer.',
+  noun: ['round', 'rounds'], plain: 'classic', fixed: true, hide: ['time', 'shuffle'], ask: () => 'What’s missing?', answer: (i) => i.c,
+  touch: 'Look at everything. Then name the missing thing.', keys: 'Or press the number of the answer.',
+  picks: (g, play, i) => trayNow(g, seedOf(play), i).answers,
   list: (g, play) => {
-    const all = things(g), n = roundsOf(g.settings);
+    const all = things(g), n = roundsIn(g.settings, play && seedOf(play));
     return Array.from({ length: n }, (_, r) => {
       if (!play) return { w: `Round ${r + 1}`, c: '' };
       const t = trayAt(all, g.settings, seedOf(play), r);
@@ -192,7 +193,7 @@ export const MISSING: Partial<KindRules> = {
     const next = t.answers.findIndex((x) => x !== k.q);
     if (s.by === BY.say) return { id, how: 'say', can: true, note: s.frame?.trim() ? `Say the answer in a sentence: ${s.frame.trim()}` : 'Say the answer aloud. Then look at it.', show: t.answers.map((_, n) => cap(whole(c.game, all, t, n).join(''))).join(' '), first: true, yes: 'I was right', no: 'Not this time' };
     if (s.by === BY.type) { const [a, , b] = whole(c.game, all, t, next); return { id, how: 'type', can: true, frame: s.frame?.trim() ? [a, b] : undefined }; }
-    return { id, how: 'choose', can: true, options: trayChoices(all, t, seedOf(c.play), c.i).map((x) => ({ v: 'a:' + all[x].w, label: all[x].w, tried: k.w?.includes(all[x].w), got: !!k.p && k.q === x })) };
+    return { id, how: 'choose', can: true, options: trayChoices(all, t, s, seedOf(c.play), c.i).map((x) => ({ v: 'a:' + all[x].w, label: all[x].w, tried: k.w?.includes(all[x].w), got: !!k.p && k.q === x })) };
   },
   reply: (c, v) => {
     const t = trayNow(c.game, seedOf(c.play), c.i), k = markOf(c.play, c.i), all = things(c.game), said = v.slice(2).trim();

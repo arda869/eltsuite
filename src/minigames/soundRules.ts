@@ -1,5 +1,6 @@
 import type { MiniItem } from './model';
 import type { MiniSteer } from './rules';
+import { baseOf } from './spell';
 
 // The rules of the three sound games, with nothing drawn. The random number comes from the shared seed, so every
 // screen in a copy works out the same thing by itself.
@@ -27,12 +28,13 @@ export const mixedUpWith = (it: MiniItem): string[] => {
 const ALIKE = ['cot caught', 'don dawn', 'collar caller', 'stock stalk', 'tock talk', 'wok walk', 'court caught', 'sort sought', 'sauce source', 'father farther', 'spa spar', 'lore law', 'sore saw', 'soar saw', 'paw pour pore poor', 'raw roar', 'floor flaw', 'pawn porn', 'marry merry mary', 'bitter bidder', 'writer rider', 'latter ladder', 'metal medal', 'petal pedal', 'liter leader', 'winter winner', 'aunt ant', 'which witch', 'where wear', 'whale wail', 'whine wine', 'tune toon', 'dew do', 'due do'].map((x) => x.split(' '));
 /** The words written beside a heard word that many people say just like it. */
 export const saidAlike = (it: MiniItem): string[] => mixedUpWith(it).filter((o) => ALIKE.some((g) => g.some((w) => same(w, it.w.trim())) && g.some((w) => same(w, o))));
-/** Seconds an animal needs to cross the frame, one behind the other, and how far apart they walk (in frames). */
-export const WALK = { cross: 11, apart: 0.37, wide: 0.33, most: 4 };
+/** Seconds an animal needs to cross the frame, one behind the other, and how far apart they walk (in frames). lead: seconds from the question to the first
+ * step; rest: between one walk and the next. */
+export const WALK = { cross: 7.5, lead: 0.2, rest: 0.6, apart: 0.37, wide: 0.33, most: 4 };
 /** One walk past: the words the animals carry, in the order they come, and which way they go. The word that is heard is
  * always there. A walk with only two words gets a third from the rest of the list, so there is something to look for. */
 export function herd(words: MiniItem[], i: number, walk: number, seed: string): { signs: string[]; to: 1 | -1 } {
-  const k = `${seed}:${i}:${walk}`, it = words[i], signs = [it.w, ...mixedUpWith(it)].slice(0, WALK.most);
+  const k = `${seed}:${i}:${walk}`, it = words[baseOf(i)], signs = [it.w, ...mixedUpWith(it)].slice(0, WALK.most);
   if (signs.length < 3) for (const o of shuffled(words.filter((x) => x !== it).map((x) => x.w), `${k}:more`)) { if (signs.length >= 3) break; if (!signs.some((s) => same(s, o))) signs.push(o); }
   return { signs: shuffled(signs, `${k}:order`), to: chance(`${k}:way`) < 0.5 ? 1 : -1 };
 }

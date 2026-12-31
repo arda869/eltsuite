@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { allMended, bare, bugOn, bugRowsFor, bugsPlan, chose, crawl, crawlers, huntOf, layOut, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
 import { mix } from '../spell';
-import { wordsOf, type MiniMark } from '../rules';
+import { baseOf, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { glasshouseSet } from './adultSentences';
 import { at, clamp, ease, group, mesh, type Pal } from './kit';
@@ -148,7 +148,7 @@ function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet)
 
   const load = (i: number, _from: number, mark: MiniMark) => {
     scene.remove(all, top); all = new T.Group(); top = new T.Group(); scene.add(all, top); leaves = []; bugs = []; picks = []; opened = -1;
-    index = i; hunt = huntOf(words[i]); mended = mark.d ?? 0; said = mark.w ?? []; over = mark.r ? 'right' : mark.x ? 'missed' : ''; since = mark.t ?? 0;
+    index = i; hunt = huntOf(words[baseOf(i)]); mended = mark.d ?? 0; said = mark.w ?? []; over = mark.r ? 'right' : mark.x ? 'missed' : ''; since = mark.t ?? 0;
     // One size of letter for the whole hunt, whatever is put in or taken out.
     size = Math.min(...Array.from({ length: 1 << hunt.bugs.length }, (_, m) => layOut(wordsNow(hunt, m).map((w) => w.text), P.room, P.pad, P.type).size));
     paint = new Map(crawlers(hunt, 0, [], `${api.seed}:${i}`).map((c, n) => [c.id, PAINT[n % PAINT.length]]));
@@ -162,7 +162,7 @@ function hunting(stage: Stage, dress: (stage: Stage, ground: Ground) => BugsSet)
       api.sound('wrong'); api.say(p ? `Not ${p.text}. Try another.` : `${last} is right. Look at the other words.`);
     }
     if (mended !== (before.d ?? 0)) { if (opened >= 0 && mended & (1 << opened)) open(-1); lay(); api.sound('place'); if (allMended(hunt, mended) && !mark.r) { api.right(); return; } }
-    if (mark.r && !before.r) { over = 'right'; since = mark.t ?? now; open(-1); api.sound('word'); bear.arms('up'); confetti.at(0, 1.5, 3, 1.7); void api.read(sentenceOf(words[index].w)); }
+    if (mark.r && !before.r) { over = 'right'; since = mark.t ?? now; open(-1); api.sound('word'); bear.arms('up'); confetti.at(0, 1.5, 3, 1.7); void api.read(sentenceOf(words[baseOf(index)].w)); }
     else if (mark.x && !before.x) { over = 'missed'; since = mark.t ?? now; open(-1); lay(); api.sound('lost'); bear.arms('down'); }
     settle(over ? [] : crawlers(hunt, mended, said, `${api.seed}:${index}`)); say();
   };

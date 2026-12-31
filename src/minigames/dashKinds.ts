@@ -1,11 +1,11 @@
 import { gatesOf, keyOf, legOf, linesIn, questionOf, streakTo, type Lane } from './dashRules';
 import { besideWords, picturedClue } from './dress';
 import type { KindRules } from './kinds';
-import type { MiniItem } from './model';
+import { playable, type MiniItem } from './model';
 import { answerRight, askedLater, markOf, noted, seedOf, type MiniMark } from './rules';
 
 // Track dash, as the rules, the plate and the teacher's pane know it (kinds.ts). The run itself is in dashRules.ts.
-// Hearts are only about English: running into something costs stars, never a heart.
+// Hearts are only about English, three for each question: running into something costs stars, never a heart.
 
 const tenth = (n: number) => Math.round(n * 10) / 10;
 type Q = ReturnType<typeof questionOf>;
@@ -14,7 +14,7 @@ const GAP = /_{2,}|\.{3,}|…/g;
 const whole = (q: Q) => ((q.ask.match(GAP) ?? []).length === 1 ? q.ask.replace(GAP, () => q.right) : q.right);
 const found = (q: Q, m: MiniMark) => (m.r ? `“${whole(q)}” is right.` : m.q ? 'That track is closed. This question will come up again soon.' : `The answer is “${whole(q)}”${/[.?!…]$/.test(whole(q)) ? '' : '.'}`);
 export const TRACK: Partial<KindRules> = {
-  noun: ['question', 'questions'], later: true, steers: true, plain: 'classic', choices: 3,
+  noun: ['question', 'questions'], later: true, picks: (g, play, i) => { const one = linesIn(g, seedOf(play))[i], at = one ? playable(g.items, 'track').findIndex((x) => x.w === one.w && x.c === one.c) : -1; return at < 0 ? [] : [at]; }, steers: true, plain: 'classic', choices: 3,
   touch: 'Swipe left or right to change track, up to jump, down to slide.', keys: 'Or use the arrow keys, or W, A, S and D.',
   ask: (i) => i.c || (picturedClue(i) ? '' : i.w), answer: (i) => i.w,
   list: (g, play) => linesIn(g, play && seedOf(play)).map((i): MiniItem => { const q = questionOf(i); return { w: q.right, c: i.c.trim() || (picturedClue(i) ? '' : q.ask), ...besideWords(i) }; }),

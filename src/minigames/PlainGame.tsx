@@ -2,7 +2,7 @@ import type { MutableRefObject } from 'react';
 import { kindOf, type Ctx } from './kinds';
 import { PlainClassic } from './PlainClassic';
 import type { MiniGame } from './model';
-import { choicesFor, markOf, nextSlot, slotsOf, traysOf, usedTiles, wordsOf, type MiniPlay } from './rules';
+import { baseOf, choicesFor, markOf, nextSlot, slotsOf, traysOf, usedTiles, wordsOf, type MiniPlay } from './rules';
 import { PlainMend, PlainOrder } from './PlainSentence';
 import type { Sound } from './sound';
 import { Worn } from './Worn';
@@ -18,7 +18,7 @@ export function PlainGame({ game, play, moment, act, ready, hurry, sound, listen
   /** Says the word again. */
   listen: () => void; read: (text: string) => Promise<boolean>; me: string; people: { id: string; name: string }[]; now: () => number;
 }) {
-  const it = wordsOf(game, play)[moment.i], mark = markOf(play, moment.i), kind = kindOf(game.game), seed = `${play.k}:${play.go}:${moment.i}`, off = !ready || moment.ended;
+  const it = wordsOf(game, play)[baseOf(moment.i)], mark = markOf(play, moment.i), kind = kindOf(game.game), seed = `${play.k}:${play.go}:${moment.i}`, off = !ready || moment.ended;
   if (!it) return null;
   if (kind.plain === 'classic') return <PlainClassic ctx={ctx} off={off} reply={act.reply} sound={sound} />;
   const rush = hurry !== null && !off && <p className="mini-hurry">{kind.rush?.name}: be quick</p>;

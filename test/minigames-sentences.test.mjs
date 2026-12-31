@@ -200,7 +200,7 @@ test('the teacher sees each sentence, how much is in place and the learner’s w
 test('a finished sentence stays long enough to be read aloud, and one lost never ends the game', () => {
   const g = game('echo', [['We usually have dinner at seven o’clock.'], ['She sings.']]); let play = R.answerRight(g, R.newPlay('s', 0), 0, 10);
   assert.equal(R.momentOf(g, play, 14).i, 0); assert.equal(R.momentOf(g, play, 16).i, 1);
-  for (const w of ['a', 'b', 'c']) play = R.answerWrong(g, play, 1, w, 20); assert.ok(play.a[1].x); assert.ok(play.d);
+  for (const w of ['a', 'b', 'c']) play = R.answerWrong(g, play, 1, w, 20); assert.ok(play.a[1].x); assert.ok(!play.d); assert.equal(R.currentWord(g, play), 1001, 'it comes back');
   assert.deepEqual(R.saidIn(game('train', [['I often run. / Often I run.']])), ['I often run.']);
 });
 

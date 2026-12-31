@@ -9,6 +9,13 @@ export function mix<T>(list: readonly T[], seed: string): T[] {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+/** When a missed word comes back, that is a mark of its own in the play: at the word's place plus a thousand, or two thousand. So it is a new
+ * question on every screen, with none of its answers crossed out. */
+export const ROUND = 1000;
+/** The word's place in the list, whichever time it is asked. */
+export const baseOf = (i: number) => i % ROUND;
+/** Whether this is a word that has come back. */
+export const isBack = (i: number) => i >= ROUND;
 
 // Word bridge ------------------------------------------------------------------------
 

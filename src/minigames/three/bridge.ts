@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { crumbled, nextSlot, rowsOfSlots, slotsOf, tileForKey, traysOf, usedTiles, wordsOf, type MiniMark, type Slot } from '../rules';
+import { baseOf, crumbled, nextSlot, rowsOfSlots, slotsOf, tileForKey, traysOf, usedTiles, wordsOf, type MiniMark, type Slot } from '../rules';
 import type { Hit, World } from '../world';
 import { trayCells } from '../playPlan';
 import { car, DEEP, river } from './grown';
@@ -98,8 +98,8 @@ export function bridgeWorld(stage: Stage): World {
   /** Where the bridge and its letters stand. When that changes, as on a phone that is turned, the word is laid out again. */
   const ground = () => { const z = api.zones(); return JSON.stringify([z.how, z.px, z.high, z.field, z.tray]); };
   const load = (index: number, from: number, mark: MiniMark) => {
-    scene.remove(word); word = new T.Group(); scene.add(word); flying = []; tiles = []; racks = []; built = new Map(); began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; item = words[index];
-    const w = words[index].w; slots = slotsOf(w); trays = traysOf(w, `${api.seed}:${index}`); placed = mark.p ?? 0; colour = index; laid = ground(); over = mark.r ? 'right' : mark.x ? 'missed' : '';
+    scene.remove(word); word = new T.Group(); scene.add(word); flying = []; tiles = []; racks = []; built = new Map(); began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; item = words[baseOf(index)];
+    const w = words[baseOf(index)].w; slots = slotsOf(w); trays = traysOf(w, `${api.seed}:${index}`); placed = mark.p ?? 0; colour = index; laid = ground(); over = mark.r ? 'right' : mark.x ? 'missed' : '';
     part = 0; while (part < trays.length - 1 && placed >= partStart(part + 1)) part++;
     // One row while its letters are easy to read on a small phone, then as few rows as make them so.
     const { field, how } = api.zones(), line = how === 'tall' ? 0.034 : 0.05; let best: number[][] = [], pitch = 0;

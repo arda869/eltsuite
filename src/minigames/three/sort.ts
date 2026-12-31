@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { beltSeconds, beltX, FIELD, groupAt, groupsOf } from '../more';
-import { mix, wordsOf } from '../rules';
+import { baseOf, mix, wordsOf } from '../rules';
 import type { Hit, World } from '../world';
 import { at, clamp, COLOURS, ease, group, mesh, type Sign, type V3 } from './kit';
 import { hitOf, stand, teller } from './pick';
@@ -111,13 +111,13 @@ export function sorting(stage: Stage, dress: (stage: Stage, plan: Plan) => Yard)
   const tell = teller(stage);
   stand(stage);
   const onBelt = (): V3 => [api.calm ? 0 : beltX(now - since, seconds, (FIELD.w + PARCEL.w) / 2 + 0.4), BELT + 0.21 + PARCEL.h / 2, 0];
-  const right = () => groupAt(groups, words[index].c);
+  const right = () => groupAt(groups, words[baseOf(index)].c);
   const send = (to: number, ok: boolean) => { if (trucks[to]) { trip = { to, from: parcel.position.toArray() as V3, q: 0, ok }; held = null; api.sound('hop'); } };
   const hits = () => {
     const out: Hit[] = [];
     if (index >= 0 && !trip) {
       const p = parcel.position, at = held ? null : hitOf(stage, new T.Vector3(p.x, p.y, 0.6), PARCEL.w, PARCEL.h);
-      if (at || held) out.push({ id: 'parcel', label: words[index].w, drag: true, ...(at ?? { ...stage.place(new T.Vector3(p.x, p.y, p.z)), w: 0.45, h: 0.184 }) });
+      if (at || held) out.push({ id: 'parcel', label: words[baseOf(index)].w, drag: true, ...(at ?? { ...stage.place(new T.Vector3(p.x, p.y, p.z)), w: 0.45, h: 0.184 }) });
       trucks.forEach((t, i) => { const h = hitOf(stage, new T.Vector3(t.x, t.y + t.mid, t.z + 0.6), wide, t.h); if (h) out.push({ id: `group${i}`, label: t.name, key: String(i + 1), ...h, body: t.g }); });
     }
     tell(out);
@@ -127,8 +127,8 @@ export function sorting(stage: Stage, dress: (stage: Stage, plan: Plan) => Yard)
   const choose = (i: number) => { if (index >= 0 && !trip && wait <= 0 && trucks[i]) { wait = 1.5; if (i === right()) api.right(); else api.wrong(trucks[i].name); } };
   return {
     load: (i, from, mark) => {
-      wait = 0; index = i; since = from; seconds = beltSeconds(order.indexOf(i), words[i].w); trip = null; held = null;
-      sign.say(words[i].w); parcel.visible = true; parcel.scale.setScalar(1); parcel.rotation.set(0, 0, 0); parcel.position.set(99, BELT + 1, 0); trucks.forEach((t) => t.glad(false));
+      wait = 0; index = i; since = from; seconds = beltSeconds(order.indexOf(baseOf(i)), words[baseOf(i)].w); trip = null; held = null;
+      sign.say(words[baseOf(i)].w); parcel.visible = true; parcel.scale.setScalar(1); parcel.rotation.set(0, 0, 0); parcel.position.set(99, BELT + 1, 0); trucks.forEach((t) => t.glad(false));
       if (mark.r || mark.x) send(right(), true);
     },
     change: (mark, before) => {

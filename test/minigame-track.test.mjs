@@ -75,9 +75,9 @@ test('the finished sentence stays on the plate until the next question, and only
   let t = 10.5; while (at(g, p, t).i === 0) t += 0.25;
   assert.equal(plate(p, t), '“She is ill.” is right.'); while (plate(p, t) !== 'We … late.') { assert.equal(plate(p, t), '“She is ill.” is right.'); t += 0.25; assert.ok(t < 60); }
 });
-test('a wrong one costs one life and comes back after the others; a right one brings its stars', () => {
+test('a wrong one costs one heart and comes back after the others; a right one brings its stars', () => {
   const g = mini(BE, { lives: 3 }); let p = m.newPlay('a', 0), t = 10;
-  p = m.replied(g, p, `g:${lane(g, p, t, 'are')}:6`, t, 'mia'); assert.equal(m.livesLeft(g, p), 2); assert.equal(m.scoreOf(p), 0); assert.deepEqual(p.a[0].w, ['are']);
+  p = m.replied(g, p, `g:${lane(g, p, t, 'are')}:6`, t, 'mia'); assert.equal(m.livesLeft(g, p, 0), 2); assert.equal(m.scoreOf(p), 0); assert.deepEqual(p.a[0].w, ['are']);
   assert.ok(m.momentOf(g, p, t + 0.5).ended); assert.equal(m.momentOf(g, p, t + 0.5).i, 0); assert.match(m.kindOf('track').plate(at(g, p, t + 0.5)), /^The answer is “She is ill\.”$/);
   t += 12; assert.equal(at(g, p, t).i, 1, 'the others come first');
   p = m.replied(g, p, `g:${lane(g, p, t, 'are')}:6`, t, 'mia'); assert.equal(m.scoreOf(p), 26); assert.equal(p.a[1].r, 1);
@@ -85,15 +85,16 @@ test('a wrong one costs one life and comes back after the others; a right one br
   t += 12; const c = at(g, p, t); assert.equal(c.i, 0, 'the wrong one comes back'); assert.ok(!c.ended); assert.equal(p.d, undefined);
   p = m.replied(g, p, 'g:' + lane(g, p, t, 'is') + ':4', t); assert.ok(p.d, 'over when all are right'); assert.equal(m.rightCount(p), 4); assert.equal(p.a[0].b, 4, 'the stars of the lost run are not counted'); assert.equal(m.resultOf(g, p).missed.length, 1);
 });
-test('a closed track costs no life; hearts are only about the answers', () => {
-  const g = mini([BE[3], BE[0]], { lives: 1 }); let p = m.newPlay('a', 0);
-  p = m.replied(g, p, 'g:' + lane(g, p, 9, null) + ':5', 9); assert.equal(m.livesLeft(g, p), 1); assert.equal(p.d, undefined); assert.match(m.kindOf('track').plate(at(g, p, 9.3)), /track is closed/); assert.equal(at(g, p, 15).i, 1);
-  const wrong = m.replied(g, p, 'g:' + lane(g, p, 15, 'am') + ':0', 15); assert.ok(wrong.d, 'the last life is gone');
+test('a closed track costs no heart, and three wrong answers end the question, not the game; hearts are only about the answers', () => {
+  const g = mini([BE[3], BE[0]], {}); let p = m.newPlay('a', 0);
+  p = m.replied(g, p, 'g:' + lane(g, p, 9, null) + ':5', 9); assert.equal(m.livesLeft(g, p, 0), 3); assert.equal(p.d, undefined); assert.match(m.kindOf('track').plate(at(g, p, 9.3)), /track is closed/); assert.equal(at(g, p, 15).i, 1);
+  p = m.replied(g, p, 'a:am', 15); assert.ok(!p.d); for (let n = 0, t = 30; n < 9 && !p.a[1].x; n++, t += 15) p = m.replied(g, p, at(g, p, t).i === 1 ? 'a:am' : 'g:' + lane(g, p, t, null) + ':0', t);
+  assert.equal(p.a[1].n, 3); assert.ok(p.a[1].x); assert.ok(!p.d, 'the other question is still there');
 });
 test('two screens at the same gate settle it once', () => {
   const g = mini(BE, { lives: 3 }), p = m.newPlay('a', 0), l = lane(g, p, 9, 'are'), r = lane(g, p, 9, 'is');
   const one = m.replied(g, p, `g:${l}:3`, 9, 'mia'), two = m.replied(g, p, `g:${l}:3`, 9.2, 'leo'), both = m.mergePlays(p, two, one);
-  assert.equal(m.livesLeft(g, both), 2, 'one mistake costs one life'); assert.equal(both.a[0].w.length, 1);
+  assert.equal(m.livesLeft(g, both, 0), 2, 'one mistake costs one heart'); assert.equal(both.a[0].w.length, 1);
   const good = m.mergePlays(p, m.replied(g, p, `g:${r}:3`, 9.2, 'leo'), m.replied(g, p, `g:${r}:3`, 9, 'mia')); assert.equal(m.scoreOf(good), 23);
 });
 test('fewer questions, the same ones on every screen; a streak is a little quicker', () => {
