@@ -56,7 +56,7 @@ export async function chargeFeature(tx,db,context,feature,{job,size,finish=false
  if(week)week.month=await readMonth(tx,db,context,week.job);
  if(limit===0)throw new HttpsError('resource-exhausted',catalog.get(feature).label+' are disabled for your account. Contact your administrator.');
  if((!week||week.payer.learner)&&limit!==null&&used>=limit)throw new HttpsError('resource-exhausted',week?.payer.learner?'You’ve done all of today’s speaking practice. You can do more tomorrow.':catalog.get(feature).label+': you have used your '+limit+' daily uses. Your work is still here. You can use it again after 00:00 UTC, or ask your administrator for more.');
- if(weekly&&!finish&&Object.values(counts).reduce((sum,n)=>sum+(Number.isSafeInteger(n)?n:0),0)>=DAILY_JOBS)throw new HttpsError('resource-exhausted','You’ve started a lot of AI jobs today, so we’ve stopped here. You can start more tomorrow. All your work is safe.');
+ if(weekly&&!finish&&Object.entries(counts).reduce((sum,[id,n])=>sum+(id!=='taskInteraction'&&Number.isSafeInteger(n)?n:0),0)>=DAILY_JOBS)throw new HttpsError('resource-exhausted','You’ve started a lot of AI jobs today, so we’ve stopped here. You can start more tomorrow. All your work is safe.');
  if(week)holdWeek(tx,db,week,{context,feature,finish,resume,later});
  selectCostFeature(feature,context.uid);
  tx.set(usage,{counts:{[feature]:used+1},day:context.day,updatedAt:Date.now()},{merge:true});

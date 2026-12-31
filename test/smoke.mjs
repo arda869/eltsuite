@@ -1602,7 +1602,7 @@ const J = {
     const mia = await learner('Mia'), leo = await learner('Leo');
     const box = (p, n) => p.locator('.task-frame .gap-input').nth(n);
     const has = (p, n, v, why) => p.waitForFunction(([n, v]) => document.querySelectorAll('.task-frame .gap-input')[n]?.value === v, [n, v], { timeout: 10000 }).catch(() => { throw Error(why); });
-    const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: new RegExp('^' + name) }).click(); };
+    const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('radio', { name: new RegExp('^' + name.replace(/^In (groups|pairs)$/, 'In (groups|pairs)')) }).click(); };
     const row = (name) => T.locator('.copy-row', { hasText: name }), open = (name) => row(name).locator('button').click();
     const main = (name) => T.locator('.task-list .task-row:not(.copy-row) .task-pick', { hasText: name }).first().click();
 
@@ -8440,7 +8440,7 @@ const J = {
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
     const matchWay = s.p.getByRole('button', { name: 'Match', exact: true }); if (await matchWay.getAttribute('aria-pressed') !== 'true') throw Error('Match should be on to start with.'); await matchWay.click(); await s.p.getByRole('button', { name: 'Learn', exact: true }).click();
-    await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'Pairs or groups', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'In groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
     await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();
@@ -8487,7 +8487,7 @@ const J = {
     // The teacher sets the cards for individual learners: now each learner's own progress is saved in the class.
     await asTeacher();
     // How it's used is in the pane at the right, and each change is kept as it is made.
-    await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'Individual learners', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'On their own', exact: true }).click();
     await s.p.waitForFunction(({ c, i }) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/items/${i}`].deckUse.who === 'individual', { c: s.demo.classId, i: itemId });
     learner = await asMia();
     await sortAll(learner);

@@ -32,7 +32,7 @@ async function sharedWork({ ctx, p: T, demo: d }, BASE) {
   // The whole class writes in one copy and plays one game; then each goes on alone, with that work.
   await until(L, 'Leo is not in the class’s copy', async () => { await gapOf(M).fill('walked'); return (await gapOf(L).inputValue()) === 'walked'; });
   await M.locator('.mini-go').click(); await M.locator('.mini-choices').waitFor(); await L.locator('.mini-choices').waitFor();
-  await T.locator('.cp-way').first().click(); await T.getByRole('option', { name: /^On their own/ }).first().click();
+  await T.locator('.cp-way').first().click(); await T.getByRole('radio', { name: /^On their own/ }).first().click();
   for (const [p, name] of [[M, 'Mia'], [L, 'Leo']]) {
     await until(p, `${name} lost what the class wrote`, async () => (await T.evaluate((k) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([x, v]) => x.startsWith(k) && v.responses?.g2 === 'walked').length, `${C}/answers/${id}-2_`)) >= 2 && (await gapOf(p).inputValue()) === 'walked');
     assert.ok(await p.locator('.mini-go, .mini-choices').first().isVisible(), `${name}’s game has nothing to press`);

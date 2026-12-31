@@ -86,7 +86,7 @@ export async function teachFile(s, base, { shot = async () => {}, axe = async ()
   await mia.goto(base + '/'); await mia.waitForURL('**/learn/**'); await wait(box(mia, 0), 'the lesson again, after the start page');
 
   // On their own, in groups, whole class: the same as in Classes.
-  const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: new RegExp('^' + name) }).click(); };
+  const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('radio', { name: new RegExp('^' + name.replace(/^In (groups|pairs)$/, 'In (groups|pairs)')) }).click(); };
   await box(mia, 0).fill('went'); await box(leo, 0).fill('goes');
   await tab(T, 'Task');
   const cells = T.locator('.lg-row', { hasText: 'Mia' }).locator('.lg-cell');

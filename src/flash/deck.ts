@@ -17,11 +17,11 @@ export type Deck = { setId: string; title: string; cfg: FlashConfig; cards: Card
 export type DeckUse = { ways: Mode[]; who: DeckWho; ask: 'back' | 'front'; done?: DoneRule; goal?: string; race?: boolean };
 export { DEFAULT_DONE, GOAL_MAX, type DoneRule } from './classReport';
 
-// The words match the communicative activities' “Play with” choice: the same thing, the same words.
+// The words are the ones every task's Interaction has (lib/interaction.ts).
 export const WHO: { k: DeckWho; label: string; about: string }[] = [
   { k: 'class', label: 'Whole class', about: 'You show the cards on the board and the class answers together.' },
-  { k: 'groups', label: 'Pairs or groups', about: 'One device for each pair or group. Learners take turns to ask and answer. Their practice stays on that device, so it isn’t added to any learner’s progress.' },
-  { k: 'individual', label: 'Individual learners', about: 'Each learner studies on their own device, and you see how each one is doing.' },
+  { k: 'groups', label: 'In groups', about: 'One device for each pair or group. Learners take turns to ask and answer. Their practice stays on that device, so it isn’t added to any learner’s progress.' },
+  { k: 'individual', label: 'On their own', about: 'Each learner studies on their own device, and you see how each one is doing.' },
 ];
 
 // The names are the ones learners see on the cards themselves (MODES in Modes.tsx).

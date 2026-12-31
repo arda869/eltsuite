@@ -16,10 +16,10 @@ const working = (w: Interaction, pairs?: boolean) => `Working ${w === 'class' ? 
  * phone. The arrow keys move between them; Enter or Space chooses. A way the task can't use is greyed, with the reason.
  * `value` null: nobody has chosen.
  */
-export function InteractionChoice({ content, value, pairs, onChange, chosenForYou, suggestion, onKeep, says = true }: {
+export function InteractionChoice({ content, value, pairs, onChange, chosenForYou, suggestion, onKeep, onSame, says = true }: {
   content: JSONContent | null; value: Interaction | null; pairs?: boolean; onChange: (to: Interaction) => void;
   /** ELT Suite chose it: why, in a sentence ('' when there is no reason to give). */ chosenForYou?: string;
-  suggestion?: { way: Interaction; why: string; pairs?: boolean } | null; onKeep?: () => void; says?: boolean;
+  suggestion?: { way: Interaction; why: string; pairs?: boolean } | null; onKeep?: () => void; /** The one already chosen was pressed. */ onSame?: () => void; says?: boolean;
 }) {
   const rule = interactionRule(content), says1 = useId(), box = useRef<HTMLDivElement>(null);
   const fixed = rule.allowed.length === 1, off = INTERACTIONS_SHOWN.filter((w) => !rule.allowed.includes(w));
@@ -39,7 +39,7 @@ export function InteractionChoice({ content, value, pairs, onChange, chosenForYo
           const cannot = off.includes(w);
           return (
             <button key={w} type="button" role="radio" data-way={w} aria-checked={value === w} aria-disabled={cannot || undefined} title={cannot && !fixed ? why(w) : undefined}
-              tabIndex={(at ?? start) === w ? 0 : -1} className={'ix-card' + (value === w ? ' is-on' : '') + (cannot ? ' is-off' : '')} onFocus={() => setAt(w)} onClick={() => { if (!cannot && value !== w) onChange(w); }}>
+              tabIndex={(at ?? start) === w ? 0 : -1} className={'ix-card' + (value === w ? ' is-on' : '') + (cannot ? ' is-off' : '')} onFocus={() => setAt(w)} onClick={() => { if (!cannot && value !== w) onChange(w); else if (!cannot) onSame?.(); }}>
               <span className="ix-pic"><InteractionPicture way={w} pairs={pairs} /></span>
               <span className="ix-name">{interactionName(w, pairs)}</span>
             </button>
@@ -86,7 +86,7 @@ export function InteractionButton({ content, value, pairs, onChange }: { content
     <>
       <button ref={button} type="button" className={'tp-pick is-small' + (open ? ' is-open' : '')} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`Interaction: ${interactionName(value, pairs)}`} onClick={() => setOpen((v) => !v)}>{face}<Chevron open={open} size={14} className="tp-chev" /></button>
       {open && <div ref={card} id={id} className="tp-menu ix-pop" role="dialog" aria-label="Interaction" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
-        <InteractionChoice content={content} value={value} pairs={pairs} onChange={(to) => { close(); onChange(to); }} />
+        <InteractionChoice content={content} value={value} pairs={pairs} onSame={close} onChange={(to) => { close(); onChange(to); }} />
       </div>}
     </>
   );

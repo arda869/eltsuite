@@ -214,7 +214,7 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher
       </div>
     );
   }
-  // “Individual learners” is the teacher’s setting: a learner sees only what is said to them.
+  // “On their own” is the teacher’s setting: a learner sees only what is said to them.
   return <div className="deck-play">{goal}{gone}{note}{hub('learner')}<PictureCredits cards={deck.cards} /></div>;
 }
 

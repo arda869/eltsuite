@@ -22,7 +22,7 @@ try {
  await board(T).waitFor();await board(L).waitFor();
  assert.match(await T.locator('.cp-way').first().innerText(),/Whole class/,'a board for the class does not open as Whole class');
  assert.equal(await head(L).count(),0,'Whole class: the learner has a board of their own');
- const way=async n=>{await T.locator('.cp-way').first().click();await T.getByRole('option',{name:new RegExp('^'+n)}).first().click();};
+ const way=async n=>{await T.locator('.cp-way').first().click();await T.getByRole('radio',{name:new RegExp('^' + n.replace(/^In (groups|pairs)$/, 'In (groups|pairs)'))}).first().click();};
  await way('On their own');
  await until('the learner does not get their own board',async()=>/Your own board/.test(await head(L).innerText().catch(()=>'')));
  console.log('PASS On their own, from the task’s menu, gives the learner their own board');

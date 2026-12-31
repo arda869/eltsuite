@@ -108,7 +108,7 @@ async function liveOver(s, BASE, axe) {
   await teach();
   const M = await asLearner(ctx, BASE, 'Mia'), L = await asLearner(ctx, BASE, 'Leo'); await M.setViewportSize({ width: 390, height: 844 });
   for (const p of [M, L]) { await p.goto(`${BASE}/learn/${id}`); await p.locator('.task-frame .gap-input').first().waitFor({ timeout: 60000 }); }
-  await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: /^On their own/ }).click(); await T.keyboard.press('Escape');
+  await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('radio', { name: /^On their own/ }).click(); await T.keyboard.press('Escape');
   const gap = M.locator('.task-frame .gap-input').first(); await gap.click(); await M.keyboard.type('we');
   await end();
   // The teacher is offered the recap.

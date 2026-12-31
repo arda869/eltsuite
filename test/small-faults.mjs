@@ -29,7 +29,7 @@ async function answersAndHands(s, BASE) {
   await lesson(T, d, 'shown', [SHOWN.map((q) => q.node)]);
   await T.goto(`${BASE}/class/${d.classId}/lesson/shown?teach=1`); await T.getByRole('button', { name: 'End the lesson' }).waitFor({ timeout: 60000 });
   const M = await asLearner(ctx, BASE, 'Mia'); await M.goto(`${BASE}/learn/shown`); await M.locator('.task-frame [data-qid="q1"], .task-frame .opts').first().waitFor();
-  await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('option', { name: /^On their own/ }).click();
+  await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('radio', { name: /^On their own/ }).click();
   // Only Mia is here, so only she can be “not started”.
   const roster = await T.evaluate((c) => Object.keys(JSON.parse(localStorage.mockfs)).filter((k) => new RegExp(`^classes/${c}/learners/[^/]+$`).test(k)).length, d.classId);
   assert.ok(roster > 1, 'the class needs learners who are away');
