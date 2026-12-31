@@ -16,8 +16,8 @@ export function PointsInput({ q, at, label, onChange }: { q: SurveyQ; at: number
 }
 
 /** Points for a rating scale, faces or thumbs: one box under each step, and a way to turn the scale round. */
-export function StepPoints({ q, onChange }: { q: SurveyQ; onChange: (points: number[]) => void }) {
-  const steps = q.type === 'scale' ? Array.from({ length: q.max ?? 5 }, (_, i) => String(i + 1)) : q.type === 'emoji' ? FACES : THUMBS;
+export function StepPoints({ q, onChange, words }: { /** What the answers are called, where that isn’t the lesson’s own way. */ words?: string[]; q: SurveyQ; onChange: (points: number[]) => void }) {
+  const steps = words ?? (q.type === 'scale' ? Array.from({ length: q.max ?? 5 }, (_, i) => String(i + 1)) : q.type === 'emoji' ? FACES : THUMBS);
   return (
     <div className="sv-steps" role="group" aria-label="Points for each answer">
       <span className="sv-steps-label">Points</span>

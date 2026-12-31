@@ -15,6 +15,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
+import { useSurveyNews } from '../surveys/store';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
@@ -179,7 +180,9 @@ export function HomePage() {
     }));
   }, [active, waiting, items, withClasses]);
   const taskNames = useTaskNames(sent.map(({ c, a }) => `classes/${c.id}/items/${a.itemId}/tasks/${a.taskId}`));
-  // What waits for the teacher: unread chats, work handed in, self-practice due soon. Answers to mark are on each class.
+  // New answers to a survey, until its Answers page is opened.
+  const asked = useSurveyNews(appOn('surveys') ? uid : undefined);
+  // What waits for the teacher: unread chats, work handed in, new answers to a survey, self-practice due soon. Answers to mark are on each class.
   const needs = useMemo(() => {
     const now = Date.now(), handed = new Map((hand ?? []).map((h) => [h.id, h]));
     const work = sent.flatMap(({ c, item, a, w }) => {
@@ -192,9 +195,10 @@ export function HomePage() {
     return [
       ...(chats ?? []).filter((c) => unreadIn(c, uid)).slice(0, 4).map((c) => ({ key: 'c' + c.id, icon: 'message', title: chatTitle(c, uid), sub: c.last ? `${c.last.name.split(' ')[0]}: ${lineOf(c.last)}` : 'New message', to: `/people?c=${c.id}` })),
       ...work.sort((a, b) => b.at - a.at).slice(0, 4),
+      ...asked.slice(0, 2).map((s) => ({ key: 's' + s.id, icon: 'poll', title: s.said === 'Closed' ? `“${s.title}” has closed` : `${s.said} ${s.said === 'New results' ? 'from' : 'to'} “${s.title}”`, sub: 'Surveys', to: `/doc/${s.id}?tab=answers` })),
       ...active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.due && i.due > now - 864e5 && i.due < now + 2 * 864e5 && !i.hidden).map((i) => ({ key: 'd' + c.id + i.id, icon: 'timer', title: `${i.title} ${isLate(now, i.due) ? 'was' : 'is'} due ${dayName(i.due!).replace(/^T(?=oday|omorrow)|^Y/, (x) => x.toLowerCase())}`, sub: `${c.name} · ${kindLabel(i).toLowerCase()}`, to: lessonAt(c, i) }))),
     ].slice(0, 4);
-  }, [chats, hand, sent, taskNames, active, items, uid]);
+  }, [chats, hand, sent, taskNames, active, items, uid, asked]);
 
   const head = (id: string, title: string, to: string, all: string, link = true) => <header className="hm-h"><h2 id={id}>{title}</h2>{link && <Link to={to}>{all}</Link>}</header>;
   const said = (kick: ReactNode, title: string, sub: ReactNode, acts: ReactNode) => (

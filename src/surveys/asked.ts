@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppOn, useMyOrg } from '../lib/admin';
 import type { Person } from '../lib/chat';
 import { useDirectory } from '../lib/directory';
 import { placeCard, sendEach, type Told } from '../lib/sendMaterial';
-import { answerPath, desk, type SurveyState } from './store';
+import { answerPath, desk, roundNow, type SurveyState } from './store';
 
 // Everybody a survey was sent to, and one message to those who haven't answered. With an anonymous survey nobody can say who
 // has, so the message goes to everyone who was asked, and says so.
@@ -19,13 +19,42 @@ export function useAsked(id: string, title: string, state: SurveyState | null | 
     }
     return [...out.values()];
   }, [dir, state, org, uid]);
+  const did = (done: Set<string>) => ({ p }: { p: Person }) => done.has(p.key) || (!!p.authUid && done.has(p.authUid));
   /** Who a reminder would go to now. */
-  const left = async () => { if (state?.anonymous) return asked; const { people } = await desk<{ people: string[] }>(id, 'answered'), done = new Set(people); return asked.filter((x) => !done.has(x.p.key) && !(x.p.authUid && done.has(x.p.authUid))); };
+  const left = async () => { if (state?.anonymous) return asked; const { people } = await desk<{ people: string[] }>(id, 'answered'), done = new Set(people); return asked.filter((x) => !did(done)(x)); };
   const tell = async (who: typeof asked, words: string): Promise<Told> => {
     const all: Told = { sent: [], notAllowed: [], failed: [] };
     if (!dir) return all;
     for (const c of [...new Set(who.map((x) => x.classId))]) { const t = await sendEach(dir.me, who.filter((x) => x.classId === c).map((x) => x.p), () => placeCard({ kind: 'survey', title, to: answerPath(id, c) }, dir.me, words)); for (const k of ['sent', 'notAllowed', 'failed'] as const) all[k].push(...t[k]); }
     return all;
   };
-  return { asked, left, tell, on: on && !!dir };
+  return { asked, left, tell, did, on: on && !!dir };
 }
+
+/** How many of the people who were asked have answered the latest round, class by class, and who hasn't. For a survey with
+ *  names only: null for an anonymous one, where even a number can say who has. */
+export type Turnout = { done: number; of: number; /** Answers from people who weren't asked by name: by the link, or from somebody who has left the class since. */ more: number; byLink: boolean; groups: { key: string; name: string; done: number; of: number; left: string[] }[] };
+export function useTurnout(id: string, state: SurveyState | null | undefined, { asked, did }: Pick<ReturnType<typeof useAsked>, 'asked' | 'did'>): Turnout | null {
+  const [people, setPeople] = useState<string[] | null>(null), r = roundNow(state), named = !!state && !state.anonymous, mark = r ? `${r.n}.${r.count}` : '';
+  useEffect(() => {
+    if (!named || !r) return setPeople(null);
+    if (!r.count) return setPeople([]);
+    let on = true;
+    const wait = window.setTimeout(() => void desk<{ people: string[] }>(id, 'answered').then((x) => on && setPeople(x.people), () => {}), 300);
+    return () => { on = false; window.clearTimeout(wait); };
+  }, [id, named, mark]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => {
+    if (!people || !asked.length || !state) return null;
+    const has = did(new Set(people)), groups = new Map<string, Turnout['groups'][number]>();
+    for (const x of asked) {
+      const key = x.classId ?? 'people', g = groups.get(key) ?? { key, name: x.classId ? state.to.classes[x.classId]?.name ?? 'A class' : 'Colleagues', done: 0, of: 0, left: [] };
+      g.of++; if (has(x)) g.done++; else g.left.push(x.p.name);
+      groups.set(key, g);
+    }
+    const all = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const now = roundNow(state)!, done = all.reduce((n, g) => n + g.done, 0), more = Math.max(0, now.count - new Set(asked.filter(has).map((x) => x.p.key)).size);
+    return { done, of: asked.length, more, byLink: more > 0 && more === now.by.link, groups: all };
+  }, [people, asked, state]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+/** “4 of 6 answered”. */
+export const turnoutLine = (t: Turnout) => `${t.done} of ${t.of} answered${t.more ? t.byLink ? `, and ${t.more} by link` : `, and ${t.more} more` : ''}`;

@@ -37,7 +37,7 @@ export function cleanBoard(raw) {
     return [{ id, kind: 'chart', q: b.q, show: text(b.show, 12), ...(b.share === true || b.share === false ? { share: b.share } : {}), ...(text(b.title, 200).trim() ? { title: text(b.title, 200) } : {}), ...size }];
   });
   const where = (Array.isArray(raw?.where) ? raw.where : []).slice(0, 6).filter(w => WAY.test(w?.by ?? '')).map(w => (w.by === 'day' ? { by: 'day', ...(/^\d{4}-\d\d-\d\d$/.test(w.from) ? { from: w.from } : {}), ...(/^\d{4}-\d\d-\d\d$/.test(w.to) ? { to: w.to } : {}) } : { by: w.by, keys: (Array.isArray(w.keys) ? w.keys : []).slice(0, 40).map(k => text(String(k), 160)) }));
-  return { v: 1, ...(raw?.auto === true ? { auto: true } : {}), blocks, compare: raw?.compare === 'rounds' || WAY.test(raw?.compare ?? '') ? raw.compare : '', ...(Number.isInteger(raw?.round) && raw.round > 0 ? { round: raw.round } : {}), where };
+  return { v: 1, ...(raw?.auto === true ? { auto: true } : {}), blocks, compare: raw?.compare === 'rounds' || WAY.test(raw?.compare ?? '') ? raw.compare : '', ...(Number.isInteger(raw?.round) && raw.round > 0 ? { round: raw.round } : {}), ...(raw?.same === true ? { same: true } : {}), where };
 }
 /** The questions whose themes the maker has checked, in the round a dashboard shows. */
 export const themedIn = (state, round) => { const all = state?.rounds ?? [], r = all.find(x => x.n === round) ?? all.at(-1); return Object.entries(state?.themed?.[r?.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q); };
@@ -50,6 +50,7 @@ export function autoBoard(def, themed = []) {
   for (const q of qs.filter(x => ['scale', 'nps', 'number'].includes(x.type)).slice(0, def.score?.on ? 2 : 3)) add(q.id, 'number', 1, 1, '-n');
   // The first row is always full.
   blocks[0].w = [4, 2, 2, 1][blocks.length - 1]; if (blocks.length === 2) blocks[1].w = 2;
+  const top = blocks.length;
   if (def.score?.on) add('score', 'bars', 2, 2);
   const big = q => q.type === 'grid' || isWritten(q), look = q => (themed.includes(q.id) ? 'themes' : looksFor(q.type)[0]);
   // Those that fill a row come after a pair, so no row is left half empty.
@@ -59,6 +60,8 @@ export function autoBoard(def, themed = []) {
     add(q.id, looksFor(q.type)[0], 2, 2); open++;
     if (open % 2 === 0) { for (const l of later) add(l.id, look(l), 4, 1); later = []; }
   }
+  // So does one with nothing beside it at the end.
+  if (open % 2) { const alone = blocks.findLastIndex((b, i) => i >= top && b.w === 2); if (alone >= 0) blocks[alone].w = 4; }
   for (const l of later) add(l.id, look(l), 4, 1);
   return cleanBoard({ blocks });
 }
@@ -70,7 +73,10 @@ export function needsOf(board, rounds, anonymous) {
   const r = rounds.find(x => x.n === board.round) ?? rounds.at(-1);
   if (!r) return null;
   const where = anonymous ? [] : board.where.filter(w => w.by === 'day' ? w.from || w.to : w.keys.length), by = board.compare;
-  if (by === 'rounds') return { round: r.n, by: '', where, rounds: rounds.filter(x => x.count > 0).map(x => x.n).slice(-MOST_COMPARED) };
+  if (by === 'rounds') {
+    const all = rounds.filter(x => x.count > 0).map(x => x.n).slice(-MOST_COMPARED), same = board.same && !anonymous && all.length > 1;
+    return { round: r.n, by: '', where: same ? [...where, { by: 'rounds', keys: all.map(String) }] : where, rounds: all, ...(same ? { same } : {}) };
+  }
   return { round: r.n, by, where, rounds: [] };
 }
 
@@ -90,7 +96,7 @@ export function partName(def, by, key, names) {
 /** Puts what results() gave side by side. main: the round shown, everyone together. split: the same round split one way.
  *  others: every round compared. A question whose wording or choices changed between two rounds is never compared. */
 export function readBoard({ main, split = null, others = [], by = '', rounds, names = {} }) {
-  const out = { n: main.view?.n ?? 0, count: main.count, waiting: main.waiting ?? 0, anonymous: main.anonymous, form: main.form, why: main.view ? '' : main.why ?? (main.count ? 'few' : 'none'), all: main.view, groups: [], changed: {}, compare: '' };
+  const out = { n: main.view?.n ?? 0, count: main.count, ...(main.left ? { left: main.left } : {}), ...(main.least ? { least: main.least } : {}), anonymous: main.anonymous, form: main.form, why: main.view ? '' : main.why ?? (main.count ? 'few' : 'none'), all: main.view, groups: [], changed: {}, compare: '' };
   if (by === 'rounds') {
     const got = others.filter(x => x.view);
     if (got.length < 2) return { ...out, compare: 'one' };
@@ -103,7 +109,7 @@ export function readBoard({ main, split = null, others = [], by = '', rounds, na
     if (no.length) { out.changed.score = no; out.groups = out.groups.map(g => (no.includes(Number(g.key)) ? { ...g, view: { ...g.view, score: undefined } } : g)); }
   } else if (by) {
     if (!split?.view?.groups?.length) return { ...out, compare: split?.why ?? 'none' };
-    out.compare = 'parts'; out.hidden = split.view.hidden === true;
+    out.compare = 'parts'; out.hidden = split.view.hidden === true; out.from = splitQuestion(split.form, by)?.q.prompt ?? '';
     out.groups = split.view.groups.map(g => ({ key: g.key, name: partName(split.form, by, g.key, names), n: g.n, view: g }));
   }
   return out;
@@ -128,7 +134,7 @@ export function sharedView(view, ids, words) {
   const one = r => {
     if (r.few || r.self || r.together) return r;
     if (r.n !== undefined && r.n > 0 && r.n < FEWEST) return FEW;
-    const { texts, other, more, min: _min, max: _max, themes, ...rest } = r, folded = themes && foldThemes(themes);
+    const { texts, other, more, min: _min, max: _max, asked: _asked, themes, ...rest } = r, folded = themes && foldThemes(themes);
     return { ...rest, ...(r.rows ? { rows: r.rows.map(one) } : {}), ...(words && texts ? { texts } : {}), ...(words && other ? { other } : {}), ...(words && more ? { more } : {}), ...(!words && texts ? { kept: true } : {}), ...(folded ? { themes: { ...folded, list: folded.list.map(({ texts: said, ...t }) => (words ? { ...t, texts: said } : t)) } } : {}) };
   };
   return { ...view, questions: Object.fromEntries(Object.entries(view.questions).filter(([id]) => ids.has(id)).map(([id, r]) => [id, one(r)])), ...(view.score && ids.has('score') ? { score: view.score.n < FEWEST && view.score.n > 0 ? FEW : view.score } : { score: undefined }) };

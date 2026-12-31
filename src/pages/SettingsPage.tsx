@@ -59,6 +59,8 @@ import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStar
 import { Window, WinCloseIcon } from '../components/Window';
 import { maySignOut } from '../lib/unsentAnswers';
 import './control.css';
+import { NewsRow } from '../emails/NewsRow';
+import { isProxyTab } from '../lib/proxy';
 import './settings.css';
 
 // Everything about you and how ELT Suite behaves for you, in one place.
@@ -94,7 +96,7 @@ const groupOf = (title: string) =>
   : /^Plan/.test(title) ? 'plan'
   : /^(Sign-in|Account)/.test(title) ? 'account'
   : /^(Appearance|Text size)/.test(title) ? 'look'
-  : /^(Schwa|Messages|Home)/.test(title) ? 'messages'
+  : /^(Schwa|Messages|Home|Emails)/.test(title) ? 'messages'
   : /^AI$/.test(title) ? 'ai'
   : /^Spelling/.test(title) ? 'spelling'
   : /^Calendar/.test(title) ? 'calendar'
@@ -345,6 +347,7 @@ export function SettingsPage() {
           )}
           <BlockedPeople />
         </Section>
+        {teacher && user && !isLearningTab() && !isProxyTab() && <Section icon="mail" title="Emails from ELT Suite"><NewsRow uid={user.uid} Row={Row} Toggle={Toggle} /></Section>}
 
         {user && (
           <Section title="AI">

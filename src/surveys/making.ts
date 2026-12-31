@@ -5,37 +5,47 @@ import { newId } from '../lib/tasks';
 // What the survey page writes with: the kinds of question, a new one of each, and rules said in plain words.
 // The model itself is shared with the server and with the Class survey in lessons (functions/surveys/model.js).
 
+export type KindGroup = 'Choose' | 'Rate' | 'Write';
 /** The kinds, in the order they are offered, with what each is for. */
-export const KINDS: { k: SurveyType; name: string; about: string }[] = [
-  { k: 'single', name: 'One choice', about: 'People choose one answer from your list' },
-  { k: 'multi', name: 'Several choices', about: 'People choose all the answers that fit' },
-  { k: 'yesno', name: 'Yes or no', about: 'Two large buttons' },
-  { k: 'scale', name: 'Rating scale', about: '1 to 5, or 1 to 10, with a word at each end' },
-  { k: 'nps', name: '0 to 10', about: 'How likely somebody is to do something' },
-  { k: 'emoji', name: 'Faces', about: 'Five faces, from very unhappy to very happy' },
-  { k: 'thumbs', name: 'Thumbs', about: 'Up, not sure or down' },
-  { k: 'grid', name: 'Statements', about: 'Several statements, all on one scale' },
-  { k: 'rank', name: 'Ranking', about: 'People put your list in order' },
-  { k: 'picture', name: 'Picture choice', about: 'People choose one picture' },
-  { k: 'short', name: 'Short answer', about: 'A few words' },
-  { k: 'text', name: 'Long answer', about: 'As much as they want to write' },
-  { k: 'number', name: 'Number', about: 'Hours, years, how many' },
-  { k: 'date', name: 'Date', about: 'A day from a calendar' },
+export const KINDS: { k: SurveyType; name: string; about: string; group: KindGroup }[] = [
+  { k: 'single', name: 'One choice', about: 'People choose one answer from your list', group: 'Choose' },
+  { k: 'multi', name: 'Several choices', about: 'People choose all the answers that fit', group: 'Choose' },
+  { k: 'yesno', name: 'Yes or no', about: 'Two large buttons', group: 'Choose' },
+  { k: 'picture', name: 'Picture choice', about: 'People choose one picture', group: 'Choose' },
+  { k: 'rank', name: 'Ranking', about: 'People put your list in order', group: 'Choose' },
+  { k: 'scale', name: 'Rating scale', about: '1 to 5, or 1 to 10, with a word at each end', group: 'Rate' },
+  { k: 'nps', name: '0 to 10', about: 'How likely somebody is to do something', group: 'Rate' },
+  { k: 'emoji', name: 'Faces', about: 'Five faces, from very unhappy to very happy', group: 'Rate' },
+  { k: 'thumbs', name: 'Thumbs', about: 'Good, not sure or not good', group: 'Rate' },
+  { k: 'grid', name: 'Statements', about: 'Several statements, all on one scale', group: 'Rate' },
+  { k: 'short', name: 'Short answer', about: 'A few words', group: 'Write' },
+  { k: 'text', name: 'Long answer', about: 'As much as they want to write', group: 'Write' },
+  { k: 'number', name: 'Number', about: 'Hours, years, how many', group: 'Write' },
+  { k: 'date', name: 'Date', about: 'A day from a calendar', group: 'Write' },
 ];
 export const kindName = (k: SurveyType) => KINDS.find((x) => x.k === k)!.name;
 
 export function newQuestion(type: SurveyType, prompt = ''): SurveyQ {
   const q = newQ(type, prompt);
   if (type === 'nps') return { ...q, low: 'Not likely', high: 'Very likely' };
-  if (type === 'grid') return { ...q, rows: ['', ''], options: ['Disagree', 'Not sure', 'Agree'] };
+  if (type === 'grid') return { ...q, rows: ['', ''], options: ['Disagree', 'Partly agree', 'Agree'] };
   if (type === 'picture') return { ...q, options: ['', ''], pictures: [{ src: '', alt: '' }, { src: '', alt: '' }] };
   return q;
 }
 const LISTS: SurveyType[] = ['single', 'multi', 'rank'];
-/** The same question answered another way: its words stay, and its list when both kinds have one. */
+// What a question had before it was answered another way, by its id, while this page is open: going back brings it back.
+const HAD = new Map<string, Partial<Record<SurveyType, SurveyQ>>>();
+/** The same question answered another way: its words stay, and its list when both kinds have one. Changed back, it has the
+ *  choices, statements and pictures it had. */
 export function changeKind(q: SurveyQ, type: SurveyType): SurveyQ {
-  const { id, prompt, help, needed, showIf } = q, next = newQuestion(type, prompt);
-  return { ...next, id, ...(help ? { help } : {}), ...(needed ? { needed } : {}), ...(showIf ? { showIf } : {}), ...(LISTS.includes(type) && LISTS.includes(q.type) && q.options ? { options: q.options, ...(q.mixed ? { mixed: true } : {}), ...(q.other && type !== 'rank' ? { other: true } : {}) } : {}) };
+  if (type === q.type) return q;
+  const had = HAD.get(q.id) ?? {}, before = had[type], { id, prompt, help, needed, showIf } = q, isList = LISTS.includes(type);
+  HAD.set(q.id, { ...had, [q.type]: q });
+  const list = isList && LISTS.includes(q.type) ? q : isList ? LISTS.map((t) => had[t]).filter(Boolean).at(-1) : undefined, other = q.other || (q.type === 'rank' && LISTS.some((t) => had[t]?.other));
+  const { showIf: _s, help: _h, needed: _n, ...next } = before ?? newQuestion(type, prompt);
+  // Points belong to the list they were given for.
+  const { points: _p, ...plain } = next, start = list && JSON.stringify(list.options) !== JSON.stringify(next.options) ? plain : next;
+  return { ...start, id, prompt, ...(help ? { help } : {}), ...(needed ? { needed } : {}), ...(showIf ? { showIf } : {}), ...(list?.options ? { options: list.options, mixed: list.mixed, other: type !== 'rank' && (list === q ? other : list.other) ? true : undefined } : {}) };
 }
 export const newSection = (): SurveySection => ({ id: 's' + newId(), title: '', text: '', questions: [] });
 export const blankSurvey = (): SurveyForm => cleanSurvey({ layout: 'one', look: 'professional', art: 'hills', sections: [{ id: 's' + newId(), title: '', text: '', questions: [newQuestion('single')] }] });
@@ -57,6 +67,38 @@ export function tidyRules(s: SurveyForm, gone?: string): SurveyForm {
   }) };
 }
 export const removeQuestion = (s: SurveyForm, id: string) => tidyRules({ ...s, sections: s.sections.map((x) => ({ ...x, questions: x.questions.filter((q) => q.id !== id) })) }, id);
+type Rules = { showIf?: SurveyCond; next?: SurveySection['next'] };
+/** Rules that went with something, put back where nobody has written new ones since. */
+function rulesBack(was: SurveyForm, now: SurveyForm, tidied: SurveyForm): SurveyForm {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), one = <T extends Rules & { id: string }>(x: T, k: 'showIf' | 'next', list: (s: SurveyForm) => (Rules & { id: string })[]): T => {
+    const old = list(was).find((y) => y.id === x.id), then = list(tidied).find((y) => y.id === x.id);
+    return !old?.[k] || !then || same(old[k], then[k]) || !same(x[k], then[k]) ? x : { ...x, [k]: old[k] };
+  };
+  return { ...now, sections: now.sections.map((x) => ({ ...one(x, 'next', (s) => s.sections), questions: x.questions.map((q) => one(q, 'showIf', questionsOf)) })) };
+}
+/** A deleted question comes back where it was, with the rules that asked about it. Everything written since then stays. */
+export function putBack(was: SurveyForm, now: SurveyForm, id: string): SurveyForm {
+  const from = was.sections.find((x) => x.questions.some((q) => q.id === id)), q = from?.questions.find((x) => x.id === id);
+  if (!q || !from || questionsOf(now).some((x) => x.id === id)) return now;
+  const all = questionsOf(was).map((x) => x.id), i = all.indexOf(id), to = now.sections.find((x) => x.id === from.id) ?? now.sections.find((x) => x.questions.some((y) => y.id === all[i - 1])) ?? now.sections.at(-1)!;
+  const before = new Set(all.slice(0, i)), at = to.questions.reduce((n, x, k) => (before.has(x.id) ? k + 1 : n), 0);
+  const next = mapSection(now, to.id, (x) => ({ ...x, questions: [...x.questions.slice(0, at), q, ...x.questions.slice(at)] }));
+  return rulesBack(was, next, removeQuestion(was, id));
+}
+/** The survey without a section: its questions are in the one before it, or after the first. */
+export function removeSection(s: SurveyForm, id: string): SurveyForm {
+  const i = s.sections.findIndex((x) => x.id === id), gone = s.sections[i], into = s.sections[i - 1] ?? s.sections[i + 1];
+  if (!gone || !into) return s;
+  return { ...s, sections: s.sections.filter((x) => x !== gone).map((x) => (x === into ? { ...x, questions: i > 0 ? [...x.questions, ...gone.questions] : [...gone.questions, ...x.questions] } : x)).map((x) => { const { next, ...rest } = x, left = next?.filter((j) => j.to !== id); return { ...rest, ...(left?.length ? { next: left } : {}) }; }) };
+}
+/** A removed section comes back with the questions it had, as they are now. */
+export function sectionBack(was: SurveyForm, now: SurveyForm, id: string): SurveyForm {
+  const i = was.sections.findIndex((x) => x.id === id), s = was.sections[i];
+  if (!s || now.sections.some((x) => x.id === id)) return now;
+  const ids = new Set(s.questions.map((q) => q.id)), mine = questionsOf(now).filter((q) => ids.has(q.id)), rest = now.sections.map((x) => ({ ...x, questions: x.questions.filter((q) => !ids.has(q.id)) }));
+  const earlier = new Set(was.sections.slice(0, i).map((x) => x.id)), at = rest.reduce((n, x, k) => (earlier.has(x.id) ? k + 1 : n), 0);
+  return rulesBack(was, { ...now, sections: [...rest.slice(0, at), { ...s, questions: mine }, ...rest.slice(at)] }, removeSection(was, id));
+}
 /** Puts a question at a place in a section: before the one now at `at`. */
 export function moveQuestion(s: SurveyForm, id: string, to: string, at: number): SurveyForm {
   const q = questionsOf(s).find((x) => x.id === id), from = s.sections.find((x) => x.questions.some((y) => y.id === id));

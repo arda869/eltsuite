@@ -12,17 +12,21 @@
 //
 // Anonymous: an answer is kept with its round, the day and the class (or “link”), nothing else. It goes to a random place
 // in a record it shares with others, so neither its place nor the record's own time says when it came. Who has answered is
-// kept as a code only the server can make, in records of its own. New answers wait in a batch and join the results
-// five or more at a time; answers from a link, which anyone could send, never make up the five for people who signed in.
-// results.js says what can then be seen.
+// kept as a code only the server can make, in records of its own.
+// While a round is open nobody is shown anything about its answers, and its counts are in surveys/{id}/private/r{n}, which
+// no browser reads: a count that moves as somebody presses Send says who has answered. Closing the round (`closeUp`) lets
+// every answer in at once and for good. It can't open again then, so there is never a before and an after to compare.
+// Fewer than five people: nothing shows, ever, and it can't open again either: somebody told “fewer than five” could add
+// answers they know until the results opened, and read the one they don't. Answers from a link, which anyone could send, never make up
+// the five for people who signed in. results.js says what can then be seen.
 //
 // It uses nothing only Node has, so the tests in the browser run this same code.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { cleanAnswers, dressed, forAnswerer, isWritten, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy, themesAllowed } from './model.js';
 export { surveyPolicy };
-import { FEWEST, csv, fits, groupBy, groupedView, inPlainWords, openView, textKey, themesIn, totalsTable, wholeView } from './results.js';
+import { FEWEST, csv, fits, groupBy, groupedView, openView, peopleTable, textKey, themesIn, totalsTable, wholeView } from './results.js';
 import { keptThemes, LEAST } from './themes-core.js';
-import { aboutOf, boardForm, boardOf, needsOf, readBoard, sharedView, themedIn } from './board.js';
+import { MOST_COMPARED, aboutOf, boardForm, boardOf, needsOf, readBoard, sharedView, themedIn } from './board.js';
 import { clearSurvey } from './clear.js';
 import { placeNow } from './place.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
@@ -52,6 +56,47 @@ const same = (a, b) => { if (typeof a !== 'string' || typeof b !== 'string' || a
 
 const at = (db, id, ...rest) => db.doc(['surveys', id, ...rest].join('/'));
 const roundOf = s => s.rounds.at(-1);
+
+// ------------------------------------------------------------------ an anonymous round while it is open
+
+const SIDES = ['in', 'link'], sideOf = from => (from === 'link' ? 'link' : 'in');
+const tallyAt = (db, id, n) => at(db, id, 'private', `r${n}`);
+/** The counts of a round. One opened before they were kept apart starts from what it had, which its maker has seen. */
+const tallyOf = r => ({ count: r.count, waiting: r.waiting, packs: r.packs, day: '', before: r.count, said: r.count, linkDay: '', linkN: 0 });
+const HUSH = { count: 0, by: {}, waiting: { in: 0, link: 0 }, packs: 1, most: null, hidden: true };
+const isQuiet = (s, r) => s.anonymous && !!r && !r.done;
+/** The survey with the counts of its last round in it, for the server only, and as its maker's page may have it. */
+const withCounts = (s, tally) => { const r = roundOf(s); return !isQuiet(s, r) || !tally ? s : { ...s, locked: s.locked || tally.count > 0, rounds: [...s.rounds.slice(0, -1), { ...r, count: tally.count, waiting: tally.waiting, packs: tally.packs }] }; };
+const quietly = s => (!s.anonymous ? { ...s, rounds: s.rounds.map(({ hidden: _hidden, ...r }) => r) } : { ...s, rounds: s.rounds.map(r => (r.done ? r : { ...r, ...HUSH })) });
+async function counted(db, id, s) { const r = roundOf(s ?? { rounds: [] }); return isQuiet(s ?? {}, r) ? withCounts(s, (await tallyAt(db, id, r.n).get()).data()) : s; }
+/** An anonymous round is over: which of its answers count, once and for all.
+ *  - Five people or more who signed in: everything, with the answers from the link.
+ *  - Fewer, and five or more from the link: those only. Its maker could have sent them all, and would know the others by
+ *    taking their own away.
+ *  - A round whose results were already seen while it was open (as it worked before): what came since joins five or more at a
+ *    time, or not at all. Two looks a person apart would show that person.
+ *  - Fewer than five altogether: nothing, and nothing says how many. Asking again starts from nothing. */
+export function closeUp(r, now) {
+  const w = r.waiting, seen = r.batch.in + r.batch.link > 0, lets = seen ? SIDES.filter(k => w[k] >= FEWEST) : w.in >= FEWEST ? SIDES.filter(k => w[k] > 0) : w.link >= FEWEST ? ['link'] : [];
+  const out = SIDES.filter(k => !lets.includes(k)), count = r.count - out.reduce((n, k) => n + w[k], 0), over = { ...r, open: false, closedAt: r.closedAt ?? (r.closesAt && r.closesAt <= now ? r.closesAt : now) };
+  if (count < FEWEST) return { ...over, few: true, final: true };
+  const { hidden: _hidden, few: _few, ...shown } = over, batch = { ...r.batch };
+  for (const k of lets) batch[k]++;
+  return { ...shown, done: true, final: true, batch, waiting: { in: 0, link: 0 }, count, by: {}, ...(seen ? (out.some(k => w[k]) ? { left: 'late' } : {}) : out.includes('in') ? { left: 'in' } : {}) };
+}
+const isOver = (r, now) => !r.done && !r.few && !isOpen(r, now);
+const closed = (s, now) => (s.anonymous && s.rounds.some(r => isOver(r, now)) ? { ...s, rounds: s.rounds.map(r => (isOver(r, now) ? closeUp(r, now) : r)) } : s);
+/** How many have answered, said once a day and only when it has moved by five people or more. */
+const saidNow = (t, day) => { const before = t.day === day ? t.before : t.count; return before - t.said >= FEWEST ? before : t.said; };
+/** That number for its maker, while the round is open: never one that says everybody they asked has answered. */
+async function atLeast(db, id, s, r, now) {
+  const t = (await tallyAt(db, id, r.n).get()).data(), said = t ? saidNow(t, dayOf(now)) : 0;
+  if (said < FEWEST) return 0;
+  if (s.link) return said;
+  const [classes, org] = await Promise.all([Promise.all(s.classIds.map(c => db.collection(`classes/${c}/members`).limit(said + 1).get())), s.to.org ? db.doc(`orgs/${s.to.org}`).get() : null]);
+  const asked = classes.reduce((n, c) => n + c.docs.length, 0) + Object.keys(s.to.people).length + Object.keys(org?.get('teachers') ?? {}).length, most = Math.min(said, asked - 1);
+  return most < FEWEST ? 0 : most;
+}
 export const isOpen = (r, now) => !!r?.open && !(r.closesAt && now >= r.closesAt) && !(r.most && r.count >= r.most) && r.count < MOST_ANSWERS;
 
 // ------------------------------------------------------------------ whose it is, and who may be asked
@@ -68,12 +113,12 @@ async function deskOf(db, caller, id) {
   if (!isId(id)) fail('invalid-argument', 'Choose a survey.');
   const [file, state, me] = await Promise.all([db.doc(`sharedDocs/${id}`).get(), at(db, id).get(), makerOf(db, caller.uid)]);
   if (goneFile(file) || file.get('owner') !== caller.uid) fail('permission-denied', 'Only the teacher who made this survey can do this.');
-  return { file, me, state: state.exists ? state.data() : null };
+  return { file, me, state: state.exists ? await counted(db, id, state.data()) : null };
 }
 const working = me => { if (!me.ok) fail('permission-denied', 'Your account is paused, so this can’t change just now.'); };
 const teachesIt = (c, uid) => hasTeacher(c) && teachesNow(c, uid);
-const fresh = (owner, id) => ({ owner, docId: id, anonymous: false, locked: false, rounds: [], to: { classes: {}, org: null, people: {} }, classIds: [], link: null, v: 0 });
-const newRound = (n, now, ai) => ({ ai,  n, at: now, open: true, closesAt: null, most: null, count: 0, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 0, link: 0 }, packs: 1, splits: [], final: false, form: 1, shape: 1, v: 0 });
+const fresh = (owner, id) => ({ owner, docId: id, anonymous: false, locked: false, rounds: [], to: { classes: {}, org: null, people: {} }, classIds: [], link: null, v: 0, seen: { n: 0, count: 0 } });
+const newRound = (n, now, ai) => ({ ai, n, at: now, open: true, closesAt: null, most: null, count: 0, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 0, link: 0 }, packs: 1, splits: [], final: false, form: 1, shape: 1, v: 0 });
 
 /** The questions in the file, ready to be asked, or why they can't be yet. */
 function readyFor(file, anonymous) {
@@ -92,8 +137,12 @@ const forgetForms = id => { for (const k of forms.keys()) if (k.startsWith(id + 
 
 // ------------------------------------------------------------------ the maker's desk
 
-const change = async (db, id, uid, fn) => db.runTransaction(async tx => {
-  const s = await tx.get(at(db, id)), was = s.exists ? s.data() : fresh(uid, id), next = await fn(structuredClone(was), tx);
+/** An anonymous round whose time is up is closed first, so nothing done here can open it again or look at it half way. */
+const change = async (db, id, uid, fn, now = Date.now()) => db.runTransaction(async tx => {
+  const s = await tx.get(at(db, id)), was = s.exists ? s.data() : fresh(uid, id), r = roundOf(was), quiet = isQuiet(was, r), tally = quiet ? await tx.get(tallyAt(db, id, r.n)) : null;
+  const next = quietly(closed(await fn(structuredClone(closed(withCounts(was, tally?.data()), now)), tx), now));
+  // Counts that were still in the survey itself are kept where nobody reads them.
+  if (quiet && !tally.exists) tx.set(tally.ref, tallyOf(r));
   tx.set(at(db, id), { ...next, v: (was.v ?? 0) + 1 });
   return next;
 });
@@ -104,7 +153,7 @@ const withRound = (s, patch) => ({ ...s, rounds: [...s.rounds.slice(0, -1), { ..
 /** data: { do, id, … }. Every answer is the state of the survey, or what was asked for. */
 export async function surveyDeskFor({ db, caller, data, now = Date.now() }) {
   const id = data?.id, todo = data?.do, { file, me, state } = await deskOf(db, caller, id), uid = caller.uid;
-  if (todo === 'results') return results(db, id, state, data);
+  if (todo === 'results') return results(db, id, state, data, now);
   if (todo === 'splits') return splits(db, id, state, data);
   if (todo === 'table') return table(db, id, state, data);
   if (todo === 'words') return words(db, id, state, data);
@@ -112,28 +161,32 @@ export async function surveyDeskFor({ db, caller, data, now = Date.now() }) {
   if (todo === 'themes') return themesOf(db, id, state, data);
   if (todo === 'answered') return whoAnswered(db, id, state, data);
   if (todo === 'form') { const r = pickRound(state, data.round); return { form: await formOf(db, id, r) }; }
-  if (todo === 'stop') return change(db, id, uid, s => (s.rounds.length ? withRound(s, { open: false, closedAt: now }) : s));
+  const told = async next => { await tellClasses(db, id, state, next, now); return next; };
+  if (todo === 'stop') return told(await change(db, id, uid, s => (s.rounds.length && roundOf(s).open ? withRound(s, { open: false, closedAt: now }) : s), now));
   if (todo === 'link' && data.on === false) return change(db, id, uid, s => ({ ...s, link: null }));
-  if (todo === 'board' && data.link === false && !data.people) return change(db, id, uid, s => ({ ...s, board: { ...boardShare(s), link: null } }));
+  if (todo === 'board' && data.link === false && !data.people) return change(db, id, uid, s => ({ ...s, board: sharedNow(s, { link: null }) }));
   if (todo === 'drop') return dropAnswer(db, id, uid, data);
   working(me);
-  if (todo === 'start') return start(db, id, uid, file, me, now);
-  if (todo === 'again') return again(db, id, uid, file, me, now);
+  if (todo === 'start') return told(await start(db, id, uid, file, me, now));
+  if (todo === 'again') return told(await again(db, id, uid, file, me, now));
   if (todo === 'sort') return sortThemes(db, id, uid, state, data, now);
+  // The answers have been looked at: what comes after them is new. Kept once, and only by its maker.
+  if (todo === 'seen') { if (!state?.rounds.length) return state; return change(db, id, uid, s => { const r = roundOf(s); return { ...s, seen: { n: r.n, count: isQuiet(s, r) ? 0 : r.count, ...(isOpen(r, now) ? {} : { over: true }) } }; }, now); }
   if (todo === 'when') {
     const closesAt = data.closesAt ?? null, most = data.most ?? null;
     if (closesAt !== null && !(Number.isFinite(closesAt) && closesAt > now && closesAt < now + 2 * 366 * DAY)) fail('invalid-argument', 'Choose a day and time that is still to come.');
     if (most !== null && !(Number.isInteger(most) && most >= 1 && most <= MOST_ANSWERS)) fail('invalid-argument', `Choose a number from 1 to ${MOST_ANSWERS}.`);
-    return change(db, id, uid, s => (s.rounds.length ? withRound(s, { closesAt, most }) : fail('failed-precondition', 'Open the survey first.')));
+    if (most !== null && state?.anonymous) fail('invalid-argument', 'An anonymous survey can’t close after a number of answers, because that would show who answered last. Choose a day and time.', 'anonymous');
+    return change(db, id, uid, s => (s.rounds.length ? withRound(s, { closesAt, most }) : fail('failed-precondition', 'Open the survey first.')), now);
   }
   const limit = surveyPolicy(me.org);
-  if (todo === 'board') return shareBoard(db, id, uid, me, limit, state, data, now);
+  if (todo === 'board') return shareBoard(db, id, uid, me, limit, state, data, now, file.get('dash')?.round);
   if (todo === 'link') {
     if (me.org && limit !== 'anyone') fail('permission-denied', 'Your organisation doesn’t allow surveys for people outside it.', 'policy');
     if (!state?.rounds.length) fail('failed-precondition', 'Open the survey first.');
     return change(db, id, uid, s => ({ ...s, link: s.link ?? { token: newToken(), at: now, day: '', dayN: 0 } }));
   }
-  if (todo === 'to') return sendTo(db, id, uid, me, limit, data, now);
+  if (todo === 'to') return told(await sendTo(db, id, uid, me, limit, data, now));
   return fail('invalid-argument', 'Choose what to do with this survey.');
 }
 
@@ -143,11 +196,12 @@ async function start(db, id, uid, file, me, now) {
     const r = roundOf(s), def = readyFor(file, s.locked ? s.anonymous : undefined);
     if (def.anonymous && !s.locked) for (const c of s.classIds) await enoughIn(db, c);
     if (!r) { tx.set(at(db, id, 'forms', '1'), { def: JSON.stringify(def) }); return { ...s, anonymous: def.anonymous, rounds: [newRound(1, now, tellsAi(me, def))] }; }
-    if (r.final && !isOpen(r, now)) fail('failed-precondition', 'You’ve compared groups in this round, so it stays closed. Ask again to start a new round.', 'final');
+    if (r.final && !isOpen(r, now)) fail('failed-precondition', 'This survey is anonymous and closed, so this round can’t open again. Choose Ask again to start a new round.', 'final');
     const ref = at(db, id, 'forms', String(r.n)), was = JSON.parse((await tx.get(ref)).get('def')), kept = sameShape(was, def), swaps = r.count === 0 || kept;
     if (swaps) tx.set(ref, { def: JSON.stringify(def) });
-    return { ...withRound(s, { open: true, ...(r.count === 0 ? { ai: tellsAi(me, def) } : {}), ...(r.closesAt && r.closesAt <= now ? { closesAt: null } : {}), ...(r.most && r.count >= r.most ? { most: null } : {}), ...(swaps ? { form: r.form + 1, ...(kept ? {} : { shape: r.form + 1 }) } : {}) }), anonymous: s.locked ? s.anonymous : def.anonymous };
-  });
+    const { few: _few, closedAt: _closedAt, ...rest } = r;
+    return { ...withRound({ ...s, rounds: [...s.rounds.slice(0, -1), rest] }, { open: true, ...(r.count === 0 ? { ai: tellsAi(me, def) } : {}), ...(r.closesAt && r.closesAt <= now ? { closesAt: null } : {}), ...(r.most && r.count >= r.most ? { most: null } : {}), ...(swaps ? { form: r.form + 1, ...(kept ? {} : { shape: r.form + 1 }) } : {}) }), anonymous: s.locked ? s.anonymous : def.anonymous };
+  }, now);
   forgetForms(id);
   return out;
 }
@@ -156,12 +210,26 @@ async function again(db, id, uid, file, me, now) {
   return change(db, id, uid, (s, tx) => {
     const r = roundOf(s);
     if (!r) fail('failed-precondition', 'Open the survey first.');
-    if (r.count === 0) fail('failed-precondition', 'Nobody has answered this round yet, so there is nothing to compare a new one with.');
+    if (r.count === 0 && !s.anonymous) fail('failed-precondition', 'Nobody has answered this round yet, so there is nothing to compare a new one with.');
     if (s.rounds.length >= MOST_ROUNDS) fail('resource-exhausted', `A survey can be asked ${MOST_ROUNDS} times. Make a copy of it to go on.`);
     const def = readyFor(file, s.anonymous);
     tx.set(at(db, id, 'forms', String(r.n + 1)), { def: JSON.stringify(def) });
-    return { ...s, rounds: [...s.rounds.slice(0, -1), { ...r, open: false, closedAt: r.closedAt ?? now }, newRound(r.n + 1, now, tellsAi(me, def))] };
-  });
+    // A dashboard somebody was shown stays on the round it shows until its maker moves it: a new round starts empty.
+    const share = boardShare(s), board = isShared(share) && !share.round ? { board: { ...share, round: file.get('dash')?.round ?? r.n } } : {};
+    return { ...s, ...board, rounds: [...s.rounds.slice(0, -1), ...closed({ ...s, rounds: [{ ...r, open: false, closedAt: r.closedAt ?? now }] }, now).rounds, newRound(r.n + 1, now, tellsAi(me, def))] };
+  }, now);
+}
+/** Which open surveys ask a class, so its learners' Home knows when to look (surveysFor). Nothing else is here: not who, not how many. */
+async function tellClasses(db, id, was, next, now) {
+  for (const c of new Set([...(was?.classIds ?? []), ...next.classIds])) {
+    const ref = db.doc(`classes/${c}/live/surveys`), on = next.classIds.includes(c) && isOpen(roundOf(next), now);
+    try {
+      await db.runTransaction(async tx => {
+        const s = await tx.get(ref), { [id]: had, ...rest } = (s.exists && s.get('open')) || {}, n = on ? roundOf(next).n : undefined;
+        if (had !== n) tx.set(ref, { open: on ? { ...rest, [id]: n } : rest });
+      });
+    } catch (e) { console.error('A class wasn’t told about a survey', e?.code ?? e); }
+  }
 }
 async function sendTo(db, id, uid, me, limit, data, now) {
   const classes = Array.isArray(data.classes) ? [...new Set(data.classes)] : null, people = Array.isArray(data.people) ? [...new Set(data.people)] : null;
@@ -212,10 +280,10 @@ async function formOf(db, id, r) {
   return keep(forms, key, JSON.parse(got.get('def')), 200);
 }
 const pickRound = (s, n) => { const r = n === undefined ? s?.rounds.at(-1) : s?.rounds.find(x => x.n === n); if (!r) fail('failed-precondition', 'Nobody has been asked yet.', 'none'); return r; };
-const SIDES = ['in', 'link'], sideOf = from => (from === 'link' ? 'link' : 'in');
-const batchOf = r => `b${r.batch.in}.${r.batch.link}`, waitingIn = r => r.waiting.in + r.waiting.link, due = r => SIDES.filter(k => r.waiting[k] >= FEWEST);
-/** Everybody's answers in a round that may be counted now. */
+const batchOf = r => `b${r.batch.in}.${r.batch.link}`;
+/** Everybody's answers in a round that may be counted now: none of an anonymous one until it is closed. */
 async function rowsOf(db, id, s, r) {
+  if (isQuiet(s, r)) return [];
   const v = s.anonymous ? batchOf(r) : `v${r.v}`, key = `${id}/${r.n}`, had = packs.get(key);
   if (had?.v === v) return had.rows;
   const docs = (await db.collection(`surveys/${id}/packs`).where('round', '==', r.n).get()).docs;
@@ -223,26 +291,12 @@ async function rowsOf(db, id, s, r) {
   keep(packs, key, { v, rows }, 12);
   return rows;
 }
-/** Lets waiting answers into the results: five or more of them, or none. Gives the round as it is then. */
-async function release(db, id, uid, n) {
-  let out = null;
-  await db.runTransaction(async tx => {
-    const s = (await tx.get(at(db, id))).data(), r = s?.rounds.find(x => x.n === n);
-    out = { s, r };
-    if (!s?.anonymous || !r || !due(r).length) return;
-    const next = structuredClone(r);
-    for (const k of due(r)) { next.batch[k]++; next.waiting[k] = 0; }
-    out = { s: { ...s, rounds: s.rounds.map(x => (x === r ? next : x)) }, r: next };
-    tx.set(at(db, id), out.s);
-  });
-  return out;
-}
-const canSplit = (s, r) => !s.anonymous || (!r.open && r.count - waitingIn(r) >= 2 * FEWEST);
-const overNow = (r, now = Date.now()) => ({ ...r, open: isOpen(r, now) });
+const canSplit = (s, r) => !s.anonymous || (r.done === true && r.count >= 2 * FEWEST);
 
-async function ready(db, id, s, n) {
-  let r = pickRound(s, n);
-  if (s.anonymous && due(r).length) ({ s, r } = await release(db, id, s.owner, r.n));
+/** The round as it can be read now. One that is over, by hand or by its date, is closed for good before anybody looks. */
+async function ready(db, id, s, n, now = Date.now()) {
+  if (s && closed(s, now) !== s) s = await change(db, id, s.owner, x => x, now);
+  const r = pickRound(s, n);
   return { s, r, def: await formOf(db, id, r) };
 }
 const cutWords = view => {
@@ -250,34 +304,39 @@ const cutWords = view => {
   return view;
 };
 /** What the maker sees of one round: everyone, or one way of splitting them. Worked out once, then kept until something changes. */
-async function results(db, id, state, data) {
+async function results(db, id, state, data, now = Date.now()) {
   const by = typeof data.by === 'string' ? data.by.slice(0, 100) : '', where = Array.isArray(data.where) ? data.where.slice(0, 6) : [];
-  let { s, r, def } = await ready(db, id, state, data.round);
-  const said = { round: r.n, anonymous: s.anonymous, count: r.count, waiting: s.anonymous ? waitingIn(r) : 0, sigs: Object.fromEntries(questionsOf(def).map(q => [q.id, sameAs(q)])), form: def };
+  const { s, r, def } = await ready(db, id, state, data.round, now);
+  const said = { round: r.n, anonymous: s.anonymous, count: isQuiet(s, r) ? 0 : r.count, ...(r.left ? { left: r.left } : {}), sigs: Object.fromEntries(questionsOf(def).map(q => [q.id, sameAs(q)])), form: def };
+  // The same people in every round, by who signed in to answer: answers from a link are nobody's in particular.
+  const same = where.find(w => w?.by === 'rounds'), over = !same ? [] : [...new Set(Array.isArray(same.keys) ? same.keys.slice(0, MOST_COMPARED).map(Number) : [])].map(n => pickRound(s, n));
   if (s.anonymous && where.length) fail('invalid-argument', 'An anonymous survey is compared one way at a time.');
+  if (isQuiet(s, r)) return { ...said, view: null, why: isOpen(r, now) ? 'open' : 'few', least: isOpen(r, now) ? await atLeast(db, id, s, r, now) : 0 };
   if (by && s.anonymous) {
-    if (!canSplit(s, overNow(r))) return { ...said, view: null, why: r.open && isOpen(r, Date.now()) ? 'open' : 'few' };
+    if (!canSplit(s, r)) return { ...said, view: null, why: 'few' };
     const rows = await rowsOf(db, id, s, r);
     if (!r.splits.includes(by)) {
       if (!fits(def, rows, by, r.splits)) return { ...said, view: null, why: 'small' };
       // Decided once more as it is written down, in case another page has just split it another way.
       const ok = await db.runTransaction(async tx => {
         const now = (await tx.get(at(db, id))).data(), x = now.rounds.find(y => y.n === r.n);
-        if (x.splits.includes(by) && x.final) return true;
-        if (batchOf(x) !== batchOf(r) || isOpen(x, Date.now()) || !fits(def, rows, by, x.splits)) return false;
-        tx.set(at(db, id), { ...now, rounds: now.rounds.map(y => (y === x ? { ...y, open: false, final: true, splits: [...y.splits, by] } : y)) });
+        if (x.splits.includes(by)) return true;
+        if (batchOf(x) !== batchOf(r) || !x.done || !fits(def, rows, by, x.splits)) return false;
+        tx.set(at(db, id), { ...now, rounds: now.rounds.map(y => (y === x ? { ...y, splits: [...y.splits, by] } : y)) });
         return true;
       });
       if (!ok) return { ...said, view: null, why: 'small' };
     }
   }
-  const key = await hash(JSON.stringify([r.n, by, where])), themed = by ? [] : Object.entries(s.themed?.[r.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q), v = `${r.form}/${s.anonymous ? batchOf(r) : r.v}${themed.length ? `/${s.themeV}` : ''}`, ref = at(db, id, 'views', key.slice(0, 40)), kept = await ref.get();
+  const key = await hash(JSON.stringify([r.n, by, where])), themed = by ? [] : Object.entries(s.themed?.[r.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q), v = `${r.form}/${s.anonymous ? batchOf(r) : r.v}${over.map(x => `+${x.n}.${x.v}`).join('')}${themed.length ? `/${s.themeV}` : ''}`, ref = at(db, id, 'views', key.slice(0, 40)), kept = await ref.get();
   if (kept.exists && kept.get('v') === v) return { ...said, view: JSON.parse(kept.get('view')) };
   const rows = await rowsOf(db, id, s, r);
   let view, some = rows;
   if (s.anonymous) view = by ? groupedView(def, rows, by) : cutWords(wholeView(def, rows));
   else {
-    some = where.reduce((l, w) => narrow(def, l, w), rows);
+    some = where.filter(w => w !== same).reduce((l, w) => narrow(def, l, w), rows);
+    for (const x of over) if (x.n !== r.n) { const had = new Set((await rowsOf(db, id, s, x)).map(y => y.u)); some = some.filter(y => had.has(y.u)); }
+    if (same) some = some.filter(y => y.u);
     const of = by && groupBy(def, by);
     if (by && !of) fail('invalid-argument', 'Choose what to compare.');
     view = of ? { groups: [...new Set(some.map(of))].filter(k => k !== '').sort().map(k => ({ key: k, ...cutWords(openView(def, some.filter(x => of(x) === k))) })) } : cutWords(openView(def, some));
@@ -302,7 +361,7 @@ function narrow(def, rows, w) {
 async function splits(db, id, state, data) {
   const { s, r, def } = await ready(db, id, state, data.round), ask = (Array.isArray(data.ways) ? data.ways : []).filter(x => typeof x === 'string').slice(0, 200);
   if (!s.anonymous) return { ways: ask, used: [], over: true };
-  const over = !isOpen(r, Date.now()), rows = over && canSplit(s, overNow(r)) ? await rowsOf(db, id, s, r) : [];
+  const over = r.done === true, rows = canSplit(s, r) ? await rowsOf(db, id, s, r) : [];
   return { ways: ask.filter(by => r.splits.includes(by) || (rows.length > 0 && fits(def, rows, by, r.splits))), used: r.splits, over };
 }
 /** Who has answered this round, so only the others are reminded. With names only. */
@@ -325,9 +384,10 @@ async function words(db, id, state, data) {
 }
 async function sheet(db, id, state, data, title) {
   const { s, r, def } = await ready(db, id, state, data.round), rows = await rowsOf(db, id, s, r);
-  if (s.anonymous) { const v = wholeView(def, rows); return { title, text: v ? csv(totalsTable(def, v)) : '' }; }
+  if (s.anonymous) { const v = wholeView(def, rows), all = v ? totalsTable(def, v) : []; return { title, rows: all, text: csv(all) }; }
   const place = f => s.to.classes[f]?.name ?? (f === 'link' ? 'Link' : f === 'people' ? 'Colleague' : 'A class'), list = [...rows].sort((x, y) => x.t - y.t);
-  return { title, text: csv([['Name', 'From', 'Answered', ...questionsOf(def).map(q => q.prompt)], ...list.map(x => [x.n ?? '', place(x.f), new Date(x.t).toISOString().slice(0, 16).replace('T', ' '), ...questionsOf(def).map(q => inPlainWords(q, x.answers))])]) };
+  const all = peopleTable(def, list, { place, zone: typeof data.zone === 'string' ? data.zone.slice(0, 60) : '' });
+  return { title, rows: all, text: csv(all) };
 }
 
 // ------------------------------------------------------------------ themes
@@ -336,6 +396,7 @@ const themeRef = (db, id, n, q) => at(db, id, 'themes', `${n}_${q}`), textsOf = 
 /** One written question of a round, with every different answer and how many people wrote it. */
 async function writtenIn(db, id, state, data) {
   const { s, r, def } = await ready(db, id, state, data.round), q = questionsOf(def).find(x => x.id === data.q && isWritten(x));
+  if (isQuiet(s, r)) fail('failed-precondition', 'This survey is anonymous, so nobody can read the answers until it’s closed.', 'open');
   if (!q) fail('invalid-argument', 'Choose a question with written answers.');
   const rows = await rowsOf(db, id, s, r), texts = textsOf(rows, q.id), known = new Map(), words = new Map();
   if (texts.length < FEWEST) fail('failed-precondition', 'Themes need at least five written answers.', 'few');
@@ -386,10 +447,17 @@ export async function keepSuggestion(db, { id, uid, r, q, known }, { keys, ...fo
 // ------------------------------------------------------------------ a dashboard for others
 
 const boardShare = s => ({ link: null, people: {}, words: false, ...s?.board });
-/** Who can see the dashboard, to read only: colleagues, or anyone with its link. data: { people?, link?, words? }. */
-async function shareBoard(db, id, uid, me, limit, state, data, now) {
+const isShared = b => !!b.link || Object.keys(b.people).length > 0;
+/** The share as it is after a change. It shows one round, chosen when it is first shared, until its maker moves it. */
+function sharedNow(s, more, start) {
+  const next = { ...boardShare(s), ...more }, has = n => s.rounds.some(r => r.n === n);
+  return { ...next, round: !isShared(next) ? null : has(next.round) ? next.round : has(start) ? start : roundOf(s)?.n ?? null };
+}
+/** Who can see the dashboard, to read only: colleagues, or anyone with its link. data: { people?, link?, words?, round? }. */
+async function shareBoard(db, id, uid, me, limit, state, data, now, dashRound) {
   if (!state?.rounds.length) fail('failed-precondition', 'Ask somebody first. The dashboard fills as people answer.', 'none');
   if (data.link === true && me.org && limit !== 'anyone') fail('permission-denied', 'Your organisation doesn’t allow links for people outside it.', 'policy');
+  if (data.round !== undefined && !state.rounds.some(r => r.n === data.round)) fail('invalid-argument', 'Choose a round.');
   const people = Array.isArray(data.people) ? [...new Set(data.people)] : null, asked = {};
   if (people && (people.length > 200 || !people.every(isId))) fail('invalid-argument', 'Choose who to share it with.');
   for (const p of people ?? []) {
@@ -401,7 +469,7 @@ async function shareBoard(db, id, uid, me, limit, state, data, now) {
   }
   return change(db, id, uid, s => {
     const was = boardShare(s);
-    return { ...s, board: { link: data.link === true ? was.link ?? { token: newToken(), at: now } : data.link === false ? null : was.link, people: people ? asked : was.people, words: typeof data.words === 'boolean' ? data.words : was.words } };
+    return { ...s, board: sharedNow(s, { link: data.link === true ? was.link ?? { token: newToken(), at: now } : data.link === false ? null : was.link, people: people ? asked : was.people, words: typeof data.words === 'boolean' ? data.words : was.words, ...(data.round !== undefined ? { round: data.round } : {}) }, dashRound) };
   });
 }
 /** The dashboard as somebody else sees it: the maker's own blocks, filters and comparison, and nothing they could change to
@@ -417,7 +485,10 @@ async function boardFor(db, uid, data) {
   if (!id) return shut('gone');
   const [state, file] = await Promise.all([at(db, id).get(), db.doc(`sharedDocs/${id}`).get()]);
   if (!state.exists || goneFile(file) || !state.get('rounds').length) return shut('gone');
-  const s = state.data(), me = await makerOf(db, s.owner), limit = surveyPolicy(me.org), share = boardShare(s);
+  let s = await counted(db, id, state.data());
+  // Closed by its date: closed for good before anybody looks at it.
+  if (closed(s, Date.now()) !== s) s = await change(db, id, s.owner, x => x);
+  const me = await makerOf(db, s.owner), limit = surveyPolicy(me.org), share = boardShare(s);
   if (!me.ok) return shut('gone');
   if (data.token !== undefined) { if (me.org && limit !== 'anyone') return shut('gone'); }
   else {
@@ -426,19 +497,20 @@ async function boardFor(db, uid, data) {
     if (uid === s.owner) return shut('yours');
     if (share.people[uid] === undefined || account.get('suspended') === true || (me.org && limit !== 'anyone' && account.get('org') !== me.orgId)) return shut('gone');
   }
-  const last = await formOf(db, id, roundOf(s)), board = boardOf(file.get('dash'), last, themedIn(s, file.get('dash')?.round)), needs = needsOf(board, s.rounds, s.anonymous), def = dressed(await formOf(db, id, s.rounds.find(x => x.n === needs.round)), file.get('survey')), names = Object.fromEntries(Object.entries(s.to.classes).map(([c, x]) => [c, x.name]));
+  // The round it was shared with, and only the rounds before it to compare with.
+  const shown = s.rounds.find(x => x.n === (share.round ?? file.get('dash')?.round)) ?? roundOf(s), rounds = s.rounds.filter(x => x.n <= shown.n), def = dressed(await formOf(db, id, shown), file.get('survey')), board = { ...boardOf(file.get('dash'), def, themedIn(s, shown.n)), round: shown.n }, needs = needsOf(board, rounds, s.anonymous), names = Object.fromEntries(Object.entries(s.to.classes).map(([c, x]) => [c, x.name]));
   const drawn = board.blocks.filter(b => b.kind === 'text' || aboutOf(def, b)), ids = new Set(drawn.flatMap(b => (b.kind === 'chart' ? [b.q] : [])));
   // Looking never decides anything: an anonymous round is only shown split the way its maker already split it.
   const may = needs.by && (!s.anonymous || s.rounds.find(x => x.n === needs.round).splits.includes(needs.by)), ask = more => results(db, id, s, { round: needs.round, where: needs.where, ...more });
   const main = await ask({}), split = may ? await ask({ by: needs.by }) : null, others = [];
   for (const n of needs.rounds) others.push(n === needs.round ? main : await results(db, id, s, { round: n, where: needs.where }));
-  const full = readBoard({ main, split, others, by: board.compare === 'rounds' ? 'rounds' : may ? needs.by : '', rounds: s.rounds, names }), seen = v => sharedView(v, ids, share.words), all = seen(full.all);
+  const full = readBoard({ main, split, others, by: board.compare === 'rounds' ? 'rounds' : may ? needs.by : '', rounds, names }), seen = v => sharedView(v, ids, share.words), all = seen(full.all);
   // With names, a small part goes by itself, so the parts and the whole are never both there to be taken from each other.
-  const small = full.compare === 'parts' && !s.anonymous && full.groups.some(g => g.n < FEWEST), groups = small ? [] : full.groups.flatMap(g => { const view = seen(g.view); return view ? [{ ...g, view }] : []; });
+  const left = full.n - full.groups.reduce((n, g) => n + g.n, 0), small = full.compare === 'parts' && !s.anonymous && (full.groups.some(g => g.n < FEWEST) || (left > 0 && left < FEWEST)), groups = small ? [] : full.groups.flatMap(g => { const view = seen(g.view); return view ? [{ ...g, view }] : []; });
   // The same for one question that only a few in one part answered.
   if (full.compare === 'parts') for (const q of ids) if (groups.some(g => g.view.questions[q]?.few)) for (const g of groups) if (g.view.questions[q]) g.view.questions[q] = { few: true };
   const read = { ...full, form: boardForm(def, ids), all, groups, ...(full.all && !all ? { why: 'few' } : {}), ...(small ? { compare: 'small' } : full.compare === 'rounds' && groups.length < 2 ? { compare: 'one' } : {}), changed: Object.fromEntries(Object.entries(full.changed).filter(([q]) => ids.has(q))) };
-  return { open: true, about: { title: line(file.get('title'), 200), by: me.name, org: line(me.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(me.org?.brand?.logo ?? '') ? me.org.brand.logo : '', colour: def.colour ?? '', anonymous: s.anonymous }, board: { ...board, blocks: drawn, where: [] }, filtered: needs.where.length > 0, reading: read, rounds: s.rounds.map(({ n, at: t }) => ({ n, at: t })) };
+  return { open: true, about: { title: line(file.get('title'), 200), by: me.name, org: line(me.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(me.org?.brand?.logo ?? '') ? me.org.brand.logo : '', colour: def.colour ?? '', anonymous: s.anonymous }, board: { ...board, blocks: drawn, where: [] }, filtered: needs.where.length > 0, reading: read, rounds: rounds.map(({ n, at: t }) => ({ n, at: t })), round: { n: shown.n, of: s.rounds.length, at: shown.at, till: isOpen(shown, Date.now()) ? null : shown.closedAt ?? shown.closesAt ?? null } };
 }
 
 // ------------------------------------------------------------------ somebody answering
@@ -470,7 +542,7 @@ async function doorOf(db, uid, data, now) {
   if (!id) return null;
   const [state, file] = await Promise.all([at(db, id).get(), db.doc(`sharedDocs/${id}`).get()]);
   if (!state.exists || goneFile(file) || !state.get('rounds').length) return null;
-  const s = state.data(), me = await makerOf(db, s.owner);
+  const s = await counted(db, id, state.data()), me = await makerOf(db, s.owner);
   if (!me.ok) return null;
   const limit = surveyPolicy(me.org), base = { id, s, file, maker: me };
   // Whoever has the link is nobody in particular, also when they are signed in: the answer never says who they are.
@@ -512,8 +584,9 @@ async function limitFor(db, what, ip, now) {
 }
 const shutWhy = (r, now) => (r.open && r.closesAt && now >= r.closesAt ? 'date' : r.open && !isOpen(r, now) ? 'full' : 'closed');
 
-/** data: { do: 'look' | 'send' | 'picture', token } for a link, or { id, classId? } for people who are signed in. */
-export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.now() }) {
+/** data: { do: 'look' | 'send' | 'picture', token } for a link, or { id, classId? } for people who are signed in; { do: 'asked',
+ *  classId } for everything their class is asked. */
+export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.now(), proxy = false }) {
   if (data?.do === 'look' || data?.do === 'picture') {
     if (data.token) await limitFor(db, 'look', ip, now);
     const door = await doorOf(db, uid, data, now);
@@ -526,11 +599,13 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
       const got = (await db.doc(`sharedDocs/${door.id}/media/${data.media}`).get()).get('data');
       return { data: typeof got === 'string' && /^data:image\/(?!svg)/.test(got) ? got : null };
     }
-    const about = { title: line(file.get('title'), 200), by: maker.name, org: line(maker.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(maker.org?.brand?.logo ?? '') ? maker.org.brand.logo : '', colour: def.colour ?? door.look ?? '', young: !!door.young, anonymous: s.anonymous, round: r.n, ai: r.ai === true };
+    const about = { title: line(file.get('title'), 200), by: maker.name, org: line(maker.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(maker.org?.brand?.logo ?? '') ? maker.org.brand.logo : '', colour: def.colour ?? door.look ?? '', young: !!door.young, anonymous: s.anonymous, round: r.n, ai: r.ai === true, inClass: !['link', 'people', 'maker'].includes(door.from) };
     if (door.from === 'maker') return { ...shut('yours'), about };
     let mine = null;
     if (door.key) {
       const { code, ref } = await receipt(db, door.id, r, door.key), place = (await ref.get()).get(code);
+      // A teacher looking at a learner's page isn't told whether that learner has answered.
+      if (place && proxy && s.anonymous) return { ...shut('proxy'), about };
       if (place && (s.anonymous || door.paused || !isOpen(r, now))) return { ...shut('done'), about };
       if (place) { const p = await at(db, door.id, 'packs', place).get(); mine = JSON.parse(p.get('rows') ?? '[]').find(x => x.u === door.key)?.a ?? null; }
     }
@@ -542,8 +617,25 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
     if (data.token) await limitFor(db, 'look', ip, now);
     return boardFor(db, uid, data);
   }
-  if (data?.do === 'send') return send(db, uid, data, ip, now);
+  if (data?.do === 'send') { if (proxy) fail('permission-denied', 'You are viewing someone else’s account, so you can look but not answer.', 'proxy'); return send(db, uid, data, ip, now); }
+  if (data?.do === 'asked') return surveysFor(db, uid, data.classId, now, proxy);
   return fail('invalid-argument', 'We couldn’t open this survey. Reload the page.');
+}
+
+/** What a learner's class is asked now, however it was sent, and whether they have answered: only their own. */
+async function surveysFor(db, uid, classId, now, proxy) {
+  if (!uid || !isId(classId)) return { surveys: [] };
+  const [cls, member] = await Promise.all([db.doc(`classes/${classId}`).get(), db.doc(`classes/${classId}/members/${uid}`).get()]), out = [];
+  if (!cls.exists || cls.get('status') !== 'active' || !member.exists) return { surveys: out };
+  for (const d of (await db.collection('surveys').where('classIds', 'array-contains', classId).limit(60).get()).docs) {
+    const s = await counted(db, d.id, d.data()), r = roundOf(s), to = s.to.classes[classId];
+    if (!r || !to || !teachesIt(cls.data(), s.owner)) continue;
+    const [file, maker] = await Promise.all([db.doc(`sharedDocs/${d.id}`).get(), makerOf(db, s.owner)]);
+    if (goneFile(file) || !maker.ok) continue;
+    const { code, ref } = r.count && !(proxy && s.anonymous) ? await receipt(db, d.id, r, uid) : {}, done = !!code && !!(await ref.get()).get(code), open = isOpen(r, now) && await placeTakes(db, s, d.id, classId, undefined, now);
+    if (done || open) out.push({ id: d.id, title: line(file.get('title'), 200), anonymous: s.anonymous, at: Math.max(to.at ?? 0, r.at), round: r.n, items: to.via ?? [], direct: !to.via, done, open });
+  }
+  return { surveys: out.sort((a, b) => b.at - a.at) };
 }
 
 async function send(db, uid, data, ip, now) {
@@ -573,12 +665,13 @@ async function send(db, uid, data, ip, now) {
   // Somebody with a link is known only by a number their page made up for this one answer, so sending twice counts once.
   const { code, ref } = await receipt(db, id, seen, door.key ?? `x:${data.once}`), result = resultFor(def, answers), day = dayOf(now);
   return db.runTransaction(async tx => {
-    const [live, given] = await Promise.all([tx.get(at(db, id)), tx.get(ref)]), s = live.data(), r = roundOf(s), place = given.get(code);
+    const [live, given, tally] = await Promise.all([tx.get(at(db, id)), tx.get(ref), door.s.anonymous ? tx.get(tallyAt(db, id, seen.n)) : null]), had = live.data(), s = tally ? withCounts(had, tally.data()) : had, r = roundOf(s), place = given.get(code);
     if (r.n !== seen.n || r.form !== seen.form || s.anonymous !== door.s.anonymous) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
     if (place && (s.anonymous || !door.key)) return { saved: true, already: true, result };
     if (!isOpen(r, now)) closed(shutWhy(r, now));
     if (door.from === 'link' && !s.link) closed('closed');
-    const linked = door.from === 'link' ? (s.link.day === day ? s.link.dayN : 0) + 1 : 0;
+    // An anonymous answer changes nothing its maker can read, so the page can't show that somebody has just answered.
+    const t = s.anonymous ? tally.data() ?? tallyOf(r) : null, linked = door.from !== 'link' ? 0 : (t ? (t.linkDay === day ? t.linkN : 0) : s.link.day === day ? s.link.dayN : 0) + 1;
     if (linked > MOST_BY_LINK) fail('resource-exhausted', 'This survey has had as many answers as it can take today. Try again tomorrow.');
     const row = s.anonymous ? { f: door.from, d: day, a: answers, ...(noAi ? { x: 1 } : {}) } : { i: hex(bytes(8)), f: door.from, d: day, t: now, n: name, ...(door.key ? { u: door.key } : {}), a: answers };
     if (place) {
@@ -595,7 +688,8 @@ async function send(db, uid, data, ip, now) {
     rows.splice(s.anonymous ? below(rows.length + 1) : rows.length, 0, row);
     tx.set(at(db, id, 'packs', pack), { round: r.n, side, batch: r.batch[side], rows: JSON.stringify(rows), ...(s.anonymous ? {} : { uids: [...new Set([...(p?.exists ? p.get('uids') ?? [] : []), ...(door.key ? [door.key] : [])])] }) });
     tx.set(ref, { ...(given.exists ? given.data() : {}), [code]: s.anonymous ? '1' : pack });
-    tx.set(at(db, id), { ...withRound(s, { count: r.count + 1, packs: made, by: { ...r.by, [door.from]: (r.by[door.from] ?? 0) + 1 }, ...(s.anonymous ? { waiting: { ...r.waiting, [side]: r.waiting[side] + 1 } } : { v: r.v + 1 }) }), locked: true, ...(linked ? { link: { ...s.link, day, dayN: linked } } : {}) });
+    if (t) tx.set(tally.ref, { ...t, count: r.count + 1, packs: made, waiting: { ...r.waiting, [side]: r.waiting[side] + 1 }, said: saidNow(t, day), before: t.day === day ? t.before : t.count, day, ...(linked ? { linkDay: day, linkN: linked } : {}) });
+    else tx.set(at(db, id), { ...withRound(s, { count: r.count + 1, packs: made, by: { ...r.by, [door.from]: (r.by[door.from] ?? 0) + 1 }, v: r.v + 1 }), locked: true, ...(linked ? { link: { ...s.link, day, dayN: linked } } : {}) });
     return { saved: true, result };
   });
 }
@@ -645,7 +739,13 @@ export async function clearClassSurveys(db, classId) {
 export async function tidySurveyRecords(db, now = Date.now()) {
   let limits = 0, gone = 0;
   for (const d of (await db.collection('surveyLimits').where('from', '<', now - DAY / 2).get()).docs) { await d.ref.delete(); limits++; }
-  for (const d of (await db.collection('surveys').get()).docs) if (!(await db.doc(`sharedDocs/${d.id}`).get()).exists) { await clearSurvey(db, d.id); gone++; }
+  for (const d of (await db.collection('surveys').get()).docs) {
+    if (!(await db.doc(`sharedDocs/${d.id}`).get()).exists) { await clearSurvey(db, d.id); gone++; continue; }
+    // An anonymous round closes for good on its last day, and one opened before counts were kept apart keeps them apart now.
+    if (d.get('anonymous') && d.get('rounds')?.some(r => !r.done && !r.few && (!r.hidden || !isOpen(r, now)))) await change(db, d.id, d.get('owner'), s => s, now);
+    // Its classes' Home knows about it, also for one asked before Home was told, and forgets one whose last day has passed.
+    if (d.get('classIds')?.length && roundOf(d.data())?.open) await tellClasses(db, d.id, null, d.data(), now);
+  }
   return { limits, gone };
 }
 export { clearSurvey };

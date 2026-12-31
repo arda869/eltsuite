@@ -54,7 +54,7 @@ async function making({ p, errors }, BASE, axe) {
   assert.equal(await cards(p).count(), 14); await axe(p, 'Every kind of question');
   // A password is refused where it is written.
   await cards(p).nth(11).getByLabel('Question 12', { exact: true }).fill('What is your password?'); await p.getByText('A survey can’t ask for passwords, codes or bank details. Change this question.').first().waitFor();
-  await p.getByRole('button', { name: 'Share', exact: true }).click(); await p.getByText('Change the marked question first.', { exact: false }).waitFor(); assert.equal(await p.locator('.s2').count(), 0);
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); await p.getByText('Change the marked question first.', { exact: false }).waitFor(); assert.equal(await p.locator('.s2').count(), 0);
   // It is all there after coming back.
   await p.reload(); await cards(p).nth(13).waitFor(); assert.equal(await cards(p).first().getByLabel('Choice 4', { exact: true }).inputValue(), 'By train');
   assert.equal(errors.length, 0, errors.join('; '));
@@ -62,47 +62,57 @@ async function making({ p, errors }, BASE, axe) {
 
 async function classAnswers(s, BASE, axe) {
   const { p, demo, errors } = s, id = await start(p, BASE, /^What do you need/);
-  await p.getByRole('button', { name: 'Share', exact: true }).click();
-  const win = p.getByRole('dialog', { name: 'Share “What do you need?”' }); await win.locator('input').first().click();
-  await p.getByRole('option', { name: /Demo class/ }).first().click(); await win.getByText('With names. You’ll see each person’s answers.', { exact: false }).waitFor(); await axe(p, 'Sharing a survey');
+  await p.getByRole('button', { name: 'Send', exact: true }).click();
+  const win = p.getByRole('dialog', { name: 'Send “What do you need?”' }); assert.equal(await win.getByRole('button', { name: 'Send the survey' }).count(), 0, 'nobody is chosen at first'); await win.locator('input').first().click();
+  { const last = win.getByRole('option').last(), foot = win.getByRole('button', { name: 'Done' }); await last.scrollIntoViewIfNeeded(); const a = await last.boundingBox(), b = await foot.boundingBox(); assert.ok(a.y + a.height <= b.y, 'the last name is whole, over the foot of the window'); }
+  await p.getByRole('option', { name: /Demo class/ }).first().click(); await win.getByText('With names. You see each person’s answers beside their name.', { exact: false }).waitFor(); await axe(p, 'Sending a survey');
   await win.getByRole('button', { name: 'Send the survey' }).click(); await win.getByText(/^Sent to Demo class\./).waitFor({ timeout: 30000 });
-  const l = await person(s, BASE, 'Mia', `/surveys/${id}/answer?c=${demo.classId}`);
-  await l.getByRole('heading', { name: 'What do you need?' }).waitFor(); await l.getByText('Your name goes with your answers.').waitFor(); await axe(l, 'A survey’s cover');
+  // It stands in the class, and a message with its link told each learner.
+  await win.getByText('The survey is in the class too.', { exact: false }).waitFor(); await win.getByText('In the class', { exact: true }).waitFor(); const [it] = await p.evaluate(([c, id]) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => k.startsWith(`classes/${c}/items/`) && v.survey?.survey === id).map(([k]) => k.split('/').at(-1)), [demo.classId, id]); assert.ok(it); assert.ok(await p.evaluate((id) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => /^chats\//.test(k) && JSON.stringify(v).includes(`/surveys/${id}/answer`)), id), 'the message');
+  const l = await person(s, BASE, 'Mia', '/?show=lessons'), row = l.locator('li.item').filter({ hasText: 'What do you need?' }); await row.getByText('New', { exact: true }).waitFor(); await axe(l, 'A learner’s class with a survey'); assert.equal(await row.getByRole('link').getAttribute('href'), `/learn/${it}`); await l.goto(`${BASE}/surveys/${id}/answer?c=${demo.classId}`);
+  await l.getByRole('heading', { name: 'What do you need?' }).waitFor(); await l.getByText('can see your name and your answers', { exact: false }).waitFor(); await axe(l, 'A survey’s cover');
   // By keyboard, and only what follows from the answers.
   await l.getByRole('button', { name: 'Start' }).press('Enter'); await l.getByRole('radio', { name: 'For work' }).focus(); await l.keyboard.press('ArrowDown'); assert.ok(await l.getByRole('radio', { name: 'For study or an exam' }).isChecked());
-  await axe(l, 'A question'); await next(l); await l.getByRole('heading', { name: 'Which exam, and when is it?' }).waitFor();
+  await axe(l, 'A question'); await next(l); await l.getByRole('heading', { name: 'Which exam?' }).waitFor();
   await l.getByRole('button', { name: 'Back' }).click(); assert.ok(await l.getByRole('radio', { name: 'For study or an exam' }).isChecked(), 'Back keeps the answer');
   await l.getByText('To travel', { exact: true }).click(); await next(l); await l.getByRole('heading', { name: 'Where do you use English now?' }).waitFor();
   await l.getByText('Other…', { exact: true }).click(); await l.locator('.svq-other').fill('With my cousin'); await next(l);
   await l.getByRole('heading', { name: 'How easy are these for you?' }).waitFor(); assert.ok(await wide(l) <= 0); await axe(l, 'Statements'); for (const r of await l.getByRole('radiogroup').all()) if (await r.getByRole('radio').count() === 4) await r.getByRole('radio').nth(2).check({ force: true });
-  await next(l); await l.getByRole('button', { name: /Learn new words/ }).click(); await next(l); await l.getByText('Press the others too, or start the order again.').waitFor();
+  await next(l); await l.getByRole('button', { name: /Learn new words/ }).click(); await next(l); await l.getByText('Press all of them.').waitFor();
   for (const n of ['Talk in pairs and groups', 'Practise grammar', 'Listen to real English', 'Write and get feedback']) await l.getByRole('button', { name: new RegExp(n) }).click();
   await next(l); await l.locator('.svy-q input').fill('3'); await next(l);
   // Not sent: the answers are still there, and it goes the second time.
   await l.locator('.svy-q textarea').fill('I like songs.'); await l.evaluate(() => sessionStorage.setItem('mockSurvey', 'down')); await next(l); await l.getByText('Your answers are still here.', { exact: false }).waitFor(); assert.equal(await l.locator('.svy-q textarea').inputValue(), 'I like songs.');
   await l.evaluate(() => sessionStorage.removeItem('mockSurvey')); await next(l); await l.getByRole('heading', { name: 'Thank you' }).waitFor(); await axe(l, 'The end of a survey');
+  await l.goto(`${BASE}/?show=lessons`); await row.getByText('Done', { exact: true }).waitFor();
   await until(p, id, (x) => x.state.rounds[0].count === 1, 'the learner’s answer'); const { state, all } = await kept(p, id), said = JSON.stringify(all);
   assert.equal(state.rounds[0].count, 1); assert.match(said, /With my cousin/); assert.match(said, /I like songs/);
   // The teacher sees one answer, and with names can't be changed any more.
   await p.bringToFront(); await win.getByRole('button', { name: 'Done' }).click(); await p.getByText('1 answer so far.', { exact: false }).waitFor();
+  // Said quietly on Home and in the list, until Answers is opened.
+  await p.goto(`${BASE}/`); await p.getByRole('link', { name: /1 new answer to “What do you need\?”/ }).waitFor(); await axe(p, 'Home with a new answer'); await p.goto(`${BASE}/surveys`); await p.getByText('1 new answer', { exact: true }).first().waitFor(); await p.goto(`${BASE}/doc/${id}`);
+  // Who has answered, of everyone who was asked, and who hasn't: for a survey with names.
+  await p.getByRole('tab', { name: 'Answers' }).click(); await p.getByText(/^1 of \d+ answered, open$/).waitFor(); await p.getByText(/^Who hasn’t answered/).click(); assert.doesNotMatch(await p.locator('.sva-left dd').first().textContent(), /Mia/); await axe(p, 'Who hasn’t answered'); await until(p, id, (x) => x.state.seen?.count === 1, 'the answers are seen');
+  await p.getByRole('button', { name: 'By person' }).and(p.locator('[aria-pressed=true]')).waitFor(); await p.getByText('Not asked').first().waitFor(); await p.getByRole('tab', { name: 'Questions' }).click();
   await p.getByRole('tab', { name: 'Survey', exact: true }).click(); await p.getByText('Somebody has answered, so this can’t change any more.', { exact: false }).waitFor();
   // Closed by hand, it says so kindly.
-  await p.getByRole('button', { name: 'Share', exact: true }).click(); await win.getByRole('button', { name: 'Close the survey' }).click(); await win.getByText('Closed', { exact: true }).waitFor();
-  await l.reload(); await l.getByRole('heading', { name: 'You’ve answered this survey' }).waitFor();
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); await win.getByRole('button', { name: 'Close the survey' }).click(); await win.getByText('Closed', { exact: true }).waitFor();
+  await l.goto(`${BASE}/surveys/${id}/answer?c=${demo.classId}`); await l.getByRole('heading', { name: 'You’ve answered this survey' }).waitFor();
   assert.equal(errors.filter((e) => !/unavailable|internal/.test(e)).length, 0, errors.join('; '));
 }
 
 async function anyone(s, BASE, axe) {
   const { p, errors } = s, id = await start(p, BASE, /^End of course/);
-  await p.getByRole('tab', { name: 'Survey', exact: true }).click(); await p.getByRole('radio', { name: 'Anonymous' }).click(); await until(p, id, (x) => x.file.anonymous === true, 'anonymous');
-  await p.getByRole('button', { name: 'Share', exact: true }).click(); const win = p.getByRole('dialog', { name: 'Share “End of course”' }), pick = async (name) => { await win.getByLabel('Who can open it with the link').click(); await p.getByRole('option', { name, exact: true }).click(); };
-  await pick('Anyone with the link'); await win.getByText('Anyone with the link can answer, without an account.').waitFor();
+  // It starts anonymous.
+  await p.getByRole('tab', { name: 'Survey', exact: true }).click(); assert.ok(await p.getByRole('radio', { name: 'Anonymous' }).isChecked()); assert.equal((await kept(p, id)).file.anonymous, true);
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); const win = p.getByRole('dialog', { name: 'Send “End of course”' }), pick = async (name) => { await win.getByLabel('Who can open it with the link').click(); await p.getByRole('option', { name, exact: true }).click(); };
+  await win.getByRole('button', { name: 'A link or QR code' }).click(); await pick('Anyone with the link'); await win.getByText('Anyone with the link can answer, without an account.').waitFor(); await axe(p, 'Sending a survey by a link');
   const token = (await kept(p, id)).state.link.token, v = await person(s, BASE, 'signedout', `/survey/${token}`);
-  await v.getByText('Your answers are anonymous.').waitFor(); await v.getByText('Never give passwords in a survey.').waitFor(); await axe(v, 'A survey for anyone');
+  await v.getByText('Your answers are anonymous.').waitFor(); await v.getByText('How this works').click(); await v.getByText('Nobody sees any answers until the survey closes.', { exact: false }).waitFor(); await v.getByText('reads what you write word for word', { exact: false }).waitFor(); await v.getByText('Never give passwords in a survey.').waitFor(); await axe(v, 'A survey for anyone');
   const report = await v.getByRole('link', { name: 'Report this survey' }).or(v.getByRole('button', { name: 'Report this survey' })).count(); assert.equal(report, 1);
   await v.getByRole('button', { name: 'Start' }).click();
   // A question that needs an answer says so, in place of going on.
-  await next(v); await v.getByText('This question needs an answer.').waitFor();
+  await next(v); await v.getByText('You must answer this question.').waitFor();
   for (let i = 0; i < 20 && !(await v.locator('.svy-end').count()); i++) {
     const kind = await v.locator('.svy-q').getAttribute('data-kind'), at = await v.locator('.svy-q').getAttribute('data-q');
     if (kind === 'grid') for (const r of await v.locator('.svq-row').all()) await r.getByRole('radio').first().check({ force: true });
@@ -115,7 +125,7 @@ async function anyone(s, BASE, axe) {
   await until(p, id, (x) => x.all.some(([k]) => /\/packs\//.test(k)), 'the visitor’s answer'); const said = JSON.stringify((await kept(p, id)).all.filter(([k]) => /\/packs\//.test(k)).map(([, x]) => x)); assert.match(said, /Everything was clear/); assert.doesNotMatch(said, /203\.0\.113|17\d{11}|"n":|uid/);
   assert.equal(await v.getByText('teacher@example.com').count(), 0);
   // Turned off, the link opens nothing; on again, it is a new one.
-  await p.bringToFront(); await pick('Only the people above'); await p.getByRole('button', { name: 'Turn off the link' }).click(); await win.getByText('Turn on a link to ask anyone, without an account.').waitFor();
+  await p.bringToFront(); await pick('Nobody: the link is off'); await p.getByRole('button', { name: 'Turn off the link' }).click(); await win.getByText('Turn on a link to ask anyone, without an account.').waitFor();
   await v.goto(`${BASE}/survey/${token}`); await v.getByRole('heading', { name: 'You can’t open this survey' }).waitFor();
   await p.bringToFront(); await pick('Anyone with the link'); await win.getByText('Anyone with the link can answer, without an account.').waitFor(); assert.notEqual((await kept(p, id)).state.link.token, token);
   assert.equal(errors.length, 0, errors.join('; '));
@@ -149,25 +159,25 @@ async function readyMade({ p, errors }, BASE, axe) {
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
-/** A survey in a lesson: put there from its Share window, the class asked in the lesson, and a learner answering over it. */
+/** A survey in a lesson: put there from its Send window, the class asked in the lesson, and a learner answering over it. */
 async function inALesson(s, BASE, axe) {
   const { p, demo, errors } = s, id = await start(p, BASE); await cards(p).first().getByLabel('Question 1', { exact: true }).fill('Which topic is next?');
   const choice = (n) => cards(p).first().getByLabel(`Choice ${n}`, { exact: true }); await choice(1).fill('Travel'); await choice(2).fill('Food'); await addKind(p, 'Short answer'); await cards(p).nth(1).getByLabel('Question 2', { exact: true }).fill('Why?');
   await p.locator('.suite-mark').getByLabel('Survey name').fill('Our next topic').catch(async () => { await p.getByLabel('Survey name').first().fill('Our next topic'); }); await p.keyboard.press('Enter'); await until(p, id, (x) => x.file?.sections[0].questions[1]?.prompt === 'Why?', 'the questions');
-  await p.getByRole('button', { name: 'Add to a class', exact: true }).click();
-  const add = p.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click(); await add.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, 'A survey going into a lesson'); await add.getByRole('button', { name: 'Add to lesson' }).click();
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); await p.getByRole('dialog', { name: /^Send “/ }).getByRole('button', { name: 'In a lesson' }).click(); await p.getByRole('button', { name: 'Choose a lesson…' }).click();
+  const add = p.getByRole('dialog', { name: 'Add to a lesson' }); await add.getByRole('radio', { name: /^New lesson/ }).click(); await axe(p, 'A survey going into a lesson'); await add.getByRole('button', { name: 'Add to lesson' }).click();
   await p.getByText('choose “Ask this class”', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Open the lesson' }).click(); await p.waitForURL(/\/lesson\//);
   const path = new URL(p.url()).pathname, [, , classId, , itemId] = path.split('/'); const card = p.locator('.svl').first(); await card.getByText('With names · 2 questions').waitFor();
   assert.equal(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`surveys/${id}`], id), undefined, 'putting it in a lesson asks nobody');
   await p.evaluate(async ([c, i]) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await db.doc(`classes/${c}/items/${i}`).update({ hidden: false }); }, [classId, itemId]); assert.equal(classId, demo.classId);
   // A learner before the class is asked.
   const l = await person(s, BASE, 'Mia', `/learn/${itemId}`); await l.locator('.svl').getByText('This survey isn’t open yet. Your teacher opens it.').waitFor(); await axe(l, 'A survey that isn’t open, in a lesson');
-  await p.bringToFront(); await card.click(); const pane = p.locator('.svl-set'); await pane.getByRole('button', { name: 'Ask this class' }).click(); await p.getByText('Their names go with their answers.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Ask the class', exact: true }).click(); await pane.getByText(/^Open\. 0 answers/).waitFor(); await axe(p, 'A survey in the lesson editor');
+  await p.bringToFront(); await card.click(); const pane = p.locator('.svl-set'); await pane.getByRole('button', { name: 'Ask this class' }).click(); await p.getByText('You see each learner’s name with their answers.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Ask the class', exact: true }).click(); await pane.getByText(/^Open\. 0 answers/).waitFor(); await axe(p, 'A survey in the lesson editor');
   // Over the lesson, on 390 and 320 px: Not now keeps what was written.
   await l.bringToFront(); await l.getByRole('button', { name: 'Look again' }).click(); const go = l.getByRole('button', { name: 'Answer the survey' }); await go.click();
-  const over = l.getByRole('dialog', { name: 'Our next topic' }); await over.getByText('Your name goes with your answers.').waitFor(); await axe(l, 'A survey over a lesson'); await over.getByRole('button', { name: 'Start' }).click(); await over.getByText('Food', { exact: true }).click();
+  const over = l.getByRole('dialog', { name: 'Our next topic' }); await over.getByText('can see your name and your answers', { exact: false }).waitFor(); await axe(l, 'A survey over a lesson'); await over.getByRole('button', { name: 'Start' }).click(); await over.getByText('Food', { exact: true }).click();
   await l.setViewportSize({ width: 320, height: 640 }); assert.ok(await wide(l) <= 0); await axe(l, 'A question over a lesson at 320 px'); await over.getByRole('button', { name: 'Back' }).click(); await over.getByRole('button', { name: 'Not now' }).click(); await over.waitFor({ state: 'detached' }); assert.ok(await wide(l) <= 0);
-  await l.getByRole('button', { name: 'Go on with the survey' }).click(); await over.getByRole('button', { name: 'Start' }).click(); assert.ok(await over.getByRole('radio', { name: 'Food' }).isChecked(), 'the answer is still there');
+  await l.getByRole('button', { name: 'Go on with the survey' }).click(); await over.getByRole('button', { name: 'Start again' }).waitFor(); await over.getByRole('button', { name: 'Go on with the survey' }).click(); assert.ok(await over.getByRole('radio', { name: 'Food' }).isChecked(), 'the answer is still there');
   await next(l); await over.locator('textarea, input').first().fill('I like cooking'); await next(l); await over.getByRole('heading', { name: 'Thank you' }).waitFor(); await over.getByRole('button', { name: 'Back to the lesson' }).click(); await over.waitFor({ state: 'detached' });
   await l.locator('.svl').getByText('Thank you. You’ve answered this survey.').waitFor(); await l.getByRole('button', { name: 'Change my answers' }).waitFor(); await axe(l, 'A lesson with a survey answered');
   // The answer is with the survey, not in the class's own work.
@@ -196,15 +206,15 @@ async function besideLessons(s, BASE, axe) {
   await win.getByRole('button', { name: 'Add survey' }).click(); await win.waitFor({ state: 'detached' }); const [it] = await items(); assert.equal((await kept(p, id)).state.anonymous, false, 'learners are asked the way the window said'); assert.equal(it.type, 'material'); assert.deepEqual(Object.keys(it.survey).sort(), ['anonymous', 'by', 'n', 'owner', 'survey', 'title']); await p.locator(`#item-${it.id}`).getByText('Survey', { exact: true }).waitFor();
   // A learner's tap opens the survey itself; Not now goes back to its page, and nothing counts it as work.
   const l = await person(s, BASE, 'Mia', '/?show=lessons'); await l.getByText('Our lesson day').first().waitFor(); await axe(l, 'A survey in a learner’s class'); await l.goto(`${BASE}/learn/${it.id}`);
-  const over = l.getByRole('dialog', { name: 'Our lesson day' }); await over.getByText('Your name goes with your answers.').waitFor(); await over.getByRole('button', { name: 'Not now' }).click(); await over.waitFor({ state: 'detached' });
+  const over = l.getByRole('dialog', { name: 'Our lesson day' }); await over.getByText('can see your name and your answers', { exact: false }).waitFor(); await over.getByRole('button', { name: 'Not now' }).click(); await over.waitFor({ state: 'detached' });
   await l.setViewportSize({ width: 320, height: 640 }); assert.ok(await wide(l) <= 0); await axe(l, 'A survey beside the lessons, on its page'); await l.getByRole('button', { name: 'Answer the survey' }).click(); await over.getByRole('button', { name: 'Start' }).click(); await over.getByText('Friday', { exact: true }).click(); await next(l);
   await over.getByRole('button', { name: 'Back to the class' }).click(); await l.getByText('Thank you. You’ve answered this survey.').waitFor(); await l.reload(); await l.getByRole('button', { name: 'Change my answers' }).waitFor(); assert.equal(await over.count(), 0, 'answered, it doesn’t open by itself');
   // Its teacher sees how many, and where the answers are. Deleting it leaves the survey as it is.
   await p.bringToFront(); await p.goto(`${BASE}/class/${c}/lesson/${it.id}`); await p.getByText('Open. 1 answer so far, from everyone asked.').waitFor(); await p.getByRole('link', { name: 'See the answers' }).waitFor(); await axe(p, 'A survey beside the lessons, as its teacher');
   await p.goto(`${BASE}/class/${c}`); await p.locator(`#item-${it.id}`).getByRole('button', { name: /^More for/ }).click(); await p.getByRole('menuitem', { name: 'Delete', exact: true }).click(); await p.getByText('The survey and the answers it has stay in Surveys', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Delete survey' }).click(); await p.locator(`#item-${it.id}`).waitFor({ state: 'detached' });
   assert.equal((await kept(p, id)).state.rounds[0].count, 1);
-  // On a phone it is in the survey's menu, and in a lesson from the same window.
-  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'More', exact: true }).click(); await p.getByRole('menuitem', { name: 'Add to a class…' }).click(); await p.getByRole('dialog', { name: 'Add to a class' }).getByRole('radio', { name: 'In a lesson' }).waitFor(); await axe(p, 'Add to a class from a survey on a phone');
+  // On a phone it is sent from the same window, where a class it was deleted from can be chosen again.
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'Send', exact: true }).click(); const sheet = p.getByRole('dialog', { name: 'Send “Our lesson day”' }); await sheet.getByText('You’ve deleted it from the class').waitFor(); for (const w of [390, 320]) { await p.setViewportSize({ width: w, height: 700 }); assert.ok(await wide(p) <= 0, `the Send window at ${w}`); await axe(p, `Sending a survey at ${w} px`); } await sheet.locator('input').first().click(); await p.getByRole('option', { name: /Demo class/ }).first().waitFor();
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
@@ -226,13 +236,13 @@ async function closedInClass(s, BASE, axe) {
   // The lesson that holds it too is open, so it can be answered there; hidden task, and it is closed there as well.
   await l.goto(`${BASE}/learn/${lesson}`); await l.getByRole('button', { name: 'Answer the survey' }).waitFor(); await more('Unlock'); await more('Hide from learners'); await item('hidden'); assert.match(await tried(), /closed for now/);
   await more('Show to learners'); await l.goto(`${BASE}/learn/${it}`); await over.getByRole('button', { name: 'Start' }).click(); await over.getByText('Games', { exact: true }).click(); await next(l); await over.getByRole('heading', { name: 'Thank you' }).waitFor(); assert.equal((await kept(p, id)).state.rounds[0].count, 1);
-  // Share says how the class was asked, and can ask it for good.
-  await p.bringToFront(); await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'Share', exact: true }).first().click(); await p.getByText('While it’s open in the class').waitFor(); await axe(p, 'Share, with a class asked through an item');
+  // The Send window says where the survey is.
+  await p.bringToFront(); await p.goto(`${BASE}/doc/${id}`); await p.getByRole('button', { name: 'Send', exact: true }).first().click(); await p.getByText('In the class', { exact: true }).waitFor(); await axe(p, 'Send, with a class asked through an item');
 
   // A colleague who teaches the class: the survey stands there, whose it is, and nothing of who answered or what.
   await p.evaluate(async (c) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await db.doc('users/teacher2').set({ role: 'teacher', displayName: 'Beth', email: 'beth@example.com' }); await db.doc(`classes/${c}`).update({ coTeachers: { teacher2: { role: 'co', email: 'beth@example.com', name: 'Beth' } }, teacherIds: ['teacher1', 'teacher2'] }); const all = JSON.parse(localStorage.mockauth); all.teacher2 = { uid: 'teacher2', email: 'beth@example.com', displayName: 'Beth', password: 'x' }; localStorage.mockauth = JSON.stringify(all); }, c);
   const b = await s.ctx.newPage(); b.on('pageerror', (e) => errors.push(e.message)); await b.setViewportSize({ width: 1280, height: 860 }); await b.goto(`${BASE}/test/mock/store.ts`); await b.evaluate(() => sessionStorage.setItem('mockuid', 'teacher2'));
-  const nothing = async () => { const t = await b.locator('body').innerText(); assert.ok(!/1 answer|See the answers|Open in Surveys|Ask this class|Open it again/.test(t), t.slice(0, 900)); };
+  const nothing = async () => { const t = await b.locator('body').innerText(); assert.ok(!/1 answer|See the answers|Open in Surveys|Ask this class|Open the survey again/.test(t), t.slice(0, 900)); };
   for (const [w, h] of [[1280, 860], [390, 844], [320, 640]]) {
     await b.setViewportSize({ width: w, height: h }); await b.goto(`${BASE}/class/${c}`); await b.waitForTimeout(500); await pic(b, `co-class-${w}`); await b.locator(`#item-${it}`).getByText('After unit one').first().waitFor(); await nothing(); await pic(b, `co-class-${w}`);
     await b.goto(`${BASE}/class/${c}/lesson/${it}`); await b.getByText('made this survey. They choose who can answer it, and they see the answers.', { exact: false }).waitFor(); await nothing(); assert.ok(await wide(b) <= 0); await axe(b, `A colleague’s survey in a class at ${w} px`); await pic(b, `co-item-${w}`);

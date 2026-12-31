@@ -10,6 +10,7 @@ export { deleteClass } from './learners/class.js';
 export { learningClass } from './learning/learning.js';
 export { organisationTeacher, organisationLeaver } from './orgs/index.js';
 export { reportProblem, answerProblem } from './problems/index.js';
+export { emailStudio, ownEmails, emailNewsStop, sendOwnEmails } from './emails/index.js';
 export { lessonDeleted, deletedLesson } from './learning/lesson-gone.js';
 export { coverTeacher, coverDays, coverAccountChanged, coverClassChanged } from './learning/cover-endpoints.js';
 export { askAnswered } from './learning/ask.js';

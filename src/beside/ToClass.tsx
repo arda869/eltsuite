@@ -58,7 +58,7 @@ export function SurveyToClass(p: ToClass) {
     line: (d) => `${anonymous(d) ? 'Anonymous' : 'With names'} · ${asked(d) === 1 ? '1 question' : `${asked(d)} questions`}`,
     off: (d) => (!asked(d) ? 'No finished questions yet' : few && anonymous(d) ? TOO_FEW : ''),
     add: (d, at) => giveSurvey(d.id, { classId: c.id, className: c.name, ...at }),
-    more: (d) => <p className="xt-note">{d ? `Learners can answer as soon as you add it. ${anonymous(d) ? 'Their answers are anonymous.' : 'Their names go with their answers.'} You see the answers in Surveys.` : few ? 'This class has fewer than five learners, so the survey has to be with names.' : 'You choose in the survey whether names go with the answers.'}</p>,
+    more: (d) => <p className="xt-note">{d ? `Learners can answer as soon as you add it. ${anonymous(d) ? 'Their answers are anonymous.' : 'You see each learner’s name with their answers.'} You see the answers in Surveys.` : few ? 'This class has fewer than five learners, so the survey has to be with names.' : 'You choose in the survey whether names go with the answers.'}</p>,
   }} />;
 }
 

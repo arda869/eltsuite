@@ -8,6 +8,7 @@ import { openMenuAt } from '../../components/ContextMenu';
 import { ReportDownload } from '../../components/ReportDownload';
 import { showToast, Window } from '../../components/Window';
 import type { Report as Page } from '../../lib/reportFiles';
+import { UiIcon } from '../../components/UiIcon';
 import { Chevron } from '../../components/Chevron';
 import type { Reason, ReportOf } from '../../lib/safety';
 import { ago, dateStr, Empty, Panel, Pills, plural } from './ui';
@@ -19,7 +20,9 @@ import './reports.css';
 type Who = { key: string; name: string; role: 'teacher' | 'learner' };
 /** What was done about a report, and by whom. A closed one has the note its closer wrote. */
 type Done = { what: 'down' | 'stop' | 'lift' | 'close' | 'open' | 'keep'; by: string; at: number; note?: string; days?: number; on?: boolean };
-type Line = { by: string; name: string; at: number; text: string; voice?: { secs: number }; with?: string; deleted?: boolean; target?: boolean };
+type Line = { by: string; name: string; at: number; text: string; voice?: { secs: number }; with?: string; deleted?: boolean; target?: boolean;
+  /** It was deleted or changed before the report: these are the words from before (functions/messaging/kept.js). */ was?: 'deleted' | 'changed' | 'taken'; wasAt?: number;
+  pictures?: string[]; gifs?: string[]; sound?: { secs: number; parts: string[] }; file?: { name: string; size: number; parts: string[] } };
 export type Report = {
   id: string; kind: ReportOf['kind']; reason: Reason; note: string; at: number; status: 'open' | 'closed'; result: 'down' | 'stopped' | 'both' | 'none' | null; closedAt: number | null; late: boolean;
   by: Who; about: Who; className: string; copy: Line[]; gone: boolean; pictures?: string[]; voice?: { secs: number; parts: string[] }; org: string | null; orgName: string; suite: boolean; where: { group?: boolean };
@@ -43,6 +46,7 @@ const KEEP_DAYS = 90; // REPORT_DAYS in functions/safety/reports.js
 const goes = (r: Report) => { const at = r.closedOn ?? r.closedAt; return at ? at + KEEP_DAYS * 864e5 : 0; };
 const when = (at: number) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const DID = (d: Done, thing: string) => (d.what === 'down' ? `Took the ${thing} down` : d.what === 'stop' ? `Stopped the writing for ${plural(d.days ?? 1, 'day')}` : d.what === 'lift' ? 'Let them write again' : d.what === 'close' ? 'Closed the report' : d.what === 'open' ? 'Opened the report again' : d.on ? 'Chose to keep the report' : 'Stopped keeping the report');
+const WAS = (l: Line) => (l.was === 'changed' ? `Before it was changed, ${when(l.wasAt ?? 0)}` : l.was === 'taken' ? `Taken down, ${when(l.wasAt ?? 0)}` : `Deleted by ${l.name || 'the person who wrote it'}, ${when(l.wasAt ?? 0)}`);
 const first = (n: string) => n.split(' ')[0] || 'this person';
 
 /** The reports themselves, to answer and closed. */
@@ -70,7 +74,7 @@ function OneReport({ r, team }: { r: Report; team: boolean }) {
       void tell(/permission-denied|failed-precondition/.test(said.code ?? '') && said.message ? said.message : 'We couldn’t answer the report. Check your connection and try again.');
     } finally { setBusy(false); }
   };
-  const down = r.result === 'down' || r.result === 'both', stopped = !!r.stop && r.stop.until > Date.now(), canTake = r.copy.length > 0 && !down && !r.gone;
+  const down = r.result === 'down' || r.result === 'both', stopped = !!r.stop && r.stop.until > Date.now(), canTake = r.copy.some((l) => l.target) && !down && !r.gone;
   const takeDown = async () => { if (await ask(`Take this ${thing} down? Everyone ${post ? 'in the class' : 'in the chat'} stops seeing the ${thing}. You can’t undo this. The copy in this report stays until the report is deleted.`, { ok: `Take the ${thing} down`, danger: true })) void run({ id: r.id, action: 'down' }, `The ${thing} is down`); };
   const stop = async (days: number) => { if (await ask(`Stop ${r.about.name} writing for ${plural(days, 'day')}? ${f} can’t write in Messages, class discussions or class boards until then, and is told so. Lessons still work. You can let ${f} write again from this report.`, { ok: `Stop ${f} writing`, danger: true })) void run({ id: r.id, action: 'stop', days }, `${f} can’t write for ${plural(days, 'day')}`); };
   const keep = async (on: boolean) => {
@@ -86,17 +90,19 @@ function OneReport({ r, team }: { r: Report; team: boolean }) {
       </header>
       <p className="rq-sub">{THING[r.kind]}{r.className ? ` · ${r.className}` : ''}{r.kind === 'message' && r.where?.group ? ' · in a group' : ''}{team && r.orgName ? ` · ${r.orgName}` : ''} · {r.about.role === 'teacher' ? 'Teacher' : 'Learner'}</p>
       {r.copy.length > 0 && (
-        <ol className="rq-copy" aria-label={`The ${thing} and what came before it`}>
+        <ol className="rq-copy" aria-label={r.kind === 'person' ? `What ${f} deleted or changed in the chat` : `The ${thing} and what came before it`}>
           {r.copy.map((l, i) => (
             <li key={i} className={l.target ? 'is' : ''}>
               <span className="rq-by">{l.name || 'Someone'} · {new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{l.target && r.copy.length > 1 && <b> · Reported</b>}</span>
+              {l.was && <span className="rq-was">{WAS(l)}</span>}
               <span className="rq-text">{l.text || (l.deleted ? 'Deleted before the report was sent' : l.voice ? 'A voice note' : 'No words')}{l.with ? ` (with “${l.with}”)` : ''}</span>
               {l.target && <Kept {...kept} />}
+              {!!(l.pictures || l.gifs || l.sound || l.file) && <LineMedia report={r.id} l={l} />}
             </li>
           ))}
         </ol>
       )}
-      {r.gone && <p className="hint">This message was already deleted when the report was sent.</p>}
+      {r.gone && !r.copy.some((l) => l.target && l.was) && <p className="hint">This message was already deleted when the report was sent.</p>}
       <p className="rq-why"><b>{REASON[r.reason]}</b>{r.note && <> · “{r.note}”</>}</p>
       <p className="rq-sub">Sent by {r.by.name || 'someone'} · {ago(r.at)}{r.answeredBy && !r.log?.length ? ` · Answered${r.answeredBy.name ? ` by ${r.answeredBy.name}` : ''} ${ago(r.answeredBy.at)}` : ''}</p>
       {!!r.log?.length && (
@@ -159,14 +165,14 @@ function page(r: Report, pictures: string[]): Page {
     ],
     note: 'This report has people’s names in it. Keep it where only the people who need it can read it.',
     sheets: [
-      ...(r.copy.length ? [{ title: 'What was written', context: 'The reported message is marked', columns: ['When', 'Who', 'Words'], pictures, rows: r.copy.map((l) => [when(l.at), l.name || 'Someone', `${l.target ? '(Reported) ' : ''}${l.text || (l.deleted ? 'Deleted before the report was sent' : l.voice ? 'A voice note' : 'No words')}${l.with ? ` (with “${l.with}”)` : ''}${l.target && r.voice ? ' The sound isn’t in this file. Download the voice note from the report.' : ''}`]) }] : []),
+      ...(r.copy.length ? [{ title: r.kind === 'person' ? 'What was deleted or changed' : 'What was written', context: r.kind === 'person' ? 'In the chat, before the report' : 'The reported message is marked', columns: ['When', 'Who', 'Words'], pictures, rows: r.copy.map((l) => [when(l.at), l.name || 'Someone', `${l.target ? '(Reported) ' : ''}${l.was ? `(${WAS(l)}) ` : ''}${l.text || (l.deleted ? 'Deleted before the report was sent' : l.voice ? 'A voice note' : 'No words')}${l.with ? ` (with “${l.with}”)` : ''}${l.target && r.voice ? ' The sound isn’t in this file. Download the voice note from the report.' : ''}`]) }] : []),
       ...(r.log?.length ? [{ title: 'What was done', context: 'In ELT Suite', columns: ['When', 'Who', 'What'], rows: r.log.map((d) => [when(d.at), d.by || 'Someone', DID(d, r.kind === 'message' ? 'message' : 'post') + (d.note ? `: ${d.note}` : '')]) }] : []),
     ],
   };
 }
 
 /** The pictures and sound kept with the report. */
-function useKept(r: Report) {
+function useKept(r: Pick<Report, 'id' | 'pictures' | 'voice'>) {
   const [pics, setPics] = useState<string[] | null>(null), [sound, setSound] = useState(''), ids = (r.pictures ?? []).join(), parts = (r.voice?.parts ?? []).join();
   useEffect(() => {
     let on = true;
@@ -178,6 +184,25 @@ function useKept(r: Report) {
   }, [r.id, ids, parts]);
   useEffect(() => () => { if (sound) URL.revokeObjectURL(sound); }, [sound]);
   return { pics: pics ?? [], sound, ready: !!pics };
+}
+/** What came with one line: pictures, GIFs, a voice note and a file, from the report's own copies. */
+function LineMedia({ report, l }: { report: string; l: Line }) {
+  const { pics, sound } = useKept({ id: report, pictures: l.pictures, voice: l.sound });
+  const save = async () => {
+    try {
+      const got = await Promise.all(l.file!.parts.map(async (id) => String((await getDoc(doc(db, 'reports', report, 'media', id))).data()?.data ?? '')));
+      if (!got.every(Boolean)) throw Error('A piece is missing.');
+      const url = URL.createObjectURL(new Blob(got.map((x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0))), { type: 'application/octet-stream' }));
+      Object.assign(document.createElement('a'), { href: url, download: l.file!.name }).click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) { console.error(e); void tell('We couldn’t download the file. Check your connection and try again.'); }
+  };
+  return (
+    <>
+      <Kept pics={[...pics, ...(l.gifs ?? [])]} sound={sound} />
+      {l.file && <button type="button" className="btn small-btn rq-file" onClick={() => void save()}><UiIcon name="download" size={16} /> Download “{l.file.name}”</button>}
+    </>
+  );
 }
 function Kept({ pics, sound }: { pics: string[]; sound: string }) {
   return (

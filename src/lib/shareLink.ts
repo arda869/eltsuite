@@ -23,6 +23,8 @@ export const linkRows = (url: string, said?: string): Row[] => (onPhone() ? [{ l
 
 /** The link of a file: the one that lets people in, where its owner has turned it on. */
 export const fileLinkRows = (d: SharedDoc): Row[] => {
+  // A survey has two links, and the one people answer at isn't in the address bar: which was copied is said every time.
+  if (d.kind === 'survey') return [{ label: 'Copy link', icon: 'link', onClick: () => void import('../surveys/copySurveyLink').then((m) => m.copySurveyLink(d.id)) }];
   const open = documentAccessLink(d);
   return linkRows(open || docLink(d.id), open ? undefined : 'Link copied. Only people with access can open the file.');
 };

@@ -103,6 +103,11 @@ export const giveNote = (note: JSONContent, at: At) => put(at, noteTitle(note), 
 export const giveAsk = (a: Ask, at: At) => { const ask = cleanAsk(a); return put(at, ask.q, { type: 'material', tool: 'ask', ask }); };
 
 // ------------------------------------------------------------------ a survey
+/** Where a survey is in a class, of the things it was asked through: on its own, only in a lesson, or gone. What can't be read just now counts as there. */
+export async function surveyIn(classId: string, items: string[]): Promise<'own' | 'lesson' | ''> {
+  const all = await Promise.all(items.map((i) => getDoc(doc(db, 'classes', classId, 'items', i)).then((x) => (!x.exists() ? '' : x.get('type') === 'material' ? 'own' : 'lesson'), () => 'own' as const)));
+  return all.includes('own') ? 'own' : all.includes('lesson') ? 'lesson' : '';
+}
 /** The class is asked, then the survey stands in it. Whether it may be asked (its size, the organisation's limit) is for the
  *  server to say, so nothing is put in a class that can't answer. The item says which survey it is, never what was answered. */
 export async function giveSurvey(id: string, at: At): Promise<string> {
@@ -110,7 +115,7 @@ export async function giveSurvey(id: string, at: At): Promise<string> {
   void _when;
   const itemId = doc(collection(db, 'classes', at.classId, 'items')).id;
   // Opening it again would open it for everybody it was sent to before.
-  if (round?.count && !open) throw said(`“${held.title}” is closed. Open it again in Surveys, or ask again there. Then add it here.`);
+  if ((round?.count || round?.hidden) && !open) throw said(`“${held.title}” is closed. ${round.final ? 'Choose Ask again under its Answers in Surveys' : 'Open the survey again in Surveys, or ask again there'}. Then add the survey here.`);
   try {
     // Until somebody has answered, it goes out as it is now: with names or anonymous may have changed since it was opened.
     if (!open || !round?.count) await desk(id, 'start');

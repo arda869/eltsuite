@@ -22,7 +22,7 @@ import { forwardVoice, useMaySpeak, useOldWords, writeAgain } from '../messages/
 import '../messages/classChat/lesson-chat.css';
 import { useTalk } from '../messages/classChat/useTalk';
 import { ChatFileCard, FILE_ACCEPT, fileStop, sendFile } from '../messages/files/chatFile';
-import { isClassChat, kindsIn, type Kind } from '../lib/classRules';
+import { isClassChat, kindsIn, teacherAndLearner, type Kind } from '../lib/classRules';
 import { useVoiceList } from '../messages/voice/player';
 import { CallButtons } from '../components/Rooms';
 import { GifPicker } from '../components/GifPicker';
@@ -917,30 +917,33 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   const faces = !gifAlone && !m.blocks && !m.deleted && !m.replyTo && !m.fwd && !m.share && !fileOf(m) && !callOf(m) ? onlyEmoji(m.text ?? '') : 0;
   const [facing, setFacing] = useState(false), [unfolded, setUnfolded] = useState(false);
   // What else can be done with a message: the same menu from its … and from a right-click.
-  const remove = () => void deleteWithUndo(c, m).then(() => showUndo('Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
+  // With a teacher and a learner in the chat, a deleted message can still be reported (functions/messaging/kept.js).
+  const kept = teacherAndLearner(c, teacher), gone = !!m.deleted, reportGone = gone && !!m.kept && kept && !mine && !m.takenDown;
+  const remove = () => void deleteWithUndo(c, m).then(() => showUndo(kept ? 'Message deleted. We keep a hidden copy for 30 days. Nobody reads the copy unless there is a report.' : 'Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
   const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy. Check your connection and try again.'); });
   const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} past={past} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
     openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;
   const words = m.text && !gifAlone && !m.att && !fileOf(m) && !m.place && !callOf(m) && !m.voice ? m.text : '';
   const oldWords = useOldWords(c.id, m.id);
-  const rows: MenuItem[] = [
+  const report: MenuItem = { label: callOf(m) ? 'Report this call…' : 'Report this message…', icon: 'flag', onClick: () => openReport({
+    of: callOf(m) ? { kind: 'call', chatId: c.id, key: m.by, at: m.at } : { kind: 'message', chatId: c.id, msgId: m.id },
+    name: who, learner: !teacher, block: own || folded ? null : { key: m.by, name: who },
+    ...(callOf(m) && c.members.length > 2 ? { who: c.members.filter((k) => k !== me.key).map((k) => ({ key: k, name: c.names[k] ?? 'Someone' })) } : {}),
+  }) };
+  const rows: MenuItem[] = gone ? (reportGone ? [report] : []) : [
     ...(!past && !callOf(m) && !m.att && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: onCopy } as MenuItem] : []),
     ...(!past && m.voice && oldWords ? [{ label: 'Write the words again', icon: 'sync', onClick: () => void writeAgain(c.id, m.id).then((why) => { if (why) void tell(why); }) } as MenuItem] : []),
     ...(!past && mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
-    ...(!mine ? ['sep', { label: callOf(m) ? 'Report this call…' : 'Report this message…', icon: 'flag', onClick: () => openReport({
-      of: callOf(m) ? { kind: 'call', chatId: c.id, key: m.by, at: m.at } : { kind: 'message', chatId: c.id, msgId: m.id },
-      name: who, learner: !teacher, block: own || folded ? null : { key: m.by, name: who },
-      ...(callOf(m) && c.members.length > 2 ? { who: c.members.filter((k) => k !== me.key).map((k) => ({ key: k, name: c.names[k] ?? 'Someone' })) } : {}),
-    }) }] as MenuItem[] : []),
+    ...(!mine ? ['sep', report] as MenuItem[] : []),
     ...(!past && mine ? ['sep', ...(m.fwd || m.voice || m.att ? [] : [{ label: 'Edit', icon: 'edit', onClick: onEdit }]), { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] as MenuItem[] : []),
   ];
   // On a phone all of it is in a sheet from below, by holding the message or tapping it.
   const phone = usePhone(), [acting, setActing] = useState(false), done = (f: () => void) => () => (setActing(false), f());
-  const reacted = Object.entries(m.reactions ?? {}).filter(([, l]) => l.length);
-  const act = () => { if (past && !rows.length && !reacted.length) return; buzz('tick'); setActing(true); }; // in a past class there may be nothing to do with it
+  const reacted = gone ? [] : Object.entries(m.reactions ?? {}).filter(([, l]) => l.length);
+  const act = () => { if ((past || gone) && !rows.length && !reacted.length) return; buzz('tick'); setActing(true); }; // in a past class there may be nothing to do with it
   if (folded && !unfolded && !m.deleted) return (
     <div data-mid={m.id} id={'m-' + m.id} className={'bub theirs' + (first ? ' first' : '') + (last ? ' last' : '')}>
       <span className="bub-av-space" />
@@ -950,7 +953,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   return (
     <div
       data-mid={m.id}
-      data-hold={m.deleted ? undefined : ''}
+      data-hold={gone && !reportGone ? undefined : ''}
       className={'bub' + (mine ? ' mine' : ' theirs') + (first ? ' first' : '') + (last ? ' last' : '') + (tagged ? ' tagged' : '') + (sel ? ' picked' : '') + (swipe.dx ? ' swiping' : '')}
       id={'m-' + m.id}
       style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
@@ -959,7 +962,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
       onTouchEnd={swipeEnd}
       onTouchCancel={() => setSwipe({ dx: 0 })}
       onMouseLeave={() => setFacing(false)}
-      onContextMenu={(e) => { if (phone && !m.deleted && !(e.target as HTMLElement).closest('a, input, textarea')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); return act(); } if (m.deleted || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; const all = [...(past ? [] : [{ label: 'Reply', icon: 'reply', onClick: onReply } as MenuItem]), ...rows]; if (all.length) openMenu(e, all); }}
+      onContextMenu={(e) => { if (phone && (!gone || reportGone) && !(e.target as HTMLElement).closest('a, input, textarea')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); return act(); } if ((gone && !reportGone) || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; const all = [...(past || gone ? [] : [{ label: 'Reply', icon: 'reply', onClick: onReply } as MenuItem]), ...rows]; if (all.length) openMenu(e, all); }}
     >
       {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
       {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}
@@ -972,7 +975,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
             {m.role === 'teacher' && Object.values(c.roles).includes('learner') && <span className="ld-tag">Teacher</span>}
           </span>
         )}
-        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '') + (!m.deleted && !m.blocks && endsFromRight(m.text ?? '') ? ' is-from-right' : '')} onClick={(e) => !m.deleted && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && (phone ? !document.documentElement.hasAttribute('data-keyboard') && act() : setSel((v) => !v))}>
+        <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '') + (!m.deleted && !m.blocks && endsFromRight(m.text ?? '') ? ' is-from-right' : '')} onClick={(e) => (!gone || (phone && reportGone)) && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && (phone ? !document.documentElement.hasAttribute('data-keyboard') && act() : setSel((v) => !v))}>
           {m.replyTo && !m.deleted && (
             <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}
@@ -1046,7 +1049,8 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
             ))}
           </span>
         )}
-        {phone && !m.deleted && (!past || rows.length > 0 || reacted.length > 0) && <button type="button" className="sr-only" aria-haspopup="dialog" onClick={act}>More for this message</button>}
+        {phone && (!gone || reportGone) && (!past || rows.length > 0 || reacted.length > 0) && <button type="button" className="sr-only" aria-haspopup="dialog" onClick={act}>More for this message</button>}
+        {!phone && reportGone && <span className="bub-tools is-few"><button type="button" className="bt-i" aria-label="More" data-tip="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, rows)}><UiIcon name="more" size={17} /></button></span>}
         {!phone && !m.deleted && !past && (
           <span className={'bub-tools is-few' + (facing ? ' is-open' : '')}>
             {facing ? (
@@ -1069,13 +1073,13 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
         )}
       </div>
       {acting && (
-        <PhoneSheet title={mine ? 'Your message' : `Message from ${who.split(' ')[0]}`} sub={(m.text ?? '').slice(0, 80) || undefined} onClose={() => setActing(false)} className="bub-sheet">
-          {!past && <span className="bub-emo" role="group" aria-label="React">
+        <PhoneSheet title={mine ? 'Your message' : `Message from ${who.split(' ')[0]}`} sub={gone ? 'Message deleted' : (m.text ?? '').slice(0, 80) || undefined} onClose={() => setActing(false)} className="bub-sheet">
+          {!past && !gone && <span className="bub-emo" role="group" aria-label="React">
             {QUICK_REACTS.map((k) => <button key={k} type="button" className={(m.reactions?.[k] ?? []).includes(me.key) ? 'on' : ''} aria-pressed={(m.reactions?.[k] ?? []).includes(me.key)} onClick={done(() => react(c, m, k, me.key))} aria-label={oldIcon(k)?.[1]}><Icon name={k} size="26" /></button>)}
             <MoreReacts onPick={(k) => done(() => react(c, m, k, me.key))()} />
           </span>}
           {reacted.length > 0 && <ul className="bub-by" aria-label="Reactions">{reacted.map(([k, l]) => <li key={k}><ReactFace k={k} size="22" /><span>{l.map((x) => (x === me.key ? 'You' : c.names[x] ?? 'Someone')).join(', ')}</span></li>)}</ul>}
-          {!past && <SheetRow icon="reply" label="Reply" onClick={done(onReply)} />}
+          {!past && !gone && <SheetRow icon="reply" label="Reply" onClick={done(onReply)} />}
           {rows.map((r) => r !== 'sep' && <SheetRow key={r.label} icon={r.drawn ?? r.icon} label={r.label} danger={r.danger} disabled={r.disabled} onClick={done(r.onClick)} />)}
         </PhoneSheet>
       )}

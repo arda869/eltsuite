@@ -4,8 +4,8 @@
 //
 // Anonymous is a promise, and it is kept here, never on the screen:
 //  - Nothing at all shows until FEWEST people have answered.
-//  - New answers join the results FEWEST or more at a time (core.js), so two looks never differ by one person.
-//  - Filters and comparisons open once a round is over, so a group never grows between two looks.
+//  - Nothing shows while a round is open, and once it has shown it never opens again (core.js), so there are no two looks to
+//    take from each other. Comparisons open with it.
 //  - Every way of splitting a round puts each person in one part, and no part is smaller than FEWEST (`cut`). A choice
 //    picked by fewer is put together with others until what is hidden is FEWEST people too.
 //  - A second way of splitting is only allowed when both together still make no part smaller than FEWEST (`fits`). Whatever
@@ -13,6 +13,8 @@
 //    gives fewer than FEWEST people. The ways a round has been split are kept with it.
 //  - The same choices are put together wherever that question's answers are shown inside a group, so turning a table round
 //    doesn't show them either.
+//  - Where everybody in one part gave the same answer to a question, that question isn't compared at all: a class's average
+//    of 1.0 says what each learner in it chose. The parts and the whole are both there, so it is hidden for every part.
 //  - What somebody wrote is only shown for everyone together, each question in an order of its own. Beside a group, the
 //    same words would tie one person's answers together. There is no table of people, and none in the download.
 import { choicesOf, isChoice, isOne, isWritten, otherKey, pathOf, pointsOf, profileCounts, questionsOf, summarise, surveyScore, answered } from './model.js';
@@ -93,7 +95,13 @@ const scoreOf = (def, rows) => {
   return { counts: [...counts, none], n: totals.length, ...(mean !== null ? { mean } : {}) };
 };
 /** Everything, for a survey with names. */
-export const openView = (def, rows) => ({ n: rows.length, questions: summarise(questionsOf(def), rows), ...(def.score?.on ? { score: scoreOf(def, rows) } : {}) });
+export const openView = (def, rows) => {
+  const questions = summarise(questionsOf(def), rows), asked = {};
+  for (const r of rows) for (const q of pathOf(def, r.answers).questions) asked[q.id] = (asked[q.id] ?? 0) + 1;
+  // Somebody whose answers led past a question wasn't asked it: they are not somebody who left it out.
+  for (const id of Object.keys(questions)) questions[id].asked = asked[id] ?? 0;
+  return { n: rows.length, questions, ...(def.score?.on ? { score: scoreOf(def, rows) } : {}) };
+};
 
 const FEW = { few: true };
 /** Everyone together, for an anonymous round: the people in it were let in FEWEST or more at a time. */
@@ -115,12 +123,12 @@ export function wholeView(def, rows) {
 
 /** One list of choices inside each part. `at` gives a person's place in it, -1 for no answer, or a list of places.
  *  Every part shows the same choices: those that can stand alone for the whole round. */
-function listIn(all, parts, at, k, many, meanAt) {
+function listIn(all, parts, at, k, many, meanAt, told = () => false) {
   const none = r => (many ? at(r).length === 0 : at(r) === -1), blank = all.filter(none).length;
   const total = Array.from({ length: k }, (_, i) => all.filter(r => (many ? at(r).includes(i) : at(r) === i)).length);
   if (many) {
     // Each choice is ticked or not, and both have to be enough people.
-    const ok = total.map(n => n === 0 || n === all.length || (n >= FEWEST && all.length - n >= FEWEST)), base = blank === 0 || blank >= FEWEST;
+    const ok = total.map((n, i) => n === 0 || n === all.length || ((n >= FEWEST && all.length - n >= FEWEST) && !told(i))), base = blank === 0 || blank >= FEWEST;
     return parts.map(l => ({ counts: total.map((_, i) => (ok[i] ? l.filter(r => at(r).includes(i)).length : null)), ...(base ? { n: l.filter(r => !none(r)).length } : {}), ...(ok.every(Boolean) ? {} : { hidden: ok.flatMap((x, i) => (x ? [] : [i])) }) }));
   }
   const out = release([...total, blank]);
@@ -142,11 +150,13 @@ export function groupedView(def, rows, by) {
   const shown = keys.filter(k => k !== HIDDEN && k !== ''), parts = shown.map(partOf), out = shown.map((key, i) => ({ key, n: parts[i].length, questions: {} }));
   // Fewer than FEWEST answers from any part, also from one that isn't shown: the others taken away from the whole would show them.
   const sparse = answers => every.some(l => { const n = l.filter(answers).length; return n > 0 && n < FEWEST; });
+  // Everybody in one part said the same: their part would say what each of them answered.
+  const alike = said => every.some(l => { const all = l.map(said).filter(x => x !== null); return all.length > 0 && all.every(x => x === all[0]); });
   const from = splitQuestion(def, by);
   let whole = true; // whether every list with points is in full, so that a total gives nothing away
   for (const q of questionsOf(def)) {
     const put = list => list.forEach((r, i) => { out[i].questions[q.id] = r; }), a = r => r.answers[q.id];
-    const list = (at, k, many, meanAt) => (sparse(r => (many ? at(r).length > 0 : at(r) !== -1)) ? parts.map(() => FEW) : listIn(rows, parts, at, k, many, meanAt));
+    const list = (at, k, many, meanAt) => (sparse(r => (many ? at(r).length > 0 : at(r) !== -1)) || (!many && alike(r => (at(r) === -1 ? null : at(r)))) ? parts.map(() => FEW) : listIn(rows, parts, at, k, many, meanAt, many ? i => every.some(l => l.every(r => at(r).includes(i))) : undefined));
     const blank = rows.filter(r => !answered(a(r))).length;
     if (q.id === from?.q.id && q.type !== 'grid') { put(parts.map(() => ({ self: true }))); if (q.type === 'multi' && pointsOf(q).length) whole = false; }
     else if (isWritten(q) || q.type === 'date') put(parts.map(() => ({ together: true })));
@@ -154,7 +164,7 @@ export function groupedView(def, rows, by) {
       const lists = q.rows.map((_, i) => (q.id === from?.q.id && i === from.at ? parts.map(() => ({ self: true })) : list(r => (a(r)?.[i] >= 0 ? a(r)[i] : -1), choicesOf(q).length, false, 1)));
       put(parts.map((_, i) => ({ rows: lists.map(l => l[i]) })));
     } else if (q.type === 'number' || q.type === 'rank') {
-      if (sparse(r => answered(a(r))) || (blank > 0 && blank < FEWEST)) put(parts.map(() => FEW));
+      if (sparse(r => answered(a(r))) || (blank > 0 && blank < FEWEST) || alike(r => (answered(a(r)) ? JSON.stringify(a(r)) : null))) put(parts.map(() => FEW));
       else put(parts.map(l => { const r = summarise([q], l)[q.id]; return q.type === 'rank' ? r : { n: r.n, ...(r.n ? { mean: r.mean } : {}) }; }));
     } else {
       const lists = q.type === 'multi' ? list(r => a(r) ?? [], choicesOf(q).length, true) : list(r => a(r) ?? -1, choicesOf(q).length, false, q.type === 'scale' ? 1 : q.type === 'nps' ? 0 : undefined);
@@ -164,7 +174,7 @@ export function groupedView(def, rows, by) {
   }
   if (def.score?.on) {
     const place = new Map(rows.map(r => { const x = scoreOf(def, [r]); return [r, x.n ? x.counts.indexOf(1) : -1]; })), at = r => place.get(r);
-    const lists = !whole || sparse(r => at(r) !== -1) ? null : listIn(rows, parts, at, def.score.profiles.length + 1, false);
+    const lists = !whole || sparse(r => at(r) !== -1) || alike(r => (at(r) === -1 ? null : at(r))) ? null : listIn(rows, parts, at, def.score.profiles.length + 1, false);
     out.forEach((x, i) => { x.score = !lists || lists[i].few || lists[i].hidden ? FEW : { ...lists[i], ...(lists[i].n ? { mean: scoreOf(def, parts[i]).mean } : {}) }; });
   }
   return { groups: out, hidden: keys.includes(HIDDEN) };
@@ -203,6 +213,26 @@ export function inPlainWords(q, answers) {
   if (q.type === 'rank') return v.map(i => names[i]).join(' > ');
   if (q.type === 'grid') return v.map((x, i) => (x >= 0 ? `${q.rows[i]}: ${names[x]}` : '')).filter(Boolean).join('; ');
   return String(v);
+}
+export const NOT_ASKED = 'Not asked';
+/** A survey with names as a spreadsheet: a line for each person, and a column for each thing they were asked: each statement,
+ *  each choice people can tick and each item they put in order has its own. No answer is empty; a question their answers led
+ *  past says so. `zone` is the maker's own, and the heading names it. */
+export function peopleTable(def, rows, { place, zone }) {
+  let how = { timeZone: zone || 'UTC' };
+  try { new Intl.DateTimeFormat('sv-SE', how); } catch { how = { timeZone: 'UTC' }; }
+  const clock = new Intl.DateTimeFormat('sv-SE', { ...how, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }), city = how.timeZone === 'UTC' ? 'UTC' : `${how.timeZone.split('/').at(-1).replace(/_/g, ' ')} time`;
+  const columns = questionsOf(def).flatMap(q => {
+    const names = choicesOf(q), one = (name, get) => ({ q, name: name ? `${q.prompt}: ${name}` : q.prompt, get });
+    if (q.type === 'grid') return q.rows.map((r, i) => one(r, v => (v[i] >= 0 ? names[v[i]] : '')));
+    if (q.type === 'multi') return names.map((c, i) => one(c, (v, a) => (!v.includes(i) ? 'No' : q.other && i === names.length - 1 ? a[otherKey(q.id)] || 'Yes' : 'Yes')));
+    if (q.type === 'rank') return names.map((c, i) => one(c, v => v.indexOf(i) + 1));
+    return [one('', (v, a) => (q.type === 'scale' ? v + 1 : ['nps', 'number'].includes(q.type) ? v : inPlainWords(q, a)))];
+  });
+  return [['Name', 'From', `Answered (${city})`, ...columns.map(c => c.name)], ...rows.map(x => {
+    const asked = new Set(pathOf(def, x.answers).questions.map(q => q.id));
+    return [x.n ?? '', place(x.f), clock.format(new Date(x.t)).replace(',', ''), ...columns.map(c => { const v = x.answers[c.q.id]; return answered(v) ? c.get(v, x.answers) : asked.has(c.q.id) ? '' : NOT_ASKED; })];
+  })];
 }
 /** An anonymous round as a spreadsheet: totals, then what was written, never a line for a person. */
 export function totalsTable(def, view) {

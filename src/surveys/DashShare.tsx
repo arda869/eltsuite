@@ -1,5 +1,6 @@
 import './making.css';
 import { useMemo, useState } from 'react';
+import { roundName } from '../../functions/surveys/board.js';
 import { surveyPolicy } from '../../functions/surveys/model.js';
 import { AccessRow, AddPeople, GeneralAccess, ShareShell } from '../components/ShareShell';
 import { PersonFace } from '../components/avatars';
@@ -35,7 +36,7 @@ export function DashShare({ id, title, state, uid, onAsk, onClose }: { id: strin
     void run(() => desk(id, 'board', { link: on }));
   };
   const stop = async (k: string, name: string) => { if (await ask(`Stop sharing the dashboard with ${name}? They can’t open it any more.`, { ok: 'Stop sharing' })) void run(() => desk(id, 'board', { people: Object.keys(board.people).filter((x) => x !== k) })); };
-  if (!state?.rounds.length) return <ShareShell name={`${title}, dashboard`} onClose={onClose} actions={<><button type="button" className="btn s2-cancel" onClick={onClose}>Cancel</button><button type="button" className="btn primary" onClick={() => { onClose(); onAsk(); }}>Go to the questions</button></>}><p className="s2-msg">Nobody has been asked yet, so there is nothing to show. Share the survey first, from Questions.</p></ShareShell>;
+  if (!state?.rounds.length) return <ShareShell name={`${title}, dashboard`} onClose={onClose} actions={<><button type="button" className="btn s2-cancel" onClick={onClose}>Cancel</button><button type="button" className="btn primary" onClick={() => { onClose(); onAsk(); }}>Send the survey</button></>}><p className="s2-msg">Nobody has been asked yet, so there is nothing to show. Send the survey first.</p></ShareShell>;
   return (
     <ShareShell name={`${title}, dashboard`} onClose={onClose} link={url || undefined} actions={picked.length ? <><button type="button" className="btn s2-cancel" disabled={busy} onClick={() => setPicked([])}>Cancel</button><button type="button" className="btn primary" disabled={busy} onClick={() => void share()}>{busy ? 'Sharing…' : 'Share the dashboard'}</button></> : undefined}>
       <AddPeople placeholder="Show it to colleagues" options={options} loading={!!dir?.loading} picked={picked.map((k) => options.find((o) => o.key === k)!).filter(Boolean)} onPick={(o) => { setPicked((l) => [...l, o.key]); setSaid(''); }} onUnpick={(k) => setPicked((l) => l.filter((x) => x !== k))} />
@@ -50,8 +51,9 @@ export function DashShare({ id, title, state, uid, onAsk, onClose }: { id: strin
             <NSelect className="s2-sel" aria-label="Who can open it with the link" value={url ? 'on' : 'off'} disabled={busy || (!url && closed)} onChange={(e) => void link(e.target.value === 'on')}><option value="off">Only the people above</option><option value="on">Anyone with the link</option></NSelect>
           </GeneralAccess>
           <section className="svsh-when"><h3 className="wn-label">What they see</h3>
+            {state.rounds.length > 1 && !!board.round && <div className="svsh-row"><span>The round</span><NSelect aria-label="The round they see" value={String(board.round)} disabled={busy} onChange={(e) => { const round = Number(e.target.value); void run(() => desk(id, 'board', { round })); }}>{[...state.rounds].reverse().map((r) => <option key={r.n} value={String(r.n)}>{roundName(r)}</option>)}</NSelect></div>}
             <label className="el-check"><input type="checkbox" checked={board.words} disabled={busy} onChange={(e) => { const words = e.target.checked; void run(() => desk(id, 'board', { words })); }} /><span>Show what people wrote</span></label>
-            <p className="hint">They see the charts on your dashboard, with the filters and comparison you chose. They never see who answered, or results for fewer than five people.</p></section>
+            <p className="hint">{state.rounds.length > 1 ? 'When you ask again, they go on seeing this round until you change it here. ' : ''}They see the charts on your dashboard, with the filters and comparison you chose. They never see who answered, or results for fewer than five people.</p></section>
         </>
       )}
     </ShareShell>

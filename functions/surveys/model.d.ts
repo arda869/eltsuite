@@ -22,7 +22,7 @@ export type SurveyForm = { v?: 1; intro: string; layout: SurveyLayout; anonymous
 export type QResult = { n: number; counts?: number[]; avgRank?: number[]; texts?: string[]; mean?: number; min?: number; max?: number; bins?: { from: number; to: number; n: number }[]; months?: { m: string; n: number }[]; rows?: QResult[]; other?: string[] };
 /** The same as the server gives it: in an anonymous survey some of it stays out of sight (results.js). */
 export type ViewResult = Omit<QResult, 'n' | 'counts' | 'rows'> & {
-  n?: number; counts?: (number | null)[]; rows?: ViewResult[]; /** Written answers after these. */ more?: number;
+  n?: number; /** How many were asked it, with names only: the others' answers led past it. */ asked?: number; counts?: (number | null)[]; rows?: ViewResult[]; /** Written answers after these. */ more?: number;
   /** Fewer than five people answered it. */ few?: boolean; /** What the split is made from. */ self?: boolean; /** Only shown for everyone together. */ together?: boolean; hidden?: number[]; hiddenN?: number; /** Written answers in the themes the maker checked; `rest` are in none. */ themes?: { list: { id: string; name: string; n: number; texts?: string[] }[]; rest: number };
 };
 export type Summary = Record<string, QResult>;

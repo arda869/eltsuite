@@ -90,3 +90,17 @@ test('a file sent in a chat never changes what someone could already do with it'
   assert.equal('members.ana' in wrote, false);
   assert.deepEqual([...wrote.memberIds].sort(), ['ben', 'cem', 'eva', 'fay', 'uid-mia']);
 });
+
+test('what a deleted message said is kept only where a teacher and a learner are in the chat, with everything it had', async () => {
+  const { teacherAndLearner } = await import('../functions/messaging/class-rules.js');
+  const { keepBefore, mediaOf, picturesIn } = await import('../functions/messaging/kept.js');
+  const roles = (...l) => ({ roles: Object.fromEntries(l.map((r, i) => [i, r])) });
+  assert.deepEqual([roles('teacher', 'learner'), roles('teacher', 'learner', 'learner'), roles('teacher', 'teacher'), roles('learner', 'learner'), {}].map((c) => teacherAndLearner(c)), [true, true, false, false, false]);
+  const pic = (src) => ({ type: 'picture', attrs: { src } }), content = { type: 'doc', content: [pic('media:a'), { type: 'p', content: [pic('media:a'), pic('media:b'), pic('https://media.giphy.com/x.gif'), pic('media:../x')] }] };
+  assert.deepEqual(picturesIn(content), ['a', 'b']); assert.deepEqual(picturesIn(content, [], true), ['https://media.giphy.com/x.gif']);
+  assert.deepEqual(mediaOf({ voice: { media: 'v', parts: 2 }, att: { media: 'f', parts: 1 }, content }), ['v', 'v_p0', 'v_p1', 'f', 'f_p0', 'a', 'b']); assert.deepEqual(mediaOf({ text: 'Hi' }), []);
+  // Our server's own change: once for each time, and never for one already deleted.
+  const sets = [], tx = { set: (ref, d) => sets.push([ref, d]) }, snap = (d, more) => ({ exists: true, id: 'm', data: () => d, get: (k) => d[k], ...more }), chat = (r) => snap(r, { ref: { collection: () => ({ doc: (id) => id }) } });
+  assert.deepEqual(keepBefore(tx, chat(roles('teacher', 'learner')), snap({ by: 'leo', text: 'x', kept: 2 }), {}, 5), { kept: 3 }); assert.equal(sets[0][0], 'm_3'); assert.equal(sets[0][1].text, 'x'); assert.equal(sets[0][1].copy.taken, true);
+  assert.deepEqual(keepBefore(tx, chat(roles('teacher', 'learner')), snap({ deleted: true })), {}); assert.deepEqual(keepBefore(tx, chat(roles('teacher', 'teacher')), snap({ text: 'x' })), {}); assert.equal(sets.length, 1);
+});

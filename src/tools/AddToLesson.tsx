@@ -64,7 +64,7 @@ const NOTE_ALONE: Partial<Record<Kind, string>> = {
 
 /** A material: what learners do with it is chosen here, and it goes on its own in the class, or in a lesson as before. */
 export type Stand = { note?: string; more?: ReactNode; /** Something is handed in. */ dated?: boolean; /** Never as a task in a lesson from here. */ only?: boolean; give: (at: { classId: string; className: string; topicId: string | null; due: number | null; /** The name typed in the window, where it asks for one. */ title: string }) => Promise<string> };
-export function AddToLesson({ stand, d: file, tool = file?.tool, media, task, onAdded, lack: missing = '', named, put, into, onClose }: { stand?: Stand; into?: Into; d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** A task just made for one class, in place of a file: the class is known, and the lesson it came from is left out. With `put`. */ task?: { title: string; classId: string; not: string }; onAdded?: () => void; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
+export function AddToLesson({ stand, inLesson, d: file, tool = file?.tool, media, task, onAdded, lack: missing = '', named, put, into, onClose }: { stand?: Stand; /** In a lesson only: the window it was opened from puts it in the class itself. */ inLesson?: boolean; into?: Into; d?: SharedDoc; /** What is on the page now, when it is open. */ tool?: ToolContent; /** A recording or a video, in place of a file. */ media?: ArchiveItem; /** A task just made for one class, in place of a file: the class is known, and the lesson it came from is left out. With `put`. */ task?: { title: string; classId: string; not: string }; onAdded?: () => void; /** What is still missing before it can go in a lesson. */ lack?: string; /** Its task can be given another title. */ named?: boolean; /** Puts it in the lesson itself, for what the server checks first: a PDF. What it says when it can’t is shown (`said`). */ put?: (place: Place, title: string) => Promise<{ itemId: string }>; onClose: () => void }) {
   const { user } = useAuth();
   const [taskName, setTaskName] = useState(file?.title ?? '');
   const kind = (task ? 'task' : media ? (media.kind === 'video' ? 'video' : 'recording') : file!.kind) as Kind;
@@ -78,7 +78,7 @@ export function AddToLesson({ stand, d: file, tool = file?.tool, media, task, on
   const [to, setTo] = useState('');
   const [way, setWay] = useState<Way>('look');
   // Hot potato needs somebody to pass it to.
-  const forGroups = kind === 'minigame' && !!file?.mini && !playsAlone(file.mini.game), canStand = !!stand || (!task && !media && standsAlone(kind) && !forGroups);
+  const forGroups = kind === 'minigame' && !!file?.mini && !playsAlone(file.mini.game), canStand = !inLesson && (!!stand || (!task && !media && standsAlone(kind) && !forGroups));
   const [alone, setAlone] = useState(canStand), [ids, setIds] = useState<string[]>([]);
   const [topicId, setTopicId] = useState(into?.topicId ?? ''), [due, setDue] = useState(into?.at ?? '');
   const [use, setUse] = useState(CLASS_USE);
@@ -90,7 +90,8 @@ export function AddToLesson({ stand, d: file, tool = file?.tool, media, task, on
       const live = l.filter((c) => (task ? c.id === task.classId : c.status === 'active')).sort((a, b) => a.name.localeCompare(b.name));
       setClasses(live);
       const first = live.find((c) => c.id === (into?.classId ?? localStorage.getItem(LAST)))?.id ?? live[0]?.id ?? '';
-      setClassId(first); setIds(first ? [first] : []);
+      // Nobody gets anything by accident: a class is ticked only when this was opened from it.
+      setClassId(first); setIds(into?.classId && first === into.classId ? [first] : []);
     }, () => { setClasses([]); setError('We couldn’t open your classes. Check your connection and try again.'); });
   }, [user]);
   useEffect(() => {
@@ -168,7 +169,7 @@ export function AddToLesson({ stand, d: file, tool = file?.tool, media, task, on
   const copied: Thing | null = kind === 'pdf' || kind === 'task' || kind === 'doc' || kind === 'survey' || stand?.only ? null : { kind, name: d.title, from: { at: media ? 'media' : 'file', id: d.id }, ...(ways.length ? { way } : {}) };
   const line = (x: Item) => [kindLabel(x), rows!.when[x.id] ? day(rows!.when[x.id]) : x.topicId ? rows!.topics[x.topicId] : '', x.hidden ? 'hidden from learners' : ''].filter(Boolean).join(' · ');
   return (
-    <Window title={task || (media && !stand) ? 'Add to a lesson' : addName(kind)} sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
+    <Window title={task || inLesson || (media && !stand) ? 'Add to a lesson' : addName(kind)} sub={named ? file!.title : d.title} size="md" steady onClose={onClose} closeDisabled={busy} bodyClassName="xt-add"
       note={lack ? undefined : copied ? <CopyLater thing={copied} disabled={busy} error={error} onCopied={onClose} /> : error ? <span className="xt-err" role="alert">{error}</span> : undefined}
       actions={alone ? <button type="button" className="btn primary" disabled={busy || !!lack || !chosen.length} onClick={() => void give()}>{busy ? 'Adding…' : chosen.length ? `Add to ${said}` : 'Add to a class'}</button>
         : <button type="button" className="btn primary" disabled={busy || !!lack || !picked || !to} onClick={() => void go()}>{busy ? 'Adding…' : 'Add to lesson'}</button>}>

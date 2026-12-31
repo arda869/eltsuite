@@ -73,7 +73,8 @@ import { addName, FEEDBACK_WORD, isFeedback, standsAlone, usedLine, type ToolKin
 import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
-import { AddDoc, AddMedia, AddSurvey } from '../beside/Adds';
+import { AddDoc, AddMedia } from '../beside/Adds';
+import { newsOf, stateLine, useMySurveys } from '../surveys/store';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
@@ -178,7 +179,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   const [placing, setPlacing] = useState<SharedDoc | null>(null);
   const [placingMedia, setPlacingMedia] = useState<ArchiveItem | null>(null);
   const toolNews = useToolNews(language ? mine : null);
-  const starter = useMake();
+  const starter = useMake(), sent = useMySurveys(app === 'surveys' ? uid : undefined);
   const blankOf = (kind: ToolKind | 'flash') => (kind === 'flash' ? starter.blankCards() : starter.blankTool(kind));
   const [making, setMaking] = useState<'ask' | 'together' | null>(null);
   const offline = useOfflineGame();
@@ -226,8 +227,10 @@ export function AppFiles({ app }: { app: AppKey }) {
   const now = instant.steps.reduce((l, step) => l.flatMap((e) => { const c = step.files?.[e.id]; return c?.gone ? [] : c?.name ? [{ ...e, title: c.name }] : [e]; }), lists[tab]);
   const found = now.filter((e) => !s || `${e.title} ${e.who} ${e.where ?? ''} ${e.lesson ? LESSON_LABEL[e.lesson] : ''} ${wordsOf(e)}`.toLowerCase().includes(s));
   const listed = app === 'media' && show !== 'all' ? found.filter((e) => e.media?.is === show) : language && part !== 'all' ? found.filter((e) => partOf(e.kind) === part) : found;
-  const whereText = (e: Entry) => extra && e.doc ? (e.doc.owner === uid ? toolNews[e.doc.id]?.line || (tool?.kind === 'flash' && !Object.keys(e.doc.used ?? {}).length ? '' : usedLine(e.doc.used)) : '') : whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
-  const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? (extra ? whereText(e) : whereOf(e)) : e.who);
+  /** Whether your own survey is open, and how many have answered. */
+  const surveyLine = (e: Entry) => (app === 'surveys' && e.doc?.owner === uid ? stateLine(sent[e.doc.id]) : '');
+  const whereText = (e: Entry) => app === 'surveys' ? surveyLine(e) : extra && e.doc ? (e.doc.owner === uid ? toolNews[e.doc.id]?.line || (tool?.kind === 'flash' && !Object.keys(e.doc.used ?? {}).length ? '' : usedLine(e.doc.used)) : '') : whereOf(e) || (e.doc && e.doc.owner === uid ? 'My Files' : '');
+  const cell = (e: Entry) => (sort!.by === 'name' ? e.title : sort!.by === 'where' ? (extra || app === 'surveys' ? whereText(e) : whereOf(e)) : e.who);
   // A missing place or owner goes last, whichever way round.
   const shown = !sort ? listed : [...listed].sort((x, y) => {
     const [a1, b1] = sort.by === 'at' || sort.by === 'length' ? ['', ''] : [cell(x), cell(y)];
@@ -371,13 +374,13 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Delete', icon: 'trash', swipe: 'Delete', hint: hintOf('remove'), danger: true, onClick: () => void removeMedia(e) },
       ] : []),
       ...(own && !inLibrary ? [
-        { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
+        { label: d.kind === 'survey' ? 'Send…' : 'Share…', icon: 'person', swipe: d.kind === 'survey' ? 'Send' : 'Share', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
         ...fileLinkRows(d),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf', 'survey'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
+      ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
@@ -423,7 +426,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   );
   const toCheck = useToCheck(uid, lists.mine.flatMap((e) => { const waits = toolNews[e.id]?.waits; return waits && isFeedback(e.kind) ? [{ kind: e.kind, waits }] : []; }), language && !failed && newsIsIn(mine, toolNews));
   /** How many of a task's answers wait for the teacher. */
-  const due = (e: Entry) => { const n = toolNews[e.id]?.waits?.n; return n ? <em className="fbs-n">{n} to check</em> : null; };
+  const due = (e: Entry) => { const news = app === 'surveys' && e.doc?.owner === uid ? newsOf(sent[e.doc.id]) : ''; if (news) return <em className="fbs-n">{news}</em>; const n = toolNews[e.id]?.waits?.n; return n ? <em className="fbs-n">{n} to check</em> : null; };
   const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
 
@@ -507,13 +510,13 @@ export function AppFiles({ app }: { app: AppKey }) {
               <FileTile key={e.id} id={e.id} name={e.title} className="af-card" picks={picks} to={e.to} menu={() => menuFor(e)} acts={star(e)}
                 icon={e.lesson ? <KindTile kind={e.lesson} /> : <FileIcon kind={e.kind} size={20} />}
                 preview={app === 'pdf' ? <PdfPicture id={e.id} at={e.at} instead={preview(e)} /> : preview(e)}
-                note={[app === 'pdf' ? '' : wordsIn(e), e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')} />
+                note={[app === 'pdf' ? '' : wordsIn(e), surveyLine(e), e.who ? `From ${e.who}` : '', longOf(e), ago(e.at)].filter(Boolean).join(' · ')} />
             ))}
           </div>
         ) : shown.length ? (
           <div className={'af-table' + (language ? ' is-tasks' : '')}>
             {handheld && <RowSwipe menu={(k) => { const e = shown.find((x) => x.id === k); return e ? menuFor(e) : []; }} />}
-            <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', extra ? 'Used in' : 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
+            <div className="af-th">{heading('name', 'Name')}{app === 'media' ? heading('length', 'Length') : heading('where', app === 'surveys' ? 'Answers' : extra ? 'Used in' : 'Where')}{heading('who', 'Owner')}{heading('at', 'Changed')}</div>
             <ul className="af-list">
               {shown.map((e) => (
                 <li key={e.id} className={'af-row' + (picks.sel.has(e.id) ? ' chosen' : '')} data-sel={e.id} onContextMenu={picks.menu(e.id, (ev) => openMenu(ev, picks.several(e.id, menuFor(e))))}>
@@ -522,7 +525,7 @@ export function AppFiles({ app }: { app: AppKey }) {
                     {icon(e)}
                     <span className="af-t">
                       <b title={e.title}>{e.title}{handheld && stars[e.star] && <span className="af-starred" role="img" aria-label="Starred"><UiIcon name="star" size={15} /></span>}</b>
-                      <span>{!handheld && due(e)}{(handheld ? language ? [isFeedback(e.kind) ? FEEDBACK_WORD[e.kind].split(' · ').at(-1) : ''] : [a.kinds.length > 1 || e.lesson || e.doc?.mini ? kindWord(e) : '', longOf(e), e.at ? ago(e.at) : '', wordsIn(e), e.media?.line, people(e.doc)] : [kindWord(e), wordsIn(e), e.media?.line, people(e.doc)]).filter(Boolean).join(' · ')}</span>
+                      <span>{!handheld && due(e)}{(handheld ? language ? [isFeedback(e.kind) ? FEEDBACK_WORD[e.kind].split(' · ').at(-1) : ''] : [a.kinds.length > 1 || e.lesson || e.doc?.mini ? kindWord(e) : '', longOf(e), surveyLine(e), e.at ? ago(e.at) : '', wordsIn(e), e.media?.line, people(e.doc)] : [kindWord(e), wordsIn(e), e.media?.line, people(e.doc)]).filter(Boolean).join(' · ')}</span>
                       {handheld && language && <span>{whereText(e)}</span>}
                     </span>
                     {handheld && due(e)}
@@ -553,7 +556,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
-      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : placing.kind === 'survey' ? <AddSurvey d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
+      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
       {placingMedia && <AddMedia media={placingMedia} onClose={() => setPlacingMedia(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}

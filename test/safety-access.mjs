@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, increment, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { changeKept } from './kept-copy.mjs';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const projectId = 'demo-safety', require = createRequire(new URL('../functions/package.json', import.meta.url));
@@ -52,7 +53,12 @@ try {
     return b.commit();
   };
   const msg = (uid, chat, id) => doc(as(uid), `chats/${chat}/msgs/${id}`);
-  const takeBack = (uid, chat, id) => { const f = as(uid), b = writeBatch(f); b.update(doc(f, `chats/${chat}/msgs/${id}`), { deleted: true, text: '', content: null, key: {}, share: null, blocks: 0 }); b.update(doc(f, `chats/${chat}`), { searchRev: increment(1), last: { id, text: 'Message deleted', name: keyOf(uid), by: keyOf(uid), mentions: [], deleted: true } }); return b.commit(); };
+  const takeBack = async (uid, chat, id) => {
+    const f = as(uid), ref = doc(f, `chats/${chat}/msgs/${id}`), roles = Object.values((await db.doc(`chats/${chat}`).get()).get('roles') ?? {}), gone = { deleted: true, text: '', content: null, key: {}, share: null, blocks: 0 };
+    const also = (b) => b.update(doc(f, `chats/${chat}`), { searchRev: increment(1), last: { id, text: 'Message deleted', name: keyOf(uid), by: keyOf(uid), mentions: [], deleted: true } });
+    if (roles.includes('teacher') && roles.includes('learner')) return changeKept(ref, gone, also); // with the copy of what it said
+    const b = writeBatch(f); b.update(ref, gone); also(b); return b.commit();
+  };
   const ring = (uid, key, classId = 'c1') => setDoc(doc(as(uid), `callRings/${key}`), { by: keyOf(uid), at: Date.now(), classId });
 
   // ---- blocking

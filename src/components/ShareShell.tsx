@@ -10,8 +10,10 @@ import './share.css';
 // “Share”, the title “Share ‘name’”, one search for the people to add (chips for the
 // chosen), the people with access and what each can do, general access, then Copy link and Done.
 
-export function ShareShell({ name, onClose, link, linkNote, onEmail, actions, children }: {
+export function ShareShell({ name, say = 'Share', onClose, link, linkNote, onEmail, actions, children }: {
   name: string;
+  /** What the window is for, before the name: “Send” where something is given to people to do. */
+  say?: string;
   onClose: () => void;
   // The link to copy: a string, or a function that makes it (sharing first if it has to).
   link?: string | (() => Promise<string>);
@@ -36,8 +38,8 @@ export function ShareShell({ name, onClose, link, linkNote, onEmail, actions, ch
   };
   return (
     <Window
-      title={<>Share “{name}”</>}
-      label={`Share “${name}”`}
+      title={<>{say} “{name}”</>}
+      label={`${say} “${name}”`}
       onClose={onClose}
       size="md"
       steady

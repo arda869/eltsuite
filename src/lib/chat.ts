@@ -4,7 +4,7 @@ import { keepKnown, lastKnown } from './lastKnown';
 import { justMade } from './motion';
 import { quietNow } from './status';
 import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData, type WriteBatch } from 'firebase/firestore';
+import { collection, doc, FieldPath, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, arrayUnion, arrayRemove, increment, writeBatch, type DocumentData, type DocumentReference, type WriteBatch } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { JSONContent } from '@tiptap/react';
 import { app, db, rtdb } from './firebase';
@@ -13,7 +13,7 @@ import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupName } from '../../functions/messaging/group-name.js';
-import { bothKeep, isClassChat, kindsIn } from '../../functions/messaging/class-rules.js';
+import { bothKeep, isClassChat, kindsIn, teacherAndLearner } from '../../functions/messaging/class-rules.js';
 import { groupWithout } from './groupMembers';
 import { onItsWay } from './onItsWay';
 import { HIDDEN_LINE, useBlocked, whyRefused } from './safety';
@@ -71,6 +71,7 @@ export type Msg = {
   call?: { kind: 'audio' | 'video'; at: number } | null; // a call started in the chat (components/MsgCards)
   file?: { id: string; title: string; kind: string; ownerName: string; copy?: boolean /* opening it asks to make their own */ } | null; // a file from Files, shown with a preview
   place?: { kind: 'folder' | 'lesson' | 'survey'; title: string; to: string; ownerName: string } | null; // a folder or a class lesson, to open together, or a survey to answer
+  kept?: number; // how many copies our server has kept of what it said (functions/messaging/kept.js)
   voice?: { media: string; parts: number; secs: number; levels: number[]; from?: { chat: string; msg: string } } | null; // a voice note (src/messages/voice); from: the one it was forwarded from
   att?: { media: string; name: string; size: number; parts: number } | null; // a file from a learner's device (src/messages/files)
   has?: string[]; // what is in a learner's message besides words (class-rules.js), for the rules
@@ -342,11 +343,24 @@ const notSaved = (e: unknown) => say(e, 'We couldn’t save your change to a mes
 const changeMessage = async (c: Chat, m: Msg, patch: DocumentData) => {
   const now = await getDoc(doc(col, c.id)).then((s) => (s.exists() ? (s.data() as Chat) : c), () => c);
   const last = lastAfter(now, { ...m, deleted: false, ...patch });
-  const batch = writeBatch(db);
-  batch.update(doc(msgsCol(c.id), m.id), patch);
-  batch.update(doc(col, c.id), { searchRev: increment(1), ...(last ? { last } : {}) });
-  await onItsWay(batch.commit(), notSaved);
+  const write = async (again: boolean): Promise<void> => {
+    const batch = writeBatch(db), ref = doc(msgsCol(c.id), m.id), kept = teacherAndLearner(now, m.role === 'teacher') ? await keepCopy(batch, c.id, ref, patch.deleted === true) : {};
+    batch.update(ref, { ...patch, ...kept });
+    batch.update(doc(col, c.id), { searchRev: increment(1), ...(last ? { last } : {}) });
+    // The copy has to be exactly what the message is. Somebody may have reacted a moment ago: once more, read afresh.
+    await onItsWay(batch.commit(), notSaved).catch((e) => { if (again && 'kept' in kept && (e as { code?: string }).code === 'permission-denied') return write(false); throw e; });
+  };
+  await write(true);
 };
+// With a teacher and a learner in the chat, what the message said goes along in the same write, for a report. Nobody can read
+// the copy afterwards, and the rules refuse the change without one. A deleted message that comes back has nothing to keep.
+async function keepCopy(batch: WriteBatch, chatId: string, ref: DocumentReference, gone: boolean): Promise<{ kept?: number }> {
+  const was = (await getDoc(ref)).data() as Msg | undefined;
+  if (!was || was.deleted) return {};
+  const kept = (was.kept ?? 0) + 1;
+  batch.set(doc(db, 'chats', chatId, 'keptMsgs', `${ref.id}_${kept}`), { ...was, copy: { msg: ref.id, at: serverTimestamp(), gone } });
+  return { kept };
+}
 export const editMsg = (c: Chat, m: Msg, patch: Partial<Msg>) => changeMessage(c, m, JSON.parse(JSON.stringify({ ...patch, ...(m.role === 'learner' ? { has: kindsIn({ ...m, ...patch }) } : {}), edited: serverNow() })));
 export const deleteMsg = (c: Chat, m: Msg) => changeMessage(c, m, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0, ...(m.voice ? { voice: null } : {}), ...(m.att ? { att: null } : {}) });
 // Just after deleting, the sender can bring the message back (the Undo notice, or Ctrl+Z).

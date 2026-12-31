@@ -9,7 +9,7 @@ import { newWorld } from '../minigames/worlds';
 import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type SayTemplate, type StartTemplate, type SurveyTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
 import { optionsOf, questionsOf } from '../../functions/surveys/model.js';
 import { surveyColour } from '../surveys/colour';
-
+import { kindName } from '../surveys/making';
 import './start-pages.css';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
@@ -97,6 +97,11 @@ function SurveyPage({ t }: { t: SurveyTemplate }) {
     </div>
   );
 }
+/** Every question of a survey, to read before it is chosen. */
+export const SurveyAsks = ({ t }: { t: SurveyTemplate }) => {
+  const s = t.form();
+  return <div className="mk-look-asks">{s.sections.map((x, i) => <section key={x.id}>{x.title && <h4>{x.title}</h4>}<ol start={1 + s.sections.slice(0, i).reduce((n, y) => n + y.questions.length, 0)}>{x.questions.map((q) => <li key={q.id}><span>{q.prompt}</span><small>{kindName(q.type)}{q.type === 'grid' ? `: ${q.rows!.join(' · ')}` : q.options?.length ? `: ${[...q.options, ...(q.other ? ['Other'] : [])].join(' · ')}` : ''}</small></li>)}</ol></section>)}</div>;
+};
 // A set of cards: its first three words in a pile, the first one with its meaning.
 const CardsPage = ({ t }: { t: CardSetTemplate }) => (
   <div className="mk-pile">

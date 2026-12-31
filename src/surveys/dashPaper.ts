@@ -1,8 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { aboutOf, type Block, type Board, type Reading } from '../../functions/surveys/board.js';
+import { choicesOf } from '../../functions/surveys/model.js';
 import { esc, houseBand, houseFoot, sheetCss } from '../lib/worksheetHtml';
 import { BlockIn } from './Blocks';
+import { lookNow } from './charts';
 import charts from './charts.css?inline';
 
 // A dashboard on paper, in the house style (CLAUDE.md, How printed worksheets look): the header band, one accent, the footer
@@ -18,7 +20,7 @@ const css = (accent: string) => `
 .dsh-big { margin: 0; font: 800 9.6pt/1.3 Karla, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: ${accent}; border-bottom: .8pt solid ${accent}; padding-bottom: 1mm; } .dsh-text { margin: 0; font: 400 10.2pt/1.5 Fraunces, serif; white-space: pre-line; }
 .d-say { margin: 0; font: 500 8pt/1.5 Karla, sans-serif; color: #66615b; }
 .svd { --svd: ${accent}; --svd-high: 30mm; font-size: 8.6pt; } .svd-words li, .svd-said li { font-size: 9.6pt; } .svd-themes details { display: none; } .svd-themes .svd-row { font-size: 9.2pt; } .svd-rest { font-size: 7.4pt; } .svd-big b { font-size: 22pt; line-height: 26pt; } .svd-note, .svd-hush, .svd-key { font-size: 7.8pt; } .svd-foot, .svd-ends, .svd-col b, .svd-table thead th { font-size: 7.4pt; }
-.svd .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .svd-scroll { overflow: visible; }
+.svd .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .svd-scroll { overflow: visible; } .svd-table { table-layout: fixed; } .svd-table :is(th, td) { padding: 1.4mm 1mm; overflow-wrap: anywhere; } .svd-table :is(th, td):first-child { width: 28%; padding-left: 0; }
 .svd li { break-inside: avoid; }
 .svd-words { display: block; } .svd-words li { margin-bottom: 2mm; } [style*='--w:4'] .svd-words { columns: 2; column-gap: 8mm; }
 `;
@@ -59,9 +61,16 @@ const script = `(function () {
 /** Blocks beside each other as on the screen, a row at a time. */
 function rowsOf(blocks: Block[]) { const rows: Block[][] = []; let left = 0; for (const b of blocks) { if (b.w > left) { rows.push([]); left = 4; } rows.at(-1)!.push(b); left -= b.w; } return rows; }
 
+/** Nothing on paper scrolls: a table with many columns has the whole width, however wide its block is on the screen. */
+function roomFor(b: Block, reading: Reading): Block {
+  const about = aboutOf(reading.form, b);
+  if (b.kind === 'text' || !about || about.type === 'count') return b;
+  const parts = reading.groups.length, columns = about.type === 'grid' ? (b.show === 'table' && parts < 2 ? choicesOf(about.q!).length : 0) : lookNow(about.type, b.show, reading, parts) === 'table' ? parts : 0;
+  return columns > 3 ? { ...b, w: 4 } : b;
+}
 export function dashboardSheet({ title, board, reading, colour, say, filtered }: { title: string; board: Board; reading: Reading; colour: string; say: string[]; filtered: boolean }) {
   const look = { accent: colour, origin: location.origin, header: false, key: false, columns: 1 as const, paper: 'A4' as const, className: '', level: '' };
-  const rows = rowsOf(board.blocks.filter((b) => (b.kind === 'text' ? b.text.trim() : aboutOf(reading.form, b)))), told = [...(filtered ? ['Some of the answers only: the dashboard was filtered.'] : []), ...say];
+  const rows = rowsOf(board.blocks.filter((b) => (b.kind === 'text' ? b.text.trim() : aboutOf(reading.form, b))).map((b) => roomFor(b, reading))), told = [...(filtered ? ['Some of the answers only: the dashboard was filtered.'] : []), ...say];
   const draw = (b: Block) => `<div class="is-${b.kind}" style="--w:${b.w}">${renderToStaticMarkup(createElement(BlockIn, { b, reading, colour, most: 40 }))}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)} · Dashboard</title><style>${sheetCss(look)}${charts}${css(colour)}</style></head><body>
 <div class="toolbar"><span id="status">Laying out the pages…</span><button onclick="window.print()">Print or save as PDF</button></div><div id="pages"></div>

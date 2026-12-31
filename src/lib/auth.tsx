@@ -11,6 +11,7 @@ import { ensureProfile, retryProfile, NotInvited, profileLoadErrorMessage, withS
 import { openTemporaryFirestore, usingTemporaryFirestore } from './firestoreRecovery';
 import { MySupport, useSupport, withSupport } from './support';
 import { draftsOf } from './drafts';
+import { unsentOnlyOf } from '../surveys/unsentPlaces';
 import { clipPerson } from './clipUses';
 import { Wordmark } from '../components/Mark';
 export type { Profile, TextSize, Reading } from './teacherProfile';
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]);
     leftFrom = window.location.pathname;
     try { await signOut(auth); } catch (e) { leftFrom = ''; throw e; }
+    unsentOnlyOf(null, true);
   };
 
   // After the pages of the person before have gone: a parent’s effect runs when what was under it has been let go.
@@ -65,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const current = ++generation;
         const active = () => !disposed && retry === retryGeneration.current && current === generation && auth.currentUser?.uid === u?.uid;
         draftsOf(u?.uid ?? null);
+        unsentOnlyOf(u?.uid ?? null);
         setUser(u);
         setProfileError('');
         setProfileConnectionError(false);

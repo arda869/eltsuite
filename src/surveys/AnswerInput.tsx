@@ -11,6 +11,11 @@ import { Grow } from './Grow';
 export type Load = (media: string) => Promise<string>;
 type Props = { q: SurveyQ; value: SurveyAnswer | undefined; other?: string; onChange: (v: SurveyAnswer | undefined) => void; onOther?: (t: string) => void; /** The question's own id, for its fields' names. */ labelled: string; problem?: string; load: Load; /** Anonymous: written answers say not to write a name. */ anonymous?: boolean; dead?: boolean };
 
+/** The number somebody typed, with the digits of their own keyboard: 3, ٣ and ۳, 1,5 and ١٫٥. What isn't a number stays as it is. */
+export function numberIn(typed: string): number | string | undefined {
+  const t = typed.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/[\u200e\u200f\u061c\s\u066c]/g, '').replace(/[,\u066b]/, '.').replace(/^\u2212/, '-');
+  return t === '' ? undefined : Number.isFinite(Number(t)) ? Number(t) : typed.trim();
+}
 const mix = (n: number) => { const l = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
 export function Choice({ name, type, on, onPick, dead, children, className = '', label }: { name: string; type: 'radio' | 'checkbox'; on: boolean; onPick: () => void; dead?: boolean; children: ReactNode; className?: string; label?: string }) {
@@ -43,6 +48,7 @@ export function AnswerInput({ q, value, other = '', onChange, onOther, labelled,
       const on = Array.isArray(value) ? value : [], tick = (i: number) => { const next = on.includes(i) ? on.filter((x) => x !== i) : [...on, i].sort((a, b) => a - b); onChange(next.length ? next : undefined); };
       return (
         <div className="svq-list" role="group" {...about}>
+          <p className="svq-how">You can choose more than one.</p>
           {order.map((i) => <Choice key={i} name={name} type="checkbox" on={on.includes(i)} dead={dead} onPick={() => tick(i)}><Mark square /><span>{opts[i]}</span></Choice>)}
           {q.other && <><Choice name={name} type="checkbox" on={on.includes(opts.length)} dead={dead} onPick={() => tick(opts.length)}><Mark square /><span>Other…</span></Choice>{otherBox(on.includes(opts.length))}</>}
         </div>
@@ -76,7 +82,7 @@ export function AnswerInput({ q, value, other = '', onChange, onOther, labelled,
       const press = (i: number) => { const next = got.includes(i) ? got.filter((x) => x !== i) : [...got, i]; onChange(next.length ? next : undefined); };
       return (
         <div className="svq-list svq-rank" role="group" {...about}>
-          <p className="svq-how">Press them in order. Start with the one you put first.</p>
+          <p className="svq-how">Press your number 1 first. Then press the next one.</p>
           {order.map((i) => { const at = got.indexOf(i); return (
             <button key={i} type="button" className="svq-opt" data-on={at >= 0 || undefined} aria-pressed={at >= 0} disabled={dead} onClick={() => press(i)}><span className="svq-n" aria-hidden="true">{at >= 0 ? at + 1 : ''}</span><span>{opts[i]}{at >= 0 && <span className="sr-only">, number {at + 1}</span>}</span></button>
           ); })}
@@ -88,7 +94,7 @@ export function AnswerInput({ q, value, other = '', onChange, onOther, labelled,
       const cols = choicesOf(q), got = Array.isArray(value) ? value : [];
       const set = (r: number, c: number) => { const next = (q.rows ?? []).map((_, i) => got[i] ?? -1); next[r] = next[r] === c && !q.needed ? -1 : c; onChange(next.some((x) => x >= 0) ? next : undefined); };
       return (
-        <div className="svq-grid" role="group" {...about} style={{ ['--cols' as string]: cols.length }}>
+        <div className="svq-grid" data-n={cols.length} role="group" {...about} style={{ ['--cols' as string]: cols.length }}>
           <div className="svq-grid-head" aria-hidden="true"><span />{cols.map((c, i) => <span key={i}>{c}</span>)}</div>
           {(q.rows ?? []).map((r, i) => (
             <div key={i} className="svq-row" role="radiogroup" aria-label={r} data-left={problem && !(got[i] >= 0) ? '' : undefined}><b aria-hidden="true">{r}</b>
@@ -99,7 +105,7 @@ export function AnswerInput({ q, value, other = '', onChange, onOther, labelled,
       );
     }
     case 'number':
-      return <span className="svq-number"><input className="svq-field" type="text" inputMode={(q.least ?? 0) < 0 ? 'text' : 'decimal'} autoComplete="off" {...about} disabled={dead} defaultValue={typeof value === 'number' ? value : typeof value === 'string' ? value : ''} onChange={(e) => { const t = e.target.value.trim().replace(',', '.'); onChange(t === '' ? undefined : Number.isFinite(Number(t)) ? Number(t) : t); }} />{q.unit && <span>{q.unit}</span>}</span>;
+      return <span className="svq-number"><input className="svq-field" type="text" inputMode={(q.least ?? 0) < 0 ? 'text' : 'decimal'} autoComplete="off" {...about} disabled={dead} defaultValue={typeof value === 'number' ? value : typeof value === 'string' ? value : ''} onChange={(e) => onChange(numberIn(e.target.value))} />{q.unit && <span>{q.unit}</span>}</span>;
     case 'date':
       return <input className="svq-field svq-date" type="date" {...about} disabled={dead} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)} />;
     case 'short': case 'text': {

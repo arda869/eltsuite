@@ -1,5 +1,5 @@
-import { inWords } from '../functions/emoji/teaching.js';
-import { frame, pad, h1, p, chatBox } from './email-layout.mjs';
+import { unreadMessage } from '../functions/notifications/class-emails.js';
+import { publishedEmail } from '../functions/emails/store.js';
 import { groupName } from '../functions/messaging/group-name.js';
 import { blockedBy } from '../functions/safety/pairs.js';
 // Emails teachers and learners with an address a short summary of new messages that have
@@ -23,8 +23,7 @@ const FROM = process.env.MAIL_FROM || 'ELT Suite <hello@eltsuite.com>';
 const SITE = 'https://eltsuite.com';
 // The learners' own address, once it answers (set up in Firebase Hosting); until then eltsuite.com.
 const LEARN = await fetch('https://learn.eltsuite.com/version.json', { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? 'https://learn.eltsuite.com' : SITE), () => SITE);
-const esc = (s) => inWords(String(s ?? '')).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const now = Date.now();
+const now = Date.now(), own = await publishedEmail(db, 'unread');
 
 const users = await db.collection('users').where('msgPrefs.email', '==', true).get();
 for (const u of users.docs) {
@@ -51,7 +50,7 @@ for (const u of users.docs) {
     const list = msgs.docs.map((m) => m.data()).filter((m) => m.by !== uid && !m.deleted && !blocked.has(m.by)).reverse();
     total += list.length;
     const title = d.kind === 'group' ? groupName(d) : d.names?.[d.members.find((k) => k !== uid)] ?? 'A chat';
-    parts.push(chatBox({ title, said: list.map((m) => [(m.name || '').split(' ')[0], (m.text || (m.share ? 'Shared “' + m.share.title + '”' : 'Sent a task element')).slice(0, 200)]), href: `${learner ? LEARN : SITE}/messages?c=${c.id}` }));
+    parts.push({ title, said: list.map((m) => [(m.name || '').split(' ')[0], (m.text || (m.share ? 'Shared “' + m.share.title + '”' : 'Sent a task element')).slice(0, 200)]), href: `${learner ? LEARN : SITE}/messages?c=${c.id}` });
   }
   const n = Math.max(total, waiting.length);
   // Recheck after collecting messages so an opt-out or removed address takes effect before send.
@@ -69,8 +68,7 @@ for (const u of users.docs) {
   await mail.sendMail({
     from: FROM,
     to: email,
-    subject: `${n} unread ${n === 1 ? 'message' : 'messages'} on ELT Suite`,
-    html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + p('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? LEARN : SITE}/settings">Settings</a>.` }),
+    ...unreadMessage({ chats: parts, count: n, learner, name: latest.data()?.displayName, site: learner ? LEARN : SITE }, own),
   });
   for (const c of waiting) await c.ref.update({ [`digested.${uid}`]: c.data().lastAt });
   console.log(`Sent a summary of ${waiting.length} chats.`);

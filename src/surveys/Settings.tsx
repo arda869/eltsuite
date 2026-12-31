@@ -60,7 +60,7 @@ function QuestionSettings({ survey, change, q }: P & { q: SurveyQ }) {
         <PSection title="Points">
           <PCheck on={!q.unscored} set={(v) => put({ unscored: v ? undefined : true })}>Count this question</PCheck>
           {scored && (list ? <PRows>{(q.type === 'yesno' ? optionsOf(q) : q.options ?? []).map((o, i) => <PRow key={i} name="points"><span className="el-crit"><span>{o.trim() || `Choice ${i + 1}`}</span><span className="is-n"><PointsInput q={q} at={i} label={`Points for ${o.trim() || `choice ${i + 1}`}`} onChange={(points) => put({ points })} /></span></span></PRow>)}</PRows>
-            : <StepPoints q={q.type === 'nps' ? { ...q, type: 'scale', max: 11, points: q.points ?? optionsOf(q).map((_, i) => i) } : q} onChange={(points) => put({ points })} />)}
+            : <StepPoints words={optionsOf(q)} q={q.type === 'nps' ? { ...q, type: 'scale', max: 11, points: q.points ?? optionsOf(q).map((_, i) => i) } : q} onChange={(points) => put({ points })} />)}
         </PSection>
       )}
     </>
@@ -94,7 +94,7 @@ export function SurveySettings({ survey, change, anonymous, locked, small, look 
         {locked ? <PHint>{anonymous ? 'This survey is anonymous.' : 'This survey is with names.'} Somebody has answered, so this can’t change any more.</PHint> : (
           <>
             <PSeg label="Answers are" value={anonymous ? 'anon' : 'names'} options={[['names', 'With names'], ['anon', 'Anonymous']]} set={(v) => change({ ...survey, anonymous: v === 'anon' })} />
-            <PHint>{anonymous ? 'You never see who wrote an answer. Results show after five people answer, and never for fewer than five. You can’t change this after the first answer.' : 'You see each person’s answers beside their name. People are told this before they start. You can’t change this after the first answer.'}</PHint>
+            <PHint>{anonymous ? 'You see the results when you close the survey, if five people or more have answered. You never see who wrote an answer, but you read what people write word for word. You can’t change this after the first answer.' : 'You see each person’s answers beside their name. People are told this before they start. You can’t change this after the first answer.'}</PHint>
             {small && <PHint>{small} has fewer than five learners, so it can only be asked with names.</PHint>}
           </>
         )}
