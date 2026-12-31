@@ -919,7 +919,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   // What else can be done with a message: the same menu from its … and from a right-click.
   // With a teacher and a learner in the chat, a deleted message can still be reported (functions/messaging/kept.js).
   const kept = teacherAndLearner(c, teacher), gone = !!m.deleted, reportGone = gone && !!m.kept && kept && !mine && !m.takenDown;
-  const remove = () => void deleteWithUndo(c, m).then(() => showUndo(kept ? 'Message deleted. We keep a hidden copy for 30 days. The copy is only read if someone reports the message.' : 'Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
+  const remove = () => void deleteWithUndo(c, m).then(() => showUndo(kept ? 'Message deleted. We keep a hidden copy for 30 days. Nobody reads the copy unless there is a report.' : 'Message deleted.', () => undoDelete(c, m)), () => void tell('We couldn’t delete the message. Check your connection and try again.'));
   const keep = (game: MiniGame) => void keepCopy(c.id, game, { uid: me.key, name: me.name }).then(() => showToast('Your copy is in My Files'), (e) => { console.error(e); void tell('We couldn’t keep a copy. Check your connection and try again.'); });
   const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} past={past} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
     openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;

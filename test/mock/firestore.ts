@@ -33,6 +33,7 @@ function revive(v: unknown): unknown {
 }
 function freeze(v: unknown): unknown {
   if (v instanceof Timestamp) return { __ts: v.toMillis() };
+  if (v && typeof v === 'object' && (v as Data)[SENT] === 'ts') return { __ts: serverTime() }; // inside a map, as Firestore allows
   if (Array.isArray(v)) return v.map(freeze);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Data).filter(([, x]) => x !== undefined).map(([k, x]) => [k, freeze(x)]));
   return v;

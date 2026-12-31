@@ -55,6 +55,30 @@ export const saferChats = ({ session, BASE, axe }) => {
       await as(s, d.saraUid, '/messages'); await p.locator('.rn-one').waitFor(); want(!await p.getByText('I talked to both learners').count(), 'The reporter sees the note.');
       return quiet(s);
     },
+    'Safer deletes: a message that a learner changed and deleted can still be reported, and the report shows what it said': async (b) => {
+      const s = await session(b, { viewport: { width: 1300, height: 900 } }), p = s.p, d = await seedSafety(p, BASE), leo = d.leoName, mid = '[data-mid="s2"]', open = async (name) => { await p.locator(mid).click({ button: 'right' }); await p.getByRole('menuitem', { name, exact: true }).click(); };
+      const fs = () => p.evaluate(() => JSON.parse(localStorage.mockfs)), LINE = 'Message deleted. We keep a hidden copy for 30 days. Nobody reads the copy unless there is a report.';
+      // Leo changes the message, then deletes it. A short line says what we keep.
+      await as(s, d.leoUid, '/messages?c=g-class'); await p.locator(mid).waitFor(); await open('Edit'); await p.waitForFunction(() => [...document.querySelectorAll('.chat-editor .ProseMirror')].at(-1)?.textContent.includes('Tom'));
+      await box(p).click(); await p.keyboard.press('Control+a'); await p.keyboard.type('Tom is slow.'); await p.keyboard.press('Enter'); await p.locator(mid, { hasText: 'Tom is slow.' }).waitFor();
+      await open('Delete'); await p.getByText(LINE, { exact: true }).waitFor(); await axe(p, 'A message is deleted');
+      // Undo brings the message back; then it goes.
+      await button(p, 'Undo').click(); await p.locator(mid, { hasText: 'Tom is slow.' }).waitFor(); await open('Delete'); await p.locator(mid, { hasText: 'Message deleted' }).waitFor(); await p.waitForFunction(() => JSON.parse(localStorage.mockfs)['chats/g-class/keptMsgs/s2_3']);
+      await p.locator(mid).click({ button: 'right' }); want(!await p.getByRole('menuitem', { name: /Report/ }).count(), 'Leo can report a message of his own.'); await p.keyboard.press('Escape');
+      // Sara can’t see the words, and can still report the message: with the keyboard here.
+      await as(s, d.saraUid, '/messages?c=g-class'); const gone = p.locator(mid); await gone.getByText('Message deleted').waitFor(); want(!await p.getByText('Tom is slow.').count(), 'The words are still on the page.');
+      await gone.getByRole('button', { name: 'More' }).last().focus(); await p.keyboard.press('Enter'); await p.getByRole('menuitem', { name: 'Report this message…', exact: true }).waitFor(); want(await p.getByRole('menuitem').count() === 1, 'A deleted message has other rows than Report.'); await axe(p, 'The menu of a deleted message'); await p.keyboard.press('Enter');
+      const win = p.getByRole('dialog', { name: 'Report this message' }); await win.getByText('Your report goes to', { exact: false }).waitFor(); await win.getByText('Unkind or scary').click(); await win.getByRole('button', { name: 'Send', exact: true }).click(); await p.getByRole('dialog', { name: 'Your report is sent' }).waitFor();
+      // The people who answer reports read what the message said, each time.
+      await as(s, 'teacher1', '/org-admin?org=o1&tab=reports'); const one = p.locator('.rq-one'), lines = one.locator('.rq-copy li'); await one.waitFor();
+      await lines.filter({ hasText: 'His English is bad.' }).getByText(/^Before it was changed, /).waitFor(); await lines.filter({ hasText: 'Tom is slow.' }).getByText(new RegExp(`^Deleted by ${leo}, `)).waitFor();
+      want(await lines.filter({ hasText: 'Tom is slow.' }).count() === 1, 'The message that came back with Undo is there twice.'); await axe(p, 'A report about a deleted message');
+      const [file] = await Promise.all([p.waitForEvent('download'), one.getByRole('button', { name: 'Download' }).click().then(() => p.getByRole('menuitem', { name: /Word/ }).click())]); want(/\.docx$/.test(file.suggestedFilename()), 'The report doesn’t download.');
+      // On a phone, holding or tapping the message has Report too.
+      await p.setViewportSize(PHONE); await as(s, d.saraUid, '/messages?c=g-class'); await gone.getByText('Message deleted').waitFor(); await axe(p, 'A deleted message on a phone');
+      want(Object.keys(await fs()).filter((k) => k.startsWith('chats/g-class/keptMsgs/')).length === 3, 'The copies aren’t one for each change.');
+      return quiet(s);
+    },
     'Safer reports: a learner who reports something serious sees where to get help, before and after sending': async (b) => {
       const s = await session(b), p = s.p, d = await seedSafety(p, BASE);
       // The demo class is for adults (“somebody you trust”, in test/safety-journeys.mjs). With no age known, it’s an adult.

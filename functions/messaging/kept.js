@@ -59,14 +59,18 @@ export async function movePictures(db, chatId, msgId, was, is, wait = 0) {
   return moveMedia(db, chatId, msgId, ids);
 }
 
-/** The copies of one message, or of one person's messages in a chat, the oldest first. One that says what the message says now
- *  (it was deleted, and came back with Undo) is left out. */
+/** The copies of one message, or of one person's messages in a chat, the oldest first. One whose words
+ *  came back (it was deleted, then Undo) is left out. */
 export async function copiesOf(chat, { msg, by }) {
   const all = (await (msg ? chat.collection('keptMsgs').where('copy.msg', '==', msg) : chat.collection('keptMsgs').where('by', '==', by)).get()).docs.map((d) => d.data());
   const ids = [...new Set(all.map((d) => d.copy.msg))], now = new Map();
   for (const id of ids) now.set(id, (await chat.collection('msgs').doc(id).get()).data());
   const says = (d) => JSON.stringify([d?.text ?? '', d?.content ?? null, d?.voice?.media ?? null, d?.att?.media ?? null, d?.share?.id ?? null, d?.file?.id ?? null, d?.place?.to ?? null], (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
-  return all.sort((a, b) => time(a.copy.at) - time(b.copy.at)).filter((d) => { const m = now.get(d.copy.msg); return !m || m.deleted === true || says(m) !== says(d); });
+  // What it said after each copy: the next copy of the same message, or the message itself.
+  return all.sort((a, b) => time(a.copy.at) - time(b.copy.at)).filter((d, i, l) => {
+    const next = l.slice(i + 1).find((x) => x.copy.msg === d.copy.msg) ?? now.get(d.copy.msg);
+    return !next || next.deleted === true || says(next) !== says(d);
+  });
 }
 
 /** Copies older than KEPT_FOR go for good. A picture, sound or file that was never moved goes too, unless a message still has it. */

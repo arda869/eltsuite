@@ -98,7 +98,9 @@ try {
   await agrees('everything saved', { messaging: { mode: 'free', was: 'free', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['gifs'], learnerElements: true, hours: OPEN }, policy: { voiceNotes: true, messages: { on: true, chats: true, who: 'free', calls: 'free', no: ['gifs'], hours: OPEN } }, live: { chat: 'all' } }, true);
   // Changing a message too, with the copy of what it said, a list of words we don't allow and a stop that has ended.
   await server(async (db) => { await setDoc(doc(db, 'filters/words'), { pattern: '(?s).*\\b(zorblat)\\b.*' }); await setDoc(doc(db, 'writingStops/mia'), { until: 1 }); });
-  for (const [id, how] of [['room', BODY.words], ['teacher', BODY.questions]]) { const f = as('u-mia'), mid = await send('u-mia', 'mia', id, how); await is(true, () => changeKept(doc(f, `chats/${id}/msgs/${mid}`), { ...how, key: {}, share: null, has: kindsIn({ blocks: 0, ...how }), edited: 1 }, (b) => b.update(doc(f, 'chats/' + id), { searchRev: increment(1) })), 'changing a message, everything saved'); }
+  for (const [id, how] of [['room', BODY.words], ['teacher', BODY.questions], ['after', 0], ['room', BODY.questions], ['group', BODY.questions]]) {
+    if (!how) { await server((db) => deleteDoc(doc(db, 'classes/c1/live/state'))); continue; } // the lesson ends, and the times count again
+    const f = as('u-mia'), mid = await send('u-mia', 'mia', id, how); await is(true, () => changeKept(doc(f, `chats/${id}/msgs/${mid}`), { ...how, key: {}, share: null, has: kindsIn({ blocks: 0, ...how }), edited: 1 }, (b) => b.update(doc(f, 'chats/' + id), { searchRev: increment(1) })), 'changing a message, everything saved'); }
   await server(async (db) => { await deleteDoc(doc(db, 'filters/words')); await deleteDoc(doc(db, 'writingStops/mia')); });
 
   // ---- teachers always write, and never lose a chat to these settings

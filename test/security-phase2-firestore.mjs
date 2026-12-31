@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { likeTheRealDatabase } from './emulator-collision.mjs';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getFirestore, arrayUnion, connectFirestoreEmulator, collection, doc, FieldPath, setDoc, updateDoc, getDoc, getDocs, query, where, terminate, increment, serverTimestamp, runTransaction, writeBatch, deleteDoc } from 'firebase/firestore';
+import { changeKept } from './kept-copy.mjs';
 import { assessCopyForLearner, assessTaskForLearner, resubmitCorrectionForLearner, reopenExam, runExamForLearner, settleExam } from '../functions/learning/assessment.js';
 import { placeGiven } from '../functions/learning/exam-given.js';
 import { examAnswerGiven } from '../functions/learning/exam-given-triggers.js';
@@ -173,10 +174,9 @@ try {
   const chat = { members: ['teacher', 'one'], names: { teacher: 'Teacher', one: 'One' }, roles: { teacher: 'teacher', one: 'learner' }, kind: 'group', title: 'Class', classId: 'c1', createdBy: 'teacher', at: 1, lastAt: 1 };
   await setDoc(doc(teacher, 'chats/group'), chat);
   await setDoc(doc(teacher, 'chats/group/msgs/owned'), { by: 'teacher', text: 'Initial private text', at: 1 });
-  const edited = writeBatch(teacher);
-  edited.update(doc(teacher, 'chats/group/msgs/owned'), { text: 'Edited private text' });
-  edited.update(doc(teacher, 'chats/group'), { searchRev: increment(1) });
-  await edited.commit();
+  const newWords = { text: 'Edited private text' }, alsoSearch = (b) => b.update(doc(teacher, 'chats/group'), { searchRev: increment(1) });
+  await denied('a change without the copy of what a message said', () => { const b = writeBatch(teacher); b.update(doc(teacher, 'chats/group/msgs/owned'), newWords); alsoSearch(b); return b.commit(); });
+  await changeKept(doc(teacher, 'chats/group/msgs/owned'), newWords, alsoSearch);
   assert.equal((await getDoc(doc(teacher, 'chats/group'))).data().searchRev, 1, 'message edit and search invalidation commit together');
   await denied('a chat member cannot skip or reset the search revision', () => updateDoc(doc(learner, 'chats/group'), { searchRev: 50 }));
   await admin.doc('callRooms/r-test').set({ state: 'free', url: 'https://example.test/r-test' });
@@ -676,10 +676,10 @@ try {
   // A message keeps who sent it, and a sound or picture in a chat keeps its own data.
   const inChat = (db, path) => doc(db, 'chats/group/' + path);
   await setDoc(inChat(learner, 'msgs/mine'), { by: 'one', name: 'One', role: 'learner', text: 'Hello', at: 5 });
-  await updateDoc(inChat(learner, 'msgs/mine'), { text: 'Hello again', edited: 6 });
+  await changeKept(inChat(learner, 'msgs/mine'), { text: 'Hello again', edited: 6 });
   await updateDoc(inChat(teacher, 'msgs/mine'), { 'reactions.love': arrayUnion('teacher') });
   for (const patch of [{ by: 'teacher' }, { name: 'Teacher' }, { role: 'teacher' }, { at: 9 }])
-    await denied(`a message keeps its ${Object.keys(patch)[0]}`, () => updateDoc(inChat(learner, 'msgs/mine'), patch));
+    await denied(`a message keeps its ${Object.keys(patch)[0]}`, () => changeKept(inChat(learner, 'msgs/mine'), patch));
   await denied('a learner’s message says it is from a learner', () => setDoc(inChat(learner, 'msgs/other'), { by: 'one', name: 'One', role: 'teacher', text: 'Hello', at: 5 }));
   const sound = { data: 'data:audio/mpeg;base64,AA', type: 'audio/mpeg', size: 2, createdAt: serverTimestamp() };
   for (let n = 0; n < 2; n++) await setDoc(inChat(teacher, 'media/sound'), sound);
