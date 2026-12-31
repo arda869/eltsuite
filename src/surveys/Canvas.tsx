@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { brokenRules, enough, MOST, optionsOf, questionsOf, refused, reorder, unreachable, type SurveyForm, type SurveyQ, type SurveySection } from '../../functions/surveys/model.js';
 import { AddQuestion } from './AddQuestion';
 import { moveKeys } from './keys';
@@ -12,6 +12,7 @@ import { gripRow } from './grip';
 import { Grow } from './Grow';
 import { condWords, copyQuestion, mapQuestion, mapSection, minutes, moveQuestion, newSection, nudge, putBack, removeQuestion, removeSection, sectionBack, sectionName } from './making';
 import { Mark as SuiteMark } from '../components/Mark';
+import { useChoosing } from './press';
 import { lookOf, sizeOf, titleSize, useLook } from './look';
 import { Sheet } from './Sheet';
 import { SurveyPicture } from './SurveyPicture';
@@ -35,7 +36,9 @@ type Latest = { current: SurveyForm };
 /** Choices written in place: Enter goes on to a new one, Backspace in an empty one takes it away, and a pasted list becomes many. */
 function Rows({ list, set, name, least, most, mark, onOrder, other, more, how }: { list: string[]; /** Words only. */ set: (l: string[]) => void; name: string; least: number; most: number; mark: (i: number) => ReactNode; /** The old place of each one, -1 for a new one: `words` are theirs now. */ onOrder: (order: number[], words: string[]) => void; /** After the last one: “Other…”. */ other?: ReactNode; /** Beside Add. */ more?: ReactNode; /** Over them: what people read. */ how?: string }) {
   const box = useRef<HTMLDivElement>(null);
-  const to = (i: number) => window.setTimeout(() => { const el = box.current?.querySelectorAll<HTMLTextAreaElement>('textarea')[i]; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 0);
+  // The cursor is in the new line as soon as it is drawn: the next letter may already be on its way.
+  const next = useRef(-1), to = (i: number) => { next.current = i; };
+  useLayoutEffect(() => { const el = next.current < 0 ? null : box.current?.querySelectorAll<HTMLTextAreaElement>('textarea')[next.current]; next.current = -1; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); });
   const all = list.map((_, i) => i);
   const insert = (at: number, words: string[]) => { const add = words.slice(0, most - list.length); onOrder([...all.slice(0, at), ...add.map(() => -1), ...all.slice(at)], [...list.slice(0, at), ...add, ...list.slice(at)]); to(at + add.length - 1); };
   const drop = (i: number) => { onOrder(all.filter((x) => x !== i), list.filter((_, x) => x !== i)); to(Math.max(0, i - 1)); };
@@ -99,7 +102,7 @@ function Body({ q, survey, change, space }: { q: SurveyQ } & Shared) {
   );
 }
 
-export function Canvas({ survey, change, sel, onSel, space, title, name, about, colour, anonymous, asksName, latest, toSettings, adding, onAdding, to }: Shared & { /** Where a question is being added: its section, and its place in it. */ adding: Adding | null; onAdding: (a: Adding | null) => void; /** What the list on the left was asked for: the page scrolls to it. */ to: { sel: Sel; n: number }; latest: Latest; /** Its link is on, with names: people write theirs first. */ asksName?: boolean; sel: Sel; onSel: (s: Sel) => void; title: string; /** The file's name, renamed on the cover too. */ name?: ReactNode; about: { by: string; org: string; logo: string }; colour?: string; anonymous: boolean; toSettings: () => void }) {
+export function Canvas({ survey, change, sel, onSel: onChoose, hold, space, title, name, about, colour, anonymous, asksName, latest, toSettings, adding, onAdding, to }: Shared & { /** Where a question is being added: its section, and its place in it. */ adding: Adding | null; onAdding: (a: Adding | null) => void; /** Not to be shown yet: something over it is still on its way. */ hold?: boolean; /** What the list on the left was asked for: the page scrolls to it. */ to: { sel: Sel; n: number }; latest: Latest; /** Its link is on, with names: people write theirs first. */ asksName?: boolean; sel: Sel; onSel: (s: Sel) => void; title: string; /** The file's name, renamed on the cover too. */ name?: ReactNode; about: { by: string; org: string; logo: string }; colour?: string; anonymous: boolean; toSettings: () => void }) {
   const box = useRef<HTMLDivElement>(null), all = questionsOf(survey), many = survey.sections.length > 1;
   const said = useMemo(() => {
     const lost = new Set(unreachable(survey).ids), broken = brokenRules(survey), no = new Map(refused({ ...survey, anonymous }, title).map((x) => [x.id, x.why]));
@@ -107,8 +110,18 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, about, 
   }, [survey, anonymous, title]);
   const look = lookOf(survey), worn = useLook(look), parts = worn?.parts ?? {}, tone = surveyColour(colour, survey.look), one = survey.layout === 'one', motif = survey.art ?? 'hills';
   const pages = one ? all.length : survey.layout === 'all' ? 1 : survey.sections.filter((s) => s.questions.length).length;
+  // Choosing something opens what belongs to it and closes it in the one before: what was pressed stays where it is on the screen.
+  const still = useRef<{ el: Element; top: number } | null>(null);
+  const onSel = (s: Sel, el?: Element | null) => { still.current = el ? { el, top: el.getBoundingClientRect().top } : null; window.setTimeout(() => { still.current = null; }, 0); onChoose(s); };
+  useLayoutEffect(() => { const s = still.current; still.current = null; if (!s?.el.isConnected || !box.current) return; const by = s.el.getBoundingClientRect().top - s.top; if (Math.abs(by) >= 1) box.current.scrollTop += by; }, [sel]);
+  // A line that comes over the page or goes (“People still see…”) doesn't move what somebody is writing.
+  const from = useRef(-1);
+  useLayoutEffect(() => { const el = box.current!, top = el.getBoundingClientRect().top; if (from.current >= 0 && top !== from.current && el.scrollTop > 0) el.scrollTop += top - from.current; from.current = top; });
+  const choosing = useChoosing(({ s, el }: { s: Sel; el: Element }) => onSel(s, el));
+  const went = useRef(to.n); // coming back to the page doesn't go there again
   useEffect(() => {
-    if (!to.n || !to.sel) return;
+    if (!to.sel || to.n === went.current) return;
+    went.current = to.n;
     const el = box.current?.querySelector<HTMLElement>(to.sel === 'cover' ? '.svc-cover' : to.sel === 'end' ? '.svc-endcard' : 'q' in to.sel ? `[data-card="${to.sel.q}"]` : `[data-section="${to.sel.s}"] .svc-sec`);
     el?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [to]);
@@ -150,7 +163,7 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, about, 
       </section>
     );
     return (
-      <article key={q.id} className="svc-card" data-card={q.id} data-on={on || undefined} data-at={i} aria-label={`Question ${n}`} onClickCapture={() => { if (!on) onSel({ q: q.id }); }} onFocusCapture={() => { if (!on) onSel({ q: q.id }); }}>
+      <article key={q.id} className="svc-card" data-card={q.id} data-on={on || undefined} data-at={i} aria-label={`Question ${n}`} onClickCapture={(e) => { if (!on) choosing.click({ s: { q: q.id }, el: e.target as Element }); }} onFocusCapture={(e) => { if (!on) choosing.focus({ s: { q: q.id }, el: e.target }); }}>
         <Grip label={`Move question ${n}`} onPointerDown={(e) => gripRow(e, { row: e.currentTarget.closest<HTMLElement>('.svc-card')!, scroll: box.current, onto: () => [...box.current!.querySelectorAll<HTMLElement>('.svc-card, .svc-empty')], drop: (el, after) => change(moveQuestion(survey, q.id, el.closest<HTMLElement>('[data-section]')!.dataset.section!, el.dataset.at === undefined ? 0 : Number(el.dataset.at) + (after ? 1 : 0))) })} onKeyDown={moveKeys((w) => step(q.id, w))} />
         {one ? sheet('step', <div className="svy-step"><div className="svy-body"><div className="svy-part">{words}</div></div></div>, { i: n - 1, words: sizeOf([q]) }) : words}
         {notes.map((t) => <p key={t} className="svc-note" role="status"><UiIcon name="info" size={16} /> {t}</p>)}
@@ -169,7 +182,7 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, about, 
   };
 
   const head = (s: SurveySection, si: number) => (many || !!s.title || !!s.text) && (
-    <header className="svc-sec svy-section" data-on={chosen(s.id) || undefined} onClickCapture={() => onSel({ s: s.id })}>
+    <header className="svc-sec svy-section" data-on={chosen(s.id) || undefined} onClickCapture={(e) => onSel({ s: s.id }, e.target as Element)}>
       <Grow className="svc-in svc-sec-title" oneLine value={s.title} maxLength={200} aria-label={`Section ${si + 1}: title`} placeholder="Name this section" onText={(t) => change(mapSection(survey, s.id, (x) => ({ ...x, title: t })))} />
       {(chosen(s.id) || s.text) && <Grow className="svc-in svc-help" value={s.text} aria-label={`Section ${si + 1}: words under the title`} placeholder="Add a few words, if they help" onText={(t) => change(mapSection(survey, s.id, (x) => ({ ...x, text: t })))} />}
       {s.next?.map((j, k) => <p key={k} className="svc-says"><span>When {condWords(survey, j.when)}, go to {sectionName(survey, j.to)}</span></p>)}
@@ -196,8 +209,8 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, about, 
 
   return (
     <div className="svc svq" data-history="" ref={box} style={{ ['--svy' as string]: tone }} onClick={off}>
-      <div className="svc-page" data-layout={survey.layout} data-wait={worn ? undefined : ''} onClick={off}>
-        <header className="svc-cover" data-on={sel === 'cover' || undefined} onClickCapture={() => onSel('cover')}>
+      <div className="svc-page" data-layout={survey.layout} data-wait={worn && !hold ? undefined : ''} onClick={off}>
+        <header className="svc-cover" data-on={sel === 'cover' || undefined} onClickCapture={(e) => onSel('cover', e.target as Element)}>
           {sheet('cover', <div className="svy-cover">
             <div className="svy-front" data-fit="">
               {parts.Cover && <parts.Cover motif={motif} tone={tone} mins={mins} />}
@@ -218,7 +231,7 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, about, 
           <button type="button" className="btn primary" aria-haspopup="dialog" disabled={all.length >= MOST.questions} onClick={() => onAdding({ s: survey.sections[last].id, at: survey.sections[last].questions.length })}><UiIcon name="plus" size={16} /> Add a question</button>
           <button type="button" className="btn" disabled={survey.sections.length >= MOST.sections} onClick={() => addSection(last)}>Add a section</button>
         </div>
-        <footer className="svc-endcard" data-on={sel === 'end' || undefined} onClickCapture={() => onSel('end')}>
+        <footer className="svc-endcard" data-on={sel === 'end' || undefined} onClickCapture={(e) => onSel('end', e.target as Element)}>
           {sheet('end', <div className="svy-end" data-fit="">
             <span className="svy-done" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M13 25.2 20.6 32.6 35.5 16.6" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
             <h1><Grow className="svc-in" oneLine value={survey.end.title} maxLength={200} aria-label="Last page: title" placeholder="Thank you" onText={(t) => change({ ...survey, end: { ...survey.end, title: t } })} /></h1>

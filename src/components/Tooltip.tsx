@@ -17,7 +17,8 @@ export function TooltipLayer() {
       setTip({ text, x: Math.min(Math.max(r.left + r.width / 2, 12), window.innerWidth - 12), y: below ? r.bottom + 8 : r.top - 8, below });
     };
     const over = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      // Nor while something is held or dragged.
+      if (e.pointerType === 'touch' || e.buttons) return;
       const el = (e.target as Element | null)?.closest?.('[data-tip], button[title], a[title], [role="tab"][title], label[title], select[title]') as HTMLElement | null;
       // Buttons with a plain title get the same tooltip (and no slow browser one on top).
       if (el && el.title) {

@@ -13,7 +13,7 @@ const FORM = (anonymous) => ({ v: 1, intro: '', layout: 'one', anonymous, sectio
   { id: 'q3', type: 'text', prompt: 'What was the best part?' },
 ] }], end: { title: 'Thank you', text: '' } });
 /** A survey that has been sent to two classes, and a way to answer it. */
-async function sent(p, BASE, { anonymous = false } = {}) {
+export async function sent(p, BASE, { anonymous = false } = {}) {
   await p.goto(`${BASE}/surveys`); await p.getByRole('button', { name: /^Blank survey/ }).or(p.getByRole('button', { name: 'Make', exact: true })).first().click();
   if (!/\/doc\//.test(p.url())) await p.getByRole('button', { name: /^Blank survey/ }).first().click({ timeout: 4000 }).catch(() => {});
   await p.waitForURL(/\/doc\//); await p.locator('.svc-card').first().waitFor(); const id = idOf(p); await p.waitForTimeout(900);

@@ -24,6 +24,7 @@ import { Grow } from './Grow';
 import { answeredWords, turnoutLine, useAsked, useTurnout } from './asked';
 import { closeWords, desk, openNow, whyNot, type SurveyState } from './store';
 import { Translating } from './Translated';
+import { useChoosing } from './press';
 import { useReading } from './useReading';
 
 // The dashboard a survey has by itself, and the page where its maker changes it: a click chooses a block, its handle moves it,
@@ -37,7 +38,7 @@ const Cross = ({ label, onClick }: { label: string; onClick: () => void }) => <b
 
 export function Dashboard({ d, title, state, survey, colour, onShare, onSend, onAnswers }: { /** Opens the Send window. */ onSend: () => void; d: SharedDoc; /** Where themes are made. */ onAnswers: () => void; title: string; state: SurveyState | null | undefined; /** As it is written now: what a dashboard is made from before anybody answers. */ survey: SurveyForm; colour?: string; onShare: () => void }) {
   const { value: raw, change: keep, status, save } = useKept<Board>(d.id, 'dash', d.dash, () => ({ v: 0 }) as unknown as Board);
-  const { reading, wrong, again } = useReading(d.id, state, { compare: raw.compare ?? '', round: raw.round, where: raw.where ?? [], same: raw.same });
+  const { reading, old, wrong, again } = useReading(d.id, state, { compare: raw.compare ?? '', round: raw.round, where: raw.where ?? [], same: raw.same });
   const form = reading?.form ?? survey, themed = themedIn(state, raw.round), board = useMemo(() => boardOf(raw, form, themed), [raw, form, themed.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   // The pane has nothing to say until a block is chosen, so it opens and folds with the choice.
   const side = usePanels('ll.surveyDash', 1100), [held, setHeld] = useState(false), phone = usePhone();
@@ -55,6 +56,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
   const back = useRef((_b: Block, _next?: string) => {}); back.current = (b, next) => { const i = blocks.findIndex((x) => x.id === next); if (!blocks.some((x) => x.id === b.id)) change([...blocks.slice(0, i < 0 ? blocks.length : i), b, ...(i < 0 ? [] : blocks.slice(i))]); };
   const size = (b: Block, w: number, h: number) => { w = Math.max(1, Math.min(WIDE, w)); h = Math.max(1, Math.min(TALL, h)); if (w !== b.w || h !== b.h) put(b.id, { w, h }); };
   const picked = !!chosen; useEffect(() => { side.move(); setHeld(picked); }, [picked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choosing = useChoosing((id: string) => { setOn(id); setTab('block'); });
   const settings = (t: Tab) => { setTab(t); if (!panels.right) panels.toggleRight(); };
 
   const chart = (q: string, show: string, w = 2, h = 2): Block => ({ id: newId(), kind: 'chart', q, show, w, h }) as Block;
@@ -73,7 +75,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
   const asked = !!round && !!state?.anonymous && !!round.done, mark = `${round?.n}.${round?.open}.${round?.done}.${round?.splits.join()}`;
   useEffect(() => { if (!asked) return setAble(null); let live = true; void desk<{ ways: string[]; over: boolean }>(d.id, 'splits', { ways, round: round!.n }).then((r) => live && setAble(r), () => {}); return () => void (live = false); }, [asked, mark, reading?.langs.length, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const offered = named ? ways : ways.filter((w) => able?.ways.includes(w)), wayName = (w: string) => (w === 'from' ? 'Classes and groups' : w === 'lang' ? 'Languages' : w === 'day' ? 'Days' : short(ones.find((q) => `q:${q.id}` === w)?.prompt ?? 'A question that has gone', 44));
-  const { asked: them, did } = useAsked(d.id, title, state, d.owner), turnout = useTurnout(d.id, state, { asked: them, did }), last = round && round === state?.rounds.at(-1);
+  const { asked: them, did } = useAsked(d.id, title, state, d.owner), { turnout } = useTurnout(d.id, state, { asked: them, did }), last = round && round === state?.rounds.at(-1);
   const several = (state?.rounds.filter((r) => r.count > 0).length ?? 0) > 1;
   const compare = async (by: string) => {
     if (by && by !== 'rounds' && state?.anonymous && round && !round.splits.includes(by)) {
@@ -145,7 +147,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
   const close = async () => { if (!(await ask(closeWords(title), { ok: 'Close the survey' }))) return; setBusy(true); try { await desk(d.id, 'stop'); } catch (e) { void tell(whyNot(e, 'We couldn’t close the survey. Check your connection and try again.')); } setBusy(false); };
   const band = <DashHead title={title} survey={survey} tone={ink} end={!!round && !open} part={asking && turnout.of ? turnout.done / turnout.of : undefined}
     when={!round ? 'Not sent yet' : [open ? 'Open' : 'Closed', (state?.rounds.length ?? 0) > 1 ? `round ${round.n}` : '', state?.anonymous ? 'anonymous' : ''].filter(Boolean).join(' · ')}
-    {...(round && !round.hidden && filtered && reading?.all ? { n: reading.n, of: `of ${round.count} people who answered` } : round && !round.hidden && !waiting ? { n: round.count, of: answeredWords(round.count, asking ? turnout : null) } : {})}
+    {...(round && !round.hidden && filtered && reading?.all ? { n: reading.n, of: `of ${round.count} people who answered` } : round && !round.hidden && !waiting ? { n: asking ? turnout.n : round.count, of: answeredWords(asking ? turnout.n : round.count, asking ? turnout : null) } : {})}
     below={waiting ? <WaitWords least={reading?.least} /> : asking && !!round?.count && toCome > 0 ? <>{turnout.more > 0 && <span>{turnoutLine(turnout)}.</span>}<button type="button" onClick={onAnswers}>{toCome === 1 ? 'One person hasn’t answered yet' : `${toCome} haven’t answered yet`}</button></> : asking && !!round?.count ? <span>Everyone you asked has answered.</span> : !!round?.count && !state?.anonymous ? /* The place of the line, while it is being counted. */ <span>&nbsp;</span> : undefined}
     acts={waiting ? <><button type="button" className="btn" onClick={onSend}>Ask more people</button><button type="button" className="btn" disabled={busy} onClick={() => void close()}>Close the survey</button></> : phone ? undefined : <><button type="button" className="btn" onClick={onShare}><UiIcon name="groups" size={16} /> Share the dashboard</button><button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button></>} />;
   return (
@@ -157,10 +159,10 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
         {!phone && (!waiting || arrange) && <div className="dsh-bar" role="group" aria-label="What the dashboard shows">{narrow}<span className="dsh-gap" />
           <button type="button" className="btn" aria-haspopup="menu" disabled={blocks.length >= MOST_BLOCKS} onClick={(e) => addMenu(e.currentTarget)}><UiIcon name="plus" size={16} /> Add a block</button></div>}
         <div role="status">{wrong ? <p className="dsh-wrong"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={again}>Try again</button></p> : state !== undefined && !state?.rounds.length ? <p className="dsh-say">Nobody has been asked yet. The charts fill as people answer. <button type="button" className="s2-link" onClick={onSend}>Send the survey</button></p> : [...(shared && (state?.rounds.length ?? 0) > 1 && state!.board!.round ? [`The dashboard you shared shows round ${state!.board!.round}. You can change that in Share the dashboard.`] : []), ...(waiting ? [] : sayOf(reading, board))].map((t) => <p key={t} className="dsh-say">{t}</p>)}</div>
-        {(!waiting || arrange) && <div className="dsh-grid" style={{ ['--svd-own' as string]: ink }}>
+        {(!waiting || arrange) && <div className="dsh-grid" aria-busy={old || undefined} style={{ ['--svd-own' as string]: ink }}>
           {drawn.map((b) => { const i = blocks.indexOf(b), mine = b.id === on, name = b.kind === 'text' ? b.text.trim() || 'Text' : nameOfBlock(form, b); return (
             <section key={b.id} data-block={b.id} data-on={mine || undefined} className="dsh-block is-made" data-kind={b.kind} data-is={aboutOf(form, b)?.type} data-star={b.id === star || undefined} data-w={b.w} aria-label={short(name)} style={{ ['--w' as string]: b.w, ['--h' as string]: b.h }}
-              onClickCapture={(e) => { if (!mine && !(e.target as Element).closest('.svd-by')) { setOn(b.id); setTab('block'); } }} onFocusCapture={(e) => { if (!mine && !(e.target as Element).closest('.svd-by')) { setOn(b.id); setTab('block'); } }}
+              onClickCapture={(e) => { if (!mine && !(e.target as Element).closest('.svd-by')) choosing.click(b.id); }} onFocusCapture={(e) => { if (!mine && !(e.target as Element).closest('.svd-by')) choosing.focus(b.id); }}
               onPointerDown={(e) => { if (e.pointerType !== 'mouse' && !(e.target as HTMLElement).closest('button, textarea, input, .svd-scroll')) gripBlock(e, { block: e.currentTarget, scroll: box.current, hold: true, onHeld: () => setOn(b.id), drop: (el, after) => move(b.id, blocks.findIndex((x) => x.id === el.dataset.block) + (after ? 1 : 0)) }); }}>
               <Grip label={`Move ${short(name)}`} onPointerDown={(e) => { e.stopPropagation(); gripBlock(e, { block: e.currentTarget.closest<HTMLElement>('.dsh-block')!, scroll: box.current, drop: (el, after) => move(b.id, blocks.findIndex((x) => x.id === el.dataset.block) + (after ? 1 : 0)) }); }} onKeyDown={(e) => { const way = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : 0; if (way) { e.preventDefault(); move(b.id, way < 0 ? i - 1 : i + 2); } }} />
               {b.kind === 'text' ? <Grow className={b.big ? 'dsh-big' : 'dsh-text'} aria-label={b.big ? 'Heading' : 'Text'} placeholder={b.big ? 'Write a heading' : 'Write what the numbers mean'} value={b.text} maxLength={4000} onText={(text) => put(b.id, { text })} />

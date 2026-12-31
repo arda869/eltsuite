@@ -169,7 +169,7 @@ html:root .svc-adds .btn.primary { background: var(--svy); border-color: var(--s
 
 .svc-now { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; width: calc(100% - 32px); max-width: 688px; margin: 8px auto 0; padding: 3px 8px 3px 16px; min-height: 36px; border-radius: 10px; background: var(--paper); font: 14px/1.4 var(--sans); }
 .svc-now span { min-width: 0; }
-.svc-now[data-quiet] { min-height: 24px; margin-top: 12px; padding: 0; background: none; color: var(--muted); } .svc-now[data-quiet] b { color: var(--ink); }
+.svc-now[data-quiet] { min-height: 32px; margin-top: 12px; padding: 0; background: none; color: var(--muted); } .svc-now[data-quiet] b { color: var(--ink); }
 .svc-unsaved.problem { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 16px 0; padding: 8px 16px; border-radius: 10px; background: var(--paper); border: 1px solid var(--hair-strong); font: 14px/1.4 var(--sans); }
 
 /* The settings. */
