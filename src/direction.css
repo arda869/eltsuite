@@ -1,0 +1,10 @@
+/* Words people write go the way of their own language, line by line: Arabic, Hebrew and Urdu from the right, with their
+   full stops and brackets on the right side. The page around them stays left to right, and where they stand doesn't change.
+   The first letter of a line decides, so English lines are as they were. */
+input:not([type]), input:is([type='text'], [type='search']), textarea,
+.bub-doc :is(p, li), .bub-quote, .chat-compose .ProseMirror :is(p, li),
+.rich-answer-doc :is(p, li), .am, .gap-result > :is(.ans, .fix), .bd-text, .bd-note-text, .bd-reply-text,
+.fc-text, .fc-x :is(p, li), .fc-rich :is(p, li), .fc-marked :is(p, li), .fl-t, .fl-sentence, .st-cue { unicode-bidi: plaintext; }
+/* The time of a message is at the end of its last line. A line from the right ends where the time isn't, so the time has a line of its own. */
+:root .bub-box.is-from-right > .bub-meta { position: static; align-self: flex-end; margin-top: 2px; }
+:root .bub-box.is-from-right .bub-doc p::after { content: none !important; }

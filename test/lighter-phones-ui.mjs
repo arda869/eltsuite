@@ -17,6 +17,7 @@ async function checkOffline(s, BASE, axe) {
   // Beside the button, and both in view.
   const [m, b] = [await said.boundingBox(), await check.boundingBox()];
   assert.ok(m.y > 0 && m.y + m.height <= b.y + 1 && b.y - m.y - m.height < 60 && b.y + b.height <= 641, `the message is just above Check: ${JSON.stringify([m, b])}`);
+  await f.locator('.conn-banner').getByText('No internet. Your answers are saved on this phone.', { exact: true }).waitFor();
   await pic(f, 'offline-check'); await axe(f, 'Check pressed with no internet, on a phone');
   await ctx.setOffline(false); await foot.getByText('2 of 3 right. Look at number 2.').waitFor(); assert.equal(await said.count(), 0); await pic(f, 'offline-check-after');
   // Written with no internet, and changed after Check: what they wrote last stays, and nothing is checked until they say.
@@ -38,7 +39,34 @@ async function signOutOffline(s, BASE, axe) {
   await until(f, 'Signed out with no question', async () => (await who()) !== me && !(await box.count())); await ctx.close();
 }
 
+/** Where the last letter or mark of some words stands: at the left of them all in a line from the right. */
+const endsLeft = (l) => l.evaluate((el) => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), t = []; while (w.nextNode()) if (w.currentNode.data.trim()) t.push(w.currentNode); const last = t.at(-1), r = document.createRange(), at = last.data.trimEnd().length; r.setStart(last, at - 1); r.setEnd(last, at); const end = r.getBoundingClientRect(); r.selectNodeContents(last); const all = [...r.getClientRects()].filter((x) => Math.abs(x.bottom - end.bottom) < 6); return Math.abs(end.left - Math.min(...all.map((x) => x.left))) < 2; });
+const ARABIC = 'مرحبا، هل يمكنني الحضور غدا في الساعة 9؟';
+
+async function fromTheRight(s, BASE, axe) {
+  const x = await learner(s, BASE, { width: 360, height: 640, seed: () => {
+    const fs = JSON.parse(localStorage.mockfs), uid = Object.keys(fs).map((k) => /^users\/(.+)$/.exec(k)?.[1]).find((u) => u && fs['users/' + u].role === 'learner' && /^Mia/.test(fs['users/' + u].displayName ?? ''));
+    fs['sharedDocs/arabic'] = { kind: 'flash', owner: 'teacher1', ownerName: 'Arda', path: '', members: { [uid]: { role: 'view', name: 'Mia' } }, memberIds: [uid], createdAt: Date.now(), updatedAt: Date.now(), title: 'Arabic', docKey: 'karabic', flash: { fields: [{ id: 'word', name: 'Front', type: 'text' }, { id: 'meaning', name: 'Back', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' } };
+    [['library', 'مكتبة (مكان للكتب).'], ['window', 'نافذة: شيء في الجدار!'], ['bridge', 'جسر'], ['kitchen', 'مطبخ']].forEach(([word, meaning], i) => { fs[`sharedDocs/arabic/cards/c${i}`] = { order: i, f: { word, meaning } }; });
+    localStorage.mockfs = JSON.stringify(fs);
+  } }), { f } = x;
+  await f.goto(`${BASE}/people`); await f.getByText('Arda').last().click(); const box = f.locator('.chat-compose .ProseMirror'); await box.waitFor();
+  for (const words of [ARABIC, 'See you at nine. Is the room the same as it was last week?']) { await box.click(); await box.pressSequentially(words); if (words === ARABIC) await pic(f, 'arabic-writing'); await f.getByRole('button', { name: /^Send/ }).last().click(); await f.locator('.bub.mine', { hasText: words.slice(0, 12) }).waitFor(); }
+  const covered = () => f.evaluate(() => [...document.querySelectorAll('.bub-box')].filter((b) => { const t = b.querySelector('.bub-meta').getBoundingClientRect(), p = b.querySelector('.bub-doc p'), r = document.createRange(); r.selectNodeContents(p); return [...r.getClientRects()].some((w) => w.width > 0 && w.left < t.right - 1 && w.right > t.left + 1 && w.top + 2 < t.bottom - 1 && w.bottom - 2 > t.top + 1); }).length);
+  await f.waitForTimeout(400); assert.equal(await covered(), 0, 'the time covers no word');
+  assert.equal(await endsLeft(f.locator('.bub-doc p').first()), true, 'the question mark is at the end, on the left'); assert.equal(await endsLeft(f.locator('.bub-doc p').last()), false, 'English is as it was');
+  await pic(f, 'arabic-message'); await axe(f, 'A message in Arabic on a phone');
+  // Larger letters: the same phone has less room, and the name is still a name.
+  await f.setViewportSize({ width: 277, height: 492 }); const name = f.locator('.chat-head-t b'), one = await name.evaluate((e) => ({ lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), cut: e.scrollWidth - e.clientWidth, out: document.documentElement.scrollWidth - innerWidth }));
+  assert.deepEqual(one, { lines: 1, cut: 0, out: 0 }); const head = await f.locator('.chat-head').boundingBox(); for (const l of [name, f.locator('.chat-head-t .hint')]) { const b = await l.boundingBox(); assert.ok(b.y >= head.y && b.y + b.height <= head.y + head.height, 'it stays inside the bar'); }
+  await pic(f, 'chat-larger-letters'); await f.setViewportSize({ width: 360, height: 640 });
+  await f.goto(`${BASE}/doc/arabic`); const side = f.locator('.fl-t.is-meaning, .fl-t').filter({ hasText: 'مكتبة' }).first(); await side.waitFor(); assert.equal(await endsLeft(side), true, 'the full stop of a card is at its end'); await pic(f, 'arabic-cards');
+  await x.open('gaps'); const gap = f.locator('.gap-input').first(); await gap.fill('مكتبة (كتب).'); assert.equal(await gap.evaluate((e) => getComputedStyle(e).unicodeBidi), 'plaintext'); assert.equal(await f.evaluate(() => getComputedStyle(document.body).direction), 'ltr'); await pic(f, 'arabic-answer');
+  await x.ctx.close();
+}
+
 export const lighterPhoneJourneys = {
   'No internet on a learner’s phone: Check says so beside the button, and checks by itself when it is back': checkOffline,
   'No internet on a learner’s phone: signing out with answers not sent asks first': signOutOffline,
+  'Words from the right on a learner’s phone: messages, cards and answers read well, the time covers nothing, and a chat’s bar fits larger letters': fromTheRight,
 };

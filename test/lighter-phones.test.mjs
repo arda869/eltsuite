@@ -35,3 +35,9 @@ test('answers not sent are found for the person signing out, and nobody else', a
   const keys = ['ll.answerDraft:c1:i1:mia:t1', 'll.answerDraft:c1:i1:mia:t2', 'll.answerDraft:c1:i1:leo:t1', 'll.dock2', 'mia'], box = { length: keys.length, key: (i) => keys[i] ?? null };
   assert.equal(answersKept('mia', box), 2); assert.equal(answersKept('leo', box), 1); assert.equal(answersKept('ana', box), 0);
 });
+
+test('the last line of a message says where it ends', async () => {
+  const { endsFromRight } = await load("export { endsFromRight } from './src/lib/direction.ts'");
+  for (const words of ['مرحبا؟', '9 مرحبا', 'Hello\nشكرا', 'שלום!']) assert.equal(endsFromRight(words), true, words);
+  for (const words of ['Hello', 'شكرا\nHello', '😀 9?', '', 'The word مكتبة', 'été']) assert.equal(endsFromRight(words), false, words);
+});
