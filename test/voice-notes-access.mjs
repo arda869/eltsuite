@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { arrayUnion, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { changeKept } from './kept-copy.mjs';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const projectId = 'demo-voice', require = createRequire(new URL('../functions/package.json', import.meta.url));
@@ -136,10 +137,10 @@ try {
   // ---- deleted: the message, then its sound and words; back with Undo before that
   const v = (await db.doc('chats/one/msgs/a1').get()).get('voice');
   await assertFails(updateDoc(msg('ana', 'a1'), { voice: voice('other') })); await assertFails(updateDoc(msg('ben', 'a1'), { voice: null }));
-  await assertSucceeds(updateDoc(msg('ana', 'a1'), { deleted: true, text: '', voice: null }));
+  await assertSucceeds(changeKept(msg('ana', 'a1'), { deleted: true, text: '', voice: null }));
   await assertSucceeds(updateDoc(msg('ana', 'a1'), { deleted: false, text: 'Voice note · 0:12', voice: v }));
   assert.equal(await clearVoice(db, 'one', 'a1', v, { wait: 0 }), false, 'Undo keeps it'); assert.ok((await db.doc('chats/one/media/s-a1_p0').get()).exists);
-  await updateDoc(msg('ana', 'a1'), { deleted: true, text: '', voice: null });
+  await changeKept(msg('ana', 'a1'), { deleted: true, text: '', voice: null });
   await clearVoice(db, 'one', 'a1', v, { wait: 0 });
   for (const p of ['media/s-a1', 'media/s-a1_p0', 'voice/a1']) assert.equal((await db.doc('chats/one/' + p).get()).exists, false, p);
   assert.ok((await db.doc('chats/one/media/s-m1').get()).exists, 'other notes stay');

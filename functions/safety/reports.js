@@ -5,7 +5,9 @@
 //                             learner. suite: the ELT Suite team reads it.
 //                             log: what was done, by whom and when, with the note asked for when it is closed. closedAt is what
 //                             the ninety days count from: empty while the report is open or kept (closedOn says when it was closed).
-//   reports/{id}/media/{n}    the pictures and sound of the reported message
+//                             copy: a line that was deleted or changed before the report has `was` ('deleted', 'changed' or 'taken') and wasAt, from
+//                             the copies our server keeps for thirty days (functions/messaging/kept.js).
+//   reports/{id}/media/{n}    the pictures, sounds and files of those messages
 //   reportNews/{id}           a short notice for one person: how their report ended, or that a class has one
 //   writingStops/{person}     until when somebody can't write in chats, class discussions and boards
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -14,6 +16,7 @@ import { isKey } from './pairs.js';
 import { NO_TEACHER } from '../orgs/no-teacher.js';
 import { classOfLearner, isSuper, lower, orgOf, OWNER, teachersOf, whoIs } from './people.js';
 import { profileOf } from '../messaging/class-rules.js';
+import { clearCopiesBy, copiesOf, keepBefore, picturesIn } from '../messaging/kept.js';
 import { inChatNow } from '../learning/cover-rules.js';
 
 export const REPORT_DAYS = 90;
@@ -21,23 +24,19 @@ export const REASONS = ['unkind', 'rude', 'private', 'meet', 'worried', 'other']
 export const KINDS = ['message', 'person', 'post', 'board', 'call'];
 export const STOP_DAYS = [1, 7, 30];
 export const ANSWER_WITHIN = 24 * 3600e3;
-const A_DAY = 20, DAY = 24 * 3600e3, MOST_PICTURES = 3;
+const A_DAY = 20, DAY = 24 * 3600e3, MOST_PICTURES = 3, MOST_COPIES = 20;
 const words = (v, most) => String(v ?? '').trim().slice(0, most);
 const no = (code, message, details) => { throw new HttpsError(code, message, details); };
 const NOT_FOUND = 'We couldn’t find that. Open the page again and try once more.';
 
-/** Pictures kept with the chat, in the order they stand in the message. */
-export function picturesIn(node, found = []) {
-  const src = node?.attrs?.src;
-  if (typeof src === 'string' && src.startsWith('media:') && isKey(src.slice(6)) && !found.includes(src.slice(6))) found.push(src.slice(6));
-  for (const c of Array.isArray(node?.content) ? node.content : []) picturesIn(c, found);
-  return found;
-}
 const line = (d, target = false) => ({
   by: String(d.by ?? d.byUid ?? ''), name: words(d.name ?? d.byName, 120), at: Number(d.at?.toMillis?.() ?? d.at ?? 0) || 0, text: words(d.text ?? [d.title, d.body].filter(Boolean).join('\n'), 4000),
   ...(d.voice ? { voice: { secs: Number(d.voice.secs) || 0 } } : {}), ...(d.share || d.file ? { with: words(d.share?.title ?? d.file?.title, 200) } : {}),
   ...(d.deleted ? { deleted: true } : {}), ...(target ? { target: true } : {}),
+  ...(d.copy ? { was: d.copy.taken ? 'taken' : d.copy.gone ? 'deleted' : 'changed', wasAt: Number(d.copy.at?.toMillis?.() ?? d.copy.at) || 0 } : {}),
 });
+/** What a line of a chat brings with it, to be copied into the report. */
+const mediaOf = (d) => ({ voice: d.voice, att: d.att, pictures: picturesIn(d.content).slice(0, MOST_PICTURES), gifs: picturesIn(d.content, [], true).slice(0, MOST_PICTURES) });
 const chatOf = async (db, me, id) => {
   if (!isKey(id)) no('invalid-argument', 'Choose what to report.');
   const c = await db.doc(`chats/${id}`).get();
@@ -67,10 +66,13 @@ async function look(db, me, data) {
     const d = m.data();
     if (d.by === me.key) no('invalid-argument', 'You can’t report your own message.');
     const before = (await chat.ref.collection('msgs').where('at', '<', d.at).orderBy('at', 'desc').limit(2).get()).docs.reverse();
+    // What the message said before it was changed or deleted. One deleted before the report shows its last words, and so do the two before it.
+    const last = async (x) => (x.get('deleted') === true ? (await copiesOf(chat.ref, { msg: x.id })).at(-1) : null) ?? x.data();
+    const old = await copiesOf(chat.ref, { msg: m.id }), said = d.deleted === true ? old.pop() ?? d : d, first = await Promise.all(before.map(last));
     return {
       about: { key: d.by, name: words(d.name ?? chat.get('names')?.[d.by], 120), role: chat.get('roles')?.[d.by] ?? d.role ?? 'learner' },
-      where: { chatId: chat.id, msgId: m.id, group: chat.get('kind') === 'group' }, classId: chat.get('classId') ?? null, copy: [...before.map((b) => line(b.data())), line(d, true)], gone: d.deleted === true,
-      media: d.deleted ? null : { chat: chat.ref, voice: d.voice, pictures: picturesIn(d.content).slice(0, MOST_PICTURES) },
+      where: { chatId: chat.id, msgId: m.id, group: chat.get('kind') === 'group' }, classId: chat.get('classId') ?? null, copy: [...first.map((b) => line(b)), ...old.slice(-MOST_COPIES).map((x) => line(x)), line(said, true)], gone: d.deleted === true,
+      media: { chat: chat.ref, of: [...first.map((b) => (b.copy ? mediaOf(b) : null)), ...old.slice(-MOST_COPIES).map(mediaOf), mediaOf(said)] },
     };
   }
   if (kind === 'post') {
@@ -107,7 +109,9 @@ async function look(db, me, data) {
     if (data.chatId) {
       const chat = await chatOf(db, me, data.chatId);
       if (!chat.get('members').includes(key)) no('permission-denied', NOT_FOUND);
-      return { about: { key, name: words(chat.get('names')?.[key], 120), role: chat.get('roles')?.[key] ?? 'teacher' }, where: { chatId: chat.id, group: chat.get('kind') === 'group', ...call }, classId: chat.get('classId') ?? null, copy: [] };
+      // Somebody reported from a chat: what they deleted or changed there in the last thirty days comes with the report.
+      const old = kind === 'person' ? (await copiesOf(chat.ref, { by: key })).slice(-MOST_COPIES) : [];
+      return { about: { key, name: words(chat.get('names')?.[key], 120), role: chat.get('roles')?.[key] ?? 'teacher' }, where: { chatId: chat.id, group: chat.get('kind') === 'group', ...call }, classId: chat.get('classId') ?? null, copy: old.map((x) => line(x)), media: { chat: chat.ref, of: old.map(mediaOf) } };
     }
     if (data.classId) {
       const c = await classFor(db, me, data.classId), who = await inClass(db, c, key);
@@ -137,22 +141,36 @@ export async function audience(db, me, about, email = '', waits = false) {
   return { org: me.org, orgName: name, suite: false };
 }
 
-async function copyMedia(db, ref, media) {
+/** Copies what the lines bring with them, and gives each line what it has: pictures and gifs, a sound, a file. Of the reported
+ *  message, the pictures and the sound stand on the report itself, as they always have. */
+async function copyMedia(db, ref, media, copy) {
   if (!media) return {};
-  const kept = ref.collection('media'), out = {};
-  for (const id of media.pictures) {
-    const m = await media.chat.collection('media').doc(id).get(), data = m.get('data');
-    if (typeof data !== 'string') continue;
-    await kept.doc(id).set({ data, type: String(m.get('type') ?? '') });
-    (out.pictures ??= []).push(id);
-  }
-  if (isKey(media.voice?.media)) {
-    const parts = Math.min(4, Number(media.voice.parts) || 0), held = [];
-    for (let k = 0; k < parts; k++) {
-      const data = (await media.chat.collection('media').doc(`${media.voice.media}_p${k}`).get()).get('data');
-      if (typeof data === 'string') { await kept.doc(`voice_p${k}`).set({ data }); held.push(`voice_p${k}`); }
+  const kept = ref.collection('media'), out = {}, done = new Map();
+  // In the chat, or already where only our server reads.
+  const take = async (id, as = id) => {
+    if (done.has(as)) return done.get(as);
+    let m = await media.chat.collection('media').doc(id).get();
+    if (!m.exists) m = await media.chat.collection('keptMedia').doc(id).get();
+    const data = m.get('data'), ok = typeof data === 'string';
+    if (ok) await kept.doc(as).set({ data, type: String(m.get('type') ?? '') });
+    done.set(as, ok);
+    return ok;
+  };
+  const parts = async (id, n, as) => { const held = []; for (let k = 0; k < n; k++) if (await take(`${id}_p${k}`, `${as}_p${k}`)) held.push(`${as}_p${k}`); return held; };
+  for (const [i, x] of media.of.entries()) {
+    if (!x) continue;
+    const l = copy[i], to = l.target ? out : l, pictures = [];
+    for (const id of x.pictures) if (await take(id)) pictures.push(id);
+    if (pictures.length) to.pictures = pictures;
+    if (x.gifs.length) l.gifs = x.gifs;
+    if (isKey(x.voice?.media)) {
+      const held = await parts(x.voice.media, Math.min(4, Number(x.voice.parts) || 0), l.target ? 'voice' : x.voice.media);
+      if (held.length) to[l.target ? 'voice' : 'sound'] = { secs: Number(x.voice.secs) || 0, parts: held };
     }
-    if (held.length) out.voice = { secs: Number(media.voice.secs) || 0, parts: held };
+    if (isKey(x.att?.media)) {
+      const n = Math.min(40, Number(x.att.parts) || 0), held = await parts(x.att.media, n, x.att.media);
+      if (n && held.length === n) l.file = { name: words(x.att.name, 120), size: Number(x.att.size) || 0, parts: held };
+    }
   }
   return out;
 }
@@ -202,7 +220,7 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
     if (n >= A_DAY) no('resource-exhausted', 'You’ve sent a lot of reports today. If you don’t feel safe, tell somebody you trust now.');
     tx.set(use, { day, n: n + 1 });
   });
-  const held = await copyMedia(db, ref, seen.media);
+  const held = await copyMedia(db, ref, seen.media, seen.copy);
   await ref.set({
     kind: data.kind, reason: data.reason, note: words(data.note, 500), at: now, status: 'open', result: null, closedAt: null, late: false,
     by: { key: me.key, name: words(me.role === 'learner' && me.classId ? (await db.doc(`classes/${me.classId}/learners/${me.key}`).get()).get('name') || me.name : me.name, 120), role: me.role, classId: me.classId },
@@ -215,14 +233,14 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
   return done;
 }
 
-const TAKEN = { deleted: true, takenDown: true, text: '', content: null, key: {}, share: null, file: null, place: null, blocks: 0, voice: null };
+const TAKEN = { deleted: true, takenDown: true, text: '', content: null, key: {}, share: null, file: null, place: null, blocks: 0, voice: null, att: null };
 /** A message goes for everyone in the chat. Its sender can't bring it back (takenDown in firestore.rules). */
 export async function takeDownMessage(db, chatId, msgId) {
   const chat = db.doc(`chats/${chatId}`), ref = chat.collection('msgs').doc(msgId);
   return db.runTransaction(async (tx) => {
     const m = await tx.get(ref), c = await tx.get(chat);
     if (!m.exists || !c.exists) return false;
-    tx.update(ref, Object.fromEntries(Object.entries(TAKEN).filter(([k]) => ['deleted', 'takenDown', 'text', 'content', 'blocks'].includes(k) || m.get(k) !== undefined)));
+    tx.update(ref, { ...keepBefore(tx, c, m), ...Object.fromEntries(Object.entries(TAKEN).filter(([k]) => ['deleted', 'takenDown', 'text', 'content', 'blocks'].includes(k) || m.get(k) !== undefined)) });
     const last = c.get('last');
     tx.update(chat, { searchRev: Number(c.get('searchRev') ?? 0) + 1, ...(last?.id === msgId ? { last: { id: msgId, by: last.by, name: last.name, text: 'Message taken down', mentions: [], deleted: true } } : {}) });
     return true;
@@ -290,11 +308,12 @@ export async function whyNotSentFor(db, auth, data, { hasWords, patternNow, now 
   return { why: 'other' };
 }
 
-/** Everything of a person's that these parts keep, when their account goes. A copy inside a report stays with the report. */
+/** Everything of a person's that these parts keep, when their account goes, with the copies of what they deleted. A copy inside a report stays with the report. */
 export async function clearSafety(db, key) {
   const news = await db.collection('reportNews').where('to', '==', key).get();
   for (const d of news.docs) await d.ref.delete();
   for (const path of [`writingStops/${key}`, `reportUse/${key}`]) await db.doc(path).delete();
+  await clearCopiesBy(db, key);
 }
 
 // ---- every five minutes, with the invitations (functions/notifications/invitations.js)

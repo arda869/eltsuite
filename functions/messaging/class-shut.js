@@ -80,8 +80,8 @@ async function classNow(db, root, classId, keys) {
   return { teachers, of: new Map([...of].filter(([, id]) => classes.get(id)).map(([k, id]) => [k, { id, c: classes.get(id) }])) };
 }
 
-/** The messages of a chat that have to stay although the chat is erased: those somebody reported, until the report is
- *  dealt with. The one place that decides this. No message can be reported yet, so there are none. */
+/** The messages of a chat that have to stay although the chat is erased. There are none: a report has copies of its own from
+ *  the moment it is sent (functions/safety/reports.js), and keeps them as long as the report itself is kept. */
 export async function messagesKeptForReports(_db, _chatId) { return []; }
 
 /** Erases a chat with everything in it: messages, answers, scores, pictures, files, voice notes and their words. A

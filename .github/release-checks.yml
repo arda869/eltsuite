@@ -53,7 +53,7 @@ steps:
   - name: Watching the AI work, with changes, Stop, less movement and a lost connection
     run: node test/live-ai-ui.mjs
   - name: Assessment and messaging security boundaries
-    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/later-access.mjs && node test/chat-pins-access.mjs && node test/survey-access.mjs && node test/surveys-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs && node test/voice-notes-access.mjs && node test/safety-access.mjs && node test/chat-groups.mjs && node test/class-rules-access.mjs && node test/class-chat.mjs && node test/closed-lessons.mjs && node test/who-may-write.mjs"
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-phase2-security "node test/security-phase2-firestore.mjs && node test/later-access.mjs && node test/chat-pins-access.mjs && node test/survey-access.mjs && node test/surveys-access.mjs && node test/class-deletion.mjs && node test/deck-access.mjs && node test/messaging-lifecycle.mjs && node test/voice-notes-access.mjs && node test/safety-access.mjs && node test/kept-messages.mjs && node test/chat-groups.mjs && node test/class-rules-access.mjs && node test/class-chat.mjs && node test/closed-lessons.mjs && node test/who-may-write.mjs"
   - name: Recording a lesson, off until it is turned on
     run: npx --yes firebase-tools@14 emulators:exec --only firestore --config firebase.recordings.json --project demo-recordings "node test/lesson-recording.mjs"
   - name: Payments, with Paddle played by a test file
