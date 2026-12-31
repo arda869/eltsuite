@@ -72,6 +72,22 @@
 .cw-step > span { flex: 1; min-width: 0; }
 .cw-step h2 { font-size: 18px; }
 .cw-step p { margin: 4px 0 0; color: var(--muted); }
+/* The first lesson: three that are ready, then the Hub or an empty one. */
+.cw-step.cw-ready, .cw-step:has(> .cw-ready-more) { flex-wrap: wrap; }
+.cw-ready > span { flex-basis: calc(100% - 40px); }
+.cw-ready-list { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.cw-ready-list li { display: flex; flex-direction: column; min-width: 0; padding-bottom: 16px; border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
+.cw-ready-list li.is-coming { min-height: 304px; background: var(--surface); }
+.cw-ready-pic { display: block; height: 144px; margin-bottom: 12px; overflow: hidden; border-bottom: 1px solid var(--hair); }
+.cw-ready-pic .mk-paper { border-radius: 0; box-shadow: none; }
+.cw-ready-list li > :not(.cw-ready-pic) { margin-inline: 16px; }
+.cw-ready-list h3 { font: 600 16px/24px var(--serif); }
+.cw-ready-list li > p { margin-block: 0; font: 400 14px/20px var(--sans); color: var(--muted); }
+.cw-ready-list small { display: flex; align-items: center; gap: 8px; margin-block: 8px 12px; font: 400 14px/20px var(--sans); }
+.cw-ready-list .btn { margin-top: auto; justify-content: center; }
+.cw-ready-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.cw-ready-more .btn { height: 36px; min-height: 0; }
+.cw-ready > .error { flex-basis: 100%; }
 
 /* + Add's window and Invite learners. */
 .atc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(272px, 100%), 1fr)); gap: 16px; }
@@ -251,6 +267,11 @@ section.lr-none p { margin: 0; } section.lr-none b { color: var(--ink); } sectio
   .cw-step { flex-wrap: wrap; padding: 16px; }
   .cw-step > span { flex-basis: calc(100% - 48px); }
   .cw-step .btn { width: 100%; justify-content: center; }
+  .cw-ready-list { grid-template-columns: minmax(0, 1fr); }
+  .cw-ready-list li .btn { width: auto; }
+  .cw-ready-list li.is-coming { min-height: 288px; }
+  .cw-ready-more { flex-basis: 100%; }
+  .cw-ready-more .btn { height: 44px; }
   .inv-first { flex-wrap: wrap; }
 }
 @media (max-width: 640px) {

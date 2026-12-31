@@ -18,8 +18,8 @@
 .gs-hide { height: 36px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--muted); font: 600 13px var(--sans); cursor: pointer; }
 .gs-hide:hover { color: var(--ink); }
 .gs-hide.primary { border-color: transparent; background: var(--accent-text); color: #fff; }
-.gs-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
-.gs-step { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; font-family: var(--sans); cursor: pointer; transition: border-color var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
+.gs-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr)); gap: 8px; }
+.gs-step { width: 100%; height: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--paper); color: var(--ink); text-align: left; font-family: var(--sans); cursor: pointer; transition: border-color var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
 .gs-step:hover { border-color: var(--hair-strong); background: color-mix(in srgb, var(--surface) 45%, var(--paper)); }
 .gs-step.next { border-color: color-mix(in srgb, var(--accent-text) 45%, var(--hair)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-text) 25%, transparent); }
 .gs-tick { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--hair-strong); color: var(--muted); font: 700 12px var(--sans); }

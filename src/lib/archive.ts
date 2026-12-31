@@ -5,7 +5,6 @@ import type { Way } from '../../functions/speech/ways.js';
 import { sameSound } from './mix';
 import { mediaExt } from './mediaExt';
 import { serverNow } from './serverTime';
-import { markStep } from '../start/steps';
 import { forgetNames, writeNamedFile } from './fileNames';
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch, type WriteBatch } from 'firebase/firestore';
 import { useEffect, useMemo, useState } from 'react';
@@ -72,7 +71,6 @@ export async function archiveAdd(uid: string, item: Omit<ArchiveItem, 'id' | 'cr
   const clean = Object.fromEntries(Object.entries(item).filter(([, v]) => v !== undefined));
   const r = id ? doc(col(uid), id) : doc(col(uid));
   await writeNamedFile(r, { owner: uid, path: item.folder }, item.name, { ...clean, createdAt: Date.now() }, true, true);
-  markStep(item.kind === 'audio' || item.kind === 'video' ? 'record' : 'files');
   return r.id;
 }
 

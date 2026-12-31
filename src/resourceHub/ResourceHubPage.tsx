@@ -1,7 +1,6 @@
 import { hubLink, linkRows } from '../lib/shareLink';
 import { ClassSelect } from '../components/ClassPick';
 import { Window } from '../components/Window';
-import { markStep } from '../start/steps';
 import { scrollPageTo } from '../lib/pageScroll';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -115,7 +114,6 @@ function ActivityRow({ activity, collection, rank, uses, saved, onOpen, onAdd, o
 
 export function ResourceHubPage() {
   const { user } = useAuth();
-  useEffect(() => markStep('hub'), []);
   useEffect(() => fetchNextPage(fetchHubPreview), []);
   useEffect(() => {
     void flushResourceMetrics();

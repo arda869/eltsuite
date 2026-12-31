@@ -119,7 +119,7 @@ export function ClassPage() {
   const [thread, setThread] = useState<string | null>(params.get('thread'));
   const { user, profile } = useAuth();
   const [resultsItem, setResultsItem] = useState<Item | null>(null);
-  const [inviting, setInviting] = useState(false);
+  const [inviting, setInviting] = useState(params.get('invite') === '1');
   const phone = usePhone();
   // On a phone a learner, one lesson's results and the like open over the tabs, with the arrow (and the phone's Back) to close them.
   const [inside, setInside] = useState<Inside | null>(null);

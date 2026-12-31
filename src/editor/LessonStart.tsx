@@ -7,6 +7,7 @@ import { AiMark } from '../components/AiMark';
 import { everyday, realKinds } from './addCatalogue';
 import { UiIcon } from '../components/UiIcon';
 import { keyLabel } from '../lib/keys';
+import { EmailLink, mail } from '../public/EmailLink';
 import { usePhone } from '../lib/useMedia';
 import { untouchedTitle } from '../lib/taskName';
 import { COMMANDS } from './TaskEditor';
@@ -73,9 +74,12 @@ const markDone = (lesson: string) => { try { localStorage.setItem(doneKey(lesson
 // The everyday things from the Add window (addCatalogue.ts), under the same names.
 const PILLS: { key: string; label: string }[] = everyday('lesson').map((c) => ({ key: realKinds(c)[0]?.key ?? '', label: c.name })).filter((p) => p.key);
 
+/** Why a lesson's first empty task offers no AI, and who can turn it on. */
+export const AiOffLine = () => <p className="lesson-start__ai"><AiMark size={16} /><span>AI isn’t on for your account yet, so you can’t make or import a task with AI here. The ELT Suite team can turn AI on for you. <EmailLink href={mail('Please turn on AI for my account')} title="Ask us to turn on AI" hint="Write from the email address you sign in with.">Ask the ELT Suite team</EmailLink></span></p>;
+
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, onAi, onImport, onOwnAi, onLesson, onHub }: {
+export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOff, onAi, onImport, onOwnAi, onLesson, onHub }: {
   /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
   /** A later task of the lesson, not its first. */
@@ -86,6 +90,8 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, onAi
   hasItem?: boolean;
   /** A task from AI on its way to this place (ai/DraftLine). */
   draft?: ReactNode;
+  /** AI isn’t on for this teacher: said once, on a lesson’s first task, with who can turn it on. */
+  aiOff?: boolean;
   onAi?: () => void;
   onImport?: () => void;
   onOwnAi?: () => void;
@@ -134,6 +140,7 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, onAi
           <span><strong>{card.title}</strong><small>{card.detail}</small></span>
         </button>)}
       </div>}
+      {ways && aiOff && <AiOffLine />}
       <div className="lesson-start__pills">
         <span>{ways ? 'Or add one now:' : 'Add one now:'}</span>
         {PILLS.filter(p => COMMANDS.some(c => c.key === p.key)).map(p => <button type="button" key={p.key} className="lesson-start__pill" onMouseDown={ev => ev.preventDefault()} onClick={() => add(p.key)}>{p.label}</button>)}

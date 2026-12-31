@@ -11,7 +11,8 @@ import { homeCards } from '../resourceHub/hubPublicShelf';
 import { publishedResourceToActivity } from '../resourceHub/usePublishedHubResources';
 import { getShownCollections } from '../resourceHub/usePublishedHubCollections';
 
-// Three activities a teacher with no class yet could teach today. It draws their printed pages, so Home fetches it only then.
+// Three activities a teacher could teach today, on Home until their first lesson has been taught. It draws their printed
+// pages, so Home fetches it only then.
 
 const SHOWN = 3;
 type Starter = { activity: HubActivity; collection: HubCollection };

@@ -92,6 +92,8 @@
 .lesson-start__slash kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 4px; border: 1px solid var(--hair-strong); border-radius: 4px; font: 600 11px var(--sans); }
 .lesson-task-surface:has(> .lesson-start) .frame-body .ProseMirror, .lesson-task-surface:has(> .lesson-start) .ProseMirror { min-height: 64px; }
 .lesson-start__card { background: var(--paper); }
+.lesson-start__ai { display: flex; text-align: left; gap: 8px; margin: 0 0 16px; font: 400 14px/20px var(--sans); }
+.lesson-start__ai > :first-child { flex: none; margin-top: 2px; }
 
 /* A lesson file's task list is laid out exactly like a class lesson's: same title, rows, gaps and edges. */
 .dp.k-lesson .lf > .lf-side { gap: 2px; padding: 8px 12px; }

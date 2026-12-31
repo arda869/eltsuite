@@ -30,6 +30,7 @@ import { useClassDetails, useClassWaiting } from './TeacherHome';
 import { theme } from '../lib/themes';
 import { classDates, classPhase, isDemo, type ClassDoc, type Item } from '../lib/classes';
 import { isTaught } from '../lib/classList';
+import { lastTime as lastTaught } from '../lib/lastTime';
 import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/lessonMode';
 import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
@@ -148,6 +149,12 @@ export function HomePage() {
   }, [ready, drawn]);
   const liveNow = active.find((c) => isLive(live[c.id] ?? null));
   const lastTime = (c?: ClassDoc) => c && (items[c.id] ?? []).filter((i) => isTaught(i)).sort((a, b) => b.schedule!.at - a.schedule!.at)[0];
+
+  // “Ready to teach” stays until a teacher's first lesson has been taught. The demo class doesn't count, and a teacher with
+  // an archived class, or only colleagues' classes, isn't new.
+  const untaught = ready && withClasses && mine.length > 0 && classes.length === every.length && every.every((c) => live[c.id] !== undefined)
+    && every.every((c) => isDemo(c) || !(isLive(live[c.id]) || lastTaught(live[c.id], false, items[c.id] ?? []) || items[c.id]?.some((i) => isTaught(i))));
+  const starters = appOn('resourcehub') && <OverPage><Suspense fallback={null}><ReadyToTeach /></Suspense></OverPage>;
 
   const recent = useMemo(() => [...(docs.mine ?? []), ...(docs.withMe ?? [])].sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0)).slice(0, 4), [docs.mine, docs.withMe]);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
@@ -306,7 +313,7 @@ export function HomePage() {
 
         {rows.windows}
 
-        {first && appOn('resourcehub') && <OverPage><Suspense fallback={null}><ReadyToTeach /></Suspense></OverPage>}
+        {first && starters}
 
         {needs.length > 0 && (
           <section aria-labelledby="hm-needs">
@@ -340,14 +347,15 @@ export function HomePage() {
           </section>
         )}
 
+        {drawn && !first && untaught && starters}
+
         {drawn && withClasses && uid && <OverPage><Suspense fallback={null}><LearningOnHome uid={uid} /></Suspense></OverPage>}
 
         {/* The first Home already says the first step: the rest of them follow the first class. The demo class ticks nothing. */}
-        {ready && !first && <GetStarted addLearnersTo={addTo ? `/class/${addTo.id}?tab=learners&add=1` : undefined} auto={{
+        {ready && !first && withClasses && <GetStarted classAt={addTo && `/class/${addTo.id}`} auto={{
           class: !!classes?.some((c) => !isDemo(c)),
           learners: active.some((c) => !isDemo(c) && (c.learnerCount ?? 0) > 0),
           lesson: active.some((c) => !isDemo(c) && !!items[c.id]?.some((i) => i.type === 'lesson')),
-          doc: (docs.mine ?? []).some((d) => d.kind === 'doc'),
         }} />}
       </PageFrame>
       {newClass && uid && <NewClassDialog teacherId={uid} onClose={() => setNewClass(false)} onCreated={(id) => navigate(`/class/${id}`)} />}
