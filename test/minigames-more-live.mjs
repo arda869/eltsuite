@@ -108,14 +108,15 @@ export const pane3 = (game) => async ({ ctx, p: T, demo: d }, BASE, { shots } = 
   await until(T, 'the wrong answer does not reach the teacher', async () => (await list.locator('li.is-now .mini-tried').innerText()).trim() === g.wrong);
   assert.match(await list.locator('li').first().innerText(), new RegExp(g.items[0][0]), 'the pane does not name the word');
   if (shots) { await T.screenshot({ path: `${shots}/live-${game}-teacher.png` }); await M.screenshot({ path: `${shots}/live-${game}-learner.png` }); }
-  for (let i = 0; i < 4; i++) {
-    await until(M, `word ${i + 1} is not asked`, async () => (await ask(M)) === askOf(game, i));
-    const done = async () => (await M.locator('.mini-stars').count()) > 0 || (i < 3 && (await ask(M)) === askOf(game, i + 1));
+  // The four words, and then the first one again: it went wrong, so it comes back with its sign.
+  for (let n = 0; n < 5; n++) { const i = n % 4, back = n > 3;
+    await until(M, `word ${i + 1} is not asked${back ? ' again' : ''}`, async () => (await ask(M)) === askOf(game, i) && (await M.locator('.mini-return').count()) === Number(back));
+    const done = async () => (await M.locator('.mini-stars').count()) > 0 || (!back && (await ask(M)) === askOf(game, (i + 1) % 4));
     await until(M, `the right answer to word ${i + 1} is not taken`, async () => { if (await done()) return true; const taken = await press(M, answerOf(game, i), finger);
       // Time for a slow machine to draw the next word: a second press before that would be an answer to the next word.
       // (Not 10 seconds: a fruit comes round in 9.9, so a press that missed would miss again.)
-      for (let n = 0; n < (taken ? 46 : 2) && !(await done()); n++) await M.waitForTimeout(250); return done(); }, 90000);
-    if (i < 3) await until(T, `right answer ${i + 1} does not reach the teacher`, async () => new RegExp(`${i + 1} of 4 right`).test(await pane(T)));
+      for (let k = 0; k < (taken ? 46 : 2) && !(await done()); k++) await M.waitForTimeout(250); return done(); }, 90000);
+    if (!back) await until(T, `right answer ${i + 1} does not reach the teacher`, async () => new RegExp(`${i + 1} of 4 right`).test(await pane(T)));
   }
   await until(T, 'the end does not reach the teacher', async () => /Finished: 4 of 4 right/.test(await pane(T)));
   assert.equal(await list.locator('li.is-later').count(), 1); assert.equal(await list.locator('li.is-right').count(), 3);

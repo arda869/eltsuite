@@ -397,7 +397,7 @@ for (const plain of [false, true]) {
 const QUICK = {
   popup: url('popup', W), balloon: url('balloon', W), fruit: url('fruit', W), maze: url('maze', W), track: url('track', W), sort: url('sort', 'chair:Furniture|apple:Food|bread:Food'), safari: url('safari', 'ship:sheep|cup:cap', '&recorded=ship|cup'), drums: url('drums', 'banana:ba-NA-na|cat:cat', '&recorded=banana|cat'),
   bridge: url('bridge', 'coffee:You drink it.'), train: url('train', 'I like tea.:'), echo: url('echo', 'I like tea.:', '&recorded=I%20like%20tea.'), bugs: url('bugs', 'She goes to school.:She go to school.'), potato: url('potato', 'Jobs:'),
-  ladder: quiz('ladder'), double: quiz('double'), odd: `minigames.html?game=odd&fill=1&time=0&seed=b&items=${w(JSON.stringify(ODD))}`, noughts: noughts(), missing: `minigames.html?game=missing&fill=1&time=0&seed=b&keep=${w('{"rounds":2}')}`,
+  ladder: quiz('ladder'), double: quiz('double'), odd: `minigames.html?game=odd&fill=1&time=0&seed=b&items=${w(JSON.stringify(ODD))}`, noughts: noughts(), missing: `minigames.html?game=missing&fill=1&time=0&seed=b&keep=${w('{"rounds":2,"by":0}')}`,
 };
 const FIRST = { bridge: 'c', train: 'i', maze: 'ArrowLeft', track: 'ArrowLeft', potato: 'Space', echo: 'Space', bugs: 'ArrowRight' };
 for (const [group, look, plain] of [['young', 'young'], ['adult', 'adult'], ['plain', 'simple', true]]) for (const [g, path] of Object.entries(QUICK)) check(group, g, async () => {
@@ -413,6 +413,21 @@ for (const [group, look, plain] of [['young', 'young'], ['adult', 'adult'], ['pl
     await press(p, k); await p.waitForTimeout(60); return (await p.evaluate(() => window.__keyed.length)) > 0;
   }, `${key} to be shown to the others`, 8000); await p.waitForTimeout(300); await held(p, `after ${key}`); } }
   await until(p, async () => (await count(p)) > 0, 'something to be said'); void was; await pauses(p); return p;
+});
+// What’s missing is typed in every look but the young one: the box has the keyboard by itself, a wrong word and the right one are both typed, and the game is played to its end.
+const THINGS = ['cup', 'plate', 'egg', 'bread', 'knife', 'milk', 'spoon'].map((x) => ({ w: x, c: '' }));
+for (const [group, look, plain] of [['type', 'simple'], ['adult', 'adult'], ['plain', 'simple', true]]) check(group, 'missing, typed', async () => {
+  const p = await open(`minigames.html?game=missing&fill=1&time=0&seed=b&share=typed&items=${w(JSON.stringify(THINGS))}&keep=${w('{"rounds":2}')}`, { look, plain }); await begin(p);
+  // What has gone, from the game's own rules: a drawn table can't be read.
+  const gone = () => p.evaluate(async (items) => { const [r, c] = await Promise.all([import('/src/minigames/rules.ts'), import('/src/minigames/classicRules.ts')]), play = window.miniPlay(), i = r.currentWord({ game: 'missing', items, settings: { rounds: 2 } }, play); return i === null ? null : { i, word: items[c.trayAt(items, { rounds: 2 }, r.seedOf(play), i).answers[0]].w }; }, THINGS);
+  const type = async (text) => { const was = await count(p); await press(p, 'Control+a'); await p.keyboard.type(text); await press(p, 'Enter'); return was; }; let last = null, n = 0, back = 0;
+  while (!(await isOver(p))) {
+    const now = await until(p, async () => { if (await isOver(p)) return 'over'; const g = await gone(); return g && g.i !== last && (await p.locator('.mini-ask input:enabled').count()) > 0 && g; }, 'the box to type in', 60000); if (now === 'over') break; last = now.i; if (now.i >= 1000) back++;
+    await until(p, async () => /^input/.test((await focus(p)).what), 'the box to have the keyboard'); await held(p, 'the box');
+    if (!n++) { await axe(p, 'the box'); await says(p, /^Not/, await type('lorry')); await held(p, 'a wrong word'); await until(p, async () => /^input/.test((await focus(p)).what), 'the box to have the keyboard still'); }
+    await says(p, /^(Right|Finished)/, await type(now.word)); await held(p, 'the right word');
+  }
+  assert.equal(n, 3, 'two rounds, and the one that went wrong'); assert.equal(back, 1); await finish(p); return p;
 });
 /** The ring in a look, at twice the size. */
 const picture = async (path, look, name) => { const p = await open(path, { look, scale: 2 }); await begin(p); await until(p, async () => (await hits(p)).length > 1, 'the answers'); await p.waitForTimeout(2500); await until(p, async () => { await press(p, 'ArrowRight'); return p.evaluate(() => !!document.activeElement?.matches('.mini-hit')); }, 'the arrows to come to an answer'); await p.waitForTimeout(400); await p.screenshot({ path: `${SHOTS}/ring-${look}-${name}.png` }); await p.context().close(); };
