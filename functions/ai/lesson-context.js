@@ -22,7 +22,7 @@ export function pictureEvidence(node) {
 export async function loadLessonSource(db,uid,source) {
  const {HttpsError}=await import('firebase-functions/v2/https');
  const cls=db.doc('classes/'+source.classId), c=await cls.get();
- if(!c.exists||!teachesNow(c.data(),uid))throw new HttpsError('permission-denied','You no longer teach this class. Open a lesson you can access.');
+ if(!c.exists||!teachesNow({teacherId:c.get('teacherId'),coTeachers:c.get('coTeachers'),coverTeachers:c.get('coverTeachers')},uid))throw new HttpsError('permission-denied','You no longer teach this class. Open a lesson you can access.');
  const item=cls.collection('items').doc(source.itemId),i=await item.get();
  if(!i.exists)throw new HttpsError('not-found','We couldn’t find this lesson. It may have been deleted.');
  const snaps=source.taskId?[await item.collection('tasks').doc(source.taskId).get()]:(await item.collection('tasks').orderBy('order').limit(12).get()).docs;

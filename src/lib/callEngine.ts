@@ -1,5 +1,4 @@
-import { coveringNow } from './cover';
-import { serverNow } from './serverTime';
+import { coveringNow } from '../../functions/learning/cover-rules.js';
 import { useEffect, useState } from 'react';
 import type { DailyCall, DailyParticipant } from '@daily-co/daily-js';
 import type { OpenCall } from './calls';
@@ -792,7 +791,7 @@ async function readersFor(c: OpenCall): Promise<string[]> {
   try {
     if (c.classId) {
       const d = (await getDoc(doc(db, 'classes', c.classId))).data() ?? {};
-      return [...new Set([String(d.teacherId ?? uid), ...Object.keys(d.coTeachers ?? {}), ...coveringNow(d, serverNow()).map(([k]) => k)])];
+      return [...new Set([String(d.teacherId ?? uid), ...Object.keys(d.coTeachers ?? {}), ...coveringNow(d).map(([k]) => k)])];
     }
     if (c.chatId) {
       const d = (await getDoc(doc(db, 'chats', c.chatId))).data() ?? {};
