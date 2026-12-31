@@ -4,7 +4,7 @@ import { PhoneSheet } from './PhoneSheet';
 
 /** What your picture at the top opens, a teacher's and a learner's: a menu under it on a computer, the usual sheet on a phone. */
 export function AccountPanel({ box, className = '', onClose, children }: { box: Ref<HTMLDivElement>; className?: string; onClose: () => void; children: ReactNode }) {
-  const phone = usePhone(), list = useRef<HTMLDivElement>(null), [from] = useState(() => document.activeElement as HTMLElement | null);
+  const phone = usePhone(), list = useRef<HTMLDivElement | null>(null), [from] = useState(() => document.activeElement as HTMLElement | null);
   // Focus goes to the first row when the keyboard opened it, and back to your picture when it closes. A click changes nothing.
   useEffect(() => {
     if (from?.matches('[aria-haspopup=menu]:focus-visible')) stops(list.current)[0]?.focus();
