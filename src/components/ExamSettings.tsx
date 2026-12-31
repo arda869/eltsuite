@@ -42,6 +42,8 @@ export function ExamSettings({ classId, item, task, roster }: { classId: string;
     if (cut.length && !(await ask(cutQuestion(cut, next!), { ok: 'Change it and hand in', danger: true }))) return;
     await setMinutes(next);
   };
+  const scripts = !!(whole ? item.exam : task.exam)?.scripts;
+  const setScripts = (on: boolean) => { const exam = { ...((whole ? item.exam : task.exam) ?? {}), minutes, scripts: on }; void (whole ? updateItem(classId, item.id, { exam }) : setTaskFlags(classId, item.id, task.id, { exam })); };
   const released = !!scope?.released;
   useExamsSettled(classId, scope ? [{ scope: scope.id, itemId: item.id, minutes, released: scope.released }] : [], !!scope);
   // Releasing marks the exam once more, with the answer key as it is now, and puts the scores and the teachers' marks
@@ -86,6 +88,13 @@ export function ExamSettings({ classId, item, task, roster }: { classId: string;
             Time limit
             <input inputMode="numeric" style={{ width: 52 }} value={typed ?? minutes ?? ''} placeholder="none" onChange={(e) => setTyped(e.target.value)} onBlur={() => void keepMinutes()} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); /* or the same Enter would answer the question it asks */ void keepMinutes(); } }} />
             minutes
+          </label>
+          <label className="switch-row">
+            <span>
+              Allow scripts as support
+              <span className="hint">Learners who have “Script with sound and video” in their support can open it in this {scope.word}. Leave this off if the {scope.word} checks listening</span>
+            </span>
+            <input type="checkbox" checked={scripts} onChange={(e) => setScripts(e.target.checked)} />
           </label>
           <span className="hint">
             {runs.length} started · {done} handed in. Each learner can take the {scope.word} once.

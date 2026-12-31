@@ -1,3 +1,4 @@
+import { useMySupport } from '../../lib/support';
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { TalkButton } from '../../components/TalkButton';
 import { canHear } from '../../lib/hear';
@@ -39,7 +40,7 @@ export const GRID_USEFUL = { ships: ['Can you say that again, please?', 'Whose t
 export function GridStage(p: Props) {
   const { c, s, selfId, teacher, canAct, send, drive } = p, g = s.grid, root = useRef<HTMLDivElement>(null);
   usePinned(root); useRoom(root, s.phase === 'running');
-  const usual = useContext(MiniStyle), look = isMiniLook(c.settings.look) ? c.settings.look : usual, w = sameWords(c), ships = c.kind === 'ships';
+  const usual = useContext(MiniStyle), simply = !!useMySupport()?.simple, look = simply ? 'simple' : isMiniLook(c.settings.look) ? c.settings.look : usual, w = sameWords(c), ships = c.kind === 'ships';
   const [plain, setPlain] = useState(() => plainOnly || !(look === 'simple' ? canDraw(true) : (can3D ??= canDraw()))), [soundOn, setSoundOn] = useState(true), [saying, setSaying] = useState(false), play = useRef<((x: Sound) => void) | null>(null);
   const key = `${g?.round ?? 0}:${g?.n ?? 0}`, me: SideId = sideOf(g, selfId) ?? 'a', watching = teacher || !sideOf(g, selfId), them = across(me), alone = againstComputer(g), mover = moverOf(g);
   const mine = !!g && !watching && !!mover && mover === me && speakerOf(g, me) === selfId, team = !!g && !watching && mover === me && !mine;

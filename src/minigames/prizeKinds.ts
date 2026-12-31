@@ -1,4 +1,5 @@
 import { besideWords, picturedClue } from './dress';
+import { quotedEnd } from '../lib/fullStop';
 import type { Ctx, KindRules } from './kinds';
 import type { MiniItem } from './model';
 import { mateOf } from './classicRules';
@@ -14,17 +15,17 @@ export function noteOf(c: Ctx): string {
   const q = quizNow(c), mate = mateOf(c.people, c.me);
   // The teacher's own coins, where they play with one learner.
   if (mate && teachersOwn(c) && c.ended) {
-    const ok = teacherRight(c.play), head = ok ? 'You were right.' : `The answer is ${quoted(q.right)}.`;
+    const ok = teacherRight(c.play), head = ok ? 'You were right.' : `The answer is ${quotedEnd(q.right)}`;
     if (c.game.game === 'double') return `${head} You ${ok ? 'now' : 'still'} have ${coins(coinsNow(c).pile)}.`;
-    const { out, money } = teacherClimb(c.game, c.play); return !out ? `${head} You have ${coins(money)}.` : `The answer is ${quoted(q.right)}. ${money ? `You keep ${coins(money)}.` : 'You have no coins this time.'}`;
+    const { out, money } = teacherClimb(c.game, c.play); return !out ? `${head} You have ${coins(money)}.` : `The answer is ${quotedEnd(q.right)} ${money ? `You keep ${coins(money)}.` : 'You have no coins this time.'}`;
   }
   if (c.game.game === 'ladder') {
     const now = climbOf(c.game, c.play), step = stepOf(c), prize = prizesFor(now.steps)[step];
     if (c.ended && q.got) return step === now.steps - 1 ? `Right. You have the top prize: ${coins(prize)}.` : `Right. You have ${coins(prize)}${safeFor(now.steps).includes(step) ? ', and they are safe' : ''}.`;
-    if (c.ended) return `The answer is ${quoted(q.right)}. ${now.money ? `You keep ${coins(now.money)}.` : 'You have no coins this time.'}`;
+    if (c.ended) return `The answer is ${quotedEnd(q.right)} ${now.money ? `You keep ${coins(now.money)}.` : 'You have no coins this time.'}`;
   } else {
     const now = coinsNow(c);
-    if (c.ended) return q.got ? `Right. You now have ${coins(now.pile)}.` : `The answer is ${quoted(q.right)}. You still have ${coins(now.pile)}.`;
+    if (c.ended) return q.got ? `Right. You now have ${coins(now.pile)}.` : `The answer is ${quotedEnd(q.right)} You still have ${coins(now.pile)}.`;
     if (now.again && !mate && !chooseTogether(c)) return `This question is back, now for ${coins(now.gain)}.`;
   }
   const helps = [(q.k.s ?? 0) & HELP.half ? `Not ${q.gone.map(quoted).join(' or ')}.` : '', (q.k.s ?? 0) & HELP.clue ? clueFor(q.options, q.right, q.gone) || clueFor(q.options, q.right) : ''].filter(Boolean).join(' ');

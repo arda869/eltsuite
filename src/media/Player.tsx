@@ -5,6 +5,7 @@ import { tr } from '../lib/terms';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, Fragment, type ReactNode, type RefObject } from 'react';
 import { loadTeacherManifest, soundUrl, useManifest, youTubeId, type Manifest, type ScriptLine } from '../lib/archive';
 import { expandSavedSongScript } from '../lib/songScript';
+import { useMySupport } from '../lib/support';
 import { decodeSound, fmtTime, peaks as peaksOf, toMono } from '../lib/sound';
 import { inside, linesIn, placeKey, within, type Span } from '../lib/recordingPart';
 import { againFrom, saidAt, saidLines, sentencesOf, wordsOf } from '../lib/sentenceTimes';
@@ -390,7 +391,11 @@ function useNear(root: RefObject<HTMLElement | null>, e: Engine) {
 
 // teacher: the lesson editor (everything shows). teaching: the teaching screen, which the class may
 // see, so the script follows the setting and the teacher opens it with a button.
-export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, bare, scriptMode = 'karaoke', plays: allowed = 0, teacher: editing, teaching, manifest, part: asked, extra, mute: preset, onMute, below, inline, active = true, pauses, caught, press = 0, begin, onPlay }: { /** Only this part of the recording. */ part?: Span | null; /** Opened by a tap on it: it plays by itself where the browser lets it. */ begin?: boolean; /** Learners can mark what they didn’t catch: only the player in a task. */ caught?: boolean; /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; /** Its name is on the page above it. */ bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
+export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, bare, scriptMode: chosen = 'karaoke', plays: allowed = 0, teacher: editing, teaching, manifest, part: asked, extra, mute: preset, onMute, below, inline, active = true, pauses, caught, press = 0, begin, onPlay }: { /** Only this part of the recording. */ part?: Span | null; /** Opened by a tap on it: it plays by itself where the browser lets it. */ begin?: boolean; /** Learners can mark what they didn’t catch: only the player in a task. */ caught?: boolean; /** Counts up each time something outside it asks it to play. */ press?: number; /** It has started to play. */ onPlay?: () => void; /** Stop at the pause points: only the player in a task. */ pauses?: PauseUse; classId: string; mediaId: string; itemId?: string; taskId?: string; qrGrant?: string; title?: string; scriptMode?: ScriptMode; plays?: number; teacher?: boolean; teaching?: boolean; manifest?: Manifest | null; extra?: ReactNode; /** Its name is on the page above it. */ bare?: boolean; mute?: string[]; onMute?: (m: string[]) => void; below?: (e: Engine) => ReactNode; inline?:boolean; active?:boolean }) {
+  // A learner whose teacher keeps the script on for them can open it at once, also where the task has it hidden or after
+  // listening. The server says whether they can here: not in a test, unless its teacher allows it.
+  const always = !!useMySupport()?.script && !editing && !teaching, [allowedAt, setAllowedAt] = useState(''), hereAt = [classId, itemId, taskId, mediaId].join('/');
+  const scriptMode: ScriptMode = always && allowedAt === hereAt && (chosen === 'none' || chosen === 'after') ? 'button' : chosen;
   const teacher = editing || teaching, alike = useContext(HearAlike), plays = useContext(KeepPlays) === null ? 0 : allowed;
   // A recording that was replaced by a shorter one: the part is what is left of it.
   const known = useManifest(manifest !== undefined ? '' : classId, manifest !== undefined ? '' : mediaId), whole = (manifest !== undefined ? manifest : known)?.duration ?? 0, pa = asked?.a, pb = asked?.b;
@@ -431,6 +436,12 @@ export function MediaPlayer({ classId, mediaId, itemId, taskId, qrGrant, title, 
     return()=>{active=false;};
   },[classId,mediaId,teacher,editing,scriptMode,!!e.m,e.m?.aiGenerated,open,scriptRetry,scriptKey,classMedia]); // eslint-disable-line react-hooks/exhaustive-deps
   const scriptAccess=useCallback((action:'read'|'start',session='')=>httpsCallable<{classId:string;mediaId:string;itemId?:string;taskId?:string;action:string;session:string;grant?:string;part?:Span},{mode:string;script?:ScriptLine[];session?:string;waitMs?:number}>(getFunctions(app,'us-central1'),'mediaScriptAccess')({classId,mediaId,itemId,taskId,action,session,grant:qrGrant,...(part?{part}:{})}),[classId,mediaId,itemId,taskId,qrGrant,part]);
+  useEffect(() => {
+    if (!always || !classMedia || !e.m || !itemId || !taskId || !['none', 'after'].includes(chosen) || allowedAt === hereAt) return;
+    let active = true;
+    void scriptAccess('read').then(({ data }) => { if (active && data.mode === 'button' && data.script?.length) { setAllowedAt(hereAt); setPrivateScript({ key: [classId, place, itemId, taskId, qrGrant || '', 'button'].join('/'), lines: data.script }); } }).catch(() => {});
+    return () => { active = false; };
+  }, [always, classMedia, e.m, itemId, taskId, chosen, hereAt, allowedAt, scriptAccess]); // eslint-disable-line react-hooks/exhaustive-deps
   // The server reads the mode saved in the task. A changed URL or a changed React prop
   // cannot turn a Hidden or After listening script into an immediately readable one.
   useEffect(()=>{

@@ -1,7 +1,7 @@
 import { emojiForTeacher } from '../emoji/book';
 import { isGuestTab, isProxyTab } from './proxy';
 import { isLearningTab } from './learningTab';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { doc, updateDoc } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -9,6 +9,7 @@ import { keptProfile, sameProfile } from './keptProfile';
 import { knownFor } from './lastKnown';
 import { ensureProfile, retryProfile, NotInvited, profileLoadErrorMessage, withSetupTimeout, type Profile, type TextSize, type Reading } from './teacherProfile';
 import { openTemporaryFirestore, usingTemporaryFirestore } from './firestoreRecovery';
+import { MySupport, useSupport, withSupport } from './support';
 import { draftsOf } from './drafts';
 import { clipPerson } from './clipUses';
 import { Wordmark } from '../components/Mark';
@@ -28,7 +29,10 @@ export const leftDone = () => { leftFrom = ''; };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [own, setProfile] = useState<Profile | null>(null);
+  // What a learner's teacher set for them is where their reading settings start (support.ts).
+  const { is: support } = useSupport(own?.role === 'learner' && !isGuestTab() ? own.classId : '', own?.role === 'learner' ? own.learnerId : '');
+  const profile = useMemo(() => withSupport(own, support), [own, support]);
   const [ready, setReady] = useState(false);
   useEffect(() => emojiForTeacher(profile?.role === 'teacher'), [profile?.role]);
   useEffect(() => clipPerson(user?.uid, profile), [user?.uid, profile]);
@@ -121,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const setReading = (r: Reading) => {
     setProfile((p) => (p ? { ...p, reading: { ...(p.reading ?? {}), ...r } } : p));
-    if (user) updateDoc(doc(db, 'users', user.uid), { reading: { ...(profile?.reading ?? {}), ...r } }).catch(() => {});
+    if (user) updateDoc(doc(db, 'users', user.uid), { reading: { ...(own?.reading ?? {}), ...r } }).catch(() => {});
   };
   // Reading settings apply to the whole app through classes on <html>.
   useEffect(() => {
@@ -132,7 +136,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     h.classList.toggle('rd-contrast', !!r.contrast);
     h.style.setProperty('--rd-letter', ['0', '0.04em', '0.09em'][r.letter ?? 0]);
     h.style.setProperty('--rd-line', ['1', '1.25', '1.5'][r.line ?? 0]);
-  }, [profile?.reading]);
+    h.classList.toggle('rd-letters', !!r.letter);
+    h.classList.toggle('rd-lines', !!r.line);
+    // A learner's text size goes with them to Home, the task list and flashcards. A teacher's is for tasks only.
+    const size = profile?.role === 'learner' ? TEXT_SCALE[profile.textSize ?? 'M'] : 1;
+    h.classList.toggle('rd-sized', size !== 1);
+    h.style.setProperty('--rd-size', String(size));
+  }, [profile?.reading, profile?.textSize, profile?.role]);
   // Joining a game only needs Firebase sign-in. The game service checks class
   // membership itself, so a slow profile read must not block a live round.
   const gameJoinRoute = /^\/game(?:\/|$)/.test(window.location.pathname);
@@ -150,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </>}
     <button type="button" className="btn" onClick={() => void signOutNow()}>Sign out</button>
   </section></main>;
-  return <Ctx.Provider value={{ user, profile, ready, notInvited, notInvitedWhy, signOutNow, setTextSize, setReading, setOnboardingLocal: (goal: string) => setProfile(p => p ? { ...p, onboarding: 'done', teacherGoal: goal } : p), setAvatarLocal: (k: string) => setProfile((p) => (p ? { ...p, avatar: k } : p)), setNameLocal: (name: string) => setProfile((p) => (p ? { ...p, displayName: name } : p)) }}>{children}</Ctx.Provider>;
+  return <MySupport.Provider value={support}><Ctx.Provider value={{ user, profile, ready, notInvited, notInvitedWhy, signOutNow, setTextSize, setReading, setOnboardingLocal: (goal: string) => setProfile(p => p ? { ...p, onboarding: 'done', teacherGoal: goal } : p), setAvatarLocal: (k: string) => setProfile((p) => (p ? { ...p, avatar: k } : p)), setNameLocal: (name: string) => setProfile((p) => (p ? { ...p, displayName: name } : p)) }}>{children}</Ctx.Provider></MySupport.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

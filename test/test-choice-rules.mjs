@@ -127,6 +127,16 @@ try {
   await db.doc(`${C}/items/p1/tasks/b/private/key`).update({ 'g2.answers': ['two', 'deux'] }); await remarkTask(db, work);
   assert.equal((await saved()).score, 2); assert.equal((await saved()).first.score, 2, 'the first try is marked again too');
 
+  // What a learner always has (support) counts in a test they start, unless this test has its own. It isn't kept as this test's.
+  await put(`${C}/support/leo`, { extra: 50 }); await put(`${C}/support/mia`, { size: 'XL' });
+  await runExamForLearner(db, leo, { classId: 'c1', scope: 'i_old', action: 'start' });
+  assert.deepEqual((await db.doc(`${C}/examRuns/i_old_leo-u`).get()).get('extra'), { percent: 50 });
+  await db.doc(`${C}/examRuns/i_old_leo-u`).delete(); await setExtraTime(db, teacher, { classId: 'c1', scope: 'i_old', itemId: 'old', learnerId: 'leo', extra: { minutes: 5 } });
+  await runExamForLearner(db, leo, { classId: 'c1', scope: 'i_old', action: 'start' });
+  assert.deepEqual((await db.doc(`${C}/examRuns/i_old_leo-u`).get()).get('extra'), { minutes: 5 }); await setExtraTime(db, teacher, { classId: 'c1', scope: 'i_old', itemId: 'old', learnerId: 'leo', extra: null });
+  await put(`${C}/items/new`, { type: 'exam', exam: { minutes: 30, test: true }, title: 'New test', hidden: false, locked: false });
+  await runExamForLearner(db, mia, { classId: 'c1', scope: 'i_new', itemId: 'new', action: 'start' }); assert.equal((await db.doc(`${C}/examRuns/i_new_mia-u`).get()).get('extra'), undefined);
+
   // Deleting the test takes the extra time with it, and leaves the other's.
   await db.doc(`${C}/items/t1`).delete(); await clearDeletedLesson(db, 'c1', 't1', {});
   assert.deepEqual((await db.collection(`${C}/extraTime`).get()).docs.map((d) => d.id), ['i_old_mia']);

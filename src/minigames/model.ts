@@ -98,4 +98,4 @@ export const playable = (given: MiniItem[], game?: MiniKind) => {
   return items.map((i) => ({ w: i.w.trim(), c: i.c.trim(), ...besideWords(i) })).filter((i) => i.w && (i.c || picturedClue(i, game) || (optional && (game !== 'track' || i.p?.some(Boolean)))) && (game !== 'drums' || beatsOf(i.c).length > 0) && (game !== 'odd' || goodSet(i)) && ((game !== 'ladder' && game !== 'double') || !!i.w.split('|')[0].trim()));
 };
 /** The look this game is played in: the teacher's choice, or the class's. A game with one world has the young look. */
-export const lookOf = (game: Pick<MiniGame, 'game' | 'look'>, usual: MiniLook = 'adult'): MiniLook => (MINI_GAMES.find((g) => g.k === game.game)?.looks ? game.look ?? usual : 'young');
+export const lookOf = (game: Pick<MiniGame, 'game' | 'look'>, usual: MiniLook = 'adult', /** A learner whose teacher turned on the simple look for them. */ simple = false): MiniLook => (!MINI_GAMES.find((g) => g.k === game.game)?.looks ? 'young' : simple ? 'simple' : game.look ?? usual);

@@ -495,7 +495,11 @@ export async function reopenExam(db, auth, data, now = Date.now()) {
 
 // Extra time one learner has in one test or exam (extra-time.js), before they start or while they write.
 const extraRef = (root, scope, learnerId) => root.collection('extraTime').doc(`${scope}_${learnerId}`);
-const extraTimeOf = async (tx, root, scope, learnerId) => cleanExtra((({ percent, minutes }) => ({ percent, minutes }))((await tx.get(extraRef(root, scope, learnerId))).data() ?? {})) ?? null;
+const extraTimeOf = async (tx, root, scope, learnerId) => {
+  const here = cleanExtra((({ percent, minutes }) => ({ percent, minutes }))((await tx.get(extraRef(root, scope, learnerId))).data() ?? {}));
+  // Nothing chosen for this test: what their teacher set for every test (support, src/lib/support.ts).
+  return here ?? cleanExtra({ percent: (await tx.get(root.collection('support').doc(learnerId))).get('extra') }) ?? null;
+};
 export async function setExtraTime(db, auth, data, now = Date.now()) {
   const { uid, root, scope, exam } = await teacherOfExam(db, auth, data), { learnerId } = data, extra = cleanExtra(data.extra);
   if (!exam.settings) throw denied();

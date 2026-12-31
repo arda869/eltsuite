@@ -1,3 +1,4 @@
+import { useSpokenChat } from '../messages/spoken';
 import { onPhone } from '../lib/useMedia';
 import { said } from '../lib/said';
 import { Chevron } from '../components/Chevron';
@@ -400,6 +401,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const blocked = useBlocked(me.key), stopped = useMyStop(me.key);
   const other = c.kind === 'dm' ? c.members.find((k) => k !== me.key) : undefined, shut = !!other && !!blocked[other];
   const typing = useTyping(c.id, me.key).filter((k) => !blocked[k]);
+  const spoken = useSpokenChat({ chat: c.id, msgs, typing, names: c.names, me: me.key, blocked, on: !away });
   const quote = () => (replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.blocks ? 'A task element' : replyTo.share ? replyTo.share.title : '')).slice(0, 120) } : null);
   // A voice note stands in the writing box while it is made (src/messages/voice).
   const maySpeak = useMaySpeak(teacher, dir) && (teacher || talk.can('voice'));
@@ -683,7 +685,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         el?.scrollTo({ top: endOf(el, end.current), behavior: lessMotion(el) ? 'auto' : 'smooth' });
       }}><Chevron />{newer > 0 && <i aria-hidden="true">{newer > 99 ? '99+' : newer}</i>}</button></div>}
       <Waiting list={waiting} may={!c.shut && !shut && !talk.words && (!stopped || isSelf(c))} onChange={setPutOff} onNow={goNow} />
-      <div className="chat-typing" aria-live="polite">
+      {/* What comes while the chat is open is said here, once. The line under the messages is only to look at. */}
+      <span className="sr-only" role="status" data-spoken="">{spoken.text && <span key={spoken.n}>{spoken.text}</span>}</span>
+      <div className="chat-typing">
         {typing.length > 0 && (
           <Typing>
             <span className="typing-dots" aria-hidden="true">

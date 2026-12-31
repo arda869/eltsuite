@@ -471,6 +471,10 @@ jobs:
           node --test test/flash-class.test.mjs
           node test/flash-class-ui.mjs
 
+      - name: By ear, by keyboard and with larger or clearer words (Firebase simulated)
+        timeout-minutes: 12
+        run: node test/easier-by-ear.mjs
+
       - name: Applied Linguistics teacher journey (Firebase simulated)
         timeout-minutes: 8
         run: node test/linguistics-ui.mjs

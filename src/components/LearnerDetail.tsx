@@ -23,6 +23,7 @@ import { LearnerPortfolioPage } from './Portfolio';
 import { theme } from '../lib/themes';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 import { ReportSheet } from './ReportDownload';
+import { LearnerSupport } from './LearnerSupport';
 import { PhoneLearner, useInside, type Inside } from './PhoneClass';
 
 // Everything one learner has done: whether they are here now, how they are doing, and a
@@ -98,7 +99,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
     ],
   });
 
-  const [sheet, setSheet] = useState<'' | 'more' | 'report'>('');
+  const [sheet, setSheet] = useState<'' | 'more' | 'report' | 'support'>('');
   useInside(onInside, !onInside ? null : portfolio ? { title: 'Portfolio', under: learner.displayName, close: () => onPortfolio?.(false) } : { title: learner.displayName, under: from, close: onBack, more: () => setSheet('more') });
   const lost = missing.length > 0 && (
     <span role="alert" className="ld-lost">
@@ -119,9 +120,11 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
       {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
         <SheetRow icon="download" label="Download the report" hint="A page to share or print" disabled={!timeline} onClick={() => setSheet('report')} />
         {mayAct && canEdit(c, user?.uid) && <SheetRow icon="eye" label="As a learner" hint={pin ? `See the class as ${first} does` : `Only ${first} knows the PIN`} disabled={!pin} onClick={() => { close(); asThem(); }} />}
+        {mayAct && canEdit(c, user?.uid) && <SheetRow icon="settings" label="Support" hint={`What helps ${first} read, listen and play`} onClick={() => setSheet('support')} />}
         <SheetRow icon="folder" label="Portfolio" hint={`The work ${first} has kept`} onClick={() => { close(); onPortfolio?.(true); }} />
         {onMessage && <SheetRow icon="message" label="Message" onClick={() => { close(); onMessage(); }} />}
       </PhoneSheet>}
+      {sheet === 'support' && <LearnerSupport c={c} learner={learner} phone back={() => setSheet('more')} onClose={close} />}
       {sheet === 'report' && <ReportSheet make={report} accent={theme(c.themeColor).accent} onClose={close} />}
     </>;
   }
@@ -155,11 +158,13 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
         </span>
         <span className="ld-acts">
           <ReportDownload make={report} disabled={!timeline} label="Report" small />
+          {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" title={`What helps ${first} read, listen and play`} onClick={() => setSheet('support')}>Support</button>}
           {movedTo === undefined && canEdit(c, user?.uid) && <button type="button" className="btn small-btn" disabled={!pin} onClick={asThem}>
             As {first}
           </button>}
         </span>
       </header>
+      {sheet === 'support' && <LearnerSupport c={c} learner={learner} onClose={() => setSheet('')} />}
 
       <div className="tabs ld-tabs" role="tablist" aria-label={learner.displayName}>
         {([['Activity', false], ['Portfolio', true]] as const).map(([label, on]) => (

@@ -190,7 +190,7 @@ html:root .fl-pane .fs-def :is(input, select, .sel, .nsel) { height: 30px; min-h
 .fl-flip .fc.big { --fc-w: min(640px, calc(100vw - 48px)); --fc-h: min(400px, 52vh); }
 .fl-q .st-options { width: 100%; } .fl-q .st-opt { min-height: 56px; font-size: 16px; transition: border-color var(--t-show) var(--e-move), background var(--t-show) var(--e-move); }
 .fl-foot { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; }
-.fl-foot:focus { outline: none; }
+.fl-foot:focus, .fl-card:focus { outline: none; }
 .fl-foot .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 24px; border-radius: 14px; font: 700 16px var(--sans); }
 .fl-foot .fl-main { min-width: 200px; }
 .fl-said { flex: 1; font: 700 16px/1.4 var(--sans); animation: fl-in var(--t-show) var(--e-out); } .fl-foot.ok .fl-said { color: var(--right); } .fl-foot.no .fl-said { color: var(--wrong); } .fl-said-a { font-weight: 400; color: var(--ink); }
@@ -254,6 +254,8 @@ html:root .fl-pane .fs-def :is(input, select, .sel, .nsel) { height: 30px; min-h
   .fl-sum-a { flex-direction: column-reverse; }
   .fl-wall-s, .wide-only { display: none !important; } .fl-wall { margin: 4px 12px 0; } .fl-wall-g { gap: 12px; } .fl-wall-full .fl-full-h { flex-wrap: wrap; } .fl-wall-t { flex: 1; } .fl-wall-a { width: 100%; margin: 0; } .fl-wall-a .btn { flex: 1; padding-inline: 8px; } .fl-ww { padding-inline: 12px; } .fl-wsay { bottom: auto; top: 6px; right: 6px; width: 30px; height: 30px; background: var(--paper); } .fl-wsay svg { width: 16px; height: 16px; }
   .fl-card-pic { height: 22dvh; } .fl-foot { position: sticky; bottom: 0; margin-top: auto; padding-block: 8px; background: var(--fl-page); }
+  /* The answer comes under the options, never over them. */
+  .k-choose > .fl-foot { position: static; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fl *, .fl-full, .fl-full *, .fl *::before { animation: none !important; transition: none !important; }

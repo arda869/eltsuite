@@ -10,6 +10,7 @@ import {
   type RaceState, type RaceWho,
 } from './race';
 import { endRace, learnerOfAnswers, patchRace, raceCards, startRace } from './raceLive';
+import { quotedEnd } from '../lib/fullStop';
 import './race.css';
 
 // Flashcards race in Teach live, on the teacher's side: choosing the cards and the teams
@@ -213,7 +214,7 @@ export function RaceBoard({ classId, race, decks, people, everyone }: { classId:
                 <span role="status">{count.answered} of {count.of} answered · {left} s</span>
                 <button type="button" className="btn primary" onClick={() => void reveal()}>Show the answer</button>
               </> : <>
-                <span role="status">The answer is “{race.right}”.</span>
+                <span role="status">The answer is {quotedEnd(race.right ?? '')}</span>
                 <button type="button" className="btn primary" onClick={() => void next()}>{race.i + 1 < race.qs.length ? 'Next question' : 'See the results'}</button>
               </>}
             </div>

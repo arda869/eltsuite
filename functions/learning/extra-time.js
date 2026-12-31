@@ -1,7 +1,7 @@
 // Extra time in a test: the one rule for the server and the site (src imports it too), with nothing to load.
 // It is saved in one place, classes/{class}/extraTime/{scope}_{learnerId}, by setExtraTime in assessment.js, which also
-// puts it on the learner's run while they are writing. `extraTimeOf` there is the only thing that reads it for a new run:
-// extra time a learner always has can be added in that function, for when nothing is saved for this test.
+// puts it on the learner's run while they are writing. `extraTimeOf` there is the only thing that reads it for a new run.
+// With nothing saved for this test, it is what the learner always has (`extra` in classes/{class}/support/{learnerId}).
 // firestore.rules (examMinutes) works out the same time.
 
 export const EXTRA_MAX = { percent: 300, minutes: 600 };

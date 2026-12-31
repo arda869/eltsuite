@@ -1214,6 +1214,21 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['own', 'kind', 'at'])
           && request.resource.data.own == true;
       }
+      // Support for one learner (src/lib/support.ts). Only the class's teachers and that learner read it, and only the
+      // teachers who can edit the class set it. Choices only: no words, so nobody can write a reason in it.
+      match /support/{learnerId} {
+        allow get: if teachesClass(classId) || (memberOf(classId)
+          && get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data.learnerId == learnerId);
+        allow list, delete: if teachesClass(classId);
+        allow create, update: if teachesClass(classId) && !isSession(classData(classId))
+          && exists(/databases/$(database)/documents/classes/$(classId)/learners/$(learnerId))
+          && request.resource.data.keys().hasOnly(['font', 'size', 'script', 'simple', 'extra'])
+          && request.resource.data.get('font', 'clear') == 'clear'
+          && request.resource.data.get('size', 'L') in ['L', 'XL']
+          && request.resource.data.get('script', true) == true
+          && request.resource.data.get('simple', true) == true
+          && request.resource.data.get('extra', 25) in [25, 50, 100];
+      }
       // Who was moved to another class, so their work here keeps a name. Only the server writes it (functions/learners/change.js).
       match /movedLearners/{learnerId} {
         allow read: if viewsClass(classId);

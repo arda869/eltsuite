@@ -1,7 +1,9 @@
+import { radioKeys } from '../lib/radioKeys';
 import { byTouch } from '../lib/touch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePhone } from '../lib/useMedia';
 import { useAuth, type Reading, type TextSize } from '../lib/auth';
+import { MySupportNote } from './LearnerSupport';
 import { IconBtn } from './UiIcon';
 
 // Per-person text size for tasks, saved to their profile.
@@ -27,9 +29,9 @@ export function TextSizes() {
   const { profile, setTextSize } = useAuth();
   const cur = profile?.textSize ?? 'M';
   return (
-    <span className="ts-sizes" role="radiogroup" aria-label="Text size">
+    <span className="ts-sizes" role="radiogroup" aria-label="Text size" onKeyDown={radioKeys}>
       {(['S', 'M', 'L', 'XL'] as TextSize[]).map((t, i) => (
-        <button key={t} type="button" role="radio" aria-checked={cur === t} aria-label={{ S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' }[t]} className={cur === t ? 'on' : ''} onClick={() => setTextSize(t)} style={{ fontSize: 12 + i * 3 }}>
+        <button key={t} type="button" role="radio" aria-checked={cur === t} tabIndex={cur === t ? 0 : -1} aria-label={{ S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' }[t]} className={cur === t ? 'on' : ''} onClick={() => setTextSize(t)} style={{ fontSize: 12 + i * 3 }}>
           Aa
         </button>
       ))}
@@ -44,7 +46,7 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
   const r: Reading = profile?.reading ?? {}, phone = usePhone();
   return (
         <span className={'ts-pop' + (inline ? ' ts-inline' : '')} role={inline ? 'group' : 'dialog'} aria-label="Text size and reading">
-          <span className="rd-title">Text size for tasks</span>
+          <span className="rd-title">{profile?.role === 'learner' ? 'Text size' : 'Text size for tasks'}</span>
           <TextSizes />
           {more ?? <span className="rd-opts">
             <span className="rd-title">Reading comfort</span>
@@ -54,7 +56,7 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
             </label>
             <label className="pop-check">
               <input type="checkbox" className={phone ? 'switch' : undefined} checked={!!r.focus} onChange={() => setReading({ focus: !r.focus })} />
-              Line focus (dims everything but the paragraph you {byTouch() ? 'tap' : 'point at'})
+              Line focus ({byTouch() ? 'marks the paragraph you tap' : 'dims everything but the paragraph you point at or type in'})
             </label>
             <label className="pop-check">
               <input type="checkbox" className={phone ? 'switch' : undefined} checked={!!r.contrast} onChange={() => setReading({ contrast: !r.contrast })} />
@@ -62,9 +64,9 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
             </label>
             <span className="rd-row">
               Letter spacing
-              <span className="seg small-seg" role="radiogroup">
+              <span className="seg small-seg" role="radiogroup" aria-label="Letter spacing" onKeyDown={radioKeys}>
                 {(['Normal', 'Wide', 'Wider'] as const).map((l, i) => (
-                  <button key={l} type="button" role="radio" aria-checked={(r.letter ?? 0) === i} className={(r.letter ?? 0) === i ? 'on' : ''} onClick={() => setReading({ letter: i as 0 | 1 | 2 })}>
+                  <button key={l} type="button" role="radio" aria-checked={(r.letter ?? 0) === i} tabIndex={(r.letter ?? 0) === i ? 0 : -1} className={(r.letter ?? 0) === i ? 'on' : ''} onClick={() => setReading({ letter: i as 0 | 1 | 2 })}>
                     {l}
                   </button>
                 ))}
@@ -72,14 +74,15 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
             </span>
             <span className="rd-row">
               Line spacing
-              <span className="seg small-seg" role="radiogroup">
+              <span className="seg small-seg" role="radiogroup" aria-label="Line spacing" onKeyDown={radioKeys}>
                 {(['Normal', 'Open', 'Wide'] as const).map((l, i) => (
-                  <button key={l} type="button" role="radio" aria-checked={(r.line ?? 0) === i} className={(r.line ?? 0) === i ? 'on' : ''} onClick={() => setReading({ line: i as 0 | 1 | 2 })}>
+                  <button key={l} type="button" role="radio" aria-checked={(r.line ?? 0) === i} tabIndex={(r.line ?? 0) === i ? 0 : -1} className={(r.line ?? 0) === i ? 'on' : ''} onClick={() => setReading({ line: i as 0 | 1 | 2 })}>
                     {l}
                   </button>
                 ))}
               </span>
             </span>
+            <MySupportNote />
           </span>}
         </span>
   );

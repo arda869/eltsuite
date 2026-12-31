@@ -42,6 +42,7 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   try { await identities.deleteUser(uid); }
   catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
   await clearChecks(db, classId, uid);
+  await db.doc(`classes/${classId}/support/${learnerId}`).delete();
   await clearVoices(db, classId, uid, learnerId);
   await clearLeftClasses(db, profile, uid);
   await clearBlocks(db, learnerId);

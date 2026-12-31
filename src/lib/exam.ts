@@ -12,7 +12,7 @@ import { heardServerTime, serverNow, watchServerTime } from './serverTime';
 // runs, there is no Check answers, and answers lock when they submit or time runs out. The
 // teacher releases the results.
 
-export type ExamSettings = { minutes: number | null; single?: boolean };
+export type ExamSettings = { minutes: number | null; single?: boolean; /** Learners who always have the script (support.ts) have it in this test too. Off unless a teacher turns it on: it may be a test of what they hear. */ scripts?: boolean };
 export type ExamRun = { scope: string; uid: string; learnerId: string; name?: string; startedAt?: Timestamp; startMs: number; submittedMs?: number | null; /** Extra time this learner has (functions/learning/extra-time.js). */ extra?: ExtraTime;
   /** Opened again after the results were released: this learner's wait until they are released once more. */ held?: boolean;
   /** Each time a teacher opened it again. The learner reads the last one. */ reopened?: { at: number; handedInMs: number; minutes: number | null; by: string; name: string; why: string }[] };
