@@ -25,7 +25,7 @@ const PAST = ['go', 'see', 'buy', 'take', 'make', 'write', 'come', 'eat', 'think
 const free = (p) => grid(p, ':not(.is-x):not(.is-o)');
 async function go(p, n, right = true) {
   const b = grid(p, `[data-point="q${n}"]`); await b.click(); const ask = p.locator('.mini-ask'); await ask.waitFor();
-  await ask.locator('input').fill(right ? `right ${(await plate(p)).trim()}` : 'wrong'); await ask.getByRole('button', { name: 'Check' }).click();
+  await ask.locator('input').fill(right ? `right ${(await plate(p)).trim()}` : 'wrong'); await ask.getByRole('button', { name: 'Check' }).click({ timeout: 15000 }).catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} Square ${n}. ${await p.evaluate(() => JSON.stringify({ at: location.search, box: document.querySelector('.mini-ask input')?.value, off: document.querySelector('.mini-ask input')?.disabled, game: document.querySelector('.mini')?.className, on: document.querySelector('.mini')?.innerText.slice(0, 400) }))}`); });
 }
 /** Noughts and crosses: the teacher is noughts instead of the computer, until they leave. */
 export async function noughts({ ctx, p: T, demo: d }, BASE) {
@@ -39,7 +39,11 @@ export async function noughts({ ctx, p: T, demo: d }, BASE) {
   assert.match(await T.locator('.mini-facts').innerText(), /Mia[\s\S]*You/); assert.match(await M.locator('.mini-facts').innerText(), /You/);
   await free(M).first().click({ force: true, timeout: 2000 }).catch(() => {}); assert.equal(await M.locator('.mini-ask').count(), 0, 'the learner plays in the teacher’s turn');
   await go(T, 4, false); await says(M, 'got that wrong. The square stays open.'); await says(M, 'Your turn');
-  await go(M, 1); await says(T, 'Your turn'); await go(T, 8); await says(M, 'Your turn'); assert.equal(await grid(M, '.is-o').count(), 1);
+  // The shared game drops out for a moment while the learner types: the words are still there.
+  await grid(M, '[data-point="q1"]').click(); await M.locator('.mini-ask input').fill('right');
+  await M.evaluate(async (d) => { const { ref, set, remove, getDatabase } = await import('/test/mock/database.ts'), at = `copies/${d.classId}/pw/c`, was = JSON.parse(localStorage.mockrtdb).copies[d.classId].pw.c; await remove(ref(getDatabase(), at)); await new Promise((r) => setTimeout(r, 300)); await set(ref(getDatabase(), at), was); }, d);
+  await until(M, 'the words the learner was typing are gone', async () => (await M.locator('.mini-ask input').inputValue({ timeout: 2000 }).catch(() => '')) === 'right');
+  await M.locator('.mini-ask input').fill(`right ${(await plate(M)).trim()}`); await M.locator('.mini-ask').getByRole('button', { name: 'Check' }).click(); await says(T, 'Your turn'); await go(T, 8); await says(M, 'Your turn'); assert.equal(await grid(M, '.is-o').count(), 1);
   await until(T, 'the teacher’s goes are counted for the learner', async () => /2 of 2 right/.test(await pane(T)));
   // Turned off: the computer has the other side, and nothing on the board has gone.
   await playSwitch(T).click(); await go(M, 3); await says(M, 'The computer'); assert.ok(await grid(M, '.is-x').count() >= 3 && await grid(M, '.is-o').count() >= 1);

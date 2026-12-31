@@ -736,7 +736,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const { teacherInCopy } = await import('../../functions/communicative/partner.js'), read = async (path: string) => path.split('/').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], JSON.parse(localStorage.getItem('mockrtdb') || '{}'));
       return { data: await runCommunicativeActivity(adminDb, user ? { uid: user.uid, token: {} } : null, d, Date.now(), { teacherPlays: teacherInCopy(read) }) };
     };
-    return navigator.locks ? navigator.locks.request('mock-communicative-service', execute) : execute();
+    const answer = await (navigator.locks ? navigator.locks.request('mock-communicative-service', execute) : execute());
+    // A slow connection: the change shows on every screen before the answer to the call comes back.
+    const slow = (window as { __slowAnswer?: number }).__slowAnswer; if (slow) await new Promise((r) => setTimeout(r, slow));
+    return answer;
   }
   // No lessons from before the class screens.
   if (name === 'resourceLessonLive' && d.action === 'history') return { data: { runs: [] } };

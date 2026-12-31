@@ -672,7 +672,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         {playing && running && state === 'world' && kind.steers && <div className="mini-frame mini-steer" style={{ left: view.x, top: view.y, width: view.w, height: view.h }}>
           {STEERS.map(([to, name, d]) => <button key={to} type="button" className={'mini-pill mini-round is-' + to} aria-label={name} title={name} disabled={!yours} onPointerDown={(e) => { if (e.button) return; e.preventDefault(); world.current?.move?.(to); }} onClick={(e) => { if (e.detail === 0) world.current?.move?.(to); }}><Icon d={d} /></button>)}
         </div>}
-        {panel && <div ref={panelAt} className="mini-frame mini-over" style={answers}><MiniAsk key={panel.id} panel={panel} ready={running && yours} low={shape.frame.h < 330} reply={act.reply} tried={mark?.n ?? 0} /></div>}
+        {panel && <div ref={panelAt} className="mini-frame mini-over" style={answers}><MiniAsk key={panel.id} panel={panel} at={`${play?.k}:${play?.go}:${panel.id}`} ready={running && yours} low={shape.frame.h < 330} reply={act.reply} tried={mark?.n ?? 0} /></div>}
         {note && <div ref={panelAt} className="mini-frame mini-over" style={answers}><p className="mini-note">{note}</p></div>}
         {playing && <>
           <div className="mini-tools" style={set || spots ? put((set ?? spots)!.tools) : undefined}>
