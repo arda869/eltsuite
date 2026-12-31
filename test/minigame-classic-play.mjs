@@ -147,7 +147,8 @@ export async function dashTogether({ ctx, p: T, demo: d }, BASE, { shots } = {})
   const M = await learner(ctx, BASE, d, 'Mia', 'tg', desk), L = await learner(ctx, BASE, d, 'Leo', 'tg', phone);
   await L.locator('.mini-go').waitFor(); await M.locator('.mini-go').click();
   for (const [k, p] of [M, L, M].entries()) {
-    const a = await asked(M), b = await asked(L); assert.equal(a[1], b[1], 'the two screens ask different questions'); if (!k) await fits(L, 'the tracks on a phone');
+    // Read again until they agree: one screen can go on to the next question a moment before the other.
+    let a; await until(M, 'the two screens ask different questions', async () => { a = await asked(M); const b = await asked(L); return a[1] === b[1]; }); if (!k) await fits(L, 'the tracks on a phone');
     const word = a[0].split(' | ')[0]; await track(p, word).click();
     for (const q of [M, L]) await until(q, 'the answer is on one screen only', async () => (await plate(q)).includes(`“${filled(a)}” is right`) || (await q.locator('.mini-stars').count()) > 0);
   }

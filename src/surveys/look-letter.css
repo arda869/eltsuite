@@ -24,7 +24,7 @@
   .svq-opt { border: 0; border-radius: 8px; min-height: 60px; background: #f8ecdc; font-size: 18px; } .svq-opt:hover { background: #f4e2cb; }
   .svq-mark { width: 30px; height: 30px; border: 2px solid #7d766f; overflow: visible; background: #fff; } .svq-mark.is-square { border-radius: 6px; } .svq-mark svg { overflow: visible; transform: scale(2.1) translate(1px, -2px); }
   .svq-opt[data-on] { background: #fff; box-shadow: inset 0 0 0 2.5px var(--svy); font-weight: 700; } .svq-opt[data-on] .svq-mark { background: #fff; border-color: #7d766f; color: var(--svy); }
-  .svq-opt[data-on] .svq-mark path { stroke-dasharray: 16; animation: lkc-tick 260ms var(--e-out); }
+  .svq-opt[data-on] .svq-mark path { stroke-dasharray: 16; animation: lkc-tick var(--t-move) var(--e-out); }
   .svq-steps { justify-items: center; } .svq-steps .svq-opt { width: 100%; max-width: 104px; min-height: 0; aspect-ratio: 1; border-radius: 50%; padding: 0; font: 600 26px/1 var(--serif); }
   :is(.svq-steps, .svq-faces) .svq-opt:not([data-on]) { box-shadow: inset 0 0 0 1.5px #8f8272; } .svq-scale:not([data-n='5']) .svq-opt { font-size: 18px; }
   @container svy (max-width: 480px) { .svq-steps { gap: 6px 4px; } } @container svy (max-width: 380px) { .svy-front { min-height: 220px; } .svy-front .lkc-stamp { width: 98px; } .svy-step { margin-inline: 14px; padding-inline: 16px; } }

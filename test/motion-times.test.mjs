@@ -18,6 +18,8 @@ const ALLOWED = [
   // Says: a mention, a reaction, what was looked for, the learner’s chosen answer drawn in, someone’s name, pointing at a word.
   ['src/styles.css', /\.mention\.me|\.burst-item|\.nav-arrow\.pulse|\.block-node\.flash|\.pen-(fill|slash)|slash-opt/], ['src/search/search.css', /\.bub-found/], ['src/pages/learner-lesson-phone.css', /\.look-here/],
   ['src/notebook/notebook.css', /\.cnb-caret/], ['src/components/pointing.css', /\.pt-/], ['src/start/start.css', /\.gs-ring/],
+  // Drawings in a survey's looks: the wave that rises, the full stop that lands, the postmark, the flags and the balloon.
+  ['src/surveys/look-bold.css', /\.lkb-tide|h1::after/], ['src/surveys/look-letter.css', /\.lkc-mark/], ['src/surveys/look-paper.css', /\.cut-(up|rise)/],
   // Waits before it starts, so a passing pointer or a quick save shows nothing.
   ['src/cohesion.css', /\.row-actions/], ['src/windows.css', /\.cd-save-status|\.wn-toast/], ['src/styles.css', /\.frame-veil|\.bub-tools/], ['src/pages/timetable.css', /\.ttb-nothing/], ['src/components/later.css', /\.later-wait/],
   // The timer's last minute: a slow change of colour, so nobody is startled. Nothing moves.

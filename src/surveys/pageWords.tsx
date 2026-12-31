@@ -8,8 +8,8 @@ import type { SurveyQ } from '../../functions/surveys/model.js';
 // languages are in src/surveys/words, and the rest come with the survey's own translation.
 
 type Lines = Record<string, string>;
-const FILES = import.meta.glob<Lines>('./words/*.json', { import: 'default' }), got = new Map<string, Lines>([['en', PAGE_EN]]);
-const fetched = async (code: string) => { if (!hasPage(code) || got.has(code)) return; const l = await FILES[`./words/${code}.json`]?.().catch(() => null); if (l) got.set(code, l); };
+const got = new Map<string, Lines>([['en', PAGE_EN]]);
+const fetched = async (code: string) => { if (!hasPage(code) || got.has(code)) return; const l = await (import(`./words/${code}.json`) as Promise<{ default: Lines }>).then((m) => m.default, () => null); if (l) got.set(code, l); };
 
 export type More = Record<string, string | number | undefined>;
 export type Say = {

@@ -2,7 +2,7 @@
 [data-sv-look='professional'][data-sv-look] {
   .svy { --wash: color-mix(in srgb, var(--svy) 8%, #fcf9f3); --cell: color-mix(in srgb, var(--svy) 8%, #f9f6f0); --edge: color-mix(in srgb, var(--svy) 22%, #e2ddd6); }
   .svy-preview { order: -1; }
-  .lkp-band { order: -1; flex: none; height: 10px; background: color-mix(in srgb, var(--svy) 16%, #fff); } .lkp-band i { display: block; height: 100%; background: var(--svy); transition: width 520ms var(--e-move); }
+  .lkp-band { order: -1; flex: none; height: 10px; background: color-mix(in srgb, var(--svy) 16%, #fff); } .lkp-band i { display: block; height: 100%; background: var(--svy); transition: width var(--t-pane) var(--e-move); }
   .svy h1 { font-weight: 600; letter-spacing: -.03em; }
 
   /* The cover: whose survey it is, its name, and what to know before starting. */

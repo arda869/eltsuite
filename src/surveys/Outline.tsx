@@ -18,7 +18,7 @@ export function Outline({ survey, sel, onGo, change, onAdd, full, marked, tone }
   const step = (id: string, way: -1 | 1) => { change(nudge(survey, id, way)); window.setTimeout(() => box.current?.querySelector<HTMLElement>(`[data-row="${id}"] .svo-grip`)?.focus(), 0); };
   return (
     <div className="svo" ref={box} style={{ ['--svy' as string]: tone }}>
-      <button type="button" className="svo-row is-end" aria-current={sel === 'cover' || undefined} onClick={() => onGo('cover')}><i className="svo-page is-cover" aria-hidden="true" /><span>Cover</span></button>
+      <button type="button" className="svo-row" aria-current={sel === 'cover' || undefined} onClick={() => onGo('cover')}><i className="svo-page is-cover" aria-hidden="true" /><span>Cover</span></button>
       {survey.sections.map((s) => (
         <div key={s.id} role="group" aria-label={many || s.title ? sectionName(survey, s.id) : 'Questions'} data-section={s.id}>
           {(many || !!s.title) && <button type="button" className="svo-head" aria-current={on(s.id) || undefined} onClick={() => onGo({ s: s.id })}>{sectionName(survey, s.id)}</button>}
@@ -33,7 +33,7 @@ export function Outline({ survey, sel, onGo, change, onAdd, full, marked, tone }
         </div>
       ))}
       <button type="button" className="svo-add" disabled={full} aria-haspopup="dialog" onClick={onAdd}><UiIcon name="plus" size={16} /> Add a question</button>
-      <button type="button" className="svo-row is-end" aria-current={sel === 'end' || undefined} onClick={() => onGo('end')}><i className="svo-page is-last" aria-hidden="true" /><span>Last page</span></button>
+      <button type="button" className="svo-row" aria-current={sel === 'end' || undefined} onClick={() => onGo('end')}><i className="svo-page is-last" aria-hidden="true" /><span>Last page</span></button>
     </div>
   );
 }

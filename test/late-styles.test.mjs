@@ -71,6 +71,7 @@ const ALLOWED = [
   [/^src\/public\/LanguageMoment\.tsx$/, /^pub-/, 'only on the public home page, which brings home.css'],
   [/^src\/public\/PublicHub\.tsx$/, /^pa-ask$/, 'the rule is for paper; the page has its own'],
   [/^src\/components\/LearnerBar\.tsx$/, /^cnb-open$/, 'the rule quietens a teacher’s bar while they type, and comes with the editor'],
+  [/^src\/surveys\/scenes\.tsx$/, /^cut-(up|rise)$/, 'only Cut paper draws a whole place, and it brings look-paper.css'],
   [/^src\/quiz\/LearnerQuizBanner\.tsx$/, /^(lq|qz)-/, 'nothing starts these quizzes any more'],
 ];
 
