@@ -31,9 +31,9 @@
 .ix-suggest p { color: var(--ink); }
 .ix-suggest b { font-weight: 700; }
 .ix-suggest .tp-btn { height: auto; min-height: 30px; padding: 4px 8px; line-height: 1.2; }
-.ix-pop { right: auto; width: 316px; max-width: calc(100vw - 32px); padding: 12px; box-sizing: border-box; }
+.tp-menu.ix-pop { right: auto; width: 316px; max-width: calc(100vw - 32px); padding: 12px; box-sizing: border-box; }
 
-.ix-alone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+.ix-alone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 24px 0; padding: 8px 8px 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
 .ix-alone p { flex: 1 1 200px; margin: 0; font: 400 13px/1.4 var(--sans); color: var(--ink); text-wrap: pretty; }
 .ix-alone b { font-weight: 600; }
 .ix-alone .btn { flex: none; }
@@ -45,6 +45,7 @@
 @keyframes ia-write { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 @media (pointer: coarse), (max-width: 700px) {
+  .ix-alone { margin: 12px 12px 0; }
   .ix-name { min-height: 44px; font-size: 13px; }
   .ix-says p, .ix-suggest p { font-size: 14px; }
   .ix-suggest .tp-btn, .ix-alone .btn { min-height: 44px; }

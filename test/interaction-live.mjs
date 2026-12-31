@@ -8,7 +8,7 @@ import { runJourneys, until } from './minigame-play.mjs';
 const sentence = (id) => ({ type: 'paragraph', content: [{ type: 'text', text: 'On Monday we ' }, { type: 'gap', attrs: { id, answers: ['went'] } }, { type: 'text', text: ' to the market.' }] });
 const activity = (kind) => ({ activity: kind });
 /** The lesson with these tasks only, and these groups of learners by first name. Tasks are made as the app makes them: with nothing chosen. */
-async function lesson(T, d, tasks, groups) {
+export async function lesson(T, d, tasks, groups) {
   await T.evaluate(async ({ d, tasks, groups }) => {
     const { addTask, setTaskFlags } = await import('/src/lib/tasks.ts'), { communicativeFixture } = await import('/test/communicative-fixtures.ts');
     const fs = JSON.parse(localStorage.mockfs), C = `classes/${d.classId}`;
@@ -24,11 +24,11 @@ async function lesson(T, d, tasks, groups) {
     }
   }, { d, tasks, groups });
 }
-const open = async (T, d, BASE, id) => { await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=${id}`); await T.locator('.task-list .task-row').first().waitFor(); };
-const teach = async (T) => { await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Teaching/ }).click(); await T.locator('.live-panel').waitFor(); };
+export const open = async (T, d, BASE, id) => { await T.goto(`${BASE}/class/${d.classId}/lesson/${d.itemId}?task=${id}`); await T.locator('.task-list .task-row').first().waitFor(); };
+export const teach = async (T) => { await T.locator('.mode-btn').click(); await T.getByRole('menuitemradio', { name: /Teaching/ }).click(); await T.locator('.live-panel').waitFor(); };
 const saved = (T, d, id) => T.evaluate(({ d, id }) => JSON.parse(localStorage.mockfs)[`classes/${d.classId}/items/${d.itemId}/tasks/${id}`], { d, id });
 const sets = (T, d) => T.evaluate((d) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k]) => k.startsWith(`classes/${d.classId}/groupSets/`)).map(([k, v]) => ({ id: k.split('/').pop(), ...v })), d);
-async function learner(ctx, BASE, d, name, task) {
+export async function learner(ctx, BASE, d, name, task) {
   const p = await ctx.newPage();
   await p.goto(`${BASE}/dev.html?as=${name}`); await p.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1');
   await p.goto(`${BASE}/learn/${d.itemId}?task=${task}`); await p.locator('.task-frame').first().waitFor();
