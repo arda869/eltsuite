@@ -18,7 +18,7 @@ import { NSelect } from '../components/Select';
 import { answerOf, profileFieldsOf, saveProfileAnswer, useAccount, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
 import { ProfileIcon } from '../components/ProfileIcons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
