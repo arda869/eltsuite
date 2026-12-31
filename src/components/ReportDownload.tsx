@@ -12,12 +12,12 @@ const WAYS: [label: string, hint: string, icon: string, save: (r: Report, accent
   ['CSV', 'For another program', 'download', (r) => saveCsv(r)],
 ];
 /** On a phone: which file, in a sheet. */
-export function ReportSheet({ make, accent, onClose }: { make: () => Report; accent: string; onClose: () => void }) {
-  return <PhoneSheet title="Download the report" onClose={onClose}>{WAYS.map(([label, hint, icon, save]) => <SheetRow key={label} icon={icon} label={label} hint={hint} onClick={() => { onClose(); void save(make(), accent); }} />)}</PhoneSheet>;
+export function ReportSheet({ make, accent, onClose, pages }: { make: () => Report; accent: string; onClose: () => void; pages?: boolean }) {
+  return <PhoneSheet title="Download the report" onClose={onClose}>{WAYS.filter(([label]) => !pages || label === 'PDF' || label === 'Word').map(([label, hint, icon, save]) => <SheetRow key={label} icon={icon} label={label} hint={hint} onClick={() => { onClose(); void save(make(), accent); }} />)}</PhoneSheet>;
 }
 
 // One Download button for every report: Excel, PDF, Word or CSV, in the class colour.
-export function ReportDownload({ make, disabled, label = 'Download', small }: { make: () => Report; disabled?: boolean; label?: string; small?: boolean }) {
+export function ReportDownload({ make, disabled, label = 'Download', small, pages }: { make: () => Report; disabled?: boolean; label?: string; small?: boolean; /** Only the files with pages: PDF and Word. */ pages?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false), phone = usePhone();
   const ref = useDismiss<HTMLSpanElement>(open, () => setOpen(false));
@@ -43,21 +43,21 @@ export function ReportDownload({ make, disabled, label = 'Download', small }: { 
       <button ref={here} type="button" className={small ? 'btn small-btn' : 'btn'} disabled={disabled || busy} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <UiIcon name="import" size={14} /> {busy ? 'Preparing…' : label}
       </button>
-      {open && phone && <ReportSheet make={make} accent={accent()} onClose={() => setOpen(false)} />}
+      {open && phone && <ReportSheet make={make} pages={pages} accent={accent()} onClose={() => setOpen(false)} />}
       {open && !phone && (
         <span className="cd-dl-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => run(saveXlsx)}>
+          {!pages && <button type="button" role="menuitem" onClick={() => run(saveXlsx)}>
             Excel (.xlsx)
-          </button>
+          </button>}
           <button type="button" role="menuitem" onClick={() => run(savePdf)}>
             PDF (print or save)
           </button>
           <button type="button" role="menuitem" onClick={() => run(saveDocx)}>
             Word (.docx)
           </button>
-          <button type="button" role="menuitem" onClick={() => run((r) => saveCsv(r))}>
+          {!pages && <button type="button" role="menuitem" onClick={() => run((r) => saveCsv(r))}>
             CSV
-          </button>
+          </button>}
         </span>
       )}
     </span>

@@ -43,14 +43,14 @@ export const setBlocked = call<{ key: string; name?: string; on: boolean }, { bl
 export const HIDDEN_LINE = 'A message from someone you blocked';
 
 // ------------------------------------------------------------------ reporting
-export type Reason = 'unkind' | 'rude' | 'private' | 'other';
+export type Reason = 'unkind' | 'rude' | 'private' | 'meet' | 'worried' | 'other';
 export type ReportOf =
   | { kind: 'message'; chatId: string; msgId: string }
   | { kind: 'post'; classId: string; threadId: string; postId?: string }
   | { kind: 'board'; classId: string; boardId: string; postId: string }
   | { kind: 'person' | 'call'; key: string; chatId?: string; classId?: string; name?: string; at?: number };
 export const sendReport = call<ReportOf & { reason: Reason; note: string }, { sent: true; to: string }>('sendReport');
-export const whoReads = (r: ReportOf) => call<ReportOf & { who: true }, { to: string; /** Their class is known to be for children. */ young?: boolean }>('sendReport')({ ...r, who: true });
+export const whoReads = (r: ReportOf) => call<ReportOf & { who: true }, { to: string; /** Their class is known to be for children. */ young?: boolean; /** Its learners are known to be adults. */ adults?: boolean }>('sendReport')({ ...r, who: true });
 
 /** A short notice: how this person's own report ended, or that somebody in their class sent one. */
 export type News = { id: string; to: string; at: number } & ({ kind: 'result'; result: 'down' | 'stopped' | 'none'; what: ReportOf['kind'] } | { kind: 'class'; className: string; school: string });

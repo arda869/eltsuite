@@ -29,6 +29,45 @@ export const saferChats = ({ session, BASE, axe }) => {
       want(/permission-denied/.test(said), 'An older page can still delete it for both.'); await as(s, mia, `/messages?c=${d.miaChat}`); await p.getByText(old).waitFor();
       return quiet(s);
     },
+    'Safer reports: closing asks what was done, and a report is kept, downloaded and opened again': async (b) => {
+      const s = await session(b, { viewport: { width: 1300, height: 900 } }), p = s.p, d = await seedSafety(p, BASE), home = `${BASE}/org-admin?org=o1&tab=reports`;
+      await as(s, d.saraUid, '/messages?c=g-class'); await p.locator('[data-mid="s2"]').click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Report this message…' }).click();
+      const win = p.getByRole('dialog', { name: 'Report this message' }); await win.getByText('Your report goes to', { exact: false }).waitFor(); await win.getByText('Unkind or scary').click(); await win.getByRole('button', { name: 'Send', exact: true }).click(); await p.getByRole('dialog', { name: 'Your report is sent' }).waitFor();
+      await as(s, 'teacher1', '/org-admin?org=o1&tab=reports'); const one = p.locator('.rq-one'), state = one.locator('.rq-state'), saved = () => p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => /^reports\/[^/]+$/.test(k))[1]);
+      const close = p.getByRole('dialog', { name: 'Close this report' }), closing = async () => { await one.getByRole('button', { name: 'Close the report…' }).click(); await close.waitFor(); };
+      await one.waitFor(); await closing(); const go = close.getByRole('button', { name: 'Close the report' });
+      want(await go.isDisabled(), 'A report closes without a note.'); await close.getByRole('textbox').fill('   '); want(await go.isDisabled(), 'Spaces are enough for a note.');
+      await close.getByText('Everyone who reads this report sees your note, with your name.', { exact: false }).waitFor(); await axe(p, 'Closing a report'); await close.getByRole('textbox').fill('I talked to both learners.'); await go.click(); await close.waitFor({ state: 'detached' });
+      await p.getByText('No reports to answer').waitFor(); await p.getByRole('button', { name: /^Closed/ }).click(); await one.getByText('Closed the report: “I talked to both learners.”').waitFor(); want(await state.innerText() === 'Closed', 'A closed report doesn’t say so.');
+      await one.getByText(/^If you don’t, we delete the report on \d/).waitFor(); await axe(p, 'A closed report');
+      // Kept by hand; then not, which asks only when ninety days have gone.
+      const keep = one.getByRole('checkbox', { name: 'Keep this report' }); await keep.click(); await one.getByText('The report stays until you turn this off.').waitFor(); want((await saved()).closedAt === null, 'A kept report still has a day to go.');
+      await p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs), k = Object.keys(fs).find((x) => /^reports\/[^/]+$/.test(x)); fs[k].closedOn -= 100 * 864e5; localStorage.mockfs = JSON.stringify(fs); }); await p.goto(home); await p.getByRole('button', { name: /^Closed/ }).click();
+      await keep.click(); await p.getByText('It was closed more than 90 days ago, so we delete the report now.', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Keep the report' }).click(); want((await saved()).kept, 'The report isn’t kept.');
+      // As a file with pages, never a table alone.
+      await one.getByRole('button', { name: 'Download' }).click(); want(!await p.getByText('CSV').count(), 'A report downloads as a table.');
+      const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Word/ }).click()]); want(/Report about .*\.docx$/.test(file.suggestedFilename()), 'The file’s name is ' + file.suggestedFilename());
+      // Opened again, on a phone too.
+      await p.setViewportSize(PHONE); await one.getByRole('button', { name: 'Open the report again' }).click(); await p.getByRole('button', { name: /^To answer/ }).click(); await one.getByText('Opened the report again').waitFor(); want(await state.innerText() === 'Open again', 'It doesn’t say that it was opened again.');
+      want(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The report is wider than the phone.'); await closing(); await axe(p, 'Closing a report on a phone'); await p.keyboard.press('Escape');
+      // The learner reported hears nothing; the one who sent it never sees the note.
+      await as(s, d.leoUid, '/messages'); await p.locator('.pp-row').first().waitFor(); want(!await p.locator('.rn-one').count(), 'The reported person was told.');
+      await as(s, d.saraUid, '/messages'); await p.locator('.rn-one').waitFor(); want(!await p.getByText('I talked to both learners').count(), 'The reporter sees the note.');
+      return quiet(s);
+    },
+    'Safer reports: a learner who reports something serious sees where to get help, before and after sending': async (b) => {
+      const s = await session(b), p = s.p, d = await seedSafety(p, BASE);
+      // The demo class is for adults (“somebody you trust”, in test/safety-journeys.mjs). With no age known, it’s an adult.
+      await p.evaluate((k) => { const fs = JSON.parse(localStorage.mockfs); delete fs['classes/' + k].learningProfile; delete fs['classes/' + k].ages; localStorage.mockfs = JSON.stringify(fs); }, d.classId);
+      await as(s, d.saraUid, '/messages?c=g-class'); await p.locator('[data-mid="s2"]').waitFor(); const win = p.getByRole('dialog', { name: 'Report this message' }), help = win.locator('.rpw-help');
+      const start = async () => { await p.locator('[data-mid="s2"]').click({ button: 'right' }); await p.getByRole('menuitem', { name: 'Report this message…' }).click(); await win.getByText('Your report goes to your teacher and Harbour School.', { exact: false }).waitFor(); };
+      await start(); await p.setViewportSize(PHONE);
+      for (const [reason, on] of [['Rude', false], ['They want to meet me', true], ['Something else', false], ['Unkind or scary', true], ['Asks about private things', true], ['I’m worried about someone', true]]) { await win.getByText(reason, { exact: true }).click(); want(await help.count() === (on ? 1 : 0), `${reason}: help ${on ? 'is missing' : 'shows'}.`); }
+      await help.getByText('If you are in danger, call your local emergency number.', { exact: false }).waitFor(); want(!/\d/.test(await help.innerText()), 'There is a phone number or a time in the help.'); await win.getByText('Who are you worried about? What happened?').waitFor(); await axe(p, 'Reporting something serious');
+      want(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'The window is wider than the phone.');
+      await win.getByRole('button', { name: 'Send', exact: true }).click(); const done = p.getByRole('dialog', { name: 'Your report is sent' }); await done.getByText('Your report is with your teacher and Harbour School. They will read your report.', { exact: false }).waitFor(); await done.locator('.rpw-help').getByText('Tell an adult you trust now.').waitFor(); await axe(p, 'A serious report is sent'); await p.keyboard.press('Escape');
+      want(await p.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, v]) => /^reports\/[^/]+$/.test(k) && v.reason === 'worried')), 'The reason isn’t saved.');
+      return quiet(s);
+    },
   };
 };
-void PHONE;

@@ -240,6 +240,38 @@ try {
   await assertSucceeds(post('u-leo', 'p5', 'Hello again')); await assertSucceeds(thread('u-leo', 't5', 'Food')); await assertSucceeds(send('u-leo', 'club', 'd5'));
   await assertSucceeds(updateDoc(doc(as('u-leo'), 'classes/c1/threads/t1/posts/p5'), { body: 'Hello', edited: 3 }));
 
+  // ---- closing asks what was done; the log says who and when; opened again; kept
+  const T = Date.now(), rep = async () => (await db.doc(`reports/${r.id}`).get()).data(), act = (uid, d, at = T) => answerReportFor(db, auth(uid), { id: r.id, ...d }, at);
+  assert.equal((await rep()).status, 'open', 'Taking a message down or stopping its writer closed the report.');
+  assert.deepEqual((await rep()).log.map((x) => [x.what, x.uid, x.days ?? 0]), [['down', 'eve', 0], ['stop', 'eve', 7]]);
+  for (const note of [undefined, '', '   ']) await assert.rejects(act('eve', { action: 'close', note }), code('failed-precondition'));
+  await assert.rejects(act('eve', { action: 'open' }), code('failed-precondition')); await assert.rejects(act('eve', { action: 'keep', on: 'yes' }), code('invalid-argument')); await assert.rejects(act('eve', { action: 'gone' }), code('invalid-argument'));
+  for (const uid of ['u-leo', 'u-kai', 'solo']) for (const d of [{ action: 'close', note: 'Done' }, { action: 'open' }, { action: 'keep', on: true }]) await assert.rejects(act(uid, d), code('permission-denied'));
+  assert.equal((await rep()).log.length, 2);
+  await db.doc(`reportNews/${r.id}`).delete(); // Kai has read and closed the notice
+  await act('eve', { action: 'close', note: 'I talked to Leo’s parents.' });
+  let c = await rep(); assert.equal(c.status, 'closed'); assert.equal(c.closedAt, T); assert.equal(c.answeredBy.uid, 'eve'); assert.equal(c.log.at(-1).note, 'I talked to Leo’s parents.'); assert.equal(c.log.at(-1).at, T);
+  assert.equal((await news('u-kai')).size, 0, 'The reporter was told the same thing twice.'); assert.equal((await news('u-leo')).size, 0);
+  await assert.rejects(act('eve', { action: 'close', note: 'Again' }), code('failed-precondition'));
+  await assertFails(getDoc(doc(as('u-leo'), `reports/${r.id}`))); await assertFails(getDoc(doc(as('u-kai'), `reports/${r.id}`))); await assertFails(updateDoc(doc(as('eve'), `reports/${r.id}`), { kept: true }));
+  // Kept: ninety days don't delete it. Not kept any more: they count from when it was closed.
+  await act('eve', { action: 'keep', on: true }); c = await rep(); assert.equal(c.closedAt, null); assert.equal(c.closedOn, T);
+  await reportsRound(db, T + 400 * DAY); assert.ok(await rep(), 'A kept report was deleted.');
+  await act('eve', { action: 'keep', on: false }); assert.equal((await rep()).closedAt, T); await act('eve', { action: 'keep', on: true });
+  // Opened again: a new day to answer in, and closed again while it is kept. Ninety days still leave it.
+  await act('eve', { action: 'open' }, T + 5 * DAY); c = await rep(); assert.equal(c.status, 'open'); assert.equal(c.closedAt, null);
+  await act('eve', { action: 'close', note: 'Nothing new.' }, T + 5 * DAY + 5); c = await rep(); assert.equal(c.closedAt, null); assert.equal(c.closedOn, T + 5 * DAY + 5);
+  assert.deepEqual(c.log.map((x) => x.what), ['down', 'stop', 'close', 'keep', 'keep', 'keep', 'open', 'close']); assert.equal(c.kept, true);
+  // A report answered before there was a log: it is closed without a note, can be kept and opened, and says nothing twice.
+  const old = db.doc('reports/old'); await old.set({ ...Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'log')), at: T - 9 * DAY, status: 'closed', result: 'none', kept: false, closedAt: T - 8 * DAY, closedOn: null, told: null, by: { key: 'kai', uid: 'u-kai', name: 'Kai', role: 'learner' } });
+  const theirs = { id: 'old' }; await answerReportFor(db, auth('eve'), { ...theirs, action: 'keep', on: true }, T); assert.equal((await old.get()).get('closedOn'), T - 8 * DAY); await answerReportFor(db, auth('eve'), { ...theirs, action: 'keep', on: false }, T); assert.equal((await old.get()).get('closedAt'), T - 8 * DAY);
+  await answerReportFor(db, auth('eve'), { ...theirs, action: 'open' }, T); assert.equal((await reportsRound(db, T + DAY / 2)).late, 0, 'A report opened again was late at once.');
+  await db.recursiveDelete(old);
+  // The two newer reasons, and the ages the window's words follow.
+  await report('u-kai', { kind: 'person', key: 'leo', classId: 'c1', reason: 'meet' }); await report('u-kai', { kind: 'person', key: 'mia', classId: 'c1', reason: 'worried' });
+  assert.deepEqual((await reports()).filter((x) => ['meet', 'worried'].includes(x.reason)).map((x) => x.about.key).sort(), ['leo', 'mia']);
+  const cls = (await db.doc('classes/c1').get()).data(); await db.doc('classes/c1').update({ ages: 'adults' }); assert.equal((await sendReportFor(db, auth('u-mia'), { kind: 'person', key: 'leo', classId: 'c1', who: true })).adults, true); await db.doc('classes/c1').set(cls);
+
   // ---- the emails, a day without an answer, and ninety days
   const out = []; await mailReports(db, async (to, m) => out.push({ to, ...m }));
   assert.ok(out.some((m) => m.to === 'eve@example.com') && out.some((m) => m.to === 'ardanurioglu@gmail.com')); assert.ok(out.some((m) => m.to === 'ana@example.com' && /people\?reports$/.test(m.link)));
