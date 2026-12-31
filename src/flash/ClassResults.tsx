@@ -147,7 +147,7 @@ export function DeckResults({ classId, deckKey, cfg, cards, use, title, closed }
       {view === 'learners' ? (
         <div className="deck-tablewrap" role="region" aria-label="Each learner’s progress">
           <table className="deck-table deck-who-t">
-            <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col"><span data-tip="Known means right twice in a row in Learn, Write, Spell or Test">Cards known</span></th><th scope="col">Hardest words</th><th scope="col"><span className="sr-only">More</span></th></tr></thead>
+            <thead><tr><th scope="col">Learner</th><th scope="col">Last opened</th><th scope="col"><span data-tip="Known means right on two different days in Learn, Write, Spell or Test">Cards known</span></th><th scope="col">Hardest words</th><th scope="col"><span className="sr-only">More</span></th></tr></thead>
             <tbody>
               {named.map((r) => {
                 const m = sumOf(r), l = ids.filter((id) => learning(r.cards?.[id])).length, on = opened === r.id;
