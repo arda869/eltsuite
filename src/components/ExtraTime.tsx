@@ -54,7 +54,7 @@ export function ExtraTimes({ classId, scope, itemId, runs, roster }: { classId: 
         <Select label={tr('Learner')} value={open.who} placeholder={tr('Choose a learner')} options={free.map((p) => ({ v: p.id, label: p.name }))} onChange={(who) => { setError(''); setOpen({ who, fixed: false }); }} /></div>}
       <div className="field"><span id="extra-how">How much more</span>
         <span className="extra-time-how"><input inputMode="numeric" aria-labelledby="extra-how" value={amount} onChange={(e) => { setAmount(e.target.value.replace(/\D/g, '').slice(0, 3)); setError(''); }} />
-          <Select<Kind> label="Percent or minutes" value={kind} options={[{ v: 'percent', label: '% of the time' }, { v: 'minutes', label: 'minutes' }]} onChange={(k) => { setKind(k); setError(''); }} /></span>
+          <Select<Kind> label="Percent or minutes" value={kind} options={[{ v: 'percent', label: 'percent' }, { v: 'minutes', label: 'minutes' }]} onChange={(k) => { setKind(k); setError(''); }} /></span>
         <small className="hint">{chosen ? `${minutesFor(scope.minutes, chosen)} minutes in all, not ${scope.minutes}.` : `Write a number from 1 to ${EXTRA_MAX[kind]}.`}{open.who && runOf(open.who) ? ` ${name} has started. The new time counts at once.` : ''}</small></div>
       {error && <p className="error" role="alert">{error}</p>}
     </Window>}
