@@ -5,10 +5,11 @@ import type { PointerEvent } from 'react';
 export function gripRow(e: PointerEvent<HTMLElement>, o: { row: HTMLElement; onto: () => HTMLElement[]; scroll?: HTMLElement | null; drop: (place: HTMLElement, after: boolean) => void }) {
   if (e.button !== 0) return;
   const grip = e.currentTarget, id = e.pointerId, y0 = e.clientY, top0 = o.scroll?.scrollTop ?? 0;
+  const k = o.row.getBoundingClientRect().height / (o.row.offsetHeight || 1) || 1; // it may stand on a page drawn smaller
   let on: HTMLElement | null = null, after = false, y = y0, moving = false, frame = 0;
   const mark = (el: HTMLElement | null) => { if (on && on !== el) on.removeAttribute('data-put'); on = el; if (el) el.setAttribute('data-put', after ? 'after' : 'before'); };
   const place = () => {
-    o.row.style.transform = `translateY(${y - y0 + ((o.scroll?.scrollTop ?? 0) - top0)}px)`;
+    o.row.style.transform = `translateY(${(y - y0 + ((o.scroll?.scrollTop ?? 0) - top0)) / k}px)`;
     let best: HTMLElement | null = null, near = Infinity;
     for (const el of o.onto()) { if (el === o.row) continue; const r = el.getBoundingClientRect(); for (const [edge, a] of [[r.top, false], [r.bottom, true]] as const) if (Math.abs(edge - y) < near) { near = Math.abs(edge - y); best = el; after = a; } }
     mark(best);

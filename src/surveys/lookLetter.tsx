@@ -40,6 +40,6 @@ function Page({ tone, motif, at }: PageProps) {
   return <><div className="lkc-back" style={look(tone)} aria-hidden="true" />{at === 'end' && <div className="lkc-letter" aria-hidden="true"><Stamp motif={motif} tone={tone} marked org="Sent" /></div>}</>;
 }
 const Cover = ({ motif, tone, mins }: CoverProps) => <Stamp motif={motif} tone={tone} mins={mins} />;
-const Dash = ({ motif, tone, title }: DashProps) => <div className="lkc-dash" aria-hidden="true" style={look(tone)}><b>{title}</b><Stamp motif={motif} tone={tone} marked org="Answers" /></div>;
+const Dash = ({ motif, tone }: DashProps) => <div className="lkc-dash" aria-hidden="true" style={look(tone)}><Stamp motif={motif} tone={tone} marked org="Answers" /></div>;
 const Pic = ({ motif, tone }: PicProps) => <span className="lkc-pic" style={look(tone)}><Stamp motif={motif} tone={tone} /></span>;
 export const LOOK_PARTS: LookParts = { Page, Cover, Dash, Pic, names: { mountain: 'Tulips', signpost: 'Compass', boat: 'Cup', houses: 'House', birds: 'Bird', tools: 'Scissors', hills: 'Envelope' } };

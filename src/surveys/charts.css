@@ -30,7 +30,7 @@
 .svd-cols > li { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
 .svd-stand { display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: var(--svd-high, 132px); border-bottom: 1px solid #a9a49d; }
 .svd-col { flex: 0 1 24px; min-width: 3px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
-.svd-col i { display: block; border-radius: 4px 4px 0 0; background: var(--svd); flex-shrink: 1; }
+.svd-col i { display: block; border-radius: 4px 4px 0 0; background: var(--svd); flex: none; }
 .svd-col b { flex: none; text-align: center; white-space: nowrap; font-size: 12px; line-height: 18px; margin: 0 -8px; }
 .svd-col b small { font-size: 10px; }
 .svd-cols[data-dense] .svd-col b { font-size: 11px; margin: 0 -8px; } .svd-cols[data-dense] .svd-col b[data-none] { visibility: hidden; }

@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
 import { choicesOf, type SurveyForm, type SurveyQ, type ViewResult } from '../../functions/surveys/model.js';
 import { aboutOf, looksFor, type AboutType, type Block, type Look, type Reading, type View } from '../../functions/surveys/board.js';
+import { mix } from './look';
 import { rangeText } from '../lib/surveyScore';
 
 // The charts of a survey's answers: on its dashboard, under Answers, on the page somebody else is shown, and on paper. Plain
-// lists of numbers drawn as bars, so they read well aloud. One colour, the survey's; parts being compared have a fixed colour
-// and a pattern each, which hold in black and white and for colour-blind readers (checked, worst neighbours 15 apart).
+// lists of numbers drawn as bars, so they read well aloud. One colour, the survey's; parts being compared are steps of it, in
+// a fixed order, with a pattern on the last two (checked for colour-blind readers: neighbours are at least 24 apart).
+// `fine`: on a dashboard, where the answer comes first in words and the bar it is about stands out.
 
-export const PART_COLOURS = ['#0072a3', '#e39a2d', '#a8402f', '#7fa33a'];
+/** Parts being compared: the survey's own colour, a light and a dark of it, and a warm grey. */
+const partsOf = (hex: string) => [hex, mix(hex, '#ffffff', .55), mix(hex, '#000000', .5), '#8f8880'].map((c, i) => `var(--part-${i}, ${c})`);
+const MOST_PARTS = 4;
 export const LOOK_NAMES: Record<Look, string> = { bars: 'Bars', columns: 'Columns', whole: 'One bar, in parts', line: 'Line over time', number: 'Average', table: 'Table', order: 'In order', words: 'What people wrote', themes: 'Themes' };
 
 type R = ViewResult & { kept?: boolean };
@@ -49,36 +53,36 @@ const countsOf = (r: R): (number | null)[] => r.bins?.map((b) => b.n) ?? r.month
 export function lookNow(type: AboutType, show: Look, reading: Reading, parts = reading.groups.length): Look {
   const can = looksFor(type), pick = can.includes(show) ? show : can[0];
   if (pick === 'line' && (parts < 2 || !(reading.compare === 'rounds'))) return can.includes('number') ? 'number' : can[0];
-  if (parts > PART_COLOURS.length && (pick === 'bars' || pick === 'columns')) return can.includes('whole') ? 'whole' : 'table';
+  if (parts > MOST_PARTS && (pick === 'bars' || pick === 'columns')) return can.includes('whole') ? 'whole' : 'table';
   if (parts && type === 'number' && pick === 'columns') return 'number';
   return pick;
 }
 /** The looks offered for a block now. */
 export const looksNow = (type: AboutType, reading: Reading | null) => looksFor(type).filter((l) => l !== 'line' || (reading?.compare === 'rounds' && reading.groups.length > 1));
 
-function Row({ label, n, of, max, share, colour, part, name }: { label: ReactNode; n: number | null; of: number; max: number; share: boolean; colour?: string; part?: number; name?: string }) {
+function Row({ label, n, of, max, share, colour, part, name, rest }: { /** Not the answer most people gave. */ rest?: boolean; label: ReactNode; n: number | null; of: number; max: number; share: boolean; colour?: string; part?: number; name?: string }) {
   return (
-    <li className="svd-row" data-tip={n === null ? undefined : `${name ? `${name}: ` : ''}${people(n)}, ${pc(n, of)}%`}>
+    <li className="svd-row" data-rest={rest || undefined} data-tip={n === null ? undefined : `${name ? `${name}: ` : ''}${people(n)}, ${pc(n, of)}%`}>
       {label !== null && <span className="svd-label">{label}</span>}
-      {n === null ? <span className="svd-hush">Kept hidden</span> : <><span className="svd-track" aria-hidden="true"><i data-part={part} style={{ width: `${max ? (n / max) * 100 : 0}%`, background: colour }} /></span><b className="svd-n">{share ? `${pc(n, of)}%` : n}{name && <span className="sr-only"> {name}</span>}</b></>}
+      {n === null ? <span className="svd-hush">Kept hidden</span> : <><span className="svd-track" aria-hidden="true"><i data-part={part} style={{ width: `${max ? (n / max) * 100 : 0}%`, minWidth: n ? undefined : 0, background: colour }} /></span><b className="svd-n">{share ? `${pc(n, of)}%` : n}{name && <span className="sr-only"> {name}</span>}</b></>}
     </li>
   );
 }
-const Key = ({ parts }: { parts: Part[] }) => <ul className="svd-key">{parts.map((p, i) => <li key={p.key}><i data-part={i} style={{ background: PART_COLOURS[i] }} aria-hidden="true" />{p.name}</li>)}</ul>;
+const Key = ({ parts, colour }: { parts: Part[]; colour: string }) => <ul className="svd-key">{parts.map((p, i) => <li key={p.key}><i data-part={i} style={{ background: partsOf(colour)[i] }} aria-hidden="true" />{p.name}</li>)}</ul>;
 
-function Bars({ labels, parts, share }: { labels: string[]; parts: Part[]; share: boolean }) {
-  const alone = parts.length === 1, max = Math.max(1, ...parts.flatMap((p) => countsOf(p.r!).map((n) => (share ? pc(n ?? 0, p.r!.n ?? p.n) : n ?? 0))));
-  if (alone) return <ul className="svd-bars">{labels.map((l, i) => { const n = countsOf(parts[0].r!)[i] ?? null; return <Row key={i} label={l} n={n} of={parts[0].r!.n ?? parts[0].n} max={share ? (max * (parts[0].r!.n ?? parts[0].n)) / 100 : max} share={share} />; })}</ul>;
-  return <><Key parts={parts} /><ul className="svd-bars svd-many">{labels.map((l, i) => <li key={i}><span className="svd-label">{l}</span><ul>{parts.map((p, k) => { const of = p.r!.n ?? p.n; return <Row key={p.key} label={null} name={p.name} n={countsOf(p.r!)[i] ?? null} of={of} max={share ? (max * of) / 100 : max} share={share} colour={PART_COLOURS[k]} part={k} />; })}</ul></li>)}</ul></>;
+function Bars({ labels, parts, share, colour, lead }: { labels: string[]; parts: Part[]; share: boolean; colour: string; lead?: number[] }) {
+  const alone = parts.length === 1, max = Math.max(1, ...parts.flatMap((p) => countsOf(p.r!).map((n) => (share ? ((n ?? 0) / Math.max(1, p.r!.n ?? p.n)) * 100 : n ?? 0))));
+  if (alone) return <ul className="svd-bars">{labels.map((l, i) => { const n = countsOf(parts[0].r!)[i] ?? null; return <Row key={i} rest={!!lead && !lead.includes(i)} label={l} n={n} of={parts[0].r!.n ?? parts[0].n} max={share ? (max * (parts[0].r!.n ?? parts[0].n)) / 100 : max} share={share} />; })}</ul>;
+  return <><Key parts={parts} colour={colour} /><ul className="svd-bars svd-many">{labels.map((l, i) => <li key={i}><span className="svd-label">{l}</span><ul>{parts.map((p, k) => { const of = p.r!.n ?? p.n; return <Row key={p.key} label={null} name={p.name} n={countsOf(p.r!)[i] ?? null} of={of} max={share ? (max * of) / 100 : max} share={share} colour={partsOf(colour)[k]} part={k} />; })}</ul></li>)}</ul></>;
 }
-function Columns({ labels, parts, share, ends }: { labels: string[]; parts: Part[]; share: boolean; ends?: [string, string] }) {
+function Columns({ labels, parts, share, ends, colour, lead }: { colour: string; lead?: number[]; labels: string[]; parts: Part[]; share: boolean; ends?: [string, string] }) {
   const alone = parts.length === 1, val = (p: Part, i: number) => { const n = countsOf(p.r!)[i] ?? null; return n === null ? null : share ? pc(n, p.r!.n ?? p.n) : n; }, max = Math.max(1, ...parts.flatMap((p) => labels.map((_, i) => val(p, i) ?? 0)));
   // Many narrow columns: the sign is said once, under them, and nothing stands over a column that isn't there.
   const dense = labels.length * parts.length > 12;
   return (
-    <>{!alone && <Key parts={parts} />}
+    <>{!alone && <Key parts={parts} colour={colour} />}
       <ul className="svd-cols" data-dense={dense || undefined}>{labels.map((l, i) => (
-        <li key={i}><span className="svd-stand">{parts.map((p, k) => { const v = val(p, i); return <span key={p.key} className="svd-col" data-tip={v === null ? undefined : `${alone ? l : `${p.name}, ${l}`}: ${people(countsOf(p.r!)[i] ?? 0)}, ${pc(countsOf(p.r!)[i] ?? 0, p.r!.n ?? p.n)}%`}><b data-none={(dense && v === 0) || undefined}>{v === null ? '?' : v}{share && v !== null ? dense ? <span className="sr-only">%</span> : <small>%</small> : ''}{!alone && <span className="sr-only"> {p.name}</span>}</b><i data-part={alone ? undefined : k} style={{ height: `${((v ?? 0) / max) * 100}%`, background: alone ? undefined : PART_COLOURS[k] }} aria-hidden="true" /></span>; })}</span><span className="svd-foot">{l}</span></li>
+        <li key={i} data-rest={(!!lead && !lead.includes(i)) || undefined}><span className="svd-stand">{parts.map((p, k) => { const v = val(p, i); return <span key={p.key} className="svd-col" data-tip={v === null ? undefined : `${alone ? l : `${p.name}, ${l}`}: ${people(countsOf(p.r!)[i] ?? 0)}, ${pc(countsOf(p.r!)[i] ?? 0, p.r!.n ?? p.n)}%`}><b data-none={(dense && v === 0) || undefined}>{v === null ? '?' : v}{share && v !== null ? dense ? <span className="sr-only">%</span> : <small>%</small> : ''}{!alone && <span className="sr-only"> {p.name}</span>}</b><i data-part={alone ? undefined : k} style={{ height: `calc((100% - 24px) * ${(v ?? 0) / max})`, background: alone ? undefined : partsOf(colour)[k] }} aria-hidden="true" /></span>; })}</span><span className="svd-foot">{l}</span></li>
       ))}</ul>
       {ends && (ends[0] || ends[1]) && <p className="svd-ends"><span>{ends[0]}</span><span>{ends[1]}</span></p>}{dense && share && <p className="svd-note">The numbers are percentages.</p>}</>
   );
@@ -156,8 +160,26 @@ function drawn(reading: Reading, id: string, type: AboutType): { split: boolean;
   return { split, got, compared, parts: compared ? usable : [{ key: 'all', name: '', n: reading.n, r: viewOf(reading.all, id) }] };
 }
 
+/** The answer more people gave than any other, or the two that lead together. None when more are level, when that is every
+ *  answer, or when a number is kept hidden. */
+function leadOf(counts: (number | null)[]) {
+  if (counts.some((n) => n === null)) return undefined;
+  const most = Math.max(...(counts as number[])), at = counts.flatMap((n, i) => (n === most ? [i] : []));
+  return most > 0 && at.length <= 2 && at.length < counts.length ? at : undefined;
+}
+/** The first rating on a dashboard stands on the survey's colour. */
+export const starOf = (blocks: Block[], form: SurveyForm, reading: Reading | null) => (reading?.all && !reading.groups.length ? blocks.find((b) => b.kind === 'chart' && ['scale', 'nps', 'number', 'score'].includes(aboutOf(form, b)?.type ?? '') && ['columns', 'bars', 'number'].includes(b.show))?.id : undefined);
+
+/** What people wrote. The same words from several people are one line that says how many, once every answer is here to count. */
+export function wordsOf(r: { texts?: string[]; more?: number }) {
+  const all = r.texts ?? [];
+  if (r.more) return all.map((t) => ({ t, n: 1 }));
+  const out = new Map<string, { t: string; n: number }>();
+  for (const t of all) { const k = t.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, ''), was = out.get(k); if (was) was.n++; else out.set(k, { t, n: 1 }); }
+  return [...out.values()];
+}
 /** One block's chart. `most`: how many written answers show. */
-export function Chart({ block, reading, colour, most = 6, more }: { block: Block & { kind: 'chart' }; reading: Reading; colour: string; most?: number; /** Under written answers, where there are more. */ more?: ReactNode }) {
+export function Chart({ block, reading, colour, most = 6, more, fine }: { fine?: boolean; block: Block & { kind: 'chart' }; reading: Reading; colour: string; most?: number; /** Under written answers, where there are more. */ more?: ReactNode }) {
   const about = aboutOf(reading.form, block);
   if (!about) return <p className="svd-hush">This question isn’t in the round you are looking at.</p>;
   const { type, q } = about, id = block.q, all = viewOf(reading.all, id), changed = reading.changed[id];
@@ -170,21 +192,25 @@ export function Chart({ block, reading, colour, most = 6, more }: { block: Block
   // A part too small to show stays named, and says so.
   const quiet = compared ? parts.filter((p) => gap(p.r)) : [], seen = parts.filter((p) => !quiet.includes(p)), tell = quiet.length ? <p className="svd-note">{list(quiet.map((p) => p.name))}: {gap(quiet[0].r)}</p> : null;
   const labels = type === 'grid' || type === 'short' || type === 'text' ? [] : labelsOf(type, q, r, reading.form);
+  const lead = fine && !compared && labels.length ? leadOf(countsOf(r)) : undefined, unit = type === 'scale' ? `out of ${q!.max ?? 5}` : type === 'nps' ? 'out of 10' : q?.unit ?? '';
+  // The answer first, in words: the average, or what most people chose.
+  const first = !fine || compared || !['columns', 'bars', 'whole'].includes(look) ? null : r.mean !== undefined ? <p className="svd-lead"><b>{r.mean.toFixed(1)}</b><span>{unit || 'on average'}</span></p>
+    : lead && type !== 'date' && type !== 'grid' ? <p className="svd-lead is-words"><b>{lead.map((i) => labels[i]).join(' and ')}</b><span>{countsOf(r)[lead[0]]} of {people(r.n ?? reading.n)}{lead.length > 1 ? ' each' : ''}</span></p> : null;
   const others = r.other?.length ? <div className="svd-other"><p>Other answers</p><ul>{r.other.slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul></div> : null;
   let body: ReactNode;
   if (inThemes) body = themes?.list.length ? <Themes t={themes} share={share} /> : <p className="svd-hush">{themes ? 'The themes are too small to show.' : 'No themes yet. They show here when they have been checked.'}</p>;
-  else if (type === 'short' || type === 'text') body = <><ul className="svd-words">{(r.texts ?? []).slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul>{more}</>;
+  else if (type === 'short' || type === 'text') body = <><ul className="svd-words">{wordsOf(r).slice(0, most).map((t, i) => <li key={i}>{t.t}{t.n > 1 && <small>{people(t.n)}</small>}</li>)}</ul>{more}</>;
   else if (type === 'grid') body = look === 'table' && !compared ? <GridTable q={q!} r={r} share={share} /> : <div className="svd-grid">{(q!.rows ?? []).map((name, i) => (compared
     ? <section key={i}><h4>{name}</h4><Whole labels={i ? choicesOf(q!) : choicesOf(q!)} colour={colour} lines={seen.map((p) => ({ key: p.key, name: p.name, r: p.r!.rows?.[i] }))} /></section>
     : null))}{!compared && <Whole labels={choicesOf(q!)} colour={colour} lines={(q!.rows ?? []).map((name, i) => ({ key: String(i), name, r: r.rows?.[i] }))} />}</div>;
   else if (type === 'rank' && look === 'order' && !compared) body = <ol className="svd-order">{labels.map((l, i) => ({ l, a: r.avgRank?.[i] ?? 0 })).sort((a, b) => a.a - b.a).map((x, i) => <li key={x.l}><b>{i + 1}</b><span>{x.l}</span><small>Average place {one(x.a)}</small></li>)}</ol>;
   else if (type === 'rank' || look === 'table') body = <Table type={type} labels={labels} parts={compared ? parts : seen} share={share} first={type === 'rank' ? 'Average place, 1 is first' : 'Answer'} />;
-  else if (look === 'number') body = <Numbers alone={!compared} parts={compared ? parts : seen} unit={type === 'scale' ? `out of ${q!.max ?? 5}` : type === 'nps' ? 'out of 10' : q?.unit ?? ''} />;
+  else if (look === 'number') body = <Numbers alone={!compared} parts={compared ? parts : seen} unit={unit} />;
   else if (look === 'line') { const v = seen.flatMap((p) => (p.r!.mean === undefined ? [] : [p.r!.mean])), low = type === 'scale' ? 1 : type === 'nps' ? 0 : Math.floor(Math.min(...v)), high = type === 'scale' ? q!.max ?? 5 : type === 'nps' ? 10 : Math.max(low + 1, Math.ceil(Math.max(...v))); body = <Line parts={parts} low={low} high={high} colour={colour} />; }
   else if (look === 'whole') body = <Whole two={type === 'yesno'} labels={labels} colour={colour} lines={seen.map((p) => ({ key: p.key, name: p.name, r: p.r }))} />;
-  else if (look === 'columns') body = <Columns labels={labels} parts={seen} share={share} ends={type === 'scale' || type === 'nps' ? [q!.low ?? '', q!.high ?? ''] : undefined} />;
-  else body = <Bars labels={labels} parts={seen} share={share} />;
-  return <>{body}{tell}{!compared && others}{note}</>;
+  else if (look === 'columns') body = <Columns colour={colour} lead={lead} labels={labels} parts={seen} share={share} ends={type === 'scale' || type === 'nps' ? [q!.low ?? '', q!.high ?? ''] : undefined} />;
+  else body = <Bars colour={colour} lead={lead} labels={labels} parts={seen} share={share} />;
+  return <>{first}{body}{tell}{!compared && others}{note}</>;
 }
 /** How many people a chart is about, in words, where that isn't everybody who answered. Only those who are drawn are counted. */
 export function answeredBy(reading: Reading, b: Block & { kind: 'chart' }) {

@@ -1,0 +1,23 @@
+/* The opening of a dashboard and of the answers (DashHead.tsx). Always light, like the survey it is about. */
+.dsb { position: relative; box-sizing: border-box; min-height: 340px; margin-bottom: 16px; border-radius: 20px; overflow: hidden; background: #fff; color: #262420; --ink: #262420; --muted: #57514b; }
+.dsb[data-small] { min-height: 232px; }
+.dsb[data-small] .dsb-words { padding: 24px 32px; } .dsb[data-small] .dsb-n { margin-top: 16px; } .dsb[data-small] .dsb-n b { font-size: 72px; } .dsb[data-small] .dsb-acts { margin-top: 16px; }
+.dsb-words { position: relative; display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; max-width: 560px; padding: 32px; }
+.dsb p { margin: 0; }
+.dsb-when { font: 700 14px/20px var(--sans); }
+.dsb :is(h1, h2) { margin: 4px 0 0; font: 600 32px/1.15 var(--serif); letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+.dsb-n { display: flex; align-items: baseline; gap: 12px; margin-top: 24px; }
+.dsb-n b { font: 600 104px/.86 var(--serif); letter-spacing: -.045em; font-variant-numeric: lining-nums; }
+.dsb-n span { font: 600 20px/1.2 var(--serif); }
+.dsb-below { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 12px; font: 500 15px/22px var(--sans); }
+.dsb-below button { padding: 0; border: 0; background: none; color: inherit; font: 700 15px/22px var(--sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.dsb-wait h3 { margin: 12px 0 8px; font: 600 20px/1.3 var(--serif); } .dsb-wait p + p { margin-top: 8px; } .dsb-words:has(.dsb-wait) { max-width: min(560px, 43%); }
+.dsb:not([data-small]):has(.dsb-wait) { min-height: 440px; } .dsb:not([data-small]):has(.dsb-wait) .dsb-words { padding: 48px 0 48px 48px; }
+.dsb-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+html:root .dsb .dsb-acts .btn { height: 36px; min-height: 36px; border-color: transparent; background: #fff; color: #262420; box-shadow: 0 1px 4px rgb(40 34 28 / .18); }
+html:root .dsb .dsb-acts .btn:hover:not(:disabled) { background: #fffaf2; }
+.dsb :is(button):focus-visible { outline: 3px solid var(--svy); outline-offset: 2px; }
+@container (max-width: 640px) {
+  .dsb.dsb.dsb { min-height: 0; padding-bottom: 164px; border-radius: 16px; }
+  .dsb.dsb.dsb .dsb-words { padding: 20px 20px 0; } .dsb :is(h1, h2) { font-size: 26px; } .dsb-n { margin-top: 16px; } .dsb-n b { font-size: 80px; } .dsb-words:has(.dsb-wait) { max-width: none; } html:root .dsb .dsb-acts .btn { height: 44px; }
+}

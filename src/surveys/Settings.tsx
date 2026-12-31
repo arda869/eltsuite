@@ -1,3 +1,4 @@
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { brokenRules, isScoredType, optionsOf, questionsOf, testsOf, type SurveyCond, type SurveyForm, type SurveyLayout, type SurveyQ, type SurveyRule, type SurveyType } from '../../functions/surveys/model.js';
 import { PCheck, PField, PHint, PRow, PRows, PSection, PSeg, PSelect } from '../editor/ElementPanel';
 import { PointsInput, ScoreRanges, StepPoints } from '../editor/SurveyScoring';
@@ -5,6 +6,8 @@ import { THEMES } from '../lib/themes';
 import { surveyColour } from './colour';
 import { answersOf, before, changeKind, KINDS, LAYOUT_NAMES, mapQuestion, mapSection, nameOf, newRule, sectionName, testWord } from './making';
 import type { Sel } from './Canvas';
+import { KIND_GROUPS } from './AddQuestion';
+import { KindArt } from './KindArt';
 import { LookPicker, type PreviewAbout } from './LookPicker';
 
 // The right of a survey's page: the settings of the question or section that is chosen, and of the survey itself. Everything
@@ -38,14 +41,34 @@ function Rules({ survey, cond, from, onChange, words }: { survey: SurveyForm; co
   );
 }
 
+/** How people answer: the three groups, and in each the ways as pictures of themselves. */
+function Kinds({ value, set, tone }: { value: SurveyType; set: (t: SurveyType) => void; tone: string }) {
+  const now = KINDS.find((k) => k.k === value)!, [group, setGroup] = useState(now.group), list = KINDS.filter((k) => k.group === group);
+  useEffect(() => setGroup(now.group), [now.group]);
+  const move = (e: KeyboardEvent<HTMLElement>) => {
+    const way = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 0, all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')], i = all.indexOf(document.activeElement as HTMLElement);
+    if (!way || i < 0) return;
+    e.preventDefault();
+    const next = (i + way + all.length) % all.length; set(list[next].k); all[next].focus();
+  };
+  return (
+    <div className="svk" style={{ ['--svy' as string]: tone }}>
+      <PSeg label="How people answer" value={group} options={KIND_GROUPS.map((g) => [g, g] as const)} set={setGroup} />
+      <div className="svk-tiles" role="radiogroup" aria-label={`${group}: how people answer`} onKeyDown={move}>
+        {list.map((k, i) => <button key={k.k} type="button" role="radio" aria-checked={value === k.k} tabIndex={value === k.k || (group !== now.group && !i) ? 0 : -1} onClick={() => { if (value !== k.k) set(k.k); }}><span className="ka-ground"><KindArt kind={k.k} /></span><span>{k.name}</span></button>)}
+      </div>
+      {group === now.group && <PHint>{now.about}.</PHint>}
+    </div>
+  );
+}
+
 function QuestionSettings({ survey, change, q }: P & { q: SurveyQ }) {
   const put = (patch: Partial<SurveyQ>) => change(mapQuestion(survey, q.id, (x) => ({ ...x, ...patch }))), earlier = before(survey, { q: q.id });
   const scored = !!survey.score && isScoredType(q.type) && !q.unscored, num = (v: string) => (v.trim() && Number.isFinite(Number(v)) ? Number(v) : undefined), list = q.type === 'single' || q.type === 'multi' || q.type === 'picture' || q.type === 'yesno';
   return (
     <>
       <PSection title="This question">
-        <PSelect label="How people answer" value={q.type} options={KINDS.map((k) => [k.k, k.name] as const)} set={(t: SurveyType) => change(mapQuestion(survey, q.id, (x) => changeKind(x, t)))} />
-        <PHint>{KINDS.find((k) => k.k === q.type)!.about}.</PHint>
+        <Kinds value={q.type} tone={surveyColour(survey.colour, survey.look)} set={(t) => change(mapQuestion(survey, q.id, (x) => changeKind(x, t)))} />
         <PCheck on={!!q.needed} set={(v) => put({ needed: v || undefined })}>People have to answer it</PCheck>
         {(q.type === 'single' || q.type === 'multi' || q.type === 'rank' || q.type === 'picture') && <PCheck on={!!q.mixed} set={(v) => put({ mixed: v || undefined })}>Mix the choices for each person</PCheck>}
         {q.type === 'scale' && <PSeg label="Numbers" value={String(q.max ?? 5)} options={[['5', '1 to 5'], ['10', '1 to 10']]} set={(v) => put({ max: Number(v) })} />}
@@ -90,6 +113,15 @@ export function SurveySettings({ survey, change, anonymous, locked, small, look 
   const problems = brokenRules(survey).length;
   return (
     <>
+      <PSection title="How it looks">
+        <LookPicker {...look} set={(l) => { if (l !== (survey.look ?? 'professional')) change({ ...survey, look: l, art: survey.art ?? 'hills' }); }} setArt={(art) => change({ ...survey, art })} />
+        <div className="el-field"><span className="el-label" id="svs-colour">Colour</span>
+          <span className="svs-colours" role="radiogroup" aria-labelledby="svs-colour">
+            <button type="button" role="radio" aria-checked={!survey.colour} onClick={() => change({ ...survey, colour: undefined })} className="is-class">Class colour</button>
+            {THEMES.filter((t) => t.key !== 'plum').map((t) => <button key={t.key} type="button" role="radio" aria-checked={survey.colour === t.key} aria-label={t.name} data-tip={t.name} style={{ ['--c' as string]: surveyColour(t.key, survey.look) }} onClick={() => change({ ...survey, colour: t.key })} />)}
+          </span>
+        </div>
+      </PSection>
       <PSection title="Who sees the answers">
         {locked ? <PHint>{anonymous ? 'This survey is anonymous.' : 'This survey is with names.'} Somebody has answered, so this can’t change any more.</PHint> : (
           <>
@@ -99,15 +131,8 @@ export function SurveySettings({ survey, change, anonymous, locked, small, look 
           </>
         )}
       </PSection>
-      <PSection title="How it looks">
+      <PSection title="Questions on a page">
         <PSelect label="People see" value={survey.layout} options={(['one', 'section', 'all'] as SurveyLayout[]).map((k) => [k, LAYOUT_NAMES[k]] as const)} set={(layout) => change({ ...survey, layout })} />
-        <LookPicker {...look} set={(l) => { if (l !== (survey.look ?? 'professional')) change({ ...survey, look: l, art: survey.art ?? 'hills' }); }} setArt={(art) => change({ ...survey, art })} />
-        <div className="el-field"><span className="el-label" id="svs-colour">Colour</span>
-          <span className="svs-colours" role="radiogroup" aria-labelledby="svs-colour">
-            <button type="button" role="radio" aria-checked={!survey.colour} onClick={() => change({ ...survey, colour: undefined })} className="is-class">Class colour</button>
-            {THEMES.filter((t) => t.key !== 'plum').map((t) => <button key={t.key} type="button" role="radio" aria-checked={survey.colour === t.key} aria-label={t.name} data-tip={t.name} style={{ ['--c' as string]: surveyColour(t.key, survey.look) }} onClick={() => change({ ...survey, colour: t.key })} />)}
-          </span>
-        </div>
       </PSection>
       <PSection title="Score">
         <PCheck on={!!survey.score} set={(v) => change({ ...survey, score: v ? { on: true, show: true, profiles: [] } : undefined })}>Add up a score and say what it means</PCheck>

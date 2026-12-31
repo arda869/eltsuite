@@ -46,6 +46,7 @@
   }
   .svy[data-words='long'][data-layout='one'] .svy-q h2 { font-size: clamp(27px, 3cqw, 38px); line-height: 1.18; } .svy[data-words='most'][data-layout='one'] .svy-q h2 { font-size: clamp(22px, 2.2cqw, 28px); line-height: 1.28; letter-spacing: -.01em; }
 
-  .lkp-dash { margin-bottom: 16px; padding: 8px 0 16px; border-bottom: 4px solid var(--svy); color: var(--ink); } .lkp-dash b { font: 600 44px/1.05 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .dsb { background: color-mix(in srgb, var(--svy) 9%, #fcf9f3); } .lkp-dash svg { position: absolute; right: 64px; top: 50%; width: 224px; transform: translateY(-50%); fill: none; stroke: color-mix(in srgb, var(--svy) 20%, #fff); stroke-width: 24; } .lkp-dash circle + circle { stroke: var(--svy); }
+  @container (max-width: 640px) { .lkp-dash svg { right: 20px; top: auto; bottom: 20px; width: 96px; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .lkp-band i { transition: none; } }
 }

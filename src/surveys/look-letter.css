@@ -59,8 +59,8 @@
   @container (min-width: 560px) { .svq-grid .svq-opt { margin: 4px; border-radius: 10px; } }
 
   /* The dashboard: what came back. Numbers are stamps, charts are printed sheets. */
-  .lkc-dash { position: relative; box-sizing: border-box; height: 152px; margin-bottom: 16px; padding: 0 32px; display: flex; align-items: center; border: 10px solid transparent; border-radius: 10px; background: linear-gradient(var(--cream), var(--cream)) padding-box, var(--post) border-box; overflow: hidden; }
-  .lkc-dash b { font: 600 64px/1 Fraunces, serif; letter-spacing: -.03em; color: #262420; } .lkc-dash .lkc-stamp { position: absolute; right: 32px; top: 4px; width: 92px; } .lkc-dash .lkc-mark { animation: none; top: 14%; }
+  .dsb { border: 10px solid transparent; background: linear-gradient(#fdf2e1, #fdf2e1) padding-box, repeating-linear-gradient(135deg, var(--svy) 0 18px, #fdf2e1 18px 30px, #3f93a0 30px 48px, #fdf2e1 48px 60px) border-box; }
+  .lkc-dash { position: absolute; inset: 0; } .lkc-dash .lkc-stamp { position: absolute; right: 48px; top: 28px; width: 156px; transform: rotate(3deg); } .lkc-dash .lkc-mark { animation: none; top: 14%; }
 
   .svl-card, .lkc-card { display: grid; place-items: center; width: 100%; height: 100%; } .lkc-card { background: var(--desk); } .lkc-card .lkc-stamp { width: 116px; transform: rotate(-3deg); }
   @media (prefers-reduced-motion: reduce) { .lkc-mark, .svq-opt[data-on] .svq-mark path { animation: none; } }

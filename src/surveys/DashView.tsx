@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CantOpen } from '../components/CantOpen';
 import { useAuth } from '../lib/auth';
 import { EmailLink, mail } from '../public/EmailLink';
+import { DashHead } from './DashHead';
 import { ReadBlocks, sayOf } from './Blocks';
 import { surveyColour } from './colour';
 import { boardAt, whyNot, type Door, type SharedBoard } from './store';
@@ -31,8 +32,9 @@ function View({ door, open = false }: { door: Door; open?: boolean }) {
   const form = reading?.form ?? {}, ink = surveyColour(about.colour, form.look);
   return (
     <div className="dshv">
-      <header><div>{about.logo && <img src={about.logo} alt={about.org} />}<div><h1>{about.title}</h1><p>{[about.by, about.org, about.anonymous ? 'Anonymous answers' : ''].filter(Boolean).join(' · ')}</p><p>{[round.of > 1 ? `Round ${round.n}` : '', dates].filter(Boolean).join(' · ')}</p></div><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></header>
+      <header><div>{about.logo && <img src={about.logo} alt={about.org} />}<div><p>{[about.by, about.org, about.anonymous ? 'Anonymous answers' : ''].filter(Boolean).join(' · ')}</p></div><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></header>
       <main className="dsh"><div className="dsh-page">
+        <DashHead as="h1" small title={about.title} survey={form} tone={ink} end={!!round.till} when={[round.of > 1 ? `Round ${round.n}` : '', dates].filter(Boolean).join(' · ')} {...(reading?.all ? { n: reading.n, of: reading.n === 1 ? 'person’s answers here' : 'people’s answers here' } : {})} />
         {[...(got.filtered ? ['These are some of the answers: the person who shared this has filtered them.'] : []), ...sayOf(reading, board)].map((t) => <p key={t} className="dsh-say">{t}</p>)}
         <ReadBlocks board={board} reading={reading} colour={ink} />
       </div></main>

@@ -41,28 +41,19 @@ export function cleanBoard(raw) {
 }
 /** The questions whose themes the maker has checked, in the round a dashboard shows. */
 export const themedIn = (state, round) => { const all = state?.rounds ?? [], r = all.find(x => x.n === round) ?? all.at(-1); return Object.entries(state?.themed?.[r?.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q); };
-/** The dashboard a survey has by itself: how many answered, the averages, then every question the way that suits it. Written
- *  answers show in their themes once those are checked. */
+/** The dashboard a survey has by itself: the ratings, then every question the way that suits it, side by side where they are
+ *  small. How many answered stands over it. Written answers show in their themes once those are checked. */
 export function autoBoard(def, themed = []) {
-  const qs = questionsOf(def), blocks = [{ id: 'count', kind: 'chart', q: 'count', show: 'number', w: 1, h: 1 }];
-  const add = (q, show, w, h, tag = '') => blocks.push({ id: `a-${q}${tag}`, kind: 'chart', q, show, w, h });
-  if (def.score?.on) add('score', 'number', 1, 1, '-n');
-  for (const q of qs.filter(x => ['scale', 'nps', 'number'].includes(x.type)).slice(0, def.score?.on ? 2 : 3)) add(q.id, 'number', 1, 1, '-n');
-  // The first row is always full.
-  blocks[0].w = [4, 2, 2, 1][blocks.length - 1]; if (blocks.length === 2) blocks[1].w = 2;
-  const top = blocks.length;
-  if (def.score?.on) add('score', 'bars', 2, 2);
-  const big = q => q.type === 'grid' || isWritten(q), look = q => (themed.includes(q.id) ? 'themes' : looksFor(q.type)[0]);
-  // Those that fill a row come after a pair, so no row is left half empty.
-  let open = def.score?.on ? 1 : 0, later = [];
-  for (const q of qs) {
-    if (big(q)) { if (open % 2) later.push(q); else add(q.id, look(q), 4, 1); continue; }
-    add(q.id, looksFor(q.type)[0], 2, 2); open++;
-    if (open % 2 === 0) { for (const l of later) add(l.id, look(l), 4, 1); later = []; }
-  }
-  // So does one with nothing beside it at the end.
-  if (open % 2) { const alone = blocks.findLastIndex((b, i) => i >= top && b.w === 2); if (alone >= 0) blocks[alone].w = 4; }
-  for (const l of later) add(l.id, look(l), 4, 1);
+  const qs = questionsOf(def), blocks = [], rates = x => ['scale', 'nps', 'number'].includes(x.type);
+  const add = (q, show, w, h) => blocks.push({ id: `a-${q}`, kind: 'chart', q, show, w, h });
+  const look = q => (themed.includes(q.id) ? 'themes' : looksFor(q.type)[0]);
+  const halves = [...(def.score?.on ? [{ id: 'score', show: 'bars' }] : []), ...[...qs.filter(rates), ...qs.filter(x => !rates(x) && x.type !== 'grid' && !isWritten(x)), ...qs.filter(isWritten)].map(q => ({ id: q.id, show: look(q) }))];
+  // Statements fill a row, so they come after the first pair and no row is left half empty.
+  halves.forEach((x, i) => {
+    add(x.id, x.show, i === halves.length - 1 && i % 2 === 0 ? 4 : 2, 2);
+    if (i === Math.min(1, halves.length - 1)) for (const q of qs.filter(y => y.type === 'grid')) add(q.id, look(q), 4, 1);
+  });
+  if (!halves.length) for (const q of qs) add(q.id, look(q), 4, 1);
   return cleanBoard({ blocks });
 }
 /** The dashboard as it is now. `auto`: nobody has changed its blocks, so it follows the questions. */

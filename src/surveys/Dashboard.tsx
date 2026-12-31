@@ -15,13 +15,13 @@ import { newId } from '../lib/tasks';
 import { useKept } from '../tools/useTool';
 import { BlockIn, sayOf } from './Blocks';
 import { Grip } from './Canvas';
-import { LOOK_NAMES, looksNow, nameOfBlock } from './charts';
+import { LOOK_NAMES, looksNow, nameOfBlock, starOf } from './charts';
 import { surveyColour } from './colour';
-import { DashHead } from './DashHead';
+import { DashHead, WaitWords } from './DashHead';
 import { gripBlock } from './gridGrip';
 import { Grow } from './Grow';
 import { turnoutLine, useAsked, useTurnout } from './asked';
-import { desk, whyNot, type SurveyState } from './store';
+import { closeWords, desk, openNow, whyNot, type SurveyState } from './store';
 import { useReading } from './useReading';
 
 // The dashboard a survey has by itself, and the page where its maker changes it: a click chooses a block, its handle moves it,
@@ -37,7 +37,9 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
   const { value: raw, change: keep, status, save } = useKept<Board>(d.id, 'dash', d.dash, () => ({ v: 0 }) as unknown as Board);
   const { reading, wrong, again } = useReading(d.id, state, { compare: raw.compare ?? '', round: raw.round, where: raw.where ?? [], same: raw.same });
   const form = reading?.form ?? survey, themed = themedIn(state, raw.round), board = useMemo(() => boardOf(raw, form, themed), [raw, form, themed.join()]) // eslint-disable-line react-hooks/exhaustive-deps
-  const panels = usePanels('ll.surveyPanels', 1100), phone = usePhone();
+  // The pane has nothing to say until a block is chosen, so it opens and folds with the choice.
+  const side = usePanels('ll.surveyDash', 1100), [held, setHeld] = useState(false), phone = usePhone();
+  const panels = side.compact ? side : { ...side, right: held, toggleRight: () => { side.move(); setHeld((v) => !v); }, cls: side.cls.replace(' no-right', '') + (held ? '' : ' no-right') };
   const [on, setOn] = useState(''), [tab, setTab] = useState<Tab>('dash'), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null), ink = surveyColour(colour, survey.look);
   // Changing a block makes the dashboard the maker's own: until then it follows the questions.
   const change = (blocks: Block[]) => { const { auto: _auto, ...b } = board; keep({ ...b, v: 1, blocks }); };
@@ -50,6 +52,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
   // Undo puts the one block back where it was, in the dashboard as it is by then.
   const back = useRef((_b: Block, _next?: string) => {}); back.current = (b, next) => { const i = blocks.findIndex((x) => x.id === next); if (!blocks.some((x) => x.id === b.id)) change([...blocks.slice(0, i < 0 ? blocks.length : i), b, ...(i < 0 ? [] : blocks.slice(i))]); };
   const size = (b: Block, w: number, h: number) => { w = Math.max(1, Math.min(WIDE, w)); h = Math.max(1, Math.min(TALL, h)); if (w !== b.w || h !== b.h) put(b.id, { w, h }); };
+  const picked = !!chosen; useEffect(() => { side.move(); setHeld(picked); }, [picked]); // eslint-disable-line react-hooks/exhaustive-deps
   const settings = (t: Tab) => { setTab(t); if (!panels.right) panels.toggleRight(); };
 
   const chart = (q: string, show: string, w = 2, h = 2): Block => ({ id: newId(), kind: 'chart', q, show, w, h }) as Block;
@@ -134,24 +137,31 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
       <button type="button" className="svc-act" aria-label="Remove block" data-tip="Remove block" onClick={() => remove(b)}><UiIcon name="trash" size={18} /></button>
     </>
   );
+  // Over the blocks: how many answered, and who is still to answer.
+  const star = starOf(drawn, form, reading), open = openNow(round), asking = !!last && !!turnout, waiting = !!state?.anonymous && !!round && open && !round.done, [arrange, setArrange] = useState(false), toCome = asking ? turnout.of - turnout.done : 0;
+  const close = async () => { if (!(await ask(closeWords(title), { ok: 'Close the survey' }))) return; setBusy(true); try { await desk(d.id, 'stop'); } catch (e) { void tell(whyNot(e, 'We couldn’t close the survey. Check your connection and try again.')); } setBusy(false); };
+  const band = <DashHead title={title} survey={survey} tone={ink} end={!!round && !open} part={asking && turnout.of ? turnout.done / turnout.of : undefined}
+    when={!round ? 'Not sent yet' : [open ? 'Open' : 'Closed', (state?.rounds.length ?? 0) > 1 ? `round ${round.n}` : '', state?.anonymous ? 'anonymous' : ''].filter(Boolean).join(' · ')}
+    {...(round && !round.hidden && !waiting ? { n: round.count, of: round.count === 1 ? 'person answered' : 'people answered' } : {})}
+    below={waiting ? <WaitWords least={reading?.least} /> : asking && !!round?.count && toCome > 0 ? <>{turnout.more > 0 && <span>{turnoutLine(turnout)}.</span>}<button type="button" onClick={onAnswers}>{toCome === 1 ? 'One person hasn’t answered yet' : `${toCome} haven’t answered yet`}</button></> : asking && !!round?.count ? <span>Everyone you asked has answered.</span> : !!round?.count && !state?.anonymous ? /* The place of the line, while it is being counted. */ <span>&nbsp;</span> : undefined}
+    acts={waiting ? <><button type="button" className="btn" onClick={onSend}>Ask more people</button><button type="button" className="btn" disabled={busy} onClick={() => void close()}>Close the survey</button></> : phone ? undefined : <><button type="button" className="btn" onClick={onShare}><UiIcon name="groups" size={16} /> Share the dashboard</button><button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button></>} />;
   return (
     <><SidePaneLayout panels={panels} label="Dashboard settings" sheet="58dvh" tabs={phone ? (tab === 'dash' || !chosen ? [['dash', 'Compare']] : [['block', 'Block']]) : chosen ? [['block', 'Block']] : [['dash', 'Dashboard']]} tab={chosen && (!phone || tab === 'block') ? 'block' : 'dash'} onTab={setTab} pane={<div className="el-panel svs">{pane}</div>}>
       <SaveState className="svc-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>
       <div className="dsh" ref={box} onClick={(e) => { if (e.target === e.currentTarget) setOn(''); }}><div className="dsh-page" onClick={(e) => { if (e.target === e.currentTarget) setOn(''); }}>
-        {!phone && <div className="dsh-bar" role="group" aria-label="What the dashboard shows">{narrow}<span className="dsh-gap" />
-          <button type="button" className="btn" onClick={onShare}><UiIcon name="groups" size={16} /> Share the dashboard</button>
-          <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button>
+        {band}
+        {waiting && <div className="dsh-after"><button type="button" className="btn" aria-expanded={arrange} onClick={() => setArrange(!arrange)}>{arrange ? 'Hide the charts to come' : 'Arrange the charts to come'}</button>{!phone && <><button type="button" className="btn" onClick={onShare}><UiIcon name="groups" size={16} /> Share the dashboard</button><button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button></>}</div>}
+        {!phone && (!waiting || arrange) && <div className="dsh-bar" role="group" aria-label="What the dashboard shows">{narrow}<span className="dsh-gap" />
           <button type="button" className="btn" aria-haspopup="menu" disabled={blocks.length >= MOST_BLOCKS} onClick={(e) => addMenu(e.currentTarget)}><UiIcon name="plus" size={16} /> Add a block</button></div>}
-        <div role="status">{wrong ? <p className="dsh-wrong"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={again}>Try again</button></p> : state !== undefined && !state?.rounds.length ? <p className="dsh-say">Nobody has been asked yet. The charts fill as people answer. <button type="button" className="s2-link" onClick={onSend}>Send the survey</button></p> : [...(last && turnout ? [`${turnoutLine(turnout)}.`] : []), ...(shared && (state?.rounds.length ?? 0) > 1 && state!.board!.round ? [`The dashboard you shared shows round ${state!.board!.round}. You can change that in Share the dashboard.`] : []), ...sayOf(reading, board)].map((t) => <p key={t} className="dsh-say">{t}</p>)}</div>
-        <DashHead title={title} survey={survey} tone={ink} />
-        <div className="dsh-grid" style={{ ['--svd-own' as string]: ink }}>
+        <div role="status">{wrong ? <p className="dsh-wrong"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={again}>Try again</button></p> : state !== undefined && !state?.rounds.length ? <p className="dsh-say">Nobody has been asked yet. The charts fill as people answer. <button type="button" className="s2-link" onClick={onSend}>Send the survey</button></p> : [...(shared && (state?.rounds.length ?? 0) > 1 && state!.board!.round ? [`The dashboard you shared shows round ${state!.board!.round}. You can change that in Share the dashboard.`] : []), ...(waiting ? [] : sayOf(reading, board))].map((t) => <p key={t} className="dsh-say">{t}</p>)}</div>
+        {(!waiting || arrange) && <div className="dsh-grid" style={{ ['--svd-own' as string]: ink }}>
           {drawn.map((b) => { const i = blocks.indexOf(b), mine = b.id === on, name = b.kind === 'text' ? b.text.trim() || 'Text' : nameOfBlock(form, b); return (
-            <section key={b.id} data-block={b.id} data-on={mine || undefined} className="dsh-block is-made" data-kind={b.kind} data-w={b.w} aria-label={short(name)} style={{ ['--w' as string]: b.w, ['--h' as string]: b.h }}
+            <section key={b.id} data-block={b.id} data-on={mine || undefined} className="dsh-block is-made" data-kind={b.kind} data-is={aboutOf(form, b)?.type} data-star={b.id === star || undefined} data-w={b.w} aria-label={short(name)} style={{ ['--w' as string]: b.w, ['--h' as string]: b.h }}
               onClickCapture={() => { if (!mine) { setOn(b.id); setTab('block'); } }} onFocusCapture={() => { if (!mine) { setOn(b.id); setTab('block'); } }}
               onPointerDown={(e) => { if (e.pointerType !== 'mouse' && !(e.target as HTMLElement).closest('button, textarea, input, .svd-scroll')) gripBlock(e, { block: e.currentTarget, scroll: box.current, hold: true, onHeld: () => setOn(b.id), drop: (el, after) => move(b.id, blocks.findIndex((x) => x.id === el.dataset.block) + (after ? 1 : 0)) }); }}>
               <Grip label={`Move ${short(name)}`} onPointerDown={(e) => { e.stopPropagation(); gripBlock(e, { block: e.currentTarget.closest<HTMLElement>('.dsh-block')!, scroll: box.current, drop: (el, after) => move(b.id, blocks.findIndex((x) => x.id === el.dataset.block) + (after ? 1 : 0)) }); }} onKeyDown={(e) => { const way = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : 0; if (way) { e.preventDefault(); move(b.id, way < 0 ? i - 1 : i + 2); } }} />
               {b.kind === 'text' ? <Grow className={b.big ? 'dsh-big' : 'dsh-text'} aria-label={b.big ? 'Heading' : 'Text'} placeholder={b.big ? 'Write a heading' : 'Write what the numbers mean'} value={b.text} maxLength={4000} onText={(text) => put(b.id, { text })} />
-                : reading || state === undefined || state?.rounds.length ? <BlockIn b={b} reading={reading} colour={ink} /> : <><header className="dsh-head"><h3>{name}</h3></header><p className="svd-hush svd">No answers yet.</p></>}
+                : reading || state === undefined || state?.rounds.length ? <BlockIn fine b={b} reading={reading} colour={ink} /> : <><header className="dsh-head"><h3>{name}</h3></header><p className="svd-hush svd">No answers yet.</p></>}
               {mine && !phone && <div className="dsh-acts" role="group" aria-label={`${short(name)}: actions`}>{acts(b, i)}</div>}
               {mine && <button type="button" className="dsh-size" aria-label={`Size of ${short(name)}`} data-tip="Drag to change the size, or use the arrow keys"
                 onKeyDown={(e) => { const w = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0, h = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (w || h) { e.preventDefault(); size(b, b.w + w, b.h + h); } }}
@@ -159,8 +169,8 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
                 <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M14 4v6a4 4 0 0 1-4 4H4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></button>}
             </section>
           ); })}
-        </div>
-        {!drawn.length && <p className="dsh-none">Nothing on the dashboard yet. Choose Add a block to put a chart or some text here.</p>}
+        </div>}
+        {(!waiting || arrange) && !drawn.length && <p className="dsh-none">Nothing on the dashboard yet. Choose Add a block to put a chart or some text here.</p>}
       </div></div>
     </SidePaneLayout>
       {phone && <PhoneFoot label="Dashboard">{chosen ? <>{acts(chosen, at)}<button type="button" className="btn" onClick={() => settings('block')}>Settings</button></> : <>

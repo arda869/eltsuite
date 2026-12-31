@@ -1,13 +1,15 @@
 // The name of an open file, lesson, recording or video, renamed where it shows. One field for every bar.
 // Clicking it picks the whole name, so typing replaces it; a second click puts the cursor in it. Enter or
 // leaving keeps the new name, Escape brings the old one back, and an empty name becomes the old one again.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { tell } from '../lib/ask';
 import { nameFailed } from '../lib/fileNames';
 import { byTouch } from '../lib/touch';
 import './file-name.css';
 
-export function FileName({ value, label, onSave, onType, suggest, next, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled }: {
+type Field = HTMLInputElement | HTMLTextAreaElement;
+
+export function FileName({ value, label, onSave, onType, suggest, next, className = 'dp-title', least = 6, placeholder, maxLength = 160, disabled, wraps }: {
   value: string;
   label: string;
   /** Keeps the new name. Left out where every letter typed is already kept (`onType`). */
@@ -24,6 +26,8 @@ export function FileName({ value, label, onSave, onType, suggest, next, classNam
   placeholder?: string;
   maxLength?: number;
   disabled?: boolean;
+  /** A large title on a page: a long name goes on to another line. */
+  wraps?: boolean;
 }) {
   // What is typed, or a new name on its way to being kept; null shows `value`.
   const [draft, setDraft] = useState<string | null>(null);
@@ -44,7 +48,7 @@ export function FileName({ value, label, onSave, onType, suggest, next, classNam
   // A page that hears every letter has it all in `value`, also when it gives the file another name itself.
   const shown = onSave ? draft ?? value : value;
   const type = (name: string) => { now.current.draft = name; setDraft(name); onType?.(name); };
-  const finish = (el: HTMLInputElement) => {
+  const finish = (el: Field) => {
     editing.current = false;
     el.scrollLeft = 0;
     const typed = onSave ? now.current.draft ?? value : value;
@@ -58,11 +62,23 @@ export function FileName({ value, label, onSave, onType, suggest, next, classNam
       void tell(nameFailed(e));
     });
   };
+  const box = useRef<Field>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!wraps || !el) return;
+    const fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+    fit(); void document.fonts?.ready.then(fit);
+    const o = new ResizeObserver(fit); if (el.parentElement) o.observe(el.parentElement);
+    return () => o.disconnect();
+  }, [wraps, shown]);
+  // One field either way: only its element differs.
+  const Box = (wraps ? 'textarea' : 'input') as 'input';
   return (
-    <input
+    <Box
+      ref={box as RefObject<HTMLInputElement>}
+      {...(wraps ? { rows: 1 } : { size: Math.max(least, shown.length + 2) })}
       className={'file-name ' + className}
       value={shown}
-      size={Math.max(least, shown.length + 2)}
       aria-label={label}
       placeholder={placeholder}
       maxLength={maxLength}
@@ -83,7 +99,7 @@ export function FileName({ value, label, onSave, onType, suggest, next, classNam
         if (fresh.current && !byTouch() && el.selectionStart === el.selectionEnd) el.select();
         fresh.current = false;
       }}
-      onChange={(e) => type(e.target.value)}
+      onChange={(e) => type(wraps ? e.target.value.replace(/\n/g, ' ') : e.target.value)}
       onBlur={(e) => finish(e.currentTarget)}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
@@ -101,5 +117,5 @@ function writeOn(next: string) {
   if (el instanceof HTMLInputElement) el.setSelectionRange(el.value.length, el.value.length);
 }
 /** The whole name, to type over. With a finger, the end of it: a chosen name brings up the phone's own menu over the page. */
-const choose = (el: HTMLInputElement) => (byTouch() ? el.setSelectionRange(el.value.length, el.value.length) : el.select());
+const choose = (el: Field) => (byTouch() ? el.setSelectionRange(el.value.length, el.value.length) : el.select());
 const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();

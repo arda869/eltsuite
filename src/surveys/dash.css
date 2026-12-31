@@ -54,3 +54,43 @@
 @media (max-width: 520px) { .dshv > header > div:has(img) { flex-wrap: wrap; } .dshv > header img { flex-basis: 100%; object-fit: contain; object-position: left; } .dshv > header .btn { min-height: 44px; } }
 @media print { .dshv { background: #fff; } .dshv > header .btn, .dshv > footer { display: none; } .dsh-block { break-inside: avoid; } }
 .phone-foot:has(> .svc-act) { gap: 4px; padding-left: 12px; padding-right: 12px; }
+
+/* The dashboard on the screen: blocks of different weight, the answer first and the chart under it. */
+.dsh-page { max-width: 1200px; padding: 16px 24px 96px; }
+.dsh-block { padding: 24px; border-color: var(--hair); border-radius: 20px; display: flex; flex-direction: column; }
+.dsh-block > .svd { flex: 1; display: flex; flex-direction: column; font-size: 15px; }
+.dsh-head { margin-bottom: 16px; } .dsh-head h3, .dsh-block:has(.svd-big) .dsh-head h3, .dsh-block[data-w='1'] .dsh-head h3 { font: 600 20px/1.3 Fraunces, serif; letter-spacing: -.01em; text-wrap: balance; } .dsh-block[data-w='1'] .dsh-head h3 { font-size: 17px; }
+.dsh-head small { margin-top: 4px; font-size: 13px; }
+:is(.dsh, .dsh-fine) .svd-big b { font: 600 72px/.95 Fraunces, serif; letter-spacing: -.04em; } :is(.dsh, .dsh-fine) .svd-big span { font-size: 16px; }
+.svd .svd-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 20px; } .svd-lead b { font: 600 72px/.95 Fraunces, serif; letter-spacing: -.04em; font-variant-numeric: lining-nums; } .svd-lead span { color: var(--svd-soft, #66615b); font-size: 16px; }
+.svd-lead.is-words b { font-size: 36px; line-height: 1.1; letter-spacing: -.02em; }
+:is(.dsh, .dsh-fine) .svd-lead + .svd-cols { margin-top: auto; }
+/* Beside a taller card, bars grow to fill theirs. */
+.dsh-block[data-w='2'] .svd-lead ~ .svd-bars { flex: 1; justify-content: space-evenly; } .dsh-block[data-w='2'] .svd-lead ~ .svd-bars .svd-row { flex: 1; max-height: 72px; grid-template-rows: 100%; } .dsh-block[data-w='2'] .svd-lead ~ .svd-bars .svd-track { height: 100%; min-height: 24px; max-height: 48px; }
+.dsh-block[data-is='yesno'] .svd-lead ~ .svd-wholes, .dsh-block[data-is='yesno'] .svd-lead ~ .svd-wholes > li, .dsh-block[data-is='yesno'] .svd-lead ~ .svd-wholes .svd-whole { flex: 1; min-height: 64px; } .dsh-block[data-is='yesno'] .svd-lead ~ .svd-wholes > li { display: flex; flex-direction: column; } .dsh-block[data-is='yesno'] .svd-lead ~ .svd-wholes .svd-whole > span { align-items: flex-end; padding-bottom: 12px; font: 600 24px/1 Fraunces, serif; }
+:is(.dsh, .dsh-fine) [data-rest] :is(.svd-track, .svd-col) i { background: color-mix(in srgb, var(--svd) 34%, var(--svd-card, #fff)); }
+:is(.dsh, .dsh-fine) .svd-row { min-height: 32px; } :is(.dsh, .dsh-fine) .svd-track { height: 24px; background: none; } :is(.dsh, .dsh-fine) .svd-track i { border-radius: 4px; } :is(.dsh, .dsh-fine) .svd-row .svd-n { font-size: 15px; } :is(.dsh, .dsh-fine) .svd-row:not([data-rest]) :is(.svd-label, .svd-n) { font-weight: 700; } :is(.dsh, .dsh-fine) .svd-row[data-rest] .svd-n { font-weight: 500; }
+:is(.dsh, .dsh-fine) .svd-many .svd-row { min-height: 18px; } :is(.dsh, .dsh-fine) .svd-many .svd-track { height: 14px; }
+:is(.dsh, .dsh-fine) .svd-stand { --svd-high: 148px; border-color: var(--svd-line, #d6d3cd); } :is(.dsh, .dsh-fine) .svd-col { flex-basis: 56px; } :is(.dsh, .dsh-fine) .svd-cols:has(.svd-col + .svd-col) .svd-col { flex-basis: 24px; } :is(.dsh, .dsh-fine) .svd-cols { gap: 8px; } :is(.dsh, .dsh-fine) .svd-col i { border-radius: 6px 6px 0 0; } :is(.dsh, .dsh-fine) .svd-col b { font-size: 14px; line-height: 22px; } :is(.dsh, .dsh-fine) .svd-foot { font-size: 13px; margin-top: 8px; } :is(.dsh, .dsh-fine) .svd-ends { font-size: 13px; }
+:is(.dsh, .dsh-fine) .svd-wholes { gap: 16px; } :is(.dsh, .dsh-fine) .svd-whole { height: 40px; } :is(.dsh, .dsh-fine) .svd-whole > span { font-size: 14px; } :is(.dsh, .dsh-fine) .svd-whole > span:first-child { border-radius: 10px 4px 4px 10px; } :is(.dsh, .dsh-fine) .svd-whole > span:last-child { border-radius: 4px 10px 10px 4px; } :is(.dsh, .dsh-fine) .svd-whole > span:only-child { border-radius: 10px; } :is(.dsh, .dsh-fine) .svd-whole b { padding-left: 12px; }
+@container (min-width: 900px) { .dsh-block[data-w='4'] .svd-grid .svd-wholes > li { display: grid; grid-template-columns: minmax(0, 30%) minmax(0, 1fr); column-gap: 24px; align-items: center; } .dsh-block[data-w='4'] .svd-grid .svd-wholes .svd-label { margin: 0; font-size: 16px; } .dsh-block[data-w='4'] .svd-grid .svd-rest { grid-column: 2; } }
+/* The key rating, on the survey's colour. */
+.dsh-block[data-star] { --svd: #fff; --svd-card: var(--svd-own); --svd-ink: #fff; --svd-soft: #fff; --svd-line: rgb(255 255 255 / .4); --svd-badge: #262420; background: var(--svd-own); border-color: transparent; color: #fff; }
+.dsh-block[data-star] [data-rest] :is(.svd-track, .svd-col) i { background: rgb(255 255 255 / .42); }
+.dsh-block[data-star] .svd-lead b, .dsh-block[data-star] .svd-big b { font-size: 104px; line-height: .86; }
+.dsh-block[data-star][data-on] { box-shadow: 0 0 0 3px var(--svd-card), 0 0 0 5px var(--ink); }
+.dsh-block[data-star] .dsh-acts, .dsh-block[data-star] .dsh-size { --svd-card: #fff; --svd-ink: #262420; --svd-soft: #a9a49d; }
+/* What people wrote: their words, large, on a sheet of the survey's palest shade. */
+.dsh-block:is([data-is='text'], [data-is='short']) { background: color-mix(in srgb, var(--svd-own) 7%, #fbf8f3); border-color: transparent; }
+:root[data-theme='dark'] .dsh:not(.dshv .dsh) .dsh-block:is([data-is='text'], [data-is='short']) { background: color-mix(in srgb, var(--svd-own) 20%, var(--paper)); }
+:is(.dsh, .dsh-fine) .svd-words { gap: 0; } :is(.dsh, .dsh-fine) .svd-words li { padding: 12px 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--svd) 24%, transparent); font-size: 17px; line-height: 1.45; } :is(.dsh, .dsh-fine) .svd-words li:first-child { padding: 0 0 20px; border: 0; font-size: 26px; line-height: 1.25; letter-spacing: -.01em; }
+:is(.dsh, .dsh-fine) .svd-words li:first-child::before { content: '“'; display: block; height: 32px; color: var(--svd); font: 600 72px/1 Fraunces, serif; }
+/* Parts being compared, on a dark page: lighter steps of the same colour. */
+:root[data-theme='dark'] :is(.dsh:not(.dshv .dsh) .dsh-grid, .sva .sva-list) { --part-0: color-mix(in srgb, var(--svd-own) 62%, #fff); --part-1: color-mix(in srgb, var(--svd-own) 20%, #fff); --part-2: var(--svd-own); --part-3: #8f8880; }
+/* An anonymous survey while it is open: under its band, nothing is drawn that isn't known. */
+.dsh-after { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 24px 0; } .dsh-after .btn { height: 36px; min-height: 36px; }
+@container (max-width: 760px) { .dsh-page { padding: 12px 12px 72px; } .dsh-block { padding: 20px; border-radius: 16px; } .dsh-block[data-star] .svd-lead b { font-size: 80px; } .svd-lead b { font-size: 56px; } .svd-lead.is-words b { font-size: 28px; } :is(.dsh, .dsh-fine) .svd-stand { --svd-high: 120px; } :is(.dsh, .dsh-fine) .svd-words li:first-child { font-size: 22px; } }
+@container (min-width: 521px) and (max-width: 760px) { .dsh-block[data-w='2'] { grid-column: span 2; } }
+
+.svd-words small { display: block; margin-top: 4px; color: var(--svd-soft, #66615b); font: 500 14px/20px Karla, sans-serif; letter-spacing: 0; }
+@container (max-width: 640px) { .dsh-after .btn { height: 44px; min-height: 44px; } }

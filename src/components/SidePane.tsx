@@ -17,8 +17,8 @@ import './side-pane.css';
 export type SidePanels = ReturnType<typeof usePanels>;
 export { usePanels };
 
-export function SidePaneLayout<T extends string>({ panels, label, tabs, tab, onTab, pane, sheet: high, children }: {
-  panels: SidePanels; label: string; tabs?: [T, string][]; tab?: T; onTab?: (t: T) => void; pane: ReactNode; /** How high its sheet is on a phone. */ sheet?: string; children: ReactNode;
+export function SidePaneLayout<T extends string>({ panels, label, tabs, tab, onTab, pane, sheet: high, outline, children }: {
+  panels: SidePanels; label: string; tabs?: [T, string][]; tab?: T; onTab?: (t: T) => void; pane: ReactNode; /** How high its sheet is on a phone. */ sheet?: string; /** A list down the left, as the lesson editor has its tasks: folded, dragged wider and laid over a narrow page the same way. Not on a phone. */ outline?: { label: string; list: ReactNode }; children: ReactNode;
 }) {
   const panes = usePaneWidths();
   const what = label[0].toLowerCase() + label.slice(1), sheet = usePhone() && panels.compact;
@@ -40,7 +40,10 @@ export function SidePaneLayout<T extends string>({ panels, label, tabs, tab, onT
   );
   return (
     <div className={'lesson-editor-shell lesson-layout' + panels.cls} style={panes.style}>
+      {outline && <nav className="task-list side-outline" aria-label={outline.label}>{outline.list}</nav>}
+      {outline && panels.left && !panels.compact && <PaneResizer side="left" label={`Resize ${outline.label.toLowerCase()}`} width={panes.widths.left} onWidth={(w) => panes.set('left', w)} onReset={() => panes.reset('left')} />}
       <div className="center-col">
+        {outline && <div className="panel-toggles"><PanelToggle side="left" open={panels.left} onClick={panels.toggleLeft} label={'the ' + outline.label[0].toLowerCase() + outline.label.slice(1)} /></div>}
         <div className="panel-toggles"><PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label={'the ' + what} /></div>
         {children}
       </div>

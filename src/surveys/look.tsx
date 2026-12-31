@@ -7,7 +7,7 @@ import type { SurveyArt, SurveyForm, SurveyLook } from '../../functions/surveys/
 export type Art = SurveyArt;
 export type PageProps = { motif: Art; tone: string; at: 'cover' | 'step' | 'end'; /** The page they are on, from 0, and how many. */ i: number; n: number };
 export type CoverProps = { motif: Art; tone: string; mins: number };
-export type DashProps = { motif: Art; tone: string; title: string };
+export type DashProps = { motif: Art; tone: string; /** The survey is closed: the way is walked to its end. */ end?: boolean; /** How many of those asked have answered, 0 to 1, where that is known. */ part?: number };
 export type PicProps = { motif: Art; tone: string };
 export type LookParts = { /** Its pictures, for choosing one: small, and what each is called. */ Pic?: ComponentType<PicProps>; names?: Record<Art, string>; /** Behind or over the page. */ Page?: ComponentType<PageProps>; /** Under the questions. */ Strip?: ComponentType<PageProps>; /** On the cover. */ Cover?: ComponentType<CoverProps>; /** Over a dashboard. */ Dash?: ComponentType<DashProps> };
 

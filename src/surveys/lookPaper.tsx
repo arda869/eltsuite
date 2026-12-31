@@ -13,6 +13,7 @@ function Page({ motif, tone, at, n }: PageProps) {
   return <div ref={el} className="lka-back" aria-hidden="true" style={{ background: t.sky }}>{at !== 'step' && <Scene key={at} className="lka-scene" motif={motif} tone={tone} n={Math.min(n, 12)} done={0} end={at === 'end'} box={wide ? '0 60 1600 940' : at === 'end' ? '80 -180 860 1180' : '-40 150 1120 850'} fit={wide ? 'xMinYMax slice' : 'xMidYMax slice'} />}</div>;
 }
 const Strip = ({ motif, tone, i, n }: PageProps) => <div className="lka-strip"><Way motif={motif} tone={tone} i={i} n={n} /></div>;
-const Dash = ({ motif, tone }: DashProps) => <div className="lka-dash" aria-hidden="true" style={{ ['--sky' as string]: tones(tone).sky }}><Way motif={motif} tone={tone} i={7} n={8} end /></div>;
+/** The place on a sheet of its own with a cut edge, turned round so its subject stands on the right. */
+const Dash = ({ motif, tone, end }: DashProps) => <div className="lka-dash" aria-hidden="true"><div><Scene motif={motif} tone={tone} n={8} done={end ? 8 : 5} end={end} box="0 170 1600 830" fit="xMinYMax slice" /></div></div>;
 const Pic = ({ motif, tone }: PicProps) => <Scene motif={motif} tone={tone} n={7} done={4} box="-20 170 1080 810" />;
 export const LOOK_PARTS: LookParts = { Page, Strip, Dash, Pic, names: { mountain: 'Mountain', signpost: 'Signpost', boat: 'Boat', houses: 'Houses', birds: 'Birds', tools: 'Tools', hills: 'Hills' } };
