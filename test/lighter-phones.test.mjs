@@ -29,3 +29,9 @@ test('ı and İ are the i of an English answer, everywhere an answer is compared
   assert.equal(both(gap('sugar'), 'şugar'), 0);
   assert.equal(m.check('dessert', 'desert'), 'close');
 });
+
+test('answers not sent are found for the person signing out, and nobody else', async () => {
+  const { answersKept } = await load("export { answersKept } from './src/lib/responseSaveQueue.ts'");
+  const keys = ['ll.answerDraft:c1:i1:mia:t1', 'll.answerDraft:c1:i1:mia:t2', 'll.answerDraft:c1:i1:leo:t1', 'll.dock2', 'mia'], box = { length: keys.length, key: (i) => keys[i] ?? null };
+  assert.equal(answersKept('mia', box), 2); assert.equal(answersKept('leo', box), 1); assert.equal(answersKept('ana', box), 0);
+});

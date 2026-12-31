@@ -55,6 +55,7 @@ import { AiYesSettings } from '../components/AiYes';
 import { CalendarSettings } from './timetable/CalendarSettings';
 import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStart';
 import { Window, WinCloseIcon } from '../components/Window';
+import { maySignOut } from '../lib/unsentAnswers';
 import './control.css';
 import './settings.css';
 
@@ -397,7 +398,7 @@ export function SettingsPage() {
 
         {!isLearningTab() && <Section icon="lock" title="Account">
           <Row title="Sign out" hint="On this device">
-            <button type="button" className="btn small-btn" onClick={signOutNow}>
+            <button type="button" className="btn small-btn" onClick={() => void maySignOut(user?.uid).then((ok) => { if (ok) void signOutNow(); })}>
               Sign out
             </button>
           </Row>

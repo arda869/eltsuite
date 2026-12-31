@@ -37,6 +37,12 @@ export function newerOnly(mine: Responses, change: SaveChange, theirs: Responses
   return { save, left };
 }
 
+/** A learner's answers kept on this device that haven't gone yet (ResponseSaveQueue): “ll.answerDraft:class:lesson:person:task”. */
+export function answersKept(uid: string, storage: Pick<Storage, 'key' | 'length'> = localStorage) {
+  let n = 0;
+  try { for (let i = 0; i < storage.length; i++) { const at = (storage.key(i) ?? '').split(':'); if (at[0] === 'll.answerDraft' && at[3] === uid) n++; } } catch { /* storage blocked: nothing was kept */ }
+  return n;
+}
 /** One serial save lane per activity. A later activity cannot cancel or overtake this one. */
 export class ResponseSaveQueue {
   private entries = new Map<string, Entry>();
