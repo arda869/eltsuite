@@ -760,7 +760,7 @@ export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, st
           {redo.length > 0 && <div className="mini-again"><h4>Look at these again</h4><ul>{redo.slice(0, most).map((w, i) => <li key={i}><b><Worn text={kind.name(w)} over /></b><span><WornClue it={w} /></span></li>)}</ul>{redo.length > most && <p>and {redo.length - most} more</p>}</div>}
           </>}
           {aside}
-          {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={() => begin()}><Icon d={PLAY} fill />Play again</button>{missedToo && redo.length > 0 && !!play && missedAt(game, play).length > 0 && <button type="button" className="mini-other mini-missed" onClick={() => begin(true)}>Play the ones you missed</button>}{app && next && <button type="button" className="mini-other mini-next" onClick={next.go}><span>Next game<small>{next.name}</small></span><Icon d="M9 5l7 7-7 7" /></button>}{full && <button type="button" className="mini-other mini-close" onClick={() => (app ? void leave() : setWhole(false))}>{app ? 'Leave' : 'Close'}</button>}</div>}
+          {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={() => begin()}><Icon d={PLAY} fill />Play again</button>{missedToo && redo.length > 0 && !!play && missedAt(game, play).length > 0 && <button type="button" className="mini-other mini-redo" onClick={() => begin(true)}>Play the ones you missed</button>}{app && next && <button type="button" className="mini-other mini-next" onClick={next.go}><span>Next game<small>{next.name}</small></span><Icon d="M9 5l7 7-7 7" /></button>}{full && <button type="button" className="mini-other mini-close" onClick={() => (app ? void leave() : setWhole(false))}>{app ? 'Leave' : 'Close'}</button>}</div>}
         </div></div>}
         {large && playing && <button type="button" className="mini-large" autoFocus aria-label={`${large.alt || 'The picture'}. Close it`} title="Close" onClick={() => setLarge(null)}><img src={large.url} alt="" /></button>}
         <p className="mini-said" role="status" aria-live="polite">{said}</p>
@@ -778,7 +778,7 @@ const PurseBox = ({ game, play, g, own }: { game: MiniGame; play: MiniPlay | nul
 /** One of the two switches while the game is paused. */
 const Switch = ({ on, name, set }: { on: boolean; name: string; set: () => void }) => <button type="button" role="switch" aria-checked={on} className="mini-switch" onClick={set}><i aria-hidden="true" />{name}</button>;
 /** This one was missed before. The same small sign in every game, with no words on it. */
-const Returned = ({ noun }: { noun: string }) => <span className="mini-return" role="img" aria-label={`This ${noun} is back.`}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11" /></svg></span>;
+const Returned = ({ noun }: { noun: string }) => <i className="mini-return" role="img" aria-label={`This ${noun} is back.`}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11" /></svg></i>;
 const Sign = ({ what }: { what: 'x' | 'o' }) => <svg className={'mini-sign is-' + what} width="18" height="18" viewBox="0 0 24 24" role="img" aria-label={what === 'x' ? 'Crosses' : 'Noughts'}>{what === 'x' ? <path d="M5 5l14 14M19 5L5 19" /> : <circle cx="12" cy="12" r="8" />}</svg>;
 const many = (n: number, [one, more]: [string, string]) => `${n} ${n === 1 ? one : more}`;
 /** Ends as a sentence, once. */

@@ -80,6 +80,8 @@ const journeys = {
     await p.keyboard.press('1'); await p.keyboard.press('2'); await p.keyboard.press('1');
     await plateIs(p, 'cat'); await press(p, LARGE); await plateIs(p, 'photographer');
     for (const b of [SMALL, LARGE, SMALL, SMALL]) await press(p, b);
+    // The word that went wrong comes back, with its sign.
+    await p.locator('.mini-return').waitFor(); await plateIs(p, 'banana'); for (const b of [SMALL, LARGE, SMALL]) await press(p, b);
     await p.getByRole('dialog', { name: 'Your result' }).waitFor(); await p.locator('.mini-card').getByText('3 of 3 right').waitFor(); await axe(p, 'The result of Stress drums');
     same((await log(p)).filter((x) => 'ok' in x).map((x) => [x.word, x.said, x.ok]).slice(0, 2), [['banana', 'BIG small small', false], ['banana', 'small BIG', false]], 'What the teacher reads');
   },

@@ -35,7 +35,8 @@ export async function board({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   assert.equal(await open(M).count(), before, 'a wrong answer takes the square'); assert.ok(await M.getByRole('button', { name: n, exact: true }).count());
   await until(T, 'a wrong answer does not reach the teacher', async () => /taked/.test(await list.innerText()));
   if (shots) await T.screenshot({ path: `${shots}/noughts-pane.png` });
-  for (let i = 0; i < 9 && !(await M.locator('.mini-stars').count()); i++) {
+  // Alone it is the best of three games.
+  for (let i = 0; i < 30 && !(await M.locator('.mini-stars').count()); i++) {
     await until(M, 'the learner’s turn does not come', async () => (await M.locator('.mini-stars').count()) > 0 || /Your turn/.test(await plate(M)));
     if (await M.locator('.mini-stars').count()) break;
     await open(M).first().click(); await answer(M);
@@ -80,6 +81,8 @@ export async function oddOne({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await ask(M).getByRole('button', { name: 'It’s a vegetable.' }).click();
   await until(T, 'the first set does not reach the teacher', async () => /1 of 3 right/.test(await pane(T)));
   for (const [w, why] of [['sofa', 'It’s furniture.'], ['run', 'It’s a verb.']]) { await one(w).waitFor(); await odd(w); await ask(M).getByRole('button', { name: why }).click(); }
+  // The set that went wrong comes back at the end, with its sign.
+  await M.locator('.mini-return').waitFor(); await one('carrot').waitFor(); await odd('carrot'); await ask(M).getByRole('button', { name: 'It’s a vegetable.' }).click();
   await M.locator('.mini-stars').waitFor();
   await until(T, 'the end does not reach the teacher', async () => /Finished: 3 of 3 right/.test(await pane(T)));
   assert.equal(await list.locator('li.is-later').count(), 1); if (shots) await T.screenshot({ path: `${shots}/odd-pane.png` });
@@ -91,19 +94,22 @@ export async function tray({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   const M = await learner(ctx, BASE, d, 'Mia', 'mg', desk);
   const seen = () => M.locator('.mini-tray li').allInnerTexts(), list = { l: null };
   await M.locator('.mini-go').click();
-  for (let r = 0; r < 2; r++) {
+  // Two rounds, and the one that went wrong comes back.
+  let first = ''; for (let r = 0; r < 3; r++) {
+    if (r === 2) await M.locator('.mini-return').waitFor();
     await until(M, 'nothing is on the table', async () => /Look carefully/.test(await plate(M)) && (await seen()).filter(Boolean).length > 3);
     const was = (await seen()).map((x) => x.trim()).filter(Boolean); await fits(M, 'the table');
     await ask(M).waitFor(); const now = (await seen()).map((x) => x.trim()), gone = was.filter((x) => !now.includes(x));
     assert.equal(gone.length, 1, 'one thing goes: ' + JSON.stringify([was, now]));
     assert.match(await ask(M).innerText(), /There was[\s\S]*on the table/);
+    if (r === 2) assert.equal(gone[0], first, 'the thing that was missed is missing again');
     if (!r) {
-      await ask(M).locator('input').fill(now.find(Boolean)); await ask(M).getByRole('button', { name: 'Check' }).click();
+      first = gone[0]; await ask(M).locator('input').fill(now.find(Boolean)); await ask(M).getByRole('button', { name: 'Check' }).click();
       list.l = await openPane(T); await until(T, 'a wrong answer does not reach the teacher', async () => (await list.l.locator('.mini-tried').count()) > 0);
     }
     await ask(M).locator('input').fill(gone[0]); await ask(M).getByRole('button', { name: 'Check' }).click();
     await until(M, 'the whole sentence is not shown', async () => (await plate(M)).includes(`There was ${gone[0]} on the table.`));
-    await until(T, 'a round does not reach the teacher', async () => new RegExp(`${r + 1} of 2 right`).test(await pane(T)));
+    await until(T, 'a round does not reach the teacher', async () => new RegExp(`${Math.min(2, r + 1)} of 2 right`).test(await pane(T)));
   }
   await M.locator('.mini-stars').waitFor(); if (shots) await T.screenshot({ path: `${shots}/missing-pane.png` });
   await until(T, 'the end does not reach the teacher', async () => /Finished: 2 of 2 right/.test(await pane(T)));
