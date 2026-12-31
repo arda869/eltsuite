@@ -78,6 +78,8 @@ async function translated({ p, errors }, BASE, axe) {
   const [file] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download a spreadsheet' }).click()]); const book = new ExcelJS.Workbook(); await book.xlsx.readFile(await file.path()); let text = ''; book.eachSheet((x) => x.eachRow((r) => { text += r.values.join('|') + '\n'; }));
   assert.match(text, /\(in English, translated by AI\)\|.*\(as written\)/); assert.match(text, /I want to speak more\.\|Daha çok konuşmak istiyorum\./);
   await p.setViewportSize({ width: 390, height: 844 }); assert.ok(await wide(p) <= 0); await axe(p, 'Translated answers on a phone'); await p.setViewportSize({ width: 1280, height: 900 });
+  // On the dashboard it is the same, and reading an original doesn't choose its block.
+  await p.goto(`${BASE}/doc/namedwords?tab=dashboard`); const b = p.locator('.dsh-block').filter({ hasText: 'I want to speak more.' }); await b.getByRole('button', { name: 'Show the original' }).first().click(); assert.equal(await b.locator('.svd-was').count(), 1); assert.equal(await p.locator('.dsh-block[data-on]').count(), 0); await axe(p, 'Translated answers on a dashboard');
   // Anonymous: English only, and nothing that says which were translated.
   await p.goto(`${BASE}/doc/quietwords?tab=answers`); await p.getByText(/^If an answer wasn’t in English, AI translated it\./).waitFor(); await p.getByText('The originals are kept back', { exact: false }).waitFor(); const words = await p.locator('body').innerText();
   assert.match(words, /I want to speak more\./); assert.doesNotMatch(words, /istiyorum|juegos|أريد|xyzzy|Translated by AI|Show the original|Turkish|Arabic|Spanish/); await axe(p, 'Translated answers to an anonymous survey');
