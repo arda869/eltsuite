@@ -132,7 +132,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     h.classList.toggle('rd-contrast', !!r.contrast);
     h.style.setProperty('--rd-letter', ['0', '0.04em', '0.09em'][r.letter ?? 0]);
     h.style.setProperty('--rd-line', ['1', '1.25', '1.5'][r.line ?? 0]);
-  }, [profile?.reading]);
+    h.classList.toggle('rd-letters', !!r.letter);
+    h.classList.toggle('rd-lines', !!r.line);
+    // A learner's text size goes with them to Home, the task list and flashcards. A teacher's is for tasks only.
+    const size = profile?.role === 'learner' ? TEXT_SCALE[profile.textSize ?? 'M'] : 1;
+    h.classList.toggle('rd-sized', size !== 1);
+    h.style.setProperty('--rd-size', String(size));
+  }, [profile?.reading, profile?.textSize, profile?.role]);
   // Joining a game only needs Firebase sign-in. The game service checks class
   // membership itself, so a slow profile read must not block a live round.
   const gameJoinRoute = /^\/game(?:\/|$)/.test(window.location.pathname);
