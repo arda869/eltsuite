@@ -738,7 +738,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try {
       if (sessionStorage.getItem('mockSurvey') === 'down') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
       const now = serverTime();
-      return { data: name === 'surveyDesk' ? await S.surveyDeskFor({ db: adminDb, caller: me ? { uid: me.uid, token: {} } : null, data: d, now } as never) : await S.surveyDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, ip: d.token ? '203.0.113.5' : '', now } as never) };
+      const data = name === 'surveyDesk' ? await S.surveyDeskFor({ db: adminDb, caller: me ? { uid: me.uid, token: {} } : null, data: d, now } as never) : await S.surveyDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, ip: d.token ? '203.0.113.5' : '', now } as never);
+      // How long the answer takes on its way back, in milliseconds.
+      const slow = Number(sessionStorage.getItem('mockSurveyMs') || 0); if (slow) await new Promise((r) => setTimeout(r, slow));
+      return { data };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.

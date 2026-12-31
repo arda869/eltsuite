@@ -24,7 +24,7 @@ import { Quote, saidLines, spokenLine, Translating } from './Translated';
 import { closeWords, desk, newsOf, openNow, whyNot, type SurveyState } from './store';
 import { DashHead, WaitWords } from './DashHead';
 import { LEFT } from './Blocks';
-import { useReading } from './useReading';
+import { forgetReadings, useReading } from './useReading';
 
 // Everything people answered: question by question, one person at a time or as a table (with names only), and as a
 // spreadsheet. A new round, a reminder and the rounds before are here too.
@@ -35,19 +35,21 @@ type How = 'questions' | 'person' | 'table';
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 export function Answers({ id, title, state, uid, colour, look, art, before, onShare }: { art?: SurveyForm['art']; id: string; title: string; state: SurveyState | null | undefined; uid: string; colour?: string; look?: SurveyLook; before: () => Promise<unknown>; onShare: () => void }) {
-  const [chose, setHow] = useState<How | undefined>(() => lastKnown<How>('surveyAnswers')), first = useRef<How>(), [n, setN] = useState<number | null>(null), [note, setNote] = useState<{ t: string; bad?: boolean; tell?: boolean } | null>(null), [busy, setBusy] = useState(false), [who, setWho] = useState(''), [flat, setFlat] = useState<Record<string, boolean>>({});
+  const [chose, setHow] = useState<How | undefined>(() => lastKnown<How>('surveyAnswers')), first = useRef<How>(), [n, setN] = useState<number | null>(null), [note, setNote] = useState<{ t: string; bad?: boolean; tell?: boolean } | null>(null), [busy, setBusy] = useState(false), [who, setWho] = useState(() => lastKnown<{ table: Rows }>(`surveyTable ${id}`)?.table.rows[0]?.id ?? ''), [flat, setFlat] = useState<Record<string, boolean>>({});
   const phone = usePhone(), last = state?.rounds.at(-1), round = state?.rounds.find((r) => r.n === n) ?? last, open = openNow(round), names = useMemo(() => Object.fromEntries(Object.entries(state?.to.classes ?? {}).map(([c, x]) => [c, x.name])), [state]);
-  const { reading, wrong, again: retry } = useReading(id, state, useMemo(() => ({ compare: '', where: [], ...(round ? { round: round.n } : {}) }), [round?.n])); // eslint-disable-line react-hooks/exhaustive-deps
-  const { asked, left, tell, did, on } = useAsked(id, title, state, uid), turnout = useTurnout(id, state, { asked, did });
+  const { reading, old, wrong, again: retry } = useReading(id, state, useMemo(() => ({ compare: '', where: [], ...(round ? { round: round.n } : {}) }), [round?.n])); // eslint-disable-line react-hooks/exhaustive-deps
+  const { asked, left, tell, did, on } = useAsked(id, title, state, uid), { turnout, counting } = useTurnout(id, state, { asked, did });
   const ink = surveyColour(colour, look);
-  const [table, setTable] = useState<Rows | null>(null), [lost, setLost] = useState(''), rowsFor = useRef('');
+  // The table is kept while this tab is open, as the totals are (useReading.ts).
+  const held = `surveyTable ${id}`, [table, setTable] = useState<Rows | null>(() => lastKnown<{ mark: string; table: Rows }>(held)?.table ?? null), [lost, setLost] = useState(''), rowsFor = useRef(lastKnown<{ mark: string }>(held)?.mark ?? '');
   if (round?.count) first.current ??= round.count < 5 ? 'person' : 'questions';
   // A few answers with names are read one person at a time; more of them, question by question. The last choice is kept.
   const named = !!state && !state.anonymous, how: How = !named ? 'questions' : chose ?? first.current ?? 'questions', show = (h: How) => { setHow(h); keepKnown('surveyAnswers', h); };
   const need = named && how !== 'questions', mark = `${round?.n}.${round?.count}.${state?.tv ?? 0}.${state?.into ?? ''}`;
-  const load = async (from = 0) => { try { const t = await desk<Rows>(id, 'table', { round: round!.n, from }); setTable((was) => (from && was ? { ...t, rows: [...was.rows, ...t.rows] } : t)); setLost(''); } catch (e) { setLost(whyNot(e, 'We couldn’t get the answers. Check your connection and try again.')); } };
+  const load = async (from = 0) => { try { const t = await desk<Rows>(id, 'table', { round: round!.n, from }); setTable((was) => (from && was ? { ...t, rows: [...was.rows, ...t.rows] } : t)); setWho((w) => w || (t.rows[0]?.id ?? '')); setLost(''); } catch (e) { setLost(whyNot(e, 'We couldn’t get the answers. Check your connection and try again.')); } };
   useEffect(() => { if (!need || !round || rowsFor.current === mark) return; rowsFor.current = mark; void load(); }, [need, mark]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { if (table) keepKnown(held, { mark: rowsFor.current, table }); }, [table, held]);
   // Opened, nothing here is new any more: the note on Home and in the list goes.
   const news = state?.rounds.length ? newsOf(state) || (state.seen ? '' : 'first') : '';
   useEffect(() => { if (news) void desk(id, 'seen').catch(() => {}); }, [news, id]);
@@ -77,7 +79,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
   }, 'We couldn’t make the spreadsheet. Check your connection and try again.');
   const drop = async (r: Row) => {
     if (!(await ask(`Delete ${r.name ? `${r.name}’s answers` : 'these answers'}? They go from every total and chart too. You can’t undo this.`, { ok: 'Delete the answers', danger: true }))) return;
-    await run(async () => { await desk(id, 'drop', { answer: r.id }); rowsFor.current = ''; setWho(''); await load(); }, 'We couldn’t delete these answers. Check your connection and try again.');
+    await run(async () => { await desk(id, 'drop', { answer: r.id }); forgetReadings(id); keepKnown(held, undefined); rowsFor.current = ''; setWho(''); await load(); }, 'We couldn’t delete these answers. Check your connection and try again.');
   };
   const board = state.board, shared = board?.round && (board.link || Object.keys(board.people).length) ? `round ${board.round}` : '';
   const latest = round === last, items: MenuItem[] = [
@@ -95,7 +97,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
   return (
     <Translating id={id} state={state} reading={reading}><div className="sva"><div className="sva-page" style={{ ['--svd-own' as string]: ink }}>
       <DashHead small title={title} survey={{ look, art }} tone={ink} end={!open} part={latest && turnout?.of ? turnout.done / turnout.of : undefined} when={[open ? 'Open' : 'Closed', state.rounds.length > 1 ? `round ${round.n}` : '', state.anonymous ? 'anonymous' : ''].filter(Boolean).join(' · ')}
-        {...(quiet ? {} : { n: round.count, of: answeredWords(round.count, latest ? turnout : null) })}
+        {...(quiet ? {} : { n: latest && turnout ? turnout.n : round.count, of: answeredWords(latest && turnout ? turnout.n : round.count, latest ? turnout : null) })}
         below={latest && turnout && turnout.more > 0 ? <span>{turnoutLine(turnout)}.</span> : waits ? <WaitWords least={reading?.least} /> : undefined}
         acts={waits ? <><button type="button" className="btn" onClick={onShare}>Ask more people</button><button type="button" className="btn" disabled={busy} onClick={() => void run(async () => { if (await ask(closeWords(title), { ok: 'Close the survey' })) await desk(id, 'stop'); }, 'We couldn’t close the survey. Check your connection and try again.')}>Close the survey</button>{!phone && buttons}</> : phone || !items.length ? undefined : buttons} />
       {(phone || named || state.rounds.length > 1) && <div className="sva-bar">
@@ -105,6 +107,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
         {phone && <button type="button" className="btn" aria-haspopup="menu" aria-label="More for these answers" onClick={(e) => openMenuAt(e.currentTarget, items)}><UiIcon name="more" size={20} /></button>}
       </div>}
       <div role="status">{note && <p className="sva-note" data-bad={note.bad || undefined}><span>{note.t}</span>{note.tell && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void run(() => send(asked, `Please answer this survey again: ${title}. ${state.anonymous ? 'Your answers are anonymous.' : 'I can see your name with your answers.'}`), 'We couldn’t send the messages. Check your connection and try again.')}>Tell them in Messages</button>}<button type="button" className="btn small-btn" onClick={() => setNote(null)}>Close</button></p>}</div>
+      {latest && counting && <details className="sva-left" data-wait="" aria-hidden="true"><summary tabIndex={-1}>&nbsp;</summary></details>}
       {latest && turnout && turnout.done < turnout.of && (
         <details className="sva-left"><summary>Who hasn’t answered ({turnout.of - turnout.done})<Chevron /></summary>
           <dl>{turnout.groups.map((g) => <div key={g.key}><dt>{g.name}<small>{g.done} of {g.of} answered</small></dt><dd>{g.left.length ? <ul>{g.left.sort((a, b) => a.localeCompare(b)).map((x, i) => <li key={x + i}><PersonFace id={faceOf(x, g.key)} name={x} size={24} /> {x}</li>)}</ul> : 'Everyone has answered.'}</dd></div>)}</dl></details>
@@ -116,7 +119,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
             <p>{open ? 'It’s anonymous, so nobody sees the answers until you close the survey. Then you see them all together, if five people or more have answered.' : over ? 'This round was anonymous, so nobody sees the answers.' : 'The survey is anonymous, so nobody sees the answers. To ask people again, choose Ask again.'}</p>
           </div>)
         : !reading.all || !round.count ? <div className="sva-empty"><h2>No answers in this round yet</h2><p>Answers appear here as they come in.</p></div>
-        : <div className="svd sva-list dsh-fine" style={{ ['--svd-own' as string]: ink }}>
+        : <div className="svd sva-list dsh-fine" aria-busy={old || undefined} style={{ ['--svd-own' as string]: ink }}>
           {reading.left && <p className="svd-note">{LEFT[reading.left]}</p>}
           {[...saidLines(reading), spokenLine(reading)].filter(Boolean).map((l) => <p key={l} className="svd-note">{l}</p>)}
           {questionsOf(reading.form).map((q, i) => { const got = reading.all!.questions[q.id], themes = !flat[q.id] && !!got?.themes, b: Block & { kind: 'chart' } = { id: q.id, kind: 'chart', q: q.id, show: themes ? 'themes' : looksFor(q.type)[0], w: 4, h: 1 }; return (

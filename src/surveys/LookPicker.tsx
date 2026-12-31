@@ -31,8 +31,9 @@ const arrows = <T,>(e: KeyboardEvent<HTMLElement>, all: readonly T[], now: T, se
 };
 
 export function LookPicker({ survey, about, set, setArt }: { survey: SurveyForm; about: PreviewAbout; set: (l: SurveyLook) => void; setArt: (a: SurveyArt) => void }) {
+  // The pictures of the look before stay until the new look's are here, so the pane doesn't close up and open again.
   // The small pages follow the words a moment later, so typing stays quick.
-  const later = useDeferredValue(survey), now = lookOf(survey), art = survey.art ?? 'hills', worn = useLook(now), { Pic, names } = (worn?.k === now && worn.parts) || {}, tone = surveyColour(survey.colour, survey.look);
+  const later = useDeferredValue(survey), now = lookOf(survey), art = survey.art ?? 'hills', worn = useLook(now), { Pic, names } = worn?.parts ?? {}, tone = surveyColour(survey.colour, survey.look);
   return <>
     <div className="el-field"><span className="el-label" id="svs-look">Look</span>
       <div className="svs-looks" role="radiogroup" aria-labelledby="svs-look" onKeyDown={(e) => arrows(e, LOOKS, now, set)}>
@@ -40,7 +41,7 @@ export function LookPicker({ survey, about, set, setArt }: { survey: SurveyForm;
       </div>
     </div>
     {Pic && names && <div className="el-field"><span className="el-label" id="svs-art">Picture</span>
-      <div className="svs-arts" data-sv-look={now} role="radiogroup" aria-labelledby="svs-art" onKeyDown={(e) => arrows(e, ARTS, art, setArt)}>
+      <div className="svs-arts" data-sv-look={worn!.k} role="radiogroup" aria-labelledby="svs-art" onKeyDown={(e) => arrows(e, ARTS, art, setArt)}>
         {ARTS.map((a) => <button key={a} type="button" role="radio" aria-checked={art === a} aria-label={names[a]} data-tip={names[a]} tabIndex={art === a ? 0 : -1} onClick={() => setArt(a)}><Pic motif={a} tone={tone} /></button>)}
       </div>
     </div>}
