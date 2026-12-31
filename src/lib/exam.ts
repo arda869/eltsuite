@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where, type Timestamp } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from './firebase';
@@ -13,7 +13,7 @@ import { heardServerTime, serverNow, watchServerTime } from './serverTime';
 // teacher releases the results.
 
 export type ExamSettings = { minutes: number | null; single?: boolean; /** Learners who always have the script (support.ts) have it in this test too. Off unless a teacher turns it on: it may be a test of what they hear. */ scripts?: boolean };
-export type ExamRun = { scope: string; uid: string; learnerId: string; name?: string; startedAt?: Timestamp; startMs: number; submittedMs?: number | null; /** Extra time this learner has (functions/learning/extra-time.js). */ extra?: ExtraTime;
+export type ExamRun = { scope: string; uid: string; learnerId: string; name?: string; startedAt?: Timestamp; startMs: number; submittedMs?: number | null; /** Extra time this learner has (functions/learning/extra-time.js). Never on the saved run: put here by withExtra. */ extra?: ExtraTime;
   /** Opened again after the results were released: this learner's wait until they are released once more. */ held?: boolean;
   /** Each time a teacher opened it again. The learner reads the last one. */ reopened?: { at: number; handedInMs: number; minutes: number | null; by: string; name: string; why: string }[] };
 export type ExamScope = { id: string; kind: 'item' | 'task'; minutes: number | null; released: boolean; title: string; /** What people read. */ word: 'test' | 'exam' };
@@ -44,31 +44,42 @@ export const reopenExam = (classId: string, scope: string, itemId: string, more:
 /** For the class's teachers: extra time for one learner in one test, before they start or while they write. null: none. */
 export const setExtraTime = (classId: string, scope: string, itemId: string, learnerId: string, extra: ExtraTime | null) =>
   httpsCallable(getFunctions(app, 'us-central1'), 'manageExam')({ classId, scope, itemId, action: 'extra', learnerId, extra });
-export type SavedExtra = ExtraTime & { learnerId: string };
+export type SavedExtra = ExtraTime & { scope: string; learnerId: string; /** What they have in every test, saved when they started. */ always?: true };
+/** Runs with each learner's extra time, which is kept apart: a teacher who can only look at the class never gets it. */
+export const withExtra = (runs: ExamRun[], extras: SavedExtra[]) => { const of = new Map(extras.map((e) => [`${e.scope}_${e.learnerId}`, e])); return runs.map((r) => { const extra = of.get(`${r.scope}_${r.learnerId}`); return extra ? { ...r, extra } : r; }); };
+/** Everyone's in a class, or in one test. Nothing for a teacher who can only look. */
+export const loadExtras = async (classId: string, scope?: string) => { const all = collection(db, 'classes', classId, 'extraTime'); return (await getDocs(scope ? query(all, where('scope', '==', scope)) : all).catch(() => null))?.docs.map((d) => d.data() as SavedExtra) ?? []; };
 /** Everyone's extra time in one test. For teachers. */
 export function useExtraTimes(classId: string, scope: string | undefined) {
-  const [list, setList] = useState<Record<string, ExtraTime>>({});
+  const [list, setList] = useState<SavedExtra[]>([]);
   useEffect(() => {
-    setList({});
+    setList([]);
     if (!classId || !scope) return;
-    return onSnapshot(query(collection(db, 'classes', classId, 'extraTime'), where('scope', '==', scope)), (s) => setList(Object.fromEntries(s.docs.map((d) => [d.get('learnerId'), d.data() as SavedExtra]))), () => {});
+    return onSnapshot(query(collection(db, 'classes', classId, 'extraTime'), where('scope', '==', scope)), (s) => setList(s.docs.map((d) => d.data() as SavedExtra)), () => {});
   }, [classId, scope]);
   return list;
 }
-/** The learner's own, before they start. Then it is on their run. */
-export function useMyExtraTime(classId: string, scope: string | undefined, learnerId: string) {
-  const [extra, setExtra] = useState<ExtraTime | null>(null);
+/** The learner's own, before they start or while they write. Undefined until it is known. */
+function useMyExtraTime(classId: string, scope: string | undefined, learnerId: string) {
+  const [extra, setExtra] = useState<ExtraTime | null | undefined>(undefined);
   useEffect(() => {
-    setExtra(null);
+    setExtra(learnerId ? undefined : null);
     if (!classId || !scope || !learnerId) return;
-    return onSnapshot(doc(db, 'classes', classId, 'extraTime', `${scope}_${learnerId}`), (s) => setExtra((s.data() as ExtraTime | undefined) ?? null), () => {});
+    return onSnapshot(doc(db, 'classes', classId, 'extraTime', `${scope}_${learnerId}`), (s) => setExtra((s.data() as ExtraTime | undefined) ?? null), () => setExtra(null));
   }, [classId, scope, learnerId]);
   return extra;
 }
 
 export const loadMyRun = async (classId: string, scope: string, uid: string) => (await getDoc(runRef(classId, scope, uid))).data() as ExamRun | undefined;
+/** One learner's run with their extra time. For the teachers who can edit the class. */
+export async function loadRunOf(classId: string, scope: string, uid: string) {
+  const [run, extras] = await Promise.all([loadMyRun(classId, scope, uid), loadExtras(classId, scope)]);
+  return run && withExtra([run], extras)[0];
+}
 
-export function useMyRun(classId: string, scope: string | undefined, uid: string | undefined) {
+/** The learner's own run, and the extra time they have in it. The run waits for the time, or a clock would start short. */
+export function useMyRun(classId: string, scope: string | undefined, uid: string | undefined, learnerId: string) {
+  const extra = useMyExtraTime(classId, scope, learnerId);
   const [run, setRun] = useState<ExamRun | null | undefined>(undefined);
   // Before the exam is started there is nothing the database lets a learner look at, and it stops telling them.
   // Starting it asks again.
@@ -79,10 +90,19 @@ export function useMyRun(classId: string, scope: string | undefined, uid: string
     watchServerTime();
     return onSnapshot(runRef(classId, scope, uid), (s) => setRun(s.exists() ? (s.data() as ExamRun) : null), () => setRun(null));
   }, [classId, scope, uid, asked]);
-  return [run, () => setAsked((n) => n + 1)] as const;
+  const mine = useMemo(() => (run && extra ? { ...run, extra } : run), [run, extra]);
+  return [run && extra === undefined ? undefined : mine, () => setAsked((n) => n + 1), extra ?? null] as const;
 }
 /** Everyone who has started an exam, as it is now. */
-export const loadRuns = async (classId: string, scope: string) => (await getDocs(query(collection(db, 'classes', classId, 'examRuns'), where('scope', '==', scope)))).docs.map((d) => d.data() as ExamRun);
+export async function loadRuns(classId: string, scope: string) {
+  const [runs, extras] = await Promise.all([getDocs(query(collection(db, 'classes', classId, 'examRuns'), where('scope', '==', scope))), loadExtras(classId, scope)]);
+  return withExtra(runs.docs.map((d) => d.data() as ExamRun), extras);
+}
+/** Everyone writing one now, in the whole class. */
+export async function loadWriting(classId: string) {
+  const runs = (await getDocs(query(collection(db, 'classes', classId, 'examRuns'), where('submittedMs', '==', null)))).docs.map((d) => d.data() as ExamRun);
+  return runs.length ? withExtra(runs, await loadExtras(classId)) : runs;
+}
 export function useRuns(classId: string, scope: string | undefined) {
   const [list, setList] = useState<ExamRun[]>([]);
   useEffect(() => {

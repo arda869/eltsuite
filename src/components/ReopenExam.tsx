@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { loadMyRun, minutesLeftOf, reopenExam, type ExamRun, type ExamScope } from '../lib/exam';
+import { loadRunOf, minutesLeftOf, reopenExam, type ExamRun, type ExamScope } from '../lib/exam';
 import { minutesFrom } from '../lib/examResults';
 import { tell } from '../lib/ask';
 import { Window } from './Window';
@@ -11,7 +11,7 @@ export function ReopenExam({ classId, scope, itemId, uid, name, small, onOpened 
   const left = run && scope.minutes ? minutesLeftOf(run, scope.minutes) : 0;
   const word = scope.word;
   const start = async () => {
-    const now = await loadMyRun(classId, scope.id, uid).catch(() => undefined);
+    const now = await loadRunOf(classId, scope.id, uid).catch(() => undefined);
     if (!now) return void tell(`We couldn’t open this ${word}. Check your connection and try again.`);
     if (!now.submittedMs) return void tell(`${name}’s ${word} is already open again.`);
     setError(''); setWhy(''); setMinutes(String((scope.minutes && minutesLeftOf(now, scope.minutes)) || 10)); setRun(now);

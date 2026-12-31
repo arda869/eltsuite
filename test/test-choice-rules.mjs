@@ -21,8 +21,8 @@ const refused = (run, code) => assert.rejects(run, (e) => e.code === code || e.c
 const MIN = 60_000, C = 'classes/c1', scope = 'i_t1', call = { classId: 'c1', scope, itemId: 't1' };
 try {
   const put = (path, data) => db.doc(path).set(data);
-  await put('users/owner', { role: 'teacher', displayName: 'Arda' });
-  await put(C, { teacherId: 'owner', status: 'active' }); await put(`${C}/live/state`, { teaching: false });
+  await put('users/owner', { role: 'teacher', displayName: 'Arda' }); for (const t of ['viewer', 'co']) await put(`users/${t}`, { role: 'teacher', displayName: t });
+  await put(C, { teacherId: 'owner', status: 'active', coTeachers: { viewer: { role: 'viewer' }, co: { role: 'co' } } }); await put(`${C}/live/state`, { teaching: false });
   for (const [uid, id, name] of [['mia-u', 'mia', 'Mia'], ['leo-u', 'leo', 'Leo']]) {
     await put(`users/${uid}`, { role: 'learner', classId: 'c1', learnerId: id });
     await put(`${C}/members/${uid}`, { learnerId: id, displayName: name }); await put(`${C}/learners/${id}`, { displayName: name, authUid: uid });
@@ -32,6 +32,7 @@ try {
   await put(`${C}/items/t1/tasks/a`, { hidden: false, locked: false, content });
   await put(`${C}/items/t1/tasks/a/private/key`, { g1: { kind: 'gap', answers: ['one'] }, g2: { kind: 'gap', answers: ['two'] } });
   const as = (uid) => env.authenticatedContext(uid, { email: `${uid}@learners.lesson-lit.firebaseapp.com` }).firestore();
+  const looks = env.authenticatedContext('viewer', { email: 'viewer@x.test', email_verified: true }).firestore(), helps = env.authenticatedContext('co', { email: 'co@x.test', email_verified: true }).firestore();
   const m = as('mia-u'), l = as('leo-u'), at = (who, path) => doc(who, `${C}/${path}`);
   let n = 0;
   const answer = (uid, id) => setDoc(doc(as(uid), `${C}/answers/a_${uid}`), { learnerUid: uid, learnerId: id, itemId: 't1', taskId: 'a', responses: { g1: 'one', g2: 'x' + ++n } }, { merge: true });
@@ -59,8 +60,10 @@ try {
 
   // Mia has 45 minutes and a quarter: 57, the part of a minute counted as one. Leo has 45. The server gives one more for words on their way.
   await runExamForLearner(db, mia, { ...call, action: 'start' }); await runExamForLearner(db, leo, { ...call, action: 'start' });
-  assert.deepEqual((await run('mia-u')).extra, { percent: 25 }); assert.equal((await run('leo-u')).extra, undefined);
-  await assertFails(updateDoc(at(l, `examRuns/${scope}_leo-u`), { extra: { minutes: 100 } }));
+  // It is private: a teacher who can only look at the class reads who has started, and nothing about anybody's time.
+  assert.equal((await run('mia-u')).extra, undefined);
+  await assertSucceeds(getDocs(collection(looks, `${C}/examRuns`))); await assertFails(getDocs(collection(looks, `${C}/extraTime`))); await assertFails(getDoc(at(looks, `extraTime/${scope}_mia`)));
+  await assertSucceeds(getDocs(collection(helps, `${C}/extraTime`)));
   await begun('mia-u', 57.5 * MIN); await begun('leo-u', 45.5 * MIN);
   await assertSucceeds(mine()); await assertSucceeds(his());
   await begun('mia-u', 58.2 * MIN); await begun('leo-u', 46.2 * MIN);
@@ -77,7 +80,7 @@ try {
   await db.doc(`${C}/items/t1`).update({ 'exam.minutes': 30 }); await begun('leo-u', 60.5 * MIN); await assertSucceeds(his());
   await begun('leo-u', 61.2 * MIN); await assertFails(his());
   await setExtraTime(db, teacher, { ...call, learnerId: 'leo', extra: null });
-  assert.equal((await run('leo-u')).extra, undefined); assert.equal((await db.doc(`${C}/extraTime/${scope}_leo`).get()).exists, false);
+  assert.equal((await db.doc(`${C}/extraTime/${scope}_leo`).get()).exists, false);
   await db.doc(`${C}/items/t1`).update({ 'exam.minutes': 45 }); await begun('leo-u', 5 * MIN); await assertSucceeds(his());
 
   // Handed in: nothing more can be written, and it can't be started or given time again.
@@ -109,7 +112,7 @@ try {
   await put(`${C}/items/old`, { type: 'exam', exam: { minutes: 30 }, title: 'Old exam', hidden: false, locked: false });
   await setExtraTime(db, teacher, { classId: 'c1', scope: 'i_old', itemId: 'old', learnerId: 'mia', extra: { minutes: 15 } });
   await runExamForLearner(db, mia, { classId: 'c1', scope: 'i_old', action: 'start' });
-  assert.deepEqual((await db.doc(`${C}/examRuns/i_old_mia-u`).get()).get('extra'), { minutes: 15 });
+  assert.equal((await db.doc(`${C}/extraTime/i_old_mia`).get()).get('minutes'), 15);
 
   // Self-practice done again: the server keeps the first try, a learner can't write one, and a right answer put right changes it.
   await put(`${C}/items/p1`, { type: 'practice', title: 'Homework', hidden: false, locked: false });
@@ -127,15 +130,16 @@ try {
   await db.doc(`${C}/items/p1/tasks/b/private/key`).update({ 'g2.answers': ['two', 'deux'] }); await remarkTask(db, work);
   assert.equal((await saved()).score, 2); assert.equal((await saved()).first.score, 2, 'the first try is marked again too');
 
-  // What a learner always has (support) counts in a test they start, unless this test has its own. It isn't kept as this test's.
+  // What a learner always has (support) counts in a test they start, unless this test has its own. It is saved with the test when they start.
   await put(`${C}/support/leo`, { extra: 50 }); await put(`${C}/support/mia`, { size: 'XL' });
   await runExamForLearner(db, leo, { classId: 'c1', scope: 'i_old', action: 'start' });
-  assert.deepEqual((await db.doc(`${C}/examRuns/i_old_leo-u`).get()).get('extra'), { percent: 50 });
+  const leos = async () => (({ percent, minutes, always }) => ({ percent, minutes, always }))((await db.doc(`${C}/extraTime/i_old_leo`).get()).data() ?? {});
+  assert.deepEqual(await leos(), { percent: 50, minutes: undefined, always: true });
   await db.doc(`${C}/examRuns/i_old_leo-u`).delete(); await setExtraTime(db, teacher, { classId: 'c1', scope: 'i_old', itemId: 'old', learnerId: 'leo', extra: { minutes: 5 } });
   await runExamForLearner(db, leo, { classId: 'c1', scope: 'i_old', action: 'start' });
-  assert.deepEqual((await db.doc(`${C}/examRuns/i_old_leo-u`).get()).get('extra'), { minutes: 5 }); await setExtraTime(db, teacher, { classId: 'c1', scope: 'i_old', itemId: 'old', learnerId: 'leo', extra: null });
+  assert.deepEqual(await leos(), { percent: undefined, minutes: 5, always: undefined }); await setExtraTime(db, teacher, { classId: 'c1', scope: 'i_old', itemId: 'old', learnerId: 'leo', extra: null });
   await put(`${C}/items/new`, { type: 'exam', exam: { minutes: 30, test: true }, title: 'New test', hidden: false, locked: false });
-  await runExamForLearner(db, mia, { classId: 'c1', scope: 'i_new', itemId: 'new', action: 'start' }); assert.equal((await db.doc(`${C}/examRuns/i_new_mia-u`).get()).get('extra'), undefined);
+  await runExamForLearner(db, mia, { classId: 'c1', scope: 'i_new', itemId: 'new', action: 'start' }); assert.equal((await db.doc(`${C}/extraTime/i_new_mia`).get()).exists, false);
 
   // Deleting the test takes the extra time with it, and leaves the other's.
   await db.doc(`${C}/items/t1`).delete(); await clearDeletedLesson(db, 'c1', 't1', {});

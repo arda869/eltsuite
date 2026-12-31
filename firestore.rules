@@ -615,6 +615,10 @@ service cloud.firestore {
             || (task.get('hidden', false) != true && task.get('locked', false) != true && learnerMayOpenItem(classId, d.itemId)));
         }
         // The time limit with this learner's extra time: minutesFor in functions/learning/extra-time.js.
+        function extraOf(id) {
+          return exists(/databases/$(database)/documents/classes/$(classId)/extraTime/$(id))
+            ? get(/databases/$(database)/documents/classes/$(classId)/extraTime/$(id)).data : {};
+        }
         function examMinutes(minutes, extra) {
           return math.ceil(minutes * (100 + extra.get('percent', 0)) / 100.0) + extra.get('minutes', 0);
         }
@@ -631,7 +635,7 @@ service cloud.firestore {
               && ((itemExam ? item.get('exam', {}).get('minutes', null) : task.get('exam', {}).get('minutes', null)) == null
                 || request.time.toMillis() <= get(/databases/$(database)/documents/classes/$(classId)/examRuns/$(runId)).data.startMs
                   + examMinutes(itemExam ? item.get('exam', {}).get('minutes', 0) : task.get('exam', {}).get('minutes', 0),
-                    get(/databases/$(database)/documents/classes/$(classId)/examRuns/$(runId)).data.get('extra', {})) * 60000
+                    extraOf(scope + '_' + get(/databases/$(database)/documents/classes/$(classId)/examRuns/$(runId)).data.get('learnerId', ''))) * 60000
                   // Words written before the time ended may still be on their way: EXAM_GRACE_MS in
                   // functions/learning/assessment.js.
                   + 60000));
@@ -801,9 +805,10 @@ service cloud.firestore {
       }
 
       // Extra time one learner has in one test. The server saves it (setExtraTime in functions/learning/assessment.js).
-      // A learner reads only their own: the id says whose it is, so nobody can find out about anybody else's.
+      // It is private: the teachers who can edit the class read it, never one who can only look, and a learner reads only
+      // their own. The id says whose it is, so nobody can find out about anybody else's.
       match /extraTime/{eid} {
-        allow read: if viewsClass(classId)
+        allow read: if teachesClass(classId)
           || (memberOf(classId) && eid.matches('[it]_.+_' + get(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid)).data.learnerId));
         allow write: if false;
       }

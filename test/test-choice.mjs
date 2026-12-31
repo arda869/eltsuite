@@ -152,7 +152,7 @@ const journeys = {
     await shot(M, '8-before-release');
 
     // The teacher: marks the writing, sees the score, and releases it all at once.
-    await p.goto(`${base}/class/${d.classId}`); await until(p, 'Classes doesn’t say there is work to mark', async () => /1 to mark/.test(await says(p))); await shot(p, '9-class');
+    await p.goto(`${base}/class/${d.classId}`); await until(p, 'Classes doesn’t say there is work to mark', async () => /1 answer to mark in “Unit 4 test”/.test(await says(p))); await shot(p, '9-class');
     await reports(p, d); await p.getByRole('tab', { name: /^To mark/ }).click(); await p.locator('.rp-marks button').filter({ hasText: 'Unit 4 test' }).first().click();
     await p.getByLabel(/^Mark, out of/).fill('8'); await p.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click(); await p.waitForTimeout(800);
     await reports(p, d); await p.locator('.rp-results').getByRole('button', { name: /Unit 4 test/ }).first().click();
@@ -169,6 +169,37 @@ const journeys = {
     await p.getByLabel(/^Minutes to finish/).fill('5'); await p.getByRole('button', { name: 'Open the test again' }).click();
     await M.goto(`${base}/learn/unit`); await M.getByText('Your teacher opened this test again').waitFor({ timeout: 60000 });
     await until(M, 'five minutes are not five', async () => /(5:00|4:\d\d) left/.test(await clock.innerText())); assert.equal(await M.locator('.task-frame .the-answer').count(), 0);
+  },
+
+  async 'a test and a learner’s own support: their time, and the script only where it is allowed'(s) {
+    const { p, demo: d } = s, sound = { type: 'media', attrs: { media: 'walk', title: 'The Sunday walk', scriptMode: 'none' } };
+    const [mia, other] = await clear(p, d, [{ id: 'hear', title: 'Listening test', ...asTest(20), tasks: [{ ...GAPS, content: [sound, ...GAPS.content] }] }]);
+    await p.evaluate(({ d, id }) => {
+      const fs = JSON.parse(localStorage.mockfs), c = `classes/${d.classId}`, n = 8000 * 4, b = new Uint8Array(44 + n), v = new DataView(b.buffer), str = (at, s) => [...s].forEach((ch, i) => { b[at + i] = ch.charCodeAt(0); });
+      str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+      fs[`${c}/media/walk`] = { kind: 'link', url: 'data:audio/wav;base64,' + btoa(Array.from(b, (x) => String.fromCharCode(x)).join('')), duration: 4, size: 0, title: 'The Sunday walk', public: true };
+      fs[`${c}/mediaScripts/walk`] = { script: [{ t: 0, e: 4, who: 'Nina', text: 'We walked by the river.' }], aiGenerated: false };
+      fs[`${c}/support/${id}`] = { extra: 50, script: true }; localStorage.mockfs = JSON.stringify(fs);
+    }, { d, id: mia.id });
+    await open(p, d, 'hear'); const pane = p.locator('[data-setting="check"]');
+    await until(p, 'what Mia always has is not listed', async () => (await says(p, '.extra-time')).includes(`${mia.name} 50% more, as in every test, 30 minutes in all`));
+    const M = await learner(s), begin = async (L) => { await L.goto(`${base}/learn/hear`); const go = L.getByRole('button', { name: 'Start the test' }); await go.waitFor({ timeout: 60000 }); return go; }, script = M.getByRole('button', { name: 'Show the script' });
+    const go = await begin(M); await until(M, 'her time is not on the Start screen', async () => /20 minutes, and 10 more for you/.test(await says(M, '.exam-start'))); await go.click();
+    await until(M, 'the clock leaves out her time', async () => /(30:00|29:\d\d) left/.test(await M.locator('.exam-clock').innerText())); await M.waitForTimeout(1500);
+    assert.equal(await script.count(), 0, 'a test of listening gave the script');
+    assert.equal((await runOf(p, d, 'hear', mia)).extra, undefined, 'her time is on the run, which a teacher who can only look reads');
+    // The teacher allows it here: only she has it, and the test stays as it was.
+    await until(p, 'the list changes when she starts', async () => (await says(p, '.extra-time')).includes(`${mia.name} 50% more, as in every test, 30 minutes in all`));
+    const allow = pane.getByRole('checkbox', { name: /^Allow scripts as support/ }); assert.equal(await allow.isChecked(), false); await allow.check(); await allow.scrollIntoViewIfNeeded(); await shot(p, '14-with-support');
+    await until(p, 'the test changed with it', async () => JSON.stringify(Object.entries((await store(p, item(d, 'hear'))).exam).sort()) === JSON.stringify([['minutes', 20], ['scripts', true], ['test', true]]));
+    await M.reload(); await script.first().click(); await M.getByText('We walked by the river.').waitFor(); await M.waitForTimeout(500); await shot(M, '15-script-in-a-test');
+    const O = await learner(s, other.name.split(' ')[0]), start = await begin(O); assert.doesNotMatch(await says(O, '.exam-start'), /more for you/); await start.click(); await O.locator('.gap-input').first().waitFor(); await O.waitForTimeout(1500);
+    assert.equal(await O.getByRole('button', { name: 'Show the script' }).count(), 0, 'a classmate got the script'); assert.match(await O.locator('.exam-clock').innerText(), /(20:00|19:\d\d) left/); await O.close();
+    await allow.uncheck(); await until(p, 'it stays allowed', async () => (await store(p, item(d, 'hear'))).exam.scripts === false); await M.reload(); await M.locator('.gap-input').first().waitFor(); await M.waitForTimeout(1500); assert.equal(await script.count(), 0, 'the script stayed after it was turned off');
+    // Her time in this test alone is changed while she writes. Every other test keeps it.
+    await pane.getByRole('button', { name: `Change ${mia.name}’s extra time` }).click(); const box = p.getByRole('dialog', { name: `${mia.name}’s extra time` }); await box.getByRole('button', { name: 'Take it away' }).click(); await box.waitFor({ state: 'detached' });
+    await until(M, 'her clock still has it', async () => /(20:00|1\d:\d\d) left/.test(await M.locator('.exam-clock').innerText())); assert.equal((await store(p, `classes/${d.classId}/support/${mia.id}`)).extra, 50);
+    await until(p, 'it is still listed', async () => !(await says(p, '.extra-time')).includes(mia.name));
   },
 
   async 'work that has begun doesn’t change under a learner, and a copy of a test is a test'(s) {

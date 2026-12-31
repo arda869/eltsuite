@@ -63,7 +63,7 @@ async function computer(s, BASE, axe) {
   // Not in a test, unless it is allowed there.
   const start = async () => { await m.goto(`${BASE}/learn/exam`); await m.getByRole('button', { name: 'Start the exam' }).click(); await m.getByRole('button', { name: /^Play/ }).first().waitFor(); };
   await m.goto(`${BASE}/learn/exam`); await m.getByRole('button', { name: 'Start the exam' }).waitFor(); assert.match(await m.locator('body').innerText(), /20 minutes, and 10 more for you/); await pic(m, '8-test-extra-time');
-  await start(); assert.deepEqual(Object.entries(await db(m)).find(([k]) => k.includes('/examRuns/i_exam_'))[1].extra, { percent: 50 }); await m.waitForTimeout(1500); assert.equal(await script.count(), 0, 'a listening test gave the script');
+  await start(); assert.equal(Object.entries(await db(m)).find(([k]) => k.includes('/extraTime/i_exam_'))?.[1].percent, 50); await m.waitForTimeout(1500); assert.equal(await script.count(), 0, 'a listening test gave the script');
   await m.evaluate(async (c) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, `classes/${c}/items/exam`), { exam: { minutes: 20, scripts: true } }); }, d.c);
   await m.goto(`${BASE}/learn/exam`); await script.first().waitFor();
   // Her own choice comes first, and stays.

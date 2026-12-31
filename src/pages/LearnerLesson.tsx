@@ -57,7 +57,7 @@ import { AnswersIn, HearAlike, KeepPlays } from '../media/HearAlike';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
 import { minutesFor } from '../../functions/learning/extra-time.js';
 import { useMySupport } from '../lib/support';
-import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyExtraTime, useMyRun } from '../lib/exam';
+import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { byTouch, useBackCloses } from '../lib/touch';
 import { useAskToLeave } from '../lib/askToLeave';
@@ -820,7 +820,7 @@ export function LearnerLesson() {
   // Which to look at again, while nothing else follows on the line. An exam says how many only.
   const looks = checked && key && !scope && item?.type !== 'exam' && !result.hasWriting && !unmarked && score < result.total ? lookAt(task?.content, keyWithSame(task?.content, key), responses, withShared) : [];
   inExam.current = !!scope;
-  const [run, lookAtRun] = useMyRun(classId, scope?.id, user?.uid);
+  const [run, lookAtRun, extraMine] = useMyRun(classId, scope?.id, user?.uid, learnerId);
   // The time is the server's, or a device whose clock is ahead would have less of it.
   const offset = useServerOffset();
   const [now, setNow] = useState(serverNow);
@@ -835,7 +835,7 @@ export function LearnerLesson() {
   const sitting = scope?.word ?? 'exam';
   // Extra time the teacher has given this learner: said before they start, and at once while they write.
   const helps = useMySupport();
-  const extraFirst = useMyExtraTime(run === null ? classId : '', scope?.id, learnerId), minutesMine = minutesFor(scope?.minutes, run ? run.extra : extraFirst ?? (helps?.extra ? { percent: helps.extra } : null)), minutesWere = useRef({ run: 0, minutes: 0 });
+  const minutesMine = minutesFor(scope?.minutes, run ? run.extra : extraMine ?? (helps?.extra ? { percent: helps.extra } : null)), minutesWere = useRef({ run: 0, minutes: 0 });
   const timeRanOut = !!run && !!minutesMine && (run.submittedMs ?? 0) >= run.startMs + minutesMine * 60_000;
   useEffect(() => {
     const was = minutesWere.current, now = { run: run?.startMs ?? 0, minutes: minutesMine ?? 0 };

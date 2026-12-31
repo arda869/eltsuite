@@ -1,7 +1,7 @@
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query } from 'firebase/firestore';
 import { ask } from './ask';
 import type { Item } from './classes';
-import { timeLeft, type ExamRun } from './exam';
+import { loadWriting, timeLeft, type ExamRun } from './exam';
 import { db } from './firebase';
 import { examWord } from './itemKind';
 import type { Task } from './tasks';
@@ -28,7 +28,7 @@ export function closingWords(w: Writing[], what: 'Lock' | 'Hide') {
 /** Before a lesson or a topic is closed: true, or the teacher's answer when learners are writing an exam in it now. */
 export async function mayClose(classId: string, items: Item[], what: 'Lock' | 'Hide'): Promise<boolean> {
   try {
-    const runs = (await getDocs(query(collection(db, 'classes', classId, 'examRuns'), where('submittedMs', '==', null)))).docs.map((d) => d.data() as ExamRun);
+    const runs = await loadWriting(classId);
     if (!runs.length) return true;
     const w = await writingNow(items, runs, async (id) => (await getDocs(query(collection(db, 'classes', classId, 'items', id, 'tasks')))).docs.map((d) => ({ id: d.id, ...d.data() }) as Task).filter((t) => t.exam));
     return !w.length || ask(closingWords(w, what), { ok: what === 'Lock' ? 'Lock it' : 'Hide it', danger: true });
@@ -40,7 +40,7 @@ export async function mayCloseTasks(classId: string, item: Item, tasks: Task[], 
   const parts = tasks.filter((t) => t.kind !== 'section' && (item.type === 'exam' || t.exam));
   if (!parts.length) return true;
   try {
-    const runs = (await getDocs(query(collection(db, 'classes', classId, 'examRuns'), where('submittedMs', '==', null)))).docs.map((d) => d.data() as ExamRun);
+    const runs = await loadWriting(classId);
     const w = await writingNow([item], runs, async () => parts);
     if (!w.length) return true;
     const names = w.flatMap((x) => x.names), one = names.length === 1, who = `${one ? names[0] || 'A learner' : `${names.length} learners`} ${one ? 'is' : 'are'} writing`, several = parts.length > 1;
