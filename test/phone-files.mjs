@@ -23,10 +23,11 @@ export async function fingers(p, box, what, self) {
   assert.deepEqual(bad, [], what);
 }
 /** One finger, up or down the page, or along it (`x` as [from, to]). */
-export async function drag(p, x, from, to) {
+/** rest: the finger stops before it lifts. Chrome keeps the first tap after a flick for itself. */
+export async function drag(p, x, from, to, rest = 0) {
   const cdp = await p.context().newCDPSession(p), send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   const [a, b] = Array.isArray(x) ? x : [x, x], at = (i) => [{ x: a + ((b - a) * i) / 12, y: from + ((to - from) * i) / 12 }];
-  await send('touchStart', at(0)); for (let i = 1; i <= 12; i++) { await send('touchMove', at(i)); await p.waitForTimeout(16); } await send('touchEnd', []);
+  await send('touchStart', at(0)); for (let i = 1; i <= 12; i++) { await send('touchMove', at(i)); await p.waitForTimeout(16); } if (rest) await p.waitForTimeout(rest); await send('touchEnd', []);
 }
 export const wide = async (p, what) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: the page moves sideways`);
 
