@@ -286,10 +286,6 @@ steps:
     timeout-minutes: 10
     run: node --test test/survey-score.mjs && node test/survey-score-ui.mjs
 
-  - name: Marks for work with no Check, empty questions, averages and learnt words (Firebase simulated)
-    timeout-minutes: 10
-    run: node test/marks-shown.mjs
-
   # Class calls stand on this check and the one with 13 (functions/calls/keys.js). Every fourth check goes to the same computer:
   # these two are placed on the two that have time to spare, and nearly every other check stays where it was.
   - name: A class call on our own tool with seven people, each a whole page
@@ -299,3 +295,6 @@ steps:
       node test/own-rooms-ui.mjs --only='seven people'
   - name: Google and password sign-in retain the same identity
     run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
+  - name: Marks for work with no Check, empty questions, averages and learnt words (Firebase simulated)
+    timeout-minutes: 10
+    run: node test/marks-shown.mjs
