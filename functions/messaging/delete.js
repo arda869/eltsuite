@@ -1,6 +1,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { eraseChat } from './class-shut.js';
+import { bothKeep } from './class-rules.js';
 
 export async function deleteConversationFor(db, auth, data) {
   if (!auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to delete a chat.');
@@ -11,6 +12,8 @@ export async function deleteConversationFor(db, auth, data) {
   const ref = db.doc(`chats/${id}`);
   const chat = await ref.get();
   if (!chat.exists) return { deleted: true };
+  // A teacher and a learner each keep their own side, also in a past class. A page opened before this still asks.
+  if (bothKeep(chat.data(), profile.get('role') === 'teacher')) throw new HttpsError('permission-denied', 'Nobody can delete a chat between a teacher and a learner for both of them. Open the page again to delete the chat from your own list.');
   // A chat of a past class: any teacher of that class, for everyone. Nobody else, whoever started it.
   if (chat.get('shut')) {
     const c = (await db.doc(`classes/${chat.get('classId')}`).get()).data(), inIt = chat.get('members')?.includes(auth.uid);

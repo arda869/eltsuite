@@ -12,6 +12,7 @@ export type Report = {
   columns: string[];
   rows: Cell[][];
   note?: string;
+  pictures?: string[]; // data URLs, under the table (PDF and Word)
   sheets?: Report[]; // more tables in the same file (Excel: more sheets)
 };
 
@@ -103,6 +104,7 @@ export function savePdf(r: Report, accent: string) {
   ${t.summary?.length ? `<div class="sum">${t.summary.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>` : ''}
   <table><thead><tr>${t.columns.map((c, i) => `<th${i && t.rows.every((row) => isNum(row[i]) || row[i] === '') ? ' class="n"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
   <tbody>${t.rows.map((row) => `<tr>${row.map((v, i) => `<td${i && isNum(v) ? ' class="n"' : ''}>${cellHtml(v, accent)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  ${(t.pictures ?? []).map((p) => `<img class="pic" src="${esc(p)}" alt="">`).join('')}
   ${t.note ? `<p class="note">${esc(t.note)}</p>` : ''}
 </section>`;
   w.document.write(emojiHtml(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(`${r.context} ${r.title}`)}</title>
@@ -127,6 +129,7 @@ td:first-child { font-weight: 600; } .n { text-align: right; white-space: nowrap
 .pc { display: inline-block; width: 12mm; height: 1.6mm; margin-right: 2mm; border-radius: 1mm; background: #ece8e2; vertical-align: middle; overflow: hidden; }
 .pc i { display: block; height: 100%; }
 .note { margin-top: 4mm; font-size: 8pt; color: #8a847d; }
+td { overflow-wrap: anywhere; white-space: pre-line; } .pic { display: block; max-width: 100%; max-height: 110mm; margin-top: 5mm; border-radius: 2mm; break-inside: avoid; }
 .next { break-before: page; }
 footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 7.5pt; color: #b0aaa2; }
 </style></head><body>${all(r).map((t, i) => section(t, i === 0)).join('')}<footer>ELT Suite</footer>
@@ -134,15 +137,28 @@ footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 7.5pt; color:
   w.document.close();
 }
 
+/** A picture for Word, which can't show every kind: as a PNG, no wider than the page. */
+async function asPng(src: string) {
+  try {
+    const i = new Image(); i.src = src; await i.decode();
+    const k = Math.min(1, 560 / i.naturalWidth, 640 / i.naturalHeight), c = document.createElement('canvas');
+    c.width = i.naturalWidth; c.height = i.naturalHeight; c.getContext('2d')!.drawImage(i, 0, 0);
+    const b = await new Promise<Blob | null>((f) => c.toBlob(f, 'image/png'));
+    return b && { data: await b.arrayBuffer(), width: Math.round(i.naturalWidth * k), height: Math.round(i.naturalHeight * k) };
+  } catch (e) { console.error(e); return null; }
+}
+
 export async function saveDocx(report: Report, accent: string) {
   const r = allInWords(report);
   const d = await import('docx');
-  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, AlignmentType, PageOrientation, HeadingLevel } = d;
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, AlignmentType, PageOrientation, HeadingLevel, ImageRun } = d;
   const hex = accent.replace('#', '').toUpperCase();
   const tint = mix(accent, 0.08).replace('#', '').toUpperCase();
   const wide = Math.max(...all(r).map((t) => t.columns.length)) > 6;
   const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const children: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] = [];
+  const pictures = new Map<string, { data: ArrayBuffer; width: number; height: number }>();
+  for (const p of all(r).flatMap((t) => t.pictures ?? [])) { const x = await asPng(p); if (x) pictures.set(p, x); }
   all(r).forEach((t, k) => {
     children.push(
       new Paragraph({ pageBreakBefore: k > 0, children: [new TextRun({ text: t.context.toUpperCase(), bold: true, size: 16, color: hex, font: 'Calibri' })] }),
@@ -163,6 +179,7 @@ export async function saveDocx(report: Report, accent: string) {
         rows: [new TableRow({ tableHeader: true, children: t.columns.map((c, i) => cell(c, true, i, false)) }), ...t.rows.map((row, ri) => new TableRow({ cantSplit: true, children: t.columns.map((_, i) => cell(row[i] ?? '', false, i, ri % 2 === 1)) }))],
       }),
     );
+    for (const p of t.pictures ?? []) { const x = pictures.get(p); if (x) children.push(new Paragraph({ spacing: { before: 200 }, children: [new ImageRun({ type: 'png', data: x.data, transformation: { width: x.width, height: x.height } })] })); }
     if (t.note) children.push(new Paragraph({ spacing: { before: 160 }, children: [new TextRun({ text: t.note, italics: true, size: 16, color: '8A847D', font: 'Calibri' })] }));
   });
   const doc = new Document({ sections: [{ properties: { page: { size: { orientation: wide ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT }, margin: { top: 900, bottom: 900, left: 900, right: 900 } } }, children }] });

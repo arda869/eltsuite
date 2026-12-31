@@ -2139,7 +2139,9 @@ service cloud.firestore {
       // A chat of a past class is only read: each person can still take it out of their own list.
       allow update: if working() && (!('shut' in resource.data) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']))
         && chatChange(request.resource.data, resource.data);
-      allow delete: if working() && inChat(resource.data) && resource.data.createdBy == chatKey() && !('shut' in resource.data);
+      // A teacher and a learner each keep their side of their chat: nobody deletes it for the other, and what was said stays for a report.
+      function twoSides(c) { return c.get('kind', '') == 'dm' && 'learner' in c.get('roles', {}).values() && ('teacher' in c.roles.values() || !learnerAccount()); }
+      allow delete: if working() && inChat(resource.data) && resource.data.createdBy == chatKey() && !('shut' in resource.data) && !twoSides(resource.data);
       match /msgs/{mid} {
         allow read: if inChat(chatOf(id));
         function newMessage(c, m) {
@@ -2173,7 +2175,8 @@ service cloud.firestore {
         }
         allow create: if working() && newMessage(chatOf(id), request.resource.data);
         allow update: if working() && changedMessage(chatOf(id), request.resource.data, resource.data);
-        allow delete: if working() && resource.data.by == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id));
+        // Taking a message back is an update (takenBack), so “Message deleted” stays in its place.
+        allow delete: if working() && resource.data.by == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && !twoSides(chatOf(id));
         // Answers to the questions in a message. The sender sees them all as they come in;
         // the others see their own, and everyone's once they have answered, when the sender allows it.
         match /answers/{who} {

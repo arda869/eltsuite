@@ -1,8 +1,10 @@
 // Reports: somebody tells the people who look after their school about a message, a person, a post or a call. The page
 // says only which one. The copy is read here, from the database, with the two messages before it, and it is the one
-// thing that stays when the message itself goes. Closed reports are deleted after REPORT_DAYS.
+// thing that stays when the message itself goes. Closed reports are deleted after REPORT_DAYS, unless somebody keeps one.
 //   reports/{id}              the report. org: the organisation whose admins read it. teachers: the class's teachers, who read a report about a
 //                             learner. suite: the ELT Suite team reads it.
+//                             log: what was done, by whom and when, with the note asked for when it is closed. closedAt is what
+//                             the ninety days count from: empty while the report is open or kept (closedOn says when it was closed).
 //   reports/{id}/media/{n}    the pictures and sound of the reported message
 //   reportNews/{id}           a short notice for one person: how their report ended, or that a class has one
 //   writingStops/{person}     until when somebody can't write in chats, class discussions and boards
@@ -14,7 +16,7 @@ import { classOfLearner, isSuper, lower, orgOf, OWNER, teachersOf, whoIs } from 
 import { profileOf } from '../messaging/class-rules.js';
 
 export const REPORT_DAYS = 90;
-export const REASONS = ['unkind', 'rude', 'private', 'other'];
+export const REASONS = ['unkind', 'rude', 'private', 'meet', 'worried', 'other'];
 export const KINDS = ['message', 'person', 'post', 'board', 'call'];
 export const STOP_DAYS = [1, 7, 30];
 export const ANSWER_WITHIN = 24 * 3600e3;
@@ -188,7 +190,7 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
   const own = mine?.exists ? teachersOf(mine.data()) : [], teachers = own.includes(about.key) ? [] : readersOf(mine?.data()).filter((t) => t !== me.uid);
   const read = about.role === 'learner' ? teachers : [];
   const who = [...(read.length ? [me.role === 'learner' ? 'your teacher' : 'the class’s teachers'] : []), ...(to.org ? [to.orgName || 'your school'] : []), ...(to.suite ? ['the ELT Suite team'] : [])].join(' and '), done = { sent: true, to: who };
-  if (asking) return { to: done.to, name: about.name, young: me.role === 'learner' && (mine?.get('lessonStyle') === 'young' || profileOf(mine)?.ageGroup === 'Young learners') };
+  if (asking) return { to: done.to, name: about.name, young: me.role === 'learner' && (mine?.get('lessonStyle') === 'young' || profileOf(mine)?.ageGroup === 'Young learners'), adults: me.role === 'learner' && profileOf(mine)?.ageGroup === 'Adults' };
   if ((await ref.get()).exists) return done;
   const day = new Date(now).toISOString().slice(0, 10), use = db.doc(`reportUse/${me.key}`);
   await db.runTransaction(async (tx) => {
@@ -233,7 +235,8 @@ async function takeDown(db, r) {
   return was.exists;
 }
 
-/** The class's teacher, an organisation's admin, or a super admin, does something about a report, or closes it. */
+/** The class's teacher, an organisation's admin, or a super admin, does something about a report: takes the message down, stops
+ *  the writer, closes it with a note, opens it again or keeps it. Taking down or stopping happens at once and doesn't close it. */
 export async function answerReportFor(db, auth, data, now = Date.now()) {
   if (!auth?.uid || auth.token?.proxyBy) no('unauthenticated', 'Sign in with your own account.');
   if (!isKey(data?.id)) no('invalid-argument', 'Choose a report.');
@@ -242,24 +245,37 @@ export async function answerReportFor(db, auth, data, now = Date.now()) {
   const asAdmin = !!r?.org && r.about.key !== auth.uid && (org.get('adminEmails') ?? []).map(lower).includes(lower(auth.token?.email));
   const asTeacher = !!r?.teachers?.includes(auth.uid) && readersOf((await db.doc(`classes/${r.readIn}`).get()).data()).includes(auth.uid);
   if (!r || !(asAdmin || asTeacher || (r.suite && await isSuper(db, auth.token)))) no('permission-denied', 'Only the people who read this report can answer it.');
-  const by = { uid: auth.uid, name: words(auth.token?.name, 120), at: now }, patch = {};
-  if (data.action === 'down') {
-    await takeDown(db, r);
-    Object.assign(patch, { result: r.result === 'stopped' ? 'both' : r.result === 'both' ? 'both' : 'down', down: by });
-  } else if (data.action === 'stop') {
-    if (!STOP_DAYS.includes(data.days)) no('invalid-argument', 'Choose for how long.');
-    const until = now + data.days * DAY, stop = db.doc(`writingStops/${r.about.key}`);
-    await db.runTransaction(async (tx) => { const was = await tx.get(stop); tx.set(stop, { until: Math.max(until, Number(was.get('until') ?? 0)), at: now, from: asTeacher ? 'your teacher' : r.org ? r.orgName : 'the ELT Suite team' }); });
-    Object.assign(patch, { result: ['down', 'both'].includes(r.result) ? 'both' : 'stopped', stop: { ...by, days: data.days, until } });
-  } else if (data.action === 'lift') {
-    await db.doc(`writingStops/${r.about.key}`).delete();
-    Object.assign(patch, { stop: null, result: r.result === 'both' ? 'down' : r.result === 'stopped' ? 'none' : r.result });
-  } else if (data.action === 'close') Object.assign(patch, { result: r.result ?? 'none' });
-  else no('invalid-argument', 'Choose what to do.');
-  await ref.update({ ...patch, status: 'closed', closedAt: r.closedAt ?? now, answeredBy: by });
-  // The reporter hears how it ended, once, and never what happened to the other person.
-  if (data.action !== 'lift') await db.doc(`reportNews/${data.id}`).set({ to: r.by.key, kind: 'result', result: patch.result === 'both' ? 'down' : patch.result, what: r.kind, report: data.id, at: now });
-  return { result: patch.result };
+  const by = { uid: auth.uid, name: words(auth.token?.name, 120), at: now }, action = data.action, done = action === 'down' || action === 'stop';
+  if (action === 'stop' && !STOP_DAYS.includes(data.days)) no('invalid-argument', 'Choose for how long.');
+  if (action === 'keep' && typeof data.on !== 'boolean') no('invalid-argument', 'Choose whether to keep it.');
+  const note = action === 'close' ? words(data.note, 1000) : '', until = now + data.days * DAY, stop = db.doc(`writingStops/${r.about.key}`);
+  // A page opened before the note was asked for says this instead of closing.
+  if (action === 'close' && !note) no('failed-precondition', 'Say what you did, then close the report. If there is nowhere to write, open the page again.');
+  if (action === 'down') await takeDown(db, r);
+  if (action === 'stop') await db.runTransaction(async (tx) => { const was = await tx.get(stop); tx.set(stop, { until: Math.max(until, Number(was.get('until') ?? 0)), at: now, from: asTeacher ? 'your teacher' : r.org ? r.orgName : 'the ELT Suite team' }); });
+  if (action === 'lift') await stop.delete();
+  // The report as it is now: somebody else who reads it may have done something in the meantime, and the log keeps both.
+  const { result, news } = await db.runTransaction(async (tx) => {
+    const was = (await tx.get(ref)).data() ?? no('not-found', NOT_FOUND), had = was.result ?? 'none', at = was.closedOn ?? was.closedAt ?? null, closed = was.status === 'closed';
+    if (action === 'close' && closed) no('failed-precondition', 'Somebody has closed this report already.');
+    if (action === 'open' && !closed) no('failed-precondition', 'This report is open already.');
+    const patch = {
+      down: () => ({ result: ['stopped', 'both'].includes(had) ? 'both' : 'down', down: by, answeredBy: by }),
+      stop: () => ({ result: ['down', 'both'].includes(had) ? 'both' : 'stopped', stop: { ...by, days: data.days, until }, answeredBy: by }),
+      lift: () => ({ stop: null, result: had === 'both' ? 'down' : had === 'stopped' ? 'none' : had }),
+      close: () => ({ result: had, status: 'closed', closedOn: now, closedAt: was.kept ? null : now, answeredBy: by }),
+      open: () => ({ status: 'open', openedAt: now, closedAt: null, late: false }),
+      keep: () => (data.on ? { kept: true, closedOn: at, closedAt: null } : { kept: false, closedAt: closed ? at ?? now : null }),
+    }[action]?.() ?? no('invalid-argument', 'Choose what to do.');
+    // The reporter hears what was done, and never what happened to the other person or what the note says. A report
+    // answered before there was a log has told them already.
+    const after = patch.result ?? had, line = after === 'both' ? 'down' : after, told = was.told ?? (!was.log && was.answeredBy ? had === 'both' ? 'down' : had : null);
+    const say = done ? told !== line : action === 'close' && !told;
+    tx.update(ref, { ...patch, ...(say ? { told: line } : {}), log: [...(was.log ?? []), { what: action, by: by.name, uid: by.uid, at: now, ...(note ? { note } : {}), ...(action === 'stop' ? { days: data.days } : {}), ...(action === 'keep' ? { on: data.on } : {}) }] });
+    return { result: after, news: say ? line : null };
+  });
+  if (news) await db.doc(`reportNews/${data.id}`).set({ to: r.by.key, kind: 'result', result: news, what: r.kind, report: data.id, at: now });
+  return { result };
 }
 
 /** Why a message wasn't taken: said to its writer only, in words that name no block. */
@@ -280,11 +296,13 @@ export async function clearSafety(db, key) {
 // ---- every five minutes, with the invitations (functions/notifications/invitations.js)
 export const superEmails = async (db) => [...new Set([OWNER, ...(await db.collection('superAdmins').get()).docs.map((d) => lower(d.id))])];
 
+const since = (d) => Number(d.get('openedAt') ?? d.get('at'));
 /** Reports nobody answered in a day go to the ELT Suite team too; closed ones are deleted after REPORT_DAYS. */
 export async function reportsRound(db, now = Date.now()) {
   let late = 0, gone = 0;
   for (const d of (await db.collection('reports').where('status', '==', 'open').get()).docs)
-    if (!d.get('suite') && Number(d.get('at')) < now - ANSWER_WITHIN) { await d.ref.update({ suite: true, late: true, mail: 'waiting', tries: 0 }); late++; }
+    // From when it was sent or opened again, unless somebody has done something since.
+    if (!d.get('suite') && since(d) < now - ANSWER_WITHIN && !(Number(d.get('answeredBy')?.at) >= since(d))) { await d.ref.update({ suite: true, late: true, mail: 'waiting', tries: 0 }); late++; }
   for (const d of (await db.collection('reports').where('closedAt', '<', now - REPORT_DAYS * DAY).limit(50).get()).docs) {
     if (typeof d.get('closedAt') !== 'number') continue;
     for (const n of (await db.collection('reportNews').where('report', '==', d.id).get()).docs) await n.ref.delete();

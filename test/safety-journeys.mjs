@@ -50,7 +50,7 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       await win.getByRole('radio', { name: 'Unkind or scary' }).focus(); await p.keyboard.press('Space');
       await win.getByRole('textbox').fill('He says this every day.');
       await win.getByRole('button', { name: 'Send', exact: true }).click();
-      const done = p.getByRole('dialog', { name: 'Your report is sent' }); await done.getByText('Thank you. Your report is with your teacher and Harbour School.').waitFor(); await done.getByText('tell somebody you trust now').waitFor();
+      const done = p.getByRole('dialog', { name: 'Your report is sent' }); await done.getByText('Thank you. Your report is with your teacher and Harbour School.').waitFor(); await done.getByText('Tell somebody you trust now.').waitFor(); await done.getByText('call your local emergency number', { exact: false }).waitFor();
       await axe(p, 'A report is sent'); await done.getByRole('button', { name: 'Close' }).last().click();
       const [r] = await reports(p);
       want(r.org === 'o1' && !r.suite && r.about.key === d.leo && r.by.key === d.sara && r.note === 'He says this every day.', 'The report is not the school’s: ' + JSON.stringify(r).slice(0, 300));
@@ -67,8 +67,8 @@ export const safetyJourneys = ({ session, BASE, axe }) => {
       await axe(p, 'Reports on a phone'); await p.setViewportSize({ width: 1300, height: 900 }); await axe(p, 'Reports');
       await one.getByRole('button', { name: 'Take the message down' }).click();
       const ask = p.getByRole('dialog').filter({ hasText: 'Take this message down?' }); await ask.getByText('You can’t undo this.').waitFor(); await ask.getByRole('button', { name: 'Take the message down' }).click();
-      await p.getByText('No reports to answer').waitFor();
-      await p.getByRole('button', { name: /^Closed/ }).click(); await one.getByText('Message taken down').waitFor();
+      // Taking the message down doesn't close the report: closing asks what was done (test/safer-chats.mjs).
+      await one.locator('.rq-state', { hasText: 'Message taken down' }).waitFor(); want(await p.getByRole('button', { name: /^To answer/ }).count(), 'The report left the ones to answer.');
       const m = await db(p, 'chats/g-class/msgs/s2'); want(m.deleted && m.takenDown && !m.text && !m.content, 'The message is still there.'); want((await db(p, 'chats/g-class')).last.text === 'Message taken down', 'The list still shows the words.');
       // Leo can't write for a week.
       await one.getByRole('button', { name: `Stop ${leo} writing` }).click(); await p.getByRole('menuitem', { name: 'For 7 days' }).click();

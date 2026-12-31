@@ -16,6 +16,16 @@
 .rq-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rq-pic { display: block; max-width: min(320px, 100%); max-height: 240px; margin-top: 8px; border-radius: 8px; }
 .rq-copy audio { margin-top: 8px; max-width: 100%; }
+.rq-log { display: grid; gap: 8px; }
+.rq-log h3 { margin: 0; font: 600 13px/1.4 var(--sans); }
+.rq-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rq-log li { display: grid; }
+.rq-keep { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.rq-keep input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.rq-keep .rq-by { display: block; }
+@media (pointer: coarse) { .rq-keep { min-height: 44px; align-items: center; } }
+.rq-close textarea { width: 100%; resize: vertical; }
+.rq-close .hint { margin: 8px 0 0; }
 .rq-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .rq-info { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
 .rq-info svg { flex: none; margin-top: 2px; }

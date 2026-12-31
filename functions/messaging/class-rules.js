@@ -129,6 +129,9 @@ export function kindsInPost(text) {
 /** The chat every class has: only our server makes one, looks after who is in it, and signs it so. */
 export const CLASS_CHAT = 'class';
 export const isClassChat = (chat) => chat?.createdBy === CLASS_CHAT;
+/** A chat between a teacher and a learner. Nobody can delete one for the other person: deleting it takes it off your own
+ *  list, and what was said stays for a report. firestore.rules says the same (twoSides). `asked`: a teacher asks, whatever the chat says of them. */
+export const bothKeep = (chat, asked = false) => { const r = Object.values(chat?.roles ?? {}); return chat?.kind === 'dm' && r.includes('learner') && (asked || r.includes('teacher')); };
 /** What an archived or deleted class does to its chats: people can only read them, until the class is
  *  restored. '' for a class people are in; 'gone' when the class itself was erased. */
 export const shutState = (c) => (!c ? 'gone' : c.status === 'archived' || c.status === 'deleted' ? c.status : '');
