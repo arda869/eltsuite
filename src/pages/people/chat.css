@@ -49,6 +49,11 @@ html[data-phone] .chat-head .icon-btn, html[data-phone] .pp .chat-acts .icon-btn
 /* A long name has two lines. */
 html[data-phone] .pp .chat-head-t b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; white-space: normal; }
 html[data-phone] .chat-head > button.chat-head-t { min-height: 44px; justify-content: center; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; } html[data-phone] .chat-head > button.chat-head-t:active { background: var(--menu-hover); }
+/* Larger letters on a small phone: the name comes before the face, and is cut with … when it is long. The full name opens from it. */
+@media (max-width: 330px) {
+  html[data-phone] .pp .chat-head > :is(.pp-face, .pp-group-face, .msg-av) { display: none; }
+  html[data-phone] .pp .chat-head-t b { display: block; overflow-wrap: normal; white-space: nowrap; }
+}
 html[data-phone] .pp .chat-acts { gap: 0; }
 html[data-phone] .pp .chat-acts .icon-btn { border-color: transparent; background: none; }
 html[data-phone] .pp .chat-in { right: 2px; gap: 0; }

@@ -1,3 +1,4 @@
+import { plainI } from '../lib/plainI';
 import { plainText, shuffled, type ActivityConfig, type ActivityItem, type Participant } from './model';
 import { budgetOf, isEvidence, PAIR_LABELS, type PairKind } from './pairModel';
 import { isGameKind } from './gameModel';
@@ -318,7 +319,7 @@ export function unsealRoomState(c: ActivityConfig, s: ActivityState, sealed: Par
 export const hasSealedPart = (c: Pick<ActivityConfig, 'kind'>) => c.kind === 'sealedBids';
 
 // Compare two accounts: the words in one account that are not in every other account.
-const wordKey = (word: string) => word.toLocaleLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, '');
+const wordKey = (word: string) => plainI(word).toLocaleLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, '');
 const bag = (text: string) => new Set(text.split(/\s+/).map(wordKey).filter(Boolean));
 export function accountWords(text: string, others: readonly string[]): { text: string; different: boolean }[] {
   const sets = others.map(bag);

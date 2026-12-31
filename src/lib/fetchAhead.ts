@@ -31,6 +31,8 @@ export const fetchClassPage = () => quietly(ClassPage.fetch);
 export const fetchHubPreview = () => quietly(() => import('../resourceHub/ResourceDetail'));
 export const fetchChats = () => quietly(() => import('../pages/MessagesPage'));
 export const fetchLessonPage = () => quietly(LessonEditor.fetch);
+/** A learner's lesson: from their class home it is what they open next. */
+export const fetchLearnerLesson = () => quietly(LearnerLesson.fetch);
 
 // A teacher's pages by their address. Read as soon as it is known who is signed in: the page's code comes while their
 // profile is read, not after it.

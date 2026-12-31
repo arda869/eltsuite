@@ -5,7 +5,7 @@ import { auth, keepsOnDevice } from './firebase';
 // signed in, in a tab with its cache on the device, has their work there. In a live lesson the page has words of its own.
 export const KEPT = 'Your work is saved on this device.';
 export const LIVE_TEACHER = 'You’re offline, so your class can’t see what you change now. Check your connection. The lesson goes on when you’re back online.';
-export const liveLearner = (kept: boolean) => `You’re offline. You can’t see what your teacher does now. Check your internet.${kept ? ' Your answers are saved on this device.' : ''}`;
+export const liveLearner = (kept: boolean) => `No internet. You can’t see what your teacher does now. Check your internet.${kept ? ' Your answers are saved on this device.' : ''}`;
 
 // Recordings and videos say themselves where the work is; a call, a game and the pages before sign-in keep none.
 const ELSEWHERE = /^\/(media\/(recording|video|together)|call|camera|join|lesson-join|g|game|quiz|play|p|r|signin|auth|contact|survey|dashboard)(\/|$)/;

@@ -18,7 +18,7 @@ async function offlineLive(s, BASE) {
   await ctx.setOffline(true);
   try {
     await T.locator('.conn-banner', { hasText: 'You’re offline, so your class can’t see what you change now. Check your connection. The lesson goes on when you’re back online.' }).waitFor();
-    await M.locator('.conn-banner', { hasText: 'You’re offline. You can’t see what your teacher does now. Check your internet. Your answers are saved on this device.' }).waitFor();
+    await M.locator('.conn-banner', { hasText: 'No internet. You can’t see what your teacher does now. Check your internet. Your answers are saved on this device.' }).waitFor();
     assert.match(await T.locator('.live-chip').innerText(), /^No connection/); assert.equal(await T.locator('.live-chip .live-dot').count(), 0);
     assert.equal((await M.locator('.live-line').innerText()).trim(), 'No internet');
   } finally { await ctx.setOffline(false); }

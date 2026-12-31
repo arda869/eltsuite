@@ -1,5 +1,6 @@
 // “What to practise again” for one lesson, for its teacher: the questions most learners got wrong, counted here from the answers
 // they handed in, with no AI. No names are in the result. Only pure rules, so they can be tested in Node.
+import { plainI } from './plainI';
 import type { JSONContent } from '@tiptap/react';
 import { classMistakes, type MistakeRow } from '../../functions/ai/class-mistakes.js';
 import { keyWithSame, shownAnswers, shownContent, shownKey } from './keptPlaces';
@@ -24,7 +25,7 @@ type LessonTask = Pick<Task, 'id' | 'title' | 'instructions' | 'content' | 'fami
 type Early = { learnerUid: string; itemId: string; taskId: string; qid: string; wrong: string };
 type Row = { id: string; question: string; answer: string; got: boolean; wrote: string };
 
-const same = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[\s.,!?;:’']+/g, ' ').trim();
+const same = (s: string) => plainI(s).toLowerCase().normalize('NFKC').replace(/[\s.,!?;:’']+/g, ' ').trim();
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 /** Sorting and matching are right or wrong row by row, as learners see them. */
 function rowsOf(content: JSONContent, qid: string, key: AnswerKey, r: Response): Row[] | null {

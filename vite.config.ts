@@ -5,10 +5,12 @@ import { emojiWords } from './scripts/emoji-vite.mjs';
 // @ts-expect-error a plain script
 import { deviceLayer } from './scripts/device-layer.mjs';
 
-// Each build gets an id; the app checks /version.json to offer a refresh after a deploy.
+// Each build gets an id; the app checks /version.json to offer a refresh after a deploy. Its own is in the page
+// (src/lib/build.ts), so that code that didn't change keeps its name and isn't fetched again.
 const BUILD = String(Date.now());
 const versionFile = (): Plugin => ({
   name: 'version-file',
+  transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'elt-build', content: BUILD }, injectTo: 'head' }],
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD }) });
   },
@@ -28,7 +30,7 @@ export default defineConfig({
   plugins: [deviceLayer(), emojiWords(), react(), versionFile(), ...(APP ? [appFonts()] : [])],
   // The check of suggestions (functions/collab) is shared with the server, which has a Yjs of its own.
   resolve: { dedupe: ['yjs'] },
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  define: { __BUILD__: '"page"' },
   // device.html: a device on the desk of “As a learner” (src/devices).
   build: { outDir: APP ? 'dist-ios' : 'dist', rollupOptions: { input: ['index.html', 'device.html'] } },
 });

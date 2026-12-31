@@ -1,3 +1,4 @@
+import { plainI } from '../lib/plainI';
 import type { ActivityConfig, Participant } from './model';
 import { ALPHABET, crosswordLetters, crosswordOf, hangmanPattern, hangmanSolved, letterKey, lettersIn, livesOf, sideOf, slotCells, wordOf, type CrosswordLayout, type CrosswordSlot, type GameKind } from './gameModel';
 import type { ActivityActor, ActivityState } from './state';
@@ -184,7 +185,7 @@ export function gameTransition(c: ActivityConfig, state: ActivityState, s: Activ
         const open = new Set(cellsToFill(cw, role)), cells: Record<string, string> = {};
         for (const [k, v] of Object.entries(act.cells)) {
           if (!open.has(k)) continue;
-          const letter = typeof v === 'string' ? v.normalize('NFC').toUpperCase().slice(0, 1) : '';
+          const letter = typeof v === 'string' ? plainI(v.normalize('NFC')).toUpperCase().slice(0, 1) : '';
           if (/^[A-ZÀ-ÖØ-Þ]$/.test(letter)) cells[k] = letter;
         }
         s.answers[actor.id] = cells;

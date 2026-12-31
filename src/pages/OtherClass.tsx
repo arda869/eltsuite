@@ -4,13 +4,14 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { isProxyTab, writeProxy } from '../lib/proxy';
+import { maySignOut } from '../lib/unsentAnswers';
 import { JoinFrame, codeKind, codeWords, readCode } from './JoinParts';
 
 // A learner who is signed in opens a class's join link. Their own class opens. Another class says where they are
 // now and how to join; after signing out, this address is the join page with the code filled in (Join in main.tsx).
 export function OtherClass({ classId, code: typed }: { classId: string; code: string }) {
   const code = readCode(typed);
-  const { signOutNow } = useAuth();
+  const { user, signOutNow } = useAuth();
   const [mine, setMine] = useState<{ name?: string; classCode?: string } | null>();
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   useEffect(() => { let on = true; getDoc(doc(db, 'classes', classId)).then((s) => { if (on) setMine(s.data() ?? null); }, () => { if (on) setMine(null); }); return () => { on = false; }; }, [classId]);
@@ -28,7 +29,11 @@ export function OtherClass({ classId, code: typed }: { classId: string; code: st
         <button type="button" className="btn primary jn-go" aria-disabled={busy || undefined} onClick={() => {
           if (busy) return;
           setBusy(true); setError('');
-          signOutNow().then(() => { if (isProxyTab()) { writeProxy(null); window.location.reload(); } }).catch((e) => { console.error(e); setBusy(false); setError('We couldn’t sign you out. Check your connection and try again.'); });
+          maySignOut(user?.uid).then(async (ok) => {
+            if (!ok) return setBusy(false);
+            await signOutNow();
+            if (isProxyTab()) { writeProxy(null); window.location.reload(); }
+          }).catch((e) => { console.error(e); setBusy(false); setError('We couldn’t sign you out. Check your connection and try again.'); });
         }}>{busy ? 'One moment…' : `Sign out and join ${codeWords(code)}`}</button>
         <Link className="jn-link jn-stay" to="/">{here ? `Stay in “${here}”` : 'Stay in my class'}</Link>
       </div>

@@ -113,7 +113,8 @@ import { keepOwnPlace, keepPlace, keptPlace } from '../lib/livePlace';
 import { LearnerBar } from '../components/LearnerBar';
 import { NotHere } from '../components/NotHere';
 import { NoticeToasts } from '../components/NoticeToasts';
-import { AnnouncementCards, LiveDock, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
+import { AnnouncementCards } from '../components/AnnouncementCards';
+import { LiveDock, PickedBanner, SignalBar, SpotlightCard, TimerChip } from '../components/LiveExtras';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnnotationLayer } from '../components/AnnotationLayer';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
@@ -145,6 +146,7 @@ import { subTasksOf } from '../editor/SubTask';
 import { checkSubTask } from '../lib/subtaskCheck';
 import { assessCopy, assessTask, resubmitCorrection } from '../lib/assessment';
 import { ResponseSaveQueue, sameAnswer } from '../lib/responseSaveQueue';
+import { thisDevice } from '../lib/useMedia';
 import { readProxy } from '../lib/proxy';
 import { beforeLeaving } from '../lib/learningTab';
 import { Chevron } from '../components/Chevron';
@@ -197,6 +199,8 @@ export function LearnerLesson() {
   const [examTry, setExamTry] = useState(0);
   const [examCut, setExamCut] = useState(false);
   const submittingExamRef = useRef(false), pressedCheck = useRef(''), answerDue = useRef('');
+  // Check pressed with no internet: done by itself when the internet is back, once, for these answers only.
+  const checkWaits = useRef<{ task: string; part?: string; answers: Responses } | null>(null);
   const [reconnectTick, setReconnectTick] = useState(0);
   const [live, setLiveState] = useState<LiveState | null>(null);
   const [liveKnown, setLiveKnown] = useState(false);
@@ -465,6 +469,7 @@ export function LearnerLesson() {
     setChecked(false);
     setCheckedParts([]);
     setCheckError('');
+    checkWaits.current = null;
     setReadyAnswer('');
     setResponses({});
     setFlags([]);
@@ -701,12 +706,30 @@ export function LearnerLesson() {
     const short = shortWriting(of ?? null, responses);
     return !short || ask(`You wrote ${short.words} ${short.words === 1 ? 'word' : 'words'}. Your teacher asked for ${short.min} or more. Hand it in now?`, { ok: 'Hand in now', cancel: 'Keep writing', danger: false, stay: true });
   }
+  /** The answers can't go now. Said beside the button, and it is done when they can. */
+  function checkLater(part?: string) {
+    if (!base || !stillOn(base.taskId)) return;
+    checkWaits.current = { task: base.taskId, part, answers: responses };
+    setCheckError(`No internet. Stay here. We’ll ${!part && handsIn(task?.content, qs) ? 'hand in' : 'check'} your answers when the internet is back.`);
+  }
+  // Not sent, or sent and not marked: with no connection both wait. Work that was turned down doesn't.
+  const waitsForNet = () => !navigator.onLine || (!!base && saves.hasUnsaved(base.taskId) && !saves.refused());
+  useEffect(() => {
+    const wait = checkWaits.current;
+    if (!wait || wait.task !== current) return;
+    if (checked) { checkWaits.current = null; setCheckError(''); return; }
+    // An answer changed since: they are still working, so they press the button again when they are ready.
+    if (task?.locked || !sameAnswer(wait.answers, responses)) { checkWaits.current = null; setCheckError(''); return; }
+    if (!navigator.onLine || !base || !answerReady || busy || checkingPart || saves.hasUnsaved(current)) return;
+    checkWaits.current = null;
+    void (wait.part ? checkPart(wait.part, true) : check(false, true));
+  });
   // An exam's answers are checked by themselves when its results are released: it is handed in already.
   /** False when the learner chose to go on writing, so nothing was sent. */
-  async function check(released?: unknown): Promise<boolean> {
+  async function check(released?: unknown, waited = false): Promise<boolean> {
     if (!base || busy) return false;
-    if (released !== true && !(await handInShort(task?.content))) return false;
-    setBusy(true);setCheckError('');pressedCheck.current = current;answerDue.current = released === true ? '' : current;
+    if (released !== true && !waited && !(await handInShort(task?.content))) return false;
+    setBusy(true);setCheckError('');checkWaits.current = null;pressedCheck.current = current;answerDue.current = released === true ? '' : current;
     if (copies.shared) {
       // Checking closes the copy for the whole group; the key comes to each of them (useLearnCopies).
       try { await assessCopy(classId, itemId, base.taskId, 'check'); }
@@ -714,8 +737,9 @@ export function LearnerLesson() {
       finally { setBusy(false); }
       return true;
     }
-    if (!(await saves.flush(base.taskId))) {
-      sayFor(base.taskId, task?.title ?? '', 'Your answers are saved on this device only. Connect to the internet and try again before you hand them in.');
+    if (!(await saves.flush(base.taskId)) || (!navigator.onLine && released !== true)) {
+      if (waitsForNet() && released !== true) checkLater();
+      else sayFor(base.taskId, task?.title ?? '', `Your answers are saved on this ${thisDevice()} only. Connect to the internet and try again before you hand them in.`);
       answerDue.current = '';
       setBusy(false);
       return true;
@@ -727,7 +751,8 @@ export function LearnerLesson() {
       await finishCheck();
     } catch (error) {
       answerDue.current = '';
-      sayFor(base.taskId, task?.title ?? '', feedbackFailure(error));
+      if (!navigator.onLine && released !== true) checkLater();
+      else sayFor(base.taskId, task?.title ?? '', feedbackFailure(error));
     } finally {
       if (stillOn(base.taskId)) dirty.current = false;
       setBusy(false);
@@ -735,13 +760,15 @@ export function LearnerLesson() {
     return true;
   }
 
-  async function checkPart(partId: string) {
+  async function checkPart(partId: string, waited = false) {
     if (!base || !answerReady || checked || busy || checkingPart) return;
-    if (!(await handInShort(subTasksOf(task?.content).find((p, i) => String(p.attrs?.id || `st${i}`) === partId)))) return;
+    if (!waited && !(await handInShort(subTasksOf(task?.content).find((p, i) => String(p.attrs?.id || `st${i}`) === partId)))) return;
     setCheckingPart(partId);
     setCheckError('');
-    if (!(await saves.flush(base.taskId))) {
-      sayFor(base.taskId, task?.title ?? '', 'Your answers are saved on this device only. Connect to the internet and try again before you check this part.');
+    checkWaits.current = null;
+    if (!(await saves.flush(base.taskId)) || !navigator.onLine) {
+      if (waitsForNet()) checkLater(partId);
+      else sayFor(base.taskId, task?.title ?? '', 'Your answers are saved on this device only. Connect to the internet and try again before you check this part.');
       setCheckingPart('');
       return;
     }
@@ -764,7 +791,8 @@ export function LearnerLesson() {
         recordMistakes(classId, { learnerUid: base.learnerUid, learnerId }, itemId, base.taskId, task?.content ?? null, qs, result.key, responses).catch(() => {});
     } catch (error) {
       const reason = feedbackFailure(error);
-      sayFor(base.taskId, task?.title ?? '', !saved ? 'We couldn’t save your answers. Check your connection and try again.'
+      if (!navigator.onLine) checkLater(partId);
+      else sayFor(base.taskId, task?.title ?? '', !saved ? 'We couldn’t save your answers. Check your connection and try again.'
         : reason.startsWith('Your answers are saved') ? 'We couldn’t check this part. Your answers are saved. Try again.'
           : reason);
     } finally {
@@ -1160,6 +1188,9 @@ export function LearnerLesson() {
       );
     }
   }
+  // Beside the button that was pressed, or at the top where a task has no row at its foot.
+  const hasFoot = !!task && !allNotBegun && !endsItself;
+  const checkSaid = !sessionOver && !ended && !examEnd && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={() => void retryFeedback()}>Load feedback again</button>}</div>;
   return (
     <ClassAvatarsContext.Provider value={classAvatars}>
     <RefsContext.Provider value={refsValue}>
@@ -1239,7 +1270,7 @@ export function LearnerLesson() {
         )}
         {nb.open && user && item && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} item={item} archived={c?.status !== 'active' || isProxyTab()} follow={nb.follow} onBack={synced ? undefined : nb.back} />}
         <main ref={frame} data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={taskNo || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
-          {!sessionOver && !ended && !examEnd && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={()=>void retryFeedback()}>Load feedback again</button>}</div>}
+          {!hasFoot && checkSaid}
           {sessionOver ? (
             <div className="frame-inner"><LessonOver young={lessonStyleOf(c) === 'young'} onBack={() => setSessionSeen(true)} /></div>
           ) : ended && user && item ? (
@@ -1415,9 +1446,10 @@ export function LearnerLesson() {
                 )}
               </div>
               {allNotBegun && phone ? <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && !endsItself && <div className="frame-foot">
+                {checkSaid}
                 <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
                 <span className="sr-only" role="status" data-heard="">{heard}</span>
-                {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check anyway?'}</span> : scope && examState === 'running' ? (
+                {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check now?'}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
                     {phone && left !== null && numbered > 0 ? '' : left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && `${phone && left !== null ? '' : ' · '}${answered} of ${numbered} answered`}
                   </span>{notSaved}</span>
@@ -1448,8 +1480,8 @@ export function LearnerLesson() {
                   </span>
                 )}
                 {askingNow ? <span className="foot-acts is-asking">
-                  <button type="button" className="btn" disabled={busy} onClick={() => { setAsked({ ...asked!, open: false }); void (asked!.finish ? checkAndFinish() : check()); }}>{asked!.finish ? 'Finish anyway' : handsIn(task.content, qs) ? 'Hand in anyway' : 'Check anyway'}</button>
-                  <button type="button" className="btn primary" onClick={answerThem}>Answer the rest</button>
+                  <button type="button" className="btn" disabled={busy} onClick={() => { setAsked({ ...asked!, open: false }); void (asked!.finish ? checkAndFinish() : check()); }}>{asked!.finish ? 'Finish anyway' : handsIn(task.content, qs) ? 'Hand in anyway' : 'Check now'}</button>
+                  <button type="button" className="btn primary" onClick={answerThem}>Go back</button>
                 </span> : <span className="foot-acts">
                   {!solo && <IconBtn icon="prev" label={synced ? tr('Your teacher is moving the class') : 'Previous task'} className="nav-arrow foot-prev" disabled={!prevOpen || synced} onClick={() => prevOpen && goOn(prevOpen.id)} />}
                   {scope ? (

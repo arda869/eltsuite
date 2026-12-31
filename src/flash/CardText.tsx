@@ -29,7 +29,7 @@ export function MarksOf({ cfg, cards, children }: { cfg: FlashConfig; cards: Car
 export function Words({ t, doc }: { t: string; doc?: JSONContent }) {
   const m = useContext(Marked);
   const d = (doc && hasMarks(doc) ? doc : undefined) ?? m.get(t);
-  if (!d) return <>{t}</>;
+  if (!d) return <bdi>{t}</bdi>; // each side goes the way of its own language (direction.css)
   return <span className="fc-x"><TaskRenderer content={d} responses={{}} disabled /></span>;
 }
 
