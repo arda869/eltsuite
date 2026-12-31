@@ -87,7 +87,85 @@ async function translated({ p, errors }, BASE, axe) {
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
+// The words a survey has in each language here: long ones for German, and from the right for Arabic.
+const IN = {
+  de: { title: 'Was denkst du über unsere Unterrichtsstunden?', intro: 'Es dauert zwei Minuten.', 'q1.prompt': 'Wie zufrieden bist du mit dem Unterricht?', 'q2.prompt': 'Was möchtest du häufiger machen?', 'q2.o.0': 'Ausspracheübungen', 'q2.o.1': 'Hörverständnis', 'q2.o.2': 'Leseverständnis', 'q2.o.3': 'Rechtschreibung', 'q3.prompt': 'Wie sehr stimmst du zu?', 'q3.r.0': 'Ich spreche genug im Unterricht', 'q3.r.1': 'Die Hausaufgaben helfen mir', 'q3.o.0': 'Stimme nicht zu', 'q3.o.1': 'Unentschieden', 'q3.o.2': 'Stimme vollkommen zu', 'q4.prompt': 'Was würde den Unterricht verbessern?', 'end.title': 'Herzlichen Glückwunsch und Dankeschön' },
+  ar: { title: 'ما رأيك في دروسنا؟', intro: 'يستغرق دقيقتين.', 'q1.prompt': 'ما شعورك تجاه الدروس؟', 'q2.prompt': 'ما الذي تريد أن تفعله أكثر؟', 'q2.o.0': 'التحدث', 'q2.o.1': 'الاستماع', 'q2.o.2': 'القراءة', 'q2.o.3': 'الكتابة', 'q3.prompt': 'إلى أي مدى توافق؟', 'q3.r.0': 'أتحدث بما يكفي في الصف', 'q3.r.1': 'الواجب المنزلي يساعدني', 'q3.o.0': 'لا أوافق', 'q3.o.1': 'لست متأكدًا', 'q3.o.2': 'أوافق', 'q4.prompt': 'ما الذي يجعل الدروس أفضل؟', 'end.title': 'شكرًا لك' },
+  tr: { title: 'Derslerimiz hakkında ne düşünüyorsunuz?', intro: 'İki dakika sürer.', 'q1.prompt': 'Dersler hakkında ne hissediyorsunuz?', 'q2.prompt': 'Neyi daha çok yapmak istersiniz?', 'q2.o.0': 'Konuşma', 'q2.o.1': 'Dinleme', 'q2.o.2': 'Okuma', 'q2.o.3': 'Yazma', 'q3.prompt': 'Ne kadar katılıyorsunuz?', 'q3.r.0': 'Derste yeterince konuşuyorum', 'q3.r.1': 'Ödevler bana yardımcı oluyor', 'q3.o.0': 'Katılmıyorum', 'q3.o.1': 'Emin değilim', 'q3.o.2': 'Katılıyorum', 'q4.prompt': 'Dersleri ne daha iyi yapar?', 'end.title': 'Teşekkürler' },
+};
+/** Gives a survey file these languages, each line checked. */
+const speaks = (p, id, codes) => p.evaluate(async ([id, all]) => {
+  const { adminDb: db } = await import('/test/mock/quiz-admin.ts'), X = await import('/functions/surveys/translation.js'), r = db.doc(`sharedDocs/${id}`), d = (await r.get()).data(); let f = d.survey;
+  for (const [code, lines] of Object.entries(all)) { f = X.checkedNow(X.withLines(f, d.title, code, lines), d.title, code); if (!f) throw Error(`${code} isn't finished`); }
+  await r.update({ survey: f });
+}, [id, Object.fromEntries(codes.map((c) => [c, IN[c]]))]);
+/** Nothing is written past the page, past its own button, or under the language button; and no word of a title is broken in two. */
+const misfits = (p) => p.evaluate(() => {
+  const out = [], root = document.querySelector('.svy'); if (document.documentElement.scrollWidth > innerWidth) out.push('sideways');
+  for (const h of root.querySelectorAll('h1, h2')) if (h.offsetParent) {
+    const t = document.createTreeWalker(h, 4), r = document.createRange();
+    while (t.nextNode()) for (const m of t.currentNode.data.matchAll(/\S+/g)) { r.setStart(t.currentNode, m.index); r.setEnd(t.currentNode, m.index + m[0].length); if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) out.push(`broken: ${m[0]}`); }
+  }
+  for (const b of root.querySelectorAll('.svq-opt, .svy-go, .svy-back, .svy-langs label')) { const o = b.getBoundingClientRect(); for (const w of b.querySelectorAll('span')) { const i = w.getBoundingClientRect(); if (i.width > 1 && o.width > 1 && (i.left < o.left - 1 || i.right > o.right + 1 || i.left < 0 || i.right > innerWidth)) out.push(`past its button: ${w.textContent}`); } }
+  const lang = root.querySelector('.svy-lang')?.getBoundingClientRect(), h = root.querySelector('.svy-q h2')?.getBoundingClientRect(); if (lang && h && lang.bottom > h.top + 1) out.push('the language button is over the question');
+  return out;
+});
+async function everyLook(s, BASE, axe) {
+  const { p, errors } = s, id = 'lookslangs'; await p.goto(`${BASE}/surveys`); await made(p, BASE, id); await speaks(p, id, ['de', 'ar', 'tr']); await desk(p, id, { do: 'start' }); await desk(p, id, { do: 'link', on: true }); const token = (await read(p, `surveys/${id}`)).link.token;
+  const b = await s.ctx.newPage(); await b.goto(`${BASE}/dev.html?as=signedout`); await b.waitForFunction(() => window.__mockDone, null, { timeout: 30000 }); await b.evaluate(() => sessionStorage.removeItem('mockuid'));
+  const ok = async (what, check) => { await b.waitForTimeout(600); assert.deepEqual(await misfits(b), [], what); if (check) await axe(b, what); };
+  for (const [n, look] of ['professional', 'paper', 'bold', 'letter'].entries()) {
+    await p.evaluate(async ([id, look]) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await db.doc(`sharedDocs/${id}`).update({ 'survey.look': look, 'survey.art': 'boat' }); }, [id, look]);
+    // Every language in every look, and each look at all three sizes. The reading settings are on for one of them.
+    for (const [k, view] of ['de', 'ar', 'en.tr', 'ar.en'].entries()) {
+      const width = [320, 390, 1280][(n + k) % 3], reading = k === n; await b.setViewportSize({ width, height: width === 1280 ? 800 : 700 }); await b.goto(`${BASE}/survey/${token}?lang=${view}`); await b.locator(`[data-sv-look="${look}"] .svy-go`).waitFor();
+      if (reading) await b.evaluate(() => { const e = document.documentElement; e.classList.add('rd-clear', 'rd-letters', 'rd-lines', 'rd-contrast', 'rd-sized'); e.style.setProperty('--rd-size', '1.25'); e.style.setProperty('--rd-letter', '.05em'); e.style.setProperty('--rd-line', '1.4'); dispatchEvent(new Event('resize')); });
+      const what = `${look}, ${view}, ${width} px${reading ? ', reading settings' : ''}`; await ok(`${what}: first page`, true); if (view === 'ar.en') assert.equal(await b.locator('.svy-front .svy-two').evaluate((e) => getComputedStyle(e).textAlign), 'right', 'the second language stands under the first');
+      await b.locator('.svy-name input').fill('Elif'); await b.locator('.svy-go').click(); await b.locator('.svq-faces').waitFor(); await b.locator('.svq-opt').nth(3).click(); await ok(`${what}: faces`, true);
+      await b.locator('.svy-nav .svy-go').click(); await b.getByRole('checkbox').first().waitFor(); await b.locator('.svq-opt').nth(1).click(); await ok(`${what}: choices`, true);
+      await b.locator('.svy-nav .svy-go').click(); await b.locator('.svq-row').first().waitFor(); await ok(`${what}: statements`); await b.locator('.svy-nav .svy-go').click(); await b.locator('textarea').waitFor(); await ok(`${what}: writing`); await b.locator('.svy-nav .svy-go').click(); await b.locator('.svy-end').waitFor(); await ok(`${what}: thank you`, true);
+    }
+  }
+  await b.close(); assert.equal(errors.length, 0, errors.join('; '));
+}
+
+/** In a lesson, on paper, as a copy, and from a ready-made survey. */
+async function elsewhere(s, BASE, axe) {
+  const { p, errors } = s, id = 'langlesson', NAME = 'What do you think of our lessons?'; await p.goto(`${BASE}/surveys`); await made(p, BASE, id); await speaks(p, id, ['tr', 'ar']); await p.reload(); await p.locator('.svc-card').first().waitFor();
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); await p.getByRole('dialog', { name: /^Send “/ }).getByRole('button', { name: 'In a lesson' }).click(); await p.getByRole('button', { name: 'Choose a lesson…' }).click();
+  const add = p.getByRole('dialog', { name: 'Add to a lesson' }); await add.getByRole('radio', { name: /^New lesson/ }).click(); await add.getByRole('button', { name: 'Add to lesson' }).click(); await p.getByRole('button', { name: 'Open the lesson' }).click(); await p.waitForURL(/\/lesson\//);
+  const [, , classId, , itemId] = new URL(p.url()).pathname.split('/'); await p.evaluate(async ([c, i]) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await db.doc(`classes/${c}/items/${i}`).update({ hidden: false }); }, [classId, itemId]);
+  await p.locator('.svl').first().getByText('With names · 4 questions').waitFor(); await until(p, async () => { await p.locator('.svl').first().click(); await p.waitForTimeout(300); return !!(await p.locator('.svl-set').count()); }, 'the survey is chosen'); await p.locator('.svl-set').getByRole('button', { name: 'Ask this class' }).click(); await p.getByRole('button', { name: 'Ask the class', exact: true }).click(); await p.locator('.svl-set').getByText(/^Open\. 0 answers/).waitFor();
+  // A learner chooses Turkish over the lesson, leaves it, and comes back to the same language and answer.
+  const l = await s.ctx.newPage(); await l.setViewportSize({ width: 390, height: 844 }); await l.goto(`${BASE}/dev.html?as=Mia`); await l.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 30000 }); await l.goto(`${BASE}/learn/${itemId}`);
+  await l.getByRole('button', { name: 'Answer the survey' }).click(); const over = l.getByRole('dialog', { name: NAME }); await over.locator('.svy-langs label').filter({ hasText: /^Türkçe$/ }).click(); await over.getByRole('heading', { name: IN.tr.title }).waitFor(); await axe(l, 'A survey in Turkish over a lesson');
+  await over.locator('.svy-go').click(); await over.locator('.svq-opt').nth(3).click(); assert.ok(await wide(l) <= 0); await axe(l, 'A question in Turkish over a lesson'); await over.locator('.svy-nav .svy-back').click(); await over.locator('.svy-leave').click(); await over.waitFor({ state: 'detached' });
+  await l.getByRole('button', { name: 'Go on with the survey' }).click(); await over.getByRole('heading', { name: IN.tr.title }).waitFor(); await over.locator('.svy-open .svy-go').click(); assert.ok(await over.getByRole('radio').nth(3).isChecked());
+  await over.locator('.svy-nav .svy-go').click(); await over.getByRole('checkbox', { name: 'Konuşma' }).check({ force: true }); await over.locator('.svy-nav .svy-go').click(); for (const r of await over.locator('.svq-row').all()) await r.getByRole('radio').first().check({ force: true }); await over.locator('.svy-nav .svy-go').click(); await over.locator('textarea').fill('Daha çok oyun.'); await over.locator('.svy-nav .svy-go').click();
+  await over.locator('.svy-end').waitFor(); await over.locator('.svy-end .svy-go').click(); await over.waitFor({ state: 'detached' }); await l.getByRole('button', { name: 'Change my answers' }).waitFor(); await l.close();
+  const row = JSON.parse(Object.entries(await p.evaluate(() => JSON.parse(localStorage.getItem('mockfs')))).find(([k]) => k.startsWith(`surveys/${id}/packs/`))[1].rows)[0]; assert.deepEqual([row.l, row.a.q1, row.a.q2, row.a.q3], ['tr', 3, [0], [0, 0]]);
+  // The lesson's worksheet has the survey once, in its own language.
+  await p.bringToFront(); await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); await p.getByRole('menu', { name: 'File', exact: true }).getByRole('menuitem', { name: 'Print', exact: true }).click(); await p.getByRole('menu', { name: 'Print', exact: true }).getByRole('menuitem', { name: /^Worksheet/ }).click(); await p.getByRole('dialog', { name: 'Worksheet' }).waitFor();
+  let paper = ''; await until(p, async () => { for (const f of p.frames().slice(1)) { const t = await f.locator('body').innerText().catch(() => ''); if (t.includes('How do you feel about the lessons?')) paper = t; } return !!paper; }, 'the survey is on the worksheet'); assert.match(paper, /Speaking/); assert.doesNotMatch(paper, /Konuşma|التحدث/); await p.keyboard.press('Escape');
+  // The dashboard prints with an answer given in Turkish counted beside the rest.
+  await p.goto(`${BASE}/doc/${id}?tab=dashboard`); await p.locator('.dsh-block').first().waitFor(); await p.getByRole('button', { name: 'Print and more' }).click(); const [sheet] = await Promise.all([p.waitForEvent('popup'), p.getByRole('menuitem', { name: 'Print', exact: true }).click()]);
+  await sheet.locator('.page').first().waitFor(); const printed = await sheet.locator('#pages').innerText(); assert.match(printed, /How do you feel about the lessons\?/); assert.match(printed, /Speaking/); assert.doesNotMatch(printed, /Konuşma|undefined/); await sheet.close();
+  // A copy has every language, checked, and nobody's answers.
+  await p.goto(`${BASE}/surveys`); const open = p.getByRole('button', { name: /^(More|Actions).*What do you think of our lessons/ }).first(); await open.click(); await p.getByRole('menuitem', { name: 'Make a copy' }).click();
+  const copies = () => p.evaluate((id) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).filter(([k, v]) => /^sharedDocs\/[^/]+$/.test(k) && !k.endsWith('/' + id) && v.kind === 'survey' && v.survey?.langs?.length === 2).map(([k, v]) => ({ id: k.split('/')[1], title: v.title, langs: v.survey.langs })), id);
+  await until(p, async () => (await copies()).length === 1, 'the copy'); const [copy] = await copies(), was = (await read(p, `sharedDocs/${id}`)).survey.langs; for (const [i, x] of copy.langs.entries()) { assert.equal(x.code, was[i].code); assert.equal(x.words['q1.prompt'][0], was[i].words['q1.prompt'][0]); } assert.equal(await read(p, `surveys/${copy.id}`), undefined);
+  // Its name is new, so only that line is looked at again.
+  await p.goto(`${BASE}/doc/${copy.id}`); await p.locator('.svc-card').first().waitFor(); await p.getByRole('tab', { name: 'Survey', exact: true }).click(); await p.locator('.svl-langs li').filter({ hasText: 'Turkish' }).getByRole('button').click(); const w = p.getByRole('dialog', { name: 'Turkish' }); await w.locator('.svl-check li').first().waitFor(); assert.ok(await w.locator('[data-state="changed"]').count() <= 1); await w.getByRole('button', { name: 'Close', exact: true }).last().click();
+  // A ready-made survey is given a language like any other, in its own look.
+  await p.goto(`${BASE}/surveys`); await p.getByRole('button', { name: /^End of course/ }).first().click(); await p.waitForURL(/\/doc\//); await p.locator('.svc-card').first().waitFor(); const made2 = new URL(p.url()).pathname.split('/')[2]; await p.getByRole('tab', { name: 'Survey', exact: true }).click();
+  const d = await draft(p, 'Turkish'); await d.getByRole('button', { name: 'I’ve checked Turkish' }).click(); await d.waitFor({ state: 'detached' }); await until(p, async () => (await read(p, `sharedDocs/${made2}`)).survey.langs?.[0]?.checked, 'the ready-made survey in Turkish');
+  await p.getByRole('button', { name: 'Preview' }).click(); await p.locator('.svy-langs label').filter({ hasText: /^Türkçe$/ }).click(); await p.locator('.svy[lang="tr"]').first().waitFor(); assert.deepEqual(await misfits(p), []); await axe(p, 'The preview of a ready-made survey in Turkish');
+  assert.equal(errors.length, 0, errors.join('; '));
+}
+
 export const surveyLanguageJourneys = {
+  'Surveys: other languages in every look, on phones and a computer': everyLook,
+  'Surveys: a translated survey in a lesson, on paper, copied and from a ready-made one': elsewhere,
   'Surveys: in several languages, checked by the teacher, and answered in one of them': several,
   'Surveys: written answers are read in English, and nobody is shown by their language': translated,
 };
