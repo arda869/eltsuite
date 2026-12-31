@@ -67,7 +67,8 @@
 .pds-way:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); } .pds-way:disabled { opacity: .5; cursor: default; }
 .pds-way svg { flex: none; margin-top: 1px; color: var(--soft); } .pds-way small { display: block; font-weight: 400; }
 .pds-stage { position: relative; flex: 1; min-width: 0; border-radius: 16px; background: #ecebe8; overflow: hidden; }
-.pds .pdff-page { position: absolute; inset: 0; box-sizing: border-box; padding: 20px 24px; overflow: auto; overscroll-behavior: contain; outline-offset: -2px !important; }
+/* What lies on the pages (words to press, gaps, boxes) stays under what stands over them: the line at the foot, the search. */
+.pds .pdff-page { position: absolute; isolation: isolate; inset: 0; box-sizing: border-box; padding: 20px 24px; overflow: auto; overscroll-behavior: contain; outline-offset: -2px !important; }
 .pds .pdff-page > div:has(> .ProseMirror) { width: max-content; min-width: 100%; }
 .pds .pdf-block { width: var(--pdf-width, 100%); margin: 0 auto; }
 .pds .pdf-stack { overflow: visible; background: none; box-shadow: none; border-radius: 0; }
