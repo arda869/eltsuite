@@ -9,7 +9,6 @@ import { newWorld } from '../minigames/worlds';
 import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type SayTemplate, type StartTemplate, type SurveyTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
 import { optionsOf, questionsOf } from '../../functions/surveys/model.js';
 import { surveyColour } from '../surveys/colour';
-import { LOOK, lookCard, type Motif } from '../surveys/look';
 import { minutes } from '../surveys/making';
 import './start-pages.css';
 
@@ -92,7 +91,7 @@ function WordSetPage({ t }: { t: WordSetTemplate }) {
 function SurveyPage({ t }: { t: SurveyTemplate }) {
   const all = questionsOf(t.form()), q = all.find((x) => ['single', 'multi', 'scale', 'yesno'].includes(x.type)) ?? all[0];
   return (
-    <div className="mk-survey" style={{ ['--app' as string]: surveyColour(t.colour) }}>
+    <div className="mk-survey" style={{ ['--app' as string]: surveyColour(t.colour, 'professional') }}>
       <b>{t.name}</b>
       <div><strong>{q.prompt}</strong>{q.type === 'scale' ? <p>{optionsOf(q).map((o) => <i key={o}>{o}</i>)}</p> : (q.options ?? optionsOf(q)).slice(0, 3).map((o) => <span key={o}>{o}</span>)}</div>
     </div>
@@ -126,7 +125,6 @@ export function TemplatePage({ t }: { t: StartTemplate }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  if (LOOK && t.app === 'surveys') return <span className="svl-card" data-light-ok="" aria-hidden="true">{lookCard({ motif: t.id as Motif, tone: surveyColour(t.colour), mins: minutes(t.form()) })}</span>;
   return (
     <span className="mk-paper" data-light-ok="" ref={box} aria-hidden="true" {...{ inert: '' }}>
       <span className="mk-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>

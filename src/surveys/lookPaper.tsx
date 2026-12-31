@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { CardProps, DashProps, LookParts, PageProps } from './look';
+import type { DashProps, LookParts, PageProps } from './look';
 import { C, Cloud, curve, Flag, Paper, Pine, Rock, Scene, Snow, tones } from './scenes';
-import './look-a.css';
+import './look-paper.css';
 
 // Look A, “A place to go”: every survey has a cut-paper place of its own. The cover shows it, the way across it is the
 // progress, and the end reaches the top.
@@ -34,5 +34,4 @@ function Way({ tone, i, n, end }: { tone: string; i: number; n: number; end?: bo
 }
 const Strip = ({ tone, i, n }: PageProps) => <div className="lka-strip"><Way tone={tone} i={i} n={n} /></div>;
 const Dash = ({ tone }: DashProps) => <div className="lka-dash" aria-hidden="true" style={{ ['--sky' as string]: tones(tone).sky }}><Way tone={tone} i={8} n={8} end /></div>;
-const Card = ({ motif, tone }: CardProps) => <Scene motif={motif} tone={tone} n={7} done={4} box="-20 170 1080 810" />;
-export const LOOK_PARTS: LookParts = { Page, Strip, Cover: () => null, Dash, Card };
+export const LOOK_PARTS: LookParts = { Page, Strip, Dash };

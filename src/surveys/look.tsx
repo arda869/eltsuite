@@ -1,46 +1,41 @@
-import { lazy, Suspense, type ComponentType } from 'react';
-import { READY_SURVEYS } from './readyMade';
-import type { Step } from './Answering';
+import { useEffect, useState, type ComponentType } from 'react';
+import type { SurveyArt, SurveyForm, SurveyLook } from '../../functions/surveys/model.js';
 
-// TEMPORARY: three looks for Surveys, to choose from in pictures. ?look=a|b|c turns one on for this browser tab; without it
-// nothing here is loaded and every screen is as it was. The one that is chosen stays and this marker goes.
+// How a survey looks: Professional unless its maker chose another. A look only changes what is seen, never a question, an
+// answer or what a button does. Each is a file of its own and loads only for a survey that has it.
 
-export type LookKey = 'a' | 'b' | 'c';
-export type Motif = 'needs' | 'end' | 'lesson' | 'parents' | 'observation' | 'workshop' | 'plain';
-export type PageProps = { motif: Motif; tone: string; at: 'cover' | 'step' | 'end'; /** The page they are on, from 0, and how many. */ i: number; n: number };
-export type CoverProps = { motif: Motif; tone: string; mins: number; org: string };
-export type DashProps = { motif: Motif; tone: string; title: string };
-export type CardProps = { motif: Motif; tone: string; mins: number };
-export type LookParts = { Page: ComponentType<PageProps>; Strip: ComponentType<PageProps>; Cover: ComponentType<CoverProps>; Dash: ComponentType<DashProps>; Card: ComponentType<CardProps> };
+export type Art = SurveyArt;
+export type PageProps = { motif: Art; tone: string; at: 'cover' | 'step' | 'end'; /** The page they are on, from 0, and how many. */ i: number; n: number };
+export type CoverProps = { motif: Art; tone: string; mins: number };
+export type DashProps = { motif: Art; tone: string; title: string };
+export type LookParts = { /** Behind or over the page. */ Page?: ComponentType<PageProps>; /** Under the questions. */ Strip?: ComponentType<PageProps>; /** On the cover. */ Cover?: ComponentType<CoverProps>; /** Over a dashboard. */ Dash?: ComponentType<DashProps> };
 
-function read(): LookKey | null {
-  try {
-    const q = new URLSearchParams(location.search).get('look');
-    if (q !== null) sessionStorage.setItem('svLook', q);
-    const k = sessionStorage.getItem('svLook');
-    return k === 'a' || k === 'b' || k === 'c' ? k : null;
-  } catch { return null; }
+const FILES: Record<SurveyLook, () => Promise<{ LOOK_PARTS: LookParts }>> = { professional: () => import('./lookProfessional'), paper: () => import('./lookPaper'), bold: () => import('./lookBold'), letter: () => import('./lookLetter') };
+const have = new Map<SurveyLook, LookParts>();
+const PLAIN: LookParts = {};
+export const lookOf = (s: Pick<SurveyForm, 'look'>): SurveyLook => s.look ?? 'professional';
+
+/** The look, when it has loaded; the last one until then, and null at first. If it can't load, the survey still works without it. */
+export function useLook(k: SurveyLook): { k: SurveyLook; parts: LookParts } | null {
+  const [got, set] = useState<{ k: SurveyLook; parts: LookParts } | null>(() => { const parts = have.get(k); return parts ? { k, parts } : null; });
+  useEffect(() => {
+    let on = true;
+    const show = (parts: LookParts) => { if (on) set((g) => (g?.k === k && g.parts === parts ? g : { k, parts })); }, held = have.get(k);
+    if (held) { show(held); return () => void (on = false); }
+    const late = window.setTimeout(() => show(PLAIN), 5000);
+    FILES[k]().then((m) => { have.set(k, m.LOOK_PARTS); show(m.LOOK_PARTS); }, () => show(PLAIN)).finally(() => clearTimeout(late));
+    return () => { on = false; clearTimeout(late); };
+  }, [k]);
+  return got;
 }
-export const LOOK = read();
-if (LOOK) document.documentElement.dataset.svLook = LOOK;
 
-// The same colours as the rest of the app, with more life in them: each is at least 5 to 1 against white.
-export const RICH: Record<string, string> = { flame: '#b4502c', ochre: '#8c630f', clay: '#99503a', plum: '#75529b', slate: '#3f609c', teal: '#1d7478', graphite: '#4d4d4d' };
-
-const parts = { a: () => import('./lookA'), b: () => import('./lookB'), c: () => import('./lookC') };
-const part = <K extends keyof LookParts>(k: K) => (LOOK ? lazy(() => parts[LOOK!]().then((m) => ({ default: m.LOOK_PARTS[k] as ComponentType<object> }))) : null);
-const Page = part('Page'), Strip = part('Strip'), Cover = part('Cover'), Dash = part('Dash'), Card = part('Card');
-const show = (C: ComponentType<object> | null, p: object) => (C ? <Suspense fallback={null}><C {...p} /></Suspense> : null);
-
-/** A survey made from a ready-made one keeps its picture. */
-export const motifOf = (title: string): Motif => (sessionStorage.getItem('svMotif') as Motif) || ((READY_SURVEYS.find((r) => r.name === title.trim())?.id as Motif) ?? 'plain');
-export const lookPage = (p: PageProps) => show(Page, p);
-export const lookStrip = (p: PageProps) => show(Strip, p);
-export const lookCover = (p: CoverProps) => show(Cover, p);
-export const lookDash = (p: DashProps) => show(Dash, p);
-export const lookCard = (p: CardProps) => show(Card, p);
 /** How large a question can be written. */
-export const sizeOf = (step?: Step) => { const n = Math.max(0, ...(step?.questions ?? []).map((q) => q.prompt.length)), k = Math.max(0, ...(step?.questions ?? []).map((q) => q.options?.length ?? 0)); return n > 84 || k > 6 ? 'long' : n > 46 || k > 4 ? 'mid' : 'short'; };
+export const sizeOf = (questions: SurveyForm['sections'][number]['questions'] = []) => {
+  const n = Math.max(0, ...questions.map((q) => q.prompt.length)), k = Math.max(0, ...questions.map((q) => q.options?.length ?? 0));
+  return n > 180 ? 'most' : n > 84 || k > 6 ? 'long' : n > 46 || k > 4 ? 'mid' : 'short';
+};
+/** How large a title can be written. */
+export const titleSize = (t: string) => (t.length > 90 ? 'most' : t.length > 44 ? 'long' : t.length > 22 || t.split(/\s+/).some((w) => w.length > 13) ? 'mid' : 'short');
 
 // ------------------------------------------------------------------ colours
 

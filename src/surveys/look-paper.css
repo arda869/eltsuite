@@ -1,6 +1,5 @@
 /* Look A, “A place to go”. Only when it is on. */
-:root[data-sv-look='a']:has(.svy) { scrollbar-gutter: auto; }
-:root[data-sv-look='a'] {
+[data-sv-look='paper'][data-sv-look] {
   .lka-back { position: absolute; inset: 0; overflow: hidden; }
   .lka-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
   .svy-page, .svy-nav { position: relative; }
@@ -9,11 +8,11 @@
   .cut-rise { animation: cut-rise 1100ms var(--e-out) both; }
 
   /* The cover: the place, and a sheet of paper with the words. */
-  .svy-cover { display: grid; grid-template-rows: minmax(min(248px, 29dvh), 1fr) auto; }
+  .svy-cover { display: grid; grid-template-rows: minmax(min(248px, 29cqh), 1fr) auto; }
   .svy-front { display: contents; }
   .svy-logo { grid-row: 1; grid-column: 1; justify-self: start; align-self: start; margin: 16px; box-shadow: 0 2px 6px rgb(43 33 24 / .2); }
   .svy-front > div:last-child { grid-row: 2; grid-column: 1; padding: 24px 24px 0; background: #fffdf8; color: var(--ink); border-radius: 24px 24px 0 0; box-shadow: 0 -4px 16px rgb(43 33 24 / .2); }
-  .svy-front h1 { font-size: clamp(34px, 9.6vw, 40px); line-height: 1.08; }
+  .svy-front h1 { font-size: clamp(34px, 9.6cqw, 40px); line-height: 1.08; }
   .svy-front p { margin-top: 4px; color: var(--muted); }
   .svy-open { grid-row: 3; background: #fffdf8; gap: 16px; padding-top: 12px; }
   .svy-intro { font-size: 17px; }
@@ -48,12 +47,12 @@
   .svy-done { display: none; }
   .svy-end h1 { font-size: 44px; }
 
-  @media (max-width: 899px) {
-    .svy[data-at='cover'] .lka-scene { height: max(300px, calc(100dvh - 500px)); }
-    .svy[data-at='end'] .lka-scene { height: calc(100dvh - 240px); }
+  @container svy (max-width: 899px) {
+    .svy[data-at='cover'] .lka-scene { height: max(300px, calc(100cqh - 500px)); }
+    .svy[data-at='end'] .lka-scene { height: calc(100cqh - 240px); }
     .lka-strip { flex-basis: 190px; }
   }
-  @media (min-width: 900px) and (min-height: 520px) {
+  @container svy (min-width: 900px) and (min-height: 520px) {
     .svy-cover { grid-template: 1fr auto auto 1fr / 1fr 520px; padding: 32px 64px 32px 32px; }
     .svy-logo { margin: 0; align-self: start; grid-row: 1 / -1; }
     .svy-front > div:last-child { grid-row: 2; grid-column: 2; padding: 40px 40px 0; border-radius: 28px 28px 0 0; box-shadow: 0 10px 28px rgb(43 33 24 / .24); }
@@ -71,19 +70,9 @@
 
   /* The dashboard: the place along the top, numbers first, bars folded from paper. */
   .lka-dash { position: relative; height: 172px; margin-bottom: 16px; border-radius: 20px; overflow: hidden; background: var(--sky); } .lka-dash .lka-way svg { bottom: -28px; }
-  .dsh-block:not([data-kind='text']) { border-color: transparent; border-radius: 20px; padding: 20px; box-shadow: 0 1px 2px rgb(43 33 24 / .1), 0 4px 12px rgb(43 33 24 / .1); }
-  .dsh-head h3 { font-size: 19px; }
-  .svd-track { height: 24px; } .svd-track i { background: linear-gradient(var(--svd) 50%, color-mix(in srgb, var(--svd) 84%, #1c1410) 50%); border-radius: 0 6px 6px 0; }
-  .svd-row { min-height: 36px; font-size: 15px; } .svd-n { font-size: 17px; }
-  .svd-col { flex-basis: 56px; } .svd-col i { border-radius: 6px 6px 0 0; background: linear-gradient(90deg, var(--svd) 50%, color-mix(in srgb, var(--svd) 84%, #1c1410) 50%); } .svd-col b { font-size: 16px; line-height: 24px; }
-  .svd-whole { height: 36px; } .svd-whole > span { font-size: 14px; }
-  .svd-big b, .dsh-block[data-w='1'] .svd-big b { font: 600 56px/1 Fraunces, serif; letter-spacing: -.03em; color: var(--svd); }
 
-  .dsh-block:first-child:has(.svd-big):not([data-kind='text']) { background: var(--svd); color: #fff; } .dsh-block:first-child:has(.svd-big) :is(.svd, .svd-big span, .svd-big b, small, .svc-grip) { color: #fff; } .dsh-block:first-child .svd-big b { font-size: 88px; line-height: .9; } .dsh-block:first-child .svd-big span { font-size: 20px; }
 
   /* The ready-made ones: each its place. */
-  .mk-tile:has(> .svl-card) { height: auto; aspect-ratio: 4 / 3; padding: 0; box-shadow: none; } .mk-tile:has(> .svl-card)::after { box-shadow: none; }
-  .mk-cards:has(.svl-card) .mk-tile { height: auto; aspect-ratio: 4 / 3; }
   .svl-card, .svl-card svg { display: block; width: 100%; height: 100%; }
   @media (prefers-reduced-motion: reduce) { .cut-up, .cut-rise { animation: none; } }
 }

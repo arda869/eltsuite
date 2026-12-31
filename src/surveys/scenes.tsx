@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { mix, type Motif } from './look';
+import { mix, type Art as Pic } from './look';
 
 // Look A: cut-paper scenes, one for each ready-made survey, drawn in 1600 by 1000 with what matters in the left two thirds.
 // The sky and the land take the survey's colour; what stands on them keeps the colours of the minigames' box of paper.
@@ -138,9 +138,9 @@ function Plain({ t, s }: Art) {
     <path d={land([[-80, 810], [300, 770], [700, 830], [1100, 780], [1700, 820]])} fill={C.wood} filter={s(2)} /><path d={land([[-80, 920], [400, 900], [800, 950], [1200, 890], [1700, 930]])} fill={C.deep} filter={s(2)} />
   </>;
 }
-const SCENES: Record<Motif, (a: Art) => ReactNode> = { end: End, needs: Needs, lesson: Lesson, parents: Parents, observation: Observation, workshop: Workshop, plain: Plain };
+const SCENES: Record<Pic, (a: Art) => ReactNode> = { mountain: End, signpost: Needs, boat: Lesson, houses: Parents, birds: Observation, tools: Workshop, hills: Plain };
 
-export function Scene({ motif, tone, box, fit, n = 8, done = 0, end, className }: { motif: Motif; tone: string; box: string; fit?: string; n?: number; done?: number; end?: boolean; className?: string }) {
+export function Scene({ motif, tone, box, fit, n = 8, done = 0, end, className }: { motif: Pic; tone: string; box: string; fit?: string; n?: number; done?: number; end?: boolean; className?: string }) {
   const t = tones(tone), Draw = SCENES[motif];
   return <Paper box={box} fit={fit} className={className}>{(s) => <><rect x="-400" y="-400" width="2400" height="1800" fill={t.sky} /><Draw t={t} s={s} n={n} done={done} end={end} /></>}</Paper>;
 }
