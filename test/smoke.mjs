@@ -8065,7 +8065,7 @@ const J = {
     // A class with no learners yet.
     await s.p.evaluate((id) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
-      const { classCode, ...rest } = fs[`classes/${id}`];
+      const { classCode, demo, ...rest } = fs[`classes/${id}`];
       fs['classes/empty-class'] = { ...rest, name: 'Empty class', classCode: 'EMP-101', learnerCount: 0 };
       fs['classCodes/EMP-101'] = { classId: 'empty-class', className: 'Empty class', teacherId: 'teacher1', roster: [] };
       localStorage.setItem('mockfs', JSON.stringify(fs));

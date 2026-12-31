@@ -33,7 +33,7 @@ async function finish(s, BASE, axe) {
   for (const [id, size] of [['fin', [1300, 900]], ['fin-phone', [390, 844]]]) {
     await lesson(T, d, id, TASKS, { type: 'practice' });
     const M = await asLearner(ctx, BASE, 'Mia'); await M.setViewportSize({ width: size[0], height: size[1] });
-    const gaps = M.locator('.task-frame .gap-input'), end = M.getByRole('button', { name: 'Finish', exact: true }), ask = M.locator('.frame-foot [role=status]');
+    const gaps = M.locator('.task-frame .gap-input'), end = M.getByRole('button', { name: 'Finish', exact: true }), ask = M.locator('.frame-foot .foot-status');
     // Nothing written: there is nothing to check, and the page says what is still to do.
     await M.goto(`${BASE}/learn/${id}?task=${id}-b`); await gaps.first().waitFor({ timeout: 60000 }); await end.click();
     await head(M, 'You’ve reached the end, Mia').waitFor(); assert.deepEqual(await rows(M, 'Still to do'), ['At the harbour · Not started', 'The way back · Not started']);

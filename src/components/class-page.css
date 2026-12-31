@@ -79,7 +79,7 @@
 .cw-ready-list li { display: flex; flex-direction: column; min-width: 0; padding-bottom: 16px; border-radius: 12px; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
 .cw-ready-list li.is-coming { min-height: 304px; background: var(--surface); }
 .cw-ready-pic { display: block; height: 144px; margin-bottom: 12px; overflow: hidden; border-bottom: 1px solid var(--hair); }
-.cw-ready-pic .mk-paper { border-radius: 0; box-shadow: none; }
+.cw-ready-pic [data-light-ok] { border-radius: 0; box-shadow: none; }
 .cw-ready-list li > :not(.cw-ready-pic) { margin-inline: 16px; }
 .cw-ready-list h3 { font: 600 16px/24px var(--serif); }
 .cw-ready-list li > p { margin-block: 0; font: 400 14px/20px var(--sans); color: var(--muted); }

@@ -7,3 +7,4 @@
 .jh dd { margin: 0; min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .jh p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .jh-under { display: flex; padding-left: 36px; margin-bottom: 8px; } .jh-under .jh-open { margin-left: 0; }
+html[data-phone] .jh-open, html[data-phone] .jh .btn { min-height: 44px; }

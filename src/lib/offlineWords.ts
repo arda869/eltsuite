@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { auth, keepsOnDevice } from './firebase';
+import { auth } from './firebase';
+import { onDevice } from './onDevice';
 
 // What the page says while the device is offline (ConnectionBanner.tsx). It only promises what is true: somebody who is
 // signed in, in a tab with its cache on the device, has their work there. In a live lesson the page has words of its own.
@@ -9,7 +10,7 @@ export const liveLearner = (kept: boolean) => `No internet. You can’t see what
 
 // Recordings and videos say themselves where the work is; a call, a game and the pages before sign-in keep none.
 const ELSEWHERE = /^\/(media\/(recording|video|together)|call|camera|join|lesson-join|g|game|quiz|play|p|r|signin|auth|contact|survey|dashboard)(\/|$)/;
-export const workIsKept = (path = window.location.pathname) => keepsOnDevice && !!auth.currentUser && !ELSEWHERE.test(path);
+export const workIsKept = (path = window.location.pathname) => onDevice.kept && !!auth.currentUser && !ELSEWHERE.test(path);
 export const plainWords = (kept: boolean) => `You’re offline. ${kept ? KEPT : 'Check your connection.'}`;
 
 let words = '';

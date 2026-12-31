@@ -167,7 +167,7 @@ export const classChatJourneys = ({ session, axe, BASE, out }) => ({
     const sheet = l.locator('.lc-sheet'); await sheet.waitFor(); await write(l, sheet, 'Can I write the day only?'); await sheet.getByText('Today’s lesson').waitFor(); if (axe) await axe(l, 'The class chat in a lesson, on a phone', out);
     await p.bringToFront(); await p.locator('.rm-tablist [aria-label="Chat, 1 new"]').waitFor(); await tab.click(); const pane = p.locator('.lc-chat'); await pane.getByText('Can I write the day only?').waitFor(); await write(p, pane, 'Write the whole sentence, please.');
     if (axe) await axe(p, 'The class chat beside a lesson', out);
-    await pick(p, pane, 'Who can write in this lesson', 'Only teachers can write'); await sheet.getByText('Only teachers can write here now.').waitFor(); await sheet.getByText('Write the whole sentence, please.').waitFor();
+    await pick(p, pane, 'Who can write in this lesson', 'Only teachers can write'); await sheet.getByText('Only teachers can write here now.').waitFor(); await sheet.getByText('Write the whole sentence, please.', { exact: true }).waitFor();
     await pick(p, pane, 'Who can write in this lesson', 'Everyone can write'); await sheet.locator('.ProseMirror').waitFor();
     // Back to the lesson, and as it was: the class's own setting didn't change.
     await l.locator('.pho-x').click(); await sheet.waitFor({ state: 'detached' }); need((await fsOf(p))[d.C].messaging?.write !== 'teachers', 'The lesson’s choice changed the class’s own setting.');
