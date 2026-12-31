@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import type { CoverProps, DashProps, LookParts, Art, PageProps } from './look';
+import type { CoverProps, DashProps, LookParts, Art, PageProps, PicProps } from './look';
 import { Bird, C, Paper, tones } from './scenes';
 import './look-letter.css';
 
@@ -41,4 +41,5 @@ function Page({ tone, motif, at }: PageProps) {
 }
 const Cover = ({ motif, tone, mins }: CoverProps) => <Stamp motif={motif} tone={tone} mins={mins} />;
 const Dash = ({ motif, tone, title }: DashProps) => <div className="lkc-dash" aria-hidden="true" style={look(tone)}><b>{title}</b><Stamp motif={motif} tone={tone} marked org="Answers" /></div>;
-export const LOOK_PARTS: LookParts = { Page, Cover, Dash };
+const Pic = ({ motif, tone }: PicProps) => <span className="lkc-pic" style={look(tone)}><Stamp motif={motif} tone={tone} /></span>;
+export const LOOK_PARTS: LookParts = { Page, Cover, Dash, Pic, names: { mountain: 'Tulips', signpost: 'Compass', boat: 'Cup', houses: 'House', birds: 'Bird', tools: 'Scissors', hills: 'Envelope' } };

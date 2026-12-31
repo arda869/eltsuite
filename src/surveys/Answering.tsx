@@ -82,8 +82,8 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
   const who = [about.by, about.org].filter(Boolean).join(' · ');
   const field = (q: SurveyQ) => (
     <section key={q.id} className="svy-q" data-q={q.id} data-kind={q.type}>
-      <h2 id={`q-${q.id}`} tabIndex={-1} data-start={step?.questions[0] === q ? '' : undefined}>{survey.layout !== 'one' && <span className="svy-num">{numbers.get(q.id)}</span>}<span>{q.prompt}{q.needed && <span className="svy-needed">Needs an answer</span>}</span></h2>
-      <p id={`q-${q.id}-help`} className="svy-help" hidden={!q.help}>{q.help}</p>
+      <h2 dir="auto" id={`q-${q.id}`} tabIndex={-1} data-start={step?.questions[0] === q ? '' : undefined}>{survey.layout !== 'one' && <span className="svy-num">{numbers.get(q.id)}</span>}<span>{q.prompt}{q.needed && <span className="svy-needed">Needs an answer</span>}</span></h2>
+      <p id={`q-${q.id}-help`} dir="auto" className="svy-help" hidden={!q.help}>{q.help}</p>
       <AnswerInput q={q} value={answers[q.id]} other={String(answers[otherKey(q.id)] ?? '')} onChange={(v) => put(q.id, v)} onOther={(t) => put(otherKey(q.id), t || undefined)} labelled={`q-${q.id}`} problem={wrong[q.id]} load={load} anonymous={about.anonymous} />
       <p id={`q-${q.id}-problem`} className="svy-problem" role="alert">{wrong[q.id]}</p>
     </section>
@@ -101,10 +101,10 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
             <div className="svy-front">
               {Cover && <Cover motif={lk.motif} tone={colour} mins={minutes(survey)} />}
               <span className="svy-logo">{about.logo ? <img src={about.logo} alt={about.org} /> : <><SuiteMark size={24} /><b>ELT Suite</b></>}</span>
-              <div><h1 tabIndex={-1} data-start="">{about.title || 'Survey'}</h1>{who && <p>{who}</p>}</div>
+              <div><h1 dir="auto" tabIndex={-1} data-start="">{about.title || 'Survey'}</h1>{who && <p>{who}</p>}</div>
             </div>
             <form className="svy-open" onSubmit={(e) => { e.preventDefault(); start(); }} noValidate>
-              {survey.intro.trim() && <p className="svy-intro">{survey.intro}</p>}
+              {survey.intro.trim() && <p dir="auto" className="svy-intro">{survey.intro}</p>}
               <div className="svy-who" data-anon={about.anonymous || undefined}>
                 <UiIcon name={about.anonymous ? 'lock' : 'person'} size={22} />
                 {about.anonymous
@@ -122,8 +122,8 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
         ) : at === 'end' ? (
           <div className="svy-end">
             <span className="svy-done" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M13 25.2 20.6 32.6 35.5 16.6" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-            <h1 tabIndex={-1} data-start="">{survey.end.title.trim() || 'Thank you'}</h1>
-            {survey.end.text.trim() && <p className="svy-intro">{survey.end.text}</p>}
+            <h1 dir="auto" tabIndex={-1} data-start="">{survey.end.title.trim() || 'Thank you'}</h1>
+            {survey.end.text.trim() && <p dir="auto" className="svy-intro">{survey.end.text}</p>}
             {sent?.result && <div className="svy-result"><small>Your score: {sent.result.score}</small>{sent.result.name && <b>{sent.result.name}</b>}{sent.result.text && <p>{sent.result.text}</p>}</div>}
             {preview ? <>
               {notShown.length > 0 && <div className="svy-ways"><b>Not shown this time</b><ul>{notShown.map((q) => <li key={q.id}>{q.prompt || 'A question with no words yet'}</li>)}</ul></div>}
@@ -136,7 +136,7 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
             <div className="svy-body" key={at} data-way={way}>
               {step.parts.map((x) => (
                 <div key={x.section.id} className="svy-part">
-                  {x.head && (x.section.title.trim() || x.section.text.trim()) && <header className="svy-section">{x.section.title.trim() && <h3>{x.section.title}</h3>}{x.section.text.trim() && <p>{x.section.text}</p>}</header>}
+                  {x.head && (x.section.title.trim() || x.section.text.trim()) && <header className="svy-section">{x.section.title.trim() && <h3 dir="auto">{x.section.title}</h3>}{x.section.text.trim() && <p dir="auto">{x.section.text}</p>}</header>}
                   {x.questions.map(field)}
                 </div>
               ))}

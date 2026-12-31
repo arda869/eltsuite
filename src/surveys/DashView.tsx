@@ -26,13 +26,13 @@ function View({ door, open = false }: { door: Door; open?: boolean }) {
   if (!got.open) return got.why === 'yours' && 'id' in door
     ? <CantOpen title="This is your dashboard" actions={<button type="button" className="btn primary" onClick={() => nav(`/doc/${door.id}?tab=dashboard`)}>Open your dashboard</button>}>Open the survey to change it.</CantOpen>
     : <CantOpen account={!open} title="You can’t open this dashboard" actions={open ? undefined : <button type="button" className="btn primary" onClick={() => nav('/')}>Go to Home</button>}>The link may be old, or it was shared with other people. Ask the person who sent it.</CantOpen>;
-  const { about, board, reading } = got;
+  const { about, board, reading } = got, form = reading?.form ?? {}, ink = surveyColour(about.colour, form.look);
   return (
     <div className="dshv">
       <header><div>{about.logo && <img src={about.logo} alt={about.org} />}<div><h1>{about.title}</h1><p>{[about.by, about.org, about.anonymous ? 'Anonymous answers' : ''].filter(Boolean).join(' · ')}</p></div><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></header>
       <main className="dsh"><div className="dsh-page">
         {[...(got.filtered ? ['These are some of the answers: the person who shared this has filtered them.'] : []), ...sayOf(reading, board)].map((t) => <p key={t} className="dsh-say">{t}</p>)}
-        <ReadBlocks board={board} reading={reading} colour={surveyColour(about.colour)} />
+        <ReadBlocks board={board} reading={reading} colour={ink} />
       </div></main>
       <footer><p>Made with <a href="/" target="_blank" rel="noopener">ELT Suite</a>. <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <EmailLink href={mail('A dashboard to check', [`The dashboard: ${location.href}`, '', 'What is wrong with it?', ''])} title="Report this dashboard" hint="Tell us what is wrong with this dashboard. We’ll look at it and stop it if we need to.">Report this dashboard</EmailLink></p></footer>
     </div>

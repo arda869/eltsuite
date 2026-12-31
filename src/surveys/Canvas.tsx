@@ -152,7 +152,7 @@ export function Canvas({ survey, change, sel, onSel, space, title, name, by, col
   };
 
   return (
-    <div className="svc svq" ref={box} style={{ ['--svy' as string]: surveyColour(colour) }} data-light-ok="" onClick={(e) => { if (e.target === e.currentTarget) onSel(null); }}>
+    <div className="svc svq" ref={box} style={{ ['--svy' as string]: surveyColour(colour, survey.look) }} data-light-ok="" onClick={(e) => { if (e.target === e.currentTarget) onSel(null); }}>
       <div className="svc-page" onClick={(e) => { if (e.target === e.currentTarget) onSel(null); }}>
         <header className="svc-cover" data-on={sel === 'cover' || undefined} onClickCapture={() => onSel('cover')}>
           <div className="svc-front">{name ?? <h1>{title}</h1>}<p>{by}</p></div>

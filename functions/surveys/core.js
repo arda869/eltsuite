@@ -18,7 +18,7 @@
 //
 // It uses nothing only Node has, so the tests in the browser run this same code.
 import { HttpsError } from 'firebase-functions/v2/https';
-import { cleanAnswers, forAnswerer, isWritten, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy, themesAllowed } from './model.js';
+import { cleanAnswers, dressed, forAnswerer, isWritten, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy, themesAllowed } from './model.js';
 export { surveyPolicy };
 import { FEWEST, csv, fits, groupBy, groupedView, inPlainWords, openView, textKey, themesIn, totalsTable, wholeView } from './results.js';
 import { keptThemes, LEAST } from './themes-core.js';
@@ -426,7 +426,7 @@ async function boardFor(db, uid, data) {
     if (uid === s.owner) return shut('yours');
     if (share.people[uid] === undefined || account.get('suspended') === true || (me.org && limit !== 'anyone' && account.get('org') !== me.orgId)) return shut('gone');
   }
-  const last = await formOf(db, id, roundOf(s)), board = boardOf(file.get('dash'), last, themedIn(s, file.get('dash')?.round)), needs = needsOf(board, s.rounds, s.anonymous), def = await formOf(db, id, s.rounds.find(x => x.n === needs.round)), names = Object.fromEntries(Object.entries(s.to.classes).map(([c, x]) => [c, x.name]));
+  const last = await formOf(db, id, roundOf(s)), board = boardOf(file.get('dash'), last, themedIn(s, file.get('dash')?.round)), needs = needsOf(board, s.rounds, s.anonymous), def = dressed(await formOf(db, id, s.rounds.find(x => x.n === needs.round)), file.get('survey')), names = Object.fromEntries(Object.entries(s.to.classes).map(([c, x]) => [c, x.name]));
   const drawn = board.blocks.filter(b => b.kind === 'text' || aboutOf(def, b)), ids = new Set(drawn.flatMap(b => (b.kind === 'chart' ? [b.q] : [])));
   // Looking never decides anything: an anonymous round is only shown split the way its maker already split it.
   const may = needs.by && (!s.anonymous || s.rounds.find(x => x.n === needs.round).splits.includes(needs.by)), ask = more => results(db, id, s, { round: needs.round, where: needs.where, ...more });
@@ -518,7 +518,7 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
     if (data.token) await limitFor(db, 'look', ip, now);
     const door = await doorOf(db, uid, data, now);
     if (!door) return shut('gone');
-    const { s, file, maker } = door, r = roundOf(s), def = await formOf(db, door.id, r);
+    const { s, file, maker } = door, r = roundOf(s), def = dressed(await formOf(db, door.id, r), file.get('survey'));
     if (data.do === 'picture') {
       if (door.paused) return { data: null };
       const src = `media:${data.media}`;

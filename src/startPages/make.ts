@@ -23,7 +23,7 @@ const toolIn = (t: StartTemplate): ToolContent | undefined => (t.app === 'talks'
 export async function makeFromTemplate(t: StartTemplate, owner: { uid: string; name: string }, mode: LessonMode = 'online'): Promise<string> {
   // Read first: a page that can't be drawn never makes a file.
   const bytes = t.app === 'pdf' ? await pagePdf(t.draw) : null;
-  const id = await newSharedDoc(owner, KIND[t.app], t.app === 'pronunciation' ? t.title : t.name, '', t.app === 'lessons' ? { standaloneLesson: true, mode } : t.app === 'minigames' ? { mini: withSet(t), toOpen: true } : t.app === 'surveys' ? { survey: { ...t.form(), colour: t.colour }, toOpen: true } : { tool: toolIn(t), toOpen: !['collab', 'flashcards', 'pdf'].includes(t.app) });
+  const id = await newSharedDoc(owner, KIND[t.app], t.app === 'pronunciation' ? t.title : t.name, '', t.app === 'lessons' ? { standaloneLesson: true, mode } : t.app === 'minigames' ? { mini: withSet(t), toOpen: true } : t.app === 'surveys' ? { survey: { ...t.form(), colour: t.colour, look: 'professional', art: t.art }, toOpen: true } : { tool: toolIn(t), toOpen: !['collab', 'flashcards', 'pdf'].includes(t.app) });
   try {
     if (t.app === 'lessons') {
       if (t.style) await updateDoc(doc(db, 'sharedDocs', id), { lessonStyle: t.style });

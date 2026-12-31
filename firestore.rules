@@ -1679,9 +1679,15 @@ service cloud.firestore {
         && request.resource.data.version == resource.data.version + 1;
     }
     match /sharedDocs/{id} {
+      // How a survey looks (LOOKS and ARTS in functions/surveys/model.js). None saved is Professional.
+      function knownLook(d) {
+        return !(d.get('survey', null) is map)
+          || (d.survey.get('look', 'professional') in ['professional', 'paper', 'bold', 'letter']
+            && d.survey.get('art', 'hills') in ['mountain', 'signpost', 'boat', 'houses', 'birds', 'tools', 'hills']);
+      }
       allow read: if signedIn() && (resource.data.owner == request.auth.uid || request.auth.uid in resource.data.memberIds);
       // In a shared folder, files belong to the folder's owner, whoever makes them.
-      allow create: if request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam'] && isTeacher() && hasRoom(request.resource.data.owner) && !('suiteScriptRef' in request.resource.data) && (request.resource.data.owner == request.auth.uid
+      allow create: if request.resource.data.get('lessonStyle', 'adult') in ['adult', 'young', 'exam'] && knownLook(request.resource.data) && isTeacher() && hasRoom(request.resource.data.owner) && !('suiteScriptRef' in request.resource.data) && (request.resource.data.owner == request.auth.uid
         || (request.resource.data.folder is string && get(/databases/$(database)/documents/sharedFolders/$(request.resource.data.folder)).data.owner == request.resource.data.owner
           && get(/databases/$(database)/documents/sharedFolders/$(request.resource.data.folder)).data.members[request.auth.uid].role == 'edit'
           && request.resource.data.createdBy == request.auth.uid));
@@ -1696,6 +1702,7 @@ service cloud.firestore {
         // a lesson file's print density (Paper view, Print screen)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['density'])
           || request.resource.data.get('density', 'cozy') in ['cozy', 'dense'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['survey']) || knownLook(request.resource.data))
         && (resource.data.owner == request.auth.uid
         || (resource.data.get('deletedAt', 0) == 0 && resource.data.members[request.auth.uid].role == 'edit' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'updatedAt', 'flash', 'mini', 'survey', 'tool', 'used', 'pd', 'size', 'citeStyle', 'ltype', 'lessonStyle', 'density', 'searchAt']))
         // in an organisation's shared drive, its admins decide who has the files

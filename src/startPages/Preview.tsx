@@ -9,7 +9,7 @@ import { newWorld } from '../minigames/worlds';
 import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type SayTemplate, type StartTemplate, type SurveyTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
 import { optionsOf, questionsOf } from '../../functions/surveys/model.js';
 import { surveyColour } from '../surveys/colour';
-import { minutes } from '../surveys/making';
+
 import './start-pages.css';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { questionsOf, answered, isWritten, type SurveyAnswers, type SurveyForm } from '../../functions/surveys/model.js';
+import { questionsOf, answered, isWritten, type SurveyAnswers, type SurveyForm, type SurveyLook } from '../../functions/surveys/model.js';
 import { looksFor, placeName, roundName, type Block } from '../../functions/surveys/board.js';
 import { inPlainWords } from '../../functions/surveys/results.js';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -26,7 +26,7 @@ type Rows = { round: number; form: SurveyForm; n: number; rows: Row[] };
 type How = 'questions' | 'person' | 'table';
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-export function Answers({ id, title, state, uid, colour, before, onShare }: { id: string; title: string; state: SurveyState | null | undefined; uid: string; colour?: string; before: () => Promise<unknown>; onShare: () => void }) {
+export function Answers({ id, title, state, uid, colour, look, before, onShare }: { id: string; title: string; state: SurveyState | null | undefined; uid: string; colour?: string; look?: SurveyLook; before: () => Promise<unknown>; onShare: () => void }) {
   const [how, setHow] = useState<How>('questions'), [n, setN] = useState<number | null>(null), [note, setNote] = useState<{ t: string; bad?: boolean; tell?: boolean } | null>(null), [busy, setBusy] = useState(false), [who, setWho] = useState(''), [flat, setFlat] = useState<Record<string, boolean>>({});
   const phone = usePhone(), last = state?.rounds.at(-1), round = state?.rounds.find((r) => r.n === n) ?? last, open = openNow(round), names = useMemo(() => Object.fromEntries(Object.entries(state?.to.classes ?? {}).map(([c, x]) => [c, x.name])), [state]);
   const { reading, wrong, again: retry } = useReading(id, state, useMemo(() => ({ compare: '', where: [], ...(round ? { round: round.n } : {}) }), [round?.n])); // eslint-disable-line react-hooks/exhaustive-deps
@@ -84,7 +84,7 @@ export function Answers({ id, title, state, uid, colour, before, onShare }: { id
       {how === 'questions' && (wrong ? <p className="sva-note" role="alert"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={retry}>Try again</button></p>
         : !reading ? <p className="sva-wait" role="status">One moment…</p>
         : !reading.all || !round.count ? <div className="sva-empty"><h2>{round.count ? `${answersCount(round.count)} so far` : 'No answers in this round yet'}</h2><p>{state.anonymous ? `The survey is anonymous, so results stay hidden until five people have answered.` : 'Answers appear here as they come in.'}</p></div>
-        : <div className="svd sva-list" style={{ ['--svd' as string]: surveyColour(colour) }}>
+        : <div className="svd sva-list" style={{ ['--svd' as string]: surveyColour(colour, look) }}>
           {reading.waiting > 0 && <p className="svd-note">{reading.waiting === 1 ? '1 new answer is' : `${reading.waiting} new answers are`} waiting. {'To keep people hidden, new answers join the results five or more at a time.'}</p>}
           {questionsOf(reading.form).map((q, i) => { const got = reading.all!.questions[q.id], themes = !flat[q.id] && !!got?.themes, b: Block & { kind: 'chart' } = { id: q.id, kind: 'chart', q: q.id, show: themes ? 'themes' : looksFor(q.type)[0], w: 4, h: 1 }; return (
             <section key={q.id} className="sva-q" aria-labelledby={`sva-${q.id}`}><header><span aria-hidden="true">{i + 1}</span><h2 id={`sva-${q.id}`}>{q.prompt}</h2><small>{answeredBy(reading, b)}</small></header>{isWritten(q) && got?.texts && <ThemesBar id={id} state={state} round={round} q={q.id} prompt={q.prompt} n={got.n ?? 0} rest={got.themes?.rest ?? 0} showing={themes} show={(on) => setFlat((f) => ({ ...f, [q.id]: !on }))} />}<Words id={id} round={round.n} q={q.id} total={(got?.texts?.length ?? 0) + (got?.more ?? 0)}>{(most, more) => <Chart block={b} reading={reading} colour={surveyColour(colour)} most={most} more={more} />}</Words></section>

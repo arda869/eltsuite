@@ -32,7 +32,7 @@ const AddSurvey = lazy(() => import('../beside/Adds').then((m) => ({ default: m.
 type Tab = 'question' | 'survey';
 type Page = 'questions' | 'answers' | 'dashboard';
 const PAGES: [Page, string][] = [['questions', 'Questions'], ['answers', 'Answers'], ['dashboard', 'Dashboard']];
-const words = (s: SurveyForm) => JSON.stringify({ ...s, anonymous: false });
+const words = (s: SurveyForm) => JSON.stringify({ ...s, anonymous: false, colour: 0, look: 0, art: 0 }); // how it looks is never waiting to be shown
 
 export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, onShared, onShare, onColleague, onAdd, adding, onAdding, into, onTitle, onRename }: { /** Opens Add to a class, where the bar has no button for it: on a phone. */ onAdd?: () => void; /** Add to a class is pressed. */ adding?: boolean; onAdding?: () => void; into?: Into; d: SharedDoc; title: string; canEdit: boolean; mine: boolean; slot: HTMLElement | null; menuSlot: HTMLElement | null; /** The Share window is open. */ sharing: boolean; onShared: () => void; /** Opens the Share window. */ onShare: () => void; onColleague: () => void; onTitle?: (t: string) => void; onRename?: (t: string) => Promise<unknown> | void }) {
   const [qs, setQs] = useSearchParams(), here = qs.get('tab') as Page | null, page: Page = mine && (here === 'answers' || here === 'dashboard') ? here : 'questions';
@@ -77,10 +77,10 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
       {slot && !phone && page === 'questions' && createPortal(preview, slot)}
       {phone && menuSlot && page === 'questions' && createPortal(<button type="button" className="btn document-menu-one" aria-label="More" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, [{ label: 'Survey settings', icon: 'settings', onClick: () => settings('survey') }, { label: 'Preview', icon: 'eye', onClick: () => setTrying(true) }, ...(onAdd ? [{ label: 'Add to a class…', icon: 'classes', onClick: onAdd }] : [])])}><UiIcon name="more" size={24} /></button>, menuSlot)}
       {mine && <div className="sv-tabs" role="tablist" aria-label="This survey" onKeyDown={(e) => { const w = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!w) return; e.preventDefault(); const i = (PAGES.findIndex(([k]) => k === page) + w + PAGES.length) % PAGES.length; go(PAGES[i][0]); (e.currentTarget.children[i] as HTMLElement).focus(); }}>{PAGES.map(([k, name]) => <button key={k} type="button" role="tab" aria-selected={page === k} tabIndex={page === k ? 0 : -1} onClick={() => go(k)}>{name}{k === 'answers' && !!round?.count && <small>{round.count}</small>}</button>)}</div>}
-      {page === 'answers' && <Answers id={d.id} title={title} state={state} uid={d.owner} colour={survey.colour} before={save} onShare={onShare} />}
+      {page === 'answers' && <Answers id={d.id} title={title} state={state} uid={d.owner} colour={survey.colour} look={survey.look} before={save} onShare={onShare} />}
       {page === 'dashboard' && <Dashboard d={d} title={title} state={state} survey={ready} colour={survey.colour} onAnswers={() => go('answers')} onShare={() => { go('questions'); onShare(); }} />}
       {page === 'questions' && <SidePaneLayout panels={panels} label="Survey settings" sheet="58dvh" tabs={[['question', sel && typeof sel === 'object' && 's' in sel ? 'Section' : 'Question'], ['survey', 'Survey']]} tab={tab} onTab={setTab}
-        pane={<div className="el-panel svs">{tab === 'question' ? <ChosenSettings survey={survey} change={change} sel={sel} /> : <SurveySettings survey={survey} change={change} anonymous={anonymous} locked={!!state?.locked} />}</div>}>
+        pane={<div className="el-panel svs">{tab === 'question' ? <ChosenSettings survey={survey} change={change} sel={sel} /> : <SurveySettings look={{ survey: ready, about }} survey={survey} change={change} anonymous={anonymous} locked={!!state?.locked} />}</div>}>
         <SaveState className="svc-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>
         {(note || open) && <div className="svc-now" role="status">
           {note ? <span>{note}</span> : newer ? fits

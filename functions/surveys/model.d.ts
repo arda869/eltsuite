@@ -49,6 +49,8 @@ export function summarise(questions: SurveyQ[], responses: { answers: SurveyAnsw
 export const questionsOf: (s: SurveyForm | null | undefined) => SurveyQ[];
 export const testsOf: (q: SurveyQ) => SurveyRule['is'][];
 export function cleanSurvey(raw: unknown): SurveyForm;
+export function dressOf(raw: unknown): Pick<SurveyForm, 'colour' | 'look' | 'art'>;
+export function dressed(form: SurveyForm, raw: unknown): SurveyForm;
 export function readySurvey(raw: unknown): SurveyForm;
 export function reorder(survey: SurveyForm, id: string, order: number[], options?: string[]): SurveyForm;
 export function enough(q: SurveyQ): boolean;

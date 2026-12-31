@@ -1,4 +1,4 @@
-import type { SurveyForm } from '../../functions/surveys/model.js';
+import type { SurveyArt, SurveyForm } from '../../functions/surveys/model.js';
 import type { HubSuits } from '../resourceHub/classFit';
 import type { LessonStyle } from '../lib/lessonStyle';
 import type { MiniItem, MiniKind, MiniSettings } from '../minigames/model';
@@ -35,7 +35,7 @@ export type TalkTemplate = Base & { app: 'talks'; level: string; say: string; ta
 export type WriteTemplate = Base & { app: 'writing'; level: string; open: string; write: WriteContent };
 /** `face`: the words on the card; the second part is underlined. `title`: the file's name. */
 export type SayTemplate = Base & { app: 'pronunciation'; level: string; face: [string, string?, string?]; title: string; say: Omit<SayAttrs, 'id'> };
-export type SurveyTemplate = Base & { app: 'surveys'; colour: string; form: () => SurveyForm };
+export type SurveyTemplate = Base & { app: 'surveys'; colour: string; art: SurveyArt; form: () => SurveyForm };
 export type StartTemplate = SurveyTemplate | LessonTemplate | DocTemplate | PageTemplate | WordSetTemplate | CardSetTemplate | TalkTemplate | WriteTemplate | SayTemplate;
 
 /** A page as shapes, in points from the top left of an A4 page. */

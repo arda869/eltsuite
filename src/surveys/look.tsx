@@ -8,7 +8,8 @@ export type Art = SurveyArt;
 export type PageProps = { motif: Art; tone: string; at: 'cover' | 'step' | 'end'; /** The page they are on, from 0, and how many. */ i: number; n: number };
 export type CoverProps = { motif: Art; tone: string; mins: number };
 export type DashProps = { motif: Art; tone: string; title: string };
-export type LookParts = { /** Behind or over the page. */ Page?: ComponentType<PageProps>; /** Under the questions. */ Strip?: ComponentType<PageProps>; /** On the cover. */ Cover?: ComponentType<CoverProps>; /** Over a dashboard. */ Dash?: ComponentType<DashProps> };
+export type PicProps = { motif: Art; tone: string };
+export type LookParts = { /** Its pictures, for choosing one: small, and what each is called. */ Pic?: ComponentType<PicProps>; names?: Record<Art, string>; /** Behind or over the page. */ Page?: ComponentType<PageProps>; /** Under the questions. */ Strip?: ComponentType<PageProps>; /** On the cover. */ Cover?: ComponentType<CoverProps>; /** Over a dashboard. */ Dash?: ComponentType<DashProps> };
 
 const FILES: Record<SurveyLook, () => Promise<{ LOOK_PARTS: LookParts }>> = { professional: () => import('./lookProfessional'), paper: () => import('./lookPaper'), bold: () => import('./lookBold'), letter: () => import('./lookLetter') };
 const have = new Map<SurveyLook, LookParts>();

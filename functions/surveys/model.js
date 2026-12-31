@@ -193,6 +193,10 @@ export const LAYOUTS = ['one', 'section', 'all'];
 /** How a survey looks, and the picture that goes with it. Anything else that is sent is left out, and the survey is Professional. */
 export const LOOKS = ['professional', 'paper', 'bold', 'letter'];
 export const ARTS = ['mountain', 'signpost', 'boat', 'houses', 'birds', 'tools', 'hills'];
+/** Only how it looks: its colour, look and picture. It can change at any time, because nothing anybody answers depends on it. */
+export const dressOf = raw => ({ ...(isId(raw?.colour) ? { colour: raw.colour } : {}), ...(LOOKS.includes(raw?.look) ? { look: raw.look } : {}), ...(ARTS.includes(raw?.art) ? { art: raw.art } : {}) });
+/** These questions, looking as the file does now. */
+export const dressed = (form, raw) => { const { colour: _c, look: _l, art: _a, ...rest } = form; return { ...rest, ...dressOf(raw) }; };
 /** Whatever was kept or sent, made whole and kept within its limits. */
 export function cleanSurvey(raw) {
   const used = new Set(), idFor = (v, i) => { let id = isId(v) ? v : `q${i}`; while (used.has(id)) id += 'x'; used.add(id); return id; };
@@ -205,7 +209,7 @@ export function cleanSurvey(raw) {
     return { id: idFor(s?.id, `s${i}`), title: text(s?.title, 200), text: text(s?.text, MOST.text), questions, ...(next.length ? { next } : {}) };
   });
   return {
-    v: 1, intro: text(raw?.intro, MOST.text), layout: LAYOUTS.includes(raw?.layout) ? raw.layout : 'one', anonymous: raw?.anonymous === true, sections, ...(isId(raw?.colour) ? { colour: raw.colour } : {}), ...(LOOKS.includes(raw?.look) ? { look: raw.look } : {}), ...(ARTS.includes(raw?.art) ? { art: raw.art } : {}),
+    v: 1, intro: text(raw?.intro, MOST.text), layout: LAYOUTS.includes(raw?.layout) ? raw.layout : 'one', anonymous: raw?.anonymous === true, sections, ...dressOf(raw),
     end: { title: text(raw?.end?.title, 200), text: text(raw?.end?.text, MOST.text) },
     ...(raw?.score?.on === true ? { score: { on: true, show: raw.score.show !== false, profiles: cleanProfiles(raw.score.profiles).map(p => ({ ...p, name: p.name.slice(0, 200), text: p.text.slice(0, 1000) })) } } : {}),
   };
@@ -396,7 +400,7 @@ export const sameShape = (a, b) => {
 /** What somebody answering gets: the questions as they see them. No points, no ranges, nothing about the maker. */
 export function forAnswerer(survey) {
   return {
-    intro: survey.intro, layout: survey.layout, anonymous: survey.anonymous, end: survey.end, ...(survey.colour ? { colour: survey.colour } : {}), ...(survey.look ? { look: survey.look } : {}), ...(survey.art ? { art: survey.art } : {}),
+    intro: survey.intro, layout: survey.layout, anonymous: survey.anonymous, end: survey.end, ...dressOf(survey),
     sections: survey.sections.map(s => ({ ...s, questions: s.questions.map(({ points: _p, unscored: _u, ...q }) => q) })),
   };
 }

@@ -1,4 +1,4 @@
-import type { CoverProps, DashProps, LookParts, Art, PageProps } from './look';
+import type { CoverProps, DashProps, LookParts, Art, PageProps, PicProps } from './look';
 import { mix } from './look';
 import './look-bold.css';
 
@@ -24,4 +24,5 @@ const Mark = ({ motif, className, fill }: { motif: Art; className?: string; fill
 const Page = ({ tone, at, i, n }: PageProps) => <div className="lkb-back" aria-hidden="true" style={vars(tone)}>{at !== 'cover' && <i className={'lkb-tide' + (at === 'end' ? ' is-full' : '')} style={{ height: at === 'end' ? '100%' : `${((i + 1) / n) * 100}%` }} />}</div>;
 const Cover = ({ motif, tone }: CoverProps) => <span className="lkb-mark" style={{ color: tide(tone)[1] }}><Mark motif={motif} /></span>;
 const Dash = ({ motif, tone, title }: DashProps) => <div className="lkb-dash" aria-hidden="true" style={{ ...vars(tone), background: tone }}><b>{title}</b><Mark motif={motif} /></div>;
-export const LOOK_PARTS: LookParts = { Page, Cover, Dash };
+const Pic = ({ motif, tone }: PicProps) => <span className="lkb-pic" style={{ background: tone }}><Mark motif={motif} fill={tide(tone)[1]} /></span>;
+export const LOOK_PARTS: LookParts = { Page, Cover, Dash, Pic, names: { mountain: 'Full stop', signpost: 'Question mark', boat: 'Comma', houses: 'And', birds: 'Colon', tools: 'Plus', hills: 'Dash' } };

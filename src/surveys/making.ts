@@ -38,7 +38,7 @@ export function changeKind(q: SurveyQ, type: SurveyType): SurveyQ {
   return { ...next, id, ...(help ? { help } : {}), ...(needed ? { needed } : {}), ...(showIf ? { showIf } : {}), ...(LISTS.includes(type) && LISTS.includes(q.type) && q.options ? { options: q.options, ...(q.mixed ? { mixed: true } : {}), ...(q.other && type !== 'rank' ? { other: true } : {}) } : {}) };
 }
 export const newSection = (): SurveySection => ({ id: 's' + newId(), title: '', text: '', questions: [] });
-export const blankSurvey = (): SurveyForm => cleanSurvey({ layout: 'one', sections: [{ id: 's' + newId(), title: '', text: '', questions: [newQuestion('single')] }] });
+export const blankSurvey = (): SurveyForm => cleanSurvey({ layout: 'one', look: 'professional', art: 'hills', sections: [{ id: 's' + newId(), title: '', text: '', questions: [newQuestion('single')] }] });
 /** A file's survey, made whole. */
 export const surveyOf = (raw: unknown): SurveyForm => cleanSurvey(raw);
 
