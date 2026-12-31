@@ -89,10 +89,33 @@ try{
  await call(bingo,auth('e'),{op:'open'});assert.ok((await rooms(bingo))[0].state.cards.e);
  const own=await make('strips',{interaction:'own'},node=>{node.attrs.id='strips-own';});await root.collection('learners').doc('le').delete();await call(own,auth('a'),{op:'open'});await root.collection('learners').doc('le').set({authUid:'e',displayName:'Eda'});
  await call(own,auth('e'),{op:'open'});assert.equal((await view(own,'e')).roomId,'solo-le');
- await call(board,auth('e'),{op:'open'});assert.equal((await view(board,'e')).pending,true);
- await root.collection('groupSets').doc('tables').update({groups:[{id:'t1',name:'Table 1',members:['la','lb','le']},{id:'t2',name:'Table 2',members:['lc','ld']}]});
- await call(board,auth('e'),{op:'open'});assert.equal((await view(board,'e')).roomId,'t1');
- check('A learner who joins late gets their card, their own room or their group’s room; with no group in the teacher’s grouping they wait');
+ const later=await make('board',{interaction:'groups',grouping:'tables'},node=>{node.attrs.id='board-later';});await call(later,teacher,{op:'open'});assert.equal((await view(later,'e')).pending,true);
+ await call(board,auth('e'),{op:'open'});assert.equal((await view(board,'e')).roomId,'t1');assert.deepEqual((await rooms(board)).map(r=>r.state.people.length),[3,2]);
+ assert.deepEqual((await root.collection('groupSets').doc('tables').get()).get('groups')[0].members,['la','lb'],'the teacher’s own groups stay as they made them');
+ await root.collection('groupSets').doc('tables').update({groups:[{id:'t1',name:'Table 1',members:['la','lb']},{id:'t2',name:'Table 2',members:['lc','ld','le']}]});
+ await call(later,auth('e'),{op:'open'});assert.equal((await view(later,'e')).roomId,'t2');
+ check('A learner who joins late gets their card, their own room or their group’s room; with no group in the teacher’s grouping they join the smallest, so nobody waits');
+
+ // Partners who haven't come: whoever is here plays with somebody who is here, as long as nobody has played.
+ await root.collection('groupSets').doc('tables').update({groups:[{id:'t1',name:'Table 1',members:['la','lb']},{id:'t2',name:'Table 2',members:['lc','ld']},{id:'t3',name:'Table 3',members:['le']}]});
+ const present=async(...ids)=>{for(const id of ['a','b','c','d','e'])if(ids.includes(id))await root.collection('presence').doc(id).set({itemId:'lesson',learnerId:'l'+id,at:FieldValue.serverTimestamp()});else await root.collection('presence').doc(id).delete();};
+ const seats=async d=>(await rooms(d)).map(r=>[r.id,r.state.people.map(p=>p.id).sort()]);
+ await present();const alone=await make('spot',{grouping:'tables'},node=>{node.attrs.id='spot-alone';});await call(alone,teacher,{op:'open'});
+ await present('a');await call(alone,auth('a'),{op:'open'});assert.deepEqual(await seats(alone),[['t1',['a','b']],['t2',['c','d']],['t3',['e']]],'nobody else is here yet');
+ await present('a','c');await call(alone,auth('c'),{op:'open'});assert.deepEqual(await seats(alone),[['t1',['a','c']],['t2',['b','d']],['t3',['e']]]);
+ assert.equal((await view(alone,'a')).roomId,'t1');assert.equal((await view(alone,'c')).roomId,'t1');assert.equal((await view(alone,'b')).roomId,'t2');assert.equal((await call(alone,teacher,{op:'regroup'})).regrouped,false,'the teacher is not told that anything changed');
+ await present('a','c','e');await call(alone,auth('e'),{op:'open'});assert.deepEqual(await seats(alone),[['t1',['a','c','e']],['t2',['b','d']]],'a learner alone makes a pair a three');
+ check('In the teacher’s own groups, learners whose partners aren’t here play with each other, and one left alone joins a pair');
+ const begun=await make('board',{grouping:'tables',interaction:'groups'},node=>{node.attrs.id='board-begun';});await present('a','b','c');await call(begun,auth('a'),{op:'open'});
+ let table=(await rooms(begun)).find(r=>r.id==='t2');await call(begun,teacher,{op:'command',roomId:'t2',expectedSeq:table.state.seq,command:{type:'roll'}});
+ await call(begun,auth('c'),{op:'open'});assert.deepEqual((await seats(begun))[1],['t2',['c','d']],'a game that has begun is left alone');
+ await call(begun,auth('a'),{op:'open'});assert.deepEqual((await seats(begun))[0],['t1',['a','b']]);
+ check('A game somebody has played, and a pair that is all here, stay as they are');
+ await assert.rejects(()=>call(begun,auth('c'),{op:'seat',learnerUid:'c'}),/not available/);
+ assert.deepEqual(await call(begun,teacher,{op:'seat',learnerUid:'c'}),{seated:true});assert.deepEqual(await seats(begun),[['t1',['a','b','c']],['t2',['d']],['t3',['e']]]);assert.equal((await view(begun,'c')).roomId,'t1');
+ assert.deepEqual(await call(begun,teacher,{op:'seat',learnerUid:'a'}),{seated:false},'a learner with company stays');
+ check('When a partner has gone from a game that has begun, the teacher’s button puts the learner with others who are here');
+ await present('a','b','c');
 
  // Teams in a game played as a class come from the task's grouping; a learner in no team scores alone.
  const teams=await make('taboo',{interaction:'class',grouping:'tables'},node=>{node.attrs.settings.teamScoring=true;});await root.collection('groupSets').doc('tables').update({groups:[{id:'t1',name:'Table 1',members:['la','lb']},{id:'t2',name:'Table 2',members:['lc','ld']}]});

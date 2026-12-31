@@ -12,10 +12,10 @@ import { caughtLabel, caughtTip, keepCaught } from '../lib/caughtChoice';
 import { recordingsIn, withCaught } from '../lib/caughtParts';
 import { interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
-import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, saysPairs, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
+import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { setTaskWay } from '../lib/teachCopies';
-import { isOpen, sketchOf, suggestionFor } from '../lib/interactionChoice';
+import { isOpen, saysPairs, sketchOf, suggestionFor } from '../lib/interactionChoice';
 import { InteractionChoice } from './InteractionChoice';
 import { tr } from '../lib/terms';
 import { tell } from '../lib/ask';
@@ -245,7 +245,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   };
 
   // Another way may work better: one line says so, with a button for each answer. Nothing changes by itself.
-  const inPairs = saysPairs(set, content, file);
+  const inPairs = saysPairs(inGroups && !open ? set : null, instruction ?? task.instructions);
   const now = { ...main, title: title ?? task.title, instructions: instruction ?? task.instructions, content };
   const suggestion = parts.interaction && !open && !teaching && !task.exam ? suggestionFor(now, way) : null;
   const changeTo = (to: Interaction) => {
@@ -255,6 +255,58 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
     if (!file && fits && fits.id !== set?.id) void pickGrouping(fits.id, false);
   };
   const keepIt = () => void setTaskFlags(classId, itemId, main.id, { interaction: way, interactionBy: 'teacher', interactionNote: { ...(main.interactionNote ?? {}), kept: sketchOf(now) } }).catch(failed);
+
+  // Who works together, straight under the choice that needs it.
+  const togetherNow = inGroups && (
+    <div className="tp-who">
+      <div className="tp-who-head">
+        <span id={whoId}>Who works together</span>
+        {set && <ChoicePicker small label={tr('Who works together')} value={set.id} onChange={(id) => void pickGrouping(id)} options={sets.map((s) => ({ v: s.id, name: s.name, what: `${s.groups.length} ${isPairs(s) ? (s.groups.length === 1 ? 'pair' : 'pairs') : s.groups.length === 1 ? 'group' : 'groups'}`, icon: ICON.groups }))} />}
+      </div>
+      {file ? (
+        <p className="tp-note">You choose groups after you add this lesson to a class.</p>
+      ) : !set ? (
+        <>
+          <p className="tp-note">{roster.length < 2 ? many ? tr('No learners yet. Share your class code to add them.') : tr('No learners to pair yet. Share your class code to add them.') : many ? tr('No groups yet. Make them now, or learners are put in groups when the task opens.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
+          <div className="tp-acts">
+            <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, many ? { name: 'Groups', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), Math.floor(groupsOf), 'Group') } : { name: 'Pairs', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>{many ? 'Make groups' : 'Make pairs'}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <ul className="tp-groups" aria-labelledby={whoId}>
+            {set.groups.filter((g) => g.members.length).map((g) => (
+              <GroupRow key={g.id} members={byName(g.members)} nameOf={nameOf} chips={!parts.versions ? null : d.mode === 'role' ? (() => {
+                const gets = groupVersions(d, fam, g);
+                return byName(g.members).map((m) => (
+                  <button key={m} type="button" className={tint(gets[m])} aria-label={`${nameOf(m)}: ${versionName(fam.find((f) => f.id === gets[m]) ?? main)}. Change it`} title={`${nameOf(m).split(' ')[0]}: click to change`}
+                    onClick={() => { const next = swapRole(d, fam, g, m); if (next) void saveGroupSet(classId, set.id, { groups: set.groups.map((x) => (x.id === g.id ? { ...x, members: next } : x)) }).catch(failed); }}>{letters[gets[m]]}</button>
+                ));
+              })() : share === 'pick' ? (() => {
+                const gets = groupVersions(d, fam, g);
+                return byName(g.members).map((m) => <PickChip key={m} name={nameOf(m)} fam={fam} gets={gets[m]} onClick={() => void setDist(nextPick(d, fam, m))} />);
+              })() : share === 'same' ? (() => {
+                const v = roomVersion(d, fam, g);
+                return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{letters[v]}</button>;
+              })() : null} />
+            ))}
+          </ul>
+          {(() => {
+            const placed = new Set(set.groups.flatMap((g) => g.members));
+            const left = roster.filter((r) => !placed.has(r.id));
+            return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
+          })()}
+          {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so two learners get the same one.')}</p>}
+          {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : tapWords(' yet. Click a letter to change it.')}</p>}
+          <div className="tp-acts">
+            <button type="button" className="tp-btn" onClick={() => void saveGroupSet(classId, set.id, { groups: shuffleGroups(set.groups) }).catch(failed)}>Shuffle</button>
+            <button type="button" className="tp-btn" onClick={() => onOpenGroups(set.id)}>{pairs ? 'Edit pairs' : 'Edit groups'}</button>
+          </div>
+          <p className="tp-note tp-foot">{pairs ? 'Pairs' : 'Groups'} belong to the class, so a change here shows in every task that uses them.</p>
+        </>
+      )}
+    </div>
+  );
 
   const typed = typedQuestions(content);
   const changed = typed.filter((q) => questionSpellingOverride(content, q.id)).length;
@@ -302,6 +354,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
               <InteractionChoice content={content} value={open && rule.allowed.length > 1 ? null : way} pairs={inPairs} onChange={changeTo}
                 chosenForYou={main.interactionBy === 'auto' ? main.interactionNote?.why ?? '' : undefined} suggestion={suggestion} onKeep={keepIt} />
             )}
+            {parts.interaction && togetherNow}
             {/* A pack of cards: the class has one pile, so who may draw from it. */}
             {parts.interaction && !open && way === 'class' && <PickWhoDraws content={content} onChange={onContent} />}
             {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
@@ -338,56 +391,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                 <div className="tp-acts"><button type="button" className="tp-btn" onClick={onMakeVersion}>Make Version B</button></div>
               </div>
             )}
-            {inGroups && (
-              <div className="tp-who">
-                <div className="tp-who-head">
-                  <span id={whoId}>Who works together</span>
-                  {set && <ChoicePicker small label={tr('Who works together')} value={set.id} onChange={(id) => void pickGrouping(id)} options={sets.map((s) => ({ v: s.id, name: s.name, what: `${s.groups.length} ${isPairs(s) ? (s.groups.length === 1 ? 'pair' : 'pairs') : s.groups.length === 1 ? 'group' : 'groups'}`, icon: ICON.groups }))} />}
-                </div>
-                {file ? (
-                  <p className="tp-note">You choose groups after you add this lesson to a class.</p>
-                ) : !set ? (
-                  <>
-                    <p className="tp-note">{roster.length < 2 ? many ? tr('No learners yet. Share your class code to add them.') : tr('No learners to pair yet. Share your class code to add them.') : many ? tr('No groups yet. Make them now, or learners are put in groups when the task opens.') : tr('No pairs yet. Make them now, or learners are put in pairs when the task opens.')}</p>
-                    <div className="tp-acts">
-                      <button type="button" className="tp-btn" disabled={roster.length < 2} onClick={() => void addGroupSet(classId, many ? { name: 'Groups', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), Math.floor(groupsOf), 'Group') } : { name: 'Pairs', groups: autoGroups(hereOr(here, roster.map((r) => r.id)), 2, 'Pair') }).then((ref) => pickGrouping(ref.id)).catch(failed)}>{many ? 'Make groups' : 'Make pairs'}</button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <ul className="tp-groups" aria-labelledby={whoId}>
-                      {set.groups.filter((g) => g.members.length).map((g) => (
-                        <GroupRow key={g.id} members={byName(g.members)} nameOf={nameOf} chips={!parts.versions ? null : d.mode === 'role' ? (() => {
-                          const gets = groupVersions(d, fam, g);
-                          return byName(g.members).map((m) => (
-                            <button key={m} type="button" className={tint(gets[m])} aria-label={`${nameOf(m)}: ${versionName(fam.find((f) => f.id === gets[m]) ?? main)}. Change it`} title={`${nameOf(m).split(' ')[0]}: click to change`}
-                              onClick={() => { const next = swapRole(d, fam, g, m); if (next) void saveGroupSet(classId, set.id, { groups: set.groups.map((x) => (x.id === g.id ? { ...x, members: next } : x)) }).catch(failed); }}>{letters[gets[m]]}</button>
-                          ));
-                        })() : share === 'pick' ? (() => {
-                          const gets = groupVersions(d, fam, g);
-                          return byName(g.members).map((m) => <PickChip key={m} name={nameOf(m)} fam={fam} gets={gets[m]} onClick={() => void setDist(nextPick(d, fam, m))} />);
-                        })() : share === 'same' ? (() => {
-                          const v = roomVersion(d, fam, g);
-                          return <button type="button" className={tint(v)} aria-label={`${namesLine(g.members.map(nameOf))}: ${versionName(fam.find((f) => f.id === v) ?? main)}. Change it`} title="Click to change" onClick={() => void setDist(nextRoomVersion(d, fam, set, g.id))}>{letters[v]}</button>;
-                        })() : null} />
-                      ))}
-                    </ul>
-                    {(() => {
-                      const placed = new Set(set.groups.flatMap((g) => g.members));
-                      const left = roster.filter((r) => !placed.has(r.id));
-                      return left.length > 0 && <p className="tp-note">{namesLine(left.map((r) => r.name))} {left.length === 1 ? 'isn’t' : 'aren’t'} in a {pairs ? 'pair' : 'group'} yet.</p>;
-                    })()}
-                    {repeats && <p className="tp-note">{tr('Some groups have more learners than versions, so two learners get the same one.')}</p>}
-                    {unused.length > 0 && <p className="tp-note">{namesLine(unused.map((id) => versionName(fam.find((f) => f.id === id)!)))} {unused.length === 1 ? 'isn’t' : 'aren’t'} used{d.mode === 'role' ? `: no ${pairs ? 'pair' : 'group'} has enough ${tr('learners')} for ${unused.length === 1 ? 'it' : 'them'}.` : tapWords(' yet. Click a letter to change it.')}</p>}
-                    <div className="tp-acts">
-                      <button type="button" className="tp-btn" onClick={() => void saveGroupSet(classId, set.id, { groups: shuffleGroups(set.groups) }).catch(failed)}>Shuffle</button>
-                      <button type="button" className="tp-btn" onClick={() => onOpenGroups(set.id)}>{pairs ? 'Edit pairs' : 'Edit groups'}</button>
-                    </div>
-                    <p className="tp-note tp-foot">{pairs ? 'Pairs' : 'Groups'} belong to the class, so a change here shows in every task that uses them.</p>
-                  </>
-                )}
-              </div>
-            )}
+            {!parts.interaction && togetherNow}
           </section>
         )}
         {parts.listening && (

@@ -13,8 +13,9 @@ setMonthRefusal(words=>costContext.getStore()?.weekly?new HttpsError('resource-e
 export const AI_FEATURES = ALL_AI_FEATURES.filter(feature => !feature.internal);
 const catalog=new Map(AI_FEATURES.map(f=>[f.id,f]));
 const retired=new Set(RETIRED_AI_FEATURES.map(f=>f.id));
-// Asking for help with ELT Suite never takes from the week, and the week never stops it. It keeps its daily limit.
-const OUTSIDE_THE_WEEK=new Set(['schwa']);
+// Asking for help with ELT Suite never takes from the week, and the week never stops it. It keeps its daily limit. The
+// same goes for a task's Interaction, which is chosen without the teacher asking.
+const OUTSIDE_THE_WEEK=new Set(['schwa','taskInteraction']);
 export function validateLimits(limits) {
  if(!limits||typeof limits!=='object'||Array.isArray(limits)||Object.keys(limits).some(id=>!catalog.has(id)&&!retired.has(id)))throw new HttpsError('invalid-argument','Choose a recognised AI feature.');
  for(const value of Object.values(limits))if(value!==null&&(!Number.isSafeInteger(value)||value<0||value>1000000))throw new HttpsError('invalid-argument','Use a whole number from 0 to 1,000,000, or unlimited.');

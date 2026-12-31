@@ -33,6 +33,11 @@
 .ix-suggest .tp-btn { height: auto; min-height: 30px; padding: 4px 8px; line-height: 1.2; }
 .ix-pop { right: auto; width: 316px; max-width: calc(100vw - 32px); padding: 12px; box-sizing: border-box; }
 
+.ix-alone { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+.ix-alone p { flex: 1 1 200px; margin: 0; font: 400 13px/1.4 var(--sans); color: var(--ink); text-wrap: pretty; }
+.ix-alone b { font-weight: 600; }
+.ix-alone .btn { flex: none; }
+
 /* An answer is written where learners write it: on the card pointed at, and once on the one chosen. */
 @media (prefers-reduced-motion: no-preference) {
   .ix-card:is(:hover, :focus-visible, .is-on):not(.is-off) .ia-answer { animation: ia-write .5s ease-out backwards; }
@@ -42,5 +47,5 @@
 @media (pointer: coarse), (max-width: 700px) {
   .ix-name { min-height: 44px; font-size: 13px; }
   .ix-says p, .ix-suggest p { font-size: 14px; }
-  .ix-suggest .tp-btn { min-height: 44px; }
+  .ix-suggest .tp-btn, .ix-alone .btn { min-height: 44px; }
 }

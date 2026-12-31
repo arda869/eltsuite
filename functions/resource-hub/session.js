@@ -190,7 +190,7 @@ function pictureHome(address, fallback) {
 
 // ------------------------------------------------------------------ rows and tasks
 
-const ROW_EXTRAS = ['print', 'identity', 'interaction', 'colScroll', 'spelling', 'afterCheck', 'showScore', 'ylIcon'];
+const ROW_EXTRAS = ['print', 'identity', 'interaction', 'interactionBy', 'interactionNote', 'colScroll', 'spelling', 'afterCheck', 'showScore', 'ylIcon'];
 /** What a teacher can change in a task, and so what goes back to the lesson file. */
 const words = task => ({ kind: task.kind, title: task.title ?? '', instructions: task.instructions ?? '', instrDoc: task.instrDoc ?? null, content: task.kind === 'section' ? null : task.content ?? EMPTY, notes: task.notes ?? '', notesDoc: task.notesDoc ?? null, print: task.print ?? null, layout: task.layout && task.layout !== 'single' ? task.layout : null, colScroll: task.colScroll ?? null, identity: task.identity ?? null });
 const fingerprint = task => sha256(canonical(words(task)));
@@ -509,7 +509,7 @@ async function keep(db, auth, data) {
     writes.push([db.doc(`${path}/${row.id}`), {
       kind: next.kind === 'section' ? 'section' : 'task', title: next.title ?? '', instructions: next.instructions ?? '', instrDoc: next.instrDoc ?? null, content: next.content ?? EMPTY,
       print: next.print ?? null, layout: LAYOUTS.includes(next.layout) ? next.layout : null, colScroll: next.colScroll ?? null, identity: next.identity ?? null, order: place[row.id],
-      ...(old ? {} : { hidden: !!next.hidden, locked: !!next.locked, anchor: next.anchor || row.id, ...(next.interaction ? { interaction: next.interaction } : {}), ...(next.family ? { family: next.family, variant: next.variant ?? '' } : {}), ...(next.variants?.length ? { variants: next.variants, dist: { mode: 'same', sameId: row.id } } : {}) }),
+      ...(old ? {} : { hidden: !!next.hidden, locked: !!next.locked, anchor: next.anchor || row.id, ...Object.fromEntries(['interaction', 'interactionBy', 'interactionNote'].filter(name => next[name]).map(name => [name, next[name]])), ...(next.family ? { family: next.family, variant: next.variant ?? '' } : {}), ...(next.variants?.length ? { variants: next.variants, dist: { mode: 'same', sameId: row.id } } : {}) }),
     }, { merge: true }]);
     if ((old?.notes ?? '') !== next.notes || canonical(old?.notesDoc) !== canonical(next.notesDoc)) writes.push([db.doc(`sharedDocs/${session.fileId}/taskNotes/${row.id}`), { text: next.notes, doc: next.notesDoc ?? null, updatedAt: at }]);
   }

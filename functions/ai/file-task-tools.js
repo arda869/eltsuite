@@ -265,7 +265,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
         if (result.notes !== row.notes) tx.set(file.collection('taskNotes').doc(row.id), { text: result.notes });
         appliedId = row.id;
       } else {
-        tx.create(target, { kind: 'task', order: (query.docs.at(-1)?.get('order') ?? -1) + 1, title: record.mode === 'differentiate' ? `${record.variantLabel} · ${current[0].title}` : result.title, instructions: result.instructions, content: mergeKey(result.content, result.key), createdAt: Timestamp.now() });
+        tx.create(target, { kind: 'task', order: (query.docs.at(-1)?.get('order') ?? -1) + 1, title: record.mode === 'differentiate' ? `${record.variantLabel} · ${current[0].title}` : result.title, instructions: result.instructions, content: mergeKey(result.content, result.key), interactionBy: 'open', createdAt: Timestamp.now() });
         tx.set(file.collection('taskNotes').doc(target.id), { text: result.notes });
         appliedId = target.id;
       }

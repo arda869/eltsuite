@@ -38,7 +38,7 @@ async function sharedWork({ ctx, p: T, demo: d }, BASE) {
     assert.ok(await p.locator('.mini-go, .mini-choices').first().isVisible(), `${name}’s game has nothing to press`);
   }
   // In pairs the game starts again: a new copy, so its card with the button to press.
-  await T.locator('.cp-way').first().click(); await T.getByRole('option', { name: /^In groups/ }).first().click();
+  await T.locator('.cp-way').first().click(); await T.getByRole('radio', { name: /^In (groups|pairs)/ }).first().click();
   await L.locator('.mini-go').waitFor();
 
   // A pair writes and checks together. Leo closes his page; then the lesson ends.

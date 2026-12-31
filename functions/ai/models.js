@@ -110,6 +110,7 @@ export const JOB_MODEL = {
   flashcard_drafts: 'gpt-6.1-sol', // the default the other lesson tools run on; short chunks the teacher checks
   survey_themes: 'gpt-6.1-sol', // candidate: Terra; sorts a survey's written answers, which the teacher checks
   typing_suggestion: 'gpt-6-luna', // the next few words as a teacher writes: it has to be quick, and it costs next to nothing
+  task_interaction: 'gpt-6-luna', // chooses one of three ways to do a task and says why in a sentence, so the smallest model does it
   // Around the suite
   teaching_definition: 'gpt-6.1-sol', // candidate: Terra
   classroom_game: 'gpt-6.1-sol', // candidate: Terra
@@ -158,6 +159,7 @@ const actions = [
   ['task_ideas', 'Task ideas', 'Suggest classroom task ideas.', 'tools'],
   ['paper_instruction', 'Paper instructions', 'Rewrite a task instruction for the printed worksheet.', 'tools'],
   ['typing_suggestion', 'Predictive typing', 'Suggest the next few words as a teacher writes, for teachers who have turned it on.', 'tools'],
+  ['task_interaction', 'Interaction', 'Choose whether learners do a task on their own, in groups or as a class, when the teacher hasn’t.', 'tools'],
   ['lesson_plan_draft', 'Lesson plan suggestions', 'Suggest aims, times, problems and a language analysis for the empty places in a lesson plan.', 'tools'],
   ['survey_themes', 'Survey themes', 'Sort the written answers to a survey question into themes, for the teacher to check.', 'tools'],
   ['flashcard_drafts', 'Flashcard drafts', 'Draft flashcards as chunks, with meanings, examples and picture searches, for the teacher to check.', 'tools'],
@@ -195,7 +197,7 @@ export const PROVEN_MODELS = {
 };
 export const TEXT_ACTIONS = actions.map(([id, label, detail, group]) => ({
   id, label, detail, group, modality: 'text', defaultModel: JOB_MODEL[id],
-  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : id === 'typing_suggestion' ? 'none' : 'low',
+  defaultReasoningEffort: reviewActions.has(id) ? 'medium' : ['typing_suggestion', 'task_interaction'].includes(id) ? 'none' : 'low',
   ...(GATED_ACTIONS.has(id) ? { gated: true } : {}),
   ...(WHOLE_LESSON_ACTIONS.has(id) ? { wholeLesson: true } : SHARED_LESSON_ACTIONS.has(id) ? { tasksOnlyOnSlow: true } : {}),
   // DeepSeek image token accounting has not been verified for this integration.

@@ -98,7 +98,7 @@ export function RandomPickPanel({ editor, node, pos, update }: ElementProps) {
         <PSeg label="Cards" value={node.attrs.repeat ? 'repeat' : 'once'} options={[['once', 'Each card once'], ['repeat', 'Cards can repeat']] as const} set={(v) => update({ repeat: v === 'repeat' })} />
         {/* In a lesson taught live, who plays and who can draw are under Teach live, with every task's Interaction. */}
         {!hasWay && <>
-          <PSeg label="Who plays" value={play} options={[['own', INTERACTION_NAME.own], ['class', INTERACTION_NAME.class]] as const} set={(v) => update({ play: v })} />
+          <PSeg label="Interaction" value={play} options={[['own', INTERACTION_NAME.own], ['class', INTERACTION_NAME.class]] as const} set={(v) => update({ play: v })} />
           <PHint>{play === 'class' ? 'One pile for the class. Every card you draw shows on everyone’s screen.' : 'Every learner draws on their own screen.'}</PHint>
           {play === 'class' && <PSeg label="Who can draw" value={node.attrs.whoDraws === 'anyone' ? 'anyone' : 'teacher'} options={[['teacher', 'Only I draw'], ['anyone', 'Any learner']] as const} set={(v) => update({ whoDraws: v })} />}
         </>}

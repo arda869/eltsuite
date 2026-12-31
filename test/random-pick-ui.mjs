@@ -61,8 +61,7 @@ try {
    const way=p.locator('.task-pane [data-setting="who"]');await way.waitFor();
    assert.match(await way.innerText(),/On their own/,where+': an older pack that says each learner alone is not On their own');
    assert.equal(await way.getByRole('radio',{name:'Any learner'}).count(),0,where+': who can draw shows while each learner plays alone');
-   await way.getByRole('button',{name:/^Interaction/}).or(way.getByRole('combobox',{name:/Interaction/})).first().click();
-   await p.getByRole('option',{name:/^Whole class/}).first().click();
+   await way.getByRole('radiogroup',{name:'Interaction'}).getByRole('radio',{name:'Whole class'}).click();
    for(let i=0;i<40&&(await find())?.interaction!=='class';i++)await p.waitForTimeout(150);
    assert.equal((await find())?.interaction,'class',where+': Whole class is not kept on the task');
    assert.equal((await attrs()).play,'own',where+': choosing who plays rewrote the pack');

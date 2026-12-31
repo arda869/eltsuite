@@ -69,6 +69,7 @@ import { whoBlocked } from './safety/pairs.js';
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
 export { paperInstruction } from './ai/paper-instruction.js';
+export { taskInteraction } from './ai/interaction.js';
 export { typingSuggestion } from './ai/typing.js';
 export { askSchwa } from './schwa/index.js';
 export { answerError, reportError } from './errors/index.js';

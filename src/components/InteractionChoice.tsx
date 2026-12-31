@@ -5,6 +5,7 @@ import { useBackCloses } from '../lib/touch';
 import { tr } from '../lib/terms';
 import { Chevron } from './Chevron';
 import { InteractionIcon, InteractionPicture } from './InteractionArt';
+import './task-pane.css';
 import './interaction.css';
 
 const short = (w: Interaction, pairs?: boolean) => (w === 'groups' ? (pairs ? 'pairs' : 'groups') : interactionName(w).toLowerCase());
@@ -89,4 +90,12 @@ export function InteractionButton({ content, value, pairs, onChange }: { content
       </div>}
     </>
   );
+}
+
+/** While teaching in pairs or groups: who has nobody here to work with, and the one button that puts it right. */
+export function AloneLine({ names, busy, note, onFix }: { names: string[]; busy?: boolean; note?: string; onFix: () => void }) {
+  if (!names.length) return null;
+  const who = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`, one = names.length === 1;
+  return <div className="ix-alone" role="status"><p><b>{who} {one ? 'has' : 'have'} nobody here to work with.</b>{note && ` ${note}`}</p>
+    <button type="button" className="btn small-btn" disabled={busy} onClick={onFix}>{one ? `Put ${who} with others` : 'Put them together'}</button></div>;
 }

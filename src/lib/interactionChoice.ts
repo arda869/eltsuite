@@ -5,7 +5,8 @@ import type { JSONContent } from '@tiptap/core';
 import type { Interaction } from '../communicative/interactionRules';
 import { activitiesIn, interactionRule } from './interaction';
 import { picksIn, spacesIn } from './followWay';
-import { offersInteraction } from './taskPane';
+import { isPairs, offersInteraction } from './taskPane';
+import type { GroupSet } from './groups';
 
 export type InteractionBy = 'open' | 'auto' | 'teacher';
 export type InteractionNote = {
@@ -21,9 +22,10 @@ export const isOpen = (t: Chosen | null | undefined) => t?.interactionBy === 'op
 /** An older activity, pack of cards or board keeps the choice inside it. */
 const choseInside = (content: JSONContent | null | undefined) => activitiesIn(content).some((a) => !!a.mode) || picksIn(content).some((p) => !!p.attrs?.play) || spacesIn(content).some((s) => !!s.attrs?.scope);
 /** What a new task is saved with: the way it brings, or nothing chosen. A copy of an older task whose activity says its own way keeps that. */
-export function newInteraction(t?: Chosen & { content?: JSONContent | null; kind?: string } | null): Chosen {
-  if (t?.kind === 'section') return {};
-  if (t?.interaction) return { interaction: t.interaction, ...(t.interactionBy === 'auto' || t.interactionBy === 'teacher' ? { interactionBy: t.interactionBy } : {}), ...(t.interactionBy === 'auto' && t.interactionNote ? { interactionNote: t.interactionNote } : {}) };
+export function newInteraction(t?: Chosen & { content?: JSONContent | null; kind?: string; id?: string; family?: string | null } | null): Chosen {
+  // A version is done the way its task is.
+  if (t?.kind === 'section' || (t?.family && t.id !== t.family)) return {};
+  if (t?.interaction) return { interaction: t.interaction, interactionBy: t.interactionBy === 'auto' ? 'auto' : 'teacher', ...(t.interactionBy === 'auto' && t.interactionNote ? { interactionNote: t.interactionNote } : {}) };
   return t && t.interactionBy !== 'open' && choseInside(t.content) ? {} : { interactionBy: 'open' };
 }
 
@@ -52,6 +54,8 @@ export function saidIn(instruction: string | null | undefined): Said | null {
   const { way, pairs, words } = found.sort((a, b) => a.at - b.at)[0];
   return { way, ...(pairs ? { pairs } : {}), words };
 }
+/** Whether “In groups” is said as “In pairs”: the groups in use are pairs or, with none in use, the instruction says so. */
+export const saysPairs = (inUse: GroupSet | null | undefined, instruction: string | null | undefined) => (inUse ? isPairs(inUse) : !!saidIn(instruction)?.pairs);
 export const saidWhy = (s: Said) => `The instruction asks learners to work ${s.words}.`;
 
 export type Choice = { way: Interaction; why: string; pairs?: boolean };

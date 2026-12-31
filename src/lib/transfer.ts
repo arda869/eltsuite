@@ -1,3 +1,4 @@
+import { newInteraction } from './interactionChoice';
 import { atOnce, named, steps } from './atOnce';
 import { inWords } from '../../functions/emoji/teaching.js';
 import { densityOf } from './density';
@@ -98,6 +99,7 @@ export async function appendTasksFromImport(classId: string, itemId: string, tas
       ...(t.anchor ? { anchor: t.anchor } : {}),
       ...(t.identity ? { identity: t.identity } : {}),
       ...(t.fromHub ? { fromHub: true } : {}),
+      ...(isOtherVersion ? {} : newInteraction(t)),
       createdAt: serverTimestamp(),
     });
     if (!file) {

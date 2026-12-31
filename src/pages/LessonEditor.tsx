@@ -244,6 +244,10 @@ import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
 import { ElementPaneOpener } from '../editor/ElementTab';
 import { SettingsPane } from '../components/SettingsPane';
+import { saysPairs } from '../lib/interactionChoice';
+import { useChooseInteraction } from '../lib/chooseInteraction';
+import { useLiveGroups } from '../lib/liveGroups';
+import { AloneLine } from '../components/InteractionChoice';
 import { InteractionButton } from '../components/InteractionChoice';
 import { CopiesFold, CopyCursors, CopyRow, Faces, facesIn, FEW_COPIES } from '../components/Copies';
 import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
@@ -255,7 +259,7 @@ import { MiniTools, useMiniBoards, useMiniFinals } from '../minigames/MiniTeach'
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
 import { openMenu, usePagePrint, type MenuItem } from '../components/ContextMenu';
-import { paneParts, saysPairs } from '../lib/taskPane';
+import { paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
 import { endQuiz } from '../lib/quiz';
 import { decksIn, RaceBoard, RaceSetup } from '../flash/RaceHost';
@@ -1051,13 +1055,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (!copy.versions.includes(task.id)) await select(copy.versions[0]);
     copies.open(id);
   };
+  const taskHasWay = item?.type === 'lesson' && !task?.exam && canTeachLive(modeOfItem(item));
   const changeWay = (to: Interaction) => void setTaskWay(classId, itemId, fam, to, { file: isFile, sets: groupSets, learners: classmates.map((m) => m.id), here: hereIds, liveSet: live?.groupSetId }).catch(() => tell('We couldn’t save your changes. Check your connection and try again.'));
-  // Who plays a pack of cards is the task's way of working: chosen under Teach live, not in its settings (lib/followWay.ts).
+  // Nobody has chosen the Interaction: it is chosen for the teacher, from the task's words (lib/chooseInteraction.ts).
+  useChooseInteraction({ classId, itemId, file: isFile, on: taskHasWay && canEdit && !viewer && !session && loadedTaskScope === `${classId}:${itemId}`, teaching: teachingHere, mine: mineLive, tasks, task,
+    now: task && task.kind !== 'section' && draft && editorKey.startsWith(task.id + ':') ? draft : null, names: classmates.map((m) => m.name), sets: groupSets, learners: classmates.map((m) => m.id), here: hereIds, liveSet: live?.groupSetId });
+  const company = useLiveGroups({ classId, itemId, on: mineLive && !isFile && taskHasWay && !live?.groupsOn, tasks, task, sets: groupSets, liveSet: live?.groupSetId, here: hereIds });
+  // Who plays a pack of cards is the task's Interaction: chosen under Teach live, not in its settings (lib/followWay.ts).
   const pickMain = task ? fam[0] ?? task : undefined;
   const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
   const wayGroups = task ? groupsFor({ task, tasks, sets: groupSets, liveSet: live?.groupSetId })?.id : undefined;
   const inTeams = useInTeams(task?.id); // the menu of who works together does nothing then
-  const taskHasWay = item?.type === 'lesson' && !task?.exam && canTeachLive(modeOfItem(item));
   useEffect(() => { setTaskHasWay(taskHasWay); return () => setTaskHasWay(false); }, [taskHasWay]);
   // Its drawing boards and shared documents are for the same people as the task, in every version, whichever
   // menu the way was chosen in. Nothing is written until the teacher has chosen a way.
@@ -1967,7 +1975,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (kind === 'task') { nameTask.current = id; setSelected(id); if (boardView) showBoard(false); nb.close(); }
     else nameSection.current = id;
     const put = () => {
-      const kept = keep({ add: [{ id, kind, title, instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] }, order, hidden: false, locked: false }], change: orders(others) }, () => addTask(classId, itemId, order, kind, undefined, { id, others }), true);
+      const kept = keep({ add: [{ id, kind, title, instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] }, order, hidden: false, locked: false, ...(kind === 'task' ? { interactionBy: 'open' as const } : {}) }], change: orders(others) }, () => addTask(classId, itemId, order, kind, undefined, { id, others }), true);
       cameFrom.current.set(id, from);
       beingMade([id], kept);
       kept.catch(() => {
@@ -2965,7 +2973,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const textIn = field?.editor ?? taskApi?.editor ?? null, noteLine = notesFor === task?.id ? notes.trim().split('\n')[0] : '';
   const beforeAdd = openTaskInsert && openTaskInsert !== 'end' ? tasks.slice(0, Math.max(0, tasks.findIndex((t) => t.id === openTaskInsert))).filter((t) => !isVariant(t)).at(-1) : undefined;
   const addPlace = openTaskInsert === 'end' || !openTaskInsert ? 'At the end of the lesson' : beforeAdd ? `After “${beforeAdd.title || 'Untitled task'}”` : 'At the start of the lesson';
-  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><InteractionButton content={draft.content} value={way} pairs={saysPairs(groupSets.find((s) => s.id === wayGroups), draft.content, isFile)} onChange={changeWay} /></span>;
+  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><InteractionButton content={draft.content} value={way} pairs={saysPairs(groupSets.find((s) => s.id === wayGroups), task.instructions)} onChange={changeWay} /></span>;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'No connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Try again</button></SaveState>;
   const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;
@@ -3346,6 +3354,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 {!preview && present && <TimerChip timer={live?.timer} onStop={stopTimer} onAdd={live?.timer?.up ? undefined : () => addTime(60)} />}
                 {!preview && <PickedBanner picked={live?.picked} onClose={() => setLive(classId, { picked: null })} />}
                 {!preview && <ReactionBurst signals={signals} />}
+                {!preview && !boardView && <AloneLine names={company.alone.map((id) => calledName(classmates.find((m) => m.id === id)?.name ?? '', classmates.map((m) => m.name))).filter(Boolean)} busy={company.busy} onFix={() => void company.fix().catch(() => tell('We couldn’t save your changes. Check your connection and try again.'))} />}
                 <div
                   ref={teachBodyRef}
                   tabIndex={0}

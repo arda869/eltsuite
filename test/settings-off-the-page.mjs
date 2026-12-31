@@ -67,7 +67,7 @@ try {
  await pick('Shows','Full screen');await until('how it shows does not change',async()=>(await attrs('drawBoard')).display==='full');
  assert.deepEqual(await onPage('drawBoard'),[]);
  await p.locator('.el-tabs [role="tab"]',{hasText:'Teach live'}).click();
- for(const [way,scope] of [['In groups','group'],['On their own','solo'],['Whole class','class']]){const who=p.locator('.task-pane [data-setting="who"]');await who.getByRole('button',{name:/^Interaction/}).or(who.getByRole('combobox',{name:/Interaction/})).first().click();await p.getByRole('option',{name:new RegExp('^'+way)}).first().click();await until('the board does not follow '+way,async()=>p.evaluate(scope=>{const t=Object.values(JSON.parse(localStorage.mockfs)).find(v=>v?.title==='Off board'&&v.kind==='task');return JSON.stringify(t?.content??null).includes(`"scope":"${scope}"`);},scope));}
+ for(const [way,scope] of [['In groups','group'],['On their own','solo'],['Whole class','class']]){const who=p.locator('.task-pane [data-setting="who"]');await who.getByRole('radiogroup',{name:'Interaction'}).getByRole('radio',{name:way==='In groups'?/^In (groups|pairs)$/:way}).click();await until('the board does not follow '+way,async()=>p.evaluate(scope=>{const t=Object.values(JSON.parse(localStorage.mockfs)).find(v=>v?.title==='Off board'&&v.kind==='task');return JSON.stringify(t?.content??null).includes(`"scope":"${scope}"`);},scope));}
  console.log('PASS a drawing board: who draws together is chosen under Teach live, and the board follows it');
  await shot('board');console.log('PASS a drawing board: how it shows is in its settings, not above it');
  assert.deepEqual(errors,[],'page errors: '+errors.join(' | '));

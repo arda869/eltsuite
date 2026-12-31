@@ -40,6 +40,16 @@ for (let page = 0; page < 20; page++) {
   if (snapshot.size < 400) break;
 }
 
+// So are the ways chosen for tasks, kept so that the same task is never asked about twice (interaction.js).
+for (let page = 0; page < 20; page++) {
+  const snapshot = await db.collection('interactionAnswers').where('expiresAt', '<=', cutoff).limit(400).get();
+  if (snapshot.empty) break;
+  const batch = db.batch();
+  for (const record of snapshot.docs) batch.delete(record.ref);
+  await batch.commit();
+  if (snapshot.size < 400) break;
+}
+
 // Help is gone. What it left (feedback and daily counters) still goes when its 30 days are up.
 for (const owner of await db.collection('helpPrivate').listDocuments()) {
   for (let page = 0; page < 20; page++) {

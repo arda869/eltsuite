@@ -1,3 +1,4 @@
+import { newInteraction } from './interactionChoice';
 import type { JSONContent } from '@tiptap/react';
 import { doc, getDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { atOnce, named, steps } from './atOnce';
@@ -54,10 +55,10 @@ export async function copySharedMaterial(share: Share, tasks: SharedTask[], owne
   if (share.item?.type) await updateDoc(doc(db,'sharedDocs',id),{ltype:share.item.type});
   await atOnce(prepared,async ({task,content},i) => {
     const rowId = ids[task.id], data = linked[i];
-    const allowed = ['hidden','locked','family','variant','variants','dist','kind','title','instructions','instrDoc','layout','colScroll','print','identity','fromHub','interaction'];
+    const allowed = ['hidden','locked','family','variant','variants','dist','kind','title','instructions','instrDoc','layout','colScroll','print','identity','fromHub'];
     const row = Object.fromEntries(allowed.filter(key => data[key] !== undefined).map(key => [key,data[key]]));
     const b = writeBatch(db);
-    b.set(doc(db,'sharedDocs',id,'tasks',rowId),{...row,order:task.order,content});
+    b.set(doc(db,'sharedDocs',id,'tasks',rowId),{...row,...newInteraction({...data,id:rowId,content}),order:task.order,content});
     if (task.notes) b.set(doc(db,'sharedDocs',id,'taskNotes',rowId),task.notes);
     step(await named(data.title,b.commit()));
   });

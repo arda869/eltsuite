@@ -1,3 +1,4 @@
+import { newInteraction } from './interactionChoice';
 import { atOnce } from './atOnce';
 import {rehomeActivityPictures} from '../communicative/privatePictures';
 import { versionOf, type Versioned } from './versions';
@@ -116,6 +117,7 @@ export async function addTask(classId: string, itemId: string, order: number, ki
     hidden: false,
     locked: false,
     ...(opts?.starter ? { starter: true } : {}),
+    ...newInteraction({ kind, content: init?.content }),
     createdAt: serverTimestamp(),
   });
   if (!file) {

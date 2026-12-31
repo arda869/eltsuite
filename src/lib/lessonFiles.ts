@@ -11,11 +11,12 @@ import { ownDocuments } from './ownDocuments';
 import { bodyRef } from './privateBodyRef';
 import { newSharedDoc } from './sharedDocs';
 import { versionsIn } from './taskParts';
+import { newInteraction, type InteractionBy, type InteractionNote } from './interactionChoice';
 import { addTask, allOrNone, newId, taskRef, tasksCol, type PaperLook } from './tasks';
 
 // A lesson between a class and My Files, with its tasks, their answers and their versions.
 
-export type LessonRow = { family?: string; variant?: string; variants?: string[]; hidden?: boolean; locked?: boolean; id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: PaperLook | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; interaction?: import('./interaction').Interaction | null; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
+export type LessonRow = { family?: string; variant?: string; variants?: string[]; hidden?: boolean; locked?: boolean; id: string; order: number; kind: 'task' | 'section'; title: string; instructions: string; instrDoc?: JSONContent | null; content: JSONContent; print?: PaperLook | null; layout?: 'single' | 'two' | 'two-wide' | 'media'; colScroll?: 'separate' | 'together'; interaction?: import('./interaction').Interaction | null; interactionBy?: InteractionBy | null; interactionNote?: InteractionNote | null; teacherNotes?: string; teacherNotesDoc?: JSONContent | null; anchor?: string; identity?: ActivityIdentity | null };
 const rowsCol = (id: string) => collection(db, 'sharedDocs', id, 'tasks');
 const EMPTY: JSONContent = { type: 'doc', content: [{ type: 'paragraph' }] };
 
@@ -31,7 +32,7 @@ export async function saveLessonToFiles(owner: { uid: string; name: string }, cl
   for (const t of s.docs) {
     const d = linked[i];
     const body = d.kind === 'section' ? null : await lessonTaskBody({ classId, itemId, taskId: t.id });
-    b.set(doc(rowsCol(id), ids[t.id]), JSON.parse(JSON.stringify({ ...linksOf(d), ...(d.hidden || d.exam ? { hidden: true } : {}), ...(d.locked ? { locked: true } : {}), order: i++, kind: d.kind === 'section' ? 'section' : 'task', anchor: d.anchor || t.id, ...(d.identity ? { identity: d.identity } : {}), ...(d.interaction ? { interaction: d.interaction } : {}), title: String(d.title ?? ''), instructions: String(d.instructions ?? ''), instrDoc: d.instrDoc ?? null, print: d.print ?? null, layout: d.layout ?? 'single', colScroll: d.colScroll ?? 'separate', content: body?.content ?? EMPTY })));
+    b.set(doc(rowsCol(id), ids[t.id]), JSON.parse(JSON.stringify({ ...linksOf(d), ...(d.hidden || d.exam ? { hidden: true } : {}), ...(d.locked ? { locked: true } : {}), order: i++, kind: d.kind === 'section' ? 'section' : 'task', anchor: d.anchor || t.id, ...(d.identity ? { identity: d.identity } : {}), ...newInteraction({ ...d, id: ids[t.id], content: body?.content }), title: String(d.title ?? ''), instructions: String(d.instructions ?? ''), instrDoc: d.instrDoc ?? null, print: d.print ?? null, layout: d.layout ?? 'single', colScroll: d.colScroll ?? 'separate', content: body?.content ?? EMPTY })));
   }
   await b.commit();
   return id;
@@ -49,7 +50,7 @@ export async function addToClass(fileId: string, rows: LessonRow[], c: ClassDoc,
     // Its versions stay one set. Those nobody has been given yet are kept from learners.
     if (linked[i].restricted) await setDoc(bodyRef(c.id, itemId, taskId), { content: (await getDoc(taskRef(c.id, itemId, taskId))).data()?.content ?? EMPTY });
     // The row's anchor goes with it, so references between its tasks still find them in the class.
-    await updateDoc(taskRef(c.id, itemId, taskId), JSON.parse(JSON.stringify({ ...linksOf(linked[i]), ...(linked[i].restricted ? { restricted: true, allowed: [], content: null } : {}), ...(r.hidden ? { hidden: true } : {}), ...(r.locked ? { locked: true } : {}), anchor: r.anchor || r.id, ...(r.identity ? { identity: r.identity } : {}), ...(r.interaction ? { interaction: r.interaction } : {}), ...(r.instrDoc ? { instrDoc: r.instrDoc } : {}), ...(r.print ? { print: r.print } : {}), layout: r.layout ?? 'single', colScroll: r.colScroll ?? 'separate' })));
+    await updateDoc(taskRef(c.id, itemId, taskId), JSON.parse(JSON.stringify({ ...linksOf(linked[i]), ...(linked[i].restricted ? { restricted: true, allowed: [], content: null } : {}), ...(r.hidden ? { hidden: true } : {}), ...(r.locked ? { locked: true } : {}), anchor: r.anchor || r.id, ...(r.identity ? { identity: r.identity } : {}), ...newInteraction(r), ...(r.instrDoc ? { instrDoc: r.instrDoc } : {}), ...(r.print ? { print: r.print } : {}), layout: r.layout ?? 'single', colScroll: r.colScroll ?? 'separate' })));
     if (r.teacherNotes) await setDoc(doc(taskRef(c.id, itemId, taskId), 'private', 'notes'), { text: r.teacherNotes, doc: r.teacherNotesDoc ?? null });
     step(null);
   })()));

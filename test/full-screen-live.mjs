@@ -58,7 +58,7 @@ async function larger({ ctx, p: T, demo: d }, BASE, axe) {
 
   // What opens in the card opens at its button, on the screen. Showing the answers works as before.
   await foot.getByRole('button', { name: 'Show the answers' }).first().click(); await until(T, 'the answers are not shown', async () => /saw/.test(await body.innerText()) || /saw/.test((await gaps(T).evaluateAll((l) => l.map((x) => x.value))).join()));
-  const way = T.locator('.cp-way .tp-pick'); await way.click(); const list = T.locator('.cp-way [role=listbox]'); await list.waitFor(); const [w, l] = [await at(way), await at(list)];
+  const way = T.locator('.cp-way .tp-pick'); await way.click(); const list = T.locator('.cp-way [role=dialog]'); await list.waitFor(); const [w, l] = [await at(way), await at(list)];
   assert.ok(l.x >= 0 && l.r <= 1920 && l.b <= 1080 && Math.abs(l.y - w.b) < 24 && l.r > w.x && l.x < w.r, 'the list is not at its button: ' + JSON.stringify([w, l])); await way.click(); await list.waitFor({ state: 'hidden' });
 
   // The next task keeps the size. Escape and F lead out, and the page is as it was.

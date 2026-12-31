@@ -492,6 +492,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockTypingWait') ?? 60)));
     return { data: { next: input && !/zebra/.test(input.text) ? fitNext('where they would most like to live and why.', input.text) : null } };
   }
+  if (name === 'taskInteraction') {
+    // A stand-in for the model, with the real reading of what is sent and the real check of the answer. Everything sent is kept, in order.
+    const { interactionInput, checkInteraction } = await import('../../functions/ai/interaction-core.js'), input = interactionInput(d);
+    localStorage.setItem('mockInteraction', JSON.stringify([...JSON.parse(localStorage.getItem('mockInteraction') ?? '[]'), d]));
+    await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockInteractionWait') ?? 80)));
+    if (!input || localStorage.getItem('mockInteractionOff')) return { data: { way: null } };
+    const all = `${input.title} ${input.instruction} ${input.text}`, talk = /discuss|role play|interview|talk about|agree on/i.test(all), together = /brainstorm|vote|warm up/i.test(all);
+    return { data: checkInteraction({ way: talk ? 'groups' : together ? 'class' : 'own', alsoFine: /maybe/i.test(all) ? ['own', 'groups', 'class'] : [], sure: !/maybe/i.test(all), reason: talk ? 'Learners need somebody to talk to.' : together ? 'Everyone adds ideas to one list.' : 'Each learner writes their own answers.' }, input) ?? { way: null } };
+  }
   if (name === 'paperInstruction') {
     // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.
     localStorage.setItem('mockPaperInstruction', JSON.stringify(d));

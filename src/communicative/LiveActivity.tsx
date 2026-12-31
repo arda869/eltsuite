@@ -13,6 +13,7 @@ import { activityProgress } from './results';
 import { ActivityStage } from './ActivityStage';
 import { Chevron } from '../components/Chevron';
 import type { PaneExtras } from './ProgressPanel';
+import { AloneLine } from '../components/InteractionChoice';
 import { GameBox, GameBoxOpening, GameBoxWaiting, StartIcon, useOpening } from './GameBox';
 import { ACTIVITY_LABELS, configFromNode, type ActivityConfig, type ActivityItem } from './model';
 import type { ActivityAction, ActivityState } from './state';
@@ -85,9 +86,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   // Play in teams: the switch and the teams as the teacher has just set them, until the run says the same.
   const [asTeams, setAsTeams] = useState<{ on: boolean; teams?: PlayTeam[] } | null>(null), teamsBack = useRef(false), teamsSaving = useRef<Promise<unknown>>(Promise.resolve());
   const sets = useGroupSets(classId ?? '');
-  const here = usePresence(classId ?? '', !!teacher && groupsOpen).filter(p => isOnline(p) && p.itemId === itemId).map(p => p.learnerId);
   const activityId = String(node.attrs?.id ?? ''), base = { classId, itemId, taskId, activityId };
   const runId = `${taskId}_${activityId}`, config = configFromNode(node, taskWay.interaction), way = wayOfSettings(config.kind, config.settings);
+  const there = usePresence(classId ?? '', !!teacher && (groupsOpen || way === 'groups')).filter(p => isOnline(p) && p.itemId === itemId), here = there.map(p => p.learnerId);
   useEffect(() => {
     setRooms([]); setView(null); setMeta(null); setError('');setConnectionFailed(false);setLoaded(0);
     if (!classId || !itemId || !taskId || !activityId || !user?.uid) return;
@@ -124,10 +125,19 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       .catch(e => {
         if (teacher) { setAuto(false); setError(whyNot(e) || 'We couldn’t start this activity. Try again.'); }
         else if (tries < 3) again = window.setTimeout(() => setTries(n => n + 1), 1200);
-        else setAuto(false);
+        // Still trying, slowly: a learner is never left waiting because of a poor connection.
+        else { setAuto(false); if (tries < 20) again = window.setTimeout(() => setTries(n => n + 1), 15000); }
       });
     return () => window.clearTimeout(again);
   }, [waiting, classId, itemId, taskId, activityId, askKey, asked, tries, teacher]);
+  // In pairs or groups, a learner whose partners aren't here is put with somebody who is (withSomebody, on the server):
+  // asked as the activity opens, and once more in case somebody has come in since.
+  const inGroup = !teacher && view?.config?.settings.mode === 'groups' && view.state?.phase === 'running' ? view.roomId ?? '' : '';
+  useEffect(() => {
+    if (!inGroup || !classId || !itemId || !taskId || !activityId) return;
+    const ask = () => void call({ classId, itemId, taskId, activityId, op: 'open' }).catch(() => {}), one = window.setTimeout(ask, 300), two = window.setTimeout(ask, 25000);
+    return () => { window.clearTimeout(one); window.clearTimeout(two); };
+  }, [inGroup, classId, itemId, taskId, activityId]);
   // Someone else started it (the first learner to come in): why it couldn’t start before no longer applies.
   const started = !!meta;
   useEffect(() => { if (started) setError(''); }, [started]);
@@ -148,6 +158,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   useEffect(() => { setAsTeams(v => (v && (v.on ? JSON.stringify(v.teams) === saidTeams : saidTeams === 'null') ? null : v)); }, [saidTeams, asTeams]);
   const teams = asTeams ? (asTeams.on ? asTeams.teams : undefined) : meta?.teams;
   useSayTeams(taskId, !!teams, !!teacher && !!classId);
+  // A partner has gone: whoever is left has nobody to play with, so the teacher can put them with others who are here.
+  const inRoom = (r: Room) => learnersIn(r.state).filter(p => there.some(x => x.id === p.id));
+  const alone = teacher && way === 'groups' && there.length > 1 && PARTNER_KINDS.includes(config.kind) ? rooms.filter(r => !mateIn(r.state) && r.state.phase === 'running' && inRoom(r).length === 1).map(r => inRoom(r)[0]).slice(0, 1) : [];
   const late = roster.filter(p => p.uid && !rooms.some(r => r.state.people.some(person => person.id === p.uid))).map(p => ({id: p.uid, name: p.name}));
   const theirs = teacher && playing && PARTNER_KINDS.includes(config.kind) && !teams ? rooms.find(r => r.state.people.some(p => p.id === playing.uid)) : undefined;
   const room = theirs ?? rooms.find(r => r.id === selected) ?? rooms[0];
@@ -248,6 +261,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
         ] },
       ],
       notices: <>
+        {!teams && !sits && <AloneLine names={alone.map(p => p.name)} busy={busy} note={room.state.seq ? 'Their game starts again with new partners.' : ''} onFix={() => void request({ op: 'seat', learnerUid: alone[0].id })} />}
         {regroup && <div className="lr-note" role="status"><p>The pairs or groups have changed, but this game still uses the old ones.</p><button type="button" className="btn small-btn" disabled={busy} onClick={restart}>Restart with these groups</button><p className="hint">The answers so far will be deleted.</p></div>}
         {shown && <div className="lr-note" role="status"><p>{shown.who ? `Showing ${everyone.find(p => p.id === shown.who)?.name ?? 'a learner'}’s screen to the class.` : `Showing ${rooms.find(r => r.id === shown.roomId)?.name ?? 'a group'} to the class.`}</p><button type="button" className="btn small-btn" onClick={stop}>Stop showing</button></div>}
       </>,

@@ -29,7 +29,7 @@ async function access(db, auth, data) {
   if (!teacher && (!member.exists || item.get('hidden') || item.get('locked') || task.get('hidden') || task.get('locked') || (!canOpenTask && data.op !== 'picture'))) throw deny();
   if (!teacher && !await topicLetsIn(root, item)) throw deny();
   if (!teacher && (item.get('type') === 'exam' || task.get('exam'))) throw deny();
-  return { root, taskRef, teacher, canOpenTask, itemType: item.get('type'), context:{classId,itemId,taskId,activityId}, run: root.collection('activities').doc(`${taskId}_${activityId}`), uid: auth.uid };
+  return { root, taskRef, teacher, canOpenTask, restricted: task.get('restricted') === true, itemType: item.get('type'), context:{classId,itemId,taskId,activityId}, run: root.collection('activities').doc(`${taskId}_${activityId}`), uid: auth.uid };
 }
 
 // Playing in teams (playTeams.ts): nobody in the room has a device. `watchers` are the learners who opened the lesson: each
@@ -78,8 +78,7 @@ async function chosenGroups(a, task, live, people, asked) {
 // class's groupings and become the task's grouping, so the teacher sees and can change them.
 // A game that is better with more than two (Go fish) gets groups of about that many instead.
 async function pairsOnTheSpot(a, people, now, size = 2) {
-  const [presence, sets] = await Promise.all([a.root.collection('presence').get(), a.root.collection('groupSets').get()]);
-  const here = new Set(presence.docs.filter(d => d.get('itemId') === a.context.itemId && now - millis(d.get('at')) < 180000).map(d => d.id));
+  const [here, sets] = await Promise.all([peopleHere(a, now), a.root.collection('groupSets').get()]);
   if (!a.teacher) here.add(a.uid);
   const present = people.filter(p => here.has(p.id));
   const names = new Set(sets.docs.map(d => d.get('name')));
@@ -158,7 +157,7 @@ async function startRun(db, a, data, now, replace, only) {
       const value = { name: room.name, config, state };
       writeRoom(tx, a.run.collection('rooms').doc(room.id), a.run, room.id, value, a.context);
     }
-    for (const p of people.filter(p => !distributed.has(p.id))) tx.set(a.run.collection('views').doc(p.id), { pending: true, message: 'Your teacher will choose a group for you.' });
+    for (const p of people.filter(p => !distributed.has(p.id))) tx.set(a.run.collection('views').doc(p.id), { pending: true, message: 'We’ll put you in a group as soon as one is ready.' });
     if (set?.made) {
       tx.set(a.root.collection('groupSets').doc(set.id), { name: set.name, groups: set.groups, createdAt: FieldValue.serverTimestamp() });
       tx.set(a.taskRef, { grouping: set.id }, { merge: true });
@@ -253,15 +252,86 @@ async function watchTeams(db, a) {
   });
 }
 
+// Who has the lesson open now, by account.
+async function peopleHere(a, now) {
+  const presence = await a.root.collection('presence').get();
+  return new Set(presence.docs.filter(d => d.get('itemId') === a.context.itemId && now - millis(d.get('at')) < 180000).map(d => d.id));
+}
+
+// A learner whose partners haven't come can't play a game for two. While nobody has played in their room, they go to
+// another learner in the same place, and the ones who aren't here wait together in the room they leave. With nobody
+// alone, they make a pair a three. A game that has begun is touched only when the teacher asks
+// (`asked`, for the learner whose partner has gone): their old room starts again, and they go on with somebody new.
+async function withSomebody(db, a, now, uid = a.uid, asked = false) {
+  // A version only some learners have keeps to the groups it was given in.
+  if (a.restricted) return;
+  const run = await a.run.get();
+  if (!run.exists || run.get('teams') || (run.get('roomIds') ?? []).length < 2) return;
+  const here = await peopleHere(a, now); if (!asked) here.add(uid);
+  return db.runTransaction(async tx => {
+    const meta = await tx.get(a.run), ids = meta.get('roomIds') ?? [];
+    if (!meta.exists || meta.get('teams') || ids.length < 2) return;
+    const snaps = (await tx.getAll(...ids.map(id => a.run.collection('rooms').doc(id)))).filter(s => s.exists);
+    const teams = validId(meta.get('groupSetId')) ? await tx.get(a.root.collection('groupSets').doc(meta.get('groupSetId'))) : null;
+    const all = snaps.map(s => ({ id: s.id, ref: s.ref, data: s.data(), played: s.get('state.seq') !== meta.get('startSeqs')?.[s.id] }));
+    const mine = all.find(r => r.data.state.people.some(p => p.id === uid));
+    if (!mine || (mine.played && !asked) || mine.data.config.settings.mode !== 'groups' || !PARTNER_KINDS.includes(mine.data.config.kind)) return;
+    const present = r => r.data.state.people.filter(p => here.has(p.id) || p.teacher).length;
+    if (present(mine) > 1) return;
+    const others = all.filter(r => r !== mine && present(r) > 0 && !mateIn(r.data.state));
+    const target = others.find(r => present(r) === 1 && !r.played) ?? others.sort((x, y) => x.data.state.people.length - y.data.state.people.length)[0];
+    if (!target) return;
+    await readSealed(tx, a.run, target.played ? [target] : []);
+    const me = mine.data.state.people.find(p => p.id === uid), plain = p => ({ id: p.id, learnerId: p.learnerId, name: p.name, ...(p.teamId ? { teamId: p.teamId } : {}) });
+    const absent = present(target) === 1 && !target.played ? target.data.state.people.filter(p => !here.has(p.id)) : [];
+    const again = (r, people) => { r.data.state = transition(r.data.config, initialActivity(r.data.config, people.map(plain)), { type: 'start' }, { id: a.uid, teacher: true }, now); writeRoom(tx, r.ref, a.run, r.id, r.data, a.context); };
+    const changes = { updatedAt: FieldValue.serverTimestamp() };
+    if (target.played) { seatIn(tx, a, target.data, plain(me), now); target.data.state.seq++; writeRoom(tx, target.ref, a.run, target.id, target.data, a.context); }
+    else { again(target, [...target.data.state.people.filter(p => !absent.includes(p)), me]); changes[`startSeqs.${target.id}`] = target.data.state.seq; }
+    const left = [...mine.data.state.people.filter(p => p.id !== uid), ...absent];
+    if (left.length) { again(mine, left); changes[`startSeqs.${mine.id}`] = mine.data.state.seq; }
+    else { tx.delete(mine.ref); tx.delete(sealedRef(a.run, mine.id)); changes.roomIds = ids.filter(id => id !== mine.id); }
+    // Pairs made on the spot keep the class's grouping true. The teacher's own groups stay as they made them.
+    if (meta.get('autoPairs') === true && teams?.exists) {
+      const after = { [target.id]: target.data.state.people, [mine.id]: left };
+      const groups = (teams.get('groups') ?? []).map(g => after[g.id] ? { ...g, members: after[g.id].map(p => p.learnerId).filter(Boolean) } : g).filter(g => g.members?.length);
+      changes.basis = keepGroups(tx, meta, teams, groups, target.data.config);
+    }
+    tx.update(a.run, changes);
+    return true;
+  });
+}
+
 // A learner who opens a running activity and has no room yet (they joined the class or the lesson after it
 // started) is put where they belong: their own room, the class's room, or their group's. In pairs made on the
-// spot they join a pair as an odd learner does at the start, or open a new one (lateRoom). With the teacher's own grouping and no group, they wait for the teacher.
+// spot they join a pair as an odd learner does at the start, or open a new one (lateRoom). In the teacher's own groups, a
+// learner who is in none joins the smallest: nobody waits for the teacher. One who has a place, but nobody there with
+// them, is put with somebody (withSomebody).
 async function joinOnOpen(db, a, now) {
   const view = await a.run.collection('views').doc(a.uid).get();
-  if (view.exists && view.get('pending') !== true) return;
+  if (view.exists && view.get('pending') !== true) return withSomebody(db, a, now);
   if ((await a.run.get()).get('teams')) return watchTeams(db, a);
   try { await joinRun(db, a, a.uid, undefined, now, true); }
   catch (e) { if (!['failed-precondition', 'permission-denied'].includes(e?.code)) throw e; }
+}
+
+// Somebody takes a place in a room that is running: what their kind of activity gives a player comes with it.
+function seatIn(tx, a, room, p, now) {
+  // A teacher who was playing with the one learner goes back to helping, and whoever has come takes their place.
+  const took = !!mateIn(room.state); if (took) { tx.delete(a.run.collection('views').doc(mateIn(room.state).id)); unseatMate(room.config, room.state, now, p); }
+  room.state.people.push(p); room.state.positions[p.id] = 0;
+  if (room.config.kind === 'ranking') room.state.submitted = false;
+  if (room.config.kind === 'bingo') {
+    const used = new Set(Object.values(room.state.cards).map(card => card.join('|')));
+    let card;
+    for (let n = 0; n < 1000; n++) { card = bingoCards(room.config, [p])[p.id]; if (!used.has(card.join('|'))) break; if (n === 999) throw new HttpsError('resource-exhausted', 'Shuffle again to make another different card.'); }
+    room.state.cards[p.id] = card;
+  }
+  if (room.config.kind === 'cue' && room.config.items.length) room.state.assignments[p.id] = [room.config.items[(room.state.people.length - 1) % room.config.items.length].id];
+  joinDominoes(room.config, room.state, p.id);
+  if (room.config.kind === 'spot') room.state.assignments[p.id] ??= [String((room.state.people.length - 1) % 2)];
+  if (!room.state.partners?.cards[p.id]) pairJoin(room.config, room.state, p);
+  if (!took) joinFish(room.config, room.state, now); joinGrid(room.config, room.state, p, now);
 }
 
 async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
@@ -300,12 +370,14 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
       const open = snapshots.filter(s => s.exists);
       if (mode === 'class') roomId = open[0]?.id;
       else if (team && open.some(s => s.id === team.id)) roomId = team.id;
-      else if (meta.get('autoPairs') === true && open.length) {
+      // In the teacher's own groups, a learner who is in none of them joins the smallest. The groups themselves stay as they are.
+      else if (open.length && meta.get('autoPairs') !== true) roomId = [...open].sort((x, y) => (x.get('state.people') ?? []).length - (y.get('state.people') ?? []).length)[0].id;
+      else if (open.length) {
         const at = lateRoom(open.map(s => learnersIn({ people: s.get('state.people') ?? [] }).length), groupSizeOf(open[0].get('config.kind')));
         if (at === null) return void openLateRoom(tx, a, { meta, open, roomIds, teams, person, learnerUid }, now);
         roomId = open[at].id; joinedPair = roomId;
       }
-      else { tx.set(a.run.collection('views').doc(learnerUid), { pending: true, message: 'Your teacher will choose a group for you.' }); return; }
+      else { tx.set(a.run.collection('views').doc(learnerUid), { pending: true, message: 'We’ll put you in a group as soon as one is ready.' }); return; }
     }
     if (!roomIds.includes(roomId)) throw deny();
     const to = snapshots.find(s => s.id === roomId), room = to?.data();
@@ -313,21 +385,7 @@ async function joinRun(db, a, learnerUid, askedRoomId, now, byLearner = false) {
     await readSealed(tx, a.run, [{ id: roomId, data: room }]);
     const p = { id: learnerUid, learnerId: person.id, name: String(person.get('displayName') || 'Learner') };
     if (room.config.settings.teamScoring && team) { p.teamId=team.id;room.config.settings.teamNames={...room.config.settings.teamNames,[team.id]:team.name}; }
-    // A teacher who was playing with the one learner goes back to helping, and whoever has come takes their place.
-    const took = !!mateIn(room.state); if (took) { tx.delete(a.run.collection('views').doc(mateIn(room.state).id)); unseatMate(room.config, room.state, now, p); }
-    room.state.people.push(p); room.state.positions[p.id] = 0;
-    if (room.config.kind === 'ranking') room.state.submitted = false;
-    if (room.config.kind === 'bingo') {
-      const used = new Set(Object.values(room.state.cards).map(card => card.join('|')));
-      let card;
-      for (let n = 0; n < 1000; n++) { card = bingoCards(room.config, [p])[p.id]; if (!used.has(card.join('|'))) break; if (n === 999) throw new HttpsError('resource-exhausted', 'Shuffle again to make another different card.'); }
-      room.state.cards[p.id] = card;
-    }
-    if (room.config.kind === 'cue' && room.config.items.length) room.state.assignments[p.id] = [room.config.items[(room.state.people.length - 1) % room.config.items.length].id];
-    joinDominoes(room.config, room.state, p.id);
-    if (room.config.kind === 'spot') room.state.assignments[p.id] ??= [String((room.state.people.length - 1) % 2)];
-    if (!room.state.partners?.cards[p.id]) pairJoin(room.config, room.state, p);
-    if (!took) joinFish(room.config, room.state, now); joinGrid(room.config, room.state, p, now);
+    seatIn(tx, a, room, p, now);
     room.state.seq++; writeRoom(tx, to.ref, a.run, roomId, room, a.context);
     // Pairs made on the spot keep the class's grouping true: the learner is added to the pair they joined.
     const changes = { unassigned: (meta.get('unassigned') ?? []).filter(p => p.id !== learnerUid), updatedAt: FieldValue.serverTimestamp() };
@@ -505,6 +563,11 @@ export async function runCommunicativeActivity(db, auth, data, now = Date.now(),
     });
   }
   if (op === 'playWith') return playWith(db, a, data, now, teacherPlays);
+  if (op === 'seat') {
+    // The teacher's button for a learner whose partners have gone (LiveActivity.tsx).
+    if (!a.teacher || !validId(data.learnerUid)) throw deny();
+    return { seated: await withSomebody(db, a, now, data.learnerUid, true) === true };
+  }
   if (op === 'join') {
     if (!a.teacher || !validId(data.learnerUid) || (data.roomId !== undefined && !validId(data.roomId))) throw deny();
     await joinRun(db, a, data.learnerUid, data.roomId, now);

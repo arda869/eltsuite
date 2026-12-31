@@ -140,7 +140,7 @@ export async function givePdf({ db, uid, token, data, readPdf, now = Date.now(),
   batch.set(root.collection('media').doc(`pdf-${copy}`), { kind: 'pdf', title, size: 0, parts, bytes: Math.round(chunks.reduce((n, c) => n + c.length * 0.75, 0)), pages });
   if (inLesson) {
     if (!lesson) batch.set(itemRef, { type: 'lesson', topicId: null, title, order, hidden: true, locked: false, taskCount: 1, createdAt: stamp });
-    batch.set(taskRef, { kind: 'task', title, instructions: say, content, order: lesson ? order : 0, hidden: false, locked: false, createdAt: stamp });
+    batch.set(taskRef, { kind: 'task', title, instructions: say, content, order: lesson ? order : 0, hidden: false, locked: false, interactionBy: 'open', createdAt: stamp });
   } else if (toRead) {
     // To read only: one PDF for everybody, with nothing to write on, hand in or mark (src/lib/itemKind.ts).
     batch.set(itemRef, { type: 'material', tool: 'pdf', topicId, title, order, hidden: false, locked: false, taskCount: 1, createdAt: stamp });

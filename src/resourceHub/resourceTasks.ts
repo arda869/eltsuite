@@ -51,6 +51,7 @@ export function publishedTasks(activity: HubActivity, selected: Set<string>): Im
     ...(own.has(section.id) ? { notes: own.get(section.id)!.text, notesDoc: own.get(section.id)!.doc } : {}),
     // Class export prints these answers from the private key directly after this task.
     hidden: false, locked: false,
+    ...(section.suiteScriptTaskMeta?.interaction ? { interaction: section.suiteScriptTaskMeta.interaction } : {}),
     ...(section.printInstructions?.trim() || section.printInstrDoc || section.suiteScriptTaskMeta?.paper?.place || gapLength(section.suiteScriptTaskMeta?.paper?.gap) ? { print: {
       ...(section.printInstructions?.trim() || section.printInstrDoc ? { instr: section.printInstructions?.trim() ?? '', instrDoc: section.printInstrDoc ?? null } : {}),
       ...(section.suiteScriptTaskMeta?.paper?.place ? { place: section.suiteScriptTaskMeta.paper.place } : {}),

@@ -1,3 +1,4 @@
+import { newInteraction } from './interactionChoice';
 import { doc, getDoc, serverTimestamp, type DocumentData, type WriteBatch } from 'firebase/firestore';
 import { rehomeActivityPictures } from '../communicative/privatePictures';
 import { ownClassIds } from './clip';
@@ -59,7 +60,9 @@ export async function partsFor(toClass: string, parts: TaskParts): Promise<TaskP
 }
 
 export function writeTaskParts(batch: WriteBatch, classId: string, itemId: string, taskId: string, { data, key, whole }: TaskParts, notes?: DocumentData) {
-  const ref = doc(tasksCol(classId, itemId), taskId), stamped = { createdAt: serverTimestamp(), ...data };
+  // A copy is a new task: it brings the Interaction chosen for the first one, or nothing chosen yet.
+  const { interaction: _i, interactionBy: _b, interactionNote: _n, ...rest } = data; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const ref = doc(tasksCol(classId, itemId), taskId), stamped: DocumentData = { createdAt: serverTimestamp(), ...rest, ...newInteraction({ ...data, id: taskId, content: data.content && !whole ? mergeKey(data.content, key as AnswerKey) : data.content }) };
   if (notes) batch.set(notesRef(classId, itemId, taskId), notes);
   if (fileLessonOf(classId)) return void batch.set(ref, { ...stamped, content: data.content ? whole ? data.content : mergeKey(data.content, key as AnswerKey) : null });
   const split = whole && data.content ? splitKey(data.content) : null, answers: DocumentData = { ...split?.key }, nodes: DocumentData = { ...split?.activities };

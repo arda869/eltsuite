@@ -89,7 +89,7 @@ function ready(l: Lesson, t: PastedTask, notes: Note[]): PastedTask {
   notes.push(...content.notes);
   return { ...t, content: clean(content.content) };
 }
-const flagsOf = (t: PastedTask) => ({ ...(t.afterCheck ? { afterCheck: t.afterCheck as Task['afterCheck'] } : {}), ...(t.showScore === undefined ? {} : { showScore: t.showScore }), ...(t.colScroll ? { colScroll: t.colScroll as Task['colScroll'] } : {}), ...(t.interaction ? { interaction: t.interaction as Task['interaction'] } : {}) });
+const flagsOf = (t: PastedTask) => ({ ...(t.afterCheck ? { afterCheck: t.afterCheck as Task['afterCheck'] } : {}), ...(t.showScore === undefined ? {} : { showScore: t.showScore }), ...(t.colScroll ? { colScroll: t.colScroll as Task['colScroll'] } : {}), ...(t.interaction ? { interaction: t.interaction as Task['interaction'], interactionBy: 'teacher' as const, interactionNote: null } : {}) });
 
 export type Put = { ids: string[]; /** What stayed as it was typed. */ notes: Note[]; back: () => Promise<void>; said: string };
 const named = (tasks: PastedTask[]) => (tasks.length === 1 ? (tasks[0].title ? `“${tasks[0].title}”` : 'the task') : `${tasks.length} tasks`);

@@ -100,6 +100,7 @@ import { moreJourneys } from './minigames-more-live.mjs';
 import { finalJourneys } from './minigame-final-live.mjs';
 import { playWithJourneys } from './play-with-live.mjs';
 import { sharedWorkJourneys } from './shared-work-live.mjs';
+import { interactionJourneys } from './interaction-live.mjs';
 import { closedJourneys } from './closed-lessons-live.mjs';
 import { lessonCardJourneys } from './lesson-cards-journeys.mjs';
 import { sharedRecordingJourneys } from './shared-recording.mjs';
@@ -1700,7 +1701,7 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
   ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
@@ -3455,31 +3456,29 @@ const J = {
     const open=async(id)=>{await s.p.goto(`${BASE}/class/${s.demo.classId}/lesson/${s.demo.itemId}?task=${id}`);await s.p.locator('.task-list .task-row').first().waitFor();await pane.waitFor();};
     const saved=(id)=>s.p.evaluate(({classId,itemId,id})=>JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`],{...s.demo,id});
     const until=(id,test,what)=>s.p.waitForFunction(({classId,itemId,id,test})=>new Function('t','return '+test)(JSON.parse(localStorage.getItem('mockfs'))[`classes/${classId}/items/${itemId}/tasks/${id}`]),{...s.demo,id,test},{timeout:10000}).catch(()=>{throw Error(what);});
-    // Bingo is always played one way: its name and a sentence, no picker.
+    // Bingo is always played one way: the other two are greyed, with a sentence.
     await open('pane-bingo');
-    await pane.locator('.tp-main:has-text("On their own")').waitFor();
-    if(await pane.getByRole('button',{name:/^Interaction:/}).count())throw Error('Bingo offers a choice of interaction');
-    // A board game: one list of three ways, the one that makes no sense greyed out with its reason.
+    const ways3=pane.getByRole('radiogroup',{name:'Interaction',exact:true}),card=(name)=>ways3.getByRole('radio',{name});
+    await ways3.getByRole('radio',{name:'On their own',checked:true}).waitFor();
+    if(await ways3.locator('[role="radio"]:not([aria-disabled="true"])').count()!==1)throw Error('Bingo offers a choice of interaction');
+    await pane.getByText('In bingo, learners always have their own cards.').waitFor();
+    // A board game: three pictures, the one that makes no sense greyed out with its reason.
     await open('pane-board');
-    const picker=pane.getByRole('button',{name:/^Interaction:/});
-    if(await picker.getAttribute('aria-haspopup')!=='listbox'||await picker.getAttribute('aria-expanded')!=='false')throw Error('The Interaction picker does not say it opens a list');
-    await picker.focus();await s.p.keyboard.press('Enter');
-    const list=pane.getByRole('listbox',{name:'Interaction',exact:true});await list.waitFor();
-    if(await list.getByRole('option').count()!==3)throw Error('Interaction should offer three ways');
-    const own=list.getByRole('option',{name:/^On their own/});
+    if(await ways3.getByRole('radio').count()!==3)throw Error('Interaction should offer three ways');
+    const own=card('On their own');
     if(await own.getAttribute('aria-disabled')!=='true')throw Error('On their own can be chosen for a board game');
-    await list.getByText('A board game needs other players.',{exact:true}).waitFor();
-    if(await list.getByRole('option',{selected:true}).count()!==1)throw Error('One way should be ticked');
-    await axe(s.p,'Task pane: Interaction list',A11Y_FOUND);
-    // The greyed-out way does nothing; arrows skip it; Escape closes and gives the focus back.
-    await own.click({force:true});await list.waitFor();
-    await s.p.keyboard.press('Escape');await list.waitFor({state:'detached'});
-    if(!await picker.evaluate(el=>el===document.activeElement))throw Error('Escape did not return the focus to the picker');
-    await s.p.keyboard.press('Enter');await list.waitFor();
-    await list.getByRole('option',{name:/^Whole class/}).click();
+    await pane.getByText('A board game needs other players.').waitFor();
+    if(await ways3.getByRole('radio',{checked:true}).count()!==1)throw Error('One way should be chosen');
+    await axe(s.p,'Task pane: Interaction',A11Y_FOUND);
+    // The greyed-out way does nothing. The arrow keys move between the pictures without choosing; Enter chooses.
+    await own.click({force:true});
+    if(await own.getAttribute('aria-checked')!=='false')throw Error('A greyed-out way was chosen');
+    await card(/^In (groups|pairs)$/).focus();await s.p.keyboard.press('ArrowRight');
+    if(!await card('Whole class').evaluate(el=>el===document.activeElement&&el.getAttribute('aria-checked')==='false'))throw Error('The arrow key did not move to Whole class');
+    await s.p.keyboard.press('Enter');
     await until('pane-board',"t.interaction==='class'",'Whole class was not saved');
     if(await pane.locator('.tp-who').count())throw Error('Whole class still shows who works together');
-    await picker.click();await list.getByRole('option',{name:/^In groups/}).click();
+    await card(/^In (groups|pairs)$/).click();
     await until('pane-board',"t.interaction==='groups'",'In groups was not saved');
     // Who works together: the class's groupings, one row a group, first names.
     await pane.locator('.tp-group').first().waitFor();

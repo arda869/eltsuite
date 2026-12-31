@@ -8,6 +8,7 @@ import { addGroupSet, autoGroups, familyOf, hereOr, pairsForNow, saveGroupSet, i
 import type { MyRoom } from './groupRooms';
 import { interactionPatch, type Interaction } from './interaction';
 import type { InteractionNote } from './interactionChoice';
+import { isPairs } from './taskPane';
 import { questionIds } from './questions';
 import { learnersCol, type Learner } from './learners';
 import { answerRef, setTaskFlags, type AnswerDoc, type Task } from './tasks';
@@ -129,8 +130,11 @@ export const answersNow = (data: TeachCopies['data'], person: CopyPerson, versio
 export async function setTaskWay(classId: string, itemId: string, fam: Task[], to: Interaction, o: { file: boolean; sets: GroupSet[]; learners: string[]; /** Taught now: who is here. */ here?: string[]; liveSet?: string | null; /** Chosen for the teacher (lib/chooseInteraction.ts), and why. */ chosen?: { by: 'auto'; note: InteractionNote } }) {
   const main = fam[0];
   const patch: Partial<Task> = { ...interactionPatch(main, fam.length, to), interactionBy: o.chosen?.by ?? 'teacher', interactionNote: o.chosen?.note ?? null };
+  // The instruction says pairs, and the class has some: those, not its groups of four.
+  const paired = to === 'groups' && o.chosen?.note.pairs && !main.grouping ? o.sets.find((s) => isPairs(s)) : undefined;
+  if (paired) patch.grouping = paired.id;
   if (to === 'groups' && !o.file) {
-    let set = o.sets.find((s) => s.id === main.grouping) ?? o.sets.find((s) => s.id === o.liveSet) ?? o.sets[0];
+    let set = o.sets.find((s) => s.id === main.grouping) ?? paired ?? o.sets.find((s) => s.id === o.liveSet) ?? o.sets[0];
     const who = hereOr(o.here, o.learners), live = who.length < o.learners.length || !!o.here?.length;
     if (set?.auto && live && who.some((id) => !set!.groups.some((g) => g.members.includes(id)))) {
       const groups = pairsForNow(set.groups, who);

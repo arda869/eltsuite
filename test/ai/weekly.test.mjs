@@ -55,7 +55,8 @@ test('what a super admin saves is checked', () => {
 });
 test('every AI feature teachers use has an estimate, and the free ones have none', () => {
   // Schwa helps with ELT Suite itself, so the week never takes from it or stops it (its daily limit stays).
-  for (const f of AI_FEATURES) assert.equal(Object.hasOwn(FEATURE_JOB, f.id), !f.internal && f.id !== 'schwa', f.id);
+  // Choosing a task's Interaction happens by itself, so it never takes from the week either.
+  for (const f of AI_FEATURES) assert.equal(Object.hasOwn(FEATURE_JOB, f.id), !f.internal && f.id !== 'schwa' && f.id !== 'taskInteraction', f.id);
   for (const [id, job] of Object.entries(AI_JOBS)) {
     assert.ok(job.kind && job.label && job.why && ['good', 'fair', 'rough'].includes(job.sure), id);
     const micro = estimateMicroUsd(id, 60);
@@ -132,7 +133,8 @@ test('every job in the week is in the month’s limit once: kept back by its own
   const started = new Set();
   for (const file of files) {
     const code = readFileSync(`functions/${file}`, 'utf8'), keeps = /await monthCap\(/.test(code);
-    if (['ai/feature-usage.js', 'ai/month-budget.js', 'schwa/index.js', 'ai/media-worker.js', 'speech/access.js'].includes(file)) continue;
+    // Schwa and choosing a task's Interaction are outside the week, with budgets of their own that are in the month (JOINED_BUDGETS).
+    if (['ai/feature-usage.js', 'ai/month-budget.js', 'schwa/index.js', 'ai/interaction.js', 'ai/media-worker.js', 'speech/access.js'].includes(file)) continue;
     for (const [, feature, rest] of code.matchAll(/(?:chargeFeature|charge|reserveSpeech|reserveFeature)\((?:tx, ?db, ?\w+|db, ?\w+|(?:req\.)?auth), ?'(\w+)'(.*)/g)) {
       const said = [...(/job: ?([^}]*)/.exec(rest)?.[1] ?? '').matchAll(/[?:] ?'(\w+)'|^'(\w+)'/g)].map((m) => m[1] ?? m[2]), jobs = said.length ? said : [FEATURE_JOB[feature]];
       for (const job of jobs) { started.add(job); if (feature === 'coach') continue; assert.equal(RESERVED_JOBS.has(job), keeps, `${file}: ${job}`); }
