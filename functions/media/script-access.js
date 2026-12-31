@@ -3,26 +3,12 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from '../errors/schedule.js';
 import { linesIn, partOf, partsIn, samePart } from './recording-part.js';
+import { savedMediaMode } from './media-mode.js';
 import { teachesNow } from '../learning/cover-rules.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You don’t have access to this script here.');
-const priority = { none: 0, after: 1, button: 2, karaoke: 2 };
-
-// A recording can occur more than once in a task. The strictest placement wins so
-// one permissive copy cannot expose a Hidden or After listening copy in that task.
-export function savedMediaMode(content, mediaId) {
-  const modes = [];
-  const visit = node => {
-    if (['media', 'inlineMedia'].includes(node?.type) && node.attrs?.media === mediaId) {
-      const mode = node.attrs?.scriptMode || (node.type === 'inlineMedia' ? 'none' : 'karaoke');
-      modes.push(Object.hasOwn(priority, mode) ? mode : 'none');
-    }
-    if (Array.isArray(node?.content)) node.content.forEach(visit);
-  };
-  visit(content);
-  return modes.sort((a, b) => priority[a] - priority[b])[0] || null;
-}
+export { savedMediaMode };
 
 /** Has their teacher turned on “The script is always there” for this learner (classes/{c}/support)? */
 export async function alwaysHasScript(cls, { uid, learnerId, itemId, item, taskId, task }) {
