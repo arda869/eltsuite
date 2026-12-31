@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { app, db } from '../../lib/firebase';
-import { PLACES, titleOf, type FaultRecord } from '../../../functions/errors/clean.js';
+import { factsText, PLACES, titleOf, type FaultRecord } from '../../../functions/errors/clean.js';
 import { copyText } from '../../lib/copyText';
 import { Chevron } from '../../components/Chevron';
 import { ago, dateStr, Empty, PageHead, Panel, Pills, plural, Setting } from './ui';
@@ -13,16 +13,6 @@ type Row = FaultRecord & { id: string };
 type Show = 'open' | 'quiet' | 'fixed';
 const WHO: Record<string, string> = { teacher: 'Teachers', learner: 'Learners', visitor: 'People not signed in' };
 const list = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
-
-/** The errors as text, for whoever fixes them: the same as Details shows, and nothing about who. */
-const asText = (rows: Row[]) => rows.map((r) => [
-  `${titleOf(r)}${r.back ? ' (it was marked as fixed, and is back)' : ''}`,
-  `Error: ${[r.name, r.words].filter(Boolean).join(': ')}`,
-  `${plural(r.count, 'time')}${r.people ? `, ${plural(r.people, 'person', 'people')}` : ''}. First ${new Date(r.first).toISOString()}, last ${new Date(r.last).toISOString()}`,
-  r.kind === 'job' ? '' : `Where: ${r.places.join(', ')}. Who: ${r.who.join(', ')}. Browsers: ${r.browsers.join(', ') || 'not known'}`,
-  r.build ? `Version: ${new Date(r.build).toISOString()}` : '',
-  r.lines.length ? `Code: ${r.lines.join(' < ')}` : '',
-].filter(Boolean).join('\n')).join('\n\n');
 
 // What broke for teachers and learners. Our server keeps it, with nothing about who (functions/errors).
 export function Errors({ go, open }: { go: Go; open: string }) {
@@ -36,7 +26,7 @@ export function Errors({ go, open }: { go: Go; open: string }) {
     try { await httpsCallable(getFunctions(app, 'us-central1'), 'answerError')({ id, state }); } catch { setNote('We couldn’t save that. Check your connection and try again.'); } finally { setBusy(''); }
   };
   const of = (s: Show) => (rows ?? []).filter((r) => r.state === s), seen = of(show);
-  const copy = async () => { setNote(''); if (await copyText(asText(seen))) { setCopied(true); window.setTimeout(() => setCopied(false), 2000); } };
+  const copy = async () => { setNote(''); if (await copyText(seen.map(factsText).join('\n\n'))) { setCopied(true); window.setTimeout(() => setCopied(false), 2000); } };
   return (
     <div className="hq-page er-page">
       <PageHead title="Errors" lede="When something breaks for a teacher or a learner, the error appears here. We email super admins about new errors, once an hour at most. The error doesn’t say who had it or what they wrote. If a teacher reports a problem just after an error, the error leads to the report. We delete each error 90 days after it last happened." />

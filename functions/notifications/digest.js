@@ -2,7 +2,7 @@ import { onSchedule } from '../errors/schedule.js';
 import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
-import { frame, pad, h1, small, esc } from './email-layout.js';
+import { frame, pad, h1, p, chatBox, esc } from './email-layout.js';
 import { blockedBy } from '../safety/pairs.js';
 import { collectSummaryBatch, digestCursor, mayHaveEligibleMessage } from './digest-logic.js';
 import { saidIn } from '../messaging/preview.js';
@@ -79,12 +79,7 @@ export const sendUnreadMessageSummaries = onSchedule('Email: unread messages', {
     for (const { chat, data, count, preview } of waiting) {
       total += count;
       const title = data.kind === 'group' ? groupName(data) : data.names?.[data.members.find((key) => key !== uid)] ?? 'A chat';
-      parts.push(`<div style="margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#f7f5f2">
-        <div style="font:600 15px Georgia,serif;color:#2b2a28;margin-bottom:6px">${esc(title)}</div>
-        ${preview.map((message) => `<div style="font:14px/1.45 Arial,sans-serif;color:#3d3a36;margin:4px 0"><b>${esc((message.name || '').split(' ')[0])}:</b> ${esc(saidIn(message).slice(0, 200))}</div>`).join('')}
-        ${count > 5 ? small(`And ${count - 5} earlier messages.`) : ''}
-        <a href="${learner ? learn : SITE}/messages?c=${chat.id}" style="display:inline-block;margin-top:8px;font:600 13px Arial,sans-serif;color:#b8744e">Open the chat</a>
-      </div>`);
+      parts.push(chatBox({ title, said: preview.map((message) => [(message.name || '').split(' ')[0], saidIn(message).slice(0, 200)]), more: count > 5 ? `And ${count - 5} earlier ${count === 6 ? 'message' : 'messages'}.` : '', href: `${learner ? learn : SITE}/messages?c=${chat.id}` }));
     }
 
     // Preferences may change while the messages are loaded. Check immediately before sending.
@@ -102,7 +97,7 @@ export const sendUnreadMessageSummaries = onSchedule('Email: unread messages', {
         from,
         to: email,
         subject: `${count} unread ${count === 1 ? 'message' : 'messages'} on ELT Suite`,
-        html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + small('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? learn : SITE}/settings">Settings</a>.` }),
+        html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + p('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? learn : SITE}/settings">Settings</a>.` }),
       });
     } catch (error) {
       console.error('Could not send one unread-message summary.', error?.code ?? 'unknown');

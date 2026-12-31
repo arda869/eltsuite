@@ -69,7 +69,7 @@ for (const o of out.docs) {
         to: x.contactEmail,
         replyTo: replyTo(token),
         subject: `${inWords(a.email.subject)} [#${token}]`,
-        html: frame(a.email.subject, block(a.email.content ?? { type: 'doc' }), `From ${esc(a.email.byName)} · ${esc(cls.name ?? 'your class')}. ${replyEnabled ? 'Reply to this email and your teacher gets it in ELT Suite.' : `Open <a href="${LEARN}" style="color:#b8744e">ELT Suite</a> to reply.`}`),
+        html: frame(a.email.subject, block(a.email.content ?? { type: 'doc' }), `From ${esc(a.email.byName)} · ${esc(cls.name ?? 'your class')}. ${replyEnabled ? 'Reply to this email and your teacher gets it in ELT Suite.' : `Open <a href="${LEARN}" style="color:#975f40">ELT Suite</a> to reply.`}`),
       });
       sent++;
     }
@@ -134,7 +134,7 @@ for (const c of threads.docs) {
     to: email,
     replyTo: replyTo(token),
     subject: `${name} replied to you [#${token}]`,
-    html: frame(`${name} replied to you`, list.map((m) => (m.content ? block(m.content) : `<p style="font:15px/1.6 Georgia,serif">${esc(m.text)}</p>`)).join(''), `${replyEnabled ? 'Reply to this email to answer, or open' : 'Open'} <a href="${LEARN}/messages?c=${c.id}" style="color:#b8744e">the chat in ELT Suite</a>.`),
+    html: frame(`${name} replied to you`, list.map((m) => (m.content ? block(m.content) : `<p style="margin:0 0 12px">${esc(m.text)}</p>`)).join(''), `${replyEnabled ? 'Reply to this email to answer, or open' : 'Open'} <a href="${LEARN}/messages?c=${c.id}" style="color:#975f40">the chat in ELT Suite</a>.`),
   });
   await c.ref.update({ [`mailed.${learner}`]: Date.now() });
   console.log('Emailed a reply to', d.names?.[learner]);

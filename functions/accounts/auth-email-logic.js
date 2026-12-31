@@ -65,7 +65,7 @@ export function authEmailMessage(kind, link, now = new Date()) {
     : 'We received a request to sign in to ELT Suite. Use the link below to finish signing in.';
   const label = reset ? 'Reset password' : 'Sign in';
   const requestedAt = reset ? '' : small(`Requested at ${stamp}.`);
-  const fallback = `<p style="margin:18px 0 0;font:14px/1.6 Arial,sans-serif;color:#696969;overflow-wrap:anywhere">If the button doesn’t work, open this link:<br><a href="${esc(link)}" style="color:#975f40;word-break:break-all">${esc(link)}</a></p>`;
+  const fallback = small(`If the button doesn’t work, open this link:<br><a class="link" href="${esc(link)}" style="color:#975f40;word-break:break-all">${esc(link)}</a>`);
   const html = frame({
     title,
     preview: intro,

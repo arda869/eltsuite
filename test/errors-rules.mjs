@@ -23,7 +23,7 @@ assert.deepEqual([r.count, r.people, r.state], [11, 10, 'open']);
 assert.ok(!JSON.stringify([r, (await server.collection('appErrorPeople').get()).docs.map((d) => [d.id, d.data()])]).includes('u1'), 'who had it isn’t written anywhere');
 const mails = [];
 assert.equal(await mailFaults(server, ['sam@test.example'], async (to, m) => void mails.push([to, m])), 1);
-assert.deepEqual(mails[0][1].said, ['Something stopped working: Classes. 11 times, 10 people.']);
+assert.match(mails[0][1].said[0], /^Something stopped working: Classes\nError: [\s\S]*\nHappened: 11 times, to 10 people\n/); assert.ok(!/\bu\d/.test(mails[0][1].said[0]), 'nobody is named in the email');
 assert.equal(await changeFault(server, { id, state: 'fixed' }), true);
 await keepFault(server, f(), 'u1'); assert.equal((await server.doc(`appErrors/${id}`).get()).get('state'), 'fixed');
 await keepFault(server, f({ build: 1001 }), 'u1'); r = (await server.doc(`appErrors/${id}`).get()).data(); assert.deepEqual([r.state, r.back, r.people], ['open', true, 10]);

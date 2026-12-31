@@ -14,3 +14,7 @@ export const keyOf: (f: Fault) => string;
 export const nextRecord: (was: FaultRecord | null, f: Fault, now: number, fresh: boolean) => FaultRecord;
 export const worthMail: (r: FaultRecord) => boolean;
 export const titleOf: (r: Pick<FaultRecord, 'kind' | 'places'>) => string;
+
+/** Everything an error's record says, as names and words, and as text. */
+export function factsOf(r: FaultRecord): [string, string][];
+export function factsText(r: FaultRecord): string;

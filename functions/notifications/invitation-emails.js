@@ -1,8 +1,9 @@
 // Invitation copy approved from the user's Drive document. Pure builders: no mail is sent here.
-import { frame, pad, h1, h2, p, small, button, list, rule, code as codeBlock, esc, SITE } from './email-layout.js';
+import { frame, pad, h1, h2, hero, p, small, button, list, rule, code as codeBlock, esc, SITE } from './email-layout.js';
 import { readFileSync } from 'node:fs';
 const copy = JSON.parse(readFileSync(new URL('./invitation-copy.json', import.meta.url), 'utf8'));
 const intro = copy.intro;
+const lesson = hero(`${SITE}/email/lesson.jpg`, 'One lesson as a game on a big screen, on a learner’s phone and as a printed worksheet');
 const benefits = (full = true) => copy.benefits.map(s => full ? s : s.replace(', and you see their answers as they come in', '').replace(', with a recap for learners afterwards', ''));
 const greeting = (name) => name?.trim() ? `Hello ${name.trim().split(/\s+/)[0]},` : 'Hello,';
 const possessive = (name) => `${name}${/[sS]$/.test(name.trim()) ? '’' : '’s'}`;
@@ -23,7 +24,7 @@ export function organisationInvitation(d, id, existing) {
   const foot = `You get this because an admin of ${org} added ${d.email}. Not expecting it? Ignore this email.`;
   return {
     subject: subject(existing ? `${org} would like you to join them in ELT Suite` : `Your whole job in one account: your place at ${org} is ready`),
-    html: frame({ title, preview, body: pad(h1(title) + p(esc(greeting(d.name))) + p(esc(sentence)) + (existing ? '' : p(esc(intro))) + list(features.map(esc)) + button(link, label) + small(esc(note)) + rule() + h2(`About ${org}`) + small(esc(about(org)))), footer: esc(foot) }),
+    html: frame({ title, preview, body: pad(h1(title) + p(esc(greeting(d.name))) + p(esc(sentence)) + (existing ? '' : p(esc(intro)) + lesson) + list(features.map(esc)) + button(link, label) + small(esc(note)) + rule() + h2(`About ${org}`) + small(esc(about(org)))), footer: esc(foot) }),
     text: [title, greeting(d.name), sentence, ...(!existing ? [intro] : []), ...features, `${label}: ${link}`, note, `About ${org}`, about(org), foot].join('\n\n'),
   };
 }
@@ -37,7 +38,7 @@ export function codeInvitation(d, code) {
   const link = `${SITE}/?code=${encodeURIComponent(code)}`;
   return {
     subject: subject(`${title}: your invitation to ELT Suite${d.orgName ? ` at ${d.orgName}` : ''}`),
-    html: frame({ title, preview: 'Plan, teach live and follow every learner, in one place. Your code is inside.', body: pad(h1(title) + p(esc(greeting(d.name))) + p(esc(sentence)) + p(esc(intro)) + list(benefits(false).map(esc)) + button(link, 'Create my account') + codeBlock(code) + small(esc(note))), footer: esc(foot) }),
+    html: frame({ title, preview: 'Plan, teach live and follow every learner, in one place. Your code is inside.', body: pad(h1(title) + p(esc(greeting(d.name))) + p(esc(sentence)) + p(esc(intro)) + lesson + list(benefits(false).map(esc)) + button(link, 'Create my account') + codeBlock(code) + small(esc(note))), footer: esc(foot) }),
     text: [title, greeting(d.name), sentence, intro, ...benefits(false), `Create my account: ${link}`, note, foot].join('\n\n'),
   };
 }

@@ -7,7 +7,7 @@
 // All three delete themselves after KEEP_DAYS (firestore.indexes.json).
 import { createHash } from 'node:crypto';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { cleanWords, KEEP_DAYS, keyOf, nextRecord, titleOf, worthMail } from './clean.js';
+import { cleanWords, factsOf, factsText, KEEP_DAYS, keyOf, nextRecord, titleOf, worthMail } from './clean.js';
 
 export const NEW_A_DAY = 200;
 const DAY = 86_400_000;
@@ -43,7 +43,7 @@ export async function changeFault(db, d, now = Date.now()) {
   });
 }
 
-/** One email for all that is new, an hour apart at least. It never has the error's own words in it. */
+/** One email for all that is new, an hour apart at least, with everything the records say (clean.js: nothing in them is anybody's). */
 export async function mailFaults(db, to, send, now = Date.now()) {
   const last = db.doc('admin/errorMail');
   if (now - Number((await last.get()).get('at') ?? 0) < 3600e3) return 0;
@@ -55,12 +55,12 @@ export async function mailFaults(db, to, send, now = Date.now()) {
   for (const d of list) await d.ref.update({ mailedCount: d.get('count') });
   return list.length;
 }
-const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 export function faultEmail(list) {
-  const title = list.length === 1 ? 'Something broke on ELT Suite' : `${list.length} things broke on ELT Suite`;
+  const title = list.length === 1 ? 'Something broke on ELT Suite' : `${list.length} things broke on ELT Suite`, shown = list.slice(0, 20);
+  const more = list.length > shown.length ? `And ${list.length - shown.length} more in Super Admin.` : '';
   return {
-    subject: title, title, link: 'https://eltsuite.com/admin?tab=errors', act: 'See what broke',
-    said: list.slice(0, 10).map((r) => `${titleOf(r)}. ${n(r.count, 'time', 'times')}${r.people ? `, ${n(r.people, 'person', 'people')}` : ''}.${r.back ? ' It was marked as fixed, and it’s back.' : ''}`)
-      .concat(list.length > 10 ? [`And ${list.length - 10} more.`] : []),
+    subject: list.length === 1 ? `${title}: ${titleOf(list[0])}` : title, title, link: 'https://eltsuite.com/admin?tab=errors', act: 'Open Errors',
+    said: [...shown.map(factsText), ...(more ? [more] : [])],
+    errors: shown.map((r) => ({ title: titleOf(r), facts: factsOf(r) })), more,
   };
 }

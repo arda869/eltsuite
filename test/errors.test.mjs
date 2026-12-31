@@ -69,8 +69,12 @@ test('an email goes for a page that can’t open at once, for the rest from two 
   assert.equal(worthMail({ ...r, count: 29, mailedCount: 3 }), false); assert.equal(worthMail({ ...r, count: 30, mailedCount: 3 }), true);
   assert.equal(worthMail({ ...r, count: 99, state: 'quiet' }), false);
   const m = faultEmail([{ ...r, kind: 'screen', count: 1, people: 1, back: true }]);
-  assert.deepEqual(m.said, ['A page didn’t open: Classes. 1 time, 1 person. It was marked as fixed, and it’s back.']);
-  assert.ok(!JSON.stringify(m).includes('not a function'), 'the error’s own words stay out of the email');
+  // The email says all the record says, so nobody has to open the page to know what broke.
+  const facts = Object.fromEntries(m.errors[0].facts);
+  assert.equal(m.errors[0].title, 'A page didn’t open: Classes'); assert.equal(m.subject, 'Something broke on ELT Suite: A page didn’t open: Classes');
+  assert.equal(facts.Happened, '1 time, to 1 person'); assert.equal(facts.Before, 'It was marked as fixed, and it’s back.');
+  assert.ok(facts.Error.includes(r.words)); assert.equal(facts.Code, r.lines.join('\n')); assert.ok(facts.Browsers && facts.Who && facts.First && facts.Last && facts.Version);
+  for (const v of [r.words, r.lines[0]]) assert.ok(m.said[0].includes(v), 'the plain text says it too');
 });
 test('the emails are an hour apart, and each error is told once', async () => {
   const saved = {}, docs = [{ ...nextRecord(null, faultOf({ ...sent, kind: 'screen' }), 1, true) }].map((data) => ({ data: () => data, get: (k) => data[k], ref: { update: async (u) => Object.assign(data, u) } }));

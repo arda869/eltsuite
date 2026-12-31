@@ -97,3 +97,20 @@ export const worthMail = (r) => r.state === 'open' && (r.mailedCount ? r.count >
 
 const WHAT = { screen: 'A page didn’t open', part: 'Part of a page stopped', code: 'Something stopped working', told: 'Something didn’t work', server: 'Our server couldn’t do something', job: 'A job on our server failed' };
 export const titleOf = (r) => { const at = (r.places ?? []).filter((p) => p !== 'server').map((p) => PLACES[p]).filter((p, i, a) => p && a.indexOf(p) === i); return `${WHAT[r.kind] ?? WHAT.code}${at.length ? `: ${at.slice(0, 2).join(' and ')}` : ''}`; };
+
+const list = (l) => l.filter(Boolean).join(', '), many = (k, one, more) => `${k} ${k === 1 ? one : more}`;
+const at = (t) => `${new Date(t).toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })} UTC`;
+/** Everything an error's record says, for the email and for “Copy these errors” in Super Admin. Never who had it. */
+export const factsOf = (r) => [
+  ['Error', [r.name, r.words].filter(Boolean).join(': ')],
+  ['Happened', `${many(r.count, 'time', 'times')}${r.people ? `, to ${many(r.people, 'person', 'people')}` : ''}`],
+  ['First', at(r.first)], ['Last', at(r.last)],
+  ['Where', r.kind === 'job' ? '' : list((r.places ?? []).map((p) => PLACES[p]))],
+  ['Who', list((r.who ?? []).map((w) => ({ teacher: 'Teachers', learner: 'Learners', visitor: 'People not signed in' })[w]))],
+  ['Browsers', list(r.browsers ?? [])],
+  ['Version', r.build ? at(r.build) : ''],
+  ['Code', (r.lines ?? []).join('\n')],
+  ['Reports', r.problems?.length ? `Teachers told us about this error ${many(r.problems.length, 'time', 'times')}. See Super Admin → Problems.` : ''],
+  ['Before', r.back ? 'It was marked as fixed, and it’s back.' : ''],
+].filter(([, v]) => v);
+export const factsText = (r) => [titleOf(r), ...factsOf(r).map(([k, v]) => `${k}: ${v.replace(/\n/g, ' < ')}`)].join('\n');

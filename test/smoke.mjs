@@ -2069,9 +2069,9 @@ const J = {
     await s.p.getByRole('button', { name: 'Two versions', exact: false }).first().click();
     await see(s.p, '.task-pane', 'the task pane');
     const pane = s.p.locator('.task-pane');
-    await pane.getByText('Different versions', { exact: false }).first().waitFor();
+    await pane.getByText('Everyone has something different.', { exact: false }).first().waitFor();
     await pane.getByText('Each partner gets a different card, and they have to talk to complete the task.', { exact: false }).first().waitFor();
-    if (await pane.getByText('Same version', { exact: false }).count()) throw Error('Cue cards and spot the difference should not offer “Same version”.');
+    if (await pane.getByText('Same version', { exact: false }).or(pane.getByText('Everyone has the same', { exact: false })).count()) throw Error('Cue cards and spot the difference should not offer “Same version”.');
     if (process.env.SHOT_DIR) await s.p.screenshot({ path: `${process.env.SHOT_DIR}/kinds-cue-pane.png` });
     return s;
   },
@@ -3455,7 +3455,7 @@ const J = {
     if(await pane.locator('.tp-title').count())throw Error('Homework shows a Teach live part');
     if(await sections()!=='check,paper')throw Error('Homework should show Checking only, not '+await sections());
     await open('pane-board');
-    await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();if(await sections()!=='paper')throw Error('Homework shows Interaction for a board game');
+    await pane.getByRole('heading',{name:'On paper',exact:true}).waitFor();if(await sections()!=='check,paper')throw Error('A board game in homework shows only Test, for the whole self-practice, and On paper, not '+await sections());
     return s;
   },
   'Task pane: Interaction, who works together and versions': async(b)=>{

@@ -4,7 +4,7 @@ import { ics } from './ics.js';
 import { fromOf, isAddress, line, madeUp, notTaken } from './material-email-logic.js';
 import { block, notesDoc, notesText } from './rich-text.js';
 import { eachTime, isSeries, lastStart, repeatText, rrule, timeAt } from './repeat.js';
-import { frame, pad, kicker, h1, p, small, button, callout, esc, SERIF, SITE } from './email-layout.js';
+import { frame, pad, kicker, h1, p, small, button, callout, esc, SITE } from './email-layout.js';
 import { inWords } from '../emoji/teaching.js';
 import { teachesNow } from '../learning/cover-rules.js';
 
@@ -100,7 +100,7 @@ export function sessionEmail({ f, kind, by, id, seq, to, address, now }) {
   const rule = rrule(f, tz), last0 = lastStart(f, tz);
   return {
     subject,
-    html: frame({ title: subject, preview: over ? said : `${by} · ${when}`, body: pad(kicker(top) + h1(f.title) + p(esc(said)) + callout(facts.map(([a, b]) => `<b>${a}:</b> ${esc(b)}`).join('<br>')) + (!over && f.online && f.url ? button(f.url, `Join the ${what}`) + small(`Or open this link: ${esc(f.url)}`) + (joining ? small(esc(joining)) : '') : '') + (notes ? block(notes).replaceAll('Georgia,serif', SERIF) : '') + small(esc(last))), footer: esc(foot) }),
+    html: frame({ title: subject, preview: over ? said : `${by} · ${when}`, body: pad(kicker(top) + h1(f.title) + p(esc(said)) + callout(facts.map(([a, b]) => `<b>${a}:</b> ${esc(b)}`).join('<br>')) + (!over && f.online && f.url ? button(f.url, `Join the ${what}`) + small(`Or open this link: ${esc(f.url)}`) + (joining ? small(esc(joining)) : '') : '') + (notes ? block(notes) : '') + small(esc(last))), footer: esc(foot) }),
     text: [`${top}: ${f.title}`, said, facts.map(([a, b]) => `${a}: ${b}`).join('\n'), ...(!over && f.online && f.url ? [`Join the ${what}: ${f.url}`, ...(joining ? [joining] : [])] : []), ...(note ? [note] : []), last, foot].map(inWords).join('\n\n'),
     icalEvent: {
       method: over ? 'CANCEL' : 'REQUEST',

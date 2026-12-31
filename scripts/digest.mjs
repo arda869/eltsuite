@@ -1,5 +1,5 @@
 import { inWords } from '../functions/emoji/teaching.js';
-import { frame, pad, h1, small } from './email-layout.mjs';
+import { frame, pad, h1, p, chatBox } from './email-layout.mjs';
 import { groupName } from '../functions/messaging/group-name.js';
 import { blockedBy } from '../functions/safety/pairs.js';
 // Emails teachers and learners with an address a short summary of new messages that have
@@ -51,11 +51,7 @@ for (const u of users.docs) {
     const list = msgs.docs.map((m) => m.data()).filter((m) => m.by !== uid && !m.deleted && !blocked.has(m.by)).reverse();
     total += list.length;
     const title = d.kind === 'group' ? groupName(d) : d.names?.[d.members.find((k) => k !== uid)] ?? 'A chat';
-    parts.push(`<div style="margin:0 0 18px;padding:14px 16px;border-radius:12px;background:#f7f5f2">
-      <div style="font:600 15px Georgia,serif;color:#2b2a28;margin-bottom:6px">${esc(title)}</div>
-      ${list.map((m) => `<div style="font:14px/1.45 Arial,sans-serif;color:#3d3a36;margin:4px 0"><b>${esc((m.name || '').split(' ')[0])}:</b> ${esc((m.text || (m.share ? 'Shared “' + m.share.title + '”' : 'Sent a task element')).slice(0, 200))}</div>`).join('')}
-      <a href="${learner ? LEARN : SITE}/messages?c=${c.id}" style="display:inline-block;margin-top:8px;font:600 13px Arial,sans-serif;color:#b8744e">Open the chat</a>
-    </div>`);
+    parts.push(chatBox({ title, said: list.map((m) => [(m.name || '').split(' ')[0], (m.text || (m.share ? 'Shared “' + m.share.title + '”' : 'Sent a task element')).slice(0, 200)]), href: `${learner ? LEARN : SITE}/messages?c=${c.id}` }));
   }
   const n = Math.max(total, waiting.length);
   // Recheck after collecting messages so an opt-out or removed address takes effect before send.
@@ -74,7 +70,7 @@ for (const u of users.docs) {
     from: FROM,
     to: email,
     subject: `${n} unread ${n === 1 ? 'message' : 'messages'} on ELT Suite`,
-    html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + small('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? LEARN : SITE}/settings">Settings</a>.` }),
+    html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + p('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? LEARN : SITE}/settings">Settings</a>.` }),
   });
   for (const c of waiting) await c.ref.update({ [`digested.${uid}`]: c.data().lastAt });
   console.log(`Sent a summary of ${waiting.length} chats.`);
