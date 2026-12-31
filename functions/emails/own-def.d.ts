@@ -1,0 +1,16 @@
+import type { EmailDef, Template } from './render.js';
+import type { Group } from './filters.js';
+export type Step = { id: string; n: number; u: string; still: boolean; only?: Group };
+export type OwnWhen = { k: 'now' | 'at' | 'event'; at?: number; e?: string; n?: number };
+export type Plan = { who: Group; when: OwnWhen; steps: Step[] };
+export type OwnEmail = { name: string; plan: Plan; state: 'off' | 'on' | 'paused' | 'stopped' | 'done' | 'deleting'; rev: number; run: number; counts: { sent: number; skipped: number; failed: number; stopped: number }; startedAt?: number; startedBy?: string; doneAt?: number; madeAt?: number; problem?: string };
+export const MOST_STEPS: number, MOST_A_DAY: number, ROUND_MINUTES: number, APART: number;
+export const EVENTS: { k: string; label: string; says: string; days?: boolean }[];
+export const EVENT: Record<string, { k: string; label: string; says: string; days?: boolean }>;
+export const OWN_KEY: RegExp;
+export function wordsKey(id: string, step: string): string;
+export function cleanPlan(p: unknown, no: (words: string) => never, o?: { draft?: boolean }): Plan;
+export function saysPlan(plan: Plan, o?: { names?: Record<string, string>; titles?: Record<string, string>; day?: (t: number) => string }): string[];
+export function ownDef(key: string, name?: string): EmailDef;
+export const BLANK: Template;
+export const SAMPLES: { id: string; name: string; plan: Plan; words: Record<string, Template> }[];

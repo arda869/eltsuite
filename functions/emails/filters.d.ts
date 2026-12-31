@@ -1,0 +1,18 @@
+export type Rule = { f: string; op: string; n?: number; u?: string; v?: string };
+export type Group = { q: 'all' | 'any' | 'none'; of: (Rule | Group)[] };
+export type Field = { k: string; label: string; kind: 'ago' | 'many' | 'yes' | 'made' | 'plan' | 'org' | 'tz'; ops: [string, string][]; of?: [string, string]; need: string; about?: string };
+export type Facts = Record<string, unknown>;
+export const MOST_RULES: number, MOST_DEEP: number;
+export const UNITS: Record<string, number>;
+export const PLAN_WORDS: Record<string, string>, MADE_WORDS: Record<string, string>;
+export const FIELDS: Field[];
+export const FIELD: Record<string, Field>;
+export function isGroup(x: Rule | Group): x is Group;
+export function freshRule(k: string): Rule;
+export function cleanGroup(g: unknown, no: (words: string) => never, o?: { draft?: boolean }): Group;
+export function needsOf(g?: Group): Set<string>;
+export function holds(g: Group, facts: Facts, now: number): boolean;
+export function span(n: number, u: string): string;
+export function saysRule(r: Rule, names?: Record<string, string>): string;
+export function zoneName(z: string): string;
+export function saysGroup(g: Group | undefined, names?: Record<string, string>): string;

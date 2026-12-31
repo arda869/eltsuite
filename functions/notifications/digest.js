@@ -2,7 +2,8 @@ import { onSchedule } from '../errors/schedule.js';
 import { FieldPath, getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import nodemailer from 'nodemailer';
-import { frame, pad, h1, p, chatBox, esc } from './email-layout.js';
+import { unreadMessage } from './class-emails.js';
+import { publishedEmail } from '../emails/store.js';
 import { blockedBy } from '../safety/pairs.js';
 import { collectSummaryBatch, digestCursor, mayHaveEligibleMessage } from './digest-logic.js';
 import { saidIn } from '../messaging/preview.js';
@@ -30,6 +31,8 @@ export const sendUnreadMessageSummaries = onSchedule('Email: unread messages', {
     .then((r) => (r.ok ? 'https://learn.eltsuite.com' : SITE), () => SITE);
   const now = Date.now();
   const users = await db.collection('users').where('msgPrefs.email', '==', true).get();
+
+  const own = await publishedEmail(db, 'unread');
 
   for (const user of users.docs) {
     const profile = user.data();
@@ -79,7 +82,7 @@ export const sendUnreadMessageSummaries = onSchedule('Email: unread messages', {
     for (const { chat, data, count, preview } of waiting) {
       total += count;
       const title = data.kind === 'group' ? groupName(data) : data.names?.[data.members.find((key) => key !== uid)] ?? 'A chat';
-      parts.push(chatBox({ title, said: preview.map((message) => [(message.name || '').split(' ')[0], saidIn(message).slice(0, 200)]), more: count > 5 ? `And ${count - 5} earlier ${count === 6 ? 'message' : 'messages'}.` : '', href: `${learner ? learn : SITE}/messages?c=${chat.id}` }));
+      parts.push({ title, said: preview.map((message) => [(message.name || '').split(' ')[0], saidIn(message).slice(0, 200)]), more: count > 5 ? `And ${count - 5} earlier ${count === 6 ? 'message' : 'messages'}.` : '', href: `${learner ? learn : SITE}/messages?c=${chat.id}` });
     }
 
     // Preferences may change while the messages are loaded. Check immediately before sending.
@@ -96,8 +99,7 @@ export const sendUnreadMessageSummaries = onSchedule('Email: unread messages', {
       await mail.sendMail({
         from,
         to: email,
-        subject: `${count} unread ${count === 1 ? 'message' : 'messages'} on ELT Suite`,
-        html: frame({ title: 'Messages waiting for you', body: pad(h1('Messages waiting for you') + p('You have unread messages.') + parts.join('')), footer: `Change or turn off these emails in <a href="${learner ? learn : SITE}/settings">Settings</a>.` }),
+        ...unreadMessage({ chats: parts, count, learner, name: latest.data()?.displayName, site: learner ? learn : SITE }, own),
       });
     } catch (error) {
       console.error('Could not send one unread-message summary.', error?.code ?? 'unknown');

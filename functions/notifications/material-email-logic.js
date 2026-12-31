@@ -3,6 +3,9 @@ import { mayReach } from '../messaging/start.js';
 import { documentLinkPolicy } from '../collab/link-policy.js';
 import { frame, pad, h1, p, small, button, callout, esc, SITE } from './email-layout.js';
 import { inWords } from '../emoji/teaching.js';
+import { fromTemplate } from '../emails/render.js';
+import { EMAIL } from '../emails/catalogue.js';
+import { publishedEmail } from '../emails/store.js';
 import { coversNow, teachesNow } from '../learning/cover-rules.js';
 
 // A teacher emails something they made: a link to it, or a copy as an attachment. The browser says which thing, who to,
@@ -150,7 +153,8 @@ async function peopleOf({ db, auth, uid, token, to, me }) {
 
 // ------------------------------------------------------------------ the email
 
-export function materialEmail({ by, reply, subject, message, title, what, link, files, to }) {
+/** own: the template from Super Admin → Emails, or null. */
+export function materialEmail({ by, reply, subject, message, title, what, link, files, to }, own = null) {
   const a = /^[aeiou]/i.test(what) && !/^u[ns]/i.test(what) ? 'an' : 'a';
   const top = `${by} sent you ${a} ${what}`;
   const note = message ? callout(esc(message).replace(/\n/g, '<br>')) : '';
@@ -158,11 +162,11 @@ export function materialEmail({ by, reply, subject, message, title, what, link, 
   const open = `Open the ${what}`;
   const after = link ? (to?.key ? 'Sign in to ELT Suite to open the link.' : 'You need to sign in to ELT Suite to open the link.') : files.length > 1 ? 'The files are attached to this email.' : 'The file is attached to this email.';
   const foot = `${by} (${reply}) sent you this email from ELT Suite. If you reply, your email goes to ${by}. If you don’t know ${by}, you can ignore this email.`;
-  return {
+  return fromTemplate(EMAIL.material, own, { values: { firstName: line(to?.name, 80).split(' ')[0], teacher: by, teacherEmail: reply, subject, message, thing: what, aThing: `${a} ${what}`, title, start: message ? message.replace(/\s+/g, ' ').slice(0, 140) : title }, facts: { linked: !!link, known: !!to?.key, several: files.length > 1 }, links: { open: link } }, {
     subject: inWords(subject),
     html: frame({ title: subject, preview: message ? message.replace(/\s+/g, ' ').slice(0, 140) : title, body: pad(h1(top) + note + p(name) + (link ? button(link, open) : '') + small(esc(after))), footer: esc(foot) }),
     text: [top, ...(message ? [message] : []), title, ...(link ? [`${open}: ${link}`] : []), after, foot].map(inWords).join('\n\n'),
-  };
+  });
 }
 /** The address our emails come from, with the teacher's name in front of it. */
 export function fromOf(mailFrom, by) {
@@ -218,14 +222,14 @@ export async function emailMaterialFor({ db, auth, caller, data, send, from, lea
     tx.set(dayRef, { by: uid, count: MOST_A_DAY - left + mine.length, expiresAt });
   });
   const by = line(profile.get('displayName'), 80) || reply.split('@')[0], sender = fromOf(from, by);
-  const queue = [...mine];
+  const queue = [...mine], own = mine.length ? await publishedEmail(db, 'material') : null;
   let lost = 0;
   const work = async () => {
     for (let k = queue.shift(); k; k = queue.shift()) {
       const x = people[Number(k.slice(1))];
       const link = copy ? '' : (x.role === 'learner' ? learn : SITE) + thing.path;
       try {
-        await send({ from: sender, to: { name: '', address: x.address }, replyTo: { name: by, address: reply }, ...materialEmail({ by, reply, subject, message, title: line(thing.title, 200) || 'Untitled', what: thing.what, link, files, to: x }), ...(files.length ? { attachments: files } : {}) });
+        await send({ from: sender, to: { name: '', address: x.address }, replyTo: { name: by, address: reply }, ...materialEmail({ by, reply, subject, message, title: line(thing.title, 200) || 'Untitled', what: thing.what, link, files, to: x }, own), ...(files.length ? { attachments: files } : {}) });
         states[k] = 'sent';
       } catch (e) {
         states[k] = notTaken(e) ? 'failed' : 'unsure';

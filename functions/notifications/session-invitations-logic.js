@@ -6,6 +6,9 @@ import { block, notesDoc, notesText } from './rich-text.js';
 import { eachTime, isSeries, lastStart, repeatText, rrule, timeAt } from './repeat.js';
 import { frame, pad, kicker, h1, p, small, button, callout, esc, SITE } from './email-layout.js';
 import { inWords } from '../emoji/teaching.js';
+import { fromTemplate } from '../emails/render.js';
+import { EMAIL } from '../emails/catalogue.js';
+import { publishedEmails } from '../emails/store.js';
 import { teachesNow } from '../learning/cover-rules.js';
 
 // Calendar invitations by email, for a class or a meeting in the calendar. What the teacher wants is on the session
@@ -77,7 +80,7 @@ const olderPrint = (s, f) => hash([s.title, s.start, s.mins, f.tz, s.repeat ?? n
 // ------------------------------------------------------------------ the email
 
 /** kind: 'new', 'changed', 'cancelled' (the session is gone) or 'removed' (this person isn't invited any more). */
-export function sessionEmail({ f, kind, by, id, seq, to, address, now }) {
+export function sessionEmail({ f, kind, by, id, seq, to, address, now }, own = null) {
   const { tz } = f, first = by.split(' ')[0], at = kind === 'cancelled' || kind === 'removed' ? f.start : nextTime(f, now) ?? f.start, over = kind === 'cancelled' || kind === 'removed';
   const long = (t) => new Date(t).toLocaleString('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ');
   const clock = (t) => new Date(t).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
@@ -91,23 +94,30 @@ export function sessionEmail({ f, kind, by, id, seq, to, address, now }) {
     removed: `${by} has taken back your invitation to this ${what}, so you can’t join it now. Open the attachment to remove it from your calendar.`,
   }[kind];
   const top = { new: 'You’re invited', changed: 'Changed', cancelled: 'Cancelled', removed: 'Invitation taken back' }[kind];
-  const subject = inWords(`${{ new: 'Invitation', changed: 'Changed', cancelled: 'Cancelled', removed: 'Invitation taken back' }[kind]}: ${f.title}, ${new Date(at).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}`);
+  const day = new Date(at).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  const subject = inWords(`${{ new: 'Invitation', changed: 'Changed', cancelled: 'Cancelled', removed: 'Invitation taken back' }[kind]}: ${f.title}, ${day}`);
   const facts = [['When', when], ...(repeats ? [['Repeats', repeats]] : []), ['Where', where], ['With', by]];
   const joining = over || !f.online || !f.url ? '' : f.lesson && !f.outside ? `Open the link a few minutes early to check your camera and microphone. Type your name, and you’ll join when ${first} lets you in.` : '';
   const foot = `You get this because ${by} added ${to} to a ${what} in ELT Suite. If you don’t know ${by}, you can ignore this email.`;
   const last = over ? 'There’s nothing else you need to do.' : 'The calendar invitation is attached. If it doesn’t appear in your calendar, open the attachment to add it.';
   const notes = !over && f.notes ? f.notes : null, note = notes ? notesText(notes) : '';
   const rule = rrule(f, tz), last0 = lastStart(f, tz);
-  return {
+  const details = callout(facts.map(([a, b]) => `<b>${a}:</b> ${esc(b)}`).join('<br>'));
+  const ctx = {
+    values: { email: to, title: f.title, teacher: by, teacherFirst: first, thing: what, aThing: f.lesson ? 'an online lesson' : 'a meeting', when, day, repeats, everyRepeat: repeats ? 'including every repeat' : '', where },
+    facts: { online: !!f.online, waits: !!joining }, links: { join: over || !f.online ? '' : f.url },
+    parts: { details: { html: details, text: facts.map(([a, b]) => `${a}: ${b}`).join('\n') }, notes: { html: notes ? block(notes) : '', text: note } },
+  };
+  return fromTemplate(EMAIL[`session-${kind}`], own, ctx, {
     subject,
-    html: frame({ title: subject, preview: over ? said : `${by} · ${when}`, body: pad(kicker(top) + h1(f.title) + p(esc(said)) + callout(facts.map(([a, b]) => `<b>${a}:</b> ${esc(b)}`).join('<br>')) + (!over && f.online && f.url ? button(f.url, `Join the ${what}`) + small(`Or open this link: ${esc(f.url)}`) + (joining ? small(esc(joining)) : '') : '') + (notes ? block(notes) : '') + small(esc(last))), footer: esc(foot) }),
+    html: frame({ title: subject, preview: over ? said : `${by} · ${when}`, body: pad(kicker(top) + h1(f.title) + p(esc(said)) + details + (!over && f.online && f.url ? button(f.url, `Join the ${what}`) + small(`Or open this link: ${esc(f.url)}`) + (joining ? small(esc(joining)) : '') : '') + (notes ? block(notes) : '') + small(esc(last))), footer: esc(foot) }),
     text: [`${top}: ${f.title}`, said, facts.map(([a, b]) => `${a}: ${b}`).join('\n'), ...(!over && f.online && f.url ? [`Join the ${what}: ${f.url}`, ...(joining ? [joining] : [])] : []), ...(note ? [note] : []), last, foot].map(inWords).join('\n\n'),
     icalEvent: {
       method: over ? 'CANCEL' : 'REQUEST',
       filename: over ? 'cancel.ics' : 'invite.ics',
       content: inWords(ics({ uid: `${id}@eltsuite.com`, seq, method: over ? 'CANCEL' : 'REQUEST', title: f.title, description: [`${by} invited you.`, repeats, f.online && f.url && !over ? `Join: ${f.url}` : '', note].filter(Boolean).join('\n'), location: f.online ? (over ? '' : f.url) : f.place, url: over ? '' : f.url, start: f.start, mins: f.mins, tz, rrule: rule, exdates: rule ? f.skip.map((w) => timeAt(f, tz, w)).filter((t) => t !== null) : [], last: last0 ?? f.start + 365 * DAY, organizer: { name: by, email: address }, attendee: { email: to } })),
     },
-  };
+  });
 }
 
 // ------------------------------------------------------------------ who may send, and to whom
@@ -271,11 +281,11 @@ export async function deliverSession({ db, auth, send, from, id, now = Date.now(
   });
 
   const done = new Map(), queue = [...jobs];
-  const address = fromOf(from, 'x').address;
+  const address = fromOf(from, 'x').address, own = jobs.length ? await publishedEmails(db, [...new Set(jobs.map((j) => `session-${j.kind}`))]) : {};
   const work = async () => {
     for (let j = queue.shift(); j; j = queue.shift()) {
       try {
-        const message = sessionEmail({ f, kind: j.kind, by: me.by, id, seq, to: j.email, address, now });
+        const message = sessionEmail({ f, kind: j.kind, by: me.by, id, seq, to: j.email, address, now }, own[`session-${j.kind}`]);
         await send({ from: fromOf(from, me.by), to: { name: '', address: j.email }, ...message });
         done.set(j.email, 'sent');
       } catch (e) {

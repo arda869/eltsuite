@@ -1,7 +1,8 @@
 // Group chats against the real rules: people can still be added after someone has left, by the teacher who started it only.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { arrayRemove, arrayUnion, doc, getDoc, increment, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, getDoc, increment, setDoc, updateDoc } from 'firebase/firestore';
+import { changeKept } from './kept-copy.mjs';
 import { groupWith, groupWithout, managesGroup } from '../src/lib/groupMembers.ts';
 import { lastAfter, reopenedAt } from '../src/lib/chatLast.ts';
 
@@ -43,7 +44,7 @@ try {
     await updateDoc(doc(ctx.firestore(), 'chats', 'team'), { last: { id: 'm1', by: 'ana', name: 'Ana', text: 'The old words', mentions: ['ben'] } });
     await setDoc(doc(ctx.firestore(), 'chats/team/msgs/m1'), { by: 'ana', at: 1, text: 'The old words' });
   });
-  const take = (who) => { const ref = as(who), b = writeBatch(ref.firestore), last = lastAfter(g2, { id: 'm1', by: 'ana', at: 1, deleted: true }); b.update(doc(ref.firestore, 'chats/team/msgs/m1'), { deleted: true, text: '' }); b.update(ref, { searchRev: increment(1), last }); return b.commit(); };
+  const take = (who) => { const ref = as(who), last = lastAfter(g2, { id: 'm1', by: 'ana', at: 1, deleted: true }); return changeKept(doc(ref.firestore, 'chats/team/msgs/m1'), { deleted: true, text: '' }, (b) => b.update(ref, { searchRev: increment(1), last })); };
   const g2 = await now();
   await assertFails(take('ben'));
   await assertSucceeds(take('ana'));

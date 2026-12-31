@@ -480,6 +480,22 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: await (name === 'reportProblem' ? keepProblem : changeProblem)(adminDb as never, auth as never, d as never) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
   }
+  if (name === 'emailStudio') {
+    // The real logic; a test email is kept in localStorage.mockTestEmails, never sent.
+    const [{ getAuth }, { adminDb }, { emailStudioCore }] = await Promise.all([import('./auth'), import('./quiz-admin'), import('../../functions/emails/studio.js')]);
+    const u = getAuth().currentUser, auth = u ? { uid: u.uid, token: { email: u.email, name: u.displayName, email_verified: true } } : null;
+    const send = async (m: unknown) => localStorage.setItem('mockTestEmails', JSON.stringify([...JSON.parse(localStorage.getItem('mockTestEmails') ?? '[]'), m]));
+    try { return { data: await emailStudioCore(adminDb as never, auth as never, d as never, { send }) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
+  }
+  if (name === 'ownEmails') {
+    // The real logic, over the teachers in the mock database. Everyone in it has a confirmed address.
+    const [{ getAuth }, { adminDb }, { ownEmailsCore }] = await Promise.all([import('./auth'), import('./quiz-admin'), import('../../functions/emails/own.js')]);
+    const u = getAuth().currentUser, auth = u ? { uid: u.uid, token: { email: u.email, name: u.displayName, email_verified: true } } : null;
+    const all = Object.entries(JSON.parse(localStorage.mockfs) as Record<string, { email?: string }>).filter(([k]) => /^users\/[^/]+$/.test(k)).map(([k, v]) => ({ uid: k.slice(6), email: v.email ?? `${k.slice(6)}@example.com`, emailVerified: true, disabled: false }));
+    try { return { data: await ownEmailsCore(adminDb as never, auth as never, d as never, { logins: { list: async () => all, get: async (uid: string) => all.find((x) => x.uid === uid) ?? null } } as never) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
+  }
   if (name === 'askSchwa') {
     // A stand-in for the model, with the real choice of facts and the real check of its reply (functions/schwa/reply.js).
     const { checkReply, factsFor, lastOf } = await import('../../functions/schwa/reply.js');

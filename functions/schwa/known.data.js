@@ -556,6 +556,7 @@ export const DATA = {
     ["Read receipts","Notifications and tips","","Messages, seen, read, ticks"],
     ["Enter to send","Notifications and tips","When this setting is off, Enter starts a new line and you press the button to send","Message settings, new line"],
     ["Message sounds","Notifications and tips","","Message settings, chime"],
+    ["ELT Suite news and tips","Notifications and tips","","Emails, newsletter, unsubscribe, marketing, stop emails"],
     ["Email me about unread messages","Notifications and tips","A short summary of unread messages","Message settings, notifications, emails"],
     ["Light or dark","Appearance","Or the same as your device",""],
     ["Sounds","Notifications and tips","Play a soft sound for new messages",""],

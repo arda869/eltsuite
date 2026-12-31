@@ -1,0 +1,30 @@
+/* One of the owner's own emails (OwnEmail.tsx, Filters.tsx): what happens in sentences, then when, who and which emails. */
+:root .shell.oe-shell > main.oe-page { width: min(860px, 100%); margin: 0 auto; padding: 24px 0 64px; box-sizing: border-box; } .oe-trouble:empty { position: absolute; } .oe-trouble:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 8px; background: var(--surface); color: var(--ink); }
+.oe-acts { display: flex; align-items: center; gap: 8px; } .oe-acts .btn { height: 36px; min-height: 36px; box-sizing: border-box; } .oe-acts .oe-dots { width: 36px; padding: 0; justify-content: center; } .oe-dots svg { flex: none; }
+.oe-state { margin-right: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; } .oe-state.is-on { color: var(--ink); font-weight: 700; }
+.oe-says ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; } .oe-says li { font: 600 20px/1.4 var(--serif); color: var(--ink); text-wrap: pretty; overflow-wrap: anywhere; } .oe-says li + li { font-size: 17px; font-weight: 400; padding-left: 16px; border-left: 2px solid var(--hair-strong); } .oe-says > p { margin: 12px 0 0; color: var(--muted); }
+.oe-hint { margin: 12px 0 0; font-size: 13px; color: var(--muted); } .oe-foot { margin: 0; }
+.oe-when { display: flex; flex-wrap: wrap; gap: 8px 24px; } .oe-when label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; } .oe-when input { accent-color: var(--accent); }
+.oe-page .dt { margin-top: 12px; }
+.oe-row, .oe-rule, .oe-how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; } .oe-row { margin-top: 12px; } .oe-row > .set-toggle { flex: none; } .oe-row > .set-toggle + span { flex: 1; min-width: 0; }
+.oe-group { display: grid; gap: 12px; } .oe-none { margin: 0; color: var(--muted); }
+.oe-group.is-in { flex: 1; min-width: 0; } .oe-inner { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--surface); }
+.oe-page :is(.sel, .oe-num) { height: 36px; min-height: 36px; box-sizing: border-box; } .oe-f { width: 200px; } .oe-op { width: 140px; } .oe-op:has(+ .oe-x) { width: 240px; } .oe-u { width: 104px; } .oe-v { width: 200px; } .oe-event { width: min(420px, 100%); } .oe-how .sel { width: 148px; }
+.hq-in.oe-num { width: 72px; flex: none; }
+.oe-w { color: var(--ink); } .oe-about { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.oe-x { flex: none; margin-left: auto; width: 36px; height: 36px; }
+.oe-adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.oe-match { display: grid; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hair); font-size: 14px; } .oe-match p { margin: 0; }
+.oe-match ul, .oe-people { list-style: none; margin: 0; padding: 0; } :is(.oe-match, .oe-people) li { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--hair); font-size: 13px; } :is(.oe-match, .oe-people) li span { color: var(--muted); }
+.oe-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; } .oe-step + .oe-step { padding-top: 24px; border-top: 1px solid var(--hair); } .oe-step > .oe-wait { margin: 0 0 12px; }
+.oe-mail { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .oe-n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); font-size: 13px; font-weight: 700; } .oe-mail-t { flex: 1; min-width: 160px; display: grid; } .oe-mail-t b { font-size: 15px; overflow-wrap: anywhere; } .oe-mail-t span { font-size: 12px; color: var(--muted); } .oe-mail-a { display: flex; gap: 8px; }
+.oe-only { margin-top: 12px; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; } .oe-only-t { display: block; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+.oe-more { margin-top: 12px; } .oe-add { margin-top: 24px; justify-self: start; align-self: flex-start; } .oe-add-wait { margin-bottom: 8px; }
+.oe-figs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0 0 16px; } .oe-figs dt { font-size: 12px; color: var(--muted); } .oe-figs dd { margin: 0; font: 600 26px/1.2 var(--serif); }
+.oe-people + .btn { margin-top: 12px; } .oe-end { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+html:root[data-phone] .shell.oe-shell > main.oe-page { padding: 16px 16px 96px; }
+html[data-phone] :is(.oe-f, .oe-v) { width: auto; flex: 1 1 100%; } html[data-phone] .oe-op.oe-op { width: auto; flex: 1 1 120px; } html[data-phone] .oe-f.oe-f { flex-basis: calc(100% - 44px); margin-right: 44px; } html[data-phone] .oe-rule { position: relative; padding: 0 0 12px; border-bottom: 1px solid var(--hair); } html[data-phone] .oe-rule > .oe-x { position: absolute; top: 0; right: 0; }
+html[data-phone] .oe-inner { position: relative; padding: 12px 8px; } html[data-phone] .oe-inner > .oe-x { position: absolute; top: 4px; right: 4px; } html[data-phone] .oe-figs { grid-template-columns: 1fr 1fr; } html[data-phone] .oe-mail-a { flex-basis: 100%; } html[data-phone] .oe-when { display: grid; } html[data-phone] .oe-when label { min-height: 44px; }
+.oe-step { min-width: 0; }
+html[data-phone] .oe-mail { position: relative; } html[data-phone] .oe-mail-a > .oe-x { position: absolute; top: -4px; right: 0; }
+html[data-phone] .oe-inner .oe-how { padding-right: 40px; } html[data-phone] .oe-inner .oe-how .sel { flex: 1 1 100px; width: auto; min-width: 0; }

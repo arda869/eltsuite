@@ -36,6 +36,7 @@ export function kindsInPost(text: string): PostKind[];
 export type ShutState = '' | 'archived' | 'deleted' | 'gone';
 export function shutState(c?: { status?: string } | null): ShutState;
 export function isClassChat(chat?: { createdBy?: string } | null): boolean;
+export function teacherAndLearner(chat?: { roles?: Record<string, string> } | null, asked?: boolean): boolean;
 export function bothKeep(chat?: { kind?: string; roles?: Record<string, string> } | null, asked?: boolean): boolean;
 export function whyNot(r: MessageRules, chat: InChat, at: { now: number; live?: LessonChat | null }): WhyNot;
 export function mayCall(r: MessageRules, chat: InChat): boolean;

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { organisationInvitation, codeInvitation } from './invitation-emails.js';
+import { publishedEmails } from '../emails/store.js';
 
 const REVIEW_AFTER_MS = 10 * 60 * 1000;
 
@@ -68,6 +69,7 @@ function claimNeedsReview(data, now) {
 // Per-document claims prevent overlapping runs from sending the same invitation.
 export async function deliverPendingInvitations({ db, auth, mail, from, now = Date.now() }) {
   const tally = { organisations: 0, codes: 0, errors: 0, needsReview: 0 };
+  const own = await publishedEmails(db, ['invite-new', 'invite-join', 'invite-code']);
   const invitations = await db.collection('orgInvites').where('status', '==', 'pending').get();
   for (const invitation of invitations.docs) {
     if (!pendingOrganisationInvitation(invitation.data())) continue;
@@ -81,7 +83,7 @@ export async function deliverPendingInvitations({ db, auth, mail, from, now = Da
           catch (error) {
             if (error?.code !== 'auth/user-not-found') throw error;
           }
-          return { message: organisationInvitation(data, invitation.id, existing), extra: { existing } };
+          return { message: organisationInvitation(data, invitation.id, existing, own[existing ? 'invite-join' : 'invite-new']), extra: { existing } };
         },
       })) tally.organisations++;
     } catch (error) {
@@ -97,7 +99,7 @@ export async function deliverPendingInvitations({ db, auth, mail, from, now = Da
     try {
       if (await deliverOne({
         db, ref: code.ref, eligible: (data) => pendingCodeInvitation(data, now), mail, from, now,
-        makeMessage: async (data) => ({ message: codeInvitation(data, code.id) }),
+        makeMessage: async (data) => ({ message: codeInvitation(data, code.id, own['invite-code']) }),
       })) tally.codes++;
     } catch (error) {
       tally.errors++;
