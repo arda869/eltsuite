@@ -8,7 +8,7 @@ import { aiWaits, needAiYes, needsAsking, saidYes } from '../functions/ai/permis
 
 const files = (dir, ext) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => f.name === 'node_modules' ? [] : f.isDirectory() ? files(join(dir, f.name), ext) : ext.test(f.name) ? [join(dir, f.name)] : []);
 // The jobs that send words, work or voices to an AI company.
-const JOBS = ['lessonAssistant', 'surveyThemes', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'pronunciationSuggest', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa', 'appliedLinguisticsAnalysis', 'voiceNoteWords'];
+const JOBS = ['lessonAssistant', 'surveyThemes', 'surveyTranslate', 'surveyAnswersNow', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'pronunciationSuggest', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa', 'appliedLinguisticsAnalysis', 'voiceNoteWords'];
 // Looks up what is already there and sends nothing: the saved script of a recording.
 const LOOKUPS = [['src/media/Player.tsx', 'restoreAudioScript']];
 

@@ -182,3 +182,4 @@ html:root .svc-adds .btn:not(.primary) { background: #fff; border-color: var(--h
 .svl-choose li button { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); text-align: left; cursor: pointer; } .svl-choose li button:hover { background: var(--surface); } .svl-choose li button[aria-pressed='true'] { border-color: var(--accent); }
 .svl-choose small { color: var(--muted); font-size: 13px; }
 @media (max-width: 820px) { .svl-row .btn { min-height: 44px; } }
+.svsh-langs .svsh-row { justify-content: space-between; } .svsh-inside { padding-inline-start: 24px; }

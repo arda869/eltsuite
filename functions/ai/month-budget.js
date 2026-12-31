@@ -10,7 +10,7 @@ export const JOINED_BUDGETS = ['lessonPlanBudgets', 'flashcardBudgets', 'gameBud
 // What teachers' songs, voices, videos and speaking cost this month before the week came on. Added up once, at the switch.
 const BEFORE = 'monthBeforeBudgets';
 /** The jobs (weekly-estimates.js) that keep back their own money, with reserveBudget. Never held a second time. */
-export const RESERVED_JOBS = new Set(['lessonOutline', 'lessonPlan', 'lessonPlanGaps', 'lessonTasks', 'taskMake', 'taskEdit', 'taskAnswers', 'taskIdeas', 'adapt', 'quiz', 'importTask', 'importLesson', 'importPicture', 'definitions', 'paperInstructions', 'flashcards', 'surveyThemes', 'linguistics', 'coach']);
+export const RESERVED_JOBS = new Set(['lessonOutline', 'lessonPlan', 'lessonPlanGaps', 'lessonTasks', 'taskMake', 'taskEdit', 'taskAnswers', 'taskIdeas', 'adapt', 'quiz', 'importTask', 'importLesson', 'importPicture', 'definitions', 'paperInstructions', 'flashcards', 'surveyThemes', 'surveyLanguages', 'surveyAnswers', 'linguistics', 'coach']);
 const joined = policy => !policy.isAdmin && policy.monthCapMicroUsd !== undefined;
 const committed = snap => { const n = snap.get('committedMicroUsd') ?? 0; if (!Number.isSafeInteger(n) || n < 0) throw Error('Invalid budget record.'); return n; };
 /** Where a job is counted: `own` until the week is on. A job stays with the budget it started in until it is settled. */

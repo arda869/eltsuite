@@ -7,6 +7,9 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebas
 import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { textKey } from '../functions/surveys/results.js';
 import { MOST_ASKED, clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys, forThemes, keepSuggestion, surveyDeskFor, surveyDoorFor, surveyPolicy, tidySurveyRecords } from '../functions/surveys/core.js';
+import { translateSaid } from '../functions/surveys/said-job.js';
+import { checkedNow, linedUp, withLines } from '../functions/surveys/translation.js';
+import { cleanSurvey } from '../functions/surveys/model.js';
 import { purgeFileBin } from '../scripts/file-bin-cleanup.mjs';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
@@ -342,6 +345,35 @@ try {
     // A colleague who teaches the class hides and shows it, and still reads nothing of the survey. A paused one can't even do that.
     await assertSucceeds(updateDoc(doc(as(CO), `${at}/items/les`), { hidden: true })); await isShut('pl-l1', 'pn', 'les'); await assertSucceeds(updateDoc(doc(as(CO), `${at}/items/les`), { hidden: false })); await assertFails(updateDoc(doc(as(PAUSED), `${at}/items/les`), { hidden: true })); await assertFails(updateDoc(doc(as('pl-l1'), `${at}/items/les`), { hidden: false }));
     for (const u of [CO, PAUSED]) for (const id of ['pn', 'pa']) { await assertFails(getDoc(doc(as(u), `surveys/${id}`))); await assertFails(getDoc(doc(as(u), `sharedDocs/${id}`))); await assertFails(getDocs(collection(as(u), `surveys/${id}/packs`))); for (const what of ['results', 'table', 'words', 'sheet', 'answered', 'splits', 'themes', 'to', 'stop']) await fails('permission-denied', desk(u, what, {}, id)); assert.equal((await look(u, { id, classId: 'pl', itemId: 'les' })).why, 'gone'); }
+  }
+
+  // ---- several languages, and written answers in English
+  {
+    await db.doc(`aiAgreements/${T}`).set({ answer: 'yes' }); await db.doc('orgs/o1').update({ 'policy.surveyThemes': true }); await klass('la', 14);
+    const inTurkish = (f, bare = cleanSurvey({ ...f.survey, sections: [{ id: 's1', questions: [Q[0], { id: 'b', type: 'text', prompt: 'Why not?' }, Q[2]] }] })) => { const w = checkedNow(withLines(bare, f.title, 'tr', Object.fromEntries(linedUp(bare, f.title, { code: 'tr', words: {} }).map(l => [l.key, `TR ${l.text}`]))), f.title, 'tr'); return { ...f, survey: { ...w, langs: [...w.langs, { code: 'ar', checked: false, words: {} }] } }; };
+    let calls = []; const gen = (fail = () => false) => async a => { calls.push(a); if (fail(a)) throw Error('down'); return { value: { answers: a.input.answers.flatMap(x => (/xyzzy/.test(x.text) ? [] : [{ n: x.n, language: 'tr', text: `EN ${x.text.replace(/\D/g, '')}` }])) }, usage: { inputTokens: 10, outputTokens: 10 } }; };
+    const go = (id, g = gen(), now = Date.now()) => translateSaid(id, { db, generateImpl: g, now, who: async uid => ({ uid, token: { email: 'pat@example.org', email_verified: true } }) }), due = async id => (await db.doc(`surveyDue/${id}`).get()).data(), view = id => desk(T, 'results', { round: 1 }, id);
+    for (const [id, anonymous] of [['ln', false], ['lx', true]]) { await db.doc(`sharedDocs/${id}`).set(inTurkish(file(T, {}, anonymous))); await desk(T, 'langs', { start: 'tr', of: { la: 'en+tr' } }, id); await desk(T, 'start', {}, id); await desk(T, 'to', { classes: ['la'] }, id); }
+    const seen = await look('la-l0', { id: 'ln' }); assert.deepEqual(seen.about.langs, ['en', 'tr'], 'one that isn’t checked is never offered'); assert.equal(seen.about.start, 'en+tr'); assert.ok(seen.about.tr); assert.match(JSON.stringify(seen), /TR After the lesson/);
+    // With names: one by one, and nobody waits for it.
+    await answer('la-l0', { id: 'ln' }, { a: 0, b: 'Türkçe cevap 1', c: 1 }, { lang: 'tr' }); await answer('la-l1', { id: 'ln' }, { a: 0, b: 'I like the games', c: 1 }, { lang: 'xx' }); await answer('la-l2', { id: 'ln' }, { a: 0, b: 'xyzzy Türkçe', c: 1 }, { lang: 'en+tr' });
+    assert.ok(await due('ln')); await go('ln', gen(() => true)); assert.equal((await due('ln')).why, 'failed'); assert.ok((await due('ln')).at > Date.now(), 'tried again later');
+    assert.equal((await view('ln')).said.why, 'failed'); assert.match(JSON.stringify((await view('ln')).view), /Türkçe cevap 1/, 'what was written shows meanwhile');
+    calls = []; for (let i = 1; i < 6; i++) await go('ln', gen(), Date.now() + i * DAY); const sent = calls.flatMap(c => c.input.answers.map(x => x.text)); assert.ok(sent.every(t => /Türkçe/.test(t)), 'English isn’t sent'); assert.equal(sent.filter(t => /cevap 1/.test(t)).length, 1, 'never the same words twice'); assert.equal(sent.filter(t => /xyzzy/.test(t)).length, 3, 'three tries, then no more');
+    assert.doesNotMatch(JSON.stringify(calls.map(c => c.input)), /Learner|la-l|After the lesson|Class la|"ln"/); assert.deepEqual([...new Set(calls.flatMap(c => Object.keys(c.input)))].sort(), ['answers', 'into']);
+    const named = await view('ln'), b = named.view.questions.b; assert.deepEqual(named.spoken, { tr: 1, en: 1, 'en+tr': 1 }); assert.equal(b.from[b.texts.indexOf('EN 1')], 'Türkçe cevap 1'); assert.equal(b.from[b.texts.indexOf('xyzzy Türkçe')], 1);
+    // The answer goes, and its translation with it.
+    const said = async id => JSON.stringify((await db.collection(`surveys/${id}/said`).get()).docs.map(d => d.data())); assert.match(await said('ln'), /EN 1/); await clearPersonsAnswers(db, 'la-l0'); await go('ln', gen(), Date.now() + 9 * DAY); assert.doesNotMatch(await said('ln'), /EN 1/);
+    for (const d of [as(T), as(OTHER), as('la-l1'), nobody]) { await assertFails(getDocs(collection(d, 'surveys/ln/said'))); await assertFails(getDoc(doc(d, 'surveyDue/ln'))); await assertFails(setDoc(doc(d, 'surveyDue/ln'), { at: 0 })); }
+    // Anonymous: nothing is sent before it closes; then all of a question at once, in English only, and no language named.
+    calls = []; for (let i = 0; i < 9; i++) await answer(`la-l${i}`, { id: 'lx' }, { a: i % 2, b: i < 3 ? `Türkçe cevap ${i}` : `I like the games ${i}`, c: 0 }, { lang: i < 3 ? 'tr' : 'en' });
+    await go('lx'); assert.equal(calls.length, 0, 'nothing leaves while it is open'); await desk(T, 'stop', {}, 'lx'); const held = await view('lx'); assert.equal(held.said.waiting, 1); assert.equal(held.view.questions.b.texts, undefined); assert.doesNotMatch(JSON.stringify(held), /Türkçe|spoken/);
+    await fails('failed-precondition', desk(T, 'themes', { round: 1, q: 'b' }, 'lx'), 'wait');
+    await go('lx'); assert.equal(calls.length, 1); const open = await view('lx'); assert.equal(open.view.questions.b.texts.length, 9); assert.doesNotMatch(JSON.stringify(open), /Türkçe|"from":\[|spoken/); assert.doesNotMatch(JSON.stringify(await desk(T, 'sheet', { round: 1 }, 'lx')), /Türkçe|Turkish/);
+    assert.doesNotMatch(JSON.stringify(await desk(T, 'results', { round: 1, by: 'lang' }, 'lx').catch(() => null)), /"key":"tr"/, 'three in Turkish are never a group');
+    // Its language for results is settled: a second one would show which answers changed.
+    await desk(T, 'into', { to: 'fr' }, 'lx').catch(() => 0); assert.equal((await view('lx')).said.to, 'en');
+    for (const id of ['ln', 'lx']) await db.doc(`sharedDocs/${id}`).update({ deletedAt: NOW - 31 * DAY }); await purgeFileBin(db, {}); for (const id of ['ln', 'lx']) { assert.deepEqual(await everything(id), []); assert.equal(await due(id), undefined); }
   }
 
   // ---- everything goes

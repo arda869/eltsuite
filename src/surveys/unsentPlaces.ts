@@ -11,7 +11,7 @@ import type { Door } from './store';
 export const LINK_DAYS = 7, OWN_DAYS = 30;
 const KEY = 'll.unsent:', mineAt = (uid: string) => `${KEY}of:${uid}:`;
 export const LINK = `${KEY}link:`;
-export type Unsent = { answers: SurveyAnswers; name: string; /** The page they were on. */ at: string };
+export type Unsent = { answers: SurveyAnswers; name: string; /** The page they were on. */ at: string; /** The language they were answering in. */ lang?: string };
 export type Held = Unsent & { round: number; form: number; anonymous: boolean; till: number };
 
 // A tab that is somebody else's for a moment writes nothing on the device, and neither does a browser that lets us keep nothing.

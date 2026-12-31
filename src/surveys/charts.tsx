@@ -1,3 +1,4 @@
+import { Quote } from './Translated';
 import type { ReactNode } from 'react';
 import { choicesOf, type SurveyForm, type SurveyQ, type ViewResult } from '../../functions/surveys/model.js';
 import { aboutOf, looksFor, type AboutType, type Block, type Look, type Reading, type View } from '../../functions/surveys/board.js';
@@ -30,6 +31,7 @@ const viewOf = (v: View | null, q: string): R | undefined => (q === 'score' ? v?
 /** What somebody is told in place of a chart. */
 function gap(r: R | undefined): string {
   if (!r) return 'No answers yet.';
+  if (r.wait && !r.counts) return 'AI is translating these answers. They show when all of them are ready.';
   if (r.few) return 'This is hidden, because it could show who said what.';
   if (r.self) return 'The answers are split by this question.';
   if (r.together) return 'This is only shown for everyone together.';
@@ -170,10 +172,10 @@ export function Chart({ block, reading, colour, most = 6, more }: { block: Block
   // A part too small to show stays named, and says so.
   const quiet = compared ? parts.filter((p) => gap(p.r)) : [], seen = parts.filter((p) => !quiet.includes(p)), tell = quiet.length ? <p className="svd-note">{list(quiet.map((p) => p.name))}: {gap(quiet[0].r)}</p> : null;
   const labels = type === 'grid' || type === 'short' || type === 'text' ? [] : labelsOf(type, q, r, reading.form);
-  const others = r.other?.length ? <div className="svd-other"><p>Other answers</p><ul>{r.other.slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul></div> : null;
+  const others = r.other?.length ? <div className="svd-other"><p>Other answers</p><ul>{r.other.slice(0, most).map((t, i) => <li key={i}><Quote t={t} from={r.otherFrom?.[i]} /></li>)}</ul></div> : r.wait ? <p className="svd-note">AI is translating what people wrote for “Other”. It shows when all of it is ready.</p> : null;
   let body: ReactNode;
   if (inThemes) body = themes?.list.length ? <Themes t={themes} share={share} /> : <p className="svd-hush">{themes ? 'The themes are too small to show.' : 'No themes yet. They show here when they have been checked.'}</p>;
-  else if (type === 'short' || type === 'text') body = <><ul className="svd-words">{(r.texts ?? []).slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul>{more}</>;
+  else if (type === 'short' || type === 'text') body = <><ul className="svd-words">{(r.texts ?? []).slice(0, most).map((t, i) => <li key={i}><Quote t={t} from={r.from?.[i]} /></li>)}</ul>{more}</>;
   else if (type === 'grid') body = look === 'table' && !compared ? <GridTable q={q!} r={r} share={share} /> : <div className="svd-grid">{(q!.rows ?? []).map((name, i) => (compared
     ? <section key={i}><h4>{name}</h4><Whole labels={i ? choicesOf(q!) : choicesOf(q!)} colour={colour} lines={seen.map((p) => ({ key: p.key, name: p.name, r: p.r!.rows?.[i] }))} /></section>
     : null))}{!compared && <Whole labels={choicesOf(q!)} colour={colour} lines={(q!.rows ?? []).map((name, i) => ({ key: String(i), name, r: r.rows?.[i] }))} />}</div>;

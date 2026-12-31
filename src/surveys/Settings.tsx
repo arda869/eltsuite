@@ -5,6 +5,7 @@ import { THEMES } from '../lib/themes';
 import { strongAccent } from '../lib/lessonStyle';
 import { answersOf, before, changeKind, KINDS, LAYOUT_NAMES, mapQuestion, mapSection, nameOf, newRule, sectionName, testWord } from './making';
 import type { Sel } from './Canvas';
+import { LanguageSettings, type LangTools } from './Languages';
 
 // The right of a survey's page: the settings of the question or section that is chosen, and of the survey itself. Everything
 // people read is written on the page; here is only how it behaves.
@@ -85,7 +86,7 @@ function SectionSettings({ survey, change, id }: P & { id: string }) {
   );
 }
 
-export function SurveySettings({ survey, change, anonymous, locked, small }: P & { anonymous: boolean; /** Somebody has answered. */ locked: boolean; /** The smallest class it is sent to, when that is under five. */ small?: string }) {
+export function SurveySettings({ survey, change, anonymous, locked, small, langs }: P & { langs: LangTools; anonymous: boolean; /** Somebody has answered. */ locked: boolean; /** The smallest class it is sent to, when that is under five. */ small?: string }) {
   const problems = brokenRules(survey).length;
   return (
     <>
@@ -98,6 +99,7 @@ export function SurveySettings({ survey, change, anonymous, locked, small }: P &
           </>
         )}
       </PSection>
+      <LanguageSettings survey={survey} change={change} anonymous={anonymous} tools={langs} />
       <PSection title="How it looks">
         <PSelect label="People see" value={survey.layout} options={(['one', 'section', 'all'] as SurveyLayout[]).map((k) => [k, LAYOUT_NAMES[k]] as const)} set={(layout) => change({ ...survey, layout })} />
         <div className="el-field"><span className="el-label" id="svs-colour">Colour</span>

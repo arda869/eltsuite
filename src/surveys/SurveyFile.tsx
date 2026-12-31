@@ -16,6 +16,8 @@ import { audioUrl } from '../lib/media';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { useBackCloses } from '../lib/touch';
 import { useKept } from '../tools/useTool';
+import { readyCodes, readyWords, wordsForPage, inWords, type Words } from '../../functions/surveys/translation.js';
+import { pairOf } from '../../functions/surveys/languages.js';
 import { Answering } from './Answering';
 import { Answers } from './Answers';
 import { askKind, Canvas, type Sel } from './Canvas';
@@ -23,6 +25,7 @@ import { Dashboard } from './Dashboard';
 import { DashShare } from './DashShare';
 import { useHistory } from './history';
 import { blankSurvey, mapSection, surveyOf } from './making';
+import { listed, notReady } from './Languages';
 import { ChosenSettings, SurveySettings } from './Settings';
 import { SendSurvey } from './SendSurvey';
 import { answersCount, desk, openNow, roundNow, useSurveyState, whyNot } from './store';
@@ -33,7 +36,8 @@ import { answersCount, desk, openNow, roundNow, useSurveyState, whyNot } from '.
 type Tab = 'question' | 'survey';
 type Page = 'questions' | 'answers' | 'dashboard';
 const PAGES: [Page, string][] = [['questions', 'Questions'], ['answers', 'Answers'], ['dashboard', 'Dashboard']];
-const words = (s: SurveyForm) => JSON.stringify({ ...s, anonymous: false });
+/** What people read, in every language that is ready. */
+const words = (s: SurveyForm, say: Record<string, Words>) => { const { langs: _langs, translate: _into, ...rest } = s; return JSON.stringify([{ ...rest, anonymous: false }, Object.entries(say).sort(([a], [b]) => (a < b ? -1 : 1)).map(([c, w]) => [c, Object.entries(w).sort(([a], [b]) => (a < b ? -1 : 1))])]); };
 
 export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, onShared, onShare, onColleague, into, onTitle, onRename }: { /** The class it was opened from. */ into?: Into; d: SharedDoc; title: string; canEdit: boolean; mine: boolean; slot: HTMLElement | null; menuSlot: HTMLElement | null; /** The Send window is open. */ sharing: boolean; onShared: () => void; /** Opens the Send window. */ onShare: () => void; onColleague: () => void; onTitle?: (t: string) => void; onRename?: (t: string) => Promise<unknown> | void }) {
   const [qs, setQs] = useSearchParams(), here = qs.get('tab') as Page | null, page: Page = mine && (here === 'answers' || here === 'dashboard') ? here : 'questions';
@@ -49,20 +53,20 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
   const anonymous = state?.locked ? state.anonymous : survey.anonymous, round = roundNow(state), open = openNow(round), space = 'doc:' + d.id;
   const load = useCallback((m: string) => audioUrl(space, m), [space]);
   const about = { title, by: d.ownerName ?? '', org: mine ? org?.name ?? '' : '', logo: mine ? org?.brand?.wide || org?.brand?.logo || '' : '', colour: survey.colour ?? '', anonymous };
-  const ready = useMemo(() => readySurvey(survey), [survey]), all = questionsOf(survey);
+  const ready = useMemo(() => readySurvey(survey), [survey]), all = questionsOf(survey), say = useMemo(() => readyWords(ready, title), [ready, title]), codes = useMemo(() => readyCodes(ready, title), [ready, title]), pageWords = useMemo(() => wordsForPage(say), [say]);
 
   // While it is open, people see the questions as they were when it was last sent out.
-  const [out, setOut] = useState<SurveyForm | null>(null), [putting, setPutting] = useState(false);
-  useEffect(() => { if (!open || !round) return setOut(null); let on = true; void desk<{ form: SurveyForm }>(d.id, 'form').then((r) => on && setOut(r.form), () => {}); return () => void (on = false); }, [d.id, open, round?.n, round?.form]); // eslint-disable-line react-hooks/exhaustive-deps
-  const newer = !!out && (words(out) !== words(ready) || (!!state && !state.locked && state.anonymous !== survey.anonymous)), fits = !!out && (round!.count === 0 || sameShape(out, ready));
+  const [out, setOut] = useState<{ form: SurveyForm; say: Record<string, Words> } | null>(null), [putting, setPutting] = useState(false);
+  useEffect(() => { if (!open || !round) return setOut(null); let on = true; void desk<{ form: SurveyForm; say?: Record<string, Words> }>(d.id, 'form').then((r) => on && setOut({ form: r.form, say: r.say ?? {} }), () => {}); return () => void (on = false); }, [d.id, open, round?.n, round?.form]); // eslint-disable-line react-hooks/exhaustive-deps
+  const newer = !!out && (words(out.form, out.say) !== words(ready, say) || (!!state && !state.locked && state.anonymous !== survey.anonymous)), fits = !!out && (round!.count === 0 || sameShape(out.form, ready));
   const use = async () => { setPutting(true); setNote(''); try { await save(); const was = round?.form, next = roundNow(await desk(d.id, 'start')); if (state?.anonymous && next?.form === was) setNote('Somebody may have answered already, so new questions and choices can’t join now. To change the questions, close the survey, then choose Ask again under Answers.'); } catch (e) { setNote(whyNot(e, 'We couldn’t change what people see. Check your connection and try again.')); } setPutting(false); };
 
   // Before it goes to anybody: questions with nothing to answer, or that nobody would see.
   const look = async () => {
-    const lost = unreachable(survey), broken = brokenRules(survey), no = refused({ ...survey, anonymous }, title), half = all.filter((q) => !q.prompt.trim() || !enough(q));
+    const lost = unreachable(survey), broken = brokenRules(survey), no = refused({ ...survey, anonymous }, title), later = notReady(ready, title), half = all.filter((q) => !q.prompt.trim() || !enough(q));
     if (no.length) { setSel(no[0].id ? { q: no[0].id } : 'cover'); setNote(!no[0].id ? 'A survey can’t ask for passwords, codes or bank details. Change its name or its introduction first.' : no[0].why === 'secret' ? 'A survey can’t ask for passwords, codes or bank details. Change the marked question first.' : 'This survey is anonymous, so it can’t ask who somebody is. Change the marked question first.'); return false; }
     if (!questionsOf(ready).length) { setNote('Write a question first. Then you can send the survey.'); return false; }
-    const say = [half.length && `${half.length === 1 ? 'One question isn’t' : `${half.length} questions aren’t`} finished, so people won’t see ${half.length === 1 ? 'it' : 'them'}.`, (broken.length || lost.ids.length) && 'Some rules mean a question may never show. They are marked on the page.'].filter(Boolean);
+    const say = [half.length && `${half.length === 1 ? 'One question isn’t' : `${half.length} questions aren’t`} finished, so people won’t see ${half.length === 1 ? 'it' : 'them'}.`, (broken.length || lost.ids.length) && 'Some rules mean a question may never show. They are marked on the page.', later.length && `${listed(later)} ${later.length === 1 ? 'isn’t' : 'aren’t'} checked yet, so people won’t see ${later.length === 1 ? 'it' : 'them'}. Check ${later.length === 1 ? 'it' : 'them'} under Languages in the survey’s settings.`].filter(Boolean);
     if (say.length && !(await ask(`${say.join(' ')} Send the survey as it is?`, { ok: 'Go on' }))) return false;
     return true;
   };
@@ -70,7 +74,7 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
   useEffect(() => { if (!sharing) return setSure(false); let on = true; void look().then((ok) => { if (!on) return; if (ok) { setNote(''); setSure(true); } else { go('questions'); onShared(); } }); return () => void (on = false); }, [sharing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const preview = <button type="button" className="btn" onClick={() => setTrying(true)}><UiIcon name="eye" size={16} /> Preview</button>;
-  const tried = (close?: () => void) => <Answering survey={ready} about={about} load={load} preview={{ onClose: close }} asksName={!!state?.link && !anonymous} onSend={async (answers) => ({ saved: true, result: survey.score?.show ? resultFor(ready, answers) : null })} />;
+  const tried = (close?: () => void) => <Answering survey={ready} about={{ ...about, langs: codes }} words={pageWords} load={load} preview={{ onClose: close }} asksName={!!state?.link && !anonymous} onSend={async (answers, _name, lang) => ({ saved: true, result: survey.score?.show ? resultFor(inWords(ready, say[pairOf(lang)[0]]), answers) : null })} />;
   if (!canEdit) return <div className="sv-read">{tried()}</div>;
 
   const settings = (t?: Tab) => { if (t) setTab(t); if (!panels.right) panels.toggleRight(); };
@@ -83,7 +87,7 @@ export function SurveyFile({ d, title, canEdit, mine, slot, menuSlot, sharing, o
       {page === 'answers' && <Answers id={d.id} title={title} state={state} uid={d.owner} colour={survey.colour} before={save} onShare={onShare} />}
       {page === 'dashboard' && <Dashboard d={d} title={title} state={state} survey={ready} colour={survey.colour} onAnswers={() => go('answers')} onShare={() => setShowing(true)} onSend={onShare} />}
       {page === 'questions' && <SidePaneLayout panels={panels} label="Survey settings" sheet="58dvh" tabs={[['question', sel && typeof sel === 'object' && 's' in sel ? 'Section' : 'Question'], ['survey', 'Survey']]} tab={tab} onTab={setTab}
-        pane={<div className="el-panel svs" data-history="">{tab === 'question' ? <ChosenSettings survey={survey} change={change} sel={sel} /> : <SurveySettings survey={survey} change={change} anonymous={anonymous} locked={!!state?.locked} />}</div>}>
+        pane={<div className="el-panel svs" data-history="">{tab === 'question' ? <ChosenSettings survey={survey} change={change} sel={sel} /> : <SurveySettings survey={survey} change={change} anonymous={anonymous} locked={!!state?.locked} langs={{ id: d.id, title, latest: () => latest.current, save, onInto: (to) => { if (mine && state?.rounds.length && !state.anonymous) void desk(d.id, 'into', { to }).catch(() => setNote('We couldn’t change the language of the answers. Check your connection and choose it again.')); } }} />}</div>}>
         <SaveState className="svc-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>
         {(note || open) && <div className="svc-now" role="status">
           {note ? <span>{note}</span> : newer ? fits

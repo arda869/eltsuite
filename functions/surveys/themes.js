@@ -14,7 +14,7 @@ import { checkThemes, themesInput, themesSchema, themesText } from './themes-cor
 
 export async function findThemes(req, { db = getFirestore(), generateImpl = generate } = {}) {
   if (!req.auth || req.auth.token?.proxyBy) throw new HttpsError('unauthenticated', 'Sign in with your own teacher account.');
-  const got = await forThemes({ db, caller: req.auth, data: req.data }), { input, keys } = themesInput(got.question, got.texts, got.names), model = JOB_MODEL.survey_themes;
+  const got = await forThemes({ db, caller: req.auth, data: req.data }), { input, keys } = themesInput(got.question, got.keyed, got.names), model = JOB_MODEL.survey_themes;
   checkModel(model);
   const policy = await usageContext(db, req.auth), budget = monthBudget(db, policy, policy.isAdmin ? 'surveyThemesAdminBudgets' : 'surveyThemesBudgets');
   const reservation = await db.runTransaction(async tx => {

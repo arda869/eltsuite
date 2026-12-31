@@ -17,7 +17,7 @@ import { serverTime } from './store';
 import { classProfile } from '../../functions/messaging/class-rules.js';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
-const AI_JOBS = new Set(['lessonAssistant', 'surveyThemes', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
+const AI_JOBS = new Set(['lessonAssistant', 'surveyThemes', 'surveyTranslate', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
 const mediaScriptSessions = new Map<string,number>();
 // `.stream` answers the same way, with the work shown as it happens when a test asks for it (mock/live.ts).
 export const httpsCallable = (_app: unknown, name: string) => {
@@ -557,7 +557,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     // The server's own choice of answers, its own taking out of names and its own checks, on themes sorted by a few words.
     const [S, T, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/surveys/core.js'), import('../../functions/surveys/themes-core.js'), import('./quiz-admin'), import('./auth')]);
     try {
-      const got = await S.forThemes({ db: adminDb, caller: { uid: getAuth().currentUser!.uid, token: {} }, data: d } as never) as any, { input, keys } = T.themesInput(got.question, got.texts, got.names);
+      const got = await S.forThemes({ db: adminDb, caller: { uid: getAuth().currentUser!.uid, token: {} }, data: d } as never) as any, { input, keys } = T.themesInput(got.question, got.keyed, got.names);
       localStorage.setItem('mockSurveyThemes', JSON.stringify(input));
       if (sessionStorage.getItem('mockSurveyThemesFails')) throw Object.assign(Error('We couldn’t find themes just now. Try again in a moment. Your answers haven’t changed.'), { code: 'unavailable' });
       const sorts: [string, RegExp][] = JSON.parse(localStorage.getItem('mockSurveyThemesBy') ?? '[["More time to speak","speak|talk"],["Clearer instructions","instruction|explain"],["Useful games","game"]]').map(([n, x]: [string, string]) => [n, new RegExp(x, 'i')]);
@@ -711,6 +711,15 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   // Surveys: the server's own code, for the maker and for whoever answers. mockSurvey 'down' is a lost connection.
+  if (name === 'surveyTranslate' || name === 'surveyAnswersNow') {
+    // The server's own choice of lines and answers, its own checks and its own keeping, with a few words for AI's.
+    const { adminDb } = await import('./quiz-admin'), { getAuth } = await import('./auth'), { translateWith } = await import('./survey-words');
+    try {
+      const { doc, getDoc } = await import('./firestore'), uid = getAuth().currentUser!.uid;
+      if ((await getDoc(doc({} as never, 'aiAgreements', uid))).data()?.answer !== 'yes') throw Object.assign(Error('You haven’t agreed to AI yet, so nothing was sent.'), { code: 'failed-precondition', details: { reason: 'ai-permission', who: 'ask' } });
+      return { data: await translateWith(name, adminDb as never, uid, d) };
+    } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
+  }
   if (name === 'surveyDesk' || name === 'surveyDoor') {
     const [S, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/surveys/core.js'), import('./quiz-admin'), import('./auth')]);
     const me = getAuth().currentUser as { uid: string } | null;

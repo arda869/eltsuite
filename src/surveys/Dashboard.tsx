@@ -1,3 +1,4 @@
+import { viewWords } from '../../functions/surveys/languages.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { aboutOf, boardOf, looksFor, themedIn, MOST_BLOCKS, roundName, TALL, WIDE, type Block, type Board, type Filter } from '../../functions/surveys/board.js';
 import { choicesOf, isOne, questionsOf, type SurveyForm } from '../../functions/surveys/model.js';
@@ -21,6 +22,7 @@ import { gripBlock } from './gridGrip';
 import { Grow } from './Grow';
 import { turnoutLine, useAsked, useTurnout } from './asked';
 import { desk, whyNot, type SurveyState } from './store';
+import { Translating } from './Translated';
 import { useReading } from './useReading';
 
 // The dashboard a survey has by itself, and the page where its maker changes it: a click chooses a block, its handle moves it,
@@ -62,16 +64,16 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
 
   // What can be compared. For an anonymous survey the server says, because each way it is split limits the next.
   const round = state?.rounds.find((r) => r.n === board.round) ?? state?.rounds.at(-1), named = !!state && !state.anonymous, places = Object.values(round?.by ?? {}).filter((n) => n > 0).length, shared = !!state?.board?.link || Object.keys(state?.board?.people ?? {}).length > 0;
-  const ones = questionsOf(form).filter((q) => isOne(q)), ways = [...(named ? (places > 1 ? ['from'] : []) : ['from']), 'day', ...ones.map((q) => `q:${q.id}`)];
+  const ones = questionsOf(form).filter((q) => isOne(q)), ways = [...(named ? (places > 1 ? ['from'] : []) : ['from']), ...((reading?.langs.length ?? 0) > 1 ? ['lang'] : []), 'day', ...ones.map((q) => `q:${q.id}`)];
   const [able, setAble] = useState<{ ways: string[]; over: boolean } | null>(null);
   const asked = !!round && !!state?.anonymous && !!round.done, mark = `${round?.n}.${round?.open}.${round?.done}.${round?.splits.join()}`;
-  useEffect(() => { if (!asked) return setAble(null); let live = true; void desk<{ ways: string[]; over: boolean }>(d.id, 'splits', { ways, round: round!.n }).then((r) => live && setAble(r), () => {}); return () => void (live = false); }, [asked, mark, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const offered = named ? ways : ways.filter((w) => able?.ways.includes(w)), wayName = (w: string) => (w === 'from' ? 'Classes and groups' : w === 'day' ? 'Days' : short(ones.find((q) => `q:${q.id}` === w)?.prompt ?? 'A question that has gone', 44));
+  useEffect(() => { if (!asked) return setAble(null); let live = true; void desk<{ ways: string[]; over: boolean }>(d.id, 'splits', { ways, round: round!.n }).then((r) => live && setAble(r), () => {}); return () => void (live = false); }, [asked, mark, reading?.langs.length, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const offered = named ? ways : ways.filter((w) => able?.ways.includes(w)), wayName = (w: string) => (w === 'from' ? 'Classes and groups' : w === 'lang' ? 'Languages' : w === 'day' ? 'Days' : short(ones.find((q) => `q:${q.id}` === w)?.prompt ?? 'A question that has gone', 44));
   const { asked: them, did } = useAsked(d.id, title, state, d.owner), turnout = useTurnout(d.id, state, { asked: them, did }), last = round && round === state?.rounds.at(-1);
   const several = (state?.rounds.filter((r) => r.count > 0).length ?? 0) > 1;
   const compare = async (by: string) => {
     if (by && by !== 'rounds' && state?.anonymous && round && !round.splits.includes(by)) {
-      if (!(await ask(`Compare ${wayName(by).toLowerCase() === 'classes and groups' ? 'classes and groups' : `by “${wayName(by)}”`}? Some other comparisons may not be possible after this, so nobody can be picked out from two of them. You can’t undo this.`, { ok: 'Compare them' }))) return;
+      if (!(await ask(`Compare ${by === 'from' ? 'classes and groups' : by === 'lang' ? 'languages' : `by “${wayName(by)}”`}? Some other comparisons may not be possible after this, so nobody can be picked out from two of them. You can’t undo this.`, { ok: 'Compare them' }))) return;
       setBusy(true);
       try { const r = await desk<{ view: unknown }>(d.id, 'results', { round: round.n, by }); if (!r.view) return void tell('The parts are too small, or too alike, to compare without showing who said what. Choose another comparison.'); } catch (e) { return void tell(whyNot(e, 'We couldn’t compare them. Check your connection and try again.')); } finally { setBusy(false); }
     }
@@ -83,12 +85,12 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
   const narrow = (
     <>
       {(state?.rounds.length ?? 0) > 1 && board.compare !== 'rounds' && <NSelect aria-label="Which round" value={String(round?.n)} onChange={(e) => { const n = Number(e.target.value); set({ round: n === state!.rounds.at(-1)!.n ? undefined : n, ...(state!.anonymous && board.compare !== 'rounds' ? { compare: '' } : {}) }); }}>{[...state!.rounds].reverse().map((r) => <option key={r.n} value={String(r.n)}>{roundName(r)}</option>)}</NSelect>}
-      <NSelect aria-label="Compare" value={board.compare} disabled={busy || !state?.rounds.length} onChange={(e) => void compare(e.target.value)}><option value="">Everyone together</option>{(several || board.compare === 'rounds') && <option value="rounds">Compare rounds</option>}{[...new Set([...offered, ...(board.compare && board.compare !== 'rounds' ? [board.compare] : [])])].map((w) => <option key={w} value={w}>{w === 'from' ? 'Compare classes and groups' : w === 'day' ? 'Compare days' : `By “${wayName(w)}”`}</option>)}</NSelect>
+      <NSelect aria-label="Compare" value={board.compare} disabled={busy || !state?.rounds.length} onChange={(e) => void compare(e.target.value)}><option value="">Everyone together</option>{(several || board.compare === 'rounds') && <option value="rounds">Compare rounds</option>}{[...new Set([...offered, ...(board.compare && board.compare !== 'rounds' ? [board.compare] : [])])].map((w) => <option key={w} value={w}>{w === 'from' ? 'Compare classes and groups' : w === 'lang' ? 'Compare languages' : w === 'day' ? 'Compare days' : `By “${wayName(w)}”`}</option>)}</NSelect>
       {named && board.compare === 'rounds' && several && <label className="el-check dsh-same"><input type="checkbox" checked={!!board.same} onChange={(e) => set({ same: e.target.checked || undefined })} /><span>Only people who answered {state!.rounds.filter((r) => r.count > 0).length > 2 ? 'every round' : 'both'}</span></label>}
       {named && board.where.map((w) => (
         <span key={w.by} className="dsh-chip"><span>{wayName(w.by)}</span>
           {w.by === 'day' ? <><input type="date" aria-label="From" value={w.from ?? ''} onChange={(e) => filterOf('day', { from: e.target.value || undefined })} /><input type="date" aria-label="To" value={w.to ?? ''} onChange={(e) => filterOf('day', { to: e.target.value || undefined })} /></>
-            : <NSelect aria-label={`${wayName(w.by)}: show`} value={w.keys?.[0] ?? ''} onChange={(e) => filterOf(w.by, { keys: e.target.value ? [e.target.value] : [] })}><option value="">Everyone</option>{(w.by === 'from' ? froms : ones.filter((q) => `q:${q.id}` === w.by).flatMap(choicesOf).map((t, i) => [String(i), t])).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</NSelect>}
+            : <NSelect aria-label={`${wayName(w.by)}: show`} value={w.keys?.[0] ?? ''} onChange={(e) => filterOf(w.by, { keys: e.target.value ? [e.target.value] : [] })}><option value="">Everyone</option>{(w.by === 'from' ? froms : w.by === 'lang' ? Object.keys(reading?.spoken ?? {}).map((v) => [v, viewWords(v)]) : ones.filter((q) => `q:${q.id}` === w.by).flatMap(choicesOf).map((t, i) => [String(i), t])).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</NSelect>}
           <Cross label={`Remove the filter: ${wayName(w.by)}`} onClick={() => set({ where: board.where.filter((x) => x !== w) })} /></span>
       ))}
       {named && board.where.length < 6 && !!round?.count && <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => addFilter(e.currentTarget)}><UiIcon name="filter" size={16} /> Filter</button>}
@@ -134,7 +136,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
     </>
   );
   return (
-    <><SidePaneLayout panels={panels} label="Dashboard settings" sheet="58dvh" tabs={phone ? (tab === 'dash' || !chosen ? [['dash', 'Compare']] : [['block', 'Block']]) : chosen ? [['block', 'Block']] : [['dash', 'Dashboard']]} tab={chosen && (!phone || tab === 'block') ? 'block' : 'dash'} onTab={setTab} pane={<div className="el-panel svs">{pane}</div>}>
+    <Translating id={d.id} state={state} reading={reading}><SidePaneLayout panels={panels} label="Dashboard settings" sheet="58dvh" tabs={phone ? (tab === 'dash' || !chosen ? [['dash', 'Compare']] : [['block', 'Block']]) : chosen ? [['block', 'Block']] : [['dash', 'Dashboard']]} tab={chosen && (!phone || tab === 'block') ? 'block' : 'dash'} onTab={setTab} pane={<div className="el-panel svs">{pane}</div>}>
       <SaveState className="svc-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>
       <div className="dsh" ref={box} onClick={(e) => { if (e.target === e.currentTarget) setOn(''); }}><div className="dsh-page" onClick={(e) => { if (e.target === e.currentTarget) setOn(''); }}>
         {!phone && <div className="dsh-bar" role="group" aria-label="What the dashboard shows">{narrow}<span className="dsh-gap" />
@@ -165,6 +167,6 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
         <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => addMenu(e.currentTarget)}><UiIcon name="plus" size={20} /> Add a block</button>
         <button type="button" className="btn" onClick={() => { setOn(''); settings('dash'); }}><UiIcon name="filter" size={20} /> Compare</button>
         <button type="button" className="btn" aria-label="Print and more" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}><UiIcon name="more" size={20} /></button>
-      </>}</PhoneFoot>}</>
+      </>}</PhoneFoot>}</Translating>
   );
 }

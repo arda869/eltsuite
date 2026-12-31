@@ -19,6 +19,9 @@ import { surveyPolicy } from '../../functions/surveys/model.js';
 import { placeCard, sendEach } from '../lib/sendMaterial';
 import type { SharedDoc } from '../lib/sharedDocs';
 import { surveyOf } from './making';
+import { viewWords } from '../../functions/surveys/languages.js';
+import { readyCodes } from '../../functions/surveys/translation.js';
+import { PickLanguage, SendLanguages, type LangChoice } from './SendLanguages';
 import { answerPath, closeWords, countLine, desk, linkTo, openNow, roundNow, useSurveyState, whyNot, type SurveyState } from './store';
 
 // The one window a survey is sent from: to a class (it stands in the class, and a message tells its learners), into a lesson,
@@ -41,6 +44,8 @@ export function SendSurvey({ d, title, state, anonymous, uid, before, into, onCo
   // Where it is in each class it was given to: on its own there, only in a lesson, or gone. Only the first has it already.
   const [places, setPlaces] = useState<Record<string, 'own' | 'lesson' | ''>>({}), given = JSON.stringify(Object.entries(to.classes).flatMap(([c, x]) => (x.via ? [[c, x.via]] : [])));
   useEffect(() => { let on = true; void Promise.all((JSON.parse(given) as [string, string[]][]).map(async ([c, via]) => [c, await surveyIn(c, via)] as const)).then((l) => on && setPlaces(Object.fromEntries(l))); return () => void (on = false); }, [given]);
+  // The languages that are ready, and which one people get. It is kept as it is chosen, also before the survey goes out.
+  const codes = useMemo(() => readyCodes(surveyOf(d.survey), title), [d.survey, title]), [chosen, setChosen] = useState<LangChoice | null>(null), choice = chosen ?? { start: state?.langs?.start ?? '', of: state?.langs?.of ?? {} }, [linkLang, setLinkLang] = useState('');
   const from = useRef(into?.classId);
   useEffect(() => { const c = from.current; if (!c || !classes) return; from.current = undefined; if (mine.some((x) => x.id === c) && !to.classes[c]) setPicked(['c:' + c]); }, [classes]); // eslint-disable-line react-hooks/exhaustive-deps
   const square = <span className="s2-class"><UiIcon name="groups" size={18} /></span>;
@@ -85,9 +90,10 @@ export function SendSurvey({ d, title, state, anonymous, uid, before, into, onCo
     if (on) return void run(async () => { await opened(); await desk(id, 'link', { on: true }); }, 'We couldn’t turn the link on. Check your connection and try again.');
     if (await ask('Turn off this link? It stops working straight away. If you turn it on again, you’ll get a new link. Answers you already have stay. You can’t undo this.', { ok: 'Turn off the link', danger: true })) void run(() => desk(id, 'link', { on: false }), 'We couldn’t turn the link off. Check your connection and try again.');
   };
+  const inLang = (c: LangChoice) => { setChosen(c); void run(() => desk(id, 'langs', c), 'We couldn’t change the languages. Check your connection and try again.').then((ok) => { if (!ok) setChosen(null); }); };
   const until = round?.closesAt ? 'date' : round?.most ? 'most' : 'hand';
   const when = (closesAt: number | null, most: number | null) => run(() => desk(id, 'when', { closesAt, most }), 'We couldn’t change that. Check your connection and try again.');
-  const url = state?.link ? linkTo(state.link.token) : '', classIds = Object.keys(to.classes), unask = (k: string) => <button type="button" className="btn small-btn" disabled={busy} onClick={() => void drop(k === 'org' ? `everyone at ${org?.name ?? 'your organisation'}` : k.startsWith('c:') ? to.classes[k.slice(2)].name : to.people[k.slice(2)], k === 'org' ? { org: false } : k.startsWith('c:') ? { classes: classIds.filter((c) => c !== k.slice(2)) } : { people: Object.keys(to.people).filter((p) => p !== k.slice(2)) })}>Stop asking</button>;
+  const url = state?.link ? linkTo(state.link.token, codes.length > 1 ? linkLang : '') : '', classIds = Object.keys(to.classes), unask = (k: string) => <button type="button" className="btn small-btn" disabled={busy} onClick={() => void drop(k === 'org' ? `everyone at ${org?.name ?? 'your organisation'}` : k.startsWith('c:') ? to.classes[k.slice(2)].name : to.people[k.slice(2)], k === 'org' ? { org: false } : k.startsWith('c:') ? { classes: classIds.filter((c) => c !== k.slice(2)) } : { people: Object.keys(to.people).filter((p) => p !== k.slice(2)) })}>Stop asking</button>;
   const done = !!round?.final && !open, others = classIds.length > 0 || to.org || Object.keys(to.people).length > 0;
   const shut = async () => { if (anonymous ? await ask(closeWords(title), { ok: 'Close the survey' }) : true) void run(() => desk(id, 'stop'), 'We couldn’t close the survey. Check your connection and try again.'); };
   if (placing) return <AddToLesson d={{ ...d, title }} inLesson into={into} onClose={() => setPlacing(false)} onAdded={onClose} />;
@@ -111,8 +117,9 @@ export function SendSurvey({ d, title, state, anonymous, uid, before, into, onCo
         <div className="svsh-way"><GeneralAccess open={!!url} about={url ? 'Anyone with the link can answer, without an account.' : org && limit !== 'anyone' ? 'Your organisation doesn’t allow surveys for people outside it.' : 'Turn on a link to ask anyone, without an account.'}>
           <NSelect className="s2-sel" aria-label="Who can open it with the link" value={url ? 'on' : 'off'} disabled={busy || (!url && !!org && limit !== 'anyone')} onChange={(e) => void link(e.target.value === 'on')}><option value="off">Nobody: the link is off</option><option value="on">Anyone with the link</option></NSelect>
         </GeneralAccess>
-          {url && <><p className="hint">Use this link for as many people as you like. Each person’s answers stay apart.</p><LinkCode url={url} title={title} /></>}</div>
+          {url && <><p className="hint">Use this link for as many people as you like. Each person’s answers stay apart.</p>{codes.length > 1 && <div className="svsh-row"><span>This link opens in</span><PickLanguage codes={codes} value={linkLang} first="A language they choose" label="The language this link opens in" onPick={setLinkLang} /></div>}<LinkCode url={url} title={linkLang ? `${title}, ${viewWords(linkLang)}` : title} /></>}</div>
       )}
+      {codes.length > 1 && !done && way !== 'link' && <SendLanguages codes={codes} choice={choice} busy={busy} onChange={inLang} classes={[...classIds.map((c) => ({ id: c, name: to.classes[c].name })), ...picked.filter((k) => k.startsWith('c:') && !to.classes[k.slice(2)]).map((k) => ({ id: k.slice(2), name: mine.find((c) => c.id === k.slice(2))?.name ?? 'A class' }))]} people={[...Object.entries(to.people).map(([k, name]) => ({ id: k, name })), ...people(picked).filter((k) => !to.people[k]).map((k) => ({ id: k, name: mates.find((p) => p.key === k)?.name ?? 'A colleague' }))]} />}
       {wrong && <p className="s2-msg err" role="alert">{wrong}</p>}
       <p className="s2-msg" role="status">{said}</p>
       {others && (

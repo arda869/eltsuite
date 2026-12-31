@@ -1,6 +1,7 @@
 // A survey's dashboard: which blocks are on it, which totals they need, and those totals put side by side. Pure, and the same
 // on the maker's page and on the server that draws it for somebody it is shared with. The blocks are kept with the file
 // (sharedDocs/{id}.dash) and hold no answers; every number comes from results() in core.js.
+import { languageName, viewWords } from './languages.js';
 import { choicesOf, isWritten, pointsOf, questionsOf } from './model.js';
 import { FEWEST, foldThemes, splitQuestion } from './results.js';
 
@@ -18,7 +19,7 @@ export const MOST_BLOCKS = 80, WIDE = 4, TALL = 3, MOST_COMPARED = 6;
 const text = (v, most) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, most) : '');
 const isId = v => typeof v === 'string' && /^[\w-]{1,60}$/.test(v);
 const whole = (v, a, b, or) => (Number.isInteger(v) ? Math.max(a, Math.min(b, v)) : or);
-const WAY = /^(from|day|q:[\w-]+(:\d+)?)$/;
+const WAY = /^(from|day|lang|q:[\w-]+(:\d+)?)$/;
 /** What a block is about: a question of the survey, the score or how many answered. Null when the question has gone. */
 export function aboutOf(def, block) {
   if (block.kind === 'text') return null;
@@ -82,11 +83,13 @@ export function needsOf(board, rounds, anonymous) {
 
 const month = t => new Date(t).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const day = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const langName = v => viewWords(v, languageName);
 export const roundName = r => `Round ${r.n}, ${month(r.at)}`;
 export const placeName = (f, names) => names[f] ?? (f === 'link' ? 'By link' : f === 'people' ? 'Colleagues' : 'A class');
 /** A part of the answers, in words. */
 export function partName(def, by, key, names) {
   if (by === 'from') return placeName(key, names);
+  if (by === 'lang') return langName(key);
   if (by === 'day') { const [a, b] = key.split('..'); return b && b !== a ? `${day(a)} to ${day(b)}` : day(a); }
   const s = splitQuestion(def, by);
   if (!s) return key;
@@ -96,7 +99,7 @@ export function partName(def, by, key, names) {
 /** Puts what results() gave side by side. main: the round shown, everyone together. split: the same round split one way.
  *  others: every round compared. A question whose wording or choices changed between two rounds is never compared. */
 export function readBoard({ main, split = null, others = [], by = '', rounds, names = {} }) {
-  const out = { n: main.view?.n ?? 0, count: main.count, ...(main.left ? { left: main.left } : {}), ...(main.least ? { least: main.least } : {}), anonymous: main.anonymous, form: main.form, why: main.view ? '' : main.why ?? (main.count ? 'few' : 'none'), all: main.view, groups: [], changed: {}, compare: '' };
+  const out = { n: main.view?.n ?? 0, count: main.count, ...(main.left ? { left: main.left } : {}), ...(main.least ? { least: main.least } : {}), anonymous: main.anonymous, form: main.form, langs: main.langs ?? [], ...(main.said ? { said: main.said } : {}), ...(main.spoken ? { spoken: main.spoken } : {}), why: main.view ? '' : main.why ?? (main.count ? 'few' : 'none'), all: main.view, groups: [], changed: {}, compare: '' };
   if (by === 'rounds') {
     const got = others.filter(x => x.view);
     if (got.length < 2) return { ...out, compare: 'one' };
@@ -134,7 +137,7 @@ export function sharedView(view, ids, words) {
   const one = r => {
     if (r.few || r.self || r.together) return r;
     if (r.n !== undefined && r.n > 0 && r.n < FEWEST) return FEW;
-    const { texts, other, more, min: _min, max: _max, asked: _asked, themes, ...rest } = r, folded = themes && foldThemes(themes);
+    const { texts, other, more, from: _from, otherFrom: _otherFrom, min: _min, max: _max, asked: _asked, themes, ...rest } = r, folded = themes && foldThemes(themes);
     return { ...rest, ...(r.rows ? { rows: r.rows.map(one) } : {}), ...(words && texts ? { texts } : {}), ...(words && other ? { other } : {}), ...(words && more ? { more } : {}), ...(!words && texts ? { kept: true } : {}), ...(folded ? { themes: { ...folded, list: folded.list.map(({ texts: said, ...t }) => (words ? { ...t, texts: said } : t)) } } : {}) };
   };
   return { ...view, questions: Object.fromEntries(Object.entries(view.questions).filter(([id]) => ids.has(id)).map(([id, r]) => [id, one(r)])), ...(view.score && ids.has('score') ? { score: view.score.n < FEWEST && view.score.n > 0 ? FEW : view.score } : { score: undefined }) };

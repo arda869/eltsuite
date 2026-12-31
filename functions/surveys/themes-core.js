@@ -13,19 +13,20 @@ const LONG = 500, ROOM = 70_000; // characters of one answer, and of all of them
 const line = (v, most) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, most) : '');
 
 /** Takes out what could say who somebody is. */
-export function plainAnswers(names) {
+export function plainAnswers(names, most = LONG) {
   const clean = withoutPeople(names);
-  return t => clean(line(t, LONG * 2)).replace(/\d(?:[ ().-]?\d){4,}/g, '[number]').replace(/(^|\s)@[\w.]{2,}/g, '$1[name]').slice(0, LONG).trim();
+  return t => clean(line(t, most * 2)).replace(/\d(?:[ ().-]?\d){4,}/g, '[number]').replace(/(^|\s)@[\w.]{2,}/g, '$1[name]').slice(0, most).trim();
 }
-/** texts: different answers, already in an order of their own. Gives what is sent, and which answer each number is. */
+/** texts: different answers, or [what each is known by, the answer], already in an order of their own. Gives what is sent, and which answer each number is. */
 export function themesInput(question, texts, names) {
   const clean = plainAnswers(names), answers = [], keys = [];
   let room = ROOM;
-  for (const t of texts) {
+  for (const x of texts) {
+    const [k, t] = Array.isArray(x) ? x : [textKey(x), x];
     if (answers.length >= MOST_READ) break;
     const text = clean(t); if (!text) continue;
     room -= text.length; if (room < 0) break;
-    keys.push(textKey(t)); answers.push({ n: answers.length + 1, text });
+    keys.push(k); answers.push({ n: answers.length + 1, text });
   }
   return { input: { question: clean(question), answers }, keys };
 }

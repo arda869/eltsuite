@@ -1,0 +1,31 @@
+/* The languages of a survey: the list in its settings, and the window where one is checked beside the original (Languages.tsx). */
+.svl-langs { margin: 0; padding: 0; list-style: none; }
+.svl-langs li { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 0; border-top: 1px solid var(--hair); }
+.svl-langs li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; font-size: 13px; }
+.svl-langs small { color: var(--muted); font-size: 12px; }
+.svl-check { display: flex; flex-direction: column; gap: 16px; }
+.svl-check[hidden] { display: none; }
+.svl-check > p { margin: 0; max-width: 64ch; }
+.svl-check > .seg { align-self: flex-start; margin: 0; }
+.svl-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.svl-act .btn { height: 36px; min-height: 36px; }
+.svl-check h3 { margin: 0 0 4px; font: 700 13px/1.4 var(--sans); color: var(--muted); }
+.svl-check ul { margin: 0; padding: 0; list-style: none; }
+.svl-check li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--hair); }
+.svl-was p { margin: 0; font: 400 15px/1.5 Fraunces, serif; white-space: pre-line; overflow-wrap: anywhere; }
+.svl-was small { display: block; color: var(--muted); font-size: 12px; }
+.svl-now textarea { display: block; box-sizing: border-box; width: 100%; min-height: 36px; height: auto; padding: 6px 12px; resize: none; overflow: hidden; font: 400 15px/1.5 Fraunces, serif; }
+.svl-check li[data-state='changed'] textarea { border-color: var(--muted); }
+.svl-now > div { display: flex; align-items: flex-start; gap: 4px; }
+.svl-tick { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+button.svl-tick { opacity: .6; cursor: pointer; }
+button.svl-tick:is(:hover, :focus-visible) { opacity: 1; background: var(--surface); }
+.svl-tick[data-on] { color: var(--accent); }
+.svl-state { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; margin-top: 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+@media (max-width: 820px) {
+  .svl-check li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .svl-now textarea { min-height: 44px; font-size: 16px; }
+  .svl-tick { width: 44px; height: 44px; }
+  .svl-act .btn, .svl-langs .btn, .svl-state .btn { min-height: 44px; }
+  .svl-check > .seg button { min-height: 44px; }
+}
