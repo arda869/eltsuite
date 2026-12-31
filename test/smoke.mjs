@@ -225,7 +225,7 @@ async function session(browser, { as = 'teacher', owner = false } = {}) {
   const errors = [];
   const watch = (pg) => {
     pg.on('pageerror', (e) => errors.push('Crash: ' + e.message));
-    pg.on('console', (m) => m.type() === 'error' && !NOISE.some((n) => n.test(m.text())) && errors.push('Error: ' + m.text().slice(0, 500)));
+    pg.on('console', (m) => m.type() === 'error' && !NOISE.some((n) => n.test(m.text())) && errors.push('Error: ' + m.text().slice(0, 500)) && /update depth/.test(m.text()) && console.log('DEPTH ' + pg.url() + ' ' + m.text().slice(200, 2600).replace(/\s+/g, ' ')));
   };
   ctx.on('page', watch);
   const p = await ctx.newPage();
