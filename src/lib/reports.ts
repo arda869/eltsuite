@@ -13,8 +13,15 @@ import { useSurveyWork } from './survey';
 import { withSurveyWork } from './surveyWork';
 import { toolOf } from './itemKind';
 import { workDone } from './lessonWork';
-import { answerNeeds } from './needs';
+import { answerNeeds, savedUnit } from './needs';
 import { asHandedIn } from './versions';
+
+/** An answer as teachers have it. `kept`: a teacher marked it though nothing was handed in (No checking), and that mark counts.
+ *  Only teachers' screens say so: a learner's own pages stay as they were. */
+const forTeacher = (d: AnswerDoc): AnswerDoc => {
+  const a = asHandedIn(d);
+  return !a.checked && Object.keys(a.marks ?? {}).length ? { ...a, kept: true } : a;
+};
 
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
@@ -24,7 +31,7 @@ export function useClassAnswers(classId: string, on = true) {
   const [list, setList] = useState<AnswerDoc[]>([]);
   useEffect(() => {
     if (!classId || !on) return;
-    return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => asHandedIn(d.data() as AnswerDoc))), () => {});
+    return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => forTeacher(d.data() as AnswerDoc))), () => {});
   }, [classId, on]);
   const surveys = useSurveyWork(classId, on), marked = useWithExamMarks(classId, list, on);
   return useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]);
@@ -34,7 +41,7 @@ export function useItemAnswers(classId: string, itemId: string, exam: boolean) {
   const [list, setList] = useState<AnswerDoc[]>([]);
   useEffect(() => {
     if (!classId || !itemId) return;
-    return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('itemId', '==', itemId)), (s) => setList(s.docs.map((d) => asHandedIn(d.data() as AnswerDoc))), () => {});
+    return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('itemId', '==', itemId)), (s) => setList(s.docs.map((d) => forTeacher(d.data() as AnswerDoc))), () => {});
   }, [classId, itemId]);
   return useWithExamMarks(classId, list, exam);
 }
@@ -54,7 +61,7 @@ export function useMyAnswersState(classId: string, uid?: string, teacher = false
     setError(false);
     if (!classId || !uid) return;
     return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid), ...(itemId ? [where('itemId', '==', itemId)] : [])), (s) => {
-      const now = s.docs.map((d) => (teacher ? asHandedIn(d.data() as AnswerDoc) : d.data() as AnswerDoc));
+      const now = s.docs.map((d) => (teacher ? forTeacher(d.data() as AnswerDoc) : d.data() as AnswerDoc));
       if (keep) keepKnown(known, now);
       setList(now);
       setLoaded(true);
@@ -117,7 +124,7 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   // What this learner has to do, when the lesson says: a text to read or a classmate's task is never waited for.
   const work = item.type === 'exam' ? null : workDone(item, mine, learnerId ?? mine[0]?.learnerId);
   const handIn = item.type === 'exam' ? mine.find((a) => a.taskId === '__exam__') : undefined, examSubmittedAt = handIn?.examSubmittedMs, again = !!handIn?.examOpenAgain;
-  const checked = mine.filter((a) => a.checked && a.taskId !== '__exam__');
+  const checked = mine.filter((a) => (a.checked || (a.kept && savedUnit(a, item))) && a.taskId !== '__exam__');
   const { score, total, blank } = pointsOf(checked);
   const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const started = mine.some((a) => a.checked || a.survey || a.spoken || Object.keys(a.responses ?? {}).length > 0);
@@ -135,6 +142,14 @@ export function itemAverage(results: Pick<ItemResult, 'pct'>[]): number | null {
   const given = results.flatMap((r) => (r.pct === null ? [] : [r.pct]));
   return given.length ? Math.round(given.reduce((s, v) => s + v, 0) / given.length) : null;
 }
+
+/** A learner's average: the mean of their results, and how many pieces of work it is from. */
+export function averageOf(results: Pick<ItemResult, 'pct'>[]): { pct: number | null; n: number } {
+  return { pct: itemAverage(results), n: results.filter((r) => r.pct !== null).length };
+}
+export const fromPieces = (n: number) => `from ${n} ${n === 1 ? 'piece' : 'pieces'} of work`;
+/** Fewer results than this say too little about a learner to call for help. */
+export const ENOUGH = 3;
 
 // How far the class has got with one item: learners who have handed it in (or finished it)
 // and learners who have started, out of all the learners in the class.

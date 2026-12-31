@@ -24,7 +24,8 @@ import { openMenuAt } from '../components/ContextMenu';
 import { CoverArt } from '../components/Covers';
 import { useClassCardMenu } from '../components/ClassCardMenu';
 import { FileIcon, type FileKind } from '../components/FileIcon';
-import { useTeacherClasses } from '../lib/coteach';
+import { canEdit, useTeacherClasses } from '../lib/coteach';
+import { useSavedWorkFlagged } from '../lib/waitingSync';
 import { useClassDetails, useClassWaiting } from './TeacherHome';
 import { theme } from '../lib/themes';
 import { classDates, classPhase, isDemo, type ClassDoc, type Item } from '../lib/classes';
@@ -105,6 +106,7 @@ export function HomePage() {
   const mine = active.filter((c) => c.teacherId === uid);
   const own = mine.filter((c) => !isDemo(c)), addTo = own.find((c) => !c.learnerCount) ?? own[0];
   const waiting = useClassWaiting(ids), checks = useWaitingChecks(ids);
+  useSavedWorkFlagged(every.filter((c) => canEdit(c, uid)).map((c) => c.id), items);
   const docs = useMyDocs(uid);
   const chats = useChats(withChats ? uid : undefined);
   const hand = useHandIns(uid);

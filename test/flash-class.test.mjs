@@ -19,12 +19,13 @@ const now = Date.UTC(2026, 11, 18, 9);
 let n = 0;
 const attempt = (o) => ({ id: 'a' + ++n, card: 'c', mode: 'write', kind: 'written', dir: 'front', help: 'none', out: 'right', ...o });
 const run = (list, p) => list.reduce((acc, a) => F.applyAttempt(acc, a, now), p);
-const knownCard = () => run([attempt(), attempt()]);
+// Right yesterday, and right again today.
+const knownCard = () => F.applyAttempt(F.applyAttempt(undefined, attempt(), now - F.DAY), attempt(), now);
 const ids = ['c1', 'c2', 'c3'];
 
 // ------------------------------------------------------------------ what counts as done
 
-test('the teacher chooses what counts as done; a set given before that keeps “every card right twice”', () => {
+test('the teacher chooses what counts as done; a set given before that keeps “every card right on two days”', () => {
   assert.deepEqual(F.cleanDone(undefined), { k: 'known' });
   assert.deepEqual(F.cleanDone({ k: 'something else' }), { k: 'known' });
   assert.deepEqual(F.cleanDone({ k: 'opened' }), { k: 'opened' });
@@ -34,10 +35,10 @@ test('the teacher chooses what counts as done; a set given before that keeps “
   // A Test score can only count while Test is one of the ways learners have.
   assert.deepEqual(F.cleanDone({ k: 'test', pct: 80 }, false), { k: 'known' });
   assert.equal(F.doneChoice({ k: 'test', pct: 80 }), 'A Test score of 80%');
-  assert.equal(F.doneLabel({ k: 'known' }), 'every card right twice');
+  assert.equal(F.doneLabel({ k: 'known' }), 'every card right on two days');
 });
 
-test('who is done follows the rule: opened it, every card right twice, or 80% in Test', () => {
+test('who is done follows the rule: opened it, every card right on two days, or 80% in Test', () => {
   const opened = { cards: {} };
   const allKnown = { cards: { c1: knownCard(), c2: knownCard(), c3: knownCard() } };
   const twoKnown = { cards: { c1: knownCard(), c2: knownCard() } };
@@ -72,8 +73,8 @@ test('a Test score counts only when the test asked about enough of the set', () 
 
 test('what is left to do is said in words a learner can read', () => {
   const twoKnown = { cards: { c1: knownCard(), c2: knownCard() } };
-  assert.equal(F.leftToDo({ k: 'known' }, twoKnown, ids), 'To finish, answer each card right twice. 1 card to go.');
-  assert.equal(F.leftToDo({ k: 'known' }, { cards: {} }, ids), 'To finish, answer each card right twice. 3 cards to go.');
+  assert.equal(F.leftToDo({ k: 'known' }, twoKnown, ids), 'To finish, answer each card right on two different days. 1 card to go.');
+  assert.equal(F.leftToDo({ k: 'known' }, { cards: {} }, ids), 'To finish, answer each card right on two different days. 3 cards to go.');
   assert.equal(F.leftToDo({ k: 'test', pct: 80 }, { cards: {}, test: { best: 60, last: 60, n: 3, at: now } }, ids), 'To finish, get 80% or more in Test. Your best is 60%.');
   assert.equal(F.leftToDo({ k: 'test', pct: 80 }, { cards: {} }, ids), 'To finish, get 80% or more in Test.');
   assert.equal(F.leftToDo({ k: 'test', pct: 80 }, { cards: {}, test: { best: 90, last: 90, n: 3, at: now } }, ids), 'You’ve finished this set.');

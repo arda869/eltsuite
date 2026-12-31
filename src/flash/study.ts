@@ -202,7 +202,7 @@ export function useProgress(set: string, at?: ProgressAt, scope: ProgressScope =
       const patch: Progress = {}, remote: Record<string, unknown> = {};
       for (const id of ids ?? Object.keys(latest.current)) {
         patch[id] = { ...blank(), star: !!latest.current[id]?.star, last: now };
-        remote[id] = { ...patch[id], ev: deleteField(), log: deleteField(), was: deleteField() };
+        remote[id] = { ...patch[id], ev: deleteField(), log: deleteField(), was: deleteField(), up: deleteField() };
       }
       save(patch, remote);
       // Starting again with the whole set clears the Test scores too.

@@ -192,7 +192,7 @@ const cases = {
     await openSet(s, b);
     await tile(s, 'Learn');
     const meaning = Object.fromEntries(words);
-    const over = s.p.getByRole('heading', { name: 'You’ve learnt every card' }), round = s.p.getByRole('button', { name: 'Next round', exact: true }), check = s.p.getByRole('button', { name: 'Check', exact: true }), option = s.p.locator('.st-opt:enabled');
+    const over = s.p.getByRole('heading', { name: 'You’ve done every card' }), round = s.p.getByRole('button', { name: 'Next round', exact: true }), check = s.p.getByRole('button', { name: 'Check', exact: true }), option = s.p.locator('.st-opt:enabled');
     for (let n = 0; n < 12; n++) {
       await over.or(round).or(check).or(option.first()).first().waitFor();
       if (await over.isVisible()) break;
@@ -210,7 +210,8 @@ const cases = {
     const n = (t) => Number(/(\d+) known/.exec(t)?.[1] ?? NaN);
     assert.ok(n(tapped) <= n(learnt), `one tap (${tapped.replace(/\s+/g, ' ')}) counted for more than choosing and writing (${learnt.replace(/\s+/g, ' ')})`);
     assert.equal(n(tapped), 0, 'one “I know it” tap is not a known card');
-    assert.equal(n(learnt), 3, 'choosing and then writing each answer right makes it known');
+    assert.equal(n(learnt), 0, 'right answers in one sitting don’t make a card known');
+    assert.match(learnt.replace(/\s+/g, ' '), /3 still learning/);
   },
 
   async '6 With two cards due and twelve new, Review opens the two'(s) {
@@ -352,10 +353,10 @@ const cases = {
       // Mia studied before answers were kept one by one: box 2 was known.
       const day = 86_400_000, then = Date.now() - 5 * day;
       await save(uidOf('Mia'), { c0: { box: 2, due: then + 3 * day, right: 2, wrong: 0, seen: 2, last: then } });
-      // Leo: said he knows c0; chose and then wrote c1 on his own; wrote c2 after its answer was shown.
+      // Leo: said he knows c0; chose c1 yesterday and wrote it on his own today; wrote c2 after its answer was shown.
       let c0, c1, c2;
       c0 = applyAttempt(c0, { id: 'a1', card: 'c0', mode: 'flashcards', kind: 'self', dir: 'back', help: 'none', out: 'know' });
-      c1 = applyAttempt(c1, { id: 'a2', card: 'c1', mode: 'learn', kind: 'choice', dir: 'back', help: 'choices', out: 'right' });
+      c1 = applyAttempt(c1, { id: 'a2', card: 'c1', mode: 'learn', kind: 'choice', dir: 'back', help: 'choices', out: 'right' }, Date.now() - day);
       c1 = applyAttempt(c1, { id: 'a3', card: 'c1', mode: 'learn', kind: 'written', dir: 'back', help: 'none', out: 'right' });
       c2 = applyAttempt(c2, { id: 'a4', card: 'c2', mode: 'write', kind: 'written', dir: 'front', help: 'none', out: 'wrong' });
       c2 = applyAttempt(c2, { id: 'a5', card: 'c2', mode: 'write', kind: 'written', dir: 'front', help: 'answer', out: 'right' });
@@ -365,7 +366,7 @@ const cases = {
     const row = (name) => s.p.locator('.deck-table tbody tr', { hasText: name });
     await row('Leo').waitFor();
     const known = async (name) => (await row(name).locator('td[data-k="Cards known"]').innerText()).trim();
-    assert.equal(await known('Leo'), '1 of 3', 'Leo knows the one card he chose and then wrote');
+    assert.equal(await known('Leo'), '1 of 3', 'Leo knows the one card he got right on two days');
     assert.equal(await known('Mia'), '1 of 3', 'the card Mia knew before still counts');
     // Each learner's answers are in the details under their row, a line for each kind.
     const facts = async (name) => {

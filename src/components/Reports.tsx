@@ -7,7 +7,7 @@ import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
 import { examScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
-import { addAttendance, correctAttendance, isIn, itemAverage, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, statusText, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { addAttendance, averageOf, correctAttendance, fromPieces, isIn, itemAverage, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, statusText, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
@@ -18,6 +18,7 @@ import type { Report } from '../lib/reportFiles';
 import { GROUP_LABEL, GROUP_ONE, groupOf, isWork, kindLabel, toolOf, type Group } from '../lib/itemKind';
 import { hasReports, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
+import { useWaitingInStep } from '../lib/waitingSync';
 import { answersToRead, namesOf, pieceId, pieceName, piecesToMark, type Piece } from '../lib/markWork';
 import { textOf } from '../lib/tasks';
 import { useGameScores } from '../lib/gameScores';
@@ -66,6 +67,9 @@ function Pct({ v }: { v: number | null }) {
   return v === null ? <span className="hint">–</span> : <span className={'rp-pct' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%</span>;
 }
 
+/** A learner's average, and what it is from. */
+const Avg = ({ pct, n }: { pct: number | null; n: number }) => <><Pct v={pct} />{pct !== null && <small className="rp-from">{fromPieces(n)}</small>}</>;
+
 // A result as a tinted cell: the number says it, the tint only helps the eye along a row.
 function Cell({ v, late, status, toMark, game }: { /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; late?: boolean; status: Status; toMark?: number }) {
   if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : toMark ? `${toMark} to mark` : isIn(status) && game ? game : STATUS_LABEL[status]}</span>;
@@ -92,14 +96,12 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const everyone = useMemo(() => [...learners, ...moved], [learners, moved]);
   const byLearner = (uid: string) => answers.filter((a) => a.learnerUid === uid);
   const gone = moved.filter((l) => byLearner(l.authUid).length > 0).sort((a, b) => a.displayName.localeCompare(b.displayName));
-  const avg = (uid: string) => {
-    const rs = list.map((i) => itemResult(i, byLearner(uid))).filter((r) => r.pct !== null);
-    return rs.length ? Math.round(rs.reduce((s, r) => s + (r.pct ?? 0), 0) / rs.length) : null;
-  };
+  const mean = (uid: string) => averageOf(list.map((i) => itemResult(i, byLearner(uid)))), avg = (uid: string) => mean(uid).pct;
   // Writing that waits to be read, for the teachers who can mark in this class.
   const { user } = useAuth();
   const canMark = !!user && (c.teacherId === user.uid || c.coTeachers?.[user.uid]?.role === 'co');
   useKeptShared(c.id, canMark);
+  useWaitingInStep(c.id, kept, all, canMark);
   const pieces = useMemo(() => (canMark ? piecesToMark(kept, all, everyone) : []), [canMark, kept, all, everyone]);
   const [marking, setMarking] = useState<Piece | null>(null);
   // Every name and result leads to what it is about: a learner, a lesson, or the answers themselves.
@@ -276,7 +278,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
           <div className="pc-line"><span className="seg pc-by" role="radiogroup" aria-label="Show">{([['learners', tr('Learners')], ['lessons', 'Lessons']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={by === k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{l}</button>)}</span>{types}</div>
           {by === 'lessons' ? <PhoneLessons onOpen={openItem} rows={list.map((i) => { const rs = roster.map((l) => itemResult(i, byLearner(l.authUid), l.id)), n = rs.filter((r) => isIn(r.status)).length, on = rs.filter((r) => r.status !== 'not-started').length;
             return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
-          : <PhoneResults rows={[...roster, ...gone].map((l) => ({ learner: l, moved: gone.includes(l), avg: avg(l.authUid), last: lastOf(l) }))} faces={faces} onOpen={(l) => openLearner(l.authUid)} />}
+          : <PhoneResults rows={[...roster, ...gone].map((l) => ({ learner: l, moved: gone.includes(l), avg: mean(l.authUid).pct, from: mean(l.authUid).n, last: lastOf(l) }))} faces={faces} onOpen={(l) => openLearner(l.authUid)} />}
         </>
       )}
       {!(phone && roster.length && list.length) && view === 'class' && (roster.length && list.length ? (
@@ -306,7 +308,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                       <td>
                         <button type="button" className="rp-name" onClick={() => openLearner(l.authUid)}>{l.displayName}</button>{gone.includes(l) && <span className="hint"> · moved</span>}
                       </td>
-                      <td><Pct v={avg(l.authUid)} /></td>
+                      <td><Avg {...mean(l.authUid)} /></td>
                       {shown.map((i) => {
                         const r = itemResult(i, byLearner(l.authUid), l.id);
                         return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
@@ -337,7 +339,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                 <button type="button" onClick={() => setMarking(p)}>
                   <b>{pieceName(p)}</b>
                   <span className="rp-marks-what"><span>{p.item.title}{p.group && ` · ${namesOf(p.group)}`}</span><span className="hint">{words}</span></span>
-                  <span className="hint">{p.again ? 'Corrected and sent back' : when(p.answer.submittedAt)}</span>
+                  <span className="hint">{p.again ? 'Corrected and sent back' : when(p.answer.submittedAt ?? (p.answer.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.())}</span>
                   <span className="rp-marks-go">{p.again ? 'Look at it' : 'Mark'}</span>
                 </button>
               </li>
@@ -354,7 +356,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
               <span className="rp-summary">
                 <span>
                   <strong>
-                    <Pct v={avg(learnerId)} />
+                    <Avg {...mean(learnerId)} />
                   </strong>{' '}
                   average
                 </span>

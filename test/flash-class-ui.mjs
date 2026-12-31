@@ -151,12 +151,13 @@ const saveRecord = (p, classId, deckKey, learner, attempts, extra = {}) => p.eva
   const fs = JSON.parse(localStorage.getItem('mockfs'));
   const uid = Object.entries(fs).find(([k, v]) => k.startsWith('users/') && v.role === 'learner' && String(v.displayName).startsWith(learner))[0].split('/')[1];
   const cards = {};
-  attempts.forEach(([card, kind, help, out, src], n) => { cards[card] = applyAttempt(cards[card], { id: 'seed' + n, card, mode: src === 'race' ? 'race' : kind === 'self' ? 'flashcards' : kind === 'match' ? 'match' : 'write', kind, dir: 'back', help, out, ...(src ? { src } : {}) }); });
+  attempts.forEach(([card, kind, help, out, src, daysAgo = 0], n) => { cards[card] = applyAttempt(cards[card], { id: 'seed' + n, card, mode: src === 'race' ? 'race' : kind === 'self' ? 'flashcards' : kind === 'match' ? 'match' : 'write', kind, dir: 'back', help, out, ...(src ? { src } : {}) }, Date.now() - daysAgo * 864e5); });
   const now = Date.now();
   await setDoc(doc({}, `classes/${classId}/deckProgress/${deckKey}_${uid}`), { uid, learnerId: fs['users/' + uid].learnerId ?? '', deckKey, name: '', cards: JSON.parse(JSON.stringify(cards)), updatedAt: now, firstAt: now, lastAt: now, modes: { write: now }, ...extra });
   return uid;
 }, { classId, deckKey, learner, attempts, extra });
-const right2 = (card) => [[card, 'written', 'none', 'right'], [card, 'written', 'none', 'right']];
+// Known: right yesterday, and right again today.
+const right2 = (card) => [[card, 'written', 'none', 'right', undefined, 1], [card, 'written', 'none', 'right']];
 const fsOf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs') || '{}'));
 const recordOf = async (p, classId, deckKey, learner) => {
   const fs = await fsOf(p);
@@ -232,8 +233,8 @@ const cases = {
     await s.p.locator('.deck-pick-b', { hasText: 'Travel words' }).click();
     await s.p.locator('.deck-head', { hasText: '6 cards' }).waitFor();
     const form = s.p.locator('.add-to-class');
-    // As sets were before the teacher could choose: every card right twice.
-    assert.equal(clean(await setting(form, WHEN).innerText()), 'Every card is right twice');
+    // As sets were before the teacher could choose: every card right on two days.
+    assert.equal(clean(await setting(form, WHEN).innerText()), 'Every card is right on two days');
     // A new set starts with Learn on, so it can be finished. The other two ways only turn cards over and match
     // them: without Learn no one could finish, and the teacher is told.
     const learn = form.getByRole('button', { name: 'Learn', exact: true });
@@ -270,7 +271,7 @@ const cases = {
     await s.p.locator('.deck-page').waitFor();
     assert.deepEqual([clean(await setting(s.p, WHEN).innerText()), clean(await setting(s.p, 'Score to reach').innerText())], ['A score in Test', '80%']);
     await s.p.getByRole('button', { name: 'Test', exact: true }).click();
-    await setting(s.p, WHEN).filter({ hasText: 'Every card is right twice' }).waitFor();
+    await setting(s.p, WHEN).filter({ hasText: 'Every card is right on two days' }).waitFor();
     assert.deepEqual((await useNow()).done, { k: 'known' });
     await choose(s.p, WHEN, 'They open the set');
     await setting(s.p, WHEN).filter({ hasText: 'They open the set' }).waitFor();
@@ -287,7 +288,7 @@ const cases = {
     try {
       await mia.locator('.deck-goal').waitFor();
       assert.equal(clean(await mia.locator('.deck-goal').innerText()), goal);
-      assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right twice. 4 cards to go.');
+      assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right on two different days. 4 cards to go.');
       assert.deepEqual((await mia.locator('.st-count').allInnerTexts()).map(clean), ['2 known', '3 still learning', '1 not started']);
       // The count opens the cards behind it.
       await mia.getByRole('button', { name: '3 still learning', exact: true }).click();
@@ -420,7 +421,7 @@ const cases = {
     await choose(s.p, WHEN, 'They open the set');
     await glance('and 3 are done.');
     assert.equal(await status('Sara'), 'Done');
-    await choose(s.p, WHEN, 'Every card is right twice');
+    await choose(s.p, WHEN, 'Every card is right on two days');
     await glance('and 1 is done.');
     assert.equal(await status('Sara'), 'Started');
     // Words: the class average for each word, over the three learners who have started.

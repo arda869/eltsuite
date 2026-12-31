@@ -8500,7 +8500,7 @@ const J = {
     await asTeacher();
     // The teacher sees who opened it, how many cards each knows, how they answered, the ways used, and
     // who hasn't started. Two “I know it” taps are what Mia said she knows, not cards known (SOW-003:
-    // a card is known when it is answered right twice).
+    // a card is known when it is answered right on two days).
     const mia = s.p.locator('.deck-table tbody tr', { hasText: 'Mia' });
     await mia.waitFor().catch(async () => { throw Error("No row for Mia: " + await s.p.locator(".deck-results").first().innerText().catch(() => "nothing")); });
     if (!(await mia.first().innerText()).includes('0 of 4')) throw Error('Mia’s row does not show 0 of 4 known: ' + await mia.first().innerText());
@@ -8711,7 +8711,7 @@ const J = {
     if (!saved) throw Error('Study progress was not saved');
     return s;
   },
-  'Flashcards: one Practise mixes the questions and ends with the words learnt': async (b) => {
+  'Flashcards: one Practise mixes the questions and ends with the words practised': async (b) => {
     const s = await session(b);
     const f = await newFile(s, 'Flashcards');
     await f.getByRole('button', { name: /^Paste a list/ }).click();
@@ -8735,7 +8735,7 @@ const J = {
       }
       await f.waitForTimeout(60);
     }
-    await see(f, '.fl-sum:has-text("got every one right"):has-text("Learnt today")', 'the summary');
+    await see(f, '.fl-sum:has-text("got every one right"):has-text("Right today")', 'the summary');
     await axe(f, 'Practise summary', A11Y_FOUND);
     await f.getByRole('button', { name: 'Finish', exact: true }).click();
     const saved = await f.evaluate(() => { const id = location.pathname.split('/').at(-1); const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); return Object.keys(fs[`sharedDocs/${id}/study/teacher1`]?.cards ?? {}).length; });

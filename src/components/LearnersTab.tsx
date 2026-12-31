@@ -10,6 +10,7 @@ import { ask, askChoice, tell } from '../lib/ask';
 import { openAsLearner, openAsUser } from '../lib/proxy';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useClassAnswers } from '../lib/reports';
+import { useWaitingInStep } from '../lib/waitingSync';
 import { answersToRead, piecesToMark, type Piece } from '../lib/markWork';
 import { looseName } from '../../functions/learning/learner-name.js';
 import { addLearners, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
@@ -60,6 +61,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
   const answers = useClassAnswers(manage ? '' : c.id);
+  useWaitingInStep(c.id, answers, items, !manage && canEdit(c, user?.uid));
   const pieces = useMemo(() => (manage || !user || !canEdit(c, user.uid) ? [] : piecesToMark(answers, items, [...learners, ...moved])), [manage, user, c, answers, items, learners, moved]);
   const [marking, setMarking] = useState<Piece | null>(null), [reading, setReading] = useState<Piece[] | null>(null);
   const theirs = (x: Piece, l: Learner) => x.learner.id === l.id || !!x.group?.people.some((p) => p.id === l.id);
