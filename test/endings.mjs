@@ -92,7 +92,9 @@ async function exam(s, BASE, axe) {
   await M.reload(); await M.getByText('You have 10.5 of 15 points.', { exact: true }).waitFor({ timeout: 60000 }); assert.equal((await rows(M, 'Each part'))[2], 'A story · 7.5 of 10'); await pic(M, 'exam-marked');
   // A part, and back to all of it.
   await M.getByRole('link', { name: /The way back/ }).click(); await M.locator('.task-frame .gap-result').first().waitFor(); assert.equal(await M.locator('.le').count(), 0);
-  await next.click(); await M.getByRole('button', { name: 'See all my results' }).click(); await head(M, 'Your results, Mia').waitFor();
+  await next.click();
+  await M.getByRole('button', { name: 'See all my results' }).click().catch(async (e) => { throw new Error(`${e.message.split('\n')[0]} At ${M.url().replace(BASE, '')}. On the screen: ${(await M.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 900)}`); });
+  await head(M, 'Your results, Mia').waitFor();
   await M.setViewportSize({ width: 1300, height: 900 }); await pic(M, 'exam-marked-computer');
   await M.close();
 }

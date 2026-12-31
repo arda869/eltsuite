@@ -407,9 +407,12 @@ export function LearnerLesson() {
   const over = useLessonOver({ live, itemId, here: liveHere, on: !!item && !selfPaced && item.type !== 'exam' && !session && !ended, within: () => bodyRef.current, show: () => setParams({ end: '1' }), leave: leaveEnd });
   useEffect(() => { if (!ended) over.clear(); }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
   // Arriving from a notification or link: open that task, unless the teacher is moving the class.
+  // Once for each link: a list of tasks that comes while the link is being cleared never takes a learner back.
+  const linkTaken = useRef<URLSearchParams | null>(null);
   useEffect(() => {
     const t = params.get('task');
-    if (t && tasks.some((x) => x.id === t && !x.locked)) {
+    if (t && linkTaken.current !== params && tasks.some((x) => x.id === t && !x.locked)) {
+      linkTaken.current = params;
       if (!(synced && syncTo)) setCurrent(t);
       setLinked(true);
       setParams({}, { replace: true });
