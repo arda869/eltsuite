@@ -44,7 +44,7 @@ async function tidy(s, base, axe) {
   // My Files has the shorter one, and the raw sound is still whole.
   await until(p, 'the tidied sound isn’t in My Files', async () => Math.abs((await row(p, id)).duration - len) < 0.1, 60000);
   // One Undo, in the note, and everything is back.
-  await note(p, 'Cut 5 seconds').getByRole('button', { name: 'Undo' }).click(); assert.equal(await long(p), 15); assert.deepEqual(await starts(p), was); assert.ok(!(await p.getByRole('switch', { name: 'Even out voices' }).isChecked())); assert.equal(await note(p, 'Cut 5 seconds').count(), 0); assert.ok(await button(p, 'Undo').isDisabled());
+  await note(p, 'Cut 5 seconds').getByRole('button', { name: 'Undo' }).click(); assert.equal(await long(p), 15); assert.deepEqual(await starts(p), was); assert.ok(!(await p.getByRole('switch', { name: 'Even out voices' }).isChecked())); await note(p, 'Cut 5 seconds').waitFor({ state: 'detached' }); assert.ok(await button(p, 'Undo').isDisabled());
   await until(p, 'the whole sound isn’t back in My Files', async () => (await row(p, id)).duration === 15, 60000);
 }
 

@@ -145,7 +145,7 @@ async function writes(s, BASE) {
     const box = d.locator('.pdf-box'); await box.first().waitFor(); await keyboard(d, kb); await d.keyboard.type('Bring two euros');
     let r; await until(d, `the box is small, or under the keyboard ${at}`, async () => { r = await box.first().evaluate((b, [kb, w, h]) => { const x = b.getBoundingClientRect(); return { px: parseFloat(getComputedStyle(b).fontSize) * x.width / b.offsetWidth, r: [x.left, x.top, x.right, x.bottom].map(Math.round), seen: x.left >= 0 && x.right <= w && x.top >= 0 && x.bottom <= h - kb }; }, [kb, w, h]); return r.seen && r.px >= 15.4; }).catch((e) => { throw Error(`${e.message}: ${JSON.stringify(r)}`); });
     await pic(d, `pdf-writes-${w}`); assert.match(await box.first().innerText(), /Bring two euros/);
-    await d.evaluate(() => document.activeElement.blur()); await keyboard(d, 0); await until(d, `the page doesn’t go back ${at}`, async () => Math.abs((await wideNow()) - open) < 2); await d.context().close();
+    await d.evaluate(() => document.activeElement.blur()); await keyboard(d, 0); await until(d, `the page doesn’t go back ${at}`, async () => Math.abs((await wideNow()) - open) < 2).catch(async (e) => { await pic(d, `pdf-stays-large-${w}`); throw Error(`${e.message}: ${JSON.stringify(await d.evaluate((open) => ({ open, now: document.querySelector('.pdf-stack').getBoundingClientRect().width, view: document.querySelector('.pdf-stack').parentElement.clientWidth, writing: !!document.querySelector('[data-writing]'), on: document.activeElement?.className ?? '', kb: document.documentElement.style.getPropertyValue('--kb') }), open))}`); }); await d.context().close();
   }
 }
 
