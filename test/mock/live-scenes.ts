@@ -1,8 +1,10 @@
 // What each job shows in the stand-in when localStorage.mockLive is set. Each scene uses the server’s own views.
 import { firstTask, pause, repairedTask, scene, taskNotes, taskScene, write } from './live';
+import { forHelp, helpScene } from './task-help';
 import { readingNotes, reviewNotes } from '../../functions/ai/live-notes.js';
 
 scene('lessonAssistant:fileTaskAiDraft', async (live, d, signal) => {
+  if (forHelp(d)) { await helpScene(live, d, signal); return undefined; }
   if (!['next', 'differentiate'].includes(d.mode)) return undefined;
   const result = await taskScene(live, signal);
   const error = localStorage.getItem('mockLive') === 'fail' ? 'We couldn’t finish this draft. Your lesson hasn’t changed. Try again.' : undefined;
@@ -53,6 +55,7 @@ scene('lessonAssistant:activities', async (live, d, signal, answer) => {
 
 // ---- Tasks in a class lesson
 scene('lessonAssistant:taskTools', async (live, d, signal, answer) => {
+  if (forHelp(d)) { await helpScene(live, d, signal); return undefined; }
   if (localStorage.getItem('mockLive') === 'fail' || !['next', 'differentiate'].includes(d.mode) || d.step === 'ideas') return undefined;
   const made = await taskScene(live, signal), reply = await answer!();
   reply.result.activity = { ...reply.result.activity, title: made.title, instructions: made.instructions };
