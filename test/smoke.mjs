@@ -112,6 +112,8 @@ import { pasteThingsJourneys } from './paste-things-ui.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { smoothTypingJourneys } from './smooth-typing.mjs';
 import { supportJourneys } from './support-journeys.mjs';
+import { deletedLessonJourneys } from './deleted-lessons.mjs';
+import { problemJourneys } from './problem-journeys.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
 import { firstLessonJourneys } from './first-lesson.mjs';
 import { afterLessonJourneys } from './after-lesson.mjs';
@@ -803,14 +805,14 @@ const J = {
     await s.p.locator('.suite-topbar .msgs-btn').waitFor({ timeout: 10000 }).catch(() => { throw Error('The Timetable should have the Messages button in its bar.'); });
     return s;
   },
-  'Confirmations name what goes, end “You can’t undo this.” and the button names the action': async b => {
+  'Confirmations name what goes and how to get it back, and the button names the action': async b => {
     const s = await session(b);
     await s.p.goto(`${BASE}/class/${s.demo.classId}`);
     const more = s.p.getByRole('button', { name: 'More for Present perfect: experiences', exact: true });
     await more.waitFor();
     await more.click();
     await s.p.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-    const d = s.p.getByRole('dialog').filter({ hasText: 'You can’t undo this.' });
+    const d = s.p.getByRole('dialog').filter({ hasText: 'You can restore the lesson for 30 days, from Recently deleted in this class.' });
     await d.waitFor();
     if (!/The tasks and your learners’ answers will be deleted too/.test(await d.innerText())) throw Error('Deleting a lesson must say its answers go too.');
     if (!await d.getByRole('button', { name: 'Delete lesson', exact: true }).count()) throw Error('The button must name the action: Delete lesson.');
@@ -1707,7 +1709,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys, ...lighterPhoneJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...problemJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -6757,7 +6759,7 @@ const J = {
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     const copy = p.locator('.cw-row', { hasText: 'Second lesson (copy)' });
     await menu(copy); await choose('Delete');
-    await p.getByRole('dialog').getByText('You can’t undo this.', { exact: false }).waitFor();
+    await p.getByRole('dialog').getByText('You can restore the lesson for 30 days', { exact: false }).waitFor();
     await p.getByRole('button', { name: 'Delete lesson', exact: true }).click();
     await copy.waitFor({ state: 'detached' });
     // A topic's ⋯: add to it, rename, hide, lock, move and delete (only when it is empty).

@@ -224,11 +224,11 @@ async function notes(s, BASE) {
   await after.ctx.close();
   // Deleting the lesson names the notes, from the lesson and from the class. Without any, the question is as before.
   await s.p.evaluate((fs) => { localStorage.mockfs = JSON.stringify(fs); }, kept);
-  const gone = await view(s, BASE, urlOf(s)), g = gone.p, sure = g.getByRole('dialog').filter({ hasText: 'You can’t undo this.' });
+  const gone = await view(s, BASE, urlOf(s)), g = gone.p, sure = g.getByRole('dialog').filter({ hasText: 'You can restore the lesson for 30 days' });
   await g.getByRole('button', { name: '1 note to yourself' }).waitFor(); await g.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'File', exact: true }).click(); await g.getByRole('menuitem', { name: 'Delete lesson' }).click();
-  await sure.getByText('The tasks, your learners’ answers and your notes to yourself will be deleted too. You can’t undo this.').waitFor(); await sure.getByRole('button', { name: 'Cancel' }).click();
+  await sure.getByText('The tasks, your learners’ answers and your notes to yourself will be deleted too. You can restore the lesson for 30 days, from Recently deleted in this class. After that, we delete the lesson for good.').waitFor(); await sure.getByRole('button', { name: 'Cancel' }).click();
   await g.goto(`${BASE}/class/${s.demo.classId}`); await g.getByRole('button', { name: 'More for Present perfect: experiences', exact: true }).click(); await g.getByRole('menuitem', { name: 'Delete', exact: true }).click();
-  await sure.getByText('The tasks, your learners’ answers and your notes to yourself will be deleted too. You can’t undo this.').waitFor();
+  await sure.getByText('The tasks, your learners’ answers and your notes to yourself will be deleted too. You can restore the lesson for 30 days, from Recently deleted in this class. After that, we delete the lesson for good.').waitFor();
   await gone.ctx.close();
 }
 

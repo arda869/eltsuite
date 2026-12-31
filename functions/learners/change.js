@@ -95,6 +95,7 @@ async function nameFollows(db, { classIds, learnerId, uid, was, name }) {
         if (col === 'recaps' && validId(d.get('token'))) { const share = await db.doc(`recapShares/${d.get('token')}`).get(); if (share.exists) await put(share, field); }
       }
     });
+    await go('deleted lessons', async () => { for (const bin of (await root.collection('deletedItems').select().get()).docs) for (const d of (await bin.ref.collection('kept').where('uid', '==', uid).get()).docs) if (COPIES.some(([col, , field]) => field === 'name' && d.get('path').startsWith(`${col}/`))) await put(d, 'data.name'); });
     await go('boards', async () => { for (const board of await root.collection('boards').listDocuments()) for (const d of (await board.collection('posts').where('byUid', '==', uid).get()).docs) await put(d, 'byName'); });
     await go('comments', async () => {
       for (const found of (await root.collection('annotations').where('learnerUid', '==', uid).get()).docs) {

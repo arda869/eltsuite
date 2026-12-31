@@ -18,7 +18,7 @@ function fake(data) {
   const db = {
     runTransaction: async (fn) => fn({ get: async () => ({ exists: true, data: () => data }), update: (_r, p) => { events.push('claim'); Object.assign(data, p); } }),
     collection: (name) => ({ where: () => ({ get: async () => ({ docs: name === 'sharedDocs' ? [row] : [] }) }), select: () => ({ get: async () => ({ docs: [] }) }) }),
-    collectionGroup: () => ({ select: () => ({ get: async () => ({ docs: [] }) }) }),
+    collectionGroup: () => ({ where: () => ({ select: () => ({ get: async () => ({ docs: [] }) }) }), select: () => ({ get: async () => ({ docs: [] }) }) }),
     recursiveDelete: async () => events.push('firestore'),
   };
   const kept = {}, rtdb = { ref: (path) => ({ remove: async () => events.push('rtdb'), get: async () => ({ val: () => kept[path] ?? null }), transaction: async (fn) => { kept[path] = fn(kept[path] ?? null) ?? kept[path]; } }) };

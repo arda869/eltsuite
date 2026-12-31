@@ -1,3 +1,4 @@
+import { openProblem } from '../lib/problem';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBackCloses } from '../lib/touch';
 import { createPortal } from 'react-dom';
@@ -97,6 +98,7 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
   const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), turn = useRef(0);
   const phone = usePhone(), today = phone ? null : saidToday(), first = startersFor(location.pathname, placeNow()).map((id) => entryOf(id)!);
   const close = (back = true) => { rest(); if (back) window.setTimeout(() => spot.querySelector<HTMLElement>('.sw-btn')?.focus({ preventScroll: true })); };
+  const report = () => { close(false); openProblem(); };
   useLayoutEffect(() => {
     if (phone) return;
     const put = () => { const r = spot.getBoundingClientRect(); setSide(Math.max(8 - r.left, Math.min(0, innerWidth - 8 - 320 - r.left))); };
@@ -178,17 +180,19 @@ function AskWindow({ uid, spot, ask }: { uid: string; spot: HTMLElement; ask?: s
           {today && today.id !== 'ask' && <li><button type="button" onClick={() => showTip(today.id, today.about)}><span>{TIPS[today.id].say}</span><b>Show me</b></button></li>}
           {first.slice(0, today && today.id !== 'ask' ? 2 : 3).map((a) => <li key={a.id}><button type="button" onClick={() => open(a)}>{a.q}</button></li>)}
         </ul>
-        <button type="button" className="sw-away" onClick={() => setAway(true)}>Put Schwa away</button>
+        <span className="sw-foot"><button type="button" className="sw-away" onClick={report}>Report a problem</button><button type="button" className="sw-away" onClick={() => setAway(true)}>Put Schwa away</button></span>
       </> : <>
         {!phone && <p className="sw-q">{said.q}</p>}
         <div className="sw-reply" tabIndex={-1}>
           <Figure size={60} state={state} wide={48} wants={wants} />
           <div className="sw-a" aria-live="polite" aria-busy={said.kind === 'waiting'}>
             {said.kind === 'waiting' && <p>Looking…</p>}
-            {said.kind === 'off' && <><p>{OFF} {said.near!.length ? 'These may help:' : 'You can ask me these:'}</p>{list(said.near!.length ? said.near! : first)}</>}
+            {said.kind === 'off' && <><p>{OFF} {said.near!.length ? 'These may help:' : 'You can ask me these:'}</p>{list(said.near!.length ? said.near! : first)}
+              <button type="button" className="btn small-btn" onClick={report}>Report a problem</button></>}
             {(said.kind === 'answer' || said.kind === 'write') && <><p>{said.text ?? say(said.answer!).a}</p>
               {phone && said.answer && needsWide(said.answer) && <p className="hint">These steps need a computer or a tablet.</p>}
-              {!!said.answer?.show.length && (!phone || PHONE_SHOWS.has(said.answer.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}</>}
+              {!!said.answer?.show.length && (!phone || PHONE_SHOWS.has(said.answer.id)) && <button type="button" className="btn primary" onClick={() => show(said.answer!)}>Show me</button>}
+              {said.answer?.id === 'problem' && <button type="button" className="btn primary" onClick={report}>Report a problem</button>}</>}
             {said.kind === 'near' && <><p>{said.note}{said.near?.length ? ' These answers are the closest:' : ''}</p>
               {list(said.unsure ? [...said.near!.filter((a) => a.id !== 'contact'), ...these(['contact'])] : said.near!)}</>}
           </div>

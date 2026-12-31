@@ -4,6 +4,7 @@ import { clearBlocks } from '../safety/block.js';
 import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
 import { clearChecks } from '../learning/feedback-checks.js';
+import { clearKept } from '../learning/lesson-bin.js';
 import { clearPersonsAnswers } from '../surveys/core.js';
 import { getAuth } from 'firebase-admin/auth';
 
@@ -12,6 +13,7 @@ export async function clearVoices(db, classId, uid) {
   const root = `classes/${classId}/`;
   for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid), ...['caught', 'plays'].map((x) => db.collection(root + x).where('uid', '==', uid))])
     for (const d of (await q.get()).docs) await d.ref.delete();
+  await clearKept(db, classId, uid, ['files', 'sayChecks', 'caught', 'plays', 'feedbackChecks']); // in lessons that are in Recently deleted
 }
 
 /** The same in the classes they were moved out of (change.js), when their account goes. */

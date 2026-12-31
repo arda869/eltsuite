@@ -22,7 +22,8 @@ import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { copying, NOT_COPIED } from '../lib/fileJobs';
 import { markStep, sentLink } from '../start/steps';
-import { deleteItem, deleteTopic, isDemo, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
+import { deleteWithUndo } from '../lib/deletedLessons';
+import { deleteTopic, isDemo, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { tr } from '../lib/terms';
 import { useAuth } from '../lib/auth';
@@ -135,7 +136,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     busy.current = false;
   };
   const remove = () => void askDelete(c.id, item, user?.uid)
-    .then((ok) => { if (ok) rowsWillMove(LIST), void deleteItem(c.id, item.id).catch(() => failed('delete it')); });
+    .then((ok) => { if (ok) rowsWillMove(LIST), void deleteWithUndo(c.id, item).catch(() => failed('delete it')); });
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
   const lookMenu = (): MenuItem[] => [

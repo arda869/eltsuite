@@ -511,7 +511,15 @@ service cloud.firestore {
         // merely because the account belongs to the class.
         allow read: if viewsClass(classId) || (memberOf(classId) && resource.data.hidden == false)
           || (signedIn() && request.auth.uid in resource.data.get('editors', {}));
-        allow write: if teachesClass(classId) || (active() && editsItem(classId, itemId) && request.resource.data.get('editors', {}) == resource.data.get('editors', {}));
+        allow create, update: if teachesClass(classId) || (active() && editsItem(classId, itemId) && request.resource.data.get('editors', {}) == resource.data.get('editors', {}));
+        // Never while it is being taught: learners are in it. Open teaching checks in often, so 10 minutes without that is
+        // a window that was closed (isLive in src/lib/live.ts). Only a delete looks this up.
+        function beingTaught() {
+          let live = /databases/$(database)/documents/classes/$(classId)/live/state;
+          return exists(live) && get(live).data.get('teaching', false) == true && get(live).data.get('itemId', '') == itemId
+            && get(live).data.get('updatedAt', request.time) > request.time - duration.value(10, 'm');
+        }
+        allow delete: if teachesClass(classId) && !beingTaught();
 
         // The lesson plan: teachers of the class only, never its learners.
         match /private/{docId} {
@@ -578,6 +586,10 @@ service cloud.firestore {
           }
         }
       }
+
+      // Recently deleted: what waits 30 days to be restored or deleted for good. The server puts it here and takes it out
+      // (functions/learning/lesson-bin.js). What learners did with it is under each one, and nobody reads that here.
+      match /deletedItems/{id} { allow read: if teachesClass(classId); }
 
       // Feedback AI wrote waits here until the class's teacher has checked it. A learner never reads it: what the teacher
       // sends goes to the learner's own record. The server writes each one; the teacher's changes stay beside the draft.
@@ -2324,6 +2336,8 @@ service cloud.firestore {
     match /schwaQuestions/{id} { allow read: if isOwner(); allow write: if false; }
     // What broke for somebody: our server writes it, with nothing about who (functions/errors), and super admins read it.
     match /appErrors/{id} { allow read: if isOwner(); allow write: if false; }
+    // What teachers told us with Report a problem, with their name and email (functions/problems).
+    match /problemReports/{id} { allow read: if isOwner(); allow write: if false; }
     match /appErrorPeople/{id} { allow read, write: if false; }
     match /appErrorDays/{day} { allow read, write: if false; }
     match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }

@@ -15,3 +15,4 @@ html[data-phone] .er-page .hq-set-c { max-width: 100%; }
 html[data-phone] .er-page .hq-set-c > .btn { flex: 1; justify-content: center; }
 html[data-phone] .er-more code { font-size: 13px; }
 html[data-phone] .er-more summary { min-height: 44px; }
+.pr-said { display: block; margin: 0 0 4px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }

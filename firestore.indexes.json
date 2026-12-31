@@ -126,6 +126,20 @@
       ]
     },
     {
+      "collectionGroup": "deletedItems",
+      "fieldPath": "deletedAt",
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION_GROUP"
+        }
+      ]
+    },
+    {
       "collectionGroup": "aiCaptures",
       "fieldPath": "expireAt",
       "ttl": true,
@@ -151,6 +165,18 @@
     },
     {
       "collectionGroup": "stockTeacherUse",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "problemReports",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "problemUse",
       "fieldPath": "expiresAt",
       "ttl": true,
       "indexes": []

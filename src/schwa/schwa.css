@@ -43,6 +43,8 @@
 .sw-list button:hover, .sw-near:hover { background: var(--surface); }
 .sw-list b { flex: none; font-weight: 600; color: var(--accent-text); }
 .sw-away { align-self: stretch; margin-top: auto; padding: 12px 12px 0; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--muted); font: 400 13px/20px var(--sans); text-align: left; cursor: pointer; }
+.sw-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; border-top: 1px solid var(--hair); }
+.sw-foot .sw-away { align-self: auto; margin: 0; border: 0; }
 .sw-away:hover { color: var(--ink); text-decoration: underline; }
 .sw-q { flex: none; margin: 0 36px 16px 0; padding: 8px 12px; border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
 .sw-reply { display: flex; gap: 12px; }

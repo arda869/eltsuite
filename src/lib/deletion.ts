@@ -5,6 +5,9 @@ import { classShut } from '../messages/classChat/shut';
 import type { ClassDoc } from './classes';
 
 export const DELETE_AFTER_DAYS = 30;
+export const daysLeft = (deletedAt: number) => Math.max(0, DELETE_AFTER_DAYS - Math.floor((Date.now() - deletedAt) / 864e5));
+/** “Deleted for good in 12 days”: the small line in every Recently deleted. */
+export const goesIn = (deletedAt: number) => { const n = daysLeft(deletedAt); return n ? `Deleted for good in ${n} ${n === 1 ? 'day' : 'days'}` : 'Deleted for good today'; };
 
 // Moves a class to "Recently deleted". It can be restored for 30 days.
 export async function softDeleteClass(c: ClassDoc) {

@@ -36,6 +36,7 @@ import { glide } from '../lib/touch';
 import { useBackCloses } from '../lib/backStep';
 import type { Inside } from '../components/PhoneClass';
 import { UiIcon } from '../components/UiIcon';
+import { DeletedLessons } from '../components/DeletedLessons';
 import { DeleteClassDialog } from '../components/DeleteClassDialog';
 import { useClassmates } from '../lib/learners';
 import { LearnersTab } from '../components/LearnersTab';
@@ -46,6 +47,7 @@ import { ClassRecordings } from '../components/Recordings';
 import { rememberPlace } from '../lib/phoneWay';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
+import { ProblemButton } from '../components/ProblemWindow';
 import { ClassMissing } from '../components/ClassMissing';
 import { JoinProjector } from '../components/JoinProjector';
 import { later } from '../components/later';
@@ -137,6 +139,7 @@ export function ClassPage() {
   useMyClassChats(user?.uid, c && c.status === 'active' && !c.session && messageRules(c).chat ? c.id : undefined);
   const [deleting, setDeleting] = useState(false);
   const [announcing, setAnnouncing] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [projectQr, setProjectQr] = useState(false);
 
   // The class, tried again a few times before giving up: right after signing in, or when the
@@ -212,7 +215,7 @@ export function ClassPage() {
       ? { label: call?.classId === k.id ? 'You’re in the video room' : 'Start the video room', icon: 'video', disabled: call?.classId === k.id || k.video.paused || !!noVideoUntil(k), hint: noVideoUntil(k) ? `${VIDEO_USED}. ${startsAgain(noVideoUntil(k)!)}.` : k.video.paused ? 'Paused until next month' : undefined, onClick: () => void joinClassVideo(k, true) }
       : { label: 'Video room', icon: 'video', disabled: true, hint: 'On its way', onClick: () => {} },
     ...(k.meeting?.url ? [{ label: 'Open the meeting link', icon: 'link', onClick: () => void window.open(k.meeting!.url, '_blank', 'noopener,noreferrer') }] : []),
-    ...(!edits ? [] : ['sep' as const, k.status === 'active'
+    ...(!edits ? [] : ['sep' as const, { label: 'Recently deleted', icon: 'trash', onClick: () => setShowDeleted(true) }, k.status === 'active'
       ? { label: 'Archive class', icon: 'archive', hint: 'Keeps everything', onClick: () => void archive() }
       : { label: 'Restore class', icon: 'archive', onClick: () => void updateClass(k, { status: 'active' }) }]),
     ...(k.teacherId === user?.uid ? [{ label: 'Delete class', icon: 'trash', danger: true, onClick: () => setDeleting(true) }] : []),
@@ -252,7 +255,7 @@ export function ClassPage() {
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
       {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept the invitation to open the class here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}
       {c && !asked && !contentReady && !contentError && (phone ? <PageFrame kind="plain" className="cw-page"><ClassComing tabs={<div className="cw-top">{tabs}</div>} /></PageFrame> : <Loader full label="Loading class content" />)}
-      {c && !asked && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
+      {c && !asked && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button><ProblemButton /></div>}
 
       {c && contentReady && (
         <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>
@@ -274,6 +277,7 @@ export function ClassPage() {
           )}
 
           {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={edits ? () => (setInviting(false), goLearners(true)) : undefined} onQr={() => (setInviting(false), setProjectQr(true))} />}
+          {showDeleted && <DeletedLessons classId={c.id} onClose={() => setShowDeleted(false)} />}
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 

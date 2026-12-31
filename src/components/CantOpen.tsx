@@ -1,3 +1,4 @@
+import { ProblemButton } from './ProblemWindow';
 import type { ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
 import { isLearnerEmail } from '../lib/learners';
@@ -17,7 +18,7 @@ export function CantOpen({ title, children, actions, account, part, after }: { t
       {!teacher && !part && <Wordmark />}
       <h1>{title}</h1>
       <p>{children}</p>
-      {actions && <div className="cant-open-acts">{actions}</div>}
+      {(actions || (teacher && !part)) && <div className="cant-open-acts">{actions}{!part && <ProblemButton />}</div>}
       {account && me && <p className="cant-open-me">You’re signed in as {me}.</p>}
     </div>
   );
