@@ -1,17 +1,18 @@
-import { known, statusOf, strengthOf, type CardProgress, type Progress } from './evidence';
+import { known, rightTwice, statusOf, strengthOf, type CardProgress, type Progress } from './evidence';
 
 // What a class's flashcard records say, for the teacher: who is done (by the rule the teacher
 // chose), how long each learner practised, how well the class knows each word, and which phrases
 // are hardest. Free of browser code, so test/flash-class.test.mjs can check it.
 
-// What counts as done for a set given to a class. The teacher chooses: opening it, knowing every
-// card (each answered right on two different days), or a score in Test.
+// What counts as done for a set given to a class. The teacher chooses: opening it, every card right
+// twice in a row (saved as `known`; it can be done in one sitting, and is not what makes a card known),
+// or a score in Test.
 export type DoneRule = { k: 'opened' } | { k: 'known' } | { k: 'test'; pct: number };
 export const DEFAULT_DONE: DoneRule = { k: 'known' };
 export const TEST_PCTS = [60, 70, 80, 90, 100];
 export const GOAL_MAX = 140;
 // A saved rule as it can be used: an unknown rule, or a Test score where Test isn't offered, is
-// “every card right on two days”, as sets were before the teacher could choose.
+// “every card right twice”, as sets were before the teacher could choose.
 export function cleanDone(d: unknown, testOffered = true): DoneRule {
   const r = d as Partial<DoneRule & { pct: number }> | null | undefined;
   if (r?.k === 'opened') return { k: 'opened' };
@@ -48,14 +49,14 @@ export function mergeTest(a: TestScore | null | undefined, b: TestScore | null |
 export const IDLE_MS = 120_000;
 export const practised = (last: number, now: number) => (now > last && now - last <= IDLE_MS ? now - last : 0);
 
-export const doneLabel = (r: DoneRule): string => (r.k === 'opened' ? 'opened it' : r.k === 'test' ? `${r.pct}% or more in Test` : 'every card right on two days');
-export const doneChoice = (r: DoneRule): string => (r.k === 'opened' ? 'Opened it' : r.k === 'test' ? `A Test score of ${r.pct}%` : 'Every card right on two days');
+export const doneLabel = (r: DoneRule): string => (r.k === 'opened' ? 'opened it' : r.k === 'test' ? `${r.pct}% or more in Test` : 'every card right twice');
+export const doneChoice = (r: DoneRule): string => (r.k === 'opened' ? 'Opened it' : r.k === 'test' ? `A Test score of ${r.pct}%` : 'Every card right twice');
 
 export function isDone(rule: DoneRule, rec: LearnerRecord | null | undefined, ids: string[]): boolean {
   if (!rec) return false;
   if (rule.k === 'opened') return true;
   if (rule.k === 'test') return (rec.test?.best ?? -1) >= rule.pct;
-  return ids.length > 0 && ids.every((id) => known(rec.cards?.[id]));
+  return ids.length > 0 && ids.every((id) => rightTwice(rec.cards?.[id]));
 }
 export type LearnerStatus = 'not started' | 'started' | 'done';
 export const learnerStatus = (rule: DoneRule, rec: LearnerRecord | null | undefined, ids: string[]): LearnerStatus => (!rec ? 'not started' : isDone(rule, rec, ids) ? 'done' : 'started');
@@ -68,8 +69,8 @@ export function leftToDo(rule: DoneRule, rec: LearnerRecord | null | undefined, 
     const best = rec?.test?.best;
     return `To finish, get ${rule.pct}% or more in Test.${typeof best === 'number' ? ` Your best is ${best}%.` : ''}`;
   }
-  const left = ids.filter((id) => !known(rec?.cards?.[id])).length;
-  return `To finish, answer each card right on two different days. ${left === 1 ? '1 card' : `${left} cards`} to go.`;
+  const left = ids.filter((id) => !rightTwice(rec?.cards?.[id])).length;
+  return `To finish, answer each card right twice. ${left === 1 ? '1 card' : `${left} cards`} to go.`;
 }
 
 // Practice time in words: “18 min”, “1 h 5 min”, “Under a minute”.
