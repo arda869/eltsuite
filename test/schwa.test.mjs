@@ -14,6 +14,7 @@ test('every question written down finds its own answer', () => {
 
 test('teachers’ own words find the right answer', () => {
   const asks = {
+    'How do I get my learner to see this?': 'learner-sees', 'how can my students see the lesson': 'learner-sees', 'How do I see an answer?': 'see-answers', 'how do I see my learners’ answers': 'see-answers', 'how do I see what learners see': 'as-learner', 'how do I see answers while learners work': 'teach-answers', 'show answers': 'teach-show-answers',
     'add students': 'learners-add', 'where can i find the groups': 'groups', 'my student forgot her pin': 'learner-pin', 'how to print worksheet': 'print', 'copy lesson to another class': 'lesson-copy',
     'dark mode': 'dark', 'i deleted a file by mistake how can I restore it': 'bin', 'make a class': 'class-make', 'easier version of a task': 'easier', 'add pictures': 'picture',
     'paste words into flashcards from excel': 'cards-import', 'repeat session weekly': 'repeat', 'invite a teacher': 'invite', 'take the register': 'attendance', 'phonetic symbols': 'ipa',
