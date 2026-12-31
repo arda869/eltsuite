@@ -17,6 +17,7 @@ import { BlockIn, sayOf } from './Blocks';
 import { Grip } from './Canvas';
 import { LOOK_NAMES, looksNow, nameOfBlock } from './charts';
 import { surveyColour } from './colour';
+import { lookDash, motifOf } from './look';
 import { gripBlock } from './gridGrip';
 import { Grow } from './Grow';
 import { desk, whyNot, type SurveyState } from './store';
@@ -136,6 +137,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers 
           <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button>
           <button type="button" className="btn" aria-haspopup="menu" disabled={blocks.length >= MOST_BLOCKS} onClick={(e) => addMenu(e.currentTarget)}><UiIcon name="plus" size={16} /> Add a block</button></div>}
         <div role="status">{wrong ? <p className="dsh-wrong"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={again}>Try again</button></p> : state !== undefined && !state?.rounds.length ? <p className="dsh-say">Nobody has been asked yet. The charts fill as people answer. <button type="button" className="s2-link" onClick={onShare}>Share the survey</button></p> : sayOf(reading, board).map((t) => <p key={t} className="dsh-say">{t}</p>)}</div>
+        {lookDash({ motif: motifOf(title), tone: ink, title })}
         <div className="dsh-grid" style={{ ['--svd' as string]: ink }}>
           {drawn.map((b) => { const i = blocks.indexOf(b), mine = b.id === on, name = b.kind === 'text' ? b.text.trim() || 'Text' : nameOfBlock(form, b); return (
             <section key={b.id} data-block={b.id} data-on={mine || undefined} className="dsh-block is-made" data-kind={b.kind} data-w={b.w} aria-label={short(name)} style={{ ['--w' as string]: b.w, ['--h' as string]: b.h }}

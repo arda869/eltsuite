@@ -9,6 +9,8 @@ import { newWorld } from '../minigames/worlds';
 import { A4, type DocTemplate, type LessonTemplate, type PageDrawing, type SayTemplate, type StartTemplate, type SurveyTemplate, type TalkTemplate, type CardSetTemplate, type WordSetTemplate, type WriteTemplate } from './types';
 import { optionsOf, questionsOf } from '../../functions/surveys/model.js';
 import { surveyColour } from '../surveys/colour';
+import { LOOK, lookCard, type Motif } from '../surveys/look';
+import { minutes } from '../surveys/making';
 import './start-pages.css';
 
 // A template's first page, drawn small. A lesson is laid out by the print engine from the tasks the lesson
@@ -124,6 +126,7 @@ export function TemplatePage({ t }: { t: StartTemplate }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  if (LOOK && t.app === 'surveys') return <span className="svl-card" data-light-ok="" aria-hidden="true">{lookCard({ motif: t.id as Motif, tone: surveyColour(t.colour), mins: minutes(t.form()) })}</span>;
   return (
     <span className="mk-paper" data-light-ok="" ref={box} aria-hidden="true" {...{ inert: '' }}>
       <span className="mk-sheet" style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${width / PAGE_W || 0.15})` }}>

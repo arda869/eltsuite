@@ -7,6 +7,7 @@ import { surveyColour } from './colour';
 import { AnswerInput, type Load } from './AnswerInput';
 import { minutes } from './making';
 import type { About, Sent } from './store';
+import { LOOK, lookCover, lookPage, lookStrip, motifOf, sizeOf } from './look';
 import './survey.css';
 
 // A survey as people answer it: a cover, then the questions (one at a time, a section at a time, or all on one page, as its
@@ -14,7 +15,7 @@ import './survey.css';
 // Always light, whoever opens it: white and the survey's own colour.
 
 type Part = { section: SurveySection; /** Its heading stands over these questions. */ head: boolean; questions: SurveyQ[] };
-type Step = { key: string; parts: Part[]; questions: SurveyQ[] };
+export type Step = { key: string; parts: Part[]; questions: SurveyQ[] };
 /** The pages this person goes through, with the answers so far. */
 export function stepsOf(s: SurveyForm, answers: SurveyAnswers): Step[] {
   const path = pathOf(s, answers).steps.filter((x) => x.questions.length), step = (key: string, parts: Part[]): Step => ({ key, parts, questions: parts.flatMap((x) => x.questions) });
@@ -87,15 +88,18 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
       <p id={`q-${q.id}-problem`} className="svy-problem" role="alert">{wrong[q.id]}</p>
     </section>
   );
+  const lk = { motif: motifOf(about.title), tone: colour, at: at === 'cover' || at === 'end' ? at : 'step', i: Math.max(0, i), n: steps.length } as const;
   const last = i === steps.length - 1, notShown = preview && at === 'end' ? all.filter((q) => !numbers.has(q.id)) : [];
 
   return (
-    <div className="svy" data-light-ok="" data-at={at === 'cover' || at === 'end' ? at : 'step'} data-layout={survey.layout} style={{ ['--svy' as string]: colour }}>
+    <div className="svy" data-light-ok="" data-at={at === 'cover' || at === 'end' ? at : 'step'} data-layout={survey.layout} data-words={LOOK ? sizeOf(step) : undefined} data-left={LOOK && step ? Math.min(3, steps.length - 1 - i) : undefined} style={{ ['--svy' as string]: colour }}>
+      {lookPage(lk)}
       {preview && <div className="svy-preview" role="region" aria-label="Preview"><span><b>Preview</b> Try it each way. Nothing is sent.</span>{preview.onClose && <button type="button" className="btn small-btn" onClick={preview.onClose}>Close</button>}</div>}
       <div className="svy-page" ref={page}>
         {at === 'cover' ? (
           <div className="svy-cover">
             <div className="svy-front">
+              {lookCover({ motif: lk.motif, tone: colour, mins: minutes(survey), org: about.org || about.by || '' })}
               <span className="svy-logo">{about.logo ? <img src={about.logo} alt={about.org} /> : <><SuiteMark size={24} /><b>ELT Suite</b></>}</span>
               <div><h1 tabIndex={-1} data-start="">{about.title || 'Survey'}</h1>{who && <p>{who}</p>}</div>
             </div>
@@ -141,6 +145,7 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
             {survey.layout === 'all' && foot && <div className="svy-foot">{foot}</div>}
           </form>
         )}
+        {step && lookStrip(lk)}
       </div>
       {step && (
         <div className="svy-nav">
