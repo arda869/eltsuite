@@ -112,8 +112,8 @@ export async function learnersOnPdf(s, base) {
   await f.nth(2).fill('has been'); assert.ok(await inside(mia.locator('.pdf-box.is-answer').nth(2), f.nth(2)), 'a short one is in its box again');
   await shot(mia, 'pdf-answers-learner');
   // On a phone the page fits the lesson, a box that is pressed is large enough to write in, and the screen itself doesn't move sideways.
-  await mia.setViewportSize({ width: 390, height: 800 }); await mia.waitForTimeout(600);
-  assert.ok(await mia.locator('.pdf-box').evaluateAll((l) => l.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), 'every box is on the screen');
+  await mia.setViewportSize({ width: 390, height: 800 });
+  await until(() => mia.locator('.pdf-box').evaluateAll((l) => l.length > 0 && l.every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), 'every box is on the screen');
   await f.first().click(); await until(async () => (await f.first().boundingBox()).height >= 17 && await f.first().evaluate((x) => parseFloat(getComputedStyle(x).fontSize) * x.getBoundingClientRect().width / x.offsetWidth >= 15.9), 'a box that is pressed is large enough'); assert.ok(await mia.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); await shot(mia, 'pdf-answers-phone');
   await mia.setViewportSize({ width: 1366, height: 1300 });
   // Saved while she types: it is there when she comes back. Leo's copy is his own.
