@@ -5,6 +5,7 @@ import { inPlainWords, NOT_ASKED } from '../../functions/surveys/results.js';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { usePhone } from '../components/phone';
 import { NSelect } from '../components/Select';
+import { Chevron } from '../components/Chevron';
 import { PersonFace } from '../components/avatars';
 import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
@@ -15,7 +16,6 @@ import { Chart, answeredBy, people, wordsOf } from './charts';
 import './charts.css';
 import './answers.css';
 import { surveyColour } from './colour';
-
 import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { ThemesBar } from './Themes';
 import { closeWords, desk, newsOf, openNow, whyNot, type SurveyState } from './store';
@@ -90,7 +90,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
   const faceOf = (name: string, from: string) => { const same = asked.filter((x) => x.p.name === name && (x.classId ?? 'people') === from); return same.length === 1 ? same[0].p.key : undefined; };
   const face = (r: Row, size: number) => <PersonFace id={r.name ? faceOf(r.name, r.from in names ? r.from : 'people') : undefined} name={r.name || '?'} size={size} />;
   return (
-    <div className="sva"><div className="sva-page">
+    <div className="sva"><div className="sva-page" style={{ ['--svd-own' as string]: ink }}>
       <DashHead small title={title} survey={{ look, art }} tone={ink} end={!open} part={latest && turnout?.of ? turnout.done / turnout.of : undefined} when={[open ? 'Open' : 'Closed', state.rounds.length > 1 ? `round ${round.n}` : '', state.anonymous ? 'anonymous' : ''].filter(Boolean).join(' · ')}
         {...(quiet ? {} : { n: round.count, of: latest && turnout && !turnout.more ? `of ${people(turnout.of)} answered` : round.count === 1 ? 'person answered' : 'people answered' })}
         below={latest && turnout && turnout.more > 0 ? <span>{turnoutLine(turnout)}.</span> : waits ? <WaitWords least={reading?.least} /> : undefined}
@@ -103,7 +103,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
       </div>}
       <div role="status">{note && <p className="sva-note" data-bad={note.bad || undefined}><span>{note.t}</span>{note.tell && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void run(() => send(asked, `Please answer this survey again: ${title}. ${state.anonymous ? 'Your answers are anonymous.' : 'I can see your name with your answers.'}`), 'We couldn’t send the messages. Check your connection and try again.')}>Tell them in Messages</button>}<button type="button" className="btn small-btn" onClick={() => setNote(null)}>Close</button></p>}</div>
       {latest && turnout && turnout.done < turnout.of && (
-        <details className="sva-left"><summary>Who hasn’t answered ({turnout.of - turnout.done})</summary>
+        <details className="sva-left"><summary>Who hasn’t answered ({turnout.of - turnout.done})<Chevron /></summary>
           <dl>{turnout.groups.map((g) => <div key={g.key}><dt>{g.name}<small>{g.done} of {g.of} answered</small></dt><dd>{g.left.length ? <ul>{g.left.sort((a, b) => a.localeCompare(b)).map((x, i) => <li key={x + i}><PersonFace id={faceOf(x, g.key)} name={x} size={24} /> {x}</li>)}</ul> : 'Everyone has answered.'}</dd></div>)}</dl></details>
       )}
       {how === 'questions' && (wrong ? <p className="sva-note" role="alert"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={retry}>Try again</button></p>
@@ -128,7 +128,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
           <article className="sva-person">
             <header>{face(person, 64)}<div><h2>{person.name || 'No name'}</h2><p>{placeName(person.from, names)}, {when(person.at)}</p></div>
               <div className="sva-step"><button type="button" className="btn" aria-label="The person before" disabled={at === 0} onClick={() => void step(at - 1)}><UiIcon name="prev" size={16} /></button><span>{at + 1} of {table.n}</span><button type="button" className="btn" aria-label="The next person" disabled={at + 1 >= table.n} onClick={() => void step(at + 1)}><UiIcon name="next" size={16} /></button></div></header>
-            <dl>{((was) => qs.map((q, i) => { const has = answered(person.answers[q.id]), v = person.answers[q.id]; return <div key={q.id}><dt><span aria-hidden="true">{i + 1}</span>{q.prompt}</dt><dd data-none={!has || undefined}>{!has ? was.has(q.id) ? 'No answer' : NOT_ASKED : q.type === 'grid' && Array.isArray(v) ? <ul>{(q.rows ?? []).map((r, k) => <li key={k}><span>{r}</span><b>{v[k] >= 0 ? q.options?.[v[k]] : 'No answer'}</b></li>)}</ul> : q.type === 'rank' && Array.isArray(v) ? <ol>{v.map((x) => <li key={x}>{q.options?.[x]}</li>)}</ol> : `${inPlainWords(q, person.answers)}${q.type === 'scale' ? ` out of ${q.max ?? 5}` : q.type === 'nps' ? ' out of 10' : q.type === 'number' && q.unit ? ` ${q.unit}` : ''}`}{has && (q.type === 'scale' || q.type === 'nps') && typeof v === 'number' && <Pips n={v} of={q.type === 'nps' ? 10 : q.max ?? 5} />}</dd></div>; }))(asks(person))}</dl>
+            <dl>{((was) => qs.map((q, i) => { const has = answered(person.answers[q.id]), v = person.answers[q.id]; return <div key={q.id}><dt><span aria-hidden="true">{i + 1}</span>{q.prompt}</dt><dd data-none={!has || undefined}>{!has ? was.has(q.id) ? 'No answer' : NOT_ASKED : q.type === 'grid' && Array.isArray(v) ? <ul>{(q.rows ?? []).map((r, k) => <li key={k}><span>{r}</span><b>{v[k] >= 0 ? q.options?.[v[k]] : 'No answer'}</b></li>)}</ul> : q.type === 'rank' && Array.isArray(v) ? <ol>{v.map((x) => <li key={x}>{q.options?.[x]}</li>)}</ol> : `${inPlainWords(q, person.answers)}${q.type === 'scale' ? ` out of ${q.max ?? 5}` : q.type === 'nps' ? ' out of 10' : q.type === 'number' && q.unit ? ` ${q.unit}` : ''}`}{has && (q.type === 'scale' || q.type === 'nps') && typeof v === 'number' && <Pips n={q.type === 'nps' ? v : v + 1} of={q.type === 'nps' ? 10 : q.max ?? 5} />}</dd></div>; }))(asks(person))}</dl>
             <button type="button" className="btn" disabled={busy} onClick={() => void drop(person)}>Delete these answers</button>
           </article></div>
         ) : (

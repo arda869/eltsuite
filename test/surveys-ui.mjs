@@ -11,7 +11,7 @@ const idOf = (p) => new URL(p.url()).pathname.split('/')[2];
 const start = async (p, BASE, name = /^Blank survey/) => { await p.goto(`${BASE}/surveys`); await p.getByRole('button', { name }).first().click(); await p.waitForURL(/\/doc\//); await cards(p).first().waitFor(); return idOf(p); };
 /** Waits until the file holds what is on the page. */
 const until = async (p, id, ok, what) => { for (let i = 0; i < 60; i++) { if (ok(await kept(p, id))) return; await p.waitForTimeout(100); } throw Error(`Not kept: ${what}`); };
-const addKind = async (p, name) => { await p.getByRole('button', { name: 'Add a question', exact: true }).last().click(); await p.getByRole('menuitem', { name, exact: true }).click(); };
+const addKind = async (p, name) => { await p.getByRole('button', { name: 'Add a question', exact: true }).last().click(); await p.getByRole('dialog', { name: 'Add a question' }).getByRole('button', { name, exact: true }).click(); };
 /** Another tab of the same browser: a learner of the class, or somebody with no account. */
 async function person(s, BASE, who, path, size = { width: 390, height: 844 }) {
   const p = await s.ctx.newPage(); await p.setViewportSize(size);
@@ -92,7 +92,7 @@ async function classAnswers(s, BASE, axe) {
   // Said quietly on Home and in the list, until Answers is opened.
   await p.goto(`${BASE}/`); await p.getByRole('link', { name: /1 new answer to “What do you need\?”/ }).waitFor(); await axe(p, 'Home with a new answer'); await p.goto(`${BASE}/surveys`); await p.getByText('1 new answer', { exact: true }).first().waitFor(); await p.goto(`${BASE}/doc/${id}`);
   // Who has answered, of everyone who was asked, and who hasn't: for a survey with names.
-  await p.getByRole('tab', { name: 'Answers' }).click(); await p.getByText(/^1 of \d+ answered, open$/).waitFor(); await p.getByText(/^Who hasn’t answered/).click(); assert.doesNotMatch(await p.locator('.sva-left dd').first().textContent(), /Mia/); await axe(p, 'Who hasn’t answered'); await until(p, id, (x) => x.state.seen?.count === 1, 'the answers are seen');
+  await p.getByRole('tab', { name: 'Answers' }).click(); await p.getByRole('region', { name: 'People who answered' }).getByText(/^of \d+ people answered$/).waitFor(); await p.getByText(/^Who hasn’t answered/).click(); assert.doesNotMatch(await p.locator('.sva-left dd').first().textContent(), /Mia/); await axe(p, 'Who hasn’t answered'); await until(p, id, (x) => x.state.seen?.count === 1, 'the answers are seen');
   await p.getByRole('button', { name: 'By person' }).and(p.locator('[aria-pressed=true]')).waitFor(); await p.getByText('Not asked').first().waitFor(); await p.getByRole('tab', { name: 'Questions' }).click();
   await p.getByRole('tab', { name: 'Survey', exact: true }).click(); await p.getByText('Somebody has answered, so this can’t change any more.', { exact: false }).waitFor();
   // Closed by hand, it says so kindly.

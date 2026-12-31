@@ -179,8 +179,8 @@ test('an anonymous round: nothing under five, everyone’s words apart from each
 });
 
 test('a dashboard: made from the questions, a first row that is full, only what suits a question, and cleaned', () => {
-  const b = boardOf(undefined, def); assert.equal(b.auto, true); assert.equal(b.blocks[0].q, 'count');
-  let row = 0; for (const x of b.blocks) { row += x.w; if (row >= 4) break; } assert.equal(row, 4);
+  const b = boardOf(undefined, def); assert.equal(b.auto, true); assert.ok(b.blocks.every(x => x.q !== 'count'), 'how many answered stands over the blocks');
+  let row = 0; for (const x of b.blocks) { row += x.w; assert.ok(row <= 4, 'every row is full'); if (row === 4) row = 0; } assert.equal(row, 0);
   for (const x of b.blocks) assert.ok(looksFor(aboutOf(def, x).type).includes(x.show), x.q);
   // It follows the questions until somebody changes its blocks. Then it is theirs, also when it is empty.
   assert.equal(boardOf({ ...b, compare: 'rounds' }, { ...def, sections: [{ ...def.sections[0], questions: questionsOf(def).slice(0, 1) }] }).blocks.filter(x => !['count', 'score'].includes(x.q)).every(x => x.q === questionsOf(def)[0].id), true);
@@ -206,8 +206,10 @@ test('a shared dashboard: nothing under five even with names, no words unless th
 
 test('the colours of parts being compared differ in grey, or by their pattern, on a black and white copy', () => {
   const src = readFileSync(new URL('../src/surveys/charts.tsx', import.meta.url), 'utf8'), css = readFileSync(new URL('../src/surveys/charts.css', import.meta.url), 'utf8');
-  const colours = /PART_COLOURS = \[([^\]]+)\]/.exec(src)[1].match(/#[0-9a-f]{6}/g), light = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
-  const hatched = i => css.includes(`i[data-part='${i}']`), apart = (a, b) => (Math.max(light(a), light(b)) + .05) / (Math.min(light(a), light(b)) + .05); assert.equal(colours.length, 4);
+  assert.match(src, /partsOf = \(hex: string\) => \[hex, mix\(hex, '#ffffff', \.55\), mix\(hex, '#000000', \.5\), '#8f8880'\]/);
+  const mix = (a, b, k) => '#' + [1, 3, 5].map(i => { const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16); return Math.round(x + (y - x) * k).toString(16).padStart(2, '0'); }).join(''), light = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+  const hatched = i => css.includes(`i[data-part='${i}']`), apart = (a, b) => (Math.max(light(a), light(b)) + .05) / (Math.min(light(a), light(b)) + .05);
+  for (const hex of ['#b4502c', '#8c630f', '#99503a', '#75529b', '#3f609c', '#1d7478', '#4d4d4d']) { const colours = [hex, mix(hex, '#ffffff', .55), mix(hex, '#000000', .5), '#8f8880'];
   for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(apart(colours[i], colours[j]) >= 1.8 || hatched(i) !== hatched(j), `${colours[i]} and ${colours[j]}: ${apart(colours[i], colours[j]).toFixed(2)}`);
-  assert.ok(apart(colours[0], colours[1]) >= 1.8, 'blue and amber, without any pattern');
+  assert.ok(apart(colours[0], colours[1]) >= 1.8, 'the first two, without any pattern'); }
 });

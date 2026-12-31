@@ -5,7 +5,7 @@
 .dsb-words { position: relative; display: flex; flex-direction: column; align-items: flex-start; box-sizing: border-box; max-width: 560px; padding: 32px; }
 .dsb p { margin: 0; }
 .dsb-when { font: 700 14px/20px var(--sans); }
-.dsb :is(h1, h2) { margin: 4px 0 0; font: 600 32px/1.15 var(--serif); letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+.dsb.dsb :is(h1, h2) { margin: 4px 0 0; font: 600 32px/1.15 var(--serif); letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
 .dsb-n { display: flex; align-items: baseline; gap: 12px; margin-top: 24px; }
 .dsb-n b { font: 600 104px/.86 var(--serif); letter-spacing: -.045em; font-variant-numeric: lining-nums; }
 .dsb-n span { font: 600 20px/1.2 var(--serif); }
@@ -19,5 +19,5 @@ html:root .dsb .dsb-acts .btn:hover:not(:disabled) { background: #fffaf2; }
 .dsb :is(button):focus-visible { outline: 3px solid var(--svy); outline-offset: 2px; }
 @container (max-width: 640px) {
   .dsb.dsb.dsb { min-height: 0; padding-bottom: 164px; border-radius: 16px; }
-  .dsb.dsb.dsb .dsb-words { padding: 20px 20px 0; } .dsb :is(h1, h2) { font-size: 26px; } .dsb-n { margin-top: 16px; } .dsb-n b { font-size: 80px; } .dsb-words:has(.dsb-wait) { max-width: none; } html:root .dsb .dsb-acts .btn { height: 44px; }
+  .dsb.dsb.dsb .dsb-words { padding: 20px 20px 0; } .dsb.dsb :is(h1, h2) { font-size: 26px; } .dsb-n { margin-top: 16px; } .dsb-n b { font-size: 80px; } .dsb-words:has(.dsb-wait) { max-width: none; } html:root .dsb .dsb-acts .btn { height: 44px; }
 }

@@ -40,7 +40,7 @@ async function sent(p, BASE, { anonymous = false } = {}) {
 const tab = (p, name) => p.getByRole('tab', { name }).click();
 const pick = async (p, label, option) => { await p.getByLabel(label, { exact: true }).first().click(); await p.getByRole('option', { name: option }).click(); };
 /** How many people the dashboard is about: said once, and beside a chart only where it is another number. */
-const total = (p, n) => block(p, 'People who answered').getByText(`${n} people`, { exact: true });
+const total = (p, n) => p.getByRole('region', { name: 'People who answered' }).getByText(String(n), { exact: true });
 const block = (p, name) => p.locator('.dsh-block').filter({ has: p.getByRole('heading', { name, exact: true }) });
 
 async function answers({ p, errors }, BASE, axe) {
@@ -69,7 +69,7 @@ async function answers({ p, errors }, BASE, axe) {
 async function dashboard(s, BASE, axe) {
   const { p, errors } = s, { id, desk, answer } = await sent(p, BASE);
   await tab(p, 'Dashboard'); await p.getByText('No answers yet. The charts fill as people answer.').waitFor();
-  await answer(12); await total(p, 12).waitFor(); assert.equal(await p.getByText('12 people answered').count(), 0); await axe(p, 'The dashboard a survey has by itself');
+  await answer(12); await total(p, 12).waitFor(); assert.equal(await p.getByText('12 people answered').count(), 0); { const bars = await p.locator('.dsh-block[data-star] .svd-col').evaluateAll((l) => l.map((c) => [Number(c.querySelector('b').textContent), c.querySelector('i').getBoundingClientRect().height])), most = Math.max(...bars.map((b) => b[0])), high = Math.max(...bars.map((b) => b[1])); assert.ok(bars.length && high > 40); for (const [n, h] of bars) assert.ok(Math.abs(h / high - n / most) < 0.02, `a bar is as high as its number: ${JSON.stringify(bars)}`); } await axe(p, 'The dashboard a survey has by itself');
   assert.equal(await dash(p, id), undefined, 'looking at it keeps nothing');
   // A click only selects; the arrow keys on its handle and corner move it and change its size.
   const speed = block(p, 'How was the speed?'), order = () => p.locator('.dsh-block').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')));
@@ -107,7 +107,7 @@ async function dashboard(s, BASE, axe) {
 async function anonymous({ p, errors }, BASE, axe) {
   const { id, answer } = await sent(p, BASE, { anonymous: true });
   await answer(4); await tab(p, /^Answers/); await p.getByRole('heading', { name: 'The survey is open' }).waitFor(); await p.getByText('nobody sees the answers until you close the survey', { exact: false }).waitFor(); assert.equal(await p.getByRole('button', { name: 'By person' }).count(), 0); assert.equal(await p.getByText('Part 1').count(), 0);
-  await tab(p, 'Dashboard'); await p.getByText('The results show when it closes, if five people or more have answered.', { exact: false }).waitFor(); await block(p, 'People who answered').getByText('This shows when the survey closes.').waitFor(); assert.equal(await p.getByText('0 people').count(), 0); assert.equal(await p.getByRole('button', { name: 'Filter', exact: true }).count(), 0);
+  await tab(p, 'Dashboard'); await p.getByRole('heading', { name: 'The survey is open' }).waitFor(); await p.getByText('nobody sees the answers until you close the survey', { exact: false }).waitFor(); assert.equal(await p.locator('.dsh-block').count(), 0); await p.getByRole('button', { name: 'Arrange the charts to come' }).click(); await p.locator('.dsh-block').first().getByText('This shows when the survey closes.').waitFor(); await p.getByRole('button', { name: 'Hide the charts to come' }).click(); assert.equal(await p.getByText('0 people').count(), 0); assert.equal(await p.getByRole('button', { name: 'Filter', exact: true }).count(), 0);
   await answer(16, { from: 4 }); await p.waitForTimeout(800); assert.equal(await p.getByText('20 people').count(), 0, 'open, it says nothing of how many have answered'); await axe(p, 'An anonymous dashboard while it is open');
   // While it is open there is nothing to compare; when it has closed, the maker is told what comparing does.
   await p.getByLabel('Compare', { exact: true }).first().click(); assert.deepEqual(await p.getByRole('option').allTextContents(), ['Everyone together']); await p.keyboard.press('Escape');
@@ -180,7 +180,7 @@ async function many(s, BASE, axe) {
   for (const [who, sees] of [['mate1', true], ['mate2', false]]) {
     const v = await s.ctx.newPage(); await v.addInitScript((u) => sessionStorage.setItem('mockuid', u), who); await v.goto(`${BASE}/surveys/${id}/dashboard`);
     if (!sees) { await v.getByRole('heading', { name: 'You can’t open this dashboard' }).waitFor(); await v.close(); continue; }
-    await v.getByRole('heading', { name: 'After the course', level: 1 }).waitFor(); await block(v, 'People who answered').getByText('2500').first().waitFor(); await v.getByText('B1 Evening').first().waitFor(); assert.doesNotMatch(await v.locator('body').innerText(), /A person|Said \d/); assert.equal(await v.getByRole('button', { name: 'Add a block' }).count(), 0);
+    await v.getByRole('heading', { name: 'After the course', level: 1 }).waitFor(); await total(v, 5000).waitFor(); await v.getByText('B1 Evening').first().waitFor(); assert.doesNotMatch(await v.locator('body').innerText(), /A person|Said \d/); assert.equal(await v.getByRole('button', { name: 'Add a block' }).count(), 0);
     for (const w of [1280, 390, 320]) { await v.setViewportSize({ width: w, height: 800 }); assert.ok(await wide(v) <= 0, `sideways at ${w}`); } await axe(v, 'A dashboard a colleague was shown'); await v.close();
   }
   assert.equal(errors.length, 0, errors.join('; '));
