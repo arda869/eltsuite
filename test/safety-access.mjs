@@ -107,6 +107,17 @@ try {
   await blockFor(db, auth('solo'), { key: 'ana', on: false });
   await assertSucceeds(start('dm_other'));
 
+  // ---- a teacher and a learner each keep their side of their chat
+  await put({ 'chats/dm_leo_ana': dm('leo', 'ana', { leo: 'learner', ana: 'teacher' }), 'chats/bare': dm('ana', 'kai', { kai: 'learner' }), 'chats/pals': dm('leo', 'kai', { leo: 'learner', kai: 'learner' }), 'chats/club2': { kind: 'group', createdBy: 'ana', classId: 'c1', members: ['ana', 'mia'], names: {}, roles: { ana: 'teacher', mia: 'learner' }, lastAt: 1 } });
+  await assertSucceeds(send('ana', 'dm_ana_mia', 'k1', 'See you'));
+  for (const [uid, id] of [['ana', 'dm_ana_mia'], ['u-mia', 'dm_ana_mia'], ['u-leo', 'dm_leo_ana'], ['ana', 'dm_leo_ana'], ['ana', 'bare']]) await assertFails(deleteDoc(doc(as(uid), `chats/${id}`)));
+  await assertFails(deleteDoc(msg('ana', 'dm_ana_mia', 'k1'))); await assertFails(deleteDoc(msg('u-mia', 'dm_ana_mia', 'k1')));
+  // Their own list, and only theirs. A message can still be taken back.
+  await assertSucceeds(updateDoc(doc(as('ana'), 'chats/dm_ana_mia'), { 'hidden.ana': t })); await assertFails(updateDoc(doc(as('ana'), 'chats/dm_ana_mia'), { 'hidden.mia': t }));
+  await assertSucceeds(getDoc(msg('u-mia', 'dm_ana_mia', 'k1'))); await assertSucceeds(takeBack('ana', 'dm_ana_mia', 'k1')); await db.doc('chats/dm_ana_mia').update({ hidden: {} });
+  // Colleagues, classmates and groups as before.
+  for (const [uid, id] of [['ana', 'dm_other'], ['u-leo', 'pals'], ['ana', 'club2']]) await assertSucceeds(deleteDoc(doc(as(uid), `chats/${id}`)));
+
   // ---- the words we don't allow, with a list made up for this test
   await assertSucceeds(send('u-mia', 'all', 'w0', 'You are a zorblat')); // no list yet
   await changeWords(db, { add: 'zorblat\nplim plam, crun' }, 'boss');

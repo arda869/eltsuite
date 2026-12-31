@@ -5,7 +5,7 @@ import { LaterLeft } from '../../messages/later/Waiting';
 import { safetyRows } from '../../components/ReportWindow';
 import { useBlocked } from '../../lib/safety';
 import { useClassChats } from '../../messages/classChat/useClassChats';
-import { isClassChat, mayCall, messageRules } from '../../lib/classRules';
+import { bothKeep, isClassChat, mayCall, messageRules } from '../../lib/classRules';
 import { lineOf } from '../../lib/chatLast';
 import { useShortcutPlace } from '../../lib/shortcuts';
 import { useBackCloses } from '../../lib/touch';
@@ -79,6 +79,9 @@ type Show = (typeof SHOWS)[number];
 const SHOW_LABEL: Record<Show, string> = { all: 'All', colleagues: 'Colleagues', learners: 'Learners', groups: 'Groups' };
 
 // The two addresses People took over, kept for links in emails, notifications and bookmarks.
+/** A teacher and a learner each keep their own side of their chat. */
+const KEEPS = (name: string) => `${name} keeps the chat, so its messages can still be reported.`;
+
 export function OldPeopleAddress({ show }: { show?: Show }) {
   const { search, hash, state } = useLocation();
   const p = new URLSearchParams(search);
@@ -254,15 +257,16 @@ function People() {
     }
   };
 
-  // A chat of a past class is a teacher's of that class to delete for everyone. Anyone else takes it out of their own list.
-  const forGood = (c: Chat) => { const k = classOf(c.classId); return teacher && (k ? k.teacherId === uid || k.coTeachers?.[uid ?? '']?.role === 'co' : c.shut?.why === 'gone'); };
+  // A past class's group is its teacher's to delete for everyone. Anyone else, and both sides of a teacher and learner's chat, take it out of their own list.
+  const forGood = (c: Chat) => { const k = classOf(c.classId); return teacher && !bothKeep(c) && (k ? k.teacherId === uid || k.coTeachers?.[uid ?? '']?.role === 'co' : c.shut?.why === 'gone'); };
   // A chat's menu. Deleting asks first.
   const drop = async (c: Chat) => {
     if (!me) return;
     const all = deletesForAll(c, me.key) && !isSelf(c), good = c.shut && forGood(c);
     const name = chatTitle(c, me.key);
     const which = c.kind === 'dm' ? `the chat with ${name}` : `the chat “${name}”`;
-    const ok = await ask(good ? `Delete ${which} for good? ${c.kind === 'dm' ? `You and ${name}` : `All ${c.members.length} people`} lose the chat’s messages, voice notes and files.${c.shut?.why === 'archived' ? ' The class stays.' : ''} You can’t undo this.` : c.shut ? `Delete ${which}? The chat goes from your list, and you can’t open it again. Other people in it keep the chat. You can’t undo this.` : all ? `Delete ${which}? It will be deleted for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? Its messages will be deleted for you, but not for the others. If someone writes again, you’ll see the chat again.`, { ok: good ? 'Delete for good' : 'Delete chat', cancel: isSelf(c) ? 'Keep the notes' : 'Keep the chat' });
+    const ok = await ask(good ? `Delete ${which} for good? ${c.kind === 'dm' ? `You and ${name}` : `All ${c.members.length} people`} lose the chat’s messages, voice notes and files.${c.shut?.why === 'archived' ? ' The class stays.' : ''} You can’t undo this.` : c.shut ? `Delete ${which}? The chat goes from your list, and you can’t open it again. ${bothKeep(c) ? KEEPS(name) : 'Other people in it keep the chat.'} You can’t undo this.`
+      : bothKeep(c) ? `Delete ${which}? The chat goes from your list, with its messages. ${KEEPS(name)} If one of you writes again, you’ll see the chat again, with only the new messages. You can’t undo this.` : all ? `Delete ${which}? It will be deleted for everyone in it, with all its messages. You can’t undo this.` : isSelf(c) ? 'Delete your notes to self? You can’t undo this.' : `Delete ${which}? Its messages will be deleted for you, but not for the others. If someone writes again, you’ll see the chat again.`, { ok: good ? 'Delete for good' : 'Delete chat', cancel: isSelf(c) ? 'Keep the notes' : 'Keep the chat' });
     if (!ok) return;
     try {
       await (good ? deleteForGood(c) : deleteChat(c, me.key));

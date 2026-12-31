@@ -12,7 +12,7 @@ import { onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import type { AnswerKey } from './questions';
 import { oldIcon } from '../emoji/icons';
 import { groupName } from '../../functions/messaging/group-name.js';
-import { isClassChat, kindsIn } from '../../functions/messaging/class-rules.js';
+import { bothKeep, isClassChat, kindsIn } from '../../functions/messaging/class-rules.js';
 import { groupWithout } from './groupMembers';
 import { onItsWay } from './onItsWay';
 import { HIDDEN_LINE, useBlocked, whyRefused } from './safety';
@@ -244,11 +244,12 @@ export const addToGroup = (c: Chat, people: Person[]) => serverChat({ chatId: c.
 export const removeFromGroup = (c: Chat, key: string) => updateDoc(doc(col, c.id), groupWithout(c, key));
 // Deleting a chat: the person who started it deletes it for everyone; anyone else deletes it from
 // their own list, with its messages so far (as in WhatsApp). A new message brings it back.
-export const deletesForAll = (c: Chat, me: string) => c.createdBy === me && !c.shut;
+// Between a teacher and a learner it is always their own list only (bothKeep).
+export const deletesForAll = (c: Chat, me: string) => c.createdBy === me && !c.shut && !bothKeep(c);
 export const deleteChat = (c: Chat, me: string) => (deletesForAll(c, me)
   ? httpsCallable(getFunctions(app, 'us-central1'), 'deleteConversation')({ chatId: c.id })
   : updateDoc(doc(col, c.id), { [`hidden.${me}`]: serverNow() }));
-/** For everyone, with all its messages: a teacher of a past class (functions/messaging/delete.js). */
+/** For everyone, with all its messages: a teacher, a past class’s group (functions/messaging/delete.js). */
 export const deleteForGood = (c: Chat) => httpsCallable(getFunctions(app, 'us-central1'), 'deleteConversation')({ chatId: c.id });
 export const leaveGroup = (c: Chat, me: string) => updateDoc(doc(col, c.id), { members: arrayRemove(me) });
 export const renameGroup = (c: Chat, title: string) => updateDoc(doc(col, c.id), { title: title.trim() });
