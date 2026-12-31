@@ -28,6 +28,7 @@ import { sessionId, type Attempt, type CardProgress, type Help, type Played, typ
 import { BUCKET_LABEL, inBucket, leftToDo, type Bucket, type DoneRule } from './classReport';
 import { comesBack, NEW_PER_SESSION, RATINGS, reviewPlan, whenLabel } from './review';
 import { Ring } from './Hero';
+import { endMark } from '../lib/fullStop';
 import './modes.css';
 import './phone-cards.css';
 
@@ -720,7 +721,7 @@ function Test({ cfg, cards, all, study, opts, full }: ModeProps & { full?: OnPho
                   </div>
                 )}
                 {q.kind === 'written' && <input className="fs-in st-write-in" value={answers[n] ?? ''} disabled={done} onChange={(e) => setAnswers({ ...answers, [n]: e.target.value })} aria-label={`Answer ${n + 1}`} placeholder="Write your answer" autoComplete="off" spellCheck={false} />}
-                {done && outcomes[n] !== 'right' && <span className="st-right-a">{outcomes[n] === 'skipped' ? 'Not answered. ' : outcomes[n] === 'near' ? 'Nearly, but the spelling is different. ' : ''}{q.kind === 'truefalse' ? (q.isTrue ? <>The answer is <b>true</b>.</> : <>The answer is <b>false</b>. It’s <b><Words t={q.answer} /></b>.</>) : <>Answer: <b><Words t={q.answer} /></b>{q.prompt.backIpa && <> <IpaLine ipa={q.prompt.backIpa} /></>}</>}</span>}
+                {done && outcomes[n] !== 'right' && <span className="st-right-a">{outcomes[n] === 'skipped' ? 'Not answered. ' : outcomes[n] === 'near' ? 'Nearly, but the spelling is different. ' : ''}{q.kind === 'truefalse' ? (q.isTrue ? <>The answer is <b>true</b>.</> : <>The answer is <b>false</b>. It’s <b><Words t={q.answer} /></b>{endMark(q.answer)}</>) : <>Answer: <b><Words t={q.answer} /></b>{q.prompt.backIpa && <> <IpaLine ipa={q.prompt.backIpa} /></>}</>}</span>}
               </>
             )}
           </li>
