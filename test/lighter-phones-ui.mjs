@@ -65,8 +65,26 @@ async function fromTheRight(s, BASE, axe) {
   await x.ctx.close();
 }
 
+// What a learner's class home asks for: not the document editor, the lesson renderer or Settings. The lesson comes once the
+// home is there and still, and only when the phone doesn't save data.
+async function lightHome(s, BASE, axe) {
+  const HEAVY = /\/src\/(editor\/TaskEditor|components\/TaskRenderer|pages\/SettingsPage|pages\/LearnerLesson|collab\/CollabDoc)\.tsx/;
+  for (const saves of [true, false]) {
+    const x = await learner(s, BASE, { width: 360, height: 640 }), { ctx } = x; await x.f.close();
+    if (saves) await ctx.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true, addEventListener() {}, removeEventListener() {} } }));
+    const f = await ctx.newPage(); f.setDefaultTimeout(Number(process.env.PHONE_WAIT) || 30000); const asked = []; f.on('request', (r) => { const m = HEAVY.exec(r.url()); if (m) asked.push(m[1]); });
+    await f.goto(`${BASE}/dev.html?as=Mia`); await f.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
+    await f.goto('about:blank'); asked.length = 0; await f.goto(`${BASE}/`); const lesson = f.getByRole('link', { name: /By the sea/ }).first(); await lesson.waitFor();
+    assert.deepEqual(asked, [], 'the home is there without them');
+    if (saves) { await f.waitForTimeout(7000); assert.deepEqual(asked, [], 'nothing comes behind their back on a phone that saves data'); await pic(f, 'home'); await axe(f, 'A learner’s class home that loaded less'); }
+    else await until(f, 'The lesson is fetched while the home is still', async () => asked.includes('pages/LearnerLesson') && asked.includes('components/TaskRenderer'));
+    await lesson.tap(); await f.locator('.task-frame .task-title').waitFor(); await ctx.close();
+  }
+}
+
 export const lighterPhoneJourneys = {
   'No internet on a learner’s phone: Check says so beside the button, and checks by itself when it is back': checkOffline,
   'No internet on a learner’s phone: signing out with answers not sent asks first': signOutOffline,
   'Words from the right on a learner’s phone: messages, cards and answers read well, the time covers nothing, and a chat’s bar fits larger letters': fromTheRight,
+  'A learner’s class home is light: no editor, lesson or Settings until they are needed, and none ahead of time with data saving on': lightHome,
 };
