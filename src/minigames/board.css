@@ -97,6 +97,15 @@
 .mini .mini-card.is-end { display: flex; flex-direction: column; }
 .mini .mini-card.is-end > * { flex: none; }
 .mini .mini-card.is-end > .mini-again { flex: 0 1 auto; min-height: 56px; overflow: auto; }
+/* Large enough to read from the back of a room, where there is room for it. */
+.mini.is-roomy .mini-card.is-end { box-sizing: border-box; width: 600px; max-width: min(680px, 100%); padding: 32px 40px; }
+.mini.is-roomy .is-end .mini-stars svg { width: 72px; height: 72px; }
+.mini.is-roomy .is-end h3 { font-size: 44px; }
+.mini.is-roomy .is-end p { font-size: 22px; }
+.mini.is-roomy .is-end .mini-again { margin-top: 16px; }
+.mini.is-roomy .is-end .mini-again h4 { font-size: 24px; margin-bottom: 8px; }
+.mini.is-roomy .is-end .mini-again li { gap: 12px; font-size: 24px; }
+.mini.is-roomy .is-end .mini-row { margin-top: 24px; }
 .mini.is-side .mini-card.is-end { max-width: min(600px, 100%); padding-block: 12px 14px; }
 .mini.is-side .is-end .mini-stars svg { width: 32px; height: 32px; }
 .mini.is-side .is-end h3 { font-size: 26px; }
