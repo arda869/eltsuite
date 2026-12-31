@@ -276,11 +276,12 @@ const STAR = 'M24 5.5l5.4 11 12.1 1.8-8.8 8.5 2.1 12L24 33.1l-10.8 5.7 2.1-12-8.
 
 // The result after checking, in the words every style has. Young learners also get the owl and a star
 // that fills with the right answers (drawings only: nothing is said that the words do not say).
-export function YoungScore({ on, got, total, children }: { on: boolean; got: number; total: number; children: React.ReactNode }) {
-  if (!on) return <span className="score">{children}</span>;
+export function YoungScore({ on, got, total, say, children }: { on: boolean; got: number; total: number; /** Read out as one line when the keyboard is brought here after a check. */ say?: string; children: React.ReactNode }) {
+  const heard = say ? { role: 'group', 'aria-label': say, tabIndex: -1, 'data-result': '' } : {};
+  if (!on) return <span className="score" {...heard}>{children}</span>;
   const all = total > 0 && got >= total;
   return (
-    <span className={'score yl-score' + (all ? ' all' : '')}>
+    <span className={'score yl-score' + (all ? ' all' : '')} {...heard}>
       <YoungBuddy mood={all ? 'cheer' : got > 0 || !total ? 'happy' : 'think'} size={52} />
       {total > 0 && <span className="yl-medal" aria-hidden="true">
         <svg viewBox="0 0 48 48" width="40" height="40">

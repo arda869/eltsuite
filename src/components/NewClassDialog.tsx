@@ -20,6 +20,7 @@ import { SuggestionInput } from './SuggestionInput';
 import { useState } from 'react';
 import { createClass, TRAINING_ADDS, type ClassKind } from '../lib/classes';
 import { theme, THEMES, type ThemeKey } from '../lib/themes';
+import { AGE_GROUP } from '../../functions/messaging/class-rules.js';
 
 const COURSES = ['CELTA', 'CertTESOL', 'Delta Module 1', 'Delta Module 2', 'Delta Module 3', 'DipTESOL', 'TKT', 'In-service training', 'MA TESOL'];
 
@@ -54,7 +55,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       const org = currentOrg();
       const pol = org?.policy;
       let opened = false;
-      await makeThing({ kind: 'class', line: 'Making your class…', thing: 'class', where: 'Classes', opens: fetchClassPage, failed: (e) => { throw e; } }, async () => `/class/${await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), ages: kind === 'training' ? 'adults' : ages!, policy: pol, level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } })}`, (to) => { opened = true; onCreated(to.slice('/class/'.length)); });
+      await makeThing({ kind: 'class', line: 'Making your class…', thing: 'class', where: 'Classes', opens: fetchClassPage, failed: (e) => { throw e; } }, async () => `/class/${await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), ages: kind === 'training' ? 'adults' : ages!, policy: pol, level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile:{...learningProfile,ageGroup:AGE_GROUP[ages!]}}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } })}`, (to) => { opened = true; onCreated(to.slice('/class/'.length)); });
       if (!opened) onClose(); // left before it was made
     } catch (err) {
       console.error(err);

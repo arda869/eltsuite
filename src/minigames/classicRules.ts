@@ -1,3 +1,4 @@
+import { plainI } from '../lib/plainI';
 import type { MiniGame, MiniItem, MiniSettings } from './model';
 import type { MiniMark, MiniPlay } from './rules';
 import { chance } from './soundRules';
@@ -13,7 +14,7 @@ export const COMPUTER = 'computer';
 // What is typed and what is chosen ---------------------------------------------------------
 
 /** Words as they are compared: capitals, curly quotes, extra spaces and the full stop don't matter. */
-export const plainly = (s: string) => s.normalize('NFC').toLocaleLowerCase('en').replace(/[’‘`´]/g, "'").replace(/[“”"]/g, '').replace(/\s+/g, ' ').replace(/^[\s.,!?…]+|[\s.,!?…]+$/g, '').trim();
+export const plainly = (s: string) => plainI(s.normalize('NFC')).toLocaleLowerCase('en').replace(/[’‘`´]/g, "'").replace(/[“”"]/g, '').replace(/\s+/g, ' ').replace(/^[\s.,!?…]+|[\s.,!?…]+$/g, '').trim();
 export const sameWords = (a: string, b: string) => plainly(a) === plainly(b);
 /** An answer as a teacher writes it. “went / had gone” or “went; had gone”: either is right. “went | goed | gone”: choices, the right
  * one first or with a star. Nothing: it is said aloud. */

@@ -2,6 +2,7 @@
 import { fixedText } from './cached-text.js';
 import { sameWords } from './media-contract.js';
 import { linesIn, partsIn } from '../media/recording-part.js';
+import { profileOf } from '../messaging/class-rules.js';
 const validId = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 // The native picture store accepts a single small raster. Do not send file bytes to the model.
@@ -154,7 +155,7 @@ export async function prepareActivityAssets(tx,env,requests){
   let next=0;
   return requests.map(request=>{
     if(!request.sourceRef){
-      const adult=(env.cls.get('learningProfile')?.ageGroup??'Adults')==='Adults';
+      const adult=(profileOf(env.cls)?.ageGroup??'Adults')==='Adults';
       const source=request.style==='photo'?'commons':adult?'editorial':'generate';
       return {...request,...(request.kind==='image'?{source}:{}),status:'queued'};
     }

@@ -309,7 +309,7 @@ export function Board({ attrs, me, preview, demo }: { attrs: BoardAttrs; me?: Bo
               </span>
             )}
             <button type="submit" className="btn small-btn primary bd-send" disabled={!text.trim() || busy}>
-              {isNotes ? 'Stick it on the wall' : 'Post'}
+              Post
             </button>
           </span>
         </form>

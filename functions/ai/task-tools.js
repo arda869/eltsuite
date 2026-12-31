@@ -27,6 +27,7 @@ import { liveStage } from './live.js';
 import { showTaskWork } from './live-tasks.js';
 import { stoppedFailure, wasStopped } from './stop-job.js';
 import { PRACTICE_TASK, checkNewSentences, practicePoints, withoutPeople } from './practice-points.js';
+import { profileOf } from '../messaging/class-rules.js';
 // What a new task is asked for, kept as constants so that the provider may keep them for a while (cached-text.js).
 const IDEAS_ONLY='\nIDEAS ONLY: Return exactly two genuinely different, concise options, not full activities. For differentiation return one support option and one challenge option addressing the SAME objective and comparable duration. Describe concrete changes to the existing native tasks (e.g. gap to choices; word bank removal), never just extra work. For next activity, read the whole lesson sequence and suggest two pedagogically justified next moves, recycling language where useful. Teacher direction takes precedence. No abstract teacher jargon in titles.';
 const ONE_ACTIVITY='\nCreate exactly ONE complete activity with stageId "tool" and exactly the requested minutes. Follow the teacher-selected direction. Differentiation must preserve the original learning aim and change scaffolding or demand, not append more work. Keep important source texts and context. Use no additional versions or roles in this request. For next activity, build a coherent next step from the lesson already taught. Create needed audio/images through mediaPlan, with complete scripts. Never refer to an image or recording that you have not supplied in mediaPlan. Do not invent existing learner evidence. When differentiating, existing pictures, recordings and dialogues are retained automatically; keep the same source and adapt only the response/scaffold. Do not request replacement media for these existing resources.';
@@ -60,7 +61,7 @@ async function practiceInput(d,{db,uid,cls,minutes}) {
  const names=[...learners.docs.map(l=>l.get('displayName')),me.get('displayName')].filter(n=>typeof n==='string');
  const uids=learners.docs.map(l=>l.get('authUid')).filter(Boolean),said=uids.length?await db.getAll(...uids.map(u=>db.doc('aiAgreements/'+u))):[],off=new Set(said.filter(a=>a.get('answer')==='later').map(a=>a.id));
  let practisePoints;try{practisePoints=practicePoints(d.points,names,off);}catch(e){fail(e.message);}
- const ages=cls.get('learningProfile')?.ageGroup;
+ const ages=profileOf(cls)?.ageGroup;
  return {level:cls.get('level')??'',...(typeof ages==='string'?{ageGroup:ages.slice(0,60)}:{}),...(cls.get('kind')==='training'?{trainingProfile:{programme:String(cls.get('trainingProfile')?.programme??cls.get('level')??'').slice(0,60)}}:{}),practisePoints,teacherDirection:withoutPeople(names)(d.direction.trim()),mode:'practice',minutes};
 }
 export async function taskTools(req,{db,uid,cls,apiKey,model}) {
@@ -73,7 +74,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   const tasks=(await sources(item)).filter(t=>!t.family||t.family===t.id);
   const minutes=Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=60?d.minutes:10;
   const classMedia=await taskMediaContext({db,uid,cls,tasks,direction:d.direction,title:saved.get('title')});
-  const cacheId=hash({version:2,classMedia,model,classId:d.classId,itemId:d.itemId,title:saved.get('title'),objective:saved.get('speakingFocus')??'',level:cls.get('level')??'',profile:cls.get('learningProfile')??{},training:cls.get('trainingProfile')??null,tasks,minutes,direction:d.direction});
+  const cacheId=hash({version:2,classMedia,model,classId:d.classId,itemId:d.itemId,title:saved.get('title'),objective:saved.get('speakingFocus')??'',level:cls.get('level')??'',profile:profileOf(cls)??{},training:cls.get('trainingProfile')??null,tasks,minutes,direction:d.direction});
   const cache=db.doc(`aiPrivate/${uid}/ideaCache/${cacheId}`);
   const requestId=await db.runTransaction(async tx=>{
    const c=await tx.get(cache),previous=c.get('requestId');
@@ -203,7 +204,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  const missing=scope.flatMap(t=>[...taskQuestions(t.content)].filter(([qid,n])=>['gap','choice','mcq','match','dropgap','order','writing','pq'].includes(n.type)&&!hasAnswer(t.key[qid])).map(([qid,n])=>({taskId:t.id,questionId:qid,type:n.type,kind:n.attrs?.kind??'',currentKey:t.key[qid]??null})));
  if(d.mode==='answers'&&!missing.length)return {status:'completed',result:{entries:[],issues:['The existing inline answer keys are already filled.']},media:[]};
  const minutes=Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=60?d.minutes:10;
- const input=practice?await practiceInput(d,{db,uid,cls,minutes}):{classProfile:cls.get('learningProfile')??{},trainingProfile:cls.get('trainingProfile')??null,level:cls.get('level')??'',lessonTitle:itemSnap.get('title'),learningObjective:itemSnap.get('speakingFocus')??'',sourceTasks:scope,isFirstActivity:!scope.length,missingAnswers:missing,teacherDirection:d.direction,mode:d.mode,includeImage:d.mode==='next'&&d.step==='generate'&&d.includeImage===true,minutes};
+ const input=practice?await practiceInput(d,{db,uid,cls,minutes}):{classProfile:profileOf(cls)??{},trainingProfile:cls.get('trainingProfile')??null,level:cls.get('level')??'',lessonTitle:itemSnap.get('title'),learningObjective:itemSnap.get('speakingFocus')??'',sourceTasks:scope,isFirstActivity:!scope.length,missingAnswers:missing,teacherDirection:d.direction,mode:d.mode,includeImage:d.mode==='next'&&d.step==='generate'&&d.includeImage===true,minutes};
  if(Buffer.byteLength(JSON.stringify(input))>48000)fail('This lesson is too large for one request. Use the tool on an individual activity.');
  const classMedia=practice?{recordings:[],images:[]}:await taskMediaContext({db,uid,cls,tasks:scope,direction:d.direction,title:itemSnap.get('title')});
  if(!practice)input.classMedia=classMedia;

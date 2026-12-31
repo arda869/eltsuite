@@ -122,6 +122,8 @@ import { useSteadyKeys, useKeepWriting } from './steady';
 import { drawnCards, isAnswered, matchWant, normalise, pickState, questionIds, scoreQuestion, splitKey, countWords, splitWords, textOf, type AnswerKey, type PickState, type Response, type Responses } from '../lib/questions';
 import { PickStage, type PickLook } from './PickStage';
 import { rightSay } from '../lib/rightSay';
+import { gapWords } from '../lib/gapWords';
+import { radioKeys, radioTab } from '../lib/radioKeys';
 import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, paragraphLead, questionLeads, readOnlyClock, rowsOf, saidNumber } from '../lib/questionNumbers';
 import { AnswerTally } from '../messages/ask/tally';
 import '../messages/ask/tally.css';
@@ -334,6 +336,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const steady = useSteadyKeys(content);
   useKeepWriting(content);
   // A Collab document being read: its own numbers, as they are where it is written (collab/numbering.ts).
+  const nearby = useMemo(() => gapWords(content), [content]);
   const docLook = useContext(DocLook), docNums = useMemo(() => (docLook && content ? numberJson(content, docLook.headNumbers) : null), [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const docRefs = useMemo(() => { if (!docLook || !content) return null; const refs = refData(content, docLook.headNumbers), heads = headList(refs); return { refs, heads, keys: readKeys(refs, heads) }; }, [docLook?.headNumbers, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const docBoxes = useMemo(() => (docLook && content ? boxesOf(content, docLook.styles) : null), [docLook?.styles, content]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -433,6 +436,8 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
   const plainExamples = numberedExamples(content);
   const wideGaps = cellWideGaps(content, gaps), longGaps = gapLength(gaps) === 'long';
   const said = (id: string) => saidNumber(numbering, id);
+  // “Question 1: I … to Tokyo twice”: a question in a sentence is named with the words around it.
+  const called = (id: string) => `Question ${said(id)}${nearby[id] ? `: ${nearby[id]}` : ''}`;
   // Questions whose number is drawn at the start of their sentence (see 'paragraph').
   const leadNum = new Set<string>();
   const leads = questionLeads(content);
@@ -576,14 +581,14 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
       return (
         <span key={key} className="gap-wrap lg-wrap" data-qid={id}>
           {num(id)}
-          <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={`Question ${said(id)}`} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
+          <LetterGap key={id + pf(id)} pattern={String(node.attrs.pattern)} value={value} disabled={disabled} label={called(id)} className={pf(id)} onChange={(v) => onChange?.(id, v)} />
           {lineChip(node)}
         </span>
       );
     return (
       <span key={key} className={'gap-wrap' + (wideGaps.has(id) ? ' cell-wide' : longGaps ? ' long' : '')} style={wideGaps.has(id) ? { width: `calc(100% - ${wideGaps.get(id)}em)` } : undefined} data-qid={id}>
         {num(id)}
-        <GapInput key={id + pf(id)} className={pf(id)} aria-label={`Question ${said(id)}`} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
+        <GapInput key={id + pf(id)} className={pf(id)} aria-label={called(id)} value={value} disabled={disabled} onChange={(e) => onChange?.(id, e.target.value)} />
         {node.attrs?.stem && <span className="wf-stem">{node.attrs.stem}</span>}
         {lineChip(node)}
       </span>
@@ -655,7 +660,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
         else onChange?.(id, chosen.includes(i) ? '' : i);
       };
       return (
-        <span key={key} className="slash-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={`Question ${said(id)}`}>
+        <span key={key} className="slash-choice" data-qid={id} role={multi ? 'group' : 'radiogroup'} aria-label={called(id)} onKeyDown={multi ? undefined : radioKeys}>
           {num(id)}
           {shown.map(({ o, i }, k) => {
             const state = optionState(id, i, chosen, correct);
@@ -667,6 +672,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
                   type="button"
                   role={multi ? 'checkbox' : 'radio'}
                   aria-checked={chosen.includes(i)}
+                  tabIndex={multi ? undefined : radioTab(chosen.includes(i), k === 0, shown.some((x) => chosen.includes(x.i)))}
                   key={i + pf(id)}
                   className={'slash-opt ' + state + pf(id)}
                   disabled={lockedId(id)}
@@ -844,7 +850,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
           key={id + pf(id)}
           className={'drop-slot' + (value ? ' filled' : '') + (picked ? ' ready' : '') + pf(id)}
           disabled={disabled}
-          aria-label={value ? `Question ${said(id)}: ${value}. Tap to remove` : `Question ${said(id)}: empty. Pick a word, then tap here`}
+          aria-label={value ? `Question ${said(id)}: ${value}. Tap to remove` : `Question ${said(id)}: empty. Pick a word, then tap here${nearby[id] ? `. ${nearby[id]}` : ''}`}
           onClick={() => {
             if (picked) {
               onChange?.(id, picked);

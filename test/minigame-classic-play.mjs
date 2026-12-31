@@ -108,6 +108,8 @@ export async function tray({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await M.locator('.mini-stars').waitFor(); if (shots) await T.screenshot({ path: `${shots}/missing-pane.png` });
   await until(T, 'the end does not reach the teacher', async () => /Finished: 2 of 2 right/.test(await pane(T)));
 }
+/** The question with its answer in the gap: “She is ill.” */
+const filled = (l) => l[1].replace('…', () => l[0].split(' | ')[0]);
 const RUN = [['is | are | am', 'She … ill.'], ['are | is | am', 'We … late.'], ['am | is | are', 'I … here.']];
 const LONG = { timeout: 60_000 };
 /** The question on the board, once it is asked: its line. The gap in it is drawn as a line to fill. */
@@ -124,10 +126,10 @@ export async function dash({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   const M = await learner(ctx, BASE, d, 'Mia', 'td', desk);
   await M.locator('.mini-go').click(); const first = await asked(M); await fits(M, 'the tracks');
   const [right, wrong] = first[0].split(' | '); await track(M, wrong).click();
-  await mine(M, `The answer is “${right}”`);
+  await mine(M, `The answer is “${filled(first)}”`);
   const list = await openPane(T); await until(T, 'a wrong answer does not reach the teacher', async () => (await list.locator('.mini-tried').allInnerTexts()).some((t) => t.includes(wrong)));
   const seen = [];
-  for (let k = 0; k < 3; k++) { const l = await asked(M); seen.push(l[1]); await track(M, l[0].split(' | ')[0]).click(); await mine(M, `“${l[0].split(' | ')[0]}” is right`); }
+  for (let k = 0; k < 3; k++) { const l = await asked(M); seen.push(l[1]); await track(M, l[0].split(' | ')[0]).click(); await mine(M, `“${filled(l)}” is right`); }
   assert.equal(seen.at(-1), first[1], 'the wrong one does not come back last: ' + seen); assert.equal(new Set(seen).size, 3);
   await M.locator('.mini-stars').waitFor(LONG); if (shots) await T.screenshot({ path: `${shots}/track-pane.png` });
   await until(T, 'the end does not reach the teacher', async () => /Finished: 3 of 3 right/.test(await pane(T)));
@@ -140,7 +142,7 @@ export async function dashTogether({ ctx, p: T, demo: d }, BASE, { shots } = {})
   for (const [k, p] of [M, L, M].entries()) {
     const a = await asked(M), b = await asked(L); assert.equal(a[1], b[1], 'the two screens ask different questions'); if (!k) await fits(L, 'the tracks on a phone');
     const word = a[0].split(' | ')[0]; await track(p, word).click();
-    for (const q of [M, L]) await until(q, 'the answer is on one screen only', async () => (await plate(q)).includes(`“${word}” is right`) || (await q.locator('.mini-stars').count()) > 0);
+    for (const q of [M, L]) await until(q, 'the answer is on one screen only', async () => (await plate(q)).includes(`“${filled(a)}” is right`) || (await q.locator('.mini-stars').count()) > 0);
   }
   for (const p of [M, L]) await p.locator('.mini-stars').waitFor(LONG);
   const list = await openPane(T); await until(T, 'the pane does not say who answered', async () => { const t = await list.innerText(); return /by Mia/.test(t) && /by Leo/.test(t) && /3 of 3 right/.test(await pane(T)); });

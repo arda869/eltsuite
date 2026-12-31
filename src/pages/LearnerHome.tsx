@@ -12,7 +12,8 @@ import { SharedRecordings } from '../components/Recordings';
 import { comingUp, isNow, titleOf, useClassSessions, whenText as sessionWhen } from '../lib/sessions';
 import { external, joinText, joinUrl, videoLabel } from '../lib/meetings';
 import { tr, useClassTerms } from '../lib/terms';
-import { AccountNudge } from './SettingsPage';
+import { AccountNudge } from '../components/AccountNudge';
+import { fetchLearnerLesson, fetchNextPage } from '../lib/fetchAhead';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, doc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
@@ -41,7 +42,7 @@ import { Practise, dueWordCount, useFlash } from '../components/Practise';
 import { useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presenceBeat';
 import { NoticeToasts } from '../components/NoticeToasts';
-import { AnnouncementCards } from '../components/LiveExtras';
+import { AnnouncementCards } from '../components/AnnouncementCards';
 import { LiveWho } from '../components/LiveWho';
 import { AvatarPicker } from '../components/AvatarPicker';
 import { ItemTile } from '../components/LessonModeSwitch';
@@ -99,10 +100,11 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
     setAskPicture(false);
   };
   const [live, setLiveState] = useState<LiveState | null | undefined>(undefined);
-  // Not over a live lesson: it waits until the lesson is over. Once open it stays, whatever starts behind it.
-  const [pictureTime, setPictureTime] = useState(false);
+  // Never over a live lesson, where Join is what matters: it goes when a lesson starts and comes back when the lesson is over.
   const inLesson = live === undefined || isLive(live);
-  useEffect(() => { if (!inLesson) setPictureTime(true); }, [inLesson]);
+  // A lesson is what they open next: its code comes once their lessons are here and the page is still, not before. Not on a connection that saves data.
+  const here = !!items.length;
+  useEffect(() => (here ? fetchNextPage(fetchLearnerLesson) : undefined), [here]);
 
   useEffect(() => {
     setC(lastKnown(`learner class ${classId}`));
@@ -333,7 +335,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
       <AnnouncementCards live={live} classId={classId} learnerId={profile?.role === 'learner' ? profile.learnerId : ''} />
       <NoticeToasts classId={classId} to={profile?.role === 'learner' ? profile.learnerId : ''} link={(i, tk) => (i === 'disc' ? `/discuss/${tk}` : `/learn/${i}?task=${tk}`)} />
       <LearnerBar classId={classId} c={c} title={onlyLessons ? 'Lessons' : 'Home'} on={onlyLessons ? 'lessons' : 'home'} />
-      {profile && !profile.avatar && askPicture && pictureTime && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
+      {profile && !profile.avatar && askPicture && !inLesson && <AvatarPicker classIds={[classId]} onClose={closePicture} />}
 
       {c === null || c?.status === 'deleted' ? (
         <p className="placeholder">{tr(NOT_IN_CLASS)}</p>

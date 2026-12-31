@@ -20,8 +20,12 @@ const REASONS: [Reason, string, string, string][] = [
   ['unkind', 'hand', 'Unkind or scary', 'It’s unkind or threatening'],
   ['rude', 'discuss', 'Rude', 'It has rude words or pictures'],
   ['private', 'lock', 'Asks about private things', 'It asks for private things'],
+  ['meet', 'person', 'They want to meet me', 'It asks a learner to meet'],
+  ['worried', 'info', 'I’m worried about someone', 'I’m worried about someone'],
   ['other', 'help', 'Something else', 'It’s something else'],
 ];
+// Somebody may not be safe: where to get help stands under the choice before the report is even sent.
+const SERIOUS: Reason[] = ['unkind', 'private', 'meet', 'worried'];
 const first = (n: string) => n.split(' ')[0];
 
 export function ReportHost() {
@@ -33,14 +37,14 @@ export function ReportHost() {
 function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
   const [about, setAbout] = useState(a.who?.length === 1 ? a.who[0] : a.who ? null : { key: a.block?.key ?? '', name: a.name });
   const [reason, setReason] = useState<Reason | null>(null), [note, setNote] = useState(''), [alsoBlock, setAlsoBlock] = useState(false);
-  const [to, setTo] = useState(''), [young, setYoung] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sent, setSent] = useState(''), done = useRef<HTMLParagraphElement>(null);
+  const [to, setTo] = useState(''), [adult, setAdult] = useState('an adult'), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sent, setSent] = useState(''), done = useRef<HTMLParagraphElement>(null);
   const of: ReportOf | null = a.who ? (about ? { ...(a.of as Extract<ReportOf, { key: string }>), key: about.key } : null) : a.of;
   const canBlock = a.who ? (about && a.block !== null ? about : null) : a.block;
   const name = about?.name ?? '', key = JSON.stringify(of);
   useEffect(() => {
     let on = true;
     setTo('');
-    if (of) void whoReads(of).then((r) => { if (on) { setTo(r.to); setYoung(!!r.young); } }, () => {});
+    if (of) void whoReads(of).then((r) => { if (on) { setTo(r.to); setAdult(r.young ? 'a grown-up' : r.adults ? 'somebody' : 'an adult'); } }, () => {});
     return () => { on = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (sent) done.current?.focus(); }, [sent]);
@@ -58,10 +62,17 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
       setBusy(false);
     }
   };
+  const serious = a.learner && !!reason && SERIOUS.includes(reason);
+  const help = (
+    <div className="rpw-help" role={sent ? undefined : 'status'}>
+      <UiIcon name="info" size={18} />
+      <p><b>Tell {adult} you trust now.</b> Don’t wait for an answer to your report. If you are in danger, call your local emergency number.</p>
+    </div>
+  );
   if (sent) return (
     <Window size="sm" className="rpw" title="Your report is sent" onClose={onClose} initial=".rpw-ok" actions={<button type="button" className="btn primary rpw-ok" onClick={onClose}>Close</button>}>
-      <p ref={done} tabIndex={-1} role="status">Thank you. Your report is with {sent}.{alsoBlock && canBlock ? ` You also blocked ${first(canBlock.name)}.` : ''}</p>
-      <p>{a.learner ? `If you don’t feel safe, tell ${young ? 'a grown-up' : 'somebody'} you trust now.` : 'You’ll hear how it ended here, in Messages. If someone is in danger now, tell the person who looks after safeguarding at your school.'}</p>
+      <p ref={done} tabIndex={-1} role="status">Thank you. Your report is with {sent}.{serious ? ' They will read your report.' : ''}{alsoBlock && canBlock ? ` You also blocked ${first(canBlock.name)}.` : ''}</p>
+      {serious ? help : <p>{a.learner ? `If you don’t feel safe, tell ${adult} you trust now.` : 'You’ll hear how it ended here, in Messages. If someone is in danger now, tell the person who looks after safeguarding at your school.'}</p>}
     </Window>
   );
   const what = a.of.kind === 'person' ? `Report ${name}` : `Report ${THING[a.of.kind]}`;
@@ -82,8 +93,9 @@ function ReportWindow({ a, onClose }: { a: Asked; onClose: () => void }) {
         <legend>What’s wrong?</legend>
         {REASONS.map(([k, icon, learner, teacher]) => <label key={k} className={'rpw-row' + (a.learner ? ' rpw-tile' : '')}><input type="radio" name="rpw-why" checked={reason === k} onChange={() => setReason(k)} /> {a.learner && <UiIcon name={icon} size={22} />} <span>{a.learner ? learner : teacher}</span></label>)}
       </fieldset>
+      {serious && help}
       <label className="field rpw-note">
-        <span>{a.learner ? 'Say more, if you want' : 'Anything to add? (you don’t have to)'}</span>
+        <span>{reason === 'worried' ? (a.learner ? 'Who are you worried about? What happened?' : 'Who are you worried about? (you don’t have to say)') : a.learner ? 'Say more, if you want' : 'Anything to add? (you don’t have to)'}</span>
         <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       {canBlock && <label className="rpw-row rpw-block"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} /> <span>Block {first(canBlock.name)} too</span></label>}

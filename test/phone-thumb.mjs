@@ -183,7 +183,7 @@ async function yourClass(s, BASE) {
     assert.equal(await rows.locator('button, [role=button]').count(), 0, 'a learner’s row is one button'); assert.equal(await rows.first().getAttribute('role'), 'button'); assert.match(await rows.first().getAttribute('aria-label'), /: 0 of 2 answered/);
     const got = await pane.evaluate((e) => { const R = (x) => x.getBoundingClientRect(), h = R(e.querySelector('.pho-grab')), over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1, seen = R(e.querySelector('.pseen')); return { handle: Math.round(h.top - R(e).top) <= 16 && h.width > 30, covered: [...e.querySelectorAll('.pname, .psig, .person')].filter((x) => !x.contains(e.querySelector('.pseen')) && over(R(x), seen)).map((x) => x.innerText), low: [...e.querySelectorAll('.lg-row')].filter((r) => R(r).height < 44).length }; });
     assert.deepEqual(got, { handle: true, covered: [], low: 0 }, `Your class at ${width} px`); await room(f, '.live-panel button', 'Your class');
-    const b = await rows.first().boundingBox(); await f.touchscreen.tap(b.x + b.width - 20, b.y + b.height / 2); await f.locator('.detail-dialog').waitFor(); await f.context().close();
+    await rows.first().scrollIntoViewIfNeeded(); await f.waitForTimeout(200); const b = await rows.first().boundingBox(); await f.touchscreen.tap(b.x + b.width - 20, b.y + b.height / 2); await f.locator('.detail-dialog').waitFor(); await f.context().close();
   }
 }
 

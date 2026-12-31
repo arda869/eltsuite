@@ -2,6 +2,7 @@ import { notice } from '../schwa/store';
 import { rowsWillMove } from '../lib/rowMotion';
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
+import { sentLink } from '../start/steps';
 import { readNames } from '../lib/nameList';
 import { HOW_LEARNERS_JOIN, LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
@@ -10,6 +11,7 @@ import { ask, askChoice, tell } from '../lib/ask';
 import { openAsLearner, openAsUser } from '../lib/proxy';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useClassAnswers } from '../lib/reports';
+import { useWaitingInStep } from '../lib/waitingSync';
 import { answersToRead, piecesToMark, type Piece } from '../lib/markWork';
 import { looseName } from '../../functions/learning/learner-name.js';
 import { addLearners, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
@@ -28,6 +30,7 @@ import { isOnline, usePresence } from '../lib/presence';
 import { ago } from '../lib/activity';
 import { LearnerDetail } from './LearnerDetail';
 import { MoreButton } from './MoreButton';
+import { PinButton } from './PinButton';
 import { PhoneSheet, RowSwipe, SheetRow } from './phone';
 import { PickSheet } from './phone/PickSheet';
 import { usePhone } from '../lib/useMedia';
@@ -59,6 +62,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
   const answers = useClassAnswers(manage ? '' : c.id);
+  useWaitingInStep(c.id, answers, items, !manage && canEdit(c, user?.uid));
   const pieces = useMemo(() => (manage || !user || !canEdit(c, user.uid) ? [] : piecesToMark(answers, items, [...learners, ...moved])), [manage, user, c, answers, items, learners, moved]);
   const [marking, setMarking] = useState<Piece | null>(null), [reading, setReading] = useState<Piece[] | null>(null);
   const theirs = (x: Piece, l: Learner) => x.learner.id === l.id || !!x.group?.people.some((p) => p.id === l.id);
@@ -211,6 +215,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
 
   function printCards(list: Learner[] = sorted) { printPins(c, list.map((l) => ({ name: l.displayName, pin: pins[l.id] ?? '—' }))); }
   function printPins(c: ClassDoc, list: { name: string; pin: string }[]) {
+    sentLink(c);
     const rows = list
       .map(
         (l) =>
@@ -284,13 +289,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
                 </span>
                 {!manage && !phone && <LangChips classId={c.id} learner={l} all={learners} edits={edits} />}
                 {waits(l) > 0 && <button type="button" className="cw-note wait" onClick={() => setMarking(pieces.find((x) => theirs(x, l)) ?? null)}>{waits(l)} to mark</button>}
-                {!edits || phone ? null : own[l.id] ? (
-                  <span className="lr-own" title={tr('Only the learner knows their password. If they forget it, you can remove them and add them again, but they’ll have a new account without their work.')}>Own {own[l.id]}</span>
-                ) : (
-                  <button type="button" className={'lr-pin' + (shown[l.id] ? ' on' : '')} aria-label={shown[l.id] ? `Hide ${first}’s PIN, ${(pins[l.id] ?? '').split('').join(' ')}` : `Show ${first}’s PIN`} onClick={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))}>
-                    {shown[l.id] ? <b>{pins[l.id] ?? '—'}</b> : 'Show PIN'}
-                  </button>
-                )}
+                {edits && !phone && <PinButton name={l.displayName} pin={pins[l.id]} own={own[l.id]} on={!!shown[l.id]} onPress={() => setShown((x) => ({ ...x, [l.id]: !x[l.id] }))} />}
                 <span className="lr-acts">
                   {!manage && !(phone && edits) && <button type="button" className="cw-more" aria-label={`Message ${first}`} data-tip={`Message ${first}`} onClick={() => void message(l)}><UiIcon name="message" size={18} /></button>}
                   {edits && <MoreButton label={`More for ${l.displayName}`} items={() => menu(l)} />}
@@ -337,7 +336,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
         </>}>
           <p className="lr-how">They sign in at <b>{link}</b> with their name and {movedTo ? 'this new PIN' : 'their PIN'}.{movedTo && <> Their class code is now <b>{movedTo.classCode}</b>. The old code and PIN don’t work for them any more.</>}</p>
           <div className="inv-ways">
-            <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(joinedIn, a.name, a.pin)).join('\n\n')).then((ok) => setCopied(ok))}><UiIcon name="copyall" size={16} /> {copied ? 'Copied' : 'Copy to send'}</button>
+            <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(joinedIn, a.name, a.pin)).join('\n\n')).then((ok) => (setCopied(ok), ok && sentLink(joinedIn)))}><UiIcon name="copyall" size={16} /> {copied ? 'Copied' : 'Copy to send'}</button>
             <button type="button" className="btn" onClick={() => printPins(joinedIn, joined)}><UiIcon name="print" size={16} /> {movedTo ? 'Print their PIN card' : 'Print PIN cards'}</button>
           </div>
           <ul className="lr-pins">{joined.map((a) => <li key={a.name}><span>{a.name}</span><b>{a.pin}</b></li>)}</ul>

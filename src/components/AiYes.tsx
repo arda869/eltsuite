@@ -71,7 +71,7 @@ export function AiYesSettings({ learner, Row, Toggle }: { learner: boolean } & P
       <Row title={label} hint={learner ? (on ? 'Your teacher chooses if your class uses AI. You can turn AI off for yourself' : 'Off: what you do here doesn’t go to AI. Your teacher can still use AI to help with feedback') : on ? 'What an AI job needs is sent to a company whose AI we use: OpenAI, Google, Anthropic, ElevenLabs, Microsoft or Runway. This is for your classes too. Turn this off and nothing more is sent' : 'Off: nothing of yours is sent to an AI company, and AI is off in your classes. Voice notes still work, without their words'}>
         <Toggle label={label} on={on} onChange={save} />
       </Row>
-      <p className="hint ay-more"><Link to="/privacy">Read about AI and privacy</Link></p>
+      <p className="hint ay-more"><Link to={learner ? '/privacy/learners' : '/privacy'}>Read about AI and privacy</Link></p>
       {error && <p className="error" role="alert">{error}</p>}
     </>
   );

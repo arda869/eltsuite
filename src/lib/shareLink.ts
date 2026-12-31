@@ -39,7 +39,7 @@ export function shutToLearners(item: Pick<Item, 'hidden' | 'locked' | 'topicId' 
   return shut === 'hidden' ? 'The topic is hidden' : shut === 'locked' ? 'The topic is locked' : '';
 }
 /** “Copy link for learners”, in the lesson’s menus: on a computer too, because the address there is the teacher’s own. */
-export const learnersLinkRow = (item: Item, topics: Topic[]) => {
+export const learnersLinkRow = (item: Item, topics: Topic[], sent?: () => void) => {
   const shut = shutToLearners(item, topics);
-  return { label: 'Copy link for learners', icon: 'link', hint: shut || undefined, why: true, disabled: !!shut, onClick: () => void copyLink(`${learnOrigin()}/learn/${encodeURIComponent(item.id)}`, 'Link copied. Learners in the class can open the lesson.', true) };
+  return { label: 'Copy link for learners', icon: 'link', hint: shut || undefined, why: true, disabled: !!shut, onClick: () => (sent?.(), void copyLink(`${learnOrigin()}/learn/${encodeURIComponent(item.id)}`, 'Link copied. Learners in the class can open the lesson.', true)) };
 };

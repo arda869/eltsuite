@@ -7,7 +7,7 @@ import { SchwaSettings } from '../schwa/SchwaSettings';
 import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
-import { setStartHidden, STEPS, useStart } from '../start/steps';
+import { isFinished, setStartHidden, STEPS, useStart } from '../start/steps';
 import { TeacherPassword } from '../components/TeacherPassword';
 import { ChangeName } from '../components/ChangeName';
 import { SpellingSettings } from '../spelling/SpellingSettings';
@@ -18,7 +18,7 @@ import { NSelect } from '../components/Select';
 import { answerOf, profileFieldsOf, saveProfileAnswer, useAccount, useMyOrg, useTeacherProfile, type ProfileField } from '../lib/admin';
 import { ProfileIcon } from '../components/ProfileIcons';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { notSession } from '../lib/classes';
 import { collection, doc, getDoc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
@@ -32,6 +32,7 @@ import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { AppSetupDialog, usePush } from '../components/AppSetup';
 import { TextSizes } from '../components/TextSizeControl';
 import { isStandalone } from '../lib/push';
+import { radioKeys } from '../lib/radioKeys';
 import { ThemeChoice } from '../lib/theme';
 import { buzz, buzzOn, canBuzz, setBuzz } from '../lib/buzz';
 import { AFTER, chime, enterSendOn, saveEnterSend, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../lib/chat';
@@ -55,6 +56,7 @@ import { AiYesSettings } from '../components/AiYes';
 import { CalendarSettings } from './timetable/CalendarSettings';
 import { setLessonStartHidden, useLessonStartHidden } from '../editor/LessonStart';
 import { Window, WinCloseIcon } from '../components/Window';
+import { maySignOut } from '../lib/unsentAnswers';
 import './control.css';
 import './settings.css';
 
@@ -397,7 +399,7 @@ export function SettingsPage() {
 
         {!isLearningTab() && <Section icon="lock" title="Account">
           <Row title="Sign out" hint="On this device">
-            <button type="button" className="btn small-btn" onClick={signOutNow}>
+            <button type="button" className="btn small-btn" onClick={() => void maySignOut(user?.uid).then((ok) => { if (ok) void signOutNow(); })}>
               Sign out
             </button>
           </Row>
@@ -463,15 +465,15 @@ function ReadingRows() {
   const { profile, setReading } = useAuth();
   const r = profile?.reading ?? {};
   const seg = (label: string, names: string[], value: number, set: (i: 0 | 1 | 2) => void) => (
-    <span className="seg small-seg" role="radiogroup" aria-label={label}>
-      {names.map((n, i) => <button key={n} type="button" role="radio" aria-checked={value === i} className={value === i ? 'on' : ''} onClick={() => set(i as 0 | 1 | 2)}>{n}</button>)}
+    <span className="seg small-seg" role="radiogroup" aria-label={label} onKeyDown={radioKeys}>
+      {names.map((n, i) => <button key={n} type="button" role="radio" aria-checked={value === i} tabIndex={value === i ? 0 : -1} className={value === i ? 'on' : ''} onClick={() => set(i as 0 | 1 | 2)}>{n}</button>)}
     </span>
   );
   return (
     <>
-      <Row title="Text size" hint="In tasks"><span className="set-sizes"><TextSizes /></span></Row>
+      <Row title="Text size" hint={profile?.role === 'learner' ? 'In tasks, on Home and in flashcards' : 'In tasks'}><span className="set-sizes"><TextSizes /></span></Row>
       <Row title="Clearer font" hint="Dyslexia-friendly letters"><Toggle label="Clearer font" on={r.font === 'clear'} onChange={(v) => setReading({ font: v ? 'clear' : 'default' })} /></Row>
-      <Row title="Line focus" hint={byTouch() ? 'Dims everything except the paragraph you tap' : 'Dims everything except the paragraph under your pointer'}><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
+      <Row title="Line focus" hint={byTouch() ? 'Marks the paragraph you tap' : 'Dims everything except the paragraph you point at or type in'}><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
       <Row title="High contrast" hint="Darker words and lines"><Toggle label="High contrast" on={!!r.contrast} onChange={(v) => setReading({ contrast: v })} /></Row>
       <Row title="Letter spacing">{seg('Letter spacing', ['Normal', 'Wide', 'Wider'], r.letter ?? 0, (i) => setReading({ letter: i }))}</Row>
       <Row title="Line spacing">{seg('Line spacing', ['Normal', 'Open', 'Wide'], r.line ?? 0, (i) => setReading({ line: i }))}</Row>
@@ -674,28 +676,6 @@ export function LearnerAccount({ uid, classId }: { uid: string; classId: string 
   );
 }
 
-// On a learner's home: a reminder when the class asks everyone to link an email.
-export function AccountNudge({ uid, required }: { uid: string; required: boolean }) {
-  const [need, setNeed] = useState(false);
-  useEffect(() => {
-    if (!required || isLearningTab()) return setNeed(false); // a teacher here as a learner keeps their email to themselves
-    const google = auth.currentUser?.providerData.some((p) => p.providerId === 'google.com');
-    if (google) return setNeed(false);
-    getDoc(doc(db, 'users', uid)).then((s) => setNeed(!s.data()?.contactEmail), () => {});
-  }, [uid, required]);
-  if (!need) return null;
-  return (
-    <Link to="/settings" className="lh-nudge">
-      <UiIcon name="person" size={16} />
-      <span>
-        <b>Link your email</b>
-        <span className="hint">Your teacher asks everyone to link Google or an email address. Then you can sign in easily and hear about new messages.</span>
-      </span>
-      <span className="lh-nudge-go">Link it ›</span>
-    </Link>
-  );
-}
-
 // The profile an organisation asks its teachers for: the fields its admins chose, saved as you type.
 function OrgProfile({ uid }: { uid: string }) {
   const org = useMyOrg();
@@ -734,11 +714,12 @@ function ProfileAnswer({ f, value, onSave }: { f: ProfileField; value: string; o
   );
 }
 
-// The Get started list on Home: hidden from Home, it can be shown again here.
+// The Get started list on Home: hidden from Home, it can be shown again here. Finished, there is nothing to show.
 function StartSetting({ uid }: { uid: string }) {
   const s = useStart(uid);
   const [busy, setBusy] = useState(false);
   const done = s ? STEPS.filter((x) => s.done[x.id]).length : 0;
+  if (s && isFinished(s.done)) return <Row title="Get started list" hint="You’ve finished the list."><span /></Row>;
   return (
     <Row title="Get started list" hint={s?.hidden ? `Hidden from Home. ${done} of ${STEPS.length} steps done.` : `On Home. ${done} of ${STEPS.length} steps done.`}>
       <button type="button" className="btn small-btn" disabled={!s || busy} onClick={async () => { setBusy(true); try { await setStartHidden(!s?.hidden); } finally { setBusy(false); } }}>

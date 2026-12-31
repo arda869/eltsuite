@@ -1,10 +1,11 @@
 // “What to practise again” for one lesson, for its teacher: the questions most learners got wrong, counted here from the answers
 // they handed in, with no AI. No names are in the result. Only pure rules, so they can be tested in Node.
+import { plainI } from './plainI';
 import type { JSONContent } from '@tiptap/react';
 import { classMistakes, type MistakeRow } from '../../functions/ai/class-mistakes.js';
 import { keyWithSame, shownAnswers, shownContent, shownKey } from './keptPlaces';
 import { answerNeeds, EXAM_MARKER, type NeedsItem } from './needs';
-import { isAnswered, isCorrect, isHandedIn, matchWant, questionIds, scoreQuestion, type AnswerKey, type Response } from './questions';
+import { isAnswered, isCorrect, isHandedIn, isMarkedByHand, matchWant, questionIds, scoreQuestion, type AnswerKey, type Response } from './questions';
 import { questionNode, textFor } from './questionText';
 import type { AnswerDoc, Task } from './tasks';
 
@@ -24,7 +25,7 @@ type LessonTask = Pick<Task, 'id' | 'title' | 'instructions' | 'content' | 'fami
 type Early = { learnerUid: string; itemId: string; taskId: string; qid: string; wrong: string };
 type Row = { id: string; question: string; answer: string; got: boolean; wrote: string };
 
-const same = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[\s.,!?;:’']+/g, ' ').trim();
+const same = (s: string) => plainI(s).toLowerCase().normalize('NFKC').replace(/[\s.,!?;:’']+/g, ' ').trim();
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 /** Sorting and matching are right or wrong row by row, as learners see them. */
 function rowsOf(content: JSONContent, qid: string, key: AnswerKey, r: Response): Row[] | null {
@@ -47,7 +48,7 @@ function readAnswer(t: LessonTask, a: AnswerDoc, early: Early[]): Row[] {
     const rows = rowsOf(content, q.id, key, r);
     if (rows) return rows.map((x) => ({ ...x, got: x.got || !x.wrote }));
     const text = textFor(content, q.id, key, r), right = isCorrect(e, r) || !isAnswered(r);
-    const question = (text.prompt && text.prompt !== 'Question' ? text.prompt : t.instructions || t.title).replace(/\s+/g, ' ').replace(/ ([.,!?;:])/g, '$1').trim();
+    const question = asked(t, text.prompt);
     if (!question || !text.answer.trim()) return [];
     // Put right since, but wrong when it was first checked.
     if (right && before) return [{ id: q.id, question, answer: text.answer, got: false, wrote: before.wrong }];
@@ -55,16 +56,53 @@ function readAnswer(t: LessonTask, a: AnswerDoc, early: Early[]): Row[] {
   });
 }
 
+type Counted = { item: NeedsItem; tasks: LessonTask[]; answers: AnswerDoc[]; /** The class list: nobody else's answers count. */ uids: string[]; /** An exam counts for a learner once it is all marked, as in Reports. */ ready?: (uid: string) => boolean };
+/** The checked answers that are counted, each with its task. */
+function counted({ item, tasks, answers, uids, ready = () => true }: Counted): { t: LessonTask; a: AnswerDoc }[] {
+  const here = new Set(uids), byTask = new Map(tasks.filter((t) => t.kind !== 'section').map((t) => [t.id, t]));
+  return answers.flatMap((a) => {
+    const t = byTask.get(a.taskId);
+    return !t || a.itemId !== item.id || a.taskId === EXAM_MARKER || !a.checked || !here.has(a.learnerUid) || !ready(a.learnerUid) || (t.exam && answerNeeds(a, item).mark) ? [] : [{ t, a }];
+  });
+}
+/** A question as it stands in a task, or the task's instruction where it has no words of its own. */
+const asked = (t: LessonTask, prompt: string) => (prompt && prompt !== 'Question' ? prompt : t.instructions || t.title).replace(/\s+/g, ' ').replace(/ ([.,!?;:])/g, '$1').trim();
+
+/** `n`: how many learners handed it in without an answer, of how many. */
+export type EmptyQuestion = { id: string; question: string; task: string; n: number; of: number };
+/** The questions learners left empty in work they handed in: the most often first, then as they come in the lesson. */
+export function leftEmpty(all: Counted): EmptyQuestion[] {
+  const by = new Map(all.tasks.map((t) => [t.id, t])), at = (id: string) => all.tasks.findIndex((t) => t.id === id);
+  const found = new Map<string, { at: number; question: string; task: string; of: Set<string>; who: Set<string> }>();
+  for (const { t, a } of counted(all)) {
+    if (!t.content) continue;
+    const content = shownContent(t.content), key = shownKey(keyWithSame(t.content, t.key)), responses = shownAnswers(t.content, a.responses ?? {});
+    const add = (qid: string, question: string, empty: boolean) => {
+      const id = [t.family ?? t.id, qid, same(question)].join('|');
+      const q = found.get(id) ?? { at: at(t.id), question, task: (by.get(t.family ?? '') ?? t).title, of: new Set<string>(), who: new Set<string>() };
+      found.set(id, q);
+      q.of.add(a.learnerUid);
+      if (empty) q.who.add(a.learnerUid);
+    };
+    for (const q of questionIds(content, responses)) {
+      const e = key[q.id], r = responses[q.id], hand = isMarkedByHand(q);
+      // Notes for the learner alone, and tasks that don't count, can be left empty.
+      if (!e || e.ungraded || (!hand && (isHandedIn(q) || scoreQuestion(e, r).max === 0))) continue;
+      const rows = hand ? null : rowsOf(content, q.id, key, r);
+      if (rows) rows.forEach((x) => add(x.id, x.question, !x.wrote));
+      else { const words = asked(t, textFor(content, q.id, key, r).prompt); if (words) add(q.id, words, !isAnswered(r)); }
+    }
+  }
+  return [...found].filter(([, q]) => q.who.size).map(([id, q]) => ({ id, question: q.question, task: q.task, n: q.who.size, of: q.of.size, at: q.at }))
+    .sort((a, b) => b.n - a.n || a.at - b.at).map(({ at: _, ...q }) => q);
+}
+
 export function practiseAgain({ item, tasks, answers, uids, early = [], feedback = [], ready = () => true }: {
-  item: NeedsItem; tasks: LessonTask[]; answers: AnswerDoc[]; /** The class list: nobody else's answers count. */ uids: string[];
   early?: Early[]; /** Mistakes in writing and speaking feedback that has been sent. */ feedback?: MistakeRow[];
-  /** An exam counts for a learner once it is all marked, as in Reports. */ ready?: (uid: string) => boolean;
-}): { points: PracticePoint[]; /** Learners whose work is counted. */ learners: number } {
+} & Counted): { points: PracticePoint[]; /** Learners whose work is counted. */ learners: number } {
   const here = new Set(uids), byTask = new Map(tasks.filter((t) => t.kind !== 'section').map((t) => [t.id, t])), mine = early.filter((m) => m.itemId === item.id);
   const used = new Set<string>(), found = new Map<string, Omit<PracticePoint, 'wrong' | 'learners' | 'of'> & { of: Set<string>; who: Set<string>; wrote: Map<string, Wrong> }>();
-  for (const a of answers) {
-    const t = byTask.get(a.taskId);
-    if (!t || a.itemId !== item.id || a.taskId === EXAM_MARKER || !a.checked || !here.has(a.learnerUid) || !ready(a.learnerUid) || (t.exam && answerNeeds(a, item).mark)) continue;
+  for (const { t, a } of counted({ item, tasks, answers, uids, ready })) {
     const rows = readAnswer(t, a, mine);
     if (rows.length) used.add(a.learnerUid);
     for (const row of rows) {

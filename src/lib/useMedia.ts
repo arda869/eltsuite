@@ -18,6 +18,8 @@ export function useMedia(q: string) {
 export const PHONE = '(max-width: 640px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)';
 export const usePhone = () => useMedia(PHONE);
 export const onPhone = () => window.matchMedia(PHONE).matches;
+/** What to call it in a sentence for a learner: “saved on this phone”. */
+export const thisDevice = () => (onPhone() ? 'phone' : 'device');
 /** Words that say where the settings are: beside the page on a computer, in a sheet on a phone. */
 export const settingsWords = (words: string) => (onPhone() ? words.replace(/ in the settings on the right/g, ' in the settings').replace(/The settings are on the right/g, 'Open its settings').replace(/ on the right/g, ' in the settings') : words);
 /** Our iPhone and iPad apps and a phone's installed app have no tabs, so nothing there offers one. In a phone's browser they are there. */

@@ -1,4 +1,5 @@
 import { layoutSnake } from './snake';
+import { plainI } from './plainI';
 // Question pack 1: block questions that share one editor node ("pq", with a kind).
 // Each kind says how its editor data splits into what learners see plus an answer key,
 // how the two merge back for editing, how an answer is scored and how it is shown in the
@@ -33,8 +34,7 @@ function shuffle<T>(list: T[], seed: string): T[] {
 }
 // Punctuation at the end is left out of the comparison, but an answer that is only punctuation is the answer.
 const norm = (s: string) => {
-  const t = String(s ?? '')
-    .normalize('NFKC')
+  const t = plainI(String(s ?? '').normalize('NFKC'))
     .replace(/[‘’‚‛′`´ʼʹ＇]/g, "'")
     .replace(/[“”„‟″«»＂]/g, '"')
     .replace(/[‐-―]/g, '-')

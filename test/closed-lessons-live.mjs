@@ -21,7 +21,7 @@ const calm = (s, asked) => { const other = s.errors.filter((e) => !asked.test(e)
 async function closedLesson(s, BASE) {
   const { p: T, ctx, demo: d } = s, at = `classes/${d.classId}/items/shut`, answers = `classes/${d.classId}/answers/shut-t_`;
   await lesson(T, d, 'shut');
-  const M = await asLearner(ctx, BASE, 'Mia'), gap = M.getByRole('textbox', { name: 'Question 1', exact: true });
+  const M = await asLearner(ctx, BASE, 'Mia'), gap = M.getByRole('textbox', { name: /^Question 1(:|$)/ });
   const saved = async () => Object.values(await store(M, answers)).map((a) => a.responses?.g1);
   await M.goto(`${BASE}/learn/shut`); await gap.fill('wen'); await until(M, 'the first word is not saved', async () => (await saved()).includes('wen'));
   // The lesson closes as Mia writes: that last word is turned down.
@@ -44,7 +44,7 @@ async function closedExam(s, BASE) {
   const { p: T, ctx, demo: d } = s, C = `classes/${d.classId}`;
   await T.evaluate(({ C }) => { const fs = JSON.parse(localStorage.mockfs); fs[`${C}/topics/tests`] = { name: 'Tests', order: 9, createdAt: 1, hidden: false, locked: false }; localStorage.mockfs = JSON.stringify(fs); }, { C });
   await lesson(T, d, 'paper', { title: 'Unit test', type: 'exam', exam: { minutes: 30 }, topicId: 'tests' });
-  const M = await asLearner(ctx, BASE, 'Mia'), gap = M.getByRole('textbox', { name: 'Question 1', exact: true });
+  const M = await asLearner(ctx, BASE, 'Mia'), gap = M.getByRole('textbox', { name: /^Question 1(:|$)/ });
   await M.goto(`${BASE}/learn/paper`); await M.getByRole('button', { name: 'Start the exam' }).click(); await gap.fill('went');
   await until(M, 'the answer is not saved', async () => Object.values(await store(M, `${C}/answers/paper-t_`)).some((a) => a.responses?.g1 === 'went'));
 

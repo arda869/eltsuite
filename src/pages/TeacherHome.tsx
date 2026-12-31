@@ -11,7 +11,7 @@ import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { db } from '../lib/firebase';
 import { allKnown, keepKnown } from '../lib/lastKnown';
 import { useAuth } from '../lib/auth';
-import { classDates, updateClass, type ClassDoc, type Item } from '../lib/classes';
+import { classDates, isDemo, updateClass, type ClassDoc, type Item } from '../lib/classes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { theme } from '../lib/themes';
 import { DELETE_AFTER_DAYS, purgeClass, restoreClass } from '../lib/deletion';
@@ -39,7 +39,7 @@ import { NextBanner, NextComing } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { usePhone } from '../lib/useMedia';
-import { useOlderWaitingFlagged } from '../lib/waitingSync';
+import { useOlderWaitingFlagged, useSavedWorkFlagged } from '../lib/waitingSync';
 
 type ItemWithTime = Item & { createdAt?: { toMillis: () => number } };
 
@@ -150,13 +150,14 @@ export function TeacherHome() {
   };
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const waiting = useClassWaiting(active.map((c) => c.id)), checks = useWaitingChecks(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id));
+  useSavedWorkFlagged(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id), items);
   // Work from before the counts began is flagged once, in the classes I can mark.
   useOlderWaitingFlagged(active.filter((c) => c.teacherId === user?.uid || c.coTeachers?.[user?.uid ?? '']?.role === 'co').map((c) => c.id), items);
 
   const cardMenu = useClassCardMenu(active);
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const further: MenuItem[] = [
-    ...(active.length > 0 && canCreate && !active.some((c) => c.name === 'Demo class') ? [{ label: 'Add a demo class', icon: 'plus', disabled: !!demoStep, onClick: () => void makeDemo() }] : []),
+    ...(active.length > 0 && canCreate && !active.some(isDemo) ? [{ label: 'Add a demo class', icon: 'plus', disabled: !!demoStep, onClick: () => void makeDemo() }] : []),
     ...(archived.length ? [{ label: `Archived classes (${archived.length})`, icon: 'archive', onClick: () => setShowArchived(true) }] : []),
     ...(deleted.length ? [{ label: `Recently deleted (${deleted.length})`, icon: 'trash', onClick: () => { setDeleteError(''); setShowDeleted(true); } }] : []),
   ];

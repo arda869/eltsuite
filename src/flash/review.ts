@@ -46,6 +46,6 @@ export const RATINGS: { k: Extract<SelfOutcome, 'again' | 'hard' | 'good' | 'eas
 // “Again” brings the card back in this review; the others say the day it comes back.
 export function comesBack(p: CardProgress | undefined, rating: SelfOutcome, now = Date.now()): string {
   if (rating === 'again') return 'later in this review';
-  const s = schedule(p?.box ?? 0, { out: rating }, now, p?.due ?? 0);
+  const s = schedule(p?.box ?? 0, { out: rating }, now, p?.due ?? 0, p?.up);
   return whenLabel(s.due, now);
 }

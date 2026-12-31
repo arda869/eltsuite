@@ -40,6 +40,16 @@ export function discussionRules(c, org) {
 
 // ---- How a new class starts. Its teacher says how old the learners are, and can change every setting afterwards.
 export const AGES = ['under13', 'teens', 'adults'];
+/** The same ages, in the words the class's profile uses for AI, songs and the Resource Hub. */
+export const AGE_GROUP = { under13: 'Young learners', teens: 'Teenagers', adults: 'Adults' };
+const YOUNGEST = ['Young learners', 'Teenagers', 'Mixed ages', 'Adults'];
+/** The class's profile, always for the youngest age its teacher has given: AI never treats a class of children as adults. */
+export function classProfile(c) {
+  const p = c?.learningProfile, all = [AGE_GROUP[c?.ages], p?.ageGroup].filter(Boolean), age = YOUNGEST.find((g) => all.includes(g)) ?? all[0];
+  return age ? { ...p, ageGroup: age } : p ?? null;
+}
+/** The same, from a record read on our server. */
+export const profileOf = (cls) => classProfile({ ages: cls?.get('ages'), learningProfile: cls?.get('learningProfile') });
 const STARTS = {
   under13: { messaging: { mode: 'teacher', chat: true, write: 'teachers', lesson: 'teachers', calls: 'teachers', no: ['pictures', 'gifs', 'voice', 'questions', 'files'] }, discussion: { on: true, learnersStart: false, replies: true, no: ['pictures'] } },
   teens: { messaging: { mode: 'groups', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['files'] }, discussion: { on: true, learnersStart: true, replies: true, no: [] } },
@@ -119,6 +129,9 @@ export function kindsInPost(text) {
 /** The chat every class has: only our server makes one, looks after who is in it, and signs it so. */
 export const CLASS_CHAT = 'class';
 export const isClassChat = (chat) => chat?.createdBy === CLASS_CHAT;
+/** A chat between a teacher and a learner. Nobody can delete one for the other person: deleting it takes it off your own
+ *  list, and what was said stays for a report. firestore.rules says the same (twoSides). `asked`: a teacher asks, whatever the chat says of them. */
+export const bothKeep = (chat, asked = false) => { const r = Object.values(chat?.roles ?? {}); return chat?.kind === 'dm' && r.includes('learner') && (asked || r.includes('teacher')); };
 /** What an archived or deleted class does to its chats: people can only read them, until the class is
  *  restored. '' for a class people are in; 'gone' when the class itself was erased. */
 export const shutState = (c) => (!c ? 'gone' : c.status === 'archived' || c.status === 'deleted' ? c.status : '');

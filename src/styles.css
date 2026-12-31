@@ -1793,7 +1793,7 @@ a.lc:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px rgba(0,0
 .versions-list button.on { background: var(--track); }
 .versions-preview { max-height: 58vh; overflow: auto; border-left: 1px solid var(--hair); padding-left: 16px; }
 .conn-banner { position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 96; box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: var(--paper); border: 1px solid var(--hair-strong); box-shadow: 0 10px 24px -12px rgba(0,0,0,0.3); font: 13px var(--sans); color: var(--ink); }
-.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #d4a23a; animation: rec 1.2s ease-in-out infinite; }
+.conn-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #d4a23a; animation: rec 1.2s ease-in-out infinite; }
 .conn-banner.ok .conn-dot { background: var(--right); animation: none; }
 @media (max-width: 640px) { .conn-banner { bottom: calc(72px + env(safe-area-inset-bottom)); } }
 /* A small screen with a row of buttons at the foot of a task: a strip along the bottom edge. The row stands on it (--conn-h). */
@@ -2657,6 +2657,7 @@ button.pq-col-head { border: 0; background: none; padding: 0; line-height: 1.7; 
 .rp-type { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text, #b5683b); }
 .rp-name { border: 0; background: transparent; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: var(--hair-strong); padding: 0; }
 .rp-pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-from { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .rp-pct.good { color: var(--right); }
 .rp-pct.low { color: var(--wrong); }
 .rp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hair-strong); }
@@ -2697,6 +2698,11 @@ input.rp-min { width: 56px; height: 28px; min-height: 0; box-sizing: border-box;
 .lh-mark.is-done { color: var(--accent-text); font-weight: 600; }
 .lh-mark.is-new { color: var(--ink); font-weight: 600; }
 
+/* The first stop for the keyboard on a lesson: past the bar and the task list, to the task. */
+.skip-task { position: fixed; left: 16px; top: -64px; z-index: 1500; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--paper); font: 700 15px/1.4 var(--sans); text-decoration: none; }
+.skip-task:focus { top: 12px; }
+.task-frame h1[tabindex='-1']:focus { outline: 0; } /* it is moved to, not pressed */
+
 /* Reading comfort */
 :root { --rd-letter: 0; --rd-line: 1; }
 .ts-pop { min-width: 300px; }
@@ -2716,9 +2722,20 @@ input.rp-min { width: 56px; height: 28px; min-height: 0; box-sizing: border-box;
 .rd-contrast .task-frame, .rd-contrast .nb-card, .rd-contrast .btn { border-color: var(--ink); }
 .rd-contrast .gap-input { border-bottom-color: var(--ink); }
 .rd-focus .frame-body.teach-view > *, .rd-focus .learner-body .task-body > * { transition: opacity var(--t-show) var(--e-move); }
-.rd-focus .task-body > *:not(:hover) { opacity: 0.35; }
-.rd-focus .task-body > *:hover { opacity: 1; }
-.rd-focus .task-body:not(:hover) > * { opacity: 1; }
+/* Line focus: the paragraph under the pointer, or the one the keyboard is in, stays clear. Nothing fades until there is one. */
+@media (hover: hover) { .rd-focus .task-body:has(> :is(:hover, :focus-within)) > :not(:hover, :focus-within) { opacity: 0.35; } }
+/* A finger leaves the page to read on, so nothing fades there: the place that was tapped has a line beside it. */
+@media (hover: none) { .rd-focus .task-body > :is(:hover, :focus-within) { box-shadow: -6px 0 0 var(--card), -9px 0 0 var(--accent); } }
+
+/* The same reading settings outside a task: its title and instruction, the task list, a learner's Home and flashcards.
+   Each rule waits for its setting, so nothing changes for anyone who hasn't chosen one. The task's title and
+   instruction already have the text size, from .frame-inner. */
+.rd-clear :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --hand: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; }
+.rd-clear :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) :not(svg, svg *, .ipa, .fl-ipa) { font-family: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif !important; }
+.rd-letters :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) :not(svg, svg *) { letter-spacing: var(--rd-letter) !important; }
+.rd-lines :is(.frame-head, .lesson-layout.learner > .task-list, .lp-tasks, .lh, .deck-shell.is-learner > .deck-page, .fl-full) :is(p, li, h2, h3, .hint, .task-instr, .task-pick, .st-opt, .fl-ask, .fl-opt) { line-height: calc(1.3 * var(--rd-line)) !important; }
+.rd-contrast .frame-head .task-instr, .rd-contrast .frame-head .task-instr * { color: var(--ink) !important; }
+.rd-sized :is(.lh > *, .lesson-layout.learner > .task-list > *, .lp-tasks .task-list > *, .deck-shell.is-learner > .deck-page, .fl-full > .fl-full-b) { zoom: var(--rd-size); }
 .sel-listen { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 7px; background: var(--surface); color: var(--ink); cursor: pointer; } .sel-note button + button { background: var(--surface); color: var(--ink); } .sel-note .sel-listen + button { background: var(--ink); color: var(--on-ink); }
 
 /* Flashcards and review */
@@ -3889,7 +3906,7 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .up-note-set { flex: 1 1 100%; } .up-note-set input { width: 100%; }
 .gl-upload { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px dashed var(--hair-strong); border-radius: 8px; }
 .gl-upload i { width: 18px; height: 18px; border-radius: 5px; background: var(--tint-strong); }
-.class-missing { max-width: 560px; margin: 12vh auto; padding: 0 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.class-missing { box-sizing: border-box; width: 100%; max-width: 1080px; margin: 12vh auto; padding: 0 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .class-missing .page-title { font: 500 26px/1.2 var(--serif); }
 .sed-hearing { padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; font: 700 12px var(--sans); animation: rs-blink 1s ease-in-out infinite; }
 .sed-chip-play { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
@@ -9204,6 +9221,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 .live-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 30px; box-sizing: border-box; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, #9d3a28 9%, var(--paper)); color: var(--muted); font: 500 13px/1 var(--sans); white-space: nowrap; }
 .live-chip b { color: color-mix(in srgb, #9d3a28 82%, var(--ink)); font-weight: 700; }
 .live-chip .live-dot { background: #c8402a; box-shadow: none; }
+.live-chip.off { background: var(--track); } .live-chip.off b { color: var(--ink); }
 .live-chip-time::before { content: '·'; margin-right: 8px; }
 .end-lesson { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; box-sizing: border-box; padding: 0 14px; border: 0; border-radius: 10px; background: #9d3a28; color: #fff; font: 600 13px/1 var(--sans); white-space: nowrap; cursor: pointer; }
 .end-lesson:hover { background: #862f20; }
@@ -9235,7 +9253,7 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 }
 @media (max-width: 1179px) { .suite-topbar:has(.tb-teach) .end-lesson { width: 36px; padding: 0; } .suite-topbar:has(.tb-teach) .end-lesson-say { display: none; } }
 @media (max-width: 900px) { .end-lesson { width: 36px; padding: 0; } .end-lesson span, .live-chip :is(.live-chip-here, .live-chip-time) { display: none; } }
-@media (max-width: 640px) { .suite-topbar .live-chip { width: 30px; padding: 0; justify-content: center; } .suite-topbar .live-chip b { display: none; } }
+@media (max-width: 640px) { .suite-topbar .live-chip { width: 30px; padding: 0; justify-content: center; } .suite-topbar .live-chip b { display: none; } .suite-topbar .live-chip.off { width: auto; padding: 0 8px; } .suite-topbar .live-chip.off b { display: inline; } }
 @media (max-width: 640px) {
   :is(.suite-topbar, .teach-over-task) .tb-teach { gap: 4px; }
   :is(.suite-topbar, .teach-over-task) .tb-teach .tbar-label { display: none; }

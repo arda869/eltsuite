@@ -1,4 +1,5 @@
 import type { SurveyForm } from '../../functions/surveys/model.js';
+import type { HubSuits } from '../resourceHub/classFit';
 import type { LessonStyle } from '../lib/lessonStyle';
 import type { MiniItem, MiniKind, MiniSettings } from '../minigames/model';
 import type { TalkContent, WriteContent } from '../tools/model';
@@ -19,7 +20,9 @@ type Base = {
   /** The heading it is under in More templates. */
   group: string;
 };
-export type LessonTemplate = Base & { app: 'lessons'; style?: LessonStyle; text: string };
+/** `ready`: it can be taught as it is, so a class with no lesson yet is offered it (lib/readyLessons.ts): its level, how long it
+ *  takes, and the classes it suits. */
+export type LessonTemplate = Base & { app: 'lessons'; style?: LessonStyle; text: string; ready?: { level: string; minutes: number; suits: HubSuits } };
 export type DocTemplate = Base & { app: 'collab'; content: () => JSONContent[] };
 export type PageTemplate = Base & { app: 'pdf'; draw: PageDrawing };
 /** Words and clues ready to play, and the game they open in. */

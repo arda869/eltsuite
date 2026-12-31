@@ -37,7 +37,7 @@ export function TeachersPanel({ c }: { c: ClassDoc }) {
   return (
     <div className="field">
       <span>Teachers</span>
-      <span className="hint">A co-teacher can do everything you can, including teaching live. A viewer can only look, so it suits an observer or a substitute teacher.</span>
+      <span className="hint">A co-teacher can do everything you can, including teaching live. A viewer can only look, so it suits an observer. For a substitute teacher, choose co-teacher.</span>
       {cos.length > 0 && (
         <ul className="tp-list">
           {cos.map(([uid, t]) => (

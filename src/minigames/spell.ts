@@ -1,4 +1,5 @@
 import type { MiniItem } from './model';
+import { plainI } from '../lib/plainI';
 
 // The same shuffle for the same words, so a learner who comes back finds the same order.
 export function mix<T>(list: readonly T[], seed: string): T[] {
@@ -44,7 +45,7 @@ export function usedTiles(tray: string[], slots: Slot[], placed: number): Set<nu
   slots.filter((s) => !s.given).slice(0, placed).forEach((s) => { const i = tray.findIndex((c, k) => c === s.ch && !used.has(k)); if (i >= 0) used.add(i); });
   return used;
 }
-const fold = (c: string) => c.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en').replace(/ı/g, 'i').replace(/ø/g, 'o').replace(/ł/g, 'l');
+const fold = (c: string) => plainI(c).normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en').replace(/ø/g, 'o').replace(/ł/g, 'l');
 /** The loose letter a typed key means: the one that fits if the key could mean it (an accent or a capital need not be
  * typed), else the first like it. -1 when there is none. */
 export function tileForKey(tray: string[], used: Set<number>, need: string, key: string): number {

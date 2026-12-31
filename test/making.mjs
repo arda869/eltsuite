@@ -59,7 +59,7 @@ export async function makingThings(s, base) {
   await s.ctx.setOffline(false); await p.getByText('No connection').waitFor({ state: 'detached' });
   // A new lesson in a class: the same screen, over its window; a failure keeps the window and its words.
   await p.evaluate(async (c) => { const { collection, getDocs, deleteDoc } = await import('/test/mock/firestore.ts'); for (const kind of ['items', 'topics']) for (const d of (await getDocs(collection({}, 'classes', c, kind))).docs) await deleteDoc(d.ref); }, s.demo.classId);
-  await p.goto(`${base}/class/${s.demo.classId}`); await p.getByRole('button', { name: 'Make a lesson', exact: true }).click(); await p.getByRole('menuitem', { name: 'Online lesson', exact: true }).click();
+  await p.goto(`${base}/class/${s.demo.classId}`); await p.getByRole('button', { name: 'Empty lesson', exact: true }).click(); await p.getByRole('menuitem', { name: 'Online lesson', exact: true }).click();
   await p.getByRole('dialog', { name: 'Online lesson', exact: true }).getByLabel('Name', { exact: true }).fill('Slow lesson'); await slow(500); await watch(); await p.keyboard.press('Enter');
   await screen.getByText('Making your lesson…').waitFor(); await p.waitForURL(/\/lesson\//); await screen.waitFor({ state: 'detached' });
   assert.deepEqual(await looks(), ['-', 'Making your lesson…', '-']);

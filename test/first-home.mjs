@@ -12,7 +12,8 @@ export const firstHomeJourneys = {
     await p.evaluate(async () => (await import('/test/hub-pages-seed.ts')).seedPreparedHub());
     const kept = await p.evaluate(() => localStorage.mockfs);
     await watch(p);
-    // Someone with a class of their own never sees it, not for a moment.
+    // Someone who has taught a lesson of their own never sees it, not for a moment. (Until then, “Ready to teach” stays: first-lesson.mjs.)
+    await edit(p, "const k = Object.keys(fs).find((x) => /^classes\\/[^/]+$/.test(x) && fs[x].teacherId === 'teacher1'); fs[k] = { ...fs[k], name: 'B1 Evening', demo: false }; fs[k + '/items/taught'] = { type: 'lesson', title: 'Last week', order: 0, schedule: { at: Date.now() - 7 * 864e5 } };");
     await p.goto(`${BASE}/`); await p.locator('.hm-cards').waitFor(); await p.locator('.gs-line').waitFor(); await p.waitForTimeout(800);
     assert.deepEqual(await p.evaluate(() => window.__first), [], 'a teacher with classes saw the first Home');
     // Nor someone whose only class is a colleague's, shared with them.

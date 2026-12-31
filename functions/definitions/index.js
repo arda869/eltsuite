@@ -11,6 +11,7 @@ import {definitionInput,definitionSchema,definitionInstructions,checkDefinition,
 import {definitionView,showJob} from '../ai/live-jobs.js';
 import {liveStage} from '../ai/live.js';
 import {definitionStyle,prepareDefinitionPicture} from './pictures.js';
+import { profileOf } from '../messaging/class-rules.js';
 export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl=generate,generateImage}={}) {
  if(!req.auth||req.auth.token.proxyBy)throw new HttpsError('unauthenticated','Sign in with your own teacher account.');
  if(req.data?.action!==undefined&&req.data.action!=='picture')throw new HttpsError('invalid-argument','Choose a valid definition action.');
@@ -22,7 +23,7 @@ export async function draftDefinition(req,{db=getFirestore(),apiKey,generateImpl
   const cls=await db.doc('classes/'+input.classId).get();
   if(!canPlan(uid,p.data(),a.data(),cls.data()))throw new HttpsError('permission-denied','You need teaching access to this class.');
   kind=cls.get('kind')||'';
-  profile={level:levels.includes(cls.get('level'))?cls.get('level'):input.level,ageGroup:String(cls.get('learningProfile.ageGroup')??'Not specified').slice(0,60),courseType:String(cls.get('learningProfile.courseType')??'').slice(0,100)};
+  profile={level:levels.includes(cls.get('level'))?cls.get('level'):input.level,ageGroup:String(profileOf(cls)?.ageGroup??'Not specified').slice(0,60),courseType:String(cls.get('learningProfile.courseType')??'').slice(0,100)};
   languages=(Array.isArray(cls.get('langs'))?cls.get('langs'):[]).filter(v=>typeof v==='string'&&v.length<=60).slice(0,8);
   if(input.lessonId){
    const ref=cls.ref.collection('items').doc(input.lessonId),item=await ref.get();

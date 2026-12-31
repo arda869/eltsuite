@@ -31,6 +31,7 @@ import { sendLaterJourneys } from './send-later.mjs';
 import { messageMotionJourneys } from './message-motion.mjs';
 import {typoJourneys} from './typo-journeys.mjs';
 import { safetyJourneys } from './safety-journeys.mjs';
+import { saferChats } from './safer-chats.mjs';
 import { classChatJourneys } from './class-chat-journeys.mjs';
 import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
@@ -110,7 +111,9 @@ import { clipRowJourneys } from './clip-row-ui.mjs';
 import { pasteThingsJourneys } from './paste-things-ui.mjs';
 import { smallFaultJourneys } from './small-faults.mjs';
 import { smoothTypingJourneys } from './smooth-typing.mjs';
+import { supportJourneys } from './support-journeys.mjs';
 import { firstHomeJourneys } from './first-home.mjs';
+import { firstLessonJourneys } from './first-lesson.mjs';
 import { afterLessonJourneys } from './after-lesson.mjs';
 import { againJourneys } from './handed-in-again.mjs';
 import { trainerJourneys } from './trainer-part.mjs';
@@ -137,6 +140,7 @@ import { phoneVideoJourneys } from './phone-video.mjs';
 import { fixWordsJourneys } from './fix-words-phone.mjs';
 import { readyJourneys } from './lesson-ready.mjs';
 import { phoneLearnerJourneys } from './phone-learner.mjs';
+import { lighterPhoneJourneys } from './lighter-phones-ui.mjs';
 import { phoneGamesJourneys } from './phone-games.mjs';
 import { fingerDragJourneys } from './finger-drag.mjs';
 import { phoneBuzzJourneys } from './phone-buzz.mjs';
@@ -381,6 +385,7 @@ async function axe(p, name, out) {
 const A11Y_FOUND = [];
 const J = {
   ...safetyJourneys({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
+  ...saferChats({ session: (...a) => session(...a), BASE, axe: (p, name) => axe(p, name, A11Y_FOUND) }),
   ...makeSoundJourneys((...a) => session(...a), BASE, (p, name) => axe(p, name, A11Y_FOUND)),
   ...Object.fromEntries(Object.entries(aiWeekJourneys((...a) => session(...a), openRecordingComposer)).map(([name, run]) => [name, (b) => run(b, BASE, (p, n) => axe(p, n, A11Y_FOUND))])),
   ...stockJourneys({ session: (...a) => session(...a), BASE, blankTask, newFile: (...a) => newFile(...a), axe: (p, name) => axe(p, name, A11Y_FOUND) }),
@@ -1701,8 +1706,8 @@ const J = {
     await pointingLive(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) });
     return s;
   },
-  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys, ...lighterPhoneJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...nextLessonJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -3121,7 +3126,7 @@ const J = {
     const fresh = p.locator('.pp-row').filter({ hasText: 'No messages yet' }).first(), who = await fresh.locator('b').innerText();
     same(await open(fresh), ['Message', 'Audio call', 'Video call'], 'A learner in the list');
     await choose('Message'); await p.waitForURL(/[?&]c=/); await p.locator('.chat-head', { hasText: who }).waitFor();
-    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Pin', 'Block Ana…', 'Report Ana…', 'Delete chat for everyone'], 'Their chat in the list');
+    same(await open(p.locator('.pp-row.on')), ['Open', 'Audio call', 'Video call', 'Pin', 'Block Ana…', 'Report Ana…', 'Delete chat'], 'Their chat in the list');
     await close();
     // The Timetable: a session, and an empty time.
     await p.goto(`${BASE}/timetable`); const ev = p.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await ev.waitFor(); await ev.scrollIntoViewIfNeeded();
@@ -3285,9 +3290,9 @@ const J = {
     await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
     await s.p.waitForLoadState('networkidle');
     await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=${taskId}`);
-    const answer=s.p.getByRole('textbox',{name:'Question 1',exact:true});
+    const answer=s.p.getByRole('textbox',{name:/^Question 1(:|$)/});
     await answer.click();
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Question 1"]')?.getAttribute('spellcheck')==='true');
+    await s.p.waitForFunction(()=>document.querySelector('input[aria-label^="Question 1:"], [aria-label="Question 1"]')?.getAttribute('spellcheck')==='true');
     if(!await answer.locator('xpath=ancestor::*[@data-spelling-question-override="true"]').count())throw Error('Question exception was not rendered around the learner answer');
     await axe(s.p,'Class spelling and question exception',A11Y_FOUND);
     return s;
@@ -3555,7 +3560,7 @@ const J = {
       await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
       await s.p.waitForLoadState('networkidle');
       await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=pane-gap`);
-      await s.p.getByRole('textbox',{name:'Question 1',exact:true}).waitFor();
+      await s.p.getByRole('textbox',{name:/^Question 1(:|$)/}).waitFor();
     };
     const asTeacher=async()=>{
       await s.p.goto(`${BASE}/dev.html?as=teacher`);
@@ -4433,9 +4438,9 @@ const J = {
     await s.p.goto(BASE + '/');
     await see(s.p, '.gs-line', 'new teacher can see Get started');
     await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
-    await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
-    await s.p.waitForURL('**/collab');
-    await see(s.p, 'aside[aria-label="Guide: Write a Collab document"]', 'step guide opens beside Collab');
+    await s.p.getByRole('button', { name: /Choose a ready lesson/ }).click();
+    await s.p.waitForURL('**/class/first-class');
+    await see(s.p, 'aside[aria-label="Guide: Choose a ready lesson"]', 'step guide opens beside the class');
     await s.p.goto(BASE + '/welcome');
     await see(s.p, '.hm', 'retired welcome route returns to teacher home');
     const saved = await s.p.evaluate(id => { const f = JSON.parse(localStorage.getItem('mockfs')); return { user: f['users/' + id], code: f['inviteCodes/ABCD-EF23'] }; }, uid);
@@ -6894,12 +6899,12 @@ const J = {
     await p.goto(`${BASE}/dev.html?as=Mia`);
     await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await p.goto(`${BASE}/learn/old-homework`);
-    await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
+    await p.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('went', { timeout: 30000 });
     await p.getByRole('button', { name: /^Check/ }).first().click();
     await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/old-homework-t_`) && v.checked && v.score === 1), classId);
     await p.goto(`${BASE}/learn/old-exam`);
     await p.getByRole('button', { name: 'Start the exam' }).click({ timeout: 30000 });
-    await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('go');
+    await p.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('go');
     await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/`) && v.itemId === 'old-exam' && Object.values(v.responses ?? {}).includes('go')), classId);
     await p.getByRole('button', { name: 'Hand in the exam' }).click();
     await p.getByRole('button', { name: 'Hand in', exact: true }).last().click();
@@ -6934,7 +6939,7 @@ const J = {
     const learner = async (name, at) => {
       const l = await s.ctx.newPage(); await l.addInitScript(clock(at));
       await l.goto(`${BASE}/dev.html?as=${name}`); await l.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
-      await l.goto(`${BASE}/learn/due-work`); await l.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
+      await l.goto(`${BASE}/learn/due-work`); await l.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('went', { timeout: 30000 });
       await l.getByRole('button', { name: /^Check/ }).first().click();
       const uid = await l.evaluate(() => sessionStorage.getItem('mockuid'));
       await l.waitForFunction(([c, u]) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/answers/due-t_${u}`]?.checked, [classId, uid]);
@@ -8059,13 +8064,13 @@ const J = {
     // A class with no learners yet.
     await s.p.evaluate((id) => {
       const fs = JSON.parse(localStorage.getItem('mockfs'));
-      const { classCode, ...rest } = fs[`classes/${id}`];
+      const { classCode, demo, ...rest } = fs[`classes/${id}`];
       fs['classes/empty-class'] = { ...rest, name: 'Empty class', classCode: 'EMP-101', learnerCount: 0 };
       fs['classCodes/EMP-101'] = { classId: 'empty-class', className: 'Empty class', teacherId: 'teacher1', roster: [] };
       localStorage.setItem('mockfs', JSON.stringify(fs));
     }, s.demo.classId);
     await s.p.goto(`${BASE}/`);
-    const step = s.p.locator('.gs-step', { hasText: 'Add your learners' });
+    const step = s.p.locator('.gs-step', { hasText: 'Add a learner' });
     await s.p.getByRole('button', { name: 'All steps', exact: true }).click({ timeout: 30000 });
     await step.waitFor({ timeout: 30000 });
     if (await s.p.getByText('They join with the class code').count()) throw Error('Get started still says learners join with only the class code.');
@@ -8078,7 +8083,7 @@ const J = {
     // An empty class says what to do first: names, then a lesson. Invite learners says names come first too.
     const firstSteps = s.p.getByRole('region', { name: 'First steps' });
     await firstSteps.getByText('Add your learners’ names and each one gets a PIN.', { exact: false }).waitFor();
-    await firstSteps.getByRole('button', { name: 'Make a lesson', exact: true }).waitFor();
+    await firstSteps.getByRole('button', { name: 'Empty lesson', exact: true }).waitFor();
     await s.p.locator('.cw-code').click();
     await s.p.getByRole('dialog', { name: 'Invite learners', exact: true }).getByText('Add your learners’ names first', { exact: false }).waitFor();
     await s.p.getByRole('button', { name: 'Show the QR code' }).click();
@@ -8498,7 +8503,7 @@ const J = {
     await asTeacher();
     // The teacher sees who opened it, how many cards each knows, how they answered, the ways used, and
     // who hasn't started. Two “I know it” taps are what Mia said she knows, not cards known (SOW-003:
-    // a card is known when it is answered right twice).
+    // a card is known when it is answered right on two days).
     const mia = s.p.locator('.deck-table tbody tr', { hasText: 'Mia' });
     await mia.waitFor().catch(async () => { throw Error("No row for Mia: " + await s.p.locator(".deck-results").first().innerText().catch(() => "nothing")); });
     if (!(await mia.first().innerText()).includes('0 of 4')) throw Error('Mia’s row does not show 0 of 4 known: ' + await mia.first().innerText());
@@ -8709,7 +8714,7 @@ const J = {
     if (!saved) throw Error('Study progress was not saved');
     return s;
   },
-  'Flashcards: one Practise mixes the questions and ends with the words learnt': async (b) => {
+  'Flashcards: one Practise mixes the questions and ends with the words practised': async (b) => {
     const s = await session(b);
     const f = await newFile(s, 'Flashcards');
     await f.getByRole('button', { name: /^Paste a list/ }).click();
@@ -8733,7 +8738,7 @@ const J = {
       }
       await f.waitForTimeout(60);
     }
-    await see(f, '.fl-sum:has-text("got every one right"):has-text("Learnt today")', 'the summary');
+    await see(f, '.fl-sum:has-text("got every one right"):has-text("Right today")', 'the summary');
     await axe(f, 'Practise summary', A11Y_FOUND);
     await f.getByRole('button', { name: 'Finish', exact: true }).click();
     const saved = await f.evaluate(() => { const id = location.pathname.split('/').at(-1); const fs = JSON.parse(localStorage.getItem('mockfs') || '{}'); return Object.keys(fs[`sharedDocs/${id}/study/teacher1`]?.cards ?? {}).length; });
@@ -11219,11 +11224,11 @@ const J = {
       localStorage.setItem('mockfs',JSON.stringify(fs));
     },s.demo);
     await s.p.goto(BASE+'/learn/'+s.demo.itemId);
-    await s.p.getByRole('textbox',{name:'Question 1',exact:true}).fill('go');
+    await s.p.getByRole('textbox',{name:/^Question 1(:|$)/}).fill('go');
     await s.p.getByRole('button',{name:'Check answers',exact:true}).click();
     await s.p.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(d=>d.taskId==='submit-check'&&d.checked&&d.attempts===1&&d.submittedAt));
     await s.p.getByRole('button',{name:'Try the wrong ones again',exact:true}).click();
-    await s.p.getByRole('textbox',{name:'Question 1',exact:true}).fill('went');
+    await s.p.getByRole('textbox',{name:/^Question 1(:|$)/}).fill('went');
     await s.p.getByRole('button',{name:'Check answers',exact:true}).click();
     await s.p.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(d=>d.taskId==='submit-check'&&d.checked&&d.attempts===2&&d.score===1));
     await s.p.reload();
@@ -11466,7 +11471,7 @@ const J = {
     }, s.demo);
     await s.p.goto(BASE + '/learn/' + s.demo.itemId);
     await s.p.getByRole('button', { name: 'Start the exam' }).click();
-    await s.p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went');
+    await s.p.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('went');
     await see(s.p, '.frame-foot .save-dot button:has-text("Try again")', 'failed answer save');
     await s.p.getByRole('button', { name: 'Hand in the exam' }).click();
     await s.p.getByRole('button', { name: 'Hand in', exact: true }).last().click();
@@ -11475,7 +11480,7 @@ const J = {
     if (submitted) throw Error('Exam was submitted despite an unsaved final answer');
     await s.p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
     await s.p.reload();
-    if (await s.p.getByRole('textbox', { name: 'Question 1', exact: true }).inputValue() !== 'went') throw Error('Failed answer disappeared after reload');
+    if (await s.p.getByRole('textbox', { name: /^Question 1(:|$)/ }).inputValue() !== 'went') throw Error('Failed answer disappeared after reload');
     await s.p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/exam-save_`) && Object.values(v.responses ?? {}).includes('went')), s.demo.classId);
     if (await s.p.locator('.frame-foot .save-dot').count()) throw Error('Nothing should be left to say once the answer is saved.');
     await s.p.getByRole('button', { name: 'Hand in the exam' }).click();
@@ -11937,9 +11942,9 @@ const J = {
     await s.p.keyboard.press('Escape');
     await see(s.p, '.gs-line', 'Get started appears on Home');
     await s.p.getByRole('button', { name: 'All steps', exact: true }).click();
-    await s.p.getByRole('button', { name: /Write a Collab document/ }).click();
-    await s.p.waitForURL('**/collab');
-    await see(s.p, 'aside[aria-label="Guide: Write a Collab document"]', 'Collab step guide');
+    await s.p.getByRole('button', { name: /See an answer/ }).click();
+    await s.p.waitForURL('**/class/*');
+    await see(s.p, 'aside[aria-label="Guide: See an answer"]', 'step guide in the class');
     await s.p.getByRole('button', { name: 'Make the guide smaller' }).click();
     await see(s.p, 'aside.gs-guide.small', 'guide can be made smaller');
     await s.p.getByRole('button', { name: 'Close the guide' }).click();
@@ -12600,8 +12605,8 @@ const J = {
       for (const kind of ['items', 'topics']) for (const d of (await getDocs(collection({}, 'classes', c, kind))).docs) await deleteDoc(d.ref);
     }, classId);
     await p.goto(`${BASE}/class/${classId}`);
-    await see(p, 'text=Make your first lesson', 'how to start in an empty class');
-    await p.getByRole('button', { name: 'Make a lesson', exact: true }).click();
+    await see(p, 'text=Choose your first lesson', 'how to start in an empty class');
+    await p.getByRole('button', { name: 'Empty lesson', exact: true }).click();
     await p.getByRole('menuitem', { name: 'Online lesson', exact: true }).click();
     await p.getByRole('dialog', { name: 'Online lesson', exact: true }).getByLabel('Name', { exact: true }).fill('My first lesson');
     await p.keyboard.press('Enter');

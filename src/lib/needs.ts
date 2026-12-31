@@ -22,7 +22,10 @@ export function groupWork<T extends NeedsAnswer>(answers: T[], a: T): T[] {
   return key ? [a, ...answers.filter((x) => x !== a && (x.learnerId !== a.learnerId || x.taskId !== a.taskId) && groupKey(x) === key && JSON.stringify(x.responses) === text)] : [a];
 }
 const oncePerGroup = () => { const seen = new Set<string>(); return (a: NeedsAnswer) => { const k = groupKey(a); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }; };
-export type NeedsItem = Pick<Item, 'id' | 'type'> & { examReleased?: boolean };
+export type NeedsItem = Pick<Item, 'id' | 'type'> & { examReleased?: boolean; work?: Item['work'] };
+/** The self-practice task with No checking that this answer is in: nobody presses a button there, so it is never `checked`. */
+export const savedUnit = (a: Pick<NeedsAnswer, 'taskId' | 'checked'>, item: NeedsItem | null | undefined) =>
+  a.checked || !item?.work || item.work.of !== item.id || (item.type !== 'practice' && item.type !== 'homework') ? undefined : item.work.units.find((u) => !!u.own && u.t.includes(a.taskId));
 /** `mark`: work to read and mark, the same pieces as Reports → To mark. `exams`: handed-in exams with nothing to mark by hand,
  * whose results aren’t released yet. One count, for Home, Classes, a class and its lessons. */
 export type Needs = { mark: number; corrections: number; exams?: number };
@@ -44,7 +47,8 @@ export function waitingFlag(a: Pick<NeedsAnswer, 'toMark' | 'marks' | 'correctio
 export function answerNeeds(a: NeedsAnswer, item: NeedsItem | null | undefined): { mark: boolean; corrections: number } {
   if (!item) return { mark: false, corrections: 0 };
   if (a.taskId === EXAM_MARKER) return { mark: !!a.examSubmittedMs && item.type === 'exam' && (!item.examReleased || !!a.examHeld), corrections: 0 };
-  return { mark: !!a.checked && (a.toMark ?? []).some((id) => !isMarked(a.marks?.[id])), corrections: resubmitted(a) };
+  // With No checking, `toMark` is there once the learner has finished the task (waitingSync.ts).
+  return { mark: (!!a.checked || !!savedUnit(a, item)) && (a.toMark ?? []).some((id) => !isMarked(a.marks?.[id])), corrections: resubmitted(a) };
 }
 
 type Sent = { id: string; name?: string; secs?: number };

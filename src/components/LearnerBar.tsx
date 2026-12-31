@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import type { ClassDoc } from '../lib/classes';
 import { ask } from '../lib/ask';
 import { mayLeave } from '../lib/askToLeave';
+import { maySignOut } from '../lib/unsentAnswers';
 import { leaveLessonSession } from '../lib/lessonSession';
 import { isGuestTab, isProxyTab } from '../lib/proxy';
 import { isLearningTab } from '../lib/learningTab';
@@ -169,7 +170,7 @@ function LearnerMenu({ classId, c, print, talks }: { classId: string; c: ClassDo
           {guest
             ? row('signOut', 'Leave the lesson', () => { setOpen(false); void ask('Leave this lesson? Your teacher keeps your answers. To come back, join again with the code.', { ok: 'Leave the lesson' }).then((ok) => { if (ok) void leaveLessonSession(); }); })
             : learning ? row('classes', 'Back to my classes', () => { setOpen(false); void mayLeave().then((ok) => { if (ok) void backToMyClasses(); }); })
-            : row('signOut', 'Sign out', () => void mayLeave().then((ok) => { if (ok) void signOutNow(); }))}
+            : row('signOut', 'Sign out', () => void maySignOut(user.uid).then((ok) => { if (ok) void signOutNow(); }))}
         </AccountPanel>
       )}
       {dialog === 'secret' && c && learnerId && <MySecretDialog classId={classId} classCode={c.classCode} learnerId={learnerId} onClose={() => setDialog('')} />}

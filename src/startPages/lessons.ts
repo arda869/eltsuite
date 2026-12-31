@@ -517,14 +517,14 @@ You can’t come to the next lesson. Write to your teacher. Say why you can’t 
 
 export const LESSON_TEMPLATES: LessonTemplate[] = [
   { app: 'lessons', id: 'reading', group: 'Skills', name: 'Reading lesson', about: 'Main idea, detail, words, talk', text: reading },
-  { app: 'lessons', id: 'grammar', group: 'Language', name: 'Grammar lesson', about: 'Notice, work out, practise, use', text: grammar },
-  { app: 'lessons', id: 'vocabulary', group: 'Language', name: 'Vocabulary lesson', about: 'Meet new words, then use them', text: vocabulary },
-  { app: 'lessons', id: 'speaking', group: 'Skills', name: 'Speaking lesson', about: 'Think, talk to a partner, look back', text: speaking },
+  { app: 'lessons', id: 'grammar', group: 'Language', name: 'Grammar lesson', about: 'Notice, work out, practise, use', text: grammar, ready: { level: 'A2', minutes: 45, suits: {} } },
+  { app: 'lessons', id: 'vocabulary', group: 'Language', name: 'Vocabulary lesson', about: 'Meet new words, then use them', text: vocabulary, ready: { level: 'A2–B1', minutes: 45, suits: {} } },
+  { app: 'lessons', id: 'speaking', group: 'Skills', name: 'Speaking lesson', about: 'Think, talk to a partner, look back', text: speaking, ready: { level: 'B1', minutes: 45, suits: { learners: ['adults', 'teens'] } } },
   { app: 'lessons', id: 'listening', group: 'Skills', name: 'Listening lesson', about: 'A message to read aloud', text: listening },
-  { app: 'lessons', id: 'writing', group: 'Skills', name: 'Writing lesson', about: 'Example, plan, write, check', text: writing },
+  { app: 'lessons', id: 'writing', group: 'Skills', name: 'Writing lesson', about: 'Example, plan, write, check', text: writing, ready: { level: 'B1', minutes: 45, suits: { learners: ['adults'] } } },
   { app: 'lessons', id: 'exam', group: 'Exams and tests', name: 'Exam practice', about: 'Six parts in the Exam Prep style', style: 'exam', text: exam },
   { app: 'lessons', id: 'test', group: 'Exams and tests', name: 'Short test', about: '20 marks, with an answer key', text: test },
-  { app: 'lessons', id: 'first', group: 'Whole lessons', name: 'First lesson', about: 'Get to know your class', text: first },
+  { app: 'lessons', id: 'first', group: 'Whole lessons', name: 'First lesson', about: 'Get to know your class', text: first, ready: { level: 'A2–B1', minutes: 45, suits: { learners: ['adults', 'teens'], sizes: ['small', 'large'] } } },
   { app: 'lessons', id: 'review', group: 'Whole lessons', name: 'Review lesson', about: 'Go back over the last few lessons', text: review },
   { app: 'lessons', id: 'task', group: 'Whole lessons', name: 'Task and report', about: 'Agree, report, then the language', text: task },
 ];

@@ -33,13 +33,13 @@ async function finish(s, BASE, axe) {
   for (const [id, size] of [['fin', [1300, 900]], ['fin-phone', [390, 844]]]) {
     await lesson(T, d, id, TASKS, { type: 'practice' });
     const M = await asLearner(ctx, BASE, 'Mia'); await M.setViewportSize({ width: size[0], height: size[1] });
-    const gaps = M.locator('.task-frame .gap-input'), end = M.getByRole('button', { name: 'Finish', exact: true }), ask = M.locator('.frame-foot [role=status]');
+    const gaps = M.locator('.task-frame .gap-input'), end = M.getByRole('button', { name: 'Finish', exact: true }), ask = M.locator('.frame-foot .foot-status');
     // Nothing written: there is nothing to check, and the page says what is still to do.
     await M.goto(`${BASE}/learn/${id}?task=${id}-b`); await gaps.first().waitFor({ timeout: 60000 }); await end.click();
     await head(M, 'You’ve reached the end, Mia').waitFor(); assert.deepEqual(await rows(M, 'Still to do'), ['At the harbour · Not started', 'The way back · Not started']);
     await M.locator('.le-todo').getByRole('link', { name: /The way back/ }).click(); await gaps.first().fill('had');
     await end.click(); await ask.getByText('2 not answered.').waitFor(); assert.match(await ask.innerText(), /Finish anyway\?/); assert.equal(await M.locator('.le').count(), 0); await pic(M, `${id}-asks`);
-    await M.getByRole('button', { name: 'Answer the rest' }).click(); assert.equal(await gaps.nth(1).evaluate((e) => e === document.activeElement), true, 'it goes to the first empty gap');
+    await M.getByRole('button', { name: 'Go back' }).click(); assert.equal(await gaps.nth(1).evaluate((e) => e === document.activeElement), true, 'it goes to the first empty gap');
     assert.ok(!(await answer(M, d, `${id}-b`))?.checked, 'nothing is checked by asking');
     await gaps.nth(1).fill('saw'); await M.waitForTimeout(1200); await end.click(); await ask.getByText('1 not answered.').waitFor(); await M.getByRole('button', { name: 'Finish anyway' }).click();
     await head(M, 'You’ve reached the end, Mia').waitFor(); await until(M, 'The last task is checked', async () => (await answer(M, d, `${id}-b`))?.checked === true);

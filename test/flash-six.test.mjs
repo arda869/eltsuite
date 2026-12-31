@@ -93,9 +93,12 @@ test('problem 5: one “I know it” tap counts for no more than choosing and wr
   assert.ok(tap.box <= work.box, `a tap reached box ${tap.box}, choosing and writing box ${work.box}`);
   assert.ok(tap.due <= work.due, 'a tap put the card further away than an answer');
   assert.equal(F.statusOf(tap), 'learning', 'one tap made the card known');
-  assert.equal(F.statusOf(work), 'known');
+  // Known takes right answers on two different days, whatever they are (test/marks-shown.test.mjs).
+  assert.equal(F.statusOf(work), 'learning', 'two answers in one sitting made the card known');
+  const next = F.applyAttempt(work, one('c', { mode: 'write', kind: 'written' }), t0 + DAY);
+  assert.equal(F.statusOf(next), 'known');
   // The teacher sees them as different things.
-  const s = F.summarise({ a: tap, b: work }, ['a', 'b']);
+  const s = F.summarise({ a: tap, b: next }, ['a', 'b']);
   assert.deepEqual([s.confidence, s.assisted, s.unaided, s.known], [1, 1, 1, 1]);
 });
 

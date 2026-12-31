@@ -14,6 +14,7 @@ import { ref, set } from 'firebase/database';
 import { streamOf } from './live';
 import { db, rtdb } from '../../src/lib/firebase';
 import { serverTime } from './store';
+import { classProfile } from '../../functions/messaging/class-rules.js';
 // Test-only callable stand-in. Production builds never import this module.
 export const getFunctions = () => ({});
 const AI_JOBS = new Set(['lessonAssistant', 'surveyThemes', 'flashcardDrafts', 'teachingDefinition', 'briefImage', 'classroomGameDraft', 'speakingTask', 'writingFeedback', 'lessonPlanDraft', 'recordingSpeech', 'recordingDialogue', 'recordingSong', 'recordingLyrics', 'recordingTranscript', 'videoStudio', 'askSchwa']);
@@ -987,7 +988,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if(sessionStorage.getItem('mockSongLessonFailure')){sessionStorage.removeItem('mockSongLessonFailure');throw Error('We couldn’t find this lesson. Choose another one.');}
     const data=JSON.parse(localStorage.getItem('mockfs')||'{}'),c=data['classes/'+d.lesson.classId],l=data['classes/'+d.lesson.classId+'/items/'+d.lesson.itemId];
     if(!c||!l)throw Error('We couldn’t find this lesson. It may have been deleted.');
-    return {data:{reference:d.lesson,title:l.title,className:c.name,level:c.level,audience:c.learningProfile?.ageGroup||'',focus:l.speakingFocus||'Practise the language from this lesson.',tasks:[{title:'Lesson vocabulary',instructions:'Use target words.',text:'Morning routines and daily activities.'}]}};
+    return {data:{reference:d.lesson,title:l.title,className:c.name,level:c.level,audience:classProfile(c as never)?.ageGroup||'',focus:l.speakingFocus||'Practise the language from this lesson.',tasks:[{title:'Lesson vocabulary',instructions:'Use target words.',text:'Morning routines and daily activities.'}]}};
   }
   if(name==='recordingSongStems'){
     const key='mockSongs',jobs=JSON.parse(sessionStorage.getItem(key)||'{}'),job=jobs[d.id];if(!job)throw Error('Song not found.');
@@ -1135,7 +1136,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if(d.action==='memories') return {data:{memories:[{id:'a:q',name:'Alex',text:'I visited Rome last year.',item:'Travel stories',task:'Your experience'}]}};
   const store = JSON.parse(localStorage.getItem('mockAiDrafts') || '{}');
   if(d.action==='mediaStatus') return {data:{media:[]}};
-  if (d.action === 'context') {const c=(await getDoc(doc(db,'classes',d.classId))).data()||{};return {data:{classContext:{name:c.name||'Demo class',level:c.level||'B1',kind:c.kind||'language',profile:c.learningProfile||null,trainingProfile:c.trainingProfile||null},evidence:{recent:[],skillLevels:{},counts:{items:0,submittedTasks:0,portfolioRecords:0},limitations:'No recorded evidence yet.'}}};}
+  if (d.action === 'context') {const c=(await getDoc(doc(db,'classes',d.classId))).data()||{};return {data:{classContext:{name:c.name||'Demo class',level:c.level||'B1',kind:c.kind||'language',profile:classProfile(c as never),trainingProfile:c.trainingProfile||null},evidence:{recent:[],skillLevels:{},counts:{items:0,submittedTasks:0,portfolioRecords:0},limitations:'No recorded evidence yet.'}}};}
   if (d.action === 'profile') {const c=(await getDoc(doc(db,'classes',d.classId))).data();await setDoc(doc(db,'classes',d.classId),c?.kind==='training'?{trainingProfile:d.trainingProfile,level:d.trainingProfile.programme}:{learningProfile:d.profile,level:d.level},{merge:true});return {data:{profileSaved:true}};}
   if(d.revision){const current=structuredClone(d.revision.current);current.title='Revised travel choice';if(d.action==='activities')localStorage.setItem('mockAiActivities',JSON.stringify({activities:current,type:d.creationType}));return {data:{[d.action]:current,revisionSummary:'Changed the title; kept all other content.'}};}
   const stage = { id: 's1', title: 'Compare options', aim: 'Agree on a choice using reasons', minutes: d.brief.duration, interaction: 'Pairs', activityType:'Speaking · decision', learnerAction:'Compare the two routes and agree on one.', material:'Two travel option cards', outcome:'A shared choice with two reasons' };

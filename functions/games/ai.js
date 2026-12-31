@@ -8,6 +8,7 @@ import { contentStandards, originalityStandard, audienceStandards } from '../ai/
 import { usageContext, chargeFeature } from '../ai/feature-usage.js';
 import { reserveBudget, settleBudget } from '../ai/budget.js';
 import { gameView, showJob } from '../ai/live-jobs.js';
+import { classProfile } from '../messaging/class-rules.js';
 const str = { type: 'string', maxLength: 1200 };
 export const gameSchema = { type: 'object', additionalProperties: false, required: ['rounds'], properties: { rounds: { type: 'array', minItems: 2, maxItems: 12, items: { type: 'object', additionalProperties: false, required: ['prompt', 'answer', 'choices'], properties: { prompt: str, answer: { type: 'string', maxLength: 300 }, choices: { type: 'array', maxItems: 3, items: { type: 'string', maxLength: 300 } } } } } } };
 const id = v => { if (typeof v !== 'string' || !/^[\w-]{1,160}$/.test(v))
@@ -28,7 +29,7 @@ export async function generateGame(db, auth, data, key, provider = generate) {
         if (!await targetAccess(db, who, { type: 'class', id: classId }, true))
             throw new HttpsError('permission-denied', 'Choose a class you teach.');
         const cls = (await db.doc('classes/' + classId).get()).data();
-        context = { level: cls.level || '', profile: cls.learningProfile || {} };
+        context = { level: cls.level || '', profile: classProfile(cls) || {} };
         if (data.lessonId) {
             const lesson = (await db.doc(`classes/${classId}/items/${id(data.lessonId)}`).get()).data();
             if (!lesson)

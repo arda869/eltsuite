@@ -46,6 +46,7 @@ import { checkModel, isPilotTeacher, reserveBudget, settleBudget } from './budge
 import { requestReadiness } from '../learning/reports.js';
 import { taskTools } from './task-tools.js';
 import { fileTaskTools } from './file-task-tools.js';
+import { profileOf } from '../messaging/class-rules.js';
 const model = defineString('ELT_AI_MODEL', { default: '' });
 const enabled = defineString('ELT_AI_ENABLED', { default: 'false' });
 const id = v => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
@@ -80,7 +81,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (['taskTools','taskToolsIdeas','taskToolsStatus','taskToolsApply','taskToolsUndo','taskToolsRetryMedia'].includes(d.action)) return taskTools(req,{db,uid,cls,apiKey:undefined,model:model.value()});
   if (d.action === 'resourceAdapt') return resourceAdapt(req,{db,uid,cls,apiKey:undefined,model:model.value()});
   if (d.action === 'memories') return {memories: await collectMemories(db,d.classId)};
-  if (d.action === 'context') return { classContext: { name: cls.get('name'), level: cls.get('level'), kind: cls.get('kind') ?? 'language', trainingProfile:cls.get('trainingProfile') ?? null, profile: cls.get('learningProfile') ?? null }, evidence: await collectEvidence(db,d.classId) };
+  if (d.action === 'context') return { classContext: { name: cls.get('name'), level: cls.get('level'), kind: cls.get('kind') ?? 'language', trainingProfile:cls.get('trainingProfile') ?? null, profile: profileOf(cls) ?? null }, evidence: await collectEvidence(db,d.classId) };
   if (d.action === 'profile') {
     if(cls.get('kind')==='training') {
       let profile;try{profile=validateTrainingProfile(d.trainingProfile);}catch(e){fail(e.message);}
@@ -184,7 +185,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   if (d.action === 'activities') { try { checkSequence(validate(planSchema,d.plan),brief.duration); } catch(e) { fail(e.message); } }
   const evidence=d.useEvidence===true?await collectEvidence(db,d.classId):null;
   let learnerMemories; try { learnerMemories=await selectedMemories(db,d.classId,d.useLearnerMemories,d.memoryIds); } catch(e) { fail(e.message); }
-  const payload = { brief, creationType, learnerMemories, classProfile:cls.get('kind')==='training'?null:cls.get('learningProfile') ?? null, trainingProfile:cls.get('kind')==='training'?(cls.get('trainingProfile') ?? {programme:cls.get('level'),experience:'Unspecified',goals:brief.objectives}):null, evidence, ...(d.action==='activities'?{approvedPlan:d.plan}:{}), ...(d.action === 'plan' ? { approvedOutline: d.outline } : {}) };
+  const payload = { brief, creationType, learnerMemories, classProfile:cls.get('kind')==='training'?null:profileOf(cls) ?? null, trainingProfile:cls.get('kind')==='training'?(cls.get('trainingProfile') ?? {programme:cls.get('level'),experience:'Unspecified',goals:brief.objectives}):null, evidence, ...(d.action==='activities'?{approvedPlan:d.plan}:{}), ...(d.action === 'plan' ? { approvedOutline: d.outline } : {}) };
   payload.classMedia=await taskMediaContext({db,uid,cls,tasks:[],direction:[brief.objectives,brief.context,d.revision?.instructions].filter(Boolean).join(' '),title:d.plan?.title??brief.topic});
   if(revision){const {sourceEvidence:unused,...currentDraft}=revision.current;Object.assign(payload,{currentDraft,requestedChanges:revision.instructions});if(d.action==='activities')payload.approvedPlan={title:d.plan.title,mainAim:d.plan.mainAim,stages:outlineFromPlan(d.plan).stages};}
   if (JSON.stringify(payload).length > 200000) fail('This draft is too large for one request.');
@@ -230,7 +231,7 @@ export const lessonAssistant = onCall({ region: 'us-central1', secrets: [], memo
   });
   if (existing?.kind === 'completed') return existing.result;
   if (existing?.kind === 'abandoned') throw new HttpsError('failed-precondition', 'Your last request took too long, so we stopped it. Your brief and outline haven’t changed. Start a new generation with the same button. [request:interrupted]');
-  const adultEditorial=cls.get('kind')!=='training'&&(!cls.get('learningProfile')?.ageGroup||cls.get('learningProfile')?.ageGroup==='Adults');
+  const adultEditorial=cls.get('kind')!=='training'&&(!profileOf(cls)?.ageGroup||profileOf(cls)?.ageGroup==='Adults');
   const generationDeadline=Date.now()+510000;
   let phase = d.action;
   try {

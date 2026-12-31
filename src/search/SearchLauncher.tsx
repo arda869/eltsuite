@@ -1,5 +1,4 @@
 import { comboOf, keyFor, label, useKeys } from '../lib/shortcuts';
-import { markStep } from '../start/steps';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { UiIcon } from '../components/UiIcon';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -31,7 +30,6 @@ function SearchHostOn() {
     setOpen(words);
     navigate(pathname + search, { replace: true, state: Object.keys(rest).length ? rest : null });
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (open !== null) markStep('search'); }, [open]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (comboOf(e) !== keyFor('search')) return;

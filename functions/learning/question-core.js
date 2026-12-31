@@ -1,7 +1,10 @@
 // Generated from the learner renderer scoring implementation. Run node scripts/sync-learning-core.mjs.
+// src/lib/plainI.ts
+var plainI = (s) => s.replace(/ı/g, "i").replace(/İ/g, "I").replace(/([iI])\u0307/g, "$1");
+
 // src/lib/pack.ts
 var norm = (s) => {
-  const t = String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
+  const t = plainI(String(s ?? "").normalize("NFKC")).replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
   return t.replace(/[.!?,;:]+$/, "").trim() || t;
 };
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
@@ -535,10 +538,10 @@ function questionIds(content, responses) {
 }
 var noEndStop = (s) => s.replace(/[.!?,;:]+$/, "").trim() || s;
 function normalise(s) {
-  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim());
+  return noEndStop(plainI(s.normalize("NFKC")).replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim());
 }
 function normaliseKeepCase(s) {
-  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim());
+  return noEndStop(plainI(s.normalize("NFKC")).replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim());
 }
 function textOf(r) {
   if (r && typeof r === "object" && !Array.isArray(r) && "fields" in r) return Object.values(r.fields ?? {}).filter((x) => typeof x === "string" && x.trim()).join(" \xB7 ");

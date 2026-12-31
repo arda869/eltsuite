@@ -396,6 +396,9 @@ jobs:
         run: node --test test/spelling.test.mjs test/typos.test.mjs
       - name: Classes show what needs the teacher (work to mark, corrections)
         run: node --test test/class-needs.test.mjs test/kept-places.test.mjs test/steady-keys.test.mjs && node scripts/sync-learning-core.mjs --check
+      - name: Marks for work with no Check, empty questions, averages and learnt words (Firebase simulated)
+        timeout-minutes: 10
+        run: node test/marks-shown.mjs
       - name: Classes list counts and class page rows (Firebase simulated)
         run: node test/classes-needs-ui.mjs
       - name: Learners find their answers when they go back to a lesson (Firebase simulated)
@@ -464,6 +467,10 @@ jobs:
         run: |
           node --test test/flash-class.test.mjs
           node test/flash-class-ui.mjs
+
+      - name: By ear, by keyboard and with larger or clearer words (Firebase simulated)
+        timeout-minutes: 12
+        run: node test/easier-by-ear.mjs
 
       - name: Applied Linguistics teacher journey (Firebase simulated)
         timeout-minutes: 8

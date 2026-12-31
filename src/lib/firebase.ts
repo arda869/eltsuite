@@ -5,6 +5,7 @@ import { getDatabase } from 'firebase/database';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache } from 'firebase/firestore';
 import { firebaseConfig } from './firebaseConfig';
 import { usingTemporaryFirestore } from './firestoreRecovery';
+import { onDevice } from './onDevice';
 import { inApp } from './whichApp';
 
 export const app = initializeApp(firebaseConfig);
@@ -26,7 +27,9 @@ export const auth = inApp() ? initializeAuth(app, { persistence: indexedDBLocalP
 function makeDb() {
   if (proxyTab || usingTemporaryFirestore()) return initializeFirestore(app, { localCache: memoryLocalCache() });
   try {
-    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    const kept = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    onDevice.kept = true;
+    return kept;
   } catch {
     return initializeFirestore(app, { localCache: memoryLocalCache() });
   }

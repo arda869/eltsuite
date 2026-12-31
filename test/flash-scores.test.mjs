@@ -20,6 +20,8 @@ const now = Date.UTC(2026, 11, 18, 9);
 let n = 0;
 const attempt = (o) => ({ id: 'a' + ++n, card: 'c', mode: 'write', kind: 'written', dir: 'front', help: 'none', out: 'right', ...o });
 const run = (list, p) => list.reduce((acc, a) => F.applyAttempt(acc, a, now), p);
+// The same, with a day between one answer and the next; the last is today.
+const runDays = (list, p) => list.reduce((acc, a, i) => F.applyAttempt(acc, a, now - (list.length - 1 - i) * DAY), p);
 
 // ------------------------------------------------------------------ scoring
 
@@ -102,7 +104,7 @@ test('4 “I was right” changes the attempt it follows: one attempt with a fla
   assert.equal(q.wrong, 0);
 });
 
-test('5 saying you know a card is confidence; answering it right twice makes it known', () => {
+test('5 saying you know a card is confidence; answering it right on two days makes it known', () => {
   const tap = run([attempt({ mode: 'flashcards', kind: 'self', help: 'none', out: 'know' })]);
   assert.equal(F.statusOf(tap), 'learning');
   assert.equal(F.saidKnown(tap), true);
@@ -110,15 +112,15 @@ test('5 saying you know a card is confidence; answering it right twice makes it 
   assert.equal(tap.box, 1, '“I know it” moves a card one box');
   const taps = run([1, 2, 3].map(() => attempt({ mode: 'flashcards', kind: 'self', help: 'none', out: 'know' })));
   assert.equal(F.statusOf(taps), 'learning', 'taps alone never make a card known');
-  const learnt = run([attempt({ mode: 'learn', kind: 'choice', help: 'choices' }), attempt({ mode: 'learn', kind: 'written', help: 'none' })]);
+  const learnt = runDays([attempt({ mode: 'learn', kind: 'choice', help: 'choices' }), attempt({ mode: 'learn', kind: 'written', help: 'none' })]);
   assert.equal(F.statusOf(learnt), 'known');
   assert.deepEqual([learnt.ev.assisted.r, learnt.ev.unaided.r], [1, 1]);
   const s = F.summarise({ tap, learnt }, ['tap', 'learnt']);
   assert.ok(s.known === 1 && s.confidence === 1 && s.assisted === 1 && s.unaided === 1);
   // A wrong answer starts the count again; the learner's own judgement doesn't.
-  const broken = run([attempt({}), attempt({ out: 'wrong' }), attempt({})]);
+  const broken = runDays([attempt({}), attempt({ out: 'wrong' }), attempt({})]);
   assert.equal(F.statusOf(broken), 'learning');
-  const mixed = run([attempt({}), attempt({ kind: 'self', out: 'again' }), attempt({})]);
+  const mixed = runDays([attempt({}), attempt({ kind: 'self', out: 'again' }), attempt({})]);
   assert.equal(F.statusOf(mixed), 'known');
 });
 

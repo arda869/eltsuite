@@ -3,6 +3,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import type { ClassDoc, Item } from '../../lib/classes';
 import type { DialogueContext } from '../../lib/speech';
+import { classProfile } from '../../../functions/messaging/class-rules.js';
 
 // Who a listening or a song is for: one of the teacher's classes, whose level, learners and goals the words then fit,
 // or nobody in particular, and then they say who (their level and age group).
@@ -14,7 +15,7 @@ export const anyone: Who = { classId: '', lessonId: '', level: 'B1', courseType:
 
 /** A class's level, course and age group. */
 export function whoIn(c: ClassDoc, lessonId = ''): Who {
-  const p = c.learningProfile, course = p?.courseType === 'Academic English' ? 'Academic English (EAP)' : p?.courseType;
+  const p = classProfile(c), course = p?.courseType === 'Academic English' ? 'Academic English (EAP)' : p?.courseType;
   return {
     classId: c.id, lessonId,
     level: ['Pre-A1', ...LEVELS].includes(c.level) ? c.level : 'B1',

@@ -61,7 +61,7 @@ async function examStartAndHandIn(s, BASE) {
   const page = () => M.locator('main, .shell').first().innerText();
   assert.doesNotMatch(await page(), /Yesterday 1|Yesterday 2|Complete the sentence/);
   assert.equal(await M.getByRole('button', { name: 'Next task' }).count(), 0, 'no way to the next part before Start');
-  await start.click(); await M.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went');
+  await start.click(); await M.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('went');
   const handIn = M.getByRole('button', { name: 'Hand in the exam' }), main = () => handIn.evaluate((e) => e.classList.contains('primary'));
   await M.getByRole('button', { name: 'Next part' }).waitFor(); assert.equal(await handIn.count(), 0, 'Hand in waits for the last part');
   await M.getByRole('button', { name: /^Next/ }).first().click(); await until(M, 'Hand in is the main button in the last part', main);
