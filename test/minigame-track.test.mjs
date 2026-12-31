@@ -68,10 +68,17 @@ test('the gates: each answer once, the right one among them, and a closed track 
   assert.equal(m.playable(BE, 'bridge')[0].w, 'is', 'the wrong answers stay out of the other games');
 });
 const lane = (g, p, t, word) => { const c = at(g, p, t); return m.gatesOf(g, m.linesIn(g, m.seedOf(p))[c.i], m.keyOf(m.seedOf(p), c.i, c.from)).findIndex((x) => (word === null ? !x : x?.w === word)); };
+test('the finished sentence stays on the plate until the next question, and only the first run says what to do', () => {
+  const g = mini(BE, { lives: 3 }), plate = (play, t) => m.kindOf('track').plate(at(g, play, t)); let p = m.newPlay('a', 0);
+  assert.match(plate(p, 0.1), /^Jump over/);
+  p = m.replied(g, p, `g:${lane(g, p, 10, 'is')}:0`, 10, 'mia'); assert.equal(plate(p, 10.5), '“She is ill.” is right.');
+  let t = 10.5; while (at(g, p, t).i === 0) t += 0.25;
+  assert.equal(plate(p, t), '“She is ill.” is right.'); while (plate(p, t) !== 'We … late.') { assert.equal(plate(p, t), '“She is ill.” is right.'); t += 0.25; assert.ok(t < 60); }
+});
 test('a wrong one costs one life and comes back after the others; a right one brings its stars', () => {
   const g = mini(BE, { lives: 3 }); let p = m.newPlay('a', 0), t = 10;
   p = m.replied(g, p, `g:${lane(g, p, t, 'are')}:6`, t, 'mia'); assert.equal(m.livesLeft(g, p), 2); assert.equal(m.scoreOf(p), 0); assert.deepEqual(p.a[0].w, ['are']);
-  assert.ok(m.momentOf(g, p, t + 0.5).ended); assert.equal(m.momentOf(g, p, t + 0.5).i, 0); assert.match(m.kindOf('track').plate(at(g, p, t + 0.5)), /The answer is “is”/);
+  assert.ok(m.momentOf(g, p, t + 0.5).ended); assert.equal(m.momentOf(g, p, t + 0.5).i, 0); assert.match(m.kindOf('track').plate(at(g, p, t + 0.5)), /^The answer is “She is ill\.”$/);
   t += 12; assert.equal(at(g, p, t).i, 1, 'the others come first');
   p = m.replied(g, p, `g:${lane(g, p, t, 'are')}:6`, t, 'mia'); assert.equal(m.scoreOf(p), 26); assert.equal(p.a[1].r, 1);
   t += 12; p = m.replied(g, p, 'g:' + lane(g, p, t, 'am') + ':0', t); t += 12; assert.equal(at(g, p, t).i, 3); p = m.replied(g, p, 'g:' + lane(g, p, t, 'is') + ':0', t);

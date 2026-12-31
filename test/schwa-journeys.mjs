@@ -101,7 +101,8 @@ async function asks({ p }, BASE, { axe }) {
   await wait(p, async () => /attendance/i.test(await win(p).innerText()), 6000) ?? must(false, 'The server’s choice of answer was not shown');
   await p.keyboard.press('Escape');
   await win(p).waitFor({ state: 'detached' });
-  must(await btn(p).evaluate((e) => e === document.activeElement), 'Escape did not give the focus back');
+  // The focus goes back a moment after the window has gone.
+  await wait(p, () => btn(p).evaluate((e) => e === document.activeElement), 3000) ?? must(false, 'Escape did not give the focus back');
   // Inside the screen on a narrow one, too.
   await p.setViewportSize({ width: 900, height: 620 });
   await btn(p).click(); await win(p).waitFor();
