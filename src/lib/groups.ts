@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { atOnce } from './atOnce';
@@ -193,7 +193,8 @@ export function useTaskBodies(classId: string, itemId: string, tasks: Task[], ca
     const unsubs = ids.split(',').map((id) => onSnapshot(bodyRef(classId, itemId, id), (s) => setBodies((b) => ({ ...b, [id]: (s.data()?.content as JSONContent) ?? null })), () => {}));
     return () => unsubs.forEach((u) => u());
   }, [classId, itemId, ids]);
-  return tasks.map((t) => (t.restricted ? { ...t, content: bodies[t.id] ?? null } : t));
+  // The same list until a task changes: a page that made its list of tasks again for each letter typed drew itself twice.
+  return useMemo(() => tasks.map((t) => (t.restricted ? { ...t, content: bodies[t.id] ?? null } : t)), [tasks, bodies]);
 }
 
 /** A new version of a task, as it will be: what it and the main task become. The browser shows it from this at once. */

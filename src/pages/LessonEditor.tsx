@@ -519,7 +519,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     // And what there is to do in them and for whom, so that Reports and Home know when a learner has finished.
     const work = lessonWork(itemId, n, tasks) ?? item.work, same = sameWork(work, item.work);
     if (item.id === itemId && !viewer && loadedTaskScope === `${classId}:${itemId}` && (item.taskCount !== n || !same)) updateItem(classId, itemId, { taskCount: n, ...(same ? {} : { work }) }).catch(() => {});
-  }, [tasks, item?.taskCount, item?.work, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tasks, item?.id, item?.taskCount, item?.work, viewer, isFile, loadedTaskScope]); // eslint-disable-line react-hooks/exhaustive-deps
   // A task document contains its answers and teaching material. Publish only the title of a
   // locked task on the readable lesson document so learners can see it without opening it.
   useEffect(() => {
@@ -2285,10 +2285,15 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Each task's answers, so a gap that fits its answer is as long on the page as it prints.
   const [sheetKeys, setSheetKeys] = useState<Record<string, AnswerKey>>({});
   const sheetOn = sheet && mode === 'edit';
+  const keysAsked = useRef(new Set<string>());
   useEffect(() => {
     if (!sheetOn) return;
-    for (const t of tasks) if (t.kind !== 'section' && t.content && !(t.id in sheetKeys)) loadKey(classId, itemId, t.id).then((k) => setSheetKeys((m) => ({ ...m, [t.id]: k })), () => setSheetKeys((m) => ({ ...m, [t.id]: {} as AnswerKey })));
-  }, [sheetOn, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
+    for (const t of tasks) if (t.kind !== 'section' && t.content && !(t.id in sheetKeys) && !keysAsked.current.has(t.id)) {
+      keysAsked.current.add(t.id);
+      const got = (k: AnswerKey) => { keysAsked.current.delete(t.id); setSheetKeys((m) => ({ ...m, [t.id]: k })); };
+      loadKey(classId, itemId, t.id).then(got, () => got({} as AnswerKey));
+    }
+  }, [sheetOn, tasks, sheetKeys, classId, itemId]);
   // A task's answers may have changed while it was open: read them again when you move on.
   const lastOpen = useRef('');
   useEffect(() => {
