@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { SurveyForm } from '../../functions/surveys/model.js';
-import { lookOf, useLook } from './look';
+import { lookOf, titleSize, useLook } from './look';
 import './dash-head.css';
 
 /** What an anonymous survey says while it is open: nobody sees an answer yet, whoever they are. */
@@ -14,7 +14,7 @@ export function DashHead({ title, survey, tone, when, n, of, below, acts, end, p
   const worn = useLook(lookOf(survey)), Art = worn?.parts.Dash;
   return (
     <div className="dsh-look" data-sv-look={worn?.k} style={{ ['--svy' as string]: tone }}>
-      <header className="dsb" data-light-ok="" data-small={small || undefined}>
+      <header className="dsb" data-light-ok="" data-small={small || undefined} data-title={titleSize(title)}>
         {Art && <Art tone={tone} motif={survey.art ?? 'hills'} end={end} part={part} />}
         <div className="dsb-words">
           {when && <p className="dsb-when">{when}</p>}

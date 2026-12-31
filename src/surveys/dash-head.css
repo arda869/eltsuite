@@ -6,6 +6,7 @@
 .dsb p { margin: 0; }
 .dsb-when { font: 700 14px/20px var(--sans); }
 .dsb.dsb :is(h1, h2) { margin: 4px 0 0; font: 600 32px/1.15 var(--serif); letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+.dsb.dsb[data-title='long'] :is(h1, h2) { font-size: 26px; line-height: 1.2; } .dsb.dsb[data-title='most'] :is(h1, h2) { font-size: 20px; line-height: 1.3; letter-spacing: -.01em; }
 .dsb-n { display: flex; align-items: baseline; gap: 12px; margin-top: 24px; }
 .dsb-n b { font: 600 104px/.86 var(--serif); letter-spacing: -.045em; font-variant-numeric: lining-nums; }
 .dsb-n span { font: 600 20px/1.2 var(--serif); }

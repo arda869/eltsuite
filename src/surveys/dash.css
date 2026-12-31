@@ -94,3 +94,5 @@
 
 .svd-words small { display: block; margin-top: 4px; color: var(--svd-soft, #66615b); font: 500 14px/20px Karla, sans-serif; letter-spacing: 0; }
 @container (max-width: 640px) { .dsh-after .btn { height: 44px; min-height: 44px; } }
+/* On paper the band is its words. */
+@media print { .dshv .dsb { min-height: 0; background: none; color: #262420; border: 0; } .dshv .dsb > [aria-hidden] { display: none; } }

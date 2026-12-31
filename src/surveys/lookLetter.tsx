@@ -1,9 +1,9 @@
-import { useId, type ReactNode } from 'react';
-import type { CoverProps, DashProps, LookParts, Art, PageProps, PicProps } from './look';
+import { useId, useRef, type ReactNode } from 'react';
+import { useBeside, type Art, type CoverProps, type DashProps, type LookParts, type PageProps, type PicProps } from './look';
 import { Bird, C, Paper, tones } from './scenes';
 import './look-letter.css';
 
-// Look C, “By post”: a survey comes in an envelope. Its questions are printed cards, drawn out of it one at a time, and at
+// Letter: a survey comes in an envelope. Its questions are printed cards, drawn out of it one at a time, and at
 // the end the envelope is closed and postmarked. Each ready-made survey has a stamp of its own; its value is the time it takes.
 
 type S = (k: 1 | 2 | 3) => string;
@@ -25,7 +25,7 @@ function Stamp({ motif, tone, mins, marked, org = '' }: { motif: Art; tone: stri
       <Paper box="0 0 246 324" fit="xMidYMid meet">{(s) => <>
         <defs><mask id={`${id}m`}><rect width="246" height="324" fill="#fff" />{holes.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="6.2" fill="#000" />)}</mask><clipPath id={`${id}c`}><rect x="0" y="0" width="216" height="294" /></clipPath></defs>
         <g filter={s(2)}><rect width="246" height="324" fill="#fffefb" mask={`url(#${id}m)`} /></g>
-        <g transform="translate(15 15)" clipPath={`url(#${id}c)`}><rect width="216" height="294" fill={tone} />{PIC[motif](s, t)}{!!mins && <text x="14" y="32" fill="#fff" fontFamily="Karla, sans-serif" fontWeight="800" fontSize="26">{mins}<tspan fontSize="16" dx="4">min</tspan></text>}</g>
+        <g transform="translate(15 15)" clipPath={`url(#${id}c)`}><rect width="216" height="294" fill={tone} />{mins ? <g transform="translate(15 42) scale(.86)">{PIC[motif](s, t)}</g> : PIC[motif](s, t)}{!!mins && <text x="14" y="42" fill="#fff" fontFamily="Karla, sans-serif" fontWeight="800" fontSize="38">{mins}<tspan fontSize="29" dx="6">min</tspan></text>}</g>
       </>}</Paper>
       {marked && <Postmark org={org} tone={t.dark} />}
     </span>
@@ -33,11 +33,12 @@ function Stamp({ motif, tone, mins, marked, org = '' }: { motif: Art; tone: stri
 }
 function Postmark({ org, tone }: { org: string; tone: string }) {
   const id = useId().replace(/:/g, '');
-  return <svg className="lkc-mark" viewBox="0 0 520 220" aria-hidden="true"><defs><path id={id} d="M34 110A76 76 0 0 1 186 110" /></defs><g fill="none" stroke={tone} strokeWidth="6" strokeLinecap="round"><circle cx="110" cy="110" r="100" /><circle cx="110" cy="110" r="58" strokeWidth="4" />{[50, 80, 110, 140, 170].map((y) => <path key={y} d={`M226 ${y}q24-20 48 0t48 0 48 0 48 0 48 0`} />)}</g><path d="M82 112 102 132 140 90" fill="none" stroke={tone} strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" /><text fill={tone} fontFamily="Karla, sans-serif" fontWeight="800" fontSize="22" letterSpacing="2"><textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{org.toUpperCase().slice(0, 20)}</textPath></text></svg>;
+  return <svg className="lkc-mark" viewBox="0 0 520 220" aria-hidden="true"><defs><path id={id} d="M42 110A68 68 0 0 1 178 110" /></defs><g fill="none" stroke={tone} strokeWidth="6" strokeLinecap="round"><circle cx="110" cy="110" r="100" /><circle cx="110" cy="110" r="54" strokeWidth="4" />{[50, 80, 110, 140, 170].map((y) => <path key={y} d={`M226 ${y}q24-20 48 0t48 0 48 0 48 0 48 0`} />)}</g><path d="M82 112 102 132 140 90" fill="none" stroke={tone} strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" /><text fill={tone} fontFamily="Karla, sans-serif" fontWeight="800" fontSize="34" letterSpacing="3"><textPath href={`#${id}`} startOffset="50%" textAnchor="middle">{org.toUpperCase().slice(0, 20)}</textPath></text></svg>;
 }
 const look = (tone: string) => { const t = tones(tone); return { ['--desk' as string]: t.far, ['--stripe' as string]: tone, ['--pale' as string]: t.sky }; };
 function Page({ tone, motif, at }: PageProps) {
-  return <><div className="lkc-back" style={look(tone)} aria-hidden="true" />{at === 'end' && <div className="lkc-letter" aria-hidden="true"><Stamp motif={motif} tone={tone} marked org="Sent" /></div>}</>;
+  const el = useRef<HTMLDivElement>(null), { top } = useBeside(el, '.svy-end', at);
+  return <><div ref={el} className="lkc-back" style={look(tone)} aria-hidden="true" />{at === 'end' && top >= 0 && <div className="lkc-letter" style={{ top }} aria-hidden="true"><Stamp motif={motif} tone={tone} marked org="Sent" /></div>}</>;
 }
 const Cover = ({ motif, tone, mins }: CoverProps) => <Stamp motif={motif} tone={tone} mins={mins} />;
 const Dash = ({ motif, tone }: DashProps) => <div className="lkc-dash" aria-hidden="true" style={look(tone)}><Stamp motif={motif} tone={tone} marked org="Answers" /></div>;

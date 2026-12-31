@@ -22,12 +22,12 @@
   .svq-mark, .svq-n { border-color: #8f8880; }
   .svq-opt[data-on] { border-color: var(--svy); background: var(--svy); color: #fff; font-weight: 700; box-shadow: none; } .svq-opt[data-on] .svq-mark, [data-on] > .svq-n { border-color: #fff; background: #fff; color: var(--svy); }
   .svq-steps { gap: 0; border-radius: 12px; background: var(--cell); } .svq-steps .svq-opt { min-height: 72px; background: none; font: 600 26px/1 var(--serif); }
-  .svq-steps .svq-opt + .svq-opt:not([data-on])::before { content: ''; position: absolute; left: -1px; top: 25%; height: 50%; width: 1px; background: var(--edge); } .svq-opt[data-on] + .svq-opt::before { display: none; }
+  .svq-steps .svq-opt + .svq-opt:not([data-on])::before { content: ''; position: absolute; inset-inline-start: -1px; top: 25%; height: 50%; width: 1px; background: var(--edge); } .svq-opt[data-on] + .svq-opt::before { display: none; }
   .svq-steps .svq-opt[data-on], .svq-faces .svq-opt[data-on] { background: var(--svy); color: #fff; box-shadow: none; }
   .svy-nav { border: 0; background: none; } .svy-way::before, .svy-way i { display: none; } .svy-way { color: var(--ink); font: 600 17px/1 var(--serif); } .svy-way b { font-weight: 600; }
 
   /* The end. */
-  .svy-end { align-items: flex-start; justify-content: flex-end; max-width: none; padding: 24px; background: var(--wash); text-align: left; } .svy-end .svy-long { text-align: left; }
+  .svy-end { align-items: flex-start; justify-content: flex-end; max-width: none; padding: 24px; background: var(--wash); text-align: start; } .svy-end .svy-long { text-align: start; } .svy-end .svy-sent { text-align: start; } .svy-end .svy-leave { align-self: flex-start; margin-inline-start: -16px; }
   .svy-done { width: 64px; height: 64px; margin-bottom: 8px; } .svy-done svg { width: 38px; height: 38px; } .svy-end h1 { font-size: 64px; line-height: .98; } .svy-result, .svy-ways { background: #fff; }
 
   @container svy (min-width: 900px) and (min-height: 520px) {
@@ -39,14 +39,20 @@
     .svy[data-layout='one'] .svy-q { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 80px; } .svy[data-layout='one'] .svy-q > :is(h2, .svy-help) { grid-column: 1; }
     .svy[data-layout='one'] .svy-q > :is(.svq-list, .svq-scale, .svq-faces, .svq-pics, .svq-grid, .svq-write, .svq-number, .svq-date) { grid-area: 1 / 2 / 3; margin-top: 8px; } .svy[data-layout='one'] .svy-q > .svy-problem { grid-area: 3 / 2; }
     .svy[data-layout='one'] .svy-q h2 { font-size: 60px; line-height: 1.04; letter-spacing: -.03em; } .svy[data-layout='one'][data-words='mid'] .svy-q h2 { font-size: 48px; }
+    /* Statements with their answers are a table: it takes the whole page, under its question. */
+    .svy[data-layout='one'] .svy-q[data-kind='grid'] { display: block; } .svy[data-layout='one'] .svy-q[data-kind='grid'] .svq-grid { margin-top: 40px; } .svq-grid .svq-opt { margin: 4px; min-height: 60px; background: var(--cell); } .svq-grid .svq-opt[data-on] { background: var(--svy); } .svq-row > b { font-size: 20px; line-height: 1.35; } .svq-grid-head { font-size: 16px; }
+    .svy:is([data-words='long'], [data-words='most']) .svy-step { padding-top: clamp(32px, 9cqh, 96px); } .svy:is([data-words='long'], [data-words='most']) .svq-list { gap: 8px; } .svy:is([data-words='long'], [data-words='most']) .svq-list .svq-opt { min-height: 60px; font-size: 18px; }
     .svy[data-layout='one'] .svy-section:not(:has(p)) { margin-top: -40px; }
     .svq-list { gap: 12px; } .svq-opt { min-height: 68px; font-size: 20px; padding-inline: 20px; } .svq-steps .svq-opt { min-height: 104px; font-size: 36px; }
-    .svy-nav { width: 100%; max-width: 1312px; margin: 0 auto; padding: 24px 64px 32px; box-sizing: border-box; justify-content: space-between; } .svy-nav .svy-back { margin-left: -8px; } .svy-way { flex: none; font-size: 20px; } .svy-nav .svy-go { min-width: 160px; min-height: 56px; }
+    .svy-nav { width: 100%; max-width: 1312px; margin: 0 auto; padding: 24px 64px 32px; box-sizing: border-box; justify-content: space-between; } .svy-nav .svy-back { margin-inline-start: -8px; } .svy-way { flex: none; font-size: 20px; } .svy-nav .svy-go { min-width: 160px; min-height: 56px; }
     .svy-end { padding: 64px; } .svy-end h1 { font-size: 176px; letter-spacing: -.045em; } .svy-done { width: 80px; height: 80px; margin-bottom: 16px; } .svy-done svg { width: 48px; height: 48px; } .svy-end .svy-intro { font-size: 24px; } .svy-end .svy-foot { border: 0; padding: 0; }
   }
   .svy[data-words='long'][data-layout='one'] .svy-q h2 { font-size: clamp(27px, 3cqw, 38px); line-height: 1.18; } .svy[data-words='most'][data-layout='one'] .svy-q h2 { font-size: clamp(22px, 2.2cqw, 28px); line-height: 1.28; letter-spacing: -.01em; }
 
   .dsb { background: color-mix(in srgb, var(--svy) 9%, #fcf9f3); } .lkp-dash svg { position: absolute; right: 64px; top: 50%; width: 224px; transform: translateY(-50%); fill: none; stroke: color-mix(in srgb, var(--svy) 20%, #fff); stroke-width: 24; } .lkp-dash circle + circle { stroke: var(--svy); }
   @container (max-width: 640px) { .lkp-dash svg { right: 20px; top: auto; bottom: 20px; width: 96px; transform: none; } }
+  /* Long names, and words with no place to break. */
+  .svy[data-title='mid'] .svy-front h1 { font-size: 42px; } .svy[data-title='long'] .svy-front h1 { font-size: 34px; line-height: 1.08; } .svy[data-title='most'] .svy-front h1 { font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
+  @container svy (min-width: 900px) and (min-height: 520px) { .svy[data-title='mid'] .svy-front h1 { font-size: 80px; line-height: .98; } .svy[data-title='long'] .svy-front h1 { font-size: 56px; line-height: 1.02; } .svy[data-title='most'] .svy-front h1 { font-size: 40px; line-height: 1.12; } }
   @media (prefers-reduced-motion: reduce) { .lkp-band i { transition: none; } }
 }

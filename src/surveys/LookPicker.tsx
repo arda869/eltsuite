@@ -1,6 +1,6 @@
 import { memo, useDeferredValue, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { SurveyArt, SurveyForm, SurveyLook } from '../../functions/surveys/model.js';
-import { ARTS, LOOKS } from '../../functions/surveys/model.js';
+import { ARTS, LOOKS, questionsOf } from '../../functions/surveys/model.js';
 import { Answering } from './Answering';
 import { surveyColour } from './colour';
 import { lookOf, useLook } from './look';
@@ -10,13 +10,15 @@ import type { About } from './store';
 
 export type PreviewAbout = Omit<About, 'round' | 'young'>;
 const NAMES: Record<SurveyLook, string> = { professional: 'Professional', paper: 'Cut paper', bold: 'Bold colour', letter: 'Letter' };
+/** A survey with nothing in it yet is shown as it will be with a question. */
+const ONE: SurveyForm['sections'] = [{ id: 's', title: '', text: '', questions: [{ id: 'q', type: 'yesno', prompt: 'Yes?' }] }];
 const WIDE = 390, HIGH = 640, nothing = async () => '', never = async () => ({ saved: true as const, result: null });
 
 /** The first page as people get it on a phone, drawn small. It is a picture here: nothing in it can be pressed or read out. */
 const Small = memo(function Small({ look, survey, about }: { look: SurveyLook; survey: SurveyForm; about: PreviewAbout }) {
   const box = useRef<HTMLSpanElement>(null), [w, setW] = useState(0);
   useLayoutEffect(() => { const o = new ResizeObserver(([e]) => setW(e.contentRect.width)); o.observe(box.current!); return () => o.disconnect(); }, []);
-  return <span ref={box} className="svs-small" style={{ aspectRatio: `${WIDE} / ${HIGH}` }} aria-hidden="true" {...{ inert: '' }}>{w > 0 && <span style={{ width: WIDE, height: HIGH, transform: `scale(${w / WIDE})` }}><Answering survey={{ ...survey, look }} about={about} load={nothing} onSend={never} /></span>}</span>;
+  return <span ref={box} className="svs-small" style={{ aspectRatio: `${WIDE} / ${HIGH}` }} aria-hidden="true" {...{ inert: '' }}>{w > 0 && <span style={{ width: WIDE, height: HIGH, transform: `scale(${w / WIDE})` }}><Answering survey={{ ...survey, look, ...(questionsOf(survey).length ? {} : { sections: ONE }) }} about={about} load={nothing} onSend={never} /></span>}</span>;
 });
 
 /** The arrow keys go through a list of choices and choose, as they do for radio buttons. */

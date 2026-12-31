@@ -2,7 +2,7 @@ import type { CoverProps, DashProps, LookParts, Art, PageProps, PicProps } from 
 import { mix } from './look';
 import './look-bold.css';
 
-// Look B, “In one colour”: the survey's colour fills the page and the words are as large as they can be. Each ready-made
+// Bold colour: the survey's colour fills the page and the words are as large as they can be. Each ready-made
 // survey has a mark of its own, a piece of punctuation. A deeper tide of the colour rises as the pages go by.
 
 /** The marks, each in a square of 400: drawn, so they load with nothing and are the same everywhere. */

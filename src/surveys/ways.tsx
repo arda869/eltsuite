@@ -33,7 +33,7 @@ export function Way({ motif, tone, i, n: all, end }: { motif: Art; tone: string;
   const el = useRef<HTMLDivElement>(null), [w, setW] = useState(0), t = tones(tone);
   useLayoutEffect(() => { const o = new ResizeObserver(([e]) => setW(e.contentRect.width)); o.observe(el.current!); return () => o.disconnect(); }, []);
   // A long survey has fewer marks than pages, so they never stand on each other.
-  const big = w > 700, k = big ? 1 : .62, n = Math.min(all, big ? 12 : 8), now = all <= n ? i : Math.min(n - 1, Math.floor(((i + 1) / all) * n) - (i + 1 < all ? 1 : 0));
+  const big = w > 700, k = big ? 1 : .62, n = Math.min(all, big ? 12 : 6), now = all <= n ? i : Math.min(n - 1, Math.floor(((i + 1) / all) * n) - (i + 1 < all ? 1 : 0));
   const line = (base: number, a: number, len: number, off: number) => Array.from({ length: Math.ceil(w / 60) + 3 }, (_, j) => { const x = (j - 1) * 60; return [x, base + Math.sin((x + off) / len) * a] as Pt; });
   const hill = (p: Pt[]) => `${curve(p)}V${H + 20}H-60Z`, y = (x: number) => 196 + Math.sin((x + 90) / 210) * 12, px = big ? w - 190 : w - 52, from = big ? 96 : 26, to = px - (big ? 120 : 66);
   const places = Array.from({ length: n }, (_, j) => (n > 1 ? from + ((to - from) * j) / (n - 1) : from)), hereX = places[Math.max(0, now)] ?? from;
@@ -54,7 +54,7 @@ export function Way({ motif, tone, i, n: all, end }: { motif: Art; tone: string;
     const wave = (base: number, a: number, step: number, off: number) => { const p: Pt[] = []; for (let x = -120 + off, j = 0; x < w + 160; x += step, j++) p.push([x, base + (j % 2 ? a : -a)]); return `${curve(p)}V${H + 20}H-120Z`; };
     return <>
       {sky(s)}
-      <g transform={`translate(${px} 200) scale(${big ? .9 : .62})`}>{end && <path d="M0-128-900-190V-60Z" fill={C.yellow} opacity=".6" />}<path d="M-76 60V-4L-40-18H46L90 4 260 10V60Z" fill={t.main} filter={s(1)} /><path d="M-19-114H19L27-14H-27Z" fill={C.cream} filter={s(1)} /><path d="M-22-86H22L24-64H-24ZM-26-42H26L27-20H-27Z" fill={C.red} /><rect x="-15" y="-138" width="30" height="24" rx="3" fill={C.yellow} /><path d="M-20-137 0-156 20-137Z" fill={C.rust} /></g>
+      <g transform={`translate(${px} 200) scale(${big ? .9 : .62})`}>{end && <path d="M0-128-2400-293V53Z" fill={C.yellow} opacity=".6" />}<path d="M-76 60V-4L-40-18H46L90 4 260 10V60Z" fill={t.main} filter={s(1)} /><path d="M-19-114H19L27-14H-27Z" fill={C.cream} filter={s(1)} /><path d="M-22-86H22L24-64H-24ZM-26-42H26L27-20H-27Z" fill={C.red} /><rect x="-15" y="-138" width="30" height="24" rx="3" fill={C.yellow} /><path d="M-20-137 0-156 20-137Z" fill={C.rust} /></g>
       <path d={wave(190, 4, 46, 0)} fill={C.sea} filter={s(1)} />
       {places.map((x, j) => (on(j) && (j !== now || end) ? <g key={j} transform={`translate(${x} 206) scale(${k})`} filter={s(1)}><path d="M-14 4-7-28H7L14 4Z" fill={j % 2 ? C.cream : C.red} /><circle cy="-32" r="7" fill={C.yellow} /></g> : j > now && !end && <circle key={j} cx={x} cy="203" r={6 * k + 1} fill={C.cream} />))}
       <g transform={`translate(${end ? to : hereX} 214) scale(${big ? .27 : .19})`} style={{ transition: 'transform 520ms var(--e-move)' }}><g filter={s(3)}><rect x="-7" y="-440" width="14" height="420" fill={C.brick} /><path d="M18-420C120-300 180-170 196-50H18Z" fill={C.cream} /><path d="M18-210 164-170C186-120 192-80 196-50H18Z" fill={C.red} /><path d="M-18-360C-82-260-142-150-170-50H-18Z" fill={C.card} /><path d="M-212-18H236C218 56 178 92 128 92H-102C-162 92-194 52-212-18Z" fill={t.dark} /></g></g>

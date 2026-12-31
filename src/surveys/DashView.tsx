@@ -3,9 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CantOpen } from '../components/CantOpen';
 import { useAuth } from '../lib/auth';
 import { EmailLink, mail } from '../public/EmailLink';
-import { DashHead } from './DashHead';
 import { ReadBlocks, sayOf } from './Blocks';
 import { surveyColour } from './colour';
+import { DashHead } from './DashHead';
 import { boardAt, whyNot, type Door, type SharedBoard } from './store';
 
 // A survey's dashboard as it is shared: to read and to print. The server draws it from its maker's own blocks and sends only

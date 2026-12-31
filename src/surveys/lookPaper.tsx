@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { DashProps, LookParts, PageProps, PicProps } from './look';
+import { useRef } from 'react';
+import { useBeside, type DashProps, type LookParts, type PageProps, type PicProps } from './look';
 import { Scene, tones } from './scenes';
 import { Way } from './ways';
 import './look-paper.css';
@@ -8,9 +8,9 @@ import './look-paper.css';
 // where the way was going.
 
 function Page({ motif, tone, at, n }: PageProps) {
-  const el = useRef<HTMLDivElement>(null), [wide, setWide] = useState(false), t = tones(tone);
-  useLayoutEffect(() => { const o = new ResizeObserver(([e]) => setWide(e.contentRect.width >= 900 && e.contentRect.height >= 520)); o.observe(el.current!); return () => o.disconnect(); }, []);
-  return <div ref={el} className="lka-back" aria-hidden="true" style={{ background: t.sky }}>{at !== 'step' && <Scene key={at} className="lka-scene" motif={motif} tone={tone} n={Math.min(n, 12)} done={0} end={at === 'end'} box={wide ? '0 60 1600 940' : at === 'end' ? '80 -180 860 1180' : '-40 150 1120 850'} fit={wide ? 'xMinYMax slice' : 'xMidYMax slice'} />}</div>;
+  // On a phone the place fills what the sheet of words leaves, however long the words are.
+  const el = useRef<HTMLDivElement>(null), { top, wide } = useBeside(el, at === 'end' ? '.svy-end' : '.svy-front > div:last-child', at), t = tones(tone);
+  return <div ref={el} className="lka-back" aria-hidden="true" style={{ background: t.sky }}>{at !== 'step' && <Scene key={at} className="lka-scene" high={wide ? undefined : Math.max(260, top + 32)} motif={motif} tone={tone} n={Math.min(n, 12)} done={0} end={at === 'end'} box={wide ? '0 60 1600 940' : at === 'end' ? '80 -180 860 1180' : '-40 150 1120 850'} fit={wide ? 'xMinYMax slice' : 'xMidYMax slice'} />}</div>;
 }
 const Strip = ({ motif, tone, i, n }: PageProps) => <div className="lka-strip"><Way motif={motif} tone={tone} i={i} n={n} /></div>;
 /** The place on a sheet of its own with a cut edge, turned round so its subject stands on the right. */
