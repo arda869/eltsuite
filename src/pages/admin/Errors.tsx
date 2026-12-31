@@ -27,7 +27,7 @@ export function Errors({ go, open }: { go: Go; open: string }) {
   const of = (s: Show) => (rows ?? []).filter((r) => r.state === s), seen = of(show);
   return (
     <div className="hq-page er-page">
-      <PageHead title="Errors" lede="When something breaks for a teacher or a learner, the error appears here. We email super admins about new errors, once an hour at most. We don’t record who had the error or anything they wrote, and we delete each error 90 days after it last happened." />
+      <PageHead title="Errors" lede="When something breaks for a teacher or a learner, the error appears here. We email super admins about new errors, once an hour at most. The error doesn’t say who had it or what they wrote. If a teacher reports a problem just after an error, the error leads to the report. We delete each error 90 days after it last happened." />
       <Panel title="What broke" action={rows && <Pills label="Which errors to show" value={show} onChange={(v) => setShow(v as Show)} options={[{ v: 'open', label: 'To fix', n: of('open').length }, { v: 'quiet', label: 'No emails', n: of('quiet').length }, { v: 'fixed', label: 'Fixed', n: of('fixed').length }]} />}>
         {note && <p className="error" role="alert">{note}</p>}
         {failed ? <p className="error" role="alert">We couldn’t open the errors. Check your connection and try again.</p>

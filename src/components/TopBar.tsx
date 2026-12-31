@@ -294,16 +294,16 @@ export function AccountMenu() {
               </span>
             )}
             <ThemeChoice inMenu />
-            <button role="menuitem" onClick={async () => { await signOutNow(); navigate('/', { replace: true }); }} className="menu-link">
-              <UiIcon name="signOut" size={15} />
-              Sign out
-            </button>
             {isTeacher && !isProxyTab() && (
               <button type="button" role="menuitem" className="menu-link" onClick={() => { setOpen(false); openProblem(); }}>
                 <UiIcon name="flag" size={15} />
                 Report a problem
               </button>
             )}
+            <button role="menuitem" onClick={async () => { await signOutNow(); navigate('/', { replace: true }); }} className="menu-link">
+              <UiIcon name="signOut" size={15} />
+              Sign out
+            </button>
             {/* Everything in a menu is a menu item, the small links too. */}
             <span className="menu-legal" role="group" aria-label={isTeacher ? 'Contact, privacy and terms' : 'Privacy and terms'}>
               {isTeacher && <><Link role="menuitem" to="/contact">Contact us</Link> · </>}<Link role="menuitem" to="/privacy">Privacy</Link> · <Link role="menuitem" to="/terms">Terms</Link>

@@ -47,7 +47,7 @@ function ProblemWindow({ facts, onClose }: { facts: ProblemFacts; onClose: () =>
   return (
     <Window size="sm" className="rpw" title="Report a problem" onClose={() => void closeUnlessTyped(!!text.trim(), onClose)} outsideCloses={!text.trim()} initial="textarea" onSubmit={() => void send()}
       actions={<><button type="button" className="btn" onClick={() => void closeUnlessTyped(!!text.trim(), onClose)}>Cancel</button><button type="submit" className="btn primary" disabled={busy || text.trim().length < 3}>{busy ? 'Sending…' : 'Send report'}</button></>}>
-      <label className="field rpw-note"><span>What happened?</span><textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} aria-describedby="rpw-not" /></label>
+      <label className="field rpw-note rpw-what"><span>What happened?</span><textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} aria-describedby="rpw-not" /></label>
       <p className="hint" id="rpw-not">Don’t write learners’ names, their work or their messages.</p>
       <section className="rpw-with" aria-labelledby="rpw-with"><h3 id="rpw-with">What we send with your report</h3><dl>{what.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
       {error && <p className="error" role="alert">{error}</p>}
