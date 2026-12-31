@@ -8,3 +8,4 @@
 .jh p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .jh-under { display: flex; padding-left: 36px; margin-bottom: 8px; } .jh-under .jh-open { margin-left: 0; }
 html[data-phone] .jh-open, html[data-phone] .jh .btn { min-height: 44px; }
+html[data-phone] .person.away:has(> .jh-open) { flex-basis: 100%; }
