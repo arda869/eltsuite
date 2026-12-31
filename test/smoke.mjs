@@ -8260,10 +8260,12 @@ const J = {
     await s.p.getByRole('heading', { name: 'Your last answers aren’t saved yet' }).waitFor();
     await s.ctx.setOffline(false);
     await s.p.getByRole('heading', { name: 'You’ve reached the end, Mia' }).waitFor({ timeout: 15000 });
-    await s.p.getByText('0 of 2 tasks are done.', { exact: false }).waitFor();
-    const todo = s.p.locator('.le-todo');
+    // Back on the internet, Finish checks the last task, as it would have done at once.
+    await s.p.getByText('1 of 2 tasks is done.', { exact: false }).waitFor();
+    const todo = s.p.locator('.le-todo', { has: s.p.getByRole('heading', { name: 'Still to do' }) });
+    await s.p.locator('.le-todo', { has: s.p.getByRole('heading', { name: 'Your answers' }) }).getByRole('link', { name: /Second gap.*Right/ }).waitFor();
     if (await todo.getByText('Just read').count()) throw Error('A task with nothing to answer is not missing work.');
-    if (await todo.getByRole('link').count() !== 2 || !await todo.getByRole('link', { name: /Second gap.*Ready to check/ }).count() || !await todo.getByRole('link', { name: /First gap.*Not started/ }).count()) throw Error('The end screen lists the wrong tasks: ' + await todo.innerText());
+    if (await todo.getByRole('link').count() !== 1 || !await todo.getByRole('link', { name: /First gap.*Not started/ }).count()) throw Error('The end screen lists the wrong tasks: ' + await todo.innerText());
     await axe(s.p, 'End of a lesson', A11Y_FOUND);
     await todo.getByRole('link', { name: /First gap/ }).click();
     await see(s.p, '.task-title:has-text("First gap")', 'the task opened from the end screen');
