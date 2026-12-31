@@ -29,13 +29,13 @@ export function CoverTeachers({ c, org }: { c: Covered; org: Org }) {
     setBusy('');
   };
   return (
-    <div className="ct">
+    <div className="cvr">
       {list.length > 0 && (
-        <ul className="ct-list" aria-label="Cover teachers">
+        <ul className="cvr-list" aria-label="Cover teachers">
           {list.map(([uid, x]) => (
             <li key={uid}>
               <span><strong>{x.name}</strong><span className="hint">Cover teacher, {daysWords(x.first, x.last)}{x.from > serverNow() ? '' : ' · on now'}</span></span>
-              <span className="ct-acts">
+              <span className="cvr-acts">
                 <button type="button" className="btn small-btn" aria-label={`Change ${x.name}’s cover`} onClick={() => setOpen(uid)}>Change</button>
                 <button type="button" className="btn small-btn" aria-label={`End ${x.name}’s cover`} disabled={busy === uid} onClick={() => void end(uid, x)}>{busy === uid ? 'Ending…' : 'End'}</button>
               </span>
@@ -79,12 +79,12 @@ function CoverWindow({ c, org, uid, was, byName, onClose }: { c: Covered; org: O
         <button type="button" className="btn" disabled={busy} onClick={onClose}>Cancel</button>
         <button type="submit" className="btn primary" disabled={busy || !who || !first || !last || wrong || note === null}>{busy ? 'Saving…' : was ? 'Save' : 'Add'}</button>
       </>}>
-      <div className="ct-form">
+      <div className="cvr-form">
         <p className="hint">A cover teacher teaches the class on the days you choose: its lessons, its learners’ work and its chats. They can’t change its settings, see PINs or delete anything. When the last day ends, they can’t open the class.</p>
         {!was && (teachers.length ? (
           <div className="field"><span>Teacher</span><Select value={who} search options={teachers} onChange={setWho} label="Teacher" placeholder="Choose a teacher" /></div>
         ) : <p>Everyone in {org.name} teaches this class already. Invite another teacher first.</p>)}
-        <div className="ct-days">
+        <div className="cvr-days">
           <div className="field"><span>First day</span><DateField label="First day" quick="plan" value={first} min={was && was.first < today ? was.first : today} onChange={setFirst} /></div>
           <div className="field"><span>Last day</span><DateField label="Last day" quick="plan" value={last} min={first > today ? first : today} onChange={setLast} /></div>
         </div>

@@ -63,7 +63,7 @@ async function adding(s, BASE, axe) {
   await save.click(); await win.waitFor({ state: 'detached' });
   const x = await cover(p, d.C); assert.equal(x.first, day(0)); assert.equal(x.last, last); assert.ok(x.from <= Date.now() && x.until > Date.now());
   assert.equal((await store(p))[d.C].cover, 'preset:waves', 'the class keeps its picture');
-  await set.getByText('Cover teacher, ').waitFor(); await set.getByRole('button', { name: 'End Sophie Laurent’s cover' }).scrollIntoViewIfNeeded(); await pic(p, 'settings-3-added');
+  await set.getByText('Cover teacher, ').waitFor(); await add.scrollIntoViewIfNeeded(); await pic(p, 'settings-3-added');
 
   // Sophie: told in her chats, and the class is on Home, in Classes and open to teach.
   const S = await asSophie(p.context()); await S.setViewportSize(WIDE);
