@@ -43,7 +43,7 @@ try {
  const pane=T.locator('.live-panel section[aria-label="Card pack"]');await pane.waitFor();
  // Who plays is the task's own menu, once: the pack's part of the pane has no second one.
  assert.equal(await T.getByText('Who plays',{exact:true}).count(),0,'a second “Who plays” stands beside the task’s menu');
- const menu=async n=>{await T.locator('.cp-way').first().click();await T.getByRole('radio',{name:new RegExp('^' + n.replace(/^In (groups|pairs)$/, 'In (groups|pairs)'))}).first().click();};
+ const menu=async n=>{await T.locator('.cp-way').first().click();await T.getByRole('radio',{name:new RegExp('^'+n)}).first().click();};
  assert.match(await T.locator('.cp-way').first().innerText(),/Whole class/,'the task’s menu does not show Whole class');
  for(const old of ['Each learner alone','Together'])assert.equal(await T.getByRole('radio',{name:old,exact:true}).count(),0,`a second “${old}” choice shows beside the task’s`);
  const box=async l=>{const b=await l.boundingBox();return b&&b.x>=0&&b.y>=0&&b.x+b.width<=1440&&b.y+b.height<=900;};

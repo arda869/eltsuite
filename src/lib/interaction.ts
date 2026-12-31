@@ -9,7 +9,7 @@ export { TIMER_KIND } from '../communicative/interactionRules';
 export type { Interaction, InteractionRule } from '../communicative/interactionRules';
 
 export const INTERACTIONS: Interaction[] = ['class', 'own', 'groups'];
-export const INTERACTION_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'In groups', class: 'Whole class' };
+export const INTERACTION_NAME: Record<Interaction, string> = { own: 'On their own', groups: 'Pairs or groups', class: 'Whole class' };
 /** One line under the choice: what learners experience. */
 export const INTERACTION_WHAT: Record<Interaction, string> = {
   own: 'Each learner has their own copy. Only you see their answers.',
@@ -17,8 +17,7 @@ export const INTERACTION_WHAT: Record<Interaction, string> = {
   class: 'Everyone shares one copy, and your cursor is easy to spot.',
 };
 
-/** The way's name: “In pairs” when the groups in use are pairs. */
-export const interactionName = (w: Interaction, pairs?: boolean) => (w === 'groups' && pairs ? 'In pairs' : INTERACTION_NAME[w]);
+export const interactionName = (w: Interaction) => INTERACTION_NAME[w];
 /** One line on what learners experience this way in this task. */
 export const interactionWhat = (content: JSONContent | null | undefined, w: Interaction, pairs?: boolean) => interactionRule(content).what?.[w] ?? (w === 'groups' && pairs ? 'Each pair shares one copy, and they see each other typing.' : INTERACTION_WHAT[w]);
 

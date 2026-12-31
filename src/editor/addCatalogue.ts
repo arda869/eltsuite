@@ -13,7 +13,7 @@ import { CARD_DATA, EVERYDAY_DATA, GOTO_DATA, GROUP_DATA } from './addCatalogue.
 export type AddGroupId = 'questions' | 'texts' | 'reading' | 'speaking' | 'feedback' | 'communicative' | 'games' | 'minigames' | 'words' | 'pictures' | 'boxes' | 'teacher';
 export type PaperWord = '' | 'Screen only' | 'Paper only' | 'Paper: QR code' | 'Paper: cut-out cards' | 'Paper: a note';
 /** Who takes part, for a card that isn’t an activity (AI conversation). An activity’s come from its own rules: leave it empty. */
-export type Who = '' | 'On their own' | 'In groups' | 'Whole class';
+export type Who = '' | 'On their own' | 'Pairs or groups' | 'Whole class';
 /** Where the window opens: a task (lessons, homework, exams, standalone lessons), a Collab document or a message. */
 export type AddHost = 'lesson' | 'document' | 'message';
 

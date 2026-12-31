@@ -27,20 +27,16 @@ function Own() {
     </g>
   ))}</>;
 }
-function Groups({ pairs }: { pairs?: boolean }) {
-  return <>{[24, 72].map((x, g) => {
-    const who = pairs ? [-8.5, 8.5] : [0, -12, 12];
-    return (
-      <g key={x}>
-        {who.map((dx, i) => <Learner key={dx} x={x + dx} y={pairs ? 14 : i ? 15.5 : 11} c={g * who.length + i} s={pairs ? 1 : .86} />)}
-        <Sheet x={x - 18.5} y={30} w={37} h={26} />
-        <Words d={`M${x - 14} 36.5h28`} />
-        <Answer d={`M${x - 14} 43.5h11`} c={g * who.length} n={g} />
-        <Answer d={pairs ? `M${x + 1} 50h12` : `M${x + 1} 43.5h12`} c={g * who.length + 1} n={g + 2} />
-        {!pairs && <Answer d={`M${x - 14} 50h15`} c={g * who.length + 2} n={g + 4} />}
-      </g>
-    );
-  })}</>;
+/** Two at one sheet and three at the other: pairs or groups. */
+function Groups() {
+  return <>
+    <Learner x={15.5} y={14} c={0} s={.94} /><Learner x={31.5} y={14} c={1} s={.94} />
+    <Sheet x={6} y={30} w={35} h={26} /><Words d="M10.5 36.5h26" />
+    <Answer d="M10.5 43.5h11" c={0} n={0} /><Answer d="M23.5 50h13" c={1} n={2} />
+    <Learner x={70} y={11} c={2} s={.86} /><Learner x={58} y={15.5} c={3} s={.86} /><Learner x={82} y={15.5} c={4} s={.86} />
+    <Sheet x={50} y={30} w={40} h={26} /><Words d="M54.5 36.5h31" />
+    <Answer d="M54.5 43.5h12" c={3} n={1} /><Answer d="M71 43.5h14" c={4} n={3} /><Answer d="M54.5 50h16" c={2} n={4} />
+  </>;
 }
 function Class() {
   return <>
@@ -51,8 +47,8 @@ function Class() {
     <Answer d="M11 49.5h22" c={3} n={3} /><Answer d="M39 49.5h15" c={4} n={4} />
   </>;
 }
-export function InteractionPicture({ way, pairs }: { way: Interaction; pairs?: boolean }) {
-  return <svg className="ia-pic" viewBox="2 5.5 92 54" aria-hidden="true">{way === 'own' ? <Own /> : way === 'groups' ? <Groups pairs={pairs} /> : <Class />}</svg>;
+export function InteractionPicture({ way }: { way: Interaction }) {
+  return <svg className="ia-pic" viewBox="2 5.5 92 54" aria-hidden="true">{way === 'own' ? <Own /> : way === 'groups' ? <Groups /> : <Class />}</svg>;
 }
 
 const one = (x: number, c: number, y = 5.5, r = 2.7) => <g key={x} fill={C[c]}><path d={`M${x - r * 1.5} ${y + r * 3.2}v-1.2a${r * 1.5} ${r * 1.5} 0 0 1 ${r * 3} 0v1.2z`} /><circle cx={x} cy={y} r={r} /></g>;

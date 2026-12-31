@@ -30,7 +30,7 @@ test('a new task starts empty; a way it brings is kept, and an older one is left
   assert.deepEqual(I.newInteraction({ id: 'b', family: 'a' }), {});
   assert.equal(I.isOpen({}), false); assert.equal(I.isOpen({ interactionBy: 'open' }), true); assert.equal(I.isOpen({ interactionBy: 'open', interaction: 'own' }), false);
 });
-test('“In pairs” is said for pairs in use, or for an instruction that says pairs, and never otherwise', () => {
+test('A sentence says pairs for pairs in use, or for an instruction that says pairs, and never otherwise', () => {
   const set = (...sizes) => ({ id: 's', name: 'S', groups: sizes.map((n, i) => ({ id: 'g' + i, name: 'G', members: [...Array(n)].map((_, k) => `${i}${k}`) })) });
   assert.equal(I.saysPairs(null, ''), false); assert.equal(I.saysPairs(null, 'Work in pairs.'), true);
   assert.equal(I.saysPairs(set(2, 2), ''), true); assert.equal(I.saysPairs(set(4, 4), 'Work in pairs.'), false);

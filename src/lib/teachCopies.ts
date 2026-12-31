@@ -6,9 +6,10 @@ import { savePlaces, useBeHere, useCopies, useCopyAnswers, type Me } from './cop
 import { keepShared } from './assessment';
 import { addGroupSet, autoGroups, familyOf, hereOr, pairsForNow, saveGroupSet, isVariant, type Dist, type GroupSet } from './groups';
 import type { MyRoom } from './groupRooms';
-import { interactionPatch, type Interaction } from './interaction';
+import { communicativeIn, interactionPatch, type Interaction } from './interaction';
 import type { InteractionNote } from './interactionChoice';
 import { isPairs } from './taskPane';
+import { aloneNow, withCompany } from './liveGroups';
 import { questionIds } from './questions';
 import { learnersCol, type Learner } from './learners';
 import { answerRef, setTaskFlags, type AnswerDoc, type Task } from './tasks';
@@ -136,10 +137,17 @@ export async function setTaskWay(classId: string, itemId: string, fam: Task[], t
   if (to === 'groups' && !o.file) {
     let set = o.sets.find((s) => s.id === main.grouping) ?? paired ?? o.sets.find((s) => s.id === o.liveSet) ?? o.sets[0];
     const who = hereOr(o.here, o.learners), live = who.length < o.learners.length || !!o.here?.length;
-    if (set?.auto && live && who.some((id) => !set!.groups.some((g) => g.members.includes(id)))) {
+    if (set?.auto && live && (who.some((id) => !set!.groups.some((g) => g.members.includes(id))) || aloneNow(set.groups, who).length)) {
       const groups = pairsForNow(set.groups, who);
       await saveGroupSet(classId, set.id, { groups, auto: true });
       set = { ...set, groups };
+    }
+    // The teacher's own groups stay as they are: with somebody alone in them now, this lesson has its own.
+    if (set && !set.auto && o.here?.length && aloneNow(set.groups, who).length && !communicativeIn(main.content).length) {
+      const groups = withCompany(set.groups, who), name = `${set.name.replace(/ \(this lesson\)$/, '')} (this lesson)`;
+      const made = await addGroupSet(classId, { name, groups, auto: true });
+      set = { id: made.id, name, groups, auto: true };
+      patch.grouping = set.id;
     }
     if (!set && who.length > 1) {
       const groups = autoGroups(who, 2, 'Pair');

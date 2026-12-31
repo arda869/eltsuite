@@ -10,7 +10,7 @@ const browser=await chromium.launch({headless:true,...(process.platform==='darwi
 p.on('pageerror',e=>errors.push(e.message));
 const shot=async name=>{if(SHOTS)await p.screenshot({path:`${SHOTS}/${name}.png`});};
 // What must not stand on the page: the words of its settings, and its table of cards.
-const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','On their own','In groups','Only I draw','Motif','Pattern','Colour','Drawing cards','Card back'];
+const SETTINGS=['Each card once','Cards can repeat','Each learner plays alone','Each learner alone','Together','On their own','Pairs or groups','Only I draw','Motif','Pattern','Colour','Drawing cards','Card back'];
 try {
  await p.goto(BASE+'/dev.html?seed&as=teacher');await p.waitForFunction(()=>{if (!window.__mockDone) return false;return !!localStorage.mockdemo},null,{timeout:180000});await p.waitForLoadState('networkidle');
  const d=await p.evaluate(async()=>{

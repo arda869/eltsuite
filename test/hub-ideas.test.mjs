@@ -139,7 +139,7 @@ test('the summary kinds, their header chips and the ready line', () => {
   assert.equal(line.ready, false);
   assert.match(line.text, /^Add text or a picture to item 2\. And 1 more thing to finish\.$/);
   const cue = m.configFromNode(activity('c', 'cue', [card('a', 'Guest')], { mode: 'groups' }));
-  assert.deepEqual(m.summaryChips(cue), ['1 card', 'In groups']);
+  assert.deepEqual(m.summaryChips(cue), ['1 card', 'Pairs or groups']);
   assert.equal(m.readyLine(cue, []).text, '1 card to share out. Each learner only sees their own.');
   const survey = m.configFromNode(activity('s', 'survey', [card('a', 'How?', { options: ['A', 'B'] }), card('b', 'Why?', { options: ['C', 'D'] })]));
   assert.equal(m.readyLine(survey, []).text, 'All 2 questions have two answers or more.');

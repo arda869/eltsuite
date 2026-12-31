@@ -54,7 +54,7 @@ export function saidIn(instruction: string | null | undefined): Said | null {
   const { way, pairs, words } = found.sort((a, b) => a.at - b.at)[0];
   return { way, ...(pairs ? { pairs } : {}), words };
 }
-/** Whether “In groups” is said as “In pairs”: the groups in use are pairs or, with none in use, the instruction says so. */
+/** Whether a sentence about the groups says pairs: the groups in use are pairs or, with none in use, the instruction says so. */
 export const saysPairs = (inUse: GroupSet | null | undefined, instruction: string | null | undefined) => (inUse ? isPairs(inUse) : !!saidIn(instruction)?.pairs);
 export const saidWhy = (s: Said) => `The instruction asks learners to work ${s.words}.`;
 

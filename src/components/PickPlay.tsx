@@ -13,7 +13,7 @@ export function PickWhoDraws({ content, id = null, onChange }: { content: JSONCo
 }
 
 /** A pack of cards in the pane beside the lesson while teaching: never above the cards. Who plays is the task's
- *  own menu (Whole class, On their own, In groups). Changing anything here keeps the cards drawn so far. */
+ *  own menu (Whole class, On their own, Pairs or groups). Changing anything here keeps the cards drawn so far. */
 export function PickPlay({ content, way, onChange }: { content: JSONContent | null; way: Interaction; onChange: (next: JSONContent) => void }) {
   const picks = picksIn(content);
   if (!content || !picks.length) return null;

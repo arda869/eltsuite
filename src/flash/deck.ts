@@ -20,7 +20,7 @@ export { DEFAULT_DONE, GOAL_MAX, type DoneRule } from './classReport';
 // The words are the ones every task's Interaction has (lib/interaction.ts).
 export const WHO: { k: DeckWho; label: string; about: string }[] = [
   { k: 'class', label: 'Whole class', about: 'You show the cards on the board and the class answers together.' },
-  { k: 'groups', label: 'In groups', about: 'One device for each pair or group. Learners take turns to ask and answer. Their practice stays on that device, so it isn’t added to any learner’s progress.' },
+  { k: 'groups', label: 'Pairs or groups', about: 'One device for each pair or group. Learners take turns to ask and answer. Their practice stays on that device, so it isn’t added to any learner’s progress.' },
   { k: 'individual', label: 'On their own', about: 'Each learner studies on their own device, and you see how each one is doing.' },
 ];
 

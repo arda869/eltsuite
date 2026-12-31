@@ -161,7 +161,7 @@ try {
   await page.locator('.mode-btn').click(); await page.getByRole('menuitemradio', { name: /Teaching/ }).click(); await page.locator('.live-panel').waitFor({ timeout: 20000 });
   for (const title of ['Step 1', 'Step 2']) {
     await page.locator('.task-list :is(.task-pick, button)', { hasText: title }).first().click(); await page.locator('.task-frame .task-title', { hasText: title }).waitFor();
-    await page.locator('.cp-way').first().click(); await page.getByRole('radio', { name: /^In (groups|pairs)/ }).first().click();
+    await page.locator('.cp-way').first().click(); await page.getByRole('radio', { name: /^Pairs or groups/ }).first().click();
     await page.waitForFunction(({ c, i, title }) => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.startsWith(`classes/${c}/items/${i}/tasks/`) && k.split('/').length === 6 && v.title === title).every(([, v]) => v.interaction === 'groups' && v.allowed?.length), { ...placed, tasks: undefined, title }, { timeout: 15000 });
   }
   await shot('5-live');

@@ -61,7 +61,7 @@ test('the Add window says the same', () => {
   }
   const missing = Object.keys(m.KIND_INTERACTION).filter((k) => !seen.has(k)); assert.deepEqual(missing, NO_CARD);
   const ways = (id) => m.ADD_CARDS.find((c) => c.id === id).ways.map((w) => m.PLAY_WAY_NAME[w]).join(', ');
-  assert.equal(ways('dominoes'), 'On their own, In groups'); assert.equal(ways('class-survey'), 'In groups, Whole class'); assert.equal(ways('go-fish'), 'On their own, In groups, Whole class, Against the computer');
+  assert.equal(ways('dominoes'), 'On their own, Pairs or groups'); assert.equal(ways('class-survey'), 'Pairs or groups, Whole class'); assert.equal(ways('go-fish'), 'On their own, Pairs or groups, Whole class, Against the computer');
   // Nobody writes an activity's ways a second time. Only a card that isn't an activity names who takes part itself.
   assert.deepEqual(m.CARD_DATA.filter((c) => c.who).map((c) => c.id), ['ai-conversation']); assert.equal(ways('ai-conversation'), 'On their own');
 });

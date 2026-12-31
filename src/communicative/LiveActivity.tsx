@@ -13,6 +13,7 @@ import { activityProgress } from './results';
 import { ActivityStage } from './ActivityStage';
 import { Chevron } from '../components/Chevron';
 import type { PaneExtras } from './ProgressPanel';
+import { useSteady } from '../lib/liveGroups';
 import { AloneLine } from '../components/InteractionChoice';
 import { GameBox, GameBoxOpening, GameBoxWaiting, StartIcon, useOpening } from './GameBox';
 import { ACTIVITY_LABELS, configFromNode, type ActivityConfig, type ActivityItem } from './model';
@@ -164,7 +165,8 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   useSayTeams(taskId, !!teams, !!teacher && !!classId);
   // A partner has gone: whoever is left has nobody to play with, so the teacher can put them with others who are here.
   const inRoom = (r: Room) => learnersIn(r.state).filter(p => there.some(x => x.id === p.id));
-  const alone = teacher && way === 'groups' && there.length > 1 && PARTNER_KINDS.includes(config.kind) ? rooms.filter(r => !mateIn(r.state) && r.state.phase === 'running' && inRoom(r).length === 1).map(r => inRoom(r)[0]).slice(0, 1) : [];
+  const lonely = teacher && way === 'groups' && there.length > 1 && PARTNER_KINDS.includes(config.kind) ? rooms.filter(r => !mateIn(r.state) && r.state.phase === 'running' && inRoom(r).length === 1).map(r => inRoom(r)[0]) : [];
+  const steady = useSteady(lonely.map(p => p.id)), alone = lonely.filter(p => steady.includes(p.id)).slice(0, 1);
   const late = roster.filter(p => p.uid && !rooms.some(r => r.state.people.some(person => person.id === p.uid))).map(p => ({id: p.uid, name: p.name}));
   const theirs = teacher && playing && PARTNER_KINDS.includes(config.kind) && !teams ? rooms.find(r => r.state.people.some(p => p.id === playing.uid)) : undefined;
   const room = theirs ?? rooms.find(r => r.id === selected) ?? rooms[0];

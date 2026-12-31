@@ -1602,7 +1602,7 @@ const J = {
     const mia = await learner('Mia'), leo = await learner('Leo');
     const box = (p, n) => p.locator('.task-frame .gap-input').nth(n);
     const has = (p, n, v, why) => p.waitForFunction(([n, v]) => document.querySelectorAll('.task-frame .gap-input')[n]?.value === v, [n, v], { timeout: 10000 }).catch(() => { throw Error(why); });
-    const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('radio', { name: new RegExp('^' + name.replace(/^In (groups|pairs)$/, 'In (groups|pairs)')) }).click(); };
+    const way = async (name) => { await T.locator('.cp-way .tp-pick').click(); await T.locator('.cp-way').getByRole('radio', { name: new RegExp('^' + name) }).click(); };
     const row = (name) => T.locator('.copy-row', { hasText: name }), open = (name) => row(name).locator('button').click();
     const main = (name) => T.locator('.task-list .task-row:not(.copy-row) .task-pick', { hasText: name }).first().click();
 
@@ -1629,7 +1629,7 @@ const J = {
     await axe(T, 'Teach live, in a learner’s copy', A11Y_FOUND); await axe(mia, 'A learner with the teacher in their copy', A11Y_FOUND);
 
     // In groups: a fresh copy each group shares. Two people typing in one gap lose nothing.
-    await main('Yesterday'); await way('In groups');
+    await main('Yesterday'); await way('Pairs or groups');
     await row('Group 1').waitFor();
     await has(mia, 0, '', 'The group should start with an empty copy.');
     await box(mia, 0).click(); await mia.keyboard.type('went');
@@ -1662,7 +1662,7 @@ const J = {
     await has(mia, 0, 'goes', 'Mia’s own work should come back.'); await has(mia, 1, 'went', 'The teacher’s word should still be there.'); await has(leo, 0, 'ran', 'Leo’s own work should come back.');
 
     // Two versions: partners get one each; the whole class sees Version A until the teacher shows another.
-    await main('Partners'); await way('In groups');
+    await main('Partners'); await way('Pairs or groups');
     for (const p of [mia, leo]) await p.locator('.task-list button, .task-pick', { hasText: 'Partners' }).first().click();
     const card = (p) => p.locator('.task-frame').getByText(/Card [AB] 1/).first().innerText();
     await mia.waitForFunction(() => /Card [AB] 1/.test(document.querySelector('.task-frame')?.innerText ?? '')); await leo.waitForFunction(() => /Card [AB] 1/.test(document.querySelector('.task-frame')?.innerText ?? ''));
@@ -3473,13 +3473,13 @@ const J = {
     // The greyed-out way does nothing. The arrow keys move between the pictures without choosing; Enter chooses.
     await own.click({force:true});
     if(await own.getAttribute('aria-checked')!=='false')throw Error('A greyed-out way was chosen');
-    await card(/^In (groups|pairs)$/).focus();await s.p.keyboard.press('ArrowRight');
+    await card('Pairs or groups').focus();await s.p.keyboard.press('ArrowRight');
     if(!await card('Whole class').evaluate(el=>el===document.activeElement&&el.getAttribute('aria-checked')==='false'))throw Error('The arrow key did not move to Whole class');
     await s.p.keyboard.press('Enter');
     await until('pane-board',"t.interaction==='class'",'Whole class was not saved');
     if(await pane.locator('.tp-who').count())throw Error('Whole class still shows who works together');
-    await card(/^In (groups|pairs)$/).click();
-    await until('pane-board',"t.interaction==='groups'",'In groups was not saved');
+    await card('Pairs or groups').click();
+    await until('pane-board',"t.interaction==='groups'",'Pairs or groups was not saved');
     // Who works together: the class's groupings, one row a group, first names.
     await pane.locator('.tp-group').first().waitFor();
     await until('pane-board',"t.grouping==='pairs'",'The grouping in use was not saved with the task');
@@ -8440,7 +8440,7 @@ const J = {
     await s.p.locator('.deck-pick-b').first().click();
     await see(s.p, '.deck-head:has-text("4 cards")', 'the set brought in');
     const matchWay = s.p.getByRole('button', { name: 'Match', exact: true }); if (await matchWay.getAttribute('aria-pressed') !== 'true') throw Error('Match should be on to start with.'); await matchWay.click(); await s.p.getByRole('button', { name: 'Learn', exact: true }).click();
-    await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'In groups', exact: true }).click();
+    await s.p.getByRole('button', { name: /^Interaction/ }).click(); await s.p.getByRole('option', { name: 'Pairs or groups', exact: true }).click();
     await axe(s.p, 'Add flashcards to a class', A11Y_FOUND);
     if (process.env.DECK_SHOTS) await s.p.screenshot({ path: process.env.DECK_SHOTS + '/add.png', fullPage: true });
     await s.p.getByRole('button', { name: 'Add flashcards', exact: true }).click();

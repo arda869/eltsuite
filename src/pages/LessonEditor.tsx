@@ -246,7 +246,7 @@ import { ElementPaneOpener } from '../editor/ElementTab';
 import { SettingsPane } from '../components/SettingsPane';
 import { saysPairs } from '../lib/interactionChoice';
 import { useChooseInteraction } from '../lib/chooseInteraction';
-import { useLiveGroups } from '../lib/liveGroups';
+import { startedLine, useLiveGroups } from '../lib/liveGroups';
 import { AloneLine } from '../components/InteractionChoice';
 import { InteractionButton } from '../components/InteractionChoice';
 import { CopiesFold, CopyCursors, CopyRow, Faces, facesIn, FEW_COPIES } from '../components/Copies';
@@ -2973,7 +2973,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const textIn = field?.editor ?? taskApi?.editor ?? null, noteLine = notesFor === task?.id ? notes.trim().split('\n')[0] : '';
   const beforeAdd = openTaskInsert && openTaskInsert !== 'end' ? tasks.slice(0, Math.max(0, tasks.findIndex((t) => t.id === openTaskInsert))).filter((t) => !isVariant(t)).at(-1) : undefined;
   const addPlace = openTaskInsert === 'end' || !openTaskInsert ? 'At the end of the lesson' : beforeAdd ? `After “${beforeAdd.title || 'Untitled task'}”` : 'At the start of the lesson';
-  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><InteractionButton content={draft.content} value={way} pairs={saysPairs(groupSets.find((s) => s.id === wayGroups), task.instructions)} onChange={changeWay} /></span>;
+  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><InteractionButton content={draft.content} value={way} pairs={saysPairs(groupSets.find((s) => s.id === wayGroups), task.instructions)} started={() => startedLine(classId, fam, copies.data)} onChange={changeWay} /></span>;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'No connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Try again</button></SaveState>;
   const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;
@@ -3354,7 +3354,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                 {!preview && present && <TimerChip timer={live?.timer} onStop={stopTimer} onAdd={live?.timer?.up ? undefined : () => addTime(60)} />}
                 {!preview && <PickedBanner picked={live?.picked} onClose={() => setLive(classId, { picked: null })} />}
                 {!preview && <ReactionBurst signals={signals} />}
-                {!preview && !boardView && <AloneLine names={company.alone.map((id) => calledName(classmates.find((m) => m.id === id)?.name ?? '', classmates.map((m) => m.name))).filter(Boolean)} busy={company.busy} onFix={() => void company.fix().catch(() => tell('We couldn’t save your changes. Check your connection and try again.'))} />}
                 <div
                   ref={teachBodyRef}
                   tabIndex={0}
@@ -3400,6 +3399,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   /></OwnScreen.Provider></MiniFinals.Provider></MiniTogether.Provider></PlayWith.Provider></VisitedRoom.Provider></LocalActivityMode.Provider></VisitedSpace.Provider>
                   {lessonCredits}
                 </div>
+                {/* Between the task and its foot, so the task’s words never move. */}
+                {!preview && !boardView && <AloneLine names={company.alone.map((id) => calledName(classmates.find((m) => m.id === id)?.name ?? '', classmates.map((m) => m.name))).filter(Boolean)} busy={company.busy} onFix={() => void company.fix().catch(() => tell('We couldn’t save your changes. Check your connection and try again.'))} />}
                 {(!phoneTeach || copies.active) && <div className="frame-foot">
                   <SoundFoot itemId={itemId} onOpen={(id) => id !== selected && select(id, true)} />
                   {phone && preview && taskPlace}

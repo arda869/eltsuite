@@ -11,7 +11,7 @@ const only = (n: string, p: string, value: unknown, also?: string[]): Setting =>
 export const TASK_SETTINGS: Setting[] = [
   only('hidden', 'hidden', true), only('locked', 'locked', true), only('heading only', 'kind', 'section', ['section', 'part heading']),
   { n: 'layout', p: 'layout', t: { 'one column': 'single', 'two columns': 'two', 'two columns, one wide': 'two-wide', 'sound beside the questions': 'media' }, bare: true },
-  { n: 'learners work', also: ['interaction', 'how learners work'], p: 'interaction', t: { 'on their own': 'own', 'in groups': 'groups', 'in pairs': 'groups', 'in pairs or groups': 'groups', 'whole class': 'class', 'as a class': 'class' }, bare: true },
+  { n: 'learners work', also: ['interaction', 'how learners work'], p: 'interaction', t: { 'on their own': 'own', 'pairs or groups': 'groups', 'in groups': 'groups', 'in pairs': 'groups', 'in pairs or groups': 'groups', 'whole class': 'class', 'as a class': 'class' }, bare: true },
   { n: 'after checking', p: 'afterCheck', t: { 'show the answers': 'reveal', 'try again': 'retry', nothing: 'none' }, bare: true },
   only('no score', 'showScore', false), only('show the score', 'showScore', true), { n: 'columns scroll', p: 'colScroll', t: { separately: 'separate', together: 'together' } },
 ];

@@ -8,7 +8,7 @@ import { InteractionIcon, InteractionPicture } from './InteractionArt';
 import './task-pane.css';
 import './interaction.css';
 
-const short = (w: Interaction, pairs?: boolean) => (w === 'groups' ? (pairs ? 'pairs' : 'groups') : interactionName(w).toLowerCase());
+const short = (w: Interaction) => interactionName(w).toLowerCase();
 const working = (w: Interaction, pairs?: boolean) => `Working ${w === 'class' ? 'as a class' : w === 'own' ? 'on their own' : pairs ? 'in pairs' : 'in groups'} may be better here.`;
 
 /**
@@ -40,8 +40,8 @@ export function InteractionChoice({ content, value, pairs, onChange, chosenForYo
           return (
             <button key={w} type="button" role="radio" data-way={w} aria-checked={value === w} aria-disabled={cannot || undefined} title={cannot && !fixed ? why(w) : undefined}
               tabIndex={(at ?? start) === w ? 0 : -1} className={'ix-card' + (value === w ? ' is-on' : '') + (cannot ? ' is-off' : '')} onFocus={() => setAt(w)} onClick={() => { if (!cannot && value !== w) onChange(w); else if (!cannot) onSame?.(); }}>
-              <span className="ix-pic"><InteractionPicture way={w} pairs={pairs} /></span>
-              <span className="ix-name">{interactionName(w, pairs)}</span>
+              <span className="ix-pic"><InteractionPicture way={w} /></span>
+              <span className="ix-name">{interactionName(w)}</span>
             </button>
           );
         })}
@@ -50,15 +50,15 @@ export function InteractionChoice({ content, value, pairs, onChange, chosenForYo
         {fixed ? <p>{tr(rule.fixed ?? 'This task always works this way.')}</p>
           : value ? <p>{tr(interactionWhat(content, value, pairs))}</p>
           : <p>Choose one, or leave it and ELT Suite will choose for you.</p>}
-        {!fixed && off.map((w) => <p key={w} className="ix-why">{interactionName(w, pairs)}: {why(w)}</p>)}
+        {!fixed && off.map((w) => <p key={w} className="ix-why">{interactionName(w)}: {why(w)}</p>)}
         {!fixed && value && chosenForYou !== undefined && <p className="ix-auto"><b>Chosen for you.</b>{chosenForYou && ` ${tr(chosenForYou)}`}</p>}
       </div>}
       {suggestion && value && (
         <div className="ix-suggest" role="status">
           <p><b>{working(suggestion.way, suggestion.pairs)}</b> {tr(suggestion.why)}</p>
           <div className="tp-acts">
-            <button type="button" className="tp-btn" onClick={() => onChange(suggestion.way)}>Change to {short(suggestion.way, suggestion.pairs)}</button>
-            <button type="button" className="tp-btn" onClick={onKeep}>Keep {short(value, pairs)}</button>
+            <button type="button" className="tp-btn" onClick={() => onChange(suggestion.way)}>Change to {short(suggestion.way)}</button>
+            <button type="button" className="tp-btn" onClick={onKeep}>Keep {short(value)}</button>
           </div>
         </div>
       )}
@@ -68,10 +68,16 @@ export function InteractionChoice({ content, value, pairs, onChange, chosenForYo
 const INTERACTIONS_SHOWN = [...INTERACTIONS].sort((a, b) => ['own', 'groups', 'class'].indexOf(a) - ['own', 'groups', 'class'].indexOf(b));
 
 /** The way a task is done, on the task while it is taught: the small picture and the name, and the three pictures when pressed. */
-export function InteractionButton({ content, value, pairs, onChange }: { content: JSONContent | null; value: Interaction; pairs?: boolean; onChange: (to: Interaction) => void }) {
-  const [open, setOpen] = useState(false), button = useRef<HTMLButtonElement>(null), card = useRef<HTMLDivElement>(null), id = useId();
+export function InteractionButton({ content, value, pairs, started, onChange }: { content: JSONContent | null; value: Interaction; pairs?: boolean; /** What happens to the answers there are already, '' with none. Looked up when it opens. */ started?: () => Promise<string>; onChange: (to: Interaction) => void }) {
+  const [open, setOpen] = useState(false), [said, setSaid] = useState(''), button = useRef<HTMLButtonElement>(null), card = useRef<HTMLDivElement>(null), id = useId();
   const close = (focus = true) => { setOpen(false); if (focus) button.current?.focus(); };
   useBackCloses(open, close);
+  useEffect(() => {
+    if (!open) return setSaid('');
+    let on = true;
+    void started?.().then((line) => { if (on) setSaid(line); }, () => {});
+    return () => { on = false; };
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     card.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus({ preventScroll: true });
@@ -80,13 +86,14 @@ export function InteractionButton({ content, value, pairs, onChange }: { content
     return () => document.removeEventListener('pointerdown', away);
   }, [open]);
   const fixed = interactionRule(content).allowed.length === 1;
-  const face = <><InteractionIcon way={value} /><span>{interactionName(value, pairs)}</span></>;
+  const face = <><InteractionIcon way={value} /><span>{interactionName(value)}</span></>;
   if (fixed) return <span className="tp-pick is-fixed is-small">{face}</span>;
   return (
     <>
-      <button ref={button} type="button" className={'tp-pick is-small' + (open ? ' is-open' : '')} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`Interaction: ${interactionName(value, pairs)}`} onClick={() => setOpen((v) => !v)}>{face}<Chevron open={open} size={14} className="tp-chev" /></button>
+      <button ref={button} type="button" className={'tp-pick is-small' + (open ? ' is-open' : '')} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={`Interaction: ${interactionName(value)}`} onClick={() => setOpen((v) => !v)}>{face}<Chevron open={open} size={14} className="tp-chev" /></button>
       {open && <div ref={card} id={id} className="tp-menu ix-pop" role="dialog" aria-label="Interaction" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }}>
         <InteractionChoice content={content} value={value} pairs={pairs} onSame={close} onChange={(to) => { close(); onChange(to); }} />
+        {said && <p className="ix-started" role="status">{said}</p>}
       </div>}
     </>
   );

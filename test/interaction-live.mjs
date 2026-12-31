@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { runJourneys, until } from './minigame-play.mjs';
+import { device, teachOnPhone } from './phone-teacher.mjs';
 
 const sentence = (id) => ({ type: 'paragraph', content: [{ type: 'text', text: 'On Monday we ' }, { type: 'gap', attrs: { id, answers: ['went'] } }, { type: 'text', text: ' to the market.' }] });
 const activity = (kind) => ({ activity: kind });
@@ -50,13 +51,13 @@ async function chosenForYou({ p: T, demo: d }, BASE, check) {
   // Nothing is chosen in a new task, and one quiet line says what happens if it stays that way.
   await cards(T).getByRole('radio').first().waitFor();
   assert.equal(await cards(T).getByRole('radio', { checked: true }).count(), 0, 'a new task starts with a way chosen');
-  assert.deepEqual(await cards(T).getByRole('radio').allInnerTexts(), ['On their own', 'In groups', 'Whole class']);
+  assert.deepEqual(await cards(T).getByRole('radio').allInnerTexts(), ['On their own', 'Pairs or groups', 'Whole class']);
   await T.locator('.task-pane').getByText('Choose one, or leave it and ELT Suite will choose for you.').waitFor();
   await axe?.(T, 'Task pane: Interaction with nothing chosen');
   // The instruction says pairs: chosen at once, with nothing sent anywhere.
   await T.evaluate(() => { delete localStorage.mockInteractionWait; delete localStorage.mockInteraction; });
   await T.locator('.instr-edit .ProseMirror, .task-instr .ProseMirror').first().click(); await T.keyboard.type('Work in pairs. Tell your partner.');
-  await until(T, 'nothing is chosen for the teacher', async () => shows(T, 'In pairs'));
+  await until(T, 'nothing is chosen for the teacher', async () => shows(T, 'Pairs or groups'));
   await T.locator('.task-pane').getByText('The instruction asks learners to work in pairs.').waitFor();
   await T.locator('.task-pane').getByText('Chosen for you.').waitFor();
   assert.equal((await saved(T, d, 'new')).interactionBy, 'auto'); assert.equal((await sets(T, d)).length, 0, 'choosing for the teacher made groups in the class');
@@ -75,7 +76,7 @@ async function chosenForYou({ p: T, demo: d }, BASE, check) {
   assert.deepEqual(Object.keys(sent[0]).sort(), ['instruction', 'kinds', 'text', 'title', 'ways']);
   await until(T, 'the reason is not shown', async () => (await T.locator('.task-pane .ix-auto').innerText()).length > 20);
   // Another way than the one that is clearly right: said once, and changed with one press.
-  await cards(T).getByRole('radio', { name: 'Whole class' }).click(); await line.waitFor({ timeout: 20000 }); await line.getByRole('button', { name: /^Change to (groups|pairs)$/ }).click();
+  await cards(T).getByRole('radio', { name: 'Whole class' }).click(); await line.waitFor({ timeout: 20000 }); await line.getByRole('button', { name: 'Change to pairs or groups' }).click();
   await until(T, 'the change is not saved', async () => { const t = await saved(T, d, 'talk'); return t.interaction === 'groups' && t.interactionBy === 'teacher'; });
   // An older task shows the way it has always had, and is not written to.
   const before = JSON.stringify(await saved(T, d, 'old'));
@@ -117,7 +118,11 @@ async function nobodyAlone({ ctx, p: T, demo: d }, BASE, check) {
   await open(T, d, BASE, 'write'); await teach(T);
   const M = await learner(ctx, BASE, d, 'Mia', 'write'), L = await learner(ctx, BASE, d, 'Leo', 'write');
   // A task the group writes in: one line says who is alone, and one button puts them together, in groups for this lesson.
+  // Not at once: learners may still be coming in, or be back in a moment. When it comes, the task's words stay where they are.
+  const words = () => T.locator('.frame-body .gap-input, .frame-body .gap').first().evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await T.waitForTimeout(8000); assert.equal(await T.locator('.ix-alone').count(), 0, 'the line is there while learners are still coming in'); const stood = await words();
   const line = T.locator('.ix-alone'); await until(T, 'nobody says that both are alone', async () => /(Mia and Leo|Leo and Mia) have nobody here to work with\./.test(await line.innerText()));
+  assert.equal(await words(), stood, 'the line moved the task’s words');
   await axe?.(T, 'Teaching: learners with nobody to work with');
   await line.getByRole('button', { name: 'Put them together' }).click(); await line.waitFor({ state: 'detached' });
   const gap = (p) => p.locator('.task-frame .gap-input').first();
@@ -133,8 +138,49 @@ async function nobodyAlone({ ctx, p: T, demo: d }, BASE, check) {
   for (const p of [M, L, A]) await until(p, 'a learner is told to wait', async () => !/Waiting for your teacher|will choose a group|put you in a group/.test(await p.locator('.task-frame').innerText()));
 }
 
+async function changedLive(session, BASE, check) {
+  const { ctx, p: T, demo: d } = session, axe = typeof check === 'function' ? check : undefined;
+  await T.setViewportSize({ width: 1440, height: 900 });
+  await lesson(T, d, [{ id: 'live', title: 'The market', instructions: 'Complete the sentence.', content: [sentence('l1')], set: { interaction: 'own', interactionBy: 'teacher' } }]);
+  await open(T, d, BASE, 'live'); await teach(T);
+  const button = T.locator('.cp-way').getByRole('button', { name: /^Interaction: / }), pop = T.getByRole('dialog', { name: 'Interaction', exact: true });
+  const M = await learner(ctx, BASE, d, 'Mia', 'live'), L = await learner(ctx, BASE, d, 'Leo', 'live'), A = await learner(ctx, BASE, d, 'Ana', 'live'), all = [M, L, A];
+  const gap = (p) => p.locator('.task-frame .gap-input').first(), has = (p, v, why) => until(p, why, async () => (await gap(p).inputValue()) === v);
+  for (const p of all) { await gap(p).waitFor(); await p.evaluate(() => { window.stillHere = true; }); }
+  // Nobody has written: the pictures, and nothing about answers.
+  await button.click(); await pop.waitFor(); await T.waitForTimeout(1200); assert.equal(await pop.locator('.ix-started').count(), 0, 'it speaks of answers when there are none');
+  const inside = await pop.evaluate((e) => { const b = e.getBoundingClientRect(), k = [...e.querySelectorAll('.ix-card')].map((x) => x.getBoundingClientRect()); return { left: k[0].left - b.left, top: k[0].top - b.top, right: b.right - k[2].right, wide: k.map((x) => Math.round(x.width)) }; });
+  assert.ok(Math.min(inside.left, inside.top, inside.right) >= 12 && new Set(inside.wide).size === 1, 'too tight, or uneven: ' + JSON.stringify(inside));
+  assert.ok(await pop.locator('.ix-card').last().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left + 4, r.right - 4].every((x) => e.contains(document.elementFromPoint(x, r.top + 30))); }), 'the last picture is cut off');
+  await T.keyboard.press('Escape'); await pop.waitFor({ state: 'detached' });
+  await gap(M).fill('ran'); await gap(L).fill('walked'); await until(T, 'the answers are not kept', async () => T.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).filter(([k, v]) => k.includes('/answers/live_') && v.responses?.l1).length === 2));
+  // By keyboard: open, one arrow, Enter. It says what happens to the answers, closes, and the focus is on the button again.
+  await button.focus(); await T.keyboard.press('Enter'); await pop.waitFor();
+  await pop.getByText('Learners have started. Their answers so far are kept, and are there again if you change back.').waitFor(); await axe?.(T, 'Teaching: the Interaction opened');
+  await T.keyboard.press('ArrowRight'); await T.keyboard.press('Enter'); await pop.waitFor({ state: 'detached' });
+  assert.equal(await T.getByRole('dialog').count(), 0, 'a window asks a question'); assert.ok(await button.evaluate((e) => e === document.activeElement), 'the focus is lost');
+  // Everyone here has somebody, at once.
+  await until(T, 'somebody is left alone', async () => { const s = (await sets(T, d)).find((x) => x.auto); return s && s.groups.flatMap((g) => g.members).length === 3 && s.groups.every((g) => g.members.length > 1); }, 4000);
+  await has(M, '', 'the group’s copy doesn’t start empty'); await gap(M).fill('drove'); await has(L, 'drove', 'they don’t share a copy'); await has(A, 'drove', 'the third has no part in it');
+  const change = async (name) => { await button.click(); await pop.getByRole('radio', { name, exact: true }).click(); await pop.waitFor({ state: 'detached' }); };
+  await change('On their own'); await has(M, 'ran', 'Mia’s own answer is lost'); await has(L, 'walked', 'Leo’s own answer is lost');
+  await change('Pairs or groups'); await has(M, 'drove', 'the group’s answer is lost'); await has(L, 'drove', 'the group’s answer is lost for Leo');
+  await change('Whole class'); await has(L, '', 'the class’s copy doesn’t start empty'); await gap(L).fill('flew'); await has(M, 'flew', 'the class doesn’t share a copy');
+  await change('On their own'); await has(M, 'ran', 'Mia’s own answer is lost after the class’s'); await has(L, 'walked', 'Leo’s own answer is lost after the class’s');
+  for (const p of all) { assert.equal(await p.evaluate(() => window.stillHere), true, 'the page was loaded again'); assert.match(await p.locator('.task-frame').innerText(), /The market/, 'a learner was taken off the task'); await p.close(); }
+  // On a phone, in a lesson that is already on: the same button and pictures, with room for a finger.
+  const f = await device(session.errors ? session : { ...session, ctx, errors: [] }, 390, 844); await teachOnPhone(f, `${BASE}/class/${d.classId}/lesson/${d.itemId}?task=live`);
+  const way = f.getByRole('button', { name: /^Interaction: / }).filter({ visible: true }).first(), sheet = f.getByRole('dialog', { name: 'Interaction', exact: true });
+  await way.waitFor(); await f.waitForTimeout(600); await way.tap(); await sheet.waitFor(); await f.waitForTimeout(400);
+  if (process.env.IX_SHOTS) await f.screenshot({ path: `${process.env.IX_SHOTS}/l5-phone-live.png` });
+  const fit = await sheet.evaluate((e) => { const b = e.getBoundingClientRect(); return { in: b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, cards: [...e.querySelectorAll('.ix-card')].every((x) => { const r = x.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }) }; });
+  assert.deepEqual(fit, { in: true, cards: true }); await sheet.getByRole('radio', { name: 'Whole class', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
+  await until(f, 'the change on a phone is not saved', async () => (await saved(f, d, 'live')).interaction === 'class'); await f.context().close();
+}
+
 export const interactionJourneys = {
   'Interaction: empty in a new task, chosen for you, changed, questioned once and kept': chosenForYou,
+  'Interaction: changed while teaching with two presses, by keyboard and on a phone, and no answer is lost': changedLive,
   'Interaction: a lesson never waits for it, and pairs are made from who is here': neverWaits,
   'Interaction: nobody is left alone when partners aren’t here': nobodyAlone,
 };
