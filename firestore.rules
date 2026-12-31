@@ -2046,9 +2046,17 @@ service cloud.firestore {
     // Switches for the whole app.
     // admin/stock says which stock services have a key (set, last four, when checked) and never
     // holds a key. Only the server writes it (functions/stock/keys.js), so no browser can.
+    // admin/payments says whether payments are on, and what a payment page needs (functions/payments/settings.js).
+    // The server writes it, so payments can't be turned on around its checks.
     match /admin/{key} {
       allow read: if signedIn();
-      allow write: if isOwner() && key != 'stock';
+      allow write: if isOwner() && !(key in ['stock', 'payments']);
+    }
+    // What a teacher pays for, for their own Plan and usage. Only Paddle's signed events change it, on the server
+    // (functions/payments/webhook.js). The rest of what payments keep has no rule here, so no browser can read it:
+    // paymentSettings, paymentSubscriptions, paymentEvents, paymentCheckouts, paymentCustomers and paymentAudit.
+    match /payments/{uid} {
+      allow get: if isSelf(uid) || isOwner();
     }
     // The public site reads the sign-up switch before anyone signs in.
     match /publicSettings/signup {

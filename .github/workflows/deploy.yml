@@ -304,6 +304,15 @@ jobs:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: node scripts/setup-stock-keys.mjs
 
+      # The same for Paddle: four empty key slots, two for the sandbox and two for live. Payments stay off until a
+      # super admin adds the keys and turns them on. It never reads or sets a key. Then: the webhook answers Paddle,
+      # which has no account with us, and turns away a message that isn't signed.
+      - name: Prepare the payment key slots
+        if: ${{ !cancelled() && steps.server-functions.outcome == 'success' }}
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: node scripts/setup-payment-keys.mjs
+
       # Last too, once the site and rules are live: a failure shows here and stops nothing. It publishes the
       # worksheets listed in resource-hub/publish.json as the owner, and only ever adds.
       - name: Publish prepared worksheets to the Resource Hub

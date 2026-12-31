@@ -36,6 +36,7 @@ import { voiceJourneys } from './voice-notes.mjs';
 import {standaloneLinksGone} from './standalone-links-gone.mjs';
 import {startPagesLook,startPagesFiles,startPagesTemplates} from './start-pages.mjs';
 import { groupVideoUsed, planAndUsage, teacherPanel } from './plans-ui.mjs';
+import { payForPlan, paymentsPage } from './payments-ui.mjs';
 import { instructionFocus, schoolFaults, settingsFaults } from './settings-help-ui.mjs';
 import { beforePlay, manyBefore, sampleWords } from './minigame-before-play.mjs';
 import { ownMinigames } from './minigame-from-files.mjs';
@@ -10823,6 +10824,8 @@ const J = {
   'Super Admin, Errors: what broke arrives without anybody’s words, and is answered': async (b) => errorsPage(await session(b), BASE, axe, A11Y_FOUND),
   'Super Admin, one teacher: the plans, space, apps, an older plan, an organisation’s teacher, the note, pausing and deleting': async (b) => teacherPanel(await session(b), BASE, axe, A11Y_FOUND),
   'Plan and usage: the week’s bars in the account menu and Settings, what uses space, and an organisation’s teacher': async (b) => planAndUsage(await session(b), BASE, axe, A11Y_FOUND),
+  'Super Admin Payments: from nothing set up to on, a wrong key, prices, Paddle’s first message, the check, and off again': async (b) => paymentsPage(await session(b), BASE, axe, A11Y_FOUND),
+  'Paying for a plan: choosing, changing, cancelling, a late payment, a refund, an organisation’s teacher, and nothing in the iPhone app': async (b) => payForPlan(await session(b), BASE, axe, A11Y_FOUND),
   'Group video used up: the next group lesson runs without video and says when it starts again, and one-to-one has it': async (b) => groupVideoUsed(await session(b), BASE, axe, A11Y_FOUND),
   'Super Admin Use of video: each teacher’s group and one-to-one hours and costs, the last week against 5, no learners’ names, and the CSV': async (b) => {
     const s = await session(b), p = s.p;

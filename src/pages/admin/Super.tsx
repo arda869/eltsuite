@@ -25,6 +25,7 @@ import { OWNER_EMAIL } from '../../lib/phonAudio';
 import { GB, BulkBar, Check, PhoneRows, Drawer, DrawerPart, Empty, GbInput, Meter, PageHead, Panel, Pills, Search, Setting, Sheet, Switch, Who, dateStr, daysSince, fmtBytes, fmtGb, plural, useNote, useSelection } from './ui';
 import { CallTools } from './CallTools';
 import { setLessonScreen, useLessonScreen } from '../../lib/roomsSwitch';
+import { PaidLine } from './PaidLine';
 import { WAIT_DAYS, beingDeleted, givenGb, isPaused, limitGbOf, teachesIn, usedOf } from './attention';
 import { askAppOff } from './askAppOff';
 import { LeaveWindow, type Leaver } from './LeaveWindow';
@@ -493,6 +494,7 @@ function SuperTeacher({ d, t, go, onClose }: { d: SuperData; t: Teacher; go: Go;
               <Select value={planOf(a.plan).k} options={[...TEACHER_PLANS, ...(a.plan === 'school' ? [planOf('school')] : [])].map((p) => ({ v: p.k, label: p.k === 'school' ? 'School, from before' : p.label, hint: p.k === 'school' ? 'An older plan with 50 GB of space' : p.about }))} onChange={(v) => void savePlan(t, a, v)} label="Plan" />
             </div>
             <p className="hint">{a.plan === 'school' ? 'An older plan with 50 GB of space. A teacher who changes plan keeps the space they have.' : `${planOf(a.plan).about}.`}</p>
+            <PaidLine uid={t.uid} />
           </>
         )}
       </DrawerPart>

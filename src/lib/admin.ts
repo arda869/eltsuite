@@ -17,7 +17,7 @@ export type Account = {
   over?: boolean; // over its space, as measured by scripts/space.mjs
   usedBytes?: number;
   lessonBytes?: number; // what the teacher's lessons take, as measured
-  plan?: Plan; limitGb?: number; suspended?: boolean; deletionRequested?: boolean; deleted?: boolean; org?: string | null; features?: Record<string, boolean>; name?: string; email?: string; note?: string };
+  plan?: Plan; limitGb?: number; /** What they pay for, noted by the server (functions/payments/plans.js). */ paidPlan?: { plan: Plan; was?: Plan; set?: Plan }; suspended?: boolean; deletionRequested?: boolean; deleted?: boolean; org?: string | null; features?: Record<string, boolean>; name?: string; email?: string; note?: string };
 // logo: the square mark, for small places; wide: the long logo, for worksheets and invitations.
 export type Brand = { color?: string; logo?: string; wide?: string };
 // A logo as a PNG data URL, transparency kept, no bigger than max on its longest side.
@@ -294,13 +294,17 @@ export const orgWith = (uid: string, orgId: string | null | undefined, orgs: Org
 export async function setTeacherOrg(t: Teacher, org: Org | null) {
   if (org?.teachers[t.uid]) return; // already there: their job title, tags and space stay
   if (org) await updateDoc(doc(db, 'orgs', org.id), { [`teachers.${t.uid}`]: { name: t.name, email: t.email } });
-  await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : ON_THEIR_OWN());
+  await saveAccount(t, org ? { org: org.id, plan: org.plan, limitGb: org.limitGb } : await onTheirOwn(t.uid));
 }
 // Out of an organisation: its plan and space stay with it. Nothing is deleted: a teacher over the free plan's
 // space keeps every file and can't add more until there is room (scripts/space.mjs, useSpaceLimit).
-const ON_THEIR_OWN = () => ({ org: null, plan: 'free', limitGb: deleteField() }) as unknown as Partial<Account>;
+// A plan they pay for themselves is theirs (functions/payments/plans.js, ownPlan).
+const onTheirOwn = async (uid: string) => {
+  const paid = ((await getDoc(doc(db, 'accounts', uid))).data() as Account | undefined)?.paidPlan?.plan;
+  return { org: null, plan: paid ?? 'free', limitGb: deleteField(), ...(paid ? { paidPlan: { plan: paid, was: 'free', set: paid } } : {}) } as unknown as Partial<Account>;
+};
 export const removeOrg = async (o: Org) => {
-  await Promise.all(Object.keys(o.teachers).map((uid) => setDoc(doc(db, 'accounts', uid), ON_THEIR_OWN(), { merge: true })));
+  await Promise.all(Object.keys(o.teachers).map(async (uid) => setDoc(doc(db, 'accounts', uid), await onTheirOwn(uid), { merge: true })));
   const { deleteDoc } = await import('firebase/firestore');
   // Its codes and the invitations still waiting would lead nowhere: codes are turned off, invitations taken back.
   const [codes, waiting] = await Promise.all(['inviteCodes', 'orgInvites'].map((k) => getDocs(query(collection(db, k), where('org', '==', o.id)))));

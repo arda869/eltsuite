@@ -8,6 +8,7 @@ import { clearLeftClasses } from '../learners/delete.js';
 import { clearBlocks } from '../safety/block.js';
 import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
+import { endPayments } from '../payments/end.js';
 const OWNER = 'ardanurioglu@gmail.com';
 const lower = value => String(value || '').trim().toLowerCase();
 export async function authorizeDeletion(db, auth, target, now = Date.now()) {
@@ -134,6 +135,8 @@ export async function processDeletion(db, identities, realtime, uid) {
     for (const hold of (await db.collection('aiWeekHolds').where('uid', '==', uid).get()).docs) await hold.ref.delete();
     for (const token of (await db.collection('pushTokens').where('key', '==', uid).get()).docs) await token.ref.delete();
     await realtime.ref(`presence/${uid}`).remove();
+    // Near the end: if Paddle can't stop the payments now the job tries again, and everything else has already gone.
+    await endPayments(db, uid);
     await ignoreMissing(() => identities.deleteUser(uid));
     // Retain a suspension tombstone so already-issued tokens cannot reopen teacher features.
     await db.doc(`accounts/${uid}`).set({ suspended: true, deleted: true });

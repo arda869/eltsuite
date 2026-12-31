@@ -47,6 +47,7 @@ const colRef = (path: string): any => ({
   get parent() { return path.includes('/') ? docRef(path.split('/').slice(0, -1).join('/')) : null; },
   doc: (id?: string) => docRef(path + '/' + (id || Math.random().toString(36).slice(2, 12))),
   path,
+  add: async (v: Data) => { const r = docRef(path + '/' + Math.random().toString(36).slice(2, 12)); await r.set(v); return r; },
   where: (f: string, op: string, v: unknown) => narrowed(path, [[f, op, v]]),
   orderBy: (f: string, dir?: 'asc' | 'desc') => narrowed(path, [], undefined, [f, dir ?? 'asc']),
   limit: (n: number) => narrowed(path, [], n),

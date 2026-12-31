@@ -1,3 +1,4 @@
+import './paddle-window';
 import { learnerNamed } from '../../functions/learning/learner-name.js';
 import { suggestionKeeper } from '../../functions/collab/suggest-core.js';
 import { suggestStore } from './suggest';
@@ -189,6 +190,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const { getAuth } = await import('./auth');
     return { data: await (await import('./stock')).mockStock(name, d, getAuth().currentUser?.uid) };
   }
+  if (name === 'adminPayments' || name === 'teacherPayments') return { data: await (await import('./payments')).mockPayments(name, d) };
   if (name === 'adminStockKeys') {
     // Stand-in for functions/stock/keys.js. A key starting "fixture-good" works, "fixture-offline"
     // can't reach the service, anything else is refused. Like the server, only the facts are kept

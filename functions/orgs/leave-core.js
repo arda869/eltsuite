@@ -2,6 +2,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { handOverDocuments } from '../collab/owner.js';
 import { NO_TEACHER } from './no-teacher.js';
+import { ownPlan } from '../payments/plans.js';
 
 // A teacher leaves an organisation: an admin or a super admin removes them, a super admin moves them to another one, or
 // they say yes to another one's invitation. They leave its classes too. A class they were the teacher of goes to whoever
@@ -87,7 +88,7 @@ async function leave(db, me, data, now) {
   if (to && !me.above && !invite) fail('permission-denied', 'Only ELT Suite can move a teacher to another organisation.');
   const [user, mine] = await Promise.all([read(db, `users/${uid}`), classesOf(db, orgId)]);
   await db.runTransaction(async (tx) => {
-    const [org, note, next, asked] = await readOnce(tx, db.doc(`orgs/${orgId}`), ref, to && db.doc(`orgs/${to}`), invite && db.doc(`orgInvites/${invite}`));
+    const [org, note, next, asked, account] = await readOnce(tx, db.doc(`orgs/${orgId}`), ref, to && db.doc(`orgs/${to}`), invite && db.doc(`orgInvites/${invite}`), db.doc(`accounts/${uid}`));
     if (!org || !(self || runs(me, org))) fail('permission-denied', 'Only an admin of the organisation can do this.');
     // Already gone: two admins at once, or somebody asking again. What is left to do goes on, with the first one's choices.
     if (!org.teachers?.[uid]) { if (!note) fail('not-found', 'This teacher isn’t in the organisation any more.'); return; }
@@ -112,8 +113,8 @@ async function leave(db, me, data, now) {
         ...(joinsAsAdmin && email && !next.adminEmails?.map(lower).includes(email) ? { adminEmails: [...(next.adminEmails ?? []), email] } : {}),
       });
     }
-    // Out of an organisation, its plan and space stay with it.
-    tx.set(db.doc(`accounts/${uid}`), next ? { org: to, ...(invite ? { invite } : { plan: next.plan ?? 'school', limitGb: next.limitGb ?? 50 }) } : { org: null, plan: 'free', limitGb: FieldValue.delete() }, { merge: true });
+    // Out of an organisation, its plan and space stay with it. A plan the teacher pays for themselves is theirs.
+    tx.set(db.doc(`accounts/${uid}`), next ? { org: to, ...(invite ? { invite } : { plan: next.plan ?? 'school', limitGb: next.limitGb ?? 50 }) } : { org: null, ...ownPlan(account), limitGb: FieldValue.delete() }, { merge: true });
     if (invite) tx.update(db.doc(`orgInvites/${invite}`), { status: 'accepted', uid, answeredAt: now });
     tx.set(ref, { org: orgId, uid, name, email, to, self, by: me.uid, byName: by, at: now, run: now, also, give, classes: note?.state === 'going' ? note.classes : {}, state: 'going' });
     tx.set(db.doc(`orgs/${orgId}/log/leaver_${uid}_${now}`), { by: me.uid, byName: by, at: now, what: self ? 'Left the organisation' : to ? 'Moved a teacher to another organisation' : 'Removed a teacher', detail: name });

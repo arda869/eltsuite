@@ -6,6 +6,7 @@ import { app } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import { useOrgs, useSuper } from '../lib/admin';
+import { usePaid } from '../lib/payments';
 
 export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; target?: { uid: string; email: string } }) {
   const { user, signOutNow } = useAuth();
@@ -15,7 +16,7 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
   const [err, setErr] = useState('');
   const self = !target || target.uid === user?.uid;
   // Admins hear first what has to change before their account can go.
-  const isSuper = useSuper();
+  const isSuper = useSuper(), plan = usePaid(target?.uid ?? user?.uid);
   const runs = useOrgs(false, target?.email ?? user?.email) ?? [];
   const alone = runs.filter((o) => (o.adminEmails ?? []).length <= 1).map((o) => o.name);
   async function go() {
@@ -43,6 +44,7 @@ export function DeleteAccountDialog({ onClose, target }: { onClose: () => void; 
         {runs.length > 0 && <p>Library folders {self ? 'you' : 'they'} made in {runs.map((o) => o.name).join(' and ')} will be deleted too, with their files.</p>}
         {self && isSuper && <p>You’re a super admin. Ask another super admin to take away that role first.</p>}
         {alone.length > 0 && <p>{self ? 'You’re' : 'They’re'} the only admin of {alone.join(' and ')}. Make another teacher an admin first.</p>}
+        {plan?.running && <p>{self ? 'You pay' : 'They pay'} for a plan. Deleting the account stops it today, and nothing more is charged.</p>}
         <label className="field">Type DELETE to confirm<input value={typed} onChange={e => setTyped(e.target.value)} disabled={busy} autoFocus /></label>
         {typed !== 'DELETE' && <p className="hint">Use capital letters.</p>}
         {busy && <p role="status">One moment…</p>}
