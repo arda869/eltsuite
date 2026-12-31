@@ -126,7 +126,7 @@ button.person-sw:focus-visible { outline: 2px solid var(--accent); outline-offse
 .ks-ctrl { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px 12px; flex-wrap: wrap; }
 .ks-b { position: relative; height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--ks-btn); color: var(--ks-text); font: 600 14px var(--sans); cursor: pointer; transition: background var(--t-show) var(--e-move), transform var(--t-show) var(--e-move); }
 .ks-b:hover { background: var(--ks-btn-h); }
-.ks-b:active { transform: scale(0.96); }
+@media (hover: hover) { .ks-b:active { transform: scale(0.96); } }
 .ks-b.off { background: #f3efe8; color: #1b1a18; }
 .ks-b.off:hover { background: #fff; }
 .ks-b.on { background: color-mix(in srgb, var(--accent) 85%, #000); color: #fff; }

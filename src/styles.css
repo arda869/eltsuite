@@ -1245,7 +1245,7 @@ a.btn.primary { color: #ffffff; }
 .ipa-row { display: flex; gap: 3px; }
 .ipa-key { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0; border: 0; border-radius: 6px; padding: 4px 2px 3px; cursor: pointer; background: var(--paper-soft); color: var(--ink); }
 .ipa-key:hover { background: #ebebea; }
-.ipa-key:active { transform: scale(0.95); }
+@media (hover: hover) { .ipa-key:active { transform: scale(0.95); } }
 .ipa-key.v { background: #f3f3f6; }
 .ipa-key.d { background: #f4f2ee; }
 .ipa-key.c { background: var(--paper-soft); }
@@ -1539,7 +1539,7 @@ mark.hl { color: inherit; padding: 0.05em 0.15em; margin: 0 -0.05em; border-radi
 .bd-react:not(:disabled):hover { background: rgba(0,0,0,0.04); color: var(--ink); }
 .bd-react.has { border-color: var(--hair-strong); background: var(--paper); color: var(--muted); }
 .bd-react.on { border-color: var(--accent); color: var(--accent-text); background: var(--paper); }
-.bd-react:not(:disabled):active { transform: scale(0.9); }
+@media (hover: hover) { .bd-react:not(:disabled):active { transform: scale(0.9); } }
 .bd-tools { display: inline-flex; gap: calc(10px * var(--dn-space, 1)) 10px; }
 .bd-link { border: 0; background: transparent; padding: 0; font: 600 12px var(--sans); color: var(--muted); cursor: pointer; }
 .bd-link:hover { color: var(--ink); }
@@ -8473,9 +8473,7 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 .bub-fwd-h { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; font: italic 12px/1.3 var(--sans); opacity: .8; }
 .bub-box.fwd .bub-doc, .bub-box.fwd .msg-file, .bub-box.fwd .bub-share { border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent); padding-left: 10px; border-radius: 2px; }
 /* Swiping a message on a phone: right to reply, left (yours) for its info. */
-.bub { transition: transform var(--t-move) var(--e-move); touch-action: pan-y; }
-.bub.swiping { transition: none; }
-.bub-swipe-ic { position: absolute; top: 50%; width: 30px; height: 30px; margin-top: -15px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--ink); font: 700 14px Georgia, serif; }
+.bub-swipe-ic { position: absolute; top: 50%; width: 30px; height: 30px; margin-top: -15px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--ink); font: 700 14px Georgia, serif; opacity: var(--sure, 0); }
 .bub-swipe-ic.r { left: -40px; }
 .bub-swipe-ic.l { right: -40px; }
 /* Message info and forwarding. */

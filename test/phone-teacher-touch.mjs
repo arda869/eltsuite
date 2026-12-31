@@ -162,7 +162,8 @@ async function slides(s, BASE) {
     await f.addInitScript(() => {
       const start = document.startViewTransition.bind(document), animate = Element.prototype.animate; window.moved = [];
       document.startViewTransition = (turn) => { const v = start(turn), note = { page: '' }; window.moved.push(note); v.ready.then(() => { note.page = document.documentElement.dataset.slide; }, () => {}); return v; };
-      Element.prototype.animate = function (k, how) { window.moved.push({ part: this.className, ms: how.duration }); return animate.call(this, k, how); };
+      // Not the press itself, which goes in a little under every finger (phone-feel.mjs).
+      Element.prototype.animate = function (k, how) { if (k[0]?.scale === undefined) window.moved.push({ part: this.className, ms: how.duration }); return animate.call(this, k, how); };
     });
     return { f, moves: async () => { await f.waitForTimeout(1500); return f.evaluate(() => window.moved.splice(0)); }, into: () => f.locator(`a[href="${cls}"]`).first().tap() };
   };

@@ -20,7 +20,13 @@ test('it goes on after a quarter of the way or a flick, and comes back when the 
   assert.equal(m.letGo(150, -0.4, 390), 0, 'turned back'); assert.equal(m.letGo(0, 0, 390), 0);
   assert.equal(m.letGo(115, 0, 1000), 1, 'a wide screen asks for no more than a phone');
 });
-test('nothing that way gives only a little', () => { assert.equal(m.held(90, true), 90); assert.equal(m.held(-90, false), -30); });
+test('nothing that way gives only a little, and less the further it goes', () => {
+  assert.equal(m.held(90, true, 390), 90); assert.equal(m.held(0, false, 390), 0);
+  const by = [40, 80, 160, 320, 5000].map((d) => -m.held(-d, false, 390));
+  assert.ok(by[0] < 20 && by[0] > 10, `${by[0]}`); assert.ok(by.at(-1) < 390 / 6, 'there is a limit');
+  for (let i = 1; i < 4; i++) assert.ok(by[i] > by[i - 1] && by[i] < by[i - 1] * 2, `${by}`);
+  assert.ok(m.held(5000, false, 9000) < 80, 'however large it is');
+});
 test('speed is that of the last moment, not of the whole way', () => {
   const trail = [{ t: 0, d: 0 }, { t: 200, d: 100 }, { t: 280, d: 100 }, { t: 300, d: 100 }];
   assert.equal(m.speedOf(trail, 300), 0); assert.equal(m.speedOf([{ t: 0, d: 0 }, { t: 50, d: 40 }], 50), 0.8); assert.equal(m.speedOf([], 5), 0);

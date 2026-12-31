@@ -334,20 +334,20 @@ function Flashcards({ cfg, cards, study, opts, full }: ModeProps & { /** On a ph
   const shown = opts.ask === 'front' ? { ...cfg, front: cfg.back, back: cfg.front } : cfg;
   const s = c ? promptOf(sidesOf(cfg, c), opts.ask) : null;
   const next = (d = 1) => { setFlip(false); setI((x) => Math.max(0, Math.min(list.length, x + d))); };
-  const sort = (know: boolean) => {
+  const sort = (know: boolean, /** A finger has sent it off already. */ gone = false) => {
     if (!c || fly) return;
     // The learner's own judgement: confidence, kept apart from answers.
     setLast({ id: c.id, i, was: study.progress[c.id], round });
     attempt(c.id, 'self', 'none', know ? 'know' : 'learning');
     setRound((r) => ({ know: [...r.know.filter((x) => x !== c.id), ...(know ? [c.id] : [])], learn: [...r.learn.filter((x) => x !== c.id), ...(know ? [] : [c.id])] }));
     // The card leaves to its side, then the next one comes up from the pile.
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return next();
+    if (gone || matchMedia('(prefers-reduced-motion: reduce)').matches) return next();
     setFly(know ? 'r' : 'l');
     window.setTimeout(() => (setFly(null), next()), 260);
   };
   const undo = () => { if (!last || fly) return; study.putBack(last.id, last.was); setRound(last.round); setI(last.i); setFlip(false); setLast(null); };
   // The same as the two buttons under the card.
-  useCardSwipe(place, !!c && !fly, { can: (way) => track || way < 0 || i > 0, done: (way) => (track ? sort(way > 0) : next(-way)), leaves: track }, `${c?.id} ${track}`);
+  useCardSwipe(place, !!c && !fly, { can: (way) => track || way < 0 || i > 0, done: (way) => (track ? sort(way > 0, true) : next(-way)) }, `${c?.id} ${track}`);
   // Reading aloud: the front as it appears, and the back when it is turned over.
   useEffect(() => { if (opts.audio && s) void readSide(s, flip ? 'back' : 'front', opts.accent); }, [i, flip]); // eslint-disable-line react-hooks/exhaustive-deps
   // Play on its own: the front, then the back, then the next card.

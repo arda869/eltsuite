@@ -39,7 +39,7 @@
 .cam-left .cam-text { margin-left: -12px; }
 .cam-done { justify-self: end; }
 .cam-take { display: block; width: 76px; height: 76px; margin: auto; padding: 0; border: 4px solid #fff; border-radius: 50%; background: #fff; background-clip: content-box; padding: 5px; transition: transform var(--t-show) var(--e-move); }
-.cam-take:active:not(:disabled) { transform: scale(.94); }
+@media (hover: hover) { .cam-take:active:not(:disabled) { transform: scale(.94); } }
 .cam-take:disabled { opacity: .35; }
 .cam-last { position: relative; display: block; }
 .cam-last img { display: block; width: 52px; height: 68px; box-sizing: border-box; border: 2px solid #fff; border-radius: 8px; object-fit: cover; }

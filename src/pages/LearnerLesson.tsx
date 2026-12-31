@@ -66,7 +66,7 @@ import { nearTap } from '../lib/nearTap';
 /** The list opens with the task the learner is in. */
 const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
 import { showToast } from '../components/Window';
-import { glide, useSwipe, type Way } from '../lib/touch';
+import { caught, glide, useSwipe, type Way } from '../lib/touch';
 import { NoGestures } from '../pdf/given/PhonePages';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc, onSnapshot, query, setDoc, where } from 'firebase/firestore';
@@ -1154,22 +1154,23 @@ export function LearnerLesson() {
   /** What another task is called: its title, or its number when it has none. */
   const nameOf = (id: string) => { const title = tasks.find((t) => t.id === id)?.title?.trim(), n = numberOf(id); return title ? `“${title}”` : n ? `Task ${n}` : 'another task'; };
   // A finger sideways: the task before or after, as the two arrows. Never in an exam, nor while the teacher moves the class.
-  const frame = useRef<HTMLElement>(null), swiped = useRef<Way>(0);
+  const frame = useRef<HTMLElement>(null), swiped = useRef<Way>(0), quick = useRef(0);
   const words = () => [...(frame.current?.querySelectorAll<HTMLElement>(':scope > .frame-inner > :is(.frame-head, .frame-body)') ?? [])];
   const swipeable = !!task && !scope && item?.type !== 'exam' && !synced && !ended && !examEnd && !sessionOver && !nb.open && !(boardOpen && onBoard);
   useSwipe(frame, swipeable, {
     axis: 'x', can: (way) => !!(way > 0 ? prevOpen : nextOpen),
+    hold: () => { const l = words(), was = l.map((el) => caught(el, 'x')).find(Boolean) ?? null; if (was) l.forEach((el) => { el.style.translate = `${was.at}px 0`; }); return was; },
     move: (d) => words().forEach((el) => { el.style.translate = `${d}px 0`; }),
-    end: (way, d) => {
+    end: (way, d, speed) => {
       const all = words(), to = way > 0 ? prevOpen : way < 0 ? nextOpen : undefined, wide = frame.current?.offsetWidth ?? 0;
-      all.forEach((el, i) => { el.style.translate = ''; glide(el, { from: { translate: `${d}px 0` }, to: { translate: `${to ? way * wide : 0}px 0` } }, i ? undefined : () => { if (to) { swiped.current = way; go(to.id); } }); });
+      all.forEach((el, i) => { el.style.translate = ''; if (d) glide(el, { from: { translate: `${d}px 0` }, to: { translate: `${to ? way * wide : 0}px 0` }, speed, leaves: !!to }, i ? undefined : () => { if (to) { swiped.current = way; quick.current = speed; go(to.id); } }); });
       if (!all.length && to) go(to.id);
     },
   }, itemLoadState);
   useLayoutEffect(() => {
     const way = swiped.current;
     swiped.current = 0;
-    if (way) words().forEach((el) => glide(el, { from: { translate: `${-way * (frame.current?.offsetWidth ?? 0)}px 0` }, to: { translate: '0px 0' } }));
+    if (way) words().forEach((el) => glide(el, { from: { translate: `${-way * (frame.current?.offsetWidth ?? 0)}px 0` }, to: { translate: '0px 0' }, speed: quick.current }));
   }, [current]);
   // A conversation, a writing task or a pronunciation practice on its own in the class opens as just that.
   const solo = !session && opensAlone(item, taskList, tasksLoading);

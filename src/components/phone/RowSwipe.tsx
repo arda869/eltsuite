@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { buzz } from '../../lib/buzz';
-import { glide, swipe } from '../../lib/touch';
+import { caught, glide, held, swipe } from '../../lib/touch';
 import { rowMenu, type MenuItem } from '../ContextMenu';
 import { UiIcon } from '../UiIcon';
 import './row-swipe.css';
@@ -21,25 +21,34 @@ export function RowSwipe({ menu }: { menu?: (key: string) => MenuItem[] }) {
   asked.current = menu;
   useEffect(() => {
     const box = me.current!.parentElement!, tray = me.current!;
-    let acts: Act[] = [], from = 0, x = 0, all = false, grip: HTMLElement | null = null, turn = 0;
+    let acts: Act[] = [], from = 0, x = 0, all = false, grip: HTMLElement | null = null, stopped = false;
     // The buttons fill the room the row leaves; from the point where letting go does the first one, that one has all of it.
     const room = (full: boolean) => {
       tray.style.width = `${Math.max(acts.length * WIDE, -x)}px`;
       tray.toggleAttribute('data-all', full);
       if (full !== all) { all = full; buzz('tick'); }
     };
-    const put = (el: HTMLElement, to: number) => {
-      const mine = ++turn; // a row taken again while it closes stays: only the newest move ends it
+    const put = (el: HTMLElement, to: number, speed?: number) => {
+      const is = caught(el, 'x')?.at ?? x;
       el.style.translate = '';
-      glide(el, { from: { translate: `${x}px 0` }, to: { translate: `${to}px 0` } }, () => { if (!to && mine === turn) { el.removeAttribute('data-moved'); row.current = null; setOpen(null); } });
+      glide(el, { from: { translate: `${is}px 0` }, to: { translate: `${to}px 0` }, speed }, () => { if (!to) { el.removeAttribute('data-moved'); row.current = null; setOpen(null); } });
       el.style.translate = to ? `${to}px 0` : ''; x = to; all = false;
       tray.style.width = `${acts.length * WIDE}px`; tray.removeAttribute('data-all');
     };
     shut.current = () => { if (row.current) put(row.current, 0); };
-    const far = () => !acts[0].danger && -x > box.offsetWidth * .6;
+    const wide = () => acts.length * WIDE, far = () => !acts[0].danger && -x > box.offsetWidth * .6;
     return swipe(box, {
       axis: 'x',
       quiet: true,
+      // Taken again while it opens or closes: it stays under the finger, with the buttons it had.
+      hold: (e) => {
+        const el = row.current, was = el?.contains(e.target as Node) ? caught(el, 'x') : null;
+        stopped = !!was;
+        if (!el || !was) return null;
+        x = from = was.at; grip = el;
+        el.style.translate = `${x}px 0`;
+        return { at: 0, leaves: false };
+      },
       may: (e) => {
         const t = e.target as Element, el = t.closest<HTMLElement>(ROW);
         if (!el || t.closest('input, .row-swipe') || box.querySelector('.chosen')) return false;
@@ -61,18 +70,20 @@ export function RowSwipe({ menu }: { menu?: (key: string) => MenuItem[] }) {
       move: (d) => {
         const el = grip;
         if (!el) return;
-        row.current = el; turn++;
-        x = Math.min(0, Math.max(acts[0].danger ? -acts.length * WIDE - 24 : -box.offsetWidth, from + d));
+        row.current = el;
+        // One that deletes stops at its buttons: past them it gives a little.
+        const to = Math.min(0, from + d), past = acts[0].danger ? Math.min(0, to + wide()) : 0;
+        x = Math.max(-box.offsetWidth, to - past + held(past, false, box.offsetWidth));
         el.style.translate = `${x}px 0`; el.setAttribute('data-moved', '');
         room(far());
         const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
         setOpen((o) => (o?.el === el && o.acts === acts ? o : { el, acts, at: { top: r.top - b.top + box.scrollTop - box.clientTop, height: r.height } }));
       },
-      end: (way) => {
+      end: (way, _, speed) => {
         const el = row.current;
         if (!el) return;
-        if (way < 0 && far()) { put(el, 0); acts[0].onClick(); }
-        else put(el, way < 0 || (!way && from) ? -acts.length * WIDE : 0);
+        if (way < 0 && far()) { put(el, 0, speed); acts[0].onClick(); }
+        else put(el, way < 0 || (!way && (stopped ? -x > wide() / 2 : from)) ? -wide() : 0, speed);
       },
     });
   }, []);

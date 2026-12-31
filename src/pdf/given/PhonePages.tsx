@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePhone } from '../../lib/useMedia';
-import { doubleTap, glide, pinch } from '../../lib/touch';
+import { doubleTap, glide, pinch, stretch, stretched, unstretch } from '../../lib/touch';
 import { BOX_W, closeUp, MOST, READ, SPACE } from './closeUp';
 import { within } from '../../lib/buzz';
 import { useTrim, WHOLE, type Sides } from '../trim';
@@ -152,8 +152,9 @@ export function PhonePages({ drawing = false, label, lesson = false, name = '', 
     };
     const closer = (x: number, y: number) => about(zoom > rest().z + 0.05 ? rest().z : rest().z * 2.2, x, y, 0, 0, true);
     press.current = () => { const s = sight(), r = v.getBoundingClientRect(), top = Math.max(s.top, r.top), bottom = Math.min(s.bottom, r.bottom); closer(r.left + r.width / 2, top + (bottom - top) / 3); };
+    let raw = 1; // what the fingers ask for: past the smallest and the largest the page gives a little, and goes back
     const offs = still ? [] : [
-      pinch(v, { move: (p) => { before = null; about(zoom * p.scale, p.x, p.y, p.dx, p.dy); }, end: () => { if (Math.abs(zoom - rest().z) < 0.05) { const r = v.getBoundingClientRect(); about(rest().z, r.left, Math.max(r.top, sight().top)); } } }),
+      pinch(v, { start: () => { raw = zoom; }, move: (p) => { before = null; raw *= p.scale; page.style.scale = ''; about(raw, p.x, p.y, p.dx, p.dy); stretched(page, stretch(raw, 1, MOST).more, p.x, p.y); }, end: () => { unstretch(page); if (Math.abs(zoom - rest().z) < 0.05) { const r = v.getBoundingClientRect(); about(rest().z, r.left, Math.max(r.top, sight().top)); } } }),
       doubleTap(v, (x, y) => { if (!pen.current && !box && !boxOf(document.elementFromPoint(x, y))) closer(x, y); }),
     ];
     fitted.current();

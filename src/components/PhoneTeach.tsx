@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { shortName } from '../lib/shortNames';
 import type { Signal } from '../lib/session';
 import { serverNow } from '../lib/serverTime';
-import { useSwipe } from '../lib/touch';
+import { glide, held, useSwipe } from '../lib/touch';
 import type { ClassTool } from './ClassTools';
 import { usePhoneLessonChat } from '../messages/classChat/LessonChat';
 import { PhoneSheet, SheetRow } from './phone';
@@ -42,8 +42,9 @@ export function PhoneTeach({ sheet, setSheet, look, onPrev, onNext, onClass, cla
   const strip = useRef<HTMLButtonElement>(null), close = () => setSheet(null), toTools = () => setSheet('tools');
   // The last one was helped: nobody is waiting.
   useEffect(() => { if (sheet === 'need' && !waiting.length) setSheet(null); }, [sheet, waiting.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The strip comes up with the finger, as a press on it does.
-  useSwipe(strip, !!notes, { axis: 'y', can: (way) => way < 0, move: (d) => { if (strip.current) strip.current.style.translate = `0 ${Math.max(-40, Math.min(0, d / 2))}px`; }, end: (way) => { if (strip.current) strip.current.style.translate = ''; if (way < 0) setSheet('notes'); } });
+  // The strip comes up a little with the finger, and opens the notes, as a press on it does.
+  const rises = (d: number) => Math.min(0, held(d, false, 270));
+  useSwipe(strip, !!notes, { axis: 'y', can: (way) => way < 0, move: (d) => { if (strip.current) strip.current.style.translate = `0 ${rises(d)}px`; }, end: (way, d, speed) => { const el = strip.current; if (el && d) { el.style.translate = ''; glide(el, { from: { translate: `0 ${rises(d)}px` }, to: { translate: '0 0' }, speed }); } if (way < 0) setSheet('notes'); } });
   const a = answers, all = !!a && (a.shown < 0 || a.shown >= a.total), step = one && !!a && !all, hides = !!a && a.some && !step;
   const answer = () => { if (!a) return; if (step) a.onShow(Math.min(a.total, Math.max(0, a.shown) + 1)); else if (a.some) a.onHide(); else a.onShow(-1); };
   const press = (t: ClassTool) => () => { if (t.id === 'timer' || t.id === 'poll') return setSheet(t.id); close(); t.onClick(); };

@@ -1,24 +1,25 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { byTouch, glide, useSwipe } from './touch';
+import { byTouch, caught, glide, useSwipe } from './touch';
 
 // A page of something with a next and a before (a day, a task, a learner's work): it goes with the finger, and letting
 // go far enough does what the arrows do. To the left is the next one.
 type Page = { can: (to: 1 | -1) => boolean; go: (to: 1 | -1) => void; /** The new page comes in by itself. */ arrives?: boolean; /** What goes with the finger, when it isn't all of it: a selector of its own parts. */ moves?: string };
 const partsOf = (el: HTMLElement, moves?: string) => (moves ? [...el.querySelectorAll<HTMLElement>(`:scope > :is(${moves})`)] : [el]);
 /** A new page comes in from the side it was on: 1 the next one, -1 the one before. */
-const arrive = (el: HTMLElement, to: number) => glide(el, { from: { translate: `${to * 48}px 0`, opacity: 0.4 }, to: { translate: '0 0', opacity: 1 } });
+const arrive = (el: HTMLElement, to: number, speed?: number) => glide(el, { from: { translate: `${to * 48}px 0`, opacity: 0.4 }, to: { translate: '0 0', opacity: 1 }, speed });
 export function usePageSwipe(ref: RefObject<HTMLElement | null>, on: boolean, o: Page, again?: unknown) {
   const parts = () => (ref.current ? partsOf(ref.current, o.moves) : []);
   const at = (d: number) => { for (const el of parts()) el.style.translate = d ? `${d}px 0` : ''; };
   useSwipe(ref as RefObject<HTMLElement>, on && byTouch(), {
     axis: 'x',
     can: (way) => o.can(way > 0 ? -1 : 1),
+    hold: () => { const was = parts().map((el) => caught(el, 'x')).find(Boolean) ?? null; if (was) at(was.at); return was; },
     move: at,
-    end: (way, d) => {
+    end: (way, d, speed) => {
       at(0);
       if (way) o.go(way > 0 ? -1 : 1);
       if (way && o.arrives) return;
-      for (const el of parts()) if (way) arrive(el, -way); else glide(el, { from: { translate: `${d}px 0` }, to: { translate: '0 0' } });
+      for (const el of parts()) if (way) arrive(el, -way, speed); else if (d) glide(el, { from: { translate: `${d}px 0` }, to: { translate: '0 0' }, speed });
     },
   }, again);
 }

@@ -13,7 +13,10 @@ import './page-slide.css';
 //
 // Back is answered first: with the phone's own Back no finger is on anything that could look pressed, so the page dims a
 // little, as anything pressed does, in the very next frame. Only then is the page under it drawn, and the one over it leaves. It
-// never leaves before that: it would slide away from nothing. A chat to its list, and a place along the bottom, are the same.
+// never leaves before that: it would slide away from nothing.
+//
+// Once the new page is there a finger, a key or Back never waits for the rest of the way: the slide is over at once, and
+// what was pressed is what answers. A chat to its list, and a place along the bottom, are the same.
 
 /** How deep a page is: a place, a class, what is opened from either. */
 export function depthOf(path: string): number | null {
@@ -29,7 +32,12 @@ export function wayOf(from: string, to: string): 'in' | 'back' | null {
 
 // The browser has shown a movement of its own (a swipe from the edge of the screen); and whether this is a step back or on.
 let shownByBrowser = false, stepped = false;
-if (typeof window !== 'undefined') window.addEventListener('popstate', (e) => { shownByBrowser = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition; stepped = true; window.setTimeout(() => { shownByBrowser = stepped = false; }, 0); }, true);
+/** The slide there is, once its new page is on the screen: the rest of the way at once. */
+let skip = () => {};
+if (typeof window !== 'undefined') {
+  for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => skip(), { capture: true, passive: true });
+  window.addEventListener('popstate', (e) => { skip(); shownByBrowser = !!(e as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition; stepped = true; window.setTimeout(() => { shownByBrowser = stepped = false; }, 0); }, true);
+}
 
 /** Once what has changed so far is on the screen; soon all the same where nothing is drawn (a tab behind another). */
 function nextFrame(then: () => void) {
@@ -55,11 +63,13 @@ export function useSlidingPage(): Location | undefined {
     busy.current = true;
     let turned = false, move: ReturnType<typeof document.startViewTransition> | undefined;
     const turn = () => { if (turned) return; turned = true; shown.current = now.current; flushSync(again); delete root.dataset.leaves; if (still()) move?.skipTransition(); };
-    const over = () => { turn(); busy.current = false; delete root.dataset.slide; };
+    // Over once: by itself, or skipped, and then the next one may have begun by the time the browser says so.
+    let ended = false;
+    const over = () => { if (ended) return; ended = true; skip = () => {}; turn(); busy.current = false; delete root.dataset.slide; };
     const slide = () => {
       const going = move = document.startViewTransition(turn);
       root.dataset.slide = way!;
-      going.ready.catch(() => { /* it is there, without moving */ });
+      going.ready.then(() => { if (!ended) skip = () => { going.skipTransition(); over(); }; }).catch(() => { /* it is there, without moving */ });
       void going.finished.catch(() => {}).then(over);
     };
     if (!answers) return slide();

@@ -39,6 +39,7 @@ import { LaterWindow } from '../messages/later/LaterWindow';
 import { Waiting } from '../messages/later/Waiting';
 import { closeUnlessTyped, tell } from '../lib/ask';
 import { useBackCloses } from '../lib/touch';
+import { MessageSwipe } from '../messages/MessageSwipe';
 import { showUndo } from '../components/UndoToast';
 import { FileIcon, type FileKind } from '../components/FileIcon';
 import { startSessionWith } from './StudioSession';
@@ -652,6 +653,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         if (nearBottom.current) event.currentTarget.scrollTop = endOf(event.currentTarget, end.current);
         moves.loaded(event.target);
       }}>
+        <MessageSwipe does={(id) => { const m = msgs?.find((x) => x.id === id); return !m || m.deleted || c.shut ? null : { reply: () => bubActs.onReply(m), info: m.by === me.key && !isSelf(c) ? () => bubActs.onInfo(m) : undefined }; }} />
         {msgs === null && (phone ? <ChatWords /> : <Loader label="Opening the chat" />)}
         {msgs && hasOlder && !long && <button type="button" className="btn small-btn chat-older" onClick={showOlder}>Load earlier messages</button>}
         {msgs && msgs.length === 0 && c.shut && <span className="hint chat-start">Nobody wrote in this chat.</span>}
@@ -866,30 +868,6 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   const tagged = m.mentions?.includes(me.key);
   // The reactions that were there when the message was first shown: any other one pops in.
   const before = useRef(new Set(Object.keys(m.reactions ?? {})));
-  // On a phone, as in WhatsApp: swipe a message right to reply; swipe your own left for when it
-  // was sent, delivered and read.
-  const [swipe, setSwipe] = useState<{ dx: number }>({ dx: 0 });
-  const touch = useRef<{ x: number; y: number; on: boolean | null; sure?: boolean } | null>(null);
-  const swipeStart = (e: React.TouchEvent) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, on: null });
-  const swipeMove = (e: React.TouchEvent) => {
-    const t = touch.current;
-    if (!t) return;
-    const dx = e.touches[0].clientX - t.x;
-    const dy = e.touches[0].clientY - t.y;
-    if (t.on === null && Math.hypot(dx, dy) > 10) t.on = Math.abs(dx) > Math.abs(dy) * 1.4; // sideways, not scrolling
-    if (!t.on) return;
-    const max = 84;
-    const to = dx > 0 ? Math.min(max, dx) : mine && !isSelf(c) ? Math.max(-max, dx) : 0, sure = Math.abs(to) > (t.sure ? 46 : 56);
-    if (sure !== !!t.sure) { t.sure = sure; buzz('tick'); } // letting go now does it, or no longer does
-    setSwipe({ dx: to });
-  };
-  const swipeEnd = () => {
-    const d = swipe.dx, sure = !!touch.current?.sure;
-    touch.current = null;
-    setSwipe({ dx: 0 });
-    if (sure && d > 0) onReply();
-    else if (sure && d < 0) onInfo();
-  };
   // On a phone there is no hover: a tap on the message shows Reply, reactions and the rest.
   const [sel, setSelRaw] = useState(false);
   // One message's menu at a time; a tap anywhere else closes it.
@@ -954,18 +932,11 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
     <div
       data-mid={m.id}
       data-hold={gone && !reportGone ? undefined : ''}
-      className={'bub' + (mine ? ' mine' : ' theirs') + (first ? ' first' : '') + (last ? ' last' : '') + (tagged ? ' tagged' : '') + (sel ? ' picked' : '') + (swipe.dx ? ' swiping' : '')}
+      className={'bub' + (mine ? ' mine' : ' theirs') + (first ? ' first' : '') + (last ? ' last' : '') + (tagged ? ' tagged' : '') + (sel ? ' picked' : '')}
       id={'m-' + m.id}
-      style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
-      onTouchStart={(e) => !m.deleted && !past && swipeStart(e)}
-      onTouchMove={swipeMove}
-      onTouchEnd={swipeEnd}
-      onTouchCancel={() => setSwipe({ dx: 0 })}
       onMouseLeave={() => setFacing(false)}
       onContextMenu={(e) => { if (phone && (!gone || reportGone) && !(e.target as HTMLElement).closest('a, input, textarea')) { e.preventDefault(); window.getSelection()?.removeAllRanges(); return act(); } if ((gone && !reportGone) || (e.target as HTMLElement).closest('a, input, textarea') || window.getSelection()?.toString()) return; const all = [...(past || gone ? [] : [{ label: 'Reply', icon: 'reply', onClick: onReply } as MenuItem]), ...rows]; if (all.length) openMenu(e, all); }}
     >
-      {swipe.dx > 0 && <span className="bub-swipe-ic r" style={{ opacity: Math.min(1, swipe.dx / 60) }} aria-hidden="true"><UiIcon name="reply" size={16} /></span>}
-      {swipe.dx < 0 && <span className="bub-swipe-ic l" style={{ opacity: Math.min(1, -swipe.dx / 60) }} aria-hidden="true">i</span>}
       {/* Like a messaging app: the picture by the last message of a run, the name over the first (in groups), the time inside the bubble. */}
       {!mine && (last ? <span className="bub-av" aria-hidden="true"><PersonFace id={m.by} name={who} size={28} /></span> : <span className="bub-av-space" />)}
       <div className="bub-col">

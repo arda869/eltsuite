@@ -123,14 +123,17 @@ async function words(s, BASE) {
   await x.ctx.close();
 }
 
+/** A set of flashcards in the class, given to everyone. */
+export const cards = (s) => s.p.evaluate(async (d) => {
+  const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { addItem } = await import('/src/lib/classes.ts');
+  const words = [['put off', 'postpone'], ['look after', 'take care of'], ['give up', 'stop trying'], ['take off', 'leave the ground'], ['run out of', 'have no more']];
+  const deck = { setId: 'phone', title: 'Phrasal verbs', copiedAt: Date.now(), cfg: { fields: [{ id: 'word', name: 'Word', type: 'text' }, { id: 'meaning', name: 'Meaning', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' }, cards: words.map(([word, meaning], i) => ({ id: 'c' + i, order: i, f: { word, meaning } })) };
+  const id = await addItem(d.classId, null, 'Phrasal verbs', 0, 'flashcards', null, { deck, deckUse: { ways: ['flashcards', 'learn', 'match'], who: 'individual', ask: 'back' }, hidden: false });
+  await updateDoc(doc({}, 'classes', d.classId, 'items', id), { hidden: false }); return id;
+}, s.demo);
+
 async function flashcards(s, BASE, axe) {
-  const item = await s.p.evaluate(async (d) => {
-    const { doc, updateDoc } = await import('/test/mock/firestore.ts'), { addItem } = await import('/src/lib/classes.ts');
-    const words = [['put off', 'postpone'], ['look after', 'take care of'], ['give up', 'stop trying'], ['take off', 'leave the ground'], ['run out of', 'have no more']];
-    const deck = { setId: 'phone', title: 'Phrasal verbs', copiedAt: Date.now(), cfg: { fields: [{ id: 'word', name: 'Word', type: 'text' }, { id: 'meaning', name: 'Meaning', type: 'text' }], front: ['word'], back: ['meaning'], look: { style: 'classic', font: 'serif', size: 'm', pic: 'top', align: 'center' }, answers: 'whole' }, cards: words.map(([word, meaning], i) => ({ id: 'c' + i, order: i, f: { word, meaning } })) };
-    const id = await addItem(d.classId, null, 'Phrasal verbs', 0, 'flashcards', null, { deck, deckUse: { ways: ['flashcards', 'learn', 'match'], who: 'individual', ask: 'back' }, hidden: false });
-    await updateDoc(doc({}, 'classes', d.classId, 'items', id), { hidden: false }); return id;
-  }, s.demo);
+  const item = await cards(s);
   const x = await learner(s, BASE), { f } = x, card = f.locator('.st-fc-card > .fc'), pos = () => f.locator('.fcp-n').innerText(), counts = () => f.locator('.st-sort-n').allInnerTexts();
   const saved = () => f.evaluate(() => Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.includes('/deckProgress/'))?.[1].cards?.c0);
   const go = [[[110, 300], [300, 305]]], back = [[[300, 300], [90, 305]]];

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { byTouch, doubleTap, glide, pinch, swipe, useBackCloses, type Way } from '../lib/touch';
+import { byTouch, caught, doubleTap, glide, pinch, stretch, stretched, swipe, unstretch, useBackCloses, type Way } from '../lib/touch';
 import { UiIcon } from './UiIcon';
 import { within } from '../lib/buzz';
 import './picture-viewer.css';
@@ -13,7 +13,7 @@ import './picture-viewer.css';
 
 const PICTURE_ZOOMS = [1, 1.5, 2, 2.5, 3, 4], MOST = 4;
 // The next picture comes in from the side the finger sent the last one away from.
-let sent: Way = 0;
+let sent: Way = 0, sentAt = 0;
 
 type Props = {
   /** The picture's name or description, shown at the top. */
@@ -100,7 +100,7 @@ export function PictureViewer({ name, label, onClose, children, dark, others, st
     if (shown !== undefined) setZoom(1);
     const way = sent, pic = art.current;
     sent = 0;
-    if (way && pic) glide(pic, { from: { translate: `${-way * window.innerWidth}px 0` }, to: { translate: '0px 0' } });
+    if (way && pic) glide(pic, { from: { translate: `${-way * window.innerWidth}px 0` }, to: { translate: '0px 0' }, speed: sentAt });
   }, [shown]);
 
   useEffect(() => {
@@ -111,16 +111,25 @@ export function PictureViewer({ name, label, onClose, children, dark, others, st
     const pulled = now.current.dark ? pic : dialog.current!;
     const at = (el: HTMLElement, x: number, y: number) => { el.style.translate = x || y ? `${x}px ${y}px` : ''; };
     const fade = (d: number) => backdrop.current?.style.setProperty('--pull', String(Math.min(1, Math.max(0, d) / 400)));
+    // The picture may be going sideways and down in turn: what is caught one way isn't pulled the other.
+    let mine = false, raw = 1;
+    const take = (el: HTMLElement, axis: 'x' | 'y') => { const was = caught(el, axis); if (was) mine = true; return was; };
+    const may = () => { const was = mine; mine = false; return !was && still(); };
     const offs = [
       swipe(area, {
         axis: 'x', may: still, can: (way) => !!(way > 0 ? now.current.beside?.onPrev : now.current.beside?.onNext), move: (d) => at(pic, d, 0),
-        end: (way, d) => { at(pic, 0, 0); glide(pic, { from: { translate: `${d}px 0` }, to: { translate: `${way * window.innerWidth}px 0` } }, () => { if (!way) return; sent = way; (way > 0 ? now.current.beside?.onPrev : now.current.beside?.onNext)?.(); }); },
+        hold: () => { mine = false; const was = take(pic, 'x'); if (was) at(pic, was.at, 0); return was; },
+        end: (way, d, speed) => { at(pic, 0, 0); if (d) glide(pic, { from: { translate: `${d}px 0` }, to: { translate: `${way * window.innerWidth}px 0` }, speed, leaves: !!way }, () => { if (!way) return; sent = way; sentAt = speed; (way > 0 ? now.current.beside?.onPrev : now.current.beside?.onNext)?.(); }); },
       }),
       swipe(area, {
-        axis: 'y', may: still, can: (way) => way > 0, move: (d) => { at(pulled, 0, Math.max(0, d)); fade(d); },
-        end: (way, d) => { at(pulled, 0, 0); if (!way) fade(0); glide(pulled, { from: { translate: `0 ${Math.max(0, d)}px` }, to: { translate: `0 ${way > 0 ? window.innerHeight : 0}px` } }, () => { if (way > 0) now.current.onClose(); }); },
+        axis: 'y', may, can: (way) => way > 0, gives: () => true, move: (d) => { at(pulled, 0, d); fade(d); },
+        hold: () => { const was = mine ? null : take(pulled, 'y'); if (was) { at(pulled, 0, was.at); fade(was.at); } return was; },
+        end: (way, d, speed) => { at(pulled, 0, 0); if (!way) fade(0); if (d) glide(pulled, { from: { translate: `0 ${d}px` }, to: { translate: `0 ${way > 0 ? window.innerHeight : 0}px` }, speed, leaves: way > 0 }, () => { if (way > 0) now.current.onClose(); }); },
       }),
-      pinch(area, { may: () => !now.current.dark?.covered, move: (p) => now.current.zoomAbout(now.current.zoom * p.scale, p.x, p.y, p.dx, p.dy), end: () => { if (now.current.zoom < 1.05) setZoom(1); } }),
+      pinch(area, { may: () => !now.current.dark?.covered, start: () => { raw = now.current.zoom; },
+        // Past the smallest and the largest it gives a little, and goes back.
+        move: (p) => { raw *= p.scale; pic.style.scale = ''; now.current.zoomAbout(raw, p.x, p.y, p.dx, p.dy); stretched(pic, stretch(raw, 1, MOST).more, p.x, p.y); },
+        end: () => { unstretch(pic); if (now.current.zoom < 1.05) setZoom(1); } }),
       doubleTap(area, (x, y) => now.current.zoomAbout(now.current.zoom > 1 ? 1 : 2.5, x, y)),
     ];
     return () => offs.forEach((f) => f());

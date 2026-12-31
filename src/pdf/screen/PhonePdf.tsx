@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { Editor } from '@tiptap/core';
 import { PhoneSheet } from '../../components/phone';
 import { moreRef, openMore } from '../../components/ContextMenu';
-import { doubleTap, pinch } from '../../lib/touch';
+import { doubleTap, pinch, stretch, stretched, unstretch } from '../../lib/touch';
 import { READ, SPACE } from '../given/closeUp';
 import { SizeButton } from '../SizeButton';
 import { useAway } from '../useAway';
@@ -45,28 +45,31 @@ export function usePhoneTouch(on: boolean, stage: HTMLElement | null, zoom: Zoom
   useEffect(() => {
     if (!on || !stage) return;
     const block = () => stage.querySelector<HTMLElement>('.pdf-block');
-    let by = 1, at = { x: 0, y: 0 }, went = { x: 0, y: 0 };
+    let by = 1, raw = 1, more = 1, at = { x: 0, y: 0 }, went = { x: 0, y: 0 };
     // While the fingers move, the drawn pages are stretched; let go, and they are drawn again at that size, sharp.
-    const show = () => { const b = block(); if (b) b.style.transform = `translate(${went.x}px, ${went.y}px) scale(${by})`; };
+    const show = () => { const b = block(); if (b) b.style.transform = `translate(${went.x}px, ${went.y}px) scale(${by * more})`; };
     const offs = [
       pinch(stage, {
         // A line or a highlight the first finger began is not kept: it was two fingers all along.
-        start: () => { window.dispatchEvent(new CustomEvent(TWO_FINGERS)); by = 1; went = { x: 0, y: 0 }; const b = block(); if (b) { b.style.transformOrigin = '0 0'; b.style.willChange = 'transform'; } },
+        start: () => { window.dispatchEvent(new CustomEvent(TWO_FINGERS)); by = raw = more = 1; went = { x: 0, y: 0 }; const b = block(); if (b) { b.style.transformOrigin = '0 0'; b.style.willChange = 'transform'; } },
         move: (s) => {
           const b = block();
           if (!b) return;
-          const fit = stage.clientWidth, full = now.current.zoom.width, next = within(by, by * s.scale, fit / full, (fit * MAX) / full), k = next / by, r = b.getBoundingClientRect();
+          const fit = stage.clientWidth, full = now.current.zoom.width, least = fit / full, most = (fit * MAX) / full, next = within(by, raw *= s.scale, least, most), gives = stretch(raw, least, most).more, k = (next * gives) / (by * more), r = b.getBoundingClientRect();
           // The point between the fingers stays under them.
           went = { x: went.x + (s.x - r.left) * (1 - k) + s.dx, y: went.y + (s.y - r.top) * (1 - k) + s.dy };
-          by = next; at = { x: s.x, y: s.y };
+          by = next; more = gives; at = { x: s.x, y: s.y };
           show();
         },
         end: () => {
           const b = block(), z = now.current.zoom;
           if (!b) return;
-          if (Math.abs(by - 1) < 0.02) { b.style.transform = ''; b.style.willChange = ''; stage.scrollBy(z.words ? 0 : -went.x, -went.y); return; }
-          sizeTo(stage, z, z.width * by, at.x, at.y);
+          const same = Math.abs(by - 1) < 0.02;
+          if (!same) sizeTo(stage, z, z.width * by, at.x, at.y);
           b.style.transform = ''; b.style.willChange = '';
+          if (same) stage.scrollBy(z.words ? 0 : -went.x, -went.y);
+          // Past the smallest or the largest it gave a little: it goes back.
+          stretched(b, more, at.x, at.y); unstretch(b);
         },
       }),
       doubleTap(stage, (x, y) => {
