@@ -97,14 +97,18 @@ export async function ownEmailsCore(db, auth, data, { logins, now = Date.now() }
 
   if (data.do === 'save') {
     const plan = cleanPlan(data.plan, bad, { draft: true }), name = title(data.name) || 'Untitled email';
-    return change(async (was, tx) => {
+    let gone = [];
+    const kept = await change(async (was, tx) => {
       fresh(was);
       if (CLOSED.has(was.state) && JSON.stringify(plan) !== JSON.stringify(was.plan)) no('failed-precondition', 'Stop this email before you change who gets it or when.');
+      gone = was.plan.steps.filter((s) => !plan.steps.some((x) => x.id === s.id));
       // Each new email of the series starts with blank words.
       const added = plan.steps.filter((s) => !was.plan.steps.some((x) => x.id === s.id)), there = await Promise.all(added.map((s) => tx.get(db.doc(`emailTemplates/${wordsKey(id, s.id)}`))));
       there.forEach((d) => { if (!d.exists) tx.set(d.ref, { key: d.id, ...words(BLANK, now) }); });
       return { name, plan };
     });
+    for (const s of gone) await db.recursiveDelete(db.doc(`emailTemplates/${wordsKey(id, s.id)}`)); // an email taken out of the series: its words go too
+    return kept;
   }
   if (data.do === 'start') {
     const d = await ref.get(), was = d.data();

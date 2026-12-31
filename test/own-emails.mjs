@@ -61,6 +61,10 @@ try {
   await start(id, T + 3 * D); await round(T + 3 * D); assert.deepEqual(to(), ['hal'], 'started again: only who hasn’t had it');
   ok('Started again, it goes only to those who haven’t had it');
 
+  await refused(emailStudioCore(db, auth('sam'), { do: 'draft', key: wordsKey(id, 'zz'), rev: 0, template: {} }), /./);
+  { const { id: x } = await go({ do: 'make', name: 'Two' }), p = (await get(x)).plan; await go({ do: 'save', id: x, rev: 1, name: 'Two', plan: { ...p, steps: [step('a'), step('b', 1)] } }); assert.ok((await db.doc(`emailTemplates/own-${x}-b`).get()).exists); await go({ do: 'save', id: x, rev: 2, name: 'Two', plan: { ...p, steps: [step('b')] } }); assert.deepEqual([(await db.doc(`emailTemplates/own-${x}-a`).get()).exists, (await db.doc(`emailTemplates/own-${x}-b`).get()).exists], [false, true]); }
+  ok('An email taken out of a series takes its words with it');
+
   // ---- the link that ends them
   const q = new URL(/<(.+)>/.exec(mail.headers['List-Unsubscribe'])[1]).searchParams, link = { u: q.get('u'), k: q.get('k'), e: q.get('e') };
   assert.equal(await stopNews(db, { ...link, k: 'x' }), false); assert.equal(await stopNews(db, { u: '../x', k: link.k }), false); assert.equal((await db.doc(`users/${link.u}`).get()).data().news.on, true);
