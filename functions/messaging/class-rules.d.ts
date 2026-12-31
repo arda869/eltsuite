@@ -24,6 +24,8 @@ export function messageRules(c: WithRules, org?: Limits | null): MessageRules;
 export function discussionRules(c: WithRules, org?: Limits | null): DiscussionRules;
 export type Ages = 'under13' | 'teens' | 'adults';
 export const AGES: Ages[];
+export const AGE_GROUP: Record<Ages, string>;
+export function classProfile<P extends { ageGroup?: string }>(c: { ages?: Ages; learningProfile?: P } | null | undefined): P | null;
 export function startFor(ages: Ages, org?: Limits | null): { messaging: ClassMessaging; discussion: ClassDiscussion };
 export function clockFor(tz: string, year: number, years?: number): Record<string, number[]>;
 export function hoursIn(from: number, to: number, tz: string, now?: number): Hours;

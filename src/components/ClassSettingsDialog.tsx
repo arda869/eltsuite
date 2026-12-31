@@ -32,6 +32,7 @@ import { auth } from '../lib/firebase';
 import { LEARNER_WORDS, TEACHER_WORDS, termsOf, type Terms } from '../lib/terms';
 import { LEARNER_TOOLS, learnerToolOn } from '../lib/toolbarPrefs';
 import { LIVE_AUDIO, type LiveAudioMode } from '../lib/liveAudio';
+import { AGE_GROUP, classProfile } from '../../functions/messaging/class-rules.js';
 
 export function meetingProvider(url: string) {
   const u = url.toLowerCase();
@@ -47,7 +48,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
   // On a phone the parts are a list, and one opens at a time.
   const phone = usePhone(), [inPart,setInPart] = useState(false), part = phone && inPart ? sections.find(x => x.id === section) : undefined;
   const [trainingProfile,setTrainingProfile]=useState(profileFromClass(c.trainingProfile,c.level));
-  const [learningProfile,setLearningProfile]=useState(c.learningProfile ?? defaultProfile);
+  const [learningProfile,setLearningProfile]=useState(() => ({ ...defaultProfile, ...classProfile(c) }));
   const [spelling,setSpelling]=useState<Spelling>(c.spelling??{});
   const [name, setName] = useState(c.name);
   const [level, setLevel] = useState(c.level);
@@ -207,7 +208,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
           </label>
         )}
 
-        {kind === 'language' && <ClassProfileFields value={learningProfile} onChange={setLearningProfile}/>}
+        {kind === 'language' && <ClassProfileFields value={learningProfile} onChange={setLearningProfile} askAge={!ages || learningProfile.ageGroup !== AGE_GROUP[ages]}/>}
         {kind === 'training' && <TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(courseForProfile(course,trainingProfile,v));}}/>}
 
         </section>
@@ -291,7 +292,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </section>
         <section className="cs-panel" {...there('messages')}>
         <h3 className="cs-sec">Messages</h3>
-        <div className="talk-list"><AgesRow value={ages} was={c.ages} now={{ messaging, discussion }} org={limits} onChange={setAges} onStart={(x) => { setMessaging((m) => ({ ...m, ...x.messaging })); setDiscussion((d) => ({ ...d, ...x.discussion })); }} />
+        <div className="talk-list"><AgesRow value={ages} was={c.ages} now={{ messaging, discussion }} org={limits} onChange={(a) => { setAges(a); setLearningProfile((p) => ({ ...p, ageGroup: AGE_GROUP[a] })); }} onStart={(x) => { setMessaging((m) => ({ ...m, ...x.messaging })); setDiscussion((d) => ({ ...d, ...x.discussion })); }} />
         <MessageFields value={messaging} org={limits} onChange={(x) => setMessaging((m) => ({ ...m, ...x }))} /></div>
         </section>
         <section className="cs-panel" {...there('discussion')}>

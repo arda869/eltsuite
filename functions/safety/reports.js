@@ -11,6 +11,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { isKey } from './pairs.js';
 import { NO_TEACHER } from '../orgs/no-teacher.js';
 import { classOfLearner, isSuper, lower, orgOf, OWNER, teachersOf, whoIs } from './people.js';
+import { profileOf } from '../messaging/class-rules.js';
 
 export const REPORT_DAYS = 90;
 export const REASONS = ['unkind', 'rude', 'private', 'other'];
@@ -187,7 +188,7 @@ export async function sendReportFor(db, auth, data, now = Date.now()) {
   const own = mine?.exists ? teachersOf(mine.data()) : [], teachers = own.includes(about.key) ? [] : readersOf(mine?.data()).filter((t) => t !== me.uid);
   const read = about.role === 'learner' ? teachers : [];
   const who = [...(read.length ? [me.role === 'learner' ? 'your teacher' : 'the class’s teachers'] : []), ...(to.org ? [to.orgName || 'your school'] : []), ...(to.suite ? ['the ELT Suite team'] : [])].join(' and '), done = { sent: true, to: who };
-  if (asking) return { to: done.to, name: about.name, young: me.role === 'learner' && (mine?.get('lessonStyle') === 'young' || mine?.get('learningProfile')?.ageGroup === 'Young learners') };
+  if (asking) return { to: done.to, name: about.name, young: me.role === 'learner' && (mine?.get('lessonStyle') === 'young' || profileOf(mine)?.ageGroup === 'Young learners') };
   if ((await ref.get()).exists) return done;
   const day = new Date(now).toISOString().slice(0, 10), use = db.doc(`reportUse/${me.key}`);
   await db.runTransaction(async (tx) => {

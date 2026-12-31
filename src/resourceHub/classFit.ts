@@ -2,6 +2,7 @@
 // An editor sets the kinds of class an activity suits (`suits`); the level comes from the activity.
 // Without `suits` an editor hasn't checked yet, so the match uses the level only and says so.
 import { LEVELS, levelsCovered } from './hubSearch';
+import { classProfile, type Ages } from '../../functions/messaging/class-rules.js';
 
 export type HubLearners = 'adults' | 'teens' | 'young';
 export type HubSize = 'one' | 'small' | 'large';
@@ -19,6 +20,7 @@ export const SUIT_ROWS = [
 export type FitClass = {
   id: string; name: string; level?: string; learnerCount?: number; kind?: 'language' | 'training';
   learningProfile?: { courseType?: string; ageGroup?: string };
+  ages?: Ages;
 };
 export type FitActivity = { level: string; suits?: HubSuits | null };
 export type Fit = {
@@ -66,7 +68,7 @@ export function classFit(activity: FitActivity, cls: FitClass): Fit {
   const reasons: string[] = [];
   if (!unchecked) {
     const suits = activity.suits as HubSuits;
-    const learners = LEARNERS_OF[cls.learningProfile?.ageGroup ?? ''];
+    const learners = LEARNERS_OF[classProfile(cls)?.ageGroup ?? ''];
     if (learners && suits.learners?.length && !suits.learners.includes(learners)) reasons.push(`Not for ${LEARNER_WORDS[learners]}`);
     const size = sizeOf(cls.learnerCount);
     if (size && suits.sizes?.length && !suits.sizes.includes(size)) {
@@ -136,5 +138,5 @@ export function cleanSuits(value: unknown): HubSuits | undefined {
 /** What the match reads from a class, in one line: “B1 · 12 learners · Adults · General English”. */
 export function classFacts(cls: FitClass): string {
   const n = cls.learnerCount ?? 0;
-  return [cls.level, n ? `${n} ${n === 1 ? 'learner' : 'learners'}` : '', cls.learningProfile?.ageGroup, cls.learningProfile?.courseType].filter(Boolean).join(' · ');
+  return [cls.level, n ? `${n} ${n === 1 ? 'learner' : 'learners'}` : '', classProfile(cls)?.ageGroup, cls.learningProfile?.courseType].filter(Boolean).join(' · ');
 }

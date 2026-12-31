@@ -1,5 +1,6 @@
 // The lesson a teacher chose, read for the AI jobs that adapt material to it.
 import { shownContent } from './import-question-core.js';
+import { profileOf } from '../messaging/class-rules.js';
 const text=(v,n=1200)=>typeof v==='string'?v.slice(0,n):'';
 export function teachingExcerpt(node,limit=7000) {
  const parts=[];let remaining=limit;
@@ -27,7 +28,7 @@ export async function loadLessonSource(db,uid,source) {
  if(source.taskId&&!snaps[0].exists)throw new HttpsError('not-found','We couldn’t find this activity. It may have been deleted.');
  const tasks=[];for(const s of snaps){if(s.get('kind')==='section'||(!source.taskId&&s.get('family')&&s.get('family')!==s.id))continue;const body=s.get('restricted')?(await s.ref.collection('private').doc('body').get()).get('content'):s.get('content');tasks.push({title:text(s.get('title'),160),instructions:text(s.get('instructions')),material:teachingExcerpt(shownContent(body),source.taskId?7000:900),pictures:pictureEvidence(body)});}
  const title=text(i.get('title'),160),url='/class/'+source.classId+'/lesson/'+source.itemId+(source.taskId?'?task='+source.taskId:'');
- const context={title,kind:c.get('kind')??'language',level:c.get('level')??'',profile:c.get('kind')==='training'?c.get('trainingProfile')??{}:c.get('learningProfile')??{},tasks,scope:source.taskId?'Selected activity only':'Up to twelve activity excerpts; the full course has not been read'};
+ const context={title,kind:c.get('kind')??'language',level:c.get('level')??'',profile:c.get('kind')==='training'?c.get('trainingProfile')??{}:profileOf(c)??{},tasks,scope:source.taskId?'Selected activity only':'Up to twelve activity excerpts; the full course has not been read'};
  const sources=[{title:(source.taskId?tasks[0]?.title:title)||'Selected lesson',url}];
  return {context,sources};
 }

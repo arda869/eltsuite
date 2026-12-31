@@ -40,6 +40,16 @@ export function discussionRules(c, org) {
 
 // ---- How a new class starts. Its teacher says how old the learners are, and can change every setting afterwards.
 export const AGES = ['under13', 'teens', 'adults'];
+/** The same ages, in the words the class's profile uses for AI, songs and the Resource Hub. */
+export const AGE_GROUP = { under13: 'Young learners', teens: 'Teenagers', adults: 'Adults' };
+const YOUNGEST = ['Young learners', 'Teenagers', 'Mixed ages', 'Adults'];
+/** The class's profile, always for the youngest age its teacher has given: AI never treats a class of children as adults. */
+export function classProfile(c) {
+  const p = c?.learningProfile, all = [AGE_GROUP[c?.ages], p?.ageGroup].filter(Boolean), age = YOUNGEST.find((g) => all.includes(g)) ?? all[0];
+  return age ? { ...p, ageGroup: age } : p ?? null;
+}
+/** The same, from a record read on our server. */
+export const profileOf = (cls) => classProfile({ ages: cls?.get('ages'), learningProfile: cls?.get('learningProfile') });
 const STARTS = {
   under13: { messaging: { mode: 'teacher', chat: true, write: 'teachers', lesson: 'teachers', calls: 'teachers', no: ['pictures', 'gifs', 'voice', 'questions', 'files'] }, discussion: { on: true, learnersStart: false, replies: true, no: ['pictures'] } },
   teens: { messaging: { mode: 'groups', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['files'] }, discussion: { on: true, learnersStart: true, replies: true, no: [] } },

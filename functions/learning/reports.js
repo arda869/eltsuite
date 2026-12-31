@@ -20,6 +20,7 @@ import {generationOf,settleGeneration} from '../ai/weekly.js';
 import {saidYes} from '../ai/permission.js';
 import {activityInstructions} from '../ai/activities.js';
 import {contentReviewStandard} from '../ai/pedagogy.js';
+import { profileOf } from '../messaging/class-rules.js';
 const model=defineString('ELT_AI_MODEL',{default:'gpt-6.1-sol'});
 // One name for a report the teacher asked for: asking holds part of their week, and the function that writes it settles that.
 const reportOperation=path=>'learning-report:'+path;
@@ -65,7 +66,7 @@ export async function prepareLearningReport(db,ref,{apiKey,model,resolveUser=uid
    const user=await resolveUser(job.teacherUid),context=await usageContext(db,{uid:user.uid,token:{email:user.email??'',email_verified:user.emailVerified}});
    const month=new Date().toISOString().slice(0,7),budget=db.doc(`${context.isAdmin?'aiAdminBudgets':'aiBudgets'}/${month}`);
    for(let offset=0;offset<eligible.length;offset+=5){
-    const batch=eligible.slice(offset,offset+5),input={kind:job.kind,classProfile:cls.get('learningProfile')??{},targets:data.targets,learners:batch.map(({code,summary,records})=>({code,summary,records}))};
+    const batch=eligible.slice(offset,offset+5),input={kind:job.kind,classProfile:profileOf(cls)??{},targets:data.targets,learners:batch.map(({code,summary,records})=>({code,summary,records}))};
     if(Buffer.byteLength(JSON.stringify(input))>45000){aiStatus='partial';continue;}
     const reserved=await db.runTransaction(async tx=>{const b=await tx.get(budget),r=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,await monthCap(tx, db, context));tx.set(budget,{committedMicroUsd:r.balance,month},{merge:true});return r.reserved;});
     const generated=await generateImpl({apiKey,model,schema,name:'learningReport',input,instructions});
