@@ -76,4 +76,39 @@ async function newsChoice({ p }, BASE) {
   await p.goto(`${BASE}/news/stop?u=mia&k=secret&e=x`); const stop = p.getByRole('button', { name: 'Stop these emails' }); await stop.waitFor({ timeout: 60000 }); assert.deepEqual(seen, []); await stop.click(); await p.getByText('We couldn’t stop them just now.').waitFor(); code = 200; await stop.click(); await p.getByText('You won’t get these emails any more').waitFor(); assert.deepEqual(seen[1], ['POST', '?u=mia&k=secret&e=x']);
   await p.goto(`${BASE}/news/stop`); await p.getByText('This link isn’t complete').waitFor({ timeout: 60000 });
 }
-export const emailJourneys = { 'a super admin changes an email': writing, 'a super admin changes an email on a phone': onAPhone, 'a super admin makes an email of their own': own, 'a super admin sees an email series on a phone': ownOnAPhone, 'a teacher chooses news and tips, and stops them': newsChoice };
+// The box on the form for a new account (src/lib/newsAtSignUp.ts). Each way in: a code, its link, an organisation's invitation, open sign-up, Google.
+const profileOf = (p, email) => until(p, () => p.evaluate((e) => Object.entries(JSON.parse(localStorage.mockfs)).find(([k, v]) => /^users\/[^/]+$/.test(k) && v.email === e)?.[1] ?? null, email), `the account of ${email}`);
+async function signedOut(p, BASE, path, open = false) {
+  await p.evaluate((o) => { const f = JSON.parse(localStorage.mockfs); f['inviteCodes/NEWS-AB23'] = { uses: 0, maxUses: 9, usedBy: {}, by: 'teacher1', byName: 'Arda', at: Date.now(), expires: 0 }; f['orgInvites/news1'] = { org: 'o', orgName: 'Harbour English', email: 'invited@example.com', name: 'Ida', byName: 'Arda', status: 'pending', existing: false }; f['publicSettings/signup'] = { open: o }; localStorage.mockfs = JSON.stringify(f); localStorage.removeItem('mockuid'); sessionStorage.setItem('mockuid', ''); }, open);
+  await p.goto(BASE + path);
+}
+const box = (p) => p.getByRole('checkbox', { name: 'Send me ELT Suite news and tips', exact: true });
+const make = async (p, email) => { await p.getByRole('textbox', { name: 'Your name' }).fill('New Teacher'); const e = p.getByRole('textbox', { name: 'Email', exact: true }); if (await e.isEditable()) await e.fill(email); await p.getByLabel('Password', { exact: true }).fill('test-password-123'); await p.getByRole('button', { name: 'Create my account' }).click(); };
+async function newsYes({ p }, BASE) {
+  await signedOut(p, BASE, '/?code=NEWS-AB23'); await box(p).waitFor({ timeout: 60000 }); assert.equal(await box(p).isChecked(), false, 'never ticked for them');
+  // By keyboard: the box comes before both ways to make the account.
+  await box(p).focus(); await p.keyboard.press('Space'); assert.equal(await box(p).isChecked(), true); await p.keyboard.press('Tab'); assert.match(await p.evaluate(() => document.activeElement.textContent), /Continue with Google/);
+  assert.equal(await box(p).evaluate((x) => document.getElementById(x.getAttribute('aria-describedby')).textContent), 'By email. You can change this in Settings.');
+  await make(p, 'yes@example.com'); const me = await profileOf(p, 'yes@example.com'); assert.deepEqual([me.role, me.news.on, me.news.from], ['teacher', true, 'signup']); assert.ok(Math.abs(Date.now() - me.news.at) < 120000);
+  await p.goto(`${BASE}/settings#set-emails-from-elt-suite`); const it = p.getByRole('switch', { name: 'ELT Suite news and tips' }); await it.waitFor({ timeout: 60000 }); assert.equal(await it.getAttribute('aria-checked'), 'true');
+  // With Google, from an organisation's invitation, when the profile fails the first time and the page is opened again.
+  await signedOut(p, BASE, '/invite/news1'); await box(p).check({ timeout: 60000 }); await p.evaluate(() => { sessionStorage.setItem('mockGoogle', 'invited@example.com'); sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'set', path: 'users/', count: 1, code: 'unavailable' }])); });
+  await p.getByRole('button', { name: 'Continue with Google' }).click(); await p.getByText('We couldn’t open your account').waitFor(); await p.reload(); assert.deepEqual((({ on, from }) => ({ on, from }))((await profileOf(p, 'invited@example.com')).news), { on: true, from: 'signup' });
+}
+async function newsLeft({ p }, BASE) {
+  // Left alone: the same account, and the switch is off.
+  await signedOut(p, BASE, '/signin?new', true); await box(p).waitFor({ timeout: 60000 }); await make(p, 'left@example.com'); const me = await profileOf(p, 'left@example.com'); assert.deepEqual([me.role, me.news.on], ['teacher', false]);
+  await p.goto(`${BASE}/settings#set-emails-from-elt-suite`); const it = p.getByRole('switch', { name: 'ELT Suite news and tips' }); await it.waitFor({ timeout: 60000 }); assert.equal(await it.getAttribute('aria-checked'), 'false');
+  // Ticked, Google's window closed, and somebody else signs in here: it isn't theirs. Back on the form, it isn't ticked.
+  await signedOut(p, BASE, '/signin?invite'); await p.getByLabel('Invitation code').fill('NEWS-AB23'); await p.getByRole('button', { name: 'Continue', exact: true }).click(); await box(p).check(); await p.evaluate(() => sessionStorage.setItem('mockGoogle', 'closed')); const google = p.getByRole('button', { name: 'Continue with Google' }); await google.click(); await google.and(p.locator(':enabled')).waitFor(); assert.equal(await box(p).isChecked(), true, 'the same person, the same form');
+  await p.getByRole('button', { name: 'Back to sign in' }).click(); assert.equal(await box(p).count(), 0, 'signing in doesn’t ask'); await p.evaluate(() => sessionStorage.setItem('mockGoogle', 'next@example.com')); await google.click(); assert.equal((await profileOf(p, 'next@example.com')).news, undefined);
+  // Learners are never asked.
+  await signedOut(p, BASE, '/join'); await p.getByRole('textbox').first().waitFor({ timeout: 60000 }); assert.equal(await p.getByText('news and tips').count(), 0);
+}
+async function newsLooks({ p }, BASE) {
+  for (const [width, theme] of [[320, 'light'], [390, 'light'], [390, 'dark'], [1280, 'light'], [1280, 'dark']]) for (const [name, path] of [['open', '/signin?new'], ['code', '/?code=NEWS-AB23']]) {
+    await p.setViewportSize({ width, height: width > 700 ? 900 : 780 }); await p.emulateMedia({ colorScheme: theme }); await p.evaluate((t) => { localStorage.setItem('ll.theme', t); }, theme); await signedOut(p, BASE, path, name === 'open'); await box(p).waitFor({ timeout: 60000 });
+    assert.ok(await fits(p), `${width} ${name}`); const r = await p.locator('.news-ask').boundingBox(); assert.ok(r.height >= 44 && r.x >= 0 && r.x + r.width <= width, `${width} ${name}: the row to press`); await box(p).scrollIntoViewIfNeeded(); await pic(p, `news-box-${name}-${width}${theme === 'dark' ? '-dark' : ''}`);
+  }
+}
+export const emailJourneys = { 'a new teacher ticks news and tips, and the switch is on': newsYes, 'a new teacher leaves news and tips, and the switch is off': newsLeft, 'the box for news and tips fits every size, light and dark': newsLooks, 'a super admin changes an email': writing, 'a super admin changes an email on a phone': onAPhone, 'a super admin makes an email of their own': own, 'a super admin sees an email series on a phone': ownOnAPhone, 'a teacher chooses news and tips, and stops them': newsChoice };

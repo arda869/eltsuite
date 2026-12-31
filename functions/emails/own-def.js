@@ -74,7 +74,7 @@ export const linksFor = (stop) => ({ ...LINKS, stop });
 const stop = `${SITE}/news/stop?u=example&k=example`;
 /** Every email the owner makes is this kind of email. It can't go without its link to stop. */
 export const ownDef = (key, name = 'Your email') => ({
-  key, group: 'own', name, about: 'Goes only to teachers who switched on “ELT Suite news and tips” in Settings.', own: true,
+  key, group: 'own', name, about: 'Goes only to teachers who have “ELT Suite news and tips” on.', own: true,
   chips: [{ k: 'firstName', label: 'First name' }, { k: 'orgName', label: 'Organisation' }, { k: 'className', label: 'Newest class' }, { k: 'classes', label: 'Number of classes' }, { k: 'learners', label: 'Number of learners' }],
   links: [{ k: 'classes', label: 'Classes' }, { k: 'files', label: 'My Files' }, { k: 'hub', label: 'Resource Hub' }, { k: 'settings', label: 'Settings' }, { k: 'home', label: 'ELT Suite' }, { k: 'stop', label: 'Stop these emails' }],
   facts: [{ k: 'hasClass', yes: 'they have a class', no: 'they have no classes' }, { k: 'inOrg', yes: 'they’re in an organisation', no: 'they aren’t in an organisation' }],

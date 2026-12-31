@@ -54,7 +54,11 @@ export async function signInWithEmailLink() {
   throw new Error('not in mock');
 }
 export async function sendSignInLinkToEmail() { throw new Error('Use the branded account email service.'); }
-export async function signInWithPopup() {
+export async function signInWithPopup(auth: ReturnType<typeof getAuth>) {
+  // The address chosen in Google’s window; 'closed' closes it.
+  const chosen = sessionStorage.getItem('mockGoogle');
+  if (chosen === 'closed') throw Object.assign(new Error('closed'), { code: 'auth/popup-closed-by-user' });
+  if (chosen) return signInWithCredential(auth, { providerId: 'google.com', idToken: chosen });
   throw new Error('not in mock');
 }
 export class GoogleAuthProvider {

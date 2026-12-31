@@ -8541,6 +8541,10 @@ p:has(> .pic ~ .pic ~ .pic ~ .pic) > .pic:not(.pic-full) { max-width: calc(25% -
 :root .chat .bub .is-gif .bub-meta { right: 12px; bottom: 12px; padding: 4px 7px; border-radius: 10px; background: rgba(28, 26, 24, .62); color: #fff; }
 .gif-i:hover, .gif-i:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gif-nokey { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+/* On a phone the sheet keeps its height, with Search on top, and the GIFs scroll under it. */
+.pho-sheet.gif-sheet { display: flex; flex-direction: column; overflow: hidden; }
+.pho-sheet.gif-sheet:has(.has-grid) { height: calc(100% - 56px - env(safe-area-inset-top)); }
+.gif-sheet > .gif-in { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 0; }
 .gif-key { display: flex; gap: 6px; } .gif-key input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 .gif-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gif-via { display: inline-flex; align-items: center; min-height: 28px; margin-left: auto; padding: 3px 8px; border: 1px solid var(--hair-strong); border-radius: 7px; font: 700 11.5px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); text-decoration: none; }

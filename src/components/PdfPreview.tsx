@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import { usePhone } from '../lib/useMedia';
 import { PictureViewer } from './PictureViewer';
 import { ShareOut } from './ShareOut';
@@ -168,7 +169,7 @@ function PdfPages({ bytes, onCount }: { bytes: Uint8Array; onCount: (n: number) 
     return () => void (dead = true);
   }, [bytes]);
   return <>
-    <div className="pv-pages" ref={ref} aria-label={n ? `${n} pages` : 'Opening the pages'}>
+    <div className="pv-pages" ref={ref} aria-label={n ? plural(n, 'page') : 'Opening the pages'}>
       <span className="hint">Opening the pages…</span>
     </div>
     {open > 0 && createPortal(<PictureViewer name={`Page ${open} of ${n}`} label={`Page ${open}, larger`} start={2} onClose={() => setOpen(0)} others={n > 1 ? { place: `${open} of ${n}`, onPrev: open > 1 ? () => setOpen(open - 1) : undefined, onNext: open < n ? () => setOpen(open + 1) : undefined } : undefined}><LargePage bytes={bytes} n={open} /></PictureViewer>, document.body)}

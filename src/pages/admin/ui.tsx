@@ -1,3 +1,4 @@
+import { plural } from '../../lib/count';
 import { daysAgo } from '../../lib/days';
 import { useBackCloses } from '../../lib/touch';
 import { usePhone } from '../../lib/useMedia';
@@ -19,7 +20,7 @@ export const GB = 1024 ** 3;
 // Where side panels and dialogs open: the page, or a window they belong to (the floating Support
 // window gives its own element, so a ticket opens inside it rather than over the whole page).
 export const PortalHost = createContext<HTMLElement | null>(null);
-export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+export { plural };
 export function fmtBytes(n: number) {
   if (!n) return '0 MB';
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;

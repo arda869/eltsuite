@@ -6331,7 +6331,8 @@ const J = {
     await row.dblclick(); await p.waitForURL(`**/media/recording/${id}`); await name.waitFor(); await mute.waitFor(); await p.goBack(); await row.waitFor();
     // Something changed: Back takes it to My Files first and asks nothing.
     await row.dblclick(); await name.waitFor(); await mute.click(); await p.goBack(); await p.waitForURL('**/media', { timeout: 60000 }); await row.waitFor();
-    if (!await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v.title === 'Station' && /"mute":true/.test(v.project ?? '')))) throw Error('The change should be in My Files.');
+    // On a slow computer the page is back first, and the rest is sent from there.
+    await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some((v) => v.title === 'Station' && /"mute":true/.test(v.project ?? '')), null, { timeout: 30000 }).catch(() => { throw Error('The change should be in My Files.'); });
     // A video is saved by the teacher, so it asks (SOW-018).
     await p.getByRole('button', { name: '+ New', exact: true }).click(); await p.getByRole('menuitem', { name: 'Blank video' }).click(); await p.getByLabel('Video name').fill('Holiday clip'); await p.waitForTimeout(300); await p.goBack(); await p.getByRole('button', { name: 'Save and leave' }).click(); await row.waitFor(); await p.locator('.af-open', { hasText: 'Holiday clip' }).waitFor();
     return s;
@@ -9046,6 +9047,28 @@ const J = {
     await s.p.screenshot({ path: 'outputs/giphy-picker-dark-phone.png' });
     await picker.getByRole('button', { name: 'Happy cat' }).click();
     await s.p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(m => m?.text === 'GIF' && JSON.stringify(m.content).includes('media.giphy.com/media/cat-one/giphy.gif')));
+    // A phone, a finger and a full page of GIFs: they scroll, more come, and Search stays on top.
+    const hand = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState: await s.p.context().storageState() }), f = await hand.newPage();
+    await f.addInitScript((x) => { for (const k in x) sessionStorage.setItem(k, x[k]); }, await s.p.evaluate(() => ({ ...sessionStorage })));
+    await f.route('https://api.giphy.com/**', (route) => {
+      const from = +(new URL(route.request().url()).searchParams.get('offset') || 0);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: Array.from({ length: 24 }, (_, i) => { const n = from + i, url = `https://media.giphy.com/media/g${n}/200.gif`; return { id: 'g' + n, title: 'GIF ' + n, alt_text: 'GIF ' + n, images: { downsized: { url }, fixed_width: { url, width: 200, height: 120 + (n * 37) % 90 } } }; }), meta: { status: 200, msg: 'OK', response_id: 'test' }, pagination: { count: 24, offset: from, total_count: 500 } }) });
+    });
+    await f.route('https://media.giphy.com/**', route => route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=', 'base64') }));
+    await f.goto(`${BASE}/messages`);
+    await f.getByRole('searchbox', { name: 'Find a person, group or message' }).fill('Mia');
+    await f.getByRole('option', { name: /Mia Chan/ }).click();
+    await f.getByRole('button', { name: 'GIF', exact: true }).click();
+    const full = f.getByRole('dialog', { name: 'GIFs' }), find = full.getByRole('searchbox', { name: 'Search for a GIF' });
+    await full.locator('.gif-i').nth(20).waitFor(); await f.waitForTimeout(400);
+    const top = (await find.boundingBox()).y, finger = await hand.newCDPSession(f);
+    const touch = (type, y) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 100, y }] : [] });
+    for (let go = 0; go < 25 && await full.locator('.gif-i').count() <= 24; go++) {
+      await touch('touchStart', 700); for (let y = 680; y >= 300; y -= 20) { await touch('touchMove', y); await f.waitForTimeout(12); } await touch('touchEnd'); await f.waitForTimeout(250);
+    }
+    if (await full.locator('.gif-i').count() <= 24) throw Error('A finger did not scroll the GIFs on a phone, or no more came at the end.');
+    if (Math.abs((await find.boundingBox()).y - top) > 1) throw Error('Search left the top of the GIF window while the GIFs scrolled.');
+    await hand.close();
     // A reaction sits clear of the message's time.
     const sent = s.p.locator('.bub.mine').last();
     // On a phone the reactions are in the message's sheet.

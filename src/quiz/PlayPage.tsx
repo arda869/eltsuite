@@ -2,6 +2,7 @@
 // Guests choose a nickname; a learner signed in to the game's class plays under their own name.
 // Live: the screen follows the teacher's game and shows everything the big screen shows.
 // At their own pace: the player moves through the questions themselves.
+import { plural } from '../lib/count';
 import { PictureCredits } from '../components/PictureCredits';
 import { usePhone } from '../components/phone';
 import { useEffect, useRef, useState } from 'react';
@@ -227,7 +228,7 @@ function LivePlay({ seat, live, onLeave }: { seat: Seat; live: LiveState; onLeav
       <>
         {me && (leaders(players)[0]?.s || 0) > 0 && place > 0 && place <= 3 && <Confetti n={60} />}
         <Winners players={players} />
-        <Message kicker={live.phase === 'ended' ? 'The game has finished' : 'Final scores'} title={me ? ((leaders(players)[0]?.s || 0) > 0 ? `You came ${ordinal(place)}` : 'No points this round') : 'Thanks for playing.'} text={me ? `${fmt(me.s || 0)} points` : ''} action={live.phase === 'ended' ? <button className="qz-btn" onClick={onLeave}>Join another game</button> : undefined} />
+        <Message kicker={live.phase === 'ended' ? 'The game has finished' : 'Final scores'} title={me ? ((leaders(players)[0]?.s || 0) > 0 ? `You came ${ordinal(place)}` : 'No points this round') : 'Thanks for playing.'} text={me ? plural(me.s || 0, 'point', 'points', fmt(me.s || 0)) : ''} action={live.phase === 'ended' ? <button className="qz-btn" onClick={onLeave}>Join another game</button> : undefined} />
       </>
     );
   } else body = <Message title="One moment…" />;
@@ -336,7 +337,7 @@ function SelfPlay({ seat, live, onLeave }: { seat: Seat; live: LiveState; onLeav
     body = (
       <>
         {(leaders(players)[0]?.s || 0) > 0 && place > 0 && place <= 3 && <Confetti n={50} />}
-        <Message kicker="You’ve finished" title={me ? `${fmt(me.s || 0)} points` : 'Well done.'} text={me ? `You’re ${ordinal(place)} so far. ${finished} of ${Object.keys(players).length} players have finished.` : ''} />
+        <Message kicker="You’ve finished" title={me ? plural(me.s || 0, 'point', 'points', fmt(me.s || 0)) : 'Well done.'} text={me ? `You’re ${ordinal(place)} so far. ${finished} of ${Object.keys(players).length} players have finished.` : ''} />
         <LeaderList players={players} me={seat.pid} />
         <button className="qz-btn" onClick={onLeave}>
           Close

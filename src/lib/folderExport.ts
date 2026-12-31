@@ -1,3 +1,4 @@
+import { plural } from './count';
 import { inWords } from '../../functions/emoji/teaching.js';
 import type { ToolKind } from '../tools/model';
 import { emojiHtml } from '../emoji/pictures';
@@ -334,7 +335,7 @@ async function flash(d: SharedDoc, brand: Brand | null): Promise<OutFile[]> {
   ws.getRow(1).height = 28;
   ws.getCell(2, 1).value = inWords(d.title);
   ws.getCell(2, 1).font = { bold: true, size: 15, name: 'Georgia' };
-  ws.getCell(3, 1).value = `${cards.length} cards · front: ${cfg.front.map((k) => cfg.fields.find((f) => f.id === k)?.name).filter(Boolean).join(', ') || '…'}`;
+  ws.getCell(3, 1).value = `${plural(cards.length, 'card')} · front: ${cfg.front.map((k) => cfg.fields.find((f) => f.id === k)?.name).filter(Boolean).join(', ') || '…'}`;
   ws.getCell(3, 1).font = { color: { argb: 'FF8A847D' }, size: 10 };
   const last = 6 + cards.length;
   ws.getCell(last, 1).value = credit().by;

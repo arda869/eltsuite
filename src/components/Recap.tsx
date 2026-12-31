@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import { notice } from '../schwa/store';
 import './work-windows.css';
 import { copyText } from '../lib/copyText';
@@ -118,7 +119,7 @@ export function RecapDialog({ c, item, items, onClose }: { c: ClassDoc; item: It
     setMsg('Sharing…');
     await persist(rs);
     await atOnce(rs, (r) => shareRecap(c.id, { ...r, comment: r.id === cur?.id ? comment : r.comment }, true));
-    setMsg(all ? `Shared with ${rs.length} learners.` : `Shared with ${cur?.name}.`);
+    setMsg(all ? `Shared with ${plural(rs.length, 'learner')}.` : `Shared with ${cur?.name}.`);
   };
   const unshare = async () => {
     if (!cur) return;

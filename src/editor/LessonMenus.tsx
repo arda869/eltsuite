@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import { useEffect, useState } from 'react';
 import { tr } from '../lib/terms';
 import { DocumentMenuBar, type DocumentMenuItem } from '../components/DocumentMenuBar';
@@ -265,7 +266,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.ai?.length ? [...c.ai, 'sep' as const] : []),
       ...(c.check ? [{ label: 'Check this lesson…', icon: 'check', keys: CHECK_KEYS, run: c.check }] : []),
       ...(c.accessibility ? [{ label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], disabled: !ed, run: c.accessibility }, 'sep' as const] : []),
-      { label: 'Word count', icon: 'wordCount', run: () => void tell(`This task: ${ed ? wordCount(ed.getJSON()) : 0} words. The whole lesson: about ${c.lessonWords()} words.`) },
+      { label: 'Word count', icon: 'wordCount', run: () => void tell(`This task: ${plural(ed ? wordCount(ed.getJSON()) : 0, 'word')}. The whole lesson: about ${plural(c.lessonWords(), 'word')}.`) },
       ...(c.insights ? ['sep' as const, { label: 'How learners are doing…', icon: 'poll', keys: ['learner answers', 'insights'], run: c.insights }] : []),
     ] },
   ];

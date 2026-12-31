@@ -4,6 +4,7 @@ import { auth, db } from './firebase';
 import { isLearnerEmail } from './learners';
 import { AFTER_SIGN_IN } from './afterSignIn';
 import { cleanCode, codeProblem, forgetCode, keptCode, keptName, spendCode, type InviteCode } from './codes';
+import { forgetNews, newsFor } from './newsAtSignUp';
 import { TEACHER_PATHS } from './teacherPaths';
 
 export type TextSize = 'S' | 'M' | 'L' | 'XL';
@@ -33,14 +34,14 @@ async function provision(user: User): Promise<Profile | null> {
   if (existing.exists()) return profileOf(existing.data());
   if (isLearnerEmail(user.email)) return null;
   const displayName = user.displayName || keptName();
-  const typed = cleanCode(keptCode());
+  const typed = cleanCode(keptCode()), news = await newsFor(user.uid);
   let joining = '';
   try {
     const result = await runTransaction(db, async (tx) => {
       // Recheck inside the transaction: another tab may already have completed setup.
       const current = await tx.get(ref);
       if (current.exists()) return profileOf(current.data());
-      const p = { role: 'teacher' as const, displayName, email: user.email || '', onboarding: 'new' as const, createdAt: serverTimestamp(), msgPrefs: { email: true, after: 15 }, ...inviteFields() };
+      const p = { role: 'teacher' as const, displayName, email: user.email || '', onboarding: 'new' as const, createdAt: serverTimestamp(), msgPrefs: { email: true, after: 15 }, ...(news ? { news } : {}), ...inviteFields() };
       if (typed) {
         const code = await tx.get(doc(db, 'inviteCodes', typed));
         if (!code.exists()) throw new NotInvited('We couldn’t find this invitation code.', true);
@@ -54,6 +55,7 @@ async function provision(user: User): Promise<Profile | null> {
       return { role: 'teacher' as const, displayName, onboarding: 'new' as const };
     });
     forgetCode();
+    forgetNews();
     return result;
   } catch (e) {
     // A concurrent setup may have succeeded while this request was refused. Keep that account.

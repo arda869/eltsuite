@@ -1,3 +1,4 @@
+import { plural } from './count';
 import { said } from './said';
 // Days as the person reading sees them, on their own clock. A day is not always 24 hours: when the clocks change
 // it has 23 or 25. So days are counted from midnight to midnight, never by taking hours off.
@@ -20,5 +21,11 @@ export function dayName(t: number, now = Date.now()) {
 export const time = (t: number) => said(t, { hour: '2-digit', minute: '2-digit' });
 /** “Today, 18:00”, “Wed 10 March, 18:00”: how every page says when something is. */
 export const dayAndTime = (t: number, now = Date.now()) => `${dayName(t, now)}, ${time(t)}`;
+/** “5 min ago”, “3 h ago”, “1 day ago”: how long since a person was last here. */
+export const agoShort = (ms?: number, now = Date.now()) => {
+  if (!ms) return '';
+  const m = Math.floor((now - ms) / 60000);
+  return m < 60 ? `${Math.max(1, m)} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${plural(Math.floor(m / 1440), 'day')} ago`;
+};
 /** “yesterday” or “3 days ago”, for a moment at least a day old. 47 hours can be the day before yesterday. */
 export const daysAgo = (t: number, now = Date.now()) => { const d = Math.max(1, dayDiff(t, now)); return d === 1 ? 'yesterday' : `${d} days ago`; };

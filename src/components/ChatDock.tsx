@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import { listLine } from '../lib/chatLast';
 import { pinItem, usePins } from '../messages/pins';
 import { lineOf } from '../lib/chatLast';
@@ -407,7 +408,7 @@ function DockWindow({ me, w, chats, onNew, onPick, onMore, onClose }: { me: stri
   // Under the name, as in People: a colleague's status while they are around, or who they are.
   const about = !cur ? '' : other
     ? cur.roles[other] === 'teacher' ? (st[other] && statusOf(st[other]).dot !== 'off' ? statusOf(st[other]).label : whoLine(dir, other, 'teacher')) : whoLine(dir, other, 'learner')
-    : isSelf(cur) ? '' : `${cur.members.length} people`;
+    : isSelf(cur) ? '' : plural(cur.members.length, 'person', 'people');
   const winRef = useRef<HTMLDivElement>(null);
   // A chat just opened takes the cursor, as soon as its message box is there.
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import { clockText } from '../lib/roomPlan';
 import { lockKeys } from '../lib/keys';
 import { TaskRenderer } from './TaskRenderer';
@@ -68,7 +69,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
     const h = Math.floor(el / 3600);
     const mm = Math.floor((el % 3600) / 60);
     return (
-      <div className="timer-card up" role="timer" aria-live="off" aria-label={`${mm} minutes ${el % 60} seconds so far`}>
+      <div className="timer-card up" role="timer" aria-live="off" aria-label={`${plural(mm, 'minute')} ${plural(el % 60, 'second')} so far`}>
         {small(
           <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
             <circle cx="24" cy="24" r="20" fill="none" stroke="var(--track)" strokeWidth="5" />
@@ -101,7 +102,7 @@ export function TimerChip({ timer, onStop, onAdd }: { timer?: LiveState['timer']
   const pct = timer.total ? Math.min(1, left / (timer.total * 1000)) : 0;
   const C = 2 * Math.PI * 20;
   return (
-    <div className={'timer-card' + (left === 0 ? ' done' : s <= 10 ? ' soon' : minute.on ? ' minute' : '')} role="timer" aria-live="off" aria-label={left === 0 ? 'Time is up' : `${Math.floor(s / 60)} minutes ${s % 60} seconds left`}>
+    <div className={'timer-card' + (left === 0 ? ' done' : s <= 10 ? ' soon' : minute.on ? ' minute' : '')} role="timer" aria-live="off" aria-label={left === 0 ? 'Time is up' : `${plural(Math.floor(s / 60), 'minute')} ${plural(s % 60, 'second')} left`}>
       {small(
         <svg className="timer-ring" width="52" height="52" viewBox="0 0 48 48" aria-hidden="true">
           <circle cx="24" cy="24" r="20" fill="none" stroke="var(--track)" strokeWidth="5" />

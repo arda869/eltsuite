@@ -1,3 +1,4 @@
+import { plural } from '../lib/count';
 import type React from 'react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PickState } from '../lib/questions';
@@ -181,7 +182,7 @@ function Deck({ n, remaining, repeat, canDraw, onDraw, current, result, animKey,
             [...Array(layers)].map((_, i) => <span key={i} className="pk-back" style={{ ['--i' as string]: layers - 1 - i }} aria-hidden="true" />)
           )}
         </button>
-        <span className="pk-deck-label">{empty ? '' : canDraw ? (current === undefined ? 'Tap the pile to draw' : 'Draw another') : repeat ? `${n} cards` : `${remaining} left`}</span>
+        <span className="pk-deck-label">{empty ? '' : canDraw ? (current === undefined ? 'Tap the pile to draw' : 'Draw another') : repeat ? plural(n, 'card') : `${remaining} left`}</span>
       </div>
       <div className="pk-slot">
         {result ? (

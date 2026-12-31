@@ -1,3 +1,4 @@
+import { agoShort as ago } from './days';
 import { afterDrawn } from '../typing/after';
 import { useAuth } from './auth';
 import { useEffect, useState } from 'react';
@@ -165,11 +166,6 @@ export function useStatus(uids: string[]) {
   return m;
 }
 
-const ago = (ms?: number) => {
-  if (!ms) return '';
-  const m = Math.round((Date.now() - ms) / 60000);
-  return m < 60 ? `${Math.max(1, m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
-};
 // In words, and the dot's kind.
 export function statusOf(p?: Status): { dot: 'call' | 'class' | 'online' | 'away' | 'off' | 'busy'; label: string } {
   if (p?.set === 'hidden') return { dot: 'off', label: 'Offline' };
