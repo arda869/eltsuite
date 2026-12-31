@@ -79,4 +79,4 @@ html:root[data-phone] :is(.in-place__acts, .in-place__bar, .in-place__notes li) 
 html[data-phone] .in-place__fixes { flex-direction: column; }
 html[data-phone] .in-place__fixes label { min-height: 44px; align-items: center; }
 html[data-phone] .in-place__fixes input { margin: 0; }
-@media (prefers-reduced-motion: reduce) { .in-place__page * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .in-place__page [class] { animation: none !important; transition: none !important; } }

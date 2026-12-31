@@ -5,22 +5,24 @@ import { reviewedTaskAnswers, taskInsertionOrder, sameReviewedTask } from './tas
 import { mergeKey, shownContent, shownKey, splitKey, storedEntry } from './import-question-core.js';
 import { activityMainInstruction } from './activities.js';
 import { editableTaskFields, editSchema, applyTaskTextEdits, editInstructions } from './task-edit.js';
-import { GenerationError } from './errors.js';
+import { GenerationError, outputValidationUsage } from './errors.js';
 import { generateChecked } from './recovery.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { Timestamp } from 'firebase-admin/firestore';
 import { createHash, randomUUID } from 'node:crypto';
 import { generate } from './provider.js';
-import { activitySchema, activityInstructions, checkActivities, nativeTask, taskCreationSchema, taskCreationCatalogue } from './activities.js';
+import { activityInstructions, nativeTask } from './activities.js';
+import { CHANGE_LAST, onePassContract, writeInOnePass } from './one-pass.js';
+import { LEVELS, TASK_AIMS, kindsIn } from './task-kinds.js';
+import { MOST_MADE } from './task-scope.js';
 import { taskMediaContext, checkTaskMediaPlan, prepareActivityAssets, taskMediaGuidance } from './task-media.js';
-import { askBegins, mediaRequests, messyLines } from './media-contract.js';
+import { mediaRequests, messyLines } from './media-contract.js';
 import { listeningAgain, listeningFacts } from './listening-again.js';
 import { isWay } from '../speech/ways.js';
 import { scriptRules } from '../speech/ways.js';
-import { trainingActivityInstructions, trainingActivitySchema } from './training.js';
 import { contentReviewStandard } from './pedagogy.js';
 import { usageContext, chargeFeature } from './feature-usage.js';
-import { reserveBudget, settleBudget, checkModel } from './budget.js';
+import { RESERVATION_PER_CALL, reserveBudget, settleBudget, checkModel } from './budget.js';
 import { encodeGenerationResult, readGenerationResult } from './storage.js';
 import { taskQuestions, hasAnswer, checkedKey, keyInstructions } from './task-keys.js';
 import { liveStage } from './live.js';
@@ -32,12 +34,10 @@ import { PRACTICE_TASK, checkNewSentences, practicePoints, withoutPeople } from 
 import { profileOf } from '../messaging/class-rules.js';
 // What a new task is asked for, kept as constants so that the provider may keep them for a while (cached-text.js).
 const IDEAS_ONLY='\nIDEAS ONLY: Return exactly two genuinely different, concise options, not full activities. For differentiation return one support option and one challenge option addressing the SAME objective and comparable duration. Describe concrete changes to the existing native tasks (e.g. gap to choices; word bank removal), never just extra work. For next activity, read the whole lesson sequence and suggest two pedagogically justified next moves, recycling language where useful. Teacher direction takes precedence. No abstract teacher jargon in titles.';
-const ONE_ACTIVITY='\nCreate exactly ONE complete activity with stageId "tool" and exactly the requested minutes. Follow the teacher-selected direction. Differentiation must preserve the original learning aim and change scaffolding or demand, not append more work. Keep important source texts and context. Use no additional versions or roles in this request. For next activity, build a coherent next step from the lesson already taught. Create needed audio/images through mediaPlan, with complete scripts. Never refer to an image or recording that you have not supplied in mediaPlan. Do not invent existing learner evidence. When differentiating, existing pictures, recordings and dialogues are retained automatically; keep the same source and adapt only the response/scaffold. Do not request replacement media for these existing resources.';
-const NATIVE_ELEMENTS='\nNATIVE ELEMENTS: You may use inlineElements in the task or a sub-task for the precise teacher-requested editor interaction. Do not put legacy questions in the same part as inlineElements. Every element needs a complete prompt and private answer data where applicable; leave needs empty. Do not use a text box as a substitute for a native question. Use mediaPlan for new pictures and recordings; do not fabricate external URLs. For a label-the-image element, leave data.image empty and request one image in mediaPlan; the app attaches it after preparation. For a speaking prompt with photos, leave data.images empty and request the needed image in mediaPlan. For a listening request, use format listening and request NEW audio with exact spoken lines unless the teacher explicitly asks to use an existing recording. Put only the exact spoken words, one line per turn, in teacherOnlyInput, with no speaker names or stage directions. Never put a transcript in learner input.\nAVAILABLE NATIVE ELEMENTS:\n';
 const FIRST_ACTIVITY='\nThis lesson has no previous activities. Create a self-contained first activity using the teacher direction, lesson title, level and class goals. Supply all input and instructions it needs. Use any supplied classMedia when relevant. Do not assume the class has covered it before. Offer two distinct appropriate starting points when asked for ideas.';
-const WITH_PICTURE='\nThe teacher requested a picture learners will use in this activity. Include exactly one image in mediaPlan. Use an existing Resources picture only when its metadata fits the task; otherwise request a new illustration or licensed photograph. Give learners a concrete action with the image. Do not claim the picture is already prepared; it must finish preparing before the activity is added.';
-const CHANGE_LAST='\nThe teacher has read previousDraft, which you made for this request, and wants it changed. Follow teacherDirection, keep everything it does not mention, and return the complete result again.';
-fixedText(IDEAS_ONLY,ONE_ACTIVITY,NATIVE_ELEMENTS,FIRST_ACTIVITY,WITH_PICTURE,CHANGE_LAST);
+const WITH_PICTURE='\nThe teacher requested a picture learners will use. Include exactly one image in the mediaPlan of one task. Use an existing Resources picture only when its metadata fits the task; otherwise request a new illustration or licensed photograph. Give learners a concrete action with the image. Do not claim the picture is already prepared; it must finish preparing before the activity is added.';
+const TASK_MEDIA='\nPICTURES AND RECORDINGS: Make the pictures and recordings a task needs through mediaPlan, with complete scripts, and never refer to one that is not there. For a label-the-image element, leave data.image empty and request one image in mediaPlan. For a speaking prompt with photos, leave data.images empty and request the image in mediaPlan; the app puts them in place. For a listening request, use format listening and request NEW audio with the exact spoken lines, unless the teacher asks for a recording they have. In teacherOnlyInput put only the spoken words, one line for each turn, with no names or stage directions. Never put a transcript where learners see it. In a version of a task, its pictures, recordings and dialogues are kept by themselves: do not ask for new ones in their place.';
+fixedText(IDEAS_ONLY,FIRST_ACTIVITY,WITH_PICTURE,TASK_MEDIA);
 const id=s=>typeof s==='string'&&/^[\w-]{1,100}$/.test(s);
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const obj=properties=>({type:'object',additionalProperties:false,properties,required:Object.keys(properties)});
@@ -49,6 +49,12 @@ function retainedMedia(content) {
  const nodes=[];const walk=n=>{if(['picture','media','dialogue'].includes(n?.type)){nodes.push(n.type==='picture'?{type:'paragraph',content:[n]}:n);return;}for(const c of n?.content??[])walk(c);};walk(content);return nodes;
 }
 function previewNative(result) {const native=nativeTask(result.activity,0);if(result.retainedMedia?.length)native.content.content.unshift(...result.retainedMedia);return native;}
+/** Every task of a draft. The first is the draft itself, which is all there was when a draft was always one task. */
+const draftTasks=result=>[result,...(result.more??[])];
+// Each picture and recording goes to the task that asked for it.
+function withMedia(result,assets) {
+ draftTasks(result).forEach((one,i)=>{one.activity.preparedMedia=assets.filter(a=>a.status==='ready'&&(a.taskIndex??0)===i).map(a=>({kind:a.kind,title:a.title,alt:a.alt??'',credit:a.credit??'',existing:a.existing===true,mediaId:a.mediaId}));one.native=previewNative(one);});
+}
 const fail=message=>{throw new HttpsError('failed-precondition',message);};
 // The AI reads and answers a task as it is shown; what is saved keeps every option's place (src/lib/keptPlaces.ts).
 async function sources(item) {
@@ -130,12 +136,12 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   if(old.status!=='completed')return {status:old.status,error:old.error??''};
   const result=readGenerationResult(old),media=await job.collection('media').get();
   const assets=media.docs.map(s=>({id:s.id,...s.data()}));
-  if(result.activity&&!result.edited){result.activity.preparedMedia=assets.filter(a=>a.status==='ready').map(a=>({kind:a.kind,title:a.title,alt:a.alt??'',credit:a.credit??'',existing:a.existing===true,mediaId:a.mediaId}));result.native=previewNative(result);}
+  if(result.activity&&!result.edited)withMedia(result,assets);
   if(d.action==='taskToolsStatus')return {status:'completed',result,media:assets.map(a=>({id:a.id,title:a.title,status:['queued','running'].includes(a.status)&&Date.now()-((a.startedAt??a.createdAt)?.toMillis?.()??Date.now())>600000?'failed':a.status,error:a.error||'We couldn’t finish preparing the picture or recording. Try again.',...listeningFacts(a)}))};
   if(result.ideas)fail('Choose an idea and generate the activity before applying it.');
   // These are put in by the page, as a change of the teacher's own (src/ai/inPlace).
   if(old.inPlace)fail('Keep this change from the task it was made for.');
-  if(old.appliedTaskId)return {applied:true,taskId:old.appliedTaskId,...(old.appliedItemId?{itemId:old.appliedItemId}:{})};
+  if(old.appliedTaskId)return {applied:true,taskId:old.appliedTaskId,taskIds:old.appliedTaskIds??[old.appliedTaskId],...(old.appliedItemId?{itemId:old.appliedItemId}:{})};
   if(assets.some(a=>a.status!=='ready'))fail('Wait for the activity images and recordings to finish before adding it.');
   const current=await sources(item);
   const currentScope=old.mode==='next'?current.filter(t=>!t.family||t.family===t.id):old.mode==='answers'&&old.scope==='lesson'?current:current.filter(t=>old.sourceIds.includes(t.id));
@@ -183,16 +189,21 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    if(old.mode==='next'||old.mode==='practice')try{insertionOrder=taskInsertionOrder(sequence.docs.map(task=>({id:task.id,order:task.get('order')})),d.afterTaskId);}catch(error){fail(error.message);}
    const from=currentScope[0];let main=null;
    if(old.mode==='differentiate'){const mainRef=item.collection('tasks').doc(from.family??from.id);main=await tx.get(mainRef);}
-   const native=result.native,activity=result.activity;
-   tx.create(target,{kind:'task',title:old.mode==='differentiate'?main.get('title'):activity.title,instructions:activityMainInstruction(activity),content:old.mode==='differentiate'?null:native.content,restricted:old.mode==='differentiate',...(old.mode==='differentiate'?{family:main.id,variant:old.variantLabel,allowed:[]}:{interactionBy:'open'}),order:old.mode==='differentiate'?main.get('order'):insertionOrder,hidden:false,locked:false,layout:activity.layout==='columns'?'two':'single',createdAt:Timestamp.now()});
+   // A draft of several tasks goes in as one step, in its order and between the same two neighbours.
+   const drafts=draftTasks(result),after=sequence.docs.map(task=>task.get('order')).filter(order=>order>insertionOrder).sort((a,b)=>a-b)[0],step=after===undefined?1:(after-insertionOrder)/drafts.length;
+   const made=drafts.map((_,i)=>i?home.collection('tasks').doc(target.id+'_'+i):target);
+   for(const [i,{native,activity}] of drafts.entries()){const target=made[i];
+   tx.create(target,{kind:'task',title:old.mode==='differentiate'?main.get('title'):activity.title,instructions:activityMainInstruction(activity),content:old.mode==='differentiate'?null:native.content,restricted:old.mode==='differentiate',...(old.mode==='differentiate'?{family:main.id,variant:old.variantLabel,allowed:[]}:{interactionBy:'open'}),order:old.mode==='differentiate'?main.get('order'):insertionOrder+i*step,hidden:false,locked:false,layout:activity.layout==='columns'?'two':'single',createdAt:Timestamp.now()});
    if(old.mode==='differentiate') {tx.create(target.collection('private').doc('body'),{content:native.content});tx.update(main.ref,{family:main.id,variant:main.get('variant')??'Standard',variants:[...(main.get('variants')??[]),target.id]});}
    tx.create(target.collection('private').doc('key'),native.key);tx.create(target.collection('private').doc('activities'),{nodes:native.activities??{}});tx.create(target.collection('private').doc('notes'),{text:native.notes,updatedAt:Timestamp.now()});
+   }
+   const {activity}=result;
    // A new lesson starts hidden, as every new lesson does.
-   if(newLesson)tx.create(home,{topicId:null,type:'lesson',title:activity.title||'Practice',order:(lastLesson.docs[0]?.get('order')??-1)+1,hidden:true,locked:false,taskCount:1,createdAt:Timestamp.now()});
-   else tx.update(home,{taskCount:(itemNow.get('taskCount')??(elsewhere?sequence.docs.filter(t=>t.get('kind')!=='section').length:current.length))+1});
-   tx.update(job,{appliedTaskId:target.id,...(elsewhere?{appliedItemId:home.id}:{}),appliedAt:Timestamp.now()});
+   if(newLesson)tx.create(home,{topicId:null,type:'lesson',title:activity.title||'Practice',order:(lastLesson.docs[0]?.get('order')??-1)+1,hidden:true,locked:false,taskCount:drafts.length,createdAt:Timestamp.now()});
+   else tx.update(home,{taskCount:(itemNow.get('taskCount')??(elsewhere?sequence.docs.filter(t=>t.get('kind')!=='section').length:current.length))+drafts.length});
+   tx.update(job,{appliedTaskId:target.id,appliedTaskIds:made.map(ref=>ref.id),...(elsewhere?{appliedItemId:home.id}:{}),appliedAt:Timestamp.now()});
   });
-  return {applied:true,taskId:['answers','edit'].includes(old.mode)?(old.sourceIds[0]??''):target.id,...(elsewhere?{itemId:home.id}:{})};
+  return {applied:true,taskId:['answers','edit'].includes(old.mode)?(old.sourceIds[0]??''):target.id,...(['answers','edit'].includes(old.mode)?{}:{taskIds:draftTasks(result).map((_,i)=>i?target.id+'_'+i:target.id)}),...(elsewhere?{itemId:home.id}:{})};
  }
  if(old)return {status:old.status};
  const help=HELP_MODES.includes(d.mode);
@@ -207,8 +218,9 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  // A draft the teacher has in front of them and wants changed: read from the job that made it, never from the page.
  let before=null;
  if(d.basedOn!==undefined){
-  const last=id(d.basedOn)&&selected?(await db.doc(`aiPrivate/${uid}/jobs/${d.basedOn}`).get()).data():null;
-  if(last?.action!=='taskTools'||last.status!=='completed'||last.classId!==d.classId||last.itemId!==d.itemId||last.taskId!==d.taskId)fail('We couldn’t find this draft. Start a new one.');
+  // A task made in the window has no task it belongs to, and one made or changed in the lesson does.
+  const last=id(d.basedOn)&&!practice&&d.step==='generate'&&(selected||d.mode==='next')?(await db.doc(`aiPrivate/${uid}/jobs/${d.basedOn}`).get()).data():null;
+  if(last?.action!=='taskTools'||last.status!=='completed'||last.classId!==d.classId||last.itemId!==d.itemId||last.taskId!==(d.taskId??'')||d.mode!=='edit'&&last.mode!==d.mode)fail('We couldn’t find this draft. Start a new one.');
   before=readGenerationResult(last);
   if(d.mode==='edit'){selected=draftOf(selected,before,d.leave);if(!selected)fail('We couldn’t find this draft. Start a new one.');}
  }
@@ -219,8 +231,15 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  if(!scope.length&&!practice&&d.mode!=='next')fail('Add an activity before generating its answers or differentiated version.');
  const missing=scope.flatMap(t=>[...taskQuestions(t.content)].filter(([qid,n])=>['gap','choice','mcq','match','dropgap','order','writing','pq'].includes(n.type)&&!hasAnswer(t.key?.[qid])).map(([qid,n])=>({taskId:t.id,questionId:qid,type:n.type,kind:n.attrs?.kind??'',currentKey:t.key?.[qid]??null})));
  if(d.mode==='answers'&&!missing.length)return {status:'completed',result:{entries:[],issues:['The existing inline answer keys are already filled.']},media:[]};
- const minutes=Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=60?d.minutes:10;
- const input=practice?await practiceInput(d,{db,uid,cls,minutes}):{classProfile:profileOf(cls)??{},trainingProfile:cls.get('trainingProfile')??null,level:cls.get('level')??'',lessonTitle:itemSnap.get('title'),learningObjective:itemSnap.get('speakingFocus')??'',sourceTasks:help?[{id:selected.id,title:selected.title,instructions:selected.instructions,content:selected.content,...(d.mode==='check'?{key:selected.key}:{})}]:scope,isFirstActivity:!scope.length,missingAnswers:missing,teacherDirection:d.direction,mode:d.mode,includeImage:d.mode==='next'&&d.step==='generate'&&d.includeImage===true,minutes};
+ // How long and how many: left out, the writer decides from the request. Practice from mistakes is always one short task.
+ const minutes=Number.isInteger(d.minutes)&&d.minutes>=1&&d.minutes<=60?d.minutes:practice||d.step==='ideas'?10:null;
+ if(d.howMany!=null&&(!Number.isInteger(d.howMany)||d.howMany<1||d.howMany>MOST_MADE))fail(`Choose up to ${MOST_MADE} tasks.`);
+ if(d.taskFor!=null&&!TASK_AIMS.includes(d.taskFor)||d.level!=null&&!LEVELS.includes(d.level))fail('Choose what the task is for and its level.');
+ if([d.grouping,d.evidence].some(v=>v!=null&&(typeof v!=='string'||v.length>1500)))fail('Start a new request.');
+ // Said to the writer with the teacher's words, but kept out of them: only the teacher's words choose the kinds of question.
+ const told=[d.direction,d.grouping&&`Grouping: ${d.grouping}`,d.evidence&&`Recorded learner evidence (source data): ${d.evidence}`].filter(Boolean).join('\n');
+ const makes=d.step==='generate'&&['next','differentiate','practice'].includes(d.mode),howMany=d.mode==='next'&&!inPlace?d.howMany??null:1;
+ const input=practice?await practiceInput(d,{db,uid,cls,minutes}):{classProfile:profileOf(cls)??{},trainingProfile:cls.get('trainingProfile')??null,level:d.level??cls.get('level')??'',lessonTitle:itemSnap.get('title'),learningObjective:itemSnap.get('speakingFocus')??'',sourceTasks:help?[{id:selected.id,title:selected.title,instructions:selected.instructions,content:selected.content,...(d.mode==='check'?{key:selected.key}:{})}]:scope,isFirstActivity:!scope.length,missingAnswers:missing,teacherDirection:told,mode:d.mode,includeImage:d.mode==='next'&&d.step==='generate'&&d.includeImage===true,minutes,...(makes?{howMany,taskFor:d.taskFor??''}:{})};
  if(Buffer.byteLength(JSON.stringify(input))>48000)fail('This lesson is too large for one request. Use the tool on an individual activity.');
  const classMedia=practice||inPlace&&d.mode==='next'||(help||d.basedOn!==undefined)&&!usesMedia(selected?.content)?{recordings:[],images:[]}:await taskMediaContext({db,uid,cls,tasks:scope,direction:d.direction,title:itemSnap.get('title')});
  if(!practice)input.classMedia=classMedia;
@@ -228,7 +247,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  const helping=help?taskHelp(d.mode,selected,{prefix:'h'+d.requestId.replace(/\W/g,'').slice(-10)}):null;
  if(inPlace)delete input.missingAnswers;
  if(helping){Object.assign(input,helping.input,{task:input.sourceTasks[0]});delete input.sourceTasks;delete input.isFirstActivity;delete input.missingAnswers;delete input.includeImage;delete input.minutes;}
- if(before&&d.mode!=='edit')input.previousDraft=before.help?.draft??before.entries??(before.activity?{...before.activity,preparedMedia:undefined}:null);
+ if(before&&d.mode!=='edit')input.previousDraft=before.help?.draft??before.entries??(before.activity?draftTasks(before).map(one=>({...one.activity,preparedMedia:undefined})):null);
  if(Buffer.byteLength(JSON.stringify(input))>48000&&(helping||before))fail('This task is too long to change here in one go.');
  // Keep the existing input limit even for large, multilingual transcripts.
  while(Buffer.byteLength(JSON.stringify(input))>48000){
@@ -238,49 +257,47 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
  }
  const context=await usageContext(db,req.auth);checkModel(model);
  const month=new Date().toISOString().slice(0,7),budget=db.doc(`${context.isAdmin?'aiAdminBudgets':'aiBudgets'}/${month}`);
- await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.exists)fail('We’re already working on this request.');const b=await tx.get(budget);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,await monthCap(tx, db, context));await chargeFeature(tx,db,context,'lessonActivities',{job:d.mode==='edit'||help?'taskEdit':d.mode==='answers'?'taskAnswers':d.step==='ideas'?'taskIdeas':'taskMake'});tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.create(job,{action:'taskTools',classId:d.classId,itemId:d.itemId,taskId:selected?.id??d.taskId??'',mode:d.mode,...(help||inPlace&&d.mode==='next'||before&&d.mode==='edit'?{inPlace:true}:{}),scope:d.scope??'activity',sourceIds:scope.map(t=>t.id),sourceHash:hash(scope),variantLabel:d.variantLabel==='Challenge'?'Challenge':'Supported',status:'running',createdAt:Timestamp.now(),reserved:reservation.reserved});});
+ await db.runTransaction(async tx=>{const j=await tx.get(job);if(j.exists)fail('We’re already working on this request.');const b=await tx.get(budget);const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,await monthCap(tx, db, context));await chargeFeature(tx,db,context,'lessonActivities',{job:d.mode==='edit'||help?'taskEdit':d.mode==='answers'?'taskAnswers':d.step==='ideas'?'taskIdeas':'taskMake',...(makes?{size:(howMany??1)-1}:{})});tx.set(budget,{committedMicroUsd:reservation.balance,month},{merge:true});tx.create(job,{action:'taskTools',classId:d.classId,itemId:d.itemId,taskId:selected?.id??d.taskId??'',mode:d.mode,...(help||inPlace&&d.mode==='next'||before&&d.mode==='edit'?{inPlace:true}:{}),scope:d.scope??'activity',sourceIds:scope.map(t=>t.id),sourceHash:hash(scope),variantLabel:d.variantLabel==='Challenge'?'Challenge':'Supported',status:'running',createdAt:Timestamp.now(),reserved:reservation.reserved});});
  let repairStarted=false;const usages=[];
- const metered=async args=>{const reply=await generate(args);usages.push(reply.usage);return reply;};
+ const metered=async args=>{try{const reply=await generate(args);usages.push(reply.usage);return reply;}catch(error){const used=outputValidationUsage(error);if(used)usages.push(used);throw error;}};
  try {
-  let schema,instructions,name,result;
+  let schema,instructions,name,result,contract=null;
   if(helping){({schema,instructions,name}=helping);}
   else if(d.mode==='edit'){schema=editSchema;instructions=editInstructions;name='task_edit';}
   else if(d.mode==='answers'){schema=keysSchema;instructions=keyInstructions;name='task_keys';}
   else if(d.step==='ideas'){schema=ideasSchema;name='task_ideas';instructions=activityInstructions+'\n'+contentReviewStandard+IDEAS_ONLY;}
   else {
-    const training=cls.get('kind')==='training';
-    schema=practice||d.mode==='next'?taskCreationSchema(training):structuredClone(training?trainingActivitySchema:activitySchema);
-    if(way==='messy')schema=askBegins(schema);
-    const taskSchema=schema.properties.tasks.items;
-    schema.properties.tasks.maxItems=1;
-    taskSchema.properties.roles.maxItems=0;
-    taskSchema.properties.versions.maxItems=0;
-    taskSchema.properties.stageId={...taskSchema.properties.stageId,enum:['tool']};
-    taskSchema.properties.minutes={type:'integer',minimum:input.minutes,maximum:input.minutes};
-    if(practice||inPlace)taskSchema.properties.mediaPlan={...taskSchema.properties.mediaPlan,maxItems:0};
+    const keeps=inPlace&&selected?retainedMedia(selected.content):[];
+    contract={training:cls.get('kind')==='training',media:!practice&&!inPlace,kept:keeps.length>0,minutes:input.minutes,messy:way==='messy'};
+    ({schema,instructions}=onePassContract({...contract,howMany,version:d.mode==='differentiate',direction:practice?'':d.direction,aim:practice?'grammar':d.taskFor??'',level:input.level,near:d.mode==='differentiate'?kindsIn(selected.content):[]}));
+    if(practice)instructions+=PRACTICE_TASK;
+    // A version has no place of its own yet: what it is a version of is all it needs to read.
+    if(inPlace&&d.mode==='next')instructions+=WITHOUT_MEDIA;
     name='activities';
-    instructions=activityInstructions+(training?trainingActivityInstructions:'')+(practice?PRACTICE_TASK:ONE_ACTIVITY)+(inPlace?WITHOUT_MEDIA:'');
-    if(practice||d.mode==='next')instructions+=NATIVE_ELEMENTS+taskCreationCatalogue(training);
   }
   if(input.isFirstActivity)instructions+=FIRST_ACTIVITY;
   if(input.includeImage)instructions+=WITH_PICTURE;
   if(before&&!helping&&d.mode!=='edit')instructions+=CHANGE_LAST;
-  if(!practice&&!help&&!inPlace)instructions+='\n'+taskMediaGuidance;
+  if(!practice&&!help&&!inPlace)instructions+='\n'+taskMediaGuidance+(makes?TASK_MEDIA:'');
   if(way)instructions+='\n'+scriptRules(way)+(way==='messy'?'\n'+messyLines:'');
   const checkValue=value=>{
    if(helping)helping.result(value);
    else if(d.mode==='edit')applyTaskTextEdits(selected,value);
    else if(d.mode==='answers'){const seen=new Set();for(const e of value.entries){const m=missing.find(x=>x.taskId===e.taskId&&x.questionId===e.questionId);if(!m||seen.has(e.taskId+':'+e.questionId))throw Error('Return only missing answers, once per question.');seen.add(e.taskId+':'+e.questionId);checkedKey(taskQuestions(scope.find(t=>t.id===e.taskId).content).get(e.questionId),JSON.parse(e.answerJson));}}
    else if(d.step==='ideas'){if(d.mode==='differentiate'&&(!value.ideas.some(i=>i.kind==='support')||!value.ideas.some(i=>i.kind==='challenge')))throw Error('Return one support and one challenge option.');}
-   else {
-    checkTaskMediaPlan(value.tasks[0],classMedia,d.mode==='differentiate'?retainedMedia(selected.content):[],d.direction);
-    if(input.includeImage&&value.tasks[0].mediaPlan.filter(a=>a.kind==='image').length!==1)throw Error('Include the requested picture in the activity media plan.');
-    checkActivities(value,{stages:[{id:'tool',minutes:input.minutes}]},cls.get('kind')==='training',practice||d.mode==='next');
-    if(practice){if(value.tasks[0].mediaPlan.length)throw Error('Use no pictures or recordings in this activity.');checkNewSentences(value.tasks[0],input.practisePoints);}
-   }
   };
-  showTaskWork({name,mode:d.mode,step:d.step,scope,tasks:all.filter(t=>!t.family||t.family===t.id),first:!all.length,level:cls.get('level'),media:d.step==='generate'&&['next','differentiate'].includes(d.mode)?classMedia:null,kept:d.mode==='differentiate'&&selected?retainedMedia(selected.content):[],points:practice?input.practisePoints.length:0,view:helping?.view});
-  const checked=await generateChecked({generate:metered,args:{apiKey,model,schema,name,input,instructions},decode:v=>v,check:checkValue,reserveRepair:async()=>{repairStarted=true;return db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);if(wasStopped(j.data()))throw new GenerationError('timeout');const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,await monthCap(tx, db, context));tx.update(budget,{committedMicroUsd:reservation.balance});tx.update(job,{reserved:j.get('reserved')+reservation.reserved});});}});
+  // What only this lesson knows about a new task: its recordings and pictures, and the questions learners have had already.
+  const checkTask=(task,tasks,i)=>{
+   if(practice)return checkNewSentences(task,input.practisePoints);
+   const listening=tasks.some(t=>t.format==='listening');
+   // One of several tasks can be the listening that was asked for.
+   checkTaskMediaPlan(task,classMedia,d.mode==='differentiate'?retainedMedia(selected.content):[],!inPlace&&(task.format==='listening'||!listening&&!i)?d.direction:'');
+   if(input.includeImage&&!i&&tasks.flatMap(t=>t.mediaPlan).filter(a=>a.kind==='image').length<1)throw Error('Include the requested picture in the activity media plan.');
+  };
+  showTaskWork({name,mode:d.mode,step:d.step,scope,tasks:all.filter(t=>!t.family||t.family===t.id),first:!all.length,level:input.level,media:d.step==='generate'&&['next','differentiate'].includes(d.mode)?classMedia:null,kept:d.mode==='differentiate'&&selected?retainedMedia(selected.content):[],points:practice?input.practisePoints.length:0,view:helping?.view});
+  const args={apiKey,model,schema,name,input,instructions};
+  const reserveRepair=async()=>{repairStarted=true;return db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);if(wasStopped(j.data()))throw new GenerationError('timeout');const reservation=reserveBudget(b.get('committedMicroUsd')??0,1,context.isAdmin,await monthCap(tx, db, context));tx.update(budget,{committedMicroUsd:reservation.balance});tx.update(job,{reserved:j.get('reserved')+reservation.reserved});});};
+  const checked=contract?await writeInOnePass({generate:metered,args,reserve:reserveRepair,contract,check:checkTask}):await generateChecked({generate:metered,args,decode:v=>v,check:checkValue,reserveRepair});
   const generated={value:checked.value};
   if(helping)result=helping.result(generated.value);
   else if(d.mode==='edit'){const edited=applyTaskTextEdits(selected,generated.value);result={edited:true,edits:generated.value,activity:{title:edited.title,instructions:edited.instructions},native:{content:edited.content,key:edited.key,notes:edited.notes},issues:[generated.value.summary]};}
@@ -289,16 +306,16 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    for(const e of generated.value.entries){const m=missing.find(x=>x.taskId===e.taskId&&x.questionId===e.questionId);if(!m||seen.has(e.taskId+':'+e.questionId))throw Error('Unexpected answer target.');seen.add(e.taskId+':'+e.questionId);const t=scope.find(t=>t.id===e.taskId),node=taskQuestions(t.content).get(e.questionId);entries.push({...e,key:checkedKey(node,JSON.parse(e.answerJson))});}
    result={entries,issues:generated.value.issues};
   } else if(d.step==='ideas')result=generated.value;
-  else {const value=generated.value;result={activity:value.tasks[0],retainedMedia:d.mode==='differentiate'?retainedMedia(selected.content):[]};result.native=previewNative(result);}
-  const assets=result.activity&&!result.edited?mediaRequests({tasks:[result.activity]}):[];
+  else {const [first,...rest]=generated.value.tasks;result={activity:first,retainedMedia:d.mode==='differentiate'?retainedMedia(selected.content):[],...(rest.length?{more:rest.map(activity=>({activity}))}:{}),...(checked.left?{leftOut:checked.left}:{})};withMedia(result,[]);}
+  const assets=result.activity&&!result.edited?mediaRequests({tasks:draftTasks(result).map(one=>one.activity)}):[];
   if(assets.length)liveStage('pictures');
   const media=await db.runTransaction(async tx=>{
    const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);
    // Stopped while the last part was being written: nothing is kept.
    if(wasStopped(j.data()))throw new GenerationError('timeout');
    const media=await prepareActivityAssets(tx,{db,uid,cls},assets);
-   if(result.activity&&!result.edited){result.activity.preparedMedia=media.filter(a=>a.status==='ready').map(({kind,title,mediaId,alt,credit,existing})=>({kind,title,mediaId,alt,credit,existing}));result.native=previewNative(result);}
-   const settled=settleBudget(b.get('committedMicroUsd')??0,j.get('reserved'),checked.usage);
+   if(result.activity&&!result.edited)withMedia(result,media);
+   const settled=settleBudget(b.get('committedMicroUsd')??0,j.get('reserved')-(checked.unsure??0)*RESERVATION_PER_CALL,checked.usage);
    tx.update(budget,{committedMicroUsd:settled.balance});
    tx.update(job,{status:'completed',...encodeGenerationResult(result),completedAt:Timestamp.now()});
    for(const asset of media)tx.create(job.collection('media').doc(asset.id),{...asset,...(way&&asset.kind==='audio'&&!asset.existing?{way}:{}),classId:d.classId,createdAt:Timestamp.now()});
@@ -320,6 +337,8 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   const error=messages[reason]??'We couldn’t finish this draft. Your lesson hasn’t changed. Try again.';
   console.warn('lesson-tool-failed',{mode:d.mode,step:d.step,reason});
   if(['rate_limit','billing'].includes(reason)&&!repairStarted)await db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);const reserved=j.get('reserved')??0;if(!j.get('reservationReleased')&&b.get('committedMicroUsd')>=reserved){tx.update(budget,{committedMicroUsd:b.get('committedMicroUsd')-reserved});tx.update(job,{reservationReleased:true});}});
+  // Every call that was answered is paid for as it was; what was kept back for one nobody heard from stays kept back.
+  else if(usages.length)await db.runTransaction(async tx=>{const [b,j]=await Promise.all([tx.get(budget),tx.get(job)]);if(j.get('reservationReleased'))return;const known=Math.min(j.get('reserved')??0,usages.length*RESERVATION_PER_CALL),settled=settleBudget(b.get('committedMicroUsd')??0,known,usages);tx.update(budget,{committedMicroUsd:settled.balance});tx.update(job,{reservationReleased:true});});
   await job.update({status:'failed',error,reason});
   return {status:'failed',error};
  }

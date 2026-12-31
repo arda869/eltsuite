@@ -32,3 +32,11 @@
 .sg-pic img{display:block;max-width:calc(100vw - 36px);max-height:calc(100dvh - 110px);box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .sg-rect{position:absolute;border:2px solid #fff;outline:1px solid rgba(0,0,0,.5);box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
 .mi-page>.ai-live[data-page]{--ai-live-h:max(420px,min(640px,calc(100dvh - 300px)))}.mi-reading{display:flex;align-items:center;gap:12px}
+/* A task's parts, and where one task becomes two or two become one. */
+.mi-parts { display: flex; flex-direction: column; margin: 0 0 16px; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+.mi-parts > li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; border-bottom: 1px solid var(--hair); font: 400 14px/1.4 var(--sans); color: var(--ink); }
+.mi-parts b { flex: none; width: 12px; color: var(--muted); font-weight: 600; }
+.mi-parts span { flex: 1; min-width: 0; }
+.mi-parts .btn, .mi-join.btn { flex: none; min-height: 30px; }
+.mi-join.btn { display: block; margin: 0 auto 8px; }
+@media (max-width: 700px) { .mi-parts > li { flex-wrap: wrap; padding: 8px 0; } .mi-parts span { flex-basis: calc(100% - 24px); } .mi-parts .btn { margin-left: 24px; } .mi-parts .btn, .mi-join.btn { min-height: 44px; } }

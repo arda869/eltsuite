@@ -175,7 +175,8 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       await d.getByRole('checkbox', { name: /I’ve checked the content/ }).check(); await again.click();
       const said = p.getByText('The task is in your lesson.'); await said.waitFor({ timeout: 30000 });
       await p.waitForTimeout(400);
-      const clear = await said.evaluate((e) => { const t = e.closest('.wn-toast').getBoundingClientRect(), f = document.querySelector('.frame-foot').getBoundingClientRect(); return [t.bottom, f.top, t.left, innerWidth - t.right].map(Math.round); });
+      // It comes with Undo, which takes the task out again.
+      const clear = await said.evaluate((e) => { const t = e.closest('.undo-toast').getBoundingClientRect(), f = document.querySelector('.frame-foot').getBoundingClientRect(); return [t.bottom, f.top, t.left, innerWidth - t.right].map(Math.round); });
       assert.ok(clear[0] <= clear[1] && clear[2] >= 0 && clear[3] >= 0, `the message is above the bar: ${clear}`);
       await d.waitFor({ state: 'detached', timeout: 30000 });
       return s;

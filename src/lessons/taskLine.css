@@ -12,6 +12,8 @@ html:root .task-line .task-line__btn > .ai-mark { display: none; }
 html:root .task-line .task-line__btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 html:root .task-line .task-line__btn:disabled { color: var(--muted); cursor: default; }
 .task-line .task-line__btn .ai-credit { flex: none; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+/* What a press takes is said here as on every AI button, only more quietly. */
+.task-line .task-line__btn .ai-credit, .task-ideas .task-ideas__card > .ai-credit { padding: 0; background: none; box-shadow: none; color: var(--muted); }
 .task-line .aw-why { display: none; }
 .task-line__choice { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .task-line__choice > span:first-child { margin-right: 4px; white-space: nowrap; }
@@ -27,11 +29,17 @@ html:root[data-phone] .task-line .task-line__btn { height: 44px; padding: 0 10px
 html[data-phone] .task-line__x { width: 44px; height: 44px; margin-left: auto; }
 html[data-phone] .task-line__choice { flex: 1; gap: 8px; }
 
-/* What an empty task could be: cards that come above the usual ways to start, in a place kept for them. */
+/* What an empty task could be: cards that come above the usual ways to start, in a place kept for them. The window that
+   makes a task has ideas of its own, so these are out of sight while it is open, and nothing moves. */
 .task-ideas { margin: 0 0 24px; }
+body:has(.wn-back:not(.wn-hidden) .mkt) .task-ideas { visibility: hidden; }
 .task-ideas__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .task-ideas__row[data-n='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .task-ideas__card { box-sizing: border-box; min-height: 106px; padding: 12px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); font: inherit; text-align: left; vertical-align: top; }
+html:root button.task-ideas__card { position: relative; align-items: stretch; box-shadow: none; }
+html:root .task-ideas__card > .ai-mark, .task-ideas .aw-why { display: none; }
+.task-ideas__card > .ai-credit { position: absolute; top: 9px; right: 8px; margin: 0; }
+.task-ideas__card:has(> .ai-credit) strong { padding-right: 40px; }
 button.task-ideas__card { display: flex; flex-direction: column; justify-content: flex-start; cursor: pointer; animation: task-line-in var(--t-pane) var(--e-out); transition: border-color var(--t-show) var(--e-move), box-shadow var(--t-show) var(--e-move); }
 button.task-ideas__card:hover, button.task-ideas__card:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); outline: none; }
 .task-ideas__card strong { display: flex; align-items: center; gap: 6px; font: 700 14px/1.3 var(--sans); }

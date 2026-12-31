@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CantOpen } from '../components/CantOpen';
+import { Loader } from '../components/Loader';
 import { useAuth } from '../lib/auth';
 import { EmailLink, mail } from '../public/EmailLink';
 import { dirOf, firstOf } from '../../functions/surveys/languages.js';
@@ -50,17 +51,21 @@ export function AskedSurvey() {
 function SurveyDoor({ door, open = false }: { door: Door; /** Anyone may be here. */ open?: boolean }) {
   const [look, setLook] = useState<Look | null>(null), [lost, setLost] = useState(''), [again, setAgain] = useState(0), [once] = useState(() => crypto.randomUUID());
   const { ready, user } = useAuth(), nav = useNavigate(), [qs] = useSearchParams();
+  // Whoever comes by a link doesn't wait for their account. When it is known a moment later, the server is asked once more for
+  // who they are, and the page they are on already stays as it is until then.
+  const asked = useRef(''), here = useRef(false), of = JSON.stringify([door, again]);
   useEffect(() => {
     if (!open && !ready) return;
     let on = true;
-    setLook(null); setLost('');
-    lookIn(door).then((l) => { if (!on) return; setLook(l); document.title = `${l.about?.title || 'Survey'} · ELT Suite`; }, (e) => on && setLost(whyNot(e, 'Check your connection and try again.')));
+    if (asked.current !== of || !open) { here.current = false; setLook(null); setLost(''); }
+    asked.current = of;
+    lookIn(door).then((l) => { if (!on) return; here.current = true; setLost(''); setLook((was) => (JSON.stringify(was) === JSON.stringify(l) ? was : l)); document.title = `${l.about?.title || 'Survey'} · ELT Suite`; }, (e) => on && !here.current && setLost(whyNot(e, 'Check your connection and try again.')));
     return () => void (on = false);
-  }, [door, open, ready, user?.uid, again]);
+  }, [door, open, open || ready, user?.uid, again]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = useCallback((m: string) => doorPicture(door)(m), [door]), place = placeOf(door, user?.uid), had = useMemo(() => unsentFor(place, look), [look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (lost) return <CantOpen title="We couldn’t open this survey" actions={<button type="button" className="btn primary" onClick={() => setAgain((n) => n + 1)}>Try again</button>}>{lost}</CantOpen>;
-  if (!look) return <p className="sr-only" role="status">One moment…</p>;
+  if (!look) return <><Loader full label="" /><p className="sr-only" role="status">One moment…</p></>;
   if (!look.open) {
     return <ShutPage look={look} open={open} actions={open ? undefined : look.why === 'yours' && 'id' in door ? <button type="button" className="btn primary" onClick={() => nav(`/doc/${door.id}`)}>Open the survey</button> : <button type="button" className="btn primary" onClick={() => nav('/')}>Go to Home</button>} />;
   }

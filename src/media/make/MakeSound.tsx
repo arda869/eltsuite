@@ -30,6 +30,7 @@ import { WayChoice } from '../WayChoice';
 import { Field, Head, More, Rule } from './bits';
 import { lines as nLines, songUse, voices as nVoices } from './cost';
 import { useKeptWork } from './kept';
+import { makeKeys } from './keys';
 import { LinePane, Script, VoicesPane } from './ListeningWords';
 import { closeMaker, makerShown, type Maker } from './maker';
 import { buildListening, buildSong, editorSource, mixOf, sendUp, songLines, type Built, type Sent } from './put';
@@ -271,9 +272,7 @@ export function MakeSound({ maker, uid, onEdit }: { maker: Maker; uid: string; /
 
   return <Window title={title} steady className={'mks mks-' + kind + ' mks-at-' + step} bodyClassName="mks-body" hidden={activity.minimised} contained="keys" outsideCloses={false} onClose={() => void close()} initial=".mks-topic"
     box={{ ref: (el) => { box.current = el; },
-      // The second click of a double click never spends: the button may already be asking for something else.
-      onClickCapture: (e) => { if (e.detail > 1 && (e.target as Element).closest('.ai-button')) { e.preventDefault(); e.stopPropagation(); } },
-      onKeyDown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mks-main:not(:disabled)')?.click(); } if (e.key === ' ' && step === 2 && !(e.target as Element).closest('button, input, textarea, select, a, [role="slider"]')) { e.preventDefault(); box.current?.querySelector<HTMLButtonElement>('.mp-play')?.click(); } } }}
+      ...makeKeys(box, step === 2 ? () => box.current?.querySelector<HTMLButtonElement>('.mp-play')?.click() : undefined) }}
     headActions={phone ? undefined : <button type="button" className="win-btn" onClick={activity.minimise} aria-label="Minimise" title="Minimise to the corner while you work"><WinMinimiseIcon /></button>}
     note={problem ? <span className="mks-problem" role="alert">{problem}</span> : <span role="status">{tell}</span>}
     actions={<>{phone && busy && <button type="button" className="btn" onClick={activity.minimise}>Carry on in the background</button>}{step > 0 && !busy && <button type="button" className="btn" disabled={off} onClick={() => go((step - 1) as Step)}>Back</button>}{!(busy && (phone || step !== 0)) && <span className="mks-go" data-tip={phone ? undefined : keyLabel('Ctrl+Enter')}>{main}</span>}</>}>

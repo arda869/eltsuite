@@ -104,7 +104,7 @@ try {
   await dialog.getByLabel('I have permission to use and adapt these materials.').check();
   assert.ok(await dialog.getByRole('button', { name: 'Make the task' }).isEnabled());
   await dialog.getByRole('button', { name: 'Make the task' }).click();
-  await dialog.getByText('Check your task and answer key').waitFor({ timeout: 30000 });
+  await dialog.getByText('Check the task and answer key').waitFor({ timeout: 30000 });
   await dialog.screenshot({ path: 'outputs/pr282/import-review.png' });
   await dialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
   await dialog.getByRole('button', { name: 'Add to the lesson' }).click();
@@ -136,7 +136,7 @@ try {
   await noKeyDialog.getByRole('button', { name: 'Next: mark the part' }).click();
   await noKeyDialog.getByLabel('I have permission to use and adapt these materials.').check();
   await noKeyDialog.getByRole('button', { name: 'Make the task' }).click();
-  await noKeyDialog.getByText('Check your task and answer key').waitFor({ timeout: 30000 });
+  await noKeyDialog.getByText('Check the task and answer key').waitFor({ timeout: 30000 });
   await noKeyDialog.getByLabel('I’ve checked the content, answer keys and notes.').check();
   await noKeyDialog.getByRole('button', { name: 'Add to the lesson' }).click();
   await noKeyDialog.waitFor({ state: 'detached', timeout: 30000 });

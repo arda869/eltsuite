@@ -1,0 +1,27 @@
+/* Make a task with AI (MakeTaskWindow.tsx): the window of Make a listening and Make a song (media/make/make.css), with
+   what only a task has. */
+.mkt .ai-task-title { gap: 8px; }
+/* While it is written the page has the whole window, with its steps beside it. */
+.mkt-at-work .mks-two { grid-template-columns: minmax(0, 1fr); }
+.mkt-at-work .mks-left { overflow: hidden; }
+.mkt-at-work .mks-left > .ai-live[data-page] { --ai-live-h: 100%; flex: 1 1 0; min-height: 0; }
+.mkt-at-work .mks-left > :is(.ai-steps, .ai-live:not([data-page])) { margin: auto; width: min(100%, 480px); }
+.mkt-made { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mkt-made > .aik-notice, .mkt-made > .lesson-tool-media, .mkt-made > .listening-check { margin: 0; }
+.mkt-one { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mkt-one + .mkt-one { margin-top: 8px; }
+.mkt-n { color: var(--muted); font: 600 13px/1.3 var(--sans); }
+.mkt-count.seg { width: 100%; }
+.mkt-count.seg button { flex: 1 1 0; padding: 0 4px; }
+.mkt-count.seg button:first-child { flex: 0 0 auto; padding: 0 12px; }
+.mkt-tick { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; color: var(--ink); font: 400 14px/1.3 var(--sans); cursor: pointer; }
+.mkt-tick input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.mks-f > .mkt-change { box-sizing: border-box; width: 100%; margin: 0; padding: 8px 12px; resize: none; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); color: var(--ink); font: 400 14px/1.5 var(--sans); }
+.mks-f > .mkt-change:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+@media (max-width: 700px) {
+  .mkt-at-work .mks-left { overflow-y: auto; }
+  .mkt-at-work .mks-left > .ai-live[data-page] { --ai-live-h: auto; flex: none; }
+  .mks-f > .mkt-change { font-size: 16px; }
+}
+html[data-phone] .mks .mkt-tick { min-height: 44px; font-size: 15px; }
+html[data-phone] .mks .mkt-tick input { width: 22px; height: 22px; }

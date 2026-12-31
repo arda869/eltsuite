@@ -9,7 +9,7 @@ export type PageProps = { motif: Art; tone: string; at: 'cover' | 'step' | 'end'
 export type CoverProps = { motif: Art; tone: string; mins: number };
 export type DashProps = { motif: Art; tone: string; /** The survey is closed: the way is walked to its end. */ end?: boolean; /** How many of those asked have answered, 0 to 1, where that is known. */ part?: number };
 export type PicProps = { motif: Art; tone: string };
-export type LookParts = { /** Its pictures, for choosing one: small, and what each is called. */ Pic?: ComponentType<PicProps>; names?: Record<Art, string>; /** Behind or over the page. */ Page?: ComponentType<PageProps>; /** Under the questions. */ Strip?: ComponentType<PageProps>; /** On the cover. */ Cover?: ComponentType<CoverProps>; /** Over a dashboard. */ Dash?: ComponentType<DashProps> };
+export type LookParts = { /** Its pictures, for choosing one: small, and what each is called. */ Pic?: ComponentType<PicProps>; names?: Record<Art, string>; /** Behind or over the page. */ Page?: ComponentType<PageProps>; /** Under the questions. */ Strip?: ComponentType<PageProps>; /** On the cover. */ Cover?: ComponentType<CoverProps>; /** Over a dashboard. */ Dash?: ComponentType<DashProps>; /** What stands in the place of Page and Strip on a page far down that isn't drawn yet, as high as they are. */ room?: { page?: string; strip?: string } };
 
 const FILES: Record<SurveyLook, () => Promise<{ LOOK_PARTS: LookParts }>> = { professional: () => import('./lookProfessional'), paper: () => import('./lookPaper'), bold: () => import('./lookBold'), letter: () => import('./lookLetter') };
 const have = new Map<SurveyLook, LookParts>();
@@ -27,7 +27,9 @@ export function useLook(k: SurveyLook): { k: SurveyLook; parts: LookParts } | nu
     FILES[k]().then((m) => { have.set(k, m.LOOK_PARTS); show(m.LOOK_PARTS); }, () => show(PLAIN)).finally(() => clearTimeout(late));
     return () => { on = false; clearTimeout(late); };
   }, [k]);
-  return got;
+  // One that is here already is worn at once, not a frame after the survey says so.
+  const parts = have.get(k);
+  return parts && got?.k !== k ? { k, parts } : got;
 }
 
 /** Where something on the page starts, from the top, and whether the page is wide: for a picture that goes with it. `el` is the look's own Page. */

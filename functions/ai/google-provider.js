@@ -1,9 +1,8 @@
 import { trackedFetch } from '../costs/fetch.js';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { TEXT_MODELS } from './models.js';
-import { GenerationError, httpFailure } from './errors.js';
+import { GenerationError, httpFailure, readOutput } from './errors.js';
 import { MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, modelOutputLimit, checkModel, usageCost } from './budget.js';
-import { validate } from './contract.js';
 import { liveRequest } from './live.js';
 
 const METADATA_ROOT = 'http://metadata.google.internal/computeMetadata/v1';
@@ -147,9 +146,7 @@ export async function generateGoogle({ request, schema, fetchImpl = trackedFetch
   if (choice?.finish_reason === 'content_filter' || choice?.message?.refusal) throw new GenerationError('refusal');
   if (choice?.finish_reason !== 'stop') throw new GenerationError('incomplete');
   const usage = googleUsage(data, request.model);
-  let value;
-  try { value = validate(schema, JSON.parse(choice.message.content)); } catch { throw new GenerationError('output_validation'); }
-  return { value, usage };
+  return { value: readOutput(schema, choice.message.content, usage), usage };
 }
 
 export async function checkGoogleModel(model, options = {}) {

@@ -3,6 +3,7 @@
 // Journeys of test/smoke.mjs. What the numbers are is in test/spring.test.mjs.
 import assert from 'node:assert/strict';
 import { cards, learner } from './phone-learner.mjs';
+import { sent } from './surveys-results-ui.mjs';
 
 const until = async (p, what, f, ms = 20000) => { let last; for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(60)) { last = await f().catch((e) => String(e)); if (last === true) return; } assert.fail(`${what}: ${JSON.stringify(last)}`); };
 /** In the page before anything else. `slow`: how many times longer what glides takes, so there is time to catch it however busy the
@@ -30,6 +31,8 @@ export async function finger(p) {
     by: async (dx, dy, ms = 160, n = 8) => { const [x, y] = at; for (let i = 1; i <= n; i++) { at = [x + (dx * i) / n, y + (dy * i) / n]; await send('touchMove', ms / n); await p.waitForTimeout(8); } return me; },
     rest: async (ms) => { when += ms / 1000; return me; },
     up: async (ms = 8) => { await send('touchEnd', ms, []); return me; },
+    /** The phone takes the touch for itself. */
+    lost: async () => { await send('touchCancel', 8, []); return me; },
   };
   return me;
 }
@@ -134,7 +137,27 @@ async function cardsAndPictures(s, BASE) {
   await x.ctx.close();
 }
 
+/** A row, an answer and a question of a survey, moved by the handle: each goes on from under the finger to its new place. */
+async function survey(s, BASE) {
+  const { id } = await sent(s.p, BASE); await s.p.evaluate(async ([id, form]) => { const { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await db.doc(`sharedDocs/${id}`).update({ survey: form }); }, [id, { v: 1, intro: '', layout: 'one', look: 'paper', art: 'mountain', anonymous: false, end: { title: 'Thank you', text: '' }, sections: [{ id: 's1', title: '', text: '', questions: [
+    { id: 'a1', type: 'single', prompt: 'How was the speed?', options: ['Too slow', 'Just right', 'Too fast'] }, { id: 'a2', type: 'single', prompt: 'What helped you most?', options: ['Songs', 'Films'] }] }] }]);
+  const p = await teacher(s), f = await finger(p); await p.goto(`${BASE}/doc/${id}`);
+  const card = p.locator('.svc-card').first(), rows = card.locator('.svc-row'), words = () => rows.locator('textarea').evaluateAll((l) => l.map((e) => e.value)); await card.waitFor();
+  await card.locator('.svc-prompt').tap(); await rows.nth(2).waitFor(); await p.waitForTimeout(500); await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(300);
+  const take = async (row) => { const g = row.locator('.svc-grip').first(); await g.evaluate((e) => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); const b = await g.boundingBox(); await f.down(b.x + b.width / 2, b.y + b.height / 2); };
+  const high = (await rows.nth(1).boundingBox()).y - (await rows.nth(0).boundingBox()).y, ran = async () => (await glides(p)).filter((g) => /svc-row/.test(g.on));
+  // Put down a little past the second: the row that now holds the words goes on, from where the finger left it.
+  await slow(p, 1); await take(rows.nth(0)); await f.by(0, high * 1.3, 300); await f.rest(200); await f.up();
+  await until(p, 'the first answer isn’t second', async () => { const w = await words(); return w.join() === 'Just right,Too slow,Too fast' || w; });
+  const [one, ...rest] = await ran(); assert.equal(rest.length, 0, 'one row goes on, once'); assert.ok(Math.abs(parseFloat(one.from.translate.split(' ')[1]) - high * 0.3) < 6, `it goes on from under the finger: ${JSON.stringify(one.from)}, ${high}`); assert.match(one.to.translate, /^0(px)? 0(px)?$/);
+  await until(p, 'something is left on a row', () => rows.evaluateAll((l) => l.every((e) => !e.style.transform && !e.getAnimations().length && !e.hasAttribute('data-svy-held'))));
+  // Taken away by the phone, it goes back, and nothing is changed.
+  await slow(p, 1); await take(rows.nth(2)); await f.by(0, -high * 1.4, 300); await f.lost();
+  await until(p, 'it doesn’t go back', async () => (await ran()).length === 1); assert.deepEqual(await words(), ['Just right', 'Too slow', 'Too fast']);
+}
+
 export const phoneFeelJourneys = {
+  'How a phone feels: an answer in a survey goes on to its place when it is put down': survey,
   'How a phone feels: a press, a sheet pulled up, and sheets, rows and pages caught on their way': sheets,
   'How a phone feels: a card is taken back before it is sorted, and a picture gives a little': cardsAndPictures,
 };

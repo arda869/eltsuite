@@ -39,7 +39,7 @@ async function ask(live: LiveRun, p: Place, mode: Mode, data: Record<string, unk
   if (live.getSnapshot().state === 'idle') throw new LiveStopped();
   const ref = crypto.randomUUID(), body = p.file
     ? { action: 'fileTaskAiDraft', ...where(p), taskId: p.taskId, requestId: ref, mode, direction: '', variantLabel: 'Supported', ...data }
-    : { action: 'taskTools', ...where(p), taskId: p.taskId, requestId: ref, mode, step: 'generate', scope: 'activity', minutes: 10, direction: '', ...data };
+    : { action: 'taskTools', ...where(p), taskId: p.taskId, requestId: ref, mode, step: 'generate', scope: 'activity', direction: '', ...data };
   const status = () => call({ action: p.file ? 'fileTaskAiStatus' : 'taskToolsStatus', ...where(p), requestId: ref }).then((r) => r.data);
   let reply: Reply;
   try { reply = (await live.run(call, body)).data; } catch (e) { if (!lost(e)) throw e; await wait(1500); reply = await status().catch(() => { throw e; }); }
@@ -102,7 +102,7 @@ export function versionWork(p: Place, level: Level, added: (id: string) => void)
 export function suggestedWork(p: Place, s: Suggestion, put: Put): InPlaceWork {
   return { uses: 'taskMake', whole: true, keep: 'Keep this task', leave: 'Leave it empty', doing: 'Making this task…', done: `${SUGGESTION_KINDS[s.kind]}, ready for you to check.`, nothing: 'There is nothing in this task yet.', words: { read: 'Reading the tasks around it', write: 'Writing the task', check: 'Checking its questions and answers', again: 'Checking its questions and answers' }, put,
     make: async (live, again) => {
-      const { result, ref } = await ask(live, p, 'next', { inPlace: true, ...(p.file ? { minutes: 10 } : {}), ...(again ? { basedOn: again.ref } : {}), direction: [directionOf(s), again?.direction].filter(Boolean).join('\n') });
+      const { result, ref } = await ask(live, p, 'next', { inPlace: true, howMany: 1, ...(again ? { basedOn: again.ref } : {}), direction: [directionOf(s), again?.direction].filter(Boolean).join('\n') });
       return { to: pageOf(result), ref };
     } };
 }

@@ -459,7 +459,7 @@ try {
   await addTask.getByRole('tab', { name: 'Import a task' }).click();
   const importTask = p.getByRole('dialog', { name: 'Import a task' });
   const importSteps = importTask.getByRole('tab'); await importSteps.first().waitFor();
-  assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Check the task and key']);
+  assert.deepEqual(await importSteps.allInnerTexts().then((t) => t.map((x) => x.split('\n').filter(Boolean).slice(-2)[0].trim())), ['Choose source', 'Mark the part', 'Check the task and answer key']);
   assert.equal(await importSteps.nth(1).isDisabled(), true, 'Mark the part waits for a source');
   const importHeights = [Math.round((await importTask.boundingBox()).height)];
   await importTask.getByRole('textbox', { name: 'Or paste text' }).fill('1 Yesterday I ____ (go) to the park.\n2 She ____ (see) a film.');
@@ -492,13 +492,11 @@ try {
   await edit.waitFor({ state: 'detached' });
   await menuPick(p, 'Tools', 'Make a task with AI…');
   const make = p.getByRole('dialog', { name: 'Make a task with AI' });
-  await make.getByText(/Nothing changes until you use the new version\./).waitFor();
-  const ideas = make.getByRole('button', { name: 'Give me two ideas', exact: true });
-  await ideas.getByTitle('Uses 1 AI credit', { exact: true }).waitFor();
-  assert.equal(await ideas.isEnabled(), true, 'Ideas need no words from the teacher');
+  await make.getByText('Leave the box empty to get the task that fits this lesson best.').waitFor();
+  assert.equal(await make.getByRole('group', { name: 'Ideas for this lesson' }).getByRole('button').count(), 3, 'Ideas are there at once, from the lesson');
   const makeTask = make.getByRole('button', { name: 'Make the task', exact: true });
   await makeTask.getByTitle('Uses 1 AI credit', { exact: true }).waitFor();
-  assert.equal(await makeTask.isDisabled(), true, 'Describe the task first');
+  assert.equal(await makeTask.isEnabled(), true, 'An empty box lets AI choose the next task');
   await shot(p, '5.03-make-a-task');
   await tabStaysInside(p, 10);
   await make.getByRole('button', { name: 'Close', exact: true }).click();

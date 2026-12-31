@@ -1,10 +1,11 @@
 import type { PointerEvent } from 'react';
+import { settle } from './settle';
 
 /** A block of a dashboard picked up and put down before or after another one, with a mouse, a pen or a finger. By its handle it
  *  moves at once; held anywhere else with a finger (`hold`), after a moment. A line shows where it goes. */
 export function gripBlock(e: PointerEvent<HTMLElement>, o: { block: HTMLElement; scroll: HTMLElement | null; hold?: boolean; onHeld?: () => void; drop: (onto: HTMLElement, after: boolean) => void }) {
   if (e.button !== 0) return;
-  const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, grid = o.block.parentElement!;
+  const id = e.pointerId, finger = e.pointerType === 'touch', x0 = e.clientX, y0 = e.clientY, grid = o.block.parentElement!;
   let x = x0, y = y0, on: HTMLElement | null = null, after = false, moving = false, frame = 0, timer = 0, top0 = o.scroll?.scrollTop ?? 0;
   const mark = (el: HTMLElement | null, way = '') => { if (on && on !== el) { on.removeAttribute('data-put'); on.removeAttribute('data-lay'); } on = el; if (el) { el.setAttribute('data-put', after ? 'after' : 'before'); el.setAttribute('data-lay', way); } };
   const place = () => {
@@ -26,14 +27,16 @@ export function gripBlock(e: PointerEvent<HTMLElement>, o: { block: HTMLElement;
     if (!moving && Math.hypot(x - x0, y - y0) < 4) return;
     if (!moving) begin(); else place();
   };
-  function end() {
+  function end(put = false) {
     window.clearTimeout(timer); cancelAnimationFrame(frame);
     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); document.removeEventListener('keydown', key, true); o.block.removeEventListener('touchmove', still);
+    const at = o.block.getBoundingClientRect(), a = after;
     o.block.style.transform = ''; o.block.removeAttribute('data-svy-held'); grid.removeAttribute('data-moving');
-    const was = on; mark(null); return was;
+    const was = on; mark(null);
+    if (moving) settle(o.block, finger, at, put && was ? () => o.drop(was, a) : undefined);
   }
   const stop = (m: globalThis.PointerEvent) => { if (m.pointerId === id) end(); };
-  const up = (m: globalThis.PointerEvent) => { if (m.pointerId !== id) return; const a = after, m2 = moving, was = end(); if (was && m2) o.drop(was, a); };
+  const up = (m: globalThis.PointerEvent) => { if (m.pointerId === id) end(true); };
   const key = (k: KeyboardEvent) => { if (k.key === 'Escape' && moving) { k.stopPropagation(); end(); } };
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', stop); document.addEventListener('keydown', key, true); o.block.addEventListener('touchmove', still, { passive: false });
   if (o.hold) timer = window.setTimeout(begin, 380);

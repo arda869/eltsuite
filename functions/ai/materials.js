@@ -22,6 +22,7 @@ import { reserveBudget,settleBudget,checkModel } from './budget.js';
 import { dailyGlobalUsage } from './allowance.js';
 import { encodeGenerationResult,readGenerationResult } from './storage.js';
 import { mergeKey } from './import-question-core.js';
+import { MOST_IMPORTED,regroup } from './task-scope.js';
 const valid=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
 const bad=m=>{const message=String(m).replace(/output\.tasks\[(\d+)\]/g,(_,i)=>'Task '+(Number(i)+1)).replace(/\.inlineElements\[(\d+)\]/g,(_,i)=>' · Inline task '+(Number(i)+1)).replace(/\.subTasks\[(\d+)\]/g,(_,i)=>' · Part '+(Number(i)+1)).replace(/\.data\./g,' · ').replace(/\[(\d+)\]/g,(_,i)=>' '+(Number(i)+1));throw new HttpsError('invalid-argument',message);};
 // The check against the source, as the teacher sees it: what it found, and each task it put right.
@@ -50,7 +51,16 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
     if(before.get('expiresAt')?.toMillis()<Date.now())throw new HttpsError('failed-precondition','This import has expired. Start again from the original source.');
     if(before.get('status')!=='completed'||!place.holds(before)||before.get('scope')!==d.scope)bad('Rebuild the materials before adding them.');
     let trusted=readGenerationResult(before.data());
-    const matches=result=>result?.checks?.length===rebuilt.tasks.length&&rebuilt.tasks.every(t=>result.checks.some(c=>c.stageId===t.stageId&&c.hash===importTaskHash(t)));
+    const checked=(tasks,checks)=>checks?.length===tasks.length&&tasks.every(t=>checks.some(c=>c.stageId===t.stageId&&c.hash===importTaskHash(t)));
+    // Joined with the one before it, or a new task started at a part: the same moves are done again here to the tasks that
+    // were checked. When that gives what the teacher sent, not a word has changed and nothing is checked (or paid for) twice.
+    const matches=result=>{
+      if(checked(rebuilt.tasks,result?.checks))return true;
+      if(!Array.isArray(d.moves)||!d.moves.length||!result?.rebuilt||!checked(result.rebuilt.tasks,result.checks))return false;
+      try{const now=checkRebuild({...result.rebuilt,tasks:regroup(result.rebuilt.tasks,d.moves)},d.scope,{training:place.training}).tasks;return now.length===rebuilt.tasks.length&&now.every((t,i)=>importTaskHash(t)===importTaskHash(rebuilt.tasks[i]));}catch{return false;}
+    };
+    // A task started at a part has the check of the task it came from.
+    const checkOf=(checks,stageId)=>{for(let name=stageId;;){const found=checks.find(c=>c.stageId===name);if(found||!/-\d+$/.test(name))return found;name=name.replace(/-\d+$/,'');}};
     if(!before.get('createdItemId')&&!matches(trusted)){
       const original=await readImportSource(job);
       if(!original)throw new HttpsError('failed-precondition','This import is too old for the new check. Start again from the original source.');
@@ -83,12 +93,12 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
       rebuilt.tasks.forEach((task,i)=>{const native=nativeTask(task,i,taskId),ref=item.collection('tasks').doc(taskId+'_'+i),content=resolveImportPictures(native.content,plans,mediaByAsset),nodes=Object.fromEntries(Object.entries(native.activities??{}).map(([id,node])=>[id,resolveImportPictures(node,plans,mediaByAsset)]));
         // A lesson file has no learners: its answers are in its content and it hides nothing. In a class the task waits, hidden, until the teacher shows it.
         tx.create(ref,{kind:'task',title:task.title,instructions:activityMainInstruction(task),content:place.file?mergeKey(content,{...native.key,...Object.fromEntries(Object.entries(nodes).map(([id,node])=>[id,{kind:'activity',node}]))}):content,layout:task.layout==='columns'?'two':'single',order:d.scope==='task'?(last.docs[0]?.get('order')??-1)+1+i:i,hidden:!place.file,locked:false,interactionBy:'open',afterCheck:'retry',createdAt:Timestamp.now()});if(!place.file){tx.create(ref.collection('private').doc('key'),native.key);tx.create(ref.collection('private').doc('activities'),{nodes});}
-        tx.create(place.file?place.file.collection('taskNotes').doc(ref.id):ref.collection('private').doc('notes'),{text:[`Imported from: ${j.get('sourceName')}`,native.notes,'Automatic source check: '+trusted.checks.find(c=>c.stageId===task.stageId)?.summary,...(trusted.checks.find(c=>c.stageId===task.stageId)?.issues??[]).map(issue=>issue.problem+' — '+issue.improvement),'Import review notes:',...rebuilt.warnings].join('\n\n'),updatedAt:Timestamp.now()});});
+        tx.create(place.file?place.file.collection('taskNotes').doc(ref.id):ref.collection('private').doc('notes'),{text:[`Imported from: ${j.get('sourceName')}`,native.notes,'Automatic source check: '+checkOf(trusted.checks,task.stageId)?.summary,...(checkOf(trusted.checks,task.stageId)?.issues??[]).map(issue=>issue.problem+' — '+issue.improvement),'Import review notes:',...rebuilt.warnings].join('\n\n'),updatedAt:Timestamp.now()});});
       if(d.scope==='task'&&!place.file)tx.update(item,{taskCount:(old.get('taskCount')??0)+rebuilt.tasks.length});
       tx.update(job,{createdItemId:targetId,taskId:taskId+'_0',reviewedAt:Timestamp.now()});
-    });return {createdItemId:targetId,taskId:taskId+'_0'};
+    });return {createdItemId:targetId,taskId:taskId+'_0',taskIds:rebuilt.tasks.map((_,i)=>taskId+'_'+i)};
   }
-  if(place.file&&d.scope!=='task')bad('Import one task at a time into a lesson file.');
+  if(place.file&&d.scope!=='task')bad(`Import up to ${MOST_IMPORTED} tasks at a time into a lesson file.`);
   let source;try{source=materialSource(d);checkModel(model);}catch(e){bad(e.message);}
   const {images,...sourceInput}=source;
   const input={...sourceInput,classKind:place.kind};
@@ -120,19 +130,18 @@ export async function rebuildMaterials(req,{db,uid,place,apiKey,model}) {
       warn('Material import type selection failed',{reason:e instanceof GenerationError?e.reason:'content'});
     }
     const generationSchema=importModelSchema(training,selectedKinds);
-    // A task import is one activity, even when its worksheet contains several parts.
-    // Bounding the schema and output prevents a small worksheet from spending the
-    // entire callable window expanding a 12-activity response.
-    if(source.scope==='task')generationSchema.properties.tasks.maxItems=1;
+    // Tasks for a lesson: as many as the source has, up to a limit that keeps a worksheet from spending the
+    // whole callable window on a lesson's worth of tasks. A whole lesson has its own import.
+    if(source.scope==='task')generationSchema.properties.tasks.maxItems=MOST_IMPORTED;
     let r;
     liveStage('write');
-    try {r=await generate({apiKey,model,schema:generationSchema,name:'rebuild',input,sourceImages:images,instructions:nativeImportInstructions,timeoutMs:Math.min(250000,Math.max(1000,deadline-Date.now()-85000)),maxOutputTokens:source.scope==='task'?14000:undefined});}
+    try {r=await generate({apiKey,model,schema:generationSchema,name:'rebuild',input,sourceImages:images,instructions:nativeImportInstructions,timeoutMs:Math.min(250000,Math.max(1000,deadline-Date.now()-85000)),maxOutputTokens:source.scope==='task'?20000:undefined});}
     catch(e){
       if(!(e instanceof GenerationError)||!['output_limit','output_validation'].includes(e.reason))throw e;
       liveNote('That came out too long, so I’m writing it again, closer to your source.','found');
       const retryKinds=selectedKinds?.length?selectedKinds:undefined;
       const retrySchema=importModelSchema(training,retryKinds);
-      if(source.scope==='task')retrySchema.properties.tasks.maxItems=1;
+      if(source.scope==='task')retrySchema.properties.tasks.maxItems=MOST_IMPORTED;
       r=await metered({name:'rebuild',schema:retrySchema,instructions:nativeImportInstructions+'\nKeep the output proportional to the supplied source. Include all source questions, but do not invent extra tasks, repeat passages in multiple fields or expand teacher notes beyond what is necessary. Check every required field against the schema before responding.',input,sourceImages:images,timeoutMs:Math.min(180000,Math.max(1000,deadline-Date.now()-5000))});
     }
     mark('structure');

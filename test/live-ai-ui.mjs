@@ -61,14 +61,14 @@ const journeys = {
     await live.locator('.ai-live-sheet').waitFor();
     const before = await size();
     await page.evaluate(() => { const sheet = document.querySelector('.ai-live-sheet'), look = () => { const n = sheet.querySelector('.ai-live-body')?.textContent.length ?? 0; if (n > (window.__grew.at(-1) ?? 0)) window.__grew.push(n); }; window.__grew = []; new MutationObserver(look).observe(sheet, { childList: true, subtree: true, characterData: true }); });
-    assert.equal(await live.locator('.ai-live-tag').innerText().then(t => t.toLowerCase()), 'first draft');
+    assert.equal(await live.locator('.ai-live-tag').count(), 0, 'one pass has no first draft');
     await live.getByText('Past simple or continuous?', { exact: false }).first().waitFor(); // a fact the server knows, said plainly
     // It grows on the page: a first part of the text, then more of it, and nothing offers to use it.
     await live.getByText('Last Friday, Mina').waitFor();
     await live.getByText('twice as many').waitFor();
     const grew = await page.evaluate(() => window.__grew);
     assert.ok(grew.length > 3 && grew.every((n, i) => !i || n > grew[i - 1]), `it is written bit by bit (${grew.length} times)`);
-    assert.equal(await dialog.getByRole('button', { name: /Add it to the lesson/ }).count(), 0, 'a first draft can’t be used');
+    assert.equal(await dialog.getByRole('button', { name: /Add to the lesson/ }).count(), 0, 'a first draft can’t be used');
     assert.equal(await live.locator('.ai-live-body').first().evaluate(el => el.hasAttribute('inert')), true, 'nor typed in');
     // Read through, then changed: what went is crossed out, what came is there, and why.
     await page.locator('.ai-live[data-stage=check]').waitFor();
@@ -81,7 +81,7 @@ const journeys = {
     await live.getByRole('button', { name: 'Show me the result' }).click();
     await live.waitFor({ state: 'detached' });
     await dialog.getByText('By eight, people').first().waitFor();
-    await dialog.getByRole('button', { name: /Add it to the lesson/ }).waitFor();
+    await dialog.getByRole('button', { name: /Add to the lesson/ }).waitFor();
     assert.equal(await size(), before, 'the window keeps its size');
     assert.equal((await drafts(page)).length, 1, 'the job is asked for once');
     await context.close();
@@ -131,7 +131,7 @@ const journeys = {
     const { context, page } = await open({ mode: 'fail', speed: 12 }), dialog = await makeTask(page);
     await dialog.getByText('Your lesson hasn’t changed', { exact: false }).first().waitFor();
     assert.equal(await page.locator('.ai-live').count(), 0);
-    assert.equal(await dialog.getByRole('button', { name: /Add it to the lesson/ }).count(), 0);
+    assert.equal(await dialog.getByRole('button', { name: /Add to the lesson/ }).count(), 0);
     await context.close();
   },
   async 'It can be read and used by everyone, in light and dark'() {

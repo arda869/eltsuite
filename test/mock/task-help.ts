@@ -13,7 +13,7 @@ import { firstTask, pause, scene, write } from './live';
 
 export const HELP = ['finish', 'check'];
 /** Whether this request is for the task itself, and not for a window of the Tools menu. */
-export const forHelp = (d: any) => HELP.includes(d.mode) || d.inPlace === true || d.basedOn !== undefined || !!localStorage.getItem('mockHelp') && ['answers', 'edit'].includes(d.mode);
+export const forHelp = (d: any) => HELP.includes(d.mode) || d.inPlace === true || d.basedOn !== undefined && d.mode !== 'next' || !!localStorage.getItem('mockHelp') && ['answers', 'edit'].includes(d.mode);
 const read = (k: string, or: unknown) => JSON.parse(localStorage.getItem(k) ?? JSON.stringify(or));
 const jobs = () => read('mockHelpJobs', {});
 const where = (d: any): [string, ...string[]] => (d.fileId ? ['sharedDocs', d.fileId, 'tasks'] : ['classes', d.classId, 'items', d.itemId, 'tasks']);

@@ -76,12 +76,13 @@ test('the principles stay short and never add work', () => {
   assert.match(taskCreationGuidance, /The teacher's request, the action and the output schema come first/);
 });
 
-test('standalone task creation asks for one focused task, not a lesson-sized sequence', () => {
+test('task creation asks for what the teacher asked for, one task unless it needs more, not a lesson-sized sequence', () => {
   const { instructions } = fileTaskCreationContract();
   assert.doesNotMatch(instructions, /complete sequence of connected subTasks|Do not shorten or omit requested materials to make the task brief/);
-  assert.match(instructions, /Make one focused task that does what the teacher asked/);
-  assert.match(instructions, /Add subTasks only when the teacher asks for connected parts/);
-  assert.match(instructions, /Never add parts, stages or questions the teacher did not ask for/);
+  assert.match(instructions, /return one task, unless the request asks for more or cannot be done with one aim/);
+  assert.match(instructions, /A task with one action has no parts/);
+  assert.match(instructions, /never add parts, stages or questions the teacher did not ask for/);
+  assert.match(instructions, /Do not add a task to be thorough/);
 });
 
 // Leak guard. The principles were distilled from private reference reading. The

@@ -101,9 +101,15 @@ async function suggestions({ p: T, demo: d }, BASE) {
   // Back and forth: never asked again. A neighbour that changed: once more.
   const row = (name) => T.locator('.task-list .task-row').filter({ hasText: name }).click();
   await row('My best weekend'); await row('New task'); await cards.first().waitFor(); assert.equal((await suggested(T)).length, 1, 'asked again');
+  // The window that makes a task has its own ideas: these are out of sight while it is open, and the page doesn't move.
+  const start = T.locator('.lesson-start__card').filter({ hasText: 'Make a task with AI' }), from = async () => Math.round((await start.boundingBox()).y - (await cards.first().boundingBox()).y), one = await from(), dialog = T.getByRole('dialog', { name: 'Make a task with AI', exact: true });
+  await start.click(); await dialog.getByText('Ideas for this lesson').waitFor(); assert.equal(await cards.first().isVisible(), false, 'two sets of ideas at once'); assert.equal(await from(), one, 'the page moved');
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click(); await dialog.waitFor({ state: 'detached' }); await cards.first().waitFor();
+  await T.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).click(); await T.getByRole('menuitem', { name: /^Make a task with AI/ }).first().click(); await dialog.getByText('Ideas for this lesson').waitFor(); assert.equal(await cards.first().isVisible(), false); await dialog.getByRole('button', { name: 'Close', exact: true }).click(); await dialog.waitFor({ state: 'detached' });
+  assert.match(await cards.first().evaluate((el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? ''), /^Uses /, 'a press uses AI, and nothing says how much');
   // Pressing one writes the task there; it can be left empty, or kept.
   await cards.first().click(); await ready(T, 'Keep this task'); await button(T, 'Leave it empty').click(); await cards.first().waitFor(); assert.equal(words((await task(T, d, 'empty')).content).trim(), '');
-  await cards.nth(1).click(); await ready(T, 'Keep this task'); const [, job] = await asked(T); assert.equal(job.mode, 'next'); assert.equal(job.inPlace, true); assert.match(job.direction, /one mistake/);
+  await cards.nth(1).click(); await ready(T, 'Keep this task'); const [, job] = await asked(T); assert.equal(job.mode, 'next'); assert.equal(job.inPlace, true); assert.equal(job.howMany, 1); assert.equal(job.minutes, undefined, 'the length is decided from what was asked'); assert.match(job.direction, /one mistake/);
   await button(T, 'Keep this task').click(); await until(T, 'the task is not there', async () => { const x = await task(T, d, 'empty'); return x.title === 'What do they mean?' && words(x.content).includes('twelve lamps') && Object.values(x.key).filter((k) => k.answers?.length).length >= 3; });
   await until(T, 'the cards stay on a full task', async () => await cards.count() === 0);
   // Hidden: nothing is asked. Failing or slow: they simply don't come.

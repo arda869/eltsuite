@@ -74,7 +74,7 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
   const [name, setName] = useState(unsent?.had?.name ?? ''), [wrong, setWrong] = useState<Record<string, [string, More?]>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<ReactNode>(''), [sent, setSent] = useState<Sent | null>(null);
   const page = useRef<HTMLDivElement>(null);
   // Something is written that hasn't been sent, `last` is the page they were on, and `clearing` asks before it all goes.
-  const [some, setSome] = useState(!!unsent?.had), [clearing, setClearing] = useState(false), [saved, setSaved] = useState(true), last = useRef(unsent?.had?.at ?? '');
+  const [some, setSome] = useState(!!unsent?.had), [clearing, setClearing] = useState(false), [saved, setSaved] = useState(true), last = useRef(unsent?.had?.at ?? ''), had = useRef(!!unsent?.had);
   const steps = useMemo(() => stepsOf(survey, answers), [survey, answers]), i = steps.findIndex((s) => s.key === at), step = steps[i], all = questionsOf(survey);
   // Nobody said which language it is in: each line goes the way its own letters do.
   const auto = code === 'en' ? 'auto' as const : undefined, title = words?.[code]?.title ?? (about.title || 'Survey'), title2 = code2 && (words?.[code2]?.title ?? about.title);
@@ -98,7 +98,7 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
 
   const put = (id: string, v: SurveyAnswer | undefined) => { setAnswers((a) => { const { [id]: _was, ...rest } = a; return v === undefined ? rest : { ...rest, [id]: v }; }); setSome(true); setWrong((w) => { const { [id]: _w, ...rest } = w; return rest; }); setFailed(''); };
   const start = () => { if (asksName && !name.trim()) { setWrong({ name: ['nameFirst'] }); page.current?.querySelector<HTMLElement>('.svy-name input')?.focus(); return; } const to = steps.find((s) => s.key === last.current) ?? steps[0]; if (to) go(to.key, 1); };
-  const over = () => { unsent?.drop(); last.current = ''; setSome(false); setClearing(false); setAnswers(mine ?? {}); setName(''); setWrong({}); page.current?.querySelector<HTMLElement>('[data-start]')?.focus({ preventScroll: true }); };
+  const over = () => { unsent?.drop(); last.current = ''; had.current = false; setSome(false); setClearing(false); setAnswers(mine ?? {}); setName(''); setWrong({}); page.current?.querySelector<HTMLElement>('[data-start]')?.focus({ preventScroll: true }); };
   const next = async () => {
     const no = Object.fromEntries(step.questions.flatMap((q) => { const p = problemOf(q, answers); return p ? [[q.id, p]] : []; }));
     if (Object.keys(no).length) {
@@ -153,8 +153,8 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
               {(about.ai || about.tr) && <p className="svy-ai">{two(about.ai && about.tr ? 'aiBoth' : about.tr ? 'aiSay' : 'aiSort')}</p>}
               {asksName && <label className="svy-name"><span>{two('yourName')}</span><input className="svq-field" dir={name ? 'auto' : undefined} autoComplete="name" maxLength={60} value={name} aria-invalid={!!wrong.name || undefined} aria-describedby="svy-name-wrong" onChange={(e) => { setName(e.target.value); setSome(true); setWrong({}); }} /><small id="svy-name-wrong" className="svy-problem" role="alert">{wrong.name && two(...wrong.name)}</small></label>}
               {mine && !some && <p>{two('already')}</p>}
-              <button type="submit" className="svy-go" disabled={!steps.length}><span>{two(some ? 'goOn' : mine ? 'changeMine' : 'start')}</span></button>
-              {some && !preview && <div className="svy-kept">
+              <button type="submit" className="svy-go" disabled={!steps.length}><span>{two(some && (had.current || last.current) ? 'goOn' : mine ? 'changeMine' : 'start')}</span></button>
+              {(some || asksName) && !preview && <div className="svy-kept" data-none={!some || undefined}>
                 {clearing ? <><p role="alert">{two('againAsk')}</p><span><button type="button" className="svy-back" onClick={over}><span>{two('del')}</span></button><button type="button" className="svy-back" autoFocus onClick={() => setClearing(false)}><span>{two('keep')}</span></button></span></>
                   : <><p>{two(!saved ? 'notKept' : unsent?.short ? 'onDeviceDays' : 'onDevice', { n: LINK_DAYS })}</p><button type="button" className="svy-back" onClick={() => setClearing(true)}><span>{two('again')}</span></button></>}
               </div>}

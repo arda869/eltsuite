@@ -1,4 +1,4 @@
-import { AiMark } from '../components/AiMark';
+import { AiButton, AiMark } from '../components/AiMark';
 import { useSuggestions, type SuggestAsk } from '../lib/suggestTasks';
 import { SUGGESTION_KINDS, type Suggestion } from '../../functions/ai/suggest-core.js';
 import './taskLine.css';
@@ -12,7 +12,7 @@ export function TaskIdeas({ ask, onPick }: { ask: SuggestAsk; onPick: (s: Sugges
     <div className="lesson-start__head"><span className="lesson-start__kicker">This task could be</span></div>
     <div className="task-ideas__row" data-n={waiting ? 3 : list.length}>
       {waiting ? [0, 1, 2].map((i) => <div key={i} className="task-ideas__card is-waiting" aria-hidden="true"><i /><i /><i /></div>)
-        : list.map((s) => <button type="button" key={s.kind} className="task-ideas__card" onClick={() => onPick(s)}><strong><AiMark size={16} />{SUGGESTION_KINDS[s.kind]}</strong><small>{s.line}</small></button>)}
+        : list.map((s) => <AiButton type="button" key={s.kind} className="task-ideas__card" credits={1} uses="taskMake" onClick={() => onPick(s)}><strong><AiMark size={16} />{SUGGESTION_KINDS[s.kind]}</strong><small>{s.line}</small></AiButton>)}
     </div>
   </section>;
 }

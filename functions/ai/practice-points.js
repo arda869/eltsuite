@@ -55,12 +55,12 @@ export function practicePoints(raw, names = [], off = new Set()) {
 const bare = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** New sentences, not the questions learners have already seen: an exam's own question never comes back either. */
 export function checkNewSentences(task, points) {
-  const said = ` ${bare(JSON.stringify(task).replace(/\\[nrt"]/g, ' '))} `;
-  for (const p of points) {
-    if (p.kind !== 'question') continue;
-    const [before, after] = [p.question, p.question.replace(/_{2,}/, p.rightAnswer)].map(bare);
-    if ([before, after].some(q => q.split(' ').length > 4 && said.includes(` ${q} `))) throw Error('Write new sentences. This one repeats a question learners have already answered.');
-  }
+  const old = points.filter(p => p.kind === 'question').flatMap(p => [p.question, p.question.replace(/_{2,}/, p.rightAnswer)].map(bare)).filter(q => q.split(' ').length > 4);
+  const repeats = part => { const said = ` ${bare(JSON.stringify(part).replace(/\\[nrt"]/g, ' '))} `; return old.some(q => said.includes(` ${q} `)); };
+  if (!repeats(task)) return;
+  // Which questions they are, so that only those are written again.
+  const at = [task, ...(task.subTasks ?? [])].flatMap((body, n) => ['questions', 'inlineElements'].flatMap(name => (body[name] ?? []).map((q, i) => (repeats(q) ? `${n ? `subTasks.${n - 1}.` : ''}${name}.${i}` : '')))).filter(Boolean);
+  throw Object.assign(Error('Write new sentences. This one repeats a question learners have already answered.'), at.length ? { at } : {});
 }
 
 export const PRACTICE_TASK = `

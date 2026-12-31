@@ -128,21 +128,23 @@ try {
   await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).click();
   await p.getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
-  const task = p.getByRole('dialog', { name: 'Make a task with AI' }); await task.getByRole('radio', { name: 'Fast and messy' }).click();
-  await task.locator('textarea').first().fill('A listening at a station'); await shot('7-task-with-ai');
+  const task = p.getByRole('dialog', { name: 'Make a task with AI' });
+  // Asking for a listening brings the choice of how people speak, and the recording is on the button too.
+  await task.locator('textarea').first().fill('A listening at a station'); await task.getByRole('radio', { name: 'Fast and messy' }).click();
+  await task.getByRole('button', { name: /^Make the task/ }).getByTitle('Uses 2 AI credits', { exact: true }).waitFor(); await shot('7-task-with-ai');
   await task.getByRole('button', { name: /^Make the task/ }).click();
   const check = task.getByRole('group', { name: 'Listen to At the station' }); await check.waitFor(); assert.equal(await stored('mockLessonToolWay'), 'messy');
-  const add = task.getByRole('button', { name: 'Add it to the lesson' }); assert(await add.isDisabled(), 'heard before it goes in'); await check.scrollIntoViewIfNeeded(); await shot('8-heard-before-it-goes-in');
-  await check.getByRole('button', { name: /^Play/ }).first().click(); await p.waitForFunction(() => ![...document.querySelectorAll('button')].find((b) => b.textContent === 'Add it to the lesson').disabled);
+  const add = task.getByRole('button', { name: 'Add to the lesson' }); assert(await add.isDisabled(), 'heard before it goes in'); await check.scrollIntoViewIfNeeded(); await shot('8-heard-before-it-goes-in');
+  await check.getByRole('button', { name: /^Play/ }).first().click(); await p.waitForFunction(() => ![...document.querySelectorAll('button')].find((b) => b.textContent === 'Add to the lesson').disabled);
   await check.getByRole('button', { name: /^Make it Natural/ }).click(); await check.waitFor({ state: 'detached' }); assert.equal(JSON.parse(await stored('mockListeningAgain')).listeningWay, 'natural');
-  await p.waitForFunction(() => ![...document.querySelectorAll('button')].find((b) => b.textContent === 'Add it to the lesson')?.disabled);
+  await p.waitForFunction(() => ![...document.querySelectorAll('button')].find((b) => b.textContent === 'Add to the lesson')?.disabled);
   pass('a task’s Fast and messy listening is heard, or made again, before it goes in');
 
   // ---------------------------------------------------- when it doesn't work out
   await p.evaluate((m) => { const jobs = JSON.parse(localStorage.getItem('mockLessonToolJobs')); for (const job of Object.values(jobs)) job.media = [{ id: 't0_m0', title: 'At the station', status: 'ready', mediaId: m, round: 0, way: 'messy', plain: true, againFailed: { way: 'messy', error: 'We couldn’t make the recording again. Try again in a moment.', paid: true } }]; localStorage.setItem('mockLessonToolJobs', JSON.stringify(jobs)); }, first.id);
   await p.goto(`${BASE}/class/${demo.classId}/lesson/${demo.itemId}`);
   await p.getByRole('menubar', { name: 'Lesson menus' }).getByRole('menuitem', { name: 'Tools', exact: true }).click(); await p.getByRole('menuitem', { name: 'Make a task with AI…', exact: true }).click();
-  await task.getByRole('button', { name: 'Check progress' }).click(); await check.waitFor(); // the draft is still there
+  await check.waitFor(); // the draft is still there
   assert.match(await check.innerText(), /We couldn’t put the voices over each other, so people take turns and there is no room sound\./); assert.match(await check.getByRole('alert').innerText(), /^We couldn’t make the recording again\. Try again in a moment\. This one is still here\. If you try again, it won’t use another credit\.$/);
   await check.scrollIntoViewIfNeeded(); await shot('10-no-overlaps-in-a-task'); await axe('[role=dialog]', 'a listening that didn’t work out');
   // The same in Media Editor: there is no memory for the room sound, so the voices take turns.

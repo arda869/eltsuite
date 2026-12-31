@@ -6,11 +6,12 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { cacheOn, fixedLength, ourSchema, withCacheMark } from '../../functions/ai/cached-text.js';
 import { generate } from '../../functions/ai/provider.js';
-import { activityInstructions, activitySchema, taskCreationCatalogue, taskCreationSchema } from '../../functions/ai/activities.js';
+import { activityInstructions, activitySchema } from '../../functions/ai/activities.js';
 import { nativeImportInstructions } from '../../functions/ai/material-contract.js';
 import { importModelSchema } from '../../functions/ai/import-model.js';
 import { importReviewInstructions, importReviewSchema } from '../../functions/ai/import-review.js';
 import { fileTaskCreationContract } from '../../functions/ai/file-task-tools.js';
+import { onePassContract } from '../../functions/ai/one-pass.js';
 import '../../functions/ai/task-tools.js';
 import { outlineSchema, planSchema } from '../../functions/ai/contract.js';
 import { stageContract } from '../../functions/ai/sequence.js';
@@ -20,16 +21,15 @@ import { TEXT_MODELS } from '../../functions/ai/models.js';
 import { calculateCost, normaliseUsage } from '../../functions/costs/pricing.js';
 
 const CANARY = 'Mia Okafor’s own words, 07700 900123';
-const taskSource = readFileSync('functions/ai/task-tools.js', 'utf8');
-const words = (name) => new Function(`return ${new RegExp(`^const ${name}=(.*);$`, 'm').exec(taskSource)[1]}`)();
-const makeTask = () => activityInstructions + words('ONE_ACTIVITY') + words('NATIVE_ELEMENTS') + taskCreationCatalogue(false) + '\n' + taskMediaGuidance;
+const one = onePassContract({ level: 'B1' });
+const makeTask = () => one.instructions + '\n' + taskMediaGuidance;
 const file = fileTaskCreationContract();
 // What the longest jobs send. Each has something a person wrote in its input, and some have it in the instructions too.
 const JOBS = {
-  'a task': { name: 'task_activity', schema: taskCreationSchema(false), instructions: makeTask() },
+  'a task': { name: 'task_activity', schema: one.schema, instructions: makeTask() },
   'a task in My Files': { name: 'file_task_ai', schema: file.schema, instructions: file.instructions },
-  'an import': { name: 'rebuild', schema: importModelSchema(false), instructions: nativeImportInstructions, maxOutputTokens: 14000 },
-  'an import, looked at again': { name: 'importRepair', schema: importModelSchema(false), instructions: nativeImportInstructions + '\nSOURCE REPAIR: ' + CANARY, maxOutputTokens: 14000 },
+  'an import': { name: 'rebuild', schema: importModelSchema(false), instructions: nativeImportInstructions, maxOutputTokens: 20000 },
+  'an import, looked at again': { name: 'importRepair', schema: importModelSchema(false), instructions: nativeImportInstructions + '\nSOURCE REPAIR: ' + CANARY, maxOutputTokens: 20000 },
   'every task of a lesson': { name: 'activities', schema: stageContract('activities', activitySchema, { stages: [{ id: 'x', title: CANARY, aim: 'a', minutes: 20 }, { id: 'y', title: 'b', minutes: 20 }] }).schema, instructions: taskMediaGuidance + '\n' + activityInstructions + CANARY },
 };
 async function sentBy(args, on, usage, value = {}) {

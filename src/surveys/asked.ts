@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppOn, useMyOrg } from '../lib/admin';
 import type { Person } from '../lib/chat';
+import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { useDirectory } from '../lib/directory';
 import { placeCard, sendEach, type Told } from '../lib/sendMaterial';
 import { answerPath, desk, roundNow, type SurveyState } from './store';
@@ -33,17 +34,20 @@ export function useAsked(id: string, title: string, state: SurveyState | null | 
 
 /** How many of the people who were asked have answered the latest round, class by class, and who hasn't. For a survey with
  *  names only: null for an anonymous one, where even a number can say who has. */
-export type Turnout = { done: number; of: number; /** Answers from people who weren't asked by name: by the link, or from somebody who has left the class since. */ more: number; byLink: boolean; groups: { key: string; name: string; done: number; of: number; left: string[] }[] };
-export function useTurnout(id: string, state: SurveyState | null | undefined, { asked, did }: Pick<ReturnType<typeof useAsked>, 'asked' | 'did'>): Turnout | null {
-  const [people, setPeople] = useState<string[] | null>(null), r = roundNow(state), named = !!state && !state.anonymous, mark = r ? `${r.n}.${r.count}` : '';
+export type Turnout = { /** The answers there were when they were counted, so every number changes together. */ n: number; done: number; of: number; /** Answers from people who weren't asked by name: by the link, or from somebody who has left the class since. */ more: number; byLink: boolean; groups: { key: string; name: string; done: number; of: number; left: string[] }[] };
+type Who = { round: number; /** How many answers there were then. */ n: number; people: string[] };
+export function useTurnout(id: string, state: SurveyState | null | undefined, { asked, did }: Pick<ReturnType<typeof useAsked>, 'asked' | 'did'>): { turnout: Turnout | null; /** They are being counted for the first time, so its place is kept. */ counting: boolean } {
+  const r = roundNow(state), named = !!state && !state.anonymous, mark = r ? `${r.n}.${r.count}` : '', key = `surveyAnswered ${id}`;
+  const [who, setWho] = useState<Who | null>(() => lastKnown<Who>(key) ?? null), [lost, setLost] = useState(''), now = named && r && who?.round === r.n && lost !== mark ? who : null, people = now?.people;
   useEffect(() => {
-    if (!named || !r) return setPeople(null);
-    if (!r.count) return setPeople([]);
+    if (!named || !r) return;
+    if (!r.count) return setWho({ round: r.n, n: 0, people: [] });
     let on = true;
-    const wait = window.setTimeout(() => void desk<{ people: string[] }>(id, 'answered').then((x) => on && setPeople(x.people), () => {}), 300);
+    const wait = window.setTimeout(() => void desk<{ people: string[] }>(id, 'answered').then((x) => { const w = keepKnown<Who>(key, { round: r.n, n: r.count, people: x.people }); if (on) setWho(w); }, () => on && setLost(mark)), who ? 300 : 0);
     return () => { on = false; window.clearTimeout(wait); };
   }, [id, named, mark]); // eslint-disable-line react-hooks/exhaustive-deps
-  return useMemo(() => {
+  const counting = named && !!r?.count && !now && lost !== mark && !!(state.to.org || Object.keys(state.to.classes).length || Object.keys(state.to.people).length);
+  const turnout = useMemo(() => {
     if (!people || !asked.length || !state) return null;
     const has = did(new Set(people)), groups = new Map<string, Turnout['groups'][number]>();
     for (const x of asked) {
@@ -52,9 +56,10 @@ export function useTurnout(id: string, state: SurveyState | null | undefined, { 
       groups.set(key, g);
     }
     const all = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
-    const now = roundNow(state)!, done = all.reduce((n, g) => n + g.done, 0), more = Math.max(0, now.count - new Set(asked.filter(has).map((x) => x.p.key)).size);
-    return { done, of: asked.length, more, byLink: more > 0 && more === now.by.link, groups: all };
+    const done = all.reduce((n, g) => n + g.done, 0), more = Math.max(0, now!.n - new Set(asked.filter(has).map((x) => x.p.key)).size);
+    return { n: now!.n, done, of: asked.length, more, byLink: more > 0 && more === r!.by.link, groups: all };
   }, [people, asked, state]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { turnout, counting };
 }
 /** After the large number, on the dashboard and over the answers: “31” and “of 40 people answered”. Without everybody it was sent to, or with answers from others too, only how many answered. */
 export const answeredWords = (n: number, t: Turnout | null) => (t && t.of && !t.more ? `of ${t.of === 1 ? '1 person' : `${t.of} people`} answered` : n === 1 ? 'person answered' : 'people answered');
