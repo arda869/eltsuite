@@ -90,8 +90,8 @@ async function docText(d: SharedDoc): Promise<string> {
   const key = `d:${d.id}`;
   const cached = await kvGet<TextCache>(key);
   if (cached && cached.u === u) return cached.text;
-  // A survey is found by its questions, never by what people answered.
-  if (d.kind === 'survey') return d.survey ? [d.survey.intro, ...d.survey.sections.flatMap((s) => [s.title, s.text, ...s.questions.flatMap((q) => [q.prompt, ...(q.options ?? []), ...(q.rows ?? [])])])].filter(Boolean).join('\n') : '';
+  // A survey is found by its questions in every language, never by what people answered.
+  if (d.kind === 'survey') return d.survey ? [d.survey.intro, ...d.survey.sections.flatMap((s) => [s.title, s.text, ...s.questions.flatMap((q) => [q.prompt, ...(q.options ?? []), ...(q.rows ?? [])])]), ...(d.survey.langs ?? []).flatMap((l) => Object.entries(l.words).flatMap(([k, w]) => (k.startsWith('w.') ? [] : [w[1]])))].filter(Boolean).join('\n') : '';
   let text = '';
   try {
     if (d.kind === 'pdf') {
