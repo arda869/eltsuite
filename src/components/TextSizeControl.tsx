@@ -3,6 +3,7 @@ import { byTouch } from '../lib/touch';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePhone } from '../lib/useMedia';
 import { useAuth, type Reading, type TextSize } from '../lib/auth';
+import { MySupportNote } from './LearnerSupport';
 import { IconBtn } from './UiIcon';
 
 // Per-person text size for tasks, saved to their profile.
@@ -81,6 +82,7 @@ export function TextSizePanel({ inline = false, more }: { inline?: boolean; more
                 ))}
               </span>
             </span>
+            <MySupportNote />
           </span>}
         </span>
   );

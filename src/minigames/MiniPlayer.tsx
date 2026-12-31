@@ -36,6 +36,7 @@ import { buzz, type Buzz } from '../lib/buzz';
 import { T } from '../lib/motion';
 import { flushSync } from 'react-dom';
 import './minigames.css';
+import { useMySupport } from '../lib/support';
 import './simple.css';
 import './feel.css';
 import './play-plan.css';
@@ -114,7 +115,7 @@ const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16 };
 
 export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '', finals, opened, next }: MiniPlayerProps) {
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
-  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), look = lookOf(game, usual), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
+  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), simply = !!useMySupport()?.simple, look = lookOf(game, usual, simply), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   // Its words with formatting and its pictures. The words themselves stay plain everywhere else (dress.ts).
   const closet = useMemo((): Closet => ({ game: game.game, look: wardrobeOf(game), picture: (src) => pictureFrom(now.current.load, now.current.space)(src), pale: look === 'adult' && !arranged(game.game) }), [game, look]);
   const [large, setLarge] = useState<{ url: string; alt: string } | null>(null);
@@ -144,7 +145,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const speaking = useRef(0), coming = useRef(0), pressable = useRef<Hit[]>([]), pressed = useRef<{ id: string | null; el: Element | null; x: number; y: number; at: number } | null>(null), landing = useRef<{ how: 'right' | 'wrong' | 'lost' | 'part'; hit: Hit | null; el: Element | null; spot: { x: number; y: number }; streak: number; own: boolean; timer: number } | null>(null);
   // The word this person has just answered. Only their own answers make their phone vibrate, sound on or off, and none in an exam.
   const mine = useRef<number | null>(null), feelIt = useRef((what: Buzz) => { if (!root.current?.closest('[data-still]')) buzz(what); });
-  sounds.current ??= new Sounds(game.settings.sound, game.game, lookOf(game, usual) === 'adult');
+  sounds.current ??= new Sounds(game.settings.sound, game.game, look === 'adult');
   // Everything a world or a clock may ask for between two drawings of this page.
   const now = useRef({ play: given, game, me, others, people, clock, onPlay, onAnswer, onDone, onScreen: true, reading, space, load, look, face });
   now.current = { ...now.current, face, game, me, others, people, clock, onPlay, onAnswer, onDone, reading, space, load, look };

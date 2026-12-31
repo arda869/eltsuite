@@ -1,3 +1,4 @@
+import { useMySupport } from '../lib/support';
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/core';
 import { serverNow, watchServerTime } from '../lib/serverTime';
@@ -19,7 +20,7 @@ const Player = lazy(() => import('./MiniPlayer')), FinalScores = lazy(() => impo
 export const miniOf = (attrs: JSONContent['attrs']): MiniGame => { const m = (attrs?.mini ?? {}) as Partial<MiniGame>; return { ...newMini(), ...m, items: wholeItems(m.items), settings: { ...MINI_SETTINGS, ...m.settings } }; };
 
 export function MiniTask({ attrs, value, onChange, locked, still, space }: { attrs: JSONContent['attrs']; value: unknown; /** Where the recordings of its words are kept (media.ts). */ space?: string; onChange?: (v: unknown) => void; /** Its answers can't be changed: they are shown. */ locked?: boolean; /** In the editor, or while the answers load: to look at only. */ still?: boolean }) {
-  const together = useContext(MiniTogether), look = useContext(MiniStyle), face = useContext(MiniFace), id = String(attrs?.id ?? ''), json = JSON.stringify(attrs?.mini ?? null);
+  const together = useContext(MiniTogether), look = useContext(MiniStyle), simply = !!useMySupport()?.simple, face = useContext(MiniFace), id = String(attrs?.id ?? ''), json = JSON.stringify(attrs?.mini ?? null);
   const game = useMemo(() => miniOf({ mini: JSON.parse(json) }), [json]);
   const saved = useMemo(() => playFrom(value), [value]);
   useEffect(() => { if (together) watchServerTime(); }, [together]);
@@ -28,10 +29,10 @@ export function MiniTask({ attrs, value, onChange, locked, still, space }: { att
   useEffect(() => { if (asked && shut) flow.missed(); }, [asked, shut]); // eslint-disable-line react-hooks/exhaustive-deps
   const alone = !still && !together?.people.length && !together?.shared, byItself = asked && alone;
   useEffect(() => { if (byItself) flow.here(); }, [byItself]); // eslint-disable-line react-hooks/exhaustive-deps
-  const name = game.title.trim() || miniName(game.game), { screen, again } = useFinals(id, game, saved, lookOf(game, look));
+  const name = game.title.trim() || miniName(game.game), { screen, again } = useFinals(id, game, saved, lookOf(game, look, simply));
   if (locked && hasPlayed(value)) return <>
     <section className="mini-kept" aria-label={name}><h3>{name}</h3><MiniAnswers game={game} play={saved} space={space} who={(uid) => together?.people.find((p) => p.id === uid)?.name ?? ''} />{again}</section>
-    {screen && <div className="mini-outer mf-alone"><div className="mini is-wide" data-look={lookOf(game, look)} data-game={game.game}>{screen(() => {})}</div></div>}
+    {screen && <div className="mini-outer mf-alone"><div className="mini is-wide" data-look={lookOf(game, look, simply)} data-game={game.game}>{screen(() => {})}</div></div>}
   </>;
   const board = !together?.shared ? together?.boards?.[id] : undefined, place = board?.some((x) => x.me) ? placeOf(board, board.find((x) => x.me)!) : 0;
   return (

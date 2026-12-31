@@ -62,7 +62,7 @@ export type Task = {
   distKept?: Dist | null; // how they were given out before the task was done as a whole class
   allowed?: string[] | null; // learner ids who may open it (null = everyone)
   restricted?: boolean; // content lives in private/body
-  exam?: { minutes: number | null; single?: boolean } | null; // exam mode for this task
+  exam?: { minutes: number | null; single?: boolean; scripts?: boolean } | null; // exam mode for this task
   examReleased?: boolean; // the teacher has released the results
   lib?: { uid: string; id: string } | null; // linked to a task in the teacher's resources library
   print?: PaperLook | null; // how it looks on the printed worksheet

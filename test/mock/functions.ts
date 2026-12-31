@@ -375,6 +375,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const waitMs = Math.max(0,(mediaScriptSessions.get(d.session) ?? Infinity)-Date.now());
       return {data:{mode:'after',script:waitMs?[]:script,waitMs}};
     }
+    // A hidden script is for the learners whose teacher keeps it on for them (functions/media/script-access.js).
+    const { getAuth } = await import('./auth'), me = (await getDoc(doc(db,'users',getAuth().currentUser?.uid ?? '-'))).data();
+    const at = `classes/${d.classId}/items/${d.itemId}`, item = (await getDoc(doc(db, at))).data(), task = (await getDoc(doc(db, `${at}/tasks/${d.taskId}`))).data();
+    if (me?.role === 'learner' && JSON.stringify(task?.content ?? '').includes('"scriptMode":"none"')) {
+      const exam = item?.type === 'exam' ? item.exam ?? {} : task?.exam, helps = (await getDoc(doc(db, `classes/${d.classId}/support/${me.learnerId}`))).data()?.script;
+      if (!helps || (exam && !exam.scripts)) return {data:{mode:'none',script:[]}};
+    }
     return {data:{mode:'button',script}};
   }
   if (name === 'setSharedDocumentLink' || name === 'openSharedDocumentLink') {

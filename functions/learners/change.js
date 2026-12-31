@@ -144,7 +144,7 @@ export async function moveLearnerTo(db, identities, auth, data, now = Date.now()
   const from = db.doc(`classes/${classId}`), to = db.doc(`classes/${toClassId}`), pin = newPin();
   let before = null; // the sign-in to put back if the write after it fails
   const move = async tx => {
-    const [oldClass, newClass, learner, arrived, secret] = await Promise.all([tx.get(from), tx.get(to), tx.get(from.collection('learners').doc(learnerId)), tx.get(to.collection('learners').doc(learnerId)), tx.get(from.collection('secrets').doc(learnerId))]);
+    const [oldClass, newClass, learner, arrived, secret, support] = await Promise.all([tx.get(from), tx.get(to), tx.get(from.collection('learners').doc(learnerId)), tx.get(to.collection('learners').doc(learnerId)), tx.get(from.collection('secrets').doc(learnerId)), tx.get(from.collection('support').doc(learnerId))]);
     const old = checkClass(oldClass, auth.uid), next = checkClass(newClass, auth.uid);
     if (!learner.exists) {
       // Asked twice, or the answer was lost on the way: they are there already, with the PIN they were given.
@@ -181,6 +181,9 @@ export async function moveLearnerTo(db, identities, auth, data, now = Date.now()
     const langs = learner.get('langs') ?? [];
     tx.delete(learner.ref);
     tx.delete(secret.ref);
+    // What helps them goes with them: the same teacher has both classes. Nothing of it stays behind.
+    tx.delete(support.ref);
+    if (support.exists) tx.set(to.collection('support').doc(learnerId), support.data()); else tx.delete(to.collection('support').doc(learnerId));
     tx.delete(from.collection('members').doc(uid));
     if (leaving.exists) tx.update(oldCode, { roster: (leaving.get('roster') ?? []).filter(r => r.id !== learnerId) });
     tx.update(from, { learnerCount: FieldValue.increment(-1) });

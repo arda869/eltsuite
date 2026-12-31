@@ -81,6 +81,25 @@ try{
   assert.deepEqual((await accessMediaScript(admin,auth(learnerId),input('after',{session:started.session,scriptMode:'karaoke'}),now+100)).script,[],'a changed requested mode cannot bypass the delay');
   assert.deepEqual((await accessMediaScript(admin,auth(learnerId),input('after',{session:started.session}),now+2100)).script,script);
   await denies(accessMediaScript(admin,auth(outsiderId),input('after',{session:started.session}),now+2100));
+  // A learner whose teachers keep the script on for them (classes/{c}/support) has it at once, hidden or after listening.
+  const helps=on=>on?admin.doc(`classes/${classId}/support/L1`).set({script:true}):admin.doc(`classes/${classId}/support/L1`).delete();
+  const asked=async task=>{const x=await accessMediaScript(admin,auth(learnerId),input(task));return [x.mode,x.script.length];};
+  await admin.doc(`classes/${classId}/support/L2`).set({script:true}); // a classmate's changes nothing
+  assert.deepEqual(await asked('none'),['none',0]);
+  await helps(true);
+  assert.deepEqual(await asked('none'),['button',1]); assert.deepEqual(await asked('after'),['button',1]); assert.deepEqual(await asked('karaoke'),['karaoke',1]);
+  await denies(accessMediaScript(admin,auth(learnerId),input('locked')));
+  // Not in a test until this learner has handed it in and its results are out, unless the teacher allows it there.
+  const T=admin.doc(`classes/${classId}/items/${itemId}/tasks/none`),I=admin.doc(`classes/${classId}/items/${itemId}`),run=id=>admin.doc(`classes/${classId}/examRuns/${id}_${learnerId}`);
+  await T.update({exam:{minutes:10}}); assert.deepEqual(await asked('none'),['none',0]);
+  await T.update({exam:{minutes:10,scripts:true}}); assert.deepEqual(await asked('none'),['button',1]);
+  await T.update({exam:{minutes:10,scripts:false},examReleased:true}); assert.deepEqual(await asked('none'),['none',0],'it can still be taken');
+  await run('t_none').set({submittedMs:5,held:true}); assert.deepEqual(await asked('none'),['none',0],'opened again for this learner');
+  await run('t_none').set({submittedMs:5}); assert.deepEqual(await asked('none'),['button',1]);
+  const {FieldValue}=deps('firebase-admin/firestore'); await T.update({exam:FieldValue.delete(),examReleased:FieldValue.delete()});
+  await I.update({type:'exam'}); assert.deepEqual(await asked('none'),['none',0]);
+  await I.update({exam:{minutes:null,scripts:true}}); assert.deepEqual(await asked('none'),['button',1]);
+  await I.update({type:'lesson',exam:FieldValue.delete()}); await helps(false); assert.deepEqual(await asked('none'),['none',0]);
   // A task that uses only a part of the recording gives out the script of that part, and waits only as long as the part.
   const long=[0,10,20,30].map((t,i)=>({t,text:`Line ${i+1}.`})), parted=(...parts)=>({type:'doc',content:parts.map(part=>({type:'media',attrs:{media:'talk',scriptMode:'after',part}}))}), said=x=>x.script.map(l=>l.text).join(' ');
   await admin.doc(`classes/${classId}/media/talk`).set({kind:'audio',title:'Talk',size:0,public:true,duration:40,parts:1});
