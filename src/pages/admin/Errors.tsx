@@ -3,6 +3,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { app, db } from '../../lib/firebase';
 import { PLACES, titleOf, type FaultRecord } from '../../../functions/errors/clean.js';
+import { copyText } from '../../lib/copyText';
 import { Chevron } from '../../components/Chevron';
 import { ago, dateStr, Empty, PageHead, Panel, Pills, plural, Setting } from './ui';
 import type { Go } from './types';
@@ -13,9 +14,19 @@ type Show = 'open' | 'quiet' | 'fixed';
 const WHO: Record<string, string> = { teacher: 'Teachers', learner: 'Learners', visitor: 'People not signed in' };
 const list = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 
+/** The errors as text, for whoever fixes them: the same as Details shows, and nothing about who. */
+const asText = (rows: Row[]) => rows.map((r) => [
+  `${titleOf(r)}${r.back ? ' (it was marked as fixed, and is back)' : ''}`,
+  `Error: ${[r.name, r.words].filter(Boolean).join(': ')}`,
+  `${plural(r.count, 'time')}${r.people ? `, ${plural(r.people, 'person', 'people')}` : ''}. First ${new Date(r.first).toISOString()}, last ${new Date(r.last).toISOString()}`,
+  r.kind === 'job' ? '' : `Where: ${r.places.join(', ')}. Who: ${r.who.join(', ')}. Browsers: ${r.browsers.join(', ') || 'not known'}`,
+  r.build ? `Version: ${new Date(r.build).toISOString()}` : '',
+  r.lines.length ? `Code: ${r.lines.join(' < ')}` : '',
+].filter(Boolean).join('\n')).join('\n\n');
+
 // What broke for teachers and learners. Our server keeps it, with nothing about who (functions/errors).
 export function Errors({ go, open }: { go: Go; open: string }) {
-  const [rows, setRows] = useState<Row[] | null>(null), [failed, setFailed] = useState(false), [show, setShow] = useState<Show>('open'), [note, setNote] = useState(''), [busy, setBusy] = useState('');
+  const [rows, setRows] = useState<Row[] | null>(null), [failed, setFailed] = useState(false), [show, setShow] = useState<Show>('open'), [note, setNote] = useState(''), [busy, setBusy] = useState(''), [copied, setCopied] = useState(false);
   useEffect(() => onSnapshot(query(collection(db, 'appErrors'), orderBy('last', 'desc'), limit(300)), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...(d.data() as FaultRecord) }))), () => setFailed(true)), []);
   // The one a teacher's report led here for (Problems.tsx).
   const led = useRef(''), asked = rows?.find((r) => r.id === open)?.state;
@@ -25,10 +36,11 @@ export function Errors({ go, open }: { go: Go; open: string }) {
     try { await httpsCallable(getFunctions(app, 'us-central1'), 'answerError')({ id, state }); } catch { setNote('We couldn’t save that. Check your connection and try again.'); } finally { setBusy(''); }
   };
   const of = (s: Show) => (rows ?? []).filter((r) => r.state === s), seen = of(show);
+  const copy = async () => { setNote(''); if (await copyText(asText(seen))) { setCopied(true); window.setTimeout(() => setCopied(false), 2000); } };
   return (
     <div className="hq-page er-page">
       <PageHead title="Errors" lede="When something breaks for a teacher or a learner, the error appears here. We email super admins about new errors, once an hour at most. The error doesn’t say who had it or what they wrote. If a teacher reports a problem just after an error, the error leads to the report. We delete each error 90 days after it last happened." />
-      <Panel title="What broke" action={rows && <Pills label="Which errors to show" value={show} onChange={(v) => setShow(v as Show)} options={[{ v: 'open', label: 'To fix', n: of('open').length }, { v: 'quiet', label: 'No emails', n: of('quiet').length }, { v: 'fixed', label: 'Fixed', n: of('fixed').length }]} />}>
+      <Panel title="What broke" action={rows && <>{!!seen.length && <button type="button" className="btn small-btn" onClick={() => void copy()}>{copied ? 'Copied' : seen.length === 1 ? 'Copy this error' : `Copy these ${seen.length} errors`}</button>}<Pills label="Which errors to show" value={show} onChange={(v) => setShow(v as Show)} options={[{ v: 'open', label: 'To fix', n: of('open').length }, { v: 'quiet', label: 'No emails', n: of('quiet').length }, { v: 'fixed', label: 'Fixed', n: of('fixed').length }]} /></>}>
         {note && <p className="error" role="alert">{note}</p>}
         {failed ? <p className="error" role="alert">We couldn’t open the errors. Check your connection and try again.</p>
           : !rows ? <p role="status">One moment…</p>

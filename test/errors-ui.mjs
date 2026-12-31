@@ -26,6 +26,10 @@ export async function errorsPage(s, BASE, axe, found) {
   await row.waitFor(); await other.waitFor();
   await row.locator('summary').click(); await row.getByText('LessonEditor.js:12:3456').waitFor();
   await axe(p, 'Super Admin: Errors', found);
+  // Copied as text, to send to whoever fixes them: what the records say, and nothing more.
+  await p.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copied = t; }; });
+  await p.getByRole('button', { name: 'Copy these 2 errors' }).click(); await p.getByRole('button', { name: 'Copied' }).waitFor();
+  const text = await p.evaluate(() => window.__copied); need(/LessonEditor\.js:12:3456/.test(text) && /makeSomething/.test(text) && !/Maria/.test(text), `The copied errors aren’t right: ${text}`);
   await row.getByRole('button', { name: 'Mark as fixed' }).click(); await row.waitFor({ state: 'detached' });
   await other.getByRole('button', { name: 'Stop emails' }).click(); await p.getByText('Nothing to fix').waitFor();
   await p.getByRole('button', { name: /^No emails/ }).or(p.getByRole('tab', { name: /^No emails/ })).or(p.getByRole('radio', { name: /^No emails/ })).first().click();
