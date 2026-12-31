@@ -2,6 +2,7 @@ import { fetchingAhead } from '../lib/fetchAhead';
 import { Component, type ReactNode } from 'react';
 import { tellFault } from '../lib/faults';
 import { KEPT, workIsKept } from '../lib/offlineWords';
+import { ProblemButton } from './ProblemWindow';
 import { Wordmark } from './Mark';
 
 // When a part of the app fails to load (often: a new version was published while the tab was
@@ -78,6 +79,7 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
         <span className="app-err-acts">
           <button type="button" className="btn primary" onClick={() => window.location.reload()}>Reload</button>
           <a className="btn" href="/">Go to the start page</a>
+          <ProblemButton />
         </span>
       </main>
     );

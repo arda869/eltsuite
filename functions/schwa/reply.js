@@ -13,7 +13,7 @@ export function lastOf(d, clean) {
   return { question: clean(l.question), ids: (Array.isArray(l.ids) ? l.ids : []).filter((i) => typeof i === 'string' && entryOf(i)).slice(0, 4) };
 }
 // What may help with a question about English or teaching itself: always sent, for “explain the present perfect”.
-const HELPS = ['definition', 'ai-task', 'minigame', 'games', 'hub', 'contact'];
+const HELPS = ['definition', 'ai-task', 'minigame', 'games', 'hub', 'contact', 'problem'];
 /** The facts a question may be answered from: those of the last answer first, then the nearest, and those that help with English. `week`: the weekly amount of AI is on. */
 export function factsFor(question, last, { week = false } = {}) {
   const ids = [...new Set([...(last?.ids ?? []), ...facts(question, last?.question, MOST_FACTS).map((e) => e.id)])], also = [...HELPS, ...(week ? [AI_WEEK.id] : [])].filter((i) => !ids.slice(0, MOST_FACTS - HELPS.length).includes(i));

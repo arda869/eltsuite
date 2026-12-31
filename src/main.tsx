@@ -6,6 +6,7 @@ import { watchFaults } from './lib/faults';
 import { FirestoreRecovery } from './components/FirestoreRecovery';
 import { watchFirestoreCacheFailures } from './lib/firestoreRecovery';
 import { AskHost } from './lib/ask';
+import { ProblemHost } from './components/ProblemWindow';
 import { ReportHost } from './components/ReportWindow';
 import { AiYesHost } from './components/AiYes';
 import { SearchHost } from './search/SearchLauncher';
@@ -567,6 +568,7 @@ createRoot(document.getElementById('root')!).render(
         <AskHost />
         <AiYesHost />
         <ReportHost />
+        <ProblemHost />
         <ToastHost />
         <WaitingHost />
         </ProxyGate>

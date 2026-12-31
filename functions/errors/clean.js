@@ -57,6 +57,7 @@ const NOT_BROKEN = /failed to fetch|load failed|networkerror|network-request-fai
 export const isFault = (name, message, code = '') => !NOT_BROKEN.test(`${name}: ${message} ${code}`) && !/^script error\.?$/i.test(String(message ?? '').trim());
 
 const word = (v, re, most) => (typeof v === 'string' && v.length <= most && re.test(v) ? v : '');
+export const isBrowser = (v) => !!word(v, /^(?:Chrome|Edge|Firefox|Safari|Our app|Another browser)(?: \d{1,3})? on (?:Windows|Mac|iPhone|iPad|Android|ChromeOS|Linux|another device)$/, 60);
 /** What a browser sent, checked again and made small. null: nothing we keep. */
 export function faultOf(d) {
   if (!d || typeof d !== 'object' || !KINDS.includes(d.kind) || d.kind === 'job') return null;
@@ -66,7 +67,7 @@ export function faultOf(d) {
   return {
     kind: d.kind, name, words, lines,
     place: Object.hasOwn(PLACES, d.place) ? d.place : 'other', who: PEOPLE.includes(d.who) ? d.who : 'visitor',
-    browser: word(d.browser, /^(?:Chrome|Edge|Firefox|Safari|Our app|Another browser)(?: \d{1,3})? on (?:Windows|Mac|iPhone|iPad|Android|ChromeOS|Linux|another device)$/, 60),
+    browser: isBrowser(d.browser) ? d.browser : '',
     build: Number.isSafeInteger(d.build) && d.build > 0 && d.build < 1e14 ? d.build : 0,
   };
 }
@@ -83,6 +84,7 @@ export function nextRecord(was, f, now, fresh) {
     kind: f.kind, name: f.name, words: f.words,
     lines: newest && f.lines.length ? f.lines : was?.lines ?? [], build: Math.max(f.build, was?.build ?? 0),
     places: add(was?.places, f.place, 6), who: add(was?.who, f.who, 3), browsers: add(was?.browsers, f.browser, 6),
+    ...(was?.problems ? { problems: was.problems } : {}), // what teachers wrote about it (functions/problems)
     count: (was?.count ?? 0) + 1, people: (was?.people ?? 0) + (fresh ? 1 : 0),
     first: was?.first ?? now, last: now,
     state: again ? 'open' : was?.state ?? 'open', back: again || (was?.back === true && was.state === 'open'),

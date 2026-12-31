@@ -1,9 +1,10 @@
 export type FaultKind = 'screen' | 'part' | 'code' | 'told' | 'server' | 'job';
 export type Fault = { kind: FaultKind; name: string; words: string; lines: string[]; place: string; who: string; browser: string; build: number };
-export type FaultRecord = { kind: FaultKind; name: string; words: string; lines: string[]; build: number; places: string[]; who: string[]; browsers: string[]; count: number; people: number; first: number; last: number; state: 'open' | 'fixed' | 'quiet'; back: boolean; fixedAt: number; fixedBuild: number; mailedCount: number };
+export type FaultRecord = { kind: FaultKind; name: string; words: string; lines: string[]; build: number; places: string[]; who: string[]; browsers: string[]; count: number; people: number; first: number; last: number; state: 'open' | 'fixed' | 'quiet'; back: boolean; fixedAt: number; fixedBuild: number; mailedCount: number; problems?: string[] };
 export const KINDS: FaultKind[];
 export const PLACES: Record<string, string>;
 export const KEEP_DAYS: number;
+export const isBrowser: (v: unknown) => boolean;
 export const placeAt: (path: string) => string;
 export const cleanWords: (text: unknown) => string;
 export const linesOf: (stack: unknown) => string[];

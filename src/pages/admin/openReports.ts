@@ -12,9 +12,10 @@ export function useOpenReports(org?: string, teacher?: string | null) {
   }, [org, teacher]);
   return n;
 }
-/** How many errors nobody has answered yet. */
-export function useOpenErrors() {
+/** How many errors, or problems teachers told us about, nobody has answered yet. */
+export const useOpenErrors = () => useOpen('appErrors'), useOpenProblems = () => useOpen('problemReports');
+function useOpen(of: string) {
   const [n, setN] = useState(0);
-  useEffect(() => onSnapshot(query(collection(db, 'appErrors'), where('state', '==', 'open'), limit(100)), (s) => setN(s.size), () => {}), []);
+  useEffect(() => onSnapshot(query(collection(db, of), where('state', '==', 'open'), limit(100)), (s) => setN(s.size), () => {}), [of]);
   return n;
 }

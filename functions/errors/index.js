@@ -4,7 +4,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
 import { isSuper } from '../safety/people.js';
 import { faultOf } from './clean.js';
-import { changeFault, keepFault } from './keep.js';
+import { changeFault, idOf, keepFault } from './keep.js';
 
 // So many from one person or one connection in an hour, counted in memory only: a page that breaks over and over sends no more.
 const A_WHILE = 3600e3, MOST = 40, seen = new Map();
@@ -19,7 +19,8 @@ export function mayTell(key, now = Date.now(), list = seen) {
 export const reportError = onCall({ region: 'us-central1', maxInstances: 2, concurrency: 40, invoker: 'public' }, async (req) => {
   const f = faultOf(req.data), uid = req.auth?.uid ?? '';
   if (!f || !mayTell(uid || req.rawRequest?.ip || 'unknown')) return { kept: false };
-  return { kept: await keepFault(getFirestore(), f, uid) };
+  const kept = await keepFault(getFirestore(), f, uid);
+  return { kept, ...(kept ? { ref: idOf(f) } : {}) }; // for Report a problem
 });
 export const answerError = onCall({ region: 'us-central1', maxInstances: 2 }, async (req) => {
   const db = getFirestore();

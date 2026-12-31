@@ -2333,6 +2333,8 @@ service cloud.firestore {
     match /schwaQuestions/{id} { allow read: if isOwner(); allow write: if false; }
     // What broke for somebody: our server writes it, with nothing about who (functions/errors), and super admins read it.
     match /appErrors/{id} { allow read: if isOwner(); allow write: if false; }
+    // What teachers told us with Report a problem, with their name and email (functions/problems).
+    match /problemReports/{id} { allow read: if isOwner(); allow write: if false; }
     match /appErrorPeople/{id} { allow read, write: if false; }
     match /appErrorDays/{day} { allow read, write: if false; }
     match /schwaBudgets/{month} { allow read: if isOwner(); allow write: if false; }

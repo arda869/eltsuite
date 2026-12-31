@@ -5,7 +5,7 @@ import type { Known } from './match';
 // buttons a phone has too; test/schwa-journeys.mjs walks these on a phone. Lessons and documents are written on a
 // computer or a tablet, so their menus are never here.
 export const PHONE_SHOWS = new Set([
-  'search', 'dark', 'notifications', 'account', 'schwa', 'text-size', 'status', 'contact', 'apps',
+  'search', 'dark', 'notifications', 'account', 'schwa', 'text-size', 'status', 'contact', 'problem', 'apps',
   'class-make', 'learners-add', 'learner-pin', 'pin-cards', 'message-learner', 'announcement', 'message-class', 'discussion', 'results', 'to-mark', 'attendance', 'mistakes',
   'lesson-make', 'self-practice', 'topic', 'lesson-hide', 'lesson-lock', 'lesson-date', 'lesson-delete', 'recap', 'shared', 'session',
   'learners-join', 'notebook', 'report-download', 'class-look', 'meeting-link', 'class-archive',

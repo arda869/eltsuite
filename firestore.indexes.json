@@ -170,6 +170,18 @@
       "indexes": []
     },
     {
+      "collectionGroup": "problemReports",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "problemUse",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "appErrors",
       "fieldPath": "expiresAt",
       "ttl": true,

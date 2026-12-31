@@ -1,3 +1,4 @@
+import { openProblem } from '../lib/problem';
 import { WeekBars, useWeekAmounts } from './WeekBars';
 import { wearAppColour } from '../lib/appTint';
 import { useBackCloses } from '../lib/touch';
@@ -296,6 +297,12 @@ export function AccountMenu() {
               <UiIcon name="signOut" size={15} />
               Sign out
             </button>
+            {isTeacher && (
+              <button type="button" role="menuitem" className="menu-link" onClick={() => { setOpen(false); openProblem(); }}>
+                <UiIcon name="flag" size={15} />
+                Report a problem
+              </button>
+            )}
             {/* Everything in a menu is a menu item, the small links too. */}
             <span className="menu-legal" role="group" aria-label={isTeacher ? 'Contact, privacy and terms' : 'Privacy and terms'}>
               {isTeacher && <><Link role="menuitem" to="/contact">Contact us</Link> · </>}<Link role="menuitem" to="/privacy">Privacy</Link> · <Link role="menuitem" to="/terms">Terms</Link>

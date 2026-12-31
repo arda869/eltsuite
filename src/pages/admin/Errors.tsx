@@ -5,6 +5,7 @@ import { app, db } from '../../lib/firebase';
 import { PLACES, titleOf, type FaultRecord } from '../../../functions/errors/clean.js';
 import { Chevron } from '../../components/Chevron';
 import { ago, dateStr, Empty, PageHead, Panel, Pills, plural, Setting } from './ui';
+import type { Go } from './types';
 import './errors.css';
 
 type Row = FaultRecord & { id: string };
@@ -13,9 +14,12 @@ const WHO: Record<string, string> = { teacher: 'Teachers', learner: 'Learners', 
 const list = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 
 // What broke for teachers and learners. Our server keeps it, with nothing about who (functions/errors).
-export function Errors() {
+export function Errors({ go, open }: { go: Go; open: string }) {
   const [rows, setRows] = useState<Row[] | null>(null), [failed, setFailed] = useState(false), [show, setShow] = useState<Show>('open'), [note, setNote] = useState(''), [busy, setBusy] = useState('');
   useEffect(() => onSnapshot(query(collection(db, 'appErrors'), orderBy('last', 'desc'), limit(300)), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...(d.data() as FaultRecord) }))), () => setFailed(true)), []);
+  // The one a teacher's report led here for (Problems.tsx).
+  const asked = rows?.find((r) => r.id === open)?.state;
+  useEffect(() => { if (asked) { setShow(asked); window.setTimeout(() => document.getElementById('error-' + open)?.scrollIntoView({ block: 'center' }), 100); } }, [asked, open]);
   const answer = async (id: string, state: Show) => {
     setBusy(id); setNote('');
     try { await httpsCallable(getFunctions(app, 'us-central1'), 'answerError')({ id, state }); } catch { setNote('We couldn’t save that. Check your connection and try again.'); } finally { setBusy(''); }
@@ -30,9 +34,10 @@ export function Errors() {
           : !rows ? <p role="status">One moment…</p>
           : !seen.length ? <Empty title={show === 'open' ? 'Nothing to fix' : show === 'fixed' ? 'No fixed errors yet' : 'No errors without emails'} text={show === 'open' ? 'When something breaks for a teacher or a learner, the error appears here.' : show === 'fixed' ? 'Choose “Mark as fixed” beside an error and the error moves here.' : 'Choose “Stop emails” beside an error and the error moves here.'} />
           : seen.map((r) => (
-            <Setting key={r.id} title={titleOf(r)} about={<>
+            <div key={r.id} id={'error-' + r.id}><Setting title={titleOf(r)} about={<>
               <span className="er-n">{plural(r.count, 'time')}{r.people ? `, ${plural(r.people, 'person', 'people')}` : ''}. Last {ago(r.last)}, first on {dateStr(r.first)}.{r.back && ' You marked this error as fixed, and the error is back.'}</span>
-              <details className="er-more"><summary>Details <Chevron /></summary>
+              {!!r.problems?.length && <span className="er-n">{r.problems.length === 1 ? 'A teacher told us about this error.' : `Teachers told us about this error ${r.problems.length} times.`} <button type="button" className="btn link" onClick={() => go({ tab: 'problems', p: r.problems!.at(-1) })}>See the report</button></span>}
+              <details className="er-more" open={r.id === open || undefined}><summary>Details <Chevron /></summary>
                 <dl>
                   <dt>Error</dt><dd><code>{[r.name, r.words].filter(Boolean).join(': ')}</code></dd>
                   {r.kind !== 'job' && <><dt>Where</dt><dd>{list([...new Set(r.places.map((p) => PLACES[p] ?? PLACES.other))])}</dd>
@@ -46,7 +51,7 @@ export function Errors() {
               {r.state !== 'open' ? <button type="button" className="btn small-btn" disabled={busy === r.id} onClick={() => void answer(r.id, 'open')}>Move to “To fix”</button> : <>
                 <button type="button" className="btn small-btn" disabled={busy === r.id} onClick={() => void answer(r.id, 'quiet')}>Stop emails</button>
                 <button type="button" className="btn small-btn primary" disabled={busy === r.id} onClick={() => void answer(r.id, 'fixed')}>Mark as fixed</button></>}
-            </Setting>
+            </Setting></div>
           ))}
       </Panel>
     </div>

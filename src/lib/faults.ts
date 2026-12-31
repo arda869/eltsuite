@@ -8,6 +8,10 @@ declare const __BUILD__: string;
 const MOST = 12; // from one page, until it is opened again
 const told = new Map<string, number>();
 let sent = 0;
+// The last thing that broke here, for Report a problem: its record's name, once our server has it. Never kept past the page.
+let last: { at: number; ref: Promise<string> } | null = null;
+export const lastFault = async () => (last && Date.now() - last.at < 15 * 60_000 ? Promise.race([last.ref, new Promise<string>((r) => setTimeout(() => r(''), 2000))]) : '');
+const refs = new Map<string, Promise<string>>();
 
 /** Tests, and the app on our own computers, tell nobody unless they ask to. */
 const listening = () => import.meta.env.PROD || (window as { __tellFaults?: boolean }).__tellFaults === true;
@@ -18,16 +22,23 @@ export function browserOf(ua: string, touch = 0) {
   const on = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'ChromeOS' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'another device';
   return `${name}${v ? ` ${v.slice(0, 3)}` : ''} on ${on}`;
 }
-async function send(kind: FaultKind, name: string, words: string, lines: string[]) {
+function send(kind: FaultKind, name: string, words: string, lines: string[]) {
   if (!listening() || navigator.onLine === false) return;
   const place = placeAt(window.location.pathname), key = [kind, name, words, lines[0] ?? place].join('|'), times = told.get(key) ?? 0;
+  const known = refs.get(key);
+  if (known) last = { at: Date.now(), ref: known };
   if (sent >= MOST || times >= 3) return;
   sent += 1; told.set(key, times + 1);
+  const answer = post({ kind, name, words, lines, place });
+  if (!known) { refs.set(key, answer); last = { at: Date.now(), ref: answer }; }
+}
+async function post(what: { kind: FaultKind; name: string; words: string; lines: string[]; place: string }) {
   try {
     const [{ getFunctions, httpsCallable }, { app, auth }, { isLearnerEmail }] = await Promise.all([import('firebase/functions'), import('./firebase'), import('./learners')]);
     const user = auth.currentUser, who = !user ? 'visitor' : user.isAnonymous || isLearnerEmail(user.email) ? 'learner' : 'teacher';
-    await httpsCallable(getFunctions(app, 'us-central1'), 'reportError', { timeout: 15_000 })({ kind, name, words, lines, place, who, browser: browserOf(navigator.userAgent, navigator.maxTouchPoints), build: Number(__BUILD__) || 0 });
-  } catch { /* the page is in trouble already: this never adds to it */ }
+    const told = await httpsCallable<object, { ref?: string }>(getFunctions(app, 'us-central1'), 'reportError', { timeout: 15_000 })({ ...what, who, browser: browserOf(navigator.userAgent, navigator.maxTouchPoints), build: Number(__BUILD__) || 0 });
+    return told.data.ref ?? '';
+  } catch { return ''; /* the page is in trouble already: this never adds to it */ }
 }
 /** Something caught that the person sees as a page, or a part of one, that has gone. */
 export function tellFault(kind: 'screen' | 'part' | 'code', e: unknown) {

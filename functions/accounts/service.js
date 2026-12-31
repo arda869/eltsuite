@@ -9,6 +9,7 @@ import { clearLeftClasses } from '../learners/delete.js';
 import { clearBlocks } from '../safety/block.js';
 import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
+import { clearProblems } from '../problems/keep.js';
 import { endPayments } from '../payments/end.js';
 const OWNER = 'ardanurioglu@gmail.com';
 const lower = value => String(value || '').trim().toLowerCase();
@@ -133,6 +134,7 @@ export async function processDeletion(db, identities, realtime, uid) {
     await clearBlocks(db, uid);
     await clearOwnChats(db, uid);
     await clearSafety(db, uid);
+    await clearProblems(db, uid);
     for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes']) await purge(db.doc(`${root}/${uid}`));
     await db.doc(`typingBatches/${uid}`).delete();
     for (const hold of (await db.collection('aiWeekHolds').where('uid', '==', uid).get()).docs) await hold.ref.delete();

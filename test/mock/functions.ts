@@ -461,9 +461,16 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     if (name === 'answerError') { await updateDoc(doc(db, 'appErrors', d.id), { state: d.state, back: false, ...(d.state === 'fixed' ? { fixedAt: Date.now(), fixedBuild: 1e13 } : {}) }); return { data: { done: true } }; }
     const f = faultOf(d);
     if (!f) return { data: { kept: false } };
-    const at = doc(db, 'appErrors', keyOf(f).replace(/[^a-z0-9]+/g, '-').slice(0, 100)), was = (await getDoc(at)).data();
+    const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(keyOf(f))))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 32);
+    const at = doc(db, 'appErrors', id), was = (await getDoc(at)).data();
     await setDoc(at, nextRecord((was as never) ?? null, f, Date.now(), !was));
-    return { data: { kept: true } };
+    return { data: { kept: true, ref: id } };
+  }
+  if (name === 'reportProblem' || name === 'answerProblem') {
+    const [{ getAuth }, { adminDb }, { changeProblem, keepProblem }] = await Promise.all([import('./auth'), import('./quiz-admin'), import('../../functions/problems/keep.js')]);
+    const u = getAuth().currentUser, auth = u ? { uid: u.uid, token: { email: u.email, email_verified: true } } : null;
+    try { return { data: await (name === 'reportProblem' ? keepProblem : changeProblem)(adminDb as never, auth as never, d as never) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
   }
   if (name === 'askSchwa') {
     // A stand-in for the model, with the real choice of facts and the real check of its reply (functions/schwa/reply.js).
