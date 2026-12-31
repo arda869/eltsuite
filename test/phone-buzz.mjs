@@ -44,6 +44,8 @@ async function holdsAndSwipes(s, BASE) {
   assert.deepEqual(seen, [false, false, true, false, true, false], 'the row shows when letting go does it'); assert.deepEqual(await felt(f), ['tick', 'tick', 'tick', 'tick']);
   assert.ok(await row.locator('.pp-new').count(), 'let go before the point, it does nothing');
   await f.locator('.row-swipe').getByRole('button', { name: 'Read' }).waitFor(); await f.touchscreen.tap(195, 780); await f.locator('.row-swipe').waitFor({ state: 'hidden' }); await felt(f);
+  // With less motion the buttons go at once and the row is home a frame later: the next finger is for a row that is there.
+  await until(f, 'the row isn’t back in its place', async () => Math.abs((await middle(row))[0] - x) < 1);
   await finger(f, [[from, y], [from - 270, y]]); await until(f, 'the chat isn’t read', async () => !(await row.locator('.pp-new').count())); assert.deepEqual(await felt(f), ['tick']);
   // A message held: pressed at once, then its sheet, with one tick. Lifting the finger adds nothing.
   await row.tap(); const said = f.locator('.bub[data-hold]:has(.bub-doc, .bub-box)').last(); await said.waitFor(); await f.waitForTimeout(600); await felt(f);
