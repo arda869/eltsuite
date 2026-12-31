@@ -49,6 +49,8 @@ export type Task = {
   afterCheck?: 'reveal' | 'retry' | 'none'; // show the correct answers, only right/wrong so learners try again, or no checking at all
   grouping?: string | null; // the group set (classes/{c}/groupSets) learners work in for this task; none = the whole class
   interaction?: import('./interaction').Interaction | null; // taught live: on their own, in pairs or groups, or as a class (lib/interaction.ts); none = the task's own start
+  interactionBy?: import('./interactionChoice').InteractionBy | null; // who chose it: 'open' nobody yet, 'auto' ELT Suite, 'teacher'; none = a task from before this
+  interactionNote?: import('./interactionChoice').InteractionNote | null; // why it was chosen, or another way that may work better
   layout?: 'single' | 'two' | 'two-wide' | 'media';
   ylIcon?: import('../lessons/young').YoungIconSetting; // young learners: the task's icon ('auto', an icon, or 'none')
   showScore?: boolean; // show learners their score after checking (default on) // column widths when the task has a column break
@@ -168,7 +170,7 @@ export async function saveTask(classId: string, itemId: string, taskId: string, 
   if (split) rememberKey(classId, itemId, taskId, split.key, split.activities);
 }
 
-export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'content' | 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>): Promise<void> => {
+export const setTaskFlags = (classId: string, itemId: string, taskId: string, patch: Partial<Pick<Task, 'content' | 'spelling' | 'hidden' | 'locked' | 'order' | 'afterCheck' | 'grouping' | 'interaction' | 'interactionBy' | 'interactionNote' | 'layout' | 'colScroll' | 'title' | 'showScore' | 'audience' | 'dist' | 'distKept' | 'variant' | 'exam' | 'examReleased' | 'print' | 'ylIcon' | 'identity' | 'anchor'>>): Promise<void> => {
   const write = () => updateDoc(taskRef(classId, itemId, taskId), patch);
   // A task's words are the editor's to show, not the list's.
   return showFlags && !('content' in patch) ? showFlags(classId, itemId, taskId, patch, write) : write();

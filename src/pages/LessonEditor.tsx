@@ -244,7 +244,7 @@ import { FileName } from '../components/FileName';
 import { TaskPane } from '../components/TaskPane';
 import { ElementPaneOpener } from '../editor/ElementTab';
 import { SettingsPane } from '../components/SettingsPane';
-import { ChoicePicker, wayChoices } from '../components/TaskPane';
+import { InteractionButton } from '../components/InteractionChoice';
 import { CopiesFold, CopyCursors, CopyRow, Faces, facesIn, FEW_COPIES } from '../components/Copies';
 import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
@@ -255,7 +255,7 @@ import { MiniTools, useMiniBoards, useMiniFinals } from '../minigames/MiniTeach'
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
 import { openMenu, usePagePrint, type MenuItem } from '../components/ContextMenu';
-import { paneParts } from '../lib/taskPane';
+import { paneParts, saysPairs } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
 import { endQuiz } from '../lib/quiz';
 import { decksIn, RaceBoard, RaceSetup } from '../flash/RaceHost';
@@ -2922,7 +2922,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       task={task}
       tasks={tasks}
       content={draft.content}
+      title={draft.title}
       instruction={draft.instructions}
+      teaching={teachingHere}
       sets={groupSets}
       roster={classmates}
       here={hereIds}
@@ -2963,7 +2965,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const textIn = field?.editor ?? taskApi?.editor ?? null, noteLine = notesFor === task?.id ? notes.trim().split('\n')[0] : '';
   const beforeAdd = openTaskInsert && openTaskInsert !== 'end' ? tasks.slice(0, Math.max(0, tasks.findIndex((t) => t.id === openTaskInsert))).filter((t) => !isVariant(t)).at(-1) : undefined;
   const addPlace = openTaskInsert === 'end' || !openTaskInsert ? 'At the end of the lesson' : beforeAdd ? `After “${beforeAdd.title || 'Untitled task'}”` : 'At the start of the lesson';
-  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><ChoicePicker small label="Interaction" value={way} onChange={changeWay} options={wayChoices(draft.content)} /></span>;
+  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><InteractionButton content={draft.content} value={way} pairs={saysPairs(groupSets.find((s) => s.id === wayGroups), draft.content, isFile)} onChange={changeWay} /></span>;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'No connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Try again</button></SaveState>;
   const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;

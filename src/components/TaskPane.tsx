@@ -10,11 +10,13 @@ import { addGroupSet, autoGroups, familyOf, hereOr, saveGroupSet, type Dist, typ
 import { PickWhoDraws } from './PickPlay';
 import { caughtLabel, caughtTip, keepCaught } from '../lib/caughtChoice';
 import { recordingsIn, withCaught } from '../lib/caughtParts';
-import { togetherIn, INTERACTIONS, INTERACTION_NAME, INTERACTION_WHAT, interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
+import { interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
-import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
+import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, saysPairs, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { setTaskWay } from '../lib/teachCopies';
+import { isOpen, sketchOf, suggestionFor } from '../lib/interactionChoice';
+import { InteractionChoice } from './InteractionChoice';
 import { tr } from '../lib/terms';
 import { tell } from '../lib/ask';
 import './task-pane.css';
@@ -34,7 +36,6 @@ const svg = (inner: ReactNode, size = 20) => (
 export const ICON = {
   own: svg(<><circle cx="12" cy="8" r="3.6" /><path d="M4.8 20c1-3.9 3.8-5.9 7.2-5.9s6.2 2 7.2 5.9" /></>),
   groups: svg(<><circle cx="8" cy="9" r="3.2" /><circle cx="16" cy="9" r="3.2" /><path d="M2 19.5c.8-3.3 3.1-5 6-5 1.600 0 3 .5 4 1.500 1-1 2.400-1.500 4-1.500 2.900 0 5.200 1.700 6 5" /></>),
-  class: svg(<><rect x="3" y="3.5" width="18" height="9" rx="1.8" /><circle cx="6.5" cy="17.5" r="1.7" /><circle cx="12" cy="17.5" r="1.7" /><circle cx="17.5" cy="17.5" r="1.7" /><path d="M7.5 8h9" /></>),
   different: svg(<><rect x="3.5" y="6.5" width="11" height="13" rx="2" /><path d="M9.5 6.5V5.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-4" /><path d="M7 15.500l2-5 2 5M7.700 14h2.600" /></>),
   same: svg(<><rect x="5" y="4.5" width="14" height="15" rx="2" /><path d="M9.500 15.500l2.500-6.500 2.500 6.500M10.400 13.300h3.200" /></>),
   pick: svg(<><circle cx="9" cy="8" r="3.4" /><path d="M3 19.500c.8-3.500 3-5.300 6-5.300 1.200 0 2.300.3 3.200.8" /><path d="M14.500 17l2.300 2.300 4.200-4.600" /></>),
@@ -126,12 +127,6 @@ const CHECKS: Choice<'reveal' | 'retry' | 'none'>[] = [
   { v: 'none', name: 'No checking', what: 'Answers are saved for you to see. Learners don’t check them.', icon: ICON.none },
 ];
 
-/** The three ways to do a task, for its picker here and at the task's top right while teaching. */
-export const wayChoices = (content: JSONContent | null): Choice<Interaction>[] => {
-  const rule = interactionRule(content);
-  return INTERACTIONS.map((w) => ({ v: w, name: INTERACTION_NAME[w], what: tr(rule.what?.[w] ?? INTERACTION_WHAT[w]), icon: ICON[w], off: rule.allowed.includes(w) ? undefined : tr(rule.why?.[w] ?? 'This setting doesn’t work with this task.') }));
-};
-
 export type TaskPaneProps = {
   parts: PaneParts;
   /** A lesson that is taught live: the pane is “Teach live”. */
@@ -164,11 +159,14 @@ export type TaskPaneProps = {
   /** How the task prints (PaperSettings.tsx). */
   paper?: ReactNode;
   before?: ReactNode;
-  /** The task's instruction, in plain words: “In pairs…” is pointed out when the task is done alone. */
+  /** Taught now: nothing is suggested. */
+  teaching?: boolean;
+  /** The task's title and instruction as they are being written: what they ask for is compared with the Interaction. */
+  title?: string;
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, time, paper, before, instruction }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, time, paper, before, title, instruction, teaching }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -176,7 +174,9 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
   const way = interactionOf({ interaction: task.interaction ?? main.interaction, content });
   const share = versionWayOf(d);
   // Who works together: needed for pairs and groups, and for versions given to partners or pairs.
-  const inGroups = (parts.interaction && way === 'groups') || (parts.versions && (d.mode === 'role' || d.mode === 'room'));
+  // Nobody has chosen yet: nothing is ticked, and there are no groups to choose.
+  const open = isOpen(main);
+  const inGroups = (parts.interaction && !open && way === 'groups') || (parts.versions && (d.mode === 'role' || d.mode === 'room'));
   const saved = sets.find((s) => s.id === main.grouping) ?? (d.mode === 'role' || d.mode === 'room' ? sets.find((s) => s.id === d.groupSetId) : undefined);
   // The same order the server uses: the task's own grouping, then the one chosen in the Teach live bar.
   const set = file ? undefined : saved ?? sets.find((s) => s.id === liveGrouping) ?? sets[0];
@@ -244,13 +244,17 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
     void setTaskWay(classId, itemId, fam, to, { file, sets, learners: roster.map((r) => r.id), here, liveSet: liveGrouping }).catch(failed);
   };
 
-  // The instruction says pairs or groups, and the task is done alone: one line says so. Nothing changes by itself.
-  const says = parts.interaction && way === 'own' && rule.allowed.includes('groups') ? togetherIn(instruction ?? '') : '';
-  const doAsSaid = () => {
-    setInteraction('groups');
-    const fits = says === 'pairs' ? sets.find((s) => isPairs(s)) : sets.find((s) => !isPairs(s));
+  // Another way may work better: one line says so, with a button for each answer. Nothing changes by itself.
+  const inPairs = saysPairs(set, content, file);
+  const now = { ...main, title: title ?? task.title, instructions: instruction ?? task.instructions, content };
+  const suggestion = parts.interaction && !open && !teaching && !task.exam ? suggestionFor(now, way) : null;
+  const changeTo = (to: Interaction) => {
+    setInteraction(to);
+    if (!suggestion || to !== suggestion.way || to !== 'groups') return;
+    const fits = sets.find((s) => (suggestion.pairs ? isPairs(s) : !isPairs(s)));
     if (!file && fits && fits.id !== set?.id) void pickGrouping(fits.id, false);
   };
+  const keepIt = () => void setTaskFlags(classId, itemId, main.id, { interaction: way, interactionBy: 'teacher', interactionNote: { ...(main.interactionNote ?? {}), kept: sketchOf(now) } }).catch(failed);
 
   const typed = typedQuestions(content);
   const changed = typed.filter((q) => questionSpellingOverride(content, q.id)).length;
@@ -295,13 +299,11 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
           <section className="lesson-setting" data-setting="who">
             <h3>{parts.interaction ? 'Interaction' : 'Versions'}</h3>
             {parts.interaction && (
-              <ChoicePicker label="Interaction" value={way} onChange={setInteraction}
-                fixed={rule.allowed.length === 1 ? rule.fixed ?? 'This task always works this way.' : undefined}
-                options={wayChoices(content)} />
+              <InteractionChoice content={content} value={open && rule.allowed.length > 1 ? null : way} pairs={inPairs} onChange={changeTo}
+                chosenForYou={main.interactionBy === 'auto' ? main.interactionNote?.why ?? '' : undefined} suggestion={suggestion} onKeep={keepIt} />
             )}
-            {says && <p className="tp-note tp-says">Your instruction says {says}.<button type="button" className="tp-btn" onClick={doAsSaid}>Change to {says}</button></p>}
             {/* A pack of cards: the class has one pile, so who may draw from it. */}
-            {parts.interaction && way === 'class' && <PickWhoDraws content={content} onChange={onContent} />}
+            {parts.interaction && !open && way === 'class' && <PickWhoDraws content={content} onChange={onContent} />}
             {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
             {parts.interaction && !parts.versions && ownVersions && (
               <ChoicePicker label="Versions" value="role" onChange={() => {}} fixed={tr(ownVersions)} options={versionChoices.filter((c) => c.v === 'role')} />

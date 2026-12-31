@@ -17,6 +17,11 @@ export const INTERACTION_WHAT: Record<Interaction, string> = {
   class: 'Everyone shares one copy, and your cursor is easy to spot.',
 };
 
+/** The way's name: “In pairs” when the groups in use are pairs. */
+export const interactionName = (w: Interaction, pairs?: boolean) => (w === 'groups' && pairs ? 'In pairs' : INTERACTION_NAME[w]);
+/** One line on what learners experience this way in this task. */
+export const interactionWhat = (content: JSONContent | null | undefined, w: Interaction, pairs?: boolean) => interactionRule(content).what?.[w] ?? (w === 'groups' && pairs ? 'Each pair shares one copy, and they see each other typing.' : INTERACTION_WHAT[w]);
+
 /** What an instruction asks for in so many words: “Work in pairs”, “In small groups, …”. */
 export function togetherIn(instruction: string): 'pairs' | 'groups' | '' {
   const pairs = instruction.search(/\bin (?:your |the same |new |different )?pairs\b/i), groups = instruction.search(/\bin (?:your |small |the same |new |different )?groups\b/i);

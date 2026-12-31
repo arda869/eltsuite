@@ -1,0 +1,46 @@
+/* A task's Interaction (InteractionChoice.tsx): three pictures in a row, in the pane at its narrowest, in the menu
+   on the task while teaching and in a phone's sheet. The paper shapes keep their colours; the rest is the theme's. */
+.ia-pic, .ia-icon { --ia-sheet: #fffdf7; --ia-under: rgba(60, 45, 25, .16); --ia-words: #d3cbbd; display: block; }
+:root[data-theme='dark'] :is(.ia-pic, .ia-icon) { --ia-sheet: #f1eadc; --ia-under: rgba(0, 0, 0, .4); --ia-words: #c3b9a7; }
+.ia-pic { width: 100%; height: auto; }
+.ia-icon { flex: none; }
+.ia-sheet { fill: var(--ia-sheet); }
+.ia-icon .ia-sheet { stroke: var(--hair-strong); stroke-width: 1; }
+.ia-under { fill: var(--ia-under); }
+.ia-words, .ia-answer { fill: none; stroke-width: 2.4; stroke-linecap: round; }
+.ia-words { stroke: var(--ia-words); }
+.ia-answer { stroke-width: 2.8; stroke-dasharray: 1 1; }
+
+.ix { display: flex; flex-direction: column; gap: 8px; }
+.ix-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ix-card { all: unset; --ia-back: color-mix(in srgb, var(--accent) 14%, var(--paper)); box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 44px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); color: var(--ink); overflow: hidden; cursor: pointer; }
+.ix-pic { display: block; padding: 8px 4px 6px; background: var(--ia-back); }
+.ix-name { display: grid; flex: 1; place-items: center; min-height: 30px; padding: 4px 2px; box-sizing: border-box; font: 600 12px/1.2 var(--sans); text-align: center; }
+@media (hover: hover) { .ix-card:hover:not(.is-off, .is-on) { border-color: var(--accent); } }
+.ix-card.is-on { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.ix-card.is-on .ix-name { font-weight: 700; color: var(--accent-text); }
+.ix-card.is-on .ix-pic { box-shadow: inset 0 0 0 1px var(--accent-text); border-radius: 11px 11px 0 0; --ia-back: color-mix(in srgb, var(--accent) 26%, var(--paper)); }
+.ix-card.is-off { cursor: default; background: none; }
+.ix-card.is-off .ix-pic { filter: grayscale(1); opacity: .4; }
+.ix-card.is-off .ix-name { color: var(--muted); font-weight: 500; }
+.ix-card:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.ix-says { display: flex; flex-direction: column; gap: 4px; }
+.ix-says p, .ix-suggest p { margin: 0; font: 400 12.5px/1.4 var(--sans); color: var(--muted); text-wrap: pretty; }
+.ix-says b { font-weight: 600; color: var(--ink); }
+.ix-suggest { padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); }
+.ix-suggest p { color: var(--ink); }
+.ix-suggest b { font-weight: 700; }
+.ix-suggest .tp-btn { height: auto; min-height: 30px; padding: 4px 8px; line-height: 1.2; }
+.ix-pop { right: auto; width: 316px; max-width: calc(100vw - 32px); padding: 12px; box-sizing: border-box; }
+
+/* An answer is written where learners write it: on the card pointed at, and once on the one chosen. */
+@media (prefers-reduced-motion: no-preference) {
+  .ix-card:is(:hover, :focus-visible, .is-on):not(.is-off) .ia-answer { animation: ia-write .5s ease-out backwards; }
+}
+@keyframes ia-write { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+@media (pointer: coarse), (max-width: 700px) {
+  .ix-name { min-height: 44px; font-size: 13px; }
+  .ix-says p, .ix-suggest p { font-size: 14px; }
+  .ix-suggest .tp-btn { min-height: 44px; }
+}

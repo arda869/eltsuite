@@ -5,7 +5,7 @@ import { recordingsIn } from './caughtParts';
 import { spacesIn } from './followWay';
 import type { JSONContent } from '@tiptap/core';
 import { questionAcceptsTypedAnswer, questionIds, scoreQuestion, splitKey } from './questions';
-import { communicativeIn } from './interaction';
+import { communicativeIn, interactionRule } from './interaction';
 import type { Audience, Dist, Group, GroupSet } from './groups';
 
 /** A question learners can get right or wrong: one whose saved answer is worth a mark. Text, a speaking
@@ -176,6 +176,8 @@ export function namesLine(names: string[]): string {
 }
 /** A grouping of twos (a three is fine when the class is odd) is “pairs”; bigger ones are “groups”. */
 export const isPairs = (set: GroupSet | undefined) => !!set && set.groups.length > 0 && set.groups.filter((g) => g.members.length > 2).length <= 1 && set.groups.every((g) => g.members.length <= 3);
+/** Whether “In groups” is said as “In pairs”: the groups in use are pairs, or pairs are what a class with none gets. */
+export const saysPairs = (set: GroupSet | undefined, content: JSONContent | null | undefined, file: boolean) => (set ? isPairs(set) : !file && (interactionRule(content).size ?? 2) <= 2);
 /** The same groups, with their learners dealt out again at random. Ids and names stay, so each pair keeps its version. */
 export function shuffleGroups(groups: Group[], random: () => number = Math.random): Group[] {
   const pool = groups.flatMap((g) => g.members);
