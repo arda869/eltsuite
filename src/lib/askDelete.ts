@@ -16,7 +16,7 @@ export async function askDelete(classId: string, item: Pick<Item, 'id' | 'title'
     return false;
   }
   const thing = item.type === 'lesson' ? 'lesson' : isMaterial(item) || isAlone(item) ? kindNoun(item) : GROUP_ONE[groupOf(item.type)].toLowerCase();
-  const kept = `You can restore the ${thing} for ${DELETE_AFTER_DAYS} days, from Recently deleted in this class. Then we delete it for good.`;
+  const kept = `You can restore the ${thing} for ${DELETE_AFTER_DAYS} days, from Recently deleted in this class. After that, we delete the ${thing} for good.`;
   if (isMaterial(item)) {
     const tool = toolOf(item);
     const what = tool === 'ask' ? 'Your learners’ answers will be deleted too.' : tool === 'survey' ? 'Learners can’t answer it from here any more. The survey and the answers it has stay in Surveys.' : tool === 'note' ? '' : tool === 'link' ? 'Learners won’t see the link any more.' : 'Learners can’t open it any more. Yours stays in My Files.';
