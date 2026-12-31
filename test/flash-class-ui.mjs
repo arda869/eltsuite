@@ -151,12 +151,13 @@ const saveRecord = (p, classId, deckKey, learner, attempts, extra = {}) => p.eva
   const fs = JSON.parse(localStorage.getItem('mockfs'));
   const uid = Object.entries(fs).find(([k, v]) => k.startsWith('users/') && v.role === 'learner' && String(v.displayName).startsWith(learner))[0].split('/')[1];
   const cards = {};
-  attempts.forEach(([card, kind, help, out, src], n) => { cards[card] = applyAttempt(cards[card], { id: 'seed' + n, card, mode: src === 'race' ? 'race' : kind === 'self' ? 'flashcards' : kind === 'match' ? 'match' : 'write', kind, dir: 'back', help, out, ...(src ? { src } : {}) }); });
+  attempts.forEach(([card, kind, help, out, src, daysAgo = 0], n) => { cards[card] = applyAttempt(cards[card], { id: 'seed' + n, card, mode: src === 'race' ? 'race' : kind === 'self' ? 'flashcards' : kind === 'match' ? 'match' : 'write', kind, dir: 'back', help, out, ...(src ? { src } : {}) }, Date.now() - daysAgo * 864e5); });
   const now = Date.now();
   await setDoc(doc({}, `classes/${classId}/deckProgress/${deckKey}_${uid}`), { uid, learnerId: fs['users/' + uid].learnerId ?? '', deckKey, name: '', cards: JSON.parse(JSON.stringify(cards)), updatedAt: now, firstAt: now, lastAt: now, modes: { write: now }, ...extra });
   return uid;
 }, { classId, deckKey, learner, attempts, extra });
-const right2 = (card) => [[card, 'written', 'none', 'right'], [card, 'written', 'none', 'right']];
+// Known: right yesterday, and right again today.
+const right2 = (card) => [[card, 'written', 'none', 'right', undefined, 1], [card, 'written', 'none', 'right']];
 const fsOf = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('mockfs') || '{}'));
 const recordOf = async (p, classId, deckKey, learner) => {
   const fs = await fsOf(p);

@@ -5,6 +5,8 @@ import { isAnswered, isHandedIn, isMarkedByHand, keyWithSame, questionIds, score
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { markOutOf } from '../ai/guides.js';
 import { firstHandIn, isLate, runLate } from './late.js';
+import { firstTry } from './first-try.js';
+import { cleanExtra, minutesFor } from './extra-time.js';
 import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
 import { keptVersion, versionsAfter } from './versions.js';
@@ -187,7 +189,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
       const again = t.afterCheck === 'retry' || (i.type === 'practice' && all && t.afterCheck !== 'none');
       if (!answer.get('checked') || !again || scope) throw denied();
       // Their writing and files always stay, ready to change, and the teacher keeps what was handed in (versions.js).
-      const kept = {}, version = keptVersion(answer.data(), questions);
+      const kept = {}, version = keptVersion(answer.data(), questions), first = firstTry(answer.data(), questions);
       for (const q of questions) {
         if (all && !isHandedIn(q)) continue;
         const score = scoreQuestion(key[q.id], scored[q.id]) ?? { got: 0, max: 0 };
@@ -195,7 +197,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
           if (Object.hasOwn(responses, q.id)) kept[q.id] = responses[q.id];
       }
       tx.update(answerRef, { responses: kept, checked: false, checkedParts: [], score: FieldValue.delete(), total: FieldValue.delete(),
-        ...(version ? { handedIn: version } : { toMark: [], waiting: waitingFor([], null, answer.get('corrections')) }), updatedAt: FieldValue.serverTimestamp() });
+        ...(first ? { first } : {}), ...(version ? { handedIn: version } : { toMark: [], waiting: waitingFor([], null, answer.get('corrections')) }), updatedAt: FieldValue.serverTimestamp() });
       return { responses: kept, checked: false, key: null };
     }
     if (!answer.get('checked')) {
@@ -294,7 +296,7 @@ export const resubmitCorrection = onCall({ region: 'us-central1', maxInstances: 
 // Words written before the time ended may still be on their way when it does. The rules (examStillOpen in
 // firestore.rules) take them for this long after the end; then the exam closes with what is saved.
 export const EXAM_GRACE_MS = 60_000;
-const endOf = (run, minutes) => (minutes ? run.startMs + minutes * 60_000 : null);
+const endOf = (run, minutes) => (minutes ? run.startMs + minutesFor(minutes, run.extra) * 60_000 : null);
 
 // An exam and its tasks: a whole lesson (i_), or one task (t_).
 async function readExam(root, scope, itemId) {
@@ -483,12 +485,34 @@ export async function reopenExam(db, auth, data, now = Date.now()) {
     if (exam.whole) tx.set(at(`__exam_${exam.item.id}`), { learnerUid, learnerId: who.learnerId, itemId: exam.item.id, taskId: '__exam__', responses: {}, checked: false, waiting: false, examOpenAgain: now, updatedAt: FieldValue.serverTimestamp() });
     tx.update(runRef, {
       submittedMs: null, submittedAt: FieldValue.delete(), held: exam.released || !!run.get('held'), reopened: [...(run.get('reopened') ?? []), opened],
-      firstStartMs: run.get('firstStartMs') ?? run.get('startMs'), ...(limit ? { startMs: now + (minutes - limit) * 60_000 } : {}),
+      firstStartMs: run.get('firstStartMs') ?? run.get('startMs'), ...(limit ? { startMs: now + (minutes - minutesFor(limit, run.get('extra'))) * 60_000 } : {}),
     });
     return { opened: true };
   });
   if (result.opened) await placeNotes(db, root, taskIds).catch(error => console.error('Could not put the notes on an exam away', error));
   return result;
+}
+
+// Extra time one learner has in one test or exam (extra-time.js), before they start or while they write.
+const extraRef = (root, scope, learnerId) => root.collection('extraTime').doc(`${scope}_${learnerId}`);
+const extraTimeOf = async (tx, root, scope, learnerId) => {
+  const here = cleanExtra((({ percent, minutes }) => ({ percent, minutes }))((await tx.get(extraRef(root, scope, learnerId))).data() ?? {}));
+  // Nothing chosen for this test: what their teacher set for every test (support, src/lib/support.ts).
+  return here ?? cleanExtra({ percent: (await tx.get(root.collection('support').doc(learnerId))).get('extra') }) ?? null;
+};
+export async function setExtraTime(db, auth, data, now = Date.now()) {
+  const { uid, root, scope, exam } = await teacherOfExam(db, auth, data), { learnerId } = data, extra = cleanExtra(data.extra);
+  if (!exam.settings) throw denied();
+  if (!validId(learnerId) || !(await root.collection('learners').doc(learnerId).get()).exists) throw new HttpsError('invalid-argument', 'Choose a learner.');
+  if (extra === undefined) throw new HttpsError('invalid-argument', 'Choose how much extra time they get.');
+  return db.runTransaction(async tx => {
+    const run = (await tx.get(root.collection('examRuns').where('scope', '==', scope).where('learnerId', '==', learnerId))).docs[0];
+    if (run?.get('submittedMs')) throw new HttpsError('failed-precondition', 'They have handed in. Open it again to give them more time.');
+    if (extra) tx.set(extraRef(root, scope, learnerId), { scope, itemId: exam.item.id, learnerId, ...extra, by: uid, at: now });
+    else tx.delete(extraRef(root, scope, learnerId));
+    if (run) tx.update(run.ref, { extra: extra ?? FieldValue.delete() });
+    return { extra };
+  });
 }
 
 export async function runExamForLearner(db, auth, data, now = Date.now()) {
@@ -512,7 +536,8 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
     const existing = await tx.get(runRef);
     if (action === 'start') {
       if (existing.exists) return { ...existing.data(), alreadyStarted: true };
-      const run = { scope, uid, learnerId: member.get('learnerId'), name: member.get('displayName') ?? '', startMs: now, startedAt: FieldValue.serverTimestamp(), submittedMs: null };
+      const extra = await extraTimeOf(tx, root, scope, member.get('learnerId'));
+      const run = { scope, uid, learnerId: member.get('learnerId'), name: member.get('displayName') ?? '', startMs: now, startedAt: FieldValue.serverTimestamp(), submittedMs: null, ...(extra ? { extra } : {}) };
       tx.create(runRef, run);
       return { ...run, startedAt: null };
     }
@@ -532,5 +557,6 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
 
 export const manageExam = onCall({ region: 'us-central1', maxInstances: 10, timeoutSeconds: 120 }, request => request.data?.action === 'reopen'
   ? reopenExam(getFirestore(), request.auth, request.data) : request.data?.action === 'settle'
-  ? settleExam(getFirestore(), request.auth, request.data)
+  ? settleExam(getFirestore(), request.auth, request.data) : request.data?.action === 'extra'
+  ? setExtraTime(getFirestore(), request.auth, request.data)
   : runExamForLearner(getFirestore(), request.auth, request.data));

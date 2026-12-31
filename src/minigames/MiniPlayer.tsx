@@ -113,9 +113,14 @@ const WORDLESS = new Set(['potato:young', 'potato:adult', 'track:young', 'track:
 /** How much of the top of its frame a game leaves free in the simple look, so its picture can stand larger. */
 const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16 };
 
-export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '', finals, opened, next }: MiniPlayerProps) {
+export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock: real = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '', finals, opened, next }: MiniPlayerProps) {
+  const helps = useMySupport();
+  // More time for a learner who has it, in a game they play alone: the game's own clock goes slower, so everything that is
+  // timed gets longer by the same part. A game played with others has one clock for everyone.
+  const pace = learner && !still && !people.length ? 1 + (helps?.extra ?? 0) / 100 : 1, slow = useRef({ at: 0, mine: 0, pace: 1, real }), clock = useRef(() => { const s = slow.current; return s.mine + (s.real() - s.at) / s.pace; }).current;
+  slow.current.real = real; if (!slow.current.at) { const at = real(); slow.current = { at, mine: at, pace, real }; } else if (slow.current.pace !== pace) slow.current = { mine: clock(), at: real(), pace, real };
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
-  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), simply = !!useMySupport()?.simple, look = lookOf(game, usual, simply), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
+  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), simply = !!helps?.simple, look = lookOf(game, usual, simply), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   // Its words with formatting and its pictures. The words themselves stay plain everywhere else (dress.ts).
   const closet = useMemo((): Closet => ({ game: game.game, look: wardrobeOf(game), picture: (src) => pictureFrom(now.current.load, now.current.space)(src), pale: look === 'adult' && !arranged(game.game) }), [game, look]);
   const [large, setLarge] = useState<{ url: string; alt: string } | null>(null);
@@ -647,7 +652,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const sides = signs && facts.map((f, i) => <span key={i} className={'mini-pill' + (f.now ? ' mini-turn' : '')}>{f.say && <b className="mini-said">{f.say} </b>}{f.icon === 'coin' ? <Coin /> : f.icon && <Sign what={f.icon} />}{f.text}{f.now && <b className="mini-said">, now playing</b>}</span>);
   const rush = left === null && set && play && moment && !moment.ended ? rushEnds(game, play, moment.i) : null, hurried = rush === null ? 0 : Math.max(0, rush - (at - moment!.from));
   /** The time for the whole game, or for one set where that is hurried. */
-  const clockFace = left !== null ? <Clock left={Math.ceil(left)} part={left / game.settings.time} late={left <= 10} /> : rush !== null && <Clock left={Math.ceil(hurried)} part={hurried / rush} late={hurried <= 4} />;
+  const clockFace = left !== null ? <Clock left={Math.ceil(left * pace)} part={left / game.settings.time} late={left <= 10} /> : rush !== null && <Clock left={Math.ceil(hurried * pace)} part={hurried / rush} late={hurried <= 4} />;
   const guide = <Guide game={game.game}>{kind.touch} {kind.keys}{game.game === 'double' && ' Right: your coins double. Wrong: you keep what you have.'}{kind.listen && ' This game needs sound.'}</Guide>;
   return (
     <MiniCloset.Provider value={closet}><div ref={outer} className={'mini-outer' + (fill ? ' is-fill' : '')} style={fill || !width ? undefined : { height: tallness }}>

@@ -55,7 +55,9 @@ import { serverNow, useServerOffset } from '../lib/serverTime';
 import { useSoundsReady } from '../media/soundReady';
 import { AnswersIn, HearAlike, KeepPlays } from '../media/HearAlike';
 import { SoundFoot, useLessonSounds } from '../media/SoundFoot';
-import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyRun } from '../lib/exam';
+import { minutesFor } from '../../functions/learning/extra-time.js';
+import { useMySupport } from '../lib/support';
+import { EXAM_GRACE_MS, examScope, fmt, loadMyRun, startExam, submitExam, timeLeft, useMyExtraTime, useMyRun } from '../lib/exam';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { byTouch, useBackCloses } from '../lib/touch';
 import { useAskToLeave } from '../lib/askToLeave';
@@ -829,6 +831,19 @@ export function LearnerLesson() {
     return () => window.clearInterval(t);
   }, [scope?.id, run?.startMs, run?.submittedMs, offset]); // eslint-disable-line react-hooks/exhaustive-deps
   const left = timeLeft(run, scope?.minutes ?? null, now);
+  // What this is called: a test, or an exam when it was made as one.
+  const sitting = scope?.word ?? 'exam';
+  // Extra time the teacher has given this learner: said before they start, and at once while they write.
+  const helps = useMySupport();
+  const extraFirst = useMyExtraTime(run === null ? classId : '', scope?.id, learnerId), minutesMine = minutesFor(scope?.minutes, run ? run.extra : extraFirst ?? (helps?.extra ? { percent: helps.extra } : null)), minutesWere = useRef({ run: 0, minutes: 0 });
+  const timeRanOut = !!run && !!minutesMine && (run.submittedMs ?? 0) >= run.startMs + minutesMine * 60_000;
+  useEffect(() => {
+    const was = minutesWere.current, now = { run: run?.startMs ?? 0, minutes: minutesMine ?? 0 };
+    minutesWere.current = now;
+    if (!run || run.submittedMs || !was.run || was.run !== now.run || !was.minutes || now.minutes <= was.minutes) return;
+    const more = now.minutes - was.minutes;
+    showToast(tr(`Your teacher has given you ${more} more ${more === 1 ? 'minute' : 'minutes'}.`));
+  }, [run?.startMs, run?.submittedMs, minutesMine]); // eslint-disable-line react-hooks/exhaustive-deps
   // Opened again after the results, this learner's wait until they are released once more.
   const examShared = !!scope && sharedWith(scope.released, run);
   const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
@@ -839,7 +854,7 @@ export function LearnerLesson() {
   const examIn = scope?.kind === 'item' && (examState === 'submitted' || examState === 'released');
   useEffect(() => { if (linked && examState !== 'loading') { if (examIn) setExamSeen(examState); setLinked(false); } }, [linked, examState]); // eslint-disable-line react-hooks/exhaustive-deps
   const examEnd = examIn && !synced && !linked && !item?.locked && examSeen !== examState;
-  useAskToLeave(examState === 'running' && byTouch(), left === null ? 'Leave the exam? Your answers are kept.' : 'Leave the exam? Your time keeps running.');
+  useAskToLeave(examState === 'running' && byTouch(), `Leave the ${sitting}? ${left === null ? 'Your answers are kept.' : 'Your time keeps running.'}`);
   // An exam is done without the notebook.
   const canNotebook = !session && !!c && !!user && !!item && !item.locked && item.type !== 'exam' && examState !== 'running' && examState !== 'before';
   const nb = useLearnerNotebook(live, liveHere, synced, canNotebook);
@@ -902,7 +917,7 @@ export function LearnerLesson() {
     if (!auto) {
       if (askingExam.current) return;
       askingExam.current = true;
-      const empty = await emptyInExam(), question = scope.kind === 'item' ? 'Hand in the whole exam?' : 'Hand in this exam?', last = 'You can’t change your answers after you hand in.';
+      const empty = await emptyInExam(), question = scope.kind === 'item' ? `Hand in the whole ${sitting}?` : 'Hand in this exam?', last = 'You can’t change your answers after you hand in.';
       // With answers empty, the main button goes to the first of them, as Check does in a lesson.
       const said = empty?.n ? await askChoice(`${question} ${empty.n === 1 ? '1 answer is' : `${empty.n} answers are`} empty. ${last}`, { ok: 'Answer the rest', alt: 'Hand in anyway', cancel: '' }) : (await ask(`${question} ${last}`, { ok: 'Hand in' })) ? 'alt' : 'cancel';
       askingExam.current = false;
@@ -917,12 +932,12 @@ export function LearnerLesson() {
       const examTasks = scope.kind === 'item' ? tasks : task ? [task] : [];
       for (const examTask of examTasks) saves.draft(examTask.id, { learnerUid: user.uid, learnerId, itemId, taskId: examTask.id });
       const saved = scope.kind === 'item' ? await saves.flushAll() : await saves.flush(current);
-      const over = scope.minutes && run ? serverNow() - run.startMs - scope.minutes * 60000 : -1;
+      const over = minutesMine && run ? serverNow() - run.startMs - minutesMine * 60000 : -1;
       const refused = saves.refused();
       // The time is over and the last words can't be saved any more: the exam goes in with what is saved.
       const without = !saved && (refused || over > EXAM_GRACE_MS) && navigator.onLine;
       if (!saved && !without) {
-        setCheckError(over >= 0 ? 'Your time is up. We’re still saving your last answers. Stay on this page and we’ll hand in your exam.' : 'We couldn’t save some of your answers, so your exam isn’t handed in yet. Check your connection and try again.');
+        setCheckError(over >= 0 ? `Your time is up. We’re still saving your last answers. Stay on this page and we’ll hand in your ${sitting}.` : `We couldn’t save some of your answers, so your ${sitting} isn’t handed in yet. Check your connection and try again.`);
         if (over >= 0) window.setTimeout(() => setExamTry((n) => n + 1), 3000);
         return;
       }
@@ -930,13 +945,13 @@ export function LearnerLesson() {
       // and the teacher may just have given more time.
       if ((await submitExam(classId, scope.id, user.uid, itemId, auto || (refused && over < 0))) === null) {
         if (auto && !refused) { window.setTimeout(() => setExamTry((n) => n + 1), 5000); return; }
-        setCheckError('We couldn’t save some of your answers, so your exam isn’t handed in yet. Check your connection and try again.');
+        setCheckError(`We couldn’t save some of your answers, so your ${sitting} isn’t handed in yet. Check your connection and try again.`);
         return;
       }
       buzz('done'); // handed in, whatever the answers are
       if (without) await showHandedIn();
     } catch {
-      setCheckError(auto ? 'Your time is up, but we couldn’t hand in your exam. Stay on this page and we’ll try again.' : 'Your answers are saved, but your exam isn’t handed in yet. Check your connection and try again.');
+      setCheckError(auto ? `Your time is up, but we couldn’t hand in your ${sitting}. Stay on this page and we’ll try again.` : `Your answers are saved, but your ${sitting} isn’t handed in yet. Check your connection and try again.`);
       if (auto) window.setTimeout(() => setExamTry((n) => n + 1), 5000);
     } finally {
       submittingExamRef.current = false;
@@ -969,7 +984,7 @@ export function LearnerLesson() {
   }, [examState, answerReady, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Under the words on a computer, and where every phone screen has its main button on a phone.
-  const startIt = scope && <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError('We couldn’t start your exam. Check your connection and try again.')); }}>Start the exam</button>;
+  const startIt = scope && <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError(`We couldn’t start your ${sitting}. Check your connection and try again.`)); }}>Start the {sitting}</button>;
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
   // A phone: Check says first what has no answer. Those questions are marked until they have one.
   const [asked, setAsked] = useState<{ task: string; answered: number; open: boolean; finish?: boolean } | null>(null), justChecked = useRef(0);
@@ -1223,10 +1238,10 @@ export function LearnerLesson() {
         {item?.locked && (
           <div className="locked-lesson">
             {examState === 'running' ? <>
-              <strong>Your teacher has closed this exam for now.</strong>{' '}
+              <strong>Your teacher has closed this {sitting} for now.</strong>{' '}
               {keptHere ? 'Your last answers are saved on this device only. Stay on this page.' : 'What you wrote is saved.'}{' '}
-              {left !== null ? `Your time is still running: ${fmt(left)}. When it ends, we hand in your exam.` : 'You can go on when your teacher opens it again.'}
-            </> : examState === 'submitted' ? <><strong>Your exam is handed in.</strong> The lesson is closed for now.</> : <>
+              {left !== null ? `Your time is still running: ${fmt(left)}. When it ends, we hand in your ${sitting}.` : 'You can go on when your teacher opens it again.'}
+            </> : examState === 'submitted' ? <><strong>Your {sitting} is handed in.</strong> The lesson is closed for now.</> : <>
               <strong>This lesson is closed for now.</strong> Your teacher can open it again.
               {keptHere && ' Your last answers are saved on this device only. When it’s open again, come back on this device and we’ll save them.'}
             </>}
@@ -1241,7 +1256,7 @@ export function LearnerLesson() {
             <LessonEnd classId={classId} uid={user.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} item={item} tasks={tasks} closed={closedTasks} saves={saves} young={lessonStyleOf(c) === 'young'} over={over.shown} onBack={leaveEnd} />
           ) : examEnd && user && item ? (
             <ExamEnd classId={classId} uid={user.uid} name={profile?.role === 'learner' ? profile.displayName : ''} item={item} tasks={tasks} shared={examState === 'released'} young={lessonStyleOf(c) === 'young'}
-              late={examCut ? 'cut' : scope!.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope!.minutes * 60000 ? 'over' : ''} onBack={() => setExamSeen(examState)} />
+              late={examCut ? 'cut' : timeRanOut ? 'over' : ''} onBack={() => setExamSeen(examState)} />
           ) : task && !answerReady ? (
             <div className="frame-inner"><p className="hint" role={checkError ? 'alert' : 'status'}>{checkError || 'Loading your answers…'}</p></div>
           ) : task ? (
@@ -1330,23 +1345,23 @@ export function LearnerLesson() {
                 )}
                 {scope && examState === 'running' && run?.reopened?.length ? (
                   <div className="exam-again" role="status">
-                    <b>{tr('Your teacher opened this exam again')}</b>
+                    <b>{tr(`Your teacher opened this ${sitting} again`)}</b>
                     <span>{run.reopened.at(-1)!.why ? `“${run.reopened.at(-1)!.why}” ` : ''}Your answers are here and you can change them.{scope.minutes ? ' The time is running.' : ''} Hand it in when you finish.</span>
                   </div>
                 ) : null}
                 {scope && notBegun ? (
                   <div className="exam-start">
-                    <span className="eyebrow exam-label">Exam</span>
+                    <span className="eyebrow exam-label">{sitting === 'test' ? 'Test' : 'Exam'}</span>
                     <h1>{scope.title}</h1>
                     <dl className="exam-facts">
                       <dt>Time</dt>
-                      <dd>{scope.minutes ? `${scope.minutes} minutes, from when you start` : 'No time limit'}</dd>
+                      <dd>{scope.minutes ? `${scope.minutes} minutes${minutesMine! > scope.minutes ? `, and ${minutesMine! - scope.minutes} more for you` : ''}, from when you start` : 'No time limit'}</dd>
                       <dt>Parts</dt>
                       <dd>{(() => { const parts = scope.kind === 'item' ? tasks.filter((t) => t.kind !== 'section').length : 1; return parts === 1 ? '1 part' : `${parts} parts`; })()}</dd>
                       <dt>Results</dt>
                       <dd>{tr('Your teacher will share the answers. You won’t see them before then.')}</dd>
                     </dl>
-                    <p className="exam-note">When you hand in the exam{scope.minutes ? ' or the time is up' : ''}, you can’t change your answers any more.</p>
+                    <p className="exam-note">You have one try. When you hand in the {sitting}{scope.minutes ? ' or the time is up' : ''}, you can’t change your answers any more.</p>
                     {!phone && startIt}
                   </div>
                 ) : task.needsLevel && task.levels ? (
@@ -1379,7 +1394,7 @@ export function LearnerLesson() {
                   checkingSubTask={checkingPart}
                   onCheckSubTask={!scope && groupedChecking && !checked && task.afterCheck !== 'none' ? checkPart : undefined}
                   disabled={task.locked || examLocked || !!checkingPart || !answerReady}
-                  hideAnswers={task.afterCheck === 'retry'}
+                  hideAnswers={task.afterCheck === 'retry' && sitting !== 'test'}
                   layout={task.layout ?? 'single'}
                   colScroll={task.colScroll ?? 'separate'}
                   gaps={task.print?.gap}
@@ -1401,7 +1416,7 @@ export function LearnerLesson() {
                   onOpenTask={openLinkedTask}
                   taskState={linkedTaskState}
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
-                  notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? 'Hand in the exam' : scope || handsIn(task.content, qs) ? 'Hand in' : 'Check'}
+                  notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? `Hand in the ${sitting}` : scope || handsIn(task.content, qs) ? 'Hand in' : 'Check'}
                   liveHere={liveHere}
                   onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
                   onSides={setSides}
@@ -1414,10 +1429,10 @@ export function LearnerLesson() {
                 <span className="sr-only" role="status" data-heard="">{heard}</span>
                 {askingNow ? <span className="hint foot-status" role="status"><b>{numbered - answered} not answered.</b> {asked!.finish ? 'Finish anyway?' : handsIn(task.content, qs) ? 'Hand in anyway?' : 'Check anyway?'}</span> : scope && examState === 'running' ? (
                   <span className="foot-status"><span className={'exam-clock' + (left !== null && left < 60000 ? ' soon' : '')} role="timer">
-                    {phone && left !== null && numbered > 0 ? '' : left !== null ? `${fmt(left)} left` : 'Exam'}{numbered > 0 && `${phone && left !== null ? '' : ' · '}${answered} of ${numbered} answered`}
+                    {phone && left !== null && numbered > 0 ? '' : left !== null ? `${fmt(left)} left` : sitting === 'test' ? 'Test' : 'Exam'}{numbered > 0 && `${phone && left !== null ? '' : ' · '}${answered} of ${numbered} answered`}
                   </span>{notSaved}</span>
                 ) : scope && examState === 'submitted' ? (
-                  <span className="hint" role="status">{tr(examCut ? `${scope.minutes && run && (run.submittedMs ?? 0) >= run.startMs + scope.minutes * 60000 ? 'Your time is up and your exam is handed in' : 'Your exam is handed in'}. We couldn’t save the last words you wrote. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
+                  <span className="hint" role="status">{tr(examCut ? `${timeRanOut ? 'Your time is up and your' : 'Your'} ${sitting} is handed in. We couldn’t save the last words you wrote. Tell your teacher.` : 'Handed in. Your teacher will share the results soon.')}</span>
                 ) : neutralResult || (checked && qs.length > 0 && !counted) ? (
                   <span className="hint" {...(outcome ? { role: 'group', 'aria-label': outcome, tabIndex: -1, 'data-result': '' } : { role: 'status' })}><span className="foot-long">{tr(trainerDone ? 'Your teacher has filled in their part.' : 'Your teacher has your answers.')}</span><span className="foot-short">{trainerDone ? 'Your trainer has finished' : 'Handed in'}</span></span>
                 ) : examState === 'released' && checked && toMark.some((id) => !isMarked(marks[id])) ? (
@@ -1450,7 +1465,7 @@ export function LearnerLesson() {
                   {scope ? (
                     examState === 'running' ? (
                       nextPart ? null : <button className="btn primary" disabled={submittingExam} onClick={() => submitNow()}>
-                        {submittingExam ? 'One moment…' : scope.kind === 'item' ? 'Hand in the exam' : 'Hand in'}
+                        {submittingExam ? 'One moment…' : scope.kind === 'item' ? `Hand in the ${sitting}` : 'Hand in'}
                       </button>
                     ) : notBegun && phone ? startIt : null
                   ) : sides?.unseen && !checked ? (

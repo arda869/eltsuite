@@ -8,12 +8,12 @@ import { DEFAULT_CODES, type Annotation } from '../lib/annotations';
 import type { ClassDoc, Item } from '../lib/classes';
 import { db } from '../lib/firebase';
 import { useTaskBodies } from '../lib/groups';
-import { isSelfPractice } from '../lib/itemKind';
+import { examWord, isSelfPractice } from '../lib/itemKind';
 import type { Learner } from '../lib/learners';
 import type { Mistake } from '../lib/mistakes';
 import { isMarked } from '../lib/needs';
 import { placeOf } from '../lib/openFile';
-import { firstTicked, MOST_POINTS, practiseAgain, toSend, type PracticePoint } from '../lib/practiseAgain';
+import { firstTicked, leftEmpty, MOST_POINTS, practiseAgain, toSend, type EmptyQuestion, type PracticePoint } from '../lib/practiseAgain';
 import type { AnswerKey } from '../lib/questions';
 import { loadKey, tasksCol, textOf, type AnswerDoc, type Task } from '../lib/tasks';
 import { notesNow } from '../lib/versions';
@@ -60,8 +60,8 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
   const [all, setAll] = useState(false), [ticks, setTicks] = useState<string[] | null>(null), [making, setMaking] = useState(false);
   const navigate = useNavigate(), here = placeOf(useLocation(), c.name);
   const uids = useMemo(() => learners.map((l) => l.authUid).filter(Boolean), [learners]);
-  const { points, learners: read } = useMemo(() => {
-    if (!tasks) return { points: [], learners: 0 };
+  const { points, learners: read, empty } = useMemo(() => {
+    if (!tasks) return { points: [], learners: 0, empty: [] };
     const codes = c.codes?.length ? c.codes : DEFAULT_CODES, texts = answers.filter((a) => a.itemId === item.id);
     // Writing that has been marked, with the codes the learner was shown, and conversations whose feedback has been sent.
     const written = texts.flatMap((a) => Object.keys(a.responses ?? {}).filter((qid) => isMarked(a.marks?.[qid])).map((qid) => {
@@ -69,7 +69,7 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
       return { uid: a.learnerUid, name: '', mistakes: sentMistakes(textOf(a.responses[qid]), notesNow(notes.filter((n) => n.taskId === a.taskId && n.qid === qid && n.learnerUid === a.learnerUid), a, qid), codes, drafts) };
     }));
     const talked = mistakeRows(checks.filter((x) => x.kind === 'talk' && x.state === 'given'));
-    return practiseAgain({ item, tasks, answers, uids, early, feedback: [...written, ...talked], ready });
+    return { ...practiseAgain({ item, tasks, answers, uids, early, feedback: [...written, ...talked], ready }), empty: leftEmpty({ item, tasks, answers, uids, ready }) };
   }, [tasks, answers, uids, early, checks, notes, c.codes, item, ready]);
   const ticked = (ticks ?? firstTicked(points)).filter((id) => points.some((p) => p.id === id)), chosen = points.filter((p) => ticked.includes(p.id));
   const shown = all ? points : points.slice(0, 6), full = ticked.length >= MOST_POINTS, self = isSelfPractice(item.type), exam = item.type === 'exam';
@@ -81,8 +81,9 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
       {failed ? <p className="cw-topic rp-empty" role="alert">We couldn’t read the lesson’s questions. Check your connection and open this lesson’s results again.</p>
         : !tasks ? <p className="cw-topic rp-empty" role="status">One moment…</p>
         : !points.length ? <p className="cw-topic rp-empty">{read
-          ? `No question was a problem for the class so far. A question appears here when ${uids.length > 2 ? 'two or more learners get' : 'a learner gets'} the answer wrong.`
-          : exam ? 'Nothing here yet. When the exam is marked, the questions your learners got wrong most often appear here.'
+          ? empty.length ? `${uids.length > 2 ? 'No question was wrong for two or more learners' : 'No question was answered wrongly'}, but some were left empty.`
+          : `No question was a problem for the class so far. A question appears here when ${uids.length > 2 ? 'two or more learners get' : 'a learner gets'} the answer wrong.`
+          : exam ? `Nothing here yet. When the ${examWord(item)} is marked, the questions your learners got wrong most often appear here.`
           : 'Nothing here yet. When learners check their answers, the questions most of them got wrong appear here.'}</p>
         : <>
           <p className="hint">The questions your learners got wrong most often come first. {self ? 'An answer put right later still counts.' : exam ? '' : 'If a learner tried again, their newest answer counts.'} Only teachers see this list.</p>
@@ -95,9 +96,25 @@ export function PractiseAgain({ c, item, learners, answers, early, ready }: { c:
             </div>}
           </div>
         </>}
+      {tasks && !failed && empty.length > 0 && <LeftEmpty list={empty} />}
       {making && <Suspense fallback={null}><LessonToolDialog classId={c.id} itemId={item.id} mode="practice" points={chosen.map(toSend)} onClose={() => setMaking(false)}
         onApplied={() => showDone(`Added to “${item.title}”.`, 'Open the lesson', () => navigate(`/class/${c.id}/lesson/${item.id}`, { state: { from: here } }))} /></Suspense>}
     </section>
+  );
+}
+
+/** The questions with no answer: they are not mistakes, so nothing is made from them, but the teacher should know. */
+function LeftEmpty({ list }: { list: EmptyQuestion[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <div className="cw-topic rp-again-card">
+      <h4>Left empty</h4>
+      <ol>{(all ? list : list.slice(0, 6)).map((q) => <li key={q.id}><div className="rp-again-row">
+        <span className="rp-again-q"><b>{q.question}</b><small>{q.task}</small></span>
+        <span className="rp-again-n">{q.n} of {q.of} {q.of === 1 ? 'learner' : 'learners'}</span>
+      </div></li>)}</ol>
+      {list.length > 6 && <button type="button" className="rp-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
+    </div>
   );
 }
 

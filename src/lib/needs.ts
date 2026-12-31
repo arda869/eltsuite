@@ -22,10 +22,16 @@ export function groupWork<T extends NeedsAnswer>(answers: T[], a: T): T[] {
   return key ? [a, ...answers.filter((x) => x !== a && (x.learnerId !== a.learnerId || x.taskId !== a.taskId) && groupKey(x) === key && JSON.stringify(x.responses) === text)] : [a];
 }
 const oncePerGroup = () => { const seen = new Set<string>(); return (a: NeedsAnswer) => { const k = groupKey(a); if (!k) return true; if (seen.has(k)) return false; seen.add(k); return true; }; };
-export type NeedsItem = Pick<Item, 'id' | 'type'> & { examReleased?: boolean };
-/** `mark`: work to read and mark, the same pieces as Reports → To mark. `exams`: handed-in exams with nothing to mark by hand,
- * whose results aren’t released yet. One count, for Home, Classes, a class and its lessons. */
-export type Needs = { mark: number; corrections: number; exams?: number };
+export type NeedsItem = Pick<Item, 'id' | 'type'> & { exam?: Item['exam']; examReleased?: boolean; work?: Item['work'] };
+/** The self-practice task with No checking that this answer is in: nobody presses a button there, so it is never `checked`. */
+export const savedUnit = (a: Pick<NeedsAnswer, 'taskId' | 'checked'>, item: NeedsItem | null | undefined) =>
+  a.checked || !item?.work || item.work.of !== item.id || (item.type !== 'practice' && item.type !== 'homework') ? undefined : item.work.units.find((u) => !!u.own && u.t.includes(a.taskId));
+/** `mark`: work to read and mark, the same pieces as Reports → To mark. `exams` and `tests`: handed in, with nothing to mark by hand,
+ * and the results aren’t released yet. One count, for Home, Classes, a class and its lessons. */
+export type Needs = { mark: number; corrections: number; exams?: number; tests?: number };
+/** Exams and tests whose results wait to be released, in words after their number. */
+export const heldWord = (n: Pick<Needs, 'exams' | 'tests'>) => { const { exams = 0, tests = 0 } = n, one = exams + tests === 1; return tests && exams ? 'tests and exams' : `${tests ? 'test' : 'exam'}${one ? '' : 's'}`; };
+export const heldCount = (n: Pick<Needs, 'exams' | 'tests'>) => (n.exams ?? 0) + (n.tests ?? 0);
 
 export const EXAM_MARKER = '__exam__';
 
@@ -44,7 +50,8 @@ export function waitingFlag(a: Pick<NeedsAnswer, 'toMark' | 'marks' | 'correctio
 export function answerNeeds(a: NeedsAnswer, item: NeedsItem | null | undefined): { mark: boolean; corrections: number } {
   if (!item) return { mark: false, corrections: 0 };
   if (a.taskId === EXAM_MARKER) return { mark: !!a.examSubmittedMs && item.type === 'exam' && (!item.examReleased || !!a.examHeld), corrections: 0 };
-  return { mark: !!a.checked && (a.toMark ?? []).some((id) => !isMarked(a.marks?.[id])), corrections: resubmitted(a) };
+  // With No checking, `toMark` is there once the learner has finished the task (waitingSync.ts).
+  return { mark: (!!a.checked || !!savedUnit(a, item)) && (a.toMark ?? []).some((id) => !isMarked(a.marks?.[id])), corrections: resubmitted(a) };
 }
 
 type Sent = { id: string; name?: string; secs?: number };
@@ -83,8 +90,8 @@ const withWriting = (answers: NeedsAnswer[], itemOf: (id: string) => NeedsItem |
   new Set(answers.filter((a) => a.taskId !== EXAM_MARKER && answerNeeds(a, itemOf(a.itemId)).mark).map((a) => `${a.itemId}_${a.learnerId}`));
 
 /** Adds one answer’s needs up. */
-function addUp(out: Needs, a: NeedsAnswer, n: { mark: boolean; corrections: number }, writing: Set<string>, once: (a: NeedsAnswer) => boolean) {
-  if (n.mark && a.taskId === EXAM_MARKER) { if (!writing.has(`${a.itemId}_${a.learnerId}`)) out.exams = (out.exams ?? 0) + 1; }
+function addUp(out: Needs, a: NeedsAnswer, n: { mark: boolean; corrections: number }, writing: Set<string>, once: (a: NeedsAnswer) => boolean, item: NeedsItem | undefined) {
+  if (n.mark && a.taskId === EXAM_MARKER) { if (!writing.has(`${a.itemId}_${a.learnerId}`)) { const k = item?.exam?.test ? 'tests' : 'exams'; out[k] = (out[k] ?? 0) + 1; } }
   else if (n.mark && once(a)) out.mark++;
   out.corrections += n.corrections;
 }
@@ -96,7 +103,7 @@ const byId = (items: NeedsItem[] | Record<string, NeedsItem>) =>
 export function classNeeds(answers: NeedsAnswer[], items: NeedsItem[] | Record<string, NeedsItem>): Needs {
   const all = byId(items);
   const out: Needs = { mark: 0, corrections: 0 }, once = oncePerGroup(), writing = withWriting(answers, (id) => all[id]);
-  for (const a of answers) addUp(out, a, answerNeeds(a, all[a.itemId]), writing, once);
+  for (const a of answers) addUp(out, a, answerNeeds(a, all[a.itemId]), writing, once, all[a.itemId]);
   return out;
 }
 
@@ -106,14 +113,14 @@ export function itemNeeds(answers: NeedsAnswer[], item: NeedsItem): Needs & { ta
   const mine = answers.filter((a) => a.itemId === item.id), writing = withWriting(mine, () => item), once = oncePerGroup();
   for (const a of mine) {
     const n = answerNeeds(a, item);
-    addUp(out, a, n, writing, once);
+    addUp(out, a, n, writing, once, item);
     if ((n.mark || n.corrections) && !out.taskId && a.taskId !== EXAM_MARKER) out.taskId = a.taskId;
   }
   return out;
 }
 
 // "2 to mark", "1 correction", "3 exams to release". Nothing when nothing waits. `label` is the words after the number.
-export type NeedLabel = { kind: 'mark' | 'corrections' | 'exams' | 'join'; n: number; label: string; text: string };
+export type NeedLabel = { kind: 'mark' | 'corrections' | 'exams' | 'tests' | 'join'; n: number; label: string; text: string };
 export function needsLabels(n: Partial<Needs> & { join?: number }): NeedLabel[] {
   const out: NeedLabel[] = [];
   const add = (kind: NeedLabel['kind'], count: number | undefined, label: string) => {
@@ -121,6 +128,7 @@ export function needsLabels(n: Partial<Needs> & { join?: number }): NeedLabel[] 
   };
   add('mark', n.mark, 'to mark');
   add('corrections', n.corrections, n.corrections === 1 ? 'correction' : 'corrections');
+  add('tests', n.tests, n.tests === 1 ? 'test to release' : 'tests to release');
   add('exams', n.exams, n.exams === 1 ? 'exam to release' : 'exams to release');
   add('join', n.join, n.join === 1 ? 'request to join' : 'requests to join');
   return out;

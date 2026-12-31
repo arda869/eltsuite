@@ -299,3 +299,6 @@ steps:
       node test/own-rooms-ui.mjs --only='seven people'
   - name: Google and password sign-in retain the same identity
     run: npx --yes firebase-tools@14 emulators:exec --config test/firebase-auth.json --only auth --project demo-ai-access "node test/password-link-integration.mjs"
+  - name: Marks for work with no Check, empty questions, averages and learnt words (Firebase simulated)
+    timeout-minutes: 10
+    run: node test/marks-shown.mjs

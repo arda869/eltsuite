@@ -170,10 +170,10 @@ export function StudyHub({ set, cfg, cards, owner, learners, start = null, modes
         </ul>
         {done && done.k !== 'opened' && <p className="hint st-left">{leftToDo(done, { cards: study.progress, test: study.test }, cards.map((c) => c.id))}</p>}
         {counts.said > 0 && (() => {
-          // Saying “I know it” is the learner's own judgement; answering right twice makes a card known.
+          // Saying “I know it” is the learner's own judgement; answering right on two days makes a card known.
           const ways = list.filter((m) => ['learn', 'write', 'spell', 'test'].includes(m.k)).map((m) => m.label);
           const where = ways.length > 1 ? `${ways.slice(0, -1).join(', ')} or ${ways[ways.length - 1]}` : ways[0];
-          return <p className="hint st-said">You said you know {counts.said === 1 ? '1 card' : `${counts.said} cards`}.{where ? ` Answer ${counts.said === 1 ? 'it' : 'each one'} right twice in ${where} to make ${counts.said === 1 ? 'it' : 'them'} known.` : ''}</p>;
+          return <p className="hint st-said">You said you know {counts.said === 1 ? '1 card' : `${counts.said} cards`}.{where ? ` Answer ${counts.said === 1 ? 'it' : 'each one'} right on two different days in ${where} to make ${counts.said === 1 ? 'it' : 'them'} known.` : ''}</p>;
         })()}
         </div>
         {!ready && list.length === 1 && ASKS.includes(list[0].k) && <button type="button" className="btn primary st-go" disabled={list[0].k === 'spell' && !heard.on} onClick={() => setMode(list[0].k)}>Practise</button>}
@@ -482,7 +482,7 @@ export function Options({ options, answer, picked, onPick }: { options: string[]
 
 // ------------------------------------------------------------------ learn
 
-// Each card is first a choice, then written. A card is learnt when it is written correctly; a wrong
+// Each card is first a choice, then written. A card is done when it is written correctly; a wrong
 // answer sends it back a step. Rounds of seven, with the cards still to learn first.
 function Learn({ cfg, cards, all, study, opts, onClose }: AskProps) {
   const ROUND = 7;
@@ -514,7 +514,7 @@ function Learn({ cfg, cards, all, study, opts, onClose }: AskProps) {
       ? attempt(card.id, 'choice', 'choices', right ? 'right' : 'wrong')
       : attempt(card.id, 'written', shownAnswer.current.has(card.id) ? 'answer' : 'none', writtenOut(extra.verdict ?? (right ? 'right' : 'wrong'), extra.typed ?? ''));
     if (!right) shownAnswer.current.add(card.id);
-    // A near miss is written again, later: it is neither learnt nor sent back to the choice.
+    // A near miss is written again, later: it is neither done nor sent back to the choice.
     setFb({ verdict: extra.verdict ?? (right ? 'right' : 'wrong'), typed: extra.typed, picked: extra.picked, next: right ? (kind === 'choice' ? 1 : 2) : extra.verdict === 'close' ? st : Math.max(0, st - 1), a });
   };
   const advance = () => {
@@ -534,11 +534,11 @@ function Learn({ cfg, cards, all, study, opts, onClose }: AskProps) {
   const bar = <><Steps label="This round" done={between ? 1 : pos} of={between ? 1 : Math.max(1, queue.length)} />{card && !between ? <StarButton on={!!study.progress[card.id]?.star} onClick={() => study.star(card.id)} /> : <span className="fl-ic" />}</>;
   return (
     <Full label="Learn" onClose={onClose} bar={bar}>
-      {!left.length && !fb ? <RoundEnd cfg={cfg} accent={opts.accent} title="You’ve learnt every card" good={cards} hard={[]} names={['Learnt', '']} actions={<>
+      {!left.length && !fb ? <RoundEnd cfg={cfg} accent={opts.accent} title="You’ve done every card" good={cards} hard={[]} names={['Right today', '']} actions={<>
           <button type="button" className="btn" onClick={() => (setStage(Object.fromEntries(cards.map((c) => [c.id, 0]))), setQueue([]), setPos(0), setRoundNo(1), setBetween(null))}>Learn them again</button>
           <button type="button" className="btn primary" autoFocus onClick={onClose}>Finish</button>
         </>} />
-        : between ? <RoundEnd cfg={cfg} accent={opts.accent} title={`Round ${roundNo - 1} done`} line={`You’ve learnt ${learnt} of ${cards.length} ${cards.length === 1 ? 'word' : 'words'}.`} good={of(between.right).filter((c) => !between.wrong.includes(c.id))} hard={of(between.wrong)} names={['Right', 'To see again']} actions={<>
+        : between ? <RoundEnd cfg={cfg} accent={opts.accent} title={`Round ${roundNo - 1} done`} line={`You’ve done ${learnt} of ${cards.length} ${cards.length === 1 ? 'word' : 'words'}.`} good={of(between.right).filter((c) => !between.wrong.includes(c.id))} hard={of(between.wrong)} names={['Right', 'To see again']} actions={<>
           <button type="button" className="btn" onClick={onClose}>Finish</button>
           <button type="button" className="btn primary" autoFocus onClick={() => setBetween(null)}>Next round</button>
         </>} />
@@ -547,7 +547,7 @@ function Learn({ cfg, cards, all, study, opts, onClose }: AskProps) {
           onPick={(o) => !fb && answerWith(normalise(o) === normalise(s.back), { picked: o })}
           onWrite={(text) => { if (fb) return; const v = check(text, s.back, withGap(ruleFor(cfg, card, s.backField), s)); answerWith(v === 'right', { typed: text, verdict: v }); }}
           onNext={advance} onOverride={kind === 'written' && fb?.a ? override : undefined}>
-          <span className="fl-left">{learnt} of {cards.length} {cards.length === 1 ? 'word' : 'words'} learnt</span>
+          <span className="fl-left">{learnt} of {cards.length} {cards.length === 1 ? 'word' : 'words'} done</span>
         </QuestionCard>}
     </Full>
   );

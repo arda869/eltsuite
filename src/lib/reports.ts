@@ -13,8 +13,15 @@ import { useSurveyWork } from './survey';
 import { withSurveyWork } from './surveyWork';
 import { toolOf } from './itemKind';
 import { workDone } from './lessonWork';
-import { answerNeeds } from './needs';
+import { answerNeeds, savedUnit } from './needs';
 import { asHandedIn } from './versions';
+
+/** An answer as teachers have it. `kept`: a teacher marked it though nothing was handed in (No checking), and that mark counts.
+ *  Only teachers' screens say so: a learner's own pages stay as they were. */
+const forTeacher = (d: AnswerDoc): AnswerDoc => {
+  const a = asHandedIn(d);
+  return !a.checked && Object.keys(a.marks ?? {}).length ? { ...a, kept: true } : a;
+};
 
 // Progress reports: answers across every lesson, self-practice and older exam, plus attendance.
 
@@ -24,7 +31,7 @@ export function useClassAnswers(classId: string, on = true) {
   const [list, setList] = useState<AnswerDoc[]>([]);
   useEffect(() => {
     if (!classId || !on) return;
-    return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => asHandedIn(d.data() as AnswerDoc))), () => {});
+    return onSnapshot(collection(db, 'classes', classId, 'answers'), (s) => setList(s.docs.map((d) => forTeacher(d.data() as AnswerDoc))), () => {});
   }, [classId, on]);
   const surveys = useSurveyWork(classId, on), marked = useWithExamMarks(classId, list, on);
   return useMemo(() => withSurveyWork(marked, surveys), [marked, surveys]);
@@ -34,7 +41,7 @@ export function useItemAnswers(classId: string, itemId: string, exam: boolean) {
   const [list, setList] = useState<AnswerDoc[]>([]);
   useEffect(() => {
     if (!classId || !itemId) return;
-    return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('itemId', '==', itemId)), (s) => setList(s.docs.map((d) => asHandedIn(d.data() as AnswerDoc))), () => {});
+    return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('itemId', '==', itemId)), (s) => setList(s.docs.map((d) => forTeacher(d.data() as AnswerDoc))), () => {});
   }, [classId, itemId]);
   return useWithExamMarks(classId, list, exam);
 }
@@ -54,7 +61,7 @@ export function useMyAnswersState(classId: string, uid?: string, teacher = false
     setError(false);
     if (!classId || !uid) return;
     return onSnapshot(query(collection(db, 'classes', classId, 'answers'), where('learnerUid', '==', uid), ...(itemId ? [where('itemId', '==', itemId)] : [])), (s) => {
-      const now = s.docs.map((d) => (teacher ? asHandedIn(d.data() as AnswerDoc) : d.data() as AnswerDoc));
+      const now = s.docs.map((d) => (teacher ? forTeacher(d.data() as AnswerDoc) : d.data() as AnswerDoc));
       if (keep) keepKnown(known, now);
       setList(now);
       setLoaded(true);
@@ -111,13 +118,13 @@ export function pointsOf(checked: AnswerDoc[]) {
 // One learner's result on one item.
 export const isIn = (s: Status) => s === 'submitted' || s === 'marked';
 /** `toMark`: in a handed-in exam, how many pieces of writing or files wait for the teacher. Until none do, there is no total. */
-export type ItemResult = { /** A teacher opened the exam again. */ again: boolean; /** Handed in again since the results, which aren't released for this learner. */ held: boolean; toMark: number; status: Status; score: number; total: number; pct: number | null; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
+export type ItemResult = { /** A teacher opened the exam again. */ again: boolean; /** Handed in again since the results, which aren't released for this learner. */ held: boolean; toMark: number; status: Status; score: number; total: number; /** What counts in averages: the first try where it is known, else the only score there is. */ pct: number | null; /** The first try, when the latest one is different. */ first?: { score: number; total: number }; late: boolean; tasksDone: number; tasksTotal: number; submittedAt?: number };
 export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string): ItemResult {
   const mine = answers.filter((a) => a.itemId === item.id);
   // What this learner has to do, when the lesson says: a text to read or a classmate's task is never waited for.
   const work = item.type === 'exam' ? null : workDone(item, mine, learnerId ?? mine[0]?.learnerId);
   const handIn = item.type === 'exam' ? mine.find((a) => a.taskId === '__exam__') : undefined, examSubmittedAt = handIn?.examSubmittedMs, again = !!handIn?.examOpenAgain;
-  const checked = mine.filter((a) => a.checked && a.taskId !== '__exam__');
+  const checked = mine.filter((a) => (a.checked || (a.kept && savedUnit(a, item))) && a.taskId !== '__exam__');
   const { score, total, blank } = pointsOf(checked);
   const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const started = mine.some((a) => a.checked || a.survey || a.spoken || Object.keys(a.responses ?? {}).length > 0);
@@ -126,15 +133,37 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null) || Object.values(a.marks ?? {}).some((m) => m.given && m.fields));
   const status: Status = again ? 'in-progress' : examSubmittedAt ? (marked ? 'marked' : 'submitted') : !started ? 'not-started' : allIn ? (marked ? 'marked' : 'submitted') : 'in-progress';
   const outOf = total + blank;
-  const pct = outOf > 0 && !toMark && !again ? Math.round((score / outOf) * 100) : null;
-  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct, late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
+  const pct = outOf > 0 && !toMark && !again ? percent({ score, total: outOf }) : null;
+  // Work done again counts as it was the first time. One task whose first try isn't known, and the lesson's isn't.
+  const known = item.type !== 'exam' && pct !== null && checked.some((a) => a.first) && checked.every((a) => a.first || !((a.attempts ?? 1) > 1));
+  const was = known ? pointsOf(checked.map((a) => (a.first ? { ...a, score: a.first.score, total: a.first.total } : a))) : null, wasOf = was ? was.total + was.blank : 0;
+  const first = was && wasOf > 0 && (was.score !== score || wasOf !== outOf) ? { score: was.score, total: wasOf } : undefined;
+  return { again, held: !!handIn?.examHeld, toMark, status, score, total: outOf, pct: first ? percent(first) : pct, ...(first ? { first } : {}), late: mine.some((a) => stillLate(a, item.due)), tasksDone: work?.of ? work.done : checked.length, tasksTotal, submittedAt: examSubmittedAt || Math.max(0, ...checked.map((a) => a.submittedAt ?? 0)) || undefined };
 }
+
+const percent = (r: { score: number; total: number }) => Math.round((r.score / r.total) * 100);
+/** The latest try, in percent: what the learner has now. */
+export const nowPct = (r: Pick<ItemResult, 'pct' | 'first' | 'score' | 'total'>) => (r.first ? percent(r) : r.pct);
+/** “First 2 of 8, now 8 of 8”, or nothing when there is one score to tell. */
+export const triesSay = (r: Pick<ItemResult, 'first' | 'score' | 'total'>) => (r.first ? `First ${r.first.score} of ${r.first.total}, now ${r.score} of ${r.total}` : '');
+/** The score, in a table and a download. */
+export const scoreSays = (r: Pick<ItemResult, 'pct' | 'first' | 'score' | 'total'>) => (r.pct === null ? '' : triesSay(r) || `${r.score} / ${r.total}`);
+/** Said once, by results where a learner's first and latest tries differ. */
+export const FIRST_COUNTS = 'Averages count the first try.';
 
 /** The class's average on one item: the mean of its learners' own results, whatever the number of their tasks. */
 export function itemAverage(results: Pick<ItemResult, 'pct'>[]): number | null {
   const given = results.flatMap((r) => (r.pct === null ? [] : [r.pct]));
   return given.length ? Math.round(given.reduce((s, v) => s + v, 0) / given.length) : null;
 }
+
+/** A learner's average: the mean of their results, and how many pieces of work it is from. */
+export function averageOf(results: Pick<ItemResult, 'pct'>[]): { pct: number | null; n: number } {
+  return { pct: itemAverage(results), n: results.filter((r) => r.pct !== null).length };
+}
+export const fromPieces = (n: number) => `from ${n} ${n === 1 ? 'piece' : 'pieces'} of work`;
+/** Fewer results than this say too little about a learner to call for help. */
+export const ENOUGH = 3;
 
 // How far the class has got with one item: learners who have handed it in (or finished it)
 // and learners who have started, out of all the learners in the class.

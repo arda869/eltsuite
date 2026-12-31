@@ -10,6 +10,7 @@ import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 // a sheet on a phone. There is nowhere to write why.
 
 const SIZES = [[undefined, 'Normal'], ['L', 'Large'], ['XL', 'Extra large']] as const;
+const EXTRA = [[undefined, 'None'], [25, '25%'], [50, '50%'], [100, '100%']] as const;
 const WHY = 'Set what helps. You don’t need to say why.';
 
 export function LearnerSupport({ c, learner, phone = false, back, onClose }: { c: ClassDoc; learner: Learner; phone?: boolean; back?: () => void; onClose: () => void }) {
@@ -20,9 +21,11 @@ export function LearnerSupport({ c, learner, phone = false, back, onClose }: { c
     { k: 'script', name: 'Script with sound and video', hint: 'Also when it’s hidden for the class. In a test, only if the test allows it', on: !!s.script, turn: () => set({ script: s.script ? undefined : true }) },
     { k: 'simple', name: 'Simple look for minigames', hint: `On ${first}’s own screen only`, on: !!s.simple, turn: () => set({ simple: s.simple ? undefined : true }) },
   ];
-  const sizes = <span className="seg small-seg" role="radiogroup" aria-label="Text size" onKeyDown={radioKeys}>
-    {SIZES.map(([v, name]) => <button key={name} type="button" role="radio" aria-checked={s.size === v} tabIndex={s.size === v ? 0 : -1} className={s.size === v ? 'on' : ''} onClick={() => set({ size: v })}>{name}</button>)}
+  const one = <V,>(label: string, all: readonly (readonly [V, string])[], now: V, choose: (v: V) => void) => <span className="seg small-seg" role="radiogroup" aria-label={label} onKeyDown={radioKeys}>
+    {all.map(([v, name]) => <button key={name} type="button" role="radio" aria-checked={now === v} tabIndex={now === v ? 0 : -1} className={now === v ? 'on' : ''} onClick={() => choose(v)}>{name}</button>)}
   </span>;
+  const sizes = one<Support['size']>('Text size', SIZES, s.size, (size) => set({ size })), more = one<Support['extra']>('Extra time', EXTRA, s.extra, (extra) => set({ extra }));
+  const about = 'In tests they start from now on, and in minigames they play alone. A test can have its own amount';
   const own = `${first} can still choose a different font and text size in their own settings. Only you, the class’s other teachers and ${first} can see this.`;
   const wait = <p className="hint" role={failed ? 'alert' : 'status'}>{failed ? 'We couldn’t load this. Check your connection, close this and open it again.' : 'One moment…'}</p>;
   if (phone) return <PhoneSheet title={`Support for ${first}`} sub={WHY} onClose={onClose} back={back} className="lsup">
@@ -30,6 +33,7 @@ export function LearnerSupport({ c, learner, phone = false, back, onClose }: { c
       <SheetRow label={rows[0].name} hint={rows[0].hint} checked={rows[0].on} onClick={rows[0].turn} />
       <div className="lsup-size"><b>Text size</b>{sizes}</div>
       {rows.slice(1).map((r) => <SheetRow key={r.k} label={r.name} hint={r.hint} checked={r.on} onClick={r.turn} />)}
+      <div className="lsup-size"><b>Extra time</b><small className="hint">{about}</small>{more}</div>
       <p className="hint">{own}</p>
     </>}
   </PhoneSheet>;
@@ -42,6 +46,7 @@ export function LearnerSupport({ c, learner, phone = false, back, onClose }: { c
       {row(rows[0])}
       <div className="set-row"><span className="set-row-t"><b>Text size</b></span><span className="set-row-c">{sizes}</span></div>
       {rows.slice(1).map(row)}
+      <div className="set-row"><span className="set-row-t"><b>Extra time</b><span className="hint">{about}</span></span><span className="set-row-c">{more}</span></div>
       <p className="hint">{own}</p>
     </div>}
   </Window>;

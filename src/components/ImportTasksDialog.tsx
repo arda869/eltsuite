@@ -98,7 +98,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
         {phone && step !== 'class' && <button type="button" className="it-back" onClick={stepBack}><UiIcon name="back" size={18} /><span>{step === 'tasks' ? lessons.find((l) => l.id === fromItem)?.title : classes.find((c) => c.id === fromClass)?.name}</span></button>}
         {phone && step === 'class' && <ClassRows classes={classes} picked={[]} label="Classes" onPick={(id) => { setFromClass(id); setStep('lesson'); }} />}
         {phone && step === 'class' && looked && !classes.length && <span className="hint">No classes yet. Make a class and its lessons will be here.</span>}
-        {phone && step === 'lesson' && <DestinationPicker opens label="Lessons" loading={!looked} empty="No lessons in this class yet." selected="" items={lessons.map((l) => ({ id: l.id, label: l.title, icon: 'lessonF2f', detail: GROUP_ONE[groupOf(l.type)] + (l.id === itemId && fromClass === classId ? ' · this lesson' : '') }))} onSelect={(id) => { setFromItem(id); setStep('tasks'); }} />}
+        {phone && step === 'lesson' && <DestinationPicker opens label="Lessons" loading={!looked} empty="No lessons in this class yet." selected="" items={lessons.map((l) => ({ id: l.id, label: l.title, icon: 'lessonF2f', detail: GROUP_ONE[groupOf(l)] + (l.id === itemId && fromClass === classId ? ' · this lesson' : '') }))} onSelect={(id) => { setFromItem(id); setStep('tasks'); }} />}
         {!phone && <div className="it-pick">
           <label className="field">
             Class
@@ -109,7 +109,7 @@ export function ImportTasksDialog({ classId, itemId, title, onClose, onStart, ta
             <NSelect value={fromItem} onChange={(e) => setFromItem(e.target.value)} disabled={!lessons.length}>
               {lessons.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {GROUP_ONE[groupOf(l.type)]} · {l.title}
+                  {GROUP_ONE[groupOf(l)]} · {l.title}
                   {l.id === itemId && fromClass === classId ? ' (this lesson)' : ''}
                 </option>
               ))}

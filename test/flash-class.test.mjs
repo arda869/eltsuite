@@ -19,7 +19,8 @@ const now = Date.UTC(2026, 11, 18, 9);
 let n = 0;
 const attempt = (o) => ({ id: 'a' + ++n, card: 'c', mode: 'write', kind: 'written', dir: 'front', help: 'none', out: 'right', ...o });
 const run = (list, p) => list.reduce((acc, a) => F.applyAttempt(acc, a, now), p);
-const knownCard = () => run([attempt(), attempt()]);
+// Right yesterday, and right again today.
+const knownCard = () => F.applyAttempt(F.applyAttempt(undefined, attempt(), now - F.DAY), attempt(), now);
 const ids = ['c1', 'c2', 'c3'];
 
 // ------------------------------------------------------------------ what counts as done
@@ -51,6 +52,16 @@ test('who is done follows the rule: opened it, every card right twice, or 80% in
   assert.equal(F.learnerStatus(rule, { cards: {}, test: { best: 79, last: 79, n: 3, at: now } }, ids), 'started');
   assert.equal(F.learnerStatus(rule, { cards: {}, test: { best: 80, last: 40, n: 3, at: now } }, ids), 'done', 'the best score counts, not the latest');
   assert.equal(F.STATUS_LABEL.started, 'Started');
+});
+
+test('a set due tomorrow can be finished in one sitting, and its cards are known only after a second day', () => {
+  const today = () => run([attempt(), attempt()]), rec = { cards: { c1: today(), c2: today(), c3: today() } };
+  assert.equal(F.isDone({ k: 'known' }, rec, ids), true);
+  assert.equal(F.leftToDo({ k: 'known' }, rec, ids), 'You’ve finished this set.');
+  assert.equal(F.statusOf(rec.cards.c1), 'learning', 'two answers in one sitting made the card known');
+  // Two in a row: right, wrong, right isn't finished, nor is saying “I know it” twice.
+  const missed = run([attempt(), attempt({ out: 'wrong' }), attempt()]), said = run([1, 2].map(() => attempt({ kind: 'self', out: 'know' })));
+  for (const c3 of [missed, said]) assert.equal(F.isDone({ k: 'known' }, { cards: { ...rec.cards, c3 } }, ids), false);
 });
 
 test('a Test score counts only when the test asked about enough of the set', () => {

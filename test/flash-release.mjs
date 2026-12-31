@@ -88,13 +88,20 @@ const uidOf = (p) => p.evaluate(() => sessionStorage.getItem('mockuid'));
 async function writeAll(p, answers) {
   await p.locator('.st-mode:has(strong:text-is("Write"))').click();
   for (let n = 0; n < Object.keys(answers).length; n++) {
-    const m = (await p.locator('.st-prompt-t').innerText()).trim();
+    const m = (await p.locator('.fl-hint-m').innerText()).trim();
     await p.getByLabel('Your answer').fill(answers[m]);
     await p.getByRole('button', { name: 'Check', exact: true }).click();
     await p.getByRole('button', { name: 'Continue', exact: true }).click();
   }
-  await p.getByText(/right first time/).waitFor();
-  await p.getByRole('button', { name: 'All ways to study' }).click();
+  await p.locator('.fl-sum', { hasText: 'Every word right first time' }).waitFor();
+  await p.getByRole('button', { name: 'Finish', exact: true }).click();
+  await p.locator('.st-mode').first().waitFor();
+}
+// Back to the ways to study. Learn and Write fill the window and close; on a phone the others lead back from their
+// top row, and on a computer with a button.
+async function back(p) {
+  await p.locator('.fl-full').getByRole('button', { name: 'Close', exact: true }).or(p.getByRole('button', { name: /all ways to study/i })).first().click();
+  await p.locator('.st-mode').first().waitFor();
 }
 const legend = (p) => p.locator('.st-legend').innerText().then((t) => t.replace(/\s+/g, ' '));
 // Nothing on the page is wider than the window.
@@ -102,7 +109,7 @@ async function fits(p, where) {
   const over = await p.evaluate(() => {
     const w = document.documentElement.clientWidth;
     const wide = document.documentElement.scrollWidth > w + 1;
-    const out = [...document.querySelectorAll('.st *, .deck-play *, .fsx *, .st-done *')].filter((el) => {
+    const out = [...document.querySelectorAll('.st *, .fl-full *, .deck-play *, .fsx *, .st-done *')].filter((el) => {
       const r = el.getBoundingClientRect();
       if (!r.width || getComputedStyle(el).position === 'fixed') return false;
       // Inside a box that scrolls on purpose (a wide table), it may go past the window.
@@ -137,8 +144,13 @@ const cases = {
     // The teacher sees them.
     await s.p.goto(`${base}/class/${s.demo.classId}/lesson/${itemId}`);
     await s.p.locator('.deck-table').waitFor();
-    const row = (await s.p.locator('.deck-table tbody tr', { hasText: 'Mia' }).innerText()).replace(/\s+/g, ' ');
-    assert.match(row, /Started/, row);
+    // She has started, and her three written answers are there: opening her row says so.
+    const mia = s.p.locator('.deck-table tbody tr.deck-one', { hasText: 'Mia' });
+    const row = (await mia.innerText()).replace(/\s+/g, ' ');
+    assert.match(row, /0 of 3/, row);
+    await mia.click();
+    const facts = (await s.p.locator('.deck-facts').innerText()).replace(/\s+/g, ' ');
+    assert.match(facts, /Right on their own 3 cards/, facts);
     await on.close();
   },
 
@@ -175,13 +187,13 @@ const cases = {
     // Flashcards: only the two cards with words, never a blank card.
     await p.locator('.st-mode:has(strong:text-is("Flashcards"))').click();
     if (shots) await p.screenshot({ path: `${shots}/release-copy-without-media-flashcards-phone.png` });
-    assert.equal((await p.locator('.st-sort .fs-pos').innerText()).trim(), '1 / 2');
-    await p.getByRole('button', { name: 'All ways to study' }).click();
+    assert.equal((await p.locator('.fcp-n').innerText()).trim(), '1 of 2');
+    await back(p);
     // Learn and Write ask only about the cards with words.
     for (const way of ['Learn', 'Write']) {
       await p.locator(`.st-mode:has(strong:text-is("${way}"))`).click();
       for (let n = 0; n < 4; n++) {
-        const q = p.locator('.st-prompt');
+        const q = p.locator('.fl-card');
         if (!(await q.count())) break;
         assert.ok((await q.first().innerText()).trim().length > 0, `${way} asked about a card with nothing to show`);
         if (await p.getByRole('group', { name: 'Choose the answer' }).count()) await p.getByRole('group', { name: 'Choose the answer' }).getByRole('button').first().click();
@@ -189,7 +201,7 @@ const cases = {
         await p.getByRole('button', { name: 'Continue', exact: true }).click();
         if (await p.getByRole('button', { name: 'Next round' }).count()) break;
       }
-      await p.getByRole('button', { name: 'All ways to study' }).click();
+      await back(p);
     }
     // Test asks about the two cards with words, and never shows an empty question.
     await p.locator('.st-mode:has(strong:text-is("Test"))').click();
@@ -218,36 +230,35 @@ const cases = {
       await p.locator('.st-mode').first().waitFor();
       await fits(p, `${vp.width} the ways to study`);
       const open = async (way) => { await p.locator(`.st-mode:has(strong:text-is("${way}"))`).click(); await p.waitForTimeout(300); };
-      const back = () => p.getByRole('button', { name: 'All ways to study' }).click();
       await open('Flashcards');
       await fits(p, `${vp.width} Flashcards, front`);
       if (shots && vp.width === 390) await p.screenshot({ path: `${shots}/release-long-phrase-flashcards-phone.png`, fullPage: true });
       await p.keyboard.press(' ');
       await p.waitForTimeout(500);
       await fits(p, `${vp.width} Flashcards, back`);
-      await back();
+      await back(p);
       await open('Learn');
       await fits(p, `${vp.width} Learn, choices`);
       if (shots && vp.width === 390) await p.screenshot({ path: `${shots}/release-long-phrase-learn-phone.png`, fullPage: true });
       await p.getByRole('group', { name: 'Choose the answer' }).getByRole('button').first().click();
       await fits(p, `${vp.width} Learn, feedback`);
-      await back();
+      await back(p);
       await open('Write');
       await p.getByLabel('Your answer').fill(long.slice(0, 60));
       await p.getByRole('button', { name: 'Check', exact: true }).click();
       await fits(p, `${vp.width} Write, feedback`);
-      await back();
+      await back(p);
       await open('Test');
       await p.getByRole('button', { name: 'Start the test', exact: true }).click();
       await fits(p, `${vp.width} Test`);
       await p.getByRole('button', { name: 'Check my answers', exact: true }).click();
       await fits(p, `${vp.width} Test, marked`);
-      await back();
+      await back(p);
       await open('Match');
       await p.getByRole('button', { name: 'Start', exact: true }).click();
       await fits(p, `${vp.width} Match`);
       if (shots && vp.width === 390) await p.screenshot({ path: `${shots}/release-long-phrase-match-phone.png`, fullPage: true });
-      await back();
+      await back(p);
       await open('Review');
       // The card answered in Learn is due now; the others are new, offered apart.
       if (!(await p.getByRole('button', { name: 'Show the answer', exact: true }).count())) await p.getByRole('button', { name: /new card/ }).click();

@@ -39,7 +39,7 @@ import { NextBanner, NextComing } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { usePhone } from '../lib/useMedia';
-import { useOlderWaitingFlagged } from '../lib/waitingSync';
+import { useOlderWaitingFlagged, useSavedWorkFlagged } from '../lib/waitingSync';
 
 type ItemWithTime = Item & { createdAt?: { toMillis: () => number } };
 
@@ -150,6 +150,7 @@ export function TeacherHome() {
   };
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const waiting = useClassWaiting(active.map((c) => c.id)), checks = useWaitingChecks(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id));
+  useSavedWorkFlagged(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id), items);
   // Work from before the counts began is flagged once, in the classes I can mark.
   useOlderWaitingFlagged(active.filter((c) => c.teacherId === user?.uid || c.coTeachers?.[user?.uid ?? '']?.role === 'co').map((c) => c.id), items);
 
@@ -323,7 +324,7 @@ export function TeacherHome() {
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
                       {waits.map((w) => (
-                        <Link key={w.kind} to={`/class/${c.id}${w.kind === 'exams' ? '' : '?tab=reports&view=mark'}`} className="cw-note wait" data-need={w.kind} aria-label={`${w.text} in ${c.name}`}>
+                        <Link key={w.kind} to={`/class/${c.id}${w.kind === 'exams' || w.kind === 'tests' ? '' : '?tab=reports&view=mark'}`} className="cw-note wait" data-need={w.kind} aria-label={`${w.text} in ${c.name}`}>
                           {w.n} {w.label}
                         </Link>
                       ))}

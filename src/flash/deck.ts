@@ -117,7 +117,7 @@ export const INLINE: InlineKind[] = [
   { key: 'flash-match', label: 'Match the cards', hint: 'Match words and meanings against the clock', use: one('match'),
     about: 'Learners match each word to its meaning against the clock and try to beat their own time. Each pair counts as a game answer.' },
   { key: 'flash-learn', label: 'Choose, then write', hint: 'Choose the meaning first, then write the word', use: one('learn'),
-    about: 'Short rounds. Learners choose the answer first, then write it. A card counts as known when they get it right twice in a row.' },
+    about: 'Short rounds. Learners choose the answer first, then write it. A card counts as known when they get it right on two different days.' },
   { key: 'flash-write', label: 'Write the word', hint: 'See the meaning and write the word', use: one('write'),
     about: 'Learners see the meaning and write the word. They see wrong answers again until they get each one right.' },
   { key: 'flash-spell', label: 'Listen and write', hint: 'Hear the word and write it', use: one('spell'),

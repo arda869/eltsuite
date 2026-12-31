@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Profile, TextSize } from './teacherProfile';
 
@@ -8,8 +8,9 @@ import type { Profile, TextSize } from './teacherProfile';
 //   font, size   where the learner's own reading settings start. What they choose themselves comes first
 //   script       the script is there with every sound and video that has one (functions/media/script-access.js)
 //   simple       minigames in the simple look, on this learner's own screen
+//   extra        so many percent more time in tests they start (functions/learning/extra-time.js) and in games they play alone
 
-export type Support = { font?: 'clear'; size?: Extract<TextSize, 'L' | 'XL'>; script?: true; simple?: true };
+export type Support = { font?: 'clear'; size?: Extract<TextSize, 'L' | 'XL'>; script?: true; simple?: true; extra?: 25 | 50 | 100 };
 
 const at = (classId: string, learnerId: string) => doc(db, 'classes', classId, 'support', learnerId);
 
@@ -22,6 +23,17 @@ export function useSupport(classId?: string, learnerId?: string): { is: Support 
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const is = key && got?.key === key ? got.is : null;
   return { is, failed: !!key && got?.key === key && !is };
+}
+
+/** Everyone's extra time in a class, by learner. For the teachers who can edit the class. */
+export function useAlwaysExtra(classId: string): Record<string, { percent: number }> {
+  const [all, setAll] = useState<Record<string, { percent: number }>>({});
+  useEffect(() => {
+    setAll({});
+    if (!classId) return;
+    return onSnapshot(collection(db, 'classes', classId, 'support'), (s) => setAll(Object.fromEntries(s.docs.filter((d) => d.get('extra')).map((d) => [d.id, { percent: d.get('extra') as number }]))), () => {});
+  }, [classId]);
+  return all;
 }
 
 /** Save all of it. With nothing on, nothing is kept. */
@@ -39,7 +51,7 @@ export function withSupport(p: Profile | null, s: Support | null): Profile | nul
 /** What is on, in words a learner reads. */
 export function supportWords(s: Support | null): string[] {
   if (!s) return [];
-  return [s.font && 'Clearer font', s.size && (s.size === 'XL' ? 'Extra large text' : 'Large text'), s.script && 'The script, with sound and video', s.simple && 'Minigames with a simple look'].filter((x): x is string => !!x);
+  return [s.font && 'Clearer font', s.size && (s.size === 'XL' ? 'Extra large text' : 'Large text'), s.script && 'The script, with sound and video', s.simple && 'Minigames with a simple look', s.extra && `${s.extra}% more time in tests and in games you play alone`].filter((x): x is string => !!x);
 }
 
 /** This learner's own, on every page they open. Nobody else's is ever read. */

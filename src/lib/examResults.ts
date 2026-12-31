@@ -1,4 +1,5 @@
-// The plain rules for a handed-in exam's results. Only type imports here, so they can be tested in Node.
+// The plain rules for a handed-in exam's results, with nothing of the app in them, so they can be tested in Node.
+import { minutesFor, type ExtraTime } from '../../functions/learning/extra-time.js';
 import type { AnswerDoc, Mark } from './tasks';
 import type { ExamRun } from './exam';
 
@@ -55,7 +56,7 @@ export function nextSettling(exam: { scope: string; minutes: number | null; rele
     if (run.scope !== exam.scope) continue;
     const m = have.get(run.uid);
     const at = run.submittedMs ? (!m || m.submittedMs !== run.submittedMs || sharedWith(exam.released, run) !== !!m.released || (!m.released && !m.apart) ? now : null)
-      : exam.minutes ? run.startMs + exam.minutes * 60_000 + GRACE_MS + 1000 : null;
+      : exam.minutes ? run.startMs + minutesFor(exam.minutes, run.extra)! * 60_000 + GRACE_MS + 1000 : null;
     if (at !== null) next = Math.min(next ?? Infinity, Math.max(at, now));
   }
   return next;
@@ -69,8 +70,8 @@ export function minutesFrom(typed: string): number | null | undefined {
 }
 
 /** Learners who are still writing and whose time would be over with this limit, when it isn't over now. */
-export const cutBy = <T extends { startMs: number; submittedMs?: number | null }>(runs: T[], was: number | null, next: number | null, now: number): T[] =>
-  !next ? [] : runs.filter((r) => !r.submittedMs && r.startMs + next * 60_000 <= now && !(was && r.startMs + was * 60_000 <= now));
+export const cutBy = <T extends { startMs: number; submittedMs?: number | null; extra?: ExtraTime }>(runs: T[], was: number | null, next: number | null, now: number): T[] =>
+  !next ? [] : runs.filter((r) => { const over = (minutes: number | null) => !!minutes && r.startMs + minutesFor(minutes, r.extra)! * 60_000 <= now; return !r.submittedMs && over(next) && !over(was); });
 const names = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
 /** What is asked before a new time limit hands in exams that are still being written. */
 export function cutQuestion(cut: { name?: string }[], minutes: number): string {

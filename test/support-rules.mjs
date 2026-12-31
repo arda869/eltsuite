@@ -19,12 +19,12 @@ try {
     await setDoc(doc(db, 'classes/c2/members/out'), { learnerId: 'l-mia' });
   });
   const as = (uid) => env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: true }).firestore(), at = (uid, id = 'l-mia') => doc(as(uid), 'classes/c1/support', id);
-  const all = { font: 'clear', size: 'XL', script: true, simple: true };
+  const all = { font: 'clear', size: 'XL', script: true, simple: true, extra: 25 };
   await assertSucceeds(setDoc(at('owner'), all)); await assertSucceeds(setDoc(at('helper'), { size: 'L' })); await assertSucceeds(setDoc(at('owner'), all));
   // Nobody else sets it: not the learner, a teacher who only looks, an admin or another class's teacher.
   for (const u of ['mia', 'leo', 'out', 'looker', 'admin', 'other']) { await assertFails(setDoc(at(u), { size: 'L' })); await assertFails(deleteDoc(at(u))); }
   // There is nowhere to write a reason.
-  for (const bad of [{ note: 'x' }, { reason: 'x' }, { ...all, why: 'x' }, { font: 'x' }, { size: 'x' }, { size: 'S' }, { script: 'x' }, { simple: 'x' }, { script: false }, { font: { a: 1 } }]) await assertFails(setDoc(at('owner'), bad));
+  for (const bad of [{ note: 'x' }, { reason: 'x' }, { ...all, why: 'x' }, { font: 'x' }, { size: 'x' }, { size: 'S' }, { script: 'x' }, { simple: 'x' }, { script: false }, { extra: 30 }, { extra: 'x' }, { font: { a: 1 } }]) await assertFails(setDoc(at('owner'), bad));
   await assertFails(setDoc(at('owner', 'nobody'), all));
   // The learner reads their own, one record at a time.
   await assertSucceeds(getDoc(at('mia'))); await assertSucceeds(getDoc(at('leo', 'l-leo'))); await assertSucceeds(getDoc(at('helper'))); await assertSucceeds(getDocs(collection(as('owner'), 'classes/c1/support')));
