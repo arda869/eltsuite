@@ -18,6 +18,9 @@ const plain = (v: unknown): unknown => (Array.isArray(v) ? v.map(plain) : v && t
 const same = (a: unknown, b: unknown) => JSON.stringify(plain(a)) === JSON.stringify(plain(b));
 // What a task has when it is copied (appendTasksFromImport in lib/transfer.ts). Anything else on it was set by its teacher.
 const COPIED = new Set(['kind', 'title', 'instructions', 'instrDoc', 'print', 'content', 'order', 'hidden', 'locked', 'family', 'variant', 'variants', 'layout', 'anchor', 'identity', 'fromHub', 'createdAt', 'updatedAt']);
+// An Interaction chosen for the teacher, with the pairs made for it, is not a change of theirs. One they chose is.
+const CHOSEN = new Set(['interaction', 'interactionBy', 'interactionNote', 'grouping']);
+const newWay = (saved: Partial<ImportedTask>, task: ImportedTask) => saved.interactionBy === 'teacher' && saved.interaction !== task.interaction;
 const asCopied = (t: Partial<ImportedTask>) => ({ kind: t.kind, title: t.title || 'Untitled task', instructions: t.instructions ?? '', instrDoc: t.instrDoc, print: t.print, content: t.content, hidden: !!t.hidden, locked: !!t.locked, layout: t.layout === 'single' ? undefined : t.layout, anchor: t.anchor, identity: t.identity, fromHub: t.fromHub });
 
 /** Your copy of this edition, when there is one in My Files and nothing in it has been changed. */
@@ -27,7 +30,7 @@ async function unchangedCopy(activity: HubActivity, uid: string, tasks: Imported
     .filter((d) => d.kind === 'lesson' && d.standaloneLesson && !d.deletedAt && !d.purgeRequestedAt && named.test(d.title) && d.mode === 'online' && (d.lessonStyle ?? 'adult') === (style ?? 'adult'));
   for (const file of files) {
     const lesson = FILE_LESSON + file.id, saved = (await getDocs(tasksCol(lesson, ''))).docs.map((d) => ({ id: d.id, data: d.data() })).sort((a, b) => a.data.order - b.data.order);
-    if (saved.length !== tasks.length || saved.some(({ data }, n) => Object.keys(data).some((k) => data[k] != null && !COPIED.has(k)) || !same(asCopied(data as Partial<ImportedTask>), asCopied(tasks[n])))) continue;
+    if (saved.length !== tasks.length || saved.some(({ data }, n) => Object.keys(data).some((k) => data[k] != null && !COPIED.has(k) && !(CHOSEN.has(k) && data.interactionBy)) || newWay(data as Partial<ImportedTask>, tasks[n]) || !same(asCopied(data as Partial<ImportedTask>), asCopied(tasks[n])))) continue;
     const notes = await Promise.all(saved.map(({ id }) => getDoc(notesRef(lesson, '', id))));
     if (notes.every((x, n) => String(x.data()?.text ?? '') === (tasks[n].notes ?? '') && (!tasks[n].notes || same(x.data()?.doc, tasks[n].notesDoc)))) return file.id;
   }

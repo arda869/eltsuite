@@ -68,6 +68,8 @@ export async function lessonSure(s, base) {
 // Several tasks at once, with the clicks and keys of My Files; nothing asks before deleting, and Undo is one step.
 export async function lessonSeveral(s, base) {
   const p = s.p, { classId } = s.demo; await p.setViewportSize({ width: 1440, height: 900 });
+  // What each Undo puts back is compared whole, so nothing is chosen for these tasks meanwhile.
+  await p.evaluate(() => { localStorage.mockInteractionOff = '1'; });
   // Task 3 has a Version B, and a heading comes before Activity 5. A learner has answered task 2, and has a mark and a comment.
   const { itemId, ids } = await p.evaluate(async (classId) => {
     const { importLesson } = await import('/src/lib/textformat.ts'), { createLessonFromImport } = await import('/src/lib/transfer.ts'), f = await import('/test/mock/firestore.ts');
