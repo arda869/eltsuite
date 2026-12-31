@@ -1,5 +1,6 @@
 // Two teachers marking the same paper, and a mark given without a connection (src/lib/markKeeping.ts), and the time
 // limit of an older exam as it is typed (src/lib/examResults.ts).
+import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +8,8 @@ import ts from 'typescript';
 
 const load = (f) => import('data:text/javascript;base64,' + Buffer.from(ts.transpileModule(readFileSync(new URL(f, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64'));
 const { mergeMark, markSaid, keepMark, forgetMark, marksKept } = await load('../src/lib/markKeeping.ts');
-const { minutesFrom } = await load('../src/lib/examResults.ts');
+// Bundled: it reads extra time from the same place as the server (functions/learning/extra-time.js).
+const { minutesFrom } = await import('data:text/javascript;base64,' + Buffer.from((await build({ entryPoints: ['src/lib/examResults.ts'], bundle: true, format: 'esm', write: false })).outputFiles[0].contents).toString('base64'));
 const m = (score, comment = '', more = {}) => ({ score, comment, max: 10, ...more });
 
 test('one teacher’s comment doesn’t take the other’s mark away', () => {
