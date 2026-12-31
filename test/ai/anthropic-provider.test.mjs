@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { anthropicSchema, anthropicRequestBody, anthropicUsage, generateAnthropic, checkAnthropicModel, ANTHROPIC_VERSION } from '../../functions/ai/anthropic-provider.js';
+import { TEXT_ACTIONS, TEXT_MODELS } from '../../functions/ai/models.js';
 import { modelInputLimit, modelOutputLimit } from '../../functions/ai/budget.js';
 const { HttpsError } = createRequire(new URL('../../functions/package.json', import.meta.url))('firebase-functions/v2/https');
 const model = 'claude-sonnet-5-5';
@@ -52,7 +53,7 @@ test('Claude counts the same bounded image content that it generates from', asyn
 });
 
 test('native token preflight stops before paid generation at each model-specific cap', async () => {
-  for (const id of ['claude-fable-5-2', 'claude-opus-5-5', model, 'claude-haiku-5-5']) {
+  for (const id of ['claude-fable-5-2', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', model, 'claude-haiku-5-5']) {
     let calls = 0;
     await assert.rejects(generateAnthropic({ request: { ...request, model: id }, schema, key: 'test', fetchImpl: async url => {
       calls++; assert.match(url, /count_tokens$/); return response({ input_tokens: modelInputLimit(id) - 999 });
@@ -100,7 +101,7 @@ test('Claude never returns reasoning, provider error bodies or partial outputs',
   for (const [status, reason] of [[401, 'credentials'], [402, 'billing'], [403, 'access'], [404, 'model_access'], [429, 'rate_limit'], [500, 'provider']]) {
     await assert.rejects(generateAnthropic({ request, schema, key: 'SECRET', fetchImpl: async () => response({ error: { message: 'SECRET' } }, status) }), fails(reason));
   }
-  for (const [patch, reason] of [[{ stop_reason: 'max_tokens' }, 'output_limit'], [{ stop_reason: 'refusal' }, 'refusal'], [{ stop_reason: 'tool_use' }, 'incomplete'], [{ content: [{ type: 'text', text: '{"wrong":true}' }] }, 'output_validation']]) await assert.rejects(generateAnthropic({ request, schema, key: 'test', fetchImpl: provider({ ...complete, ...patch }) }), fails(reason));
+  for (const [patch, reason] of [[{ stop_reason: 'max_tokens' }, 'output_limit'], [{ stop_reason: 'refusal' }, 'refusal'], [{ stop_reason: 'tool_use' }, 'incomplete'], [{ stop_reason: 'schema_enforcement_failed' }, 'incomplete'], [{ content: [{ type: 'text', text: '{"wrong":true}' }] }, 'output_validation']]) await assert.rejects(generateAnthropic({ request, schema, key: 'test', fetchImpl: provider({ ...complete, ...patch }) }), fails(reason));
   const guard = new HttpsError('resource-exhausted', 'Spending guard reached.');
   await assert.rejects(generateAnthropic({ request, schema, key: 'test', fetchImpl: async () => { throw guard; } }), error => error === guard);
 });
@@ -109,4 +110,18 @@ test('Claude capability probes use the locked credential and require the expecte
   const result = await checkAnthropicModel(model, { key: 'locked-test-key', fetchImpl: provider() });
   assert.deepEqual(result, { available: true, model });
   await assert.rejects(checkAnthropicModel(model, { key: 'locked-test-key', fetchImpl: provider({ ...complete, content: [{ type: 'text', text: '{"ok":false}' }] }) }), fails('output_validation'));
+});
+
+test('Claude Opus 5.6 and Sonnet 5.6 are asked in the form they accept, and wait for their own check', async () => {
+  for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6']) {
+    assert.equal(TEXT_MODELS[id].requiresCheck, true);
+    // Both refuse thinking switched off, a thinking budget, sampling settings and a forced tool; effort is always sent.
+    const body = anthropicRequestBody({ ...request, model: id });
+    assert.deepEqual(body.thinking, { type: 'adaptive' }); assert.equal(body.output_config.effort, 'medium');
+    for (const field of ['temperature', 'top_p', 'top_k', 'tools', 'tool_choice']) assert.equal(Object.hasOwn(body, field), false);
+    assert.deepEqual(await checkAnthropicModel(id, { key: 'locked-test-key', fetchImpl: provider({ ...complete, model: id }) }), { available: true, model: id });
+    for (const action of TEXT_ACTIONS) assert.equal(action.models.includes(id), action.models.includes(id.replace('-5-6', '-5-5')), action.id);
+    assert.ok(TEXT_ACTIONS.find(action => action.id === 'outline').models.includes(id));
+    assert.ok(!TEXT_ACTIONS.find(action => action.id === 'activities').models.includes(id));
+  }
 });

@@ -1,6 +1,6 @@
-// Added model prices reviewed 2026-12-06; existing prices unchanged from 2026-11-12.
+// Added model prices reviewed 2026-12-06; existing prices unchanged from 2026-11-12. Claude prices reviewed 2026-12-31.
 // Calculations are NEVER invoice confirmation.
-export const PRICING_VERSION = '2026-12-29.1';
+export const PRICING_VERSION = '2026-12-31.1';
 export const SOURCES = {
  openai: 'https://developers.openai.com/api/docs/pricing',
  google: 'https://ai.google.dev/gemini-api/docs/pricing',
@@ -21,7 +21,9 @@ export const RATE_CARD = {
  'gpt-6.2-sol': {provider:'openai',textInput:2,textCached:0.1,textOutput:10,textCacheWrite30m:2.5,textCacheWrite12h:5},
  'gpt-6-luna': {provider:'openai',textInput:0.1,textCached:0.01,textOutput:0.5,textCacheWrite30m:0.125,textCacheWrite12h:0.25},
  'claude-fable-5-2': {provider:'anthropic',textInput:8,textCached:0.2,textOutput:40},
+ 'claude-opus-5-6': {provider:'anthropic',textInput:4,textCached:0.2,textOutput:20},
  'claude-opus-5-5': {provider:'anthropic',textInput:4,textCached:0.2,textOutput:20},
+ 'claude-sonnet-5-6': {provider:'anthropic',textInput:2,textCached:0.1,textOutput:10},
  'claude-sonnet-5-5': {provider:'anthropic',textInput:2,textCached:0.1,textOutput:10},
  'claude-haiku-5-5': {provider:'anthropic',textInput:0.1,textCached:0.01,textOutput:0.5},
  'gpt-image-2.5-flare': {provider:'openai',textInput:5,textCached:1.25,imageInput:8,imageCached:2,imageOutput:30},
@@ -180,7 +182,7 @@ export function normaliseUsage(model, body, { cacheTtl } = {}) {
  model=normaliseGoogleModel(model);
  if(GOOGLE_SPEECH_MODELS.includes(model))return googleSpeechUsage(body);
  if(model==='gpt-audio-1.5')return openaiAudioUsage(body);
- if(['claude-fable-5-2','claude-opus-5-5','claude-sonnet-5-5','claude-haiku-5-5'].includes(model)) {
+ if(['claude-fable-5-2','claude-opus-5-6','claude-opus-5-5','claude-sonnet-5-6','claude-sonnet-5-5','claude-haiku-5-5'].includes(model)) {
   const usage=normaliseAnthropicUsage(body);
   if(model==='claude-haiku-5-5'&&usage.textInput+usage.textCached>100000)return {};
   return usage;

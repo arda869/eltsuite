@@ -263,7 +263,7 @@ test('realtime watchdog bills persisted ASR selection separately and deduplicate
 
 test('direct Claude usage preserves cache reads and thinking totals at each verified model rate',async()=>{
  const usage={input_tokens:400,cache_read_input_tokens:600,cache_creation_input_tokens:0,output_tokens:200,output_tokens_details:{thinking_tokens:150}};
- for(const [model,cost] of [['claude-fable-5-2',11320],['claude-opus-5-5',5720],['claude-sonnet-5-5',2860],['claude-haiku-5-5',146]]) {
+ for(const [model,cost] of [['claude-fable-5-2',11320],['claude-opus-5-6',5720],['claude-opus-5-5',5720],['claude-sonnet-5-6',2860],['claude-sonnet-5-5',2860],['claude-haiku-5-5',146]]) {
   const body={model,usage,content:[{type:'thinking',thinking:'private hidden reasoning'},{type:'text',text:'private generated content'}]};
   const {attempts,response,db}=await record({url:'https://api.anthropic.com/v1/messages',requestBody:{model,system:'private system prompt',messages:[{role:'user',content:'private classroom prompt'}]},body,headers:{'request-id':'anthropic-request'}});
   assert.equal(attempts.length,1);
