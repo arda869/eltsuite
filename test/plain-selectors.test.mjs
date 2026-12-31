@@ -48,3 +48,9 @@ test('a rule with :has() earlier in it ends in a name of its own', () => {
   // Only on paper, where nothing comes or goes.
   assert.deepEqual(bare.filter((s) => !/^\.pa-/.test(s)), []);
 });
+// data-held is on whatever a finger is on (src/components/longPress.ts). A rule that moved it would take a button from under the finger.
+test('what a finger is on is styled in one place', () => {
+  const bare = [];
+  for (const f of readdirSync('src', { recursive: true })) if (f.endsWith('.css') && f !== 'motion.css') postcss.parse(readFileSync(`src/${f}`, 'utf8')).walkRules((r) => bare.push(...r.selectors.filter((s) => /(^|[\s>+~])\[data-held\]/.test(s)).map((s) => `${f}: ${s}`)));
+  assert.deepEqual(bare, []);
+});

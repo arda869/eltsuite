@@ -131,7 +131,7 @@ export async function ships({ ctx, p: T, demo: d }, BASE, { shot } = {}) {
     await until(T, 'the shot is not told', async () => (await kept(T, d, 'pb')).room.state.grid.step === 'answer');
     const o = p === T ? M : T; await o.bringToFront();
     // The game says when an answer is wrong, so the right one is found by trying.
-    for (const name of ['Miss', 'Hit', 'You sank it']) { if ((await kept(T, d, 'pb')).room.state.grid.step !== 'answer') break; await o.locator('.gg-answers').getByRole('button', { name }).click({ timeout: 3000 }).catch(() => {}); await o.waitForTimeout(1200); }
+    for (const name of ['Miss', 'Hit', 'You sank it', 'Miss', 'Hit', 'You sank it']) { /* twice: on a busy machine a press can come before the buttons are still */ if ((await kept(T, d, 'pb')).room.state.grid.step !== 'answer') break; await o.locator('.gg-answers').getByRole('button', { name }).click({ timeout: 3000 }).catch(() => {}); await o.waitForTimeout(1200); }
     await until(T, 'the shot is not kept', async () => JSON.stringify((await kept(T, d, 'pb')).room.state.grid.ships.shots) !== before);
   }
   // Turned off, everything can be seen again, and the computer has the teacher's sea.

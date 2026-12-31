@@ -22,14 +22,14 @@ export function gripRow(e: PointerEvent<HTMLElement>, o: { row: HTMLElement; ont
     if (m.pointerId !== id) return;
     y = m.clientY;
     if (!moving && Math.abs(y - y0) < 4) return;
-    if (!moving) { moving = true; o.row.setAttribute('data-held', ''); frame = requestAnimationFrame(tick); }
+    if (!moving) { moving = true; o.row.setAttribute('data-svy-held', ''); frame = requestAnimationFrame(tick); }
     place();
   };
   const end = (m?: globalThis.PointerEvent) => {
     if (m && m.pointerId !== id) return;
     cancelAnimationFrame(frame);
     grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', end); document.removeEventListener('keydown', key, true);
-    o.row.style.transform = ''; o.row.removeAttribute('data-held');
+    o.row.style.transform = ''; o.row.removeAttribute('data-svy-held');
     const was = on, a = after; mark(null);
     return was ? { was, a } : null;
   };

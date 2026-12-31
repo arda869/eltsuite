@@ -17,7 +17,7 @@ export function gripBlock(e: PointerEvent<HTMLElement>, o: { block: HTMLElement;
     after = row ? y > r.top + r.height / 2 : x > r.left + r.width / 2; mark(best, row ? 'row' : 'side');
   };
   const tick = () => { const box = o.scroll?.getBoundingClientRect(); if (box && o.scroll) { const by = y < box.top + 56 ? -10 : y > box.bottom - 56 ? 10 : 0; if (by) { o.scroll.scrollTop += by; place(); } } frame = requestAnimationFrame(tick); };
-  const begin = () => { moving = true; top0 = o.scroll?.scrollTop ?? 0; o.block.setAttribute('data-held', ''); grid.setAttribute('data-moving', ''); o.onHeld?.(); frame = requestAnimationFrame(tick); place(); };
+  const begin = () => { moving = true; top0 = o.scroll?.scrollTop ?? 0; o.block.setAttribute('data-svy-held', ''); grid.setAttribute('data-moving', ''); o.onHeld?.(); frame = requestAnimationFrame(tick); place(); };
   const still = (t: TouchEvent) => { if (moving && t.cancelable) t.preventDefault(); };
   const move = (m: globalThis.PointerEvent) => {
     if (m.pointerId !== id) return;
@@ -29,7 +29,7 @@ export function gripBlock(e: PointerEvent<HTMLElement>, o: { block: HTMLElement;
   function end() {
     window.clearTimeout(timer); cancelAnimationFrame(frame);
     window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', stop); document.removeEventListener('keydown', key, true); o.block.removeEventListener('touchmove', still);
-    o.block.style.transform = ''; o.block.removeAttribute('data-held'); grid.removeAttribute('data-moving');
+    o.block.style.transform = ''; o.block.removeAttribute('data-svy-held'); grid.removeAttribute('data-moving');
     const was = on; mark(null); return was;
   }
   const stop = (m: globalThis.PointerEvent) => { if (m.pointerId === id) end(); };

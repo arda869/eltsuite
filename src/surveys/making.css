@@ -41,10 +41,10 @@ body:has(.dock-bar) .dp.k-survey { height: calc(100dvh - var(--proxy-h, 0px) - v
 .svc-grip { flex: none; display: grid; place-items: center; width: 24px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--line); cursor: grab; touch-action: none; }
 .svc-grip:hover { background: var(--surface); color: var(--ink); }
 .svc-card > .svc-grip { position: absolute; left: 4px; top: 20px; }
-[data-held] { position: relative; z-index: 3; opacity: .92; box-shadow: 0 8px 24px -8px rgba(40, 34, 28, .4); cursor: grabbing; }
-[data-put]::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--svy); pointer-events: none; }
-[data-put='before']::after { top: -9px; }
-[data-put='after']::after { bottom: -9px; }
+:is(.svc-card, .svc-row, .svc-empty)[data-svy-held] { position: relative; z-index: 3; opacity: .92; box-shadow: 0 8px 24px -8px rgba(40, 34, 28, .4); cursor: grabbing; }
+:is(.svc-card, .svc-row, .svc-empty)[data-put]::after { content: ''; position: absolute; z-index: 2; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--svy); pointer-events: none; }
+:is(.svc-card, .svc-row, .svc-empty)[data-put='before']::after { top: -9px; }
+:is(.svc-card, .svc-row, .svc-empty)[data-put='after']::after { bottom: -9px; }
 .svc-row[data-put='before']::after { top: -2px; }
 .svc-row[data-put='after']::after { bottom: -2px; }
 

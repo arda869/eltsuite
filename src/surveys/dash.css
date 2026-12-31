@@ -33,7 +33,7 @@
 .dsh-acts { position: absolute; z-index: 2; top: -18px; right: 36px; display: flex; gap: 4px; padding: 1px; border: 1px solid var(--svd); border-radius: 10px; background: #fff; }
 .dsh-acts .svc-act { color: #262420; } .dsh-acts .svc-act:disabled { color: #a9a49d; }
 .dsh-grid[data-moving] { user-select: none; cursor: grabbing; }
-.dsh-block[data-held] { z-index: 5; opacity: .92; }
+.dsh-block[data-svy-held] { z-index: 5; opacity: .92; }
 .dsh-block[data-put]::after { content: ''; position: absolute; left: auto; right: auto; top: 0; bottom: 0; width: 3px; height: auto; border-radius: 2px; background: var(--svd); }
 .dsh-block[data-put='before']::after { left: -11px; top: 0; bottom: 0; } .dsh-block[data-put='after']::after { right: -11px; left: auto; top: 0; bottom: 0; }
 .dsh-block[data-put][data-lay='row']::after { left: 0; right: 0; width: auto; height: 3px; top: -11px; bottom: auto; } .dsh-block[data-put='after'][data-lay='row']::after { top: auto; bottom: -11px; }

@@ -15,8 +15,8 @@ const b = await chromium.launch(), STYLES = ['adult', 'young', 'exam'], found = 
 let bad = 0, all = [];
 const differs = (a, b) => !!a && Object.entries(b.looks).some(([key, look]) => a.looks[key] && Object.entries(look).some(([q, v]) => a.looks[key][q] !== v));
 // The lesson style belongs to the class, so each style has a browser (and a class) of its own.
-async function look(style) {
-  const c = await b.newContext({ viewport: { width: 1180, height: 860 }, reducedMotion: 'reduce' }), t = await c.newPage(), seen = found[style] = {};
+async function look(style, again) {
+  const c = await b.newContext({ viewport: { width: 1180, height: 860 }, reducedMotion: 'reduce' }), t = await c.newPage(), seen = (found[style] ??= {});
   const demo = await demoReady(t, B + '/dev.html?seed&as=teacher');
   const kinds = await t.evaluate(async () => {
     const { communicativeFixture } = await import('/test/communicative-fixtures.ts'), { OFFERED_KINDS } = await import('/src/communicative/model.ts');
@@ -29,7 +29,7 @@ async function look(style) {
   await t.goto('about:blank');
   const m = await c.newPage(); m.setDefaultTimeout(60000);
   await m.goto(B + '/dev.html?as=Mia'); await m.waitForFunction(() => window.__mockDone && sessionStorage.getItem('mockuid') !== 'teacher1'); await m.waitForLoadState('networkidle');
-  for (const x of all) {
+  for (const x of again ?? all) {
       const there = m.locator('.task-body :is(.ca, .one-look)').first(); await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor().catch(async () => { await m.goto(`${B}/learn/${id}?task=${x.id}`); await there.waitFor(); }); /* a page that hung while loading is opened once more */ if (x.id.startsWith('ca-') && x.id !== 'ca-speaking') { const frame = m.locator('.task-body .ca[data-fit]').first(); await frame.waitFor({ timeout: 30000 }).catch(async () => { await m.goto(`${B}/learn/${id}?task=${x.id}`); await frame.waitFor(); }); } /* the frame it plays in, which a slow computer gives late (opened once more, as above); Speaking has none */
       if (/^ca-(?!board$|speaking$|goFish$|ships$|secretPicture$)/.test(x.id)) /* those five aren't fitted */ await m.locator('.task-body .fb-on').first().waitFor({ timeout: 25000 }).catch(() => console.log(`  ${x.id}, ${style}: not fitted to its frame`)); /* fitted to its frame */ await m.waitForTimeout(700);
       // A part that arrives late can start the fitting again: measured once it is back in its frame.
@@ -63,7 +63,10 @@ async function look(style) {
   await c.close();
 }
 try {
-  await Promise.all(STYLES.map(look));
+  await Promise.all(STYLES.map((s) => look(s)));
+  // The other two alike and only the regular one apart: that one may have been measured before it was fitted, so it is opened once more too.
+  const apart = all.filter((x) => x.id.startsWith('ca-') && differs(found.adult[x.id], found.young[x.id]) && !differs(found.young[x.id], found.exam[x.id]));
+  if (apart.length) { console.log(`  regular, looked at once more: ${apart.map((x) => x.id).join(', ')}`); await look('adult', apart); }
   for (const x of all) {
     const seen = Object.fromEntries(STYLES.map((s) => [s, found[s][x.id]])), wrong = [];
     if (!Object.keys(seen.adult.looks).length) wrong.push('nothing to compare');

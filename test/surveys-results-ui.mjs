@@ -128,7 +128,7 @@ async function phone({ p, errors }, BASE, axe) {
   const cdp = await p.context().newCDPSession(p); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}?tab=dashboard`); const speed = block(p, 'How was the speed?'); await speed.getByText('12 people answered').waitFor(); await speed.scrollIntoViewIfNeeded();
   const from = await speed.locator('h3').boundingBox(), first = p.locator('.dsh-block').first(); if ((await first.boundingBox()).y < 100) await p.locator('.dsh').evaluate((e) => { e.scrollTop = 0; });
   const a = await speed.locator('h3').boundingBox() ?? from, to = await first.boundingBox(), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  await touch('touchStart', a.x + 20, a.y + 8); await p.waitForTimeout(600); assert.equal(await p.locator('.dsh-block[data-held]').count(), 1); for (let i = 1; i <= 8; i++) { await touch('touchMove', a.x + 20, a.y + 8 + ((to.y + 6 - a.y - 8) * i) / 8); await p.waitForTimeout(30); } await touch('touchEnd');
+  await touch('touchStart', a.x + 20, a.y + 8); await p.waitForTimeout(600); assert.equal(await p.locator('.dsh-block[data-svy-held]').count(), 1); for (let i = 1; i <= 8; i++) { await touch('touchMove', a.x + 20, a.y + 8 + ((to.y + 6 - a.y - 8) * i) / 8); await p.waitForTimeout(30); } await touch('touchEnd');
   assert.equal(await p.locator('.dsh-block').first().getAttribute('aria-label'), 'How was the speed?');
   assert.equal(errors.length, 0, errors.join('; '));
 }

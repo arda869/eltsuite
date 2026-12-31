@@ -12,7 +12,7 @@ export async function minigamesHome(s, base, axe, found) {
   // From the apps grid, between Resource Hub and People, and from Search.
   await p.goto(base + '/'); await p.getByRole('button', { name: 'All apps', exact: true }).click();
   const apps = await p.getByRole('menu', { name: 'All apps' }).getByRole('menuitem').allInnerTexts(), at = apps.findIndex((t) => t.trim() === 'Minigames');
-  if (apps[at - 1]?.trim() !== 'Resource Hub' || apps[at + 1]?.trim() !== 'People') throw Error('Minigames should be after Resource Hub and before People: ' + apps.join(', '));
+  if (apps[at - 1]?.trim() !== 'Resource Hub' || apps[at + 1]?.trim() !== 'Surveys') throw Error('Minigames should be after Resource Hub and before Surveys: ' + apps.join(', '));
   await p.keyboard.press('Escape'); await p.keyboard.press('ControlOrMeta+k'); await p.locator('.sp-input').fill('word bridge');
   // The game's own name finds the game, which opens the Minigames app on the games of its kind.
   await p.waitForFunction(() => document.querySelector('.sp-title')?.textContent === 'Word bridge'); await p.keyboard.press('Enter'); await p.waitForURL('**/minigames?game=bridge');

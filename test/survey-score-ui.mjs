@@ -146,7 +146,7 @@ try {
   await gallery.getByRole('option', { name: 'Add questionnaire', exact: true }).waitFor();
   await gallery.getByRole('searchbox', { name: 'Search items to add' }).fill('');
   await gallery.getByRole('tab', { name: 'Speaking and writing', exact: true }).click();
-  await gallery.getByRole('button', { name: 'Questionnaire: choose from 2 kinds', exact: true }).click();
+  await gallery.getByRole('button', { name: 'Questionnaire: choose from 3 kinds', exact: true }).click();
   await gallery.locator('.gallery-card:has([data-preview="survey-scored"])').waitFor();
   await t.waitForTimeout(300);
   await shot(t, '4.18-questionnaire-gallery');
