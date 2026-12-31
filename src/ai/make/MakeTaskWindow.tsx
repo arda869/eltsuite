@@ -14,6 +14,7 @@ import { makeKeys } from '../../media/make/keys';
 import { WayChoice } from '../../media/WayChoice';
 import { aimsIn, LEVELS, TASK_AIMS, type TaskAim } from '../../../functions/ai/task-kinds.js';
 import { allHeard, hearKey, ListeningCheck, toHear } from '../ListeningCheck';
+import type { AiUse } from '../week';
 import { AiExamples, AiNotice } from '../kit';
 import { AiLive } from '../live/AiLive';
 import { taskWork } from '../live/words';
@@ -29,7 +30,7 @@ import './make-task.css';
 const AIMS: Record<TaskAim, string> = { reading: 'Reading', listening: 'Listening', speaking: 'Speaking', writing: 'Writing', grammar: 'Grammar', vocabulary: 'Vocabulary', pronunciation: 'Pronunciation', game: 'A game' };
 // What is sent, and what teachers read: the same words as a task’s Interaction.
 const GROUPS = [['Individual', 'On their own'], ['Pairs or small groups', 'Pairs or groups'], ['Whole class', 'Whole class']];
-const DECIDE = 'Let it decide', COUNTS = [0, 1, 2, 3], TIMES = [5, 10, 15, 20, 30, 45, 60];
+const DECIDE = 'AI decides', COUNTS = [0, 1, 2, 3], TIMES = [5, 10, 15, 20, 30, 45, 60];
 const tasksOf = (n: number) => (n === 1 ? 'task' : `${n} tasks`);
 // The voice service has no credit: trying now would only fail again.
 const noVoice = (a: MadeMedia) => !!a.error?.startsWith('The voice service has run out of credit.');
@@ -50,7 +51,9 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
   const aims = TASK_AIMS.filter((a) => sound || a !== 'listening');
   const start = () => { setHeard([]); setSheet(false); void job.start(); };
   const again = () => { setHeard([]); setSheet(false); void job.start(change.trim()).then((done) => { if (done) setChange(''); }); };
-  const media = draft?.media ?? [], waiting = media.some((a) => a.status !== 'ready'), listenFirst = !allHeard(media, heard), n = draft?.tasks.length ?? 1;
+  // A picture and a recording are jobs of their own: the button counts the ones that were asked for. A recording is counted as about a minute and a half.
+  const adds: AiUse[] = [...(sound && r.includeImage ? ['taskPicture' as const] : []), ...(listens ? [['lessonAudio', 1200] as AiUse] : [])];
+  const media = draft?.media ?? [], waiting = media.some((a) => a.status !== 'ready'), listenFirst = !allHeard(media, heard), n = draft?.tasks.length ?? 1, changeIt = n > 1 ? 'Change the tasks' : 'Change the task';
 
   const way = <WayChoice label="How people speak" value={r.way} onChange={(v) => patch({ way: v })} disabled={off} />;
   const pane = at !== 'done' ? <>
@@ -66,13 +69,13 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
       {sound && <label className="mkt-tick"><input type="checkbox" checked={r.includeImage} disabled={off} onChange={(e) => patch({ includeImage: e.target.checked })} /><span>With a picture for learners</span></label>}
     </More>
   </> : <>
-    {!narrow && <Head>Change it</Head>}
+    {!narrow && <Head>{changeIt}</Head>}
     <label className="mks-f"><span>What should change?</span><textarea className="mkt-change" data-rows="" rows={3} maxLength={2000} value={change} disabled={off} placeholder={n > 1 ? 'Make task 2 shorter.' : 'Make the text shorter.'} onChange={(e) => setChange(e.target.value)} /></label>
-    <AiButton type="button" className="btn" credits={1} uses={[['taskMake', n - 1]]} disabled={off || !change.trim()} onClick={again}>Change it</AiButton>
+    <AiButton type="button" className="btn" credits={1} uses={[['taskMake', n - 1]]} disabled={off || !change.trim()} onClick={again}>{changeIt}</AiButton>
     {place && place.tasks.length > 0 && <><Rule />
-      <Field label={n > 1 ? 'Where they go' : 'Where it goes'}><NSelect aria-label={n > 1 ? 'Where they go' : 'Where it goes'} disabled={off} value={place.value} onChange={(e) => place.onChange(e.target.value)}>{place.tasks.map((t) => <option key={t.id} value={t.id}>After “{t.title || 'Untitled task'}”</option>)}<option value="">At the end of the lesson</option></NSelect></Field></>}
+      <Field label="Place in the lesson"><NSelect aria-label="Place in the lesson" disabled={off} value={place.value} onChange={(e) => place.onChange(e.target.value)}>{place.tasks.map((t) => <option key={t.id} value={t.id}>After “{t.title || 'Untitled task'}”</option>)}<option value="">At the end of the lesson</option></NSelect></Field></>}
   </>;
-  const row = at === 'done' ? (place?.tasks.length ? `Change ${n > 1 ? 'them, or choose where they go' : 'it, or choose where it goes'}` : 'Change it') : [r.aim ? AIMS[r.aim] : 'Any kind', r.level || 'Any level', r.howMany === 1 ? '1 task' : r.howMany ? tasksOf(r.howMany) : ''].filter(Boolean).join(' · ');
+  const row = at === 'done' ? (place?.tasks.length ? (n > 1 ? 'Change the tasks or their place' : 'Change the task or its place') : changeIt) : [r.aim ? AIMS[r.aim] : 'Any kind', r.level || 'Any level', r.howMany === 1 ? '1 task' : r.howMany ? tasksOf(r.howMany) : 'AI decides how many'].filter(Boolean).join(' · ');
 
   const left = at === 'ask' ? <>
     <h3 className="mks-q" id="mkt-what" tabIndex={-1}>What should learners do?</h3>
@@ -93,8 +96,8 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
       </section>)}
     </div>;
 
-  const tell: ReactNode = at === 'ask' ? (r.direction.trim() ? `AI reads this lesson. You check ${r.howMany > 1 ? 'the tasks before they’re' : 'the task before it’s'} added.` : 'Leave the box empty to get the task that fits this lesson best.')
-    : at === 'work' ? 'Your lesson stays as it is.' : job.preparing ? 'The sound and pictures are on their way.' : waiting ? 'Something above didn’t finish. Try it again, or change the task.' : listenFirst ? 'Listen to the recording before you add it.' : n > 1 ? 'Check them before you add them.' : 'Check it before you add it.';
+  const tell: ReactNode = at === 'ask' ? (r.direction.trim() ? `AI reads this lesson. You check the ${r.howMany > 1 ? 'tasks' : 'task'} before anything is added.` : 'Leave the box empty to get the task that fits this lesson best.')
+    : at === 'work' ? 'Your lesson stays as it is.' : job.preparing ? 'The sound and pictures are on their way.' : waiting ? 'A recording or picture didn’t finish. Press Retry, or change the task.' : listenFirst ? `Listen to the recording, then add the ${n > 1 ? 'tasks' : 'task'} to your lesson.` : `Check the ${n > 1 ? 'tasks, then add them' : 'task, then add it'} to your lesson.`;
   return <Window title={<span className="ai-task-title"><AiMark size={18} />Make a task with AI</span>} label="Make a task with AI" steady className={'mks mkt mkt-at-' + at} bodyClassName="mks-body" hidden={minimised} contained="keys" outsideCloses={false} onClose={onClose} initial=".mks-topic"
     box={{ ref: (el) => { box.current = el; }, ...makeKeys(box) }}
     headActions={!phone && onMinimise ? <button type="button" className="win-btn" onClick={onMinimise} aria-label="Minimise" title="Minimise to the corner while you work"><WinMinimiseIcon /></button> : undefined}
@@ -103,19 +106,19 @@ export function MakeTaskWindow({ job, lesson = '', near, classId, sound, place, 
       {at === 'work' && phone && <button type="button" className="btn" onClick={onMinimise ?? onClose}>Carry on in the background</button>}
       {at === 'done' && <button type="button" className="btn" disabled={off} onClick={job.again}>Back</button>}
       {at !== 'work' && <span className="mks-go" data-tip={phone ? undefined : keyLabel('Ctrl+Enter')}>{at === 'ask'
-        ? <AiButton type="button" className="btn primary mks-main" credits={1} uses={[['taskMake', Math.max(0, r.howMany - 1)]]} disabled={off} onClick={start}>{`Make ${r.howMany > 1 ? tasksOf(r.howMany) : 'the task'}`}</AiButton>
+        ? <AiButton type="button" className="btn primary mks-main" credits={1 + adds.length} uses={[['taskMake', Math.max(0, r.howMany - 1)], ...adds]} disabled={off} onClick={start}>{`Make ${r.howMany > 1 ? tasksOf(r.howMany) : 'the task'}`}</AiButton>
         : <button type="button" className="btn primary mks-main" disabled={off || waiting || listenFirst} onClick={onAdd}>{adding ? 'Adding…' : n > 1 ? `Add ${n} tasks` : 'Add to the lesson'}</button>}</span>}
     </>}>
     <div className="mks-two">
       <div className="mks-left" {...(at === 'done' ? { tabIndex: 0, role: 'region', 'aria-label': n > 1 ? 'Your new tasks' : 'Your new task' } : {})}>{left}</div>
       {at !== 'work' && (narrow ? <button type="button" className="mks-more mks-fold" aria-haspopup="dialog" onClick={() => setSheet(true)}><span>{row}</span><Chevron /></button>
-        : <aside className="mks-right" aria-label={at === 'done' ? 'Change it' : 'Settings'}>{pane}</aside>)}
+        : <aside className="mks-right" aria-label={at === 'done' ? changeIt : 'Settings'}>{pane}</aside>)}
     </div>
-    {narrow && sheet && at !== 'work' && <PhoneSheet title={at === 'done' ? 'Change it' : 'Settings'} className="mks-sheet mks" onClose={() => setSheet(false)}>{pane}{at === 'ask' && <button type="button" className="btn primary mks-done" onClick={() => setSheet(false)}>Done</button>}</PhoneSheet>}
+    {narrow && sheet && at !== 'work' && <PhoneSheet title={at === 'done' ? changeIt : 'Settings'} className="mks-sheet mks" onClose={() => setSheet(false)}>{pane}{at === 'ask' && <button type="button" className="btn primary mks-done" onClick={() => setSheet(false)}>Done</button>}</PhoneSheet>}
   </Window>;
 }
 
-/** How many tasks: it decides, or the teacher does. */
+/** How many tasks: AI decides, or the teacher does. */
 function Count({ value, onChange, disabled }: { value: number; onChange: (n: number) => void; disabled: boolean }) {
   const move = (e: React.KeyboardEvent, i: number) => {
     const by = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 0;

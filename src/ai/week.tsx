@@ -129,12 +129,12 @@ export function WeekBar({ percent, next = 0 }: { percent: number; next?: number 
 export function AiWeekLine({ uses = [] }: { uses?: AiUse[] }) {
   const week = useAiWeek();
   if (!week?.on || week.noLimit) return null;
-  const used = week.usedPercent ?? 0, why = stopFor(week, uses), needs = percentFor(week, uses), media = !why && uses.some((u) => WITH_MEDIA.has(typeof u === 'string' ? u : u[0]));
+  const used = week.usedPercent ?? 0, why = stopFor(week, uses), needs = percentFor(week, uses), media = !why && !uses.includes('taskPicture') && uses.some((u) => WITH_MEDIA.has(typeof u === 'string' ? u : u[0]));
   const picture = media ? percentFor(week, ['taskPicture']) : null;
   return (
     <span className={'aw-line' + (why ? ' is-stop' : '')} role={why ? 'status' : undefined}>
       {why ? <span>{stopWords(week, uses, why)}</span> : <>
-        {needs !== null && <span>{usesWords(needs)}.{picture !== null && ` Each picture with it adds about ${pct(picture)}.`}</span>}
+        {needs !== null && <span>{usesWords(needs)}.{picture !== null && ` Each picture adds about ${pct(picture)}.`}</span>}
         {used >= 80 && <span>Most of {week.shared ? 'this class’s AI for this week' : 'this week’s AI'} is used. {again()}</span>}
       </>}
       {/* An app has no other tab to open Settings in, and what was typed here would go. */}

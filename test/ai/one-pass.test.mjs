@@ -94,10 +94,12 @@ test('small faults in a question are put right without asking anyone', () => {
     q({ format: 'gap', prompt: 'We ___ (saw) a film.', options: [], answer: 'saw' }), q({ format: 'gap', prompt: 'What did you see?', options: [], answer: 'a film' }),
     q({ format: 'ordering', prompt: 'Order: we went to the park yesterday', options: [], answer: 'We went to the park yesterday.' }), q({ format: 'discussion', prompt: 'What do you do at weekends?', options: [], answer: '', explanation: '' }),
   ] })]);
-  assert.deepEqual(t.questions[0].options, ['go', 'went.', 'gone']); assert.equal(t.questions[0].answer, 'went.');
-  assert.deepEqual([t.questions[1].options, t.questions[1].answer], [['go', 'went'], 'went']);
-  assert.equal(t.questions[2].prompt, 'She ___ home early.'); assert.equal(t.questions[3].prompt, 'They went to school ___.'); assert.equal(t.questions[4].prompt, 'We ___ a film.');
-  assert.equal(t.questions[5].format, 'shortAnswer'); assert.equal(t.questions[6].prompt, 'Put the words in order.'); assert.ok(t.questions[7].answer && t.questions[7].explanation);
+  // The discussion question at the end is a part of its own.
+  const all = t.subTasks.flatMap(p => p.questions);
+  assert.deepEqual(all[0].options, ['go', 'went.', 'gone']); assert.equal(all[0].answer, 'went.');
+  assert.deepEqual([all[1].options, all[1].answer], [['go', 'went'], 'went']);
+  assert.equal(all[2].prompt, 'She ___ home early.'); assert.equal(all[3].prompt, 'They went to school ___.'); assert.equal(all[4].prompt, 'We ___ a film.');
+  assert.equal(all[5].format, 'shortAnswer'); assert.equal(all[6].prompt, 'Put the words in order.'); assert.ok(all[7].answer && all[7].explanation);
   assert.deepEqual(faultsIn(reply(t)), []);
 });
 test('a base form in brackets is a prompt and stays; the answer in brackets goes', () => {
@@ -241,4 +243,14 @@ test('every kind of piece can be asked for again in a format the provider accept
   const args = askAgain({ input: { level: 'B1', teacherDirection: '' } }, value, faults), schema = compactSchema(generationSchema(args.schema));
   const strict = node => { if (!node || typeof node !== 'object') return; if (node.type === 'object') { assert.equal(node.additionalProperties, false); assert.deepEqual([...node.required].sort(), Object.keys(node.properties).sort()); } Object.values(node).forEach(strict); };
   strict(schema); assert.equal(Object.keys(args.schema.properties).length, faults.length);
+});
+test('discussion after questions with answers is a part of its own, so no list starts again at 1', () => {
+  const talk = ['Would you like it?', 'What would you sell?'].map(prompt => q({ format: 'discussion', prompt, options: [], answer: 'Any answer.' }));
+  const { tasks: [t] } = right([task({ instructions: 'Read the text. Choose the correct words. Then talk about the questions with a partner.', questions: [...five, ...talk] })]);
+  assert.deepEqual([t.instructions, t.questions.length, t.input], ['', 0, '']);
+  assert.deepEqual(t.subTasks.map(s => [s.instructions, s.questions.length]), [['Read the text. Choose the correct words.', 5], ['Talk about the questions with a partner.', 2]]);
+  assert.deepEqual(right([task({ instructions: 'Choose.', questions: [...five, ...talk] })]).tasks[0].subTasks.map(s => s.instructions), ['Choose.', 'Say what you think.']);
+  assert.equal(right([task({ subTasks: [part({ instructions: 'Read.', input: 'A text.' }), part({ instructions: 'Choose.', questions: [...five, ...talk] })] })]).tasks[0].subTasks.length, 3);
+  assert.equal(right([task({ questions: talk })]).tasks[0].subTasks.length, 0);
+  assert.deepEqual(faultsIn(reply(t)), []);
 });

@@ -266,6 +266,22 @@ const formatFrom = task => {
   return has('writing') ? 'writing' : has('matching', 'match') ? 'matching' : has('choice', 'radio', 'dropdown', 'truefalse') ? 'choice' : has('gap', 'drop', 'shortAnswer') ? 'gap' : has('pq-speaking', 'discussion') ? 'speaking' : 'reading';
 };
 
+const TALK = /^(?:(?:then|finally|after that|now|next),? )?(?:talk|discuss|tell|share|say|ask)\b/i;
+/** Talking about questions after answering some is another action: a part of its own, so its numbers don't start again in the same list. */
+function talkApart(task) {
+  const apart = body => {
+    const from = body.questions.findLastIndex(q => q.format !== 'discussion') + 1;
+    if (!from || from === body.questions.length) return [body];
+    // The instruction may say both: what is about talking goes with the talking.
+    const said = body.instructions.split(/(?<=[.?!])\s+/), at = said.length > 1 && TALK.test(said.at(-1)) ? said.length - 1 : said.length, talk = said.slice(at).join(' ').replace(/^(?:then|finally|after that|now|next),? /i, '');
+    const own = { ...body, instructions: said.slice(0, at).join(' '), questions: body.questions.slice(0, from) };
+    return [own, { instructions: talk ? talk[0].toUpperCase() + talk.slice(1) : 'Say what you think.', input: '', blocks: [], structures: [], definitions: [], visuals: [], questions: body.questions.slice(from), inlineElements: [] }];
+  };
+  if (task.subTasks.length) { const parts = task.subTasks.flatMap(apart); if (parts.length <= 7) task.subTasks = parts; return; }
+  const { instructions, input, blocks, structures, definitions, visuals, questions, inlineElements } = task, parts = apart({ instructions, input, blocks, structures, definitions, visuals, questions, inlineElements });
+  if (parts.length > 1) Object.assign(task, { layout: 'stacked', instructions: '', input: '', blocks: [], structures: [], definitions: [], visuals: [], questions: [], inlineElements: [], subTasks: parts });
+}
+
 /**
  * The reply with every small fault put right. `media` false: a lesson in My Files, which has no recordings or pictures made
  * for it. `minutes`: the length asked for, for everything together, or null.
@@ -284,6 +300,7 @@ export function putRight(value, { training = false, media = true, minutes = null
       const [only] = task.subTasks, text = b => b.blocks.length ? b.blocks : b.input ? [{ kind: 'paragraph', title: '', text: b.input, items: [] }] : [], blocks = task.blocks.length || only.blocks.length ? [...text(task), ...text(only)] : [];
       if (blocks.length <= 8) Object.assign(task, { instructions: only.instructions || task.instructions, input: blocks.length ? '' : [task.input, only.input].filter(Boolean).join('\n'), blocks, definitions: [...task.definitions, ...only.definitions].slice(0, 12), structures: [...task.structures, ...only.structures].slice(0, 2), visuals: [...task.visuals, ...only.visuals].slice(0, 2), questions: only.questions, inlineElements: only.inlineElements, subTasks: [] });
     }
+    talkApart(task);
     // The first part has no instruction of its own, but the task has one.
     const bareFirst = task.subTasks[0]; if (bareFirst && !bareFirst.instructions && task.instructions) { bareFirst.instructions = task.instructions; task.instructions = ''; }
     task.mediaPlan = media ? task.mediaPlan.slice(0, 2).map(asset => {

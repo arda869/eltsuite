@@ -25,30 +25,31 @@ export async function write(live: Live, name: string, value: unknown, signal?: A
 }
 const q = (format: string, prompt: string, answer: string, options: string[] = [], explanation = 'See the text.') => ({ format, acceptedAnswers: [], prompt, options, answer, explanation });
 const base = { stageId: 'tool', format: 'reading', mediaPlan: [], layout: 'single', imageLayout: 'inline', teacherOnlyInput: '', roles: [], minutes: 15 };
-export const firstTask = { ...base, title: 'The night market', stageId: 'tool', instructions: 'Read about Mina’s first evening at the market. Then complete the sentences.',
-  input: '', structures: [], blocks: [{ kind: 'reading', title: 'A stall of her own', items: [], text: 'Last Friday, Mina opened a small food stall at the night market in her town. She arrived at five o’clock and put twelve little lamps around the table. By eight, people were waiting in a long queue.\nHer grandmother’s noodles were gone before ten. “I cooked for six hours and sold everything in two,” she said. “Next week I’m going to make twice as many.”' }],
-  definitions: [], subTasks: [], questions: [
-    q('gap', 'Mina ___ her stall last Friday.', 'opened'),
-    q('gap', 'She ___ twelve lamps around the table.', 'put'),
-    q('choice', 'People ___ in a long queue by eight o’clock.', 'were waiting', ['were waiting', 'waited', 'had waited']),
-    q('gap', 'The noodles were gone ___ ten o’clock.', 'before'),
-    q('discussion', 'Would you like to work at a night market?', 'Yes, because…'),
-    q('discussion', 'What food from your family would you sell? Tell your partner how to make it.', 'I would sell…'),
-  ], visuals: [], versions: [], teacherNotes: 'Ask learners to underline the past forms first. TEACHER ONLY.', support: 'Give the verbs in a box.', challenge: 'Write what Mina did next Friday.', inlineElements: [] };
-export const repairedTask = { ...firstTask, instructions: 'Read about Mina’s first evening at the market. Then complete each sentence with one word or phrase from the text.',
-  questions: [firstTask.questions[0], firstTask.questions[1],
-    q('choice', 'By eight, people ___ in a long queue.', 'were waiting', ['were waiting', 'are waiting', 'have waited']),
-    firstTask.questions[3],
-    q('discussion', 'Would you like to have a stall at a night market? Why, or why not?', 'Yes, because…'), firstTask.questions[5]] };
+const empty = { input: '', structures: [], blocks: [], definitions: [], visuals: [], questions: [], inlineElements: [] };
+const stall = { kind: 'reading', title: 'A stall of her own', items: [], text: 'Last Friday, Mina opened a small food stall at the night market in her town. She arrived at five o’clock and put twelve little lamps around the table. By eight, people were waiting in a long queue.\nHer grandmother’s noodles were gone before ten. “I cooked for six hours and sold everything in two,” she said. “Next week I’m going to make twice as many.”' };
+const gaps = [
+  q('gap', 'Mina ___ her stall last Friday.', 'opened'),
+  q('gap', 'She ___ twelve lamps around the table.', 'put'),
+  q('choice', 'People ___ in a long queue by eight o’clock.', 'were waiting', ['were waiting', 'waited', 'had waited']),
+  q('gap', 'The noodles were gone ___ ten o’clock.', 'before')];
+const sell = q('discussion', 'What food from your family would you sell? Tell your partner how to make it.', 'I would sell…');
+/** One task with two parts: read and complete, then talk about it. */
+export const firstTask = { ...base, ...empty, title: 'The night market', instructions: '', versions: [], teacherNotes: 'Ask learners to underline the past forms first. TEACHER ONLY.', support: 'Give the verbs in a box.', challenge: 'Write what Mina did next Friday.', subTasks: [
+  { ...empty, instructions: 'Read about Mina’s first evening at the market. Then complete the sentences.', blocks: [stall], questions: gaps },
+  { ...empty, instructions: 'Talk about the questions with a partner.', questions: [q('discussion', 'Would you like to work at a night market?', 'Yes, because…'), sell] }] };
+export const repairedTask = { ...firstTask, subTasks: [
+  { ...firstTask.subTasks[0], instructions: 'Read about Mina’s first evening at the market. Then complete each sentence with one word or phrase from the text.',
+    questions: [gaps[0], gaps[1], q('choice', 'By eight, people ___ in a long queue.', 'were waiting', ['were waiting', 'are waiting', 'have waited']), gaps[3]] },
+  { ...firstTask.subTasks[1], questions: [q('discussion', 'Would you like to have a stall at a night market? Why, or why not?', 'Yes, because…'), sell] }] };
 export const taskNotes = ['Question 3 had two right answers.', 'The first speaking question could be answered with just yes or no.', 'The instructions didn’t say where the words come from.'];
 export const nativeResult = (task: typeof firstTask) => { const native = nativeTask(task as never, 0) as { content: any; key: any; notes: string }; return { title: task.title, instructions: task.instructions, content: native.content, key: native.key, notes: native.notes }; };
 
 /** What follows it when several are asked for: a new aim, with sentences of its own. */
-export const nextTask = { ...firstTask, title: 'What happened, what was happening', format: 'grammar', minutes: 10, blocks: [], instructions: 'Choose the correct form. Then tell your partner why.',
-  questions: [q('choice', 'When we got there, a band ___.', 'was playing', ['was playing', 'played']), q('choice', 'She dropped her phone while she ___ the noodles.', 'was serving', ['was serving', 'served']), q('gap', 'It ___ to rain, so everyone ran under the roof.', 'started')], teacherNotes: 'The longer action is the one in the continuous.', support: '', challenge: '' };
+export const nextTask = { ...firstTask, title: 'What happened, what was happening', format: 'grammar', minutes: 10, subTasks: [], instructions: 'Choose the correct form.',
+  questions: [q('choice', 'When we got there, a band ___.', 'was playing', ['was playing', 'played']), q('choice', 'She dropped her phone while she ___ the noodles.', 'was serving', ['was serving', 'served']), q('choice', 'It ___ to rain, so everyone ran under the roof.', 'started', ['started', 'was starting'])], teacherNotes: 'The longer action is the one in the continuous.', support: '', challenge: '' };
 /** One task or more: written, checked, three things put right, checked again. */
 export async function taskScene(live: Live, signal?: AbortSignal, facts: Parameters<typeof readingNotes>[0] = { level: 'B1', tasks: ['Weekend stories', 'Past simple or continuous?'] }, howMany = 1) {
-  const rest = howMany > 1 ? [nextTask as typeof firstTask] : [];
+  const rest = howMany > 1 ? [nextTask as unknown as typeof firstTask] : [];
   live.stage('read'); for (const line of readingNotes(facts)) live.note(line, 'read');
   live.view('activities', tasksView()); await pause(1400, signal);
   live.stage('write'); await write(live, 'activities', { tasks: [firstTask, ...rest] }, signal);

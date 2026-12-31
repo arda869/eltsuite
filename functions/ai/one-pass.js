@@ -16,7 +16,7 @@ import { liveChange, liveNote, liveStage, withoutWriting } from './live.js';
 
 const WRITE = `
 ONE PASS: Write the finished tasks now, with stageId "tool". Follow teacherDirection; without one, make the best next step from the tasks already in the lesson. Nobody reads your answer through before the teacher does, so do every question yourself as a learner would and check its answer before you return it.
-Never leave out material the teacher asked for, and never add parts, stages or questions the teacher did not ask for. Put every learner-facing text, prompt and question in the task itself, never as a description in teacherNotes. When a lead-in comes before a text, put the text in the first part that reads it, so it appears at that point.
+Never leave out material the teacher asked for, and never add parts, stages or questions the teacher did not ask for. Put every learner-facing text, prompt and question in the task itself, never as a description in teacherNotes. When a lead-in comes before a text, put the text in the first part that reads it, so it appears at that point. Never put discussion questions in the same part as questions with answers: each has a part with its own short instruction.
 input.level is the learners' level. input.taskFor, when given, is what the task is for. input.minutes, when given, is the time for everything you return; when it is null, follow any time in teacherDirection, or choose a realistic one for each task.
 sourceTasks are what is already in the lesson: follow on from them, recycle their language where it helps, and do not repeat what they do. Never claim to know learners or their results unless they are given.
 versions and roles must be [].`;
