@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
-// The rules of Top prize and Double or nothing: the answers, the steps, the helps, the pile, and playing it together.
+// The rules of Top prize and Double up: the answers, the steps, the helps, the coins, and playing it together.
 const b = await build({ stdin: { contents: "export * from './src/minigames/rules.ts'; export * from './src/minigames/prizeRules.ts'; export { gameScore } from './src/minigames/report.ts'; export { noteOf } from './src/minigames/prizeKinds.ts'; export { newMini, playable } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { MINI_SETS, setGame } from './src/minigames/sets.ts'; export { placeDoc, unfair, withPlace } from './src/minigames/dress.ts'; export { minigameOnPaper } from './src/minigames/paper.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', write: false, platform: 'node', loader: { '.webp': 'dataurl', '.css': 'empty' } });
 const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64'));
 const lines = (n) => Array.from({ length: n }, (_, i) => ({ w: `right${i} | bad${i} | wrong${i} | no${i}`, c: `Question ${i} ___` }));
@@ -65,18 +65,18 @@ test('the helps: each once, and never the right answer', () => {
   const o = (...w) => w.map((x) => ({ w: x })); assert.equal(m.clueFor(o('went', 'has gone', 'goes'), 'went'), 'It starts with “w”.'); assert.equal(m.clueFor(o('having', 'have', 'had', 'has'), 'having'), 'It starts with “hav”.'); assert.equal(m.clueFor(o('at', 'an'), 'at'), ''); assert.equal(m.clueFor(o('to go', 'to', 'to going away'), 'to go'), 'It has 2 words.');
   const hands = run(g, ['hands:0:3']); assert.equal(m.markOf(hands.p, 0).g, undefined, 'hands without the help'); const asked = run(g, ['help:ask', 'hands:1:3', 'hands:3:500']); assert.deepEqual(m.markOf(asked.p, 0).g, [0, 3, 0, 99]);
 });
-test('Double or nothing: right doubles, wrong takes it all and comes back later', () => {
-  const g = mini('double', lines(4)), { p, seen } = run(g, [...'RRWRR']); assert.deepEqual(m.pileOf(p), { n: 5, pile: 400, best: 400, kept: 0 }); assert.ok(p.d);
+test('Double up: right doubles, a wrong one takes nothing away, and it comes back later for a few', () => {
+  const g = mini('double', lines(4)), { p, seen, result } = run(g, [...'RRWRR']); assert.deepEqual(m.pileOf(p), { n: 4, pile: 900, best: 900 }); assert.ok(p.d);
   assert.equal(seen[4].i, seen[2].i, 'the wrong one is asked again at the end'); assert.notDeepEqual(run(g, [...'RRW']).seen[2], seen[4]);
-  const off = mini('double', lines(4), { keep: false }); assert.equal(m.resultOf(off, run(off, [...'RRRWR']).p).score, 800, 'the biggest pile counts');
-});
-test('Double or nothing: coins can be kept, unless the teacher turned it off', () => {
-  const g = mini('double', lines(5)); assert.ok(m.mayKeep(g), 'on from the start');
-  assert.equal(m.pileOf(run(g, ['keep']).p).n, 0, 'there is nothing to keep yet');
-  const { p, result } = run(g, ['R', 'R', 'keep', 'W', 'R', 'R', 'keep', 'R', 'R']); assert.deepEqual([m.pileOf(p).kept, m.pileOf(p).best], [800, 400]); assert.ok(p.d);
-  const r = result(); assert.equal(m.resultOf(g, p).score, m.worthOf(g, p)); assert.equal(r.title, `You kept ${m.full(m.worthOf(g, p))} coins`); assert.equal(r.line, 'Biggest pile 400');
-  const off = mini('double', lines(5), { keep: false }), o = run(off, ['R', 'keep']); assert.deepEqual([m.pileOf(o.p).pile, m.pileOf(o.p).kept], [200, 0]);
+  const r = result(); assert.equal(m.resultOf(g, p).score, 900); assert.equal(r.title, 'You have 900 coins');
+  let had = 0; for (let n = 1; n <= 9; n++) { const now = m.pileOf(run(g, [...'WRWWRWRRR'].slice(0, n)).p).pile; assert.ok(now >= had, 'coins are lost'); had = now; }
+  assert.equal(m.worthOf(run(g, [...'WW']).p), 0, 'the first coins are not a score');
   assert.ok(m.resultOf(mini('double', lines(12), { rounds: 12 }), run(mini('double', lines(12), { rounds: 12 }), [...'R'.repeat(12)]).p).score <= 1000000, 'a link takes a million at most');
+});
+test('Double up: a go from before keeps its score, also where coins were put away or lost', () => {
+  const g = mini('double', lines(4)), was = (z) => ({ ...m.newPlay('a', 0), a: { 0: { r: 1, t: 1, z } } });
+  assert.equal(m.worthOf(was([5, 200, 400, 400])), 600); assert.equal(m.worthOf(was([5, 100, 400, 800])), 800); assert.equal(m.worthOf(was([5, 200, 800, 0])), 800);
+  const p = m.replied(g, was([5, 200, 400, 400]), 'keep', 9, 'me', []); assert.equal(m.worthOf(p), 600, 'a page left open since then changes nothing');
 });
 test('together: most of them agree, a teacher looking in doesn’t count, and two devices at once lose nothing', () => {
   const people = [{ id: 'mia', name: 'Mia' }, { id: 'leo', name: 'Leo' }, { id: 'ana', name: 'Ana' }, { id: 't', name: 'T', teacher: true }], g = mini('ladder');
@@ -109,12 +109,11 @@ test('the score in a table of results: how many were right, points where a game 
   assert.equal(m.gameScore(g, undefined), ''); assert.equal(m.gameScore(g, said(m.newPlay('a', 0))), '');
   const words = { ...m.newMini('bridge'), items: [{ w: 'cat', c: 'miaow' }, { w: 'dog', c: 'woof' }] }; assert.equal(m.gameScore(words, said({ ...m.newPlay('a', 0), a: { 0: { r: 1 }, 1: { r: 1, n: 1 } }, d: 1 })), '30 points');
 });
-test('a wrong answer says what is lost and what is still kept', () => {
-  const g = mini('double', lines(5)), said = (does) => m.noteOf(run(g, does).ctx());
-  assert.match(said(['R', 'W']), /^The answer is “right\d”\. You lost this pile\.$/);
-  assert.match(said(['R', 'R', 'keep', 'R', 'W']), /^The answer is “right\d”\. You lost this pile\. You still have the 400 coins you kept\.$/);
+test('each answer says how many coins there are, and a question that is back says what it is worth', () => {
+  const g = mini('double', lines(3)), said = (does) => m.noteOf(run(g, does).ctx());
+  assert.equal(said(['R']), 'Right. You now have 200 coins.'); assert.match(said(['R', 'W']), /^The answer is “right\d”\. You still have 200 coins\.$/); assert.equal(said(['R', 'W', 'R', 'R']), 'Right. You now have 500 coins.');
 });
-test('Top prize and Double or nothing: at every size the question, the answers, the helps and the scene have places of their own, inside the screen', async () => {
+test('Top prize and Double up: at every size the question, the answers, the helps and the scene have places of their own, inside the screen', async () => {
   const o = await build({ stdin: { contents: "export { prizeShape } from './src/minigames/prizePlan.ts'", resolveDir: '.' }, bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' }), { prizeShape } = await import('data:text/javascript;base64,' + Buffer.from(o.outputFiles[0].text).toString('base64'));
   const NONE = { top: 0, right: 0, bottom: 0, left: 0 }, NOTCH = { top: 47, right: 0, bottom: 34, left: 0 }, SIDE = { top: 0, right: 47, bottom: 21, left: 47 };
   for (const [w, h, safe] of [[720, 540, NONE], [1060, 620, NONE], [1400, 620, NONE], [1920, 1080, NONE], [640, 440, NONE], [390, 844, NOTCH], [360, 640, NONE], [320, 568, NONE], [844, 390, SIDE], [667, 375, NONE]]) for (const coins of [false, true]) for (const pic of [false, true]) for (const long of [false, true]) for (const pics of [false, true]) {

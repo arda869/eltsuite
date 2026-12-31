@@ -125,9 +125,7 @@ export function ClassicOptions({ game, onChange }: { game: MiniGame; onChange: (
   </>;
   if (game.game === 'ladder') return <p className="hint">Each game has up to ten questions. If you have more, learners get the others in the next game. Turn off shuffle to keep your order, so you can start easy and end hard.</p>;
   if (game.game === 'double') return <>
-    {pick('Questions', s.rounds || ROUNDS.usual, [5, 8, 10, 12].map((n): [number, string] => [n, String(n)]), (n) => set({ rounds: n }), 'If you have more, learners get the others in the next game. If they get a question wrong, they see it again later.')}
-    <label className="switch-row"><span>Learners can keep the money</span><input type="checkbox" role="switch" checked={s.keep !== false} aria-describedby={id + 'k'} onChange={(e) => set({ keep: e.target.checked })} /></label>
-    <p className="hint" id={id + 'k'}>{s.keep !== false ? 'Learners can save their coins before a hard question and start a new pile.' : 'A wrong answer always loses the whole pile. The biggest pile counts.'}</p>
+    {pick('Questions', s.rounds || ROUNDS.usual, [5, 8, 10, 12].map((n): [number, string] => [n, String(n)]), (n) => set({ rounds: n }), 'If you have more, learners get the others in the next game. If they get a question wrong, they see it again later, for 100 coins.')}
   </>;
   if (game.game === 'odd') return <>
     {pick('Time for each set', s.each ?? 20, EACH, (n) => set({ each: n }), (s.each ?? 20) ? 'Learners get a little less time with each set.' : '')}

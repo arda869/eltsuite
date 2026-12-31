@@ -29,7 +29,7 @@ export const isMiniLook = (v: unknown): v is MiniLook => MINI_LOOKS.some(([k]) =
 // What’s missing. change: what happens (CHANGE). things: the most on the tray. see: seconds to look, 0 by how many there are.
 // rounds. by: 0 choose, 1 type, 2 say. frame: the sentence the thing goes into, with … for it.
 // Track dash. pace: 0 calm, 1 normal, 2 fast. blocks: what lies on the tracks, 0 nothing, 1 some, 2 many. rounds: how many questions, 0 for all.
-// Double or nothing. rounds: how many questions a go has. keep: false when learners can't put their coins away and start a new pile.
+// Double up. rounds: how many questions a go has.
 // The sentence games (sentences.ts). capitals: words keep the capital that starts a sentence. plays: how many times a sentence
 // can be heard in Echo cave, once when it isn't set.
 export type MiniSettings = {
@@ -37,7 +37,7 @@ export type MiniSettings = {
   size?: number; row?: number; give?: boolean; best?: number;
   each?: number; why?: number; computer?: boolean;
   change?: number; things?: number; see?: number; rounds?: number; by?: number; frame?: string;
-  pace?: number; blocks?: number; keep?: boolean;
+  pace?: number; blocks?: number;
   capitals?: boolean; plays?: number;
 };
 // A recording kept with the game: what it says, and the sound (its id where the game's other media are kept). by: made
@@ -64,7 +64,7 @@ export const MINI_GAMES: { k: MiniKind; name: string; line: string; min: number;
   { k: 'sort', name: 'Speed sort', line: 'Send each word to the truck for its group.', min: 4, labels: ['Word', 'Group'], looks: true, words: ['group', 'categories', 'sorting', 'classify'], about: 'Words come along a belt, a little faster each time. Learners send each word to the truck for its group. Use two to four groups. You see each answer as they play.' },
   { k: 'track', name: 'Track dash', line: 'Run through the right answer. Jump and dodge on the way.', min: 2, looks: true, labels: ['Answer', 'Question or clue'], optional: true, words: ['run', 'race', 'quiz', 'gap', 'choose', 'grammar', 'questions', 'multiple choice', 'reflexes'], about: 'Learners read the question and steer a runner to the track with the right answer. Between questions they jump, slide and collect stars. You see each answer as they play.' },
   { k: 'ladder', name: 'Top prize', line: 'Answer the questions and climb to the top prize.', min: 3, looks: true, labels: ['Answer', 'Question'], words: ['quiz', 'multiple choice', 'questions', 'grammar', 'revision', 'money', 'game show', 'quiz game', 'quiz show', 'climb', 'choose', 'test'], about: 'Learners answer up to ten questions, and each right answer is worth more. A wrong answer ends the game, but some steps are safe. Learners can use each of the three helps once. You see each answer as they play.' },
-  { k: 'double', name: 'Double or nothing', line: 'A right answer doubles your coins. A wrong one takes all.', min: 3, looks: true, labels: ['Answer', 'Question'], words: ['quiz', 'multiple choice', 'questions', 'grammar', 'revision', 'money', 'coins', 'risk', 'choose', 'test'], about: 'Learners start with 100 coins. A right answer doubles them and a wrong one loses them all. Learners can keep their coins and start a new pile. They see their wrong questions again later. You see each answer as they play.' },
+  { k: 'double', name: 'Double up', line: 'A right answer doubles your coins. After a wrong one, you keep what you have.', min: 3, looks: true, labels: ['Answer', 'Question'], words: ['quiz', 'multiple choice', 'questions', 'grammar', 'revision', 'money', 'coins', 'choose', 'test'], about: 'Learners start with 100 coins. A right answer doubles them. A wrong answer adds nothing, and no coins are lost. Learners see their wrong questions again later, for 100 coins each. You see each answer as they play.' },
   { k: 'safari', name: 'Sound safari', line: 'Hear a word, then photograph the right one.', min: 2, labels: ['Word', 'Similar words'], looks: true, group: 'sounds', words: ['listening', 'minimal pairs', 'pronunciation', 'sounds'], about: 'Learners hear a word and look for it among similar ones, on signs that animals carry past. They photograph the animal with the right word. You see each answer as they play.' },
   { k: 'drums', name: 'Stress drums', line: 'Tap a word’s rhythm, its strong syllable on the big drum.', min: 1, labels: ['Word', 'Stress pattern'], looks: true, group: 'sounds', words: ['word stress', 'pronunciation', 'syllables', 'rhythm'], about: 'Learners read a word and tap its rhythm on two drums, using the big one for the strong syllable. Then they hear the correct rhythm. You see each answer as they play.' },
   { k: 'potato', ways: ['groups'], name: 'Hot potato', line: 'Say an answer, then pass the potato before it goes off.', min: 1, labels: ['Topic', 'Example'], looks: true, group: 'sounds', optional: true, words: ['speaking', 'vocabulary', 'warmer', 'categories', 'quick answers'], about: 'Learners say something about the topic, then pass the potato on before it goes off. The class can share one screen, or learners can use their own. Nothing they say is recorded or checked.' },

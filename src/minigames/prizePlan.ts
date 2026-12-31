@@ -3,8 +3,8 @@ import { breathOf, heldBack, optionsOf, quizAt } from './prizeRules';
 import type { Edges, Shape } from './shape';
 import { momentOf, type MiniPlay } from './rules';
 
-// Where everything stands in Top prize and Double or nothing. The question comes first, then the answers, and the scene lies along the floor.
-// In Top prize the scene has the whole frame after a right answer, once it has been looked at. In Double or nothing the table comes up over the answers.
+// Where everything stands in Top prize and Double up. The question comes first, then the answers, and the scene lies along the floor.
+// In Top prize the scene has the whole frame after a right answer, once it has been looked at. In Double up the table comes up over the answers.
 
 /** How many steps of the strip go across its width: the ground they start from, ten steps, the last one wider. */
 export const ACROSS = 11.5;
@@ -18,9 +18,9 @@ const LONG = 20;
 export type Box = { x: number; y: number; w: number; h: number };
 export type Spots = { ask: Box; note: Box; answers: Box; helps: Box; tools: Box; /** The time, and the coins. */ time: Box; /** The strip along the floor. */ climb: Box; /** What lies behind the words. */ ground: Box[]; /** The words that come with the scene. */ told: Box;
   cols: number; ctl: number; /** A hundredth of the height the parts are measured in. */ u: number; ask1: number; ans1: number; small: number; /** Only the next prize is written on the strip. */ few: boolean; /** Whether the helps have their icons. */ icons: boolean;
-  /** The computer, on a strip of its own on a phone held upright. Elsewhere it stands beside the coins. */ versus?: Box; /** Double or nothing: how many are left, the button that keeps the coins, and where the coins stand. */ pips?: Box; keep?: Box; stand?: Box };
+  /** The computer, on a strip of its own on a phone held upright. Elsewhere it stands beside the coins. */ versus?: Box; /** Double up: how many are left, how many coins there are, and where the coins stand. */ pips?: Box; keep?: Box; stand?: Box };
 /** What of this moment changes where things stand. */
-export type Now = { /** Double or nothing. */ coins: boolean; /** The scene has the whole frame. */ open: boolean; /** The table is up, over the answers. */ rise: boolean; pic: boolean; long: boolean; pics: boolean; /** The learner plays against the computer (rival.ts). */ rival?: boolean };
+export type Now = { /** Double up. */ coins: boolean; /** The scene has the whole frame. */ open: boolean; /** The table is up, over the answers. */ rise: boolean; pic: boolean; long: boolean; pics: boolean; /** The learner plays against the computer (rival.ts). */ rival?: boolean };
 
 /** drawn: there is a scene to open. Without one, the words stay. */
 export function planNow(game: MiniGame, play: MiniPlay | null, g: number, playing: boolean, drawn = true): Now {
@@ -60,7 +60,7 @@ function wideSpots(W: number, H: number, { pic, long, pics, rival }: Now, b: Mak
   const q = pic ? 33 : rows ? 21 : 27, a = 12.5 + q + (pic ? 3.2 : 2.5), foot = top - 6.2;
   return { ctl, u, small: Math.max(15, 3 * u), few: W < 600, icons: W >= 800 && W > H && !rival, cols: pics ? 4 : rows ? 1 : 2, tools: b(4, 3, 20, 7.4), helps: b(4 + t, 3, 92 - t - r, 7.4), time: b(46, 3, 50, 7.4), ask: b(5, 12.5, 90, q), answers: b(4, a, 92, foot - a), note: b(4, foot + 0.4, 92, 5.4), climb: b(50 - 50 * k, top, 100 * k, s), ground: [b(-200, -20, 500, top + 20)], told: b(10, 12, 80, 13), ask1: (pic ? 8 : 9.6) * u, ans1: (rows ? 4.9 : 6.9) * u };
 }
-/** What Double or nothing has in other places: the button that keeps the coins is on the table, beside its pile. */
+/** What Double up has in other places: how many coins there are is said on the table, beside their pile. */
 function purse(s: Spots, how: Shape['how'], W: number, H: number, { rise, pic, pics, rival }: Now, b: Make) {
   if (how === 'wide') {
     const c = s.climb, bx = (x: number, w: number) => b(x, 0, w, 0), full = (k: { x: number; w: number }, y: number, h: number): Box => ({ x: k.x, y: Math.round(y), w: k.w, h: Math.round(h) });

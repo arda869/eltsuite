@@ -4,9 +4,9 @@ import { playable, type MiniGame, type MiniItem } from './model';
 import { mix } from './spell';
 import { answerRight, askedLater, lostTurn, markOf, noted, orderOf, seedOf, type MiniMark, type MiniPlay } from './rules';
 
-// Top prize and Double or nothing, with nothing drawn: a question with up to four answers, and money that grows with each right
-// one. In Top prize a wrong answer ends the go, and what is safe is kept. In Double or nothing it takes the pile, and the
-// question comes back later. Everything is worked out from the play, so every screen in a copy shows the same.
+// Top prize and Double up, with nothing drawn: a question with up to four answers, and money that grows with each right
+// one. In Top prize a wrong answer ends the go, and what is safe is kept. In Double up nothing is ever lost: a wrong one
+// only misses the coins of its round, and the question comes back later for a few. Everything is worked out from the play, so every screen in a copy shows the same.
 
 export const MOST_ANSWERS = 4;
 /** Nothing is answered before this many seconds: a tap meant for the question before is let go. */
@@ -91,7 +91,7 @@ export function heldBack(game: MiniGame, play: MiniPlay, g: number): { play: Min
 export const stepOf = (c: Ctx) => Math.max(0, orderOf(c.game, c.play).indexOf(c.i));
 
 // The helps. Each can be used once in a go. The question it was used on remembers it: a bit for each.
-export const HELP = { half: 1, ask: 2, clue: 4 } as const, KEPT = 8;
+export const HELP = { half: 1, ask: 2, clue: 4 } as const;
 export type Help = keyof typeof HELP;
 export const HELPS: [Help, string][] = [['half', '50:50'], ['ask', 'Ask the class'], ['clue', 'Clue']];
 /** The two wrong answers that go, or one of two. */
@@ -117,36 +117,38 @@ export function helpsFor(c: Ctx, aloud: boolean): { k: Help; name: string; used:
 /** Hands counted for each answer, in the order the answers stand in. */
 export const handsOf = (k: MiniMark, n: number) => Array.from({ length: n }, (_, i) => Math.max(0, Math.min(99, k.g?.[i] ?? 0)));
 
-// Double or nothing -------------------------------------------------------------------------------
+// Double up ---------------------------------------------------------------------------------------
 
-export const FIRST = 100;
-export type Pile = { /** How many times it has changed. */ n: number; pile: number; best: number; kept: number };
-/** The pile now: whichever answer changed it last says what it is. */
+/** What everybody starts with, and what a question is worth when it comes back. */
+export const FIRST = 100, AGAIN = 100;
+export type Pile = { /** How many times it has changed. */ n: number; pile: number; best: number };
+/** The coins now: whichever answer changed them last says what they are. An older go may have some that were put away: they count too. */
 export function pileOf(play: MiniPlay): Pile {
-  const [n, pile, best, kept] = Object.values(play.a).reduce<number[]>((a, m) => (m.z && m.z[0] > a[0] ? m.z : a), [0, FIRST, 0, 0]);
-  return { n, pile, best, kept };
+  const [n, pile, best, kept = 0] = Object.values(play.a).reduce<number[]>((a, m) => (m.z && m.z[0] > a[0] ? m.z : a), [0, FIRST, 0, 0]);
+  return { n, pile: kept ? kept + (pile > FIRST ? pile : 0) : pile, best };
 }
-const pileNow = (p: Pile): MiniMark => ({ z: [p.n + 1, p.pile, p.best, p.kept] });
-/** Coins can be put away, unless the teacher turned it off. */
-export const mayKeep = (game: MiniGame) => game.game === 'double' && game.settings.keep !== false;
-/** What a go of Double or nothing was worth: all that was kept, with what is still in hand, or the biggest pile. */
-export const worthOf = (game: MiniGame, play: MiniPlay) => { const p = pileOf(play); return mayKeep(game) ? p.kept + (p.pile > FIRST ? p.pile : 0) : p.best; };
-/** What a teacher who answers the same questions as one learner did, in `tv`: 2 right, 0 not, k their coins put away before the next one. */
+/** What a go of Double up was worth: the coins at its end. In an older go they could be lost, and there the most there were counts. */
+export const worthOf = (play: MiniPlay) => { const p = pileOf(play); return Math.max(p.best, p.pile > FIRST ? p.pile : 0); };
+/** What a teacher who answers the same questions as one learner did, in `tv`: 2 right, 1 right when the question came back, 0 not. */
 const didAll = (play: MiniPlay) => (play.tv ?? '').split('');
 /** The teacher's own go of Top prize: a mistake ends it, and the learner goes on. */
 export function teacherClimb(game: MiniGame, play: MiniPlay): { done: number; money: number; out: boolean } {
   const did = didAll(play), prizes = prizesFor(linesOf(game, play).length), end = did.indexOf('0'), done = Math.min(prizes.length, end < 0 ? did.length : end), safe = safeFor(prizes.length).filter((i) => i < done).pop();
   return { done, out: end >= 0, money: end >= 0 ? (safe === undefined ? 0 : prizes[safe]) : done ? prizes[done - 1] : 0 };
 }
-export function teacherPile(play: MiniPlay): Omit<Pile, 'n'> {
-  const p = { pile: FIRST, kept: 0, best: 0 };
-  for (const d of didAll(play)) if (d === 'k') { p.kept += p.pile; p.pile = FIRST; } else if (d === '2') { p.pile *= 2; p.best = Math.max(p.best, p.pile); } else p.pile = FIRST;
-  return p;
-}
-export const teacherWorth = (game: MiniGame, play: MiniPlay) => { const p = teacherPile(play); return mayKeep(game) ? p.kept + (p.pile > FIRST ? p.pile : 0) : p.best; };
+export const teacherPile = (play: MiniPlay) => didAll(play).reduce((n, d) => (d === '2' ? n * 2 : d === '1' ? n + AGAIN : n), FIRST);
+export const teacherWorth = (play: MiniPlay) => { const n = teacherPile(play); return n > FIRST ? n : 0; };
 /** Whether this screen is the teacher's in a game with one learner, so it shows the teacher's own coins. */
 export const teachersOwn = (c: Pick<Ctx, 'people' | 'me'>) => pairOf(c.people)?.teacher.id === c.me;
-export const moneyOf = (game: MiniGame, play: MiniPlay) => (game.game === 'ladder' ? climbOf(game, play).money : worthOf(game, play));
+export const moneyOf = (game: MiniGame, play: MiniPlay) => (game.game === 'ladder' ? climbOf(game, play).money : worthOf(play));
+/** Whether the teacher's last answer was right. */
+export const teacherRight = (play: MiniPlay) => /[12]$/.test(play.tv ?? '');
+export type CoinsNow = { pile: number; got: boolean; /** The question has come back. */ again: boolean; /** What there was before a right answer. */ before: number; /** What a right answer brings. */ gain: number };
+/** The coins of whoever looks, at this moment of Double up. */
+export function coinsNow(c: Ctx): CoinsNow {
+  const own = teachersOwn(c), k = markOf(c.play, c.i), pile = own ? teacherPile(c.play) : pileOf(c.play).pile, got = c.ended && (own ? teacherRight(c.play) : !!k.r), again = (k.n ?? 0) > (c.ended && !k.r ? 1 : 0), before = !got ? pile : again ? pile - AGAIN : pile / 2;
+  return { pile, got, again, before, gain: again ? AGAIN : before };
+}
 
 // What somebody does ------------------------------------------------------------------------------
 
@@ -157,8 +159,8 @@ function judge(c: Ctx, said: string): MiniPlay {
   const q = quizNow(c), ok = said === q.right;
   if (!q.options.some((o) => o.w === said) || q.gone.includes(said)) return c.play;
   if (c.game.game === 'ladder') return ok ? answerRight(c.game, c.play, c.i, c.g, c.me) : lostTurn(c.game, c.play, c.i, said, c.g, c.me);
-  const p = pileOf(c.play), from = Math.round(c.from * 10) / 10, pile = p.pile * 2, put = noted(c.play, c.i, ok ? { ...pileNow({ ...p, pile, best: Math.max(p.best, pile) }), f: from } : pileNow({ ...p, pile: FIRST }), c.g);
-  return ok ? answerRight(c.game, put, c.i, c.g, c.me) : askedLater(c.game, put, c.i, said, c.g, from, c.me);
+  const p = pileOf(c.play), from = Math.round(c.from * 10) / 10, pile = p.pile + ((markOf(c.play, c.i).n ?? 0) > 0 ? AGAIN : p.pile);
+  return ok ? answerRight(c.game, noted(c.play, c.i, { z: [p.n + 1, pile, Math.max(p.best, pile), 0], f: from }, c.g), c.i, c.g, c.me) : askedLater(c.game, c.play, c.i, said, c.g, from, c.me);
 }
 const settle = (c: Ctx): MiniPlay => {
   const two = pairOf(c.people);
@@ -166,18 +168,17 @@ const settle = (c: Ctx): MiniPlay => {
     // Both have chosen: the learner's answer is the answer, and the teacher's only counts for the teacher.
     const k = markOf(c.play, c.i), [mine] = votesOf(k, [two.learner]), [theirs] = votesOf(k, [two.teacher]), out = c.game.game === 'ladder' && teacherClimb(c.game, c.play).out;
     if (!mine || (!theirs && !out)) return c.play;
-    const play = noted(c.play, c.i, { k: (k.k ?? 0) + 1 }, c.g), did = !out && theirs.c.slice(2) === quizNow(c).right ? '2' : '0';
+    const play = noted(c.play, c.i, { k: (k.k ?? 0) + 1 }, c.g), did = !out && theirs.c.slice(2) === quizNow(c).right ? ((k.n ?? 0) > 0 && c.game.game === 'double' ? '1' : '2') : '0';
     return judge({ ...c, me: two.learner.id, play: out ? play : { ...play, tv: (c.play.tv ?? '') + did } }, mine.c.slice(2));
   }
   const k = markOf(c.play, c.i), say = !c.ended ? agreed(k, choosers(c.people)) : null; // alone: what they chose before the other player left
   return say === null ? c.play : judge({ ...c, play: noted(c.play, c.i, { k: (k.k ?? 0) + 1 }, c.g) }, say.slice(2));
 };
-/** a:answer · help:half, help:ask, help:clue · hands:which:how many · keep */
+/** a:answer · help:half, help:ask, help:clue · hands:which:how many */
 export function quizReply(c: Ctx, v: string): MiniPlay {
   if (c.ended) return c.play;
   const k = markOf(c.play, c.i), teacher = teachersOwn(c);
-  if (teacher && v === 'keep') return mayKeep(c.game) && teacherPile(c.play).pile > FIRST && !choicesNow(c).length ? { ...c.play, tv: (c.play.tv ?? '') + 'k' } : c.play;
-  // The helps, and the coins of the learner, are the learner's to use.
+  // The helps are the learner's to use.
   if (teacher && (!v.startsWith('a:') || (c.game.game === 'ladder' && teacherClimb(c.game, c.play).out))) return c.play;
   if (v.startsWith('a:')) {
     if (c.g - c.from < SETTLE) return c.play;
@@ -193,10 +194,6 @@ export function quizReply(c: Ctx, v: string): MiniPlay {
   if (v.startsWith('hands:') && (k.s ?? 0) & HELP.ask) {
     const [, i, n] = v.split(':').map(Number), all = handsOf(k, MOST_ANSWERS); if (!(i in all)) return c.play;
     all[i] = Math.max(0, Math.min(99, n || 0)); return noted(c.play, c.i, { g: all }, c.g);
-  }
-  if (v === 'keep' && mayKeep(c.game)) {
-    const p = pileOf(c.play); if (p.pile <= FIRST) return c.play;
-    return noted(c.play, c.i, { ...pileNow({ ...p, pile: FIRST, kept: p.kept + p.pile }), s: KEPT }, c.g);
   }
   return c.play;
 }

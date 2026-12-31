@@ -2,7 +2,7 @@ import * as T from 'three';
 import { turned } from './classic';
 import { group, mesh, type Kit, type Words } from './kit';
 
-// What Top prize (climb.ts) and Double or nothing (money.ts) are made of, in both drawn looks.
+// What Top prize (climb.ts) and Double up (money.ts) are made of, in both drawn looks.
 
 /** Brass and gold that stay bright where nothing but the dark is round them. */
 export const shine = (kit: Kit, c: string, glow = 0.22) => kit.keep(new T.MeshPhysicalMaterial({ color: c, metalness: 0.35, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: 1.6, emissive: c, emissiveIntensity: glow }));

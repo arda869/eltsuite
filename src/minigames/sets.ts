@@ -470,7 +470,7 @@ to have been stolen | to be stealing | that it was stolen | stole = The painting
 have I | I have | did I | had = Never ___ seen so many people in one place.
 as long as | unless | in case | until = You can use my car ___ you drive carefully.
 came up with | came down with | caught up with | put up with = In the end, Dana ___ a clever plan.`, { shuffle: false }),
-  // Double or nothing
+  // Double up
   set('double', 'daily-life', 'A1', 'Every day', 'The present simple', `
 gets | get | getting | is get = Lena ___ up at seven.
 don’t | doesn’t | aren’t | isn’t = We ___ work on Sundays.

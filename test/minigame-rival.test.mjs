@@ -18,8 +18,8 @@ function whole(g, seed, good, each = () => {}, people = me) {
     p = r.tidy(g, p, at, 'mia', people); const q = r.momentOf(g, p, at); if (!q || p.d) break; if (q.ended) { at += 1; continue; }
     at += 4; p = r.tidy(g, p, at, 'mia', people); const now = r.momentOf(g, p, at); if (!now || now.ended || p.d) continue;
     if (m.kindOf(g.game).card) {
-      // A quiz is answered as its card answers: a careful learner keeps the coins at 800, and stops nothing in Top prize.
-      const say = (v) => { p = m.kindOf(g.game).reply(r.ctxOf(g, p, at, 'mia', people), v); }, pile = g.game === 'double' ? m.prize.pileOf(p).pile : 0; if (pile >= 800) say('keep');
+      // A quiz is answered as its card answers: nobody stops early in Top prize.
+      const say = (v) => { p = m.kindOf(g.game).reply(r.ctxOf(g, p, at, 'mia', people), v); };
       const q = m.prize.quizNow(r.ctxOf(g, p, at, 'mia', people)); say('a:' + (good(n) ? q.right : q.options.find((o) => o.w !== q.right).w));
     } else if (good(n)) p = r.answerRight(g, p, now.i, at, 'mia');
     // Somebody who gets it wrong gets every other one right at the second try.
@@ -75,7 +75,7 @@ test('each level is better than the one before, and a fair game is close', () =>
   }
 });
 test('somebody who gets everything right never loses, and it never gets ahead of a perfect score', () => {
-  for (const k of WITH.filter((k) => !['track', 'double'].includes(k))) for (let s = 0; s < 10; s++) { const g = gameOf(k, { level: 2 }); assert.notEqual(m.versusOf(g, whole(g, 's' + s, () => true), me).won, 'computer', k); }
+  for (const k of WITH.filter((k) => k !== 'track')) for (let s = 0; s < 10; s++) { const g = gameOf(k, { level: 2 }); assert.notEqual(m.versusOf(g, whole(g, 's' + s, () => true), me).won, 'computer', k); }
 });
 
 test('Top prize: it has its own steps and its own safe ones, and goes on when the learner stops', () => {
@@ -84,10 +84,9 @@ test('Top prize: it has its own steps and its own safe ones, and goes on when th
   assert.equal(m.rivalClimb(g, { ...p, vs: '20' }).money, 0); assert.equal(m.rivalClimb(g, { ...p, vs: '2'.repeat(safe + 1) + '0' }).money, prizes[safe]);
   const end = m.rivalClimb(g, { ...p, vs: '2', d: 1 }); assert.ok(end.out || end.top, 'its go is over too');
 });
-test('Double or nothing: it doubles, loses and keeps with its own coins', () => {
-  const g = gameOf('double', { rounds: 10 }), p = r.newPlay('q', 0, null, g);
-  assert.equal(m.rivalPile(g, { ...p, vs: '' }).pile, 100); assert.equal(m.rivalPile(gameOf('double', { keep: false }), { ...p, vs: '222' }).pile, 800); assert.equal(m.rivalScore(gameOf('double', { keep: false }), { ...p, vs: '2220' }), 800);
-  let kept = 0; for (let s = 0; s < 30; s++) kept += m.rivalPile(g, { ...r.newPlay('k' + s, 0, null, g), vs: '222222' }).kept > 0 ? 1 : 0; assert.ok(kept > 20 && kept <= 30, `${kept} of 30 kept something`);
+test('Double up: the computer doubles its own coins and never loses any', () => {
+  const g = gameOf('double', { rounds: 10 }), p = r.newPlay('q', 0, null, g), has = (vs) => m.rivalPile({ ...p, vs });
+  assert.deepEqual(['', '222', '2220', '22202'].map(has), [100, 800, 800, 1600]); assert.equal(m.rivalScore(g, { ...p, vs: '00' }), 0); assert.equal(m.rivalScore(g, { ...p, vs: '2220' }), 800);
 });
 test('the end is said clearly, and kindly to somebody who loses', () => {
   const g = gameOf('balloon'), base = r.newPlay('q', 0, null, g), a = { 0: { r: 1, t: 5 }, 1: { r: 1, t: 9 } }, end = (vs) => m.versusOf(g, { ...base, a, vs }, me);

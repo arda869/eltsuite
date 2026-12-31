@@ -3,14 +3,14 @@ import { askedOf } from './dress';
 import type { Ctx } from './kinds';
 import { mateOf } from './classicRules';
 import { noteOf } from './prizeKinds';
-import { breathOf, choicesNow, climbOf, FIRST, full, handsOf, helpsFor, helpUsed, linesOf, mayKeep, pileOf, prizesFor, quizNow, safeFor, stepOf, teacherClimb, teacherPile, teachersOwn, type Help } from './prizeRules';
+import { AGAIN, breathOf, choicesNow, climbOf, coinsNow, full, handsOf, helpsFor, helpUsed, linesOf, prizesFor, quizNow, safeFor, stepOf, teacherClimb, teacherRight, teachersOwn, type Help } from './prizeRules';
 import type { PrizeShape } from './prizePlan';
 import { CLIMB } from './prizeScene';
 import type { Sound } from './sound';
 import { Dressed, MiniCloset, Worn } from './Worn';
 import './quiz-card.css';
 
-// Top prize and Double or nothing: the question goes first, then its answers, then the scene along the floor. Where each part stands
+// Top prize and Double up: the question goes first, then its answers, then the scene along the floor. Where each part stands
 // comes from prizePlan.ts; the words are as large as their place holds, and the same with the drawn scene and without it. Everything here
 // is a real button with a name of its own (data-point), so a key, a screen reader and somebody else’s pointer all find the same thing.
 
@@ -39,7 +39,7 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, n
       return;
     }
     if (c.ended && !b.ended) { setCounting(false); if (!q.got) sound('lost'); else if (c.game.game === 'double') { sound('coin'); sound('word'); } else sound(safeFor(climbOf(c.game, c.play).steps).includes(stepOf(c)) || climbOf(c.game, c.play).top ? 'word' : 'place'); }
-    else if (bits !== b.bits) { sound(c.game.game === 'double' ? 'coin' : 'pop'); if (!(bits & 2) || b.bits & 2) say(note); }
+    else if (bits !== b.bits) { sound('pop'); if (!(bits & 2) || b.bits & 2) say(note); }
   });
 
   // A held breath: the light goes down, the heart beats, and then what came of it.
@@ -67,13 +67,13 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, n
     size(); void document.fonts?.ready.then(size); const t = window.setTimeout(size, 400); return () => { off = true; window.clearTimeout(t); };
   }, [look]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const helps = own ? [] : helpsFor(c, aloud && !mateOf(c.people, c.me)), pile = own ? teacherPile(c.play) : pileOf(c.play), asked = askedOf(c.game.game, q.it, q.ask, closet?.look ?? null);
+  const helps = own ? [] : helpsFor(c, aloud && !mateOf(c.people, c.me)), coins = p.coins ? coinsNow(c) : null, asked = askedOf(c.game.game, q.it, q.ask, closet?.look ?? null);
   const use = (h: Help) => { if (!on || helpUsed(c.play, h)) return; reply('help:' + h); if (h === 'ask') { setCounting(true); say('Ask the class. Count the hands for each answer.'); window.setTimeout(() => panel.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })); } };
   const done = () => { setCounting(false); if (counted) say('Hands: ' + q.options.map((_, i) => `${LETTERS[i]}, ${hands[i]}`).join('. ') + '.'); first(); };
   const place = (r: { x: number; y: number; w: number; h: number }): CSSProperties => ({ left: r.x, top: r.y, width: r.w, height: r.h });
   // A message while they still choose stands at the foot of the question on a phone, so the helps stay where they are.
   const hint = !p.coins && !c.ended && !counting && !!note && !wide, foot = 38, askAt = hint ? { ...sp.ask, h: sp.ask.h - foot } : sp.ask, noteAt = hint ? { ...sp.ask, y: sp.ask.y + sp.ask.h - foot + 4, h: foot - 4 } : sp.note;
-  const got = own ? c.play.tv?.at(-1) === '2' : q.got, plays = p.coins && got && c.ended && !p.rise && !plain ? pile.pile / 2 : pile.pile;
+  const got = own ? teacherRight(c.play) : q.got, plays = !coins ? 0 : p.rise || plain ? coins.pile : coins.before;
   return (
     <div ref={root} data-icons={sp.icons || undefined} className={'mini-quiz tp' + (p.rise ? ' is-risen' : '') + (p.open ? ' is-open' : '') + (counting ? ' is-counting' : '') + (c.ended ? (q.got ? ' is-got' : ' is-missed') : held !== undefined ? ' is-held' : '')} style={{ '--row': Math.round((sp.answers.h - 10) / (sp.cols === 1 ? Math.max(3, q.options.length) : sp.cols === 4 ? 1 : 2)) + 'px', '--pic': (!wide ? Math.round(askAt.h * 0.56) : askAt.h - 6) + 'px' } as CSSProperties}>
       {sp.ground.map((b, i) => <span key={i} className="tp-ground" style={place(b)} aria-hidden="true" />)}
@@ -100,7 +100,7 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, n
         </div>}
       </section>
       {!p.open && <p className="mini-quiz-note" data-hint={hint || undefined} style={place(noteAt)} data-how={c.ended ? (got ? 'got' : 'missed') : undefined}><span>{c.ended && <Mark ok={got} />}{counting ? 'Count the hands for each answer.' : note}</span></p>}
-      {sp.keep && !p.open && <KeepCoins c={c} style={place(sp.keep)} on={on && !(own && votes.length > 0)} keep={() => { reply('keep'); first(); }} pile={plays} />}
+      {sp.keep && !p.open && <MyCoins style={place(sp.keep)} pile={plays} />}
       {!c.ended && !p.coins && <div className="mini-quiz-helps" role="group" aria-label="Helps" style={place(sp.helps)}>
         {counting ? <button type="button" className="tp-done" data-point="counted" onClick={done}>Done</button> : helps.map((h) => <button key={h.k} type="button" data-point={'help-' + h.k} data-help={h.k} aria-disabled={h.used || !on || undefined} className={h.used ? 'is-used' : ''} aria-label={h.name + (h.used ? ', used' : '')} onClick={() => use(h.k)}>{h.k === 'ask' ? <Hand /> : h.k === 'clue' ? <Bulb /> : null}{h.name}</button>)}
       </div>}
@@ -110,19 +110,16 @@ export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, n
     </div>
   );
 }
-/** The one decision of Double or nothing. With only the first coins there is nothing to keep, so they are named there. */
-function KeepCoins({ c, style, on, keep, pile }: { c: Ctx; style: CSSProperties; on: boolean; keep: () => void; pile: number }) {
-  if (!mayKeep(c.game) || pile <= FIRST) return <p className="tp-first" style={style}><span>Your pile: {full(pile)}</span></p>;
-  return <button type="button" className="tp-keep" style={style} data-point="keep" data-key="k" aria-keyshortcuts="K" aria-disabled={!on || undefined} onClick={() => { if (on) keep(); }}>Keep {full(pile)} coins</button>;
-}
-/** How many questions are left in Double or nothing. */
+/** The coins there are, beside their pile. */
+const MyCoins = ({ style, pile }: { style: CSSProperties; pile: number }) => <p className="tp-first" style={style}><span>Your coins: {full(pile)}</span></p>;
+/** How many questions are left in Double up. */
 function Pips({ c, style }: { c: Ctx; style: CSSProperties }) {
   const all = linesOf(c.game, c.play).length, done = Object.values(c.play.a).filter((m) => m.r).length;
   return <div className="tp-pips" style={style}><span>{all - done} to go</span><i aria-hidden="true">{Array.from({ length: all }, (_, i) => <b key={i} className={i < done ? 'is-done' : i === done && !c.ended ? 'is-now' : ''} />)}</i></div>;
 }
 /** How far they are, in words, where nothing is drawn. */
 function PrizeLine({ c, style }: { c: Ctx; style: CSSProperties }) {
-  if (c.game.game === 'double') { const p = pileOf(c.play); return <div className="mini-quiz-line" style={style}><p><Coin />{full(p.pile)}</p><p className="is-next">Next: {full(p.pile * 2)}</p></div>; }
+  if (c.game.game === 'double') { const { pile, again } = coinsNow(c); return <div className="mini-quiz-line" style={style}><p><Coin />{full(pile)}</p><p className="is-next">Next: {full(pile + (again ? AGAIN : pile))}</p></div>; }
   const n = climbOf(c.game, c.play), at = stepOf(c), safe = safeFor(n.steps);
   return <div className="mini-quiz-line" style={style}><ol aria-label="Prizes">{prizesFor(n.steps).map((p, i) => <li key={p} className={i < n.done ? 'is-done' : i === at ? 'is-now' : ''} aria-current={i === at ? 'step' : undefined}>{full(p)}{safe.includes(i) && <><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .9-5.1 4.9 1.3 7L12 17.9l-6.2 3.4 1.3-7L2 9.4l7-.9z" /></svg><b className="mini-said">, safe</b></>}</li>)}</ol></div>;
 }

@@ -2,7 +2,7 @@ import { climbOf, goLength, prizesFor, safeFor, stepOf } from './prizeRules';
 import { opened } from './prizePlan';
 import type { World, WorldApi } from './world';
 
-// What the drawings of Top prize show, for every look: how far up somebody is. For the coins of Double or nothing, see coinsPlan.ts.
+// What the drawings of Top prize show, for every look: how far up somebody is. For the coins of Double up, see coinsPlan.ts.
 // The question, its answers and the helps are not drawn: they are on a card of their own (QuizCard.tsx), with the sounds.
 
 const none = { load: () => { /* The moment says it all. */ }, change: () => { /* The same. */ }, press: () => { /* Nothing here is pressed. */ } } satisfies Pick<World, 'load' | 'change' | 'press'>;

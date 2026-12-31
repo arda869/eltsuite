@@ -1,9 +1,9 @@
-/* Top prize and Double or nothing (QuizCard.tsx): the question and its answers are the largest and clearest thing in every size and look.
+/* Top prize and Double up (QuizCard.tsx): the question and its answers are the largest and clearest thing in every size and look.
    Where each part stands comes from prizePlan.ts; here is what it looks like. --ask, --ans and --note are measured there: as large as the words fit. */
 .mini.is-quiz { --q-card: #fff3dd; --q-ink: #2f1a35; --q-soft: #6d4c74; --q-board: #fff; --q-line: #e7d3b4; --q-1: #f2505f; --q-2: #1f87e5; --q-3: #f09a1c; --q-4: #28ad5c; --q-ring: #17334a; --q-good: #1d7a3e; --q-goodback: #c9f2c0; --q-bad: #a3262c; --q-badback: #ffd4cf; --q-help: #5b3a78; }
 .mini-quiz { position: absolute; inset: 0; pointer-events: none; text-shadow: none; }
 .mini-quiz > *, .tp-words > * { position: absolute; margin: 0; }
-:is(.tp-ground, .mini-quiz-ask, .mini-quiz-answers, .mini-quiz-helps button, .tp-keep) { pointer-events: auto; }
+:is(.tp-ground, .mini-quiz-ask, .mini-quiz-answers, .mini-quiz-helps button) { pointer-events: auto; }
 .tp-ground { background: var(--q-card); }
 .tp-words { inset: 0; }
 .mini-quiz-ask { display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; color: var(--q-ink); font-family: 'Lilita One', Karla, sans-serif; font-size: var(--ask); line-height: 1.24; text-align: center; }
@@ -66,7 +66,7 @@ html:root .mini-quiz-answers .has-pic img.mini-shot { max-height: calc(var(--row
 .mini-quiz-answers .mini-votes { top: -9px; }
 .mini-quiz-hands { flex: none; display: flex; align-items: center; gap: 4px; font: 800 max(18px, calc(var(--u) * 4))/1 Karla, sans-serif; }
 .mini-quiz-hands svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.mini-quiz :is(.mini-quiz-answers, .mini-quiz-helps, .tp-count) button:focus-visible, .mini-quiz .tp-keep:focus-visible { outline: 4px solid var(--q-ring); outline-offset: 2px; z-index: 1; }
+.mini-quiz :is(.mini-quiz-answers, .mini-quiz-helps, .tp-count) button:focus-visible { outline: 4px solid var(--q-ring); outline-offset: 2px; z-index: 1; }
 
 /* The hands of a class, counted on the answers themselves by whoever stands at the board. */
 .tp-count span { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-right: 10px; }
@@ -110,17 +110,9 @@ html:root .mini-quiz-answers .has-pic img.mini-shot { max-height: calc(var(--row
 .mini:not(.is-wide) .mini-quiz-line ol { gap: 4px; }
 .mini:not(.is-wide) .mini-quiz-line li { padding: 1px 6px; font-size: 14px; }
 
-/* Double or nothing. The coins that can be kept are the one solid button. */
-.tp-keep { z-index: 1; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 0.5em; border: 0; border-radius: calc(var(--ctl) * 0.34); color: #fff; background: #17794a; box-shadow: inset 0 0 0 2px #ffffff40, 0 4px 0 #0d5231, 0 8px 18px #0004; font: 800 clamp(16px, calc(var(--u) * 4.7), 56px)/1.05 Karla, sans-serif; letter-spacing: 0; text-shadow: none; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
-.tp-keep:hover:not([aria-disabled]) { filter: brightness(1.08); }
-.tp-keep:active:not([aria-disabled]) { transform: translateY(3px); }
-.is-missed .tp-keep { display: none; }
-.mini:not(.is-wide) .tp-keep { font-size: 18px; }
+/* Double up: the coins, beside their pile. */
 .tp-first { z-index: 1; display: flex; align-items: center; }
 .tp-first span { padding: 0.5em 0.9em; border-radius: 10px; color: var(--q-ink); background: var(--q-card); font: 800 clamp(16px, calc(var(--u) * 4), 46px)/1 Karla, sans-serif; white-space: nowrap; box-shadow: 0 3px 10px #0003; }
-.tp-safe { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.6; }
-.mini.is-quiz .pp-right .tp-coins.is-kept { color: #fff; background: #17794a; }
-.is-tall .tp-coins .tp-safe { display: none; }
 .tp-pips { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--q-help); font: 800 max(16px, calc(var(--u) * 3.6))/1 Karla, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tp-pips i { display: flex; align-items: center; gap: 4px; }
 .is-wide .tp-pips i { display: none; }
@@ -152,8 +144,6 @@ html:root .mini-quiz-answers .has-pic img.mini-shot { max-height: calc(var(--row
 .mini[data-look='adult'] .mini-quiz-line li, .mini[data-look='adult'] .mini-quiz-line p.is-next { background: #0f1014d9; box-shadow: inset 0 0 0 1px #d9a55080; }
 .mini[data-look='adult'] .mini-quiz-line li:is(.is-done, .is-now), .mini[data-look='adult'] .mini-quiz-line p:not(.is-next) { color: #1d1410; background: #d9a550; }
 .mini[data-look='adult'] .mini-quiz-line li.is-now { background: #fff0d2; }
-.mini[data-look='adult'] .tp-keep { border-radius: 8px; color: #241606; background: #dca650 linear-gradient(#f6cf83, #dca650); box-shadow: inset 0 0 0 1px #ffeec6, 0 3px 0 #8d6426, 0 10px 22px #0008; }
-.mini.is-quiz[data-look='adult'] .pp-right .tp-coins.is-kept { color: #fff6e4; background: #1f5c49; box-shadow: inset 0 0 0 1px #d9a550; }
 
 /* Simple: paper on paper. */
 .mini.is-quiz[data-look='simple'] { --q-card: #fbf0dc; --q-ink: #262420; --q-soft: #5f5443; --q-board: #fffdf8; --q-line: #d3c4a8; --q-1: #e4694a; --q-2: #459aa3; --q-3: #edb345; --q-4: #937cc7; --q-ring: #262420; --q-good: #2f6b4c; --q-goodback: #cfe8d5; --q-bad: #a13d22; --q-badback: #f8d9cc; --q-help: #5b4a86; }
@@ -167,8 +157,6 @@ html:root .mini-quiz-answers .has-pic img.mini-shot { max-height: calc(var(--row
 .mini[data-look='simple'] .mini-quiz-line li { color: #262420; background: #fffdf8; }
 .mini[data-look='simple'] .mini-quiz-line li.is-done { background: #f4bf4f; }
 .mini[data-look='simple'] .mini-quiz-line p.is-next { color: #262420; background: #fffdf8; }
-.mini[data-look='simple'] .tp-keep { border-radius: 12px; color: #fffdf8; background: #2f6b4c; box-shadow: 0 4px 9px rgba(43, 33, 24, 0.4); }
-.mini.is-quiz[data-look='simple'] .pp-right .tp-coins.is-kept { color: #fffdf8; background: #2f6b4c; }
 
 /* The moment before anybody knows: the answer that was given stands out and the others wait. */
 .mini .mini-quiz-answers .is-chosen { box-shadow: inset 0 0 0 5px var(--q-ring), 0 4px 0 color-mix(in srgb, var(--q-ring) 72%, #000); }
@@ -180,7 +168,6 @@ html:root .mini-quiz-answers .has-pic img.mini-shot { max-height: calc(var(--row
 @media (prefers-reduced-motion: no-preference) {
   .tp-ground, .tp-words, .mini-quiz-helps, .mini.is-quiz .mini-tools { transition: opacity 0.22s; }
   .mini[data-game='double'] .tp-ground { transition: height 0.4s cubic-bezier(.3, .9, .4, 1), opacity 0.22s; }
-  .tp-keep { transition: top 0.4s cubic-bezier(.3, .9, .4, 1); }
   .tp-told span { animation: tp-told 0.4s cubic-bezier(.3, 1.35, .5, 1) both; }
   @keyframes tp-told { from { transform: translateY(-40px); opacity: 0; } }
   .mini-quiz-answers button { transition: transform 0.3s, opacity 0.3s; }

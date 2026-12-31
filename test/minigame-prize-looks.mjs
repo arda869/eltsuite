@@ -1,4 +1,4 @@
-// The minigames, most of all Top prize and Double or nothing: what has to be true of how they are drawn. One name, one thing that once went wrong.
+// The minigames, most of all Top prize and Double up: what has to be true of how they are drawn. One name, one thing that once went wrong.
 //   BASE_URL=http://localhost:5197 node test/minigame-prize-looks.mjs [part of a name…]      SHOTS=<folder> keeps a picture of each.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -29,7 +29,7 @@ const checks = {};
 export const wrongPlaces = (p) => p.evaluate(() => {
   const root = document.querySelector('.mini'), R = root.getBoundingClientRect(), out = new Set(), over = root.querySelector('.mini-cover');
   const seen = (e) => { for (let x = e; x && x !== root.parentElement; x = x.parentElement) { const s = getComputedStyle(x); if (+s.opacity < 0.05 || s.visibility === 'hidden' || s.display === 'none' || s.clipPath === 'inset(50%)') return false; } return e.getBoundingClientRect().width > 3; };
-  const all = [...root.querySelectorAll('.mini-tools button, .mini-pill, .mini-quiz-answers button, .mini-quiz-ask > div, .mini-quiz-note span, .mini-quiz-helps button, .tp-keep, .tp-first span, .tp-pips, .tp-told span, .mini-plate, .mini-hit, .mini-choices button, .pp-go, .pp-wait, .is-end, .is-end button')].filter((e) => !e.closest('.mini-said') && seen(e)).map((e) => ({ e, r: e.getBoundingClientRect(), say: `${e.className} “${(e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 24)}”` }));
+  const all = [...root.querySelectorAll('.mini-tools button, .mini-pill, .mini-quiz-answers button, .mini-quiz-ask > div, .mini-quiz-note span, .mini-quiz-helps button, .tp-first span, .tp-pips, .tp-told span, .mini-plate, .mini-hit, .mini-choices button, .pp-go, .pp-wait, .is-end, .is-end button')].filter((e) => !e.closest('.mini-said') && seen(e)).map((e) => ({ e, r: e.getBoundingClientRect(), say: `${e.className} “${(e.getAttribute('aria-label') ?? e.textContent).trim().slice(0, 24)}”` }));
   for (const { e, r, say } of all) { if (r.left < R.left - 1.5 || r.top < R.top - 1.5 || r.right > R.right + 1.5 || r.bottom > R.bottom + 1.5) out.add(`outside: ${say}`); if (!e.matches('.mini-hit') && e.scrollWidth > e.clientWidth + 2) out.add(`wider than its place: ${say}`); }
   if (!over) all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (a.e.contains(b.e) || b.e.contains(a.e)) return; if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 2) out.add(`${a.say} over ${b.say}`); }));
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); for (let n; (n = walk.nextNode());) { const e = n.parentElement, s = parseFloat(getComputedStyle(e).fontSize); if (n.textContent.trim() && !e.closest('.mini-said, [aria-hidden=true]') && seen(e) && s < 14) out.add(`${s} px: “${n.textContent.trim().slice(0, 24)}”`); }
@@ -49,7 +49,7 @@ const placed = (games, counts = () => true) => async () => {
 const LONGWORDS = [['extraordinarily', 'Something that is much more than usual, in a way that surprises everybody who sees it.'], ['turn down an invitation', 'To say no when a friend asks you to come to a party.'], ['responsibilities', 'The things that you have to do because of your job.'], ['straightforwardness', 'Being easy.']];
 const WORDS = { words: { short: [['go', 'Move.'], ['ox', 'An animal.'], ['up', 'Not down.'], ['kitchen', 'You cook there.']], long: LONGWORDS, pictures: [['cat', 'It drinks milk.'], ['kitchen', 'You cook there.'], ['garden', 'Flowers grow there.']] } };
 WORDS.ladder = WORDS.double = { short: SHORT, long: [LONG, ...SHORT], pictures: [['cat | dog | cow | hen', 'What is this?'], ...SHORT] };
-checks['Top prize and Double or nothing: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['ladder', 'double']);
+checks['Top prize and Double up: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['ladder', 'double']);
 checks['Word bridge and Pop-ups: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['bridge', 'popup']);
 WORDS.track = WORDS.ladder;
 checks['Track dash and Noughts and crosses: nothing overlaps, nothing is outside, no words under 14 px'] = placed(['track', 'noughts']);
@@ -84,11 +84,11 @@ checks['the end card keeps its buttons whole, with room under them'] = async () 
     const c = await box(p, '.is-end'), m = await box(p, '.mini'), b = await box(p, '.is-end .mini-go'), h = await box(p, '.is-end h3'); assert.ok(b.b <= c.b - 10 && c.b <= m.b && c.y >= m.y && h.y >= c.y, `${look}, ${size}, ${items.length} questions: Play again ends at ${Math.round(b.b)}, the card at ${Math.round(c.b)}, the game at ${Math.round(m.b)}`);
   });
 };
-checks['the button that keeps the coins names them, and can be read'] = async () => {
+checks['the coins stand beside their pile in words that can be read'] = async () => {
   const marks = { 0: { r: 1, t: 6, u: 'me', z: [1, 200, 200, 0] }, 1: { r: 1, t: 12, u: 'me', z: [2, 400, 400, 0] } };
   for (const size of ['phone', 'laptop']) for (const look of LOOKS) await open({ game: 'double', look, size, marks }, async (p) => {
-    await p.waitForSelector('.tp-keep'); for (let i = 0; i < 40 && !/400/.test(await p.locator('.tp-keep').innerText()); i++) { await go(p, 0.2); await p.waitForTimeout(80); } const back = await style(p, '.tp-keep', 'backgroundColor'), ink = await apart(p, await style(p, '.tp-keep', 'color'), back), b = await box(p, '.tp-keep'); assert.match(await p.locator('.tp-keep').innerText(), /^Keep 400 coins$/);
-    assert.ok(ink >= 4.5 && b.h >= 44, `${look}, ${size}: its words are ${ink.toFixed(1)} to 1, and it is ${Math.round(b.h)} high`); });
+    await p.waitForSelector('.tp-first'); for (let i = 0; i < 40 && !/400/.test(await p.locator('.tp-first').innerText()); i++) { await go(p, 0.2); await p.waitForTimeout(80); } const back = await style(p, '.tp-first span', 'backgroundColor'), ink = await apart(p, await style(p, '.tp-first span', 'color'), back); assert.match(await p.locator('.tp-first').innerText(), /^Your coins: 400$/);
+    assert.ok(ink >= 4.5, `${look}, ${size}: its words are ${ink.toFixed(1)} to 1`); });
 };
 const ROOMS = [['kitchen', 'You cook there.'], ['garden', 'Flowers grow there.'], ['bathroom', 'You wash there.'], ['window', 'You look out of it.'], ['ceiling', 'It is over your head.'], ['cupboard', 'Plates are kept in it.']];
 const VERBS = [['make', 'made | maked | maden'], ['go', 'went | goed | gone'], ['eat', 'ate | eated | eaten'], ['buy', 'bought | buyed | boughted'], ['write', 'wrote | writed | written'], ['teach', 'taught | teached | taughted'], ['see', 'saw | seed | seen'], ['take', 'took | taked | taken'], ['find', 'found | finded | founded']];
