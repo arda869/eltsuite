@@ -35,6 +35,7 @@ const OrgSpace = lazy(() => import('./admin/OrgSettings').then((m) => ({ default
 const OrgDrives = lazy(() => import('./admin/OrgLibrary').then((m) => ({ default: m.OrgDrives })));
 const OrgForms = lazy(() => import('./admin/OrgLibrary').then((m) => ({ default: m.OrgForms })));
 const OrgActivity = lazy(() => import('./admin/OrgActivity').then((m) => ({ default: m.OrgActivity })));
+const Emails = lazy(() => import('./admin/Emails').then((m) => ({ default: m.Emails })));
 const Problems = lazy(() => import('./admin/Problems').then((m) => ({ default: m.Problems })));
 const Errors = lazy(() => import('./admin/Errors').then((m) => ({ default: m.Errors })));
 const SchwaQuestions = lazy(() => import('./admin/SchwaQuestions').then((m) => ({ default: m.SchwaQuestions })));
@@ -232,13 +233,14 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
     { k: 'ai-keys', label: 'AI keys', icon: 'key', keys: 'api key keys claude anthropic openai chatgpt google gemini elevenlabs deepseek runway microsoft azure speech region pronunciation providers' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
     { k: 'video-use', label: 'Use of video', icon: 'video', keys: 'calls daily cost minutes group one-to-one hours lessons money' },
+    { k: 'emails', label: 'Emails', icon: 'mail', keys: 'email templates words invitation password reset announcement subject chips edit' },
     { k: 'schwa', label: 'Questions for Schwa', icon: 'help', keys: 'help answers tips no answer asked' },
     { k: 'defaults', label: 'Sounds for everyone', icon: 'music', keys: 'voices samples sound effects studio minutes' },
     { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'payments', label: 'Payments', icon: 'bank', keys: 'paddle money subscriptions prices sandbox live webhook plans' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','reports','supers']],['AI',['ai','ai-costs','ai-routing','ai-keys']],['Product',['errors','problems','apps','video-use','schwa','defaults','keys','payments','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','reports','supers']],['AI',['ai','ai-costs','ai-routing','ai-keys']],['Product',['errors','problems','emails','apps','video-use','schwa','defaults','keys','payments','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   // ?tab=stock is Keys with its stock part open.
   const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
@@ -278,6 +280,7 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
           {known === 'apps' && <SuperApps d={d} />}
           {known === 'errors' && <Errors go={go} open={params.get('e') ?? ''} />}
           {known === 'problems' && <Problems go={go} open={params.get('p') ?? ''} />}
+          {known === 'emails' && <Emails />}
           {known === 'schwa' && <SchwaQuestions />}
           {known === 'defaults' && <SuperDefaults />}
           {known === 'activity' && <SuperUsage teachers={teachers ?? []} />}
