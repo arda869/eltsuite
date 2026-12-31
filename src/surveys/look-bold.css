@@ -76,6 +76,7 @@
 
   /* The dashboard: the poster over it, and numbers you can read from the back of the room. */
   .dsb { background: var(--svy); color: #fff; } .lkb-dash svg { position: absolute; right: -56px; top: -48px; width: 380px; height: 407px; color: var(--lift); }
+  @container (max-width: 640px) { .lkb-dash svg { top: auto; right: -20px; bottom: -44px; width: 176px; height: 188px; } }
   .lkb-pic svg { height: 68%; }
   @media (prefers-reduced-motion: reduce) { .lkb-tide { transition: none; } .svy-end h1::after { animation: none; } }
 }

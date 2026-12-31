@@ -71,6 +71,8 @@
   /* The dashboard: what came back. Numbers are stamps, charts are printed sheets. */
   .dsb { border: 10px solid transparent; background: linear-gradient(#fdf2e1, #fdf2e1) padding-box, repeating-linear-gradient(135deg, var(--svy) 0 18px, #fdf2e1 18px 30px, #3f93a0 30px 48px, #fdf2e1 48px 60px) border-box; }
   .lkc-dash { position: absolute; inset: 0; } .lkc-dash .lkc-stamp { position: absolute; right: 48px; top: 28px; width: 156px; transform: rotate(3deg); } .lkc-dash .lkc-mark { animation: none; top: 14%; }
+  @container (max-width: 860px) { .lkc-dash .lkc-stamp { right: 32px; width: 120px; } }
+  @container (max-width: 640px) { .lkc-dash .lkc-stamp { top: auto; right: 20px; bottom: 14px; width: 100px; } }
   .lkc-pic { background: var(--desk); } .lkc-pic .lkc-stamp { width: 46%; }
   @media (prefers-reduced-motion: reduce) { .lkc-mark, .svq-opt[data-on] .svq-mark path { animation: none; } }
 }

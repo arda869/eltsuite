@@ -18,7 +18,9 @@
 html:root .dsb .dsb-acts .btn { height: 36px; min-height: 36px; border-color: transparent; background: #fff; color: #262420; box-shadow: 0 1px 4px rgb(40 34 28 / .18); }
 html:root .dsb .dsb-acts .btn:hover:not(:disabled) { background: #fffaf2; }
 .dsb :is(button):focus-visible { outline: 3px solid var(--svy); outline-offset: 2px; }
+/* A tablet, or a window with the pane open: the words keep to their half. */
+@container (max-width: 860px) { .dsb-words, .dsb:not([data-small]):has(.dsb-wait) .dsb-words { max-width: 54%; padding-right: 0; } .dsb:not([data-small]) .dsb-n b { font-size: 88px; } }
 @container (max-width: 640px) {
   .dsb.dsb.dsb { min-height: 0; padding-bottom: 164px; border-radius: 16px; }
-  .dsb.dsb.dsb .dsb-words { padding: 20px 20px 0; } .dsb.dsb :is(h1, h2) { font-size: 26px; } .dsb-n { margin-top: 16px; } .dsb-n b { font-size: 80px; } .dsb-words:has(.dsb-wait) { max-width: none; } html:root .dsb .dsb-acts .btn { height: 44px; }
+  .dsb.dsb.dsb .dsb-words.dsb-words.dsb-words { max-width: none; padding: 20px 20px 0; } .dsb.dsb :is(h1, h2) { font-size: 26px; } .dsb-n { margin-top: 16px; } .dsb.dsb .dsb-n b { font-size: 80px; } html:root .dsb .dsb-acts .btn { height: 44px; }
 }

@@ -11,7 +11,7 @@ import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
 import { saveXlsx } from '../lib/reportFiles';
 import { localZone } from '../lib/tz';
-import { turnoutLine, useAsked, useTurnout } from './asked';
+import { answeredWords, turnoutLine, useAsked, useTurnout } from './asked';
 import { Chart, answeredBy, people, wordsOf } from './charts';
 import './charts.css';
 import './answers.css';
@@ -92,7 +92,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
   return (
     <div className="sva"><div className="sva-page" style={{ ['--svd-own' as string]: ink }}>
       <DashHead small title={title} survey={{ look, art }} tone={ink} end={!open} part={latest && turnout?.of ? turnout.done / turnout.of : undefined} when={[open ? 'Open' : 'Closed', state.rounds.length > 1 ? `round ${round.n}` : '', state.anonymous ? 'anonymous' : ''].filter(Boolean).join(' · ')}
-        {...(quiet ? {} : { n: round.count, of: latest && turnout && !turnout.more ? `of ${people(turnout.of)} answered` : round.count === 1 ? 'person answered' : 'people answered' })}
+        {...(quiet ? {} : { n: round.count, of: answeredWords(round.count, latest ? turnout : null) })}
         below={latest && turnout && turnout.more > 0 ? <span>{turnoutLine(turnout)}.</span> : waits ? <WaitWords least={reading?.least} /> : undefined}
         acts={waits ? <><button type="button" className="btn" onClick={onShare}>Ask more people</button><button type="button" className="btn" disabled={busy} onClick={() => void run(async () => { if (await ask(closeWords(title), { ok: 'Close the survey' })) await desk(id, 'stop'); }, 'We couldn’t close the survey. Check your connection and try again.')}>Close the survey</button>{!phone && buttons}</> : phone || !items.length ? undefined : buttons} />
       {(phone || named || state.rounds.length > 1) && <div className="sva-bar">

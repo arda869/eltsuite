@@ -75,7 +75,8 @@
 
   /* Over the dashboard and the answers: the place, turned round so the words stand on its sky. */
   .dsb { background: color-mix(in srgb, var(--svy) 10%, #fff8ec); } .lka-dash { position: absolute; inset: 0 0 0 auto; width: 58%; filter: drop-shadow(-2px 0 3px rgb(43 33 24 / .22)); } .dsb[data-small] .lka-dash { width: 44%; } .dsb:has(.dsb-wait) .lka-dash.lka-dash { width: 56%; } .lka-dash > div { height: 100%; clip-path: ellipse(100% 130% at 100% 62%); } .lka-dash svg { display: block; width: 100%; height: 100%; transform: scaleX(-1); }
-  @container (max-width: 640px) { .dsb.dsb .lka-dash.lka-dash { inset: auto 0 0; width: 100%; height: 148px; } .lka-dash > div { clip-path: ellipse(90% 100% at 60% 100%); } }
+  @container (max-width: 860px) { .dsb .lka-dash.lka-dash.lka-dash { width: 45%; } }
+  @container (max-width: 640px) { .dsb.dsb .lka-dash.lka-dash.lka-dash { inset: auto 0 0; width: 100%; height: 148px; } .lka-dash > div { clip-path: ellipse(90% 100% at 60% 100%); } }
   @media (prefers-reduced-motion: reduce) { .cut-up, .cut-rise { animation: none; } }
 }
 @keyframes cut-up { from { transform: scaleY(0); } }

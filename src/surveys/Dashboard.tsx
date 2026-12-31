@@ -20,7 +20,7 @@ import { surveyColour } from './colour';
 import { DashHead, WaitWords } from './DashHead';
 import { gripBlock } from './gridGrip';
 import { Grow } from './Grow';
-import { turnoutLine, useAsked, useTurnout } from './asked';
+import { answeredWords, turnoutLine, useAsked, useTurnout } from './asked';
 import { closeWords, desk, openNow, whyNot, type SurveyState } from './store';
 import { useReading } from './useReading';
 
@@ -143,7 +143,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onSend, on
   const close = async () => { if (!(await ask(closeWords(title), { ok: 'Close the survey' }))) return; setBusy(true); try { await desk(d.id, 'stop'); } catch (e) { void tell(whyNot(e, 'We couldn’t close the survey. Check your connection and try again.')); } setBusy(false); };
   const band = <DashHead title={title} survey={survey} tone={ink} end={!!round && !open} part={asking && turnout.of ? turnout.done / turnout.of : undefined}
     when={!round ? 'Not sent yet' : [open ? 'Open' : 'Closed', (state?.rounds.length ?? 0) > 1 ? `round ${round.n}` : '', state?.anonymous ? 'anonymous' : ''].filter(Boolean).join(' · ')}
-    {...(round && !round.hidden && filtered && reading?.all ? { n: reading.n, of: `of ${round.count} people who answered` } : round && !round.hidden && !waiting ? { n: round.count, of: round.count === 1 ? 'person answered' : 'people answered' } : {})}
+    {...(round && !round.hidden && filtered && reading?.all ? { n: reading.n, of: `of ${round.count} people who answered` } : round && !round.hidden && !waiting ? { n: round.count, of: answeredWords(round.count, asking ? turnout : null) } : {})}
     below={waiting ? <WaitWords least={reading?.least} /> : asking && !!round?.count && toCome > 0 ? <>{turnout.more > 0 && <span>{turnoutLine(turnout)}.</span>}<button type="button" onClick={onAnswers}>{toCome === 1 ? 'One person hasn’t answered yet' : `${toCome} haven’t answered yet`}</button></> : asking && !!round?.count ? <span>Everyone you asked has answered.</span> : !!round?.count && !state?.anonymous ? /* The place of the line, while it is being counted. */ <span>&nbsp;</span> : undefined}
     acts={waiting ? <><button type="button" className="btn" onClick={onSend}>Ask more people</button><button type="button" className="btn" disabled={busy} onClick={() => void close()}>Close the survey</button></> : phone ? undefined : <><button type="button" className="btn" onClick={onShare}><UiIcon name="groups" size={16} /> Share the dashboard</button><button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button></>} />;
   return (

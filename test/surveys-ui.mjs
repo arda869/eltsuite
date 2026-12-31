@@ -93,6 +93,8 @@ async function classAnswers(s, BASE, axe) {
   await p.goto(`${BASE}/`); await p.getByRole('link', { name: /1 new answer to “What do you need\?”/ }).waitFor(); await axe(p, 'Home with a new answer'); await p.goto(`${BASE}/surveys`); await p.getByText('1 new answer', { exact: true }).first().waitFor(); await p.goto(`${BASE}/doc/${id}`);
   // Who has answered, of everyone who was asked, and who hasn't: for a survey with names.
   await p.getByRole('tab', { name: 'Answers' }).click(); await p.getByRole('region', { name: 'People who answered' }).getByText(/^of \d+ people answered$/).waitFor(); await p.getByText(/^Who hasn’t answered/).click(); assert.doesNotMatch(await p.locator('.sva-left dd').first().textContent(), /Mia/); await axe(p, 'Who hasn’t answered'); await until(p, id, (x) => x.state.seen?.count === 1, 'the answers are seen');
+  // The dashboard says it in the same words, and leads to who hasn't.
+  { const says = p.getByRole('region', { name: 'People who answered' }), words = await says.textContent(); await p.getByRole('tab', { name: 'Dashboard' }).click(); await says.getByText(/^of \d+ people answered$/).waitFor(); assert.equal(await says.textContent(), words); await p.getByRole('button', { name: /answered yet$/ }).click(); await p.getByText(/^Who hasn’t answered/).waitFor(); }
   await p.getByRole('button', { name: 'By person' }).and(p.locator('[aria-pressed=true]')).waitFor(); await p.getByText('Not asked').first().waitFor(); await p.getByRole('tab', { name: 'Questions' }).click();
   await p.getByRole('tab', { name: 'Survey', exact: true }).click(); await p.getByText('Somebody has answered, so this can’t change any more.', { exact: false }).waitFor();
   // Closed by hand, it says so kindly.

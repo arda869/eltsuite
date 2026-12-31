@@ -69,7 +69,10 @@ async function answers({ p, errors }, BASE, axe) {
 async function dashboard(s, BASE, axe) {
   const { p, errors } = s, { id, desk, answer } = await sent(p, BASE);
   await tab(p, 'Dashboard'); await p.getByText('No answers yet. The charts fill as people answer.').waitFor();
-  await answer(12); await total(p, 12).waitFor(); assert.equal(await p.getByText('12 people answered').count(), 0); { await p.locator('.dsh-block[data-star] .svd-col').first().waitFor(); const bars = await p.locator('.dsh-block[data-star] .svd-col').evaluateAll((l) => l.map((c) => [Number(c.querySelector('b').textContent), c.querySelector('i').getBoundingClientRect().height])), most = Math.max(...bars.map((b) => b[0])), high = Math.max(...bars.map((b) => b[1])); assert.ok(bars.length && high > 40); for (const [n, h] of bars) assert.ok(Math.abs(h / high - n / most) < 0.02, `a bar is as high as its number: ${JSON.stringify(bars)}`); } await axe(p, 'The dashboard a survey has by itself');
+  await answer(12); await total(p, 12).waitFor(); assert.equal(await p.getByText('12 people answered').count(), 0);
+  // One height along the bar.
+  assert.deepEqual([...new Set(await p.locator('.dsh-bar :is(.btn, .sel)').evaluateAll((l) => l.map((x) => x.offsetHeight)))], [36]);
+  { await p.locator('.dsh-block[data-star] .svd-col').first().waitFor(); const bars = await p.locator('.dsh-block[data-star] .svd-col').evaluateAll((l) => l.map((c) => [Number(c.querySelector('b').textContent), c.querySelector('i').getBoundingClientRect().height])), most = Math.max(...bars.map((b) => b[0])), high = Math.max(...bars.map((b) => b[1])); assert.ok(bars.length && high > 40); for (const [n, h] of bars) assert.ok(Math.abs(h / high - n / most) < 0.02, `a bar is as high as its number: ${JSON.stringify(bars)}`); } await axe(p, 'The dashboard a survey has by itself');
   assert.equal(await dash(p, id), undefined, 'looking at it keeps nothing');
   // A click only selects; the arrow keys on its handle and corner move it and change its size.
   const speed = block(p, 'How was the speed?'), order = () => p.locator('.dsh-block').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')));
@@ -132,7 +135,7 @@ async function phone({ p, errors }, BASE, axe) {
   }
   // Held with a finger, a block comes away from the page and goes where it is put down.
   const cdp = await p.context().newCDPSession(p); await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}/doc/${id}?tab=dashboard`); const speed = block(p, 'How was the speed?'); await total(p, 12).waitFor(); await speed.scrollIntoViewIfNeeded();
-  const from = await speed.locator('h3').boundingBox(), first = p.locator('.dsh-block').first(); await first.evaluate((e) => { e.closest('.dsh').scrollTop += e.getBoundingClientRect().top - 130; });
+  await p.getByText(/answered, and 12 more\.$/).waitFor(); /* The band has all its lines, so nothing moves under the finger. */ const from = await speed.locator('h3').boundingBox(), first = p.locator('.dsh-block').first(); await first.evaluate((e) => { e.closest('.dsh').scrollTop += e.getBoundingClientRect().top - 130; });
   const a = await speed.locator('h3').boundingBox() ?? from, to = await first.boundingBox(), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   await touch('touchStart', a.x + 20, a.y + 8); await p.waitForTimeout(600); assert.equal(await p.locator('.dsh-block[data-svy-held]').count(), 1); for (let i = 1; i <= 8; i++) { await touch('touchMove', a.x + 20, a.y + 8 + ((to.y + 6 - a.y - 8) * i) / 8); await p.waitForTimeout(30); } await touch('touchEnd');
   assert.equal(await p.locator('.dsh-block').first().getAttribute('aria-label'), 'How was the speed?');

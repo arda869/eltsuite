@@ -56,5 +56,7 @@ export function useTurnout(id: string, state: SurveyState | null | undefined, { 
     return { done, of: asked.length, more, byLink: more > 0 && more === now.by.link, groups: all };
   }, [people, asked, state]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+/** After the large number, on the dashboard and over the answers: “31” and “of 40 people answered”. Without everybody it was sent to, or with answers from others too, only how many answered. */
+export const answeredWords = (n: number, t: Turnout | null) => (t && t.of && !t.more ? `of ${t.of === 1 ? '1 person' : `${t.of} people`} answered` : n === 1 ? 'person answered' : 'people answered');
 /** “4 of 6 answered”. */
 export const turnoutLine = (t: Turnout) => `${t.done} of ${t.of} answered${t.more ? t.byLink ? `, and ${t.more} by link` : `, and ${t.more} more` : ''}`;

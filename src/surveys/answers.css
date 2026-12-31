@@ -9,7 +9,7 @@
 .sva { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sva { container-type: inline-size; } .sva-page { max-width: 1120px; margin: 0 auto; padding: 16px 16px 64px; box-sizing: border-box; }
 .sva-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
-.sva-bar .btn { height: 36px; min-height: 36px; } .sva-bar .seg button { height: 30px; }
+.sva-bar :is(.btn, .nsel, .sel.sel) { height: 36px; min-height: 36px; } .sva-bar .seg button { height: 30px; }
 .sva-gap { flex: 1; }
 .sva-note { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 0 16px; padding: 4px 8px 4px 16px; box-sizing: border-box; border-radius: 10px; background: var(--paper); font-size: 14px; }
 .sva-note span { flex: 1; } .sva-note[data-bad], .sva-note[role='alert'] { color: var(--wrong, #9b2c2c); }

@@ -61,7 +61,7 @@ export function TemplateBrowser({ list, makeLabel, menu, onMake, onClose }: {
           </section>
         ))}
       </div>
-      <div className="mk-look" ref={side} style={tint(on)}>
+      <div className="mk-look" ref={side} style={tint(on)} {.../* Nothing in a survey’s list of questions takes the keyboard, so the pane does, to scroll. */ (on.app === 'surveys' ? { tabIndex: 0, role: 'region', 'aria-label': `Preview of ${on.name}` } : {})}>
         <div className="mk-look-t" aria-live="polite"><h3>{on.name}</h3><p>{on.about}. {on.app === 'pdf' ? 'Print it, or write on it here.' : on.app === 'minigames' ? `Your words open in ${miniName(on.game)}. You can change the words or the game afterwards.` : 'You can change anything you like afterwards.'}</p></div>
         {on.app === 'surveys' ? <SurveyAsks t={on} /> : <div className="mk-look-p"><TemplatePage key={on.app + on.id} t={on} /></div>}
       </div>
