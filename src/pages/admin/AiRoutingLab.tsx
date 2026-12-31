@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app } from '../../lib/firebase';
 import { Chevron } from '../../components/Chevron';
@@ -7,12 +7,13 @@ import { NSelect, Select } from '../../components/Select';
 import { UiIcon } from '../../components/UiIcon';
 import './ai-routing-lab.css';
 import { PageHead } from './ui';
+import { regionLabel, SpeechKeyHelp, SpeechNow, SpeechRegion } from './AzureSpeech';
 import { ask } from '../../lib/ask';
 import { usePhone } from '../../lib/useMedia';
 import { PhoneSheet } from '../../components/phone';
 
-type ProviderId = 'openai' | 'googleAIStudio' | 'runway' | 'deepseek' | 'elevenlabs' | 'anthropic';
-type Credential = { stored?: boolean; connected?: boolean; status?: string; checkedAt?: number | null };
+type ProviderId = 'openai' | 'googleAIStudio' | 'runway' | 'deepseek' | 'elevenlabs' | 'anthropic' | 'azureSpeech';
+type Credential = { region?: string | null; stored?: boolean; connected?: boolean; status?: string; checkedAt?: number | null };
 type Model = { closesAt?: number | null; stopsUsingAt?: number | null; promisedUntil?: number | null; label?: string; slow?: boolean; provider?: string; family?: string; modality?: string; preview?: boolean; ready?: boolean; requiresCheck?: boolean; canCheck?: boolean; checkStatus?: 'verified' | 'unavailable' | 'not_checked'; requiredKey?: ProviderId; status?: string; checkedAt?: number | null; note?: string; message?: string; reasoningEfforts?: string[]; defaultReasoningEffort?: string | null; reasoningNote?: string };
 type Action = { setAside?: string; id: string; label: string; detail: string; group: string; modality?: string; defaultModel: string; models: string[]; defaultReasoningEffort?: string; gated?: boolean; wholeLesson?: boolean; tasksOnlyOnSlow?: boolean };
 type CloudConnection = { status: string; project?: string; region?: string; authentication?: string; checkedAt?: number | null; message?: string; models?: Record<string, { status: string; checkedAt?: number | null; message?: string }> };
@@ -54,16 +55,21 @@ const credentialLabels: Record<string, string> = {
   verified: 'Connection verified', invalid: 'Key rejected', permissions: 'Permission needed', quota: 'Provider balance needed',
   rate_limited: 'Temporarily rate limited', server_error: 'Provider unavailable', connection_error: 'We couldn’t connect', storage_error: 'Key storage unavailable', missing: 'No key saved',
 };
-const keyProviders: { id: ProviderId; name: string; mark: string; description: string; scope: string; modelProvider?: string }[] = [
+const keyProviders: { id: ProviderId; name: string; mark: string; description: string; scope: string; modelProvider?: string; /** What stops when its key is removed, for a service that isn’t a model to choose. */ stops?: string }[] = [
   { id: 'openai', name: 'OpenAI', mark: 'O', description: 'Text, images, voice and transcription', scope: 'Used by your selected OpenAI models across ELT Suite.' },
   { id: 'anthropic', name: 'Claude / Anthropic', mark: 'A', description: 'Direct Anthropic API', modelProvider: 'Anthropic', scope: 'Browse compatible Claude models above. A model must pass its connection check before you can save it.' },
-  { id: 'googleAIStudio', name: 'Google AI Studio / Gemini API', modelProvider: 'Google AI Studio', mark: 'G', description: 'Music and songs', scope: 'Used by the existing Lyria music integration. Google Cloud models use the service account connection above.' },
+  { id: 'azureSpeech', name: 'Microsoft Azure Speech', mark: 'M', description: 'Listens to pronunciation recordings', scope: 'Used for suggested feedback on learners’ pronunciation recordings, and nothing else.', stops: 'Teachers won’t get suggested feedback on pronunciation until you add a new key. They can still listen and write their own.' },
+  { id: 'googleAIStudio', name: 'Google AI Studio / Gemini API', modelProvider: 'Google AI Studio', mark: 'G', description: 'Music and songs', scope: 'Used by the existing Lyria music integration. Google Cloud models use the service account connection below.' },
   { id: 'elevenlabs', name: 'ElevenLabs', mark: 'Ⅱ', description: 'Voice, transcription and music', scope: 'Choose ElevenLabs for compatible audio actions above. Each model needs a successful check.' },
-  { id: 'deepseek', name: 'DeepSeek', mark: 'D', description: 'Direct API connection', scope: 'Used by direct DeepSeek models, including V4 Pro. Google Cloud models use the connection above.' },
+  { id: 'deepseek', name: 'DeepSeek', mark: 'D', description: 'Direct API connection', scope: 'Used by direct DeepSeek models, including V4 Pro. Google Cloud models use the connection below.' },
   { id: 'runway', name: 'Runway', mark: 'R', description: 'Existing video rendering connection', scope: 'Used by the existing renderer where video is enabled. Saving a key does not enable video creation.' },
 ];
 
-export function AiRoutingLab() {
+// The two pages of Super Admin that are this one: AI models, and AI keys, which opens at the keys.
+const PAGES = ['ai-routing', 'ai-keys'];
+const onThisPage = (url: { pathname: string; search: string }) => url.pathname === window.location.pathname && PAGES.includes(new URLSearchParams(url.search).get('tab') ?? '');
+
+export function AiRoutingLab({ atKeys }: { atKeys?: boolean }) {
   const [settings, setSettings] = useState<RoutingSettings | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [draftThinking, setDraftThinking] = useState<Record<string, string | null>>({});
@@ -74,7 +80,8 @@ export function AiRoutingLab() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [conflict, setConflict] = useState(false);
-  const [keys, setKeys] = useState<Record<ProviderId, string>>({ openai: '', googleAIStudio: '', runway: '', deepseek: '', elevenlabs: '', anthropic: '' });
+  const [keys, setKeys] = useState<Record<ProviderId, string>>({ openai: '', googleAIStudio: '', runway: '', deepseek: '', elevenlabs: '', anthropic: '', azureSpeech: '' });
+  const [region, setRegion] = useState('');
   const [editing, setEditing] = useState<Partial<Record<ProviderId, boolean>>>({});
   const [credentialErrors, setCredentialErrors] = useState<Partial<Record<ProviderId, string>>>({});
   const [checkResults, setCheckResults] = useState<Record<string, CheckResult | undefined>>({});
@@ -98,6 +105,13 @@ export function AiRoutingLab() {
     finally { setBusy(''); }
   }
   useEffect(() => { void load(); }, []);
+  const loaded = !!settings;
+  useEffect(() => {
+    if (!atKeys || !loaded) return;
+    // After the page has gone to its own top.
+    const frame = requestAnimationFrame(() => { const title = document.getElementById('routing-connections-title'); title?.scrollIntoView({ block: 'start' }); title?.focus({ preventScroll: true }); });
+    return () => cancelAnimationFrame(frame);
+  }, [atKeys, loaded]);
   const go = useNavigate();
   useEffect(() => {
     if (!dirty) return;
@@ -107,7 +121,7 @@ export function AiRoutingLab() {
       const anchor = (event.target as Element | null)?.closest('a[href]');
       if (!(anchor instanceof HTMLAnchorElement) || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
       const target = new URL(anchor.href, window.location.href);
-      if (target.origin !== window.location.origin || (target.pathname === window.location.pathname && target.search === window.location.search)) return;
+      if (target.origin !== window.location.origin || (target.pathname === window.location.pathname && target.search === window.location.search) || onThisPage(target) && onThisPage(window.location)) return;
       event.preventDefault(); event.stopPropagation();
       void ask('Leave AI routing? You’ll lose your unsaved model choices. You can’t undo this.', { ok: 'Leave without saving', cancel: 'Keep editing' }).then((ok) => { if (ok) go(target.pathname + target.search + target.hash); });
     };
@@ -173,7 +187,7 @@ export function AiRoutingLab() {
     setCheckResults(previous => ({ ...previous, [checkId]: undefined }));
     if (action !== 'deleteCredential') setPendingCheck(checkId);
     try {
-      const result = await invoke<Credential>({ action, provider, ...(action === 'connect' ? { key: keys[provider].trim() } : {}) });
+      const result = await invoke<Credential>({ action, provider, ...(action === 'connect' ? { key: keys[provider].trim(), ...(provider === 'azureSpeech' ? { region: region.trim() } : {}) } : {}) });
       setSettings(previous => previous && {
         ...previous,
         credentials: { ...previous.credentials, [provider]: result },
@@ -199,7 +213,7 @@ export function AiRoutingLab() {
       try {
         const next = await invoke<RoutingSettings>({ action: 'status' });
         setSettings(previous => previous && { ...previous, models: next.models, credentials: next.credentials, googleCloud: next.googleCloud });
-      } catch { setError('The key is saved, but we couldn’t check which models are available. Reload the page before you change providers.'); }
+      } catch { setError('The change is saved, but we couldn’t check which models are available. Reload the page before you change providers.'); }
     } catch (cause) {
       setCredentialErrors(previous => ({ ...previous, [provider]: errorText(cause) }));
       if (action !== 'deleteCredential') setCheckResults(previous => ({ ...previous, [checkId]: { kind: 'error', message: errorText(cause), at: Date.now() } }));
@@ -287,7 +301,7 @@ export function AiRoutingLab() {
   }
 
   return <section className="routing-lab" aria-label="AI routing settings">
-    <PageHead title="AI models" lede="Choose the AI model for each job. A change is used from the next request." />
+    <PageHead title="AI models" lede="Choose the AI model for each job. A change is used from the next request." actions={<Link className="btn" to="/admin?tab=ai-keys"><UiIcon name="key" size={15} /> AI keys</Link>} />
     {(error || conflict) && <div role="alert" className="routing-message routing-error"><span>{error || 'The AI settings changed in another session. Reload them before you save.'}</span>{conflict && <button type="button" className="routing-link" disabled={!!busy} onClick={async () => { if (await ask('Reload the latest settings? You’ll lose your unsaved model choices.', { ok: 'Reload settings' })) void load(); }}>Reload latest settings</button>}</div>}
     {notice && <p role="status" className="routing-message routing-notice">{notice}</p>}
     {!settings ? <div className="routing-loading"><p role="status">{busy === 'load' ? 'One moment…' : 'We couldn’t load the AI settings.'}</p>{!busy && <button type="button" className="btn" onClick={() => void load()}>Try again</button>}</div> : <>
@@ -361,7 +375,29 @@ export function AiRoutingLab() {
         <div className="routing-save-actions"><button type="button" className="btn" disabled={!!busy} onClick={discard}>Discard</button><button type="button" className="btn primary" disabled={!!busy || conflict || needsCheck} onClick={() => void save()}>{busy === 'save' ? 'One moment…' : 'Save'}</button></div>
       </div>}
       <section className="routing-connections" aria-labelledby="routing-connections-title">
-        <header className="routing-section-head"><h2 id="routing-connections-title">Providers and keys</h2></header>
+        <header className="routing-section-head"><h2 id="routing-connections-title" tabIndex={-1}>AI keys</h2><p>One key for each company whose AI you want to use. Claude, OpenAI and Microsoft Azure Speech are all here.</p></header>
+        <div className="routing-key-grid">{keyProviders.map(({ id: provider, name, description, scope, modelProvider, stops }) => {
+          const credential = settings.credentials[provider];
+          const saved = hasKey(credential);
+          const form = !saved || editing[provider], speech = provider === 'azureSpeech';
+          return <article className="routing-key-card" aria-labelledby={'routing-provider-' + provider} key={provider}>
+            <div className="routing-provider-head"><div><h3 id={'routing-provider-' + provider}>{name}</h3><p>{description}</p></div><span className="routing-state-pill">{saved ? 'Key saved' : 'No key'}</span></div>
+            {credentialErrors[provider] && <p role="alert" className="routing-provider-error">{credentialErrors[provider]}</p>}
+            {deleteProvider === provider ? <div className="routing-delete-confirm"><strong>Remove the saved {name} key?</strong><p>{stops ?? 'Jobs that use this key will need another model or a new key.'} The key is removed from ELT Suite, but still works in your {name} account.</p><div><button type="button" className="btn routing-danger" disabled={!!busy} onClick={() => void updateCredential(provider, 'deleteCredential')}>{busy === provider ? 'Removing…' : 'Remove key'}</button><button type="button" className="btn" disabled={!!busy} onClick={() => setDeleteProvider(null)}>Cancel</button></div></div> : form ? <form onSubmit={event => { event.preventDefault(); void updateCredential(provider, 'connect'); }}>
+              <label htmlFor={'routing-key-' + provider}>{saved ? 'Replacement API key' : 'API key'}</label>
+              <input id={'routing-key-' + provider} type="password" autoComplete="new-password" spellCheck={false} value={keys[provider]} placeholder={saved ? 'Paste a new key' : 'Paste API key'} disabled={!!busy} onChange={event => setKeys(previous => ({ ...previous, [provider]: event.target.value }))}/>
+              {speech && <SpeechRegion value={region} onChange={setRegion} disabled={!!busy} />}
+              <div className="routing-key-form-actions"><button type="submit" className="btn primary" disabled={!!busy || !keys[provider].trim() || speech && !region.trim()}>{busy === provider ? 'Checking…' : saved ? 'Save replacement' : 'Save key'}</button>{saved && <button type="button" className="btn" disabled={!!busy} onClick={() => { setKeys(previous => ({ ...previous, [provider]: '' })); setEditing(previous => ({ ...previous, [provider]: false })); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Cancel</button>}</div>
+              {speech && <SpeechKeyHelp />}
+              <p className="routing-key-help">{saved ? 'Your current key stays until the new one passes its check.' : 'Your key is checked before it’s saved. After that, nobody can see it again.'}</p>
+            </form> : <div className="routing-saved-key"><span className="routing-lock" aria-hidden="true">••••</span><div><strong>API key stored securely</strong><span>{credentialLabels[credential?.status || ''] || (credential?.connected ? 'Connection verified' : 'Not checked')}{credential?.checkedAt ? ' · ' + dateText(credential.checkedAt) : ''}{speech && credential?.region ? ' · ' + regionLabel(credential.region) : ''}</span></div><div className="routing-key-buttons"><button type="button" className="routing-link" disabled={!!busy} onClick={() => { if (speech) setRegion(credential?.region ?? ''); setEditing(previous => ({ ...previous, [provider]: true })); setKeys(previous => ({ ...previous, [provider]: '' })); }}>Edit</button><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setDeleteProvider(provider); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Delete</button></div></div>}
+            <p className="routing-provider-scope">{scope}</p>
+            {speech && <SpeechNow saved={saved} working={credential?.status === 'verified'} />}
+            {saved && !form && deleteProvider !== provider && <button type="button" className="routing-link routing-check" disabled={!!busy} onClick={() => void updateCredential(provider, 'check')}>{busy === provider ? 'Checking…' : 'Check connection'}</button>}
+            {checkFeedback('provider:' + provider, saved && credential?.checkedAt ? { kind: credential.status === 'verified' ? 'success' : credential.status === 'permissions' ? 'warning' : 'error', message: credentialLabels[credential.status || ''] || 'Review this provider connection.', at: credential.checkedAt } : undefined)}
+            {modelChecks(modelProvider || name, provider)}
+          </article>;
+        })}</div>
         <article className="routing-cloud-card">
           <div className="routing-provider-head"><div><h3>Google Cloud</h3><p>Models run in ELT Suite’s own Google Cloud project</p></div><span className="routing-state-pill">{settings.googleCloud?.status === 'verified' ? 'Verified' : settings.googleCloud?.status === 'partial' ? 'Some models ready' : settings.googleCloud?.status === 'unavailable' ? 'Needs attention' : 'Not checked'}</span></div>
           <div className="routing-cloud-body"><div><strong>Uses your Google Cloud project</strong><p>No API key is needed here. Browse models above, then check your choice before saving. Image and audio models have individual checks below.</p></div><button type="button" className="btn" disabled={!!busy} onClick={() => void checkGoogleCloud()}>{busy === 'google' ? 'Checking text models…' : 'Check text models'}</button></div>
@@ -370,25 +406,6 @@ export function AiRoutingLab() {
           {modelChecks('Google Cloud')}
           <footer><span>Text checks use short sample requests. They don’t change your saved choices.</span>{settings.googleCloud?.checkedAt && <span>Last checked {dateText(settings.googleCloud.checkedAt)}</span>}</footer>
         </article>
-        <div className="routing-key-grid">{keyProviders.map(({ id: provider, name, description, scope, modelProvider }) => {
-          const credential = settings.credentials[provider];
-          const saved = hasKey(credential);
-          const form = !saved || editing[provider];
-          return <article className="routing-key-card" aria-labelledby={'routing-provider-' + provider} key={provider}>
-            <div className="routing-provider-head"><div><h3 id={'routing-provider-' + provider}>{name}</h3><p>{description}</p></div><span className="routing-state-pill">{saved ? 'Key saved' : 'No key'}</span></div>
-            {credentialErrors[provider] && <p role="alert" className="routing-provider-error">{credentialErrors[provider]}</p>}
-            {deleteProvider === provider ? <div className="routing-delete-confirm"><strong>Remove the saved {name} key?</strong><p>Jobs that use this key will need another model or a new key. The key is removed from ELT Suite, but still works in your {name} account.</p><div><button type="button" className="btn routing-danger" disabled={!!busy} onClick={() => void updateCredential(provider, 'deleteCredential')}>{busy === provider ? 'Removing…' : 'Remove key'}</button><button type="button" className="btn" disabled={!!busy} onClick={() => setDeleteProvider(null)}>Cancel</button></div></div> : form ? <form onSubmit={event => { event.preventDefault(); void updateCredential(provider, 'connect'); }}>
-              <label htmlFor={'routing-key-' + provider}>{saved ? 'Replacement API key' : 'API key'}</label>
-              <input id={'routing-key-' + provider} type="password" autoComplete="new-password" spellCheck={false} value={keys[provider]} placeholder={saved ? 'Paste a new key' : 'Paste API key'} disabled={!!busy} onChange={event => setKeys(previous => ({ ...previous, [provider]: event.target.value }))}/>
-              <div className="routing-key-form-actions"><button type="submit" className="btn primary" disabled={!!busy || !keys[provider].trim()}>{busy === provider ? 'Checking…' : saved ? 'Save replacement' : 'Save key'}</button>{saved && <button type="button" className="btn" disabled={!!busy} onClick={() => { setKeys(previous => ({ ...previous, [provider]: '' })); setEditing(previous => ({ ...previous, [provider]: false })); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Cancel</button>}</div>
-              <p className="routing-key-help">{saved ? 'Your current key stays until the new one passes its check.' : 'Your key is checked before it’s saved. After that, nobody can see it again.'}</p>
-            </form> : <div className="routing-saved-key"><span className="routing-lock" aria-hidden="true">••••</span><div><strong>API key stored securely</strong><span>{credentialLabels[credential?.status || ''] || (credential?.connected ? 'Connection verified' : 'Not checked')}{credential?.checkedAt ? ' · ' + dateText(credential.checkedAt) : ''}</span></div><div className="routing-key-buttons"><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setEditing(previous => ({ ...previous, [provider]: true })); setKeys(previous => ({ ...previous, [provider]: '' })); }}>Edit</button><button type="button" className="routing-link" disabled={!!busy} onClick={() => { setDeleteProvider(provider); setCredentialErrors(previous => ({ ...previous, [provider]: '' })); }}>Delete</button></div></div>}
-            <p className="routing-provider-scope">{scope}</p>
-            {saved && !form && deleteProvider !== provider && <button type="button" className="routing-link routing-check" disabled={!!busy} onClick={() => void updateCredential(provider, 'check')}>{busy === provider ? 'Checking…' : 'Check connection'}</button>}
-            {checkFeedback('provider:' + provider, saved && credential?.checkedAt ? { kind: credential.status === 'verified' ? 'success' : credential.status === 'permissions' ? 'warning' : 'error', message: credentialLabels[credential.status || ''] || 'Review this provider connection.', at: credential.checkedAt } : undefined)}
-            {modelChecks(modelProvider || name, provider)}
-          </article>;
-        })}</div>
       </section>
       {!!settings.nonRoutable?.length && <details className="routing-fixed"><summary><span>Other AI services</span><span>{settings.nonRoutable.length} services</span><Chevron /></summary><p>These existing services use fixed integrations. Model selection is not available.</p><div>{settings.nonRoutable.map(service => <article key={service.id}><h3>{service.label}</h3><strong>{service.model}</strong><p>{service.detail}</p></article>)}</div></details>}
     </>}

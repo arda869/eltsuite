@@ -178,12 +178,16 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       persist();
       return { data: { models: { ...models, [d.model]: { ...models[d.model], ready: true, checkedAt, status: 'verified', checkStatus: 'verified', message: undefined } }, credentials: state.credentials, googleCloud } };
     }
-    if (!['openai', 'googleAIStudio', 'runway', 'elevenlabs', 'deepseek', 'anthropic'].includes(d.provider)) throw Error('Choose a provider.');
+    if (!['openai', 'googleAIStudio', 'runway', 'elevenlabs', 'deepseek', 'anthropic', 'azureSpeech'].includes(d.provider)) throw Error('Choose a provider.');
     if (d.action === 'connect' && d.key === 'invalid-fixture-key') throw Object.assign(Error('ElevenLabs rejected this API key. Your previously saved key is unchanged.'), { details: { credentialStatus: 'invalid' } });
+    // As on the server: a Speech key comes with its region, and the two only work together. “wrongregion” is the refused one.
+    const region = d.provider === 'azureSpeech' ? d.action === 'connect' ? String(d.region ?? '').toLowerCase().replace(/\s+/g, '') : d.action === 'check' ? state.credentials.azureSpeech?.region : null : undefined;
+    if (d.provider === 'azureSpeech' && d.action === 'connect' && !region) throw Error('Choose the region of your Speech resource.');
+    if (region === 'wrongregion') throw Object.assign(Error('Microsoft didn’t accept this key for this region. Copy the key and the region again from the same Speech resource.'), { details: { credentialStatus: 'invalid' } });
     if (d.action === 'check' && state.credentials[d.provider]?.status === 'permissions') throw Object.assign(Error('ElevenLabs accepted this key but it needs permission to access voices. Update the key permissions in ElevenLabs.'), { details: { credentialStatus: 'permissions' } });
     if (!['connect', 'check', 'deleteCredential'].includes(d.action)) throw Error('Choose an AI settings action.');
     if (d.action !== 'check') for (const [id, model] of Object.entries(models)) if (model.requiredKey === d.provider && state.checkedModels) delete state.checkedModels[id];
-    state.credentials[d.provider] = { stored: d.action !== 'deleteCredential', connected: d.action !== 'deleteCredential', status: d.action === 'deleteCredential' ? 'missing' : 'verified', checkedAt: Date.now() }; persist();
+    state.credentials[d.provider] = { stored: d.action !== 'deleteCredential', connected: d.action !== 'deleteCredential', status: d.action === 'deleteCredential' ? 'missing' : 'verified', checkedAt: Date.now(), ...(region !== undefined ? { region } : {}) }; persist();
     return { data: state.credentials[d.provider] };
   }
   if (name === 'stockSearch' || name === 'stockCopy') {

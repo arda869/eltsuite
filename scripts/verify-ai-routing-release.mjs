@@ -223,6 +223,7 @@ const NON_GENERATING_SIBLINGS = new Set([
 ]);
 export const NEW_PROVIDER_SECRETS = new Set([
   'ELT_LAB_DEEPSEEK_API_KEY', 'ELT_LAB_ELEVENLABS_API_KEY', 'ELT_LAB_ANTHROPIC_API_KEY',
+  'ELT_AZURE_SPEECH_KEY', 'ELT_AZURE_SPEECH_REGION',
 ]);
 const LEGACY_PROVIDER_SECRETS = new Set(['OPENAI_API_KEY', 'GEMINI_API_KEY', 'RUNWAYML_API_SECRET']);
 
@@ -238,6 +239,8 @@ export function providerSecretConsumers() {
     ['ELT_LAB_DEEPSEEK_API_KEY', selected(['ai/deepseek-provider.js'], ['recordingSong', 'closeSpeakingAtDeadline'])],
     ['ELT_LAB_ELEVENLABS_API_KEY', selected(['speech/provider.js', 'speech/transcribe.js', 'speech/voices.js', 'songs/provider.js'], ['recordingLyrics'])],
     ['ELT_LAB_ANTHROPIC_API_KEY', selected(['ai/anthropic-provider.js'], ['recordingSong', 'closeSpeakingAtDeadline'])],
+    ['ELT_AZURE_SPEECH_KEY', ['adminAiRoutingLab', 'pronunciationSuggest']],
+    ['ELT_AZURE_SPEECH_REGION', ['adminAiRoutingLab', 'pronunciationSuggest']],
   ]);
 }
 

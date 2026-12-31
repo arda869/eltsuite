@@ -192,18 +192,18 @@ function Prices({ s, send }: { s: State; send: Send }) {
   );
 }
 function PriceId({ name, label, value, fixed, save }: { name: string; label: string; value: string; fixed: boolean; save: (v: string) => Promise<string> }) {
-  const [v, setV] = useState(value), [said, setSaid] = useState(''), [bad, setBad] = useState(''), id = useId();
+  const [v, setV] = useState(value), [bad, setBad] = useState(''), id = useId();
   useEffect(() => setV(value), [value]);
   const keep = async () => {
     if (v.trim() === value) return;
-    setBad(''); setSaid('Saving…');
+    setBad('');
     const problem = await save(v);
-    setBad(problem); setSaid(problem ? '' : 'Saved');
+    setBad(problem);
   };
   return <div className="hq-pay-price">
     <label htmlFor={id}>{label}<span className="hq-sr">, {name}</span></label>
-    <input id={id} className="hq-in" value={v} placeholder="pri_…" disabled={fixed} spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={bad ? true : undefined} aria-describedby={id + 's'} onChange={(e) => { setV(e.target.value); setSaid(''); setBad(''); }} onBlur={() => void keep()} onKeyDown={(e) => { if (e.key === 'Enter') void keep(); }} />
-    <span id={id + 's'} className={bad ? 'hq-stock-problem' : 'hq-stock-meta'} role={bad ? 'alert' : 'status'}>{bad || said}</span>
+    <input id={id} className="hq-in" value={v} placeholder="pri_…" disabled={fixed} spellCheck={false} autoComplete="off" autoCapitalize="off" aria-invalid={bad ? true : undefined} aria-describedby={id + 's'} onChange={(e) => { setV(e.target.value); setBad(''); }} onBlur={() => void keep()} onKeyDown={(e) => { if (e.key === 'Enter') void keep(); }} />
+    <span id={id + 's'} className={bad ? 'hq-stock-problem' : 'hq-stock-meta'} role={bad ? 'alert' : undefined}>{bad}</span>
   </div>;
 }
 

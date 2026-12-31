@@ -17,6 +17,8 @@ const PROVIDERS = {
   deepseek: { url: 'https://api.deepseek.com/models', header: 'Authorization', prefix: 'Bearer ' },
   elevenlabs: { url: 'https://api.elevenlabs.io/v1/user', header: 'xi-api-key', prefix: '' },
   anthropic: { url: 'https://api.anthropic.com/v1/models?limit=1', header: 'x-api-key', prefix: '', headers: { 'anthropic-version': '2026-10-21' } },
+  // A key works in one region only, so the two are checked, saved and removed together (checkAzureSpeech).
+  azureSpeech: { region: 'azureSpeechRegion' },
 };
 const JOBS = {
   tasks: { live: 'openai:gpt-6.1-sol', candidates: ['deepseek:deepseek-v4-pro', 'deepseek:deepseek-flash'] },
@@ -38,7 +40,35 @@ const credentialMetadata = snap => ({
   connected: snap.get('connected') === true,
   status: snap.get('status') || (snap.get('connected') === true ? 'verified' : 'not_checked'),
   checkedAt: snap.get('checkedAt') || null,
+  ...(snap.get('region') ? { region: snap.get('region') } : {}),
 });
+
+// A provider with a region keeps it in a slot of its own, beside the key. These treat the two as one.
+async function credentialSecretMetadata(provider, deps) {
+  const look = name => (deps.providerSecretMetadata || providerSecretMetadata)(name, deps.secretFetchImpl);
+  const key = await look(provider), place = PROVIDERS[provider].region;
+  if (!place) return key;
+  const region = await look(place), stored = key.stored && region.stored;
+  return { stored, status: [key, region].some(x => x.status === 'storage_error') ? 'storage_error' : stored ? 'not_checked' : 'missing', version: stored ? `${key.version}.${region.version}` : null };
+}
+async function storeCredential(provider, key, region, deps) {
+  const store = deps.storeSecret || storeSecret, place = PROVIDERS[provider].region;
+  if (!place) return store(provider, key, deps.secretFetchImpl);
+  const before = await (deps.readSecret || readSecret)(place, deps.secretFetchImpl).catch(error => { if (error?.details?.credentialStatus === 'missing') return null; throw error; });
+  const kept = before === region ? await (deps.providerSecretMetadata || providerSecretMetadata)(place, deps.secretFetchImpl) : await store(place, region, deps.secretFetchImpl);
+  try { return { version: `${(await store(provider, key, deps.secretFetchImpl)).version}.${kept.version}` }; }
+  catch (error) {
+    // The key that was there still belongs to the region that was there.
+    if (before !== null && before !== region) await Promise.resolve(store(place, before, deps.secretFetchImpl)).catch(() => {});
+    else if (before === null) await Promise.resolve((deps.destroySecret || destroySecret)(place, deps.secretFetchImpl)).catch(() => {});
+    throw error;
+  }
+}
+async function verifyCredential(db, auth, provider, key, region, deps) {
+  if (!PROVIDERS[provider].region) return checkCredential(provider, key, deps.fetchImpl);
+  const { checkAzureSpeech, regionName } = await import('../pronunciation/service.js');
+  return withCosts({ uid: auth.uid, feature: 'aiRoutingCheck', db }, () => checkAzureSpeech({ key: String(key).trim(), region: regionName(region), fetchImpl: deps.fetchImpl }));
+}
 
 async function withCredentialLock(db, provider, work) {
   const ref = db.doc('aiRoutingLabCredentials/' + provider), id = randomUUID(), now = Date.now();
@@ -74,7 +104,7 @@ async function reconcileCredentials(db, deps) {
     const ref = db.doc('aiRoutingLabCredentials/' + provider), original = await ref.get();
     if (original.get('operation')?.expiresAt > Date.now()) return;
     let actual;
-    try { actual = await (deps.providerSecretMetadata || providerSecretMetadata)(provider, deps.secretFetchImpl); }
+    try { actual = await credentialSecretMetadata(provider, deps); }
     catch { actual = { stored: credentialMetadata(original).stored, status: 'storage_error', version: original.get('secretVersion') || null }; }
     await db.runTransaction(async tx => {
       const current = await tx.get(ref);
@@ -83,7 +113,9 @@ async function reconcileCredentials(db, deps) {
       const blocked = !actual.stored || actual.status === 'storage_error';
       const next = { stored: actual.stored, connected: !blocked && !changed && current.get('connected') === true,
         status: blocked ? actual.status : changed ? 'not_checked' : current.get('status') || 'not_checked',
-        secretVersion: actual.version, keyRevision: actual.version ? 'secret:' + actual.version : current.get('keyRevision') || 'legacy' };
+        secretVersion: actual.version, keyRevision: actual.version ? 'secret:' + actual.version : current.get('keyRevision') || 'legacy',
+        // Someone changed the saved pair outside this screen: we no longer know the region until the next check.
+        ...(current.get('region') && (changed || !actual.stored) ? { region: null } : {}) };
       if (Object.entries(next).some(([field, value]) => current.get(field) !== value)) tx.set(ref, next, { merge: true });
     });
   }));
@@ -372,15 +404,21 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     const key = data.key;
     if (typeof key !== 'string' || key.length < 12 || key.length > 500 || /[\r\n\u0000]/.test(key))
       throw new HttpsError('invalid-argument', 'Paste a valid API key.');
+    let region;
+    if (PROVIDERS[provider].region) {
+      region = (await import('../pronunciation/service.js')).regionName(data.region);
+      if (!region) throw new HttpsError('invalid-argument', 'Choose the region of your Speech resource.');
+      if (!/^[\x21-\x7e]+$/.test(key)) throw new HttpsError('invalid-argument', 'Paste a valid API key.');
+    }
     return withCredentialLock(db, provider, async ref => {
       let connected = true;
-      try { await checkCredential(provider, key, deps.fetchImpl); }
+      try { await verifyCredential(db, auth, provider, key, region, deps); }
       catch (error) {
         if (provider !== 'elevenlabs' || error?.details?.credentialAuthenticated !== true) throw error;
         connected = false;
       }
-      const saved = await (deps.storeSecret || storeSecret)(provider, key, deps.secretFetchImpl);
-      const checkedAt = Date.now(), result = { stored: true, connected, status: connected ? 'verified' : 'permissions', checkedAt };
+      const saved = await storeCredential(provider, key, region, deps);
+      const checkedAt = Date.now(), result = { stored: true, connected, status: connected ? 'verified' : 'permissions', checkedAt, ...(region ? { region } : {}) };
       await ref.set({ ...result, secretVersion: saved?.version || null, keyRevision: saved?.version ? 'secret:' + saved.version : randomUUID(), updatedBy: auth.uid }, { merge: true });
       await db.collection('aiRoutingLabAudit').add({ action: 'connect', provider, at: checkedAt, by: auth.uid });
       return result;
@@ -393,9 +431,10 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
       const checkedAt = Date.now(), existing = credentialMetadata(await ref.get());
       let keyFound = false;
       try {
-        const key = await (deps.readSecret || readSecret)(provider, deps.secretFetchImpl); keyFound = true;
-        await checkCredential(provider, key, deps.fetchImpl);
-        const result = { stored: true, connected: true, status: 'verified', checkedAt };
+        const key = await (deps.readSecret || readSecret)(provider, deps.secretFetchImpl), place = PROVIDERS[provider].region;
+        const region = place ? await (deps.readSecret || readSecret)(place, deps.secretFetchImpl) : undefined; keyFound = true;
+        await verifyCredential(db, auth, provider, key, region, deps);
+        const result = { stored: true, connected: true, status: 'verified', checkedAt, ...(region ? { region } : {}) };
         await ref.set({ ...result, updatedBy: auth.uid }, { merge: true });
         return result;
       } catch (error) {
@@ -409,9 +448,9 @@ export async function routingLab(db, auth, data = {}, deps = {}) {
     const provider = data.provider;
     if (!Object.hasOwn(PROVIDERS, provider)) throw new HttpsError('invalid-argument', 'Choose a supported provider.');
     return withCredentialLock(db, provider, async ref => {
-      await (deps.destroySecret || destroySecret)(provider, deps.secretFetchImpl);
+      for (const name of [provider, PROVIDERS[provider].region].filter(Boolean)) await (deps.destroySecret || destroySecret)(name, deps.secretFetchImpl);
       const result = { stored: false, connected: false, status: 'missing', checkedAt: null }, at = Date.now();
-      await ref.set({ ...result, keyRevision: randomUUID(), updatedAt: at, updatedBy: auth.uid }, { merge: true });
+      await ref.set({ ...result, ...(PROVIDERS[provider].region ? { region: null } : {}), keyRevision: randomUUID(), updatedAt: at, updatedBy: auth.uid }, { merge: true });
       await db.collection('aiRoutingLabAudit').add({ action: 'deleteCredential', provider, at, by: auth.uid });
       return result;
     });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { doc, onSnapshot } from 'firebase/firestore';
+import { Link } from 'react-router-dom';
 import { app, db } from '../../lib/firebase';
 import { ask } from '../../lib/ask';
 import { Chevron } from '../../components/Chevron';
@@ -76,6 +77,7 @@ export function StockKeys({ open, onOpen }: { open: boolean; onOpen: (v: boolean
   return (
     <div className="hq-page hq-stock">
       <PageHead title="Keys" lede="Some of the media teachers search for comes from other services. Each one needs its own key." />
+      <p className="hint hq-stock-elsewhere">Keys for Claude, OpenAI, Microsoft Azure Speech and other AI services are in <Link to="/admin?tab=ai-keys">AI keys</Link>.</p>
       <Panel className="hq-stock-panel">
         <GifKeyRow say={say} />
       </Panel>

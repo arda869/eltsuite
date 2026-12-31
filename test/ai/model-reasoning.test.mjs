@@ -50,7 +50,7 @@ test('live model and thinking come from a single snapshot and incompatible saved
 });
 
 test('expensive models fit the unchanged reservation through input and output caps', () => {
-  for (const [model, input, output] of [['gpt-6.2-astra',25000,6000], ['claude-fable-5-2',25000,6000], ['claude-opus-5-5',50000,12000]]) {
+  for (const [model, input, output] of [['gpt-6.2-astra',25000,6000], ['claude-fable-5-2',25000,6000], ['claude-opus-5-6',50000,12000], ['claude-opus-5-5',50000,12000]]) {
     assert.equal(modelInputLimit(model), input);
     assert.equal(modelOutputLimit(model), output);
     assert.equal(usageCost({ model, inputTokens: input, outputTokens: output }), RESERVATION_PER_CALL);

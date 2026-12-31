@@ -69,7 +69,7 @@ test('admin model probes never become teacher allowances or release controls', (
 test('keys start absent, are checked without generation, and never enter Firestore', async () => {
   const db = fakeDb();
   const status = await routingLab(db, admin, { action: 'status' });
-  assert.equal(Object.keys(status.credentials).length, 6);
+  assert.equal(Object.keys(status.credentials).length, 7);
   assert.equal(status.credentials.openai.stored, true);
   assert.equal(status.credentials.elevenlabs.stored, false);
   assert.equal(status.jobs.tasks.live, 'openai:gpt-6.1-sol');

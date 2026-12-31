@@ -1,5 +1,6 @@
 // Server-owned allowlist. Prices are USD per million tokens. Google Cloud prices
 // verified 6 December 2026; existing default model rates are unchanged.
+// Claude prices verified 31 December 2026.
 // https://developers.openai.com/api/docs/pricing
 // https://cloud.google.com/model-garden/pricing
 // https://cloud.google.com/model-garden/partner-models/pricing
@@ -13,7 +14,9 @@ export const TEXT_MODELS = {
   'gpt-6.2-sol': { label: 'GPT 6.2 Sol', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 128000, supportsImages: true, note: 'Current general-purpose model with the existing ELT Suite spending allowance.' },
   'gpt-6-luna': { label: 'GPT 6 Luna', provider: 'OpenAI', family: 'GPT', api: 'openai', requiredKey: 'openai', requiresCheck: true, input: 0.1, cachedInput: 0.01, output: 0.5, maxOutputTokens: 128000, supportsImages: true, note: 'Fast, inexpensive option for focused tasks.' },
   'claude-fable-5-2': { label: 'Claude Fable 5.2', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 8, cachedInput: 0.2, output: 40, maxOutputTokens: 128000, supportsImages: true, note: 'Demanding reasoning. ELT Suite caps input at 25,000 and output at 6,000 tokens. Anthropic requires 30-day data retention for this model.' },
+  'claude-opus-5-6': { label: 'Claude Opus 5.6', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 4, cachedInput: 0.2, output: 20, maxOutputTokens: 128000, supportsImages: true, note: 'Advanced reasoning. ELT Suite caps input at 50,000 and output at 12,000 tokens to preserve the spending allowance. Anthropic requires 30-day data retention for this model.' },
   'claude-opus-5-5': { label: 'Claude Opus 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 4, cachedInput: 0.2, output: 20, maxOutputTokens: 128000, supportsImages: true, note: 'Advanced reasoning. ELT Suite caps input at 50,000 and output at 12,000 tokens to preserve the spending allowance.' },
+  'claude-sonnet-5-6': { label: 'Claude Sonnet 5.6', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 128000, supportsImages: true, note: 'Balances reasoning quality and speed using your saved Anthropic key.' },
   'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 2, cachedInput: 0.1, output: 10, maxOutputTokens: 128000, supportsImages: true, note: 'Balances reasoning quality and speed using your saved Anthropic key.' },
   'claude-haiku-5-5': { label: 'Claude Haiku 5.5', provider: 'Anthropic', family: 'Claude', api: 'anthropic', requiredKey: 'anthropic', requiresCheck: true, input: 0.1, cachedInput: 0.01, output: 0.5, maxOutputTokens: 128000, supportsImages: true, note: 'Fast, inexpensive option. Requests stay below the 100,000-input-token higher-price threshold.' },
   'gemini-3-flash-preview': { label: 'Gemini 3 Flash', provider: 'Google Cloud', family: 'Gemini', api: 'google-cloud', region: 'global', requestModel: 'google/gemini-3-flash-preview', input: 0.5, cachedInput: 0.05, output: 3, maxOutputTokens: 65536, supportsImages: true, preview: true, note: 'Google Cloud managed model. Preview; verify access before selecting.' },
@@ -36,7 +39,7 @@ export const DEFAULT_TEXT_MODEL = 'gpt-6.1-sol';
 
 // Slower models make single tasks, not whole lessons: a whole lesson is many long calls in a row,
 // and on these it can run past the time a teacher can wait. Flagged here, never named in copy.
-export const SLOW_TEXT_MODELS = new Set(['gpt-6.2-astra', 'claude-fable-5-2', 'claude-opus-5-5', 'deepseek-v4-pro']);
+export const SLOW_TEXT_MODELS = new Set(['gpt-6.2-astra', 'claude-fable-5-2', 'claude-opus-5-6', 'claude-opus-5-5', 'deepseek-v4-pro']);
 for (const id of SLOW_TEXT_MODELS) if (TEXT_MODELS[id]) TEXT_MODELS[id].slow = true;
 export const isSlowModel = id => SLOW_TEXT_MODELS.has(id);
 
