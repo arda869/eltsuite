@@ -34,7 +34,7 @@ const Cross = ({ label, onClick }: { label: string; onClick: () => void }) => <b
 
 export function Dashboard({ d, title, state, survey, colour, onShare, onSend, onAnswers }: { /** Opens the Send window. */ onSend: () => void; d: SharedDoc; /** Where themes are made. */ onAnswers: () => void; title: string; state: SurveyState | null | undefined; /** As it is written now: what a dashboard is made from before anybody answers. */ survey: SurveyForm; colour?: string; onShare: () => void }) {
   const { value: raw, change: keep, status, save } = useKept<Board>(d.id, 'dash', d.dash, () => ({ v: 0 }) as unknown as Board);
-  const { reading, wrong, again } = useReading(d.id, state, { compare: raw.compare ?? '', round: raw.round, where: raw.where ?? [] });
+  const { reading, wrong, again } = useReading(d.id, state, { compare: raw.compare ?? '', round: raw.round, where: raw.where ?? [], same: raw.same });
   const form = reading?.form ?? survey, themed = themedIn(state, raw.round), board = useMemo(() => boardOf(raw, form, themed), [raw, form, themed.join()]) // eslint-disable-line react-hooks/exhaustive-deps
   const panels = usePanels('ll.surveyPanels', 1100), phone = usePhone();
   const [on, setOn] = useState(''), [tab, setTab] = useState<Tab>('dash'), [busy, setBusy] = useState(false), box = useRef<HTMLDivElement>(null), ink = surveyColour(colour);
