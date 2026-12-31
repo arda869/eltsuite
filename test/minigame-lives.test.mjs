@@ -55,6 +55,11 @@ test('only the learner’s words come back when a teacher takes turns, and to th
   for (let n = 0, at = 1; n < 60 && !p.d && (m.currentWord(g, p) ?? 0) < 1000; n++, at += 5) { p = m.tidy(g, p, at, 'mia', two); const i = m.currentWord(g, p); for (let k = 0; k < 3; k++) p = m.answerWrong(g, p, i, 'no' + k, at); }
   const back = m.currentWord(g, p); assert.equal(back, 1000); assert.equal(m.turnOf(g, p, back, two), 'mia'); p = m.answerRight(g, p, back, 999); assert.equal(m.currentWord(g, p), 1002, 'the second word was the teacher’s');
 });
+test('the ones that are back are counted by themselves', () => {
+  const g = gameOf('popup', { shuffle: false }), n = m.wordsOf(g).length, places = []; let p = m.newPlay('a', 0), at = 0;
+  while (!p.d) { const i = m.currentWord(g, p), q = m.numberOf(g, p, i); at += 5; if (i >= 1000) places.push(`${i}: ${q.n} of ${q.of}`); else assert.deepEqual(q, { n: i + 1, of: n }); for (let k = 0; k < 3; k++) p = i === 1 || i === 3 || i === 1003 ? m.answerWrong(g, p, i, 'no' + k, at) : p; p = m.answerRight(g, p, i, at); }
+  assert.deepEqual(places, ['1001: 1 of 2', '1003: 2 of 2', '2003: 1 of 1']);
+});
 test('two screens bring the same word back, and settle it once', () => {
   const g = gameOf('popup', { shuffle: false }), n = m.wordsOf(g).length, lostOne = { ...m.newPlay('a', 0), e: 90, a: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, i ? { r: 1, t: i * 5 } : { n: 3, x: 1, t: 1 }])) };
   assert.equal(m.currentWord(g, lostOne), 1000); const a = m.answerRight(g, lostOne, 1000, 95, 'mia'), b = m.answerRight(g, lostOne, 1000, 95.2, 'leo'), both = m.mergePlays(lostOne, b, a); assert.equal(both.a[1000].u, 'mia'); assert.equal(m.scoreOf(both, g), n * 20 - 10); assert.equal(both.d, 1);
@@ -88,4 +93,11 @@ test('What’s missing starts with six, wrong answers were there earlier, and a 
 });
 test('Noughts and crosses: one game as before, best of three when it was started alone, and the teacher’s own choice first', () => {
   const s = m.newMini('noughts').settings; assert.equal(m.boardOf(s).best, 1); assert.equal(m.boardOf(s, 3).best, 3); assert.equal(m.boardOf({ ...s, best: 1 }, 3).best, 1); assert.equal(m.boardOf({ ...s, best: 5 }).best, 5);
+});
+test('Balloon pop and Fruit catch: on every screen all four answers are inside the picture, so each can be pressed', async () => {
+  const o = await build({ stdin: { contents: `export { playShape } from './src/minigames/playPlan.ts'; export { pickField } from './src/minigames/more.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+  const p = await import('data:text/javascript;base64,' + Buffer.from(o.outputFiles[0].text).toString('base64'));
+  for (const k of ['balloon', 'fruit']) for (const [w, h] of [[1920, 1080], [1440, 900], [1200, 750], [1024, 768], [820, 1180], [390, 844], [844, 390]]) for (const left of [0, 47]) {
+    const s = p.playShape(k, w, h, { top: left ? 20 : 0, right: 0, bottom: 0, left }, {}), { field: f } = s.zones, x = s.frame.x + f.x * s.frame.w; assert.ok(Math.abs(f.x + f.w / 2 - 0.5) < 0.03, `${k}, ${w} by ${h}: the picture’s middle is the middle of the answers (${f.x + f.w / 2})`); assert.ok(x >= left - 9 && x + f.w * s.frame.w <= w + 1);
+  }
 });

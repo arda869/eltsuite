@@ -31,7 +31,7 @@ const short = ({ W, m, b, app, rival, timed, box }: Stand, h: number) => {
   return { two: false, clue: box(from, 10, end - from, h), ...(rival ? { versus: box(end + 8, 10, CARD, 38) } : {}), one, mid: box(hearts, 10, wide, 38), right: box(W - m - own, 10, own, 38) };
 };
 /** The picture stands at the foot, no wider than the screen. */
-const low = (W: number, H: number, b: Box, box: Stand['box']): Places => { const w = Math.min(W, (b.h * 4) / 3); return { ...all(b), frame: box(b.x + (b.w - w) / 2, H - w * 0.75, w, w * 0.75) }; };
+const low = (W: number, H: number, b: Box, box: Stand['box']): Places => { const w = Math.min(W, (b.h * 4) / 3); return { ...all(box(b.x, b.y, b.w, b.h)), frame: box(b.x + (b.w - w) / 2, H - w * 0.75, w, w * 0.75) }; };
 const PASSING: Record<How, (s: Stand) => Places> = {
   wide: ({ W, H, m, y, box }) => low(W, H, { x: m * 0.5, y: y - 6, w: W - m, h: H - y + 6 }, box),
   tall: ({ W, H, y, box }) => low(W, H, { x: 0, y: y - 4, w: W, h: H - y + 4 }, box),
