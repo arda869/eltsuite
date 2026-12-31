@@ -6,6 +6,7 @@ import { block, notesDoc, notesText } from './rich-text.js';
 import { eachTime, isSeries, lastStart, repeatText, rrule, timeAt } from './repeat.js';
 import { frame, pad, kicker, h1, p, small, button, callout, esc, SERIF, SITE } from './email-layout.js';
 import { inWords } from '../emoji/teaching.js';
+import { teachesNow } from '../learning/cover-rules.js';
 
 // Calendar invitations by email, for a class or a meeting in the calendar. What the teacher wants is on the session
 // (a meeting's guests) or in sessionInvites/{session id} (a class's: learners can read the class's sessions, so nobody's
@@ -49,7 +50,7 @@ export async function shutOrg(db, uid, classData) {
   for (const id of ids) { const o = await db.doc(`orgs/${id}`).get(); if (o.exists && o.get('outside') === 'org') return { name: o.get('name') || 'Your organisation', teachers: o.get('teachers') ?? {} }; }
   return null;
 }
-export const teachesIt = (c, uid) => c?.teacherId === uid || c?.coTeachers?.[uid]?.role === 'co';
+export const teachesIt = (c, uid) => teachesNow(c, uid);
 
 const hash = async (x) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(JSON.stringify(x))))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
 

@@ -1,3 +1,4 @@
+import { coverUntil } from '../lib/cover';
 import { fetchClassPage, fetchNextPage } from '../lib/fetchAhead';
 import { useNewHere } from '../lib/shortcuts';
 import { PageFrame } from '../components/PageFrame';
@@ -18,7 +19,7 @@ import { daysLeft, DELETE_AFTER_DAYS, goesIn, purgeClass, restoreClass } from '.
 import { useDemoClass } from '../lib/useDemoClass';
 import { CoverArt } from '../components/Covers';
 import { ClassInvite } from '../components/ClassInvite';
-import { canEdit, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
+import { canEdit, keepsClass, syncLiveTeachers, useInvites, useTeacherClasses } from '../lib/coteach';
 import { TopBar } from '../components/TopBar';
 import { MainNav } from './ColleaguesPage';
 import { Window } from '../components/Window';
@@ -152,7 +153,7 @@ export function TeacherHome() {
   const waiting = useClassWaiting(active.map((c) => c.id)), checks = useWaitingChecks(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id));
   useSavedWorkFlagged(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id), items);
   // Work from before the counts began is flagged once, in the classes I can mark.
-  useOlderWaitingFlagged(active.filter((c) => c.teacherId === user?.uid || c.coTeachers?.[user?.uid ?? '']?.role === 'co').map((c) => c.id), items);
+  useOlderWaitingFlagged(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id), items);
 
   const cardMenu = useClassCardMenu(active);
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
@@ -319,7 +320,7 @@ export function TeacherHome() {
                     <CoverArt cover={c.cover} classId={c.id} />
                     <div className="ch-card-text">
                       <h2><Link to={`/class/${c.id}`}>{c.name}</Link>{c.level && c.level !== c.name && <span>{c.level}</span>}</h2>
-                      <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' (view only)' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
+                      <p>{c.learnerCount ?? 0} {(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}{coverUntil(c, user?.uid) ? ` · ${coverUntil(c, user?.uid)}` : shared ? ` · shared with you${c.coTeachers?.[user?.uid ?? '']?.role === 'viewer' ? ' (view only)' : ''}` : ''}{classDates(c) ? ` · ${classDates(c)}` : ''}</p>
                       <p className="ch-card-next">{teaching ? <b>Teaching now</b> : next ? <><b>{dayAndTime(next.at)}</b> {next.item?.title ?? 'No lesson yet'}</> : !list ? 'One moment…' : countWords(list)}</p>
                     </div>
                     {(waits.length > 0 || needs.length > 0 || toCheck.length > 0) && <div className="ch-card-foot">
@@ -358,7 +359,7 @@ export function TeacherHome() {
             {archived.map((c) => (
               <li key={c.id}>
                 <span><b><Link to={`/class/${c.id}`}>{c.name}</Link></b><span className="hint">{[c.level, `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`].filter(Boolean).join(' · ')}</span></span>
-                {canEdit(c, user?.uid) && <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} onClick={() => updateClass(c, { status: 'active' })}>Restore</button>}
+                {keepsClass(c, user?.uid) && <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} onClick={() => updateClass(c, { status: 'active' })}>Restore</button>}
               </li>
             ))}
           </ul>

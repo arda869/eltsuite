@@ -1,5 +1,6 @@
 const sha256=async value=>Array.from(new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),byte=>byte.toString(16).padStart(2,'0')).join('');
 import {HttpsError} from 'firebase-functions/v2/https';
+import { teachesNow } from '../learning/cover-rules.js';
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,150}$/.test(id);
 const denied=()=>new HttpsError('permission-denied','You don’t have access to this picture.');
 // Only actual picture properties and rich-text image nodes carry asset references.
@@ -28,7 +29,7 @@ export async function rehomePictures(db,a,value){
   const replacements=new Map();
   for(const src of sources){
     const {sourceClass,assetId}=privateAsset(src,a.context.classId),personal=sourceClass.startsWith('user~'),source=db.doc(personal?`users/${sourceClass.slice(5)}`:`classes/${sourceClass}`),owner=personal?null:await source.get();
-    if(!a.teacher||!(personal?sourceClass.slice(5)===a.uid:owner.get('teacherId')===a.uid||owner.get('coTeachers')?.[a.uid]?.role==='co'))throw new HttpsError('failed-precondition','This picture is private, so you can’t use it here. Upload it again in this class.');
+    if(!a.teacher||!(personal?sourceClass.slice(5)===a.uid:teachesNow(owner.data(),a.uid)))throw new HttpsError('failed-precondition','This picture is private, so you can’t use it here. Upload it again in this class.');
     const destinationId=/^copy_[a-f0-9]{64}$/.test(assetId)?assetId:'copy_'+await sha256(`${sourceClass}:${assetId}`),target=a.root.collection('activityMedia').doc(destinationId),existing=await target.get();
     if(existing.exists){replacements.set(src,`private-activity:${a.context.classId}:${target.id}`);continue;}
     const original=source.collection('activityMedia').doc(assetId),manifest=await original.get(),count=manifest.get('chunks');

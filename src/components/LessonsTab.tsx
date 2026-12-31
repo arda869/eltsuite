@@ -1,3 +1,4 @@
+import { CoverCard, TaughtBefore } from './CoverCard';
 import { learnersLinkRow } from '../lib/shareLink';
 import { rowsWillMove } from '../lib/rowMotion';
 import { byTouch, mayCarry } from '../lib/touch';
@@ -37,7 +38,7 @@ import type { AnswerDoc } from '../lib/tasks';
 import { AddToClassWindow, openAddMenu, type Adding } from './AddToClass';
 import { Chevron } from './Chevron';
 import { openSecond, type MenuItem } from './ContextMenu';
-import { canEdit } from '../lib/coteach';
+import { canEdit, keepsClass } from '../lib/coteach';
 import { useWaitingChecks, waitingWords, type Waiting } from '../feedback/checks';
 import { CopyDialog } from './CopyDialog';
 import { ItemDateWindow } from './ItemDate';
@@ -68,7 +69,7 @@ export { MoreButton };
 
 const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkWork })));
 
-type RowData = { edits: boolean; sessions: Session[]; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[]; talks?: Waiting[] };
+type RowData = { /** Looks after the class: may share and delete. */ keeps: boolean; edits: boolean; sessions: Session[]; onMark?: (item: Item) => boolean; answers: AnswerDoc[]; byLearner: Map<string, AnswerDoc[]>; learnerIds: string[]; online: Presence[]; talks?: Waiting[] };
 const countOf = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 // What moves when a teacher moves, adds or deletes something here (src/lib/rowMotion.ts).
 const LIST = '.cw-topic, .cw-row';
@@ -170,11 +171,10 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
       { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
       ...(!alone ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
     ]) },
-    // A material is a file of the teacher’s: it is shared from there.
-    ...(given || tool === 'doc' ? [] : [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') }]),
+    // A material is a file of the teacher’s: it is shared from there. A cover teacher shares and deletes nothing.
+    ...(given || tool === 'doc' || !data.keeps ? [] : [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') }]),
     ...(tool === 'note' ? [] : [learnersLinkRow(item, topics, () => sentLink(c))]),
-    'sep',
-    { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
+    ...(data.keeps ? ['sep' as const, { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] : []),
   ];
 
   // One short note, and only when it matters: who is in it now, what waits for you, then how
@@ -299,7 +299,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const { user } = useAuth();
   const answers = useClassAnswers(c.id);
   const presence = usePresence(c.id);
-  const teaches = canEdit(c, user?.uid);
+  const teaches = canEdit(c, user?.uid), keeps = keepsClass(c, user?.uid);
   const talks = useWaitingChecks(teaches ? [c.id] : [])[c.id];
   useWaitingInStep(c.id, answers, items, teaches);
   useExamsSettled(c.id, examsOf(items), teaches);
@@ -318,7 +318,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // Work to mark opens in a window of its own, for the teachers who can mark in this class.
   const pieces = useMemo(() => (teaches ? piecesToMark(answers, items, learners ?? []) : []), [teaches, answers, items, learners]);
   const [marking, setMarking] = useState<Piece | null>(null);
-  const data = useMemo<RowData>(() => ({ ...work, edits: teaches, sessions: sessions ?? [], online, talks, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, sessions, talks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo<RowData>(() => ({ ...work, edits: teaches, keeps, sessions: sessions ?? [], online, talks, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, keeps, sessions, talks]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const noLesson = !items.some((i) => i.type === 'lesson'), topicNow = () => topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length);
   const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicNow(), setAdding, navigate, topicId !== undefined, noLesson);
@@ -345,9 +345,8 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       'sep',
       { label: 'Move up', icon: 'moveUp', disabled: n <= 0, onClick: () => moveTopic(t, -1) },
       { label: 'Move down', icon: 'moveDown', disabled: n >= sortedTopics.length - 1, onClick: () => moveTopic(t, 1) },
-      'sep',
       // Only an empty topic can go: learners can't see lessons whose topic is gone.
-      { label: 'Delete topic', icon: 'trash', danger: true, disabled: list.length > 0, hint: list.length ? 'Move what’s in it first' : undefined, onClick: () => void ask(`Delete the topic “${t.name}”? You can’t undo this.`, { ok: 'Delete topic' }).then((ok) => { if (ok) void deleteTopic(c.id, t.id).catch(() => failed('delete the topic')); }) },
+      ...(!keeps ? [] : ['sep' as const, { label: 'Delete topic', icon: 'trash', danger: true, disabled: list.length > 0, hint: list.length ? 'Move what’s in it first' : undefined, onClick: () => void ask(`Delete the topic “${t.name}”? You can’t undo this.`, { ok: 'Delete topic' }).then((ok) => { if (ok) void deleteTopic(c.id, t.id).catch(() => failed('delete the topic')); }) }]),
     ];
   };
   const rows = (list: Item[]) => list.map((i) => <ItemRow key={i.id} c={c} item={i} list={list} items={items} topics={sortedTopics} onResults={onResults} data={data} />);
@@ -359,10 +358,12 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const last = lastTime(live, isLive(live), items, user?.uid), needs = teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />;
   return (
     <div className="lessons" ref={mayCarry}>
-      {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
-      {teaches && (ready || !learners?.length) && <FirstSteps c={c} learners={learners?.length ?? 0} ready={ready} topicNow={topicNow} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
+      {!keeps && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
+      {keeps && (ready || !learners?.length) && <FirstSteps c={c} learners={learners?.length ?? 0} ready={ready} topicNow={topicNow} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
+      {user && <CoverCard c={c} uid={user.uid} />}
       <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
       {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last}>{needs}</LastTime> : needs}
+      {user && <TaughtBefore c={c} uid={user.uid} items={items} last={last?.item.id} />}
       {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
       {!nothing && (

@@ -8,7 +8,7 @@ import { UiIcon } from '../components/UiIcon';
 import { ask } from '../lib/ask';
 import { useAppOn, useMyOrg } from '../lib/admin';
 import type { Person } from '../lib/chat';
-import { useTeacherClasses } from '../lib/coteach';
+import { canEdit, useTeacherClasses } from '../lib/coteach';
 import { useDirectory } from '../lib/directory';
 import { surveyPolicy } from '../../functions/surveys/model.js';
 import { placeCard, sendEach } from '../lib/sendMaterial';
@@ -27,7 +27,7 @@ export function ShareSurvey({ id, title, state, anonymous, uid, before, onCollea
   const dir = useDirectory(), org = useMyOrg(), { classes } = useTeacherClasses(uid), messages = useAppOn()('messages'), limit = org ? surveyPolicy(org) : 'anyone';
   const [picked, setPicked] = useState<string[]>([]), [note, setNote] = useState(''), [tell, setTell] = useState(true), [busy, setBusy] = useState(false), [said, setSaid] = useState(''), [wrong, setWrong] = useState('');
   const round = roundNow(state), open = openNow(round), to = state?.to ?? { classes: {}, org: null, people: {} };
-  const mine = (classes ?? []).filter((c) => c.status === 'active' && (c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co'));
+  const mine = (classes ?? []).filter((c) => c.status === 'active' && canEdit(c, uid));
   const mates = useMemo(() => { const m = new Map<string, Person>(); for (const g of dir?.groups ?? []) for (const p of g.people) if (p.role === 'teacher' && p.key !== uid) m.set(p.key, p); return [...m.values()]; }, [dir, uid]);
   const count = (c: { id: string; learnerCount?: number }) => { const n = c.learnerCount ?? dir?.groups.find((g) => g.id === c.id)?.people.filter((p) => p.role === 'learner').length; return n === undefined ? 'Your class' : n === 1 ? '1 learner' : `${n} learners`; };
   const square = <span className="s2-class"><UiIcon name="groups" size={18} /></span>;

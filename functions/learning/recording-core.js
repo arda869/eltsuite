@@ -3,6 +3,7 @@
 // scheduled job (scripts/video.mjs), so it takes the database and Daily as arguments.
 
 import { RECORDING_DAYS } from './recording-days.js';
+import { teachesNow } from './cover-rules.js';
 
 export const DAY = 864e5;
 // Daily stops a recording by itself after this long, whatever else happens.
@@ -24,7 +25,7 @@ const daily = (key, fetcher = fetch) => async (path, body, method = body ? 'POST
 };
 export { daily };
 
-export const teachesClass = (cls, uid) => !!cls && (cls.teacherId === uid || cls.coTeachers?.[uid]?.role === 'co');
+export const teachesClass = (cls, uid) => teachesNow(cls, uid);
 
 // Off until a super admin turns recording on (admin/recording.on). Then an organisation's own rule
 // (policy.recordLessons) decides for its teachers, and admin/recording.solo for those with none.

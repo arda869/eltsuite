@@ -3,6 +3,7 @@ import { fixedText } from './cached-text.js';
 import { sameWords } from './media-contract.js';
 import { linesIn, partsIn } from '../media/recording-part.js';
 import { profileOf } from '../messaging/class-rules.js';
+import { teachesNow } from '../learning/cover-rules.js';
 const validId = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const clean = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 // The native picture store accepts a single small raster. Do not send file bytes to the model.
@@ -115,7 +116,7 @@ export async function resolveExistingMedia(tx,{db,uid,cls},selection) {
       if(!validId(space))throw Error('Unsupported resource location.');
       if(space!==cls.id){
         const other=await tx.get(db.doc('classes/'+space));
-        if(other.get('teacherId')!==uid&&other.get('coTeachers')?.[uid]?.role!=='co')throw Error('Resource image is outside your teaching access.');
+        if(!teachesNow(other.data(),uid))throw Error('Resource image is outside your teaching access.');
       }
       mediaRef=db.doc(`classes/${space}/media/${mediaId}`);
     }

@@ -14,6 +14,7 @@ import { isKey } from './pairs.js';
 import { NO_TEACHER } from '../orgs/no-teacher.js';
 import { classOfLearner, isSuper, lower, orgOf, OWNER, teachersOf, whoIs } from './people.js';
 import { profileOf } from '../messaging/class-rules.js';
+import { inChatNow } from '../learning/cover-rules.js';
 
 export const REPORT_DAYS = 90;
 export const REASONS = ['unkind', 'rude', 'private', 'meet', 'worried', 'other'];
@@ -40,7 +41,7 @@ const line = (d, target = false) => ({
 const chatOf = async (db, me, id) => {
   if (!isKey(id)) no('invalid-argument', 'Choose what to report.');
   const c = await db.doc(`chats/${id}`).get();
-  if (!c.exists || !c.get('members')?.includes(me.key)) no('permission-denied', NOT_FOUND);
+  if (!c.exists || !inChatNow(c.data(), me.key)) no('permission-denied', NOT_FOUND);
   return c;
 };
 /** A class this person is in: its teachers and the learners who sign in to it. */
@@ -51,7 +52,7 @@ const classFor = async (db, me, id) => {
   return c;
 };
 async function inClass(db, c, key) {
-  if (teachersOf(c.data()).includes(key)) return { key, role: 'teacher', name: words(c.get('teacherId') === key ? c.get('teacherName') : c.get('coTeachers')?.[key]?.name, 120) };
+  if (teachersOf(c.data()).includes(key)) return { key, role: 'teacher', name: words(c.get('teacherId') === key ? c.get('teacherName') : c.get('coTeachers')?.[key]?.name ?? c.get('coverTeachers')?.[key]?.name, 120) };
   const l = await db.doc(`classes/${c.id}/learners/${key}`).get();
   return l.exists ? { key, role: 'learner', name: words(l.get('name'), 120), classId: c.id } : null;
 }
@@ -162,7 +163,10 @@ const readersOf = (c) => teachersOf(c).filter((t) => t === c.teacherId || c.coTe
 /** A teacher who has left a class, or now only looks on, no longer has its reports or its notices. `c`: the class now, or nothing. */
 export async function reportsAfterChange(db, classId, was, c) {
   const now = readersOf(c), gone = readersOf(was).filter((t) => !now.includes(t));
-  if (!gone.length) return 0;
+  return gone.length ? reportsWithout(db, classId, gone) : 0;
+}
+/** Takes teachers off a class's reports. */
+export async function reportsWithout(db, classId, gone) {
   const found = await db.collection('reports').where('readIn', '==', classId).get();
   for (const d of found.docs) {
     const left = d.get('teachers').filter((t) => !gone.includes(t));

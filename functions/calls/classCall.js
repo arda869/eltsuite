@@ -13,6 +13,7 @@
 //     sfu/{uid}/…            their sessions and tracks at Cloudflare (nobody can read it)
 import { CALL_MS, caller, CallRefused, ENDED, finishOwnCall, live, newId, num, OWN, okId, PASS_SECONDS, read, refuse } from './own-core.js';
 import { mayStartVideo } from './week-limit.js';
+import { coversNow, teachesNow } from '../learning/cover-rules.js';
 
 export const MOST = 15;
 export const BACK_AFTER = 3 * 3600e3; // a class that moved to Daily in a lesson is back on ours for the next one
@@ -26,7 +27,7 @@ const PLACE = /^class-([A-Za-z0-9_-]{1,140})(?:\/([A-Za-z0-9_-]{1,140}))?$/;
 export const classOf = (call) => PLACE.exec(typeof call === 'string' ? call : '')?.[1] ?? null;
 const groupOf = (call) => PLACE.exec(call)?.[2] ?? null;
 export const roomOf = (classId) => `${OWN}class-${classId}`;
-const teaches = (cls, uid) => cls?.teacherId === uid || cls?.coTeachers?.[uid]?.role === 'co';
+const teaches = (cls, uid) => teachesNow(cls, uid);
 const chosen = (admin, classId) => !!admin?.classes?.includes?.(classId);
 const fresh = (here, now) => Object.entries(here ?? {}).filter(([, x]) => now - num(x?.beat) < HERE);
 
@@ -61,7 +62,7 @@ export async function joinClassCall({ db, rtdb, sfu, turn, uid, data, now = Date
   const here = fresh((await live(rtdb, id, 'here').get()).val(), now);
   // One more than our own call is made for: everyone goes on in the Daily room, by themselves.
   if (here.filter(([k]) => k !== uid).length >= MOST) return { moved: await classToDaily({ db, rtdb, classId, now }) };
-  const pass = await letIn({ db, rtdb, turn, uid, id, room, me, host, now });
+  const pass = await letIn({ db, rtdb, turn, uid, cls, id, room, me, host, now });
   // The last person left at that very moment, and the call with them: a new one is opened.
   return pass ?? (tries < 3 ? joinClassCall({ db, rtdb, sfu, turn, uid, data, now, tries: tries + 1 }) : refuse('failed-precondition', ENDED));
 }
@@ -76,12 +77,12 @@ async function openSitting({ db, classId, group = null, uid, org, now }) {
     return wanted;
   });
 }
-async function letIn({ db, rtdb, turn, uid, id, room, me, host, now }) {
+async function letIn({ db, rtdb, turn, uid, cls, id, room, me, host, now }) {
   const c = await read(db, `ownCalls/${id}`);
   const name = String(me.user.displayName || (me.user.role === 'teacher' ? 'Teacher' : 'Learner')).slice(0, 120), role = me.user.role;
   // A learner has a seat in one of the class's rooms at a time, so nobody goes on listening to a group they were moved from.
   if (!host) await Promise.all([room?.call, ...Object.values(room?.groups ?? {})].filter((x) => x && x !== id).map((x) => live(rtdb, x).update({ [`who/${uid}`]: null, [`here/${uid}`]: null, [`on/${uid}`]: null, [`sfu/${uid}`]: null })));
-  await live(rtdb, id, `who/${uid}`).set({ key: me.key, name, role, host, at: now, until: c.at + CALL_MS });
+  await live(rtdb, id, `who/${uid}`).set({ key: me.key, name, role, host, at: now, until: Math.min(c.at + CALL_MS, coversNow(cls, uid, now) ? cls.coverTeachers[uid].until : Infinity) });
   if ((await read(db, `ownCalls/${id}`))?.state !== 'on') { await live(rtdb, id, `who/${uid}`).remove(); return null; }
   // Through the relay only where a network lets nothing else out: Cloudflare is between everyone already.
   const ice = turn ? await turn.servers(PASS_SECONDS).then((x) => x.ice, () => STUN) : STUN;
@@ -111,7 +112,7 @@ async function joinGroup({ db, rtdb, sfu, turn, uid, cls, classId, group, room, 
   // Opened by the teacher (openGroups). Closed meanwhile because nobody was in it, it is opened again.
   if (!room?.groups?.[group] || !sfu) refuse('failed-precondition', 'This group’s room is closed.');
   const org = cls.org ?? (await read(db, `accounts/${cls.teacherId}`))?.org ?? null, id = await openSitting({ db, classId, group, uid, org, now });
-  return (await letIn({ db, rtdb, turn, uid, id, room, me, host, now })) ?? refuse('failed-precondition', 'This group’s room is closed.');
+  return (await letIn({ db, rtdb, turn, uid, cls, id, room, me, host, now })) ?? refuse('failed-precondition', 'This group’s room is closed.');
 }
 
 // Someone the server let in, still in: read from the live record alone, as these steps must be quick.

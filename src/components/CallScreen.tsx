@@ -1,3 +1,5 @@
+import { coveringNow } from '../lib/cover';
+import { serverNow } from '../lib/serverTime';
 import { hasTeacher } from '../../functions/orgs/no-teacher.js';
 import { copyText } from '../lib/copyText';
 import { ShareOut } from './ShareOut';
@@ -297,6 +299,7 @@ function useClassMembers(classId?: string, on = true) {
       const teachers: Member[] = [
         ...(hasTeacher(c) ? [{ key: String(c.teacherId), name: String(c.teacherName ?? 'Class teacher'), role: 'teacher' as const }] : []),
         ...Object.entries((c.coTeachers ?? {}) as Record<string, { name?: string; role?: string }>).filter(([, t]) => t.role === 'co').map(([k, t]) => ({ key: k, name: t.name || 'Co-teacher', role: 'teacher' as const })),
+        ...coveringNow(c, serverNow()).map(([k, t]) => ({ key: k, name: t.name, role: 'teacher' as const })),
       ];
       const learners: Member[] = (ls?.docs ?? []).map((d) => ({ key: d.id, name: String(d.data().displayName ?? 'Learner'), role: 'learner' as const })).sort((a, b) => a.name.localeCompare(b.name));
       if (!dead) setList([...teachers, ...learners]);

@@ -1,3 +1,6 @@
+import { CoverTeachers } from '../../components/CoverTeachers';
+import { coversOf, daysWords, dayWords } from '../../lib/cover';
+import { serverNow } from '../../lib/serverTime';
 import { DateField } from '../../components/DateField';
 import { WinActions } from '../../components/Window';
 import { usePhone } from '../../lib/useMedia';
@@ -22,6 +25,9 @@ import { saveOrgWorkbook } from './sheets';
 import type { Go, OrgData } from './types';
 
 const fmtDay = (s?: string | null) => (s ? new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+/** Who covers it, for the list: “Cover: Ana until 14 January”, or the days when they are still to come. */
+const coverChips = (c: OrgClass) => coversOf(c).map(([, x]) => (x.from > serverNow() ? `Cover: ${x.name}, ${daysWords(x.first, x.last)}` : `Cover: ${x.name} until ${dayWords(x.last)}`));
 
 export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchParams; go: Go }) {
   const { org, classes, pics } = d;
@@ -52,11 +58,11 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
     { v: 'all', label: 'All' },
   ].map((p) => ({ ...p, n: classes.filter(FILTERS[p.v]).length }));
   const s = q.trim().toLowerCase();
-  const shown = classes.filter((c) => (FILTERS[f] ?? FILTERS.active)(c) && (!who || c.teacherId === who || c.coTeachers?.[who]?.role === 'co') && (!level || c.level === level) && (!s || `${c.name} ${c.classCode} ${teacherOf(org, c)} ${c.level}`.toLowerCase().includes(s)));
+  const shown = classes.filter((c) => (FILTERS[f] ?? FILTERS.active)(c) && (!who || c.teacherId === who || c.coTeachers?.[who]?.role === 'co' || coversOf(c).some(([k]) => k === who)) && (!level || c.level === level) && (!s || `${c.name} ${c.classCode} ${teacherOf(org, c)} ${c.level}`.toLowerCase().includes(s)));
   const sel = useSelection(shown.map((c) => c.id));
   const chosen = classes.filter((c) => sel.has(c.id));
   const levels = [...new Set(classes.map((c) => c.level).filter(Boolean))].sort();
-  const teacherOpts = Object.entries(org.teachers).filter(([uid]) => classes.some((c) => c.teacherId === uid || c.coTeachers?.[uid])).map(([uid, t]) => ({ v: uid, label: t.name || t.email }));
+  const teacherOpts = Object.entries(org.teachers).filter(([uid]) => classes.some((c) => c.teacherId === uid || c.coTeachers?.[uid] || c.coverTeachers?.[uid])).map(([uid, t]) => ({ v: uid, label: t.name || t.email }));
   if (cur) return <ClassView d={d} c={cur} onBack={() => go({ tab: 'classes', f: f === 'active' ? '' : f })} />;
   const copyCodes = (list = chosen) => {
     const txt = list.length === 1 ? list[0].classCode : list.map((c) => `${c.name}: ${c.classCode}`).join('\n');
@@ -95,7 +101,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
         <PhoneRows label="Classes" sel={sel} rows={shown.map((c) => ({
           id: c.id, name: c.name, open: () => openRow(c.id),
           line: [noTeacher(c) ? '' : teacherOf(org, c), c.level, c.learnerCount ? plural(c.learnerCount, 'learner') : 'No learners'].filter(Boolean).join(' · '),
-          chips: [...(noTeacher(c) ? [{ label: 'No teacher', late: true }] : []), ...(c.status === 'archived' ? [{ label: 'Archived' }] : []), ...(c.kind === 'training' ? [{ label: 'Teacher training' }] : []), ...(classEnded(c) ? [{ label: `Finished ${fmtDay(c.dates?.end)}`, late: true }] : [])],
+          chips: [...coverChips(c).map((label) => ({ label })), ...(noTeacher(c) ? [{ label: 'No teacher', late: true }] : []), ...(c.status === 'archived' ? [{ label: 'Archived' }] : []), ...(c.kind === 'training' ? [{ label: 'Teacher training' }] : []), ...(classEnded(c) ? [{ label: `Finished ${fmtDay(c.dates?.end)}`, late: true }] : [])],
           menu: () => [{ label: 'Copy the class code', icon: 'copyall', hint: c.classCode, onClick: () => copyCodes([c]) }],
         }))} />
       ) : (
@@ -131,6 +137,7 @@ export function OrgClasses({ d, params, go }: { d: OrgData; params: URLSearchPar
                       </button>
                       <span className="hq-roles">
                         {c.status === 'archived' && <span className="hq-chip">Archived</span>}
+                        {coverChips(c).map((x) => <span key={x} className="hq-chip">{x}</span>)}
                         {c.kind === 'training' && <span className="hq-chip">Teacher training</span>}
                         {classEnded(c) && <span className="hq-chip late">Finished {fmtDay(c.dates?.end)}</span>}
                       </span>
@@ -320,6 +327,13 @@ function ClassView({ d, c, onBack }: { d: OrgData; c: OrgClass; onBack: () => vo
           </div>
         ))}
       </dl>
+      {c.status === 'active' && !(noTeacher(c) && !Object.keys(org.teachers).length) && (
+        <section className="hq-cover" aria-label="Cover">
+          <h2>Cover</h2>
+          {!coversOf(c).length && <p className="hint">If the teacher is away, another teacher of {org.name} can teach this class for a few days.</p>}
+          <CoverTeachers c={c as unknown as ClassDoc} org={org} />
+        </section>
+      )}
       <div className="hq-learners">
         <LearnersTab c={c as unknown as ClassDoc} learners={learners} pins={pins} own={own} manage />
       </div>

@@ -6,6 +6,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { isAnswered, standing } from './question-core.js';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { checkedFields, readTask, resultOf } from './assessment.js';
+import { teachesNow } from './cover-rules.js';
 
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const plain = v => (Array.isArray(v) ? v.map(plain) : isObject(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, plain(v[k])])) : v);
@@ -158,6 +159,6 @@ export async function keepForTeacher(db, realtime, auth, data) {
   if (!validId(classId) || (itemId != null && !validId(itemId)) || (taskIds != null && !(Array.isArray(taskIds) && taskIds.length <= 300 && taskIds.every(validId))))
     throw new HttpsError('invalid-argument', 'Choose a lesson.');
   const cls = await db.doc(`classes/${classId}`).get();
-  if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw new HttpsError('permission-denied', 'You don’t have access to this class.');
+  if (!cls.exists || !teachesNow(cls.data(), uid)) throw new HttpsError('permission-denied', 'You don’t have access to this class.');
   return { kept: itemId ? await keepSharedAnswers(db, realtime, classId, itemId, taskIds ?? null) : await keepOldShared(db, realtime, classId) };
 }

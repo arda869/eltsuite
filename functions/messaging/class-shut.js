@@ -1,6 +1,7 @@
 import { isClassChat, shutState } from './class-rules.js';
 import { clearLater } from './later-clear.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
+import { coveringNow } from '../learning/cover-rules.js';
 
 // The chats that belong to a class: its class chat, the groups with its learners, and the chats of one teacher and one
 // learner. They follow the class. `shut` on a chat says that people can only read it, and why:
@@ -15,7 +16,9 @@ const past = (d) => d.get('was') ?? [];
 /** Notes to self have one member, and no teacher who left. */
 const ofClass = (d) => isClassChat(d.data()) || ((d.get('members')?.length > 1 || past(d).length > 0) && learnersIn(d).length > 0);
 /** A class that waits for a teacher (functions/orgs/leave-core.js) has none here. */
-export const teachersIn = (c) => (c ? [...(hasTeacher(c) ? [c.teacherId] : []), ...Object.keys(c.coTeachers ?? {})] : []);
+export const teachersIn = (c, now = Date.now()) => (c ? [...(hasTeacher(c) ? [c.teacherId] : []), ...Object.keys(c.coTeachers ?? {}), ...coveringNow(c, now).map(([k]) => k)] : []);
+/** `cover` on a chat: the last moment of each cover teacher in it, for the rules and inChatNow. */
+export const coversInChat = (c, members, now = Date.now()) => { const all = coveringNow(c, now).filter(([k]) => members.includes(k)).map(([k, x]) => [k, x.until]); return all.length ? Object.fromEntries(all) : undefined; };
 const chatsOf = async (db, classId) => (await db.collection('chats').where('classId', '==', classId).get()).docs.filter(ofClass);
 const shutWith = (why, c, d) => ({
   why, name: String(c?.name ?? d.get('shut')?.name ?? d.get('className') ?? ''),
@@ -27,11 +30,11 @@ const shutWith = (why, c, d) => ({
  *  it (`stopped`: who might have), and with those who are back. Nothing is erased, and doing it twice, or late, comes to
  *  the same. `none` is the database's “take the field away”: the notification job has a copy of the library of its own.
  *  Says how many chats changed. */
-export async function chatsFollowClass(db, classId, none, stopped = []) {
+export async function chatsFollowClass(db, classId, none, stopped = [], now = Date.now()) {
   if (!validId(classId)) return 0;
   const root = db.doc(`classes/${classId}`), c = (await root.get()).data();
   if (c?.status === 'session') return 0;
-  const teach = teachersIn(c), out = c ? stopped.filter((k) => !teach.includes(k)) : [], state = shutState(c);
+  const teach = teachersIn(c, now), out = c ? stopped.filter((k) => !teach.includes(k)) : [], state = shutState(c);
   const chats = await chatsOf(db, classId);
   const people = (d) => {
     const went = [...past(d).filter((k) => !teach.includes(k)), ...out.filter((k) => d.get('members').includes(k) && !past(d).includes(k))];
@@ -45,15 +48,15 @@ export async function chatsFollowClass(db, classId, none, stopped = []) {
     if (d.get('kind') === 'dm' && learnersIn(d).some((k) => next.teachers.has(k))) continue; // colleagues: one took a course
     let { went, members } = people(d), cls = c, id = classId, why = state;
     const other = d.get('kind') === 'dm' ? next.of.get(learnersIn(d)[0]) : undefined, theirs = [...past(d), ...d.get('members')].filter((k) => d.get('roles')?.[k] === 'teacher');
-    if (loses.includes(d) && other && theirs.length && theirs.every((k) => teachersIn(other.c).includes(k))) {
+    if (loses.includes(d) && other && theirs.length && theirs.every((k) => teachersIn(other.c, now).includes(k))) {
       cls = other.c; id = other.id; why = shutState(cls); went = []; members = [...new Set([...d.get('members'), ...past(d)])];
     }
     const taught = isClassChat(d.data()) || members.some((k) => d.get('roles')?.[k] === 'teacher');
     if (!why && went.length && !taught) why = 'left';
-    const want = why ? shutWith(why, cls, { get: (k) => (k === 'was' ? went : d.get(k)) }) : undefined, keep = isClassChat(d.data()) ? [] : went;
+    const want = why ? shutWith(why, cls, { get: (k) => (k === 'was' ? went : d.get(k)) }) : undefined, keep = isClassChat(d.data()) ? [] : went, cover = coversInChat(cls, members, now);
     const patch = {
       ...(id === classId ? {} : { classId: id }), ...(same(members, d.get('members')) ? {} : { members }), ...(same(keep, past(d)) ? {} : { was: keep.length ? keep : none }),
-      ...(same(sorted(want), sorted(d.get('shut'))) ? {} : { shut: want ?? none }),
+      ...(same(sorted(want), sorted(d.get('shut'))) ? {} : { shut: want ?? none }), ...(same(sorted(cover), sorted(d.get('cover'))) ? {} : { cover: cover ?? none }),
     };
     if (Object.keys(patch).length) todo.push([d.ref, patch]);
   }

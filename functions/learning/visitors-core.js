@@ -2,6 +2,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { endOf, hasClassRoom, isVisitorCode, nextTime, shutOrg, teacherOf, zoneOf } from '../notifications/session-invitations-logic.js';
 import { notesDoc } from '../notifications/rich-text.js';
 import { line } from '../notifications/material-email-logic.js';
+import { coversNow } from './cover-rules.js';
 
 // Visitors: people who come to a class's video with its link (eltsuite.com/call/<code>). They type a name and wait
 // until a teacher of the class lets them in. Until then they are told only the class's name, its time, its teacher, how
@@ -73,7 +74,7 @@ export async function visitorDoorFor({ db, uid = null, data, now = Date.now() })
     if (uid) {
       const u = await db.doc(`users/${uid}`).get();
       if (u.get('role') === 'learner' && u.get('classId') === door.classId) return { open: true, info, yours: 'learner' };
-      if (door.c.teacherId === uid || door.c.coTeachers?.[uid]) return { open: true, info, yours: 'teacher', classId: door.classId };
+      if (door.c.teacherId === uid || door.c.coTeachers?.[uid] || coversNow(door.c, uid)) return { open: true, info, yours: 'teacher', classId: door.classId };
     }
     if (data.do === 'look') return { open: true, info };
     const name = line(data.name, 60);

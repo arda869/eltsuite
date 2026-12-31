@@ -1,3 +1,5 @@
+import { coversNow, coverUntil } from '../../lib/cover';
+import { serverNow } from '../../lib/serverTime';
 import { dayDiff } from '../../lib/days';
 import { useEffect, useMemo, useState } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
@@ -177,11 +179,11 @@ export function between(src: Sources, uid: string, m: Mate, stopShare: (s: Share
     ...(src.folders.mine ?? []).filter((f) => f.memberIds?.includes(m.id) && own(f)).map((f): Thing => ({ key: 'f' + f.id, title: f.name, icon: { folder: true }, meta: `Shared folder · ${ROLE[f.members?.[m.id]?.role ?? 'view']}`, at: 0, to: `/my-files?folder=${f.id}` })),
   ].sort(byDate);
   const classes: Thing[] = (src.classes ?? [])
-    .filter((c) => c.status !== 'deleted' && (c.teacherId === m.id || !!c.coTeachers?.[m.id]))
+    .filter((c) => c.status !== 'deleted' && (c.teacherId === m.id || !!c.coTeachers?.[m.id] || coversNow(c, m.id, serverNow())))
     .map((c) => {
-      const theirClass = c.teacherId === m.id;
+      const theirClass = c.teacherId === m.id, covers = [uid, m.id].map((k) => coverUntil(c, k));
       const role = theirClass ? c.coTeachers?.[uid]?.role : c.coTeachers?.[m.id]?.role;
-      const meta = theirClass ? `${m.first}’s class · you ${role === 'viewer' ? 'can view it' : 'co-teach'}` : `Your class · ${m.first} ${role === 'viewer' ? 'can view it' : 'co-teaches'}`;
+      const meta = covers[1] ? `${m.first} covers it${covers[1].slice('Cover'.length)}` : covers[0] ? `${theirClass ? `${m.first}’s class · ` : ''}${covers[0]}` : theirClass ? `${m.first}’s class · you ${role === 'viewer' ? 'can view it' : 'co-teach'}` : `Your class · ${m.first} ${role === 'viewer' ? 'can view it' : 'co-teaches'}`;
       return { key: 'c' + c.id, title: c.name, icon: { cls: c.themeColor }, meta: [c.level, meta].filter(Boolean).join(' · '), at: ms(c.createdAt), to: `/class/${c.id}` };
     });
   return { theirs, mineTo, classes, loading: src.withMe === null || src.mine === null };

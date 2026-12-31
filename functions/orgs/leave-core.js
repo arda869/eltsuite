@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { handOverDocuments } from '../collab/owner.js';
 import { NO_TEACHER } from './no-teacher.js';
 import { ownPlan } from '../payments/plans.js';
+import { endCoversOf } from '../learning/covers.js';
 
 // A teacher leaves an organisation: an admin or a super admin removes them, a super admin moves them to another one, or
 // they say yes to another one's invitation. They leave its classes too. A class they were the teacher of goes to whoever
@@ -194,7 +195,7 @@ async function leaveClass(db, rtdb, ref, note, classId) {
 }
 
 /** What goes with the class: live tools, shared documents, the timetable, call history, games and lessons shared one by one. */
-async function follow(db, tools, note, classId, went) {
+export async function follow(db, tools, note, classId, went) {
   const cls = db.doc(`classes/${classId}`), from = note.uid, to = went.to ?? null;
   if ((await cls.get()).exists) await tools.access?.(classId);
   if (went.ended) { for (const part of ['groupRooms', 'ready']) await inTens((await cls.collection(part).get()).docs, (d) => d.ref.delete()); }
@@ -239,11 +240,13 @@ async function takeBackInvitations(db, note) {
 }
 
 /** Does what a note still asks for, from wherever it stopped. Two of these at once come to the same. */
-export async function finishLeaving({ db, rtdb, tools = {} }, path) {
+export async function finishLeaving(place, path) {
+  const { db, rtdb, tools = {} } = place;
   const ref = db.doc(path), first = (await ref.get()).data();
   if (!first || first.state === 'done') return first ?? null;
   const back = async () => !first.one && !!(await read(db, `orgs/${first.org}`))?.teachers?.[first.uid]; // asked back meanwhile: what they are given now stays
   if (!first.one) {
+    await endCoversOf(place, { uid: first.uid, org: first.org });
     // The classes first, all of them, so they are closed to the teacher before anything slower; then what goes with each.
     for (const d of (await classesOf(db, first.org)).filter((x) => placesIn(x.data(), first.uid, first.email))) await leaveClass(db, rtdb, ref, first, d.id);
     if (!(await back())) { await takeBackInvitations(db, first); await leaveLibrary(db, first); }

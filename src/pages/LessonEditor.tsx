@@ -145,7 +145,7 @@ import { AnnotationLayer } from '../components/AnnotationLayer';
 import { AiOffLine, LessonStart, hasItemIn, isBlankTask, useLessonStartHidden } from '../editor/LessonStart';
 import { appendTasksFromImport, visibleTaskCount } from '../lib/transfer';
 import type { ImportedTask } from '../lib/textformat';
-import { canEdit as editsClass, roleIn } from '../lib/coteach';
+import { keepsClass, roleIn } from '../lib/coteach';
 import { lessonWork, sameWork } from '../lib/lessonWork';
 import { Chevron } from '../components/Chevron';
 import { IconBtn, UiIcon } from '../components/UiIcon';
@@ -433,6 +433,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [previewChecked, setPreviewChecked] = useState(false);
   const [editWhileTeaching, setEditWhileTeaching] = useState(false);
   const { user, profile } = useAuth();
+  const keeps = isFile || keepsClass(c, user?.uid); // a cover teacher shares and deletes no lesson
   const viewer = isFile ? !canEdit : roleIn(c, user?.uid) === 'viewer'; // read-only access (observer, substitute, or a file shared to view)
   // Use your own AI: the window that copies a task and takes the answer.
   const [ownAi, setOwnAi] = useState<false | 'ask' | 'answer'>(false); // 'answer': opened to bring an answer back (LessonStart)
@@ -1708,7 +1709,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       const { clash, theirs } = done, said = clashSaid(clash.clash[0]), more = clash.clash.length - 1;
       const uid = savedBy(theirs), there = others.current.find((o) => (uid ? o.uid === uid : !o.you));
       const you = uid ? uid === user?.uid : !there && others.current.some((o) => o.you);
-      const who = there?.name ?? (uid && c?.coTeachers?.[uid]?.name) ?? '';
+      const who = there?.name ?? (uid && (c?.coTeachers?.[uid]?.name ?? c?.coverTeachers?.[uid]?.name)) ?? '';
       const which = openId.current === p.taskId ? 'this task' : `“${mine.title || 'Untitled task'}”`; // the teacher may be in another task by now
       const pick = await askChoice(`${you ? `You changed the same part of ${which} in another tab or on another device.` : `${who || 'Another teacher'} changed the same part of ${which}.`} Which version should stay?`, {
         list: you ? [`There: ${said.theirs}`, `Here: ${said.mine}`] : [`Theirs: ${said.theirs}`, `Yours: ${said.mine}`],
@@ -2531,7 +2532,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Full screen is read from the back of the room: the whole task card is larger, whatever the teacher's own text size.
   const bigTask = present && !preview && !phone;
   // How a learner signs in, with their PIN: for who edits the class, and never on a screen the class sees.
-  const helpJoin = !!c && !session && editsClass(c, user?.uid) && !sharingScreen && (!present || !!popout);
+  const helpJoin = !!c && !session && keepsClass(c, user?.uid) && !sharingScreen && (!present || !!popout);
   const offline = useOffline();
   useOfflineWords(teachingHere && !viewer && LIVE_TEACHER);
   const timerOn = !!(live?.timer && (live.timer.up || live.timer.endsAt > serverNow() - OVER_FOR));
@@ -2645,7 +2646,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
         {learnersLink && !viewer && <>
           <span className="menu-sep" aria-hidden="true" />
           {hasReports(lessonMode) && <button role={role} onClick={() => (setExportOpen(false), setInsightsOpen(true))}>{ic('poll')}How learners are doing…</button>}
-          <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => setSharingLesson(true)); }}>{ic('share')}Share…</button>
+          {keeps && <button role={role} onClick={() => { setExportOpen(false); void whenSaved(() => setSharingLesson(true)); }}>{ic('share')}Share…</button>}
           <button role={role} disabled={learnersLink.disabled} onClick={() => { setExportOpen(false); learnersLink.onClick(); }}>{ic('link')}
             {learnersLink.label}
             {learnersLink.hint && <span className="hint" style={{ display: 'block' }}>{learnersLink.hint}</span>}
@@ -2928,9 +2929,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     rename={phone ? !isFile && !session ? () => void renameLesson() : undefined : () => { const t = document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input'); t?.focus(); }}
     copyLesson={file ? () => void flush().then((ok) => { if (!ok) throw new Error('unsaved'); return copyBeside(file, { uid: user!.uid, name: user!.displayName || 'Teacher' }); }).then(() => showToast('The copy is in My Files.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.')) : !session ? () => void copyLesson(classId, itemId, classId, { title: `${item.title} (copy)` }).then(() => setCopyMsg('The copy is in this class. Learners can’t see it until you show it.')).catch(() => setCopyMsg('We couldn’t make the copy. Try again. Your lesson is still here.')) : undefined}
     copyToClass={!isFile && !session ? () => void whenSaved(() => setCopyingLesson(true)) : undefined}
-    share={!isFile && !session ? () => void whenSaved(() => setSharingLesson(true)) : undefined}
+    share={!isFile && !session && keeps ? () => void whenSaved(() => setSharingLesson(true)) : undefined}
     versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
-    deleteLesson={!isFile && !session ? () => void askDelete(classId, item, user?.uid).then(ok => { if (ok) void deleteWithUndo(classId, item).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); }) : undefined}
+    deleteLesson={!isFile && !session && keeps ? () => void askDelete(classId, item, user?.uid).then(ok => { if (ok) void deleteWithUndo(classId, item).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); }) : undefined}
     taskUndo={taskUndo}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
     versions={task && task.kind !== 'section' ? halvesIn(task) ? (['A', 'B'] as const).map(l => ({ id: `${task.id}~half-${l}`, label: `Learner ${l}`, on: half === l })) : fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}

@@ -3,6 +3,7 @@ import { mayReach } from '../messaging/start.js';
 import { documentLinkPolicy } from '../collab/link-policy.js';
 import { frame, pad, h1, p, small, button, callout, esc, SITE } from './email-layout.js';
 import { inWords } from '../emoji/teaching.js';
+import { coversNow, teachesNow } from '../learning/cover-rules.js';
 
 // A teacher emails something they made: a link to it, or a copy as an attachment. The browser says which thing, who to,
 // a subject and a message in plain words. Whose thing it is, who may be written to, each person's address and the link
@@ -99,8 +100,8 @@ async function materialOf(db, uid, m, me) {
   }
   if (m?.type === 'lesson' && isId(m.classId) && isId(m.itemId)) {
     const [c, d] = await Promise.all([read(`classes/${m.classId}`), read(`classes/${m.classId}/items/${m.itemId}`)]);
-    if (!d || !c || c.status === 'deleted' || (c.teacherId !== uid && c.coTeachers?.[uid]?.role !== 'co')) refuse('permission-denied', NOT_YOURS);
-    return { title: d.title, what: 'lesson', path: `/class/${m.classId}/lesson/${m.itemId}`, open: null, teachers: true, can: (x) => x.role === 'teacher' && (!!d.editors?.[x.uid] || c.teacherId === x.uid || !!c.coTeachers?.[x.uid]) };
+    if (!d || !c || c.status === 'deleted' || !teachesNow(c, uid)) refuse('permission-denied', NOT_YOURS);
+    return { title: d.title, what: 'lesson', path: `/class/${m.classId}/lesson/${m.itemId}`, open: null, teachers: true, can: (x) => x.role === 'teacher' && (!!d.editors?.[x.uid] || c.teacherId === x.uid || !!c.coTeachers?.[x.uid] || coversNow(c, x.uid)) };
   }
   return refuse('invalid-argument', 'Choose what to send.');
 }

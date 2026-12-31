@@ -19,9 +19,9 @@ const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.a
 const rooms = process.env.ELT_RECORDING_CONNECTED === 'true', { classes: calls } = callKeys();
 const key = rooms ? defineSecret('DAILY_API_KEY') : null;
 const appId = calls ? defineSecret('CLOUDFLARE_SFU_APP_ID') : null, appToken = calls ? defineSecret('CLOUDFLARE_SFU_APP_TOKEN') : null;
-const secrets = [...(rooms ? [key] : []), ...(calls ? [appId, appToken] : [])];
+export const secrets = [...(rooms ? [key] : []), ...(calls ? [appId, appToken] : [])];
 
-const here = () => {
+export const here = () => {
   const db = getFirestore(), rtdb = getDatabase(undefined, RTDB), api = rooms ? daily(key.value()) : null;
   const sfu = calls ? sfuService({ appId: appId.value().trim(), token: appToken.value().trim() }) : null;
   return {

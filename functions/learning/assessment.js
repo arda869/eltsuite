@@ -9,6 +9,7 @@ import { keepForTeacher } from './shared-copy.js';
 import { readSharedPicks } from './shared-picks.js';
 import { keptVersion, versionsAfter } from './versions.js';
 import { joinGiven, keptGiven, placeGiven, placeNotes, sharedWith, waitingFor } from './exam-given.js';
+import { teachesNow } from './cover-rules.js';
 
 export { waitingFor };
 
@@ -393,7 +394,7 @@ async function teacherOfExam(db, auth, data) {
   if (!validId(classId) || !validId(scope) || !/^[it]_[^/]+$/.test(scope) || (scope.startsWith('t_') && !validId(itemId)))
     throw new HttpsError('invalid-argument', 'Choose an exam.');
   const root = db.doc(`classes/${classId}`), cls = await root.get();
-  if (!cls.exists || (cls.get('teacherId') !== uid && cls.get('coTeachers')?.[uid]?.role !== 'co')) throw denied();
+  if (!cls.exists || !teachesNow(cls.data(), uid)) throw denied();
   if ((await db.doc(`accounts/${uid}`).get()).get('suspended') === true) throw denied();
   return { uid, root, scope, exam: await readExam(root, scope, itemId) };
 }

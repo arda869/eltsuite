@@ -2,6 +2,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { idOf, investigationInput, selectedPacket, reviewedFields } from './contract.js';
 import {corpusConfiguration,searchCorpus} from './corpus.js';
 import {searchTatoeba,tatoebaCorpus} from './tatoeba.js';
+import { inChatNow, teachesNow } from '../learning/cover-rules.js';
 const denied=()=>{throw new HttpsError('permission-denied','This evidence is private, has been revoked, or is no longer shared with you.');};
 async function get(db,path){return (await db.doc(path).get()).data();}
 export async function actor(db,auth){
@@ -14,7 +15,7 @@ export async function targetAccess(db,who,target,write=false){
  const id=idOf(target.id);let d;
  if(target.type==='class'){
   d=await get(db,'classes/'+id);if(!d)return false;
-  const teaches=d.teacherId===who.uid||d.coTeachers?.[who.uid]?.role==='co';
+  const teaches=teachesNow(d,who.uid);
   return write?who.teacher&&teaches:teaches||d.coTeachers?.[who.uid]?.role==='viewer'||!!await get(db,`classes/${id}/members/${who.uid}`);
  }
  if(target.type==='doc'){
@@ -23,7 +24,7 @@ export async function targetAccess(db,who,target,write=false){
  }
  if(target.type==='message'){
   d=await get(db,'chats/'+id);const key=who.teacher?who.uid:who.profile.learnerId;
-  return !!d?.members?.includes(key)&&(!write||who.teacher);
+  return inChatNow(d,key)&&(!write||who.teacher);
  }
  return false;
 }

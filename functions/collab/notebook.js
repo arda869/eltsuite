@@ -2,10 +2,12 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
+import { coveringNow, coversNow } from '../learning/cover-rules.js';
 
 // The class notebook (src/notebook). What is on a page is in the Realtime Database, whose rules can't read
 // Firestore, so who is in the class is copied there: notebookAccess/{classId}/who/{uid}, 'teacher', 'viewer' (a
-// colleague who may only look) or 'learner'. Only this file writes it.
+// colleague who may only look) or 'learner'. A cover teacher has a number: the last moment of their days. Only this file
+// writes it.
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const validId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,150}$/.test(id);
 
@@ -19,6 +21,7 @@ export async function syncNotebookAccess(db, realtime, classId, since = Date.now
   if (c.status !== 'session' && !c.session) {
     for (const member of (await ref.collection('members').get()).docs) if (validId(member.id)) who[member.id] = 'learner';
     for (const [uid, t] of Object.entries(c.coTeachers ?? {})) if (validId(uid) && ['co', 'viewer'].includes(t?.role)) who[uid] = t.role === 'co' ? 'teacher' : 'viewer';
+    for (const [uid, t] of coveringNow(c)) if (validId(uid)) who[uid] = t.until;
     if (validId(c.teacherId)) who[c.teacherId] = 'teacher';
   }
   await node.transaction(now => ((now?.version ?? 0) > since ? undefined : { who, archived: c.status !== 'active', version: since }));
@@ -31,10 +34,11 @@ export async function openNotebook(db, realtime, auth, data) {
   const classId = data?.classId, since = Date.now();
   if (!validId(classId)) throw new HttpsError('invalid-argument', 'Choose a class.');
   const c = (await db.doc(`classes/${classId}`).get()).data();
-  const member = c && (c.teacherId === auth.uid || ['co', 'viewer'].includes(c.coTeachers?.[auth.uid]?.role) || (await db.doc(`classes/${classId}/members/${auth.uid}`).get()).exists);
+  const member = c && (c.teacherId === auth.uid || ['co', 'viewer'].includes(c.coTeachers?.[auth.uid]?.role) || coversNow(c, auth.uid) || (await db.doc(`classes/${classId}/members/${auth.uid}`).get()).exists);
   if (!member) throw new HttpsError('permission-denied', 'You’re not in this class.');
   const who = await syncNotebookAccess(db, realtime, classId, since);
-  return { role: who?.[auth.uid] ?? null };
+  const role = who?.[auth.uid] ?? null;
+  return { role: typeof role === 'number' ? 'teacher' : role };
 }
 export const openClassNotebook = onCall({ region: 'us-central1', maxInstances: 10 }, req => openNotebook(getFirestore(), getDatabase(undefined, RTDB), req.auth, req.data));
 

@@ -639,7 +639,7 @@ export const appNames = (list: { k: string; name: string }[]) => {
 };
 
 export type OrgClass = ClassDocLike & { id: string };
-type ClassDocLike = { teacherId: string; name: string; level: string; classCode: string; status: 'active' | 'archived' | 'deleted' | 'session'; learnerCount?: number; kind?: 'language' | 'training'; org?: string | null; dates?: { start?: string | null; end?: string | null }; coTeachers?: Record<string, { role: 'co' | 'viewer'; email: string; name: string }>; createdAt?: { toMillis?: () => number } };
+type ClassDocLike = { teacherId: string; name: string; level: string; classCode: string; status: 'active' | 'archived' | 'deleted' | 'session'; learnerCount?: number; kind?: 'language' | 'training'; org?: string | null; dates?: { start?: string | null; end?: string | null }; coTeachers?: Record<string, { role: 'co' | 'viewer'; email: string; name: string }>; coverTeachers?: import('./cover').Covers; createdAt?: { toMillis?: () => number } };
 const classOf = (id: string, d: Record<string, unknown>) => ({ id, ...(d as ClassDocLike) }) as OrgClass;
 // An organisation's classes, live: active and archived, not the deleted ones.
 export function useOrgClasses(org?: Org | null) {

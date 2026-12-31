@@ -3,20 +3,22 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { isDeepStrictEqual } from 'node:util';
 import { syncNotebookAccess } from './notebook.js';
+import { coveringNow } from '../learning/cover-rules.js';
 import { documentKey, linkCounts, ownerOf, stillTheirs, teachersOf } from './owner.js';
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const safeKey = key => typeof key === 'string' && /^[A-Za-z0-9_~-]{1,150}$/.test(key);
-const add = (map, uid) => { if (uid && safeKey(uid)) map[uid] = true; };
+// `until`: a cover teacher's last moment, in the place of `true`. Whoever has the document in another way too keeps `true`.
+const add = (map, uid, until) => { if (uid && safeKey(uid)) map[uid] = until && map[uid] !== true ? Math.max(until, map[uid] ?? 0) : true; };
 // `edit` writes the shared text directly. `suggest` doesn't: those changes go through saveSuggestions (suggest.js), which
 // checks them first. `peerSuggest` is the same for a group mate, while the learner shares the document with the group.
 const empty = () => ({ read: {}, edit: {}, suggest: {}, comment: {}, peer: {}, peerSuggest: {}, flags: {} });
 
-function grant(access, uid, role) {
-  add(access.read, uid);
-  if (role === 'edit') add(access.edit, uid);
-  if (role === 'suggest') add(access.suggest, uid);
-  if (role !== 'view') add(access.comment, uid);
+function grant(access, uid, role, until) {
+  add(access.read, uid, until);
+  if (role === 'edit') add(access.edit, uid, until);
+  if (role === 'suggest') add(access.suggest, uid, until);
+  if (role !== 'view') add(access.comment, uid, until);
 }
 
 export async function sharedDocumentAccess(db, data) {
@@ -37,6 +39,7 @@ export async function sharedDocumentAccess(db, data) {
       if (teacher?.role === 'co') grant(access, uid, 'edit');
       else if (teacher?.role === 'viewer') grant(access, uid, 'view');
     }
+    for (const [uid, t] of coveringNow(c)) grant(access, uid, 'edit', t.until);
     const members = await cls.ref.collection('members').get();
     for (const member of members.docs) grant(access, member.id, classGrant.role);
   }
@@ -69,7 +72,7 @@ const isOwner = (kept, record, by) => !!kept?.owner && kept.owner.record === rec
 function addGrants(entries, more) {
   for (const [key, grants] of Object.entries(more)) {
     if (!entries[key]) entries[key] = grants;
-    else for (const capability of Object.keys(grants)) Object.assign(entries[key][capability], grants[capability]);
+    else for (const capability of Object.keys(grants)) for (const [uid, until] of Object.entries(grants[capability])) add(entries[key][capability], uid, until === true ? undefined : until);
   }
 }
 
@@ -95,14 +98,14 @@ export async function syncSharedDocumentAccess(db, realtime, docId, changedAt = 
   return writeAccess(realtime, data.docKey, entries, Math.max(changedAt, snapshot.updateTime?.toMillis?.() ?? 0));
 }
 
-const withTeachers = (access, teachers) => { for (const uid of teachers) { grant(access, uid, 'edit'); add(access.flags, uid); } return access; };
+const withTeachers = (access, teachers) => { for (const [uid, until] of teachers) { grant(access, uid, 'edit', until); add(access.flags, uid, until); } return access; };
 const memberId = member => member.get('learnerId') || member.id;
 
 export async function inlineDocumentAccess(db, classId, registry) {
   const cls = await db.doc(`classes/${classId}`).get();
   if (!cls.exists || !registry) return {};
   const c = cls.data();
-  const teachers = teachersOf(c);
+  const teachers = [...teachersOf(c).map(uid => [uid]), ...coveringNow(c).map(([uid, t]) => [uid, t.until])];
   const members = (await cls.ref.collection('members').get()).docs;
   const sets = (await cls.ref.collection('groupSets').orderBy('createdAt').get()).docs;
   const set = sets.find(s => s.id === registry.groupSet) ?? sets[0];
@@ -115,7 +118,7 @@ export async function inlineDocumentAccess(db, classId, registry) {
   const entries = { [base]: access };
   const template = withTeachers(empty(), teachers);
   entries[`${base}~t`] = template;
-  for (const uid of teachers) entries[`${base}~p${uid}`] = withTeachers(empty(), [uid]);
+  for (const [uid, until] of teachers) entries[`${base}~p${uid}`] = withTeachers(empty(), [[uid, until]]);
   if (registry.scope === 'class') {
     for (const member of members) grant(access, member.id, learnerRole);
   } else if (registry.scope === 'group') {

@@ -30,7 +30,7 @@ import { useAuth } from '../../lib/auth';
 import { messageBox, writeSoon } from '../../lib/chatCursor';
 import { chatDraft } from '../../lib/drafts';
 import { canMarkUnread, chatError, chatTitle, deleteChat, deleteForGood, deletesForAll, isSelf, markRead, markUnread, openChat, unreadIn, useEveryChat, useMsgPrefs, withShownNames, type Chat, type Person, plainOf } from '../../lib/chat';
-import { useTeacherClasses } from '../../lib/coteach';
+import { keepsClass, useTeacherClasses } from '../../lib/coteach';
 import { useDirectory } from '../../lib/directory';
 import { isProxyTab } from '../../lib/proxy';
 import { useZones } from '../../lib/sessions';
@@ -258,7 +258,7 @@ function People() {
   };
 
   // A past class's group is its teacher's to delete for everyone. Anyone else, and both sides of a teacher and learner's chat, take it out of their own list.
-  const forGood = (c: Chat) => { const k = classOf(c.classId); return teacher && !bothKeep(c) && (k ? k.teacherId === uid || k.coTeachers?.[uid ?? '']?.role === 'co' : c.shut?.why === 'gone'); };
+  const forGood = (c: Chat) => { const k = classOf(c.classId); return teacher && !bothKeep(c) && (k ? keepsClass(k, uid) : c.shut?.why === 'gone'); };
   // A chat's menu. Deleting asks first.
   const drop = async (c: Chat) => {
     if (!me) return;

@@ -2,7 +2,7 @@ import { ClassSelect } from './ClassPick';
 import { useMemo, useState, type FormEvent } from 'react';
 import { looseName } from '../../functions/learning/learner-name.js';
 import type { ClassDoc } from '../lib/classes';
-import { canEdit, useTeacherClasses } from '../lib/coteach';
+import { keepsClass, useTeacherClasses } from '../lib/coteach';
 import { changeProblem, moveLearner, renameLearner, type Learner } from '../lib/learners';
 import { LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
@@ -50,7 +50,7 @@ export function RenameLearner({ c, learner, learners, onClose }: { c: ClassDoc; 
 
 export function MoveLearner({ c, learner, uid, onClose, onMoved }: { c: ClassDoc; learner: Learner; uid: string; onClose: () => void; onMoved: (to: ClassDoc, name: string, pin: string) => void }) {
   const { classes, error: unread } = useTeacherClasses(uid);
-  const others = useMemo(() => classes?.filter((x) => x.id !== c.id && x.status === 'active' && canEdit(x, uid)).sort((a, b) => a.name.localeCompare(b.name)), [classes, c.id, uid]);
+  const others = useMemo(() => classes?.filter((x) => x.id !== c.id && x.status === 'active' && keepsClass(x, uid)).sort((a, b) => a.name.localeCompare(b.name)), [classes, c.id, uid]);
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

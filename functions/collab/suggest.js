@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getDatabase, ServerValue } from 'firebase-admin/database';
 import { getFirestore } from 'firebase-admin/firestore';
 import { suggestionKeeper } from './suggest-core.js';
+import { grantedNow } from '../learning/cover-rules.js';
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 
@@ -12,7 +13,7 @@ export function databaseStore(db, files, stamp = ServerValue.TIMESTAMP) {
     // Somebody who edits may send a suggestion too: their stored access can still be from before it was a grant of its own.
     may: async (key, uid) => {
       const [suggest, edit, peer] = await Promise.all(['suggest', 'edit', 'peerSuggest'].map((g) => read(`collabAccess/${key}/${g}/${uid}`)));
-      return suggest === true || edit === true || (peer === true && (await read(`collab/${key}/flags/shared`)) === true);
+      return grantedNow(suggest) || grantedNow(edit) || (peer === true && (await read(`collab/${key}/flags/shared`)) === true);
     },
     rows: async (key, from) => { const all = db.ref(`collab/${key}/u`); return (await (from ? all.orderByKey().startAt(from) : all).get()).val(); },
     snap: (key) => read(`collab/${key}/snap`),

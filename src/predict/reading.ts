@@ -9,7 +9,7 @@ import type { Ctx } from './engine';
 export const onlyMine = (uid: string, d: Pick<SharedDoc, 'owner' | 'createdBy' | 'members' | 'link' | 'classes'>) => d.owner === uid && (!d.createdBy || d.createdBy === uid)
   && !Object.entries(d.members ?? {}).some(([k, m]) => k !== uid && (m.role === 'edit' || (m.role as string) === 'suggest'))
   && !Object.values(d.classes ?? {}).some((c) => c.role === 'edit' || (c.role as string) === 'suggest') && !['edit', 'suggest'].includes(d.link?.role ?? '');
-export const onlyMyClass = (uid: string, c: { teacherId?: string; coTeachers?: Record<string, { role?: string }> }) => c.teacherId === uid && !Object.values(c.coTeachers ?? {}).some((t) => t.role !== 'viewer');
+export const onlyMyClass = (uid: string, c: { teacherId?: string; coTeachers?: Record<string, { role?: string }>; coverTeachers?: object }) => c.teacherId === uid && !Object.keys(c.coverTeachers ?? {}).length && !Object.values(c.coTeachers ?? {}).some((t) => t.role !== 'viewer');
 /** A document about people rather than for a lesson. */
 export const ABOUT_PEOPLE = /\b(?:notes?|reports?|feedback|progress|observations?|reference|minutes|diary|journal|private|confidential|parents?|attendance|marks|grades|cv|personal)\b/i;
 

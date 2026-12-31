@@ -9,6 +9,7 @@ import { saidYes } from '../ai/permission.js';
 import { blankWords, patternNow } from '../safety/words.js';
 import { checkMessage } from './class-check.js';
 import { fromSegments, fromWords, langOf, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST, WORDS_NOW } from './voice-words.js';
+import { inChatNow } from '../learning/cover-rules.js';
 
 // The words of a voice note in a chat. A browser only ever sends the sound; the words are written down here, once, and
 // kept in chats/{chat}/voice/{message}, which the people in the chat read and nobody writes. `state` says how it went:
@@ -189,7 +190,7 @@ export async function tryAgainFor(db, auth, data, run = writeDown) {
   if (!okId(data?.chatId) || !okId(data?.msgId)) throw new HttpsError('invalid-argument', 'Choose a voice note.');
   const [profile, account, chat, msg] = await db.getAll(db.doc(`users/${auth.uid}`), db.doc(`accounts/${auth.uid}`), db.doc(`chats/${data.chatId}`), db.doc(`chats/${data.chatId}/msgs/${data.msgId}`));
   const me = profile.get('role') === 'learner' ? profile.get('learnerId') : auth.uid;
-  if (!me || !chat.get('members')?.includes(me) || account.get('suspended') === true) throw new HttpsError('permission-denied', 'You’re not in this chat.');
+  if (!inChatNow(chat.data(), me) || account.get('suspended') === true) throw new HttpsError('permission-denied', 'You’re not in this chat.');
   if (!msg.get('voice')) throw new HttpsError('not-found', 'This voice note was deleted.');
   return { state: await counted(db, msg.get('by'), msg.get('role'), chat.get('classId'), () => run(db, data.chatId, data.msgId, { again: true })) };
 }

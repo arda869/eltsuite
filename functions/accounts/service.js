@@ -11,6 +11,7 @@ import { clearOwnChats } from '../messaging/later-clear.js';
 import { clearSafety } from '../safety/reports.js';
 import { clearProblems } from '../problems/keep.js';
 import { endPayments } from '../payments/end.js';
+import { endCover } from '../learning/covers.js';
 const OWNER = 'ardanurioglu@gmail.com';
 const lower = value => String(value || '').trim().toLowerCase();
 export async function authorizeDeletion(db, auth, target, now = Date.now()) {
@@ -131,6 +132,10 @@ export async function processDeletion(db, identities, realtime, uid) {
       await c.ref.update(new FieldPath('coTeachers', uid), FieldValue.delete(), 'teacherIds', FieldValue.arrayRemove(uid));
       await realtime.ref(`classTeachers/${c.id}/${uid}`).remove();
     }
+    // Classes they covered: any days left end, and their quick notes to themselves go.
+    for (const r of (await db.collection('classCovers').where('uid', '==', uid).get()).docs) await endCover({ db, rtdb: realtime }, r.get('classId'), uid);
+    for (const id of (await db.doc(`coveredClasses/${uid}`).get()).get('classes') ?? []) for (const note of (await db.collection(`classes/${id}/privateNotes`).where('uid', '==', uid).get()).docs) await note.ref.delete();
+    await db.doc(`coveredClasses/${uid}`).delete();
     await clearBlocks(db, uid);
     await clearOwnChats(db, uid);
     await clearSafety(db, uid);

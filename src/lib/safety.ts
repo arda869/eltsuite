@@ -53,7 +53,7 @@ export const sendReport = call<ReportOf & { reason: Reason; note: string }, { se
 export const whoReads = (r: ReportOf) => call<ReportOf & { who: true }, { to: string; /** Their class is known to be for children. */ young?: boolean; /** Its learners are known to be adults. */ adults?: boolean }>('sendReport')({ ...r, who: true });
 
 /** A short notice: how this person's own report ended, or that somebody in their class sent one. */
-export type News = { id: string; to: string; at: number } & ({ kind: 'result'; result: 'down' | 'stopped' | 'none'; what: ReportOf['kind'] } | { kind: 'class'; className: string; school: string });
+export type News = { id: string; to: string; at: number } & ({ kind: 'result'; result: 'down' | 'stopped' | 'none'; what: ReportOf['kind'] } | { kind: 'class'; className: string; school: string } | { kind: 'cover'; what: 'set' | 'changed' | 'ended'; you: boolean; className: string; name: string; first: string; last: string; class: string });
 export function useReportNews(me?: string) {
   const [list, setList] = useState<News[]>([]);
   useEffect(() => {

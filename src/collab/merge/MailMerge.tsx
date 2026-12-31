@@ -7,7 +7,7 @@ import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import * as Y from 'yjs';
 import { db } from '../../lib/firebase';
 import { nameChoicesOf, type OrgPolicy } from '../../lib/admin';
-import { useTeacherClasses } from '../../lib/coteach';
+import { canEdit, useTeacherClasses } from '../../lib/coteach';
 import { onPhone } from '../../lib/useMedia';
 import { backToText, SideWindow } from '../SideWindow';
 import { Chevron } from '../../components/Chevron';
@@ -32,7 +32,7 @@ function MailMerge({ editor, doc: from, fileId, title, me, tabs, canWrite, onPdf
   const box = useRef<HTMLElement>(null), file = useRef<HTMLInputElement>(null), asked = useRef(0);
   const { classes, error, retry } = useTeacherClasses(me.uid);
   // Your own classes, and those you teach with someone. Not one you can only look at.
-  const mine = useMemo(() => classes?.filter((c) => c.status === 'active' && (c.teacherId === me.uid || c.coTeachers?.[me.uid]?.role === 'co')) ?? null, [classes, me.uid]);
+  const mine = useMemo(() => classes?.filter((c) => c.status === 'active' && canEdit(c, me.uid)) ?? null, [classes, me.uid]);
   useEffect(() => { if (!onPhone()) box.current?.querySelector<HTMLElement>('.mm-source button')?.focus(); }, []);
   useEffect(() => { const f = () => redraw((n) => n + 1); editor.on('update', f); return () => { editor.off('update', f); }; }, [editor]);
 

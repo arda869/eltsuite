@@ -5,12 +5,13 @@
 // The teacher's browser makes the file (the words cut out of its page, nothing else of the first file in it) and leaves
 // it in the PDF's own private place. From there it goes to the class only when it has passed.
 import { splitKey } from '../ai/import-question-core.js';
+import { teachesNow } from './cover-rules.js';
 
 export class GiveError extends Error {
   constructor(code, message, reason) { super(message); this.code = code; this.reason = reason; }
 }
 const validId = v => typeof v === 'string' && v.length > 0 && v.length < 150 && !v.includes('/');
-export const teaches = (cls, uid) => !!cls && (cls.teacherId === uid || cls.coTeachers?.[uid]?.role === 'co');
+export const teaches = (cls, uid) => teachesNow(cls, uid);
 
 const plain = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** How wide a letter is beside the others, near enough to say which word stands where in a line. */

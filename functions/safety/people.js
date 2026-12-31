@@ -2,6 +2,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { isKey } from './pairs.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
+import { coveringNow } from '../learning/cover-rules.js';
 
 export const OWNER = 'ardanurioglu@gmail.com';
 export const lower = (v) => String(v ?? '').trim().toLowerCase();
@@ -29,4 +30,4 @@ export async function orgOf(db, { key, role, classId }) {
   const org = role === 'learner' ? (isKey(classId) ? (await db.doc(`classes/${classId}`).get()).get('org') : null) : (await db.doc(`accounts/${key}`).get()).get('org');
   return isKey(org) ? org : null;
 }
-export const teachersOf = (c) => [...(hasTeacher(c) ? [c.teacherId] : []), ...Object.keys(c?.coTeachers ?? {})];
+export const teachersOf = (c) => [...(hasTeacher(c) ? [c.teacherId] : []), ...Object.keys(c?.coTeachers ?? {}), ...coveringNow(c).map(([k]) => k)];
