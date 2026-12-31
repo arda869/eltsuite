@@ -1,3 +1,4 @@
+import { isProxyTab } from '../lib/proxy';
 import { openProblem } from '../lib/problem';
 import { WeekBars, useWeekAmounts } from './WeekBars';
 import { wearAppColour } from '../lib/appTint';
@@ -297,7 +298,7 @@ export function AccountMenu() {
               <UiIcon name="signOut" size={15} />
               Sign out
             </button>
-            {isTeacher && (
+            {isTeacher && !isProxyTab() && (
               <button type="button" role="menuitem" className="menu-link" onClick={() => { setOpen(false); openProblem(); }}>
                 <UiIcon name="flag" size={15} />
                 Report a problem

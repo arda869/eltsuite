@@ -47,6 +47,7 @@ import { ClassRecordings } from '../components/Recordings';
 import { rememberPlace } from '../lib/phoneWay';
 import { keepPlace, lessonsInOrder } from '../notebook/lessons';
 import { useAuth } from '../lib/auth';
+import { ProblemButton } from '../components/ProblemWindow';
 import { ClassMissing } from '../components/ClassMissing';
 import { JoinProjector } from '../components/JoinProjector';
 import { later } from '../components/later';
@@ -254,7 +255,7 @@ export function ClassPage() {
       {c && projectQr && <JoinProjector className={c.name} classCode={c.classCode} classId={classId} onClose={() => setProjectQr(false)} />}
       {c && asked && <div className="class-missing"><h1 className="page-title">You’re invited to this class</h1><p className="hint">Accept the invitation to open the class here and in your Classes.</p><section className="invite-card" aria-label="Invitation"><ClassInvite c={c} onDecline={() => navigate('/classes')} /></section></div>}
       {c && !asked && !contentReady && !contentError && (phone ? <PageFrame kind="plain" className="cw-page"><ClassComing tabs={<div className="cw-top">{tabs}</div>} /></PageFrame> : <Loader full label="Loading class content" />)}
-      {c && !asked && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button></div>}
+      {c && !asked && contentError && <div className="class-missing" role="alert"><h1 className="page-title">We couldn’t load the class content</h1><p>Check your connection and try again.</p><button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button><ProblemButton /></div>}
 
       {c && contentReady && (
         <PageFrame kind="plain" className={'cw-page' + (tab === 'notebook' ? ' is-notebook' : '')}>

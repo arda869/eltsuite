@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { app, db } from '../../lib/firebase';
@@ -18,8 +18,8 @@ export function Problems({ go, open }: { go: Go; open: string }) {
   const [rows, setRows] = useState<Row[] | null>(null), [failed, setFailed] = useState(false), [show, setShow] = useState<Row['state']>('open'), [note, setNote] = useState(''), [busy, setBusy] = useState(''), [errors, setErrors] = useState<Record<string, string>>({});
   useEffect(() => onSnapshot(query(collection(db, 'problemReports'), orderBy('at', 'desc'), limit(300)), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...d.data() }) as Row)), () => setFailed(true)), []);
   // The one an error led here for.
-  const asked = rows?.find((r) => r.id === open)?.state;
-  useEffect(() => { if (asked) { setShow(asked); window.setTimeout(() => document.getElementById('problem-' + open)?.scrollIntoView({ block: 'center' }), 100); } }, [asked, open]);
+  const led = useRef(''), asked = rows?.find((r) => r.id === open)?.state;
+  useEffect(() => { if (asked && led.current !== open) { led.current = open; setShow(asked); window.setTimeout(() => document.getElementById('problem-' + open)?.scrollIntoView({ block: 'center' }), 100); } }, [asked, open]);
   const named = [...new Set((rows ?? []).map((r) => r.error).filter(Boolean))].join();
   useEffect(() => { for (const id of named.split(',')) if (id) void getDoc(doc(db, 'appErrors', id)).then((s) => { if (s.exists()) setErrors((e) => ({ ...e, [id]: titleOf(s.data() as FaultRecord) })); }, () => {}); }, [named]);
   const mark = async (r: Row, state: Row['state']) => {

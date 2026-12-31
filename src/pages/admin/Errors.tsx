@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { app, db } from '../../lib/firebase';
@@ -18,8 +18,8 @@ export function Errors({ go, open }: { go: Go; open: string }) {
   const [rows, setRows] = useState<Row[] | null>(null), [failed, setFailed] = useState(false), [show, setShow] = useState<Show>('open'), [note, setNote] = useState(''), [busy, setBusy] = useState('');
   useEffect(() => onSnapshot(query(collection(db, 'appErrors'), orderBy('last', 'desc'), limit(300)), (s) => setRows(s.docs.map((d) => ({ id: d.id, ...(d.data() as FaultRecord) }))), () => setFailed(true)), []);
   // The one a teacher's report led here for (Problems.tsx).
-  const asked = rows?.find((r) => r.id === open)?.state;
-  useEffect(() => { if (asked) { setShow(asked); window.setTimeout(() => document.getElementById('error-' + open)?.scrollIntoView({ block: 'center' }), 100); } }, [asked, open]);
+  const led = useRef(''), asked = rows?.find((r) => r.id === open)?.state;
+  useEffect(() => { if (asked && led.current !== open) { led.current = open; setShow(asked); window.setTimeout(() => document.getElementById('error-' + open)?.scrollIntoView({ block: 'center' }), 100); } }, [asked, open]);
   const answer = async (id: string, state: Show) => {
     setBusy(id); setNote('');
     try { await httpsCallable(getFunctions(app, 'us-central1'), 'answerError')({ id, state }); } catch { setNote('We couldn’t save that. Check your connection and try again.'); } finally { setBusy(''); }

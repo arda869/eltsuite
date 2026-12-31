@@ -3,13 +3,14 @@ import { PLACES } from '../../functions/errors/clean.js';
 import { useAuth } from '../lib/auth';
 import { closeUnlessTyped } from '../lib/ask';
 import { onProblem, openProblem, problemFacts, sendProblem, shortRef, type ProblemFacts } from '../lib/problem';
+import { isProxyTab } from '../lib/proxy';
 import { Window } from './Window';
 import './report.css';
 
 /** On a page that couldn't open. Learners tell their teacher, so they don't see it. */
 export function ProblemButton() {
   const { profile } = useAuth();
-  return profile?.role === 'teacher' ? <button type="button" className="btn" onClick={openProblem}>Report a problem</button> : null;
+  return profile?.role === 'teacher' && !isProxyTab() ? <button type="button" className="btn" onClick={openProblem}>Report a problem</button> : null;
 }
 export function ProblemHost() {
   const [facts, setFacts] = useState<ProblemFacts | null>(null);
@@ -26,7 +27,7 @@ function ProblemWindow({ facts, onClose }: { facts: ProblemFacts; onClose: () =>
     try { await sendProblem(text.trim(), facts); setSent(true); }
     catch (e) {
       const { code = '', message = '' } = e as { code?: string; message?: string };
-      setError(/resource-exhausted|invalid-argument|permission-denied/.test(code) && message ? message : 'We couldn’t send your report. Check your connection and try again. What you wrote is still here.');
+      setError(/unauthenticated|resource-exhausted|invalid-argument|permission-denied/.test(code) && message ? message : 'We couldn’t send your report. Check your connection and try again. What you wrote is still here.');
       setBusy(false);
     }
   };

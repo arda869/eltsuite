@@ -1,3 +1,4 @@
+import { ProblemButton } from '../components/ProblemWindow';
 import { usePhone } from '../lib/useMedia';
 import { PhoneMediaBar } from '../media/phone/ListenView';
 import { handedOver } from '../media/make/maker';
@@ -121,7 +122,7 @@ function SavedRecording() {
   const saveLines = (lines: import('../lib/archive').ScriptLine[]) => saveScript(uid, classId, mediaId, archived?.id || '', lines);
   if (error || missing) return <div className="studio"><StudioBar title="Recording" classId={classId} done={false} /><main className="dp-msg">{error === 'failed'
     ? <><h1>We couldn’t open this recording</h1><p>Check your connection and try again.</p></>
-    : <><h1>We couldn’t find this recording</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link></main></div>;
+    : <><h1>We couldn’t find this recording</h1><p>It may have been deleted, or it isn’t shared with you.</p></>}<Link className="btn primary" to="/media">Open Media Editor</Link><ProblemButton /></main></div>;
   if (coming && !manifest) return <div className="studio"><StudioBar title={archived?.name || 'Recording'} classId={classId} done={false} /><main className="dp-msg"><h1>The tracks of this recording are still arriving</h1>
     <p>The tracks are coming from the browser the recording was made in. The recording opens here by itself when every track has arrived.</p>
     <p>If you don’t want to wait, open the recording as one track. What you change is then kept as a new recording, and the first recording stays as it is.</p>
