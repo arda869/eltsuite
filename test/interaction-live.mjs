@@ -114,6 +114,7 @@ async function nobodyAlone({ ctx, p: T, demo: d }, BASE, check) {
   await lesson(T, d, [
     { id: 'write', title: 'Write it', instructions: 'Write together.', content: [sentence('w1')], set: { interaction: 'groups', interactionBy: 'teacher', grouping: 'mine' } },
     { id: 'spot', title: 'Find the differences', ...activity('spot'), set: { interaction: 'groups', interactionBy: 'teacher', grouping: 'mine' } },
+    { id: 'board', title: 'The board', ...activity('board'), set: { interaction: 'groups', interactionBy: 'teacher', grouping: 'mine' } },
   ], [['Mia', 'Ken'], ['Leo', 'Sara']]);
   await open(T, d, BASE, 'write'); await teach(T);
   const M = await learner(ctx, BASE, d, 'Mia', 'write'), L = await learner(ctx, BASE, d, 'Leo', 'write');
@@ -136,6 +137,12 @@ async function nobodyAlone({ ctx, p: T, demo: d }, BASE, check) {
   const A = await learner(ctx, BASE, d, 'Ana', 'spot');
   await until(T, 'a learner in no group waits', async () => (await rooms()).some((r) => /Ana/.test(r) && r.split(',').length > 1));
   for (const p of [M, L, A]) await until(p, 'a learner is told to wait', async () => !/Waiting for your teacher|will choose a group|put you in a group/.test(await p.locator('.task-frame').innerText()));
+  // A kind done more than one way, with a move made in it: the pop-up says what changing does to a game that is on.
+  await T.locator('.task-list .task-row').filter({ hasText: 'The board' }).first().click(); await M.goto(`${BASE}/learn/${d.itemId}?task=board`);
+  const played = () => T.evaluate((d) => { const fs = JSON.parse(localStorage.mockfs), k = Object.keys(fs).filter((k) => k.startsWith(`classes/${d.classId}/activities/board_`) && /\/rooms\/[^/]+$/.test(k)); for (const x of k) fs[x].state.seq += 1; localStorage.mockfs = JSON.stringify(fs); return k.length; }, d);
+  await until(T, 'the board game does not start', async () => (await played()) > 0);
+  await T.locator('.cp-way').getByRole('button', { name: /^Interaction: / }).click();
+  await T.getByText('Learners have started. This activity goes on as it is until you restart it, and then their answers so far are deleted.').waitFor();
 }
 
 async function changedLive(session, BASE, check) {

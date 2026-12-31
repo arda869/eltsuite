@@ -15,7 +15,7 @@ function Learner({ x, y, c, s = 1 }: { x: number; y: number; c: number; s?: numb
 }
 const Sheet = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => <g><rect x={x} y={y + 1.2} width={w} height={h} rx="2" className="ia-under" /><rect x={x} y={y} width={w} height={h} rx="2" className="ia-sheet" /></g>;
 const Words = ({ d }: { d: string }) => <path d={d} className="ia-words" />;
-const Answer = ({ d, c, n = 0 }: { d: string; c: number; n?: number }) => <path d={d} pathLength={1} className="ia-answer" style={{ stroke: C[c % C.length], animationDelay: `${120 + n * 160}ms` }} />;
+const Answer = ({ d, c, n = 0 }: { d: string; c: number; n?: number }) => <path d={d} pathLength={1} className="ia-answer" style={{ stroke: C[c % C.length], animationDelay: `${80 + n * 90}ms` }} />;
 
 function Own() {
   return <>{[16, 48, 80].map((x, i) => (

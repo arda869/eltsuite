@@ -41,7 +41,7 @@
 
 /* An answer is written where learners write it: on the card pointed at, and once on the one chosen. */
 @media (prefers-reduced-motion: no-preference) {
-  .ix-card:is(:hover, :focus-visible, .is-on):not(.is-off) .ia-answer { animation: ia-write .5s ease-out backwards; }
+  .ix-card:is(:hover, :focus-visible, .is-on):not(.is-off) .ia-answer { animation: ia-write var(--t-pane) var(--e-out) backwards; }
 }
 @keyframes ia-write { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
