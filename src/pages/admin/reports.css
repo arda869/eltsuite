@@ -14,6 +14,8 @@
 .rq-copy li.is { padding: 8px 12px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
 .rq-by { font-size: 12px; color: var(--muted); }
 .rq-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rq-was { display: block; font-size: 12px; font-weight: 600; }
+.rq-file { margin-top: 8px; max-width: 100%; }
 .rq-pic { display: block; max-width: min(320px, 100%); max-height: 240px; margin-top: 8px; border-radius: 8px; }
 .rq-copy audio { margin-top: 8px; max-width: 100%; }
 .rq-log { display: grid; gap: 8px; }

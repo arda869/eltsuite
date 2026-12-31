@@ -129,6 +129,8 @@ export function kindsInPost(text) {
 /** The chat every class has: only our server makes one, looks after who is in it, and signs it so. */
 export const CLASS_CHAT = 'class';
 export const isClassChat = (chat) => chat?.createdBy === CLASS_CHAT;
+/** A teacher and a learner are both in it: what a deleted or changed message said is kept for reports (kept.js). firestore.rules says the same (keepsCopies). */
+export const teacherAndLearner = (chat, asked = false) => { const r = Object.values(chat?.roles ?? {}); return r.includes('learner') && (asked || r.includes('teacher')); };
 /** A chat between a teacher and a learner. Nobody can delete one for the other person: deleting it takes it off your own
  *  list, and what was said stays for a report. firestore.rules says the same (twoSides). `asked`: a teacher asks, whatever the chat says of them. */
 export const bothKeep = (chat, asked = false) => { const r = Object.values(chat?.roles ?? {}); return chat?.kind === 'dm' && r.includes('learner') && (asked || r.includes('teacher')); };

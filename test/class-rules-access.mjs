@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { Timestamp, addDoc, collection, deleteDoc, deleteField, doc, getDoc, setDoc, updateDoc, writeBatch, arrayRemove } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, deleteDoc, deleteField, doc, getDoc, setDoc, updateDoc, writeBatch, arrayRemove, increment } from 'firebase/firestore';
+import { changeKept } from './kept-copy.mjs';
 import { discussionRules, hoursIn, kindsIn, mayCall, messageRules, whyNot } from '../functions/messaging/class-rules.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
@@ -95,6 +96,10 @@ try {
   await agrees('school, outside the times', { messaging: { hours: OPEN }, policy: { messages: { hours: SHUT } } });
   // Everything at once, the most the rules ever have to work out for one message.
   await agrees('everything saved', { messaging: { mode: 'free', was: 'free', chat: true, write: 'all', lesson: 'all', calls: 'free', no: ['gifs'], learnerElements: true, hours: OPEN }, policy: { voiceNotes: true, messages: { on: true, chats: true, who: 'free', calls: 'free', no: ['gifs'], hours: OPEN } }, live: { chat: 'all' } }, true);
+  // Changing a message too, with the copy of what it said, a list of words we don't allow and a stop that has ended.
+  await server(async (db) => { await setDoc(doc(db, 'filters/words'), { pattern: '(?s).*\\b(zorblat)\\b.*' }); await setDoc(doc(db, 'writingStops/mia'), { until: 1 }); });
+  for (const [id, how] of [['room', BODY.words], ['teacher', BODY.questions]]) { const f = as('u-mia'), mid = await send('u-mia', 'mia', id, how); await is(true, () => changeKept(doc(f, `chats/${id}/msgs/${mid}`), { ...how, key: {}, share: null, has: kindsIn({ blocks: 0, ...how }), edited: 1 }, (b) => b.update(doc(f, 'chats/' + id), { searchRev: increment(1) })), 'changing a message, everything saved'); }
+  await server(async (db) => { await deleteDoc(doc(db, 'filters/words')); await deleteDoc(doc(db, 'writingStops/mia')); });
 
   // ---- teachers always write, and never lose a chat to these settings
   await set({ messaging: { mode: 'off', chat: false, write: 'teachers', no: Object.keys(BODY), hours: SHUT }, policy: { messages: { on: false } } });
@@ -107,9 +112,9 @@ try {
   await is(false, () => send('u-mia', 'mia', 'teacher', BODY.words, { role: 'teacher' }), 'a learner as a teacher');
   await is(false, () => send('u-leo', 'leo', 'teacher'), 'somebody else’s chat'); await is(false, () => send('u-zoe', 'zoe', 'room'), 'another class’s chat');
   const mid = await send('u-mia', 'mia', 'teacher'), mine = doc(as('u-mia'), 'chats/teacher/msgs/' + mid);
-  await is(false, () => updateDoc(mine, { ...word('https://example.com'), has: ['links'], edited: 1 }), 'a link in an edited message'); await is(true, () => updateDoc(mine, { ...word('Hello again'), has: [], edited: 1 }), 'new words');
+  await is(false, () => changeKept(mine, { ...word('https://example.com'), has: ['links'], edited: 1 }), 'a link in an edited message'); await is(true, () => changeKept(mine, { ...word('Hello again'), has: [], edited: 1 }), 'new words');
   await set({ messaging: { mode: 'off' } });
-  await is(false, () => updateDoc(mine, { ...word('Later'), has: [] }), 'editing with messages off'); await is(true, () => updateDoc(mine, { deleted: true, content: null, text: '' }), 'taking a message back');
+  await is(false, () => changeKept(mine, { ...word('Later'), has: [] }), 'editing with messages off'); await is(true, () => changeKept(mine, { deleted: true, content: null, text: '' }), 'taking a message back');
   // ---- files: documents, small, whole
   await set({ messaging: { no: [] } });
   for (const bad of [{ name: 'run.exe' }, { name: 'page.html' }, { name: 'work.pdf.js' }, { size: 6 * 1024 * 1024 }, { parts: 20 }, { url: 'x' }]) await is(false, () => send('u-mia', 'mia', 'teacher', { ...BODY.files, att: { ...BODY.files.att, ...bad } }), 'a file with ' + JSON.stringify(bad));

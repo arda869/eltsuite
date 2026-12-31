@@ -8,6 +8,7 @@ import { transcribeWithAny } from '../speech/transcribe.js';
 import { saidYes } from '../ai/permission.js';
 import { blankWords, patternNow } from '../safety/words.js';
 import { checkMessage } from './class-check.js';
+import { moveMedia, movePictures } from './kept.js';
 import { fromSegments, fromWords, langOf, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST, WORDS_NOW } from './voice-words.js';
 import { inChatNow } from '../learning/cover-rules.js';
 
@@ -147,7 +148,9 @@ export async function clearVoice(db, chatId, mid, voice, { wait = UNDO_WAIT, gon
     await new Promise((r) => setTimeout(r, wait));
     if ((await chat.collection('msgs').doc(mid).get()).get('voice')) return false; // Undo
   }
-  const sound = await soundOf(chat, mid, voice), batch = db.batch();
+  const sound = await soundOf(chat, mid, voice);
+  if (!gone && sound) await moveMedia(db, chatId, mid, sound.refs.map((r) => r.id)); // kept for a report
+  const batch = db.batch();
   for (const r of [...(sound?.refs ?? []), chat.collection('voice').doc(mid)]) batch.delete(r);
   await batch.commit();
   return true;
@@ -163,6 +166,7 @@ export async function clearFile(db, chatId, mid, att, { gone = false, wait = UND
   }
   const kept = await chat.collection('media').doc(att.media).get();
   if (!kept.exists || kept.get('msg') !== mid) return false; // only the file sent with this message
+  if (!gone) await moveMedia(db, chatId, mid, [att.media, ...Array.from({ length: Math.min(Number(kept.get('parts')) || 0, 40) }, (_, k) => `${att.media}_p${k}`)]); // kept for a report
   const batch = db.batch();
   for (let k = 0; k < Math.min(Number(kept.get('parts')) || 0, 40); k++) batch.delete(chat.collection('media').doc(`${att.media}_p${k}`));
   batch.delete(kept.ref);
@@ -182,6 +186,7 @@ export const voiceNoteWritten = onDocumentWritten({ document: 'chats/{chatId}/ms
   if (now?.role === 'learner' && (!before || now.text !== before.text || JSON.stringify(now.content) !== JSON.stringify(before.content))) await checkMessage(db, chatId, msgId, now);
   if (before?.att && !now?.att) await clearFile(db, chatId, msgId, before.att, { gone: !after?.exists });
   if (is && !was && !event.data.before.exists) await counted(db, after.get('by'), after.get('role'), null, () => writeDown(db, chatId, msgId));
+  if (after?.exists && before && JSON.stringify(before.content) !== JSON.stringify(now.content)) await movePictures(db, chatId, msgId, before, now, UNDO_WAIT);
   if (was && !is) await clearVoice(db, chatId, msgId, was, { gone: !after?.exists });
 });
 
