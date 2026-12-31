@@ -1,0 +1,82 @@
+/* A task while AI works on it, and until the teacher has decided (InPlace.tsx). It stands where the editor's own task
+   stands, with the same sizes and edges, so the page looks the same and only the words move. */
+.frame-inner:has(> .in-place) > :is(.frame-head, .frame-body, .task-line) { display: none; }
+.in-place { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; color: var(--ink); }
+.in-place__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 24px 24px; }
+.in-place__page { position: relative; isolation: isolate; }
+.in-place__head { display: flex; flex-direction: column; gap: 12px; margin: 0 -24px 32px; padding: 22px 24px 12px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); background: linear-gradient(180deg, var(--tint), var(--card)); }
+.in-place__title.task-title { margin: 0; padding: 0; line-height: 24px; }
+.in-place__instr.task-instr { margin: 0; white-space: pre-line; }
+.in-place__tag { width: fit-content; margin: 0 0 12px; padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ai-c, var(--accent)) 12%, var(--paper)); color: var(--accent-text); font: 700 12px/1 var(--sans); }
+.in-place .ai-live-body { user-select: text; }
+.in-place .ai-live-body .task-body { padding: 0; }
+.in-place__waiting { min-height: 28px; }
+/* Changed: a tint and a line under it, so it isn't colour alone; a bar at the side of a whole block. */
+.in-place .ai-live-fresh:not(.is-block):not(.is-gap) { background: color-mix(in srgb, var(--ai-c) 14%, transparent); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--ai-c) 70%, transparent); }
+/* A gap has a line of its own. */
+.in-place .ai-live-fresh:not(.is-block):not(.is-gap):has(> :is(.gap, .rgap, .gap-wrap, input, select)) { box-shadow: none; }
+.in-place .ai-live-fresh.is-block { margin: 0 0 12px; padding: 8px 12px; background: color-mix(in srgb, var(--ai-c) 9%, transparent); box-shadow: inset 3px 0 0 var(--ai-c); }
+.in-place .ai-live-old { margin-right: 4px; }
+.in-place .ai-live-old:not(.is-block):not(.is-gap) { text-decoration: line-through; text-decoration-color: var(--wrong); text-decoration-thickness: 1.5px; background: none; color: var(--muted); }
+.in-place .ai-live-scan { left: -8px; right: -8px; transition: transform var(--t-pane) var(--e-move), height var(--t-pane) var(--e-move), opacity var(--t-pane); }
+
+html:root [data-quiet-focus][data-quiet-focus]:focus-visible { outline: none; }
+/* The tools of the task wait until the teacher has decided (`held` in LessonEditor.tsx). */
+.lesson-tools-row { transition: opacity var(--t-show) var(--e-move); }
+html[data-task-held] .lesson-tools-row { opacity: .5; }
+html[data-task-held] :is(.wbar, .el-bar, .el-strip, .el-rail, .el-win) { display: none; }
+html:root[data-task-held] body > .el-quick.el-quick { display: none; }
+html:root[data-lop-pen][data-task-held] body .lesson-editor-shell .center-col.center-col { padding-bottom: calc(8px + max(env(safe-area-inset-bottom), var(--kb, 0px))); }
+
+/* The foot, where the line of buttons was. */
+.in-place__bar { flex: none; display: flex; align-items: flex-end; gap: 16px; min-height: 44px; box-sizing: border-box; padding: 6px 16px; border-top: 1px solid var(--hair); background: var(--paper); }
+.in-place[data-phase=work] .in-place__bar, .in-place[data-phase=failed] .in-place__bar { align-items: center; }
+.in-place__now { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; font: 600 14px/1.4 var(--sans); }
+.in-place__now .ai-mark { flex: none; color: var(--accent-text); }
+.in-place__now > span { flex: none; animation: suite-fade-in var(--t-show) var(--e-out); }
+.in-place__now > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 13px/1.4 var(--sans); color: var(--muted); animation: suite-fade-in var(--t-show) var(--e-out); }
+.in-place__ask { flex: 1; min-width: 0; padding: 6px 0; }
+.in-place__done, .in-place__said { margin: 0; font: 600 14px/1.45 var(--sans); }
+.in-place__bar > .in-place__said { flex: 1; }
+.in-place__box { display: flex; align-items: center; max-width: 560px; height: 36px; margin-top: 8px; box-sizing: border-box; border: 1px solid var(--hair-strong); border-radius: 10px; background: var(--paper); }
+.in-place__box:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+html:root .in-place__box > input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0 12px; border: 0; background: none; box-shadow: none; outline: none; color: var(--ink); font: 400 14px/1.4 var(--sans); }
+.in-place__box > input::placeholder { color: var(--muted); opacity: 1; }
+.in-place__send { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin-right: 3px; padding: 0; border: 0; border-radius: 7px; background: var(--accent-strong, var(--accent)); color: #fff; cursor: pointer; }
+.in-place__send:disabled { background: none; color: var(--muted); cursor: default; }
+.in-place__acts { flex: none; display: flex; gap: 8px; padding: 6px 0; }
+.in-place__acts > .btn, .in-place__bar > .btn { height: 36px; white-space: nowrap; }
+
+/* What the check found: beside what it is about, never over it. */
+.in-place__found { display: grid; gap: 16px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--hair); font: 14px/1.5 var(--sans); }
+.in-place__found h3 { margin: 0 0 8px; font: 700 14px/1.4 var(--sans); }
+.in-place__found ul { list-style: none; margin: 0; padding: 0; }
+.in-place__fixes { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.in-place__fixes label { display: flex; align-items: flex-start; gap: 8px; min-height: 28px; padding: 3px 0; cursor: pointer; }
+.in-place__fixes input { flex: none; margin: 3px 0 0; }
+.in-place__fixes del { color: var(--muted); text-decoration-color: var(--wrong); }
+.in-place__fixes ins { font-weight: 700; text-decoration: none; }
+.in-place__fixes small { margin-left: 8px; font-size: 13px; color: var(--muted); }
+.in-place__notes { display: grid; gap: 8px; }
+.in-place__notes li { display: flex; align-items: center; gap: 16px; padding-left: 12px; border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.in-place__notes p { flex: 1; min-width: 0; max-width: 64ch; margin: 0; }
+.in-place__notes .btn { flex: none; margin-left: auto; }
+
+@media (max-width: 700px) {
+  .in-place__bar:has(.in-place__ask) { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 10px; }
+  .in-place__acts { padding-top: 2px; }
+  .in-place__acts > .btn { flex: 1; }
+  .in-place__notes li { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .in-place__notes .btn { margin-left: 0; }
+}
+html[data-phone] .in-place__scroll { padding: 0 12px 24px; }
+html[data-phone] .in-place__head { margin: 0 -12px 28px; padding: 22px 12px 12px; }
+html[data-phone] .in-place__bar { padding-inline: 12px; }
+html[data-phone] .in-place__box { height: 44px; max-width: none; }
+html:root[data-phone] .in-place__box > input { font-size: 16px; }
+html[data-phone] .in-place__send { width: 38px; height: 38px; }
+html:root[data-phone] :is(.in-place__acts, .in-place__bar, .in-place__notes li) > .btn { height: 44px; }
+html[data-phone] .in-place__fixes { flex-direction: column; }
+html[data-phone] .in-place__fixes label { min-height: 44px; align-items: center; }
+html[data-phone] .in-place__fixes input { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .in-place__page [class] { animation: none !important; transition: none !important; } }

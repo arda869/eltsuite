@@ -352,7 +352,7 @@ const solved = q => q.format ? ['gap', 'choice'].includes(q.format) && gaps(q.pr
  * is the kind of piece: question, element, answers (the questions of a part), more (some questions more), pictures, text or
  * instructions. `check(task, tasks)` adds the caller's own checks of a task and throws.
  */
-export function faultsIn(value, { training = false, level = '', direction = '', minutes = null, howMany = null, media = true, check = () => {} } = {}) {
+export function faultsIn(value, { training = false, level = '', direction = '', minutes = null, howMany = null, media = true, kept = false, check = () => {} } = {}) {
   const faults = [], add = (at, what, issue) => { if (!faults.some(f => f.at === at && f.what === what)) faults.push({ at, what, issue }); };
   const anyLength = /\d{3,}|\blong(?:er)?\b|\bwords\b/i.test(direction);
   value.tasks.forEach((task, i) => {
@@ -379,7 +379,7 @@ export function faultsIn(value, { training = false, level = '', direction = '', 
     if (!answered(task) && !onlyText && !task.trainingTool) add(last, 'answers', 'Learners have nothing to answer or do here. Write the questions this instruction needs, each with its answer.');
     const asked = value.tasks.length === 1 && !onlyText ? askedFor(direction) : 0, has = itemsIn(task);
     if (asked > has && has && !faults.some(f => f.what === 'answers')) add(last, 'more', `The teacher asked for ${asked} and there are ${has}. Write ${Math.min(12, asked - has)} more like them.`);
-    if (!media) { const looks = /\b(?:listen to the (?:recording|audio|conversation|dialogue)|look at the (?:pictures?|photos?|photographs?|images?))\b/i; bodiesOf(task).forEach((b, n) => { if (looks.test(b.instructions)) add(n ? `${root}.subTasks.${n - 1}` : root, 'instructions', 'There is no recording or picture in this task. Say what learners do with the text that is here.'); }); }
+    if (!media && !kept) { const looks = /\b(?:listen to the (?:recording|audio|conversation|dialogue)|look at the (?:pictures?|photos?|photographs?|images?))\b/i; bodiesOf(task).forEach((b, n) => { if (looks.test(b.instructions)) add(n ? `${root}.subTasks.${n - 1}` : root, 'instructions', 'There is no recording or picture in this task. Say what learners do with the text that is here.'); }); }
     // The caller's check may say which questions it means (`at`, inside the task); otherwise it is about the pictures.
     if (faults.length === before) try { check(task, value.tasks, i); } catch (error) { for (const at of error.at ?? ['']) add(at ? `${root}.${at}` : root, at ? (/questions\.\d+$/.test(at) ? 'question' : /inlineElements\.\d+$/.test(at) ? 'element' : 'text') : media ? 'pictures' : 'answers', error.message); }
     // Whatever is left that the lesson itself would refuse, as near to its place as it can be found.

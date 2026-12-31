@@ -126,7 +126,7 @@ export function AnswerInput({ q, q2, value, other = '', onChange, onOther, label
       const props = { ...about, disabled: dead, value: typeof value === 'string' ? value : '', dir: value ? 'auto' as const : undefined, placeholder: t('write'), maxLength: q.type === 'short' ? 200 : 2000 };
       return (
         <div className="svq-write">
-          {q.type === 'short' ? <input className="svq-field" type="text" {...props} onChange={(e) => onChange(e.target.value || undefined)} /> : <Grow className="svq-field" rows={4} {...props} onText={(t) => onChange(t || undefined)} />}
+          {q.type === 'short' ? <input className="svq-field" type="text" {...props} onChange={(e) => onChange(e.target.value || undefined)} /> : <Grow className="svq-field" {...props} onText={(t) => onChange(t || undefined)} />}
           {anonymous && <p className="svq-how">{two('noName')}</p>}
         </div>
       );

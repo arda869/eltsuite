@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { textKey } from '../functions/surveys/results.js';
 import { MOST_ASKED, clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys, forThemes, keepSuggestion, surveyDeskFor, surveyDoorFor, surveyPolicy, tidySurveyRecords } from '../functions/surveys/core.js';
 import { translateSaid } from '../functions/surveys/said-job.js';
@@ -41,6 +41,13 @@ try {
   await klass('k1', 14); await klass('k2', 8); await klass('small', 4); await klass('theirs', 6, { teacherId: OTHER, coTeachers: {} });
   await db.doc('sharedDocs/sv').set(file(T)); await db.doc('sharedDocs/anon').set(file(T, {}, true));
 
+  // Its maker is told when a survey is opened for the first time, on a page that was open before. Until then there is nothing
+  // to tell, and that isn't a refusal: a listener that is refused never hears again.
+  const heard = [];
+  const stopHearing = onSnapshot(doc(env.authenticatedContext(T, { email: `${T}@example.com` }).firestore(), 'surveys/sv'), s => heard.push(s.exists()), e => heard.push(e.code));
+  for (let i = 0; i < 50 && !heard.length; i++) await new Promise(r => setTimeout(r, 100));
+  assert.deepEqual(heard, [false], 'not opened yet, and still listening');
+
   // ---- whose it is
   await fails('unauthenticated', desk(null, 'start'));
   for (const uid of [OTHER, CO, PAUSED, 'k1-l0']) for (const what of ['start', 'stop', 'results', 'table', 'sheet', 'link', 'to']) await fails('permission-denied', desk(uid, what, { on: true, classes: [] }));
@@ -48,6 +55,8 @@ try {
   await fails('failed-precondition', desk(T, 'results'), 'none');
   assert.deepEqual(await look(T, { id: 'sv' }), { open: false, why: 'gone' }, 'nothing to answer before it is opened');
   await desk(T, 'start');
+  for (let i = 0; i < 50 && heard.at(-1) !== true; i++) await new Promise(r => setTimeout(r, 100));
+  assert.equal(heard.at(-1), true, 'the page that was open hears that it is open'); stopHearing();
   await fails('permission-denied', desk(T, 'to', { classes: ['theirs'] }));
   await fails('invalid-argument', desk(T, 'to', { people: ['k1-l0'] }));
   await desk(T, 'to', { classes: ['k1', 'small'] });

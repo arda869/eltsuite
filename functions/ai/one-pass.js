@@ -27,6 +27,8 @@ NATIVE ELEMENTS: Use inlineElements in the task or a part for the exact interact
 `;
 const NO_MEDIA = `
 NO PICTURES OR RECORDINGS: mediaPlan must be []. Never ask learners to listen to a recording or look at a picture that is not in the task.`;
+const KEPT_MEDIA = `
+ITS PICTURES AND RECORDINGS: The version keeps the pictures and recordings of the task it is made from; they are put in for you. Learners can use them as before. Ask for no new ones: mediaPlan must be [].`;
 const JUDGING = `
 QUESTIONS: Native elements number themselves, so write no numbers before questions, and in teacherNotes name a question by its words. An element with example true shows its answer at once: use it only for a worked example, and never for something learners decide. When learners judge statements, mix the answers with no pattern and keep the statements in the order of the text. False means the text says otherwise; Not given means the text doesn't say. A plan for the future does not make a claim about the past Not given.
 Every item in questions needs both answer and explanation, never empty. For a closed question the answer is the correct response and the explanation is the evidence. For discussion and writing the answer is a sample response or what to look for.
@@ -44,7 +46,7 @@ const CATALOGUE = new Map([...taskCreationCatalogue(true).split('\n')].map(line 
 const WRITERS = [true, false].flatMap(media => [true, false].map(games => instructionsFor({ media, games })));
 fixedText(...WRITERS);
 fixedText(...CATALOGUE.values());
-fixedText(WRITE, VERSION_OF, NATIVE, NO_MEDIA, JUDGING, CHANGE_LAST, ASK_AGAIN);
+fixedText(WRITE, VERSION_OF, NATIVE, NO_MEDIA, KEPT_MEDIA, JUDGING, CHANGE_LAST, ASK_AGAIN);
 
 /** Every kind a place can use. The communicative ones keep their cards in a place that only a class lesson has. */
 const allKinds = (training, games) => taskCreationSchema(training).$defs.importElement.anyOf.map(b => b.properties.kind.enum[0]).filter(kind => games || !kind.startsWith('ca-'));
@@ -52,9 +54,9 @@ const allKinds = (training, games) => taskCreationSchema(training).$defs.importE
 /**
  * What is sent: `{ schema, instructions, kinds, full }`. `media`: pictures and recordings can be made for it. `games`: the
  * communicative kinds are possible. `howMany`: the number of tasks, or null to let the writer decide. `version`: it is a
- * version of a task that is there.
+ * version of a task that is there. `kept`: nothing new can be prepared, but what that task has stays.
  */
-export function onePassContract({ training = false, media = true, games = true, minutes = null, howMany = null, version = false, direction = '', aim = '', level = '', near = [], picked = [], messy = false } = {}) {
+export function onePassContract({ training = false, media = true, games = true, minutes = null, howMany = null, version = false, direction = '', aim = '', level = '', near = [], picked = [], messy = false, kept = false } = {}) {
   const { kinds, full } = chooseKinds({ direction, aim, level, near, picked, all: allKinds(training, games) }), wanted = new Set(kinds);
   let schema = taskCreationSchema(training);
   if (messy) schema = askBegins(schema);
@@ -66,7 +68,7 @@ export function onePassContract({ training = false, media = true, games = true, 
   task.properties.roles.maxItems = 0; task.properties.versions.maxItems = 0;
   if (!media) { task.properties.mediaPlan.maxItems = 0; task.properties.format = { ...task.properties.format, enum: task.properties.format.enum.filter(f => f !== 'listening') }; }
   const instructions = instructionsFor({ media, games: kinds.some(kind => kind.startsWith('ca-')) }) + (training ? trainingActivityInstructions : '')
-    + WRITE + (version ? VERSION_OF : '\n' + TASK_AND_PARTS + MAKING_TASKS) + JUDGING + (media ? '' : NO_MEDIA) + NATIVE + kinds.map(kind => CATALOGUE.get(kind)).join('\n');
+    + WRITE + (version ? VERSION_OF : '\n' + TASK_AND_PARTS + MAKING_TASKS) + JUDGING + (media ? '' : kept ? KEPT_MEDIA : NO_MEDIA) + NATIVE + kinds.map(kind => CATALOGUE.get(kind)).join('\n');
   return { schema, instructions, kinds, full };
 }
 /** The time everything takes together, as the checks of a lesson want it. */

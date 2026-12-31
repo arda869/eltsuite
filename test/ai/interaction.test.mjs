@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkInteraction, interactionInput, interactionInstructions, PLAIN_REASON, WAYS } from '../../functions/ai/interaction-core.js';
-import { answerId, chooseInteraction, costOf, HOLD_MICRO_USD } from '../../functions/ai/interaction.js';
+import { answerId, chooseInteraction, HOLD_MICRO_USD } from '../../functions/ai/interaction.js';
+import { costOf } from '../../functions/ai/quiet.js';
 import { AI_FEATURES } from '../../functions/ai/features.js';
 import { JOB_MODEL, TEXT_MODELS } from '../../functions/ai/models.js';
 import { SAMPLES } from './interaction-samples.js';
@@ -63,7 +64,7 @@ test('the same words are never paid for twice', async () => {
   assert.notEqual(answerId('t', input), answerId('u', input), 'one teacher never reads another’s answer');
 });
 test('it costs about a hundredth of a US cent, and what is held back covers the longest answer', () => {
-  assert.equal(costOf(usage), 100);
+  assert.equal(costOf(usage, 'task_interaction'), 100);
   const r = TEXT_MODELS[JOB_MODEL.task_interaction];
   assert.ok(1500 * r.input + 400 * r.output <= HOLD_MICRO_USD);
   assert.ok(AI_FEATURES.some((f) => f.id === 'taskInteraction'));

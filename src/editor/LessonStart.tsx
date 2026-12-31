@@ -79,7 +79,7 @@ export const AiOffLine = () => <p className="lesson-start__ai"><AiMark size={16}
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOff, onAi, onImport, onOwnAi, onLesson, onHub }: {
+export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOff, ideas, onAi, onImport, onOwnAi, onLesson, onHub }: {
   /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
   /** A later task of the lesson, not its first. */
@@ -92,6 +92,8 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOf
   draft?: ReactNode;
   /** AI isn’t on for this teacher: said once, on a lesson’s first task, with who can turn it on. */
   aiOff?: boolean;
+  /** What this task could be (lessons/TaskIdeas.tsx), while it is empty. Hidden with the rest. */
+  ideas?: ReactNode;
   onAi?: () => void;
   onImport?: () => void;
   onOwnAi?: () => void;
@@ -130,6 +132,7 @@ export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOf
     <div className={'lesson-start' + (ways ? '' : ' is-pills')} ref={root} role="group" aria-label={!ways ? 'Add to this task' : task ? 'Ways to start this task' : 'Ways to start this lesson'}>
       {draft}
       <p className="lesson-start__slash">{phone ? <>Tap <b>+</b> below</> : <>Type <kbd>/</kbd></>} to add a question or activity at your cursor.</p>
+      {ways && ideas}
       {ways && <div className="lesson-start__head">
         <span className="lesson-start__kicker">Or start with</span>
         <button type="button" className="lesson-start__hide" onClick={() => setLessonStartHidden(true)} title="You can show these ideas again in Settings, under Teaching">Hide these</button>

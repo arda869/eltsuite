@@ -124,7 +124,7 @@ function questionAt(editor: Editor): number | null {
   return at;
 }
 const inside = (el: EventTarget | null, sel: string) => el instanceof Element && !!el.closest(sel);
-const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .pick-over, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row';
+const OURS = '.el-win, .el-quick, .pg-run-quick, .el-tabs, .el-tab-host, .el-rail, .el-strip, .el-bar, .el-panel, .block-menu, .menu, .sel-list, .pick-over, .nsel-pop, [role="listbox"], .modal, .win, .ask, [role="dialog"], .lesson-tools-row, .task-line';
 
 // The element with the bar is lifted (element-bar.css): a node decoration, so ProseMirror draws the class
 // itself and nobody else's edits take it away.
@@ -142,6 +142,14 @@ const liftPlugin = () => new Plugin<number | null>({
     },
   },
   props: {
+    // An element at the very start is what an editor that nobody has touched has chosen. A click on it then changes
+    // nothing for the editor, but the browser has put its cursor in the text after it, and the element would lose the
+    // choice to that. The editor's own choice is written back to the page.
+    handleClickOn(view, _pos, node, nodePos, event) {
+      const sel = view.state.selection;
+      if (event.button === 0 && node.isAtom && sel instanceof NodeSelection && sel.from === nodePos) view.focus();
+      return false;
+    },
     decorations(state) {
       const at = LIFT.getState(state);
       const node = at === null || at === undefined ? null : nodeAtSafe(state.doc, at);

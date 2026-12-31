@@ -1760,7 +1760,9 @@ service cloud.firestore {
     // The Surveys app. Only the server (functions/surveys/core.js) writes any of it. The maker's page follows whether the
     // survey is open and how many have answered; answers, totals and who has answered are never read from a browser.
     match /surveys/{id} {
-      allow read: if signedIn() && !learnerAccount() && resource.data.owner == request.auth.uid;
+      // One that was never opened isn't there yet. Its maker's page listens for it, and a refusal would end that for good.
+      allow get: if signedIn() && !learnerAccount() && (resource == null || resource.data.owner == request.auth.uid);
+      allow list: if signedIn() && !learnerAccount() && resource.data.owner == request.auth.uid;
       allow write: if false;
       match /{part}/{rowId} {
         allow read, write: if false;

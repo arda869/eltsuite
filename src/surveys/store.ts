@@ -4,6 +4,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import type { SurveyAnswers, SurveyForm } from '../../functions/surveys/model.js';
 import type { Board, Reading } from '../../functions/surveys/board.js';
 import { app, db } from '../lib/firebase';
+import { keepKnown, lastKnown } from '../lib/lastKnown';
 import { learnOrigin } from '../lib/site';
 
 // A survey away from its file: whether it is open, who can answer and how many have (surveys/{id}, read by its maker only),
@@ -12,13 +13,15 @@ import { learnOrigin } from '../lib/site';
 export type Round = { n: number; at: number; open: boolean; closedAt?: number; closesAt: number | null; most: number | null; count: number; by: Record<string, number>; waiting: { in: number; link: number }; splits: string[]; final: boolean; form: number; /** People were told that AI may sort what they write. */ ai?: boolean; /** Anonymous, and not closed with its results: the server says nothing about how many have answered, and `count` is 0. */ hidden?: boolean; /** Anonymous and closed for good, with its results. */ done?: boolean; /** Anonymous and closed for good with fewer than five answers: nothing shows. */ few?: boolean; /** The language AI puts its written answers into. */ tr?: string };
 export type SurveyState = { /** Which language people get it in: everybody, and some classes and people (u:…). */ langs?: { start: string; of: Record<string, string> }; /** What answers with names are read in now, or ‘off’. */ into?: string; /** Goes up as translations arrive. */ tv?: number; owner: string; anonymous: boolean; /** Somebody has answered: with names or anonymous is decided. */ locked: boolean; rounds: Round[]; /** How far its maker has read, under Answers. */ seen?: { n: number; count: number; over?: boolean }; to: { classes: Record<string, { name: string; at: number; /** Asked through these things in the class, not from Share: it can answer while one of them is open. */ via?: string[] }>; org: string | null; people: Record<string, string> }; classIds: string[]; /** Rounds, their written questions, and how far their themes are. */ themed?: Record<string, Record<string, 'draft' | 'checked'>>; themeV?: number; link: { token: string } | null; /** Who sees its dashboard, to read only. */ board?: { link: { token: string } | null; people: Record<string, string>; /** Written answers show there. */ words: boolean; /** The round it shows, until it is moved to another. */ round?: number | null } };
 
+/** What was last known of a survey, so opening it again doesn’t start with nothing. */
+const kept = (id: string) => `surveyState ${id}`;
 /** undefined while it is read; null when it was never opened. */
 export function useSurveyState(id: string, mine: boolean): SurveyState | null | undefined {
-  const [state, setState] = useState<SurveyState | null | undefined>(undefined);
+  const [state, setState] = useState<SurveyState | null | undefined>(() => (mine ? lastKnown<SurveyState | null>(kept(id)) : undefined));
   useEffect(() => {
-    setState(undefined);
+    setState(mine ? lastKnown<SurveyState | null>(kept(id)) : undefined);
     if (!mine) return;
-    return onSnapshot(doc(db, 'surveys', id), (s) => setState(s.exists() ? (s.data() as SurveyState) : null), () => setState(null));
+    return onSnapshot(doc(db, 'surveys', id), (s) => setState(keepKnown(kept(id), s.exists() ? (s.data() as SurveyState) : null)), () => setState(null));
   }, [id, mine]);
   return state;
 }
@@ -28,7 +31,7 @@ export function useMySurveys(uid: string | undefined): Record<string, SurveyStat
   useEffect(() => {
     setAll({});
     if (!uid) return;
-    return onSnapshot(query(collection(db, 'surveys'), where('owner', '==', uid)), (s) => setAll(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as SurveyState]))), () => {});
+    return onSnapshot(query(collection(db, 'surveys'), where('owner', '==', uid)), (s) => setAll(Object.fromEntries(s.docs.map((d) => [d.id, keepKnown(kept(d.id), d.data() as SurveyState)]))), () => {});
   }, [uid]);
   return all;
 }

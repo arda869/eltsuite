@@ -86,7 +86,9 @@
 :root[data-theme='dark'] :is(.dsh:not(.dshv .dsh), .sva) { --svd-card: var(--paper); --svd-ink: var(--ink); --svd-soft: var(--muted); --svd-line: var(--hair-strong); --svd-head: var(--surface); --svd-badge: #262420; }
 /* The survey's colour is dark enough for white words. On a dark card it is made lighter, or a bar would be lost. */
 :root[data-theme='dark'] :is(.dsh:not(.dshv .dsh) .dsh-grid, .sva .sva-list) { --svd: color-mix(in srgb, var(--svd-own) 50%, #fff); }
-.dsh-grid, .sva-list { --svd: var(--svd-own); }
+.dsh-grid, .sva-list { --svd: var(--svd-own); transition: opacity var(--t-move) var(--e-move); }
+/* Another round, comparison or filter is on its way: what is here is still the one before. */
+:is(.dsh-grid, .sva-list)[aria-busy] { opacity: .5; }
 :root[data-theme='dark'] :is(.dsh:not(.dshv .dsh), .sva) .svd-whole > span { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .3); }
 @media print { .svd { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 .svd-was { display: block; margin-top: 4px; padding-inline-start: 12px; border-inline-start: 2px solid var(--hair-strong); }

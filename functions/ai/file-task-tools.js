@@ -18,6 +18,8 @@ import { encodeGenerationResult, readGenerationResult } from './storage.js';
 import { GenerationError, outputValidationUsage, outputValidationDiagnostic } from './errors.js';
 import { markCostFailure } from '../costs/context.js';
 import { showTaskWork } from './live-tasks.js';
+import { draftOf, HELP_MODES, taskHelp } from './task-help.js';
+import { nearTasks, WITHOUT_MEDIA } from './task-place.js';
 import { stoppedFailure, wasStopped } from './stop-job.js';
 
 const validId = value => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
@@ -33,7 +35,8 @@ const sourceRows = (docs, noteDocs = []) => docs.filter(doc => doc.get('kind') =
 const scopeFor = (mode, rows, taskId) => mode === 'next' || mode === 'answers' && !taskId ? rows : rows.filter(row => row.id === taskId);
 const sourceHash = rows => hash(rows);
 
-export function fileTaskDraftResult(mode, value, scope, minutes) {
+export function fileTaskDraftResult(mode, value, scope, minutes, helping = null) {
+  if (helping) return helping.result(value);
   if (mode === 'edit') {
     const edited = applyTaskTextEdits(scope[0], value);
     return { title: edited.title, instructions: edited.instructions, content: edited.content, key: edited.key, notes: edited.notes, summary: value.summary };
@@ -91,13 +94,13 @@ export async function generateFileTaskWithinDeadline({ generate, args, deadline,
   return reply;
 }
 
-export async function checkFileTaskStructure({ generate, args, mode, scope, minutes, reserve, deadline }) {
+export async function checkFileTaskStructure({ generate, args, mode, scope, minutes, reserve, deadline, helping = null }) {
   const structuralDeadline = deadline;
   const remaining = structuralDeadline - Date.now();
   if (remaining < 1000) throw new GenerationError('timeout');
   const checked = await generateChecked({ generate, args: { ...args, timeoutMs: Math.min(args.timeoutMs ?? 180000, remaining) },
     deadline: structuralDeadline, repairTimeoutMs: 180000, decode: value => value,
-    check: value => fileTaskDraftResult(mode, value, scope, minutes), reserveRepair: reserve });
+    check: value => fileTaskDraftResult(mode, value, scope, minutes, helping), reserveRepair: reserve });
   if (Date.now() >= structuralDeadline) throw new GenerationError('timeout');
   return checked;
 }
@@ -118,7 +121,8 @@ export function fileTaskFailure(error) {
 export function fileTaskRequestFingerprint(data) {
   return hash({ action: 'fileTaskAiDraft', fileId: data.fileId, mode: data.mode,
     taskId: data.mode === 'next' ? '' : data.taskId ?? '', direction: data.direction,
-    minutes: data.minutes ?? null, ...Object.fromEntries(['howMany', 'taskFor', 'level', 'basedOn', 'grouping'].filter(name => data[name] != null).map(name => [name, data[name]])),
+    minutes: data.minutes ?? null, ...Object.fromEntries(['howMany', 'taskFor', 'level', 'basedOn', 'leave', 'grouping'].filter(name => data[name] != null).map(name => [name, data[name]])),
+    ...(data.inPlace === true ? { at: data.taskId ?? '' } : {}),
     variantLabel: data.mode === 'differentiate' ? (data.variantLabel === 'Stretch' ? 'Stretch' : 'Supported') : null });
 }
 
@@ -186,6 +190,8 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     if (record.status !== 'completed') return { status: record.status, error: record.error ?? '', failureCode: record.failureCode ?? '' };
     const result = readGenerationResult(record);
     if (d.action === 'fileTaskAiStatus') return { status: 'completed', result };
+    // These are put in by the page, as a change of the teacher's own (src/ai/inPlace).
+    if (record.inPlace) fail('Keep this change from the task it was made for.');
     if (record.appliedTaskId) return { applied: true, taskId: record.appliedTaskId, taskIds: record.appliedTaskIds ?? [record.appliedTaskId] };
     if (['next', 'differentiate'].includes(record.mode) && record.completionChecked !== true)
       fail('We couldn’t check that this older draft is complete. Make a new draft before you add it to your lesson.');
@@ -225,26 +231,32 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
   if (enabled !== 'true') fail('You can’t use the lesson assistant with this account yet.');
   const pilot = await db.doc(`aiPilot/${uid}`).get();
   if (pilot.get('enabled') !== true) fail('You can’t use the lesson assistant with this account yet.');
-  if (!['next', 'edit', 'differentiate', 'answers'].includes(d.mode)) fail('Choose an AI task action.');
+  const help = HELP_MODES.includes(d.mode);
+  if (!['next', 'edit', 'differentiate', 'answers', ...HELP_MODES].includes(d.mode)) fail('Choose an AI task action.');
   if (typeof d.direction !== 'string' || d.direction.length > 2500) fail('Use a direction up to 2,500 characters.');
   if (d.mode === 'edit' && !d.direction.trim()) fail('Describe the changes you want beside the Generate button.');
   const [taskQuery, noteQuery] = await Promise.all([file.collection('tasks').orderBy('order').get(), file.collection('taskNotes').get()]);
   const all = sourceRows(taskQuery.docs, noteQuery.docs);
-  const selected = all.find(row => row.id === d.taskId), scope = scopeFor(d.mode, all, d.taskId);
+  let selected = all.find(row => row.id === d.taskId), before = null;
+  // A draft the teacher has in front of them and wants changed: read from the job that made it, never from the page.
+  if (d.basedOn !== undefined) {
+    // A task made in the window has no task it belongs to, and one made or changed in the lesson does.
+    const last = validId(d.basedOn) && (selected || d.mode === 'next') ? (await db.doc(`aiPrivate/${uid}/jobs/${d.basedOn}`).get()).data() : null;
+    if (last?.action !== 'fileTaskAiDraft' || last.status !== 'completed' || last.fileId !== d.fileId || last.at !== (d.taskId ?? '') || d.mode !== 'edit' && last.mode !== d.mode) fail('We couldn’t find this draft. Start a new one.');
+    before = readGenerationResult(last);
+    if (d.mode === 'edit') { selected = draftOf(selected, before, d.leave); if (!selected) fail('We couldn’t find this draft. Start a new one.'); }
+  }
+  // Made in the empty task the teacher is in: only the tasks around it are read.
+  const inPlace = d.inPlace === true && d.mode === 'next';
+  const scope = inPlace ? nearTasks(all, d.taskId) : before && d.mode === 'edit' ? [selected] : scopeFor(d.mode, all, d.taskId);
+  const helping = help && selected ? taskHelp(d.mode, selected, { prefix: 'h' + d.requestId.replace(/\W/g, '').slice(-10) }) : null;
   if (d.mode !== 'next' && !scope.length) fail('Select a task first.');
   if (d.minutes != null && (!Number.isInteger(d.minutes) || d.minutes < 1 || d.minutes > 60)) fail('Choose a duration between 1 and 60 minutes.');
   const minutes = d.minutes ?? null, makes = ['next', 'differentiate'].includes(d.mode);
   if (d.howMany != null && (!Number.isInteger(d.howMany) || d.howMany < 1 || d.howMany > MOST_MADE)) fail(`Choose up to ${MOST_MADE} tasks.`);
   if (d.taskFor != null && !TASK_AIMS.includes(d.taskFor) || d.level != null && !LEVELS.includes(d.level)) fail('Choose what the task is for and its level.');
   if (d.grouping != null && (typeof d.grouping !== 'string' || d.grouping.length > 100)) fail('Start a new request.');
-  const howMany = d.mode === 'next' ? d.howMany ?? null : 1;
-  // A draft the teacher has in front of them and wants changed: read from the job that made it, never from the page.
-  let before = null;
-  if (d.basedOn !== undefined) {
-    const last = makes && validId(d.basedOn) ? (await db.doc(`aiPrivate/${uid}/jobs/${d.basedOn}`).get()).data() : null;
-    if (last?.action !== 'fileTaskAiDraft' || last.status !== 'completed' || last.fileId !== d.fileId || last.mode !== d.mode) fail('We couldn’t find this draft. Start a new one.');
-    before = draftTasks(readGenerationResult(last));
-  }
+  const howMany = d.mode === 'next' && !inPlace ? d.howMany ?? null : 1;
   const context = await usageContext(db, req.auth); checkModel(model);
   const month = new Date().toISOString().slice(0, 7), budget = db.doc(`${context.isAdmin ? 'aiAdminBudgets' : 'aiBudgets'}/${month}`);
   const fingerprint = fileTaskRequestFingerprint(d);
@@ -258,9 +270,9 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
       return reply;
     }
     const reserved = reserveBudget(balance.get('committedMicroUsd') ?? 0, 1, context.isAdmin, await monthCap(tx, db, context));
-    await chargeFeature(tx, db, context, 'lessonActivities', { job: d.mode === 'edit' ? 'taskEdit' : d.mode === 'answers' ? 'taskAnswers' : 'taskMake', ...(makes ? { size: (howMany ?? 1) - 1 } : {}) });
+    await chargeFeature(tx, db, context, 'lessonActivities', { job: d.mode === 'edit' || help ? 'taskEdit' : d.mode === 'answers' ? 'taskAnswers' : 'taskMake', ...(makes ? { size: (howMany ?? 1) - 1 } : {}) });
     tx.set(budget, { committedMicroUsd: reserved.balance, month }, { merge: true });
-    tx.create(job, { action: 'fileTaskAiDraft', fingerprint, executionToken, executionDeadlineMs: deadline, executionExpiresAtMs: startedAt + 1020000, fileId: d.fileId, mode: d.mode, taskId: selected?.id ?? '', variantLabel: d.variantLabel === 'Stretch' ? 'Stretch' : 'Supported', sourceHash: sourceHash(scope), status: 'running', reserved: reserved.reserved, createdAt: Timestamp.now() });
+    tx.create(job, { action: 'fileTaskAiDraft', fingerprint, executionToken, executionDeadlineMs: deadline, executionExpiresAtMs: startedAt + 1020000, fileId: d.fileId, mode: d.mode, taskId: selected?.id ?? '', at: d.taskId ?? '', ...(help || inPlace || before && d.mode === 'edit' ? { inPlace: true } : {}), variantLabel: d.variantLabel === 'Stretch' ? 'Stretch' : 'Supported', sourceHash: sourceHash(scope), status: 'running', reserved: reserved.reserved, createdAt: Timestamp.now() });
     return null;
   });
   if (existingReply) return existingReply;
@@ -275,20 +287,23 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
   });
   try {
     let schema, name, instructions;
-    if (d.mode === 'edit') { schema = editSchema; name = 'task_edit'; instructions = editInstructions; }
+    if (helping) ({ schema, name, instructions } = helping);
+    else if (d.mode === 'edit') { schema = editSchema; name = 'task_edit'; instructions = editInstructions; }
     else if (d.mode === 'answers') { schema = answerSchema; name = 'task_keys'; instructions = keyInstructions; }
     else {
       ({ schema, instructions } = fileTaskCreationContract(minutes, { howMany, version: d.mode === 'differentiate', direction: d.direction, aim: d.taskFor ?? '', level: d.level ?? '', near: selected && d.mode === 'differentiate' ? kindsIn(selected.content) : [] })); name = 'activities';
+      if (inPlace) instructions += WITHOUT_MEDIA;
       if (before) instructions += CHANGE_LAST;
     }
-    const input = { lessonTitle: saved.get('title') ?? 'Lesson', sourceTasks: scope, selectedTask: selected ?? null, teacherDirection: d.grouping ? `${d.direction}\nGrouping: ${d.grouping}`.trim() : d.direction, mode: d.mode, minutes, ...(makes ? { howMany, level: d.level ?? '', taskFor: d.taskFor ?? '' } : {}), ...(before ? { previousDraft: before } : {}), isFirstActivity: all.length === 0, editableFields: d.mode === 'edit' ? editableTaskFields(selected) : [], missingAnswers: d.mode === 'answers' ? scope.flatMap(row => [...taskQuestions(row.content)].filter(([id, node]) => !hasAnswer(row.key[id])).map(([id, node]) => ({ taskId: row.id, questionId: id, type: node.type, attrs: node.attrs }))) : [] };
+    const input = helping ? { lessonTitle: saved.get('title') ?? 'Lesson', task: { title: selected.title, instructions: selected.instructions, content: selected.content, ...(d.mode === 'check' ? { key: selected.key } : {}) }, teacherDirection: d.direction, mode: d.mode, ...helping.input } : { lessonTitle: saved.get('title') ?? 'Lesson', sourceTasks: scope, selectedTask: inPlace ? null : selected ?? null, teacherDirection: d.grouping ? `${d.direction}\nGrouping: ${d.grouping}`.trim() : d.direction, mode: d.mode, minutes, ...(makes ? { howMany, level: d.level ?? '', taskFor: d.taskFor ?? '' } : {}), isFirstActivity: inPlace ? !scope.length : all.length === 0, editableFields: d.mode === 'edit' ? editableTaskFields(selected) : [], missingAnswers: d.mode === 'answers' ? scope.flatMap(row => [...taskQuestions(row.content)].filter(([id, node]) => !hasAnswer(row.key[id])).map(([id, node]) => ({ taskId: row.id, questionId: id, type: node.type, attrs: node.attrs }))) : [] };
+    if (before && d.mode !== 'edit') input.previousDraft = before.help?.draft ?? before.entries ?? draftTasks(before);
     if (Buffer.byteLength(JSON.stringify(input)) > 48000) throw new GenerationError('input_limit');
     const args = { apiKey, model, schema, name, input, instructions, timeoutMs: makes ? 600000 : 180000 };
-    showTaskWork({ name, mode: d.mode, scope, tasks: all, first: !all.length, level: d.level ?? '' });
+    showTaskWork({ name, mode: d.mode, scope, tasks: all, first: !all.length, level: d.level ?? '', view: helping?.view });
     let value, left = 0;
     if (makes) ({ value, left, unsure } = await writeInOnePass({ generate: trackedGenerate, args, reserve, deadline, contract: { ...FOR_A_FILE, minutes } }));
-    else ({ value } = await checkFileTaskStructure({ generate: trackedGenerate, args, mode: d.mode, scope, minutes, reserve, deadline }));
-    const result = { ...fileTaskDraftResult(d.mode, value, scope, minutes), ...(left ? { leftOut: left } : {}) };
+    else ({ value } = await checkFileTaskStructure({ generate: trackedGenerate, args, mode: d.mode, scope, minutes, reserve, deadline, helping }));
+    const result = { ...fileTaskDraftResult(d.mode, value, scope, minutes, helping), ...(left ? { leftOut: left } : {}) };
     await db.runTransaction(async tx => {
       const [b, j] = await Promise.all([tx.get(budget), tx.get(job)]);
       if (j.get('status') === 'completed' && j.get('executionToken') === executionToken && j.get('reservationReleased') === true) return;

@@ -360,4 +360,16 @@ assert.deepEqual(changed.input.previousDraft.map(task => task.title), ['First', 
 await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'lost-draft', basedOn: 'nothing-here' }), /find this draft/);
 for (const wrongRequest of [{ howMany: 5 }, { howMany: 0 }, { taskFor: 'anything' }, { level: 'D1' }]) await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'wrong', ...wrongRequest }));
 
+// In the lesson itself (src/lessons/taskHelp.ts): one call each, and the page puts it in.
+await file.collection('tasks').doc('place').set({ kind: 'task', title: 'New task', instructions: '', content: { type: 'doc', content: [{ type: 'paragraph' }] }, order: 900 });
+await file.collection('tasks').doc('talk').set({ kind: 'task', title: 'My weekend', instructions: 'Tell your partnr about a weekend.', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Where did you go?' }] }] }, order: 901 });
+const inPlace = async (data, value) => { const sent = []; const reply = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, direction: '', variantLabel: 'Supported', ...data } }, { ...duplicateDeps, generateFn: async args => { sent.push(args); return { value, usage: { inputTokens: 100, outputTokens: 100 } }; } }); assert.equal(reply.status, 'completed', reply.error); assert.equal(sent.length, 1, data.requestId + ' is one call'); await assert.rejects(call({ action: 'fileTaskAiApply', requestId: data.requestId }), /Keep this change/); return { reply, sent: sent[0] }; };
+const oneIdea = { title: 'One', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [{ ...activity, title: 'Idea' }] };
+const idea = await inPlace({ taskId: 'place', mode: 'next', requestId: 'idea', direction: 'Matching. Six words.', inPlace: true, howMany: 1 }, oneIdea);
+assert.equal(idea.sent.name, 'activities'); assert.equal(idea.sent.schema.properties.tasks.maxItems, 1); assert.equal(idea.sent.input.sourceTasks.at(-1).title, 'My weekend'); assert.equal(idea.sent.input.sourceTasks.at(-1).where, 'after'); assert.match(idea.sent.instructions, /PLACE: sourceTasks/);
+assert.deepEqual((await inPlace({ taskId: 'place', mode: 'next', requestId: 'idea-2', direction: 'Easier.', inPlace: true, basedOn: 'idea' }, oneIdea)).sent.input.previousDraft.map(task => task.title), ['Idea']);
+assert.equal((await inPlace({ taskId: 'talk', mode: 'check', requestId: 'check' }, { fixes: [{ path: 'instructions', find: 'partnr', put: 'partner', why: 'Spelling' }], remarks: [] })).reply.result.help.to.instructions, 'Tell your partner about a weekend.');
+assert.match(JSON.stringify((await inPlace({ taskId: 'talk', mode: 'finish', requestId: 'finish' }, { texts: [], add: [{ kind: 'text', instead: '', prompt: '', data: { text: 'Who were you with?' } }] })).reply.result.help.to.content), /Who were you with/);
+await assert.rejects(call({ action: 'fileTaskAiDraft', taskId: 'talk', mode: 'finish', requestId: 'mixed', direction: 'More.', basedOn: 'check' }), /find this draft/);
+
 console.log('PASS standalone AI: owner gate, optional blank direction, review before apply, reloadable inline key, answers, edit, differentiation, stale draft and idempotency (fake provider).');

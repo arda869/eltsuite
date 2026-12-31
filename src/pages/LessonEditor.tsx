@@ -78,6 +78,13 @@ import { AddToClassButton, FileLessonMenu } from '../lessons/LessonFile';
 import { FileLessonAi, FILE_AI_NEXT, type AiDraft } from '../lessons/FileLessonAi';
 import { DraftLine } from '../ai/DraftLine';
 import { aroundOf, putAiChange, type Around } from '../editor/aiChange';
+import { InPlace } from '../ai/inPlace/InPlace';
+import { withChange, type TaskPage } from '../ai/inPlace/pages';
+import { InPlaceStore, useProposal, type InPlaceWork } from '../ai/inPlace/proposal';
+import { quietFocus } from '../lib/quietFocus';
+import { TaskLine, printOfTask } from '../lessons/TaskLine';
+import { TaskIdeas } from '../lessons/TaskIdeas';
+import { checkWork, finishWork, keyWork, suggestedWork, versionWork, type Place as HelpPlace } from '../lessons/taskHelp';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
 import { changedWithUndo, deleteSeveralWithUndo, deleteTaskWithUndo, deleteVersionsWithUndo, madeWithUndo, settingsWritten, severalWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
@@ -2441,6 +2448,53 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const predictInstr = () => predictIn('instruction'), predictText = () => predictIn('text');
   useOwnTasks(mayPredict && ownLesson ? user!.uid : '', itemId, rawTasks, c?.level, classmates.map((x) => x.name));
 
+  // AI at the foot of the task: a quiet line of what could be done next, and, in an empty task, what it could be. The work is
+  // written where the task is and changes nothing until it is kept. Not on paper, in a lesson being taught, or for somebody
+  // who can't change this lesson.
+  const [inPlace] = useState(() => new InPlaceStore());
+  useEffect(() => () => inPlace.clear(), [inPlace, classId, itemId]);
+  const atWork = useProposal(inPlace, task?.id ?? ''), [checkedAs, setCheckedAs] = useState<Record<string, string>>({});
+  const lineHere = canMakeHere && canEdit && !viewer && !session && !preview && !sheet && mode === 'edit' && (isFile || c?.status === 'active') && item?.type !== 'flashcards' && !!task && task.kind !== 'section' && !!draft && editorKey.startsWith(task.id + ':');
+  // The task’s own tools wait while what AI made is in its place.
+  const held = lineHere && !!atWork;
+  useEffect(() => {
+    if (!held) return;
+    const tools = [...document.querySelectorAll('.lesson-tools-row, .lop-tools')];
+    document.documentElement.setAttribute('data-task-held', ''); tools.forEach((x) => x.setAttribute('inert', ''));
+    return () => { document.documentElement.removeAttribute('data-task-held'); tools.forEach((x) => x.removeAttribute('inert'));
+      // The keyboard's place was in what has gone: it goes on from the line under the task.
+      requestAnimationFrame(() => { if (!document.activeElement || document.activeElement === document.body) quietFocus(document.querySelector<HTMLElement>('.task-line button') ?? document.querySelector<HTMLElement>('.task-line')); });
+    };
+  }, [held]);
+  const pageNow = (): TaskPage => { const d = (draftRef.current ?? draft)!, { content, key, activities } = splitKey(d.content); return { title: d.title, instructions: d.instructions, content, key, activities }; };
+  const readThrough = (id: string) => requestAnimationFrame(() => { const d = draftRef.current; if (d && openId.current === id) setCheckedAs((was) => ({ ...was, [id]: printOfTask(d) })); });
+  /** Puts what was kept in the open task as one step, so Undo takes it back; what somebody else wrote meanwhile stays. */
+  const putInPlace = (id: string, after?: () => void): InPlaceWork['put'] => async (to, { from }) => {
+    const editor = openEditor(), here = draftRef.current;
+    if (!editor || !here || openId.current !== id) return 'We couldn’t change this task just now. Try again.';
+    const next = withChange(here, from, to, asEditorWrites(editor));
+    if (!next) return 'Somebody else changed the same part of this task, so this doesn’t fit any more. Leave it out, then start again.';
+    const around = (w: Words): Around => ({ title: w.title, instructions: w.instructions, instrDoc: w.instrDoc ?? null });
+    const notesToo = !!to.notes?.trim() && !notes.trim() && notesFor === id;
+    putAiChange(editor, next.content, { ...around(here), ...(notesToo ? { notes: { text: notes, doc: notesDoc } } : {}) }, { ...around(next), ...(notesToo ? { notes: { text: to.notes!, doc: null } } : {}) });
+    showUndo('We’ve changed your task.', () => { editor.chain().focus().undo().run(); }, true);
+    after?.();
+    void flush();
+  };
+  const helpAt = (id: string): HelpPlace => ({ classId, itemId, taskId: id, file: isFile, save: async () => (await flush()) !== false });
+  const startLine = (what: 'finish' | 'key' | 'check') => {
+    if (!task) return;
+    const id = task.id, at = helpAt(id), page = pageNow();
+    inPlace.start(id, page, what === 'finish' ? finishWork(at, putInPlace(id)) : what === 'key' ? keyWork(at, () => page, putInPlace(id)) : checkWork(at, putInPlace(id, () => readThrough(id)), () => readThrough(id)));
+  };
+  const versionNames = isFile && task ? ['Supported', 'Stretch'].map((v) => `${v} · ${task.title}`) : [];
+  const lineNow = useMemo(() => task && draft && { id: task.id, title: draft.title, instructions: draft.instructions, content: draft.content, hasVersion: fam.length > 1 || !!task.variant || /^(Supported|Stretch) · /.test(task.title) || versionNames.some((v) => tasks.some((t) => t.title === v)) }, [task?.id, task?.variant, task?.title, draft, fam.length, tasks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const taskAsk = useMemo(() => {
+    if (!task) return null;
+    const all = tasks.filter((t) => t.kind !== 'section' && (!t.variant || t.family === t.id)), at = all.findIndex((t) => t.id === task.id);
+    return at < 0 ? null : { id: task.id, lesson: item?.title ?? '', level: c?.level, ages: c?.learningProfile?.ageGroup, before: all.slice(Math.max(0, at - 3), at), after: all.slice(at + 1, at + 3), names: classmates.map((x) => x.name) };
+  }, [task?.id, tasks, item?.title, c?.level, c?.learningProfile?.ageGroup, classmates]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The task being edited, in the digital view or on its worksheet page.
   const editFrame = task && draft && editorKey.startsWith(task.id + ':') ? (
               <div className="frame-inner" data-spelling-editor="true" ref={frameInner} onKeyDown={headingKeys}>
@@ -2489,6 +2543,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     onImport={canMakeHere ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'import'); } : undefined}
                     aiOff={aiFirst}
                     hasItem={hasItemIn(draft.content)}
+                    ideas={lineHere && taskAsk && !draftInTask ? <TaskIdeas ask={taskAsk} onPick={(s) => inPlace.start(task.id, pageNow(), suggestedWork(helpAt(task.id), s, putInPlace(task.id)))} /> : undefined}
                     onOwnAi={canPutText() ? () => setOwnAi('answer') : undefined}
                     onLesson={isFile ? undefined : () => { replaceBlank.current = task.id; void insertAt(task.id, 'lesson'); }}
                     onHub={() => { replaceBlank.current = task.id; void insertAt(task.id, 'hub'); }}
@@ -2516,6 +2571,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   /></LessonTaskSurface>
                   {lessonCredits}
                 </div>
+                {lineHere && lineNow && !isBlankTask({ ...lineNow, kind: task.kind }) && <TaskLine now={lineNow} checked={checkedAs[task.id]} onDo={startLine} onVersion={(level) => inPlace.start(task.id, pageNow(), versionWork(helpAt(task.id), level, (id) => void finishInserted([id], true, { before: null, blank: null })))} />}
+                {lineHere && atWork && <InPlace key={task.id} proposal={atWork} classId={media} n={taskNo} />}
               </div>
   ) : null;
   // Presenting, or sharing the screen in a call, is what learners see: live answers stay in the teacher’s own window then.

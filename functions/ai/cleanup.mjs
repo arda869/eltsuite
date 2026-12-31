@@ -40,7 +40,7 @@ for (let page = 0; page < 20; page++) {
   if (snapshot.size < 400) break;
 }
 
-// So are the ways chosen for tasks, kept so that the same task is never asked about twice (interaction.js).
+// So are the ways chosen for tasks and the suggestions for empty tasks, kept so that nothing is asked about twice (quiet.js).
 for (let page = 0; page < 20; page++) {
   const snapshot = await db.collection('interactionAnswers').where('expiresAt', '<=', cutoff).limit(400).get();
   if (snapshot.empty) break;

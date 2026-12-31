@@ -1,0 +1,10 @@
+export type SuggestionKind = 'discussion' | 'gaps' | 'choice' | 'truefalse' | 'matching' | 'order' | 'groups' | 'reading' | 'vocabulary' | 'correct' | 'sentences' | 'writing' | 'roleplay' | 'opinions' | 'pairs' | 'reflection';
+export type Suggestion = { kind: SuggestionKind; line: string; direction: string };
+export type NearTask = { title: string; instruction: string; kinds: string[]; text: string };
+export type SuggestionInput = { lesson: string; level: string; ages: string; before: NearTask[]; after: NearTask[] };
+export const SUGGESTION_KINDS: Record<SuggestionKind, string>;
+export function suggestionInput(data: unknown): SuggestionInput | null;
+export function checkSuggestions(value: unknown): { suggestions: Suggestion[] } | null;
+export function directionOf(suggestion: Suggestion): string;
+export const suggestionSchema: Record<string, unknown>;
+export const suggestionInstructions: string;

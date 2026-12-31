@@ -533,6 +533,18 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const all = `${input.title} ${input.instruction} ${input.text}`, talk = /discuss|role play|interview|talk about|agree on/i.test(all), together = /brainstorm|vote|warm up/i.test(all);
     return { data: checkInteraction({ way: talk ? 'groups' : together ? 'class' : 'own', alsoFine: /maybe/i.test(all) ? ['own', 'groups', 'class'] : [], sure: !/maybe/i.test(all), reason: talk ? 'Learners need somebody to talk to.' : together ? 'Everyone adds ideas to one list.' : 'Each learner writes their own answers.' }, input) ?? { way: null } };
   }
+  if (name === 'taskSuggestions') {
+    // A stand-in for the model, with the real reading of what is sent and the real check of the answer. Everything sent is kept, in order.
+    const { checkSuggestions, suggestionInput } = await import('../../functions/ai/suggest-core.js'), input = suggestionInput(d);
+    localStorage.setItem('mockSuggestions', JSON.stringify([...JSON.parse(localStorage.getItem('mockSuggestions') ?? '[]'), d]));
+    await new Promise((r) => setTimeout(r, Number(localStorage.getItem('mockSuggestionsWait') ?? 500)));
+    if (localStorage.getItem('mockSuggestionsFail')) throw Error('internal');
+    if (!input || localStorage.getItem('mockSuggestionsOff')) return { data: { suggestions: [] } };
+    return { data: checkSuggestions({ suggestions: JSON.parse(localStorage.getItem('mockSuggestionsList') ?? 'null') ?? [
+      { kind: 'matching', line: 'Learners match six words about weekends with their meanings.', direction: 'Match six words from the task before with short meanings.' },
+      { kind: 'correct', line: 'Learners find and correct one mistake in each of six past simple sentences.', direction: 'Six sentences with one mistake each.' },
+      { kind: 'discussion', line: 'Learners talk about a weekend they remember and what made it special.', direction: 'Six questions for pairs.' }] }) ?? { suggestions: [] } };
+  }
   if (name === 'paperInstruction') {
     // Keeps what was sent, so a journey can check that only the instruction, kinds and level go.
     localStorage.setItem('mockPaperInstruction', JSON.stringify(d));
@@ -726,7 +738,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try {
       if (sessionStorage.getItem('mockSurvey') === 'down') throw Object.assign(Error('internal'), { code: 'functions/unavailable' });
       const now = serverTime();
-      return { data: name === 'surveyDesk' ? await S.surveyDeskFor({ db: adminDb, caller: me ? { uid: me.uid, token: {} } : null, data: d, now } as never) : await S.surveyDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, ip: d.token ? '203.0.113.5' : '', now } as never) };
+      const data = name === 'surveyDesk' ? await S.surveyDeskFor({ db: adminDb, caller: me ? { uid: me.uid, token: {} } : null, data: d, now } as never) : await S.surveyDoorFor({ db: adminDb, uid: me?.uid ?? null, data: d, ip: d.token ? '203.0.113.5' : '', now } as never);
+      // How long the answer takes on its way back, in milliseconds.
+      const slow = Number(sessionStorage.getItem('mockSurveyMs') || 0); if (slow) await new Promise((r) => setTimeout(r, slow));
+      return { data };
     } catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); if (code === 'internal') console.error(e); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }
   }
   // The server's own code: it looks through the learners' copy, takes the answers out and puts it in the class.
@@ -1123,6 +1138,10 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const feedback={focusFeedback:'You gave a reason for your choice using because.',evidence:['I would choose the park because it is quieter.'],communication:'You kept the conversation moving.',nextStep:'Add a second reason to develop your answer.',retryPrompt:'Another reason is…'};return {data:await hold(feedback)};}
   }
   if (name !== 'lessonAssistant') throw Error('Unsupported test callable');
+  if (/^(taskTools|fileTaskAi)/.test(d.action)) {
+    const { forHelp, mockHelp } = await import('./task-help');
+    if (forHelp(d) || JSON.parse(localStorage.getItem('mockHelpJobs') ?? '{}')[d.requestId]) return mockHelp(d);
+  }
   if (['fileTaskAiDraft', 'fileTaskAiStatus', 'fileTaskAiApply'].includes(d.action)) {
     const fixture = JSON.parse(localStorage.getItem('fileAi.fixture') || 'null');
     if (!fixture) throw Error('No file AI fixture');

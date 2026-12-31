@@ -2,8 +2,8 @@
 // of AI is on there is one, the limit a super admin sees and sets (weekly.js), and everything that takes from a
 // teacher's week is in it, once: the jobs in RESERVED_JOBS keep money back there themselves, call by call, and every
 // other job is held there in the same write that holds it against the week, then settled at what its calls cost.
-// Schwa isn't in the week, so it keeps its own (schwa/index.js). A task's Interaction isn't in the week either, but
-// it counts itself here, at what it cost (interaction.js). Super admins' use is counted apart, without a limit.
+// Schwa isn't in the week, so it keeps its own (schwa/index.js). A task's Interaction and the suggestions for an empty task aren't in the week either, but
+// they count themselves here, at what they cost (quiet.js). Super admins' use is counted apart, without a limit.
 import { RESERVATION_PER_CALL } from './budget.js';
 export const SHARED_BUDGET = 'aiBudgets';
 export const JOINED_BUDGETS = ['lessonPlanBudgets', 'flashcardBudgets', 'gameBudgets', 'definitionBudgets', 'paperInstructionBudgets', 'linguisticsBudgets', 'interactionBudgets', 'monthBeforeBudgets'];
