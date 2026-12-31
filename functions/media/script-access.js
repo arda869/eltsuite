@@ -24,6 +24,20 @@ export function savedMediaMode(content, mediaId) {
   return modes.sort((a, b) => priority[a] - priority[b])[0] || null;
 }
 
+/** Has their teacher turned on “The script is always there” for this learner (classes/{c}/support)? */
+export async function alwaysHasScript(cls, { uid, learnerId, itemId, item, taskId, task }) {
+  if (!id(learnerId)) return false;
+  // Not in a test, unless its teacher allows it there (`exam.scripts`): it may be a test of what they hear. It is there
+  // again once this learner has handed it in and the results are out.
+  const whole = item?.type === 'exam', exam = whole ? item.exam ?? {} : task?.exam;
+  if (exam && exam.scripts !== true) {
+    if (!(whole ? item.examReleased : task.examReleased)) return false;
+    const run = await cls.collection('examRuns').doc(`${whole ? `i_${itemId}` : `t_${taskId}`}_${uid}`).get();
+    if (!run.get('submittedMs') || run.get('held')) return false;
+  }
+  return (await cls.collection('support').doc(learnerId).get()).get('script') === true;
+}
+
 /** The grant for one placement of a recording: the same one each time. Its caller checks who asks. */
 export async function qrGrant(db, { classId, itemId, taskId, mediaId }) {
   const key=[classId,itemId,taskId,mediaId].join('/');
@@ -77,8 +91,9 @@ export async function accessMediaScript(db, auth, input, now = Date.now()) {
       || task.restricted && (!memberSnap?.exists || !(task.allowed ?? []).includes(memberSnap.get('learnerId'))))) throw denied();
   if (!teacher && !memberSnap?.exists && task.restricted) throw denied();
   const content = task.restricted ? (await taskRef.collection('private').doc('body').get()).get('content') : task.content;
-  const mode = savedMediaMode(content, mediaId);
+  let mode = savedMediaMode(content, mediaId);
   if (!mode) throw denied();
+  if (!teacher && memberSnap?.exists && (mode === 'none' || mode === 'after') && await alwaysHasScript(cls, { uid: auth.uid, learnerId: memberSnap.get('learnerId'), itemId, item, taskId, task })) mode = 'button';
   if (!teacher && mode === 'none') return { mode, script: [] };
   const privateRef = cls.collection('mediaScripts').doc(mediaId);
   const whole = (await privateRef.get()).get('script');

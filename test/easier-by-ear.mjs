@@ -6,6 +6,7 @@
 //   4 The arrow keys work in the account menu, in choices in a sentence and in the text sizes
 //   5 The tab names the task and the lesson, “Skip to the task” skips, and a gap is named with the words around it
 //   6 Line focus follows the keyboard too, and fades nothing on a phone
+//   7 Flashcard Practise: the keyboard is on each new question, one full stop, and the feedback covers no answer
 // Run: node test/easier-by-ear.mjs               (starts Vite on EAR_PORT, 5341 by default)
 //      node test/easier-by-ear.mjs --only=chat   (cases whose name includes the words)
 import assert from 'node:assert/strict';
@@ -173,6 +174,22 @@ const CASES = {
     const { p, d, go, end } = await start(b);
     await p.evaluate(({ c }) => { const fs = JSON.parse(localStorage.mockfs); fs[`classes/${c}/items/ear/tasks/ear-1`].content = { type: 'doc', content: [{ type: 'reflect', attrs: { id: 'r1', mode: 'peer', items: [{ id: 'i1', type: 'text', prompt: 'One thing {name} did really well' }] } }] }; localStorage.mockfs = JSON.stringify(fs); }, { c: d.classId });
     await go('/learn/ear'); const area = p.locator('textarea.rf-text').first(); await area.waitFor(); assert.equal(await area.getAttribute('aria-label'), 'One thing your classmate did really well'); await end();
+  },
+  'Practise keeps the keyboard at each new question, and its feedback covers no answer': async (b) => {
+    for (const device of [undefined, PHONE]) {
+      const { p, d, go, end } = await start(b, { me: EASIEST, device }); await go(`/learn/${d.cards}`);
+      await p.locator('main').getByRole('button', { name: 'Practise' }).click(); await p.locator('.st-opt').first().waitFor();
+      for (let i = 0; i < 4 && await p.locator('.st-opt').count(); i++) {
+        await until(p, 'the keyboard is on the question', () => p.evaluate(() => { const a = document.activeElement; return (a.matches('.fl-card') && !!a.getAttribute('aria-label')) || a.outerHTML.slice(0, 200); }));
+        await p.keyboard.press('Tab'); assert.ok(await p.evaluate(() => !!document.activeElement.closest('.fl-card')), 'Tab goes on from the question');
+        await p.locator('.st-opt').nth(i % 2).click(); const on = p.getByRole('button', { name: 'Continue' }); await on.waitFor(); await p.waitForTimeout(500);
+        assert.match(await focused(p), /Continue/); const foot = await p.locator('.fl-foot').innerText(); assert.doesNotMatch(foot, /\.\./);
+        // Every answer can be scrolled to where the bar isn't.
+        const hid = await p.locator('.st-opt').evaluateAll((all) => all.filter((o) => { o.scrollIntoView({ block: 'center' }); const r = o.getBoundingClientRect(), f = document.querySelector('.fl-foot').getBoundingClientRect(); return r.bottom > f.top + 1 && r.top < f.bottom - 1; }).map((o) => o.textContent)); assert.deepEqual(hid, []);
+        await on.click(); await p.waitForTimeout(700);
+      }
+      await end();
+    }
   },
   'Line focus follows the keyboard, and fades nothing on a phone': async (b) => {
     const dim = (p) => p.locator('.task-frame .task-body > *').evaluateAll((all) => all.map((e) => Number(getComputedStyle(e).opacity) < 0.9));

@@ -5,6 +5,7 @@
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { agreedPairResponses } from './calendar-pair-answers.js';
+import { firstAgain } from './first-try.js';
 import { readTask, resultOf, resultChange } from './assessment.js';
 
 /** How long the key has to stay as it is first. The editor saves while a teacher types. */
@@ -24,13 +25,15 @@ const points = r => `${r?.score ?? 0}/${r?.total ?? 0}`;
 export async function remarkTask(db, { classId, itemId, taskId }) {
   const root = db.doc(`classes/${classId}`), itemRef = root.collection('items').doc(itemId), taskRef = itemRef.collection('tasks').doc(taskId);
   const answers = root.collection('answers');
-  const [item, task, checked] = await Promise.all([itemRef.get(), taskRef.get(), answers.where('taskId', '==', taskId).where('checked', '==', true).get()]);
+  const [item, task, there] = await Promise.all([itemRef.get(), taskRef.get(), answers.where('taskId', '==', taskId).get()]);
   if (!item.exists || !task.exists || task.get('kind') === 'section') return { changed: 0, exam: null };
+  // One that is being done again has no score, but its first try has (first-try.js).
+  const checked = there.docs.filter(d => d.get('checked') === true || d.get('first'));
   const whole = item.get('type') === 'exam', scope = whole ? `i_${itemId}` : task.get('exam') ? `t_${taskId}` : null;
   // An exam's scores are kept beside it (examMarks). They are on the learners' answers too once the results are released.
   const released = !!scope && !!(whole ? item : task).get('examReleased');
   const beside = scope ? (await root.collection('examMarks').where('scope', '==', scope).get()).docs.filter(d => d.get('tasks')?.[taskId]) : [];
-  const own = scope && !released ? [] : checked.docs.filter(d => d.get('itemId') === itemId);
+  const own = scope && !released ? [] : checked.filter(d => d.get('itemId') === itemId);
   if (!own.length && !beside.length) return { changed: 0, exam: null };
   const paper = await readTask(root, taskRef, task.data()), changed = new Set();
   const people = [...new Set([...own, ...beside].map(d => d.get('learnerUid')))];
@@ -38,7 +41,8 @@ export async function remarkTask(db, { classId, itemId, taskId }) {
   const again = async uid => {
     const agreed = await agreedPairResponses(root, taskId, uid, paper.key), markRef = markOf.get(uid), mine = answerOf.get(uid);
     // Nothing to read again, and nothing to write, for a learner whose score stays: most of a large class.
-    if (!markRef && !resultChange(mine.data(), scoreOf(paper, mine.data(), agreed, false))) return;
+    const firstOf = answer => firstAgain(answer.first, responses => resultOf(paper, responses, agreed));
+    if (!markRef && !firstOf(mine.data()) && !(mine.get('checked') && resultChange(mine.data(), scoreOf(paper, mine.data(), agreed, false)))) return;
     const ref = answers.doc(`${taskId}_${uid}`);
     const different = await db.runTransaction(async tx => {
       const snap = await tx.get(ref), marks = markRef ? await tx.get(markRef) : null;
@@ -49,9 +53,9 @@ export async function remarkTask(db, { classId, itemId, taskId }) {
         tx.update(markRef, { [`tasks.${taskId}`]: result });
         other ||= points(kept) !== points(result);
       }
-      if (mine && now?.checked) {
-        const fields = resultChange(now, result);
-        if (fields) { tx.update(ref, fields); other ||= points(now) !== points(result); }
+      if (mine && now) {
+        const fields = now.checked ? resultChange(now, result) : null, first = scope ? null : firstOf(now);
+        if (fields || first) { tx.update(ref, { ...fields, ...(first ? { first } : {}) }); other ||= !!first || points(now) !== points(result); }
       }
       return other;
     });

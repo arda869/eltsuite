@@ -1,3 +1,4 @@
+import { MySupportNote } from '../components/LearnerSupport';
 import { googleHere } from '../lib/native';
 import { Select } from '../components/Select';
 import { TypingSettings } from '../predict/TypingSettings';
@@ -300,6 +301,7 @@ export function SettingsPage() {
 
         <Section icon="textSize" title="Text size and reading">
           <ReadingRows />
+          <MySupportNote />
         </Section>
 
         {teacher && user && <OrgProfile uid={user.uid} />}

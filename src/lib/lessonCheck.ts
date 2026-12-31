@@ -65,10 +65,10 @@ function lacks(node: JSONContent, key: KeyEntry | undefined): [string, string] |
 }
 
 /** Everything that can be seen without asking for a sound or a picture. */
-export function checkTasks(tasks: CheckTask[], exam?: { minutes: number | null } | null): Found[] {
+export function checkTasks(tasks: CheckTask[], exam?: { minutes: number | null; test?: boolean } | null): Found[] {
   const out: Found[] = [];
   const real = tasks.filter((t) => !t.section);
-  if (exam && !exam.minutes && real.length) out.push({ key: 'exam', taskId: real[0].id, title: 'This exam has no time limit', fix: 'Set the time limit under Exam, in the settings on the right.' });
+  if (exam && !exam.test && !exam.minutes && real.length) out.push({ key: 'exam', taskId: real[0].id, title: 'This exam has no time limit', fix: 'Set the time limit under Exam, in the settings on the right.' });
   for (const t of real) {
     const add = (key: string, title: string, fix: string, at?: Place, text?: string) => out.push({ key: `${t.id}:${key}`, taskId: t.id, title, fix, ...(text ? { text: cut(text) } : {}), ...(at ? { at } : {}) });
     if (!exam && t.exam && !t.exam.minutes) add('exam', 'This exam has no time limit', 'Set the time limit under Exam, in the settings on the right.');

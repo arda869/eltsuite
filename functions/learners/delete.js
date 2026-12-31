@@ -8,17 +8,17 @@ import { clearKept } from '../learning/lesson-bin.js';
 import { clearPersonsAnswers } from '../surveys/core.js';
 import { getAuth } from 'firebase-admin/auth';
 
-/** Their recordings from Pronunciation, and what was suggested about them; what they marked in recordings, and how often they played them. A voice doesn't outlast the learner's place in the class. */
-export async function clearVoices(db, classId, uid) {
+/** Their recordings from Pronunciation, and what was suggested about them; what they marked in recordings, and how often they played them; extra time they had in tests. A voice doesn't outlast the learner's place in the class. */
+export async function clearVoices(db, classId, uid, learnerId = '') {
   const root = `classes/${classId}/`;
-  for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid), ...['caught', 'plays'].map((x) => db.collection(root + x).where('uid', '==', uid))])
+  for (const q of [db.collection(root + 'files').where('owner', '==', uid).where('use', '==', 'say'), db.collection(root + 'sayChecks').where('learnerUid', '==', uid), ...['caught', 'plays'].map((x) => db.collection(root + x).where('uid', '==', uid)), ...(learnerId ? [db.collection(root + 'extraTime').where('learnerId', '==', learnerId)] : [])])
     for (const d of (await q.get()).docs) await d.ref.delete();
   await clearKept(db, classId, uid, ['files', 'sayChecks', 'caught', 'plays', 'feedbackChecks']); // in lessons that are in Recently deleted
 }
 
 /** The same in the classes they were moved out of (change.js), when their account goes. */
 export async function clearLeftClasses(db, profile, uid) {
-  for (const id of profile?.get('movedFrom') ?? []) if (typeof id === 'string' && id && !id.includes('/')) { await clearChecks(db, id, uid); await clearVoices(db, id, uid); }
+  for (const id of profile?.get('movedFrom') ?? []) if (typeof id === 'string' && id && !id.includes('/')) { await clearChecks(db, id, uid); await clearVoices(db, id, uid, profile.get('learnerId')); }
 }
 
 export async function deleteLearnerIdentityForClass(db, identities, auth, data) {
@@ -44,7 +44,8 @@ export async function deleteLearnerIdentityForClass(db, identities, auth, data) 
   try { await identities.deleteUser(uid); }
   catch (error) { if (error?.code !== 'auth/user-not-found') throw error; }
   await clearChecks(db, classId, uid);
-  await clearVoices(db, classId, uid);
+  await db.doc(`classes/${classId}/support/${learnerId}`).delete();
+  await clearVoices(db, classId, uid, learnerId);
   await clearLeftClasses(db, profile, uid);
   await clearBlocks(db, learnerId);
   await clearOwnChats(db, learnerId);

@@ -170,7 +170,7 @@ import { canPrint, canSendPdf, canTeachLive, canTryAsLearner, checksAnswers, has
 import { lessonOpened } from '../lib/lessonPages';
 import { changeKind, switchLessonMode } from '../lib/lessonModeSwitch';
 import { BesideTeacher, besidePage } from '../beside/BesidePage';
-import { feedbackOf, isAlone, isMaterial, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
+import { examWord, feedbackOf, isAlone, isMaterial, isTest, kindOfItem, opensAlone, toolOf } from '../lib/itemKind';
 import { aloneGame, gameChanged } from '../minigames/alone';
 import { miniNeeds } from '../minigames/needs';
 import { miniOf } from '../minigames/MiniTask';
@@ -615,7 +615,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const tagOf = (lid: string) => {
     const parts: string[] = [];
     const er = examRuns.find((r) => r.learnerId === lid);
-    if (er) parts.push(er.submittedMs ? 'submitted' : 'in exam');
+    if (er) parts.push(er.submittedMs ? 'submitted' : `in ${examWord(item)}`);
     if (fam.length > 1) {
       const d = famMain.dist;
       if (d?.mode === 'role') {
@@ -2867,8 +2867,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const paperView = sheet && mode === 'edit' && !preview && !planShown;
   const planLesson = item && planOffered ? { classId, itemId, title: item.title, tasks, item, cls: c, isFile, teacher: profile?.displayName || user?.displayName || '', accent: th.accent, media, style: lessonStyleOf(c) } : null;
   const paneContent = draft?.content ?? null;
+  // Test is for self-practice made here, not an activity on its own or a PDF given to the class.
+  const canBeTest = !!item && !isFile && !viewer && task?.kind !== 'section' && (isTest(item) || (kindOfItem(item) === 'self' && !isAlone(item) && !item.givenPdf && !tasks.some((t) => t.exam)));
   // Not a hook: this is below the early returns above.
-  const pane = paneParts({ live: item?.type === 'lesson' && canTeachLive(lessonMode), checks: checksAnswers(lessonMode), paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam) });
+  const pane = paneParts({ live: item?.type === 'lesson' && canTeachLive(lessonMode), checks: checksAnswers(lessonMode), paper: paperView, content: task?.kind === 'section' ? null : paneContent, versions: fam.length, exam: !!item && !isTest(item) && task?.kind !== 'section' && (item.type === 'exam' || !!task?.exam), test: canBeTest });
   // Changing the lesson's type changes only what it offers and the view it opens in.
   const typeFailed = () => void tell('We couldn’t change the lesson. Check your connection and try again. Your lesson is still as it was.');
   const changeMyType = (to: LessonMode) => { if (lessonMode) void switchLessonMode(file ? { fileId: file.id } : { classId, itemId }, lessonMode, to).then((done) => { if (done && mode === 'edit') setSheet(plansOnPaper(to)); }).catch(typeFailed); };
@@ -2938,7 +2940,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     openVersion={(id) => { const h = HALF_ID.exec(id); if (h) setLessonLetter(h[1]); else void select(id); }}
     whoSees={!isFile && task && task.kind !== 'section' ? () => setTaskDialog('who') : undefined}
     taskVersions={task && task.kind !== 'section' ? fam.length > 1 ? { label: 'Versions…', run: () => setTaskDialog('versions') } : { label: 'Make Version B', run: () => void newVersion('B') } : undefined}
-    afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setFlags(task.id, { afterCheck }) } : undefined}
+    afterCheck={task && task.kind !== 'section' && checksAnswers(lessonMode) && !isTest(item) ? { value: task.afterCheck ?? 'reveal', set: (afterCheck) => void setFlags(task.id, { afterCheck }) } : undefined}
     videoRoom={!isFile && videoHere && c?.video?.url && !c.video.paused && !noVideoUntil(c) ? () => void joinClassVideo(c, true) : undefined}
     videoNote={isFile || !videoHere ? undefined : c && !c.video?.url ? 'Video room: ready in a few minutes' : noVideoUntil(c) ? `${VIDEO_USED}. ${startsAgain(noVideoUntil(c)!)}.` : c?.video?.paused ? 'Video paused until next month' : undefined}
     ai={(isFile ? fileAiTiles : actionTiles.filter(t => t.id !== 'insights')).map(t => ({ label: /…$/.test(t.name) ? t.name : t.name + '…', icon: t.id === 'own-ai' || t.id === 'resume' ? t.icon as string : 'ai', keys: [t.what, 'ai', 'actions'], disabled: t.disabled, run: isFile && t.id === 'next' ? () => void insertAt(null, 'ai') : t.onClick }))}
@@ -2985,7 +2987,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       onContent={(content) => { change({ content }); setEditorKey(task.id + ':' + Date.now() + ':spelling'); }}
       before={panels.compact && !phone && <button className="btn small-btn compact-panel-close" onClick={panels.toggleRight}>Close task settings</button>}
       // Only in an exam. A task already in exam mode elsewhere keeps it, so it can be turned off.
-      exam={item && pane.exam ? <ExamSettings classId={classId} item={item} task={task} /> : undefined}
+      isTest={isTest(item)}
+      exam={item && (pane.exam || pane.test) ? <ExamSettings classId={classId} item={item} task={task} roster={classmates} /> : undefined}
       time={paperView || task.kind === 'section' ? undefined : lessonTime.setting(fam[0]?.id ?? task.id)}
       paper={pane.paper && !noPaper ? <PaperSettings key={task.id} content={draft.content} look={task.print ?? {}} online={paperView ? sheetData?.byId[task.id]?.online : undefined} young={lessonStyleOf(c) === 'young'} onChange={(print) => void setFlags(task.id, { print }).catch(() => void tell('We couldn’t save your changes. Check your connection and try again.'))} onPlace={(place) => setPaperPlace(task.id, place)} /> : undefined}
     />;

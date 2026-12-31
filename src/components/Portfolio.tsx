@@ -9,7 +9,7 @@ import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
 import { classDates, type ClassDoc, type Item } from '../lib/classes';
 import type { Learner } from '../lib/learners';
-import { itemResult, useMyAnswers, type useClassAnswers } from '../lib/reports';
+import { itemResult, nowPct, useMyAnswers, type useClassAnswers } from '../lib/reports';
 import { currentOrg, levelsFor } from '../lib/admin';
 import { UiIcon } from './UiIcon';
 import { ask, closeUnlessTyped } from '../lib/ask';
@@ -86,7 +86,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
         <h2>At a glance</h2><table><tr><th>Average</th><th>Lessons completed</th><th>Work kept</th><th>Handed in</th></tr><tr><td>${avg === null ? '–' : avg + '%'}</td><td>${done} of ${items.length}</td><td>${pieces.length}</td><td>${files.length}</td></tr></table>
         ${skills.length ? `<h2>Skills</h2><table>${skills.map(([s, v]) => `<tr><td>${esc(s)}</td><td>${esc(v)}</td></tr>`).join('')}</table>` : ''}
         ${profile?.summary ? `<h2>From the teacher</h2><p>${esc(profile.summary).replace(/\n/g, '<br>')}</p>` : ''}
-        ${results.length ? `<h2>Results</h2><table><tr><th>Lesson</th><th>Score</th><th>Handed in</th></tr>${results.map(({ i, r }) => `<tr><td>${esc(i.title)}</td><td>${r.pct}%</td><td>${when(r.submittedAt ?? 0)}</td></tr>`).join('')}</table>` : ''}
+        ${results.length ? `<h2>Results</h2><table><tr><th>Lesson</th><th>Score</th><th>Handed in</th></tr>${results.map(({ i, r }) => `<tr><td>${esc(i.title)}</td><td>${r.pct}%${r.first ? `, now ${nowPct(r)}%` : ''}</td><td>${when(r.submittedAt ?? 0)}</td></tr>`).join('')}</table>` : ''}
         ${pieces.length ? `<h2>Work kept</h2>${pieces.map((p) => `<h3>${esc(p.title)}</h3><p style="color:#6f6a64">${esc([p.skill, when(p.at)].filter(Boolean).join(' · '))}</p>${p.note ? `<p>${esc(p.note).replace(/\n/g, '<br>')}</p>` : ''}`).join('')}` : ''}
         ${marked.length ? `<h2>Teacher comments on writing</h2>${marked.map((m) => `<p><b>${esc(m.title)}</b>${m.score !== null ? ` · ${m.score}` : ''}<br>${esc(m.comment)}</p>`).join('')}` : ''}`;
       const bytes = await htmlToPdf(html, await brandMark().catch(() => null), undefined, '', { credit: true });
@@ -140,7 +140,7 @@ function LearnerPortfolio({ c, l, items, answers, docs, files, me, avg }: { c: C
         </section>
         <section>
           <h2>Results{avg !== null && <span>{avg}% on average</span>}</h2>
-          {results.length ? results.slice(-6).map(({ i, r }) => <div key={i.id} className="pfo-result"><span>{i.title}</span><i aria-hidden="true"><s style={{ width: `${r.pct}%` }} /></i><b>{r.pct}%</b></div>)
+          {results.length ? results.slice(-6).map(({ i, r }) => <div key={i.id} className="pfo-result"><span>{i.title}</span><i aria-hidden="true"><s style={{ width: `${nowPct(r)}%` }} /></i><b>{r.pct}%{r.first && `, now ${nowPct(r)}%`}</b></div>)
             : <p>Nothing marked yet. Results will appear here as {first} finishes lessons.</p>}
           {results.length > 0 && <small>{done} of {items.length} lessons finished</small>}
         </section>
@@ -167,7 +167,7 @@ function AddPiece({ first, works, onClose, onSave }: { first: string; works: { i
       {works.length > 0 && <div role="radiogroup" aria-label={`${first}’s work`} className="pfo-pick">
         {works.map(({ i, r }) => <button type="button" key={i.id} role="radio" aria-checked={from?.id === i.id} onClick={() => { setFrom(i); setOther(false); setTitle(i.title); }}>
           <span><b>{i.title}</b><small>{r.submittedAt ? `Handed in ${when(r.submittedAt)}` : `${r.tasksDone} tasks done`}</small></span>
-          {r.pct !== null && <em>{r.pct}%</em>}
+          {r.pct !== null && <em>{nowPct(r)}%</em>}
         </button>)}
         <button type="button" role="radio" aria-checked={other} onClick={() => { setFrom(null); setOther(true); setTitle(''); }}><span><b>Something else</b><small>A talk, a project, or work on paper</small></span></button>
       </div>}

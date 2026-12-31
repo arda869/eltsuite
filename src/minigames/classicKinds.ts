@@ -1,3 +1,4 @@
+import { endMark } from '../lib/fullStop';
 import type { Ctx, KindRules, Panel } from './kinds';
 import { playable, type MiniGame, type MiniItem } from './model';
 import {
@@ -137,7 +138,7 @@ export const ODD: Partial<KindRules> = {
   letters: (g) => Math.max(40, ...things(g).map((i) => i.c.length + 14)),
   plate: (c) => {
     const { shown, found, k } = oddNow(c), odd = found ?? shown.find((x) => x.odd)!;
-    if (c.ended) return [k.o ? 'Out of time.' : '', `${cap(odd.w)}.`, odd.why].filter(Boolean).join(' ');
+    if (c.ended) return [k.o ? 'Out of time.' : '', cap(odd.w) + endMark(odd.w), odd.why].filter(Boolean).join(' ');
     return found ? `Why is “${found.w}” the odd one out?` : 'Which is the odd one out?';
   },
   panel: (c): Panel | null => {

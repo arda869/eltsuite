@@ -2,7 +2,8 @@ import { collection, doc, getDoc, getDocs, query, updateDoc, where } from 'fireb
 import { auth, db } from './firebase';
 import { showUndo } from '../components/UndoToast';
 import { canTeachLive, switchedMessage, type LessonMode } from './lessonMode';
-import { isAlone, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE } from './itemKind';
+import { isAlone, KIND_LABEL, kindOfItem, newTest, NEW_SELF_PRACTICE } from './itemKind';
+import { mayStopTest } from './testChoice';
 import { isLive, liveRef, setLive, type LiveState } from './live';
 import { ask } from './ask';
 import { updateItem, type Item } from './classes';
@@ -69,18 +70,19 @@ export async function switchLessonMode(at: LessonAt, from: LessonMode, to: Lesso
 
 // Change what something in a class is: one of the three lesson types, or self-practice. Its tasks,
 // dates and answers stay as they are. An exam that stops being one opens its answers to learners and
-// can't be made an exam again, so that is asked first and has no Undo.
+// can't be made an exam again, so that is asked first and has no Undo. A test can change until a learner starts it.
 export async function changeKind(classId: string, item: Item, to: LessonMode | 'self') {
   const from = kindOfItem(item), at = { classId, itemId: item.id };
   if (from === to || isAlone(item)) return;
-  if (from !== 'self' && from !== 'exam' && to !== 'self') return void (await switchLessonMode(at, from as LessonMode, to, item.title));
+  if (from !== 'self' && from !== 'exam' && from !== 'test' && to !== 'self') return void (await switchLessonMode(at, from as LessonMode, to, item.title));
   if (from === 'self' && to !== 'self' && !canTeachLive(to) && !(await leaveLive(at, item.title))) return;
+  if (from === 'test' && !(await mayStopTest(classId, item))) return;
   if (from === 'exam' && !(await ask(`Change the exam “${item.title}” to ${to === 'self' ? 'self-practice' : KIND_LABEL[to].toLowerCase()}? Learners can then open it without a timer, check their answers and see the right ones. You can’t make it an exam again.`, { ok: 'Change it' }))) return;
   const patch = to === 'self' ? { type: NEW_SELF_PRACTICE } : { type: 'lesson' as const, mode: to };
-  await updateItem(classId, item.id, patch);
+  await updateItem(classId, item.id, from === 'test' ? { ...patch, exam: null, examReleased: false } : patch);
   if (to !== 'self') announce({ at, mode: to });
   if (from === 'exam') return;
-  const back = from === 'self' ? { type: item.type } : { type: 'lesson' as const, mode: from as LessonMode };
+  const back = from === 'test' ? newTest(item.exam?.minutes ?? null) : from === 'self' ? { type: item.type } : { type: 'lesson' as const, mode: from as LessonMode };
   showUndo(to === 'self' ? `“${item.title}” is self-practice now. Learners do it in their own time.` : switchedMessage(to), async () => {
     await updateItem(classId, item.id, back);
     if (back.type === 'lesson') announce({ at, mode: from as LessonMode });

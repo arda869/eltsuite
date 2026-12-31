@@ -6,7 +6,7 @@ import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Item } from './classes';
 import type { AnswerDoc } from './tasks';
-import { settleExam, type ExamRun } from './exam';
+import { settleExam, withExtra, type ExamRun, type SavedExtra } from './exam';
 import { nextSettling, withExamMarks, withGiven, type ExamMarks } from './examResults';
 
 function useDocs<T>(path: string | null, field?: string, value?: string) {
@@ -39,15 +39,16 @@ export const examsOf = (items: Item[]): OpenExam[] => items.filter((i) => i.type
 /** While a teacher has the class open: exams whose time is over are handed in, and what isn't marked yet is marked. */
 export function useExamsSettled(classId: string, exams: OpenExam[], on: boolean) {
   const path = on && classId && exams.length ? `classes/${classId}` : null;
-  const runs = useDocs<ExamRun>(path && `${path}/examRuns`), marks = useDocs<ExamMarks>(path && `${path}/examMarks`);
+  const runs = useDocs<ExamRun>(path && `${path}/examRuns`), marks = useDocs<ExamMarks>(path && `${path}/examMarks`), extras = useDocs<SavedExtra>(path && `${path}/extraTime`);
   const [tick, setTick] = useState(0), tried = useRef(new Map<string, number>());
   const key = JSON.stringify(exams);
   useEffect(() => {
-    if (!runs || !marks) return;
+    if (!runs || !marks || !extras) return;
+    const timed = withExtra(runs, extras);
     let next = Infinity;
     const now = Date.now();
     for (const e of JSON.parse(key) as OpenExam[]) {
-      const at = nextSettling(e, runs, marks, now);
+      const at = nextSettling(e, timed, marks, now);
       if (at === null) continue;
       // Asked at most once a minute for each exam, so a server that can't answer isn't asked over and over.
       const due = Math.max(at, (tried.current.get(e.scope) ?? 0) + 60_000);
@@ -59,5 +60,5 @@ export function useExamsSettled(classId: string, exams: OpenExam[], on: boolean)
     if (next === Infinity) return;
     const timer = window.setTimeout(() => setTick((n) => n + 1), Math.min(next - now + 500, 2 ** 31 - 1));
     return () => window.clearTimeout(timer);
-  }, [classId, key, runs, marks, tick]);
+  }, [classId, key, runs, marks, extras, tick]);
 }

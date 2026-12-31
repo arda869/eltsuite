@@ -9,13 +9,13 @@ import { hasNotes } from './privateNotes';
 /** Asks before a lesson (or a practice, exam or set of cards) is deleted, the same from the class and from the lesson. The
  *  server takes everything that goes with it (functions/learning/lesson-bin.js), every teacher's notes too. Only your
  *  own can be named here: a colleague's are theirs to know about. A lesson being taught stays: learners are in it. */
-export async function askDelete(classId: string, item: Pick<Item, 'id' | 'title' | 'type' | 'tool'>, uid?: string) {
+export async function askDelete(classId: string, item: Pick<Item, 'id' | 'title' | 'type' | 'tool' | 'exam'>, uid?: string) {
   const live = await getDoc(liveRef(classId)).then((s) => s.data() as LiveState | undefined, () => undefined);
   if (isLive(live) && live?.itemId === item.id) {
     await tell(`“${item.title}” is being taught now, so you can’t delete the lesson yet. Open the lesson and press End the lesson. Then you can delete the lesson.`);
     return false;
   }
-  const thing = item.type === 'lesson' ? 'lesson' : isMaterial(item) || isAlone(item) ? kindNoun(item) : GROUP_ONE[groupOf(item.type)].toLowerCase();
+  const thing = item.type === 'lesson' ? 'lesson' : isMaterial(item) || isAlone(item) ? kindNoun(item) : GROUP_ONE[groupOf(item)].toLowerCase();
   const kept = `You can restore the ${thing} for ${DELETE_AFTER_DAYS} days, from Recently deleted in this class. After that, we delete the ${thing} for good.`;
   if (isMaterial(item)) {
     const tool = toolOf(item);

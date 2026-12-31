@@ -79,7 +79,10 @@ try {
   await put('users/u1', { ...(await read('users/u1')), avatar: 'fox' }); await put('classes/a/avatars/fox', { uid: 'u1', name: 'Leo Wong', learnerId: 'L1' });
   await put('chats/g', { kind: 'group', classId: 'a', members: ['teacher', 'L1', 'L2'], names: { L1: 'Leo Wong' } }); await put('chats/d', { kind: 'dm', classId: 'a', members: ['teacher', 'L1'], names: {} });
   await put('classes/a/threads/d1', { by: 'u1', byName: 'Leo Wong', learnerId: 'L1', title: 'Films', at: 4 });
+  await put('classes/a/support/L1', { size: 'XL', script: true }); await put('classes/a/support/L2', { size: 'L' });
   const done = await move();
+  // What helps them goes with them, and nobody else's does.
+  assert.deepEqual(await read('classes/b/support/L1'), { size: 'XL', script: true }); assert.equal(await read('classes/a/support/L1'), undefined); assert.deepEqual(await read('classes/a/support/L2'), { size: 'L' });
   assert.equal(done.name, 'Leo Wong'); assert.match(done.pin, /^[1-9]\d{3}$/); assert.deepEqual(Object.keys(done), ['name', 'pin']);
   assert.deepEqual(sets, [['u1', `BBB-222#${done.pin}`]]);
   for (const p of ['learners/L1', 'secrets/L1', 'members/u1']) { assert.equal(await read(`classes/a/${p}`), undefined); assert.ok(await read(`classes/b/${p}`), p); }
@@ -107,7 +110,9 @@ try {
   assert.deepEqual([(await read('users/u1')).movedFrom, await read('classes/a/movedLearners/L1'), !!(await read('classes/b/movedLearners/L1')), (await read('classes/a')).learnerCount, (await read('classes/b')).learnerCount], [['b'], undefined, true, 2, 1]);
   // When their account goes, so do their voice recordings in the class they left, and not their other files.
   await put('classes/b/files/v', { owner: 'u1', use: 'say' }); await put('classes/b/files/w', { owner: 'u1' });
+  await put('classes/a/support/L1', { script: true });
   await deleteLearnerIdentityForClass(db, identities, teacher, { classId: 'a', learnerId: 'L1' });
+  assert.equal(await read('classes/a/support/L1'), undefined);
   assert.deepEqual([await read('classes/b/files/v'), !!(await read('classes/b/files/w'))], [undefined, true]);
 
   // What stops a move, with nothing changed.

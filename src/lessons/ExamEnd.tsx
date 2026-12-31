@@ -2,17 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { assessTask } from '../lib/assessment';
 import type { Item } from '../lib/classes';
+import { examWord } from '../lib/itemKind';
 import { examSays, partLabel, partResult, tidy } from '../lib/lessonEnd';
 import { pointsOf, useMyAnswersState } from '../lib/reports';
 import type { Task } from '../lib/tasks';
 import { tr } from '../lib/terms';
 import { EndPage } from './EndPage';
 
-/** An exam once it is handed in, and once its results are shared. */
+/** A test or an exam once it is handed in, and once its results are shared. */
 export function ExamEnd({ classId, uid, name, item, tasks, shared, young, late, onBack }: {
   classId: string; uid: string; name: string; item: Item; tasks: Task[]; /** The teacher has shared the results. */ shared: boolean; young: boolean;
   /** The time ran out: 'over', or 'cut' when the last words came too late to be saved. */ late: '' | 'over' | 'cut'; onBack: () => void;
 }) {
+  const word = examWord(item);
   const { list, loaded, error } = useMyAnswersState(shared ? classId : '', uid);
   const work = useMemo(() => tasks.filter((t) => t.kind !== 'section'), [tasks]);
   const mine = (id: string) => list.find((a) => a.itemId === item.id && a.taskId === id);
@@ -33,11 +35,11 @@ export function ExamEnd({ classId, uid, name, item, tasks, shared, young, late, 
     <div className="frame-inner"><div className="frame-body">
       <EndPage young={young} now={view} cheer
         ring={view === 'in' || (view === 'ready' && !total) ? 'tick' : view === 'ready' ? { done: score, of: total, says: `${tidy(score)}/${tidy(total)}` } : undefined}
-        title={view === 'in' ? `Your exam is handed in, ${first}` : view === 'wait' ? 'One moment…' : view === 'stuck' ? 'We couldn’t load your results' : `Your results, ${first}`}
+        title={view === 'in' ? `Your ${word} is handed in, ${first}` : view === 'wait' ? 'One moment…' : view === 'stuck' ? 'We couldn’t load your results' : `Your results, ${first}`}
         say={view === 'in' ? <>
-          {late && <p>Your time is up, so we handed in your exam.</p>}
+          {late && <p>Your time is up, so we handed in your {word}.</p>}
           {late === 'cut' && <p>{tr('The last words you wrote here came too late to be saved. Tell your teacher.')}</p>}
-          <p>{tr('Your teacher has your exam. When your teacher shares the results, you will see them here.')}</p>
+          <p>{tr(`Your teacher has your ${word}. When your teacher shares the results, you will see them here.`)}</p>
         </> : <p>{view === 'wait' ? 'Getting your results…' : view === 'stuck' ? 'Your work is safe. Check your internet, then try again.' : tr(text)}</p>}
         lists={view === 'ready' ? [{ title: 'Each part', rows: parts.map(({ t, i, r }) => ({ id: t.id, label: t.title.trim() || `Part ${i + 1}`, says: partLabel(r), to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` })) }] : []}
         acts={<>

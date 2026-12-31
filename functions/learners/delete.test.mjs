@@ -22,7 +22,7 @@ test('class teacher can delete the matching learner identity', async () => {
   const f = fixture();
   assert.deepEqual(await deleteLearnerIdentityForClass(f.db, f.identities, f.request, f.data), { deleted: true });
   assert.deepEqual(f.deleted, ['learner-uid']);
-  assert.deepEqual(f.counts, ['chatPins/learner', 'writingStops/learner', 'reportUse/learner', 'spokenWordUse/learner-uid', 'aiAgreements/learner-uid'], 'how many sounds they asked for today, their answer about AI and the like go too');
+  assert.deepEqual(f.counts, ['classes/class/support/learner', 'chatPins/learner', 'writingStops/learner', 'reportUse/learner', 'spokenWordUse/learner-uid', 'aiAgreements/learner-uid'], 'what helps them, how many sounds they asked for today, their answer about AI and the like go too');
 });
 
 test('their voice recordings, what they marked in recordings and what was suggested about them go too, and nobody else’s', async () => {

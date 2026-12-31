@@ -2389,6 +2389,15 @@ button.pq-col-head { border: 0; background: none; padding: 0; line-height: 1.7; 
 .type-pick { appearance: none; -webkit-appearance: none; border: 0; background: transparent; padding: 0; cursor: pointer; font-family: var(--sans); }
 .type-pick:hover, .type-pick:focus { outline: none; text-decoration: underline; }
 .exam-set { display: flex; flex-direction: column; gap: 8px; }
+.extra-time { display: grid; gap: 8px; justify-items: start; }
+.extra-time-h { font-weight: 700; }
+.extra-time ul { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.extra-time li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.extra-time li b { display: block; }
+.extra-time li span span { color: var(--muted); font-size: 12.5px; }
+.extra-time-how { display: flex; gap: 8px; }
+.extra-time-how input { flex: none; width: 88px !important; }
+.extra-time-how > :last-child { flex: 1; }
 .exam-reopen ul { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 8px; }
 .exam-reopen .field { display: grid; gap: 4px; margin-bottom: 16px; }
 .exam-again { display: grid; gap: 4px; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 12px; font-family: var(--sans); font-size: 14px; }
@@ -4209,6 +4218,10 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .ld-who h2 { margin: 0; font: 600 24px/1.15 var(--serif); }
 .ld-now { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; } .ld-now b { color: var(--accent-text); } .ld-now a { color: var(--ink); }
 .ld-acts { display: flex; gap: 8px; align-items: center; }
+.lsup .set-row { padding: 12px 0; } .lsup > .hint { margin: 12px 0 0; }
+.lsup-size { display: flex; flex-direction: column; gap: 8px; padding: 12px 4px; } .lsup-size .seg { align-self: stretch; } .lsup-size .seg button { flex: 1; min-height: 44px; }
+.pho-sheet.lsup > .hint { margin: 8px 4px 16px; }
+.lsup-mine { display: flex; flex-direction: column; gap: 4px; padding: 12px 0 0; border-top: 1px solid var(--hair); } .lsup-mine ul { margin: 0; padding-left: 20px; }
 .ld-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .ld-stats > span { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--card, #fff); box-shadow: 0 0 0 1px var(--hair); }
 .ld-stats b { font: 600 22px/1.1 var(--serif); color: var(--ink); } .ld-stats b small { font: 400 13px var(--sans); color: var(--muted); }

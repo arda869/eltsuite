@@ -8,7 +8,7 @@ import type { UploadAnswer } from '../editor/UploadNode';
 import { tr } from '../lib/terms';
 import { examScope } from '../lib/exam';
 import { ReopenExam } from './ReopenExam';
-import { addAttendance, averageOf, correctAttendance, fromPieces, isIn, itemAverage, itemResult, minutesOf, removeAttendance, restoreAttendance, STATUS_LABEL, statusText, timeInClass, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
+import { addAttendance, averageOf, correctAttendance, FIRST_COUNTS, fromPieces, isIn, itemAverage, itemResult, minutesOf, nowPct, removeAttendance, restoreAttendance, scoreSays, STATUS_LABEL, statusText, timeInClass, triesSay, useAttendance, useClassAnswers, useKeptShared, type Attendance, type ItemResult, type Status } from '../lib/reports';
 import { mistakeName, useMistakes } from '../lib/mistakes';
 import { discussionSettings, participation } from '../lib/discussion';
 import { useEffect } from 'react';
@@ -16,7 +16,7 @@ import { UiIcon } from './UiIcon';
 import { PhoneSheet, SheetRow } from './phone/PhoneSheet';
 import { ReportDownload } from './ReportDownload';
 import type { Report } from '../lib/reportFiles';
-import { GROUP_LABEL, GROUP_ONE, groupOf, isWork, kindLabel, toolOf, type Group } from '../lib/itemKind';
+import { examWord, GROUP_LABEL, GROUP_ONE, groupOf, GROUPS, isWork, kindLabel, toolOf, type Group } from '../lib/itemKind';
 import { hasReports, learnersOpenIt, modeOfItem } from '../lib/lessonMode';
 import { monthNumbers } from '../lib/classList';
 import { useWaitingInStep } from '../lib/waitingSync';
@@ -50,7 +50,7 @@ const MarkWork = lazy(() => import('./MarkWork').then((m) => ({ default: m.MarkW
 // Set work with a date that learners do on screen. Flashcards and a PDF given to the class have their own page with this on it;
 // an exam whose results are out is over.
 const canRemind = (i: Item) => !!i.due && i.type !== 'flashcards' && !i.givenPdf && !i.examReleased && learnersOpenIt(modeOfItem(i));
-const typeName = (i: Item) => (toolOf(i) ? kindLabel(i) : GROUP_ONE[groupOf(i.type)]);
+const typeName = (i: Item) => (toolOf(i) ? kindLabel(i) : GROUP_ONE[groupOf(i)]);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '');
 // Work still in progress has a last answer, never a day it was handed in.
 const handedIn = (r: ItemResult) => (isIn(r.status) && when(r.submittedAt)) || '–';
@@ -68,13 +68,16 @@ function Pct({ v }: { v: number | null }) {
   return v === null ? <span className="hint">–</span> : <span className={'rp-pct' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%</span>;
 }
 
+/** A score in words, or the first and the latest when a learner did the work again. */
+const Score = ({ r }: { r: ItemResult }) => (r.first ? <>{triesSay(r)}</> : <>{r.score} / {r.total} · <Pct v={r.pct} /></>);
+
 /** A learner's average, and what it is from. */
 const Avg = ({ pct, n }: { pct: number | null; n: number }) => <><Pct v={pct} />{pct !== null && <small className="rp-from">{fromPieces(n)}</small>}</>;
 
 // A result as a tinted cell: the number says it, the tint only helps the eye along a row.
-function Cell({ v, late, status, toMark, game }: { /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; late?: boolean; status: Status; toMark?: number }) {
+function Cell({ v, now, late, status, toMark, game }: { /** What a minigame's score says, where there is no mark. */ game?: string; v: number | null; /** The latest try, when it is another score. */ now?: number | null; late?: boolean; status: Status; toMark?: number }) {
   if (v === null) return <span className={'rp-cell none s-' + status}>{status === 'not-started' ? <><span aria-hidden="true">–</span><span className="sr-only">Not started</span></> : toMark ? `${toMark} to mark` : isIn(status) && game ? game : STATUS_LABEL[status]}</span>;
-  return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{late && <small>late</small>}</span>;
+  return <span className={'rp-cell' + (v >= 80 ? ' good' : v < 50 ? ' low' : '')}>{v}%{now != null && <small>now {now}%</small>}{late && <small>late</small>}</span>;
 }
 
 export function Reports({ c, items: all, learners, moved = [], topics = [], initialItem, start, onLearner, onInside }: { /** On a phone: what is open over the class's tabs. */ onInside?: (x: Inside | null) => void; /** Opens on the work to mark (from the Classes page). */ start?: 'mark'; c: ClassDoc; items: Item[]; /** Set work in a hidden or locked topic is closed too. */ topics?: Topic[]; learners: Learner[]; /** Moved to another class since: their work is still here, outside the averages. */ moved?: Learner[]; initialItem?: Item | null; /** Opens a learner's own page; without it, their results open here. */ onLearner?: (id: string) => void }) {
@@ -92,7 +95,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const [by, setBy] = useState<'learners' | 'lessons'>('learners'), [came, setCame] = useState('');
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
   const items = useMemo(() => all.filter((i) => isWork(i) && (hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id))), [all, answers, attendance]);
-  const list = useMemo(() => items.filter((i) => !type || groupOf(i.type) === type).sort((a, b) => a.order - b.order), [items, type]);
+  const list = useMemo(() => items.filter((i) => !type || groupOf(i) === type).sort((a, b) => a.order - b.order), [items, type]);
   const roster = [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const everyone = useMemo(() => [...learners, ...moved], [learners, moved]);
   const byLearner = (uid: string) => answers.filter((a) => a.learnerUid === uid);
@@ -114,6 +117,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
     const pieces = answersIn(item, learner);
     return pieces.length ? <button type="button" className="rp-open" aria-label={`${learner.displayName}’s answers in “${item.title}”: ${r.pct === null ? [statusText(r, item), isIn(r.status) && !r.toMark && game].filter(Boolean).join(', ') : `${r.pct}%`}`} onClick={() => setReading(pieces)}>{words}</button> : words;
   };
+  const firstNote = (of: Item[], uid = '') => of.some((i) => roster.some((l) => (!uid || l.authUid === uid) && itemResult(i, byLearner(l.authUid), l.id).first)) && <p className="hint rp-first">{FIRST_COUNTS}</p>;
   const inClass = (uid: string) => timeInClass(attendance, uid);
   const liveItems = items.filter((i) => attendance.some((a) => a.itemId === i.id)).sort((a, b) => a.order - b.order);
   // Lessons taught and deleted since: their minutes still count, together in a column of their own.
@@ -136,9 +140,9 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       const rs = list.map((i) => itemResult(i, byLearner(l.authUid), l.id));
       const att = inClass(l.authUid);
       const a = avg(l.authUid);
-      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r, n) => (r.pct === null ? statusText(r, list[n]) : `${r.pct}%${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
+      return [l.displayName, a === null ? '' : `${a}%`, ...rs.map((r, n) => (r.pct === null ? statusText(r, list[n]) : `${r.pct}%${r.first ? `, now ${nowPct(r)}%` : ''}${r.late ? ' late' : ''}`)), att.lessons, att.minutes];
     }),
-    note: 'Scores are percentages, so you can compare tasks of different lengths.',
+    note: 'Scores are percentages, so you can compare tasks of different lengths.' + (list.some((i) => roster.some((l) => itemResult(i, byLearner(l.authUid), l.id).first)) ? ` ${FIRST_COUNTS}` : ''),
   });
   const learnerReport = (uid: string): Report => {
     const l = roster.find((x) => x.authUid === uid);
@@ -156,8 +160,9 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       columns: ['Item', 'Type', 'Status', 'Score', 'Percent', 'Handed in'],
       rows: list.map((i) => {
         const r = itemResult(i, byLearner(uid));
-        return [i.title, typeName(i), statusText(r, i) + (r.late ? ', late' : ''), r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)];
+        return [i.title, typeName(i), statusText(r, i) + (r.late ? ', late' : ''), scoreSays(r), r.pct === null ? '' : `${r.pct}%`, handedIn(r)];
       }),
+      ...(list.some((i) => itemResult(i, byLearner(uid)).first) ? { note: FIRST_COUNTS } : {}),
     };
   };
   const itemReport = (item: Item): Report => {
@@ -172,7 +177,8 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
         ...(item.due ? ([['late', String(rs.filter((x) => x.r.late).length)]] as [string, string][]) : []),
       ],
       columns: [tr('Learner'), 'Status', 'Tasks done', 'Score', 'Percent', 'Handed in'],
-      rows: rs.map(({ l, r }) => [l.displayName, statusText(r, item) + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, r.pct === null ? '' : `${r.score} / ${r.total}`, r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
+      rows: rs.map(({ l, r }) => [l.displayName, statusText(r, item) + (r.late ? ', late' : ''), `${r.tasksDone} of ${r.tasksTotal}`, scoreSays(r), r.pct === null ? '' : `${r.pct}%`, handedIn(r)]),
+      ...(rs.some((x) => x.r.first) ? { note: FIRST_COUNTS } : {}),
     };
   };
   const attendanceReport = (): Report => ({
@@ -212,7 +218,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const of = (n: number) => (n === roster.length ? (n === 1 ? tr('Your one learner has') : tr(`All ${n} learners have`)) : n ? tr(`${n} of ${roster.length} learners ${n === 1 ? 'has' : 'have'}`) : 'Nobody has');
   const started = done.filter((x) => x.some((s) => s !== 'not-started')).length, handed = done.filter((x) => x.some((s) => s === 'submitted' || s === 'marked')).length;
   // One task handed in is not yet the whole lesson.
-  const whole = `finished a whole ${type === 'exam' ? 'exam' : 'lesson'}`;
+  const whole = `finished a whole ${type === 'exam' || type === 'test' ? type : 'lesson'}`;
   const classLine = started ? (handed === started ? `${of(handed)} ${whole}.` : `${of(started)} started. ${of(handed)} ${whole}${handed ? '' : ' yet'}.`) : 'Nobody has started yet.';
 
   const month = monthNumbers(all), month_ = !c.session && (month.taught || month.set) ? ` This month: ${[month.taught ? `${month.taught} ${month.taught === 1 ? 'lesson' : 'lessons'} taught` : '', month.set ? `${month.set} self-practice due` : ''].filter(Boolean).join(' and ')}.` : '';
@@ -238,7 +244,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   const types = view === 'class' && items.length > 1 && (
     <NSelect value={type} onChange={(e) => setType(e.target.value as typeof type)} aria-label="Type">
       <option value="">Everything</option>
-      {(['lesson', 'self', 'exam'] as const).filter((t) => items.some((i) => groupOf(i.type) === t)).map((t) => (
+      {GROUPS.filter((t) => items.some((i) => groupOf(i) === t)).map((t) => (
         <option key={t} value={t}>
           {GROUP_LABEL[t]}
         </option>
@@ -280,6 +286,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
           {by === 'lessons' ? <PhoneLessons onOpen={openItem} rows={list.map((i) => { const rs = roster.map((l) => itemResult(i, byLearner(l.authUid), l.id)), n = rs.filter((r) => isIn(r.status)).length, on = rs.filter((r) => r.status !== 'not-started').length;
             return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
           : <PhoneResults rows={[...roster, ...gone].map((l) => ({ learner: l, moved: gone.includes(l), avg: mean(l.authUid).pct, from: mean(l.authUid).n, last: lastOf(l) }))} faces={faces} onOpen={(l) => openLearner(l.authUid)} />}
+          {firstNote(list)}
         </>
       )}
       {!(phone && roster.length && list.length) && view === 'class' && (roster.length && list.length ? (
@@ -312,7 +319,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                       <td><Avg {...mean(l.authUid)} /></td>
                       {shown.map((i) => {
                         const r = itemResult(i, byLearner(l.authUid), l.id);
-                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} late={r.late} status={r.status} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
+                        return <td key={i.id} className="rp-col">{result(i, l, r, <Cell v={r.pct} now={r.first && nowPct(r)} late={r.late} status={r.status} toMark={r.toMark} game={gameScore(i.id, l.authUid)} />, gameScore(i.id, l.authUid))}</td>;
                       })}
                       <td className="rp-rest" aria-hidden="true" />
                     </tr>
@@ -326,6 +333,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
               </button>
             )}
           </div>
+          {firstNote(shown)}
         </>
       ) : <p className="cw-topic rp-empty">{roster.length ? tr('No results yet. Scores appear here when learners do a lesson or self-practice.') : tr('No learners yet. Add them in Learners to see their results here.')}</p>)}
 
@@ -388,13 +396,14 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                         <td>
                           {result(i, everyone.find((l) => l.authUid === learnerId)!, r, <StatusTag r={r} item={i} />)}
                         </td>
-                        <td>{r.pct === null ? <span className="hint">–</span> : result(i, everyone.find((l) => l.authUid === learnerId)!, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
+                        <td>{r.pct === null ? <span className="hint">–</span> : result(i, everyone.find((l) => l.authUid === learnerId)!, r, <Score r={r} />)}</td>
                         <td className="hint">{handedIn(r)}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+              {firstNote(list, learnerId)}
             </>
           )}
         </>
@@ -414,7 +423,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                 <>
                   <span className="rp-summary">
                     <span>
-                      <strong>{done}</strong> of {roster.length} {toolOf(item) === 'minigame' ? 'played' : `handed in ${item.type === 'exam' ? 'the exam' : 'every task'}`}
+                      <strong>{done}</strong> of {roster.length} {toolOf(item) === 'minigame' ? 'played' : `handed in ${item.type === 'exam' ? `the ${examWord(item)}` : 'every task'}`}
                     </span>
                     {item.due && (
                       <span>
@@ -432,8 +441,8 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                   {/* A game's own table, with the scores, is under this one. */}
                   {toolOf(item) === 'minigame' && canMark ? null : phone ? <PhonePeople label={tr('Learners')} rows={[...rs, ...gone.map((l) => ({ l, r: itemResult(item, byLearner(l.authUid), l.id) })).filter((x) => x.r.tasksDone > 0 || isIn(x.r.status))].map(({ l, r }) => {
                     const work = answersIn(item, l);
-                    return { id: l.id, name: l.displayName, face: faces[l.id], line: [statusText(r, item) + (r.late ? ', late' : ''), r.status !== 'not-started' && `${r.tasksDone} of ${r.tasksTotal} tasks`, handedIn(r) !== '–' && handedIn(r), gone.includes(l) && 'moved'].filter(Boolean).join(' · '),
-                      end: r.pct === null ? (r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : null) : <><b>{r.pct}%</b><small>{r.score} of {r.total}</small></>, onOpen: () => (work.length ? setReading(work) : openLearner(l.authUid)),
+                    return { id: l.id, name: l.displayName, face: faces[l.id], line: [statusText(r, item) + (r.late ? ', late' : ''), r.status !== 'not-started' && `${r.tasksDone} of ${r.tasksTotal} tasks`, triesSay(r), handedIn(r) !== '–' && handedIn(r), gone.includes(l) && 'moved'].filter(Boolean).join(' · '),
+                      end: r.pct === null ? (r.toMark ? <span className="pc-chip is-mark">{r.toMark} to mark</span> : null) : <><b>{r.pct}%</b><small>{r.first ? 'first try' : `${r.score} of ${r.total}`}</small></>, onOpen: () => (work.length ? setReading(work) : openLearner(l.authUid)),
                       under: item.type === 'exam' && canMark && isIn(r.status) && l.authUid ? <div className="pc-under"><ReopenExam small classId={c.id} scope={examScope(item, undefined)!} itemId={item.id} uid={l.authUid} name={l.displayName.split(' ')[0]} /></div> : undefined };
                   })} /> : <table className="rp-table">
                     <thead>
@@ -455,12 +464,13 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                           <td className="hint">
                             {r.tasksDone} of {r.tasksTotal}
                           </td>
-                          <td>{r.pct === null ? <span className="hint">–</span> : result(item, l, r, <>{r.score} / {r.total} · <Pct v={r.pct} /></>)}</td>
+                          <td>{r.pct === null ? <span className="hint">–</span> : result(item, l, r, <Score r={r} />)}</td>
                           <td className="hint">{handedIn(r)}{item.type === 'exam' && canMark && isIn(r.status) && l.authUid && <> <ReopenExam small classId={c.id} scope={examScope(item, undefined)!} itemId={item.id} uid={l.authUid} name={l.displayName.split(' ')[0]} /></>}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>}
+                  {firstNote([item])}
                 </>
               );
             })()}

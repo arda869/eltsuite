@@ -3,6 +3,7 @@ import { deckDocId } from './deck';
 import { useProgress } from './study';
 import { isRight, placeLabel, qKey, standing, teamOf, type RaceState } from './race';
 import { sendRaceAnswer } from './raceLive';
+import { quotedEnd } from '../lib/fullStop';
 import './race.css';
 
 // Flashcards race on a learner's phone, in the live lesson: their team, each question and its
@@ -67,7 +68,7 @@ export function RacePhone({ classId, itemId, race, uid, learnerId }: { classId: 
       </div>
       <p className={'rp-say' + (reveal ? (ok ? ' ok' : ' no') : '')} role="status">
         {!reveal ? (answer ? (given ? 'Your answer is in. Wait for the others.' : 'Your team has answered.') : 'Choose the answer.')
-          : ok ? 'Right.' : answer ? `Not this time. The answer is “${race.right}”.` : `No answer this time. The answer is “${race.right}”.`}
+          : ok ? 'Right.' : answer ? `Not this time. The answer is ${quotedEnd(race.right ?? '')}` : `No answer this time. The answer is ${quotedEnd(race.right ?? '')}`}
       </p>
     </section>
   );

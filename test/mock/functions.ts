@@ -375,6 +375,13 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
       const waitMs = Math.max(0,(mediaScriptSessions.get(d.session) ?? Infinity)-Date.now());
       return {data:{mode:'after',script:waitMs?[]:script,waitMs}};
     }
+    // A hidden script is for the learners whose teacher keeps it on for them (functions/media/script-access.js).
+    const { getAuth } = await import('./auth'), me = (await getDoc(doc(db,'users',getAuth().currentUser?.uid ?? '-'))).data();
+    const at = `classes/${d.classId}/items/${d.itemId}`, item = (await getDoc(doc(db, at))).data(), task = (await getDoc(doc(db, `${at}/tasks/${d.taskId}`))).data();
+    if (me?.role === 'learner' && JSON.stringify(task?.content ?? '').includes('"scriptMode":"none"')) {
+      const exam = item?.type === 'exam' ? item.exam ?? {} : task?.exam, helps = (await getDoc(doc(db, `classes/${d.classId}/support/${me.learnerId}`))).data()?.script;
+      if (!helps || (exam && !exam.scripts)) return {data:{mode:'none',script:[]}};
+    }
     return {data:{mode:'button',script}};
   }
   if (name === 'setSharedDocumentLink' || name === 'openSharedDocumentLink') {
@@ -711,7 +718,7 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
   if (name === 'manageExam' || (name === 'assessTask' && !d.shared)) {
     const [A, { adminDb }, { getAuth }] = await Promise.all([import('../../functions/learning/assessment.js'), import('./quiz-admin'), import('./auth')]);
     const auth = { uid: getAuth().currentUser?.uid, token: {} };
-    const run = name === 'assessTask' ? A.assessTaskForLearner : d.action === 'reopen' ? A.reopenExam : d.action === 'settle' ? A.settleExam : A.runExamForLearner;
+    const run = name === 'assessTask' ? A.assessTaskForLearner : d.action === 'reopen' ? A.reopenExam : d.action === 'settle' ? A.settleExam : d.action === 'extra' ? A.setExtraTime : A.runExamForLearner;
     // A slow connection: the answer comes a while after the server did the work.
     try { const data = await run(adminDb as never, auth as never, d as never, serverTime()); await new Promise((r) => setTimeout(r, Number(sessionStorage.getItem('mockAssessMs') || 0))); return { data }; }
     catch (e) { const code = String((e as { code?: string }).code ?? 'internal'); throw Object.assign(e as Error, { code: code.startsWith('functions/') ? code : 'functions/' + code }); }

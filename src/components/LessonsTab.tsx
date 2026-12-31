@@ -7,7 +7,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { feedbackOf, isAlone, isMaterial, isWork, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE, toolOf } from '../lib/itemKind';
+import { examWord, feedbackOf, isAlone, isMaterial, isWork, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE, toolOf } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import type { LessonMode } from '../lib/lessonMode';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
@@ -31,7 +31,7 @@ import { useAuth } from '../lib/auth';
 import { itemProgress, useClassAnswers } from '../lib/reports';
 import { isOnline, usePresence, type Presence } from '../lib/presence';
 import { examsOf, useExamsSettled } from '../lib/examMarks';
-import { classNeeds, itemNeeds, needsLabels, onlySay } from '../lib/needs';
+import { classNeeds, heldCount, heldWord, itemNeeds, needsLabels, onlySay } from '../lib/needs';
 import { piecesToMark, type Piece } from '../lib/markWork';
 import { useWaitingInStep } from '../lib/waitingSync';
 import type { AnswerDoc } from '../lib/tasks';
@@ -127,7 +127,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     void Promise.all([updateItem(c.id, item.id, { topicId, order }), ...others.map((o) => updateItem(c.id, o.id, { order: o.order }))])
       .then(() => showUndo(`“${item.title}” is in its new place.`, () => (rowsWillMove(LIST), Promise.all(was.map((w) => updateItem(c.id, w.id, w.patch))))), () => failed('move it'));
   };
-  // A copy is never an exam: an old exam's copy is self-practice.
+  // An older exam's copy is self-practice; a test's is a test.
   const copyAs = async (to: LessonMode | 'self' | 'exam' | 'same', title: string, done: string) => {
     if (busy.current) return;
     busy.current = true;
@@ -186,7 +186,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const waits = `${open}${need.taskId ? `?task=${encodeURIComponent(need.taskId)}` : ''}`;
   const note: ReactNode = here.length ? <span className="cw-note" data-note="here"><span className="online-dot" aria-hidden="true" />{here.length} in it now<span className="sr-only">: {here.map((p) => p.name).join(', ')}</span></span>
     : talk ? <Link className="cw-note wait" data-note="wait" to={talk.link}>{waitingWords(talk.n)}</Link>
-    : data.edits && (need.mark || need.corrections || need.exams) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{feedbackOf(item) ? waitingWords(need.mark + need.corrections) : needsLabels(need)[0].text}</Link>
+    : data.edits && (need.mark || need.corrections || heldCount(need)) ? <Link className="cw-note wait" data-note="wait" to={waits} onClick={(e) => { if (!data.onMark || e.ctrlKey || e.metaKey || e.shiftKey) return; if (data.onMark(item)) e.preventDefault(); }}>{feedbackOf(item) ? waitingWords(need.mark + need.corrections) : needsLabels(need)[0].text}</Link>
     : item.hidden ? <span className="cw-note" data-note="hidden">Hidden</span>
     : item.locked ? <span className="cw-note" data-note="locked">Locked</span>
     : item.ask ? <AskNote classId={c.id} item={item} of={data.learnerIds.length} />
@@ -452,9 +452,9 @@ function TalksLine({ talks }: { talks: Waiting[] }) {
 // opens the first piece of work, ready to mark; a handed-in exam opens its lesson. No line when nothing waits.
 function NeedsLine({ classId, answers, items, onMark }: { classId: string; answers: AnswerDoc[]; items: Item[]; onMark: (() => void) | null }) {
   const all = classNeeds(answers, items);
-  const held = all.exams ?? 0;
+  const held = heldCount(all);
   if (!all.mark && !all.corrections && !held) return null;
-  const waiting = [...items].sort((a, b) => a.order - b.order).map((i) => ({ i, n: itemNeeds(answers, i) })).filter(({ n }) => n.mark || n.corrections || n.exams);
+  const waiting = [...items].sort((a, b) => a.order - b.order).map((i) => ({ i, n: itemNeeds(answers, i) })).filter(({ n }) => n.mark || n.corrections || heldCount(n));
   const first = waiting[0];
   const where = waiting.length === 1 ? `in “${first.i.title}”` : `in ${waiting.length} places`;
   const mark = all.mark === 1 ? 'answer to mark' : 'answers to mark', fix = all.corrections === 1 ? 'correction waiting' : 'corrections waiting';
@@ -462,11 +462,11 @@ function NeedsLine({ classId, answers, items, onMark }: { classId: string; answe
   const exams = !all.mark && !all.corrections;
   const words = exams ? <>
     <b>{held}</b>{' '}
-    <span>{held === 1 ? 'exam handed in' : 'exams handed in'} {where}. {held === 1 ? 'Its' : 'Their'} results aren’t released yet</span>
-    <span className="cw-needs-go">Open the exam</span>
+    <span>{heldWord(all)} handed in {where}. {held === 1 ? 'Its' : 'Their'} results aren’t released yet</span>
+    <span className="cw-needs-go">Open the {examWord(first.i)}</span>
   </> : <>
     <b>{all.mark || all.corrections}</b>{' '}
-    <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''}{held ? ` and ${held} ${held === 1 ? 'exam' : 'exams'} to release` : ''} {where}</span>
+    <span>{all.mark ? mark : fix}{all.mark && all.corrections ? ` and ${all.corrections} ${fix}` : ''}{held ? ` and ${held} ${heldWord(all)} to release` : ''} {where}</span>
     <span className="cw-needs-go">{all.mark ? 'Mark them' : 'Look at them'}</span>
   </>;
   return onMark && !exams

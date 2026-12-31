@@ -5,7 +5,7 @@ import { allOrNone, deleteTaskIn, fileLessonOf, notesRef, tasksCol, writeShares,
 import { carryMedia, remap } from './fullcopy';
 import { newId } from './tasks';
 import { forAnyone, partsFor, readTaskParts, versionsIn, writeTaskParts, type TaskParts } from './taskParts';
-import { copyOfTask, NEW_SELF_PRACTICE, withoutExam } from './itemKind';
+import { copiedExam, copyOfTask, withoutExam } from './itemKind';
 import type { LessonMode } from './lessonMode';
 import { copiedToo, mayCopy } from '../beside/copies';
 import { copiedDoc } from '../beside/docIn';
@@ -119,7 +119,8 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   const order = all.docs.reduce((m, d) => Math.max(m, (d.data().order as number) ?? 0), -1) + 1;
   const data = item.data() as DocumentData;
   const asked = opts.type ?? (data.type === 'exam' ? 'exam' : undefined);
-  const type = asked === 'exam' ? NEW_SELF_PRACTICE : asked;
+  // An older exam's copy is self-practice, and a test's is a test.
+  const as = asked === 'exam' ? copiedExam(data) : asked ? { type: asked } : null;
   await mayCopy(data, fromClass, toClass, opts.collab ?? 'same');
   const newRef = doc(collection(db, 'classes', toClass, 'items'));
   const ids: Record<string, string> = {}, step = steps(tasks.docs.length * 2 + 1, opts.at);
@@ -132,7 +133,7 @@ export async function copyLesson(fromClass: string, itemId: string, toClass: str
   batch.set(newRef, {
     ...data,
     title: opts.title ?? data.title,
-    ...(type ? { type, exam: null, examReleased: false, due: null, boardPages: [], tool: null } : {}),
+    ...(as ? { exam: null, examReleased: false, due: null, boardPages: [], tool: null, ...as } : {}),
     ...(opts.mode ? { mode: opts.mode } : {}),
     topicId: toClass === fromClass ? (opts.topicId !== undefined ? opts.topicId : data.topicId ?? null) : opts.topicId ?? null,
     order,

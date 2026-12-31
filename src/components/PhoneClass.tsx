@@ -96,7 +96,7 @@ export function PhoneMore({ rows }: { rows: { label: string; onClick: () => void
 
 export type WorkRow = { id: string; title: string; type: string; tasks: string; pct: number | null; toMark: number; started: boolean; status: string; to: string; onOpen?: () => void };
 /** One learner: six numbers, every lesson, and what they did. */
-export function PhoneLearner({ now, stats, work, activity: all, empty, lost, classId, filters, kindOf }: { /** The kinds of activity it can show alone. */ filters: string[]; kindOf: (a: Activity) => string; now?: ReactNode; stats: [string, string][]; work: WorkRow[]; activity: Activity[] | null; /** Said when there is no activity. */ empty: string; lost?: ReactNode; classId: string }) {
+export function PhoneLearner({ note, now, stats, work, activity: all, empty, lost, classId, filters, kindOf }: { /** The kinds of activity it can show alone. */ filters: string[]; kindOf: (a: Activity) => string; /** Said once, under their work. */ note?: string; now?: ReactNode; stats: [string, string][]; work: WorkRow[]; activity: Activity[] | null; /** Said when there is no activity. */ empty: string; lost?: ReactNode; classId: string }) {
   const [only, setOnly] = useState(filters[0]), activity = only === filters[0] ? all : all && all.filter((a) => kindOf(a) === only);
   const [every, setEvery] = useState(false), few = every || !activity || activity.length <= FEW + 2 ? activity : activity.slice(0, FEW);
   // What waits for the teacher first, then what went badly, then the rest from the newest; what isn't started is last.
@@ -120,6 +120,7 @@ export function PhoneLearner({ now, stats, work, activity: all, empty, lost, cla
           </Row>
         ))}
       </ul> : <p className="cw-topic rp-empty">Nothing in this class yet.</p>}
+      {note && <p className="hint pc-note">{note}</p>}
       <h2>Activity</h2>
       {!!all?.length && <div className="pc-only" role="radiogroup" aria-label="What to show">{filters.map((f) => <button key={f} type="button" role="radio" aria-checked={only === f} onClick={() => setOnly(f)}>{f}</button>)}</div>}
       {lost}

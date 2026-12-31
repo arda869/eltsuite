@@ -7,6 +7,7 @@ import { Letters, Options, SayButton, Speaker, type Heard } from './Modes';
 import { GAP } from './sides';
 import { promptOf, sidesOf, targetFirst, type Accent, type Sides, type Verdict } from './study';
 import { buzz } from '../lib/buzz';
+import { endMark } from '../lib/fullStop';
 
 // One question about a word, drawn once: Practise, Learn, Write and Spell all show this. The words asked about are
 // in the middle, the options or the line to write on under them, and one main button at the foot.
@@ -26,12 +27,13 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
 }) {
   const [typed, setTyped] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const go = useRef<HTMLButtonElement>(null);
+  const go = useRef<HTMLButtonElement>(null), asked = useRef<HTMLDivElement>(null);
   const writing = kind !== 'choose';
   // Nobody is marked on a word they couldn't hear.
   const silent = kind === 'listen' && sound === 'failed' && !fb;
-  useEffect(() => { if (writing) input.current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (fb) go.current?.focus({ preventScroll: true }); }, [fb]);
+  // Each question takes the keyboard: to the line to write on, or to the card, which reads the word. The options come next.
+  useEffect(() => { (writing ? input : asked).current?.focus({ preventScroll: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!fb) return; go.current?.focus({ preventScroll: true }); go.current?.closest('.fl-foot')?.scrollIntoView({ block: 'nearest' }); }, [fb]);
   useEffect(() => { if (fb) buzz(fb.verdict === 'right' ? 'done' : 'no'); }, [fb?.verdict]); // eslint-disable-line react-hooks/exhaustive-deps
   // Heard and finished in a sentence, when the example has a gap: more to go on than the word alone.
   const cue = gapOf(s, kind);
@@ -46,7 +48,7 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
   return (
     <form className={'fl-q k-' + kind} onSubmit={(e) => { e.preventDefault(); if (fb) onNext(); else if (writing && !silent) onWrite?.(typed); }}>
       <h2 className="fl-q-k">{head}</h2>
-      <div className={'fl-card' + (pic ? ' has-pic' : '')}>
+      <div className={'fl-card' + (pic ? ' has-pic' : '')} ref={asked} {...(writing ? {} : { tabIndex: -1, role: 'group', 'aria-label': [head, s.front].filter(Boolean).join(': ') })}>
         {pic && <img className="fl-card-pic" src={pic} alt="" />}
         <div className="fl-card-b">
           {kind === 'listen' && <span className="fl-hear"><button type="button" className="fl-big-say" aria-label="Listen again" aria-busy={sound === 'getting' || undefined} onClick={() => onHear?.()}>{sound === 'getting' ? <span className="say-wait" style={{ width: 26, height: 26 }} aria-hidden="true" /> : <Speaker size={26} />}</button><button type="button" className="btn small-btn" onClick={() => onHear?.(0.6)}>Slower</button></span>}
@@ -61,7 +63,7 @@ export function QuestionCard({ kind, s, answer, options = [], accent, label, fb,
       </div>
       {kind === 'choose' && <Options options={options} answer={answer} picked={fb?.picked ?? null} onPick={(o) => onPick?.(o)} />}
       <div className={'fl-foot' + (fb ? (fb.verdict === 'right' ? ' ok' : ' no') : '')}>
-        {fb && <span className="fl-said" role="status">{fb.verdict === 'right' ? 'Right' : fb.verdict === 'close' ? 'Nearly. Look at the difference.' : fb.typed ? 'Not quite.' : ''}{fb.verdict !== 'right' && <span className="fl-said-a"> The answer is <b><Words t={right} /></b>.</span>}</span>}
+        {fb && <span className="fl-said" role="status">{fb.verdict === 'right' ? 'Right' : fb.verdict === 'close' ? 'Nearly. Look at the difference.' : fb.typed ? 'Not quite.' : ''}{fb.verdict !== 'right' && <span className="fl-said-a"> The answer is <b><Words t={right} /></b>{endMark(right)}</span>}</span>}
         {fb ? <>
           {fb.verdict !== 'right' && fb.typed && onOverride && <button type="button" className="btn" onClick={onOverride}>I was right</button>}
           <button ref={go} type="submit" className="btn primary fl-main">Continue</button>

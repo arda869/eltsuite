@@ -23,7 +23,7 @@ import './task-pane.css';
 import '../editor/lesson-editor-shell.css';
 
 // The pane beside a lesson's task. No tabs: in a lesson taught live it is “Teach live” (Interaction, who
-// works together, the versions partners get, then Checking); in self-practice and older exams only Checking;
+// works together, the versions partners get, then Checking); in self-practice only Checking, with Test last in it; an older exam has its own part;
 // in the Paper view only how the task prints (lib/taskPane.ts decides). “On paper” is last, in the same place in both views.
 // Every choice is the same picker, like a sharing window: an icon, the choice, one line that says what
 // learners get, and one list to choose from.
@@ -158,6 +158,8 @@ export type TaskPaneProps = {
   /** Saves the task's content with a question's spelling setting changed. */
   onContent: (content: JSONContent) => void;
   exam?: ReactNode;
+  /** The whole self-practice is a test: there is no Checking to choose, only whether the score shows with the results. */
+  isTest?: boolean;
   /** About how long the task takes (editor/LessonTime.tsx). */
   time?: ReactNode;
   /** How the task prints (PaperSettings.tsx). */
@@ -170,7 +172,7 @@ export type TaskPaneProps = {
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, onOneVersion, onOpenVersion, easier, classChecksSpelling, onContent, exam, time, paper, before, title, instruction, teaching }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, onOneVersion, onOpenVersion, easier, classChecksSpelling, onContent, exam, isTest, time, paper, before, title, instruction, teaching }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -428,11 +430,11 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
             </label>
           </section>
         )}
-        {parts.checking && (
+        {(parts.checking || parts.test) && (
           <section className="lesson-setting" data-setting="check">
             <h3>Checking</h3>
-            <ChoicePicker label="Checking" value={task.afterCheck ?? 'reveal'} onChange={(afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }).catch(failed)} options={CHECKS.map((c) => ({ ...c, what: tr(c.what) }))} />
-            {task.afterCheck !== 'none' && (
+            {parts.checking && !isTest && <ChoicePicker label="Checking" value={task.afterCheck ?? 'reveal'} onChange={(afterCheck) => void setTaskFlags(classId, itemId, task.id, { afterCheck }).catch(failed)} options={CHECKS.map((c) => ({ ...c, what: tr(c.what) }))} />}
+            {parts.checking && (isTest || task.afterCheck !== 'none') && (
               <label className="tp-row tp-switch">
                 <span className="tp-tile" aria-hidden="true"><span className="tp-tile-text">4/5</span></span>
                 <span className="tp-main">
@@ -443,9 +445,10 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
               </label>
             )}
             {spelling}
+            {parts.test && exam}
           </section>
         )}
-        {!parts.checking && parts.spelling && (
+        {!parts.checking && !parts.test && parts.spelling && (
           <section className="lesson-setting" data-setting="spelling">
             <h3>Spelling</h3>
             {spelling}
