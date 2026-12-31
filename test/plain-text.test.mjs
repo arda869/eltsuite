@@ -192,7 +192,7 @@ test('the guide: short, one good example of each element, and nobody’s name in
 test('how learners do a task, and an activity made before that was the task’s choice', () => {
   const { tasks: [task], notes } = P.readTasks('# Play\nPlay in pairs.\n{task: in pairs}\n\nWords.');
   assert.deepEqual([task.interaction, notes], ['groups', []]);
-  assert.match(P.writeTask(task), /^\{task: in groups\}$/m);
+  assert.match(P.writeTask(task), /^\{task: pairs or groups\}$/m);
   const [made] = P.readBlocks('{find your partner:\nfall = asleep\nmake = a mistake\n}').content, old = { ...made, attrs: { ...made.attrs, settings: { ...made.attrs.settings, mode: 'class' } } };
   assert.doesNotMatch(P.writeBlocks([old]), /kept:/, 'the usual way needs no code');
   assert.match(P.writeBlocks([{ ...old, attrs: { ...old.attrs, settings: { ...old.attrs.settings, mode: 'groups' } } }]), /kept:/);
