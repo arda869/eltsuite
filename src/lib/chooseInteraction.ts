@@ -10,6 +10,7 @@ import { app } from './firebase';
 import { familyOf, isVariant, type GroupSet } from './groups';
 import { activitiesIn, communicativeIn, interactionOf, interactionRule, type Interaction } from './interaction';
 import { chooseByWords, enoughToChoose, isOpen, muchTheSame, saidIn, sketchOf, wordsIn, type InteractionNote } from './interactionChoice';
+import { forPartners } from './taskPane';
 import { setTaskFlags, type Task } from './tasks';
 import { setTaskWay } from './teachCopies';
 
@@ -64,15 +65,15 @@ export function useChooseInteraction(input: Input) {
     if (!main || main.kind === 'section' || main.exam || !w.content || !enoughToChoose(w)) return;
     const of = sketchOf(w), note = main.interactionNote ?? {}, rule = interactionRule(w.content), auto = isOpen(main) || main.interactionBy === 'auto';
     if (auto) {
-      if (!isOpen(main) && muchTheSame(note.of, of)) return;
-      const said = chooseByWords(w.content, w.instructions);
+      const said = chooseByWords(w.content, w.instructions, main);
+      if (!isOpen(main) && muchTheSame(note.of, of) && !(forPartners(main) && said && said.way !== main.interaction)) return;
       if (said) return void save(main, said.way, { why: said.why, of, ...(said.pairs ? { pairs: true } : {}) }, false);
       const answer = await ask(w, last.current.names), then = still(id);
       if (!answer.way || !then || !rule.allowed.includes(answer.way) || !(isOpen(then) || then.interactionBy === 'auto')) return;
       return void save(then, answer.way, { why: answer.reason ?? '', of }, false);
     }
     // The teacher's own choice is never changed. It is checked once for these words; what the words say is read by the pane itself.
-    if (main.interactionBy !== 'teacher' || !main.interaction || rule.allowed.length < 2 || saidIn(w.instructions) || muchTheSame(note.of, of) || muchTheSame(note.kept, of)) return;
+    if (main.interactionBy !== 'teacher' || !main.interaction || rule.allowed.length < 2 || forPartners(main) || saidIn(w.instructions) || muchTheSame(note.of, of) || muchTheSame(note.kept, of)) return;
     const chose = main.interaction, answer = await ask(w, last.current.names), then = still(id);
     if (!answer.way || then?.interactionBy !== 'teacher' || then.interaction !== chose) return;
     const better = answer.sure === true && answer.way !== chose && !answer.alsoFine?.includes(chose) && rule.allowed.includes(answer.way);
@@ -115,7 +116,7 @@ export function useChooseInteraction(input: Input) {
     opened.current.add(id);
     if (!first || !undecided || !main) return;
     const w = words.current?.id === id ? words.current.w : { title: main.title, instructions: main.instructions, content: main.content }, content = w.content ?? main.content;
-    const said = chooseByWords(content, w.instructions);
+    const said = chooseByWords(content, w.instructions, main);
     void save(main, said?.way ?? interactionOf({ interaction: null, content }), { why: said?.why ?? 'The lesson had started, so this is the usual way for this kind of task.', of: sketchOf({ ...w, content }), ...(said?.pairs ? { pairs: true } : {}) }, true);
   }, [leads, id, undecided]); // eslint-disable-line react-hooks/exhaustive-deps
 }

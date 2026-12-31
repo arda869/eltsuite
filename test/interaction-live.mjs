@@ -185,9 +185,46 @@ async function changedLive(session, BASE, check) {
   await until(f, 'the change on a phone is not saved', async () => (await saved(f, d, 'live')).interaction === 'class'); await f.context().close();
 }
 
+async function sameOrDifferent({ ctx, p: T, demo: d }, BASE, check) {
+  const axe = typeof check === 'function' ? check : undefined, pane = T.locator('.task-pane'), each = pane.getByRole('radiogroup', { name: 'In each group', exact: true });
+  await T.setViewportSize({ width: 1440, height: 900 });
+  await lesson(T, d, [
+    { id: 'gapped', title: 'Two halves', instructions: 'Complete the sentence.', content: [sentence('h1')], set: { interaction: 'own', interactionBy: 'teacher' } },
+    { id: 'spot', title: 'Two pictures', ...activity('spot'), set: { interaction: 'groups', interactionBy: 'teacher' } },
+  ], [['Mia', 'Leo'], ['Ana', 'Ken']]);
+  // An activity that splits itself: said, not asked.
+  await open(T, d, BASE, 'spot'); await pane.getByText('Everyone has something different.').waitFor(); await pane.getByText('Each partner sees a different picture, and').waitFor(); assert.equal(await each.count(), 0, 'it asks what the activity decides');
+  // Asked only under Pairs or groups. The same, until the teacher says otherwise.
+  await open(T, d, BASE, 'gapped'); await cards(T).getByRole('radio').first().waitFor(); assert.equal(await pane.getByText('In each group').count(), 0, 'it asks about groups when there are none');
+  await cards(T).getByRole('radio', { name: 'Pairs or groups' }).click(); await each.getByRole('radio', { name: 'Everyone has the same', checked: true }).waitFor(); await axe?.(T, 'Task pane: what each person in a group has');
+  // By keyboard: the two versions are made, copies of one another, and given to partners.
+  await each.getByRole('radio', { name: 'Everyone has the same' }).focus(); await T.keyboard.press('ArrowRight'); await T.keyboard.press('Enter');
+  await each.getByRole('radio', { name: 'Everyone has something different', checked: true }).waitFor(); await pane.getByText('Change what each one sees. They’ll need to talk to finish.').waitFor();
+  const main = () => saved(T, d, 'gapped'); await until(T, 'the versions are not made', async () => { const t = await main(); return t.variants?.length === 1 && t.dist?.mode === 'role' && t.dist.roleMap.length === 2 && t.dist.groupSetId === 'mine'; });
+  const b = (await main()).variants[0]; assert.equal(JSON.stringify((await saved(T, d, b)).variant), '"B"');
+  for (const name of ['Version A', 'Version B']) { await pane.getByRole('group', { name: 'Open a version' }).getByRole('button', { name }).click(); await pane.getByRole('button', { name, pressed: true }).waitFor(); }
+  await axe?.(T, 'Task pane: partners have different versions');
+  // The same again: asked first, naming what goes, and one Undo brings it back.
+  await each.getByRole('radio', { name: 'Everyone has the same' }).click(); const box = T.getByRole('alertdialog').or(T.getByRole('dialog')).filter({ hasText: 'Delete version B of “Two halves”?' });
+  await box.getByRole('button', { name: /Cancel|Keep/ }).click(); assert.equal((await main()).variants.length, 1);
+  await each.getByRole('radio', { name: 'Everyone has the same' }).click(); await box.getByRole('button', { name: 'Delete version B' }).click();
+  await until(T, 'the version is still there', async () => !(await main()).variants?.length && !(await saved(T, d, b))); await each.getByRole('radio', { name: 'Everyone has the same', checked: true }).waitFor();
+  await T.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' }).first().click(); await until(T, 'Undo does not bring it back', async () => (await main()).variants?.length === 1 && !!(await saved(T, d, b)));
+  // In a lesson it is only said. Mia has A and Leo has B; Ana’s partner is away, so she joins them.
+  await open(T, d, BASE, 'gapped'); await teach(T); const M = await learner(ctx, BASE, d, 'Mia', 'gapped');
+  const line = T.locator('.ix-alone'); await line.filter({ hasText: 'Only Mia is here, so nobody has Version B.' }).waitFor({ timeout: 30000 });
+  await T.locator('.cp-way').getByRole('button', { name: /^Interaction: / }).click(); const pop = T.getByRole('dialog', { name: 'Interaction', exact: true });
+  await pop.getByText('Everyone in a group has something different, so they have to talk to finish.').waitFor(); assert.equal(await pop.getByText('In each group').count(), 0, 'the lesson asks it again'); await T.keyboard.press('Escape');
+  await line.getByRole('button', { name: 'Show Mia both versions' }).click(); const both = M.getByRole('region', { name: 'Compare task versions' }); await both.waitFor(); await line.waitFor({ state: 'detached' });
+  const L = await learner(ctx, BASE, d, 'Leo', b); await both.waitFor({ state: 'detached' });
+  await until(T, 'partners do not get different versions', async () => { const x = await main(), y = await saved(T, d, b); return x.allowed?.length && y.allowed?.length && !x.allowed.some((i) => y.allowed.includes(i)); });
+  await L.close(); await M.close();
+}
+
 export const interactionJourneys = {
   'Interaction: empty in a new task, chosen for you, changed, questioned once and kept': chosenForYou,
   'Interaction: changed while teaching with two presses, by keyboard and on a phone, and no answer is lost': changedLive,
+  'Interaction: in each group, everyone has the same or something different, and no part is left with nobody': sameOrDifferent,
   'Interaction: a lesson never waits for it, and pairs are made from who is here': neverWaits,
   'Interaction: nobody is left alone when partners aren’t here': nobodyAlone,
 };

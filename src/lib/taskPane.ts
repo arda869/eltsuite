@@ -5,7 +5,7 @@ import { recordingsIn } from './caughtParts';
 import { spacesIn } from './followWay';
 import type { JSONContent } from '@tiptap/core';
 import { questionAcceptsTypedAnswer, questionIds, scoreQuestion, splitKey } from './questions';
-import { communicativeIn } from './interaction';
+import { communicativeIn, ownVersionsLine } from './interaction';
 import type { Audience, Dist, Group, GroupSet } from './groups';
 
 /** A question learners can get right or wrong: one whose saved answer is worth a mark. Text, a speaking
@@ -63,6 +63,20 @@ export type VersionWay = 'role' | 'pick' | 'same' | 'choose' | 'random';
 export const versionWayOf = (d: Dist | null | undefined): VersionWay => (d?.mode === 'role' ? 'role' : d?.mode === 'pick' ? 'pick' : d?.mode === 'choose' ? 'choose' : d?.mode === 'random' ? 'random' : 'same');
 
 type Version = { id: string; variant?: string | null };
+/** What each person in a pair or group has in front of them: the same, or something different so that they have to talk.
+ *  Worked out from the task, never saved: its versions and how they are given out, or an activity that splits itself.
+ *  `fact`: the activity decides it, so there is nothing to choose. */
+export function inEachGroup(content: JSONContent | null | undefined, main: { dist?: Dist | null } | undefined, versions: number): { has: 'same' | 'different'; fact?: string } {
+  if (versions > 1) {
+    const d = main?.dist;
+    return { has: d?.mode === 'role' || d?.mode === 'choose' || d?.mode === 'random' || (d?.mode === 'pick' && Object.keys(d.picks ?? {}).length > 0) ? 'different' : 'same' };
+  }
+  const own = ownVersionsLine(content);
+  return own ? { has: 'different', fact: own } : communicativeIn(content).length ? { has: 'same', fact: 'Everyone in the group does this activity together.' } : { has: 'same' };
+}
+/** Versions made for partners, who have to talk to finish: always for pairs or groups. */
+export const forPartners = (main: { dist?: Dist | null; variants?: string[] | null; variant?: string | null } | null | undefined) => !!main?.variants?.length && (main.dist ? main.dist.mode === 'role' : /^learner\b/i.test(main.variant ?? ''));
+
 /** The full name of a version: “Version B”, “Challenge”, or the name the teacher gave it. */
 export const versionName = (v: Version) => (v.variant && /^[A-Z]$/.test(v.variant) ? `Version ${v.variant}` : v.variant || 'Version A');
 /** One letter for each version's chip: its own letter (A, “Version B” → B), else its initial; when two

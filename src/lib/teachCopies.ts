@@ -9,7 +9,7 @@ import type { MyRoom } from './groupRooms';
 import { communicativeIn, interactionPatch, type Interaction } from './interaction';
 import type { InteractionNote } from './interactionChoice';
 import { isPairs } from './taskPane';
-import { aloneNow, withCompany } from './liveGroups';
+import { aloneNow, givenBy, withCompany } from './liveGroups';
 import { questionIds } from './questions';
 import { learnersCol, type Learner } from './learners';
 import { answerRef, setTaskFlags, type AnswerDoc, type Task } from './tasks';
@@ -135,7 +135,7 @@ export async function setTaskWay(classId: string, itemId: string, fam: Task[], t
   const paired = to === 'groups' && o.chosen?.note.pairs && !main.grouping ? o.sets.find((s) => isPairs(s)) : undefined;
   if (paired) patch.grouping = paired.id;
   if (to === 'groups' && !o.file) {
-    let set = o.sets.find((s) => s.id === main.grouping) ?? paired ?? o.sets.find((s) => s.id === o.liveSet) ?? o.sets[0];
+    let set = o.sets.find((s) => s.id === main.grouping) ?? (main.dist?.mode === 'role' ? o.sets.find((s) => s.id === main.dist!.groupSetId) : undefined) ?? paired ?? o.sets.find((s) => s.id === o.liveSet) ?? o.sets[0];
     const who = hereOr(o.here, o.learners), live = who.length < o.learners.length || !!o.here?.length;
     if (set?.auto && live && (who.some((id) => !set!.groups.some((g) => g.members.includes(id))) || aloneNow(set.groups, who).length)) {
       const groups = pairsForNow(set.groups, who);
@@ -157,6 +157,8 @@ export async function setTaskWay(classId: string, itemId: string, fam: Task[], t
     }
     const dist: Dist | null | undefined = patch.dist ?? main.dist;
     if (set && fam.length > 1 && (!dist || dist.mode === 'random' || (dist.mode === 'pick' && !Object.keys(dist.picks ?? {}).length))) patch.dist = { mode: 'role', groupSetId: set.id, roleMap: fam.map((t) => t.id) };
+    // Partners get their versions by the groups they are in now.
+    else if (set && fam.length > 1 && dist?.mode === 'role' && dist.groupSetId !== set.id) patch.dist = givenBy(dist, set.id);
   }
   await Promise.all([
     ...fam.slice(1).map((t) => setTaskFlags(classId, itemId, t.id, { interaction: to, ...(patch.grouping ? { grouping: patch.grouping } : {}) })),

@@ -5,7 +5,7 @@ import test from 'node:test';
 import { build } from 'esbuild';
 // Firebase is never reached: every name it exports does nothing.
 const mock = { name: 'firebase', setup(b) { b.onResolve({ filter: /^firebase\// }, (a) => ({ path: a.path, namespace: 'fb' })); b.onLoad({ filter: /.*/, namespace: 'fb' }, async (a) => ({ contents: 'const any = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => "" : k === "then" ? undefined : any, apply: () => any, construct: () => any });' + Object.keys(await import(a.path)).filter((k) => k !== 'default').map((k) => `export { any as ${k} };`).join(''), loader: 'js' })); } };
-const bundle = await build({ stdin: { contents: "export * from './src/lib/interactionChoice.ts'; export { toSend, kindsIn } from './src/lib/chooseInteraction.ts'; export { aloneNow, withCompany } from './src/lib/liveGroups.ts'; export { communicativeFixture } from './test/communicative-fixtures.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', plugins: [mock], define: { 'import.meta.env': '{}' }, loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty', '.webp': 'empty' }, banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(" + JSON.stringify(import.meta.url) + ');' } });
+const bundle = await build({ stdin: { contents: "export * from './src/lib/interactionChoice.ts'; export { toSend, kindsIn } from './src/lib/chooseInteraction.ts'; export { aloneNow, givenBy, shortOf, withCompany } from './src/lib/liveGroups.ts'; export { forPartners, inEachGroup } from './src/lib/taskPane.ts'; export { communicativeFixture } from './test/communicative-fixtures.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', plugins: [mock], define: { 'import.meta.env': '{}' }, loader: { '.css': 'empty', '.svg': 'empty', '.png': 'empty', '.webp': 'empty' }, banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(" + JSON.stringify(import.meta.url) + ');' } });
 const I = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const text = (...lines) => ({ type: 'doc', content: lines.map((t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })) });
 const game = (kind) => ({ type: 'doc', content: [I.communicativeFixture(kind)] });
@@ -70,4 +70,30 @@ test('nobody is left alone while teaching: alone learners are put together, or w
   assert.ok(two.find((x) => x.members.includes('c')).members.includes('e'));
   const one = I.withCompany(groups, ['a', 'b', 'z']); assert.deepEqual(one[0].members, ['a', 'b', 'z']);
   assert.equal(new Set(two.map((x) => x.id)).size, two.length, 'every group keeps an id of its own');
+});
+
+test('what each person in a group has comes from the versions and the activity, never from a setting', () => {
+  const plain = text('We went home.'), role = { mode: 'role', roleMap: ['a', 'b'] }, has = (c, dist, n) => I.inEachGroup(c, { dist }, n).has;
+  assert.deepEqual(I.inEachGroup(plain, {}, 1), { has: 'same' });
+  assert.equal(has(plain, role, 2), 'different'); assert.equal(has(plain, { mode: 'room' }, 2), 'same'); assert.equal(has(plain, { mode: 'same' }, 2), 'same');
+  assert.equal(has(plain, { mode: 'pick', picks: {} }, 2), 'same', 'nobody has been given the second one yet'); assert.equal(has(plain, { mode: 'pick', picks: { x: 'b' } }, 2), 'different');
+  for (const kind of ['cue', 'spot', 'compareAccounts', 'pairedCrossword']) { const x = I.inEachGroup({ type: 'doc', content: [I.communicativeFixture(kind)] }, {}, 1); assert.equal(x.has, 'different', kind); assert.ok(x.fact, kind); }
+  const board = I.inEachGroup({ type: 'doc', content: [I.communicativeFixture('board')] }, {}, 1); assert.equal(board.has, 'same'); assert.ok(board.fact);
+});
+test('a task with a version for each partner is always for pairs or groups; an easier version for some is not', () => {
+  const plain = text('We went home.'), main = { dist: { mode: 'role', roleMap: ['a', 'b'] }, variants: ['b'] };
+  assert.equal(I.chooseByWords(plain, 'Complete the sentences.', main).way, 'groups'); assert.equal(I.chooseByWords(plain, 'Work alone.', main).way, 'groups');
+  assert.equal(I.chooseByWords(plain, 'Complete the sentences.', { dist: { mode: 'pick', picks: { x: 'b' } }, variants: ['b'] }), null);
+  assert.equal(I.chooseByWords({ type: 'doc', content: [I.communicativeFixture('cue')] }, '', {}).way, 'groups');
+  assert.equal(I.suggestionFor({ interaction: 'own', interactionBy: 'teacher', instructions: 'Work alone.', content: plain, ...main }, 'own').way, 'groups');
+  assert.equal(I.suggestionFor({ interaction: 'groups', interactionBy: 'teacher', instructions: 'Work alone.', content: plain, ...main }, 'groups'), null);
+});
+test('nobody’s part is missing from a group with enough people here', () => {
+  const g = (...members) => [{ id: 'g', name: 'Group 1', members }], d = { mode: 'role', roleMap: ['A', 'B'], groupSetId: 's' }, give = (x) => x.map((s) => s.give);
+  assert.deepEqual(I.shortOf(g('a', 'b'), ['a', 'b'], d), []); assert.deepEqual(I.shortOf(g('a', 'b', 'c'), ['a', 'b', 'c'], d), [], 'a third shares one');
+  assert.deepEqual(give(I.shortOf(g('a', 'b', 'c'), ['a', 'c'], d)), [{ c: 1 }]); assert.deepEqual(I.shortOf(g('a', 'b', 'c'), ['a', 'c'], { ...d, sheets: { c: 1 } }), []);
+  assert.deepEqual(I.shortOf(g('a', 'b'), ['a'], d), [], 'one alone is put with others instead');
+  const three = { ...d, roleMap: ['A', 'B', 'C'] }; assert.deepEqual(I.shortOf(g('a', 'b'), ['a', 'b'], three), [], 'too few for every version'); assert.deepEqual(give(I.shortOf(g('a', 'b', 'c', 'e', 'f', 'h'), ['a', 'e', 'b'], three)), [{ e: 2 }]);
+  assert.deepEqual(I.shortOf(g('a', 'c'), ['a', 'c'], { mode: 'room' }), []);
+  assert.deepEqual(I.givenBy({ ...d, sheets: { a: 1 } }, 'new'), { mode: 'role', roleMap: ['A', 'B'], groupSetId: 'new' });
 });

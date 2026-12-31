@@ -98,6 +98,10 @@ export function deleteTaskWithUndo(classId: string, itemId: string, tasks: Task[
     ...(without ? { main: { id: fam[0].id, now: without as Partial<Task>, was: links(fam[0]) } } : {}),
   }, keep, () => onBack(t.id));
 }
+/** Takes every version but the first out of a task, so that everyone has the same. One Undo brings them all back. */
+export function deleteVersionsWithUndo(classId: string, itemId: string, fam: Task[], name: string, keep: Keep, onBack: (id: string) => void) {
+  return deleteAndOffer(classId, itemId, fam.slice(1), { name, said: `Deleted ${name}.`, main: { id: fam[0].id, now: { variants: [], family: null, variant: null, dist: null } as unknown as Partial<Task>, was: links(fam[0]) } }, keep, () => onBack(fam[0].id));
+}
 /** Deletes several tasks and headings, each task with its versions. `name` says what they are: “3 tasks”. */
 export const deleteSeveralWithUndo = (classId: string, itemId: string, out: Task[], name: string, keep: Keep, onBack: () => void) => deleteAndOffer(classId, itemId, out, { name, said: `Deleted ${name}.` }, keep, onBack);
 

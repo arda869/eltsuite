@@ -51,6 +51,21 @@ export function InteractionPicture({ way }: { way: Interaction }) {
   return <svg className="ia-pic" viewBox="2 5.5 92 54" aria-hidden="true">{way === 'own' ? <Own /> : way === 'groups' ? <Groups /> : <Class />}</svg>;
 }
 
+/** What each person in a group has: one sheet they share, or a sheet each, not the same, and talk between them. */
+export function EachPicture({ has }: { has: 'same' | 'different' }) {
+  return <svg className="ia-pic" viewBox="2 5.5 92 54" aria-hidden="true">{has === 'same' ? <>
+    {[26, 48, 70].map((x, i) => <Learner key={x} x={x} y={14} c={i} />)}
+    <Sheet x={14} y={30} w={68} h={26} /><Words d="M20 36.5h38M64 36.5h12" />
+    <Answer d="M20 43.5h15" c={0} n={0} /><Answer d="M41 43.5h20" c={1} n={1} /><Answer d="M20 50h26" c={2} n={2} />
+  </> : <>
+    <Learner x={21} y={14} c={0} /><Learner x={75} y={14} c={1} />
+    <path d="M35 11h11a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-2.5 2.5h-7l-4 3.2V19a2.5 2.5 0 0 1-2.5-2.5v-3A2.5 2.5 0 0 1 35 11z" fill={C[0]} />
+    <path d="M61 20.5H50a2.5 2.5 0 0 0-2.5 2.5v3a2.5 2.5 0 0 0 2.5 2.5h7l4 3.2v-3.2a2.5 2.5 0 0 0 2.5-2.5v-3a2.5 2.5 0 0 0-2.5-2.5z" fill={C[1]} stroke="var(--ia-back)" strokeWidth="1.2" />
+    <Sheet x={6} y={30} w={30} h={26} /><Words d="M11 36.5h20M11 50h13" /><Answer d="M11 43.5h15" c={0} n={0} />
+    <Sheet x={60} y={30} w={30} h={26} /><rect x="64.5" y="34" width="21" height="11" rx="1.5" fill={C[2]} opacity=".55" /><path d="M66 45l5.5-6.5 4 4 2.5-2.5 5.5 5z" fill={C[4]} /><Answer d="M65 50.5h14" c={1} n={2} />
+  </>}</svg>;
+}
+
 const one = (x: number, c: number, y = 5.5, r = 2.7) => <g key={x} fill={C[c]}><path d={`M${x - r * 1.5} ${y + r * 3.2}v-1.2a${r * 1.5} ${r * 1.5} 0 0 1 ${r * 3} 0v1.2z`} /><circle cx={x} cy={y} r={r} /></g>;
 /** The same three, small enough for a button or a row. */
 export function InteractionIcon({ way, size = 20 }: { way: Interaction; size?: number }) {

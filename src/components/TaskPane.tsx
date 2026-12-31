@@ -12,11 +12,11 @@ import { caughtLabel, caughtTip, keepCaught } from '../lib/caughtChoice';
 import { recordingsIn, withCaught } from '../lib/caughtParts';
 import { interactionOf, interactionRule, ownVersionsLine, type Interaction } from '../lib/interaction';
 import { questionIds, questionAcceptsTypedAnswer, questionSpellingOverride, withQuestionSpellingOverride } from '../lib/questions';
-import { groupVersions, groupingPatch, groupingToFill, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
+import { groupVersions, groupingPatch, groupingToFill, inEachGroup, isPairs, namesLine, nextPick, nextRoomVersion, nextSameVersion, roomVersion, rolesOf, shuffleGroups, swapRole, typedQuestions, unpicked, unusedVersions, versionLetters, versionName, versionWayOf, type PaneParts, type VersionWay } from '../lib/taskPane';
 import { setTaskFlags, type Task } from '../lib/tasks';
 import { setTaskWay } from '../lib/teachCopies';
 import { isOpen, saysPairs, sketchOf, suggestionFor } from '../lib/interactionChoice';
-import { InteractionChoice } from './InteractionChoice';
+import { InEachGroup, InteractionChoice } from './InteractionChoice';
 import { tr } from '../lib/terms';
 import { tell } from '../lib/ask';
 import './task-pane.css';
@@ -146,8 +146,12 @@ export type TaskPaneProps = {
   /** Taught now: the learners who are here, whom new pairs and groups are made from. */
   here?: string[];
   onOpenGroups: (start?: string) => void;
-  /** Makes Version B of a task that has only one. */
-  onMakeVersion?: () => void;
+  /** Makes Version B of a task that has only one. `partners`: each person in a group gets one of the two. */
+  onMakeVersion?: (partners?: boolean) => void;
+  /** Deletes every version but the first, after asking. */
+  onOneVersion?: () => void;
+  /** Opens a version of the task. */
+  onOpenVersion?: (id: string) => void;
   /** Version B, C… is open: what can make it easier than the first in one press. */
   easier?: { fewer?: () => void; wordBox?: () => void };
   classChecksSpelling: boolean;
@@ -166,7 +170,7 @@ export type TaskPaneProps = {
   instruction?: string;
 };
 
-export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, easier, classChecksSpelling, onContent, exam, time, paper, before, title, instruction, teaching }: TaskPaneProps) {
+export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, task, tasks, content, sets, roster, here, onOpenGroups, onMakeVersion, onOneVersion, onOpenVersion, easier, classChecksSpelling, onContent, exam, time, paper, before, title, instruction, teaching }: TaskPaneProps) {
   const fam = familyOf(tasks, task);
   const main = fam[0] ?? task;
   const d: Dist = main.dist ?? { mode: 'same', sameId: main.id };
@@ -255,6 +259,22 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
     if (!file && fits && fits.id !== set?.id) void pickGrouping(fits.id, false);
   };
   const keepIt = () => void setTaskFlags(classId, itemId, main.id, { interaction: way, interactionBy: 'teacher', interactionNote: { ...(main.interactionNote ?? {}), kept: sketchOf(now) } }).catch(failed);
+
+  // What each person in a group has: worked out from the versions, so choosing makes them or takes them out.
+  const each = inEachGroup(content, main, fam.length);
+  const chooseEach = (to: 'same' | 'different') => {
+    if (to === 'same') return onOneVersion?.();
+    if (fam.length < 2) return onMakeVersion?.(true);
+    return void setDist({ ...d, mode: 'role', groupSetId: set?.id ?? d.groupSetId, roleMap: rolesOf(d, fam) });
+  };
+  const eachNow = parts.interaction && !open && way === 'groups' && !task.exam && (
+    <InEachGroup has={each.has} fact={each.fact} onChange={teaching || !onMakeVersion ? undefined : chooseEach}>
+      {!teaching && fam.length > 1 && each.has === 'different' && <>
+        <p>Change what each one sees. They’ll need to talk to finish.</p>
+        <div className="tp-acts" role="group" aria-label="Open a version">{fam.map((f) => <button key={f.id} type="button" className="tp-btn" aria-pressed={f.id === task.id} onClick={() => { if (f.id !== task.id) onOpenVersion?.(f.id); }}>{versionName(f)}</button>)}</div>
+      </>}
+    </InEachGroup>
+  );
 
   // Who works together, straight under the choice that needs it.
   const togetherNow = inGroups && (
@@ -351,14 +371,15 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
           <section className="lesson-setting" data-setting="who">
             <h3>{parts.interaction ? 'Interaction' : 'Versions'}</h3>
             {parts.interaction && (
-              <InteractionChoice content={content} value={open && rule.allowed.length > 1 ? null : way} pairs={inPairs} onChange={changeTo}
+              <InteractionChoice content={content} value={open && rule.allowed.length > 1 ? null : way} pairs={inPairs} each={fam.length > 1 && each.has === 'different' ? each.has : null} onChange={changeTo}
                 chosenForYou={main.interactionBy === 'auto' ? main.interactionNote?.why ?? '' : undefined} suggestion={suggestion} onKeep={keepIt} />
             )}
+            {eachNow}
             {parts.interaction && togetherNow}
             {/* A pack of cards: the class has one pile, so who may draw from it. */}
             {parts.interaction && !open && way === 'class' && <PickWhoDraws content={content} onChange={onContent} />}
             {/* Cue cards and Spot the difference hold their versions themselves, one for each partner. */}
-            {parts.interaction && !parts.versions && ownVersions && (
+            {parts.interaction && !parts.versions && ownVersions && !eachNow && (
               <ChoicePicker label="Versions" value="role" onChange={() => {}} fixed={tr(ownVersions)} options={versionChoices.filter((c) => c.v === 'role')} />
             )}
             {parts.versions && (file ? (
@@ -374,7 +395,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
               </div>
             )}
             {/* The open version began as a copy of the first: two quick ways to make it easier. */}
-            {parts.versions && (easier?.fewer || easier?.wordBox) && (
+            {parts.versions && d.mode !== 'role' && (easier?.fewer || easier?.wordBox) && (
               <div className="tp-another">
                 <div className="tp-who-head"><span>Make {versionName(task)} easier</span></div>
                 <div className="tp-acts">
@@ -388,7 +409,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
               <div className="tp-another">
                 <div className="tp-who-head"><span>{tr('For some learners only')}</span></div>
                 <p className="tp-note">{tr('Make an easier or a different version, then choose who gets it.')}</p>
-                <div className="tp-acts"><button type="button" className="tp-btn" onClick={onMakeVersion}>Make Version B</button></div>
+                <div className="tp-acts"><button type="button" className="tp-btn" onClick={() => onMakeVersion()}>Make Version B</button></div>
               </div>
             )}
             {!parts.interaction && togetherNow}

@@ -3,10 +3,10 @@
 // and works as it always did. Everything here is plain code; the AI part is only asked when this has no answer.
 import type { JSONContent } from '@tiptap/core';
 import type { Interaction } from '../communicative/interactionRules';
-import { activitiesIn, interactionRule } from './interaction';
+import { activitiesIn, interactionRule, ownVersionsLine } from './interaction';
 import { picksIn, spacesIn } from './followWay';
-import { isPairs, offersInteraction } from './taskPane';
-import type { GroupSet } from './groups';
+import { forPartners, isPairs, offersInteraction } from './taskPane';
+import type { Dist, GroupSet } from './groups';
 
 export type InteractionBy = 'open' | 'auto' | 'teacher';
 export type InteractionNote = {
@@ -60,11 +60,17 @@ export const saidWhy = (s: Said) => `The instruction asks learners to work ${s.w
 
 export type Choice = { way: Interaction; why: string; pairs?: boolean };
 /** What can be chosen at once, with no AI: an activity with one way, or an instruction that says it. */
-export function chooseByWords(content: JSONContent | null | undefined, instruction: string | null | undefined): Choice | null {
+export const PARTNERS_WHY = 'Partners have different versions, so they need each other.';
+type Versions = { dist?: Dist | null; variants?: string[] | null; variant?: string | null };
+export function chooseByWords(content: JSONContent | null | undefined, instruction: string | null | undefined, main?: Versions | null): Choice | null {
   const rule = interactionRule(content);
+  if (forPartners(main) && rule.allowed.includes('groups')) return { way: 'groups', why: PARTNERS_WHY, ...(saidIn(instruction)?.pairs ? { pairs: true } : {}) };
   if (rule.allowed.length === 1) return { way: rule.allowed[0], why: rule.fixed ?? 'This task always works this way.' };
   const said = saidIn(instruction);
-  return said && rule.allowed.includes(said.way) ? { way: said.way, why: saidWhy(said), ...(said.pairs ? { pairs: true } : {}) } : null;
+  if (said && rule.allowed.includes(said.way)) return { way: said.way, why: saidWhy(said), ...(said.pairs ? { pairs: true } : {}) };
+  // An activity that gives each partner a different part.
+  const own = ownVersionsLine(content);
+  return own && rule.allowed.includes('groups') ? { way: 'groups', why: own } : null;
 }
 
 // Whether a task's words have changed a lot -------------------------------------------------------
@@ -102,13 +108,14 @@ export const enoughToChoose = (t: { title?: string; instructions?: string; conte
 export type Suggestion = { way: Interaction; why: string; pairs?: boolean };
 /** Another way that may work better, or nothing: never when the teacher has kept their choice for these words, and
  *  never when the way can't be used. `now` is how the task is done now. */
-export function suggestionFor(t: Chosen & { title?: string; instructions?: string; content?: JSONContent | null }, now: Interaction): Suggestion | null {
+export function suggestionFor(t: Chosen & Versions & { title?: string; instructions?: string; content?: JSONContent | null }, now: Interaction): Suggestion | null {
   // What was chosen for the teacher follows the task by itself.
   if (isOpen(t) || t.interactionBy === 'auto') return null;
   const sketch = sketchOf(t), note = t.interactionNote;
   if (note?.kept && muchTheSame(note.kept, sketch)) return null;
   const rule = interactionRule(t.content);
   if (rule.allowed.length === 1) return null;
+  if (forPartners(t)) return now !== 'groups' && rule.allowed.includes('groups') ? { way: 'groups', why: PARTNERS_WHY } : null;
   const said = saidIn(t.instructions);
   if (said) return said.way !== now && rule.allowed.includes(said.way) ? { way: said.way, why: saidWhy(said), ...(said.pairs ? { pairs: true } : {}) } : null;
   if (t.interactionBy === 'teacher' && note?.to && note.to !== now && rule.allowed.includes(note.to) && muchTheSame(note.of, sketch)) return { way: note.to, why: note.toWhy ?? '' };

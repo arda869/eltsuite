@@ -80,7 +80,7 @@ import { DraftLine } from '../ai/DraftLine';
 import { aroundOf, putAiChange, type Around } from '../editor/aiChange';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
-import { changedWithUndo, deleteSeveralWithUndo, deleteTaskWithUndo, madeWithUndo, settingsWritten, severalWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
+import { changedWithUndo, deleteSeveralWithUndo, deleteTaskWithUndo, deleteVersionsWithUndo, madeWithUndo, settingsWritten, severalWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
 import { carry, usePicks } from '../lib/filePicks';
 import { BarButton, canHover, PickBox, PickHow, SelectionBar } from '../components/FileTile';
 import { useAhead } from '../lib/ahead';
@@ -179,7 +179,7 @@ import { recordResourceMetric } from '../resourceHub/usageMetrics';
 import { LessonModeContext } from '../lib/lessonModeContext';
 import { onAskDesk, type DeskAsk } from '../devices/ask';
 import { ActivityHalfContext, TaskInteractionContext } from '../communicative/wayContext';
-import { hasHalves, interactionOf } from '../lib/interaction';
+import { communicativeIn, hasHalves, interactionOf, ownVersionsLine } from '../lib/interaction';
 import { Avatar } from '../components/avatars';
 import { ClassAvatarsContext, useLearnerAvatars } from '../lib/avatars';
 import { PanelToggle, usePanels } from '../components/PanelToggles';
@@ -247,7 +247,7 @@ import { SettingsPane } from '../components/SettingsPane';
 import { saysPairs } from '../lib/interactionChoice';
 import { useChooseInteraction } from '../lib/chooseInteraction';
 import { startedLine, useLiveGroups } from '../lib/liveGroups';
-import { AloneLine } from '../components/InteractionChoice';
+import { AloneLine, VersionLine } from '../components/InteractionChoice';
 import { InteractionButton } from '../components/InteractionChoice';
 import { CopiesFold, CopyCursors, CopyRow, Faces, facesIn, FEW_COPIES } from '../components/Copies';
 import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
@@ -259,7 +259,7 @@ import { MiniTools, useMiniBoards, useMiniFinals } from '../minigames/MiniTeach'
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
 import type { Interaction } from '../lib/interaction';
 import { openMenu, usePagePrint, type MenuItem } from '../components/ContextMenu';
-import { paneParts } from '../lib/taskPane';
+import { inEachGroup, paneParts } from '../lib/taskPane';
 import { ExamSettings } from '../components/ExamSettings';
 import { endQuiz } from '../lib/quiz';
 import { decksIn, RaceBoard, RaceSetup } from '../flash/RaceHost';
@@ -1060,7 +1060,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // Nobody has chosen the Interaction: it is chosen for the teacher, from the task's words (lib/chooseInteraction.ts).
   useChooseInteraction({ classId, itemId, file: isFile, on: taskHasWay && canEdit && !viewer && !session && loadedTaskScope === `${classId}:${itemId}`, teaching: teachingHere, mine: mineLive, tasks, task,
     now: task && task.kind !== 'section' && draft && editorKey.startsWith(task.id + ':') ? draft : null, names: classmates.map((m) => m.name), sets: groupSets, learners: classmates.map((m) => m.id), here: hereIds, liveSet: live?.groupSetId });
-  const company = useLiveGroups({ classId, itemId, on: mineLive && !isFile && taskHasWay && !live?.groupsOn, tasks, task, sets: groupSets, liveSet: live?.groupSetId, here: hereIds });
+  const company = useLiveGroups({ classId, itemId, on: mineLive && !isFile && taskHasWay && !live?.groupsOn, tasks, task, sets: groupSets, liveSet: live?.groupSetId, here: hereIds, copies: copies.data, uidOf: (id) => online.find((p) => p.learnerId === id)?.id });
+  const called = (id: string) => calledName(classmates.find((m) => m.id === id)?.name ?? '', classmates.map((m) => m.name));
   // Who plays a pack of cards is the task's Interaction: chosen under Teach live, not in its settings (lib/followWay.ts).
   const pickMain = task ? fam[0] ?? task : undefined;
   const pickWayNow: Interaction | undefined = way ?? (pickMain ? interactionOf(pickMain) : undefined);
@@ -2200,12 +2201,14 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   }
 
   // One click makes the next version, a copy of this one: Version B, then C. A name can be changed in Versions.
-  async function newVersion(label: string) {
+  async function newVersion(label: string, partners = false) {
     if (!task || !draft) return;
     void flush(true);
     // In a class nobody gets a second version by chance: everyone keeps the first until the teacher gives it out.
     const from = task, main = fam[0], first = !isFile && fam.length === 1 && !LEVELS.includes(label);
     const made = newVariant(classId, itemId, tasks, from, label, draft.content, first ? { mode: 'pick', picks: {} } : undefined), id = made.task.id;
+    // Each person in a pair or group gets one of the two, by the groups the task is done in.
+    if (partners) { const by = isFile ? undefined : groupsFor({ task: main, tasks, sets: groupSets, liveSet: live?.groupSetId })?.id; made.change.dist = { mode: 'role', roleMap: [main.id, id], ...(by ? { groupSetId: by } : {}) }; }
     if (made.split) rememberKey(classId, itemId, id, made.split.key, made.split.activities);
     const work = keep({ add: [made.task], change: { [main.id]: made.change } }, () => makeVariant(classId, itemId, from, made));
     beingMade([id], work);
@@ -2214,6 +2217,17 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     const forget = madeWithUndo(classId, itemId, `Remove ${called} of ${name}`, `Made ${called} of ${name}.`, [id], keep, () => { letGo([id]); setSelected(from.id); }, { id: main.id, was: Object.fromEntries(Object.keys(made.change).map((k) => [k, main[k as keyof Task] ?? null])) });
     try { await work; }
     catch { forget(); letGo([id]); if (selectedNow.current === id) setSelected(from.id); setCopyMsg('We couldn’t make the version. Check your connection and try again. Your lesson hasn’t changed.'); }
+  }
+
+  // Everyone in a group has the same again: the other versions go, after asking.
+  async function oneVersion() {
+    const main = fam[0], rest = fam.slice(1);
+    if (!main || !rest.length) return;
+    const small = (t: Task) => vLabel(t).replace(/^Version /, 'version '), which = rest.length > 1 ? `versions ${rest.map((t) => vLabel(t).replace(/^Version /, '')).join(', ').replace(/, ([^,]+)$/, ' and $1')}` : small(rest[0]), name = `${which} of “${main.title || 'Untitled task'}”`;
+    if (!(await ask(`Delete ${name}? Everyone in a group will have ${small(main)}, and any answers to ${which} go too. Undo brings ${rest.length > 1 ? 'them' : 'it'} back.`, { ok: `Delete ${which}`, danger: true }))) return;
+    const open = selectedNow.current;
+    if (rest.some((t) => t.id === open)) await select(main.id);
+    await takeOut(rest, name, (k, onBack) => deleteVersionsWithUndo(classId, itemId, fam, name, k, onBack), main.id);
   }
 
   // Version B begins as a copy: two presses make it easier, each undone like anything typed.
@@ -2937,7 +2951,9 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       roster={classmates}
       here={hereIds}
       onOpenGroups={(start) => { setGroupsStart(start); setGroupsOpen(true); }}
-      onMakeVersion={() => void newVersion('B')}
+      onMakeVersion={(partners) => void newVersion('B', partners)}
+      onOneVersion={() => void oneVersion()}
+      onOpenVersion={(id) => void select(id)}
       easier={easier}
       classChecksSpelling={resolveSpelling(c?.spelling, item?.spelling).enabled}
       onContent={(content) => { change({ content }); setEditorKey(task.id + ':' + Date.now() + ':spelling'); }}
@@ -2973,7 +2989,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const textIn = field?.editor ?? taskApi?.editor ?? null, noteLine = notesFor === task?.id ? notes.trim().split('\n')[0] : '';
   const beforeAdd = openTaskInsert && openTaskInsert !== 'end' ? tasks.slice(0, Math.max(0, tasks.findIndex((t) => t.id === openTaskInsert))).filter((t) => !isVariant(t)).at(-1) : undefined;
   const addPlace = openTaskInsert === 'end' || !openTaskInsert ? 'At the end of the lesson' : beforeAdd ? `After “${beforeAdd.title || 'Untitled task'}”` : 'At the start of the lesson';
-  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><InteractionButton content={draft.content} value={way} pairs={saysPairs(groupSets.find((s) => s.id === wayGroups), task.instructions)} started={() => startedLine(classId, fam, copies.data)} onChange={changeWay} /></span>;
+  const wayPicker = way && !inTeams && task && draft && item?.type !== 'exam' && !task.exam && !copies.visited && <span className="cp-way"><InteractionButton content={draft.content} value={way} pairs={saysPairs(groupSets.find((s) => s.id === wayGroups), task.instructions)} each={fam.length > 1 || !communicativeIn(draft.content).length || ownVersionsLine(draft.content) ? inEachGroup(draft.content, fam[0], fam.length).has : null} started={() => startedLine(classId, fam, copies.data)} onChange={changeWay} /></span>;
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'No connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Try again</button></SaveState>;
   const besideName = <>{saveState}<EditingNow others={editingNow.others} /></>;
@@ -3400,7 +3416,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                   {lessonCredits}
                 </div>
                 {/* Between the task and its foot, so the task’s words never move. */}
-                {!preview && !boardView && <AloneLine names={company.alone.map((id) => calledName(classmates.find((m) => m.id === id)?.name ?? '', classmates.map((m) => m.name))).filter(Boolean)} busy={company.busy} onFix={() => void company.fix().catch(() => tell('We couldn’t save your changes. Check your connection and try again.'))} />}
+                {!preview && !boardView && <AloneLine names={company.alone.map(called).filter(Boolean)} busy={company.busy} onFix={() => void company.fix().catch(() => tell('We couldn’t save your changes. Check your connection and try again.'))} />}
+                {!preview && !boardView && company.versions && <VersionLine names={company.versions.people.map(called)} only={company.versions.only} missing={company.versions.missing} taker={company.versions.taker && called(company.versions.taker)} all={company.versions.all} busy={company.busy} onFix={() => void company.versions?.fix().catch(() => tell('We couldn’t save your changes. Check your connection and try again.'))} />}
                 {(!phoneTeach || copies.active) && <div className="frame-foot">
                   <SoundFoot itemId={itemId} onOpen={(id) => id !== selected && select(id, true)} />
                   {phone && preview && taskPlace}

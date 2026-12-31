@@ -48,6 +48,8 @@ export async function compareVersions(db,a,data) {
     if(!group)throw new HttpsError('failed-precondition','Choose an available group.');
     people=people.filter(p=>group.members.includes(p.id));
   }
+  // One learner whose partner isn't here: nobody else sees the other version.
+  if(data.learnerUid!==undefined){people=people.filter(p=>p.uid===data.learnerUid);if(!people.length)throw new HttpsError('failed-precondition','We couldn’t find this learner in your class.');}
   const old=await comparison.collection('views').get();
   const batch=db.batch();
   for(const view of old.docs)batch.delete(view.ref);
