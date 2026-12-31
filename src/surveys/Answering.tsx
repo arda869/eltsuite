@@ -11,6 +11,7 @@ import { AnswerInput, type Load } from './AnswerInput';
 import { minutes } from './making';
 import { isTall, SayIn, sayIn, useSay, type More } from './pageWords';
 import type { About, Sent } from './store';
+import { lookOf, sizeOf, titleSize, useLook, useWholeWords } from './look';
 import { LINK_DAYS, type Unsent } from './unsentPlaces';
 import './survey.css';
 
@@ -75,7 +76,11 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
   // Something is written that hasn't been sent, `last` is the page they were on, and `clearing` asks before it all goes.
   const [some, setSome] = useState(!!unsent?.had), [clearing, setClearing] = useState(false), [saved, setSaved] = useState(true), last = useRef(unsent?.had?.at ?? '');
   const steps = useMemo(() => stepsOf(survey, answers), [survey, answers]), i = steps.findIndex((s) => s.key === at), step = steps[i], all = questionsOf(survey);
-  const colour = surveyColour(about.colour), numbers = useMemo(() => new Map(steps.flatMap((s) => s.questions).map((q, n) => [q.id, n + 1])), [steps]), total = numbers.size;
+  // Nobody said which language it is in: each line goes the way its own letters do.
+  const auto = code === 'en' ? 'auto' as const : undefined, title = words?.[code]?.title ?? (about.title || 'Survey'), title2 = code2 && (words?.[code2]?.title ?? about.title);
+  const look = lookOf(survey), worn = useLook(look), { Page, Strip, Cover } = worn?.parts ?? {}, colour = surveyColour(about.colour, survey.look), numbers = useMemo(() => new Map(steps.flatMap((s) => s.questions).map((q, n) => [q.id, n + 1])), [steps]), total = numbers.size;
+
+  useWholeWords(page, at, view, worn, survey);
 
   const go = (to: string, w: 1 | -1) => { setWay(w); setFailed(''); setWrong({}); setAt(to); };
   // Each page starts at its top, and a screen reader starts with its heading.
@@ -115,27 +120,30 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
   const who = [about.by, about.org].filter(Boolean).join(' · ');
   const field = (q: SurveyQ) => (
     <section key={q.id} className="svy-q" data-q={q.id} data-kind={q.type}>
-      <h2 id={`q-${q.id}`} tabIndex={-1} data-start={step?.questions[0] === q ? '' : undefined}>{survey.layout !== 'one' && <span className="svy-num">{numbers.get(q.id)}</span>}<span>{own(q.prompt, q2.get(q.id)?.prompt)}{q.needed && <span className="svy-needed">{two('needed')}</span>}</span></h2>
-      <p id={`q-${q.id}-help`} className="svy-help" hidden={!q.help}>{own(q.help, q2.get(q.id)?.help)}</p>
+      <h2 dir={auto} id={`q-${q.id}`} tabIndex={-1} data-start={step?.questions[0] === q ? '' : undefined}>{survey.layout !== 'one' && <span className="svy-num">{numbers.get(q.id)}</span>}<span>{own(q.prompt, q2.get(q.id)?.prompt)}{q.needed && <span className="svy-needed">{two('needed')}</span>}</span></h2>
+      <p dir={auto} id={`q-${q.id}-help`} className="svy-help" hidden={!q.help}>{own(q.help, q2.get(q.id)?.help)}</p>
       <AnswerInput q={q} q2={q2.get(q.id)} value={answers[q.id]} other={String(answers[otherKey(q.id)] ?? '')} onChange={(v) => put(q.id, v)} onOther={(t) => put(otherKey(q.id), t || undefined)} labelled={`q-${q.id}`} problem={wrong[q.id]?.[0]} load={load} anonymous={about.anonymous} />
       <p id={`q-${q.id}-problem`} className="svy-problem" role="alert">{wrong[q.id] && two(...wrong[q.id])}</p>
     </section>
   );
+  const lk = { motif: survey.art ?? 'hills', tone: colour, at: at === 'cover' || at === 'end' ? at : 'step', i: Math.max(0, i), n: steps.length } as const;
   const lastOne = i === steps.length - 1, notShown = preview && at === 'end' ? all.filter((q) => !numbers.has(q.id)) : [];
 
   return (
-    <div className="svy" lang={code} dir={dirOf(code)} data-tall={isTall(code) || undefined} data-light-ok="" data-at={at === 'cover' || at === 'end' ? at : 'step'} data-layout={survey.layout} style={{ ['--svy' as string]: colour }}>
+    <div className="svy-frame" data-sv-look={worn?.k ?? look} data-wait={worn ? undefined : ''}><div className="svy" lang={code} dir={dirOf(code)} data-tall={isTall(code) || undefined} data-two={code2 ? '' : undefined} data-light-ok="" data-at={at === 'cover' || at === 'end' ? at : 'step'} data-layout={survey.layout} data-words={sizeOf(step?.questions.map((q) => ({ ...q, prompt: q.prompt + (q2.get(q.id)?.prompt ?? '') })))} data-title={titleSize([title, title2].filter(Boolean).join(' '))} data-left={step ? Math.min(3, steps.length - 1 - i) : undefined} style={{ ['--svy' as string]: colour }}>
+      {Page && <Page {...lk} />}
       {preview && <div className="svy-preview" lang="en" dir="ltr" role="region" aria-label="Preview"><span><b>Preview</b> Try it each way. Nothing is sent.</span>{preview.onClose && <button type="button" className="btn small-btn" onClick={preview.onClose}>Close</button>}</div>}
       <div className="svy-page" ref={page}>
         {at === 'cover' ? (
           <div className="svy-cover">
             <div className="svy-front">
+              {Cover && <Cover motif={lk.motif} tone={colour} mins={minutes(survey)} />}
               <span className="svy-logo">{about.logo ? <img src={about.logo} alt={about.org} /> : <><SuiteMark size={24} /><b>ELT Suite</b></>}</span>
-              <div><h1 tabIndex={-1} data-start="">{own(words?.[code]?.title ?? (about.title || 'Survey'), code2 && (words?.[code2]?.title ?? about.title))}</h1>{who && <p><bdi>{who}</bdi></p>}</div>
+              <div><h1 dir={auto} tabIndex={-1} data-start="">{own(title, title2)}</h1>{who && <p><bdi>{who}</bdi></p>}</div>
             </div>
             <form className="svy-open" onSubmit={(e) => { e.preventDefault(); start(); }} noValidate>
               {views.length > 1 && <fieldset className="svy-langs"><legend>{two('language')}</legend><div>{views.map((v) => { const [a, b] = pairOf(v); return <label key={v} data-on={v === view || undefined}><input type="radio" name="svy-lang" checked={v === view} onChange={() => onView(v)} /><span lang={a} dir={dirOf(a)}>{ownName(a)}</span>{b && <> + <span lang={b} dir={dirOf(b)}>{ownName(b)}</span></>}</label>; })}</div></fieldset>}
-              {survey.intro.trim() && <p className="svy-intro">{own(survey.intro, second?.intro)}</p>}
+              {survey.intro.trim() && <p dir={auto} className="svy-intro">{own(survey.intro, second?.intro)}</p>}
               <div className="svy-who" data-anon={about.anonymous || undefined}>
                 <UiIcon name={about.anonymous ? 'lock' : 'person'} size={22} />
                 {about.anonymous
@@ -158,8 +166,8 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
         ) : at === 'end' ? (
           <div className="svy-end">
             <span className="svy-done" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M13 25.2 20.6 32.6 35.5 16.6" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-            <h1 tabIndex={-1} data-start="">{survey.end.title.trim() ? own(survey.end.title, second?.end.title) : two('thanks')}</h1>
-            {survey.end.text.trim() && <p className="svy-intro">{own(survey.end.text, second?.end.text)}</p>}
+            <h1 dir={auto} tabIndex={-1} data-start="">{survey.end.title.trim() ? own(survey.end.title, second?.end.title) : two('thanks')}</h1>
+            {survey.end.text.trim() && <p dir={auto} className="svy-intro">{own(survey.end.text, second?.end.text)}</p>}
             {sent?.result && <div className="svy-result"><small>{two('score', { n: sent.result.score })}</small>{sent.result.name && <b>{sent.result.name}</b>}{sent.result.text && <p>{sent.result.text}</p>}</div>}
             {!preview && <p className="svy-sent">{about.anonymous ? two('sentAnon', maker) : <>{two('sentNamed', maker)}{changeable && <> {two('canChange')}</>}</>}</p>}
             {preview ? <>
@@ -175,7 +183,7 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
             <div className="svy-body" key={at} data-way={way}>
               {step.parts.map((x) => (
                 <div key={x.section.id} className="svy-part">
-                  {x.head && (x.section.title.trim() || x.section.text.trim()) && <header className="svy-section">{x.section.title.trim() && <h3>{own(x.section.title, s2(x.section.id)?.title)}</h3>}{x.section.text.trim() && <p>{own(x.section.text, s2(x.section.id)?.text)}</p>}</header>}
+                  {x.head && (x.section.title.trim() || x.section.text.trim()) && <header className="svy-section">{x.section.title.trim() && <h3 dir={auto}>{own(x.section.title, s2(x.section.id)?.title)}</h3>}{x.section.text.trim() && <p dir={auto}>{own(x.section.text, s2(x.section.id)?.text)}</p>}</header>}
                   {x.questions.map(field)}
                 </div>
               ))}
@@ -184,6 +192,7 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
             {survey.layout === 'all' && foot && <div className="svy-foot">{foot}</div>}
           </form>
         )}
+        {step && Strip && <Strip {...lk} />}
       </div>
       {step && (
         <div className="svy-nav">
@@ -192,6 +201,6 @@ function Pages({ survey: main, about, load, onSend, asksName, mine, preview, don
           <button type="button" className="svy-go" disabled={busy} onClick={() => void next()}><span>{two(busy ? 'sending' : lastOne ? 'send' : 'next')}</span></button>
         </div>
       )}
-    </div>
+    </div></div>
   );
 }

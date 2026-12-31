@@ -66,6 +66,17 @@ try {
   await db.doc('sharedDocs/sv').update({ members: { [OTHER]: { role: 'edit' } }, memberIds: [OTHER] });
   await assertSucceeds(updateDoc(doc(as(OTHER), 'sharedDocs/sv'), { survey: file(T).survey }));
   await assertFails(updateDoc(doc(as(OTHER), 'sharedDocs/sv'), { owner: OTHER }));
+  // How it looks: only what we know, from its maker or an editor, and never on a file made with something else.
+  for (const [d, ok] of [[as(T), true], [as(OTHER), true], [as('k1-l0'), false]]) await (ok ? assertSucceeds : assertFails)(updateDoc(doc(d, 'sharedDocs/sv'), { survey: { ...file(T).survey, look: 'letter', art: 'boat' } }));
+  for (const bad of [{ look: 'neon' }, { look: 3 }, { art: 'https://x.example/p.png' }, { art: null }]) await assertFails(updateDoc(doc(as(T), 'sharedDocs/sv'), { survey: { ...file(T).survey, ...bad } }));
+  const made = { ...file(T), createdBy: T }; await assertFails(setDoc(doc(as(T), 'sharedDocs/lk'), { ...made, survey: { ...made.survey, look: 'neon' } })); await assertSucceeds(setDoc(doc(as(T), 'sharedDocs/lk'), { ...made, survey: { ...made.survey, look: 'bold', art: 'tools' } }));
+  // Something wrong already in a file, however it got there, is never sent on.
+  await db.doc('sharedDocs/lk').update({ 'survey.look': 'neon', 'survey.art': { a: 1 } }); await desk(T, 'start', {}, 'lk'); await desk(T, 'to', { classes: ['k1'] }, 'lk');
+  { const l = await look('k1-l0', { id: 'lk' }); assert.equal(l.open, true); assert.ok(!('look' in l.survey) && !('art' in l.survey)); }
+  // A look changes at once for people who are asked, before and after answers; the round and its questions are as they were.
+  await answer('k1-l0', { id: 'lk' }, { a: 0 }); { const was = await state('lk'), old = (await look('k1-l1', { id: 'lk' })).survey; await assertSucceeds(updateDoc(doc(as(T), 'sharedDocs/lk'), { 'survey.look': 'paper', 'survey.art': 'boat', 'survey.colour': 'plum', 'survey.intro': 'Not yet sent out' }));
+    const l = await look('k1-l1', { id: 'lk' }), { look: lk, art, colour, ...rest } = l.survey, { colour: _c, ...before } = old; assert.deepEqual([lk, art, colour, l.about.colour], ['paper', 'boat', 'plum', 'plum']); assert.deepEqual(rest, before, 'nothing but the look'); assert.deepEqual(await state('lk'), was); }
+  await db.doc('sharedDocs/lk').delete(); await db.recursiveDelete(db.doc('surveys/lk')); await db.doc('sharedDocs/sv').update({ survey: file(T).survey });
   await fails('permission-denied', desk(OTHER, 'results'));
 
   // ---- what somebody answering gets
@@ -239,6 +250,7 @@ try {
     const seen = await open(null, { token }), all = JSON.stringify(seen);
     assert.ok(seen.reading.all.n >= 15); assert.ok(!/secret words|Learner|sv-teacher|kb-l|private\.example|"token"|points/.test(all), all);
     assert.deepEqual((await open(OTHER, { id })).reading.all, seen.reading.all, 'a colleague sees the same');
+    await db.doc(`sharedDocs/${id}`).update({ 'survey.look': 'bold', 'survey.art': 'boat' }); { const now = await open(null, { token }); assert.deepEqual([now.reading.form.look, now.reading.form.art], ['bold', 'boat']); assert.deepEqual({ ...now, reading: { ...now.reading, form: 0 } }, { ...seen, reading: { ...seen.reading, form: 0 } }, 'only the look is new'); }
     for (const [uid, where] of [[PAUSED, { id }], ['kb-l0', { id }], [null, { id }], [null, { token: 'x'.repeat(43) }], [null, { token: (await state(id)).link?.token ?? 'y'.repeat(43) }]]) assert.deepEqual(await open(uid, where), { open: false, why: 'gone' }, `${uid} ${JSON.stringify(where)}`);
     assert.equal((await open(T, { id })).why, 'yours');
     // Words only when the maker says so, and still not when only a few wrote any.

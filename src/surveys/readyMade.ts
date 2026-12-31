@@ -1,9 +1,9 @@
-import type { SurveyForm, SurveyQ, SurveyRule } from '../../functions/surveys/model.js';
+import type { SurveyArt, SurveyForm, SurveyQ, SurveyRule } from '../../functions/surveys/model.js';
 import { cleanSurvey } from '../../functions/surveys/model.js';
 
 // Ready-made surveys: our own words, ready to send as they are, and every part of them can be changed.
 
-export type ReadySurvey = { id: string; name: string; /** What it is for, on its card. */ about: string; group: string; colour: string; form: () => SurveyForm };
+export type ReadySurvey = { id: string; name: string; /** What it is for, on its card. */ about: string; group: string; colour: string; /** Its picture, in the looks that have one. */ art: SurveyArt; form: () => SurveyForm };
 
 type Q = Partial<SurveyQ> & { type: SurveyQ['type']; prompt: string };
 const AGREE = ['Disagree', 'Partly agree', 'Agree'], OFTEN = ['Never', 'Sometimes', 'Often', 'Always'];
@@ -13,7 +13,7 @@ const five = (prompt: string, low: string, high: string, more: Partial<SurveyQ> 
 
 export const READY_SURVEYS: ReadySurvey[] = [
   {
-    id: 'needs', name: 'What do you need?', about: 'Why they learn, and what helps', group: 'Learners', colour: 'teal',
+    id: 'needs', name: 'What do you need?', about: 'Why they learn, and what helps', group: 'Learners', colour: 'teal', art: 'signpost',
     form: make('Your answers help your teacher plan the course for you. There are no right or wrong answers.', ['Thank you', 'Your teacher will use your answers to plan the lessons.'], [
       { title: 'You and English', qs: [
         { type: 'single', prompt: 'Why are you learning English?', needed: true, other: true, options: ['For work', 'For study or an exam', 'To travel', 'To talk to friends or family', 'Because I enjoy it'] },
@@ -30,7 +30,7 @@ export const READY_SURVEYS: ReadySurvey[] = [
     ]),
   },
   {
-    id: 'end', name: 'End of course', about: 'What worked and what to change', group: 'Learners', colour: 'flame',
+    id: 'end', name: 'End of course', about: 'What worked and what to change', group: 'Learners', colour: 'flame', art: 'mountain',
     form: make('The course is nearly over. Tell us what was good and what we can do better.', ['Thank you', 'Your answers help us plan the next course. Good luck with your English.'], [
       { title: 'The course', qs: [
         five('How useful was this course for you?', 'Not useful', 'Very useful', { needed: true }),
@@ -48,7 +48,7 @@ export const READY_SURVEYS: ReadySurvey[] = [
     ], { anonymous: true }),
   },
   {
-    id: 'lesson', name: 'After a lesson', about: 'Four quick questions, in one minute', group: 'Learners', colour: 'ochre',
+    id: 'lesson', name: 'After a lesson', about: 'Four quick questions, in one minute', group: 'Learners', colour: 'ochre', art: 'boat',
     form: make('A few quick questions about today’s lesson.', ['Thank you', 'See you in the next lesson.'], [
       { qs: [
         { type: 'emoji', prompt: 'How do you feel after today’s lesson?', needed: true },
@@ -59,7 +59,7 @@ export const READY_SURVEYS: ReadySurvey[] = [
     ], { layout: 'all' }),
   },
   {
-    id: 'parents', name: 'For parents', about: 'How things are at home', group: 'Families and colleagues', colour: 'slate',
+    id: 'parents', name: 'For parents', about: 'How things are at home', group: 'Families and colleagues', colour: 'slate', art: 'houses',
     form: make('We would like to hear how your child is getting on with English.', ['Thank you', 'Your answers help us help your child.'], [
       { title: 'Your child', qs: [
         five('How happy is your child to come to English lessons?', 'Not happy', 'Very happy', { needed: true }),
@@ -75,7 +75,7 @@ export const READY_SURVEYS: ReadySurvey[] = [
     ]),
   },
   {
-    id: 'observation', name: 'After an observation', about: 'A lesson a colleague watched', group: 'Families and colleagues', colour: 'teal',
+    id: 'observation', name: 'After an observation', about: 'A lesson a colleague watched', group: 'Families and colleagues', colour: 'teal', art: 'birds',
     form: make('Notes on a lesson you watched. Write what you saw, and what helped the learners.', ['Thank you', 'Talk it through together while the lesson is still fresh.'], [
       { title: 'The lesson', qs: [
         { type: 'date', prompt: 'When was the lesson?' },
@@ -90,7 +90,7 @@ export const READY_SURVEYS: ReadySurvey[] = [
     ], { layout: 'section' }),
   },
   {
-    id: 'workshop', name: 'Workshop feedback', about: 'After a training session for teachers', group: 'Families and colleagues', colour: 'clay',
+    id: 'workshop', name: 'Workshop feedback', about: 'After a training session for teachers', group: 'Families and colleagues', colour: 'clay', art: 'tools',
     form: make('Thank you for coming. Your answers help us plan the next workshop.', ['Thank you', 'We hope to see you at the next one.'], [
       { qs: [
         five('How useful was this workshop for your teaching?', 'Not useful', 'Very useful', { needed: true }),

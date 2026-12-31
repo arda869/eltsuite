@@ -2,10 +2,11 @@ import { brokenRules, isScoredType, optionsOf, questionsOf, testsOf, type Survey
 import { PCheck, PField, PHint, PRow, PRows, PSection, PSeg, PSelect } from '../editor/ElementPanel';
 import { PointsInput, ScoreRanges, StepPoints } from '../editor/SurveyScoring';
 import { THEMES } from '../lib/themes';
-import { strongAccent } from '../lib/lessonStyle';
+import { surveyColour } from './colour';
 import { answersOf, before, changeKind, KINDS, LAYOUT_NAMES, mapQuestion, mapSection, nameOf, newRule, sectionName, testWord } from './making';
 import type { Sel } from './Canvas';
 import { LanguageSettings, type LangTools } from './Languages';
+import { LookPicker, type PreviewAbout } from './LookPicker';
 
 // The right of a survey's page: the settings of the question or section that is chosen, and of the survey itself. Everything
 // people read is written on the page; here is only how it behaves.
@@ -86,7 +87,7 @@ function SectionSettings({ survey, change, id }: P & { id: string }) {
   );
 }
 
-export function SurveySettings({ survey, change, anonymous, locked, small, langs }: P & { langs: LangTools; anonymous: boolean; /** Somebody has answered. */ locked: boolean; /** The smallest class it is sent to, when that is under five. */ small?: string }) {
+export function SurveySettings({ survey, change, anonymous, locked, small, langs, look }: P & { langs: LangTools; /** To draw each look small. */ look: { survey: SurveyForm; about: PreviewAbout }; anonymous: boolean; /** Somebody has answered. */ locked: boolean; /** The smallest class it is sent to, when that is under five. */ small?: string }) {
   const problems = brokenRules(survey).length;
   return (
     <>
@@ -102,10 +103,11 @@ export function SurveySettings({ survey, change, anonymous, locked, small, langs
       <LanguageSettings survey={survey} change={change} anonymous={anonymous} tools={langs} />
       <PSection title="How it looks">
         <PSelect label="People see" value={survey.layout} options={(['one', 'section', 'all'] as SurveyLayout[]).map((k) => [k, LAYOUT_NAMES[k]] as const)} set={(layout) => change({ ...survey, layout })} />
+        <LookPicker {...look} set={(l) => { if (l !== (survey.look ?? 'professional')) change({ ...survey, look: l, art: survey.art ?? 'hills' }); }} setArt={(art) => change({ ...survey, art })} />
         <div className="el-field"><span className="el-label" id="svs-colour">Colour</span>
           <span className="svs-colours" role="radiogroup" aria-labelledby="svs-colour">
             <button type="button" role="radio" aria-checked={!survey.colour} onClick={() => change({ ...survey, colour: undefined })} className="is-class">Class colour</button>
-            {THEMES.filter((t) => t.key !== 'plum').map((t) => <button key={t.key} type="button" role="radio" aria-checked={survey.colour === t.key} aria-label={t.name} data-tip={t.name} style={{ ['--c' as string]: strongAccent(t.accent) }} onClick={() => change({ ...survey, colour: t.key })} />)}
+            {THEMES.filter((t) => t.key !== 'plum').map((t) => <button key={t.key} type="button" role="radio" aria-checked={survey.colour === t.key} aria-label={t.name} data-tip={t.name} style={{ ['--c' as string]: surveyColour(t.key, survey.look) }} onClick={() => change({ ...survey, colour: t.key })} />)}
           </span>
         </div>
       </PSection>

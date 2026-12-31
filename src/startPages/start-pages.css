@@ -139,8 +139,9 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 html:root[data-phone][data-phone] body .mk-make-h .btn:not(.primary) { font-size: var(--t14); }
 html:root[data-phone][data-phone] body .mk-about { font-size: var(--t13); }
 /* A ready-made survey: its cover, then its first question. */
-.mk-survey { height: 100%; background: #fff; color: #262420; text-align: left; }
-.mk-survey > b { display: flex; align-items: flex-end; box-sizing: border-box; height: 400px; padding: 56px; background: var(--app); color: #fff; font: 600 84px/1.1 var(--serif); }
+.mk-survey { height: 100%; border-top: 24px solid var(--app); background: #fff; color: #262420; text-align: left; }
+.mk-survey > b { display: flex; align-items: flex-end; box-sizing: border-box; height: 340px; padding: 0 56px 48px; font: 600 100px/.98 var(--serif); letter-spacing: -.035em; }
+.mk-survey > div { min-height: 100%; padding: 44px 56px; background: color-mix(in srgb, var(--app) 9%, #fcf9f3); }
 /* Every question of the survey that is chosen, in place of its page. */
 .mk-look-asks { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .mk-look-asks h4 { margin: 0 0 8px; font: 700 14px/1.3 var(--sans); }
@@ -150,8 +151,7 @@ html:root[data-phone][data-phone] body .mk-about { font-size: var(--t13); }
 .mk-look-asks li::marker { font-weight: 700; color: var(--app); }
 .mk-look-asks span { display: block; font: 400 16px/1.35 var(--serif); }
 .mk-look-asks small { display: block; margin-top: 4px; color: var(--ink-soft); font: 400 13px/1.4 var(--sans); }
-.mk-survey > div { padding: 48px 56px; }
 .mk-survey strong { display: block; margin-bottom: 28px; font: 600 46px/1.2 var(--serif); }
-.mk-survey span { display: block; margin-top: 12px; padding: 16px 28px; border: 3px solid #d6d3cd; border-radius: 20px; font: 32px/1.2 var(--sans); }
-.mk-survey p { display: flex; gap: 16px; margin: 0; }
-.mk-survey i { flex: 1; padding: 28px 0; border: 3px solid #d6d3cd; border-radius: 20px; font: 700 40px/1 var(--sans); text-align: center; }
+.mk-survey span { display: block; margin-top: 12px; padding: 18px 28px; border-radius: 16px; background: #fff; font: 32px/1.2 var(--sans); }
+.mk-survey p { display: flex; gap: 0; margin: 0; border-radius: 16px; background: #fff; }
+.mk-survey i { flex: 1; padding: 30px 0; font: 600 44px/1 var(--serif); text-align: center; }

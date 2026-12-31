@@ -207,7 +207,7 @@ export const DATA = {
     ["files","My Files","Your library, lessons, documents, flashcards and reading","Personal files Archive Resources library","/my-files"],
     ["resourcehub","Resource Hub","Activities and worksheets, ready to use or print","Hub","/resource-hub"],
     ["minigames","Minigames","Word games with your own words and clues","Games Play Word bridge Pop-ups Maze run Hangman Top prize Double up Double or nothing Quiz","/minigames"],
-    ["surveys","Surveys","Ask your learners, colleagues or anyone with a link","Survey Questionnaire Form Poll Feedback Needs analysis Dashboard","/surveys"],
+    ["surveys","Surveys","Ask your learners, colleagues or anyone with a link","Survey look Questionnaire Form Poll Feedback Needs analysis Dashboard Theme Design","/surveys"],
     ["lessons","Lessons","Every lesson you make","","/lessons"],
     ["collab","Collab","Write documents together, at the same time","Document Documents Docs","/collab"],
     ["pdf","PDF","PDFs to write on, alone or together","","/pdf"],

@@ -2,7 +2,7 @@
 // on the maker's page and on the server that draws it for somebody it is shared with. The blocks are kept with the file
 // (sharedDocs/{id}.dash) and hold no answers; every number comes from results() in core.js.
 import { languageName, viewWords } from './languages.js';
-import { choicesOf, isWritten, pointsOf, questionsOf } from './model.js';
+import { choicesOf, dressOf, isWritten, pointsOf, questionsOf } from './model.js';
 import { FEWEST, foldThemes, splitQuestion } from './results.js';
 
 /** The ways each kind of question can be shown, the usual one first. Nothing else is offered. */
@@ -124,7 +124,7 @@ export function readBoard({ main, split = null, others = [], by = '', rounds, na
 export function boardForm(def, ids) {
   const has = q => ids.has(q.id);
   return {
-    v: 1, intro: '', layout: 'one', anonymous: def.anonymous, ...(def.colour ? { colour: def.colour } : {}), end: { title: '', text: '' },
+    v: 1, intro: '', layout: 'one', anonymous: def.anonymous, ...dressOf(def), end: { title: '', text: '' },
     sections: [{ id: 's', title: '', text: '', questions: questionsOf(def).filter(has).map(({ id, type, prompt, options, max, low, high, rows, other, unit }) => ({ id, type, prompt, ...(options ? { options } : {}), ...(max ? { max } : {}), ...(low ? { low } : {}), ...(high ? { high } : {}), ...(rows ? { rows } : {}), ...(other ? { other } : {}), ...(unit ? { unit } : {}) })) }],
     ...(def.score?.on && ids.has('score') ? { score: { on: true, show: false, profiles: def.score.profiles.map(p => ({ ...p, text: '' })) } } : {}),
   };

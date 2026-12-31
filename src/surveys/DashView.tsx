@@ -5,6 +5,8 @@ import { useAuth } from '../lib/auth';
 import { EmailLink, mail } from '../public/EmailLink';
 import { ReadBlocks, sayOf } from './Blocks';
 import { surveyColour } from './colour';
+import { DashHead } from './DashHead';
+import { lookOf } from './look';
 import { boardAt, whyNot, type Door, type SharedBoard } from './store';
 
 // A survey's dashboard as it is shared: to read and to print. The server draws it from its maker's own blocks and sends only
@@ -28,12 +30,14 @@ function View({ door, open = false }: { door: Door; open?: boolean }) {
     : <CantOpen account={!open} title="You can’t open this dashboard" actions={open ? undefined : <button type="button" className="btn primary" onClick={() => nav('/')}>Go to Home</button>}>The link may be old, or it was shared with other people. Ask the person who sent it.</CantOpen>;
   const { about, board, reading, round } = got, day = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), from = day(round.at), till = round.till ? day(round.till) : '';
   const dates = !round.till ? `Open since ${from}` : from === till ? from : `${from} to ${till}`;
+  const form = reading?.form ?? {}, ink = surveyColour(about.colour, form.look);
   return (
     <div className="dshv">
-      <header><div>{about.logo && <img src={about.logo} alt={about.org} />}<div><h1>{about.title}</h1><p>{[about.by, about.org, about.anonymous ? 'Anonymous answers' : ''].filter(Boolean).join(' · ')}</p><p>{[round.of > 1 ? `Round ${round.n}` : '', dates].filter(Boolean).join(' · ')}</p></div><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></header>
+      <header><div>{about.logo && <img src={about.logo} alt={about.org} />}<div><h1 data-over={lookOf(form) === 'paper' ? undefined : ''}>{about.title}</h1><p>{[about.by, about.org, about.anonymous ? 'Anonymous answers' : ''].filter(Boolean).join(' · ')}</p><p>{[round.of > 1 ? `Round ${round.n}` : '', dates].filter(Boolean).join(' · ')}</p></div><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></header>
       <main className="dsh"><div className="dsh-page">
+        <DashHead title={about.title} survey={form} tone={ink} />
         {[...(got.filtered ? ['These are some of the answers: the person who shared this has filtered them.'] : []), ...sayOf(reading, board)].map((t) => <p key={t} className="dsh-say">{t}</p>)}
-        <ReadBlocks board={board} reading={reading} colour={surveyColour(about.colour)} />
+        <ReadBlocks board={board} reading={reading} colour={ink} />
       </div></main>
       <footer><p>Made with <a href="/" target="_blank" rel="noopener">ELT Suite</a>. <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <EmailLink href={mail('A dashboard to check', [`The dashboard: ${location.href}`, '', 'What is wrong with it?', ''])} title="Report this dashboard" hint="Tell us what is wrong with this dashboard. We’ll look at it and stop it if we need to.">Report this dashboard</EmailLink></p></footer>
     </div>

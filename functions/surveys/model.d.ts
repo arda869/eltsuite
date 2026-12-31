@@ -17,7 +17,9 @@ export type SurveySection = { id: string; title: string; text: string; questions
 export type SurveyLayout = 'one' | 'section' | 'all';
 /** The survey in another language: each line by its place, with the mark of the original it was written for (translation.js). */
 export type SurveyLang = { code: string; /** Its maker has read it all. */ checked: boolean; words: Record<string, [string, string] | [string, string, 1]> };
-export type SurveyForm = { v?: 1; /** The language it is written in; English when it says nothing. */ lang?: string; langs?: SurveyLang[]; /** What written answers are translated into: English when it says nothing. */ translate?: string; intro: string; layout: SurveyLayout; anonymous: boolean; colour?: string; sections: SurveySection[]; end: { title: string; text: string }; score?: { on: true; show: boolean; profiles: SurveyProfile[] } };
+export type SurveyLook = 'professional' | 'paper' | 'bold' | 'letter';
+export type SurveyArt = 'mountain' | 'signpost' | 'boat' | 'houses' | 'birds' | 'tools' | 'hills';
+export type SurveyForm = { v?: 1; /** The language it is written in; English when it says nothing. */ lang?: string; langs?: SurveyLang[]; /** What written answers are translated into: English when it says nothing. */ translate?: string; intro: string; layout: SurveyLayout; anonymous: boolean; colour?: string; look?: SurveyLook; art?: SurveyArt; sections: SurveySection[]; end: { title: string; text: string }; score?: { on: true; show: boolean; profiles: SurveyProfile[] } };
 /** One question's counts, from answers. */
 export type QResult = { n: number; counts?: number[]; avgRank?: number[]; texts?: string[]; mean?: number; min?: number; max?: number; bins?: { from: number; to: number; n: number }[]; months?: { m: string; n: number }[]; rows?: QResult[]; other?: string[]; /** Beside each of `texts`: what was really written, or why it isn’t translated (said.js). */ from?: (string | number | null)[]; otherFrom?: (string | number | null)[] };
 /** The same as the server gives it: in an anonymous survey some of it stays out of sight (results.js). */
@@ -27,7 +29,7 @@ export type ViewResult = Omit<QResult, 'n' | 'counts' | 'rows'> & {
 };
 export type Summary = Record<string, QResult>;
 
-export const FACES: string[]; export const THUMBS: string[]; export const YESNO: string[]; export const LESSON_TYPES: LessonSurveyType[]; export const TYPES: SurveyType[]; export const LAYOUTS: SurveyLayout[];
+export const FACES: string[]; export const THUMBS: string[]; export const YESNO: string[]; export const LESSON_TYPES: LessonSurveyType[]; export const TYPES: SurveyType[]; export const LAYOUTS: SurveyLayout[]; export const LOOKS: SurveyLook[]; export const ARTS: SurveyArt[];
 export const MOST: { questions: number; sections: number; options: number; rows: number; rules: number; prompt: number; help: number; option: number; text: number; short: number; long: number };
 export const POINTS: { min: number; max: number }; export const MAX_PROFILES: number;
 export const otherKey: (id: string) => string;
@@ -49,6 +51,8 @@ export function summarise(questions: SurveyQ[], responses: { answers: SurveyAnsw
 export const questionsOf: (s: SurveyForm | null | undefined) => SurveyQ[];
 export const testsOf: (q: SurveyQ) => SurveyRule['is'][];
 export function cleanSurvey(raw: unknown): SurveyForm;
+export function dressOf(raw: unknown): Pick<SurveyForm, 'colour' | 'look' | 'art'>;
+export function dressed(form: SurveyForm, raw: unknown): SurveyForm;
 export function readySurvey(raw: unknown): SurveyForm;
 export function reorder(survey: SurveyForm, id: string, order: number[], options?: string[]): SurveyForm;
 export function enough(q: SurveyQ): boolean;

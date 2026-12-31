@@ -54,3 +54,8 @@
 @media (max-width: 520px) { .dshv > header > div:has(img) { flex-wrap: wrap; } .dshv > header img { flex-basis: 100%; object-fit: contain; object-position: left; } .dshv > header .btn { min-height: 44px; } }
 @media print { .dshv { background: #fff; } .dshv > header .btn, .dshv > footer { display: none; } .dsh-block { break-inside: avoid; } }
 .phone-foot:has(> .svc-act) { gap: 4px; padding-left: 12px; padding-right: 12px; }
+
+/* The heading a survey's look puts over its dashboard. It says the name, so on a screen the bar over it doesn't. */
+.dsh-look { container: dash / inline-size; }
+@media screen { .dshv h1[data-over] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media print { .dsh-look { display: none; } }

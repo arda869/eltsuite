@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { questionsOf, answered, isWritten, otherKey, pathOf, type SurveyAnswers, type SurveyForm, type SurveyQ } from '../../functions/surveys/model.js';
+import { questionsOf, answered, isWritten, otherKey, pathOf, type SurveyAnswers, type SurveyForm, type SurveyLook, type SurveyQ } from '../../functions/surveys/model.js';
 import { looksFor, placeName, roundName, type Block } from '../../functions/surveys/board.js';
 import { inPlainWords, NOT_ASKED } from '../../functions/surveys/results.js';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -32,7 +32,7 @@ type Rows = { round: number; form: SurveyForm; n: number; rows: Row[] };
 type How = 'questions' | 'person' | 'table';
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-export function Answers({ id, title, state, uid, colour, before, onShare }: { id: string; title: string; state: SurveyState | null | undefined; uid: string; colour?: string; before: () => Promise<unknown>; onShare: () => void }) {
+export function Answers({ id, title, state, uid, colour, look, before, onShare }: { id: string; title: string; state: SurveyState | null | undefined; uid: string; colour?: string; look?: SurveyLook; before: () => Promise<unknown>; onShare: () => void }) {
   const [chose, setHow] = useState<How | undefined>(() => lastKnown<How>('surveyAnswers')), first = useRef<How>(), [n, setN] = useState<number | null>(null), [note, setNote] = useState<{ t: string; bad?: boolean; tell?: boolean } | null>(null), [busy, setBusy] = useState(false), [who, setWho] = useState(''), [flat, setFlat] = useState<Record<string, boolean>>({});
   const phone = usePhone(), last = state?.rounds.at(-1), round = state?.rounds.find((r) => r.n === n) ?? last, open = openNow(round), names = useMemo(() => Object.fromEntries(Object.entries(state?.to.classes ?? {}).map(([c, x]) => [c, x.name])), [state]);
   const { reading, wrong, again: retry } = useReading(id, state, useMemo(() => ({ compare: '', where: [], ...(round ? { round: round.n } : {}) }), [round?.n])); // eslint-disable-line react-hooks/exhaustive-deps
@@ -109,7 +109,7 @@ export function Answers({ id, title, state, uid, colour, before, onShare }: { id
             {!over && open && <div className="sva-acts"><button type="button" className="btn" onClick={onShare}>Ask more people</button><button type="button" className="btn primary" disabled={busy} onClick={() => void run(async () => { if (await ask(closeWords(title), { ok: 'Close the survey' })) await desk(id, 'stop'); }, 'We couldn’t close the survey. Check your connection and try again.')}>Close the survey</button></div>}
           </div>)
         : !reading.all || !round.count ? <div className="sva-empty"><h2>No answers in this round yet</h2><p>Answers appear here as they come in.</p></div>
-        : <div className="svd sva-list" style={{ ['--svd-own' as string]: surveyColour(colour) }}>
+        : <div className="svd sva-list" style={{ ['--svd-own' as string]: surveyColour(colour, look) }}>
           {reading.left && <p className="svd-note">{LEFT[reading.left]}</p>}
           {[...saidLines(reading), spokenLine(reading)].filter(Boolean).map((l) => <p key={l} className="svd-note">{l}</p>)}
           {questionsOf(reading.form).map((q, i) => { const got = reading.all!.questions[q.id], themes = !flat[q.id] && !!got?.themes, b: Block & { kind: 'chart' } = { id: q.id, kind: 'chart', q: q.id, show: themes ? 'themes' : looksFor(q.type)[0], w: 4, h: 1 }; return (

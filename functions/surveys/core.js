@@ -24,7 +24,7 @@
 //
 // It uses nothing only Node has, so the tests in the browser run this same code.
 import { HttpsError } from 'firebase-functions/v2/https';
-import { cleanAnswers, forAnswerer, isWritten, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy, themesAllowed } from './model.js';
+import { cleanAnswers, dressed, forAnswerer, isWritten, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy, themesAllowed } from './model.js';
 export { surveyPolicy };
 import { FEWEST, csv, fits, groupBy, groupedView, openView, peopleTable, textKey, themesIn, totalsTable, wholeView } from './results.js';
 import { keptThemes, LEAST, plainAnswers } from './themes-core.js';
@@ -641,7 +641,7 @@ async function boardFor(db, uid, data) {
     if (share.people[uid] === undefined || account.get('suspended') === true || (me.org && limit !== 'anyone' && account.get('org') !== me.orgId)) return shut('gone');
   }
   // The round it was shared with, and only the rounds before it to compare with.
-  const shown = s.rounds.find(x => x.n === (share.round ?? file.get('dash')?.round)) ?? roundOf(s), rounds = s.rounds.filter(x => x.n <= shown.n), def = await formOf(db, id, shown), board = { ...boardOf(file.get('dash'), def, themedIn(s, shown.n)), round: shown.n }, needs = needsOf(board, rounds, s.anonymous), names = Object.fromEntries(Object.entries(s.to.classes).map(([c, x]) => [c, x.name]));
+  const shown = s.rounds.find(x => x.n === (share.round ?? file.get('dash')?.round)) ?? roundOf(s), rounds = s.rounds.filter(x => x.n <= shown.n), def = dressed(await formOf(db, id, shown), file.get('survey')), board = { ...boardOf(file.get('dash'), def, themedIn(s, shown.n)), round: shown.n }, needs = needsOf(board, rounds, s.anonymous), names = Object.fromEntries(Object.entries(s.to.classes).map(([c, x]) => [c, x.name]));
   const drawn = board.blocks.filter(b => b.kind === 'text' || aboutOf(def, b)), ids = new Set(drawn.flatMap(b => (b.kind === 'chart' ? [b.q] : [])));
   // Looking never decides anything: an anonymous round is only shown split the way its maker already split it.
   const may = needs.by && (!s.anonymous || s.rounds.find(x => x.n === needs.round).splits.includes(needs.by)), ask = more => results(db, id, s, { round: needs.round, where: needs.where, ...more });
@@ -734,7 +734,7 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
     if (data.token) await limitFor(db, 'look', ip, now);
     const door = await doorOf(db, uid, data, now);
     if (!door) return shut('gone');
-    const { s, file, maker } = door, r = roundOf(s), def = await formOf(db, door.id, r);
+    const { s, file, maker } = door, r = roundOf(s), def = dressed(await formOf(db, door.id, r), file.get('survey'));
     if (data.do === 'picture') {
       if (door.paused) return { data: null };
       const src = `media:${data.media}`;

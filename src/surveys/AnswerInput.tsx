@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type HTMLAttributes, type ReactNode } from 'react';
 import { choicesOf, optionsOf, type SurveyAnswer, type SurveyQ } from '../../functions/surveys/model.js';
 import { Face, Thumb } from '../components/Survey';
 import { SurveyPicture } from './SurveyPicture';
@@ -26,6 +26,18 @@ export function Choice({ name, type, on, onPick, dead, children, className = '',
       {children}
     </label>
   );
+}
+/** Faces side by side with their words under them, or one under another where a word doesn’t fit, in this language, look and width. */
+function Faces(props: HTMLAttributes<HTMLDivElement>) {
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = el.current!; let wide = -1, off = false;
+    const fit = () => { box.removeAttribute('data-long'); if ([...box.querySelectorAll<HTMLElement>('.svq-opt > span')].some((w) => { const o = w.parentElement!, c = getComputedStyle(o); return Math.max(w.offsetWidth, w.scrollWidth) > o.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 1; })) box.setAttribute('data-long', ''); };
+    const o = new ResizeObserver(() => { if (box.clientWidth !== wide) { wide = box.clientWidth; fit(); } });
+    fit(); o.observe(box); void document.fonts?.ready.then(() => { if (!off) fit(); });
+    return () => { off = true; o.disconnect(); };
+  });
+  return <div ref={el} {...props} />;
 }
 /** The ring or the box of a choice, with its tick. */
 export const Mark = ({ square = false }: { square?: boolean }) => <span className={'svq-mark' + (square ? ' is-square' : '')} aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.4 6.6 11.4 12.5 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>;
@@ -65,9 +77,9 @@ export function AnswerInput({ q, q2, value, other = '', onChange, onOther, label
       );
     case 'emoji': case 'thumbs':
       return (
-        <div className={'svq-faces is-' + q.type} data-long={ours?.some((k) => say.longest(k) > 7) ? '' : undefined} role="radiogroup" {...about}>
+        <Faces className={'svq-faces is-' + q.type} role="radiogroup" {...about}>
           {opts.map((_, i) => <Choice key={i} name={name} type="radio" on={value === i} dead={dead} onPick={() => one(i)}><i aria-hidden="true">{q.type === 'emoji' ? <Face n={i} size={40} /> : <Thumb n={i} size={36} />}</i><span>{word(i)}</span></Choice>)}
-        </div>
+        </Faces>
       );
     case 'picture':
       return (
@@ -96,7 +108,7 @@ export function AnswerInput({ q, q2, value, other = '', onChange, onOther, label
       const cols = choicesOf(q), cols2 = q2 ? choicesOf(q2) : [], got = Array.isArray(value) ? value : [];
       const set = (r: number, c: number) => { const next = (q.rows ?? []).map((_, i) => got[i] ?? -1); next[r] = next[r] === c && !q.needed ? -1 : c; onChange(next.some((x) => x >= 0) ? next : undefined); };
       return (
-        <div className="svq-grid" data-n={cols.length} role="group" {...about} style={{ ['--cols' as string]: cols.length }}>
+        <div className="svq-grid" data-n={cols.length} data-wordy={cols.length > 2 && [...cols, ...cols2].some((c) => c.split(/\s+/).some((w) => w.length > 9)) ? '' : undefined} role="group" {...about} style={{ ['--cols' as string]: cols.length }}>
           <div className="svq-grid-head" aria-hidden="true"><span />{cols.map((c, i) => <span key={i}>{own(c, cols2[i])}</span>)}</div>
           {(q.rows ?? []).map((r, i) => (
             <div key={i} className="svq-row" role="radiogroup" aria-label={r} data-left={problem && !(got[i] >= 0) ? '' : undefined}><b aria-hidden="true">{own(r, q2?.rows?.[i])}</b>

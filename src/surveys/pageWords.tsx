@@ -16,7 +16,6 @@ export type Say = {
   /** The first language, and the second under it. */ codes: string[];
   /** A line of the page as plain words, in the first language: for labels and empty fields. */ t: (key: string, more?: More) => string;
   /** The same to read, with the second language under it. */ two: (key: string, more?: More) => ReactNode;
-  /** Its longest word in either language, in letters. */ longest: (key: string) => number;
   /** The survey's own words in both. */ own: (first: string | undefined, second: string | undefined) => ReactNode;
 };
 const Second = ({ code, children }: { code: string; children: ReactNode }) => <span className="svy-two" lang={code} dir={dirOf(code)}>{children}</span>;
@@ -25,7 +24,7 @@ export function sayIn(view: string, words?: Record<string, Lines>): Say {
   const [a, b] = pairOf(view), codes = [a, ...(b ? [b] : [])], raw = (code: string, key: string) => got.get(code)?.[key] ?? words?.[code]?.[`w.${key}`];
   const t = (key: string, more?: More) => fill(raw(a, key) ?? PAGE_EN[key], more);
   return {
-    codes, t, longest: (key) => Math.max(...codes.flatMap((c) => (raw(c, key) ?? PAGE_EN[key]).split(/\s/).map((w) => [...w].length))),
+    codes, t,
     two: (key, more) => {
       const second = b && fill(raw(b, key) ?? PAGE_EN[key], more), first = t(key, more);
       // Where the page's words came with the survey, its promises stay in English underneath too.

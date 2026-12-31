@@ -91,7 +91,7 @@ function WordSetPage({ t }: { t: WordSetTemplate }) {
 function SurveyPage({ t }: { t: SurveyTemplate }) {
   const all = questionsOf(t.form()), q = all.find((x) => ['single', 'multi', 'scale', 'yesno'].includes(x.type)) ?? all[0];
   return (
-    <div className="mk-survey" style={{ ['--app' as string]: surveyColour(t.colour) }}>
+    <div className="mk-survey" style={{ ['--app' as string]: surveyColour(t.colour, 'professional') }}>
       <b>{t.name}</b>
       <div><strong>{q.prompt}</strong>{q.type === 'scale' ? <p>{optionsOf(q).map((o) => <i key={o}>{o}</i>)}</p> : (q.options ?? optionsOf(q)).slice(0, 3).map((o) => <span key={o}>{o}</span>)}</div>
     </div>
