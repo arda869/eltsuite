@@ -5,6 +5,7 @@ import nodemailer from 'nodemailer';
 import { keepNamesApart } from './code-uses.js';
 import { deliverPendingInvitations } from './invitation-delivery-logic.js';
 import { mailReports, reportsRound, superEmails } from '../safety/reports.js';
+import { clearOldCopies } from '../messaging/kept.js';
 import { mailFaults } from '../errors/keep.js';
 import { faultMessage, reportMessage } from './super-emails.js';
 import { publishedEmails } from '../emails/store.js';
@@ -22,6 +23,8 @@ export const sendPendingInvitations = onSchedule('Email: invitations and reports
   await keepNamesApart(getFirestore()).catch((e) => console.error('Could not move the names off the invitation codes.', e?.code ?? 'unknown'));
   // Reports nobody answered in a day, and the closed ones whose ninety days are over. On its own, like the names.
   await reportsRound(getFirestore()).catch((e) => console.error('Could not go through the reports.', e?.code ?? 'unknown'));
+  // What deleted messages said, after thirty days.
+  await clearOldCopies(getFirestore()).catch((e) => console.error('Could not delete the old copies of messages.', e?.code ?? 'unknown'));
   const smtp = process.env.SMTP_URL;
   if (!smtp) throw new Error('SMTP_URL is not bound to the scheduled invitation function.');
   const mail = nodemailer.createTransport(smtp);

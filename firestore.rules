@@ -2228,6 +2228,21 @@ service cloud.firestore {
       // A teacher and a learner each keep their side of their chat: nobody deletes it for the other, and what was said stays for a report.
       function twoSides(c) { return c.get('kind', '') == 'dm' && 'learner' in c.get('roles', {}).values() && ('teacher' in c.roles.values() || !learnerAccount()); }
       allow delete: if working() && inChat(resource.data) && resource.data.createdBy == chatKey() && !('shut' in resource.data) && !twoSides(resource.data);
+      function keepsCopies(c) { return 'learner' in c.get('roles', {}).values() && ('teacher' in c.roles.values() || !learnerAccount()); }
+      // What a deleted or changed message said (functions/messaging/kept.js). Its writer's page makes the copy in the write that
+      // changes the message, exactly as the message was. After that no browser reads or changes one, and our server deletes it.
+      match /keptMsgs/{kid} {
+        function msgAt(m) { return /databases/$(database)/documents/chats/$(id)/msgs/$(m); }
+        function exactly(d, was, now) {
+          return was.by == chatKey() && now.kept == was.get('kept', 0) + 1 && kid == d.copy.msg + '_' + string(now.kept)
+            && d.diff(was).affectedKeys().hasOnly(['copy']) && d.copy.keys().hasOnly(['msg', 'at', 'gone'])
+            && d.copy.at == request.time && d.copy.gone == now.get('deleted', false);
+        }
+        allow create: if working() && inChat(chatOf(id)) && keepsCopies(chatOf(id)) && request.resource.data.copy.msg is string
+          && exactly(request.resource.data, get(msgAt(request.resource.data.copy.msg)).data, getAfter(msgAt(request.resource.data.copy.msg)).data);
+        allow read, update, delete: if false;
+      }
+      match /keptMedia/{mediaId} { allow read, write: if false; }
       match /msgs/{mid} {
         allow read: if inChat(chatOf(id));
         function newMessage(c, m) {
@@ -2240,7 +2255,7 @@ service cloud.firestore {
         // The sender takes their own message back, also from somebody they can't write to any more.
         function takenBack(m, changed) {
           return m.get('deleted', false) == true && m.get('text', '') == '' && m.get('content', null) == null && m.get('voice', null) == null && m.get('att', null) == null
-            && changed.hasOnly(['deleted', 'content', 'text', 'key', 'share', 'blocks', 'voice', 'edited', 'att', 'has']);
+            && changed.hasOnly(['deleted', 'content', 'text', 'key', 'share', 'blocks', 'voice', 'edited', 'att', 'has', 'kept']);
         }
         // The sender changes what it says, never who sent it or when. One that was taken down after a report doesn't come
         // back, and a voice note only goes, or comes back with Undo: never another sound in its place.
@@ -2251,18 +2266,24 @@ service cloud.firestore {
             && (m.get('att', null) == was.get('att', null) || m.get('att', null) == null || (was.get('deleted', false) == true && chatFile(m.att)))
             && (!learnerAccount() || learnerMessage(c, m)) && mayWrite() && chatWords(c, m.get('text', ''));
         }
+        // Where a teacher and a learner are both in the chat, a message is deleted or changed only together with a copy of what
+        // it said (keptMsgs, below). An older page doesn't write one, so nothing changes there. "Undo" brings back a deleted one.
+        function keepsCopy(c, m, was) {
+          return !keepsCopies(c) || was.get('deleted', false) == true
+            || (m.get('kept', 0) == was.get('kept', 0) + 1 && existsAfter(/databases/$(database)/documents/chats/$(id)/keptMsgs/$(mid + '_' + string(m.kept))));
+        }
         function changedMessage(c, m, was) {
           let me = chatKey();
           let changed = m.diff(was).affectedKeys();
-          return hereNow(c, me) && !('shut' in c) && ((was.by == me && takenBack(m, changed)) || (canReach(c) && (changed.hasOnly(['reactions'])
+          return hereNow(c, me) && !('shut' in c) && ((was.by == me && takenBack(m, changed) && keepsCopy(c, m, was)) || (canReach(c) && (changed.hasOnly(['reactions'])
             // each person says only for themselves that they have heard a voice note
             || (changed.hasOnly(['heard']) && m.heard.toSet() == was.get('heard', []).toSet().union([me].toSet()))
-            || (was.by == me && newWords(c, m, was, changed)))));
+            || (was.by == me && newWords(c, m, was, changed) && keepsCopy(c, m, was)))));
         }
         allow create: if working() && newMessage(chatOf(id), request.resource.data);
         allow update: if working() && changedMessage(chatOf(id), request.resource.data, resource.data);
         // Taking a message back is an update (takenBack), so “Message deleted” stays in its place.
-        allow delete: if working() && resource.data.by == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && !twoSides(chatOf(id));
+        allow delete: if working() && resource.data.by == chatKey() && inChat(chatOf(id)) && !('shut' in chatOf(id)) && !keepsCopies(chatOf(id));
         // Answers to the questions in a message. The sender sees them all as they come in;
         // the others see their own, and everyone's once they have answered, when the sender allows it.
         match /answers/{who} {

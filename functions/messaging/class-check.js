@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { kindsIn, messageRules } from './class-rules.js';
+import { keepBefore } from './kept.js';
 
 // What the rules can't see: firestore.rules reads what a page says is in a message, and this looks inside. A learner's
 // message with something their class doesn't allow is taken back, as if they had deleted it themselves.
@@ -24,7 +25,7 @@ export async function checkMessage(db, chatId, msgId, m) {
   return db.runTransaction(async (tx) => {
     const [c, now] = await Promise.all([tx.get(chat), tx.get(ref)]);
     if (!now.exists || now.get('deleted') || !kindsIn(now.data()).some((k) => r.no.includes(k))) return false;
-    tx.update(ref, { deleted: true, content: null, text: '', key: {}, share: null, blocks: 0, ...(now.get('att') ? { att: null } : {}) });
+    tx.update(ref, { ...keepBefore(tx, c, now), deleted: true, content: null, text: '', key: {}, share: null, blocks: 0, ...(now.get('att') ? { att: null } : {}) });
     if (c.exists) tx.update(chat, { searchRev: FieldValue.increment(1), ...(c.get('last')?.id === msgId ? { last: { ...c.get('last'), text: 'Message deleted', mentions: [], deleted: true } } : {}) });
     return true;
   });
