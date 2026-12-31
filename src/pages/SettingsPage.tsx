@@ -32,6 +32,7 @@ import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { AppSetupDialog, usePush } from '../components/AppSetup';
 import { TextSizes } from '../components/TextSizeControl';
 import { isStandalone } from '../lib/push';
+import { radioKeys } from '../lib/radioKeys';
 import { ThemeChoice } from '../lib/theme';
 import { buzz, buzzOn, canBuzz, setBuzz } from '../lib/buzz';
 import { AFTER, chime, enterSendOn, saveEnterSend, saveMsgPrefs, setSounds, soundsOn, useMsgPrefs } from '../lib/chat';
@@ -463,15 +464,15 @@ function ReadingRows() {
   const { profile, setReading } = useAuth();
   const r = profile?.reading ?? {};
   const seg = (label: string, names: string[], value: number, set: (i: 0 | 1 | 2) => void) => (
-    <span className="seg small-seg" role="radiogroup" aria-label={label}>
-      {names.map((n, i) => <button key={n} type="button" role="radio" aria-checked={value === i} className={value === i ? 'on' : ''} onClick={() => set(i as 0 | 1 | 2)}>{n}</button>)}
+    <span className="seg small-seg" role="radiogroup" aria-label={label} onKeyDown={radioKeys}>
+      {names.map((n, i) => <button key={n} type="button" role="radio" aria-checked={value === i} tabIndex={value === i ? 0 : -1} className={value === i ? 'on' : ''} onClick={() => set(i as 0 | 1 | 2)}>{n}</button>)}
     </span>
   );
   return (
     <>
-      <Row title="Text size" hint="In tasks"><span className="set-sizes"><TextSizes /></span></Row>
+      <Row title="Text size" hint={profile?.role === 'learner' ? 'In tasks, on Home and in flashcards' : 'In tasks'}><span className="set-sizes"><TextSizes /></span></Row>
       <Row title="Clearer font" hint="Dyslexia-friendly letters"><Toggle label="Clearer font" on={r.font === 'clear'} onChange={(v) => setReading({ font: v ? 'clear' : 'default' })} /></Row>
-      <Row title="Line focus" hint={byTouch() ? 'Dims everything except the paragraph you tap' : 'Dims everything except the paragraph under your pointer'}><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
+      <Row title="Line focus" hint={byTouch() ? 'Marks the paragraph you tap' : 'Dims everything except the paragraph you point at or type in'}><Toggle label="Line focus" on={!!r.focus} onChange={(v) => setReading({ focus: v })} /></Row>
       <Row title="High contrast" hint="Darker words and lines"><Toggle label="High contrast" on={!!r.contrast} onChange={(v) => setReading({ contrast: v })} /></Row>
       <Row title="Letter spacing">{seg('Letter spacing', ['Normal', 'Wide', 'Wider'], r.letter ?? 0, (i) => setReading({ letter: i }))}</Row>
       <Row title="Line spacing">{seg('Line spacing', ['Normal', 'Open', 'Wide'], r.line ?? 0, (i) => setReading({ line: i }))}</Row>

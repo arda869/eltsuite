@@ -3284,9 +3284,9 @@ const J = {
     await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
     await s.p.waitForLoadState('networkidle');
     await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=${taskId}`);
-    const answer=s.p.getByRole('textbox',{name:'Question 1',exact:true});
+    const answer=s.p.getByRole('textbox',{name:/^Question 1(:|$)/});
     await answer.click();
-    await s.p.waitForFunction(()=>document.querySelector('[aria-label="Question 1"]')?.getAttribute('spellcheck')==='true');
+    await s.p.waitForFunction(()=>document.querySelector('input[aria-label^="Question 1:"], [aria-label="Question 1"]')?.getAttribute('spellcheck')==='true');
     if(!await answer.locator('xpath=ancestor::*[@data-spelling-question-override="true"]').count())throw Error('Question exception was not rendered around the learner answer');
     await axe(s.p,'Class spelling and question exception',A11Y_FOUND);
     return s;
@@ -3556,7 +3556,7 @@ const J = {
       await s.p.waitForFunction(()=>{if (!window.__mockDone) return false;const uid=sessionStorage.getItem('mockuid');return !!uid&&JSON.parse(localStorage.getItem('mockfs')||'{}')['users/'+uid]?.displayName?.startsWith('Mia');},null,{timeout:180000});
       await s.p.waitForLoadState('networkidle');
       await s.p.goto(`${BASE}/learn/${s.demo.itemId}?task=pane-gap`);
-      await s.p.getByRole('textbox',{name:'Question 1',exact:true}).waitFor();
+      await s.p.getByRole('textbox',{name:/^Question 1(:|$)/}).waitFor();
     };
     const asTeacher=async()=>{
       await s.p.goto(`${BASE}/dev.html?as=teacher`);
@@ -6895,12 +6895,12 @@ const J = {
     await p.goto(`${BASE}/dev.html?as=Mia`);
     await p.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
     await p.goto(`${BASE}/learn/old-homework`);
-    await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
+    await p.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('went', { timeout: 30000 });
     await p.getByRole('button', { name: /^Check/ }).first().click();
     await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/old-homework-t_`) && v.checked && v.score === 1), classId);
     await p.goto(`${BASE}/learn/old-exam`);
     await p.getByRole('button', { name: 'Start the exam' }).click({ timeout: 30000 });
-    await p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('go');
+    await p.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('go');
     await p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/`) && v.itemId === 'old-exam' && Object.values(v.responses ?? {}).includes('go')), classId);
     await p.getByRole('button', { name: 'Hand in the exam' }).click();
     await p.getByRole('button', { name: 'Hand in', exact: true }).last().click();
@@ -6935,7 +6935,7 @@ const J = {
     const learner = async (name, at) => {
       const l = await s.ctx.newPage(); await l.addInitScript(clock(at));
       await l.goto(`${BASE}/dev.html?as=${name}`); await l.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
-      await l.goto(`${BASE}/learn/due-work`); await l.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went', { timeout: 30000 });
+      await l.goto(`${BASE}/learn/due-work`); await l.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('went', { timeout: 30000 });
       await l.getByRole('button', { name: /^Check/ }).first().click();
       const uid = await l.evaluate(() => sessionStorage.getItem('mockuid'));
       await l.waitForFunction(([c, u]) => JSON.parse(localStorage.getItem('mockfs'))[`classes/${c}/answers/due-t_${u}`]?.checked, [classId, uid]);
@@ -11220,11 +11220,11 @@ const J = {
       localStorage.setItem('mockfs',JSON.stringify(fs));
     },s.demo);
     await s.p.goto(BASE+'/learn/'+s.demo.itemId);
-    await s.p.getByRole('textbox',{name:'Question 1',exact:true}).fill('go');
+    await s.p.getByRole('textbox',{name:/^Question 1(:|$)/}).fill('go');
     await s.p.getByRole('button',{name:'Check answers',exact:true}).click();
     await s.p.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(d=>d.taskId==='submit-check'&&d.checked&&d.attempts===1&&d.submittedAt));
     await s.p.getByRole('button',{name:'Try the wrong ones again',exact:true}).click();
-    await s.p.getByRole('textbox',{name:'Question 1',exact:true}).fill('went');
+    await s.p.getByRole('textbox',{name:/^Question 1(:|$)/}).fill('went');
     await s.p.getByRole('button',{name:'Check answers',exact:true}).click();
     await s.p.waitForFunction(()=>Object.values(JSON.parse(localStorage.getItem('mockfs'))).some(d=>d.taskId==='submit-check'&&d.checked&&d.attempts===2&&d.score===1));
     await s.p.reload();
@@ -11467,7 +11467,7 @@ const J = {
     }, s.demo);
     await s.p.goto(BASE + '/learn/' + s.demo.itemId);
     await s.p.getByRole('button', { name: 'Start the exam' }).click();
-    await s.p.getByRole('textbox', { name: 'Question 1', exact: true }).fill('went');
+    await s.p.getByRole('textbox', { name: /^Question 1(:|$)/ }).fill('went');
     await see(s.p, '.frame-foot .save-dot button:has-text("Try again")', 'failed answer save');
     await s.p.getByRole('button', { name: 'Hand in the exam' }).click();
     await s.p.getByRole('button', { name: 'Hand in', exact: true }).last().click();
@@ -11476,7 +11476,7 @@ const J = {
     if (submitted) throw Error('Exam was submitted despite an unsaved final answer');
     await s.p.evaluate(() => sessionStorage.removeItem('mockfs-faults'));
     await s.p.reload();
-    if (await s.p.getByRole('textbox', { name: 'Question 1', exact: true }).inputValue() !== 'went') throw Error('Failed answer disappeared after reload');
+    if (await s.p.getByRole('textbox', { name: /^Question 1(:|$)/ }).inputValue() !== 'went') throw Error('Failed answer disappeared after reload');
     await s.p.waitForFunction((c) => Object.entries(JSON.parse(localStorage.getItem('mockfs'))).some(([k, v]) => k.startsWith(`classes/${c}/answers/exam-save_`) && Object.values(v.responses ?? {}).includes('went')), s.demo.classId);
     if (await s.p.locator('.frame-foot .save-dot').count()) throw Error('Nothing should be left to say once the answer is saved.');
     await s.p.getByRole('button', { name: 'Hand in the exam' }).click();
