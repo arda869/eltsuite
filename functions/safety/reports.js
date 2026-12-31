@@ -345,6 +345,7 @@ export function reportEmail(r, as) {
   const link = `https://eltsuite.com/${as === 'suite' ? 'admin?tab=reports' : as === 'class' ? 'people?reports' : `org-admin?org=${r.org}&tab=reports`}`;
   return {
     subject: r.late ? 'A report has waited for a day' : 'Someone sent a report', title: r.late ? 'A report has waited for a day' : 'Someone sent a report', link,
+    values: { late: !!r.late, thing: THING[r.kind], className: r.className ?? '', orgName: r.orgName ?? '' }, // for its template (functions/emails)
     said: [
       r.late ? `Nobody at ${r.orgName || 'the school'} has answered this report in 24 hours, so it has come to you.` : `Someone has reported ${THING[r.kind]}${r.className ? ` in ${r.className}` : ''}.`,
       'Open the report to read it and choose what to do. The person who was reported isn’t told who sent it.',

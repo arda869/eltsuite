@@ -101,7 +101,7 @@ test('emails and notifications', async () => {
 });
 test('everything that sends or saves words uses them', () => {
   // The places that write a file, an email or a request of their own: each has to name the words helper.
-  for (const f of ['src/collab/word/finish.ts', 'src/slides/pptx.ts', 'src/lib/worksheet.ts', 'src/lessonPlan/planDocx.ts', 'src/lib/reportFiles.ts', 'src/lib/folderExport.ts', 'src/lib/survey.ts', 'src/lib/reports.ts', 'src/lib/callHistory.ts', 'src/quiz/ResultsPage.tsx', 'src/lib/archive.ts', 'src/offline/export.ts', 'src/lib/speech.ts', 'functions/speech/say-text.js', 'scripts/mail.mjs', 'scripts/digest.mjs', 'functions/ai/provider.js']) assert.match(readFileSync(f, 'utf8'), /\b(inWords|allInWords|officeWords|spoken)\(/, f);
+  for (const f of ['src/collab/word/finish.ts', 'src/slides/pptx.ts', 'src/lib/worksheet.ts', 'src/lessonPlan/planDocx.ts', 'src/lib/reportFiles.ts', 'src/lib/folderExport.ts', 'src/lib/survey.ts', 'src/lib/reports.ts', 'src/lib/callHistory.ts', 'src/quiz/ResultsPage.tsx', 'src/lib/archive.ts', 'src/offline/export.ts', 'src/lib/speech.ts', 'functions/speech/say-text.js', 'functions/notifications/class-emails.js', 'functions/emails/render.js', 'functions/ai/provider.js']) assert.match(readFileSync(f, 'utf8'), /\b(inWords|allInWords|officeWords|spoken)\(/, f);
 });
 test('search finds it by its words, and text as code keeps it', () => {
   const l = [E.indexed({ key: 'a', group: 'Messages', title: 'Sofia', text: 'Sorry ' + LOST, to: '/', icon: 'x' })];

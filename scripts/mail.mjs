@@ -1,7 +1,7 @@
-import { inWords } from '../functions/emoji/teaching.js';
 import { NO_TEACHER } from '../functions/orgs/no-teacher.js';
-import { frame as brandedFrame, pad, h1 } from './email-layout.mjs';
-import { block } from '../functions/notifications/rich-text.js';
+import { announcementMessage, answerMessage } from '../functions/notifications/class-emails.js';
+import { noTeacherMessage, requestsMessage } from '../functions/notifications/super-emails.js';
+import { publishedEmails } from '../functions/emails/store.js';
 import { deliverPendingInvitations } from '../functions/notifications/invitation-delivery-logic.js';
 import { processReplyMailbox, postEmailReply } from './mail-replies.mjs';
 // Email for classes (runs every 15 minutes with the other notifications):
@@ -31,10 +31,10 @@ const LEARN = await fetch('https://learn.eltsuite.com/version.json', { signal: A
 initializeApp({ credential: applicationDefault() });
 const db = getFirestore();
 const mail = nodemailer.createTransport(SMTP);
-const esc = (s) => inWords(String(s ?? '')).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const now = Date.now();
 
-const frame = (title, inner, foot) => brandedFrame({ title, body: pad((title ? h1(title) : '') + inner), footer: foot });
+// The words of a super admin, where there are any (Super Admin → Emails).
+const own = await publishedEmails(db, ['announcement', 'answer', 'requests', 'no-teacher']);
 
 // A thread token in the reply address (and the subject), so a reply finds its way back.
 async function thread(info) {
@@ -68,8 +68,7 @@ for (const o of out.docs) {
         from: FROM,
         to: x.contactEmail,
         replyTo: replyTo(token),
-        subject: `${inWords(a.email.subject)} [#${token}]`,
-        html: frame(a.email.subject, block(a.email.content ?? { type: 'doc' }), `From ${esc(a.email.byName)} · ${esc(cls.name ?? 'your class')}. ${replyEnabled ? 'Reply to this email and your teacher gets it in ELT Suite.' : `Open <a href="${LEARN}" style="color:#975f40">ELT Suite</a> to reply.`}`),
+        ...announcementMessage({ subject: a.email.subject, content: a.email.content, teacher: a.email.byName, className: cls.name, name: x.displayName, replies: replyEnabled, site: LEARN, token }, own.announcement),
       });
       sent++;
     }
@@ -128,13 +127,11 @@ for (const c of threads.docs) {
   const list = msgs.docs.map((m) => m.data()).filter((m) => m.by === teacher && !m.deleted);
   if (!list.length) continue;
   const token = await thread({ classId: d.classId, teacher, teacherName: d.names?.[teacher] ?? 'Your teacher', learnerId: learner, learnerName: d.names?.[learner] ?? '', learnerUid: lu.id, subject: 'Your teacher replied' });
-  const name = (d.names?.[teacher] ?? 'Your teacher').split(' ')[0];
   await mail.sendMail({
     from: FROM,
     to: email,
     replyTo: replyTo(token),
-    subject: `${name} replied to you [#${token}]`,
-    html: frame(`${name} replied to you`, list.map((m) => (m.content ? block(m.content) : `<p style="margin:0 0 12px">${esc(m.text)}</p>`)).join(''), `${replyEnabled ? 'Reply to this email to answer, or open' : 'Open'} <a href="${LEARN}/messages?c=${c.id}" style="color:#975f40">the chat in ELT Suite</a>.`),
+    ...answerMessage({ teacher: d.names?.[teacher], messages: list, name: d.names?.[learner], replies: replyEnabled, chat: `${LEARN}/messages?c=${c.id}`, token }, own.answer),
   });
   await c.ref.update({ [`mailed.${learner}`]: Date.now() });
   console.log('Emailed a reply to', d.names?.[learner]);
@@ -154,18 +151,7 @@ const REQUESTS_TO = process.env.REQUESTS_TO || 'arda@eltsuite.com';
 const asked = (await db.collection('invitationRequests').get()).docs.filter((r) => !r.data().told && !r.data().invited);
 if (asked.length) {
   try {
-    const rows = asked
-      .map((r) => r.data())
-      .map((d) => `<p style="margin:0 0 12px"><b>${esc(d.name)}</b> · ${esc(d.email)}${d.place ? ` · ${esc(d.place)}` : ''}${d.teaches ? ` · ${esc(d.teaches)}` : ''}${d.note ? `<br>“${esc(d.note)}”` : ''}</p>`)
-      .join('');
-    const title = asked.length === 1 ? 'A teacher asked for an invitation' : `${asked.length} teachers asked for an invitation`;
-    await mail.sendMail({
-      from: FROM,
-      to: REQUESTS_TO,
-      subject: title,
-      text: asked.map((r) => `${r.data().name} <${r.data().email}>`).join('\n') + `\n\nAnswer them in Super Admin → Invitation codes: ${SITE}/admin?tab=codes`,
-      html: frame(title, rows + `<p style="margin:16px 0 0">Answer them in <a href="${SITE}/admin?tab=codes">Super Admin → Invitation codes</a>.</p>`, 'You get this because you look after ELT Suite invitations.'),
-    });
+    await mail.sendMail({ from: FROM, to: REQUESTS_TO, ...requestsMessage(asked.map((r) => r.data()), own.requests) });
     for (const r of asked) await r.ref.update({ told: Date.now() });
     console.log('Invitation requests emailed', asked.length);
   } catch (e) {
@@ -191,13 +177,7 @@ for (const d of (await db.collection('orgLeavers').where('state', '==', 'done').
     }
     const to = org?.adminEmails ?? [];
     if (still.length && to.length) {
-      const one = still.length === 1, title = `${left.name} has left ${org.name}`, at = `${SITE}/org-admin?org=${left.org}&tab=classes&f=noteacher`;
-      const say = `${one ? 'One class has' : `${still.length} classes have`} no teacher now. Choose who takes over. The lessons and learners’ work are all still there.`;
-      await mail.sendMail({
-        from: FROM, to, subject: `${title}: ${one ? 'a class needs' : `${still.length} classes need`} a teacher`,
-        text: `${title}.\n\n${say}\n\n${still.join('\n')}\n\nChoose a teacher: ${at}`,
-        html: frame(title, `<p style="margin:0 0 12px">${esc(say)}</p><ul style="margin:0 0 16px;padding-left:20px">${still.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><p style="margin:0"><a href="${at}">Choose a teacher</a></p>`, `You get this because you’re an admin of ${esc(org.name)}.`),
-      });
+      await mail.sendMail({ from: FROM, to, ...noTeacherMessage({ name: left.name, org: org.name, orgId: left.org, classes: still }, own['no-teacher']) });
       console.log('Admins told about classes without a teacher', still.length);
     }
     await d.ref.update({ tell: Date.now() });
