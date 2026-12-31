@@ -88,6 +88,16 @@ try {
   await assert.rejects(() => ask({ uid: 'ana', token: { proxyBy: 'x' } }), { code: 'unauthenticated' }); await assert.rejects(() => tryAgainFor(db, { uid: 'ana', token: {} }, { chatId: 'one/msgs/a1', msgId: 'm1' }, run), { code: 'invalid-argument' });
   assert.equal((await ask({ uid: 'u-mia', token: {} })).state, 'ready'); assert.equal(asked, 2);
 
+  // ---- older words are written again once, when somebody asks, and stay until there are better ones
+  const older = { state: 'ready', at: 5, tries: 1, w: ['Old', 'words'], t: [0, 40, 50, 90] }, m1 = db.doc('chats/one/voice/m1'), keptOld = async () => { const x = (await m1.get()).data(); assert.equal(x.state, 'ready'); assert.deepEqual(x.w, older.w); return x; };
+  await m1.set(older); assert.equal(await writeDown(db, 'one', 'm1', { write }), 'ready'); assert.equal(asked, 2, 'nobody asked');
+  let during; await quietly(() => writeDown(db, 'one', 'm1', { again: true, write: async () => { during = (await m1.get()).data(); throw Error('down'); } }));
+  assert.equal(during.state, 'writing'); assert.deepEqual(during.w, older.w, 'the old words can be read meanwhile'); assert.equal((await keptOld()).tries, 2);
+  await db.doc('voiceNoteUse/mia').set({ day: new Date().toISOString().slice(0, 10), secs: 1795 }); assert.equal((await ask({ uid: 'u-mia', token: {} })).state, 'limit'); await keptOld(); await db.doc('voiceNoteUse/mia').delete();
+  await db.doc('aiAgreements/ana').set({ answer: 'later' }); assert.equal((await ask({ uid: 'u-mia', token: {} })).state, 'off'); await keptOld(); await db.doc('aiAgreements/ana').set({ answer: 'yes' }); assert.equal(asked, 2);
+  await m1.set(older); assert.equal((await ask({ uid: 'u-mia', token: {} })).state, 'ready'); assert.equal(asked, 3); assert.deepEqual((await m1.get()).get('w'), ['Hello', 'there']);
+  await ask({ uid: 'u-mia', token: {} }); assert.equal(asked, 3, 'the new ones aren’t written a third time'); asked = 2;
+
   // ---- a day's worth
   await db.doc('voiceNoteUse/ben').set({ day: new Date().toISOString().slice(0, 10), secs: 1795 });
   assert.equal(await writeDown(db, 'one', 'b2', { write }), 'limit'); assert.equal(asked, 2);

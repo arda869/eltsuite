@@ -137,7 +137,7 @@ export function OrgRules({ d }: { d: OrgData }) {
           <Switch on={p.voiceNotes !== false} onChange={(v) => void saveTalk(org, { voiceNotes: v }).then(() => d.note('Changed a rule', `Voice notes in Messages: ${on(v)}`))} label="Voice notes in Messages" />
         </Setting>
         {p.voiceNotes !== false && (
-          <Setting title="Write down what is said" about="Each voice note is written down in English and its words light up as it plays. The sound goes to a transcription service to make the words. When this setting is off, no sound is sent.">
+          <Setting title="Write down what is said" about="Each voice note is written down in the language spoken, and its words light up as it plays. The sound goes to a transcription service to make the words. When this setting is off, no sound is sent.">
             <Switch on={p.voiceWords !== false} onChange={(v) => set({ voiceWords: v }, `Write down what is said in voice notes: ${on(v)}`)} label="Write down what is said" />
           </Setting>
         )}

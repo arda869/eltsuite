@@ -4,11 +4,13 @@ import { UiIcon } from '../../components/UiIcon';
 import { Wave } from '../../media/Player';
 import type { Msg } from '../../lib/chat';
 import { fmtTime } from '../../lib/sound';
-import { wordAt } from '../../../functions/messaging/voice-words.js';
+import { lessMotion } from '../../lib/motion';
+import { begunAt, betweenWords, wordAt } from '../../../functions/messaging/voice-words.js';
 import { isOn, listen, nextRate, pause, play, seek, timeOf, usePlaying, useRate } from './player';
-import { askAgain, heardIt, useSaid, type Said } from './voice';
+import { askAgain, heardIt, TRIES, useSaid, type Said } from './voice';
 
-// A voice note in its bubble: play, the line of the sound, its speed, and the words, lit one by one as they are said.
+// A voice note in its bubble: play, the line of the sound, its speed, and the words. As it plays, the words fill in like the
+// line above them: what has been said is dark, what is still to come is softer, and the word being said has a light tint.
 
 export function VoiceNote({ m, chatId, me }: { m: Msg; chatId: string; me: string }) {
   const v = m.voice!, key = chatId + '/' + m.id, note = { chatId, m }, long = fmtTime(Math.max(1, Math.round(v.secs))), p = usePlaying(key), rate = useRate(), said = useSaid(chatId, m);
@@ -24,7 +26,7 @@ export function VoiceNote({ m, chatId, me }: { m: Msg; chatId: string; me: strin
         <span className="vn-mid">
           {/* A finger along the line moves in the sound, not the message. */}
           <span className="vn-wave" data-own-touch onTouchStart={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}><Wave wave={wave} duration={v.secs} time={p.time} height={28} onSeek={(t) => seek(note, t)} /></span>
-          <span className="vn-foot"><span className="vn-time">{p.on || p.time ? `${fmtTime(p.time)} / ${long}` : long}</span>{fresh && <i className="vn-new" data-tip="Not played yet" />}</span>
+          <span className="vn-foot"><span className="vn-time">{p.on || p.time ? `${fmtTime(p.time)} / ${long}` : long}</span>{said?.lang && <span className="vn-time">{languageName(said.lang)}</span>}{fresh && <i className="vn-new" data-tip="Not played yet" />}</span>
         </span>
         <button type="button" className="vn-rate" onClick={nextRate} aria-label={`Speed: ${rate}. Change it`} data-tip="Speed">{rate}×</button>
       </div>
@@ -34,55 +36,72 @@ export function VoiceNote({ m, chatId, me }: { m: Msg; chatId: string; me: strin
   );
 }
 
+const languageName = (code: string) => { try { return new Intl.DisplayNames(['en-GB'], { type: 'language' }).of(code) ?? ''; } catch { return ''; } };
 const today = (at?: number) => !!at && new Date(at).toDateString() === new Date().toDateString();
 function Words({ said, chatId, m }: { said: Said | null; chatId: string; m: Msg }) {
   const [asking, setAsking] = useState(false), [err, setErr] = useState(false);
-  if (said?.state === 'ready' && said.w?.length && said.t?.length === said.w.length * 2) return <Lit w={said.w} t={said.t} chatId={chatId} m={m} />;
+  if (said?.state === 'ready' && said.w?.length && said.t?.length === said.w.length * 2) return <Lit w={said.w} t={said.t} u={said.u} lang={said.lang} chatId={chatId} m={m} />;
+  if (said?.state === 'writing' && said.w?.length && said.t?.length === said.w.length * 2) return <><Lit w={said.w} t={said.t} chatId={chatId} m={m} /><span className="vn-off vn-writing" role="status">Writing the words again…</span></>;
   if (asking || said?.state === 'writing') return <span className="vn-off vn-writing" role="status">Writing the words…</span>;
   if (said?.state === 'none') return <span className="vn-off">We couldn’t hear any words in this voice note.</span>;
   if (said?.state !== 'failed' && said?.state !== 'limit') return null;
   const again = async () => { setErr(false); setAsking(true); try { await askAgain(chatId, m.id); } catch (e) { console.error(e); setErr(true); } finally { setAsking(false); } };
   // Tomorrow there is room again; a note that failed too often is left as it is.
-  const can = said.state === 'failed' ? (said.tries ?? 0) < 5 : !today(said.at);
+  const can = said.state === 'failed' ? (said.tries ?? 0) < TRIES : !today(said.at);
   return (
     <span className="vn-off">
       {err ? 'We couldn’t write the words down. You can still listen.' : said.state === 'limit' ? 'We can’t write down any more voice notes today. You can still listen.' : 'We couldn’t write the words down. You can still listen.'}
-      {can && <button type="button" className="btn link small" onClick={() => void again()}>Try again</button>}
+      {can && <button type="button" className="vn-link" onClick={() => void again()}>Try again</button>}
     </span>
   );
 }
 
-function Lit({ w, t, chatId, m }: { w: string[]; t: number[]; chatId: string; m: Msg }) {
-  const box = useRef<HTMLParagraphElement>(null), key = chatId + '/' + m.id, [all, setAll] = useState(false), [long, setLong] = useState(false);
-  useLayoutEffect(() => { const b = box.current!; const look = () => setLong(b.scrollHeight > 140); look(); const ro = new ResizeObserver(look); ro.observe(b); return () => ro.disconnect(); }, [w]);
-  // Lit straight on the page: the words are not drawn again sixty times a second.
+const LINE = 24, LINES = 4; // px a line, and lines when folded (voice.css)
+function Lit({ w, t, u, lang, chatId, m }: { w: string[]; t: number[]; u?: number[]; lang?: string; chatId: string; m: Msg }) {
+  const box = useRef<HTMLParagraphElement>(null), key = chatId + '/' + m.id, [all, setAll] = useState(false), [long, setLong] = useState(false), folded = long && !all;
+  // Folding to save one line isn’t worth a press.
+  useLayoutEffect(() => { const b = box.current!; const look = () => setLong(b.scrollHeight > LINE * (LINES + 1) + 4); look(); const ro = new ResizeObserver(look); ro.observe(b); return () => ro.disconnect(); }, [w]);
+  // Many unsure words: one line says so, and the text isn’t full of marks.
+  const unsure = u?.length ?? 0, many = unsure > 2 && unsure * 3 > w.length, marked = useMemo(() => new Set(many ? [] : u), [u, many]);
+  // Shown straight on the page: the words are not drawn again sixty times a second.
   useEffect(() => {
-    const b = box.current!;
-    let was = -1;
+    const b = box.current!, els = b.children, n = w.length;
+    // Some services only time a sentence: its words share one time, and it fills in as a whole.
+    const lastOf = (i: number) => { while (i >= 0 && i + 1 < n && t[i * 2 + 2] === t[i * 2] && t[i * 2 + 3] === t[i * 2 + 1]) i++; return i; };
+    const firstOf = (i: number) => { while (i > 0 && t[i * 2 - 2] === t[i * 2] && t[i * 2 - 1] === t[i * 2 + 1]) i--; return i; };
+    const alone = (i: number) => lastOf(i) === i && firstOf(i) === i;
+    let said = -1, lit = -1, row = -1;
     const show = () => {
-      const time = timeOf(key), i = isOn(key) || time ? wordAt(t, time) : -1;
-      if (i === was) return;
-      b.children[was]?.classList.remove('on');
-      was = i;
-      const el = b.children[i] as HTMLElement | undefined;
-      if (!el) return;
-      el.classList.add('on');
-      // Folded, the lines follow the voice.
-      if (b.scrollHeight > b.clientHeight + 2) { const top = el.offsetTop; if (top < b.scrollTop || top + el.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTop = Math.max(0, top - el.offsetHeight - 2); }
+      const time = timeOf(key), going = isOn(key) || time > 0, upTo = going ? lastOf(begunAt(t, time)) : -1, now = going ? wordAt(t, time) : -1;
+      b.classList.toggle('vn-going', going);
+      for (let i = said + 1; i <= upTo; i++) els[i].classList.add('vn-said');
+      for (let i = upTo + 1; i <= said; i++) els[i].classList.remove('vn-said');
+      if (now !== lit) { els[lit]?.classList.remove('on'); if (now >= 0 && alone(now)) els[now].classList.add('on'); lit = now; }
+      if (upTo === said && row >= 0) return;
+      said = upTo;
+      // Folded, the lines move up one at a time, ahead of the voice, so the word being said stays on the second line.
+      const el = els[Math.max(0, firstOf(upTo))] as HTMLElement, next = Math.round(el.offsetTop / LINE);
+      if (next === row) return;
+      const far = Math.abs(next - row) > 2; row = next;
+      const top = folded ? Math.min((next - 1) * LINE, b.scrollHeight - b.clientHeight) : 0;
+      if (Math.abs(b.scrollTop - Math.max(0, top)) > 1) b.scrollTo({ top: Math.max(0, top), behavior: far || lessMotion(b) ? 'auto' : 'smooth' });
     };
     show();
-    const stop = listen(show);
-    return () => { stop(); b.children[was]?.classList.remove('on'); };
-  }, [key, t]);
+    const stop = listen(show), edges = () => { b.classList.toggle('vn-up', b.scrollTop > 2); b.classList.toggle('vn-down', b.scrollTop < b.scrollHeight - b.clientHeight - 2); };
+    edges(); b.addEventListener('scroll', edges, { passive: true });
+    return () => { stop(); b.removeEventListener('scroll', edges); for (const el of els) el.classList.remove('vn-said', 'on'); };
+  }, [key, t, folded]); // eslint-disable-line react-hooks/exhaustive-deps
+  const gap = betweenWords(lang);
   return (
     <>
-      <p ref={box} className={'vn-words' + (long && !all ? ' folded' : '')} onClick={(e) => {
+      <p ref={box} className={'vn-words' + (folded ? ' folded' : '')} lang={lang ?? 'en'} dir="auto" onClick={(e) => {
         const i = [...box.current!.children].indexOf(e.target as Element);
         if (i < 0 || window.getSelection()?.toString()) return;
         e.stopPropagation(); // not the message's own tap
         void play({ chatId, m }, t[i * 2] / 100);
-      }}>{w.map((x, i) => [<span key={i}>{x}</span>, ' '])}</p>
-      {long && <button type="button" className="btn link small vn-all" onClick={() => setAll(!all)} aria-expanded={all}>{all ? 'Show less' : 'Show all'}</button>}
+      }}>{w.map((x, i) => [<span key={i} {...(marked.has(i) ? { className: 'vn-unsure', 'data-tip': 'We’re not sure we heard this word right' } : {})}>{x}</span>, gap])}</p>
+      {many ? <span className="vn-off">Some of these words may be wrong.</span> : marked.size > 0 && <span className="vn-sr">We’re not sure we heard these words right: {[...marked].slice(0, 12).map((i) => w[i]).join(', ')}</span>}
+      {long && <button type="button" className="vn-link vn-all" onClick={() => setAll(!all)} aria-expanded={all}>{all ? 'Show less' : 'Show all'}</button>}
     </>
   );
 }

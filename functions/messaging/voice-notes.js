@@ -8,12 +8,13 @@ import { transcribeWithAny } from '../speech/transcribe.js';
 import { saidYes } from '../ai/permission.js';
 import { blankWords, patternNow } from '../safety/words.js';
 import { checkMessage } from './class-check.js';
-import { fromSegments, fromWords, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST } from './voice-words.js';
+import { fromSegments, fromWords, langOf, mp3Seconds, VOICE_A_DAY, VOICE_LONGEST, WORDS_NOW } from './voice-words.js';
 
 // The words of a voice note in a chat. A browser only ever sends the sound; the words are written down here, once, and
 // kept in chats/{chat}/voice/{message}, which the people in the chat read and nobody writes. `state` says how it went:
 //   writing   being written down now (a claim: nobody else starts)
-//   ready     w and t (voice-words.js)
+//   ready     w and t, u for the words the service wasn't sure of, lang when it isn't English, and `made`: how they were
+//             written down (voice-words.js). While older ones are written again they stay beside `writing`, and come back if it fails.
 //   none      nobody spoke
 //   off       the sender's organisation keeps voices from the transcription service, or the sender hasn't agreed to use AI
 //   limit     the sender has reached a day's worth
@@ -51,12 +52,27 @@ async function wordsAllowed(db, chat, msg) {
 
 /** The real service: the one chosen for voice notes, or another when it can't answer or has no saved key. */
 export async function writeWords(bytes, secs, options = {}) {
-  const chosen = await liveMediaModelFor('voice_note_transcription');
-  const said = await transcribeWithAny(bytes, secs, { chosen, language: 'en', costMetadata: { action: 'voice_note_transcription' }, timeout: 150_000, within: 210_000, ...options });
-  return said.words ? fromWords(said.words, secs) : fromSegments(said.segments, secs);
+  const { chosen = await liveMediaModelFor('voice_note_transcription'), ...more } = options, end = Date.now() + 210_000;
+  const ask = (how, within) => transcribeWithAny(bytes, secs, { chosen, ...how, costMetadata: { action: 'voice_note_transcription' }, timeout: Math.min(150_000, within), within, ...more });
+  // The language is never forced: a note in Turkish told to be English comes back as words nobody said.
+  let said = await ask({ oneVoice: true }, 210_000), lang = langOf(said.language);
+  // A short note, or English with a strong accent, can be taken for another language. When the service isn't sure of the
+  // language, it listens once more for English, and the words it is surer of stay.
+  if (lang && lang !== 'en' && !(said.languageSure >= LANGUAGE_SURE) && end - Date.now() > 30_000) {
+    const english = await ask({ language: 'en' }, end - Date.now()).catch(() => null);
+    if (english?.words && sureness(english.words) >= sureness(said.words)) { said = english; lang = 'en'; }
+  }
+  const how = { english: !lang || lang === 'en' }, out = said.words ? fromWords(said.words, secs, how) : fromSegments(said.segments, secs, how);
+  return { ...out, ...(how.english || !out.w.length ? {} : { lang }) };
+}
+const LANGUAGE_SURE = 0.8;
+/** How sure the service is of its words, all together: the mean of what it says of each, 0 at most. */
+function sureness(words) {
+  const all = (words ?? []).filter((x) => (x.type ?? 'word') === 'word' && Number.isFinite(x.logprob));
+  return all.length ? all.reduce((n, x) => n + x.logprob, 0) / all.length : -Infinity;
 }
 
-/** Writes one note's words down, once. again: somebody pressed Try again. */
+/** Writes one note's words down, once. again: somebody pressed Try again, or asked for older words to be written again. */
 export async function writeDown(db, chatId, mid, { again = false, write = writeWords, now = Date.now() } = {}) {
   const chatRef = db.doc(`chats/${chatId}`), msgRef = chatRef.collection('msgs').doc(mid), ref = chatRef.collection('voice').doc(mid);
   const claimed = await db.runTransaction(async (tx) => {
@@ -65,20 +81,24 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
     if (!chat.exists || !m?.voice || m.deleted || !chat.get('members')?.includes(m.by)) return null;
     const state = was.get('state'), tries = Number(was.get('tries') ?? 0);
     const left = state === 'writing' && now - Number(was.get('at')) > CLAIM;
-    if (was.exists && !(again && tries < TRIES && (left || state === 'failed' || state === 'limit'))) return null;
-    tx.set(ref, { state: 'writing', at: now, tries: tries + 1 });
-    return { chat: chat.data(), msg: m, at: now };
+    // Older words, written before notes were heard as well as now. They stay until there are better ones.
+    const old = was.get('w')?.length && (was.get('made') ?? 1) < WORDS_NOW ? was.data() : null;
+    if (was.exists && !(again && tries < TRIES && (left || state === 'failed' || state === 'limit' || (state === 'ready' && old)))) return null;
+    tx.set(ref, { ...old, state: 'writing', at: now, tries: tries + 1 });
+    return { chat: chat.data(), msg: m, at: now, old };
   });
   if (!claimed) return (await ref.get()).get('state') ?? 'gone';
-  const { chat, msg } = claimed;
+  const { chat, msg, old } = claimed;
   const end = (state, more = {}) => db.runTransaction(async (tx) => {
     const [m, w, c] = await tx.getAll(msgRef, ref, chatRef);
     // Deleted meanwhile, or somebody else took over: these words belong nowhere.
     if (w.get('at') !== claimed.at) return state;
     if (!m.get('voice')) { tx.delete(ref); return 'gone'; }
+    // No better words: the older ones are there again. Heard properly and still nothing, so they aren't asked for again.
+    if (old && state !== 'ready') { tx.set(ref, { ...old, state: 'ready', tries: more.tries ?? w.get('tries'), ...(state === 'none' ? { made: WORDS_NOW } : {}) }); return state; }
     // Search asks for the words that are newer than what it has, so in one chat these times only go up.
     const at = Math.max(Date.now(), Number(c.get('voiceAt') ?? 0) + 1);
-    tx.set(ref, { ...w.data(), ...more, state, at });
+    tx.set(ref, { tries: w.get('tries'), ...more, state, at });
     if (state === 'ready') tx.update(chatRef, { voiceAt: at });
     return state;
   });
@@ -91,8 +111,8 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
     // Forwarded: the very same sound was written down before.
     const from = msg.voice.from;
     if (okId(from?.chat) && okId(from?.msg)) {
-      const old = await db.doc(`chats/${from.chat}/voice/${from.msg}`).get();
-      if (old.get('state') === 'ready' && old.get('hash') === hash) return await end('ready', { hash, w: old.get('w'), t: old.get('t') });
+      const first = await db.doc(`chats/${from.chat}/voice/${from.msg}`).get();
+      if (first.get('state') === 'ready' && first.get('hash') === hash && (!old || first.get('made') === WORDS_NOW)) return await end('ready', wordsOf(first.data()));
     }
     // A day's worth for each person. What could not be written down is given back.
     const day = new Date(now).toISOString().slice(0, 10), useRef = db.doc(`voiceNoteUse/${msg.by}`);
@@ -109,13 +129,15 @@ export async function writeDown(db, chatId, mid, { again = false, write = writeW
     // In a chat with a learner, a word we don't allow is left out of what is written down. The sound stays as it was sent:
     // somebody can report it.
     const learners = Object.values(chat.roles ?? {}).includes('learner') && chat.members.length > 1;
-    return await end(said.w.length ? 'ready' : 'none', { hash, ...said, ...(learners && said.w.length ? { w: blankWords(await patternNow(db), said.w) } : {}) });
+    return await end(said.w.length ? 'ready' : 'none', { hash, made: WORDS_NOW, ...said, ...(learners && said.w.length ? { w: blankWords(await patternNow(db), said.w) } : {}) });
   } catch (e) {
     console.error('voice_note_words_failed', e?.code ?? e?.name ?? 'error');
     if (use) await db.runTransaction(async (tx) => { const u = await tx.get(use.ref); if (u.get('day') === use.day) tx.update(use.ref, { secs: Math.max(0, Number(u.get('secs')) - use.secs) }); }).catch(() => {});
     return await end('failed').catch(() => 'failed');
   }
 }
+
+const wordsOf = (x) => Object.fromEntries(['hash', 'made', 'w', 't', 'u', 'lang'].filter((k) => x[k] !== undefined).map((k) => [k, x[k]]));
 
 /** The message is gone, or was taken back and stayed so: its sound and words go. */
 export async function clearVoice(db, chatId, mid, voice, { wait = UNDO_WAIT, gone = false } = {}) {

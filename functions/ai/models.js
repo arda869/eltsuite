@@ -235,7 +235,7 @@ export const MEDIA_ACTIONS = [
   // Forced by a closing model, with no side-by-side result: GPT 4o Transcribe with speakers closes on 26 February 2027, and
   // OpenAI's newer models give no speakers and no times (written 29 December 2026). Scribe v2 already writes voice notes.
   { id: 'recording_transcription', label: 'Recording transcription', detail: 'Transcribe recordings with speaker labels.', group: 'audio', modality: 'transcription', defaultModel: 'scribe_v2', models: ['scribe_v2', 'scribe_v3', 'gpt-4o-transcribe-diarize'] },
-  { id: 'voice_note_transcription', label: 'Voice notes in messages', detail: 'Write down voice notes in English, with a time for each word.', group: 'audio', modality: 'transcription', defaultModel: 'scribe_v2', models: ['scribe_v2', 'scribe_v3', 'gpt-4o-transcribe-diarize'] },
+  { id: 'voice_note_transcription', label: 'Voice notes in messages', detail: 'Write down voice notes in the language spoken, with a time for each word.', group: 'audio', modality: 'transcription', defaultModel: 'scribe_v2', models: ['scribe_v2', 'scribe_v3', 'gpt-4o-transcribe-diarize'] },
   { id: 'speaking_conversation', label: 'Learner speaking conversations', detail: 'Respond to learners in live speaking practice.', group: 'audio', modality: 'voice', defaultModel: 'gpt-realtime-2.1-mini', models: ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'] },
   // Forced by a closing model, with no side-by-side result: both older models close on 26 February 2027, so from 19 February
   // this job runs on GPT Transcribe (written 29 December 2026). Until then a super admin can choose it and try it.

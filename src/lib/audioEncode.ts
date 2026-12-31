@@ -10,6 +10,10 @@ export const SOUND_QUALITY: { k: SoundQuality; label: string; about: string; kbp
   { k: 'standard', label: 'Standard', about: 'For speech, about 0.6 MB a minute', kbps: 64, rate: 32000 },
   { k: 'small', label: 'Small', about: 'For speech only, about 0.3 MB a minute', kbps: 32, rate: 22050 },
 ];
+/** A voice note in a chat: enough for s, f and th to stay clear, which is what tells words apart. About 0.4 MB a minute, and five
+ *  minutes still fit in the four pieces a note may have (firestore.rules). */
+export const VOICE_NOTE = { k: 'voice', kbps: 48, rate: 22050 };
+type Made = Pick<(typeof SOUND_QUALITY)[number], 'kbps' | 'rate'> & { k: string };
 // Space taken as stored: the file, plus a third.
 // The quality this teacher last chose in the Recording editor.
 export const savedQ = (): SoundQuality => {
@@ -41,8 +45,8 @@ function remember(key: string, make: () => Promise<Uint8Array>) {
 }
 
 // later: after every other sound that waits, for the raw tracks nobody is waiting to hear.
-export async function encodeMp3(mono: Float32Array, rate: number, quality: SoundQuality, onProgress?: (p: number) => void, later = false): Promise<Blob> {
-  const q = SOUND_QUALITY.find((x) => x.k === quality) ?? SOUND_QUALITY[1];
+export async function encodeMp3(mono: Float32Array, rate: number, quality: SoundQuality | Made, onProgress?: (p: number) => void, later = false): Promise<Blob> {
+  const q = typeof quality === 'object' ? quality : SOUND_QUALITY.find((x) => x.k === quality) ?? SOUND_QUALITY[1];
   const parts = mp3Parts(mono.length / rate, q.rate);
   let done = 0;
   const bytes: Promise<Uint8Array>[] = [];
@@ -60,7 +64,7 @@ export async function encodeSoFar(mono: Float32Array, rate: number, quality: Sou
   for (const part of mp3Parts(mono.length / rate, q.rate).slice(0, -1)) { if (stopped()) return; await stretchOf(mono, rate, q, part, true); }
 }
 
-function stretchOf(mono: Float32Array, rate: number, q: (typeof SOUND_QUALITY)[number], part: Mp3Part, later: boolean) {
+function stretchOf(mono: Float32Array, rate: number, q: Made, part: Mp3Part, later: boolean) {
   const x = mono.subarray(Math.round(part.from * rate), Math.round(part.to * rate));
   return remember(`${q.k}|${rate}|${part.skip}|${part.keep ?? ''}|${markOf(x)}`, () => mp3Part(() => atRate(x, rate, q.rate), q.rate, q.kbps, part, later));
 }

@@ -3,34 +3,68 @@
 
 export const VOICE_LONGEST = 300; // seconds in one note
 export const VOICE_A_DAY = 30 * 60; // seconds written down for one person in a day
+/** How words are written down now. Older ones have no `made`, or a smaller one, and can be written again once. */
+export const WORDS_NOW = 2;
 const cs = (s) => Math.round(s * 100);
 
-/** From a service that gives a time for each word. */
-export function fromWords(words, secs) {
-  const w = [], t = [];
-  for (const x of [...(words ?? [])].filter((x) => (x.type ?? 'word') === 'word' && typeof x.text === 'string' && x.text.trim() && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end >= x.start && x.start < secs).sort((a, b) => a.start - b.start)) {
+/** A language as its short code ('tr' for 'tur'), or '' when it isn't one. */
+export function langOf(code) { try { return code ? Intl.getCanonicalLocales(code)[0].split('-')[0] : ''; } catch { return ''; } }
+const JOINED = new Set(['zh', 'yue', 'ja', 'th', 'lo', 'km', 'my']); // written without spaces between words
+export const betweenWords = (lang) => (JOINED.has(lang) ? '' : ' ');
+export const textOf = (w, lang) => w.join(betweenWords(lang));
+
+// A sound somebody makes while they think: um, uh, er, erm. Nothing else is left out, and nothing is put right: a learner's
+// own mistakes, words said twice and sentences begun again are what their teacher listens for.
+const THINKING = /^([Uu]+h*m+|[Uu]+h+|[Ee]+r|[Ee]+r+m+)$/; // not ER, a place, or err
+/** The words without those sounds. The mark after one goes with it, but the end of a sentence stays. */
+export function withoutThinking(words) {
+  const out = [];
+  let capital = false;
+  for (const x of words) {
+    const [, bare, mark] = x.text.trim().match(/^(.*?)([\p{P}…]*)$/u);
+    if (!THINKING.test(bare)) { out.push(capital ? { ...x, text: x.text.trim().replace(/^\p{Ll}/u, (c) => c.toUpperCase()) } : x); capital = false; continue; }
+    const last = out[out.length - 1];
+    if (/^\p{Lu}/u.test(bare)) capital = true;
+    if (last && /[.?!]/.test(mark) && !/[.?!…]$/.test(last.text.trim())) last.text = last.text.trim().replace(/[,;:]$/, '') + mark;
+    else if (last && mark.startsWith(',')) last.text = last.text.trim().replace(/,$/, '');
+  }
+  return out;
+}
+
+const SURE = Math.log(0.5); // less likely right than wrong, as the service itself says
+/** From a service that gives a time for each word. `u` holds the places of the words it wasn't sure of. */
+export function fromWords(words, secs, { english = false } = {}) {
+  const w = [], t = [], u = [];
+  const said = [...(words ?? [])].filter((x) => (x.type ?? 'word') === 'word' && typeof x.text === 'string' && x.text.trim() && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end >= x.start && x.start < secs).sort((a, b) => a.start - b.start).map((x) => ({ ...x }));
+  for (const x of (english ? withoutThinking(said) : said).slice(0, 2000)) {
+    if (x.logprob < SURE) u.push(w.length);
     w.push(x.text.trim().slice(0, 80));
     t.push(cs(Math.max(0, x.start)), cs(Math.min(secs, Math.max(x.end, x.start + 0.05))));
   }
-  return { w: w.slice(0, 2000), t: t.slice(0, 4000) };
+  return { w, t, ...(u.length ? { u } : {}) };
 }
 
-/** From a service that only gives a time for each sentence: its words share the time by their length. */
-export function fromSegments(segments, secs) {
+/** From a service that only gives a time for each line. When each word is said isn't known, so it isn't made up: the words
+ *  of a sentence all have the sentence's time, and light together. Sentences in one line share its time by their length. */
+export function fromSegments(segments, secs, how) {
   const out = [];
   for (const s of segments ?? []) {
-    const words = s.text.split(/\s+/).filter(Boolean), size = (x) => x.length + 1.5, all = words.reduce((n, x) => n + size(x), 0), long = Math.min(secs, s.end) - s.start;
+    const parts = s.text.trim().split(/(?<=[.?!…]["'”’]?)\s+/).filter(Boolean), all = parts.reduce((n, x) => n + x.length, 0), long = Math.min(secs, s.end) - s.start;
     let at = s.start;
-    for (const text of words) { const end = at + (long * size(text)) / all; out.push({ text, start: at, end }); at = end; }
+    for (const part of parts) { const end = at + (long * part.length) / all; for (const text of part.split(/\s+/)) out.push({ text, start: at, end }); at = end; }
   }
-  return fromWords(out, secs);
+  return fromWords(out, secs, how);
 }
 
+/** The last word begun by this moment, or -1 before the first. */
+export function begunAt(t, time) {
+  let a = 0, b = t.length / 2 - 1, i = -1;
+  while (a <= b) { const m = (a + b) >> 1; if (t[m * 2] <= time * 100 + 2) { i = m; a = m + 1; } else b = m - 1; }
+  return i;
+}
 /** The word being said at this moment, or -1 before the first and in a long silence. */
 export function wordAt(t, time) {
-  const now = time * 100;
-  let a = 0, b = t.length / 2 - 1, i = -1;
-  while (a <= b) { const m = (a + b) >> 1; if (t[m * 2] <= now + 2) { i = m; a = m + 1; } else b = m - 1; }
+  const now = time * 100, i = begunAt(t, time);
   // A word stays lit through the short gap after it, so nothing flickers between two words.
   return i >= 0 && now > t[i * 2 + 1] + 60 ? -1 : i;
 }

@@ -227,6 +227,16 @@ in Rules; the existing `outside` rule is the fallback. If the effective audience
 the organisation trigger rechecks links and revokes access that no longer fits. A link for “anyone”
 currently means anyone signed in to ELT Suite; the sharing screen says this plainly.
 
+## Voice notes
+
+`src/messages/voice/` records, plays and shows them; `functions/messaging/voice-notes.js` has the words written down once,
+and `voice-words.js` is the plain logic both share. The sound is a 22,050 Hz, 48 kbps MP3 (`VOICE_NOTE`), made with the
+browser's own rate conversion (`atRate`), never `toRate`, which buries s, f and th in noise. The language is never forced:
+if the service isn't sure, it listens once more for English and the surer words stay. Only um, uh, er and erm are left
+out; a learner's mistakes are never put right, and no names are sent. Words the service wasn't sure of (`u`) have a dotted
+line. A service that only times lines gives each sentence one time, and its words fill in together. `made` says how the
+words were written: raise `WORDS_NOW` only when they become clearly better, and older notes then offer “Write the words again”.
+
 ## GIF search
 
 Chats use GIPHY's Web SDK fetch API and request G-rated GIFs. The super admin adds the public Web
