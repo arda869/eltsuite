@@ -2420,6 +2420,19 @@ service cloud.firestore {
     match /emailTestUse/{uid} {
       allow read, write: if false;
     }
+    // The owner's own emails: who gets them, when, and what went to whom (functions/emails/own.js, round.js). Only our server writes
+    // them. emailNews holds the secret in each teacher's link that stops them, so no browser can read it.
+    match /ownEmails/{id} {
+      allow read: if isOwner();
+      allow write: if false;
+      match /people/{uid} {
+        allow read: if isOwner();
+        allow write: if false;
+      }
+    }
+    match /ownEmailMarks/{id} { allow read, write: if false; }
+    match /emailNews/{uid} { allow read, write: if false; }
+    match /emailNewsDays/{day} { allow read, write: if false; }
     // What teachers told us with Report a problem, with their name and email (functions/problems).
     match /problemReports/{id} { allow read: if isOwner(); allow write: if false; }
     match /appErrorPeople/{id} { allow read, write: if false; }

@@ -140,7 +140,9 @@ export async function processDeletion(db, identities, realtime, uid) {
     await clearOwnChats(db, uid);
     await clearSafety(db, uid);
     await clearProblems(db, uid);
-    for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes', 'emailTestUse']) await purge(db.doc(`${root}/${uid}`));
+    for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes', 'emailTestUse', 'emailNews']) await purge(db.doc(`${root}/${uid}`));
+    // The record of the emails with news and tips that they were sent (emails/own.js).
+    for (const e of await db.collection('ownEmails').listDocuments()) await e.collection('people').doc(uid).delete();
     await db.doc(`typingBatches/${uid}`).delete();
     for (const answer of (await db.collection('interactionAnswers').where('uid', '==', uid).get()).docs) await answer.ref.delete();
     for (const hold of (await db.collection('aiWeekHolds').where('uid', '==', uid).get()).docs) await hold.ref.delete();
