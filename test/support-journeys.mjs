@@ -119,11 +119,11 @@ async function demoTicksNothing(s, BASE) {
   await edit(p, "for (const k in fs) if (k.startsWith('classes/')) delete fs[k]; const u = fs['users/teacher1']; if (u) delete u.start;");
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ll.start.')) localStorage.removeItem(k); });
   await p.goto(`${BASE}/`); await p.getByRole('button', { name: 'Try a demo class' }).click(); await p.waitForURL(/\/class\/[^/]+$/, { timeout: 60000 });
-  await p.goto(`${BASE}/`); const line = p.locator('.gs-line'); await line.waitFor({ timeout: 60000 }); assert.match(await line.innerText(), /Next: make your first class/);
-  await p.getByRole('button', { name: 'All steps' }).click(); for (const step of ['Make your first class', 'Add your learners', 'Write your first lesson']) assert.equal(await p.locator('.gs-step.done', { hasText: step }).count(), 0, step);
+  await p.goto(`${BASE}/`); const line = p.locator('.gs-line'); await line.waitFor({ timeout: 60000 }); assert.match(await line.innerText(), /Next: make a class/);
+  await p.getByRole('button', { name: 'All steps' }).click(); for (const step of ['Make a class', 'Add a learner', 'Choose a ready lesson']) assert.equal(await p.locator('.gs-step.done', { hasText: step }).count(), 0, step);
   // A class of their own does.
   await p.evaluate(async () => { const { createClass } = await import('/src/lib/classes.ts'); await createClass('teacher1', { name: 'B1 Evening', level: 'B1', ages: 'adults', themeColor: 'flame' }); });
-  await p.goto(`${BASE}/`); await line.filter({ hasText: 'Next: add your learners.' }).waitFor({ timeout: 60000 });
+  await p.goto(`${BASE}/`); await line.filter({ hasText: 'Next: add a learner.' }).waitFor({ timeout: 60000 });
   calm(s);
 }
 

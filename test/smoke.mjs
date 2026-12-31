@@ -11930,6 +11930,8 @@ const J = {
   },
   'Get started guides teachers and retired welcome redirects home': async (b) => {
     const s = await session(b);
+    // The steps lead to a class of the teacher's own, never to the demo class.
+    await s.p.evaluate(() => { const fs = JSON.parse(localStorage.mockfs); for (const k in fs) if (/^classes\/[^/]+$/.test(k) && fs[k].name === 'Demo class') { fs[k].name = 'B1 Evening'; delete fs[k].demo; } localStorage.mockfs = JSON.stringify(fs); });
     await s.p.goto(BASE + '/welcome');
     await see(s.p, '.hm', 'welcome route redirects to Home');
     // An old bookmark to the Guide, which is gone, lands on Home too, and its app is in no list.
