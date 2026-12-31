@@ -9,13 +9,13 @@ import './deck-use.css';
 // How a set is used, in one part for every place that asks: the window that shares a set, the class page of a set,
 // self-practice in a class and the cards in a lesson. Every change is kept as it is made.
 
-const DONE: { v: DoneRule['k']; label: string }[] = [{ v: 'known', label: 'Every card is right on two days' }, { v: 'test', label: 'A score in Test' }, { v: 'opened', label: 'They open the set' }];
+const DONE: { v: DoneRule['k']; label: string }[] = [{ v: 'known', label: 'Every card is right twice' }, { v: 'test', label: 'A score in Test' }, { v: 'opened', label: 'They open the set' }];
 
 /** The same settings in one line, for a fold that is closed. */
 export const useInWords = (use: DeckUse) => {
   const done = use.done?.k ?? 'known';
   const ways = WAYS.filter((w) => use.ways.includes(w.k)).map((w) => w.label);
-  return `${ways.length > 1 ? `${ways.slice(0, -1).join(', ')} and ${ways[ways.length - 1]}` : ways[0]}${use.who === 'individual' ? `. Done when ${done === 'known' ? 'every card is right on two days' : done === 'opened' ? 'they open the set' : `they get ${use.done?.k === 'test' ? use.done.pct : 80}% in Test`}` : ''}`;
+  return `${ways.length > 1 ? `${ways.slice(0, -1).join(', ')} and ${ways[ways.length - 1]}` : ways[0]}${use.who === 'individual' ? `. Done when ${done === 'known' ? 'every card is right twice' : done === 'opened' ? 'they open the set' : `they get ${use.done?.k === 'test' ? use.done.pct : 80}% in Test`}` : ''}`;
 };
 
 export function DeckUseSettings({ deck, use, onUse }: { deck: Deck | null; use: DeckUse; onUse: (u: DeckUse) => void }) {
@@ -27,7 +27,7 @@ export function DeckUseSettings({ deck, use, onUse }: { deck: Deck | null; use: 
   const inOrder = (ways: DeckUse['ways']) => WAYS.map((w) => w.k).filter((w) => ways.includes(w));
   const toggle = (k: DeckUse['ways'][number]) => {
     const ways = use.ways.includes(k) ? use.ways.filter((w) => w !== k) : [...use.ways, k];
-    // Without Test, a Test score can't be what counts as done: back to every card right on two days.
+    // Without Test, a Test score can't be what counts as done: back to every card right twice.
     if (ways.length) onUse({ ...use, ways: inOrder(ways), ...(use.done?.k === 'test' && !ways.includes('test') ? { done: { k: 'known' } as DoneRule } : {}) });
   };
   const rule: DoneRule = use.done ?? { k: 'known' };

@@ -233,8 +233,8 @@ const cases = {
     await s.p.locator('.deck-pick-b', { hasText: 'Travel words' }).click();
     await s.p.locator('.deck-head', { hasText: '6 cards' }).waitFor();
     const form = s.p.locator('.add-to-class');
-    // As sets were before the teacher could choose: every card right on two days.
-    assert.equal(clean(await setting(form, WHEN).innerText()), 'Every card is right on two days');
+    // As sets were before the teacher could choose: every card right twice.
+    assert.equal(clean(await setting(form, WHEN).innerText()), 'Every card is right twice');
     // A new set starts with Learn on, so it can be finished. The other two ways only turn cards over and match
     // them: without Learn no one could finish, and the teacher is told.
     const learn = form.getByRole('button', { name: 'Learn', exact: true });
@@ -271,7 +271,7 @@ const cases = {
     await s.p.locator('.deck-page').waitFor();
     assert.deepEqual([clean(await setting(s.p, WHEN).innerText()), clean(await setting(s.p, 'Score to reach').innerText())], ['A score in Test', '80%']);
     await s.p.getByRole('button', { name: 'Test', exact: true }).click();
-    await setting(s.p, WHEN).filter({ hasText: 'Every card is right on two days' }).waitFor();
+    await setting(s.p, WHEN).filter({ hasText: 'Every card is right twice' }).waitFor();
     assert.deepEqual((await useNow()).done, { k: 'known' });
     await choose(s.p, WHEN, 'They open the set');
     await setting(s.p, WHEN).filter({ hasText: 'They open the set' }).waitFor();
@@ -288,7 +288,7 @@ const cases = {
     try {
       await mia.locator('.deck-goal').waitFor();
       assert.equal(clean(await mia.locator('.deck-goal').innerText()), goal);
-      assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right on two different days. 4 cards to go.');
+      assert.equal(clean(await mia.locator('.st-left').innerText()), 'To finish, answer each card right twice. 4 cards to go.');
       assert.deepEqual((await mia.locator('.st-count').allInnerTexts()).map(clean), ['2 known', '3 still learning', '1 not started']);
       // The count opens the cards behind it.
       await mia.getByRole('button', { name: '3 still learning', exact: true }).click();
@@ -421,7 +421,7 @@ const cases = {
     await choose(s.p, WHEN, 'They open the set');
     await glance('and 3 are done.');
     assert.equal(await status('Sara'), 'Done');
-    await choose(s.p, WHEN, 'Every card is right on two days');
+    await choose(s.p, WHEN, 'Every card is right twice');
     await glance('and 1 is done.');
     assert.equal(await status('Sara'), 'Started');
     // Words: the class average for each word, over the three learners who have started.

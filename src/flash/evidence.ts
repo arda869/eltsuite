@@ -190,6 +190,9 @@ export function statusOf(p?: CardProgress): Status {
   return 'learning';
 }
 export const known = (p?: CardProgress) => statusOf(p) === 'known';
+// Right twice in a row, on one day or two: what finishes a card in a set given to a class, so that a set due tomorrow
+// can be finished today. It says nothing about what is remembered: that is `known`.
+export const rightTwice = (p?: CardProgress) => known(p) || !!p?.seen && (p.ev?.streak ?? 0) >= 2;
 export const learning = (p?: CardProgress) => statusOf(p) === 'learning';
 // How full a card's bar is in the word list: known is full; one right answer is half.
 export function strengthOf(p?: CardProgress): number {
