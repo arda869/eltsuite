@@ -167,8 +167,8 @@ html:root .svc-adds .btn:not(.primary) { background: #fff; border-color: var(--h
 
 /* A survey in a lesson (LessonSurvey.tsx), and choosing one in the lesson editor (src/editor/AskSurveyNode.tsx). */
 .svl-who { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font: 500 14px/1.5 var(--sans); } .svl-who svg { flex: none; }
-.svl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 0; font-family: var(--sans); font-size: 15px; } .svl .error { margin: 8px 0 0; }
-.svl > .hint { margin: 16px 0 0; }
+.svl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: calc(16px * var(--dn-space, 1)) 0 0; font-family: var(--sans); font-size: 15px; } .svl .error { margin: calc(8px * var(--dn-space, 1)) 0 0; }
+.svl > .hint { margin: calc(16px * var(--dn-space, 1)) 0 0; }
 .svl-over { position: fixed; inset: 0; z-index: 900; }
 .svl-set { display: flex; flex-direction: column; gap: 12px; } .svl-set > p { margin: 0; } .svl-name { display: flex; align-items: center; gap: 8px; }
 .svl-choose ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
