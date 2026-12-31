@@ -182,6 +182,12 @@
       "indexes": []
     },
     {
+      "collectionGroup": "emailTestUse",
+      "fieldPath": "expiresAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "appErrors",
       "fieldPath": "expiresAt",
       "ttl": true,
