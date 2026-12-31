@@ -73,8 +73,8 @@ import { addName, FEEDBACK_WORD, isFeedback, standsAlone, usedLine, type ToolKin
 import { feedbackWays, FeedbackStart, LateToCheck, useToCheck } from '../feedback/FeedbackStart';
 import { newsIsIn, useToolNews } from '../tools/news';
 import { AddToLesson } from '../tools/AddToLesson';
-import { AddDoc, AddMedia, AddSurvey } from '../beside/Adds';
-import { stateLine, useMySurveys } from '../surveys/store';
+import { AddDoc, AddMedia } from '../beside/Adds';
+import { newsOf, stateLine, useMySurveys } from '../surveys/store';
 import './app-files.css';
 const RecordTogether = lazy(() => import('./StudioSession').then((m) => ({ default: m.RecordTogether })));
 const ShareDialog = lazy(() => import('./DocPage').then((m) => ({ default: m.ShareDialog })));
@@ -374,13 +374,13 @@ export function AppFiles({ app }: { app: AppKey }) {
         { label: 'Delete', icon: 'trash', swipe: 'Delete', hint: hintOf('remove'), danger: true, onClick: () => void removeMedia(e) },
       ] : []),
       ...(own && !inLibrary ? [
-        { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
+        { label: d.kind === 'survey' ? 'Send…' : 'Share…', icon: 'person', swipe: d.kind === 'survey' ? 'Send' : 'Share', onClick: () => void (async () => { if (d.kind !== 'minigame' || !d.mini?.sample || (await sureOfSamples(d.mini, 'Share it'))) setSharing(d); })() },
         ...fileLinkRows(d),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void rename(d) },
       ] : []),
       ...(d && d.kind !== 'pd' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => void copy(d) }] : []),
       ...(own && withClasses && d.kind === 'lesson' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAdding(d) }] : []),
-      ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf', 'survey'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
+      ...(own && withClasses && (extra || ['minigame', 'doc', 'pdf'].includes(d.kind)) ? [{ label: `${addName(d.kind)}…`, icon: standsAlone(d.kind) ? 'classes' : 'plus', onClick: () => (d.kind === 'pdf' ? open(`/doc/${d.id}?add=1`) : setPlacing(d)) }] : []),
       ...(d?.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void offline.download(gameOfFile(d)) }] : []),
       ...(own && !inLibrary ? [
         { label: 'Show in My Files', icon: 'folder', onClick: () => open(`/my-files?show=files${d.path ? '&in=' + encodeURIComponent(d.path) : ''}`) },
@@ -426,7 +426,7 @@ export function AppFiles({ app }: { app: AppKey }) {
   );
   const toCheck = useToCheck(uid, lists.mine.flatMap((e) => { const waits = toolNews[e.id]?.waits; return waits && isFeedback(e.kind) ? [{ kind: e.kind, waits }] : []; }), language && !failed && newsIsIn(mine, toolNews));
   /** How many of a task's answers wait for the teacher. */
-  const due = (e: Entry) => { const n = toolNews[e.id]?.waits?.n; return n ? <em className="fbs-n">{n} to check</em> : null; };
+  const due = (e: Entry) => { const news = app === 'surveys' && e.doc?.owner === uid ? newsOf(sent[e.doc.id]) : ''; if (news) return <em className="fbs-n">{news}</em>; const n = toolNews[e.id]?.waits?.n; return n ? <em className="fbs-n">{n} to check</em> : null; };
   const longOf = (e: Entry) => (e.media && e.media.length >= 0.5 ? fmtTime(e.media.length) : '');
   const people = (d?: SharedDoc) => (d && d.owner === uid && d.memberIds?.length ? `Shared with ${d.memberIds.length}` : '');
 
@@ -556,7 +556,7 @@ export function AppFiles({ app }: { app: AppKey }) {
       {browsing && starts && <TemplateBrowser list={TEMPLATES[starts]} makeLabel={makeLabel} menu={asksFirst} onMake={starter.fromTemplate} onClose={() => setBrowsing(false)} />}
       {sharing && <Suspense fallback={null}><ShareDialog d={sharing} onClose={() => setSharing(null)} /></Suspense>}
       {sharingMedia && <Suspense fallback={null}><ShareMedia item={sharingMedia} onClose={() => setSharingMedia(null)} /></Suspense>}
-      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : placing.kind === 'survey' ? <AddSurvey d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
+      {placing && (placing.kind === 'doc' ? <AddDoc d={placing} onClose={() => setPlacing(null)} /> : <AddToLesson d={placing} onClose={() => setPlacing(null)} />)}
       {placingMedia && <AddMedia media={placingMedia} onClose={() => setPlacingMedia(null)} />}
       {copying?.inClass && <CopyDialog kind="lesson" fromClass={copying.inClass.classId} itemId={copying.inClass.itemId} title={copying.title} onClose={() => setCopying(null)} onDone={() => setCopied((n) => n + 1)} />}
       {adding && <Suspense fallback={null}><CopyToClass docId={adding.id} title={adding.title} type={adding.ltype} mode={adding.mode} onClose={() => setAdding(null)} /></Suspense>}

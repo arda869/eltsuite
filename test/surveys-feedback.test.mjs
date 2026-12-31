@@ -73,3 +73,29 @@ test('the spreadsheet: local time with its zone, a column for each answer, and �
   assert.deepEqual(rows[1].slice(5, 8), ['Yes', 'No', 'No']); assert.deepEqual(rows[1].slice(9), [2, 3, 1, 'Yes', '']);
   assert.match(peopleTable(def, [], { place: () => '', zone: 'Nowhere/Atall' })[0][2], /UTC/);
 });
+
+test('an anonymous round closes once: everything in, or nothing for ever', async () => {
+  const { closeUp } = await import('../functions/surveys/core.js');
+  const r = (n, link = 0, more = {}) => ({ n: 1, open: true, count: n + link, by: { k: n }, waiting: { in: n, link }, batch: { in: 0, link: 0 }, ...more });
+  for (const n of [0, 1, 4]) { const x = closeUp(r(n), 9); assert.deepEqual([x.few, x.final, x.done], [true, true, undefined], `${n} people`); }
+  assert.deepEqual([closeUp(r(5), 9)].map((x) => [x.done, x.final, x.count, x.left, x.by]), [[true, true, 5, undefined, {}]]);
+  assert.equal(closeUp(r(6, 2), 9).count, 8, 'the link’s come in with them');
+  const link = closeUp(r(1, 5), 9); assert.equal(link.count, 5); assert.equal(link.left, 'in', 'one learner is never read beside the maker’s own five');
+  assert.equal(closeUp(r(4, 4), 9).few, true);
+  const seen = closeUp({ ...r(1), count: 6, batch: { in: 1, link: 0 } }, 9); assert.equal(seen.count, 5); assert.equal(seen.left, 'late');
+});
+
+test('a question everybody in one class answered the same way isn’t compared', async () => {
+  const { groupedView } = await import('../functions/surveys/results.js');
+  const def = { v: 1, sections: [{ id: 's', questions: [{ id: 'a', type: 'scale', prompt: 'How was it?', max: 5 }, { id: 'b', type: 'yesno', prompt: 'Again?' }] }] };
+  const rows = [...Array(6)].map((_, i) => ({ f: 'k1', d: '2026-12-01', a: { a: 1, b: i % 2 } })).concat([...Array(6)].map((_, i) => ({ f: 'k2', d: '2026-12-01', a: { a: 2 + (i % 2), b: 0 } })));
+  const v = groupedView(def, rows.map((r) => ({ ...r, answers: r.a })), 'from');
+  for (const g of v.groups) { assert.equal(g.questions.a.few, true, g.key); assert.equal(g.questions.a.mean, undefined); assert.equal(g.questions.b.few, true); }
+});
+
+test('only people who answered both rounds: with names only', async () => {
+  const { needsOf } = await import('../functions/surveys/board.js');
+  const rounds = [{ n: 1, at: 1, count: 5 }, { n: 2, at: 2, count: 6 }], board = { blocks: [], compare: 'rounds', where: [], same: true };
+  assert.deepEqual(needsOf(board, rounds, false).where, [{ by: 'rounds', keys: ['1', '2'] }]);
+  assert.deepEqual(needsOf(board, rounds, true).where, [], 'never for an anonymous survey');
+});

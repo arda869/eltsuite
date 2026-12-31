@@ -23,7 +23,7 @@ type Me = { uid: string; learnerId: string; name: string };
 const LEARNER: Record<Shut, string> = {
   gone: 'This survey isn’t open yet. Your teacher opens it.', yours: 'This is your survey.', done: 'Thank you. You’ve answered this survey.',
   closed: 'This survey is closed.', date: 'This survey is closed.', full: 'This survey is closed.',
-  paused: 'This survey is closed for now.',
+  paused: 'This survey is closed for now.', proxy: 'This survey is anonymous, so only the learner can see whether they’ve answered it.',
 };
 
 /** Who can see who answered: for the teacher, and in the simplest words for a learner. */
@@ -114,7 +114,7 @@ export function Asking({ attrs, classId, itemId, className = 'this class', pane,
   const round = roundNow(state), open = openNow(round), to = state?.to.classes[classId], asked = !!to, here = !!to && (!to.via || !itemId || to.via.includes(itemId)), shut = place === undefined || place === 'open' || place === 'gone' ? '' : SHUT_HERE[place];
   const go = async () => {
     const how = anonymous ? 'Their answers are anonymous.' : 'You see each learner’s name with their answers.';
-    if (!(await ask(asked ? `Open “${attrs.title}” again? Everyone it was sent to can answer. ${how}` : `Ask ${className} to answer “${attrs.title}”? ${how}${state?.locked ? '' : ' You can’t change this after the first answer.'}`, { ok: asked ? 'Open it again' : 'Ask the class' }))) return;
+    if (!(await ask(asked ? `Open “${attrs.title}” again? Everyone it was sent to can answer. ${how}` : `Ask ${className} to answer “${attrs.title}”? ${how}${state?.locked ? '' : ' You can’t change this after the first answer.'}`, { ok: asked ? 'Open the survey again' : 'Ask the class' }))) return;
     setBusy(true); setWrong('');
     try {
       // Until somebody has answered, it goes out as it is now.
@@ -126,12 +126,12 @@ export function Asking({ attrs, classId, itemId, className = 'this class', pane,
   };
   return <>
     <p className="svl-row">
-      <span role="status">{!asked ? 'Learners in this class can’t answer it yet.' : open && shut && to?.via ? `Closed here for now. ${answersCount(round!.count)} so far, from everyone asked.` : open ? `Open. ${answersCount(round!.count)} so far, from everyone asked.` : `Closed. ${answersCount(round?.count ?? 0)}.`}</span>
-      {(!asked || !open) && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void go()}>{busy ? 'One moment…' : asked ? 'Open it again' : 'Ask this class'}</button>}
-      {!!round?.count && <a className="btn small-btn" href={`/doc/${attrs.survey}?tab=dashboard`} target="_blank" rel="noopener">See the answers</a>}
+      <span role="status">{!asked ? 'Learners in this class can’t answer it yet.' : round?.hidden ? `${open ? shut && to?.via ? 'Closed here for now.' : 'Open.' : 'Closed.'} ${open ? 'It’s anonymous, so you see the answers when you close the survey.' : round.few ? 'Fewer than five people answered, so nobody sees the answers.' : ''}` : !asked ? 'Learners in this class can’t answer it yet.' : open && shut && to?.via ? `Closed here for now. ${answersCount(round!.count)} so far, from everyone asked.` : open ? `Open. ${answersCount(round!.count)} so far, from everyone asked.` : `Closed. ${answersCount(round?.count ?? 0)}.`}</span>
+      {(!asked || !open) && !round?.final && <button type="button" className="btn small-btn" disabled={busy} onClick={() => void go()}>{busy ? 'One moment…' : asked ? 'Open the survey again' : 'Ask this class'}</button>}
+      {(!!round?.count || round?.hidden) && <a className="btn small-btn" href={`/doc/${attrs.survey}?tab=${round.hidden ? 'answers' : 'dashboard'}`} target="_blank" rel="noopener">{round.hidden && open ? 'Go to the survey' : 'See the answers'}</a>}
       {beside && <a className="btn small-btn" href={`/doc/${attrs.survey}`} target="_blank" rel="noopener">Open in Surveys</a>}
     </p>
-    {asked && open && shut && <p className="hint" role="status">{shut} {!to?.via ? 'Share asked this class too, so learners can still answer from there.' : 'Learners can’t answer from here until you open it. The answers you have stay.'}</p>}
+    {asked && open && shut && <p className="hint" role="status">{shut} {!to?.via ? 'You sent the survey to this class too, so learners can still answer it there.' : 'Learners can’t answer from here until you open it. The answers you have stay.'}</p>}
     {wrong && <p className="error" role="alert">{wrong}</p>}
     {!pane && !beside && <Preview attrs={attrs} />}
   </>;

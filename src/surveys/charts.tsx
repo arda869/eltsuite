@@ -30,7 +30,7 @@ const viewOf = (v: View | null, q: string): R | undefined => (q === 'score' ? v?
 /** What somebody is told in place of a chart. */
 function gap(r: R | undefined): string {
   if (!r) return 'No answers yet.';
-  if (r.few) return 'Fewer than five people answered this, so it stays hidden.';
+  if (r.few) return 'This is hidden, because it could show who said what.';
   if (r.self) return 'The answers are split by this question.';
   if (r.together) return 'This is only shown for everyone together.';
   if (r.kept) return `${people(r.n ?? 0)} wrote an answer. Written answers aren’t shown here.`;
@@ -102,17 +102,17 @@ function Line({ parts, low, high, colour }: { parts: Part[]; low: number; high: 
   const W = 600, H = 200, L = 44, R = 44, T = 28, B = 16, got = parts.map((p, i) => ({ ...p, i, v: p.r?.mean })).filter((p): p is Part & { i: number; v: number } => p.v !== undefined);
   const x = (i: number) => L + (parts.length === 1 ? 0 : (i / (parts.length - 1)) * (W - L - R)), y = (v: number) => T + (1 - (v - low) / (high - low || 1)) * (H - T - B);
   return (
-    <figure className="svd-line"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={got.map((p) => `${p.name}: ${p.v.toFixed(1)}`).join('. ')}>
+    <figure className="svd-line"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={got.map((p) => `${p.name}: ${p.v.toFixed(1)}, ${people(p.r!.n ?? p.n)}`).join('. ')}>
       {[low, (low + high) / 2, high].map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e3e0da" /><text x={L - 12} y={y(t) + 4} textAnchor="end" className="svd-tick">{one(t)}</text></g>)}
       <polyline points={got.map((p) => `${x(p.i)},${y(p.v)}`).join(' ')} fill="none" stroke={colour} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {got.map((p) => <g key={p.key}><circle cx={x(p.i)} cy={y(p.v)} r="5" fill={colour} stroke="#fff" strokeWidth="2" /><text x={x(p.i)} y={y(p.v) - 12} textAnchor="middle" className="svd-val">{p.v.toFixed(1)}</text></g>)}
-    </svg><figcaption aria-hidden="true">{parts.map((p) => <span key={p.key}>{p.name}</span>)}</figcaption></figure>
+    </svg><figcaption aria-hidden="true">{parts.map((p) => <span key={p.key}>{p.name}{p.r?.mean !== undefined && <small>{people(p.r.n ?? p.n)}</small>}</span>)}</figcaption></figure>
   );
 }
 function Numbers({ parts, unit, alone }: { parts: Part[]; unit: string; alone: boolean }) {
   const now = parts.map((p) => ({ ...p, said: p.r?.mean === undefined ? gap(p.r) || 'Too few to show' : '' }));
   if (alone) return now[0].said ? <p className="svd-hush">{now[0].said}</p> : <p className="svd-big"><b>{now[0].r!.mean!.toFixed(1)}</b> <span>{unit}</span></p>;
-  return <ul className="svd-means">{now.map((p) => <li key={p.key}><span className="svd-label">{p.name}</span>{p.said ? <span className="svd-hush">{p.said}</span> : <b>{p.r!.mean!.toFixed(1)}</b>}</li>)}</ul>;
+  return <ul className="svd-means">{now.map((p) => <li key={p.key}><span className="svd-label">{p.name}</span>{p.said ? <span className="svd-hush">{p.said}</span> : <span className="svd-mean"><small>{people(p.r!.n ?? p.n)}</small><b>{p.r!.mean!.toFixed(1)}</b></span>}</li>)}</ul>;
 }
 function Table({ labels, parts, share, first, type }: { labels: string[]; parts: Part[]; share: boolean; first: string; type: AboutType }) {
   const cell = (p: Part, i: number) => { if (!p.r || gap(p.r)) return '–'; if (type === 'rank') return p.r.avgRank ? one(p.r.avgRank[i]) : '–'; const n = countsOf(p.r)[i] ?? null; return n === null ? 'Hidden' : share ? `${pc(n, p.r.n ?? p.n)}%` : n; };
@@ -161,8 +161,9 @@ export function Chart({ block, reading, colour, most = 6, more }: { block: Block
   const about = aboutOf(reading.form, block);
   if (!about) return <p className="svd-hush">This question isn’t in the round you are looking at.</p>;
   const { type, q } = about, id = block.q, all = viewOf(reading.all, id), changed = reading.changed[id];
+  if (type === 'count' && (reading.why === 'open' || reading.why === 'few')) return <p className="svd-hush">{reading.why === 'few' ? 'Fewer than five people answered.' : reading.least ? `${reading.least} people or more. The exact number shows when the survey closes.` : 'This shows when the survey closes.'}</p>;
   if (type === 'count') return reading.groups.length && !reading.changed.count ? <ul className="svd-means">{reading.groups.map((g) => <li key={g.key}><span className="svd-label">{g.name}</span><b>{g.n}</b></li>)}</ul> : <p className="svd-big"><b>{reading.n}</b> <span>{reading.n === 1 ? 'person' : 'people'}</span></p>;
-  if (!reading.all) return <p className="svd-hush">{reading.why === 'none' ? 'No answers yet.' : 'This shows when five people have answered.'}</p>;
+  if (!reading.all) return <p className="svd-hush">{reading.why === 'open' ? 'This shows when the survey closes.' : reading.why === 'none' ? 'No answers yet.' : 'Fewer than five people answered.'}</p>;
   const { split, got, compared, parts } = drawn(reading, id, type), inThemes = block.show === 'themes' && (type === 'short' || type === 'text'), themes = inThemes && !all?.few ? all?.themes : undefined, said = compared || (themes && all?.kept) ? '' : gap(all), look = lookNow(type, block.show, reading, compared ? parts.length : 0), share = block.share ?? compared, r = all!;
   const note = <>{type === 'date' && reading.compare === 'rounds' && !changed?.length ? <p className="svd-note">Dates aren’t compared. These are from {reading.groups.at(-1)!.name}.</p> : null}{changed?.length ? <p className="svd-note">This question was different in {list(changed.map((n) => `round ${n}`))}, so {compared ? `${changed.length === 1 ? 'that round isn’t' : 'those rounds aren’t'} compared` : 'the rounds aren’t compared'}.</p> : null}{split && !compared && !changed?.length && got[0]?.r?.few ? <p className="svd-note">Some parts are too small to compare here. This is everyone together.</p> : null}{split && !compared && got[0]?.r?.self ? <p className="svd-note">The answers are split by this question. This is everyone together.</p> : null}</>;
   if (said) return <><p className="svd-hush">{said}</p>{note}</>;

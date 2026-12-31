@@ -58,6 +58,9 @@
 .svd-means { display: flex; flex-direction: column; }
 .svd-means li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--svd-line, #e3e0da); }
 .svd-means li:first-child { border: 0; }
+.svd-mean { display: flex; align-items: baseline; gap: 12px; }
+.svd-means small, .svd-line figcaption small { color: var(--svd-soft, #66615b); font-size: 13px; }
+.svd-line figcaption small { display: block; }
 .svd-means b { font-size: 18px; line-height: 24px; font-variant-numeric: tabular-nums; }
 .svd-order { display: flex; flex-direction: column; gap: 4px; }
 .svd-order li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 30px; }

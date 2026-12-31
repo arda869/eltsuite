@@ -90,9 +90,11 @@ async function dashboard(s, BASE, axe) {
   await pick(p, 'Compare', 'Everyone together'); await p.getByRole('button', { name: 'Filter', exact: true }).click(); await p.getByRole('menuitem', { name: 'Classes and groups' }).click(); await pick(p, 'Classes and groups: show', 'B1 Evening'); await total(p, 6).waitFor();
   await p.getByRole('button', { name: 'Remove the filter: Classes and groups' }).click(); await total(p, 12).waitFor();
   await desk({ do: 'again' }); await answer(8); await pick(p, 'Compare', 'Compare rounds'); await speed.getByText('20 answers').waitFor(); await axe(p, 'Two rounds compared');
+  // Only the people who answered both: the first eight here. How many there are is beside each average.
+  await p.getByText('Only people who answered both').click(); await p.getByText('Only the 8 people who answered every round shown.', { exact: false }).waitFor(); await axe(p, 'Only those who answered both rounds'); await until(p, async () => (await dash(p, id))?.same === true, 'the choice is kept'); await p.getByText('Only people who answered both').click(); await speed.getByText('20 answers').waitFor();
   await until(p, async () => (await dash(p, id))?.compare === 'rounds', 'the comparison'); await p.reload(); await speed.getByText('20 answers').waitFor(); assert.equal((await order())[0], 'How was the speed?');
   // Shown to anyone with a link: the charts, never the names, and what people wrote only when the maker says so.
-  await p.getByRole('button', { name: 'Share', exact: true }).click(); const win = p.locator('.s2'); await win.getByLabel('Who can open it with the link').click(); await p.getByRole('option', { name: 'Anyone with the link' }).click(); await win.getByText('Anyone with the link can see the dashboard', { exact: false }).waitFor(); await axe(p, 'Sharing a dashboard');
+  await p.getByRole('button', { name: 'Share the dashboard' }).click(); const win = p.locator('.s2'); await win.getByLabel('Who can open it with the link').click(); await p.getByRole('option', { name: 'Anyone with the link' }).click(); await win.getByText('Anyone with the link can see the dashboard', { exact: false }).waitFor(); await axe(p, 'Sharing a dashboard');
   const token = await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`surveys/${id}`].board.link.token, id);
   const v = await s.ctx.newPage(); await v.goto(`${BASE}/dev.html?as=signedout`); await v.waitForFunction(() => window.__mockDone, null, { timeout: 30000 }); await v.evaluate(() => sessionStorage.removeItem('mockuid'));
   await v.goto(`${BASE}/dashboard/${token}`); await v.getByRole('heading', { name: 'After the course', level: 1 }).waitFor(); await v.getByText('Written answers aren’t shown here.', { exact: false }).waitFor(); const said = await v.locator('body').innerText();
@@ -104,14 +106,16 @@ async function dashboard(s, BASE, axe) {
 
 async function anonymous({ p, errors }, BASE, axe) {
   const { id, answer } = await sent(p, BASE, { anonymous: true });
-  await answer(4); await tab(p, /^Answers/); await p.getByText('results stay hidden until five people have answered', { exact: false }).waitFor(); assert.equal(await p.getByRole('button', { name: 'By person' }).count(), 0); assert.equal(await p.getByText('Part 1').count(), 0);
-  await tab(p, 'Dashboard'); await p.getByText('Results show when five people have answered.').waitFor(); assert.equal(await p.getByRole('button', { name: 'Filter', exact: true }).count(), 0);
-  await answer(16, { from: 4 }); await total(p, 20).waitFor(); await axe(p, 'An anonymous dashboard');
+  await answer(4); await tab(p, /^Answers/); await p.getByRole('heading', { name: 'The survey is open' }).waitFor(); await p.getByText('nobody sees the answers until you close the survey', { exact: false }).waitFor(); assert.equal(await p.getByRole('button', { name: 'By person' }).count(), 0); assert.equal(await p.getByText('Part 1').count(), 0);
+  await tab(p, 'Dashboard'); await p.getByText('The results show when it closes, if five people or more have answered.', { exact: false }).waitFor(); await block(p, 'People who answered').getByText('This shows when the survey closes.').waitFor(); assert.equal(await p.getByText('0 people').count(), 0); assert.equal(await p.getByRole('button', { name: 'Filter', exact: true }).count(), 0);
+  await answer(16, { from: 4 }); await p.waitForTimeout(800); assert.equal(await p.getByText('20 people').count(), 0, 'open, it says nothing of how many have answered'); await axe(p, 'An anonymous dashboard while it is open');
   // While it is open there is nothing to compare; when it has closed, the maker is told what comparing does.
   await p.getByLabel('Compare', { exact: true }).first().click(); assert.deepEqual(await p.getByRole('option').allTextContents(), ['Everyone together']); await p.keyboard.press('Escape');
-  await p.evaluate(async (id) => { const S = await import('/functions/surveys/core.js'), { adminDb: db } = await import('/test/mock/quiz-admin.ts'); await S.surveyDeskFor({ db, caller: { uid: 'teacher1', token: {} }, data: { id, do: 'stop' }, now: Date.now() }); }, id);
+  await tab(p, /^Answers/); await p.getByRole('button', { name: 'Close the survey' }).click(); await p.getByText('You can’t undo this.', { exact: false }).waitFor(); await axe(p, 'Closing an anonymous survey'); await p.getByRole('dialog').or(p.getByRole('alertdialog')).getByRole('button', { name: 'Close the survey' }).click(); await p.getByText('20 answers, closed').waitFor(); await axe(p, 'An anonymous survey, closed');
+  await p.getByRole('button', { name: 'Send', exact: true }).click(); await p.getByText('This survey is closed for good', { exact: false }).waitFor(); assert.equal(await p.getByRole('button', { name: 'Open the survey again' }).count(), 0); await p.getByRole('button', { name: 'Done', exact: true }).click();
+  await tab(p, 'Dashboard'); await total(p, 20).waitFor();
   await until(p, async () => { await p.getByLabel('Compare', { exact: true }).first().click(); const l = await p.getByRole('option').allTextContents(); await p.keyboard.press('Escape'); return l.includes('Compare classes and groups'); }, 'classes can be compared');
-  await pick(p, 'Compare', 'Compare classes and groups'); await p.getByText('Round 1 then stays closed', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Compare them' }).click(); await block(p, 'How useful was it?').first().getByText('B1 Evening').first().waitFor();
+  await pick(p, 'Compare', 'Compare classes and groups'); await p.getByText('nobody can be picked out from two of them', { exact: false }).waitFor(); await p.getByRole('button', { name: 'Compare them' }).click(); await block(p, 'How useful was it?').first().getByText('B1 Evening').first().waitFor();
   assert.equal(await p.evaluate((id) => JSON.parse(localStorage.getItem('mockfs'))[`surveys/${id}`].rounds[0].final, id), true);
   assert.equal(errors.length, 0, errors.join('; '));
 }

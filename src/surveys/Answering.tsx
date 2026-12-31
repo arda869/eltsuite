@@ -88,7 +88,7 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
     setBusy(false);
   };
 
-  const teacher = about.inClass ? 'Your teacher' : about.by || 'The person who made it';
+  const teacher = about.inClass ? 'Your teacher' : about.by || 'The person who made it', they = about.inClass ? 'your teacher' : about.by || 'the person who made it';
   const who = [about.by, about.org].filter(Boolean).join(' · ');
   const field = (q: SurveyQ) => (
     <section key={q.id} className="svy-q" data-q={q.id} data-kind={q.type}>
@@ -115,7 +115,7 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
               <div className="svy-who" data-anon={about.anonymous || undefined}>
                 <UiIcon name={about.anonymous ? 'lock' : 'person'} size={22} />
                 {about.anonymous
-                  ? <p><b>Your answers are anonymous.</b> {teacher} can’t see who wrote them.</p>
+                  ? <div><p><b>Your answers are anonymous.</b> {teacher} can’t see who wrote them.</p><details className="svy-how"><summary>How this works</summary><ul><li>Nobody sees any answers until the survey closes. Then {they} sees all the answers together, without names.</li><li>If fewer than five people answer, nobody sees the answers.</li><li>{teacher} reads what you write word for word. Don’t write your name, or anything that shows who you are.</li><li>If everybody chooses the same answer, {they} knows that you chose it too.</li></ul></details></div>
                   : <p><b>{teacher} can see your name and your answers.</b></p>}
               </div>
               {about.ai && <p className="svy-ai">AI may help to sort what people write. Names are taken out first.</p>}

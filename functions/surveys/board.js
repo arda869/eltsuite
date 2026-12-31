@@ -37,7 +37,7 @@ export function cleanBoard(raw) {
     return [{ id, kind: 'chart', q: b.q, show: text(b.show, 12), ...(b.share === true || b.share === false ? { share: b.share } : {}), ...(text(b.title, 200).trim() ? { title: text(b.title, 200) } : {}), ...size }];
   });
   const where = (Array.isArray(raw?.where) ? raw.where : []).slice(0, 6).filter(w => WAY.test(w?.by ?? '')).map(w => (w.by === 'day' ? { by: 'day', ...(/^\d{4}-\d\d-\d\d$/.test(w.from) ? { from: w.from } : {}), ...(/^\d{4}-\d\d-\d\d$/.test(w.to) ? { to: w.to } : {}) } : { by: w.by, keys: (Array.isArray(w.keys) ? w.keys : []).slice(0, 40).map(k => text(String(k), 160)) }));
-  return { v: 1, ...(raw?.auto === true ? { auto: true } : {}), blocks, compare: raw?.compare === 'rounds' || WAY.test(raw?.compare ?? '') ? raw.compare : '', ...(Number.isInteger(raw?.round) && raw.round > 0 ? { round: raw.round } : {}), where };
+  return { v: 1, ...(raw?.auto === true ? { auto: true } : {}), blocks, compare: raw?.compare === 'rounds' || WAY.test(raw?.compare ?? '') ? raw.compare : '', ...(Number.isInteger(raw?.round) && raw.round > 0 ? { round: raw.round } : {}), ...(raw?.same === true ? { same: true } : {}), where };
 }
 /** The questions whose themes the maker has checked, in the round a dashboard shows. */
 export const themedIn = (state, round) => { const all = state?.rounds ?? [], r = all.find(x => x.n === round) ?? all.at(-1); return Object.entries(state?.themed?.[r?.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q); };
@@ -73,7 +73,10 @@ export function needsOf(board, rounds, anonymous) {
   const r = rounds.find(x => x.n === board.round) ?? rounds.at(-1);
   if (!r) return null;
   const where = anonymous ? [] : board.where.filter(w => w.by === 'day' ? w.from || w.to : w.keys.length), by = board.compare;
-  if (by === 'rounds') return { round: r.n, by: '', where, rounds: rounds.filter(x => x.count > 0).map(x => x.n).slice(-MOST_COMPARED) };
+  if (by === 'rounds') {
+    const all = rounds.filter(x => x.count > 0).map(x => x.n).slice(-MOST_COMPARED), same = board.same && !anonymous && all.length > 1;
+    return { round: r.n, by: '', where: same ? [...where, { by: 'rounds', keys: all.map(String) }] : where, rounds: all, ...(same ? { same } : {}) };
+  }
   return { round: r.n, by, where, rounds: [] };
 }
 
@@ -93,7 +96,7 @@ export function partName(def, by, key, names) {
 /** Puts what results() gave side by side. main: the round shown, everyone together. split: the same round split one way.
  *  others: every round compared. A question whose wording or choices changed between two rounds is never compared. */
 export function readBoard({ main, split = null, others = [], by = '', rounds, names = {} }) {
-  const out = { n: main.view?.n ?? 0, count: main.count, waiting: main.waiting ?? 0, anonymous: main.anonymous, form: main.form, why: main.view ? '' : main.why ?? (main.count ? 'few' : 'none'), all: main.view, groups: [], changed: {}, compare: '' };
+  const out = { n: main.view?.n ?? 0, count: main.count, ...(main.left ? { left: main.left } : {}), ...(main.least ? { least: main.least } : {}), anonymous: main.anonymous, form: main.form, why: main.view ? '' : main.why ?? (main.count ? 'few' : 'none'), all: main.view, groups: [], changed: {}, compare: '' };
   if (by === 'rounds') {
     const got = others.filter(x => x.view);
     if (got.length < 2) return { ...out, compare: 'one' };

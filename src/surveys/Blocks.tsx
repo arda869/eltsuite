@@ -13,10 +13,14 @@ export const BlockIn = ({ b, reading, colour, more, most }: { b: Block; reading:
 
 const WHY: Record<string, string> = {
   one: 'Only one round can be shown so far, so there is nothing to compare yet.',
-  open: 'An anonymous survey is compared after the round has closed. This is everyone together.',
   few: 'There aren’t enough answers to compare without showing who said what. This is everyone together.',
   small: 'Some parts have fewer than five people, so they aren’t compared here. This is everyone together.',
   none: 'There is nothing to compare in this round. This is everyone together.',
+};
+/** Answers to an anonymous survey that are never shown, and why. */
+export const LEFT = {
+  in: 'Fewer than five of the people you asked by name or in a class answered, so what they said isn’t shown. These are the answers from the link.',
+  late: 'A few people answered after the last results you saw. Their answers aren’t shown, because you could work out who wrote them.',
 };
 /** People who are in no part, because they didn't answer the question the parts are made from. */
 function leftOut(r: Reading) {
@@ -24,13 +28,15 @@ function leftOut(r: Reading) {
   return n > 0 && `${n === 1 ? 'One person' : `${n} people`} didn’t answer “${r.from}”, so they are left out.`;
 }
 /** What is said over the blocks: what is compared, and what isn't shown. */
-export function sayOf(reading: Reading | null, board: Pick<Board, 'compare'>): string[] {
+export function sayOf(reading: Reading | null, board: Pick<Board, 'compare' | 'same'>): string[] {
   if (!reading) return [];
   return [
-    !reading.all?.n && !reading.groups.length && (reading.why === 'few' ? 'Results show when five people have answered.' : 'No answers yet. The charts fill as people answer.'),
+    !reading.all?.n && !reading.groups.length && (reading.why === 'open' ? 'This survey is anonymous. The results show when it closes, if five people or more have answered.' : reading.why === 'few' ? 'Fewer than five people answered, so there are no results to show.' : 'No answers yet. The charts fill as people answer.'),
     reading.all && board.compare && WHY[reading.compare],
+    board.compare === 'rounds' && reading.anonymous && 'The survey is anonymous, so nobody can say who answered both rounds. This compares everyone in each round.',
+    board.compare === 'rounds' && board.same && !reading.anonymous && reading.compare === 'rounds' && (reading.all?.n ? `Only the ${reading.n === 1 ? 'one person' : `${reading.n} people`} who answered every round shown. Answers from the link are left out, because we can’t match them.` : 'Nobody has answered every round shown. Answers from the link are left out, because we can’t match them.'),
     reading.hidden ? 'Parts with fewer than five people are left out.' : leftOut(reading),
-    reading.waiting > 0 && `${reading.waiting === 1 ? '1 new answer is' : `${reading.waiting} new answers are`} waiting. New answers join the results five or more at a time, so nobody can be picked out.`,
+    reading.left && LEFT[reading.left],
   ].filter(Boolean) as string[];
 }
 export function ReadBlocks({ board, reading, colour }: { board: Board; reading: Reading; colour: string }) {

@@ -19,6 +19,7 @@ import { LOOK_NAMES, looksNow, nameOfBlock } from './charts';
 import { surveyColour } from './colour';
 import { gripBlock } from './gridGrip';
 import { Grow } from './Grow';
+import { turnoutLine, useAsked, useTurnout } from './asked';
 import { desk, whyNot, type SurveyState } from './store';
 import { useReading } from './useReading';
 
@@ -31,7 +32,7 @@ const short = (t: string, n = 60) => (t.length > n ? t.slice(0, n - 1).trimEnd()
 const Arrow = ({ way }: { way: -1 | 1 }) => <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={way < 0 ? 'M14.5 6 8.5 12l6 6' : 'M9.5 6l6 6-6 6'} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const Cross = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" className="svc-x" aria-label={label} data-tip={label} onClick={onClick}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></button>;
 
-export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers }: { d: SharedDoc; /** Where themes are made. */ onAnswers: () => void; title: string; state: SurveyState | null | undefined; /** As it is written now: what a dashboard is made from before anybody answers. */ survey: SurveyForm; colour?: string; onShare: () => void }) {
+export function Dashboard({ d, title, state, survey, colour, onShare, onSend, onAnswers }: { /** Opens the Send window. */ onSend: () => void; d: SharedDoc; /** Where themes are made. */ onAnswers: () => void; title: string; state: SurveyState | null | undefined; /** As it is written now: what a dashboard is made from before anybody answers. */ survey: SurveyForm; colour?: string; onShare: () => void }) {
   const { value: raw, change: keep, status, save } = useKept<Board>(d.id, 'dash', d.dash, () => ({ v: 0 }) as unknown as Board);
   const { reading, wrong, again } = useReading(d.id, state, { compare: raw.compare ?? '', round: raw.round, where: raw.where ?? [] });
   const form = reading?.form ?? survey, themed = themedIn(state, raw.round), board = useMemo(() => boardOf(raw, form, themed), [raw, form, themed.join()]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -60,18 +61,19 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers 
   ] as MenuItem[]);
 
   // What can be compared. For an anonymous survey the server says, because each way it is split limits the next.
-  const round = state?.rounds.find((r) => r.n === board.round) ?? state?.rounds.at(-1), named = !!state && !state.anonymous, places = Object.values(round?.by ?? {}).filter((n) => n > 0).length;
+  const round = state?.rounds.find((r) => r.n === board.round) ?? state?.rounds.at(-1), named = !!state && !state.anonymous, places = Object.values(round?.by ?? {}).filter((n) => n > 0).length, shared = !!state?.board?.link || Object.keys(state?.board?.people ?? {}).length > 0;
   const ones = questionsOf(form).filter((q) => isOne(q)), ways = [...(named ? (places > 1 ? ['from'] : []) : ['from']), 'day', ...ones.map((q) => `q:${q.id}`)];
   const [able, setAble] = useState<{ ways: string[]; over: boolean } | null>(null);
-  const asked = !!round && !!state?.anonymous && round.count > 0, mark = `${round?.n}.${round?.open}.${round?.count}.${round?.splits.join()}`;
+  const asked = !!round && !!state?.anonymous && !!round.done, mark = `${round?.n}.${round?.open}.${round?.done}.${round?.splits.join()}`;
   useEffect(() => { if (!asked) return setAble(null); let live = true; void desk<{ ways: string[]; over: boolean }>(d.id, 'splits', { ways, round: round!.n }).then((r) => live && setAble(r), () => {}); return () => void (live = false); }, [asked, mark, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const offered = named ? ways : ways.filter((w) => able?.ways.includes(w)), wayName = (w: string) => (w === 'from' ? 'Classes and groups' : w === 'day' ? 'Days' : short(ones.find((q) => `q:${q.id}` === w)?.prompt ?? 'A question that has gone', 44));
+  const { asked: them, did } = useAsked(d.id, title, state, d.owner), turnout = useTurnout(d.id, state, { asked: them, did }), last = round && round === state?.rounds.at(-1);
   const several = (state?.rounds.filter((r) => r.count > 0).length ?? 0) > 1;
   const compare = async (by: string) => {
     if (by && by !== 'rounds' && state?.anonymous && round && !round.splits.includes(by)) {
-      if (!(await ask(`Compare ${wayName(by).toLowerCase() === 'classes and groups' ? 'classes and groups' : `by “${wayName(by)}”`}? Round ${round.n} then stays closed, so nobody can be picked out by comparing two views. Some other comparisons may not be possible after this. You can’t undo this.`, { ok: 'Compare them' }))) return;
+      if (!(await ask(`Compare ${wayName(by).toLowerCase() === 'classes and groups' ? 'classes and groups' : `by “${wayName(by)}”`}? Some other comparisons may not be possible after this, so nobody can be picked out from two of them. You can’t undo this.`, { ok: 'Compare them' }))) return;
       setBusy(true);
-      try { const r = await desk<{ view: unknown }>(d.id, 'results', { round: round.n, by }); if (!r.view) return void tell('The parts are too small to compare without showing who said what. Choose another comparison.'); } catch (e) { return void tell(whyNot(e, 'We couldn’t compare them. Check your connection and try again.')); } finally { setBusy(false); }
+      try { const r = await desk<{ view: unknown }>(d.id, 'results', { round: round.n, by }); if (!r.view) return void tell('The parts are too small, or too alike, to compare without showing who said what. Choose another comparison.'); } catch (e) { return void tell(whyNot(e, 'We couldn’t compare them. Check your connection and try again.')); } finally { setBusy(false); }
     }
     set({ compare: by, ...(by === 'rounds' ? { round: undefined } : {}) });
   };
@@ -82,6 +84,7 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers 
     <>
       {(state?.rounds.length ?? 0) > 1 && board.compare !== 'rounds' && <NSelect aria-label="Which round" value={String(round?.n)} onChange={(e) => { const n = Number(e.target.value); set({ round: n === state!.rounds.at(-1)!.n ? undefined : n, ...(state!.anonymous && board.compare !== 'rounds' ? { compare: '' } : {}) }); }}>{[...state!.rounds].reverse().map((r) => <option key={r.n} value={String(r.n)}>{roundName(r)}</option>)}</NSelect>}
       <NSelect aria-label="Compare" value={board.compare} disabled={busy || !state?.rounds.length} onChange={(e) => void compare(e.target.value)}><option value="">Everyone together</option>{(several || board.compare === 'rounds') && <option value="rounds">Compare rounds</option>}{[...new Set([...offered, ...(board.compare && board.compare !== 'rounds' ? [board.compare] : [])])].map((w) => <option key={w} value={w}>{w === 'from' ? 'Compare classes and groups' : w === 'day' ? 'Compare days' : `By “${wayName(w)}”`}</option>)}</NSelect>
+      {named && board.compare === 'rounds' && several && <label className="el-check dsh-same"><input type="checkbox" checked={!!board.same} onChange={(e) => set({ same: e.target.checked || undefined })} /><span>Only people who answered {state!.rounds.filter((r) => r.count > 0).length > 2 ? 'every round' : 'both'}</span></label>}
       {named && board.where.map((w) => (
         <span key={w.by} className="dsh-chip"><span>{wayName(w.by)}</span>
           {w.by === 'day' ? <><input type="date" aria-label="From" value={w.from ?? ''} onChange={(e) => filterOf('day', { from: e.target.value || undefined })} /><input type="date" aria-label="To" value={w.to ?? ''} onChange={(e) => filterOf('day', { to: e.target.value || undefined })} /></>
@@ -98,13 +101,13 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers 
     try { const html = await paper(); (w as unknown as { __autoPrint: boolean }).__autoPrint = true; w.document.write(html); w.document.close(); w.focus(); } catch (e) { console.error(e); w.close(); void tell('We couldn’t print the dashboard. Check your connection and try again.'); }
   };
   const pdf = async () => { const [{ pdfJob }, { worksheetPdf }] = await Promise.all([import('../lib/pdfJob'), import('../lib/pdfMake')]); await pdfJob(`${title}, dashboard`, async () => worksheetPdf(await paper()), () => false); };
-  const more: MenuItem[] = [{ label: 'Print', icon: 'print', onClick: () => void print(), disabled: !reading }, { label: 'Download as PDF', icon: 'download', onClick: () => void pdf(), disabled: !reading }, ...(board.auto ? [] : [{ label: 'Start again from the questions', icon: 'sync', onClick: () => void ask('Go back to the dashboard the survey makes by itself? Your own blocks and text go. The answers stay.', { ok: 'Start again' }).then((ok) => { if (!ok) return; const was = raw; keep({ ...board, blocks: [], auto: true }); setOn(''); showUndo('The dashboard follows the questions again.', () => keep(was)); }) }])];
+  const more: MenuItem[] = [...(phone ? [{ label: 'Share the dashboard…', icon: 'groups', onClick: onShare }] : []), { label: 'Print', icon: 'print', onClick: () => void print(), disabled: !reading }, { label: 'Download as PDF', icon: 'download', onClick: () => void pdf(), disabled: !reading }, ...(board.auto ? [] : [{ label: 'Start again from the questions', icon: 'sync', onClick: () => void ask('Go back to the dashboard the survey makes by itself? Your own blocks and text go. The answers stay.', { ok: 'Start again' }).then((ok) => { if (!ok) return; const was = raw; keep({ ...board, blocks: [], auto: true }); setOn(''); showUndo('The dashboard follows the questions again.', () => keep(was)); }) }])];
 
   const about = chosen && aboutOf(form, chosen), drawn = blocks.filter((b) => b.kind === 'text' || aboutOf(form, b)), compared = !!reading?.groups.length;
   const pane = !chosen || (phone && tab === 'dash') ? (
     <>{phone && <PSection title="What it shows"><div className="dsh-pane">{narrow}</div></PSection>}
       {!chosen && !phone && <PHint>Choose a block to change what it shows, its size or its name. Drag its handle to move it.</PHint>}
-      {state?.anonymous && <PHint>{able && !able.over ? 'The survey is anonymous. When the round has closed, you can compare classes or answers.' : 'The survey is anonymous, so answers are compared one way at a time and never for fewer than five people.'}</PHint>}</>
+      {state?.anonymous && <PHint>{round && !round.done ? 'The survey is anonymous. When it’s closed, you see the results, and you can compare classes or answers.' : 'The survey is anonymous, so answers are compared one way at a time and never for fewer than five people. If everybody in one class gave the same answer to a question, that question isn’t compared.'}</PHint>}</>
   ) : (
     <>
       <PSection title={chosen.kind === 'text' ? 'Text' : 'Chart'}>
@@ -135,9 +138,10 @@ export function Dashboard({ d, title, state, survey, colour, onShare, onAnswers 
       <SaveState className="svc-unsaved" status={status}>We couldn’t save your changes. Your work is still here.<button type="button" className="btn small-btn" onClick={() => void save()}>Try again</button></SaveState>
       <div className="dsh" ref={box} onClick={(e) => { if (e.target === e.currentTarget) setOn(''); }}><div className="dsh-page" onClick={(e) => { if (e.target === e.currentTarget) setOn(''); }}>
         {!phone && <div className="dsh-bar" role="group" aria-label="What the dashboard shows">{narrow}<span className="dsh-gap" />
+          <button type="button" className="btn" onClick={onShare}><UiIcon name="groups" size={16} /> Share the dashboard</button>
           <button type="button" className="btn" aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, more)}>Print and more</button>
           <button type="button" className="btn" aria-haspopup="menu" disabled={blocks.length >= MOST_BLOCKS} onClick={(e) => addMenu(e.currentTarget)}><UiIcon name="plus" size={16} /> Add a block</button></div>}
-        <div role="status">{wrong ? <p className="dsh-wrong"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={again}>Try again</button></p> : state !== undefined && !state?.rounds.length ? <p className="dsh-say">Nobody has been asked yet. The charts fill as people answer. <button type="button" className="s2-link" onClick={onShare}>Share the survey</button></p> : sayOf(reading, board).map((t) => <p key={t} className="dsh-say">{t}</p>)}</div>
+        <div role="status">{wrong ? <p className="dsh-wrong"><span>{wrong}</span><button type="button" className="btn small-btn" onClick={again}>Try again</button></p> : state !== undefined && !state?.rounds.length ? <p className="dsh-say">Nobody has been asked yet. The charts fill as people answer. <button type="button" className="s2-link" onClick={onSend}>Send the survey</button></p> : [...(last && turnout ? [`${turnoutLine(turnout)}.`] : []), ...(shared && (state?.rounds.length ?? 0) > 1 && state!.board!.round ? [`The dashboard you shared shows round ${state!.board!.round}. You can change that in Share the dashboard.`] : []), ...sayOf(reading, board)].map((t) => <p key={t} className="dsh-say">{t}</p>)}</div>
         <div className="dsh-grid" style={{ ['--svd-own' as string]: ink }}>
           {drawn.map((b) => { const i = blocks.indexOf(b), mine = b.id === on, name = b.kind === 'text' ? b.text.trim() || 'Text' : nameOfBlock(form, b); return (
             <section key={b.id} data-block={b.id} data-on={mine || undefined} className="dsh-block is-made" data-kind={b.kind} data-w={b.w} aria-label={short(name)} style={{ ['--w' as string]: b.w, ['--h' as string]: b.h }}

@@ -802,13 +802,13 @@ export function MediaArchive() {
     if (en.doc)
       return [
         { label: 'Open', icon: 'fullscreen', onClick: () => openE(en) },
-        { label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setSharing(en.doc!) },
+        { label: en.doc.kind === 'survey' ? 'Send…' : 'Share…', icon: 'person', swipe: en.doc.kind === 'survey' ? 'Send' : 'Share', onClick: () => setSharing(en.doc!) },
         ...fileLinkRows(en.doc),
         { label: 'Rename', icon: 'rename', hint: hintOf('rename'), onClick: () => void askName(en.key) },
         ...(en.doc.kind !== 'pd' && en.doc.kind !== 'file' ? [{ label: 'Make a copy', icon: 'copyall', onClick: () => makeCopy(en.doc!) } as MenuItem] : []),
         { label: 'Move to…', icon: 'folder', onClick: () => setMoving({ list: [en], folders: [] }) },
         ...(en.doc.kind === 'lesson' && withClasses ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => setAddingTo(en.doc!) } as MenuItem] : []),
-        ...(withClasses && en.doc.owner === uid && standsAlone(en.doc.kind) ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => (en.doc!.kind === 'pdf' ? navigate(`/doc/${en.doc!.id}?add=1`) : setPlacing({ d: en.doc! })) } as MenuItem] : []),
+        ...(withClasses && en.doc.owner === uid && standsAlone(en.doc.kind) && en.doc.kind !== 'survey' ? [{ label: 'Add to a class…', icon: 'classes', onClick: () => (en.doc!.kind === 'pdf' ? navigate(`/doc/${en.doc!.id}?add=1`) : setPlacing({ d: en.doc! })) } as MenuItem] : []),
         ...(en.doc.kind==='lesson' ? (canPrint(modeOfItem(en.doc))?[{label:'Download offline lesson',icon:'import',onClick:()=>void downloadOffline(en)} as MenuItem]:[]) : [...(en.doc.kind === 'minigame' ? [{ label: 'Download offline game', icon: 'import', onClick: () => void downloadOffline(en) } as MenuItem] : []), { label: en.doc.kind === 'minigame' ? 'Download the words' : 'Download', icon: 'import', onClick: () => (en.doc!.kind === 'file' ? saveFile(en) : void downloadAll([en])) } as MenuItem]),
         ...(orgFolders.length ? [{ label: `Copy to ${libName(myOrg)}…`, icon: 'copyall', onClick: () => setToOrg(en.doc!) } as MenuItem] : []),
         'sep',

@@ -118,7 +118,14 @@ html:root .svc-adds .btn:not(.primary) { background: #fff; border-color: var(--h
 
 /* Sharing. */
 .svsh-who, .svsh-row { display: flex; align-items: center; gap: 8px; }
-.svsh-who { margin: 0; font-weight: 600; }
+.svsh-who { align-items: flex-start; margin: 0; font-size: 14px; }
+.svsh-who svg { flex: none; margin-top: 2px; }
+.svsh-ways { display: flex; }
+.svsh-ways button { flex: 1; min-height: 36px; }
+.svsh-way { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.svsh-people .wpp-pop { max-height: 240px; scroll-margin: 8px; }
+.svsh-way > .hint { margin: 0; }
+.svsh-way > .btn { align-self: flex-start; }
 .svsh-when { display: flex; flex-direction: column; gap: 8px; }
 .svsh-when p { margin: 0; }
 .svsh-row { flex-wrap: wrap; min-height: 36px; }
@@ -127,7 +134,7 @@ html:root .svc-adds .btn:not(.primary) { background: #fff; border-color: var(--h
 .svsh-row input[type='number'] { width: 96px; }
 .svsh-state { padding: 0 10px; border-radius: 8px; background: var(--surface, #f4f4f3); font: 700 13px/24px var(--sans); }
 .svsh-state[data-open] { background: #e2f2ea; color: #14603f; }
-.svsh-mate { align-self: flex-start; }
+.svsh-more { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 
 @media (max-width: 640px) {
   .svc-page { padding: 12px 12px 32px; }
