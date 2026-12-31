@@ -85,6 +85,7 @@ export async function oddOne({ ctx, p: T, demo: d }, BASE, { shots } = {}) {
   await M.locator('.mini-return').waitFor(); await one('carrot').waitFor(); await odd('carrot'); await ask(M).getByRole('button', { name: 'It’s a vegetable.' }).click();
   await M.locator('.mini-stars').waitFor();
   await until(T, 'the end does not reach the teacher', async () => /Finished: 3 of 3 right/.test(await pane(T)));
+  assert.equal(await M.getByRole('button', { name: 'Play the ones you missed' }).count(), 0, 'in a live lesson that is the teacher’s to choose');
   assert.equal(await list.locator('li.is-later').count(), 1); if (shots) await T.screenshot({ path: `${shots}/odd-pane.png` });
 }
 const THINGS = ['a cup', 'a plate', 'an egg', 'some bread', 'a knife', 'some milk', 'a spoon'];
