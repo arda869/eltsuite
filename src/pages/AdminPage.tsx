@@ -226,6 +226,7 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
     { k: 'ai', label: 'AI usage and access', icon: 'board', keys: 'allowance weekly percent credits who can use ai' },
     { k: 'ai-costs', label: 'AI costs', icon: 'poll', keys: 'money spend price budget' },
     { k: 'ai-routing', label: 'AI models', icon: 'sync', keys: 'routing lab models providers keys compare' },
+    { k: 'ai-keys', label: 'AI keys', icon: 'key', keys: 'api key keys claude anthropic openai chatgpt google gemini elevenlabs deepseek runway microsoft azure speech region pronunciation providers' },
     { k: 'apps', label: 'Apps', icon: 'suite', keys: 'features switch on off product rooms video call groups lesson' },
     { k: 'video-use', label: 'Use of video', icon: 'video', keys: 'calls daily cost minutes group one-to-one hours lessons money' },
     { k: 'schwa', label: 'Questions for Schwa', icon: 'help', keys: 'help answers tips no answer asked' },
@@ -233,7 +234,7 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
     { k: 'keys', label: 'Keys', icon: 'key', keys: 'gif gifs giphy stock pictures videos keys api pexels pixabay safe search' },
     { k: 'brand', label: 'Brand kit', icon: 'picture', keys: 'logo colours fonts' },
   ];
-  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','reports','supers']],['AI',['ai','ai-costs','ai-routing']],['Product',['errors','apps','video-use','schwa','defaults','keys','brand']]];
+  const groupKeys: [string,string[]][] = [['People and access',['teachers','orgs','codes','reports','supers']],['AI',['ai','ai-costs','ai-routing','ai-keys']],['Product',['errors','apps','video-use','schwa','defaults','keys','brand']]];
   const groups: [string,NavItem[]][] = groupKeys.map(([label,keys])=>[label,keys.map(k=>items.find(i=>i.k===k)!)]);
   // ?tab=stock is Keys with its stock part open.
   const known = tab === 'stock' ? 'keys' : items.some((i) => i.k === tab) ? tab : 'overview';
@@ -266,7 +267,7 @@ function SuperArea({ orgs, start, tab, params, go, mainRef }: { orgs: Org[] | nu
           {known === 'orgs' && <SuperOrgs d={d} go={go} params={params} />}
           {known === 'ai-costs' && <AiCosts />}
           {known === 'video-use' && <VideoUse teachers={teachers ?? []} />}
-          {known === 'ai-routing' && <AiRoutingLab />}
+          {(known === 'ai-routing' || known === 'ai-keys') && <AiRoutingLab atKeys={known === 'ai-keys'} />}
           {known === 'keys' && <StockKeys open={tab === 'stock'} onOpen={(v) => go({ tab: v ? 'stock' : 'keys', replace: true })} />}
           {known === 'ai' && <SuperAi key={params.get('t') ?? ''} who={params.get('t') ?? ''} teachers={teachers ?? []} loading={teachers === null} />}
           {known === 'apps' && <SuperApps d={d} />}

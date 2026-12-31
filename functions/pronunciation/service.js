@@ -4,11 +4,15 @@
 // in the form rules.js reads, so another service can take its place without the rest changing.
 import { NotSetUp } from './not-set-up.js';
 import { beginAttempt, settleAttempt } from '../costs/ledger.js';
-import { readSecret } from '../secrets/secret-manager.js';
+import { readSecret, secretError } from '../secrets/secret-manager.js';
+import { PROVIDER_SECRETS } from '../ai/provider-secrets.js';
 import { SOUNDS } from './rules.js';
-import { readWav } from './measure.js';
+import { RATE, readWav, wavOf } from './measure.js';
 
-export const KEY = 'ELT_AZURE_SPEECH_KEY', REGION = 'ELT_AZURE_SPEECH_REGION';
+// A super admin saves both in Super Admin → AI keys (functions/ai/routing-lab.js).
+export const KEY = PROVIDER_SECRETS.azureSpeech, REGION = PROVIDER_SECRETS.azureSpeechRegion;
+/** A region as the address needs it: “UK South” and “uksouth” are the same place. Empty when it can't be one. */
+export const regionName = v => { const x = String(v ?? '').toLowerCase().replace(/\s+/g, ''); return /^[a-z0-9]{3,40}$/.test(x) ? x : ''; };
 export const SERVICE_MODEL = 'azure-pronunciation';
 export const LOCALE = 'en-US'; // the only English with every sound named
 
@@ -48,24 +52,52 @@ export function fromAzure(body) {
   return { service: 'azure', words };
 }
 
-/** Azure Speech, pronunciation assessment, over its web address for short sounds. Nothing is kept by asking this way. */
+/** One request to Azure Speech's address for short sounds, counted in AI costs. The key goes in a header and nowhere else. */
+async function send({ key, region, audio, seconds, text, locale, fetchImpl, timeout }) {
+  const ask = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: 'True', PhonemeAlphabet: 'SAPI', NBestPhonemeCount: 5 };
+  const attempt = await beginAttempt({ provider: 'azure', model: SERVICE_MODEL, ceilingMicroUsd: 20000, metadata: { action: 'pronunciation_check' } });
+  let r;
+  try {
+    r = await fetchImpl(`https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(locale)}&format=detailed`, {
+      method: 'POST', body: audio, signal: AbortSignal.timeout(timeout),
+      headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000', Accept: 'application/json', 'Pronunciation-Assessment': Buffer.from(JSON.stringify(ask), 'utf8').toString('base64') },
+    });
+  } catch (e) { await settleAttempt(attempt, { status: 'failed', failureCode: 'connection' }); throw e; }
+  await settleAttempt(attempt, { usage: r.ok ? { audioSeconds: seconds } : {}, basis: 'estimated_usage', status: r.ok ? 'success' : 'failed', failureCode: r.ok ? null : 'http_' + r.status });
+  return r;
+}
+
+/** Whether a key and its region work together: one second of silence, sent the way a recording is. Says what to do when not. */
+export async function checkAzureSpeech({ key, region, fetchImpl = fetch, timeout = 15000 }) {
+  let r;
+  try { r = await send({ key, region, audio: wavOf(new Float32Array(RATE)), seconds: 1, text: 'Hello.', locale: LOCALE, fetchImpl, timeout }); }
+  catch (e) {
+    if (e?.code === 'resource-exhausted') throw secretError('resource-exhausted', 'The ELT Suite spending safeguard stopped this check. Review the pause setting and daily limits in AI costs.', 'not_checked');
+    throw secretError('unavailable', `We couldn’t reach Microsoft’s speech service in “${region}”. Check the region, then try again.`, 'connection_error');
+  }
+  if (r.ok) {
+    // Silence has no words, so “no speech heard” is the right answer to it.
+    const status = (await Promise.resolve().then(() => r.json()).catch(() => null))?.RecognitionStatus;
+    if (typeof status === 'string' && status !== 'Error') return true;
+    throw secretError('unavailable', 'Microsoft’s speech service couldn’t finish the check. Try again in a few minutes.', 'server_error');
+  }
+  const body = r.status === 403 ? await Promise.resolve().then(() => r.text()).catch(() => '') : '';
+  if (r.status === 401) throw secretError('failed-precondition', 'Microsoft didn’t accept this key for this region. Copy the key and the region again from the same Speech resource.', 'invalid');
+  if (r.status === 403 && /quota/i.test(body)) throw secretError('resource-exhausted', 'This Speech resource has used its allowance. Wait until it starts again, or move it to a paid tier in the Azure portal.', 'quota');
+  if (r.status === 403) throw secretError('failed-precondition', 'Microsoft didn’t let this key use the speech service. Check in the Azure portal that the Speech resource is active and open to all networks.', 'permissions');
+  if (r.status === 429) throw secretError('resource-exhausted', 'Microsoft is limiting requests just now. Wait a minute and check again.', 'rate_limited');
+  throw secretError('unavailable', 'Microsoft’s speech service couldn’t finish the check. Try again in a few minutes.', 'server_error');
+}
+
+/** Azure Speech, pronunciation assessment. Nothing is kept by asking this way. */
 export function azureService({ key, region, fetchImpl = fetch, timeout = 40000 } = {}) {
-  if (!key || !/^[a-z0-9]{3,40}$/.test(region ?? '')) throw new NotSetUp();
+  if (!key || regionName(region) !== region) throw new NotSetUp();
   return {
     name: 'azure',
     async assess({ audio, text, locale = LOCALE }) {
       const { samples, rate } = readWav(audio), seconds = samples.length / rate;
       if (rate !== 16000 || seconds > 30.5) throw Error('We can’t check this recording automatically. Please listen to it yourself.');
-      const ask = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: 'Phoneme', Dimension: 'Comprehensive', EnableMiscue: 'True', PhonemeAlphabet: 'SAPI', NBestPhonemeCount: 5 };
-      const attempt = await beginAttempt({ provider: 'azure', model: SERVICE_MODEL, ceilingMicroUsd: 20000, metadata: { action: 'pronunciation_check' } });
-      let r;
-      try {
-        r = await fetchImpl(`https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(locale)}&format=detailed`, {
-          method: 'POST', body: audio, signal: AbortSignal.timeout(timeout),
-          headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000', Accept: 'application/json', 'Pronunciation-Assessment': Buffer.from(JSON.stringify(ask), 'utf8').toString('base64') },
-        });
-      } catch (e) { await settleAttempt(attempt, { status: 'failed', failureCode: 'connection' }); throw e; }
-      await settleAttempt(attempt, { usage: r.ok ? { audioSeconds: seconds } : {}, basis: 'estimated_usage', status: r.ok ? 'success' : 'failed', failureCode: r.ok ? null : 'http_' + r.status });
+      const r = await send({ key, region, audio, seconds, text, locale, fetchImpl, timeout });
       if (!r.ok) throw Error('We couldn’t check this recording.');
       const out = fromAzure(await r.json());
       if (!out) throw Error('We couldn’t make out this recording. Please listen to it yourself.');
@@ -81,5 +113,5 @@ export const standIn = answers => ({ name: 'stand-in', async assess({ text }) { 
 export async function speechService({ read = readSecret, fetchImpl } = {}) {
   let key, region;
   try { [key, region] = await Promise.all([read(KEY), read(REGION)]); } catch (e) { if (e?.details?.credentialStatus === 'missing') throw new NotSetUp(); throw e; }
-  return azureService({ key: String(key).trim(), region: String(region).trim().toLowerCase(), fetchImpl });
+  return azureService({ key: String(key).trim(), region: regionName(region), fetchImpl });
 }

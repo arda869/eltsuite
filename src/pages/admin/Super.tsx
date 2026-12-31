@@ -2,6 +2,7 @@ import { surveyPolicy } from '../../../functions/surveys/model.js';
 import { WinActions } from '../../components/Window';
 import { usePhone } from '../../lib/useMedia';
 import { DeleteAccountDialog } from '../../components/DeleteAccountDialog';
+import { Link } from 'react-router-dom';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { askReady } from '../../pronunciation/checks';
@@ -814,7 +815,7 @@ function PronunciationSwitch() {
       <Setting title="Suggest feedback on recordings" about="Listening, recording and teachers’ own feedback all work without suggestions.">
         <Switch on={on === true} onChange={save} label="Suggest feedback on recordings" />
       </Setting>
-      {on && ready === false && <span className="hint" role="status">The speech service has no key yet, so teachers don’t see suggestions. Add its key and region to the server’s secrets.</span>}
+      {on && ready === false && <span className="hint" role="status">The speech service has no key yet, so teachers don’t see suggestions. Add its key and region in <Link to="/admin?tab=ai-keys">AI keys</Link>, under Microsoft Azure Speech.</span>}
       {error && <span className="error" role="alert">{error}</span>}
     </>
   );

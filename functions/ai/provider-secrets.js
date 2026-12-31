@@ -5,6 +5,8 @@ export const PROVIDER_SECRETS = Object.freeze({
   openai: 'OPENAI_API_KEY', googleAIStudio: 'GEMINI_API_KEY', runway: 'RUNWAYML_API_SECRET',
   deepseek: 'ELT_LAB_DEEPSEEK_API_KEY', elevenlabs: 'ELT_LAB_ELEVENLABS_API_KEY',
   anthropic: 'ELT_LAB_ANTHROPIC_API_KEY',
+  // Azure Speech needs its key and the region the key belongs to. functions/pronunciation/service.js reads both.
+  azureSpeech: 'ELT_AZURE_SPEECH_KEY', azureSpeechRegion: 'ELT_AZURE_SPEECH_REGION',
 });
 const credentialError = secretError;
 const MISSING = 'No saved key is available. Add a key to connect this provider.';

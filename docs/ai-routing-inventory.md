@@ -13,8 +13,9 @@ Audited 6 December 2026 against application provider calls. The routing catalogu
 | ElevenLabs | Editable saved ElevenLabs API key | Voice, recording transcription and music |
 | Google AI Studio | Editable saved Google API key | Lyria short and full songs through the Gemini API |
 | Runway | Editable saved Runway API key | Existing video rendering where enabled |
+| Microsoft Azure Speech | Editable saved Speech key and its region | Suggested feedback on pronunciation recordings, where it is switched on |
 
-All six API key connections expose add, replace, delete and check controls. Saved key values are never returned to the browser. Running functions read the current saved key on each request, so replacement does not require deployment and deletion cannot fall back to an old bound key. Google Cloud uses its runtime identity rather than an API key.
+All seven API key connections expose add, replace, delete and check controls. Saved key values are never returned to the browser. Running functions read the current saved key on each request, so replacement does not require deployment and deletion cannot fall back to an old bound key. Google Cloud uses its runtime identity rather than an API key.
 
 Google AI Studio music and Google Cloud inference are separate connections. OpenAI and Anthropic requests go directly to their respective APIs. A saved key does not override provider account, region or model access restrictions; connection and model checks report those failures. Models requiring an access check cannot be saved until their own check passes. Changing a credential invalidates checks made with its previous version.
 
