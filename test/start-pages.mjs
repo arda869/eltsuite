@@ -42,6 +42,7 @@ export async function startPagesLook(s, base, axe, found) {
         const win = p.getByRole('dialog', { name: 'More templates' }); await win.waitFor();
         const groups = win.getByRole('group', { name: 'Kinds of template' }).getByRole('button');
         const all = await win.locator('.mk-grid .mk-card').count();
+        if (path === '/minigames') { const two = await win.locator('.mk-list section').evaluateAll((all) => all.map((x) => [x.querySelector('h3').textContent, x.querySelectorAll('.mk-card').length])); if (two.length < 18 || two.some(([, n]) => n !== 2)) throw Error(`More templates should show two examples under each game: ${JSON.stringify(two)}`); }
         await groups.nth(1).click();
         if (!(await win.locator('.mk-grid .mk-card').count() < all)) throw Error(`${name}: choosing a kind should leave only its templates.`);
         await axe(p, `${name} templates, ${width} px`, found);

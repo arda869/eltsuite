@@ -88,6 +88,9 @@ html:root .mk-win { --wn-w: 1120px; --wn-h: 780px; }
 :is(.mk-groups, .mk-kinds) button { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--hair-strong); border-radius: 8px; background: none; color: var(--ink); font: 500 13px var(--sans); cursor: pointer; }
 :is(.mk-groups, .mk-kinds) button:hover { border-color: var(--app-deep, var(--app)); }
 :is(.mk-groups, .mk-kinds) button[aria-pressed='true'] { background: var(--row-on); border-color: var(--app-deep, var(--app)); font-weight: 600; }
+.mk-list.by-game .mk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The two examples of one game share its picture, so their words show under it. */
+.mk-list.by-game .mk-tile { padding-inline: max(12px, 17%); }
 .mk-grid { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 24px 16px; }
 .mk-look { flex: none; width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; overflow-y: auto; background: color-mix(in srgb, var(--app) 6%, var(--surface)); border-left: 1px solid var(--hair); }
 .mk-look h3 { margin: 0 0 4px; font: 600 20px/1.25 var(--serif); color: var(--ink); }
