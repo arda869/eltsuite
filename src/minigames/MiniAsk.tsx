@@ -4,8 +4,10 @@ import { Worn } from './Worn';
 
 // What a learner answers with, laid over the picture: answers to choose from, a box to type in, or something to say aloud that
 // somebody then judges. The game decides what it is (kinds.ts, panel) and what comes of it (reply).
-export function MiniAsk({ panel: p, ready, low, reply, tried }: { panel: Panel; ready: boolean; low: boolean; reply: (v: string) => void; tried: number }) {
-  const [said, setSaid] = useState(''), [shown, setShown] = useState(false), box = useRef<HTMLInputElement>(null), first = useRef<HTMLDivElement>(null);
+/** What is half typed, and for which question: a game played together can drop out for a moment and come back, and the words are still there. */
+let half = { at: '', said: '' };
+export function MiniAsk({ panel: p, at, ready, low, reply, tried }: { panel: Panel; at: string; ready: boolean; low: boolean; reply: (v: string) => void; tried: number }) {
+  const [said, setSaid] = useState(() => (half.at === at ? half.said : '')), [shown, setShown] = useState(false), box = useRef<HTMLInputElement>(null), first = useRef<HTMLDivElement>(null);
   // The box is ready to type in at once, but a phone's keyboard waits for a tap.
   useEffect(() => {
     if (!p.can) return;
@@ -23,7 +25,7 @@ export function MiniAsk({ panel: p, ready, low, reply, tried }: { panel: Panel; 
       ))}</div>}
       {p.how === 'type' && p.can && <form onSubmit={send}>
         <label>{p.frame && <span>{p.frame[0]}</span>}
-          <input ref={box} type="text" value={said} maxLength={80} aria-label="Your answer" placeholder={p.frame ? '' : 'Type your answer'} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" disabled={!ready} onChange={(e) => setSaid(e.target.value)} />
+          <input ref={box} type="text" value={said} maxLength={80} aria-label="Your answer" placeholder={p.frame ? '' : 'Type your answer'} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="done" disabled={!ready} onChange={(e) => { half = { at, said: e.target.value }; setSaid(e.target.value); }} />
           {p.frame && <span>{p.frame[1]}</span>}</label>
         <button type="submit" className="mini-go" disabled={!ready || !said.trim()}>Check</button>
       </form>}
