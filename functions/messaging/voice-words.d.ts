@@ -1,7 +1,14 @@
 export const VOICE_LONGEST: number;
 export const VOICE_A_DAY: number;
-export type Timed = { w: string[]; t: number[] };
-export function fromWords(words: { text: string; start: number; end: number; type?: string }[], secs: number): Timed;
-export function fromSegments(segments: { text: string; start: number; end: number }[], secs: number): Timed;
+export const WORDS_NOW: number;
+export type Timed = { w: string[]; t: number[]; u?: number[] };
+type Word = { text: string; start: number; end: number; type?: string; logprob?: number };
+export function langOf(code?: string): string;
+export function betweenWords(lang?: string): string;
+export function textOf(w: string[], lang?: string): string;
+export function withoutThinking(words: Word[]): Word[];
+export function fromWords(words: Word[], secs: number, how?: { english?: boolean }): Timed;
+export function fromSegments(segments: { text: string; start: number; end: number }[], secs: number, how?: { english?: boolean }): Timed;
+export function begunAt(t: number[], time: number): number;
 export function wordAt(t: number[], time: number): number;
 export function mp3Seconds(bytes: Uint8Array): number;

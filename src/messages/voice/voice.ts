@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { arrayUnion, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { aiAnswer, aiCallable, askAiYes } from '../../lib/aiYes';
 import { db } from '../../lib/firebase';
@@ -9,13 +9,14 @@ import type { Directory } from '../../lib/directory';
 import { mediaCol, mediaDoc } from '../../lib/media';
 import { serverNow } from '../../lib/serverTime';
 import { voiceLine } from '../../../functions/messaging/preview.js';
+import { WORDS_NOW } from '../../../functions/messaging/voice-words.js';
 
 // Voice notes in chats. A note is a message with `voice`: its sound (an MP3 every browser plays, kept with the chat in
 // pieces), its length and its levels. Our server writes down what is said in it, a moment later and once
 // (functions/messaging/voice-notes.js): the page only reads the words.
 
 export type Voice = NonNullable<Msg['voice']>;
-export type Said = { state: 'writing' | 'ready' | 'none' | 'off' | 'limit' | 'failed'; at?: number; tries?: number; w?: string[]; t?: number[] };
+export type Said = { state: 'writing' | 'ready' | 'none' | 'off' | 'limit' | 'failed'; at?: number; tries?: number; w?: string[]; t?: number[]; /** Places of the words the service wasn’t sure of. */ u?: number[]; /** When it isn’t English. */ lang?: string; made?: number };
 const PIECE = 450 * 1024;
 
 /** Whether this person may send voice notes here: their organisation decides, and it is on unless it was turned off. */
@@ -60,8 +61,23 @@ export function useSaid(chatId: string, m: Msg): Said | null {
   }, [chatId, m.id, m.waiting]);
   const open = said === null || said?.state === 'writing';
   useEffect(() => { if (!open) return; const t = window.setInterval(() => tick((n) => n + 1), 20000); return () => window.clearInterval(t); }, [open]);
-  if (m.waiting || said === undefined) return null;
-  if (!open) return said;
-  return { ...said, state: serverNow() - (said?.at ?? m.at) > SLOW ? 'failed' : 'writing' };
+  const late = open && serverNow() - (said?.at ?? m.at) > SLOW;
+  // Older words that nobody finished writing again are still the words.
+  const now: Said | null = m.waiting || said === undefined ? null : !open ? said : { ...said, state: !late ? 'writing' : said?.w?.length ? 'ready' : 'failed' };
+  const key = chatId + '/' + m.id, older = now?.state === 'ready' && (now.made ?? 1) < WORDS_NOW && (now.tries ?? 0) < TRIES;
+  useEffect(() => { if (!older) return; old.add(key); told.forEach((f) => f()); return () => { old.delete(key); told.forEach((f) => f()); }; }, [key, older]);
+  return now;
+}
+export const TRIES = 5; // as the server counts (voice-notes.js)
+// The notes on this page whose words were written before notes were heard as well as now: their menu offers to write them again.
+const old = new Set<string>(), told = new Set<() => void>(), hear = (f: () => void) => { told.add(f); return () => void told.delete(f); };
+export const useOldWords = (chatId: string, msgId: string) => useSyncExternalStore(hear, () => old.has(chatId + '/' + msgId));
+/** Written again. What to tell the person when the older words had to stay, or ''. */
+export async function writeAgain(chatId: string, msgId: string): Promise<string> {
+  try {
+    const { state } = (await askAgain(chatId, msgId)).data as { state?: string };
+    return state === 'limit' ? 'We can’t write down any more voice notes today. The older words are still here.'
+      : state === 'failed' || state === 'off' ? 'We couldn’t write the words again. The older words are still here.' : '';
+  } catch (e) { console.error(e); return 'We couldn’t write the words again. Check your connection and try again. The older words are still here.'; }
 }
 export const askAgain = (chatId: string, msgId: string) => aiCallable('voiceNoteWords', { timeout: 240000 })({ chatId, msgId });

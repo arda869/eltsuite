@@ -16,7 +16,7 @@ import '../components/message-windows.css';
 import './people/chat.css';
 import { MicButton, VoiceAbove, VoiceBar, useVoiceNote } from '../messages/voice/VoiceBar';
 import { VoiceNote } from '../messages/voice/VoiceNote';
-import { forwardVoice, useMaySpeak } from '../messages/voice/voice';
+import { forwardVoice, useMaySpeak, useOldWords, writeAgain } from '../messages/voice/voice';
 import '../messages/classChat/lesson-chat.css';
 import { useTalk } from '../messages/classChat/useTalk';
 import { ChatFileCard, FILE_ACCEPT, fileStop, sendFile } from '../messages/files/chatFile';
@@ -917,11 +917,13 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
   const playable = (attrs: JSONContent['attrs']) => <GameCard attrs={attrs} m={m} chatId={c.id} me={me} past={past} sender={who.split(' ')[0]} two={c.members.length < 3} onKeep={teacher && !mine ? keep : undefined} onLesson={teacher && !mine ? onCopy : undefined}
     openFile={m.file && teacher && !mine ? <Link className="btn link small" to={`/doc/${m.file.id}`}>Open the file</Link> : undefined} />;
   const words = m.text && !gifAlone && !m.att && !fileOf(m) && !m.place && !callOf(m) && !m.voice ? m.text : '';
+  const oldWords = useOldWords(c.id, m.id);
   const rows: MenuItem[] = [
     ...(!past && !callOf(m) && !m.att && (teacher || !hasGame) ? [{ label: 'Forward…', drawn: <ForwardIcon />, onClick: onForward } as MenuItem] : []),
     ...(hasTask ? [{ label: 'Copy the task', icon: 'copyall', onClick: () => { const t = taskOnly(); void writeClip(t, plainOf({ type: 'doc', content: t.content })); } } as MenuItem]
       : words ? [{ label: 'Copy', icon: 'copyall', onClick: () => void navigator.clipboard?.writeText(words).catch(() => {}) } as MenuItem] : []),
     ...(teacher && m.blocks ? [{ label: 'Add to a lesson…', icon: 'plus', onClick: onCopy } as MenuItem] : []),
+    ...(!past && m.voice && oldWords ? [{ label: 'Write the words again', icon: 'sync', onClick: () => void writeAgain(c.id, m.id).then((why) => { if (why) void tell(why); }) } as MenuItem] : []),
     ...(!past && mine && !isSelf(c) ? [{ label: 'Message info', icon: 'info', onClick: onInfo } as MenuItem] : []),
     ...(!mine ? ['sep', { label: callOf(m) ? 'Report this call…' : 'Report this message…', icon: 'flag', onClick: () => openReport({
       of: callOf(m) ? { kind: 'call', chatId: c.id, key: m.by, at: m.at } : { kind: 'message', chatId: c.id, msgId: m.id },

@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { letGo, micError, openMic } from '../../media/TakeCheck';
 import { drafts, flagDrafts, freeTakes, holdTake, type KeptTake } from '../../media/draftStore';
 import { decodeSound, peaks, toMono } from '../../lib/sound';
-import { encodeMp3 } from '../../lib/audioEncode';
-import { toRate, wavOf } from '../../../functions/pronunciation/measure.js';
+import { atRate, encodeMp3, VOICE_NOTE } from '../../lib/audioEncode';
+import { wavOf } from '../../../functions/pronunciation/measure.js';
 import { VOICE_LONGEST } from '../../../functions/messaging/voice-words.js';
 import { pause as quiet } from './player';
 import { buzz } from '../../lib/buzz';
@@ -15,9 +15,10 @@ import { buzz } from '../../lib/buzz';
 
 export type RecState = 'idle' | 'asking' | 'on' | 'paused' | 'working';
 export type Made = { blob: Blob; secs: number; levels: number[] };
-const RATE = 22050, SOON = 30; // the last half minute is counted down
+const RATE = VOICE_NOTE.rate, SOON = 30; // the last half minute is counted down
 export const SHORTEST = 0.6;
-const samplesOf = async (b: Blob) => { const x = await decodeSound(b); return toRate(toMono(x), x.sampleRate, RATE) as Float32Array; };
+// The browser's own conversion: the plain averaging in measure.js buries s, f and th in noise at this rate, and the words suffer.
+const samplesOf = async (b: Blob) => { const x = await decodeSound(b); return atRate(toMono(x), x.sampleRate, RATE); };
 const join = (list: Float32Array[]) => { const out = new Float32Array(list.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of list) { out.set(x, at); at += x.length; } return out; };
 export const placeOf = (chatId: string) => 'voice:' + chatId;
 
@@ -115,7 +116,7 @@ export function useRecording(chatId: string, me: string, name: string) {
       const x = await finish();
       if (x.length / RATE < SHORTEST) { void drop(id.current); clear(); setError('Your voice note was too short. Press the microphone, speak, then press Send.'); return null; }
       const p = peaks(x, 64), top = Math.max(0.05, ...p);
-      return { take: id.current, made: { blob: await encodeMp3(x, RATE, 'small'), secs: x.length / RATE, levels: Array.from(p, (v) => Math.round((v / top) * 100)) } };
+      return { take: id.current, made: { blob: await encodeMp3(x, RATE, VOICE_NOTE), secs: x.length / RATE, levels: Array.from(p, (v) => Math.round((v / top) * 100)) } };
     } catch (e) { console.error(e); if (alive.current) { if (length()) { setSound(done.current); setState('paused'); } else clear(); setError(LOST); } return null; }
   };
   const failed = (why?: string | null) => { setSound(done.current); setSecs(length()); setState('paused'); setError(why || 'We couldn’t send your voice note. Check your connection and try again. It’s still here.'); };

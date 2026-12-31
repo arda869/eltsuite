@@ -39,7 +39,7 @@ export function elevenTranscriptSegments(body, duration) {
   return segments.slice(0, 2000);
 }
 
-export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg', openaiSecretProvider, language, short = false, costMetadata } = {}) {
+export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o-transcribe-diarize', fetchImpl = trackedFetch, timeout = 270000, allowEmpty = false, mime = 'audio/mpeg', openaiSecretProvider, language, oneVoice = false, short = false, costMetadata } = {}) {
   if (!TRANSCRIPTION_MODELS.includes(model)) throw Error('The selected transcription model is not supported.');
   const eleven = model.startsWith('scribe_'), body = new FormData();
   const currentKey = eleven ? apiKey : await resolveProviderKey('openai', apiKey, { secretProvider: openaiSecretProvider });
@@ -48,7 +48,8 @@ export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o
   if (eleven) {
     body.set('model_id', model); body.set('diarize', 'true'); body.set('timestamps_granularity', 'word');
     body.set('tag_audio_events', 'false'); body.set('no_verbatim', 'false');
-    if (language) { body.set('language_code', language); body.set('diarize', 'false'); }
+    if (language) body.set('language_code', language);
+    if (language || oneVoice) body.set('diarize', 'false');
   } else {
     body.set('model', model); body.set('response_format', 'diarized_json');
     // A sound of a word or two is heard whole: looking for where speech starts can lose it. `short` is under 30 seconds.
@@ -61,8 +62,9 @@ export async function transcribeAudio(apiKey, bytes, duration, { model = 'gpt-4o
   if (!response.ok) throw Error('We couldn’t turn your recording into text. The recording is safe. Ask a super admin to check the model, key permissions and allowance.');
   const data = await response.json(), segments = eleven ? elevenTranscriptSegments(data, duration) : transcriptSegments(data, duration);
   if (!segments.length && !allowEmpty) throw Error('No speech heard. Your recording is still here.');
-  // A service that gives a time for each word also gives those back, for one voice in one language.
-  return { segments, ...(eleven && language ? { words: data.words } : {}) };
+  // A service that gives a time for each word also gives those back, for one voice. With no language asked for (`oneVoice`),
+  // it says which one it heard and how sure it is.
+  return { segments, ...(eleven && (language || oneVoice) ? { words: data.words } : {}), ...(eleven && oneVoice ? { language: data.language_code, languageSure: data.language_probability } : {}) };
 }
 
 /** Who can write a recording down, in the order to ask: the chosen one, the other Scribe, then OpenAI's until it closes. */

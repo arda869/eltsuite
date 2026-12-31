@@ -2,6 +2,7 @@ import { collection, getDocs, limit, orderBy, query, where, type DocumentData } 
 import { msgsCol, type Chat } from '../lib/chat';
 import { db } from '../lib/firebase';
 import { withoutAddress } from '../../functions/messaging/preview.js';
+import { textOf } from '../../functions/messaging/voice-words.js';
 import { kvDrop, kvGet, kvKeys, kvSet } from './kv';
 
 // The words in chats, for Search and for the find box in People.
@@ -30,7 +31,8 @@ export async function chatMessages(me: string, c: Chat): Promise<MsgRow[]> {
   for (const r of fresh) byId.set(r.id, r);
   // What was said in voice notes: written down after they were sent, so asked for by when that was.
   const notes = more ? (await getDocs(query(collection(db, 'chats', c.id, 'voice'), where('at', '>', saidUpTo), orderBy('at', 'desc'), limit(500)))).docs : [];
-  for (const d of notes) { const r = byId.get(d.id), w = d.data().w as string[] | undefined; if (r?.text && w?.length && !r.text.endsWith(w.join(' '))) byId.set(d.id, { ...r, text: `${r.text} · ${w.join(' ')}` }); }
+  // Written again, the new words stand in place of the old ones.
+  for (const d of notes) { const r = byId.get(d.id), x = d.data() as { w?: string[]; lang?: string }; if (r?.text && x.w?.length) byId.set(d.id, { ...r, text: `${r.text.match(/^Voice note · \d+:\d\d/)?.[0] ?? r.text} · ${textOf(x.w, x.lang)}` }); }
   const rows = [...byId.values()].filter((r) => r.text && r.at > hiddenBefore).sort((a, b) => a.at - b.at).slice(-PER_CHAT);
   const upTo = Math.max(since, ...fresh.map((r) => r.at));
   void kvSet(key, { upTo, voiceUpTo: Math.max(saidUpTo, ...notes.map((d) => Number(d.data().at) || 0)), revision, hiddenBefore, rows });

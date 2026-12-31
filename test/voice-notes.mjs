@@ -44,14 +44,20 @@ export const voiceJourneys = ({ session, BASE, axe, FOUND }) => {
       });
       want(seen.out.length > 25 && seen.out.every((x, k) => !k || x.i > seen.out[k - 1].i), 'The words don’t light one after the other: ' + seen.out.map((x) => x.i).join());
       want(seen.out.at(-1).i >= seen.all - 2 && seen.out.every((x) => x.inside && x.many === 1), 'A lit word is out of sight, or two are lit.');
-      want(!await p.locator('.vn-words .on').count(), 'A word stays lit after the end.');
+      want(!await p.locator('.vn-words .on').count(), 'A word stays lit after the end.'); await p.waitForFunction(() => { const b = document.querySelector('.vn-words'); return !b.classList.contains('vn-going') && b.scrollTop < 2; });
       // Press a word to play from there; the speed changes and stays.
       await btn('Show all').click(); await btn('Show less').waitFor(); await btn('Speed: 1. Change it').click(); await btn('Speed: 1.5. Change it').waitFor();
       const from = Number(await p.locator('.vn [role=slider]').getAttribute('aria-valuenow')); want(from === 0, 'After the end it is back at the start.');
       await text.locator('span', { hasText: /^tomorrow$/ }).click(); await btn('Pause').waitFor(); want(Number(await p.locator('.vn [role=slider]').getAttribute('aria-valuenow')) >= 4, 'It did not play from the word pressed.');
-      await btn('Pause').click(); await p.locator('.vn [role=slider]').focus(); await p.keyboard.press('ArrowLeft'); want(Number(await p.locator('.vn [role=slider]').getAttribute('aria-valuenow')) <= 2, 'The keyboard doesn’t move in the sound.');
+      await btn('Pause').click(); want(await text.evaluate((b) => { const s = [...b.children], n = s.findIndex((e) => e.classList.contains('on')); return n > 0 && s.every((e, i) => e.classList.contains('vn-said') === i <= n); }), 'What was said and what is to come don’t meet at the lit word.'); await p.locator('.vn [role=slider]').focus(); await p.keyboard.press('ArrowLeft'); want(Number(await p.locator('.vn [role=slider]').getAttribute('aria-valuenow')) <= 2, 'The keyboard doesn’t move in the sound.');
       // Its menu has no Edit, and it is found by what was said.
       await p.locator('.bub', { has: p.locator('.vn') }).hover(); await btn('More').last().click(); await p.getByRole('menuitem', { name: 'Forward…' }).waitFor(); want(!await p.getByRole('menuitem', { name: 'Edit' }).count(), 'A voice note can be edited.'); await p.keyboard.press('Escape');
+      // Older words are written again from the same menu, once, and stay when that fails.
+      const again = async () => { await p.locator('.bub', { has: p.locator('.vn') }).hover(); await btn('More').last().click(); await p.getByRole('menuitem', { name: 'Forward…' }).waitFor(); const n = await p.getByRole('menuitem', { name: 'Write the words again' }).count(); if (n) await p.getByRole('menuitem', { name: 'Write the words again' }).click(); else await p.keyboard.press('Escape'); return n; };
+      want(!await again(), 'New words can be written again.');
+      await p.evaluate(async (k) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, ...k.replace('/msgs/', '/voice/').split('/')), { made: 1, tries: 1 }); }, m.k);
+      await p.waitForTimeout(300); await says(p, words.replace('politely', 'very politely'), 'failed'); want(await again(), 'Older words can’t be written again.'); const why = p.getByRole('alertdialog').or(p.getByRole('dialog')); await why.filter({ hasText: 'The older words are still here.' }).waitFor(); await why.getByRole('button').last().click(); want((await text.innerText()).trim() === words, 'The older words went.');
+      await says(p, words.replace('politely', 'very politely'), '300'); await again(); await p.locator('.vn-words', { hasText: 'very politely' }).waitFor(); want(!await again(), 'They are offered a third time.');
       await p.getByRole('searchbox').first().fill('politely'); await p.locator('.pp-side').getByText(/politely/).first().waitFor(); await p.getByRole('searchbox').first().fill('');
       await p.goto(`${BASE}/people?c=${d.miaChat}&tab=shared`); await p.locator('.pp-thing', { hasText: `Voice note · ${secs}` }).waitFor();
       return quiet(s);
