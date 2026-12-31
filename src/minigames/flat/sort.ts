@@ -1,5 +1,5 @@
 import { beltSeconds, beltX, FIELD, groupAt, groupsOf } from '../more';
-import { mix, wordsOf } from '../rules';
+import { baseOf, mix, wordsOf } from '../rules';
 import type { Hit, World } from '../world';
 import { bloom, grass, high, town } from './parts';
 import { teller } from './pick';
@@ -15,14 +15,14 @@ export function sort(s: Sheet): World {
   // How many words came before this one, the same on every screen: it is what the belt's speed comes from.
   const places = words.map((_, i) => i), order = api.game.settings.shuffle ? mix(places, api.seed) : places;
   let index = -1, since = 0, now = 0, seconds = 11, held: [number, number] | null = null, at: [number, number] = [2000, LINE], trip: { to: number; from: [number, number]; q: number; ok: boolean } | null = null, wait = 0, big = 1;
-  const onBelt = (): [number, number] => [500 + (calm ? 0 : beltX(now - since, seconds, FAR)) * 75, LINE], right = () => groupAt(groups, words[index].c);
+  const onBelt = (): [number, number] => [500 + (calm ? 0 : beltX(now - since, seconds, FAR)) * 75, LINE], right = () => groupAt(groups, words[baseOf(index)].c);
   const send = (to: number, ok: boolean) => { if (boxes[to]) { trip = { to, from: at, q: 0, ok }; held = null; api.sound('hop'); } };
   // A second tap before the first has come back is the same answer: the word is on its way.
   const choose = (i: number) => { if (index >= 0 && !trip && wait <= 0 && boxes[i]) { wait = 1.5; if (i === right()) api.right(); else api.wrong(groups[i]); } };
   const hits = () => {
     const out: Hit[] = [];
     if (index >= 0 && !trip) {
-      const w = PARCEL.w / 1000 + 0.02, h = PARCEL.h / 750 + 0.007, x = at[0] / 1000, wide = Math.min(1, x + w / 2) - Math.max(0, x - w / 2), say = { id: 'parcel', label: words[index].w, drag: true };
+      const w = PARCEL.w / 1000 + 0.02, h = PARCEL.h / 750 + 0.007, x = at[0] / 1000, wide = Math.min(1, x + w / 2) - Math.max(0, x - w / 2), say = { id: 'parcel', label: words[baseOf(index)].w, drag: true };
       if (held) out.push({ ...say, x, y: at[1] / 750, w: 0.45, h: 0.184 }); else if (wide > w * 0.55) out.push({ ...say, x: clamp(x, w / 2, 1 - w / 2), y: LINE / 750, w, h });
       boxes.forEach((b, i) => out.push({ id: `group${i}`, label: groups[i], key: String(i + 1), x: b.x / 1000, y: b.y / 750, w: b.w / 1000, h: b.h / 750 }));
     }
@@ -49,9 +49,9 @@ export function sort(s: Sheet): World {
       const y = sy + 24, H = h / 2 - 14 - y; c.rect(-W * 0.34, sy + 3, W * 0.68, 13, dark, 6, 1).rect(-W / 2 + 18, y, W - 36, H, C.cream, 8, 1).words(groups[i], 0, y + H / 2, W - 72, H * 0.84, { most: 58, lines: 2 });
     });
   };
-  const parcel = () => { const w = words[index].w; return s.piece('parcel|' + w, [-PARCEL.w / 2, -PARCEL.h / 2, PARCEL.w / 2, PARCEL.h / 2], (c) => { const { w: W, h: H } = PARCEL; c.rect(-W / 2, -H / 2, W, H, C.clay, 8, 3).rect(-W / 2, -H / 2, W, 18, C.brick, 8, 0); for (const k of [-1, 1]) c.rect(k * (W / 2 - 42) - 11, -H / 2, 22, H, C.yellow, 0, 1); c.rect(-W / 2 + 26, -H / 2 + 20, W - 52, H - 38, C.cream, 7, 1).words(w, 0, 1, W - 84, H - 50, { most: 60, lines: 2 }); }); };
+  const parcel = () => { const w = words[baseOf(index)].w; return s.piece('parcel|' + w, [-PARCEL.w / 2, -PARCEL.h / 2, PARCEL.w / 2, PARCEL.h / 2], (c) => { const { w: W, h: H } = PARCEL; c.rect(-W / 2, -H / 2, W, H, C.clay, 8, 3).rect(-W / 2, -H / 2, W, 18, C.brick, 8, 0); for (const k of [-1, 1]) c.rect(k * (W / 2 - 42) - 11, -H / 2, 22, H, C.yellow, 0, 1); c.rect(-W / 2 + 26, -H / 2 + 20, W - 52, H - 38, C.cream, 7, 1).words(w, 0, 1, W - 84, H - 50, { most: 60, lines: 2 }); }); };
   return {
-    load: (i, from, mark) => { wait = 0; index = i; since = from; seconds = beltSeconds(order.indexOf(i), words[i].w); trip = null; held = null; at = [2000, LINE]; big = 1; if (mark.r || mark.x) send(right(), true); },
+    load: (i, from, mark) => { wait = 0; index = i; since = from; seconds = beltSeconds(order.indexOf(baseOf(i)), words[baseOf(i)].w); trip = null; held = null; at = [2000, LINE]; big = 1; if (mark.r || mark.x) send(right(), true); },
     change: (mark, before) => { wait = 0; if (mark.r || mark.x) { if (!trip?.ok) send(right(), true); } else if ((mark.n ?? 0) > (before.n ?? 0)) send(groupAt(groups, mark.w?.[mark.w.length - 1] ?? ''), false); hits(); /* At once, not with the next picture: a box that can't be chosen now takes no press. */ },
     press: (id) => { if (id.startsWith('group')) choose(Number(id.slice(5))); },
     drag: (id, x, y, done) => {

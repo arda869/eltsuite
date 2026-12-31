@@ -1,5 +1,5 @@
 import { drumHit, DRUMS, drumsPlan, seenAt } from '../places';
-import { wordsOf, type MiniMark, type MiniSteer } from '../rules';
+import { baseOf, wordsOf, type MiniMark, type MiniSteer } from '../rules';
 import { beatsOf, rhythm, tapOnto, tapsIn, tapsSaid, verdict, type Beat, type Tap } from '../soundRules';
 import type { Hit, World } from '../world';
 import { COAT, friend } from './parts';
@@ -42,7 +42,7 @@ export function drums(s: Sheet): World {
   }); };
   return {
     shape: () => { if (!ready) return; stand(); api.hits(over ? [] : hits); },
-    load: (i, _from, m) => { ready = true; stand(); beats = beatsOf(words[i].c); mark = m; over = m.r ? 'right' : m.x ? 'missed' : ''; clean(); steer = null; shown = 0; told = -1; play = null; wait = 0; sad = 0; party = 9; lit = beats.map(() => 9); api.hits(over ? [] : hits); },
+    load: (i, _from, m) => { ready = true; stand(); beats = beatsOf(words[baseOf(i)].c); mark = m; over = m.r ? 'right' : m.x ? 'missed' : ''; clean(); steer = null; shown = 0; told = -1; play = null; wait = 0; sad = 0; party = 9; lit = beats.map(() => 9); api.hits(over ? [] : hits); },
     steer: (m) => {
       const next = tapsIn(m, mark.n ?? 0); if (over || !m || !next.length) return;
       // Two people began at once: the one that is kept is played from its start.

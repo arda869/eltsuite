@@ -100,7 +100,7 @@ const choose = async (p, name, how = 'number') => {
   const list = await until(p, async () => { const h = await hits(p); return h.some((x) => x.name === name) && h; }, `“${name}” to be there`), at = list.findIndex((x) => x.name === name), n = Number(list[at].key.split(' ').find((k) => /^\d$/.test(k)) ?? at + 1);
   if (how === 'number') return press(p, String(n));
   if (how === 'letter') return press(p, 'abcdefghi'[n - 1]);
-  for (let i = 0; i < 60; i++) { if ((await p.evaluate(() => document.activeElement?.matches('.mini-hit') && document.activeElement.getAttribute('aria-label'))) === name) { await held(p, `on “${name}”`); return press(p, 'Enter'); } await press(p, ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'][i % 6]); }
+  for (let i = 0; i < 60; i++) { if ((await p.evaluate(() => document.activeElement?.matches('.mini-hit') && document.activeElement.getAttribute('aria-label'))) === name) { await held(p, `on “${name}”`); return press(p, 'Enter'); } await press(p, i < 24 ? ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'][i % 6] : ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'][((i * i * 7919 + i * 104729) >> 3) % 4]); } // no pattern after that: on a board with gaps the same few steps can go round and round
   assert.fail(`the arrows never come to “${name}”`);
 };
 const HOW = ['number', 'letter', 'arrows'];
@@ -127,9 +127,9 @@ const ODD = [{ w: '*carrot, apple, banana, pear', c: 'It’s a vegetable.' }, { 
 const askBtns = (p) => p.locator('.mini-ask .mini-choices button').allInnerTexts();
 check('choose', 'odd', async () => {
   const p = await open(`minigames.html?game=odd&fill=1&time=0&seed=b&items=${w(JSON.stringify(ODD))}&keep=${w('{"each":0,"why":1}')}`, { look: 'simple' }); await begin(p); await axe(p, 'the set'); await pauses(p);
-  for (const [i, [word, why, bad]] of [['carrot', 'It’s a vegetable.', 'apple'], ['sofa', 'It’s furniture.', 'cup'], ['run', 'It’s a verb.', 'tall']].entries()) {
+  for (const [i, [word, why, bad]] of [['carrot', 'It’s a vegetable.', 'apple'], ['sofa', 'It’s furniture.', 'cup'], ['run', 'It’s a verb.', 'tall'], ['carrot', 'It’s a vegetable.', '']].entries()) { // the first one went wrong, so it comes back
     const was = await count(p); await until(p, async () => (await hits(p)).some((x) => x.name === word), `the set of “${word}”`); if (!i) { await choose(p, bad); await says(p, bad, was); await held(p, 'a wrong answer'); }
-    await choose(p, word, HOW[i]); await says(p, `Why is “${word}”`, was); await held(p, 'the odd one');
+    await choose(p, word, HOW[i % 3]); await says(p, `Why is “${word}”`, was); await held(p, 'the odd one');
     const at = (await askBtns(p)).findIndex((x) => x.trim() === why); assert.ok(at >= 0, 'the reasons are not there');
     if (i === 0) await press(p, String(at + 1)); else if (i === 1) await press(p, 'abc'[at]); else { for (let k = 0; k < 5 && (await onName(p)) !== why; k++) await press(p, 'ArrowDown'); await held(p, 'a reason'); await press(p, 'Enter'); }
     await says(p, why, was); await held(p, 'a reason given');
@@ -221,7 +221,9 @@ check('tap', 'drums', async () => {
   const p = await open('minigames.html?game=drums&fill=1&time=0&seed=b&words=banana:ba-NA-na|cat:cat&recorded=banana|cat', { look: 'simple' }); await begin(p); await axe(p, 'the drums'); await pauses(p); let was = await count(p);
   await press(p, '2', '1', '1'); await says(p, /not/i, was); await held(p, 'a wrong beat'); await p.waitForTimeout(500);
   await press(p, '1', 'b', 'a'); await says(p, 'Right. banana', was); await until(p, async () => (await clue(p)) === 'cat' && (await hits(p)).length > 0, 'the next word'); await p.waitForTimeout(700);
-  was = await count(p); await tabTo(p, 'Big drum'); await held(p, 'the drum'); await press(p, 'Enter'); await says(p, 'Right. cat', was); await finish(p); return p;
+  was = await count(p); await tabTo(p, 'Big drum'); await held(p, 'the drum'); await press(p, 'Enter'); await says(p, 'Right. cat', was);
+  // The word that went wrong comes back.
+  await until(p, async () => (await clue(p)) === 'banana' && (await hits(p)).length > 0, 'the word that is back'); await p.waitForTimeout(700); was = await count(p); await press(p, '1', '2', '1'); await says(p, 'Right. banana', was); await finish(p); return p;
 });
 check('tap', 'potato', async () => {
   const p = await open('minigames.html?game=potato&fill=1&time=0&seed=b&words=Jobs:', { look: 'simple' }); await begin(p); await axe(p, 'the potato'); await pauses(p);
@@ -244,7 +246,7 @@ check('tap', 'noughts', async () => {
   await finish(p); return p;
 });
 check('tap', 'missing', async () => {
-  const p = await open(`minigames.html?game=missing&fill=1&time=0&seed=b&keep=${w('{"rounds":2}')}`, { look: 'simple' }); await begin(p); await pauses(p); let n = 0;
+  const p = await open(`minigames.html?game=missing&fill=1&time=0&seed=b&keep=${w('{"rounds":2,"by":0}')}`, { look: 'simple' }); await begin(p); await pauses(p); let n = 0;
   while (n < 30) {
     await until(p, async () => (await isOver(p)) || (await p.locator('.mini-ask .mini-choices button:enabled').count()) > 0, 'something to answer'); if (await isOver(p)) break; if (!n) await axe(p, 'the answers');
     const all = await p.locator('.mini-ask .mini-choices button').evaluateAll((x) => x.map((b) => (b.disabled ? '' : b.textContent.trim()))), at = all.findIndex(Boolean), was = await count(p);

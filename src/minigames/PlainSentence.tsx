@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { keyed } from './together';
 import type { MiniGame, MiniItem } from './model';
-import { markOf, wordsOf, type MiniPlay } from './rules';
+import { baseOf, markOf, wordsOf, type MiniPlay } from './rules';
 import { bare, bugOn, chose, complete, couple, crawlers, endOf, huntOf, lineIn, looseOf, mends, PLAYS, sentenceOf, textOf, timesHeard, trainOf, tried, wordsNow } from './sentences';
 import type { Sound } from './sound';
 
@@ -12,7 +12,7 @@ type Act = { right: () => void; wrong: (said: string) => void; placed: (n: numbe
 type Common = { play: MiniPlay; moment: { i: number; from: number; ended: boolean }; off: boolean; act: Act; sound: (n: Sound) => void; read: (text: string) => Promise<boolean> };
 
 export function PlainOrder({ game, play, moment, off, act, sound, read, now, typed }: Common & { game: MiniGame; now: () => number; typed: MutableRefObject<((k: string) => boolean) | null> }) {
-  const { i } = moment, words = wordsOf(game), mark = markOf(play, i), line = lineIn(game, words, i), p = mark.p ?? 0, used = trainOf(line, p), whole = sentenceOf(words[i].w);
+  const { i } = moment, words = wordsOf(game), mark = markOf(play, i), line = lineIn(game, words, i), p = mark.p ?? 0, used = trainOf(line, p), whole = sentenceOf(words[baseOf(i)].w);
   const echo = game.game === 'echo', most = Math.max(1, Math.round(game.settings.plays ?? PLAYS)), m = play.m && play.m.t >= moment.from ? play.m : null, heard = echo ? timesHeard(m?.v) : 0;
   const [shown, setShown] = useState(false), timer = useRef(0), done = useRef(0);
   // One press plays it for everyone in the copy. Where it can't be said, it is shown for as long.
@@ -20,7 +20,7 @@ export function PlainOrder({ game, play, moment, off, act, sound, read, now, typ
     if (!m || heard <= done.current) return;
     done.current = heard;
     if (now() - m.t > 1.5) return;
-    void read(whole).then((ok) => { if (ok) return; setShown(true); timer.current = window.setTimeout(() => setShown(false), 1200 + words[i].w.split(' ').length * 420); });
+    void read(whole).then((ok) => { if (ok) return; setShown(true); timer.current = window.setTimeout(() => setShown(false), 1200 + words[baseOf(i)].w.split(' ').length * 420); });
   }, [heard]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const ended = moment.ended, box = useRef<HTMLDivElement>(null);

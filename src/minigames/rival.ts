@@ -4,7 +4,7 @@ import { kindOf } from './kinds';
 import type { MiniGame, MiniKind } from './model';
 import { trayNow } from './classicKinds';
 import { FIRST, full, linesOf, moneyOf, prizesFor, safeFor } from './prizeRules';
-import { choicesFor, markOf, scoreOf, seedOf, wordsOf, type MiniPlay } from './rules';
+import { baseOf, choicesFor, isBack, markOf, scoreOf, seedOf, wordsOf, type MiniPlay } from './rules';
 import { chance } from './soundRules';
 
 // “Play against the computer”, for every minigame but two. Noughts and crosses has a player who takes turns (classicRules.ts), and Hot potato
@@ -26,16 +26,18 @@ const RIGHT = [0.36, 0.55, 0.77], CLIMBS = [0.7, 0.82, 0.92];
 /** How much it slows down when it is ahead, and tries harder when it is behind. On hard it hardly slows down. */
 const EASES = [1, 0.8, 0.5];
 /** How many questions of this play are over. One that comes back later counts once: the computer answers it the first time. */
-export const roundsOver = (play: MiniPlay) => Object.values(play.a).filter((m) => m.t !== undefined).length;
+export const roundsOver = (play: MiniPlay) => Object.entries(play.a).filter(([i, m]) => !isBack(Number(i)) && m.t !== undefined).length;
 const answered = (play: MiniPlay) => (play.vs ?? '').split('') as Did[];
 
 /** What it does with question number `n`, from the scores before it. */
 export function didAt(game: MiniGame, play: MiniPlay, n: number): Did {
   const level = levelOf(game.settings), luck = (what: string) => chance(`${seedOf(play)}:${n}:${what}`);
   if (game.game === 'ladder' || game.game === 'double') return luck('computer') < (game.game === 'ladder' ? CLIMBS : RIGHT)[level] ? '2' : '0';
+  // A learner earns points for a missed word when it comes back. The computer has each question once, so it gets more of them at its second try.
+  const { later } = kindOf(game.game);
   const lead = (rivalScore(game, play) - scoreOf(play, game)) / 20, ease = lead > 1 ? -0.12 * Math.min(3, lead - 1) * EASES[level] : lead < -1 ? 0.07 * Math.min(3, -lead - 1) : 0;
-  if (luck('computer') < Math.min(0.96, RIGHT[level] + ease)) return '2';
-  return game.settings.lives !== 1 && luck('again') < 0.5 ? '1' : '0';
+  if (luck('computer') < Math.min(0.96, RIGHT[level] + ease + (later ? 0 : 0.05))) return '2';
+  return luck('again') < (later ? 0.5 : 0.9) ? '1' : '0';
 }
 /** The play with an answer of the computer's for each question that is over. `before`: as it was when the last one was asked. */
 export function withRival(game: MiniGame, before: MiniPlay, play: MiniPlay): MiniPlay {
@@ -79,13 +81,13 @@ export function rivalScore(game: MiniGame, play: MiniPlay): number {
 const READS = 13;
 /** Seconds a learner needs to read the question and what there is to choose from. Nothing of the computer's is shown before it. */
 export function readingTime(game: MiniGame, play: MiniPlay, i: number): number {
-  const kind = kindOf(game.game), it = wordsOf(game, play)[i]; if (!it) return 2;
+  const kind = kindOf(game.game), it = wordsOf(game, play)[baseOf(i)]; if (!it) return 2;
   const choices = kind.card ? linesOf(game, play)[i]?.w ?? '' : kind.plain === 'choose' ? choicesFor(game, i, kind.choices, seedOf(play)).join(' ') : kind.steps(it).join(' ') || it.w;
   return 1.4 + (kind.ask(it).length + choices.length) / READS;
 }
 /** How long it thinks about this question, from when it is asked. Building an answer takes it a moment for each part. */
 export function rivalTime(game: MiniGame, play: MiniPlay, i: number, from: number): number {
-  const level = levelOf(game.settings), luck = chance(`${seedOf(play)}:${i}:pace`), read = readingTime(game, play, i), it = wordsOf(game, play)[i];
+  const level = levelOf(game.settings), luck = chance(`${seedOf(play)}:${i}:pace`), read = readingTime(game, play, i), it = wordsOf(game, play)[baseOf(i)];
   if (game.game === 'track') { const leg = legOf(game, play, linesIn(game, seedOf(play))[i], i, from); return leg.ask + (leg.gate - leg.ask) * (0.7 + luck * 0.25); }
   const starts = game.game === 'missing' ? asksFrom(trayNow(game, seedOf(play), i)) : 0, parts = it ? kindOf(game.game).steps(it).length : 0;
   return starts + read + (1 + luck * 2.4 + parts * 0.75) * [1.4, 1.1, 0.8][level];
@@ -108,10 +110,10 @@ export function rivalNow(game: MiniGame, play: MiniPlay | null, moment: { i: num
   const now = { score, shown: full(score), built: null, lead: score - scoreOf(play, game) }, out = game.game === 'ladder' && did.slice(0, moment?.ended ? -1 : undefined).includes('0');
   if (out) return { ...now, mood: 'out', says: 'It’s out' };
   // A question that comes back: it has answered that one already.
-  const again = !!moment && !moment.ended && mark!.t !== undefined, came = moment?.ended ? last : undefined, back = !!moment?.ended && (mark!.n ?? 0) + (mark!.k ?? 0) > (mark!.r ? 0 : 1) && !!kindOf(game.game).later;
+  const again = !!moment && !moment.ended && (isBack(moment.i) || mark!.t !== undefined), came = moment?.ended ? last : undefined, back = !!moment?.ended && isBack(moment.i) || !!moment?.ended && (mark!.n ?? 0) + (mark!.k ?? 0) > (mark!.r ? 0 : 1) && !!kindOf(game.game).later;
   if (came && !back) return { ...now, mood: came === '2' ? 'right' : came === '1' ? 'later' : 'missed', says: came === '2' ? GOT[game.game] ?? 'Got it' : came === '1' ? 'Second try' : NOT[game.game] ?? 'Missed it' };
   if (!moment || again || back) return { ...now, mood: 'ready', says: '' };
-  const at = g - moment.from, time = rivalTime(game, play, moment.i, moment.from), read = readingTime(game, play, moment.i), parts = kindOf(game.game).steps(wordsOf(game, play)[moment.i]).length;
+  const at = g - moment.from, time = rivalTime(game, play, moment.i, moment.from), read = readingTime(game, play, moment.i), parts = kindOf(game.game).steps(wordsOf(game, play)[baseOf(moment.i)]).length;
   return { ...now, mood: at >= time ? 'ready' : 'thinks', says: at >= time ? 'Ready' : '', built: parts > 1 ? Math.floor(Math.min(1, Math.max(0, (at - read) / (time - read))) * parts) / parts : null };
 }
 

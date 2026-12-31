@@ -1,8 +1,8 @@
 import { plainI } from '../lib/plainI';
-import type { MiniGame, MiniItem, MiniSettings } from './model';
+import type { MiniGame, MiniItem, MiniLook, MiniSettings } from './model';
 import type { MiniMark, MiniPlay } from './rules';
 import { chance } from './soundRules';
-import { mix } from './spell';
+import { baseOf, isBack, mix } from './spell';
 
 // The rules of the three classroom games: Noughts and crosses, Odd one out and What’s missing. Nothing is drawn here.
 // Everything that looks random comes from the play's seed, so every screen in a copy works out the same thing.
@@ -35,7 +35,8 @@ export function answerOf(c: string): { how: 'say' | 'type' | 'choose'; right: st
 /** 0: crosses, which begin. 1: noughts. */
 export type Side = 0 | 1;
 export const SIDES = ['Crosses', 'Noughts'] as const;
-export const boardOf = (s: MiniSettings) => { const size = s.size === 4 ? 4 : 3; return { size, row: size === 4 && s.row === 4 ? 4 : 3, best: s.best === 3 || s.best === 5 ? s.best : 1, give: !!s.give, level: levelOf(s) }; };
+/** best: how many games a match has. Where the teacher left it open it is one, or three for a learner alone (`bo` in the play, said as it starts). */
+export const boardOf = (s: MiniSettings, bo = 1) => { const size = s.size === 4 ? 4 : 3; return { size, row: size === 4 && s.row === 4 ? 4 : 3, best: [1, 3, 5].includes(s.best ?? 0) ? s.best! : bo, give: !!s.give, level: levelOf(s) }; };
 export const levelOf = (s: MiniSettings): 0 | 1 | 2 => (s.level === 0 || s.level === 2 ? s.level : 1);
 const linesMade = new Map<string, number[][]>();
 /** Every line that wins, as places on the board. */
@@ -67,7 +68,7 @@ export function promptAt(count: number, seed: string, squares: number, game: num
 const MOST_TURNS = 200;
 /** The match so far, from what was done in each turn. */
 export function matchOf(game: MiniGame, play: MiniPlay | null, count: number): Match {
-  const { size, row, best, give } = boardOf(game.settings), S = size * size, seed = seedOf(play), empty = (): Board => Array(S).fill(null);
+  const { size, row, best, give } = boardOf(game.settings, play?.bo), S = size * size, seed = seedOf(play), empty = (): Board => Array(S).fill(null);
   const m: Match = { board: empty(), side: 0, game: 0, turn: 0, wins: [0, 0], drawn: 0, over: !count, turns: [] };
   let first: Side = 0;
   for (let i = 0; i < MOST_TURNS && !m.over; i++) {
@@ -201,7 +202,9 @@ export function agreed(m: MiniMark, people: Here[]): string | null {
 
 export const CHANGE = { goes: 0, two: 1, moves: 2, swapped: 3, mix: 4 } as const;
 export const BY = { choose: 0, type: 1, say: 2 } as const;
-export const TRAY = { min: 4, most: 12, things: 6 };
+/** Young learners choose the answer and everybody else types it, unless the teacher says. */
+export const answersBy = (s: MiniSettings, look: MiniLook) => s.by ?? (look === 'young' ? BY.choose : BY.type);
+export const TRAY = { min: 4, most: 12, things: 6, first: 6 };
 export const DARK = 1.8;
 export type Tray = {
   kind: 'goes' | 'two' | 'moves' | 'swapped';
@@ -215,15 +218,21 @@ export type Tray = {
   see: number;
 };
 export const roundsOf = (s: MiniSettings) => (s.rounds && s.rounds > 0 ? Math.min(12, s.rounds) : 5);
-/** What happens in this round. Rounds get harder: more things each time, and with “a mix” other things happen too. */
+/** The things to ask for again, when only those that were missed are played (rules.ts, seedOf says so at its end). */
+const onlyIn = (seed: string | null) => { const m = /:o([\d.]+)$/.exec(seed ?? ''); return m ? m[1].split('.').map(Number) : null; };
+export const roundsIn = (s: MiniSettings, seed: string | null) => onlyIn(seed)?.length ?? roundsOf(s);
+/** What happens in this round. Rounds get harder: more things each time, and with “a mix” other things happen too. One that was missed comes
+ * back as a new round, with other things on the tray, where the same thing is the answer. */
 export function trayAt(things: MiniItem[], s: MiniSettings, seed: string, r: number): Tray {
-  const total = things.length, rounds = roundsOf(s), want = s.change ?? CHANGE.goes, far = rounds > 1 ? r / (rounds - 1) : 0;
-  const kind = (['goes', 'two', 'moves', 'swapped'] as const)[want === CHANGE.mix ? [0, r % 2 ? 3 : 2, 1][far < 0.4 ? 0 : far < 0.8 ? 1 : 2] : want] ?? 'goes';
+  const total = things.length, rounds = roundsIn(s, seed), at = baseOf(r), want = s.change ?? CHANGE.goes, far = rounds > 1 ? at / (rounds - 1) : 0;
+  const again = (isBack(r) ? trayAt(things, s, seed, at).answers : [onlyIn(seed)?.[at] ?? -1]).filter((x) => x >= 0 && x < total);
+  const kind = (['goes', 'two', 'moves', 'swapped'] as const)[want === CHANGE.mix ? [0, at % 2 ? 3 : 2, 1][far < 0.4 ? 0 : far < 0.8 ? 1 : 2] : want] ?? 'goes';
   // Something is kept off the tray where it can be, to be a wrong answer that nobody can see is still there.
   const most = Math.max(TRAY.min, Math.min(s.things ?? 10, TRAY.most, total - (kind === 'moves' ? 0 : total > 7 ? 2 : 1)));
-  const n = Math.min(most, Math.round(TRAY.min + (most - TRAY.min) * far)), key = `${seed}:${r}`, order = mix(things.map((_, i) => i), key + ':things');
-  const before: (number | null)[] = order.slice(0, n), pick = mix(before.map((_, i) => i), key + ':change');
-  if (kind === 'moves') before.splice(Math.floor(chance(key + ':gap') * (n + 1)), 0, null);
+  const n = Math.min(most, Math.round(TRAY.first + (most - TRAY.first) * far)), key = `${seed}:${r}`, any = mix(things.map((_, i) => i), key + ':things'), order = again.length ? [...again, ...any.filter((i) => !again.includes(i))] : any;
+  const before: (number | null)[] = again.length ? mix(order.slice(0, n), key + ':places') : order.slice(0, n), some = mix(before.map((_, i) => i), key + ':change'), pick = again.length ? [...again.map((x) => before.indexOf(x)), ...some.filter((i) => !again.includes(before[i]!))] : some;
+  // What moves has to have somewhere to go that isn't next to it.
+  if (kind === 'moves') before.splice(again.length ? (pick[0] < n / 2 ? n : 0) : Math.floor(chance(key + ':gap') * (n + 1)), 0, null);
   const after = [...before], see = s.see || Math.round(3 + n * 1.1);
   if (kind === 'moves') {
     const gap = before.indexOf(null), from = pick.map((i) => (i >= gap ? i + 1 : i)).find((i) => Math.abs(i - gap) > 1) ?? (gap ? 0 : n);
@@ -237,10 +246,12 @@ export function trayAt(things: MiniItem[], s: MiniSettings, seed: string, r: num
 }
 export const asksFrom = (t: Tray) => t.see + DARK;
 export const QUESTION: Record<Tray['kind'], string> = { goes: 'What’s missing?', two: 'Which two are missing?', moves: 'What has moved?', swapped: 'What was here before?' };
-/** Up to four things to choose from, the right one among them. What can still be seen on the tray comes last. */
-export function trayChoices(things: MiniItem[], t: Tray, seed: string, r: number): number[] {
+/** Up to four things to choose from, the right one among them. The wrong ones were on the tray in an earlier round, as far as there are such;
+ * what was never seen would give the answer away, and what can still be seen on the tray comes last. */
+export function trayChoices(things: MiniItem[], t: Tray, s: MiniSettings, seed: string, r: number): number[] {
+  const seen = new Set(Array.from({ length: isBack(r) ? roundsIn(s, seed) : r }, (_, q) => trayAt(things, s, seed, q).before).flat());
   const all = things.map((_, i) => i).filter((i) => !t.answers.includes(i)), here = new Set(t.after.filter((x) => x !== null)), most = t.answers.length + 3;
-  const others = t.kind === 'moves' ? mix(all.filter((i) => here.has(i)), `${seed}:${r}:w`) : [...mix(all.filter((i) => !here.has(i)), `${seed}:${r}:w`), ...mix(all.filter((i) => here.has(i)), `${seed}:${r}:v`)];
+  const others = t.kind === 'moves' ? mix(all.filter((i) => here.has(i)), `${seed}:${r}:w`) : [...mix(all.filter((i) => !here.has(i)), `${seed}:${r}:w`).sort((a, b) => Number(seen.has(b)) - Number(seen.has(a))), ...mix(all.filter((i) => here.has(i)), `${seed}:${r}:v`)];
   return mix([...t.answers, ...others.slice(0, most - t.answers.length)], `${seed}:${r}:o`);
 }
 

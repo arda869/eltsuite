@@ -11,7 +11,7 @@ import { planNow, prizeShape, type PrizeShape } from './prizePlan';
 import { arranged, clueSize, filled, placeIn, playShape, type PlayShape } from './playPlan';
 import { Coin, QuizCard } from './QuizCard';
 import { wornBy } from './characters';
-import { answerRight, answerWrong, caught, ctxOf, currentWord, gameTime, COUNT, goOn, hasClock, INTRO, lettersPlaced, livesLeft, markOf, missedWords, momentOf, newPlay, orderOf, partMended, pausePlay, pickUp, replied, resultOf, rightCount, rushEnds, scoreOf, seedOf, startNow, steered, ownedNow, tidy, timeLeft, turnOf, untilGo, wordsOf, type MiniAnswer, type MiniMark, type MiniPlay } from './rules';
+import { answeredCount, answerRight, answerWrong, baseOf, caught, ctxOf, currentWord, gameTime, COUNT, goOn, hasClock, INTRO, isBack, lettersPlaced, LIVES, livesLeft, markOf, missedAt, missedWords, momentOf, newPlay, orderOf, numberOf, partMended, pausePlay, pickUp, replied, resultOf, rushEnds, scoreOf, seedOf, startNow, steered, ownedNow, tidy, timeLeft, turnOf, untilGo, wordsOf, type MiniAnswer, type MiniMark, type MiniPlay } from './rules';
 import { beforePlay, besideResult, naturalHeight, shapeOf, type Edges, type Shape } from './shape';
 import { musicWanted, Sounds, wantMusic, type Sound } from './sound';
 import { saysOf } from '../../functions/minigames/play.js';
@@ -27,7 +27,7 @@ import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import { Feel, landsIn, LANDS_AT, streakOf, struckIn, whatOf } from './feel';
 import { arrivals, blows } from './impact';
-import { mateOf, pairOf } from './classicRules';
+import { alone, answersBy, mateOf, pairOf } from './classicRules';
 import { mateNow, matesEnd, matesSay, matesScore, ownScore } from './mate';
 import { bothSaid, rivalNow, rivalPlays, versusOf } from './rival';
 import { MateCard, RivalCard, RivalFace, VersusEnd } from './RivalCard';
@@ -85,6 +85,8 @@ export type MiniPlayerProps = {
   finals?: ((sound: (s: Sound) => void, whole: { on: boolean; set: (on: boolean) => void }) => ReactNode) | null;
   /** On a phone: it opens on the whole screen at once, from this picture, and what follows when it is left there. */
   opened?: { from?: DOMRect | null; /** The picture has grown already. */ grown?: boolean; leave: () => void };
+  /** Whether this person may play only what was missed. In a live lesson that is the teacher's choice. */
+  missedToo?: boolean;
   /** The game after this one, offered with the result on a phone. */
   next?: Next | null;
 };
@@ -113,20 +115,22 @@ const WORDLESS = new Set(['potato:young', 'potato:adult', 'track:young', 'track:
 /** How much of the top of its frame a game leaves free in the simple look, so its picture can stand larger. */
 const AIR: Partial<Record<MiniGame['game'], number>> = { bridge: 0.16 };
 
-export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock: real = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '', finals, opened, next }: MiniPlayerProps) {
-  const helps = useMySupport();
+export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, start = false, saved, onPlay, seed: givenSeed, me = '', people = NOBODY, face, clock: real = Date.now, space, load, look: usual, fill = false, still = false, aside, place = '', finals, opened, next, missedToo = true }: MiniPlayerProps) {
+  const helps = useMySupport(), simply = !!helps?.simple;
   // More time for a learner who has it, in a game they play alone: the game's own clock goes slower, so everything that is
   // timed gets longer by the same part. A game played with others has one clock for everyone.
   const pace = learner && !still && !people.length ? 1 + (helps?.extra ?? 0) / 100 : 1, slow = useRef({ at: 0, mine: 0, pace: 1, real }), clock = useRef(() => { const s = slow.current; return s.mine + (s.real() - s.at) / s.pace; }).current;
   slow.current.real = real; if (!slow.current.at) { const at = real(); slow.current = { at, mine: at, pace, real }; } else if (slow.current.pace !== pace) slow.current = { mine: clock(), at: real(), pace, real };
+  // How What’s missing is answered goes with the look, where the teacher left it open.
+  const game = useMemo(() => (given0.game === 'missing' && given0.settings.by === undefined ? { ...given0, settings: { ...given0.settings, by: answersBy(given0.settings, lookOf(given0, usual)) } } : given0), [given0, usual]);
   const [ownSeed] = useState(() => Math.random().toString(36).slice(2, 10));
-  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), simply = !!helps?.simple, look = lookOf(game, usual, simply), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
+  const seed = givenSeed ?? ownSeed, words = useMemo(() => wordsOf(game), [game]), kind = kindOf(game.game), look = lookOf(game, usual, simply), flat = look === 'simple', picture = pictureOf(game.game, look), held = !!onPlay, others = people.filter((p) => p.id !== me).length;
   // Its words with formatting and its pictures. The words themselves stay plain everywhere else (dress.ts).
   const closet = useMemo((): Closet => ({ game: game.game, look: wardrobeOf(game), picture: (src) => pictureFrom(now.current.load, now.current.space)(src), pale: look === 'adult' && !arranged(game.game) }), [game, look]);
   const [large, setLarge] = useState<{ url: string; alt: string } | null>(null);
   const [own, setOwn] = useState<MiniPlay | null>(null);
   // While Top prize holds its breath, everything on the screen shows the moment before the answer (prizeRules.ts).
-  const given = held ? saved ?? null : own, hold = given ? heldBack(game, given, gameTime(given, clock())) : null, play = hold?.play ?? given;
+  const given = held ? saved ?? null : own, hold = given ? heldBack(game, given, gameTime(given, clock())) : null, play = hold?.play ?? given, total = play?.only ? orderOf(game, play).length : words.length;
   const [inside, setInside] = useState(false), [state, setState] = useState<'out' | 'loading' | 'world' | 'plain'>('out'), [build, setBuild] = useState(0);
   const [hits, setHits] = useState<Hit[]>([]), [said, setSaid] = useState(''), [, beat] = useState(0);
   const [loud, setLoud] = useState(game.settings.sound), [full, setFull] = useState(false);
@@ -173,7 +177,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     const how = whatOf(mark, before), r = root.current; if (!how || !r) return;
     if (landing.current) land();
     const ownOne = mine.current === i; mine.current = null;
-    const q = now.current.game, it = wordsOf(q, p)[i], k = kindOf(q.game), last = pressed.current && performance.now() - pressed.current.at < 2500 ? pressed.current : null, more = (mark.n ?? 0) > (before.n ?? 0);
+    const q = now.current.game, it = wordsOf(q, p)[baseOf(i)], k = kindOf(q.game), last = pressed.current && performance.now() - pressed.current.at < 2500 ? pressed.current : null, more = (mark.n ?? 0) > (before.n ?? 0);
     const hit = how === 'lost' && !more ? null : struckIn(pressable.current, how === 'right' ? k.answer(it) : how === 'part' ? undefined : mark.w?.[mark.w.length - 1], last?.id ?? (mark.q !== undefined ? `q${mark.q}` : null)), v = room.current.frame;
     // On a card it is the answer that was chosen, whoever chose it.
     const chosen = k.card && !last?.el ? r.querySelector('.mini-quiz-answers .is-chosen, .mini-quiz-answers .is-right') : null, own = last?.el ? { el: last.el, x: last.x, y: last.y } : chosen && { el: chosen, ...middle(chosen, r) };
@@ -218,7 +222,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     const turn = () => { const { play: p, people: all, game: q } = now.current, m = p && pairOf(all) ? momentOf(q, p, g()) : null; return m ? turnOf(q, p!, m.i, all) : null; };
     const word = () => {
       const p = now.current.play, whose = turn(); if (!p || p.z || p.d || (whose !== null && whose !== now.current.me)) return null;
-      const m = momentOf(now.current.game, p, g()); return m && !m.ended ? { p: ownedNow(now.current.game, p, m.i, now.current.people), i: m.i, it: wordsOf(now.current.game, p)[m.i] } : null;
+      const m = momentOf(now.current.game, p, g()); return m && !m.ended ? { p: ownedNow(now.current.game, p, m.i, now.current.people), i: m.i, it: wordsOf(now.current.game, p)[baseOf(m.i)] } : null;
     };
     const onTheWay = () => { const p = now.current.play, whose = turn(); return p && !p.z && !p.d && (whose === null || whose === now.current.me) && momentOf(now.current.game, p, g())?.ended ? { p } : null; };
     const tell = (i: number, w: string, ok: boolean, what: string) => { const k = markOf(now.current.play!, i); now.current.onAnswer?.({ index: i, word: w, ok, said: what, tries: (k.n ?? 0) + (k.r ? 1 : 0) }); };
@@ -251,7 +255,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   /** Said, with everything else quieter until it has been. */
   const aloud = useCallback(async (v: MiniVoice, text: string) => { const n = ++speaking.current; sounds.current!.hush(true); try { return await v.play(text); } finally { if (n === speaking.current) sounds.current?.hush(false); } }, []);
   const listen = useCallback(() => {
-    const p = now.current.play, m = p && momentOf(now.current.game, p, g()), it = m && wordsOf(now.current.game)[m.i];
+    const p = now.current.play, m = p && momentOf(now.current.game, p, g()), it = m && wordsOf(now.current.game)[baseOf(m.i)];
     const words = it && SAYS[now.current.game.game]?.(it);
     if (!words) return;
     const ask = ++asking.current, show = () => { if (kindOf(now.current.game.game).listen !== true) return; window.clearTimeout(flashing.current); setFlash(words); flashing.current = window.setTimeout(() => setFlash(''), 1700); };
@@ -323,7 +327,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
 
   const close = useCallback(() => { engine.current?.dispose(); engine.current = null; world.current = null; shown.current = null; }, []);
   const api = useCallback((p: MiniPlay): WorldApi => ({
-    game: now.current.game, seed: `${p.k}:${p.go}`, calm: calmNow(), me: now.current.me, people: () => now.current.people.length ? now.current.people : [{ id: now.current.me, name: '' }],
+    game: now.current.game, seed: seedOf(p), calm: calmNow(), me: now.current.me, people: () => now.current.people.length ? now.current.people : [{ id: now.current.me, name: '' }],
     hits: (list) => { if (list.length) { pressable.current = list; const each = coming.current; if (each) { coming.current = 0; const t = performance.now() + (each > 60 ? 300 : 0); queueMicrotask(() => engine.current?.strike(arrivals(list.filter((h) => h.id !== 'parcel'), t, each))); } } setHits((was) => {
       const same = was.length === list.length && was.every((h, i) => h.id === list[i].id && h.label === list[i].label && h.key === list[i].key && !!h.drag === !!list[i].drag && String(h.votes ?? '') === String(list[i].votes ?? ''));
       if (!same) return list.map((h) => ({ ...h }));
@@ -343,13 +347,18 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     tally: setExtra, keyed: (id) => keyed(layer.current?.querySelector(`[data-point="${CSS.escape(id)}"]`)), mine: () => { const m = now.current.play?.m; return !m || m.u === now.current.me; }, say: setSaid,
   }), [act, listen, readOut, sounding]);
 
+  /** What a new play begins with: only what was missed in the one before, and the best of three for a learner alone in Noughts and crosses. */
+  const onlyMissed = useRef(false), opening = (p: MiniPlay | null) => {
+    const { game: q, people: all } = now.current, only = p?.d && onlyMissed.current ? missedAt(q, p) : [];
+    return { ...(only.length ? { only } : {}), ...(q.game === 'noughts' && !q.settings.best && alone(all) ? { bo: 3 } : {}) };
+  };
   /** In: this screen starts, joins or goes on with the game, in a picture of its own. */
   const enter = useCallback(async () => {
     const turn = ++entering.current, off = () => entering.current !== turn;
     setInside(true);
     const ready = (quick = false) => {
       const p = now.current.play, t = now.current.clock(), wait = quick || start || noIntro() ? 0 : p ? INTRO.again : INTRO.first;
-      if (!p || p.d) commit(newPlay(p?.k || seed, t + wait, p, game));
+      if (!p || p.d) commit(newPlay(p?.k || seed, t + wait, p, game, opening(p)));
       // Nothing has happened in it yet: it starts as a new one does.
       else if (!now.current.others && !p.e && !Object.keys(p.a).length && !p.m) commit({ ...goOn(p, t), s: t + wait });
       // Nobody else is in it: it goes on from where it was left.
@@ -367,7 +376,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
       // A canvas can hold only one picture's graphics, so each time it is a new one: wait until it is there.
       for (let i = 0; i < 200 && canvas.current?.dataset.build !== String(turn) && !off(); i++) await new Promise((r) => setTimeout(r, 10));
       const on = canvas.current; if (off() || !on) return;
-      const p = now.current.play, next = !p || p.d ? newPlay(p?.k || seed, 0, p, game) : p;
+      const p = now.current.play, next = !p || p.d ? newPlay(p?.k || seed, 0, p, game, opening(p)) : p;
       // Formatting and pictures are fetched before the picture is drawn, and nothing is fetched for a plain game.
       const dress = closet.look ? await import('./dressDraw').then((m) => m.dressFor(now.current.game, now.current.look === 'simple' ? 'simple' : now.current.look, closet.picture)).catch(() => null) : null; if (off()) return;
       const made = await open(on, now.current.game.game, { ...api(next), dress }, opens.current ?? room.current, g, () => { if (!off()) plain(); });
@@ -400,8 +409,8 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   }, [inside, start, seen, wide, high, before, game, look, seed, closet, play?.go, play?.d]); // eslint-disable-line react-hooks/exhaustive-deps
   const scene = (!inside || state === 'loading') && cover?.of === sight ? cover.url : '';
 
-  const begin = () => {
-    away.current = null;
+  const begin = (missed = false) => {
+    away.current = null; onlyMissed.current = missed;
     if (saidIn(game).length) { const v = voiceNow(); v.warm(); v.prepare(saidIn(game)); }
     setWaiting(false); sounds.current!.warm(); sounds.current!.play('tap');
     if (app) { wholeScreen(); }
@@ -411,7 +420,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
     opens.current = !inside && scene && !calmNow() ? before : null;
     void enter();
   };
-  const again = () => { const p = now.current.play; if (p && !p.d) commit(newPlay(p.k, now.current.clock(), p, game)); begin(); };
+  const again = () => { const p = now.current.play; if (p && !p.d) commit(newPlay(p.k, now.current.clock(), p, game, { ...(p.only ? { only: p.only } : {}), ...(p.bo ? { bo: p.bo } : {}) })); begin(); };
   const calm = state === 'plain' || calmNow();
   const running = inside && !!play && !play.z && (state === 'world' || state === 'plain');
   // Moved to another copy, or its answers were cleared: the game they were in has gone, so this one starts from its card.
@@ -474,9 +483,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   }, [over, play, inside]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Music: quiet, only on this device's own game, or on the teacher's screen when several play. Not in the games that are listened to.
-  const [music, setMusic] = useState(musicWanted), tuned = kind.listen !== true && game.game !== 'drums' && (!others || !!people.find((p) => p.id === me)?.teacher), last3 = !!play && Object.values(play.a).filter((m) => m.r || m.x).length >= words.length - 3;
+  const [music, setMusic] = useState(musicWanted), tuned = kind.listen !== true && game.game !== 'drums' && (!others || !!people.find((p) => p.id === me)?.teacher), last3 = !!play && answeredCount(play) >= total - 3;
   const tune = music && loud && tuned && inside && !!play && !over && !finals && (state === 'world' || state === 'plain') ? (play.z ? 'pause' : 'play') : 'off', run = play ? streakOf(play) : 0;
-  useEffect(() => { const m = sounds.current?.music; m?.set(tune); m?.layer(run >= 2, last3 && words.length > 4); }, [tune, run >= 2, last3, words.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const m = sounds.current?.music; m?.set(tune); m?.layer(run >= 2, last3 && total > 4); }, [tune, run >= 2, last3, total]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const covering = !!finals, waits = useRef(false), lent = useRef(false);
   useEffect(() => { if (!covering && lent.current) { lent.current = false; setWhole(false); } }, [covering, setWhole]);
@@ -599,8 +608,9 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
 
   // What feels a swipe or a tap on the picture. On tracks and in the maze it is the whole picture, not only the part the game is played in: on a phone held upright a finger often comes down above that.
   const touchPad = <div ref={pad} className="mini-pad" role="img" aria-label="The picture" onPointerDown={down(null)} onPointerMove={moving(false)} onPointerUp={up} onPointerCancel={() => { grip.current = null; }} />;
-  const at = g(), moment = play ? momentOf(game, play, at) : null, list = play ? wordsOf(game, play) : words, asked = moment ? list[moment.i] : null, ctx: Ctx | null = play && moment ? { game, play, words: list, g: at, me, people, ...(calm ? { still: true } : {}), ...(hold ? { held: hold.said } : {}), ...moment } : null, lives = play && livesLeft(game, play, moment?.i ?? currentWord(game, play)), left = timeLeft(game, at);
-  const count = play && moment ? kind.later ? Math.min(words.length, rightCount(play) + (moment.ended && markOf(play, moment.i).r ? 0 : 1)) : orderOf(game, play).indexOf(moment.i) + 1 : 0, playing = inside && !!play && !over && (state === 'world' || state === 'plain'), waitsFor = playing && play ? Math.ceil(untilGo(play, clock()) / COUNT - 0.05) : 0;
+  const at = g(), moment = play ? momentOf(game, play, at) : null, list = play ? wordsOf(game, play) : words, asked = moment ? list[baseOf(moment.i)] : null, ctx: Ctx | null = play && moment ? { game, play, words: list, g: at, me, people, ...(calm ? { still: true } : {}), ...(hold ? { held: hold.said } : {}), ...moment } : null, lives = play && livesLeft(game, play, moment?.i ?? currentWord(game, play)), left = timeLeft(game, at);
+  const turn = play && moment && !kind.later ? numberOf(game, play, moment.i) : null; // those that are back are counted by themselves
+  const count = play && moment ? kind.later ? Math.min(total, answeredCount(play) + (moment.ended && (markOf(play, moment.i).r || markOf(play, moment.i).x) ? 0 : 1)) : turn!.n : 0, among = turn?.of ?? total, playing = inside && !!play && !over && (state === 'world' || state === 'plain'), waitsFor = playing && play ? Math.ceil(untilGo(play, clock()) / COUNT - 0.05) : 0;
   useEffect(() => { if (playing && asked && !moment?.ended && !kind.plate) setSaid(kind.ask(asked)); }, [playing, moment?.i, go]); // eslint-disable-line react-hooks/exhaustive-deps
   // What is heard waits for the count.
   useEffect(() => { if (playing && asked && !moment?.ended && !kind.plate && kind.listen === true && !waitsFor) { voice.current?.prepare(words.map((w) => SAYS[game.game]?.(w) ?? '')); listen(); } }, [playing, moment?.i, go, waitsFor > 0]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -615,7 +625,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
   const lateWord = !!asked && !!moment?.ended && !kind.plate && !!closet.look?.w(kind.answer(asked))?.late, reads = lateWord ? kind.answer(asked!) : plate;
   // What was asked, as its teacher dressed it. What would give the answer away waits until it is over.
   const worn = !asked ? undefined : lateWord ? closet.look!.w(reads) : seenNow(askedOf(game.game, asked, plate, closet.look), !!moment?.ended);
-  const panel = playing && ctx ? kind.panel?.(ctx) ?? null : null, note = playing && ctx && !panel ? kind.note?.(ctx) ?? '' : '', facts = playing && ctx ? kind.facts?.(ctx) ?? [] : [], signs = facts.some((f) => f.icon);
+  const panel = playing && ctx ? kind.panel?.(ctx) ?? null : null, note = playing && ctx && !panel ? kind.note?.(ctx) ?? '' : '', facts = playing && ctx ? kind.facts?.(ctx) ?? (lives !== null && run > 1 ? [{ text: `${run} in a row` } as NonNullable<ReturnType<NonNullable<typeof kind.facts>>>[number]] : []) : [], signs = facts.some((f) => f.icon);
   useEffect(() => { if (mark?.x && asked && !kind.plate) setSaid(`The answer is ${stop(kind.answer(asked))}`); }, [mark?.x]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const panelAt = useRef<HTMLDivElement>(null), panelId = panel?.id ?? (note ? 'note' : '');
@@ -690,30 +700,31 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
             {hearing && (muted ? <button type="button" className="mini-hear" aria-label="Turn sound on" title="Turn sound on" onClick={hear}><Icon d={MUTE} /></button>
               : reading && kind.listen === true ? <button type="button" className="mini-hear" aria-label="Show the word again" title="Show the word again" onClick={listen}><Icon d={EYE} /></button>
                 : <button type="button" className="mini-hear" aria-label="Listen again" title="Listen again" onClick={listen}><Icon d={LOUD} /></button>)}
+            {(isBack(moment!.i) || (!!kind.later && !moment!.ended && mark?.t !== undefined)) && <Returned noun={kind.noun[0]} />}
             {worn ? <Dressed text={reads} d={worn} plain={<span>{withGaps(reads)}</span>} pale={closet.pale} onLook={(url, alt) => setLarge({ url, alt })} /> : <span>{withGaps(plate)}</span>}
             {muted && kind.listen === true && !moment?.ended && <button type="button" className="mini-read" onClick={read}>Read it instead</button>}
           </div>}
           {set && <div className="mini-facts"><div className={'pp-mid' + (rival ? ' has-riv' : '')} style={put(set.mid)}>
               {signs ? sides : <>
-              {lives !== null && <Tries one={set?.one} left={lives} all={game.settings.lives} feel={feel.current} still={calmNow()} />}
-              <span className="mini-pill pp-asked"><b className="mini-said">{cap(kind.noun[0])} </b>{count} / {words.length}</span>
+              {lives !== null && <Tries one={set?.one} left={lives} all={LIVES} feel={feel.current} still={calmNow()} />}
+              <span className="mini-pill pp-asked"><b className="mini-said">{cap(kind.noun[0])} </b>{count} / {among}</span>
               {kind.talk && <span className="mini-pill">{many(mark?.p ?? 0, kind.talk)}</span>}
               {facts.map((f, i) => <span key={i} className="mini-pill pp-asked">{f.text}</span>)}</>}
               {who}
             </div>
             <div className={'pp-right' + (set.two ? ' is-left' : '')} style={put(set.right)}>{clockFace}{!signs && !kind.talk && <Score value={play ? ownScore(game, play, people, me) + (yours ? extra : 0) : 0} feel={feel.current} still={calmNow()} />}{!apart && rival}</div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
           {kind.talk && set?.panel && running && !moment?.ended && (hits.some((h) => h.id === 'potato') ? <button type="button" className="pp-go" style={put(set.panel)} onClick={() => world.current?.press('potato')}>Pass the potato</button> : <p className="pp-wait" style={put(set.panel)}>Wait for your turn</p>)}
-          {spots && <div className="mini-facts"><div className="pp-right" style={put(spots.time)}>{who}{clockFace}{!apart && rival}<PurseBox game={game} play={play} g={at} own={helping} /><b className="mini-said">Question {count} of {words.length}</b></div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
+          {spots && <div className="mini-facts"><div className="pp-right" style={put(spots.time)}>{who}{clockFace}{!apart && rival}<PurseBox game={game} play={play} g={at} own={helping} /><b className="mini-said">Question {count} of {among}</b></div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
           {!planned && left !== null && <div className="mini-time" role="timer" aria-label={`${clockWords(Math.ceil(left * pace))} left`}><i style={{ width: `${(left / game.settings.time) * 100}%` }} /></div>}
           {!planned && <div className="mini-facts">
             {signs ? sides : <>
-            {flat && words.length <= 12 ? <span className="mini-dots" role="img" aria-label={`${cap(kind.noun[0])} ${count} of ${words.length}`}>{words.map((_, i) => <i key={i} className={i + 1 === count ? 'is-now' : i < count ? 'is-done' : ''} />)}</span>
-              : <span className={'mini-pill' + (flat ? ' mini-count' : '')}><b className={kind.talk ? undefined : 'mini-said'}>{cap(kind.noun[0])} </b>{count} / {words.length}</span>}
+            {flat && among <= 12 ? <span className="mini-dots" role="img" aria-label={`${cap(kind.noun[0])} ${count} of ${among}`}>{Array.from({ length: among }, (_, i) => <i key={i} className={i + 1 === count ? 'is-now' : i < count ? 'is-done' : ''} />)}</span>
+              : <span className={'mini-pill' + (flat ? ' mini-count' : '')}><b className={kind.talk ? undefined : 'mini-said'}>{cap(kind.noun[0])} </b>{count} / {among}</span>}
             {kind.talk ? <span className="mini-pill">{many(mark?.p ?? 0, kind.talk)}</span>
               : <Score value={play ? ownScore(game, play, people, me) + (yours ? extra : 0) : 0} feel={feel.current} still={calmNow()} />}
             {rival}
             {facts.map((f, i) => <span key={i} className="mini-pill mini-more">{f.text}</span>)}</>}
-            {lives !== null && !kind.talk && <Tries one={set?.one} left={lives} all={game.settings.lives} feel={feel.current} still={calmNow()} />}
+            {lives !== null && !kind.talk && <Tries one={set?.one} left={lives} all={LIVES} feel={feel.current} still={calmNow()} />}
             {who}
           </div>}
         </>}
@@ -726,7 +737,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
             <p>{many(words.length, kind.noun)}{timeLeft(game, 0) ? ` · ${clockWords(Math.round(game.settings.time * pace))}` : ''}</p>
           </div>
           <div ref={playFoot} className="mini-foot">
-            {!still && <div className="mini-row">{kind.listen && !loud ? <button type="button" className="mini-other" onClick={hear}>Turn sound on</button> : <i className="mini-even" />}<button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />{begun ? 'Carry on' : 'Play'}</button>{sound}</div>}
+            {!still && <div className="mini-row">{kind.listen && !loud ? <button type="button" className="mini-other" onClick={hear}>Turn sound on</button> : <i className="mini-even" />}<button type="button" className="mini-go" onClick={() => begin()}><Icon d={PLAY} fill />{begun ? 'Carry on' : 'Play'}</button>{sound}</div>}
             <div className="mini-tells">
               {mate ? <p className="mini-how riv-first">{matesSay(game, mate.name)}</p> : rivals && <p className="mini-how riv-first"><RivalFace />You play against the computer.</p>}
               {guide}
@@ -755,7 +766,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
           {redo.length > 0 && <div className="mini-again"><h4>Look at these again</h4><ul>{redo.slice(0, most).map((w, i) => <li key={i}><b><Worn text={kind.name(w)} over /></b><span><WornClue it={w} /></span></li>)}</ul>{redo.length > most && <p>and {redo.length - most} more</p>}</div>}
           </>}
           {aside}
-          {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />Play again</button>{app && next && <button type="button" className="mini-other mini-next" onClick={next.go}><span>Next game<small>{next.name}</small></span><Icon d="M9 5l7 7-7 7" /></button>}{full && <button type="button" className="mini-other mini-close" onClick={() => (app ? void leave() : setWhole(false))}>{app ? 'Leave' : 'Close'}</button>}</div>}
+          {!still && <div className="mini-row"><button type="button" className="mini-go" onClick={() => begin()}><Icon d={PLAY} fill />Play again</button>{missedToo && redo.length > 0 && !!play && missedAt(game, play).length > 0 && <button type="button" className="mini-other mini-redo" onClick={() => begin(true)}>Play the ones you missed</button>}{app && next && <button type="button" className="mini-other mini-next" onClick={next.go}><span>Next game<small>{next.name}</small></span><Icon d="M9 5l7 7-7 7" /></button>}{full && <button type="button" className="mini-other mini-close" onClick={() => (app ? void leave() : setWhole(false))}>{app ? 'Leave' : 'Close'}</button>}</div>}
         </div></div>}
         {large && playing && <button type="button" className="mini-large" autoFocus aria-label={`${large.alt || 'The picture'}. Close it`} title="Close" onClick={() => setLarge(null)}><img src={large.url} alt="" /></button>}
         <p className="mini-said" role="status" aria-live="polite">{said}</p>
@@ -772,12 +783,14 @@ const PurseBox = ({ game, play, g, own }: { game: MiniGame; play: MiniPlay | nul
   : <span className="mini-pill tp-coins"><b className="mini-said">Coins: </b><Coin />{inFull(play ? (own ? teacherClimb : climbOf)(game, heldBack(game, play, g)?.play ?? play).money : 0)}</span>;
 /** One of the two switches while the game is paused. */
 const Switch = ({ on, name, set }: { on: boolean; name: string; set: () => void }) => <button type="button" role="switch" aria-checked={on} className="mini-switch" onClick={set}><i aria-hidden="true" />{name}</button>;
+/** This one was missed before. The same small sign in every game, with no words on it. */
+const Returned = ({ noun }: { noun: string }) => <i className="mini-return" role="img" aria-label={`This ${noun} is back.`}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11" /></svg></i>;
 const Sign = ({ what }: { what: 'x' | 'o' }) => <svg className={'mini-sign is-' + what} width="18" height="18" viewBox="0 0 24 24" role="img" aria-label={what === 'x' ? 'Crosses' : 'Noughts'}>{what === 'x' ? <path d="M5 5l14 14M19 5L5 19" /> : <circle cx="12" cy="12" r="8" />}</svg>;
 const many = (n: number, [one, more]: [string, string]) => `${n} ${n === 1 ? one : more}`;
 /** Ends as a sentence, once. */
 const stop = (s: string) => (/[.!?…]$/.test(s) ? s : s + '.');
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-const starsOf = (r: MiniResult) => (!r.right ? 0 : !r.missed.length ? 3 : r.right / r.total >= 0.6 ? 2 : 1);
+const starsOf = (r: MiniResult) => (!r.right ? 0 : r.full ? 3 : r.right / r.total >= 0.6 ? 2 : 1);
 /** The part of the page round the game that scrolls on its own, if there is one: a lesson's task. */
 function partOf(e: HTMLElement) {
   for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;

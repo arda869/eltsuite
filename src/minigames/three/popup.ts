@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { kindOf } from '../kinds';
 import { popAt, popRise, popTimes, popWords } from '../more';
-import { choicesFor, mix, orderOf, wordsOf, type MiniMark } from '../rules';
+import { baseOf, choicesFor, mix, orderOf, wordsOf, type MiniMark } from '../rules';
 import type { World } from '../world';
 import { whole } from '../playPlan';
 import { LANDS, machine, mole } from './arcade';
@@ -115,8 +115,8 @@ function burrows(stage: Stage, upright: boolean): World & { stand: () => void } 
     stand,
     load: (i, start, mark) => {
       index = i; from = start; wave = -1; over = !!(mark.r || mark.x); tried = mark.w ?? [];
-      answer = kind.answer(words[i]); others = choicesFor(api.game, i, 8, api.seed).filter((w) => w !== answer);
-      { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); long = popTimes(order.indexOf(i), order.length, [answer, ...[...others].sort((a, b) => b.length - a.length).slice(0, 2)]); }
+      answer = kind.answer(words[baseOf(i)]); others = choicesFor(api.game, i, 8, api.seed).filter((w) => w !== answer);
+      { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); long = popTimes(order.indexOf(baseOf(i)), order.length, [answer, ...[...others].sort((a, b) => b.length - a.length).slice(0, 2)]); }
       leaving.clear(); dens.forEach((d) => { d.gone = true; d.hit = -1; }); marks.forEach((m) => { m.yes.visible = m.no.visible = false; });
       if (over) { const d = dens[2]; write(d, answer); marks.forEach((m, k) => { m.yes.visible = k === 2; }); d.gone = false; d.hit = mark.r ? 9 : -1; }
       hits();

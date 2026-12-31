@@ -38,7 +38,7 @@ export function MiniTask({ attrs, value, onChange, locked, still, space }: { att
   return (
     <Suspense fallback={<div className="mini-soon" />}>
       <Player key={id + (byItself ? ' asked' : flow?.open && flow.open !== id ? ' waits' : '')} {...(byItself ? { opened: { grown: true, leave: flow.left } } : {})} next={alone ? flow?.next(id) : null} game={game} look={look} space={space || undefined} still={still} learner={!still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
-        seed={together?.shared ? id : undefined} me={together?.me ?? ''} people={together?.people} face={face} clock={together ? serverNow : undefined}
+        seed={together?.shared ? id : undefined} me={together?.me ?? ''} people={together?.people} face={face} clock={together ? serverNow : undefined} missedToo={!together || !!together.people.find((p) => p.id === together.me)?.teacher}
         place={place ? ordinal(place) : ''} aside={board?.length || again ? <>{!!board?.length && <MiniBoard list={board} />}{again}</> : undefined} finals={screen} />
     </Suspense>
   );

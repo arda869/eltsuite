@@ -2,7 +2,7 @@ import type { Box, Zones } from './playPlan';
 import { mixUps } from './english';
 import { besideWords } from './dress';
 import type { MiniGame, MiniItem } from './model';
-import { mix } from './spell';
+import { baseOf, mix } from './spell';
 
 // The rules of the games made from whole sentences: Sentence train, Bug hunt and Echo cave. What stands on a
 // carriage, which orders are right, where the mistakes in a sentence are, and where everything is at a moment.
@@ -357,4 +357,4 @@ export function lineProblem(game: string, item: MiniItem): string {
 }
 /** The lines a sentence game can play: Sentence train and Echo cave need no clue. */
 export const playableLines = (game: string, items: MiniItem[]): MiniItem[] => items.map((i) => ({ w: i.w.trim(), c: i.c.trim(), ...besideWords(i) })).filter((i) => i.w && (game !== 'bugs' || i.c) && !lineProblem(game, i));
-export const lineIn = (game: MiniGame, words: MiniItem[], i: number): Line => lineOf(words[i], namesIn(words), !!game.settings.capitals);
+export const lineIn = (game: MiniGame, words: MiniItem[], i: number): Line => lineOf(words[baseOf(i)], namesIn(words), !!game.settings.capitals);

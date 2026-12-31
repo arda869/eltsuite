@@ -43,17 +43,15 @@ test('a right word, a word with wrong tries, and the score', () => {
   assert.equal(m.answerRight(g, p, 0, 5, 'leo'), p, 'a word that is over changes no more');
   p = m.answerWrong(g, p, 1, 'airport', 8, 'leo'); p = m.answerRight(g, p, 1, 9, 'mia');
   assert.equal(m.scoreOf(p), 30, 'ten when it took more tries');
-  assert.deepEqual(m.missedWords(g, p).map((x) => x.w), ['ticket', 'suitcase', 'passport']);
+  assert.deepEqual(m.missedWords(g, p).map((x) => x.w), ['ticket'], 'only what was really asked');
   const [, second] = m.rowsOf(g, p);
   assert.deepEqual([second.state, second.tries, second.said, second.saidBy, second.by], ['right', 2, ['airport'], ['leo'], 'mia'], 'the teacher sees what was chosen, and by whom');
 });
-test('lives end the game, or only the word in Word bridge; none means as many tries as they like', () => {
+test('hearts are for one word in every game, whatever an older game says, and never end it', () => {
   const lose = (g) => { let p = start(); for (let n = 0; n < 3; n++) p = m.answerWrong(g, p, 0, 'x', n + 1); return p; };
-  assert.equal(lose(gameOf('popup')).d, 1);
-  const p = lose(gameOf('bridge'));
-  assert.equal(p.d, undefined); assert.equal(p.a[0].x, 1); assert.equal(m.currentWord(gameOf('bridge'), p), 1);
-  const free = lose(gameOf('popup', { lives: 0 }));
-  assert.equal(free.d, undefined); assert.equal(m.livesLeft(gameOf('popup', { lives: 0 }), free), null);
+  for (const g of [gameOf('popup'), gameOf('bridge'), gameOf('popup', { lives: 1 }), gameOf('popup', { lives: 0 })]) {
+    const p = lose(g); assert.equal(p.d, undefined); assert.equal(p.a[0].x, 1); assert.equal(m.livesLeft(g, p, 0), 0); assert.equal(m.currentWord(g, p), 1); assert.equal(m.livesLeft(g, p, 1), 3, 'full again for the next word');
+  }
 });
 test('the time runs out once, stands still while the game is paused, and goes on for someone who comes back', () => {
   const g = gameOf('popup', { time: 60 });

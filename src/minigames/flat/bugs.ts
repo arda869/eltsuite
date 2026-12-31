@@ -1,5 +1,5 @@
 import { allMended, bare, bugOn, bugRowsFor, bugsPlan, chose, crawl, crawlers, huntOf, layOut, mends, sentenceOf, wordsNow, type Crawler, type Hunt } from '../sentences';
-import { mix, wordsOf, type MiniMark } from '../rules';
+import { baseOf, mix, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { bloom, grass } from './parts';
 import { C, clamp, ease, scatter, settle, shake, tilt, type Cutter, type Sheet } from './sheet';
@@ -40,7 +40,7 @@ export function bugs(s: Sheet): World {
     if (k >= 0) api.say(`Choose the right words: ${picks.filter((p) => !p.off).map((p) => p.text).join(', ')}.`); say();
   };
   const load = (i: number, _from: number, m: MiniMark) => {
-    ready = true; leaves = []; insects = []; picks = []; opened = -1; index = i; mark = m; hunt = huntOf(words[i]); mended = m.d ?? 0; said = m.w ?? []; over = m.r ? 'right' : m.x ? 'missed' : ''; since = m.t ?? 0; sad = 9; const P = plan();
+    ready = true; leaves = []; insects = []; picks = []; opened = -1; index = i; mark = m; hunt = huntOf(words[baseOf(i)]); mended = m.d ?? 0; said = m.w ?? []; over = m.r ? 'right' : m.x ? 'missed' : ''; since = m.t ?? 0; sad = 9; const P = plan();
     // One size of letter for the whole hunt, whatever is put in or taken out.
     size = Math.min(...Array.from({ length: 1 << hunt.bugs.length }, (_, k) => layOut(wordsNow(hunt, k).map((w) => w.text), P.room, P.pad, P.type).size));
     paint = new Map(crawlers(hunt, 0, [], `${api.seed}:${i}`).map((c, n) => [c.id, PAINTS[n % PAINTS.length]])); lay(true); crowd(over ? [] : crawlers(hunt, mended, said, `${api.seed}:${i}`), true); say();
@@ -79,7 +79,7 @@ export function bugs(s: Sheet): World {
       mark = m; mended = m.d ?? 0; said = m.w ?? [];
       if ((m.n ?? 0) > (before.n ?? 0)) { const last = said.at(-1) ?? '', p = picks.find((q) => opened >= 0 && chose(hunt, opened, q.text) === last), leaf = p ? null : leaves.find((q) => q.shake > 8 && bare(q.text) === last); sad = 0; if (p) { p.shake = 0; p.off = true; } if (leaf) leaf.shake = 0; api.sound('wrong'); api.say(p ? `Not ${p.text}. Try another.` : `${last} is right. Look at the other words.`); }
       if (mended !== (before.d ?? 0)) { if (opened >= 0 && mended & (1 << opened)) open(-1); lay(); api.sound('place'); if (allMended(hunt, mended) && !m.r) { api.right(); return; } }
-      if (m.r && !before.r) { over = 'right'; since = m.t ?? now; open(-1); api.sound('word'); void api.read(sentenceOf(words[index].w)); } else if (m.x && !before.x) { over = 'missed'; since = m.t ?? now; open(-1); lay(); api.sound('lost'); }
+      if (m.r && !before.r) { over = 'right'; since = m.t ?? now; open(-1); api.sound('word'); void api.read(sentenceOf(words[baseOf(index)].w)); } else if (m.x && !before.x) { over = 'missed'; since = m.t ?? now; open(-1); lay(); api.sound('lost'); }
       crowd(over ? [] : crawlers(hunt, mended, said, `${api.seed}:${index}`)); say();
     },
     tick: (dt, g) => {

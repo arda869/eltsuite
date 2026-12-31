@@ -1,6 +1,6 @@
 import { kindOf } from '../kinds';
 import { FIELD, pickField, pickPace, PICKS, type PickField, type Place, within } from '../more';
-import { choicesFor, orderOf, wordsOf, type MiniMark } from '../rules';
+import { baseOf, choicesFor, orderOf, wordsOf, type MiniMark } from '../rules';
 import type { Zones } from '../playPlan';
 import type { Hit, World } from '../world';
 import { clamp, type How, type Piece, type Sheet } from './sheet';
@@ -41,10 +41,10 @@ export function picking(s: Sheet, dress: PickDress): World {
   let f = pickField(api.zones());
   /** All four words as large as the longest of them can be. */
   const wordOf = (w: string): Word => { const { w: W, h } = cardOf(f), pad = Math.min(26, W * 0.09), most = Math.min(...list.map((x) => s.fit(x, W - pad * 2, h * 0.82, { most: 92, lines: 2 }).size)); return (how) => s.label(w, W, h, { how, most, lines: 2 }); };
-  const answer = () => kind.answer(words[index]), over = (m: MiniMark) => { if (!end && (m.r || m.x)) end = { q: 0, right: !!m.r }; };
+  const answer = () => kind.answer(words[baseOf(index)]), over = (m: MiniMark) => { if (!end && (m.r || m.x)) end = { q: 0, right: !!m.r }; };
   const press = (i: number) => { const w = list[i]; if (!w || end || gone.has(w) || (sent === w && wait > 0)) return; sent = w; wait = 1.5; if (w === answer()) api.right(); else api.wrong(w); };
   return {
-    load: (i, from, mark) => { sent = ''; index = i; since = from; end = null; sad = 9; list = choicesFor(api.game, i, PICKS, api.seed); { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); pace = pickPace(api.game.game, order.indexOf(i), order.length, list); } gone = new Map((mark.w ?? []).map((w) => [w, 99])); last = []; dress.fresh?.(); over(mark); },
+    load: (i, from, mark) => { sent = ''; index = i; since = from; end = null; sad = 9; list = choicesFor(api.game, i, PICKS, api.seed); { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); pace = pickPace(api.game.game, order.indexOf(baseOf(i)), order.length, list); } gone = new Map((mark.w ?? []).map((w) => [w, 99])); last = []; dress.fresh?.(); over(mark); },
     change: (mark, before) => {
       (mark.w ?? []).forEach((w) => { if (!gone.has(w) && list.includes(w)) gone.set(w, 0); });
       if ((mark.n ?? 0) > (before.n ?? 0)) { api.sound('wrong'); sad = 0; }

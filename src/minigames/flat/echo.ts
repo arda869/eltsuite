@@ -1,5 +1,5 @@
 import { complete, couple, echoAt, echoPlan, endOf, layOut, lineIn, looseOf, PLAYS, rowsFor, sentenceOf, textOf, timesHeard, tokensOf, trainOf, tried, type Line } from '../sentences';
-import { wordsOf, type MiniMark } from '../rules';
+import { baseOf, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { C, clamp, ease, scatter, shake, type Cutter, type Sheet } from './sheet';
 import { alike, GIVEN, startsWith, strip, type Bit } from './written';
@@ -19,7 +19,7 @@ export function echo(s: Sheet): World {
     if (!over && heard && back() > 0) list.push(...bubbles.filter((b) => b.order < 0).map((b) => b.hit)); api.hits(list);
   };
   const bits = (): [Bit[], string] => {
-    const whole = sentenceOf(words[index].w), t = now - from, n = sentence.cars.length, calling = !over && from >= 0 && back() < 0 && silent, lit = calling ? Math.floor((t - 0.5) / 0.42) : -1, so = textOf(sentence, done).split(' ').filter(Boolean), mine = trainOf(sentence, done).length;
+    const whole = sentenceOf(words[baseOf(index)].w), t = now - from, n = sentence.cars.length, calling = !over && from >= 0 && back() < 0 && silent, lit = calling ? Math.floor((t - 0.5) / 0.42) : -1, so = textOf(sentence, done).split(' ').filter(Boolean), mine = trainOf(sentence, done).length;
     return [over ? (over === 'right' ? textOf(sentence, done) || whole : whole).split(' ').map((text, i) => ({ text, ink: over === 'right' || i < mine ? undefined : GIVEN })) : calling ? tokensOf(whole).map((text, i) => ({ text, ink: i === lit ? undefined : 'none' })) : !heard && !done ? [{ text: EMPTY, ink: '#6d675f' }] : [...so.map((text) => ({ text })), ...(so.length < n ? [{ text: '', gap: true }] : []), { text: endOf(sentence) }], !heard && !done && !over ? EMPTY : whole];
   };
   const load = (i: number, _from: number, m: MiniMark) => {
@@ -68,7 +68,7 @@ export function echo(s: Sheet): World {
     change: (m, before) => {
       mark = m; if ((m.p ?? 0) > done) { done = m.p!; trainOf(sentence, done).forEach((id, n) => { const b = bubbles.find((q) => q.id === id)!; if (b.order < 0) { b.q = 0; api.sound('pop'); } b.order = n; }); }
       if ((m.n ?? 0) > (before.n ?? 0)) { const last = m.w?.at(-1) ?? '', b = bubbles.filter((q) => q.order < 0 && last.endsWith(q.word)).sort((a, c) => c.word.length - a.word.length)[0]; if (b) b.shake = 0; api.sound('wrong'); api.say(`${b ? b.word : ''} is not next.`); }
-      if (m.r && !before.r) { over = 'right'; party = 0; api.sound('word'); void api.read(sentenceOf(words[index].w)); } else if (m.x && !before.x) { over = 'missed'; api.sound('lost'); }
+      if (m.r && !before.r) { over = 'right'; party = 0; api.sound('word'); void api.read(sentenceOf(words[baseOf(index)].w)); } else if (m.x && !before.x) { over = 'missed'; api.sound('lost'); }
       say();
     },
     steer: (m) => {
@@ -80,7 +80,7 @@ export function echo(s: Sheet): World {
     tick: (dt, g) => {
       now = g; if (!ready) return; const P = plan(), t = from < 0 ? -1 : g - from, n = sentence.cars.length, b0 = back(), calling = t >= 0 && b0 < 0 && !over, cx = P.hear.x * s.w, foot = P.seat.y * s.h, k = (s.tall ? 1.06 : 1) * (P.size ?? 1); let clear = 0; party += dt;
       // After a breath, the sentence is called into the cave.
-      if (told && t >= BREATH) { told = false; const i = index; void api.read(sentenceOf(words[index].w)).then((ok) => { if (!ok && i === index && back() < 0) silent = true; }); }
+      if (told && t >= BREATH) { told = false; const i = index; void api.read(sentenceOf(words[baseOf(index)].w)).then((ok) => { if (!ok && i === index && back() < 0) silent = true; }); }
       const air = calling && !calm ? (t < BREATH ? ease(t / BREATH) : 0.06 * Math.abs(Math.sin((t - BREATH) * 7.4))) : 0;
       s.scene('cave:' + Math.round(P.seat.y * 100) + s.tall, cave);
       // Whoever plays, and the horn they call through.

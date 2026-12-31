@@ -1,5 +1,5 @@
 import { beastAt, beastHit, inSight, pastEdge, SAFARI, safariPlan, seenAt, signAt, signSize, signUp, strollAt } from '../places';
-import { wordsOf, type MiniMark } from '../rules';
+import { baseOf, wordsOf, type MiniMark } from '../rules';
 import { herd, walkTime, WALK } from '../soundRules';
 import type { Hit, World } from '../world';
 import { grass } from './parts';
@@ -32,7 +32,7 @@ const BEASTS: Beast[] = [
     c.cut('M18-160Q34-176 48-172L52-162Q80-166 92-138 128-136 128-104 126-70 78-70 30-72 20-104Z', C.lilac, 2).disc(38, -170, 11, C.purple, 1).disc(108, -124, 4, C.plum, 0).disc(120, -120, 4, C.plum, 0).rect(98, -80, 9, 14, C.cream, 2, 1).strip('M78-84Q104-74 126-90', C.plum, 3.4, 0); eye(c, 70, -140); } },
 ];
 export function safari(s: Sheet): World {
-  const { api } = s, { calm } = api, words = wordsOf(api.game), REST = 1.1;
+  const { api } = s, { calm } = api, words = wordsOf(api.game);
   type Walker = { word: string; kind: number; hit: Hit; x: number; out: number; shy: number };
   const walkers: Walker[] = Array.from({ length: WALK.most }, (_, i) => ({ word: '', kind: i, x: -1, out: 0, shy: 9, hit: { id: 'a' + i, label: '', x: -1, y: 0.6, w: 0.3, h: 0.5, key: String(i + 1) } }));
   let index = 0, from = 0, walk = 0, start = 0, long = 1, to: 1 | -1 = 1, over: '' | 'right' | 'missed' = '', done = 9, now = 0, tried: string[] = [], mark: MiniMark = {}, aim: { w: Walker; q: number } | null = null, again = 0, ready = false;
@@ -41,7 +41,7 @@ export function safari(s: Sheet): World {
   /** Every word on the walk in one size: as large as the longest can be. */
   const oneFor = (w: number, h: number) => Math.min(96, ...walkers.filter((x) => x.word).map((x) => s.fit(x.word, w - Math.min(26, w * 0.09) * 2, h * 0.82, { most: 96, lines: 2 }).size));
   const setWalk = (k: number) => {
-    walk = k; start = from + 0.9; for (let j = 0; j < k; j++) start += walkTime(herd(words, index, j, api.seed).signs.length) + REST;
+    walk = k; start = from + WALK.lead; for (let j = 0; j < k; j++) start += walkTime(herd(words, index, j, api.seed).signs.length) + WALK.rest;
     const h = herd(words, index, k, api.seed); to = h.to; long = walkTime(h.signs.length);
     walkers.forEach((w, i) => { w.kind = (i + index * 2 + k * 3) % BEASTS.length; w.word = h.signs[i] ?? ''; w.out = 0; w.shy = 9; w.hit.label = w.word; }); place();
   };
@@ -62,10 +62,10 @@ export function safari(s: Sheet): World {
     c.land(C.yellow, (x) => y0 - 26 + Math.sin(x / 170 + 2) * 6); for (let i = 0; i < 16; i++) grass(c, l + scatter(i + 20) * (r - l), y0 + 14 + scatter(i + 7) * 60, 0.7, i % 3 ? C.gold : C.leaf);
     for (let n = 0, y = y0 + 96; y < b + 40; n++, y += 170) { c.land(['#e5a945', C.clay, C.brick][Math.min(2, n)], (x) => y + Math.sin(x / 150 + n * 2) * 9); for (let i = 0; i < 9; i++) { const x = l + scatter(i + n * 11 + 31) * (r - l), Y = y + 50 + scatter(i * 7 + n) * 90; if (i % 3) grass(c, x, Y, 0.9, [C.leaf, C.gold, C.clay][Math.min(2, n)]); else c.cut((g) => g.ellipse(x, Y, 34, 20, 0, Math.PI, 0), C.off, 1); } }
   };
-  const showPhoto = () => { const k = calm ? 1 : ease((done - 0.12) / 0.5), pop = calm ? 1 : 1 + Math.sin(Math.min(1, done / 0.75) * Math.PI) * 0.08, w = walkers.find((x) => x.word === words[index].w), size = (s.tall ? 1.02 : 1) * (0.6 + 0.4 * k) * pop, X = s.w / 2, Y = s.h * 0.5 + (1 - k) * 460, turn = (over === 'right' ? -0.04 : 0.05) + (calm ? 0 : Math.sin(now * 1.6) * 0.008);
+  const showPhoto = () => { const k = calm ? 1 : ease((done - 0.12) / 0.5), pop = calm ? 1 : 1 + Math.sin(Math.min(1, done / 0.75) * Math.PI) * 0.08, w = walkers.find((x) => x.word === words[baseOf(index)].w), size = (s.tall ? 1.02 : 1) * (0.6 + 0.4 * k) * pop, X = s.w / 2, Y = s.h * 0.5 + (1 - k) * 460, turn = (over === 'right' ? -0.04 : 0.05) + (calm ? 0 : Math.sin(now * 1.6) * 0.008);
     s.at(X, Y, () => {
       s.put(s.piece('photo', [-200, -250, 200, 250], (c) => { c.rect(-196, -246, 392, 492, C.cream, 8, 3).inside((g) => g.rect(-174, -224, 348, 330), () => { c.rect(-174, -224, 348, 330, C.sky, 0, 0).disc(104, -156, 38, C.yellow, 1).cut('M-180 20Q-90-30 0 14T180 0V120H-180Z', C.hill, 1).cut('M-180 72Q-60 46 40 70T180 62V120H-180Z', C.yellow, 1); }); }), 0, 0);
-      animal(w?.kind ?? 0, -8, 84, 0.98, 1, null); s.put(s.label(words[index].w, 340, 96, { most: 58, fill: C.cream, sh: 0, r: 0 }), 0, 174); if (over === 'right') s.put(s.piece('tick', [-30, -30, 30, 30], (c) => { c.disc(0, 0, 27, C.wood, 1).strip('M-12 1L-3 11 14-10', C.cream, 7, 0); }), 180, -228);
+      animal(w?.kind ?? 0, -8, 84, 0.98, 1, null); s.put(s.label(words[baseOf(index)].w, 340, 96, { most: 58, fill: C.cream, sh: 0, r: 0 }), 0, 174); if (over === 'right') s.put(s.piece('tick', [-30, -30, 30, 30], (c) => { c.disc(0, 0, 27, C.wood, 1).strip('M-12 1L-3 11 14-10', C.cream, 7, 0); }), 180, -228);
     }, { turn, size });
     if (over === 'right') s.bits(X, Y - 60, done - 0.4, { n: 34, r: 340 }); };
   return {
@@ -74,12 +74,12 @@ export function safari(s: Sheet): World {
     change: (m, before) => {
       mark = m; tried = m.w ?? [];
       if ((m.n ?? 0) > (before.n ?? 0)) { const w = walkers.find((x) => x.word === tried[tried.length - 1]); if (w) { w.shy = 0; aim = { w, q: 0 }; } api.sound('wrong'); if (!m.x) again = 0.9; }
-      if (m.r && !before.r) { over = 'right'; done = 0; const w = walkers.find((x) => x.word === words[index].w); if (w) aim = { w, q: 0 }; api.sound('word'); again = 0.7; }
+      if (m.r && !before.r) { over = 'right'; done = 0; const w = walkers.find((x) => x.word === words[baseOf(index)].w); if (w) aim = { w, q: 0 }; api.sound('word'); again = 0.7; }
       else if (m.x && !before.x) { over = 'missed'; done = 0; api.sound('lost'); again = 0.7; }
       else if ((m.h ?? 0) > (before.h ?? 0)) { api.sound('caught'); setWalk(m.h ?? 0); again = 0.5; }
       say();
     },
-    press: (id) => { const w = walkers.find((x) => x.hit.id === id); if (!w?.word || over || tried.includes(w.word)) return; api.sound('shutter'); if (w.word === words[index].w) api.right(); else api.wrong(w.word); },
+    press: (id) => { const w = walkers.find((x) => x.hit.id === id); if (!w?.word || over || tried.includes(w.word)) return; api.sound('shutter'); if (w.word === words[baseOf(index)].w) api.right(); else api.wrong(w.word); },
     tick: (dt, g) => {
       if (!ready) return; now = g;
       // Every one of them has gone by. The screens all see it at the same moment, and it counts once.
@@ -87,7 +87,7 @@ export function safari(s: Sheet): World {
       s.scene('plain:' + s.tall, plain); const p = plan();
       // Those on the bank behind come first.
       walkers.map((w, i) => ({ w, i })).sort((a, b) => (b.i % p.lanes.length) - (a.i % p.lanes.length)).forEach(({ w, i }) => {
-        if (!w.word || (over && w.word === words[index].w) || w.x < -0.5 || w.x > 1.5) return;
+        if (!w.word || (over && w.word === words[baseOf(index)].w) || w.x < -0.5 || w.x > 1.5) return;
         w.shy += dt; w.out += ((tried.includes(w.word) ? 1 : 0) - w.out) * Math.min(1, dt * 5);
         const { at } = beastAt(i, w.x, s.tall), feet = seenAt(p.cam, at), X = feet.x * s.w, Y = feet.y * s.h, b = signAt(i, w.x, s.tall), up = signUp(i, w.x, s.tall, past()), size = signSize(up), sw = (b.r - b.l) * s.w, sh = (b.b - b.t) * s.h, sy = ((b.t + b.b) / 2) * s.h + (1 - up) * 90 + w.out * 24, k = (Y - b.b * s.h) / 262 * 0.98, turn = (calm ? 0 : Math.sin(now * 3.1 + i) * 0.014) + w.out * 0.07 + shake(w.shy, calm) * 0.05;
         if (up > 0.02) for (const q of [-1, 1]) s.put(s.piece('pole', [-6, 0, 6, 150], (c) => c.rect(-5, 0, 10, 150, C.brick, 4, 1)), X + q * sw * 0.2 * size, sy + sh * 0.3 * size, { size: size * Math.min(1, k) });

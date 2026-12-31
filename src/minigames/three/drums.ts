@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { wordsOf, type MiniMark, type MiniSteer } from '../rules';
+import { baseOf, wordsOf, type MiniMark, type MiniSteer } from '../rules';
 import { beatsOf, rhythm, tapOnto, tapsIn, tapsSaid, verdict, type Beat, type Tap } from '../soundRules';
 import { drumHit, DRUMS, drumsPlan } from '../places';
 import type { Hit, World } from '../world';
@@ -126,7 +126,7 @@ export function drumsWorld(stage: Stage): World {
   };
   const perform = (after: number) => { play = { q: -after, at: rhythm(beats).at, n: 0 }; };
   const load = (i: number, _from: number, m: MiniMark) => {
-    beats = beatsOf(words[i].c); mark = m; over = m.r ? 'right' : m.x ? 'missed' : ''; taps = []; steer = null; shown = 0; told = -1; play = null; wait = 0; sad = 0; blocks.clear(); laid = []; beads.clear();
+    beats = beatsOf(words[baseOf(i)].c); mark = m; over = m.r ? 'right' : m.x ? 'missed' : ''; taps = []; steer = null; shown = 0; told = -1; play = null; wait = 0; sad = 0; blocks.clear(); laid = []; beads.clear();
     if (over) lay();
     api.hits(over ? [] : hits); drums.forEach((d) => d.player.say('up'));
   };

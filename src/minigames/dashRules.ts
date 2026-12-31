@@ -29,7 +29,9 @@ export function questionOf(it: MiniItem): { right: string; wrong: string[]; ask:
 }
 /** The lines that are asked in this play, always in the same order. */
 export function linesIn(game: MiniGame, seed: string | null): MiniItem[] {
-  const all = playable(game.items, 'track'), n = game.settings.rounds ?? 0;
+  const all = playable(game.items, 'track'), n = game.settings.rounds ?? 0, only = /:o([\d.]+)$/.exec(seed ?? '')?.[1].split('.').map(Number).filter((i) => all[i]);
+  // Only those that were missed are played again.
+  if (only?.length) return only.map((i) => all[i]);
   if (!n || n >= all.length) return all;
   const pick = seed === null ? all.map((_, i) => i) : mix(all.map((_, i) => i), seed + ':which');
   return pick.slice(0, n).sort((a, b) => a - b).map((i) => all[i]);

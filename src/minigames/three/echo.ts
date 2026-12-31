@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { complete, couple, echoAt, echoPlan, endOf, layOut, lineIn, looseOf, PLAYS, rowsFor, sentenceOf, textOf, timesHeard, tokensOf, trainOf, tried, type Line } from '../sentences';
-import { wordsOf, type MiniMark } from '../rules';
+import { baseOf, wordsOf, type MiniMark } from '../rules';
 import type { Hit, World } from '../world';
 import { grottoSet } from './adultSentences';
 import { clamp, ease, group, mesh, type Pal } from './kit';
@@ -124,7 +124,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
     api.hits(list);
   };
   const write = () => {
-    const whole = sentenceOf(words[index].w), end = endOf(sentence), t = now - from, n = sentence.cars.length, calling = !over && from >= 0 && back() < 0 && silent, lit = calling ? Math.floor((t - 0.5) / 0.42) : -1;
+    const whole = sentenceOf(words[baseOf(index)].w), end = endOf(sentence), t = now - from, n = sentence.cars.length, calling = !over && from >= 0 && back() < 0 && silent, lit = calling ? Math.floor((t - 0.5) / 0.42) : -1;
     const so = textOf(sentence, done).split(' ').filter(Boolean), mine = trainOf(sentence, done).length;
     const pieces: Piece[] = over ? (over === 'right' ? textOf(sentence, done) || whole : whole).split(' ').map((text, i) => ({ text, ink: over === 'right' || i < mine ? SAID : '#a8471a' }))
       : calling ? tokensOf(whole).map((text, i) => ({ text, ink: i === lit ? '#a8471a' : 'transparent' }))
@@ -157,7 +157,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
       const last = mark.w?.at(-1) ?? '', b = bubbles.filter((q) => q.order < 0 && last.endsWith(sentence.cars[q.id])).sort((a, c) => sentence.cars[c.id].length - sentence.cars[a.id].length)[0];
       if (b) b.shake = 0; api.sound('wrong'); api.say(`${b ? sentence.cars[b.id] : ''} is not next.`);
     }
-    if (mark.r && !before.r) { over = 'right'; api.sound('word'); pal.arms('up'); void api.read(sentenceOf(words[index].w)); }
+    if (mark.r && !before.r) { over = 'right'; api.sound('word'); pal.arms('up'); void api.read(sentenceOf(words[baseOf(index)].w)); }
     else if (mark.x && !before.x) { over = 'missed'; api.sound('lost'); pal.arms('down'); }
     write(); say();
   };
@@ -191,7 +191,7 @@ function cavern(stage: Stage, dress: (stage: Stage, ledge: Ledge) => EchoSet): W
 
   /** After a breath, the sentence is called into the cave. */
   let told = false;
-  const aloud = () => { const i = index; void api.read(sentenceOf(words[index].w)).then((ok) => { if (!ok && i === index && back() < 0) { silent = true; write(); } }); };
+  const aloud = () => { const i = index; void api.read(sentenceOf(words[baseOf(index)].w)).then((ok) => { if (!ok && i === index && back() < 0) { silent = true; write(); } }); };
   const press = (id: string) => {
     if (over) return;
     if (id === 'listen') { if (heard < plays) api.steer({ heard: heard + 1 }); return; }

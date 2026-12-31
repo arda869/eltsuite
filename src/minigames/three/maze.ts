@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { kindOf } from '../kinds';
-import { chasers, choicesFor, DOORS, MAZE, mix, runFrom, runner, runTo, runWay, SAFE, START, touching, wordsOf, type Cell, type MiniMark, type MiniSteer, type Run } from '../rules';
+import { baseOf, chasers, choicesFor, DOORS, MAZE, mix, runFrom, runner, runTo, runWay, SAFE, START, touching, wordsOf, type Cell, type MiniMark, type MiniSteer, type Run } from '../rules';
 import type { World } from '../world';
 import { car, streets } from './grown';
 import { at, group, mesh, type Sign } from './kit';
@@ -97,7 +97,7 @@ function running(stage: Stage): World {
   return {
     load: (i, start, mark) => {
       from = start; now = seen = start; over = !!(mark.r || mark.x); joy = !!mark.r; done = false; owed = null; dizzy = 9; sentKey = '';
-      answer = kind.answer(words[i]); signs = ['', '', '', '']; choicesFor(api.game, i, 4, api.seed).forEach((w, k) => { signs[k] = w; });
+      answer = kind.answer(words[baseOf(i)]); signs = ['', '', '', '']; choicesFor(api.game, i, 4, api.seed).forEach((w, k) => { signs[k] = w; });
       flip = mix([0, 1], `${api.seed}:${i}:way`)[0] === 1; run = runFrom([START]); sent = home = start;
       { const one = kit.oneSize(signs, SIGN.w / SIGN.h); boards.forEach((b, k) => { if (signs[k]) b.say(signs[k], INK, one); }); } dress(mark.w ?? []); fox.arms('down'); hits();
     },

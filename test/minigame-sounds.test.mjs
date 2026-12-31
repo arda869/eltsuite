@@ -155,9 +155,9 @@ test('safari: the plain version offers what the animals carry', () => {
   assert.ok(!m.kindOf('safari').ask(words[0]).includes('ship'), 'the word is not on the plate');
 });
 test('the end of a word stays longer where it is played back', () => {
-  const end = (k, items) => { const g = gameOf(k, items), p = m.answerRight(g, m.newPlay('s', 0), 0, 5); return [6.9, 9.4, 9.8].map((t) => m.momentOf(g, p, t).ended); };
-  assert.deepEqual(end('drums', [{ w: 'cat', c: 'cat' }, { w: 'about', c: 'a-BOUT' }]), [true, true, false]);
-  assert.deepEqual(end('safari', words), [true, false, false]);
+  const end = (k, items) => { const g = gameOf(k, items), p = m.answerRight(g, m.newPlay('s', 0), 0, 5); return [6.2, 6.9, 9.4, 9.8].map((t) => m.momentOf(g, p, t).ended); };
+  assert.deepEqual(end('drums', [{ w: 'cat', c: 'cat' }, { w: 'about', c: 'a-BOUT' }]), [true, true, true, false]);
+  assert.deepEqual(end('safari', words), [true, false, false, false]);
 });
 
 // Where things stand in the picture (places.ts), on the screens people have.

@@ -1,4 +1,4 @@
-import { crumbled, nextSlot, rowsOfSlots, slotsOf, tileForKey, traysOf, usedTiles, wordsOf, type MiniMark, type Slot } from '../rules';
+import { baseOf, crumbled, nextSlot, rowsOfSlots, slotsOf, tileForKey, traysOf, usedTiles, wordsOf, type MiniMark, type Slot } from '../rules';
 import type { Hit, World } from '../world';
 import { trayCells } from '../playPlan';
 import { C, clamp, DYES, ease, PALE, settle, shake, tilt, type Cutter, type Sheet } from './sheet';
@@ -30,7 +30,7 @@ export function bridge(s: Sheet): World {
     foot = z.tray.y; say();
   };
   const load = (index: number, from: number, mark: MiniMark) => {
-    item = words[index]; slots = slotsOf(item.w); trays = traysOf(item.w, `${api.seed}:${index}`); placed = mark.p ?? 0; over = mark.r ? 'right' : mark.x ? 'missed' : ''; began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; sad = won = 9;
+    item = words[baseOf(index)]; slots = slotsOf(item.w); trays = traysOf(item.w, `${api.seed}:${index}`); placed = mark.p ?? 0; over = mark.r ? 'right' : mark.x ? 'missed' : ''; began = from; fell = -1; warned = false; rush = api.game.settings.rush !== false; sad = won = 9;
     part = 0; while (part < trays.length - 1 && placed >= partStart(part + 1)) part++;
     const z = api.zones(), line = z.how === 'tall' ? 0.034 : 0.05; let pitch = 0;
     for (let n = slots.length; n >= Math.min(4, slots.length); n--) {

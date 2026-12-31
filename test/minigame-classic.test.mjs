@@ -118,10 +118,10 @@ test('odd: a set needs three things and a star', () => {
   assert.equal(m.playable([{ w: 'a, b, c', c: '' }, { w: 'a, *b', c: '' }, { w: '*a, *b, *c', c: '' }, ...SETS], 'odd').length, 4);
   assert.deepEqual(m.setOf(SETS[2]).map((x) => x.why), ['It has two letters the same.', 'It’s an adverb.', '']);
 });
-test('odd: found, then why; a wrong pick costs a life and goes away', () => {
+test('odd: found, then why; a wrong pick costs a heart and goes away', () => {
   const g = mini('odd', SETS); let p = m.newPlay('a', 0), set = oddAt(g, p, 1);
   const wrong = set.findIndex((x) => !x.odd), odd = set.findIndex((x) => x.odd);
-  p = m.replied(g, p, 't:' + wrong, 1); assert.equal(m.livesLeft(g, p), 2);
+  p = m.replied(g, p, 't:' + wrong, 1); assert.equal(m.livesLeft(g, p, m.currentWord(g, p)), 2);
   assert.equal(m.replied(g, p, 't:' + wrong, 1.5), p);
   p = m.replied(g, p, 't:' + odd, 2); const c = m.ctxOf(g, p, 2.1), panel = m.kindOf('odd').panel(c);
   assert.equal(panel.how, 'choose'); assert.equal(panel.options.length, 3); assert.ok(panel.options.some((o) => o.label === set[odd].why));
@@ -144,13 +144,13 @@ test('odd: less time each set, and more points for a run', () => {
 });
 test('odd: a group chooses together: more than half, once, whichever screens saw it', () => {
   const g = mini('odd', SETS), three = [...both, { id: 'ken', name: 'Ken' }]; const base = m.newPlay('a', 0), set = oddAt(g, base, 1), wrong = set.findIndex((x) => !x.odd);
-  let p = m.replied(g, base, 't:' + wrong, 1, 'mia', three); assert.equal(m.livesLeft(g, p), 3);
+  let p = m.replied(g, base, 't:' + wrong, 1, 'mia', three); assert.equal(m.livesLeft(g, p, m.currentWord(g, p)), 3);
   assert.equal(m.votesOf(p.a[m.ctxOf(g, p, 1).i], three).length, 1);
   const a = m.replied(g, p, 't:' + wrong, 1.2, 'leo', three), z = m.replied(g, p, 't:' + wrong, 1.2, 'ken', three);
-  assert.equal(m.livesLeft(g, a), 2);
-  assert.equal(m.livesLeft(g, m.mergePlays(p, z, a)), 2, 'one wrong answer counts once');
+  const i = m.currentWord(g, a); assert.equal(m.livesLeft(g, a, i), 2);
+  assert.equal(m.livesLeft(g, m.mergePlays(p, z, a), i), 2, 'one wrong answer counts once');
   // Two choose different things: nothing is decided, and changing one's mind decides it.
-  const other = m.replied(g, m.replied(g, base, 't:0', 1, 'mia', both), 't:1', 1.1, 'leo', both); assert.equal(m.livesLeft(g, other), 3); assert.ok(!Object.values(other.a)[0].p);
+  const other = m.replied(g, m.replied(g, base, 't:0', 1, 'mia', both), 't:1', 1.1, 'leo', both); assert.equal(m.livesLeft(g, other, m.currentWord(g, other)), 3); assert.ok(!Object.values(other.a)[0].p);
 });
 
 // What’s missing

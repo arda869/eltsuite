@@ -3,7 +3,7 @@ import type { Ctx } from './kinds';
 import { playable } from './model';
 import { gatesOf, keyOf, linesIn, questionOf } from './dashRules';
 import { asksFrom, boardOf, matchOf, promptAt, rowsFor, shownSet, SIDES, trayAt, votesOf } from './classicRules';
-import { markOf, seedOf } from './rules';
+import { baseOf, markOf, seedOf } from './rules';
 import type { Sound } from './sound';
 import { pictureAt } from './dress';
 import { Worn } from './Worn';
@@ -22,7 +22,7 @@ export function PlainClassic(p: ClassicProps) {
   return c.game.game === 'noughts' ? <PlainBoard {...p} /> : c.game.game === 'track' ? <PlainGates {...p} /> : c.game.game === 'odd' ? <PlainSet {...p} /> : <PlainTray {...p} />;
 }
 function PlainBoard({ ctx: c, off, reply }: ClassicProps) {
-  const all = playable(c.game.items, 'noughts'), { size } = boardOf(c.game.settings), m = matchOf(c.game, c.play, all.length), t = c.ended ? m.turns[c.i] : null, board = t?.board ?? m.board, n = t?.game ?? m.game, picked = markOf(c.play, c.i).q;
+  const all = playable(c.game.items, 'noughts'), { size } = boardOf(c.game.settings, c.play.bo), m = matchOf(c.game, c.play, all.length), t = c.ended ? m.turns[c.i] : null, board = t?.board ?? m.board, n = t?.game ?? m.game, picked = markOf(c.play, c.i).q;
   return <div className="mini-grid" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }} role="group" aria-label="The board">{board.map((x, q) => {
     const it = all[promptAt(all.length, seedOf(c.play), size * size, n, q)], word = it.w;
     return <button key={q} type="button" data-point={'q' + q} className={(x === null ? '' : x ? 'is-o' : 'is-x') + (q === picked ? ' is-now' : '') + (t?.line?.includes(q) ? ' is-line' : '')} aria-label={x === null ? `Square ${q + 1}: ${word}` : `Square ${q + 1}: ${SIDES[x].toLowerCase()}`} disabled={off || x !== null || picked !== undefined} onClick={() => reply('q:' + q)}>{x === null ? <Worn text={word} side="w" given={{ pic: pictureAt(it, 'w') }} /> : x ? '○' : '✕'}</button>;
@@ -35,7 +35,7 @@ function PlainGates({ ctx: c, off, reply }: ClassicProps) {
     ? <button key={i} type="button" data-point={'l' + i} disabled={off} className={c.ended && x.w === right ? 'is-right' : c.ended && x.w === said ? 'is-wrong' : ''} onClick={() => reply('a:' + x.w)}><Worn text={x.w} side="w" given={{ pic: x.p }} /></button> : null))}</div>;
 }
 function PlainSet({ ctx: c, off, reply }: ClassicProps) {
-  const it = playable(c.game.items, 'odd')[c.i], k = markOf(c.play, c.i), shown = shownSet(it, c.i, seedOf(c.play)), votes = votesOf(k, c.people);
+  const it = playable(c.game.items, 'odd')[baseOf(c.i)], k = markOf(c.play, c.i), shown = shownSet(it, c.i, seedOf(c.play)), votes = votesOf(k, c.people);
   return <div className="mini-choices" role="group" aria-label="The set">{shown.map((t, i) => (
     <button key={i} type="button" data-point={'t' + i} disabled={off || !!k.p || k.w?.includes(t.w)} className={(c.ended || k.p) && t.odd ? 'is-right' : k.w?.includes(t.w) ? 'is-wrong' : ''} onClick={() => reply('t:' + i)}>
       <Worn text={t.w} side="w" given={{ pic: t.p }} />{!k.p && votes.some((v) => v.c === 't:' + i) && <span className="mini-votes">{votes.filter((v) => v.c === 't:' + i).map((v) => <i key={v.id}>{v.name}</i>)}</span>}

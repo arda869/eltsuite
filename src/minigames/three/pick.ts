@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { across, FIELD, pickField, pickPace, PICKS, type PickField, type Place, within } from '../more';
-import { choicesFor, orderOf, wordsOf, type MiniMark } from '../rules';
+import { baseOf, choicesFor, orderOf, wordsOf, type MiniMark } from '../rules';
 import { kindOf } from '../kinds';
 import type { Hit, World } from '../world';
 import type { Sign } from './kit';
@@ -47,7 +47,7 @@ export const put = (g: T.Object3D, p: Place) => { g.position.set(p.x, p.y, p.z);
 export function pickWorld(stage: Stage, look: PickLook): World {
   const { api } = stage, words = wordsOf(api.game), kind = kindOf(api.game.game), tell = teller(stage);
   let index = -1, list: string[] = [], since = 0, pace = 1, last: (Place | null)[] = [], gone = new Map<string, number>(), end: { q: number; right: boolean } | null = null;
-  const answer = () => kind.answer(words[index]);
+  const answer = () => kind.answer(words[baseOf(index)]);
   stand(stage);
   const over = (m: MiniMark) => { if (!end && (m.r || m.x)) end = { q: 0, right: !!m.r }; };
   const hits = () => {
@@ -66,7 +66,7 @@ export function pickWorld(stage: Stage, look: PickLook): World {
     load: (i, from, mark) => {
       sent = '';
       index = i; since = from; end = null;
-      list = choicesFor(api.game, i, PICKS, api.seed); { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); pace = pickPace(api.game.game, order.indexOf(i), order.length, list); } gone = new Map((mark.w ?? []).map((w) => [w, 99]));
+      list = choicesFor(api.game, i, PICKS, api.seed); { const c = api.now(), order = c ? orderOf(c.game, c.play) : words.map((_, k) => k); pace = pickPace(api.game.game, order.indexOf(baseOf(i)), order.length, list); } gone = new Map((mark.w ?? []).map((w) => [w, 99]));
       last = [];
       look.fresh();
       // The four words are written the same size: none looks more important.

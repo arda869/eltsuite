@@ -1,7 +1,7 @@
 import { kindOf, type Ctx } from './kinds';
 import { pairOf, type Here, type Side } from './classicRules';
 import { mergeWorn, type Worn } from './characters';
-import { mix } from './spell';
+import { baseOf, isBack, mix, ROUND } from './spell';
 import { playable, type MiniGame, type MiniItem, type MiniKind, type MiniResult } from './model';
 import { withRival } from './rival';
 
@@ -32,16 +32,28 @@ export type MiniSteer = { t: number; u: string; v: unknown };
  * the list. s: the server's time at game second 0, moved on by each pause. z: the server's time it was paused at.
  * e: game seconds when it was last saved. m: what is being steered. d: finished. b: most words right in an earlier play.
  * bs: the best score of the plays finished before this one. j: which side each person is on, in a game with sides. */
-export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; bs?: number; j?: Record<string, Side>; /** What everybody looks like (characters.ts). */ f?: Record<string, Worn>; /** What the computer did, a letter for each question that is over (rival.ts). Never counted for a learner. */ vs?: string; /** The same for a teacher who answers the same questions as one learner (prizeRules.ts). */ tv?: string };
+export type MiniPlay = { k: string; go: number; a: Record<string, MiniMark>; s: number; e: number; z?: number; m?: MiniSteer; d?: 1; b?: number; bs?: number; j?: Record<string, Side>; /** What everybody looks like (characters.ts). */ f?: Record<string, Worn>; /** Only these are asked, in “Play the ones you missed”: their places in the teacher's list (rules.ts, missedAt). */ only?: number[]; /** Of how many games a match is, where the teacher left it open (classicRules.ts, boardOf). */ bo?: number; /** What the computer did, a letter for each question that is over (rival.ts). Never counted for a learner. */ vs?: string; /** The same for a teacher who answers the same questions as one learner (prizeRules.ts). */ tv?: string };
 /** What a player answers with, as it happens. */
 export type MiniAnswer = { index: number; word: string; ok: boolean; said: string; tries: number };
 
-export const newPlay = (seed: string, now: number, before?: MiniPlay | null, game?: MiniGame): MiniPlay => {
+/** Hearts are for one word, and full again for the next one. The same in every game that has them. */
+export const LIVES = 3;
+/** A word that was missed comes back when all the others have been asked, this many times at most. */
+const TIMES = 2;
+const hasLives = (k: MiniKind) => { const { talk, hide } = kindOf(k); return !talk && !hide?.includes('lives'); };
+/** What was missed comes back at the end. In Track dash it does so in its own way (`later`). */
+const comeBack = (k: MiniKind) => hasLives(k) && !kindOf(k).later;
+/** The marks of one word, the first time it was asked and each time it came back. */
+const timesOf = (play: MiniPlay, i: number): MiniMark[] => Array.from({ length: TIMES + 1 }, (_, k) => play.a[i + k * ROUND]).filter((m): m is MiniMark => !!m);
+/** Missed: a wrong answer was chosen, or it was never got. Where an answer is built from parts, a wrong part on the way isn't a miss. */
+const missed = (k: MiniKind, m: MiniMark) => !m.c && (!!m.x || (!!m.r && !!m.n && !kindOf(k).built));
+
+export const newPlay = (seed: string, now: number, before?: MiniPlay | null, game?: MiniGame, more: Pick<MiniPlay, 'only' | 'bo'> = {}): MiniPlay => {
   const best = before ? Math.max(before.b ?? 0, rightCount(before)) : 0;
-  return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...(before?.f ? { f: before.f } : {}), ...(best ? { b: best } : {}), ...(before && (before.d || before.bs !== undefined) ? { bs: Math.max(before.bs ?? 0, before.d ? scoreOf(before, game) : 0) } : {}) };
+  return { k: seed, go: (before?.go ?? 0) + 1, a: {}, s: now, e: 0, ...more, ...(before?.f ? { f: before.f } : {}), ...(best ? { b: best } : {}), ...(before && (before.d || before.bs !== undefined) ? { bs: Math.max(before.bs ?? 0, before.d ? scoreOf(before, game) : 0) } : {}) };
 };
 /** What everything in this play is worked out from. */
-export const seedOf = (play: MiniPlay) => `${play.k}:${play.go}`;
+export const seedOf = (play: MiniPlay) => `${play.k}:${play.go}${play.only ? ':o' + play.only.join('.') : ''}`;
 const tenth = (n: number) => Math.round(n * 10) / 10;
 /** Game seconds at this server time: the same on every screen, and still while the game is paused. */
 export const gameTime = (play: MiniPlay, now: number) => Math.max(0, ((play.z ?? now) - play.s) / 1000);
@@ -61,42 +73,50 @@ export const pickUp = (play: MiniPlay, now: number): MiniPlay => (play.d ? play 
 /** What is asked. In most games it is the teacher's list; where the play decides (rounds, turns), it needs the play. */
 export const wordsOf = (game: MiniGame, play: MiniPlay | null = null): MiniItem[] => kindOf(game.game).list?.(game, play) ?? playable(game.items ?? [], game.game);
 export const orderOf = (game: MiniGame, play: MiniPlay): number[] => {
-  const all = wordsOf(game, play).map((_, i) => i);
+  const every = wordsOf(game, play).map((_, i) => i), some = play.only && !kindOf(game.game).picks ? every.filter((i) => play.only!.includes(i)) : every, all = some.length ? some : every;
   return game.settings.shuffle && !kindOf(game.game).fixed ? mix(all, `${play.k}:${play.go}`) : all;
 };
 export const markOf = (play: MiniPlay, i: number): MiniMark => play.a[i] ?? {};
 const closed = (m: MiniMark) => !!(m.r || m.x);
-/** Right answers by the people who play: the computer's are its own. */
-export const rightCount = (play: MiniPlay) => Object.values(play.a).filter((m) => m.r && !m.c).length;
+const countWords = (play: MiniPlay, ok: (m: MiniMark) => boolean) => new Set(Object.entries(play.a).filter(([, m]) => ok(m)).map(([i]) => baseOf(Number(i)))).size;
+/** Words got right by the people who play, the first time or when they came back: the computer's are its own. */
+export const rightCount = (play: MiniPlay) => countWords(play, (m) => !!m.r && !m.c);
 /** Words answered so far, right or given up. */
-export const answeredCount = (play: MiniPlay) => Object.values(play.a).filter(closed).length;
+export const answeredCount = (play: MiniPlay) => countWords(play, closed);
 
-const lost = (m: MiniMark) => (m.n ?? 0) + (m.h ?? 0);
-/** Lives left now, or null when there is no limit. `i`: the word being asked, for a game whose tries are per word. */
+/** Hearts left for the word being asked, or null in a game without them. Being caught in the maze costs none: that isn't about the word. */
 export function livesLeft(game: MiniGame, play: MiniPlay, i: number | null = null): number | null {
-  const all = kindOf(game.game).hide?.includes('lives') ? 0 : game.settings.lives;
-  if (!all) return null;
-  const gone = kindOf(game.game).perWord ? (i === null ? 0 : lost(markOf(play, i))) : Object.values(play.a).reduce((n, m) => n + (m.c ? 0 : lost(m)), 0);
-  return Math.max(0, all - gone);
+  if (!hasLives(game.game)) return null;
+  const m = i === null ? {} : markOf(play, i);
+  return Math.max(0, LIVES - (m.n ?? 0) - (game.game === 'maze' ? 0 : m.h ?? 0));
 }
 const wholeTime = (game: MiniGame) => (kindOf(game.game).hide?.includes('time') ? 0 : game.settings.time);
 export const timeLeft = (game: MiniGame, g: number): number | null => (wholeTime(game) ? Math.max(0, wholeTime(game) - g) : null);
 
-/** The word being asked, by its place in the list, or null when the game is over. */
+/** The word being asked, by its place in the list (`baseOf`, for one that has come back), or null when the game is over. Every word is asked
+ * once before a missed one comes back, the one that has waited longest first. */
+/** Where a question stands among those asked with it: in the whole game, or among the ones that are back. */
+export function numberOf(game: MiniGame, play: MiniPlay, i: number): { n: number; of: number } {
+  const all = orderOf(game, play), w = baseOf(i); if (!isBack(i)) return { n: all.indexOf(w) + 1, of: all.length };
+  const before = i - w - ROUND, back = all.filter((x) => missed(game.game, markOf(play, x + before))), t = (x: number) => markOf(play, x + before).t ?? 0;
+  return { n: back.filter((x) => t(x) < t(w)).length + 1, of: back.length };
+}
 export function currentWord(game: MiniGame, play: MiniPlay): number | null {
   if (play.d) return null;
-  const open = orderOf(game, play).filter((i) => !closed(markOf(play, i)));
+  const all = orderOf(game, play), open = all.filter((i) => !closed(markOf(play, i)));
   // Those that were wrong wait until the others have been asked.
   if (kindOf(game.game).later) return open.reduce<number | null>((a, i) => (a === null || (markOf(play, i).t ?? -1) < (markOf(play, a).t ?? -1) ? i : a), null);
-  return open[0] ?? null;
+  if (open.length || !comeBack(game.game)) return open[0] ?? null;
+  const back = all.flatMap((i) => { const n = timesOf(play, i).filter(closed).length, last = i + (n - 1) * ROUND, m = markOf(play, last); return n <= TIMES && missed(game.game, m) ? [{ i: last + ROUND, t: m.t ?? 0 }] : []; });
+  return back.sort((a, b) => a.t - b.t)[0]?.i ?? null;
 }
 
 const put = (play: MiniPlay, i: number, m: MiniMark): MiniPlay => ({ ...play, a: { ...play.a, [i]: { ...markOf(play, i), ...m } } });
 /** `was`: the play before this answer. */
 const settle = (game: MiniGame, play: MiniPlay, g: number, was: MiniPlay): MiniPlay => {
   const next = withRival(game, was, { ...play, e: tenth(g) });
-  const out = !kindOf(game.game).perWord && livesLeft(game, next) === 0, late = !!wholeTime(game) && g >= wholeTime(game);
-  return out || late || currentWord(game, next) === null ? { ...next, d: 1 } : next;
+  const late = !!wholeTime(game) && g >= wholeTime(game);
+  return late || currentWord(game, next) === null ? { ...next, d: 1 } : next;
 };
 const open = (play: MiniPlay, i: number) => !play.d && !closed(markOf(play, i));
 
@@ -122,7 +142,9 @@ export function lostTurn(game: MiniGame, play: MiniPlay, i: number, said: string
 export function askedLater(game: MiniGame, play: MiniPlay, i: number, said: string | null, g: number, from: number, by = ''): MiniPlay {
   if (!open(play, i)) return play;
   const m = markOf(play, i), when = { t: tenth(g), f: tenth(from) };
-  return settle(game, put(play, i, said === null ? { ...when, k: (m.k ?? 0) + 1 } : { ...when, n: (m.n ?? 0) + 1, w: [...(m.w ?? []), said].slice(-8), y: [...(m.y ?? []), by].slice(-8) }), g, play);
+  const next = put(play, i, said === null ? { ...when, k: (m.k ?? 0) + 1 } : { ...when, n: (m.n ?? 0) + 1, w: [...(m.w ?? []), said].slice(-8), y: [...(m.y ?? []), by].slice(-8) });
+  // The third time it is wrong it is over, and its answer stays there to be read.
+  return settle(game, livesLeft(game, next, i) === 0 ? put(next, i, { x: 1 }) : next, g, play);
 }
 /** Something to remember about an item that isn't over. */
 export const noted = (play: MiniPlay, i: number, m: MiniMark, g: number): MiniPlay => (open(play, i) ? { ...put(play, i, m), e: tenth(g) } : play);
@@ -137,6 +159,8 @@ export const takesTurns = (k: MiniKind) => !OWN_WAY.has(k);
 /** Whose question this is, or null when anybody may answer. The learner begins the first game, and the teacher the next. */
 export function turnOf(game: MiniGame, play: MiniPlay, i: number, people: Here[]): string | null {
   const two = takesTurns(game.game) ? pairOf(people) : null; if (!two) return null;
+  // Only what the learner missed comes back, and it is still theirs.
+  if (isBack(i)) return two.learner.id;
   return ((orderOf(game, play).indexOf(i) + play.go - 1) % 2 ? two.teacher : two.learner).id;
 }
 /** The teacher's question is marked as theirs, so it never counts for the learner. One the teacher left open is the learner's, from the start. */
@@ -174,7 +198,7 @@ export const hasClock = (game: MiniGame) => { const { rush } = kindOf(game.game)
 /** How long after it began the game's own hurry ends this word, or null when nothing does. */
 export function rushEnds(game: MiniGame, play: MiniPlay, i: number): number | null {
   const rush = kindOf(game.game).rush;
-  return rush && (rush.always || game.settings.rush !== false) ? rush.ends(wordsOf(game, play)[i], markOf(play, i).p ?? 0, orderOf(game, play).indexOf(i), game.settings) : null;
+  return rush && (rush.always || game.settings.rush !== false) ? rush.ends(wordsOf(game, play)[baseOf(i)], markOf(play, i).p ?? 0, orderOf(game, play).indexOf(baseOf(i)), game.settings) : null;
 }
 export const lettersPlaced = (play: MiniPlay, i: number, p: number, g: number): MiniPlay => (open(play, i) && (markOf(play, i).p ?? 0) < p ? { ...put(play, i, { p }), e: tenth(g) } : play);
 const bits = (f: number) => { let n = 0; for (; f; f >>= 1) n += f & 1; return n; };
@@ -193,7 +217,7 @@ export const HOLD = { right: 2, missed: 3.2 };
  * null: the result. */
 export function momentOf(game: MiniGame, play: MiniPlay, g: number): { i: number; from: number; ended: boolean } | null {
   let last: { i: number; t: number; hold: number } | null = null, before = 0;
-  const words = wordsOf(game, play), more = (i: number) => (words[i] ? kindOf(game.game).hold(words[i], { game, play, i }) : 0);
+  const words = wordsOf(game, play), more = (i: number) => (words[baseOf(i)] ? kindOf(game.game).hold(words[baseOf(i)], { game, play, i }) : 0);
   const later = kindOf(game.game).later, ends = Object.entries(play.a).filter(([, m]) => closed(m) || (later && m.t !== undefined)).map(([i, m]) => ({ i: Number(i), t: m.t ?? 0, hold: (m.r ? HOLD.right : HOLD.missed) + more(Number(i)) })).sort((a, b) => a.t - b.t);
   for (const e of ends) { if (last) before = last.t + last.hold; last = e; }
   if (last && (g < last.t + last.hold && !(play.d && play.e > last.t + last.hold))) return { i: last.i, from: markOf(play, last.i).f ?? before, ended: true };
@@ -248,16 +272,20 @@ export function mergePlays(base: MiniPlay | null, mine: MiniPlay, theirs: MiniPl
   return out;
 }
 
-/** 20 for a word right first time, 10 when it took more tries. It is for the game only: it never counts as a mark. */
-export const scoreOf = (play: MiniPlay, game?: MiniGame): number => (game && kindOf(game.game).score?.(game, play)) ?? Object.values(play.a).reduce((n, m) => n + (m.r && !m.c ? (m.n ? 10 : 20) + (m.b ?? 0) : 0), 0);
+/** 20 for a word right first time, 10 when it took more tries, in this question or when it came back. It is for the game only: it never counts as
+ * a mark. */
+export const scoreOf = (play: MiniPlay, game?: MiniGame): number => (game && kindOf(game.game).score?.(game, play)) ?? Object.keys(play.a).map(Number).filter((i) => !isBack(i)).reduce((sum, i) => sum + worth(timesOf(play, i)), 0);
+const worth = (all: MiniMark[]) => { const got = all.find((m) => m.r && !m.c); return got ? (all[0] === got && !got.n ? 20 : 10) + (got.b ?? 0) : 0; };
 
-/** The words that took more than one try, or were not got. */
-export function missedWords(game: MiniGame, play: MiniPlay): MiniItem[] {
-  const { stops } = kindOf(game.game);
-  return wordsOf(game, play).filter((_, i) => { const m = markOf(play, i); return !m.c && (!m.r || !!m.n) && (!stops || !!m.n); });
-}
+/** Asked, and not right at once: by their places in the list. */
+const missedPlaces = (game: MiniGame, play: MiniPlay) => wordsOf(game, play).flatMap((_, i) => (timesOf(play, i).some((m) => !m.c && (!!m.n || !!m.x || (m.t !== undefined && !m.r))) ? [i] : []));
+/** The words that took more than one try, or were not got. What was never asked wasn't missed. */
+export const missedWords = (game: MiniGame, play: MiniPlay): MiniItem[] => { const all = wordsOf(game, play); return missedPlaces(game, play).map((i) => all[i]); };
+/** The same, as a new play asks for them (`only`). Empty in a game that is a match or a climb: there is nothing to pick out. */
+export const missedAt = (game: MiniGame, play: MiniPlay): number[] => { const { picks } = kindOf(game.game), all = hasLives(game.game) ? missedPlaces(game, play) : []; return [...new Set(all.flatMap((i) => picks?.(game, play, i) ?? [i]))]; };
 export function resultOf(game: MiniGame, play: MiniPlay): MiniResult {
-  return { score: scoreOf(play, game), right: rightCount(play), total: wordsOf(game, play).filter((_, i) => !markOf(play, i).c).length, seconds: Math.round(play.e), missed: missedWords(game, play).map(kindOf(game.game).name) };
+  const own = orderOf(game, play).filter((i) => !markOf(play, i).c), missed = missedWords(game, play).map(kindOf(game.game).name);
+  return { score: scoreOf(play, game), right: rightCount(play), total: own.length, seconds: Math.round(play.e), missed, full: own.length > 0 && own.every((i) => timesOf(play, i).some((m) => m.r && !m.n)) };
 }
 
 // Saved with a learner's answers ---------------------------------------------------
@@ -269,8 +297,9 @@ export type MiniRow = { word: string; clue: string; state: 'right' | 'wrong' | '
 export function rowsOf(game: MiniGame, play: MiniPlay | null): MiniRow[] {
   const words = wordsOf(game, play), now = play ? currentWord(game, play) : null;
   return (play ? orderOf(game, play) : words.map((_, i) => i)).map((i) => {
-    const m = play ? markOf(play, i) : {};
-    return { word: kindOf(game.game).name(words[i]), clue: words[i].c, state: m.r ? 'right' : m.x || (play?.d && m.n) ? 'wrong' : i === now ? 'now' : 'waiting', tries: (m.n ?? 0) + (m.r ? 1 : 0), said: m.w ?? [], by: m.u ?? '', saidBy: m.y ?? [], caught: m.h ?? 0, late: !!m.o, placed: Math.floor((m.p ?? 0) + 0.01), parts: kindOf(game.game).steps(words[i]).length, ...(m.c ? { theirs: true as const } : {}) };
+    // All the times it was asked, as one word.
+    const all = play ? timesOf(play, i) : [], m = all[all.length - 1] ?? {}, right = all.find((x) => x.r), sum = (n: (x: MiniMark) => number | undefined) => all.reduce((s, x) => s + (n(x) ?? 0), 0), tried = sum((x) => x.n);
+    return { word: kindOf(game.game).name(words[i]), clue: words[i].c, state: right ? 'right' : now !== null && baseOf(now) === i ? 'now' : all.some((x) => x.x) || (play?.d && tried) ? 'wrong' : 'waiting', tries: tried + (right ? 1 : 0), said: all.flatMap((x) => x.w ?? []), by: right?.u ?? '', saidBy: all.flatMap((x) => x.w ? x.w.map((_, k) => x.y?.[k] ?? '') : []), caught: sum((x) => x.h), late: all.some((x) => x.o) && !right, placed: Math.floor((m.p ?? 0) + 0.01), parts: kindOf(game.game).steps(words[i]).length, ...(m.c ? { theirs: true as const } : {}) };
   });
 }
 
@@ -280,7 +309,7 @@ const same = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('en'
 /** The right answer and others from the list to choose from, mixed. Never the same answer twice, and never the
  * answer to another item that asks the same thing: it would be right too. */
 export function choicesFor(game: MiniGame, i: number, most: number, seed: string): string[] {
-  const { ask, answer, among } = kindOf(game.game), words = wordsOf(game), it = words[i], out = [answer(it)];
+  const { ask, answer, among } = kindOf(game.game), words = wordsOf(game), it = words[baseOf(i)], out = [answer(it)];
   if (among) return among(words, i, seed);
   const alsoRight = words.filter((o) => same(ask(o), ask(it))).map(answer);
   for (const o of mix(words, `${seed}:${i}:others`)) {
