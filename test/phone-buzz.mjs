@@ -44,7 +44,8 @@ async function holdsAndSwipes(s, BASE) {
   assert.deepEqual(seen, [false, false, true, false, true, false], 'the row shows when letting go does it'); assert.deepEqual(await felt(f), ['tick', 'tick', 'tick', 'tick']);
   assert.ok(await row.locator('.pp-new').count(), 'let go before the point, it does nothing');
   await f.locator('.row-swipe').getByRole('button', { name: 'Read' }).waitFor(); await f.touchscreen.tap(195, 780); await f.locator('.row-swipe').waitFor({ state: 'hidden' }); await felt(f);
-  await finger(f, [[from, y], [from - 270, y]]); await until(f, 'the chat isn’t read', async () => !(await row.locator('.pp-new').count())); assert.deepEqual(await felt(f), ['tick']);
+  await f.evaluate(() => { window.W = []; const seen = (k, e) => W.push([k, Math.round(performance.now()), Math.round(e.timeStamp), e.clientX | 0, e.clientY | 0, String(e.target?.className).slice(0, 20)].join('|')); for (const k of ['pointerdown','pointermove','pointerup','pointercancel','click','scroll','touchcancel']) window.addEventListener(k, (e) => seen(k, e), true); });
+  await finger(f, [[from, y], [from - 270, y]]); await until(f, 'the chat isn’t read', async () => !(await row.locator('.pp-new').count()), 6000).catch(async (e) => { console.log('BUZZ', JSON.stringify(await f.evaluate(() => W)), JSON.stringify(await row.boundingBox()), x, y, await f.locator('.row-swipe').getAttribute('hidden'), await row.getAttribute('style'), await f.evaluate(() => JSON.stringify(window.felt))); throw e; }); assert.deepEqual(await felt(f), ['tick']);
   // A message held: pressed at once, then its sheet, with one tick. Lifting the finger adds nothing.
   await row.tap(); const said = f.locator('.bub[data-hold]:has(.bub-doc, .bub-box)').last(); await said.waitFor(); await f.waitForTimeout(600); await felt(f);
   const box = said.locator('.bub-box').first(), [mx, my] = await middle((await box.count()) ? box : said);
