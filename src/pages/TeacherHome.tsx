@@ -11,7 +11,7 @@ import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { db } from '../lib/firebase';
 import { allKnown, keepKnown } from '../lib/lastKnown';
 import { useAuth } from '../lib/auth';
-import { classDates, updateClass, type ClassDoc, type Item } from '../lib/classes';
+import { classDates, isDemo, updateClass, type ClassDoc, type Item } from '../lib/classes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { theme } from '../lib/themes';
 import { DELETE_AFTER_DAYS, purgeClass, restoreClass } from '../lib/deletion';
@@ -156,7 +156,7 @@ export function TeacherHome() {
   const cardMenu = useClassCardMenu(active);
   const learners = active.reduce((n, c) => n + (c.learnerCount ?? 0), 0);
   const further: MenuItem[] = [
-    ...(active.length > 0 && canCreate && !active.some((c) => c.name === 'Demo class') ? [{ label: 'Add a demo class', icon: 'plus', disabled: !!demoStep, onClick: () => void makeDemo() }] : []),
+    ...(active.length > 0 && canCreate && !active.some(isDemo) ? [{ label: 'Add a demo class', icon: 'plus', disabled: !!demoStep, onClick: () => void makeDemo() }] : []),
     ...(archived.length ? [{ label: `Archived classes (${archived.length})`, icon: 'archive', onClick: () => setShowArchived(true) }] : []),
     ...(deleted.length ? [{ label: `Recently deleted (${deleted.length})`, icon: 'trash', onClick: () => { setDeleteError(''); setShowDeleted(true); } }] : []),
   ];

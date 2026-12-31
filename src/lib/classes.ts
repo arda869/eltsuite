@@ -27,6 +27,7 @@ export type ClassDoc = {
   id: string;
   teacherId: string;
   name: string;
+  demo?: boolean; // the sample class (lib/demo.ts)
   level: string;
   trainingProfile?: import('../training/TrainingProfileFields').TrainingProfile;
   learningProfile?: import('../ai/ClassProfileFields').LearningProfile;
@@ -149,7 +150,7 @@ export async function createClass(teacherId: string, input: { teacherName?: stri
       return true;
     });
     if (ok) {
-      markStep('class');
+      if (!input.extra?.demo) markStep('class'); // the demo class isn’t the teacher’s own first class
       return classRef.id;
     }
   }
@@ -191,6 +192,9 @@ export const updateItem = (classId: string, itemId: string, patch: Partial<Omit<
   updateDoc(doc(db, 'classes', classId, 'items', itemId), patch);
 
 export const deleteItem = (classId: string, itemId: string) => deleteDoc(doc(db, 'classes', classId, 'items', itemId));
+
+/** The demo class (lib/demo.ts). Those made before `demo` was kept are known by their name. */
+export const isDemo = (c: Pick<ClassDoc, 'name' | 'demo'>) => !!c.demo || c.name === 'Demo class';
 
 /** Real classes only: a lesson file being taught live has a hidden class of its own. */
 export const notSession = (c: { status?: unknown }) => c.status !== 'session';
