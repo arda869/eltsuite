@@ -2,6 +2,7 @@ import { notice } from '../schwa/store';
 import { rowsWillMove } from '../lib/rowMotion';
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
+import { sentLink } from '../start/steps';
 import { readNames } from '../lib/nameList';
 import { HOW_LEARNERS_JOIN, LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
@@ -211,6 +212,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
 
   function printCards(list: Learner[] = sorted) { printPins(c, list.map((l) => ({ name: l.displayName, pin: pins[l.id] ?? '—' }))); }
   function printPins(c: ClassDoc, list: { name: string; pin: string }[]) {
+    sentLink(c);
     const rows = list
       .map(
         (l) =>
@@ -337,7 +339,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
         </>}>
           <p className="lr-how">They sign in at <b>{link}</b> with their name and {movedTo ? 'this new PIN' : 'their PIN'}.{movedTo && <> Their class code is now <b>{movedTo.classCode}</b>. The old code and PIN don’t work for them any more.</>}</p>
           <div className="inv-ways">
-            <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(joinedIn, a.name, a.pin)).join('\n\n')).then((ok) => setCopied(ok))}><UiIcon name="copyall" size={16} /> {copied ? 'Copied' : 'Copy to send'}</button>
+            <button type="button" className="btn" onClick={() => void copyText(joined.map((a) => howToJoin(joinedIn, a.name, a.pin)).join('\n\n')).then((ok) => (setCopied(ok), ok && sentLink(joinedIn)))}><UiIcon name="copyall" size={16} /> {copied ? 'Copied' : 'Copy to send'}</button>
             <button type="button" className="btn" onClick={() => printPins(joinedIn, joined)}><UiIcon name="print" size={16} /> {movedTo ? 'Print their PIN card' : 'Print PIN cards'}</button>
           </div>
           <ul className="lr-pins">{joined.map((a) => <li key={a.name}><span>{a.name}</span><b>{a.pin}</b></li>)}</ul>

@@ -1,6 +1,5 @@
 import { tapWords } from '../lib/tapWords';
 import { wokeCardField } from './CardEditor';
-import { markStep } from '../start/steps';
 import { Extension, Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -58,7 +57,6 @@ const defaults: Record<ActivityKind, string> = {
 };
 
 function ActivityEditorView({ node, editor, getPos, updateAttributes }: NodeViewProps) {
-  useEffect(() => { if (editor.isEditable) markStep('activity'); }, [editor]);
   // The way the task is done (Teach live → Interaction) decides who plays; the activity only follows it.
   const c = configFromNode(node.toJSON(), useTaskInteraction());
   const [onPaper, setOnPaper] = useState(false);

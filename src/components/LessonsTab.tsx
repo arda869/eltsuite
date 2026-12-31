@@ -6,7 +6,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Link, useNavigate } from 'react-router-dom';
 import { HOW_LEARNERS_JOIN } from '../lib/joining';
 import { canPrint, canTeachLive, canTrack, hasReports, hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { feedbackOf, isAlone, isMaterial, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE, toolOf } from '../lib/itemKind';
+import { feedbackOf, isAlone, isMaterial, isWork, kindLabel, kindLine, KIND_LABEL, kindOfItem, NEW_SELF_PRACTICE, toolOf } from '../lib/itemKind';
 import { changeKind } from '../lib/lessonModeSwitch';
 import type { LessonMode } from '../lib/lessonMode';
 import { allTaught, dateOnRow, nextLesson, topicForNew } from '../lib/classList';
@@ -21,7 +21,8 @@ import { isLive, liveRef, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { copying, NOT_COPIED } from '../lib/fileJobs';
-import { deleteItem, deleteTopic, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
+import { markStep, sentLink } from '../start/steps';
+import { deleteItem, deleteTopic, isDemo, renameTopic, updateItem, updateTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import type { Learner } from '../lib/learners';
 import { tr } from '../lib/terms';
 import { useAuth } from '../lib/auth';
@@ -52,6 +53,7 @@ import { PhoneMain, RowSwipe, usePhone } from './phone';
 import { carryRow, ordersAt } from './phone/carryRow';
 import './class-page.css';
 import { later } from './later';
+import { ReadyLessons } from './ReadyLessons';
 import { useResponses } from '../lib/survey';
 import { hostOf } from '../editor/linkUrl';
 import { NoteText, noteTitle } from '../beside/noteText';
@@ -169,7 +171,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     ]) },
     // A material is a file of the teacher’s: it is shared from there.
     ...(given || tool === 'doc' ? [] : [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') }]),
-    ...(tool === 'note' ? [] : [learnersLinkRow(item, topics)]),
+    ...(tool === 'note' ? [] : [learnersLinkRow(item, topics, () => sentLink(c))]),
     'sep',
     { label: 'Delete', icon: 'trash', danger: true, onClick: remove },
   ];
@@ -307,6 +309,9 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   }, [answers, learners]);
   // Who is online is worked out on every render: usePresence redraws every 20 seconds, so a
   // learner who has gone (no heartbeat, no new snapshot) drops off without a reload.
+  // An answer has come in: the last step of Get started, and so the learners have their link. The demo class’s answers aren’t the teacher’s learners’.
+  const answered = teaches && !isDemo(c) && answers.length > 0;
+  useEffect(() => { if (answered) { markStep('link'); markStep('answer'); } }, [answered]);
   const online = presence.filter(isOnline);
   const onlineKey = online.map((p) => `${p.id}:${p.itemId}`).join(',');
   // Work to mark opens in a window of its own, for the teachers who can mark in this class.
@@ -314,7 +319,8 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const [marking, setMarking] = useState<Piece | null>(null);
   const data = useMemo<RowData>(() => ({ ...work, edits: teaches, sessions: sessions ?? [], online, talks, onMark: (item) => { const p = pieces.find((x) => x.item.id === item.id); if (p) setMarking(p); return !!p; } }), [work, onlineKey, pieces, teaches, sessions, talks]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length), setAdding, navigate, topicId !== undefined);
+  const noLesson = !items.some((i) => i.type === 'lesson'), topicNow = () => topicForNew(sortedTopics, folded, nextLesson(items)?.topicId, (t) => !byTopic(t.id).length);
+  const add = (b: HTMLElement, topicId?: string) => openAddMenu(b, c, topicId ?? topicNow(), setAdding, navigate, topicId !== undefined, noLesson);
   // A new lesson, or self-practice made of tasks, opens straight away, ready to write in. A topic and a
   // flashcard set stay in the list.
   const added = (id: string, topicId: string | null, opens: boolean) => {
@@ -347,13 +353,13 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   // A note is written where it will stand: at the end of its topic, or of what is in no topic.
   const writing = adding?.what === 'note' ? adding : null, noteIn = writing && topics.some((t) => t.id === writing.topicId) ? writing.topicId : null;
   const draft = writing && <li className="cw-row" data-kind="note"><span className="cw-what"><Suspense fallback={null}><NoteBox onClose={() => setAdding(null)} onSave={(n) => giveNote(n, { classId: c.id, className: c.name, topicId: noteIn }).then((id) => added(id, noteIn, false))} /></Suspense></span></li>;
-  const nothing = !items.length && !topics.length && !writing;
+  const nothing = !items.length && !topics.length && !writing, ready = !items.some(isWork) && !writing;
   // What waits to be marked is said once: under the last lesson when there is one.
   const last = lastTime(live, isLive(live), items, user?.uid), needs = teaches && <NeedsLine classId={c.id} answers={answers} items={items} onMark={pieces.length ? () => setMarking(pieces.find((p) => !onlySay(p.answer)) ?? pieces[0]) : null} />;
   return (
     <div className="lessons" ref={mayCarry}>
       {!teaches && nothing && <p className="cw-topic cw-empty">No lessons yet. They’ll appear here when the teacher adds them.</p>}
-      {teaches && (nothing || !learners?.length) && <FirstSteps learners={learners?.length ?? 0} lessons={items.length} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
+      {teaches && (ready || !learners?.length) && <FirstSteps c={c} learners={learners?.length ?? 0} ready={ready} topicNow={topicNow} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
       {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last}>{needs}</LastTime> : needs}
       {!!talks?.length && <TalksLine talks={talks} />}
@@ -393,7 +399,7 @@ function AddButton({ onOpen, primary, label = 'Add' }: { onOpen: (b: HTMLElement
 }
 
 // A new class: what to do first. Each step goes once it is done.
-function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number; lessons: number; onLearners: () => void; onAdd: (b: HTMLElement) => void }) {
+function FirstSteps({ c, learners, ready, topicNow, onLearners, onAdd }: { c: ClassDoc; learners: number; ready: boolean; topicNow: () => string | null; onLearners: () => void; onAdd: (b: HTMLElement) => void }) {
   return (
     <section className="cw-first" aria-label="First steps">
       {!learners && (
@@ -403,13 +409,7 @@ function FirstSteps({ learners, lessons, onLearners, onAdd }: { learners: number
           <button type="button" className="btn primary" onClick={onLearners}>{tr('Add learners')}</button>
         </div>
       )}
-      {!lessons && (
-        <div className="cw-step">
-          <UiIcon name="classes" size={24} />
-          <span><h2>Make your first lesson</h2><p>Start with an empty lesson. Teach it online or face-to-face, with devices or printouts. You can group lessons into topics now or later.</p></span>
-          <AddButton onOpen={onAdd} primary={!!learners} label="Make a lesson" />
-        </div>
-      )}
+      {ready && <ReadyLessons c={c} topicNow={topicNow} own={(label) => <AddButton onOpen={onAdd} primary={!!learners && label !== 'Empty lesson'} label={label} />} />}
     </section>
   );
 }

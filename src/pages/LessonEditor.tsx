@@ -28,7 +28,7 @@ import { AiMark } from '../components/AiMark';
 import { TaskInsert, type InsertKind } from '../components/TaskInsert';
 import { LearnerInsights } from '../ai/LearnerInsights';
 import { ActionsPanel, placeActionsMenu, type ActionTile } from '../ai/ActionsPanel';
-import { useAiPilot } from '../ai/pilot';
+import { useAiGrant } from '../ai/pilot';
 import { lessonStyleOf, miniLookOf } from '../lib/lessonStyle';
 import '../lessons/youngLesson.css';
 import '../lessons/examLesson.css';
@@ -89,6 +89,7 @@ import type { Editor, JSONContent } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import { db } from '../lib/firebase';
 import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { sentLink } from '../start/steps';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
 import { QuickNote, useQuickNotes } from '../editor/QuickNotes';
 import { useLessonTime } from '../editor/LessonTime';
@@ -140,7 +141,7 @@ import { claimClass, clearAllHands, clearSignal, useSignals } from '../lib/sessi
 import { Icon } from '../editor/Icons';
 import { DEFAULT_CODES, useAnnotations } from '../lib/annotations';
 import { AnnotationLayer } from '../components/AnnotationLayer';
-import { LessonStart, hasItemIn, isBlankTask, useLessonStartHidden } from '../editor/LessonStart';
+import { AiOffLine, LessonStart, hasItemIn, isBlankTask, useLessonStartHidden } from '../editor/LessonStart';
 import { appendTasksFromImport, visibleTaskCount } from '../lib/transfer';
 import type { ImportedTask } from '../lib/textformat';
 import { roleIn } from '../lib/coteach';
@@ -934,9 +935,11 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const taskUndo = useLastTaskUndo(classId, itemId);
   const [copyMsg, setCopyMsg] = useState('');
   const [importing, setImporting] = useState(false);
-  const aiPilot=useAiPilot();
+  const aiGrant=useAiGrant(),aiPilot=aiGrant===true;
   // A lesson file's AI is its owner's: what is made and its pictures are kept as theirs.
   const canMakeHere=aiPilot&&(!file||file.owner===user?.uid);
+  // Said on a lesson's first task only.
+  const aiFirst=aiGrant===false&&rawTasks.length<=1;
   const [materialImport,setMaterialImport]=useState<boolean|'page'>(false);
   // On a phone, the ••• menu imports a task from a picture: its camera opens at once.
   const phoneImport=phone&&canMakeHere&&canEdit&&!viewer&&!session&&(isFile||c?.status==='active')?()=>{setExportOpen(false);insertBefore.current=null;setMaterialImport(true);}:undefined;
@@ -2448,6 +2451,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     draft={draftInTask && fileDraft ? <DraftLine draft={fileDraft} /> : undefined}
                     onAi={canMakeHere ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'ai'); } : undefined}
                     onImport={canMakeHere ? () => { replaceBlank.current = task.id; void insertAt(task.id, 'import'); } : undefined}
+                    aiOff={aiFirst}
                     hasItem={hasItemIn(draft.content)}
                     onOwnAi={canPutText() ? () => setOwnAi('answer') : undefined}
                     onLesson={isFile ? undefined : () => { replaceBlank.current = task.id; void insertAt(task.id, 'lesson'); }}
@@ -2533,7 +2537,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   useEffect(() => { if (!preview) setDeskAsk(undefined); }, [preview]);
   const askedDesk = useRef((_: DeskAsk) => {}); askedDesk.current = (ask) => { setDeskAsk(ask); void changeMode('preview'); };
   useEffect(() => (phone || viewer || !canTryAsLearner(lessonMode) ? undefined : onAskDesk((ask) => askedDesk.current(ask))), [phone, viewer, lessonMode]);
-  const learnersLink = !isFile && item && !session ? learnersLinkRow(item, nbTopics) : undefined;
+  const learnersLink = !isFile && item && !session ? learnersLinkRow(item, nbTopics, () => c && sentLink(c)) : undefined;
   // A phone starts no live lesson: Teach live is a row that says so, and seeing it as one of the learners is beside it.
   const onlyOpens = phone && !viewer && !teachingHere && item?.type === 'lesson' && canTeachLive(lessonMode);
   // In a phone's sheet each row has its icon, as in every sheet.
@@ -2558,6 +2562,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     {mayWrite && <button type="button" className="btn" onClick={() => { if (!task && item?.type === 'lesson') nameTask.current = 'start'; takePen(); if (!task && item?.type !== 'lesson') void insertAt(null, 'blank'); }}><UiIcon name="edit" size={20} />Write a task</button>}
     {phoneImport && <button type="button" className="btn" onClick={inBlank('ai')}><AiMark size={18} />Make a task with AI</button>}
     <button type="button" className="btn" onClick={inBlank('lesson')}><UiIcon name="copyall" size={20} />From another lesson</button>
+    {aiFirst && <AiOffLine />}
   </span>;
   const moreRows = (role?: 'menuitem') => (
     <>

@@ -7,7 +7,7 @@ import { SchwaSettings } from '../schwa/SchwaSettings';
 import { PageFrame } from '../components/PageFrame';
 import { scrollPageTo } from '../lib/pageScroll';
 import { ShortcutSettings } from '../components/ShortcutSettings';
-import { setStartHidden, STEPS, useStart } from '../start/steps';
+import { isFinished, setStartHidden, STEPS, useStart } from '../start/steps';
 import { TeacherPassword } from '../components/TeacherPassword';
 import { ChangeName } from '../components/ChangeName';
 import { SpellingSettings } from '../spelling/SpellingSettings';
@@ -734,11 +734,12 @@ function ProfileAnswer({ f, value, onSave }: { f: ProfileField; value: string; o
   );
 }
 
-// The Get started list on Home: hidden from Home, it can be shown again here.
+// The Get started list on Home: hidden from Home, it can be shown again here. Finished, there is nothing to show.
 function StartSetting({ uid }: { uid: string }) {
   const s = useStart(uid);
   const [busy, setBusy] = useState(false);
   const done = s ? STEPS.filter((x) => s.done[x.id]).length : 0;
+  if (s && isFinished(s.done)) return <Row title="Get started list" hint="You’ve finished the list."><span /></Row>;
   return (
     <Row title="Get started list" hint={s?.hidden ? `Hidden from Home. ${done} of ${STEPS.length} steps done.` : `On Home. ${done} of ${STEPS.length} steps done.`}>
       <button type="button" className="btn small-btn" disabled={!s || busy} onClick={async () => { setBusy(true); try { await setStartHidden(!s?.hidden); } finally { setBusy(false); } }}>
