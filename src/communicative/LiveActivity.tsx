@@ -46,6 +46,9 @@ const GONE = 6000;
 /** A learner's own work: each has their own revision of it, so two learners never get in each other's way. */
 const PERSONAL: string[] = ['answer','guess','opinion','summary','found','mark','claim','agree','mazeStep','mazeRestart','logicMark','clue','checkResponse','finishResponse','submitForm','passLine','snap','counterVote','gridPlace','gridDraw','gridGuess',...PAIR_PERSONAL_COMMANDS];
 
+/** The computer player's own moves. They never hold up the person playing: a tap made while one is being saved waits for it. */
+const COMPUTER: string[] = ['gridComputer', 'fishComputer'];
+
 export function LiveActivity({ node, classId, itemId, taskId, teacher, renderItem }: { node: JSONContent; classId?: string; itemId?: string; taskId?: string; teacher?: boolean; renderItem?: (item: ActivityItem) => ReactNode }) {
   const { user } = useAuth();
   const [meta, setMeta] = useState<{ unassigned?: { id: string; name: string }[]; teams?: PlayTeam[] } | null>(null);
@@ -63,6 +66,7 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   // The groups changed after someone had played: the game is kept and the teacher is offered a restart.
   const [regroup, setRegroup] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [robot, setRobot] = useState(false), robotMoves = useRef(false);
   // What was typed or tapped while an earlier answer was saving, and the last save's place in the run: the next
   // one goes when this screen has caught up with it.
   const [queue, setQueue] = useState<{ action: ActivityAction; run: string }[]>([]);
@@ -195,10 +199,11 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   }
   async function request(data: Record<string, unknown>) {
     if (saving.current) return;
-    saving.current = true; setBusy(true); setError('');
+    const type = (data.command as ActivityAction | undefined)?.type ?? '', computers = COMPUTER.includes(type);
+    saving.current = true; robotMoves.current = computers; setRobot(computers); setBusy(true); setError('');
     try { saved.current = { run: runNow, seq: (await call({ ...base, ...data })).data.seq ?? 0 }; }
-    catch (e) { if ((data.command as ActivityAction | undefined)?.type==='timerElapsed' && String((e as {code?:string}).code).includes('aborted')) return; setError(whyNot(e) || 'We couldn’t update the activity. Your progress is still here. Try again.'); }
-    finally { saving.current = false; setBusy(false); }
+    catch (e) { if ((computers || type === 'timerElapsed') && String((e as {code?:string}).code).includes('aborted')) return; setError(whyNot(e) || 'We couldn’t update the activity. Your progress is still here. Try again.'); }
+    finally { saving.current = robotMoves.current = false; setRobot(false); setBusy(false); }
   }
   // The teacher's own moves as a player go by the player's view, and their commands by the room.
   const state = teacher ? room?.state : view?.state, roomId = teacher ? room?.id : view?.roomId;
@@ -207,7 +212,9 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
   const behind = () => saved.current.run === runNow && (state?.seq ?? 0) < saved.current.seq;
   const mine = (action: ActivityAction) => (!teacher || sits) && PERSONAL.includes(action.type);
   const send = (action: ActivityAction) => {
-    if (mine(action) && (saving.current || queue.length || behind())) { setQueue(q => [...q, { action, run: runNow }]); return; }
+    // The computer's move is tried again on a slow connection: not when it was made and this screen hasn't seen it yet.
+    if (COMPUTER.includes(action.type) && (queue.length || behind())) return;
+    if ((mine(action) || (robotMoves.current && !COMPUTER.includes(action.type))) && (saving.current || queue.length || behind())) { setQueue(q => [...q, { action, run: runNow }]); return; }
     sendNow(action);
   };
   const sendNow = (action: ActivityAction) => {
@@ -282,12 +289,12 @@ export function LiveActivity({ node, classId, itemId, taskId, teacher, renderIte
       {unstarted ? <><div className="ca ca-start">{canStart
         ? <GameBox config={config} note={teams ? takeTurns(teams) : 'Starts for everyone in the class.'}><button type="button" className="btn primary" disabled={busy} onClick={() => void request({ op: 'prepare', ...(teams ? { teams } : {}) })}><StartIcon />{busy ? 'Starting…' : 'Start the activity'}</button>{reason && <p role="alert" className="gb-why">{reason}</p>}</GameBox>
         : <GameBox config={config} note="The activity starts when you or a learner opens this task."><GameBoxWaiting>Starting…</GameBoxWaiting></GameBox>}</div>{canTeam && canStart && <StartPane>{teamSwitch}{teams && <TeamsList teams={teams} set={next => void saveTeams(next)} />}</StartPane>}</> : <div data-point-room={pointRoom(room.config, room.id)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={config} />}
-        {sits && seat?.state && seat.config ? <ActivityStage key="plays" classId={classId} config={seat.config} state={seat.state} selfId={me} send={send} host={host} busy={busy} renderItem={renderItem} fit pane={extras} />
+        {sits && seat?.state && seat.config ? <ActivityStage key="plays" classId={classId} config={seat.config} state={seat.state} selfId={me} send={send} host={host} busy={busy && !robot} renderItem={renderItem} fit pane={extras} />
           : sits || (wants && seatNo !== seatAsk) ? <GameBox config={config}><GameBoxWaiting>One moment…</GameBoxWaiting></GameBox>
-          : <ActivityStage classId={classId} config={room.config} state={room.state} selfId={me} teacher send={send} busy={busy} renderItem={renderItem} fit pane={extras} />}
+          : <ActivityStage classId={classId} config={room.config} state={room.state} selfId={me} teacher send={send} busy={busy && !robot} renderItem={renderItem} fit pane={extras} />}
       </div>}
     </div>;
   }
   if (!view?.state || !view.config) return <div className="ca ca-start" data-at={activityId}><GameBox config={config} note={view?.message || 'Keep this page open. Your activity will appear here.'}><GameBoxWaiting>{view?.pending && view.teams ? 'Waiting for your teacher to start' : view?.pending ? 'Your group is not ready yet' : auto === false ? 'Waiting for your teacher to start' : 'Getting your activity ready…'}</GameBoxWaiting></GameBox>{error && <p role="alert">{error}{connectionFailed&&<button type="button" className="btn" onClick={()=>setSubscriptionTry(n=>n+1)}>Reconnect</button>}</p>}</div>;
-  return <div data-at={activityId} data-point-room={pointRoom(view.config, view.roomId)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy} error={error} renderItem={renderItem} fit /></div>;
+  return <div data-at={activityId} data-point-room={pointRoom(view.config, view.roomId)} className={'gb-host' + (opening ? ' gb-is-opening' : '')}>{opening && <GameBoxOpening config={view.config} />}<ActivityStage classId={classId} config={view.config} state={view.state} selfId={user?.uid ?? ''} send={send} busy={busy && !robot} error={error} renderItem={renderItem} fit /></div>;
 }
