@@ -1,0 +1,13 @@
+.em-list ul { list-style: none; margin: 0; padding: 0; }
+.em-list li + li { border-top: 1px solid var(--hair); }
+.em-list li a { display: flex; align-items: center; gap: 16px; min-height: 36px; padding: 12px 8px; margin: 0 -8px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.em-list li a:hover { background: var(--surface); color: var(--ink); }
+.em-list li a > span { flex: 1; min-width: 0; }
+.em-list li b { display: block; font-size: 14px; }
+.em-list li a > span > span { color: var(--muted); }
+.em-list li em { flex: none; font-style: normal; font-size: 12px; font-weight: 600; color: var(--ink); }
+.em-list li em.is-first { font-weight: 400; color: var(--soft); }
+.em-list li em.is-draft { color: var(--accent-text); }
+html[data-phone] .em-list li a { flex-wrap: wrap; gap: 4px 16px; min-height: 44px; }
+html[data-phone] .em-list li a > span { flex-basis: 100%; }
+html[data-phone] .em-list li em.is-first { display: none; }

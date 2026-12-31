@@ -1,0 +1,114 @@
+/* Super Admin → Emails: one email being written (EmailEditor.tsx). The page looks like the email itself (email-layout.js). */
+html:has(.em-page) { scrollbar-gutter: auto; }
+.em-page { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.em-page .center-col { min-height: 0; display: flex; flex-direction: column; }
+.em-acts { display: flex; align-items: center; gap: 8px; }
+.em-acts .btn { height: 36px; min-height: 36px; box-sizing: border-box; }
+.em-more svg { flex: none; }
+.em-more { width: 36px; padding: 0; justify-content: center; }
+.em-state { font-size: 12px; color: var(--muted); margin-right: 8px; white-space: nowrap; }
+.em-trouble:not(:empty), .em-why { display: flex; align-items: center; gap: 12px; flex: none; margin: 8px 12px 0; padding: 8px 12px; border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13px; }
+.em-both { flex: 1; min-height: 0; overflow: auto; }
+.em-both.is-wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
+.em-both.is-wide > * { overflow: auto; min-height: 0; }
+.em-write { padding: 0 16px 48px 8px; }
+:is(.em-tools, .em-preview-bar, .em-inbox, .em-frame) { max-width: 680px; margin-left: auto; margin-right: auto; }
+.em-both.is-wide .em-tools { max-width: 640px; }
+.em-both:not(.is-wide) .em-paper { max-width: 680px; }
+.em-view { flex: none; margin-left: 16px; }
+@media (max-width: 1000px) { .em-state { display: none; } }
+.em-tools { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 12px 0; background: var(--page, var(--bg)); }
+.em-tools > :is(.btn, .icon-btn) { height: 30px; min-height: 30px; box-sizing: border-box; white-space: nowrap; }
+.em-tools > .icon-btn { width: 30px; min-width: 30px; display: grid; place-items: center; }
+.em-tools > .icon-btn:not(:disabled) { color: var(--ink); }
+.em-tools > .icon-btn.on { background: var(--selected); }
+.em-gap { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--hair-strong); }
+.em-paper { max-width: 640px; margin: 0 auto; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); }
+.em-head { padding: 8px 24px; border-bottom: 1px solid var(--hair); }
+.em-line { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; font-size: 14px; }
+.em-line > span:first-child { flex: none; width: 104px; font-size: 12px; color: var(--muted); }
+.em-line .em-w { flex: 1; min-width: 0; }
+.em-line:first-child .em-w { font-weight: 600; }
+.em-blocks { padding: 16px 0 24px; }
+.em-block { position: relative; display: flex; padding: 0 24px 0 0; }
+.em-block::before { content: ''; position: absolute; inset: 0 12px 0 20px; border-radius: 8px; pointer-events: none; border: 1px solid transparent; }
+.em-block:hover::before { border-color: var(--hair-strong); }
+.em-block.on::before { border-color: var(--accent-text); }
+.em-block.drop-above::after, .em-block.drop-below::after { content: ''; position: absolute; left: 24px; right: 16px; top: -1px; height: 2px; background: var(--accent); }
+.em-block.drop-below::after { top: auto; bottom: -1px; }
+.em-grip { flex: none; width: 20px; margin-right: 12px; padding: 0; border: 0; background: none; color: var(--soft); cursor: grab; opacity: 0; border-radius: 4px; display: grid; place-items: center; }
+.em-block:is(:hover, .on) .em-grip, .em-grip:focus-visible { opacity: 1; }
+@media (hover: none) { .em-grip { opacity: 1; } }
+.em-in { flex: 1; min-width: 0; padding: 8px 0; }
+.em-words { outline: none; overflow-wrap: anywhere; min-height: 1.4em; white-space: pre-wrap; }
+.em-words p { margin: 0; }
+.em-words p.is-empty::before, .em-words p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--soft); font-weight: 400; pointer-events: none; }
+/* In the line like a word, so the full stop after it never goes to the next line alone. */
+.em-words .em-chip.em-chip { padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 20%, var(--paper)); color: var(--ink); font: 600 .84em/1.6 var(--sans); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; }
+.em-chip.is-link { background: var(--track); }
+.em-chip.ProseMirror-selectednode { outline: 2px solid var(--accent-text); outline-offset: 0; }
+.em-goes { color: var(--accent-text); text-decoration: underline; }
+.em-if { display: block; max-width: 100%; margin: 0 0 4px; padding: 2px 8px; border: 1px dashed var(--field-line); border-radius: 999px; background: none; color: var(--muted); font: 12px/1.5 var(--sans); text-align: left; cursor: pointer; }
+.em-if:hover { color: var(--ink); border-color: var(--ink); }
+.em-k-heading .em-words { font: 600 28px/1.2 var(--serif); }
+.em-k-subheading .em-words { font: 600 19px/1.3 var(--serif); }
+.em-k-label .em-words { font: 700 12px/1.5 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.em-block:is(.em-k-text, .em-k-list, .em-k-panel) .em-words { font: 15px/1.6 var(--sans); }
+.em-block:is(.em-k-small, .em-k-footer) .em-words { font: 13px/1.6 var(--sans); color: var(--muted); }
+.em-k-panel .em-w { padding: 12px 16px; border-radius: 10px; background: var(--surface); }
+.em-k-code .em-w { padding: 12px 16px; border-radius: 10px; background: var(--surface); text-align: center; }
+.em-k-code .em-words { font: 700 20px/1.4 var(--sans); letter-spacing: .08em; }
+.em-k-button .em-w { display: inline-block; min-width: 120px; max-width: 100%; box-sizing: border-box; padding: 11px 20px; border-radius: 10px; background: var(--ink); }
+.em-k-button .em-words { font: 700 15px/1.2 var(--sans); color: var(--on-ink); }
+.em-k-button .em-words p.is-editor-empty:first-child::before { color: var(--on-ink); opacity: .8; }
+.em-k-footer .em-in { border-top: 1px solid var(--hair); }
+.em-k-footer + .em-k-footer .em-in { border-top: 0; }
+/* The email's own numbers (list in email-layout.js). */
+.em-ul { list-style: none; margin: 0; padding: 0; counter-reset: point; }
+.em-ul li { display: flex; gap: 12px; padding: 5px 0; counter-increment: point; }
+.em-ul li::before { content: counter(point); flex: none; width: 24px; height: 24px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 22%, var(--paper)); color: var(--accent-text); font: 800 13px/24px var(--sans); text-align: center; }
+.em-ul .em-w { flex: 1; min-width: 0; }
+.em-press { display: block; box-sizing: border-box; width: 100%; border: 0; background: none; color: var(--ink); font: 13px var(--sans); text-align: left; padding: 0; cursor: pointer; border-radius: 8px; }
+.em-hr { height: 17px; background: linear-gradient(var(--hair-strong), var(--hair-strong)) center / 100% 1px no-repeat; }
+.em-part { padding: 12px 16px; border: 1px dashed var(--field-line); background: var(--paper-soft); }
+.em-part b { display: block; }
+.em-part span { color: var(--muted); }
+.em-pic img { display: block; width: 100%; border-radius: 10px; }
+.em-pic > span { display: block; padding: 24px; text-align: center; border: 1px dashed var(--field-line); border-radius: 8px; color: var(--muted); }
+.em-preview { padding: 0 16px 48px 8px; }
+.em-preview-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 12px 0; background: var(--page, var(--bg)); }
+.em-preview-bar :is(.sel, .seg) { box-sizing: border-box; height: 36px; min-height: 36px; } .em-preview-bar .seg { flex: none; padding: 3px; } .em-preview-bar .seg button { height: 30px; min-height: 30px; }
+.em-preview-bar > :first-child { flex: 1 1 0; width: 0; min-width: 0; }
+.em-preview-name { color: var(--muted); }
+.em-inbox { display: flex; gap: 12px; padding: 10px 12px; margin-bottom: 12px; box-sizing: border-box; border-radius: 8px; background: var(--surface); font-size: 13px; white-space: nowrap; overflow: hidden; }
+.em-inbox > span { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.em-inbox b { color: var(--ink); }
+.em-frame { position: relative; overflow: hidden; }
+.em-frame iframe { display: block; border: 1px solid var(--hair-strong); border-radius: 12px; box-sizing: border-box; transform-origin: 0 0; background: #fff; }
+.em-rules { display: grid; gap: 16px; }
+.em-rule { position: relative; display: grid; gap: 8px; }
+.el-panel .em-x { position: absolute; top: -4px; right: 0; width: 24px; height: 24px; min-height: 24px; padding: 0; display: grid; place-items: center; }
+html[data-phone] .el-panel .em-x { top: -14px; width: 44px; height: 44px; }
+.el-panel .em-start { justify-self: start; }
+.em-versions { list-style: none; margin: 0; padding: 0; }
+.em-versions li { display: flex; align-items: center; gap: 16px; padding: 12px 0; }
+.em-versions li + li { border-top: 1px solid var(--hair); }
+.em-versions li > span { flex: 1; min-width: 0; }
+.em-versions b, .em-versions li > span > span { display: block; }
+.em-versions li > span > span { color: var(--muted); }
+html[data-phone] .em-write, html[data-phone] .em-preview { padding: 0 0 24px; }
+html[data-phone] .em-paper { border-width: 0 0 1px; border-radius: 0; }
+html[data-phone] .em-tools { padding: 4px 12px; overflow-x: auto; }
+html[data-phone] .em-tools > :is(.btn, .icon-btn) { height: 44px; min-height: 44px; } html[data-phone] .em-tools > .icon-btn { width: 44px; min-width: 44px; }
+html[data-phone] .em-head { padding: 8px 16px; }
+html[data-phone] .em-line { flex-direction: column; gap: 0; align-items: stretch; }
+html[data-phone] .em-line > span:first-child { width: auto; }
+html[data-phone] .em-block { padding-right: 16px; }
+html[data-phone] .em-block::before { inset: 0 8px 0 24px; }
+html[data-phone] .em-grip { width: 24px; margin-right: 8px; }
+html[data-phone] .em-preview-bar { flex-wrap: wrap; padding: 8px 12px; } html[data-phone] .em-preview-bar .sel, .em-preview-bar .seg { box-sizing: border-box; height: 32px; min-height: 32px; } .em-preview-bar .seg { padding: 3px; } .em-preview-bar .seg button { height: 26px; min-height: 26px; }
+html[data-phone] .em-preview-bar > :first-child { flex: 1 0 100%; }
+html[data-phone] .em-inbox { margin: 0 12px 12px; } html[data-phone] .em-frame { margin: 0 12px; }
+.em-example .sel { width: 100%; }
+html[data-phone] .em-example { width: auto; }
+html[data-phone] .em-page .phone-foot .btn { padding: 0 8px; flex: 1 1 0; min-width: 0; }

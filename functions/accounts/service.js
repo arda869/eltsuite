@@ -140,7 +140,7 @@ export async function processDeletion(db, identities, realtime, uid) {
     await clearOwnChats(db, uid);
     await clearSafety(db, uid);
     await clearProblems(db, uid);
-    for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes']) await purge(db.doc(`${root}/${uid}`));
+    for (const root of ['users', 'aiAgreements', 'teachingCoach', 'featureDiscovery', 'teacherProfiles', 'usage', 'aiAllowances', 'aiFeatureUsage', 'aiWeeks', 'aiWeekUse', 'aiPilot', 'spokenWordUse', 'photos', 'zones', 'teacherNotes', 'emailTestUse']) await purge(db.doc(`${root}/${uid}`));
     await db.doc(`typingBatches/${uid}`).delete();
     for (const answer of (await db.collection('interactionAnswers').where('uid', '==', uid).get()).docs) await answer.ref.delete();
     for (const hold of (await db.collection('aiWeekHolds').where('uid', '==', uid).get()).docs) await hold.ref.delete();

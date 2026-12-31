@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { button, esc, frame, h1, p, pad, small } from '../notifications/email-layout.js';
+import { fromTemplate } from '../emails/render.js';
+import { EMAIL } from '../emails/catalogue.js';
+import { publishedEmail } from '../emails/store.js';
 
 const HOUR = 3600000;
 const SITE = 'https://eltsuite.com';
@@ -51,7 +54,8 @@ export async function queueAuthEmail(db, data, ip, now = Date.now()) {
   return ACCEPTED;
 }
 
-export function authEmailMessage(kind, link, now = new Date()) {
+/** who: { name, email }. own: the template from Super Admin → Emails, or null. */
+export function authEmailMessage(kind, link, now = new Date(), who = {}, own = null) {
   if (typeof link !== 'string' || !/^https:\/\//.test(link)) throw new Error('A secure action link is required.');
   const reset = kind === 'reset';
   if (!reset && kind !== 'link') throw new Error('Unknown account email type.');
@@ -73,7 +77,7 @@ export function authEmailMessage(kind, link, now = new Date()) {
     footer: 'This link is for your ELT Suite account.',
   });
   const text = [title, intro, ...(reset ? [] : [`Requested at ${stamp}.`]), `${label}: ${link}`, `If the button doesn’t work, open this link: ${link}`, 'If you didn’t request this, you can ignore this email.'].join('\n\n');
-  return { subject, html, text };
+  return fromTemplate(EMAIL[reset ? 'reset' : 'sign-in'], own, { values: { firstName: String(who.name ?? '').trim().split(/\s+/)[0], email: who.email ?? '', requested: stamp }, links: { action: link } }, { subject, html, text });
 }
 
 // Firestore events may be delivered more than once. Only preparation is retryable.
@@ -115,7 +119,8 @@ export async function deliverAuthEmailJob({ db, auth, jobRef, send, now = new Da
     const link = job.kind === 'reset'
       ? await auth.generatePasswordResetLink(job.email)
       : await auth.generateSignInWithEmailLink(job.email, { url: `${SITE}/auth/link`, handleCodeInApp: true });
-    message = { to: job.email, ...authEmailMessage(job.kind, link, now) };
+    const own = await publishedEmail(db, job.kind === 'reset' ? 'reset' : 'sign-in');
+    message = { to: job.email, ...authEmailMessage(job.kind, link, now, { name: user.displayName, email: job.email }, own) };
     // A failed transaction is still before SMTP. The claimed lease will expire
     // and let a later worker prepare a new action link safely.
     let ready = false;

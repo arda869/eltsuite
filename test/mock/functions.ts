@@ -480,6 +480,14 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: await (name === 'reportProblem' ? keepProblem : changeProblem)(adminDb as never, auth as never, d as never) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
   }
+  if (name === 'emailStudio') {
+    // The real logic; a test email is kept in localStorage.mockTestEmails, never sent.
+    const [{ getAuth }, { adminDb }, { emailStudioCore }] = await Promise.all([import('./auth'), import('./quiz-admin'), import('../../functions/emails/studio.js')]);
+    const u = getAuth().currentUser, auth = u ? { uid: u.uid, token: { email: u.email, name: u.displayName, email_verified: true } } : null;
+    const send = async (m: unknown) => localStorage.setItem('mockTestEmails', JSON.stringify([...JSON.parse(localStorage.getItem('mockTestEmails') ?? '[]'), m]));
+    try { return { data: await emailStudioCore(adminDb as never, auth as never, d as never, { send }) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
+  }
   if (name === 'askSchwa') {
     // A stand-in for the model, with the real choice of facts and the real check of its reply (functions/schwa/reply.js).
     const { checkReply, factsFor, lastOf } = await import('../../functions/schwa/reply.js');
