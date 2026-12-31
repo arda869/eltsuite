@@ -1,6 +1,7 @@
 // The lesson a teacher chose, read for the AI jobs that adapt material to it.
 import { shownContent } from './import-question-core.js';
 import { profileOf } from '../messaging/class-rules.js';
+import { teachesNow } from '../learning/cover-rules.js';
 const text=(v,n=1200)=>typeof v==='string'?v.slice(0,n):'';
 export function teachingExcerpt(node,limit=7000) {
  const parts=[];let remaining=limit;
@@ -21,7 +22,7 @@ export function pictureEvidence(node) {
 export async function loadLessonSource(db,uid,source) {
  const {HttpsError}=await import('firebase-functions/v2/https');
  const cls=db.doc('classes/'+source.classId), c=await cls.get();
- if(!c.exists||(c.get('teacherId')!==uid&&c.get('coTeachers')?.[uid]?.role!=='co'))throw new HttpsError('permission-denied','You no longer teach this class. Open a lesson you can access.');
+ if(!c.exists||!teachesNow(c.data(),uid))throw new HttpsError('permission-denied','You no longer teach this class. Open a lesson you can access.');
  const item=cls.collection('items').doc(source.itemId),i=await item.get();
  if(!i.exists)throw new HttpsError('not-found','We couldn’t find this lesson. It may have been deleted.');
  const snaps=source.taskId?[await item.collection('tasks').doc(source.taskId).get()]:(await item.collection('tasks').orderBy('order').limit(12).get()).docs;

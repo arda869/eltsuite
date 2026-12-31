@@ -7,6 +7,7 @@ import { callKeys } from '../calls/keys.js';
 import { CallRefused, reserveOwnCall } from '../calls/own-core.js';
 import { classOnOwn, openGroups } from '../calls/classCall.js';
 import { mayStartVideo } from '../calls/week-limit.js';
+import { inChatNow, teachesNow } from './cover-rules.js';
 
 const limited = (value, max = 150) => typeof value === 'string' && value.length > 0 && value.length < max && !value.includes('/');
 
@@ -32,7 +33,7 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
   if (kind === 'chat' && !extra) {
     chat = (await db.doc(`chats/${id}`).get()).data();
     chatKey = learner ? user.learnerId : uid;
-    if (!chat?.members?.includes(chatKey)) throw new HttpsError('permission-denied', 'This conversation isn’t available.');
+    if (!inChatNow(chat, chatKey)) throw new HttpsError('permission-denied', 'This conversation isn’t available.');
     if (chat.shut) throw new HttpsError('failed-precondition', 'You can only read this chat.');
     // A learner rings the people their class allows.
     const rules = learner ? await rulesOfLearner(db, chatKey, user.classId) : null;
@@ -47,7 +48,7 @@ export async function reserveCallRooms(db, uid, forWhats, connected = callKeys()
       throw new HttpsError('permission-denied', 'This meeting isn’t available.');
   } else if (teacher && kind === 'breakout' && extra) {
     const cls = (await db.doc(`classes/${id}`).get()).data();
-    if (cls?.teacherId !== uid && cls?.coTeachers?.[uid]?.role !== 'co')
+    if (!teachesNow(cls, uid))
       throw new HttpsError('permission-denied', 'This class’s room isn’t available.');
     if (['archived', 'deleted'].includes(cls.status)) throw new HttpsError('failed-precondition', `This class is ${cls.status}, so its video room is closed.`);
     if (callKeys().classes && await classOnOwn(db, id, cls)) ownClass = cls; // the class is on our own tool, so its groups are too

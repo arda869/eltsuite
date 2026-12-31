@@ -9,6 +9,7 @@ import {MONTHLY_LIMIT_MICRO_USD} from './budget.js';
 import {SHARED_BUDGET,holdMonth,monthDetails,monthIsOut,monthOutWords,monthUse,nextMonth,realCost} from './month-budget.js';
 import {hasTeacher} from '../orgs/no-teacher.js';
 import {AI_JOBS,FEATURE_JOB,JOB_RATES,estimateMicroUsd} from './weekly-estimates.js';
+import { coversNow } from '../learning/cover-rules.js';
 
 // Where every plan starts: about US$5 a month (5 × 12 ÷ 52). The one place this figure is written.
 export const START_WEEKLY_MICRO_USD=1_150_000;
@@ -62,7 +63,7 @@ export async function payerOf(db,{uid,classId='',feature}){
   return {uid,own:true};
  }
  if(!owner||owner===uid)return {uid,own:true};
- if(cls.get(`coTeachers.${uid}.role`)==='co')return {uid:owner,own:false};
+ if((cls.get(`coTeachers.${uid}.role`)==='co'||coversNow(cls.data(),uid)))return {uid:owner,own:false};
  if(LEARNERS_JOBS.has(feature)&&(await db.doc(`classes/${classId}/members/${uid}`).get()).exists)return {uid:owner,own:false,learner:true};
  return {uid,own:true};
 }

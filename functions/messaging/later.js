@@ -3,6 +3,7 @@ import { pairOf } from '../safety/pairs.js';
 import { hasWords, wordsIn } from '../safety/words.js';
 import { isClassChat, kindsIn, messageRules, whyNot } from './class-rules.js';
 import { saidIn } from './preview.js';
+import { inChatNow } from '../learning/cover-rules.js';
 
 // Send later. A message that waits is kept apart from its chat, in laterMessages/{id}, where only the person who wrote it
 // can read it (firestore.rules). `at` is the moment it goes, and `due` is the same while it still waits. Here it is looked
@@ -48,7 +49,7 @@ export async function sendOne(db, ref, now = Date.now()) {
     // Sent, deleted or put off by its writer a moment ago.
     if (!m?.due || m.due > now) return null;
     const no = (why) => { tx.update(ref, { due: FieldValue.delete(), why: WHY[why] }); return { by: m.by, chat: m.chat, why: WHY[why] }; };
-    if (!c || !c.members?.includes(m.by)) return no('gone');
+    if (!c || !inChatNow(c, m.by, now)) return no('gone');
     if (c.shut) return no('shut');
     if (c.off) return no('off');
     const alone = c.members.length === 1, two = c.members.length === 2;

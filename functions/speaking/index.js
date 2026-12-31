@@ -20,6 +20,7 @@ import { liveStage, withoutWriting } from '../ai/live.js';
 import { generate } from '../ai/provider.js';
 import { liveMediaModelFor } from '../ai/live-routing.js';
 import { resolveProviderKey } from '../ai/provider-secrets.js';
+import { coversNow, teachesNow } from '../learning/cover-rules.js';
 const valid = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(x);
 const options={region:'us-central1',secrets:[],maxInstances:5,concurrency:20,timeoutSeconds:240,memory:'512MiB'};
 async function context(req) {
@@ -28,11 +29,11 @@ async function context(req) {
   if (!valid(d.classId) || !valid(d.activityId)) throw new HttpsError('invalid-argument','Open a speaking task inside a class.');
   const db=getFirestore(), cls=db.doc(`classes/${d.classId}`);
   const [c,member,profile]=await Promise.all([cls.get(),cls.collection('members').doc(uid).get(),db.doc(`users/${uid}`).get()]);
-  const teacher=c.get('teacherId')===uid || c.get(`coTeachers.${uid}.role`)==='co';
+  const teacher=teachesNow(c.data(),uid);
   if (!c.exists || (!teacher && !member.exists)) throw new HttpsError('permission-denied','This speaking task belongs to another class.');
   const account=await db.doc(`accounts/${c.get('teacherId')}`).get();
   if (account.get('suspended')===true || account.get('over')===true) throw new HttpsError('permission-denied','This class can’t start AI speaking tasks right now.');
-  return {db,uid,d,teacher,teacherIds:[c.get('teacherId'),...Object.keys(c.get('coTeachers')??{})],owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
+  return {db,uid,d,teacher,teacherIds:[c.get('teacherId'),...Object.keys(c.get('coTeachers')??{}),...(coversNow(c.data(),uid)?[uid]:[])],owner:c.get('teacherId'),name:profile.get('displayName') || 'Learner', activity:cls.collection('speakingActivities').doc(d.activityId)};
 }
 export async function hangupSpeakingCall(callId, { apiKey, fetchImpl = fetch, openaiSecretProvider } = {}) {
   if (!callId) return;

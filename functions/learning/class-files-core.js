@@ -2,12 +2,13 @@
 // where it lies is classes/{id}/givenFiles/{itemId}, which no browser reads or writes, and every opening is looked through here
 // again. So a file taken out of the folder, a folder deleted, an item hidden or locked, a learner who left and a teacher who no
 // longer teaches the class all stop it at once, and learners get this folder and never what is over it or beside it.
+import { teachesNow } from './cover-rules.js';
 export class FilesError extends Error {
   constructor(code, message) { super(message); this.code = code; }
 }
 const no = (message, code = 'failed-precondition') => { throw new FilesError(code, message); };
 const validId = v => typeof v === 'string' && v.length > 0 && v.length < 150 && !v.includes('/');
-const teaches = (cls, uid) => !!cls && !!uid && (cls.teacherId === uid || cls.coTeachers?.[uid]?.role === 'co');
+const teaches = (cls, uid) => teachesNow(cls, uid);
 const looksOn = (cls, uid) => teaches(cls, uid) || cls?.coTeachers?.[uid]?.role === 'viewer';
 export const MOST_THINGS = 300;
 const inside = (path, folder) => path === folder || path.startsWith(folder + '/');

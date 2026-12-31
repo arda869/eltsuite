@@ -1,4 +1,5 @@
 import { HttpsError } from 'firebase-functions/v2/https';
+import { coversNow } from './cover-rules.js';
 
 // A teacher who is a learner in someone else's class. The learner's account stays as it is: the class's teacher made it,
 // and it has its own code and PIN. What is kept here is only a link to it from the teacher's own account
@@ -25,7 +26,7 @@ async function teacher(db, auth) {
   if (account.get('suspended') === true) throw say('permission-denied', 'This account is suspended.');
   return auth.uid;
 }
-const teaches = (c, uid) => c.teacherId === uid || !!c.coTeachers?.[uid] || (c.teacherIds ?? []).includes(uid);
+const teaches = (c, uid) => c.teacherId === uid || !!c.coTeachers?.[uid] || (c.teacherIds ?? []).includes(uid) || coversNow(c, uid);
 const isLesson = c => c.status === 'session' || 'session' in c; // a lesson file taught live
 /** When this account's PIN or password last changed. Anything signed in before that has to sign in again. */
 const stampOf = identity => String(identity?.tokensValidAfterTime ?? '');

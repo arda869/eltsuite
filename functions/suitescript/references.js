@@ -2,6 +2,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { suiteScriptId, validSuiteScriptId } from './id.js';
+import { teachesNow } from '../learning/cover-rules.js';
 
 const safeKey = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'This item isn’t available here. Choose it again from My Files.');
@@ -24,7 +25,7 @@ async function checkAudience(db, uid, kind, item, destination) {
     const snap = await db.doc(`classes/${id}`).get();
     if (!snap.exists) throw denied();
     const room = snap.data();
-    if (room.teacherId !== uid && room.coTeachers?.[uid]?.role !== 'co') throw denied();
+    if (!teachesNow(room, uid)) throw denied();
     // An archive upload must be copied into the class media collection by the
     // existing media flow. A reusable shared document must already be shared
     // with the class; an ID itself never grants class access.

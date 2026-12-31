@@ -3,6 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from '../errors/schedule.js';
 import { linesIn, partOf, partsIn, samePart } from './recording-part.js';
+import { teachesNow } from '../learning/cover-rules.js';
 
 const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 const denied = () => new HttpsError('permission-denied', 'You don’t have access to this script here.');
@@ -42,8 +43,7 @@ export async function issueMediaQrGrantForTeacher(db, auth, input) {
   const [classSnap,itemSnap,taskSnap,accountSnap]=await Promise.all([cls.get(),itemRef.get(),taskRef.get(),db.doc(`accounts/${auth.uid}`).get()]);
   if(accountSnap.get('suspended')===true)throw denied();
   if(!classSnap.exists||!itemSnap.exists||!taskSnap.exists||classSnap.get('status')==='deleted')throw denied();
-  const coRole=classSnap.get('coTeachers')?.[auth.uid]?.role;
-  if(classSnap.get('teacherId')!==auth.uid&&coRole!=='co')throw denied();
+  if(!teachesNow(classSnap.data(),auth.uid))throw denied();
   const task=taskSnap.data(),content=task.restricted?(await taskRef.collection('private').doc('body').get()).get('content'):task.content;
   // A teacher may print before showing the task. The access callable checks
   // this placement's current visibility when a learner scans the QR code.
@@ -65,8 +65,7 @@ export async function accessMediaScript(db, auth, input, now = Date.now()) {
   ]);
   if(accountSnap?.get('suspended')===true)throw denied();
   if (!classSnap.exists || !itemSnap.exists || !taskSnap.exists || classSnap.get('status') === 'deleted') throw denied();
-  const coRole = classSnap.get('coTeachers')?.[auth?.uid]?.role;
-  const teacher = !!auth?.uid && (classSnap.get('teacherId') === auth.uid || coRole === 'co');
+  const teacher = teachesNow(classSnap.data(), auth?.uid);
   if (!teacher && !memberSnap?.exists) {
     if (!grant) throw denied();
     const qr = await db.doc(`mediaQrGrants/${grant}`).get();

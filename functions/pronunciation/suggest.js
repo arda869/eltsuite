@@ -12,6 +12,7 @@ import { judge, smoothOf } from './rules.js';
 import { NotSetUp } from './not-set-up.js';
 import { filesOf, no, valid } from './tries.js';
 import { checkWording, heardAs } from './wording.js';
+import { teachesNow } from '../learning/cover-rules.js';
 
 export const checkId = (taskId, uid, nodeId) => `${taskId}_${uid}_${nodeId}`;
 /** Everyone's suggestions for one practice wait together, as writing and conversations do (functions/learning/feedback-checks.js).
@@ -72,7 +73,7 @@ export async function suggestForTeacher(db, auth, data, { service, word, charge,
   const { classId, taskId, learnerUid, nodeId, fileId } = data ?? {};
   if (![classId, taskId, learnerUid, nodeId, fileId].every(valid)) throw new HttpsError('invalid-argument', 'Choose a recording.');
   const cls = db.doc(`classes/${classId}`), c = await cls.get();
-  if (!c.exists || (c.get('teacherId') !== auth.uid && c.get(`coTeachers.${auth.uid}.role`) !== 'co')) throw no('Only the class’s teachers can do this.');
+  if (!c.exists || !teachesNow(c.data(), auth.uid)) throw no('Only the class’s teachers can do this.');
   // How it sounded, as the teacher wrote it. It is kept with the suggestions, where no learner can read it, and needs no AI.
   if (data.action === 'heard') {
     const answer = await cls.collection('answers').doc(`${taskId}_${learnerUid}`).get();

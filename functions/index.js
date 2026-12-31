@@ -9,6 +9,7 @@ export { renameLearner, moveLearner } from './learners/change.js';
 export { deleteClass } from './learners/class.js';
 export { learningClass } from './learning/learning.js';
 export { organisationTeacher, organisationLeaver } from './orgs/index.js';
+export { coverTeacher, coverDays, coverAccountChanged, coverClassChanged } from './learning/cover-endpoints.js';
 export { lessonDeleted } from './learning/lesson-deleted.js';
 export { askAnswered } from './learning/ask.js';
 export { dueDateMoved } from './learning/due-moved.js';
@@ -65,6 +66,7 @@ import { isClassChat } from './messaging/class-rules.js';
 import { saidIn } from './messaging/preview.js';
 import { laterJob } from './messaging/later-job.js';
 import { whoBlocked } from './safety/pairs.js';
+import { coverLine } from './learning/cover-rules.js';
 
 initializeApp();
 export { appliedLinguistics, appliedLinguisticsAnalysis } from './linguistics/index.js';
@@ -210,8 +212,8 @@ export const pushCallRing = onDocumentWritten({ document: 'callRings/{key}', reg
 // How a report ended, or that a class has one: the notice waits in Messages, and this says only that it is there.
 export const pushReportNews = onDocumentWritten({ document: 'reportNews/{id}', region: 'us-central1', maxInstances: 2 }, async (event) => {
   const n = event.data?.after.data();
-  if (!n?.to || event.data.before.exists) return;
-  await sendTo([n.to], { title: 'ELT Suite', body: n.kind === 'result' ? 'There is an answer to your report.' : 'There is a notice for you in Messages.', link: '/messages', tag: 'report-' + event.params.id }, 86400);
+  if (!n?.to || (event.data.before.exists && !(n.kind === 'cover' && event.data.before.get('at') !== n.at))) return;
+  await sendTo([n.to], { title: 'ELT Suite', body: n.kind === 'cover' ? coverLine(n) : n.kind === 'result' ? 'There is an answer to your report.' : 'There is a notice for you in Messages.', link: n.kind === 'cover' && n.you && n.what !== 'ended' ? '/classes' : '/messages', tag: 'report-' + event.params.id }, 86400);
 });
 
 export { videoStudio, convertVideo, refreshVideoJobs } from './video/index.js';

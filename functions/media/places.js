@@ -1,7 +1,8 @@
+import { teachesNow } from '../learning/cover-rules.js';
 export const id = value => typeof value === 'string' && /^[\w-]{1,150}$/.test(value);
 
 /** Who may decide about a class's recordings: its teacher and its co-teachers. */
-export const teachesIn = (cls, uid) => !!uid && (cls?.teacherId === uid || cls?.coTeachers?.[uid]?.role === 'co');
+export const teachesIn = (cls, uid) => teachesNow(cls, uid);
 
 // A recording in My Files says where its copies are (home, copies). The teacher writes that list, so each place
 // is checked: only their own files and the classes they teach.

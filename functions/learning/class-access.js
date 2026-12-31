@@ -4,6 +4,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getDatabase } from 'firebase-admin/database';
 import { refreshClassDocumentAccess } from '../collab/access.js';
 import { syncNotebookAccess } from '../collab/notebook.js';
+import { coveringNow } from './cover-rules.js';
 
 const RTDB = 'https://lesson-lit-default-rtdb.asia-southeast1.firebasedatabase.app';
 const validId = id => typeof id === 'string' && id.length > 0 && id.length < 150 && !id.includes('/');
@@ -15,6 +16,8 @@ export async function syncClassAccess(db, realtime, classId, requester) {
   const c = snap.data();
   const teachers = Object.fromEntries(Object.entries(c.coTeachers ?? {})
     .filter(([, entry]) => entry?.role === 'co').map(([uid]) => [uid, true]));
+  // A cover teacher has the last moment of their days here, and database.rules.json looks at the clock.
+  for (const [uid, t] of coveringNow(c)) teachers[uid] = t.until;
   if (requester && requester !== c.teacherId && !teachers[requester])
     throw new HttpsError('permission-denied', 'Only this class’s teachers can control the live lesson.');
   if (requester && (await db.doc(`accounts/${requester}`).get()).get('suspended') === true) throw new HttpsError('permission-denied', 'This account is suspended.');
@@ -28,15 +31,15 @@ export const claimLiveClass = onCall({ region: 'us-central1', maxInstances: 10 }
   return syncClassAccess(getFirestore(), getDatabase(undefined, RTDB), req.data?.classId, req.auth.uid);
 });
 
+const who = c => JSON.stringify([c?.teacherId, c?.coTeachers ?? {}, c?.cover ?? {}]);
 export const classTeachingAccessChanged = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 10, retry: true }, async event => {
   const before = event.data?.before.data();
   const after = event.data?.after.data();
   const at = Date.parse(event.time ?? '') || Date.now();
   // The notebook also closes when the class is archived (functions/collab/notebook.js).
-  if (after && (!before || before.status !== after.status || before.teacherId !== after.teacherId || JSON.stringify(before.coTeachers ?? {}) !== JSON.stringify(after.coTeachers ?? {})))
+  if (after && (!before || before.status !== after.status || who(before) !== who(after)))
     await syncNotebookAccess(getFirestore(), getDatabase(undefined, RTDB), event.params.classId, at);
-  if (before && after && before.teacherId === after.teacherId
-      && JSON.stringify(before.coTeachers ?? {}) === JSON.stringify(after.coTeachers ?? {})) return;
+  if (before && after && who(before) === who(after)) return;
   if (!event.data?.after.exists) {
     await getDatabase(undefined, RTDB).ref().update({ [`classOwners/${event.params.classId}`]: null, [`classTeachers/${event.params.classId}`]: null, [`copies/${event.params.classId}`]: null,
       [`notebookAccess/${event.params.classId}`]: null, [`notebookFlags/${event.params.classId}`]: null, [`notebookPages/${event.params.classId}`]: null, [`notebookPoint/${event.params.classId}`]: null });

@@ -1,5 +1,6 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
+import { coversNow } from './cover-rules.js';
 
 const validId = value => typeof value === 'string' && value.length > 0 && value.length < 150 && !value.includes('/');
 
@@ -15,7 +16,7 @@ export async function learnerDiscussionTimelineFor(db, auth, data) {
     db.doc(`classes/${classId}/learners/${learnerId}`).get(),
   ]);
   const c = classSnap.data();
-  if (!c || (c.teacherId !== auth.uid && !['co', 'viewer'].includes(c.coTeachers?.[auth.uid]?.role))) {
+  if (!c || (c.teacherId !== auth.uid && !['co', 'viewer'].includes(c.coTeachers?.[auth.uid]?.role) && !coversNow(c, auth.uid))) {
     throw new HttpsError('permission-denied', 'You don’t have access to this class.');
   }
   // One who was moved to another class still has their posts here.

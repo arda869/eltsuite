@@ -1,7 +1,8 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { chatsFollowClass, teachersIn } from './class-shut.js';
+import { chatsFollowClass, coversInChat, teachersIn } from './class-shut.js';
+import { coveringNow, teachesNow } from '../learning/cover-rules.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
 import { CLASS_CHAT, messageRules, isClassChat, shutState } from './class-rules.js';
 
@@ -18,8 +19,8 @@ const open = (c) => !!c && c.status !== 'deleted' && c.status !== 'session' && !
 
 /** The class's teachers, in its chat: key → name. One who can only look stays if they were in it already. A class that
  *  waits for a teacher has nobody: its chat goes on for its learners, and whoever takes it over is let in. */
-function teachersOf(c, was = []) {
-  return new Map([...(hasTeacher(c) ? [[c.teacherId, c.teacherName || '']] : []), ...Object.entries(c.coTeachers ?? {}).filter(([k, t]) => t?.role === 'co' || was.includes(k)).map(([k, t]) => [k, t?.name || ''])]);
+function teachersOf(c, was = [], now = Date.now()) {
+  return new Map([...(hasTeacher(c) ? [[c.teacherId, c.teacherName || '']] : []), ...Object.entries(c.coTeachers ?? {}).filter(([k, t]) => t?.role === 'co' || was.includes(k)).map(([k, t]) => [k, t?.name || '']), ...coveringNow(c, now).map(([k, t]) => [k, t.name || ''])]);
 }
 const chatOfClass = (db, classId) => db.collection('chats').where('classId', '==', classId).where('createdBy', '==', CLASS_CHAT).limit(1);
 const orgPolicy = async (tx, db, c) => (validId(c.org) ? (await tx.get(db.doc(`orgs/${c.org}`))).data()?.policy : null) ?? null;
@@ -50,7 +51,7 @@ export async function classChatFor(db, classId, { make = false, now = Date.now()
         .sort((a, b) => (b.get('lastAt') ?? 0) - (a.get('lastAt') ?? 0))[0];
       adopt = !!there;
     }
-    const was = there?.data() ?? {}, teachers = teachersOf(c, was.members);
+    const was = there?.data() ?? {}, teachers = teachersOf(c, was.members, now);
     // Messages off for the whole class: who is in the chat stays, to read it. The class chat off: only the teachers.
     const learners = !r.shown ? [] : (await tx.get(root.collection('learners'))).docs;
     const people = new Map([
@@ -60,9 +61,10 @@ export async function classChatFor(db, classId, { make = false, now = Date.now()
     const right = {
       members: [...people.keys()], names: Object.fromEntries([...people].map(([k, p]) => [k, p.name])), roles: Object.fromEntries([...people].map(([k, p]) => [k, p.role])),
     };
+    const cover = coversInChat(c, right.members, now);
     if (!there) {
       const ref = db.doc(`chats/class_${classId}`);
-      tx.create(ref, { ...right, kind: 'group', title: c.name, className: c.name, classId, createdBy: CLASS_CHAT, at: now, lastAt: now, seen: {} });
+      tx.create(ref, { ...right, ...(cover ? { cover } : {}), kind: 'group', title: c.name, className: c.name, classId, createdBy: CLASS_CHAT, at: now, lastAt: now, seen: {} });
       return ref.id;
     }
     const off = r.shown ? undefined : true; // nobody writes while learners aren't in it: what is said there is for the class
@@ -70,6 +72,7 @@ export async function classChatFor(db, classId, { make = false, now = Date.now()
       ...(was.off === off ? {} : { off: off ?? FieldValue.delete() }),
       ...(same([...(was.members ?? [])].sort(), [...right.members].sort()) ? {} : { members: right.members }), // the order is nobody's
       ...(same(sorted(was.names), sorted(right.names)) ? {} : { names: right.names }), ...(same(sorted(was.roles), sorted(right.roles)) ? {} : { roles: right.roles }),
+      ...(same(sorted(was.cover), sorted(cover)) ? {} : { cover: cover ?? FieldValue.delete() }),
       ...(adopt ? { createdBy: CLASS_CHAT, madeBy: was.createdBy, className: c.name } : named(was, c)),
     };
     if (Object.keys(patch).length) tx.update(there.ref, patch);
@@ -103,18 +106,18 @@ export async function openClassChatsFor(db, auth, data) {
   if (!ids.length || ids.length > MOST || !ids.every(validId)) throw new HttpsError('invalid-argument', 'Choose a class.');
   const [profile, account, ...classes] = await db.getAll(db.doc(`users/${auth.uid}`), db.doc(`accounts/${auth.uid}`), ...ids.map((id) => db.doc(`classes/${id}`)));
   if (account.data()?.suspended === true) throw new HttpsError('permission-denied', 'This account is suspended.');
-  const mine = classes.filter((d) => d.exists && (d.get('teacherId') === auth.uid || d.data().coTeachers?.[auth.uid]?.role === 'co' || (profile.data()?.role === 'learner' && profile.data().classId === d.id)));
+  const mine = classes.filter((d) => d.exists && (teachesNow(d.data(), auth.uid) || (profile.data()?.role === 'learner' && profile.data().classId === d.id)));
   const chats = {};
   for (const d of mine) { const id = await classChatFor(db, d.id, { make: true }); if (id) chats[d.id] = id; }
   return { chats };
 }
 export const openClassChats = onCall({ region: 'us-central1', maxInstances: 5, timeoutSeconds: 120 }, (req) => openClassChatsFor(getFirestore(), req.auth, req.data));
 
-const shapes = (c) => [c?.name, c?.teacherId, c?.coTeachers ?? {}, c?.messaging?.mode === 'off', c?.messaging?.chat ?? true, c?.status, c?.org ?? null];
+const shapes = (c) => [c?.name, c?.teacherId, c?.coTeachers ?? {}, c?.cover ?? {}, c?.messaging?.mode === 'off', c?.messaging?.chat ?? true, c?.status, c?.org ?? null];
 /** The class's name, teachers or class chat changed. A new class gets its chat with it. */
 export const classChatFollows = onDocumentWritten({ document: 'classes/{classId}', region: 'us-central1', maxInstances: 5, retry: true }, async (event) => {
   const before = event.data?.before.data(), after = event.data?.after.data();
-  if (before && (shutState(before) !== shutState(after) || String(teachersIn(before).sort()) !== String(teachersIn(after).sort()))) await chatsFollowClass(getFirestore(), event.params.classId, FieldValue.delete(), teachersIn(before));
+  if (before && (shutState(before) !== shutState(after) || !same(before.cover, after?.cover) || String(teachersIn(before).sort()) !== String(teachersIn(after).sort()))) await chatsFollowClass(getFirestore(), event.params.classId, FieldValue.delete(), [...teachersIn(before), ...Object.keys(before.cover ?? {})]);
   if (!open(after) || (before && same(shapes(before), shapes(after)))) return;
   await classChatFor(getFirestore(), event.params.classId, { make: !before || messageRules(after).chat !== messageRules(before).chat });
 });

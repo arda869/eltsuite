@@ -16,6 +16,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { shownContent, shownKey, splitKey } from '../ai/import-question-core.js';
 import { COUNTDOWN_MS, GRACE_MS, MAX_PLAYERS, SELF_READY_MS, cleanName, cleanResponses, findBlock, newCode, newToken, publicSlide, ranked, revealFor, scoreAnswer, slideLabel, slidesOf, uniqueName } from './engine.js';
+import { teachesNow } from '../learning/cover-rules.js';
 
 const fail = (code, message) => {
   throw new HttpsError(code, message);
@@ -34,7 +35,7 @@ async function caller(db, auth) {
 
 async function teachesClass(db, uid, classId) {
   const c = await get(db, 'classes/' + classId);
-  return !!c && (c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co');
+  return teachesNow(c, uid);
 }
 
 const taskContent = async (db, base, task) => (task.restricted ? (await get(db, base + '/private/body'))?.content : task.content);

@@ -26,6 +26,7 @@ import { aboutOf, boardForm, boardOf, needsOf, readBoard, sharedView, themedIn }
 import { clearSurvey } from './clear.js';
 import { placeNow } from './place.js';
 import { hasTeacher } from '../orgs/no-teacher.js';
+import { teachesNow } from '../learning/cover-rules.js';
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE, WINDOW = 10 * MINUTE, SHARDS = 8;
 export const MOST_ANSWERS = 5000; // in one round
@@ -70,7 +71,7 @@ async function deskOf(db, caller, id) {
   return { file, me, state: state.exists ? state.data() : null };
 }
 const working = me => { if (!me.ok) fail('permission-denied', 'Your account is paused, so this can’t change just now.'); };
-const teachesIt = (c, uid) => hasTeacher(c) && (c.teacherId === uid || c.coTeachers?.[uid]?.role === 'co');
+const teachesIt = (c, uid) => hasTeacher(c) && teachesNow(c, uid);
 const fresh = (owner, id) => ({ owner, docId: id, anonymous: false, locked: false, rounds: [], to: { classes: {}, org: null, people: {} }, classIds: [], link: null, v: 0 });
 const newRound = (n, now, ai) => ({ ai,  n, at: now, open: true, closesAt: null, most: null, count: 0, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 0, link: 0 }, packs: 1, splits: [], final: false, form: 1, shape: 1, v: 0 });
 

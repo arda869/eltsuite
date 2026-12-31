@@ -1,6 +1,7 @@
 import { fixedSchema } from './cached-text.js';
 import { isWay } from '../speech/ways.js';
 import { sourceSchema } from './research.js';
+import { teachesNow } from '../learning/cover-rules.js';
 // Shared, dependency-free validation for the pilot. Never trust model or browser output.
 export const methods = ['Recommend', 'PPP', 'TTT', 'Task-based', 'Guided discovery', 'Text-based', 'Skills'];
 const string = { type: 'string', minLength: 1, maxLength: 6000 };
@@ -97,7 +98,7 @@ export function checkSequence(value, duration) {
 }
 export function canPlan(uid, profile, account, classData) {
   return profile?.role === 'teacher' && account?.suspended !== true && account?.over !== true &&
-    (classData?.teacherId === uid || classData?.coTeachers?.[uid]?.role === 'co');
+    teachesNow(classData, uid);
 }
 // Our own words, that the provider may keep for a while (cached-text.js).
 fixedSchema(outlineSchema, planSchema, reviewSchema, { $defs: { stageContent: {} } }, '#/$defs/stageContent');

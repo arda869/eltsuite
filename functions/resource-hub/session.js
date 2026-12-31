@@ -11,6 +11,7 @@ import { mergeKey, splitKey } from '../ai/import-question-core.js';
 import { countTry } from '../learning/tries.js';
 import { documentKey, ownerOf } from '../collab/owner.js';
 import { cleanName, newCode, uniqueName } from '../quiz/engine.js';
+import { coversNow, grantedNow } from '../learning/cover-rules.js';
 
 const ID = /^[A-Za-z0-9_-]{1,150}$/;
 const MINUTE = 60 * 1000;
@@ -265,7 +266,7 @@ async function start(db, auth, data, now, context) {
     if (!space || space.includes(':')) return spaces.includes(space) || space === `doc:${fileId}`;
     if (!ID.test(space)) return false;
     const cls = await db.doc(`classes/${space}`).get();
-    return cls.exists && (cls.get('teacherId') === uid || !!cls.data().coTeachers?.[uid]);
+    return cls.exists && (cls.get('teacherId') === uid || !!cls.data().coTeachers?.[uid] || coversNow(cls.data(), uid));
   };
   const forward = new Map();
   const copied = [];
@@ -299,7 +300,7 @@ async function start(db, auth, data, now, context) {
     forward.set(key, fresh);
     documents.push([fresh, attrs, '']);
     // The starting text comes along when this teacher may read it where it is.
-    const reads = (await context.realtime.ref(`collabAccess/${key}~t/read/${uid}`).get()).val() === true;
+    const reads = grantedNow((await context.realtime.ref(`collabAccess/${key}~t/read/${uid}`).get()).val());
     const template = reads && (await context.realtime.ref(`collab/${key}~t`).get()).val();
     if (template) await context.realtime.ref(`collab/${fresh}~t`).set({ ...(template.u ? { u: template.u } : {}), ...(template.snap ? { snap: template.snap } : {}) });
   }

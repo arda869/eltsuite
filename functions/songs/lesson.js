@@ -1,6 +1,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { responseText } from '../ai/memories.js';
 import { classProfile } from '../messaging/class-rules.js';
+import { teachesNow } from '../learning/cover-rules.js';
 const short=(x,n)=>typeof x==='string'?x.slice(0,n):'';
 export function lessonReference(value){
   if(value==null)return null;
@@ -10,7 +11,7 @@ export function lessonReference(value){
 export async function songLessonContext(db,uid,value){
   const reference=lessonReference(value);if(!reference)return null;
   const cls=await db.doc(`classes/${reference.classId}`).get(),c=cls.data();
-  if(!c||c.status==='deleted'||(c.teacherId!==uid&&c.coTeachers?.[uid]?.role!=='co'))throw new HttpsError('permission-denied','Choose a lesson from a classroom you teach.');
+  if(!c||c.status==='deleted'||!teachesNow(c,uid))throw new HttpsError('permission-denied','Choose a lesson from a classroom you teach.');
   const lesson=await cls.ref.collection('items').doc(reference.itemId).get();
   if(!lesson.exists||lesson.get('type')!=='lesson')throw new HttpsError('not-found','We couldn’t find this lesson. Choose another one.');
   const tasks=await lesson.ref.collection('tasks').orderBy('order').limit(6).get();
