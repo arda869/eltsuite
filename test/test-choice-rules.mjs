@@ -13,6 +13,7 @@ const { initializeApp, deleteApp } = need('firebase-admin/app');
 const { getFirestore } = need('firebase-admin/firestore');
 const { assessTaskForLearner, reopenExam, runExamForLearner, setExtraTime, settleExam } = await import('../functions/learning/assessment.js');
 const { clearDeletedLesson } = await import('../functions/learning/lesson-deleted.js');
+const { remarkTask } = await import('../functions/learning/remark.js');
 const projectId = 'demo-test-choice', env = await initializeTestEnvironment({ projectId, firestore: { rules: readFileSync('firestore.rules', 'utf8') } });
 const app = initializeApp({ projectId }, 'test-choice'), db = getFirestore(app);
 const teacher = { uid: 'owner', token: {} }, mia = { uid: 'mia-u', token: {} }, leo = { uid: 'leo-u', token: {} };
@@ -109,6 +110,22 @@ try {
   await setExtraTime(db, teacher, { classId: 'c1', scope: 'i_old', itemId: 'old', learnerId: 'mia', extra: { minutes: 15 } });
   await runExamForLearner(db, mia, { classId: 'c1', scope: 'i_old', action: 'start' });
   assert.deepEqual((await db.doc(`${C}/examRuns/i_old_mia-u`).get()).get('extra'), { minutes: 15 });
+
+  // Self-practice done again: the server keeps the first try, a learner can't write one, and a right answer put right changes it.
+  await put(`${C}/items/p1`, { type: 'practice', title: 'Homework', hidden: false, locked: false });
+  await put(`${C}/items/p1/tasks/b`, { hidden: false, locked: false, content }); await put(`${C}/items/p1/tasks/b/private/key`, { g1: { kind: 'gap', answers: ['one'] }, g2: { kind: 'gap', answers: ['two'] } });
+  const b = at(l, 'answers/b_leo-u'), work = { classId: 'c1', itemId: 'p1', taskId: 'b' }, saved = async () => (await db.doc(`${C}/answers/b_leo-u`).get()).data();
+  const write = (more) => setDoc(b, { learnerUid: 'leo-u', learnerId: 'leo', itemId: 'p1', taskId: 'b', ...more }, { merge: true });
+  await assertFails(write({ responses: { g1: 'one' }, first: { score: 2, total: 2, responses: {} } }));
+  await assertSucceeds(write({ responses: { g1: 'one', g2: 'deux' } }));
+  await assessTaskForLearner(db, leo, { ...work, action: 'check' }); assert.equal((await saved()).first, undefined, 'one try is not a first and a latest');
+  await assessTaskForLearner(db, leo, { ...work, action: 'reset', all: true });
+  assert.deepEqual((await saved()).first, { score: 1, total: 2, responses: { g1: 'one', g2: 'deux' } });
+  await assertFails(updateDoc(b, { 'first.score': 2 }));
+  await assertSucceeds(write({ responses: { g1: 'one', g2: 'two' } })); await assessTaskForLearner(db, leo, { ...work, action: 'check' });
+  assert.equal((await saved()).score, 2); assert.equal((await saved()).first.score, 1);
+  await db.doc(`${C}/items/p1/tasks/b/private/key`).update({ 'g2.answers': ['two', 'deux'] }); await remarkTask(db, work);
+  assert.equal((await saved()).score, 2); assert.equal((await saved()).first.score, 2, 'the first try is marked again too');
 
   // What a learner always has (support) counts in a test they start, unless this test has its own. It isn't kept as this test's.
   await put(`${C}/support/leo`, { extra: 50 }); await put(`${C}/support/mia`, { size: 'XL' });

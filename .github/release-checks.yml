@@ -302,3 +302,8 @@ steps:
   - name: Marks for work with no Check, empty questions, averages and learnt words (Firebase simulated)
     timeout-minutes: 10
     run: node test/marks-shown.mjs
+  - name: A test in self-practice, extra time, and the first try beside the latest (Firebase simulated)
+    timeout-minutes: 10
+    run: node test/test-choice.mjs
+  - name: A test in self-practice, extra time, and the first try beside the latest (access rules and server)
+    run: npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-test-choice "node test/test-choice-rules.mjs"

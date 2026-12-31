@@ -704,7 +704,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
             <div className={'pp-right' + (set.two ? ' is-left' : '')} style={put(set.right)}>{clockFace}{!signs && !kind.talk && <Score value={play ? ownScore(game, play, people, me) + (yours ? extra : 0) : 0} feel={feel.current} still={calmNow()} />}{!apart && rival}</div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
           {kind.talk && set?.panel && running && !moment?.ended && (hits.some((h) => h.id === 'potato') ? <button type="button" className="pp-go" style={put(set.panel)} onClick={() => world.current?.press('potato')}>Pass the potato</button> : <p className="pp-wait" style={put(set.panel)}>Wait for your turn</p>)}
           {spots && <div className="mini-facts"><div className="pp-right" style={put(spots.time)}>{who}{clockFace}{!apart && rival}<PurseBox game={game} play={play} g={at} own={helping} /><b className="mini-said">Question {count} of {words.length}</b></div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
-          {!planned && left !== null && <div className="mini-time" role="timer" aria-label={`${clockWords(Math.ceil(left))} left`}><i style={{ width: `${(left / game.settings.time) * 100}%` }} /></div>}
+          {!planned && left !== null && <div className="mini-time" role="timer" aria-label={`${clockWords(Math.ceil(left * pace))} left`}><i style={{ width: `${(left / game.settings.time) * 100}%` }} /></div>}
           {!planned && <div className="mini-facts">
             {signs ? sides : <>
             {flat && words.length <= 12 ? <span className="mini-dots" role="img" aria-label={`${cap(kind.noun[0])} ${count} of ${words.length}`}>{words.map((_, i) => <i key={i} className={i + 1 === count ? 'is-now' : i < count ? 'is-done' : ''} />)}</span>
@@ -723,7 +723,7 @@ export function MiniPlayer({ game, onAnswer, onDone, learner = false, start = fa
         {!inside && !over && <div className="mini-cover is-start">{app && <button type="button" className="mini-leave" aria-label="Leave the game" title="Leave the game" onClick={() => void leave()}><Icon d="M6 6l12 12M18 6L6 18" /></button>}<div className={'mini-card is-title' + (beside ? ' is-beside' : '')}>
           <div ref={nameSign} className="mini-name">
             <h3>{title}</h3>
-            <p>{many(words.length, kind.noun)}{timeLeft(game, 0) ? ` · ${clockWords(game.settings.time)}` : ''}</p>
+            <p>{many(words.length, kind.noun)}{timeLeft(game, 0) ? ` · ${clockWords(Math.round(game.settings.time * pace))}` : ''}</p>
           </div>
           <div ref={playFoot} className="mini-foot">
             {!still && <div className="mini-row">{kind.listen && !loud ? <button type="button" className="mini-other" onClick={hear}>Turn sound on</button> : <i className="mini-even" />}<button type="button" className="mini-go" onClick={begin}><Icon d={PLAY} fill />{begun ? 'Carry on' : 'Play'}</button>{sound}</div>}
