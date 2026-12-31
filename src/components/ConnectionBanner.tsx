@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { plainWords, usePageWords, workIsKept } from '../lib/offlineWords';
 
-// While the device is offline: work is kept and sent later. At the bottom, so it covers no search and no title;
+// While the device is offline: what that means on this page (lib/offlineWords.ts). At the bottom, so it covers no search and no title;
 // on a small screen it is a strip under a task's buttons, never over them.
 export function ConnectionBanner() {
   const [online, setOnline] = useState(() => navigator.onLine);
-  const [back, setBack] = useState(false);
+  const [back, setBack] = useState(false), own = usePageWords();
   useEffect(() => {
     const on = () => {
       setOnline(true);
@@ -33,7 +34,7 @@ export function ConnectionBanner() {
   return (
     <div ref={ref} className={'conn-banner' + (online ? ' ok' : '')} role="status">
       <span className="conn-dot" aria-hidden="true" />
-      {online ? 'You’re back online.' : 'You’re offline. Your work is saved on this device.'}
+      {online ? 'You’re back online.' : own || plainWords(workIsKept())}
     </div>
   );
 }

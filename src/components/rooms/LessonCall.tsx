@@ -2,7 +2,8 @@ import { dayDiff } from '../../lib/days';
 import { serverNow } from '../../lib/serverTime';
 import { PaneTabs, type PaneTab } from '../PaneTabs';
 import { RecordingNotice } from '../LessonRecording';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { JoinHelp } from '../JoinHelp';
 import { createPortal } from 'react-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -48,6 +49,7 @@ type Props = {
   avatars: Record<string, string>;
   taskName?: string; // what the Task tab is called while the notebook is open
   answers: ReactNode; // the live answers grid
+  /** Help them join may be drawn: this teacher edits the class, and the class can't see it. */ helpJoin?: boolean;
   sharing: boolean; // the page is on a shared screen, so nothing private is drawn on it
   pane: HTMLElement | null; // where the pane goes: beside the task, or its own window
   own: boolean; // the pane is in its own window
@@ -381,7 +383,7 @@ export function LessonCall(p: Props) {
       ))}
     </section>
   );
-  const missingPart = missing.length > 0 && <Missing list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: classRoomUrl(c), title: c.name } : open} now={now} />;
+  const missingPart = missing.length > 0 && <Missing helps={p.helpJoin ? c : undefined} list={missing} face={face} seen={(id) => { const x = presence.find((y) => y.learnerId === id); return x && x.itemId === itemId && isOnline(x) ? 'In the lesson, not in the call' : lastSeen(x?.at?.toMillis?.()); }} open={open.group ? { ...open, url: classRoomUrl(c), title: c.name } : open} now={now} />;
 
   // Everyone in the call: a hand, somebody stuck or a problem first.
   const about = (id: string) => {
@@ -883,7 +885,7 @@ function useWholeRows(ref: React.RefObject<HTMLDivElement>, on: boolean) {
   });
 }
 
-function Missing({ list, face, seen, open, now }: { list: { id: string; name: string }[]; face: (id: string, size: number) => ReactNode; seen: (id: string) => string; open: OpenCall; now: number }) {
+function Missing({ list, face, seen, open, now, helps }: { /** The class, where a teacher may see how each learner signs in. */ helps?: ClassDoc; list: { id: string; name: string }[]; face: (id: string, size: number) => ReactNode; seen: (id: string) => string; open: OpenCall; now: number }) {
   const [rang, setRang] = useState<Record<string, number>>({});
   const [all, setAll] = useState(false);
   const calling = (id: string) => now - (rang[id] ?? 0) < 45_000;
@@ -895,11 +897,14 @@ function Missing({ list, face, seen, open, now }: { list: { id: string; name: st
     <section>
       <span className="rm-k rm-between">Not here yet{list.length > 1 && ` · ${list.length}`}{list.length > 1 && <button type="button" className="rm-link" onClick={() => list.filter((l) => !calling(l.id)).forEach((l) => ring(l.id))}>Call everyone</button>}</span>
       {(all ? list : list.slice(0, 4)).map((l) => (
-        <div className="rm-row" key={l.id}>
+        <Fragment key={l.id}>
+        <div className="rm-row">
           {face(l.id, 28)}
           <span className="g"><b>{firstName(l.name)}</b><small>{seen(l.id)}</small></span>
           <Btn size="sm" icon="phone" disabled={calling(l.id)} aria-label={calling(l.id) ? `Calling ${firstName(l.name)}` : `Call ${firstName(l.name)}`} onClick={() => ring(l.id)}>{calling(l.id) ? 'Calling…' : 'Call'}</Btn>
         </div>
+        {helps && <JoinHelp c={helps} id={l.id} name={l.name} row={(button) => <div className="jh-under">{button}</div>} />}
+        </Fragment>
       ))}
       {list.length > 4 && !all && <button type="button" className="rm-link" onClick={() => setAll(true)}>Show {list.length - 4} more</button>}
     </section>

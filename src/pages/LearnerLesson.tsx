@@ -147,6 +147,8 @@ import { ResponseSaveQueue, sameAnswer } from '../lib/responseSaveQueue';
 import { readProxy } from '../lib/proxy';
 import { beforeLeaving } from '../lib/learningTab';
 import { Chevron } from '../components/Chevron';
+import { liveLearner, useOfflineWords } from '../lib/offlineWords';
+import { useOffline } from '../lib/useOffline';
 import { useCloseGuard } from '../components/SaveState';
 import { CopyCursors, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
@@ -785,6 +787,9 @@ export function LearnerLesson() {
     }
   }
 
+  // A copy shared with others is not kept on this device: then the line promises nothing about answers.
+  const offline = useOffline();
+  useOfflineWords(liveHere && liveLearner(!copies.shared));
   // Everything saves by itself, so only a save that is held up says so.
   const notSaved = !copies.shared && (saves.status(current) === 'error' || saves.status(current) === 'waiting') && (
     <span className="save-dot pending"><button type="button" onClick={() => void saves.retry(current)}>{saves.status(current) === 'waiting' ? ' · No connection. Try again' : ' · Not saved. Try again'}</button></span>
@@ -1282,8 +1287,8 @@ export function LearnerLesson() {
                 {(copies.shared || copies.visiting) && <CopyCursors body={bodyRef} people={copies.people} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={responses} point={copies.point} pointers={copies.pointers} />}
                 {synced && (
                   <div className="sync-banner" role="status">
-                    <span className="live-dot" aria-hidden="true" />
-                    You’re following {live?.teacherName ?? tr('your teacher')}. Your screen changes with the class.
+                    {offline ? 'Your screen will change with the class again when you’re back online.' : <><span className="live-dot" aria-hidden="true" />
+                    You’re following {live?.teacherName ?? tr('your teacher')}. Your screen changes with the class.</>}
                   </div>
                 )}
                 {over.waiting && (

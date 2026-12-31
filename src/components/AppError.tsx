@@ -1,6 +1,7 @@
 import { fetchingAhead } from '../lib/fetchAhead';
 import { Component, type ReactNode } from 'react';
 import { tellFault } from '../lib/faults';
+import { KEPT, workIsKept } from '../lib/offlineWords';
 import { Wordmark } from './Mark';
 
 // When a part of the app fails to load (often: a new version was published while the tab was
@@ -65,7 +66,7 @@ export class AppError extends Component<{ children: ReactNode }, { err: unknown 
         <main className="app-err">
           <Wordmark />
           <h1 role="alert">You’re offline, so we couldn’t open this page</h1>
-          <p>Check your connection. The page will open by itself when you’re back online. Your work is saved on this device.</p>
+          <p>Check your connection. The page will open by itself when you’re back online.{workIsKept() && ' ' + KEPT}</p>
           {window.history.length > 1 && <span className="app-err-acts"><button type="button" className="btn primary" onClick={() => window.history.back()}>Go back</button></span>}
         </main>
       );

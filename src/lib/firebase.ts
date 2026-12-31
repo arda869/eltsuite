@@ -23,10 +23,14 @@ export const auth = inApp() ? initializeAuth(app, { persistence: indexedDBLocalP
 // The device cache is shared by all open tabs, and only one tab talks to the server for all of them,
 // using its own sign-in. A view-as-learner tab is signed in as someone else, so it keeps a cache of
 // its own; sharing would send the teacher's requests with the learner's sign-in, and they would fail.
+/** Whether edits made with no connection are kept on this device: not in a tab that keeps its cache to itself. */
+export let keepsOnDevice = false;
 function makeDb() {
   if (proxyTab || usingTemporaryFirestore()) return initializeFirestore(app, { localCache: memoryLocalCache() });
   try {
-    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    const kept = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    keepsOnDevice = true;
+    return kept;
   } catch {
     return initializeFirestore(app, { localCache: memoryLocalCache() });
   }
