@@ -1,4 +1,5 @@
 import { usageCost } from './budget.js';
+import { ContractValidationError, validate } from './contract.js';
 // Only these fixed messages cross the callable boundary. Never expose provider
 // response bodies, keys, prompts, generated content, or arbitrary exception text.
 const messages = {
@@ -46,7 +47,7 @@ export class OutputValidationError extends GenerationError {
   constructor({ usage, diagnostic, candidate }) {
     super('output_validation');
     let knownUsage = null;
-    try { usageCost(usage); knownUsage = Object.freeze({ inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, ...(usage.model ? { model: usage.model } : {}) }); } catch { /* Unknown usage cannot authorise a repair or a refund. */ }
+    try { usageCost(usage); knownUsage = Object.freeze({ inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, ...(usage.cacheWriteTokens ? { cacheWriteTokens: usage.cacheWriteTokens } : {}), ...(usage.model ? { model: usage.model } : {}) }); } catch { /* Unknown usage cannot authorise a repair or a refund. */ }
     const expected = expectedTextConstraint(diagnostic);
     const validation = Object.freeze(diagnostic?.kind === 'schema' && validationRules.has(diagnostic.rule)
       ? { kind: 'schema', path: typeof diagnostic.path === 'string' && diagnostic.path.length <= 200 && /^output(?:\.[A-Za-z_][\w-]*|\[\d+\])*$/.test(diagnostic.path) ? diagnostic.path : 'output', rule: diagnostic.rule, ...(expected ? { expected } : {}) }
@@ -55,6 +56,16 @@ export class OutputValidationError extends GenerationError {
     if (knownUsage && validation.kind === 'schema' && candidate && typeof candidate === 'object' && Buffer.byteLength(JSON.stringify(candidate), 'utf8') <= 200000)
       Object.defineProperty(this, 'candidate', { value: candidate, enumerable: false });
     outputValidationDetails.set(this, { usage: knownUsage, validation });
+  }
+}
+/** Reads a model's complete answer. One that breaks the format keeps what it cost, and what it said when there is enough
+ * of it to put right, so a small slip doesn't throw a whole paid answer away. Every text provider uses this. */
+export function readOutput(schema, text, usage) {
+  let value;
+  try { value = JSON.parse(text); } catch { throw new OutputValidationError({ usage, diagnostic: { kind: 'json' } }); }
+  try { return validate(schema, value); } catch (error) {
+    if (!(error instanceof ContractValidationError)) throw new GenerationError('output_validation');
+    throw new OutputValidationError({ usage, diagnostic: { kind: 'schema', path: error.path, rule: error.rule, expected: error.expected }, candidate: value });
   }
 }
 export function outputValidationDiagnostic(error) {

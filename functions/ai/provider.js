@@ -7,8 +7,8 @@ import { catalogueInstructions, catalogueReviewInstructions } from './catalogue.
 import { editorialStandard } from './editorial.js';
 import { memoryInstructions } from './memories.js';
 import { materialsPrinciples, contentStandards, audienceStandards, originalityStandard, referenceLessonStandard, receptiveInputStandard, trainerSessionStandard } from './pedagogy.js';
-import { GenerationError, httpFailure } from './errors.js';
-import { validate, generationSchema } from './contract.js';
+import { GenerationError, httpFailure, readOutput } from './errors.js';
+import { generationSchema } from './contract.js';
 import { cacheWriteFits, checkModel, checkRequestSize, MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, modelInputLimit, modelOutputLimit, usageCost } from './budget.js';
 import { TEXT_MODELS } from './models.js';
 import { liveRoutingFor } from './live-routing.js';
@@ -106,9 +106,7 @@ export async function generate({ apiKey, model: requestedModel, schema, name, in
   const text = content.filter(c => c.type === 'output_text').map(c => c.text).join('');
   const usage = { inputTokens: body.usage?.input_tokens, outputTokens: body.usage?.output_tokens, ...(sent !== requestBody && body.usage?.input_tokens_details?.cache_write_tokens ? { cacheWriteTokens: body.usage.input_tokens_details.cache_write_tokens } : {}), ...(['gpt-6.1-sol','gpt-6.1-terra'].includes(model) ? {} : { model }) };
   try { usageCost(usage); } catch { throw new GenerationError('usage'); }
-  let value;
-  try { value = validate(schema, JSON.parse(text)); } catch { throw new GenerationError('output_validation'); }
-  return { value, usage };
+  return { value: readOutput(schema, text, usage), usage };
 }
 
 // A paid, bounded request verifies structured output and usage using the same

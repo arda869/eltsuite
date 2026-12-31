@@ -3,8 +3,7 @@ import { trackedFetch } from '../costs/fetch.js';
 import { readProviderSecret } from './provider-secrets.js';
 import { TEXT_MODELS } from './models.js';
 import { checkModel, modelInputLimit, modelOutputLimit, usageCost } from './budget.js';
-import { validate } from './contract.js';
-import { GenerationError, httpFailure } from './errors.js';
+import { GenerationError, httpFailure, readOutput } from './errors.js';
 import { liveRequest } from './live.js';
 
 // Direct Anthropic API. No cloud proxy, third-party gateway or arbitrary endpoint.
@@ -119,9 +118,7 @@ export async function generateAnthropic({ request, schema, fetchImpl = trackedFe
   const usage = anthropicUsage(result, request.model);
   if (usage.outputTokens > body.max_tokens) throw new GenerationError('usage');
   const output = result.content.filter(part => part.type === 'text').map(part => part.text).join('');
-  let value;
-  try { value = validate(schema, JSON.parse(output)); } catch { throw new GenerationError('output_validation'); }
-  return { value, usage };
+  return { value: readOutput(schema, output, usage), usage };
 }
 
 export async function checkAnthropicModel(model, { key, fetchImpl = trackedFetch, timeoutMs = 90000 } = {}) {

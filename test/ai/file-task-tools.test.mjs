@@ -54,7 +54,6 @@ test('differentiation produces a separate, fully reviewed task', () => {
 });
 
 const { taskCreationSchema } = await import('../../functions/ai/activities.js');
-const { checkFileTaskCompletion } = await import('../../functions/ai/file-task-tools.js');
 
 test('a complete reading sequence preserves a substantial passage, 12 questions and seven parts', () => {
   const passage = Array.from({ length: 700 }, (_, i) => `word${i}`).join(' ') + '.';
@@ -76,53 +75,6 @@ test('a complete reading sequence preserves a substantial passage, 12 questions 
 });
 
 const completionArgs = { name: 'activities', schema: taskCreationSchema(false), instructions: 'Create the requested task.', input: { mode: 'next', teacherDirection: 'Create a reading lesson with questions and a final discussion.', selectedTask: null } };
-const completionCall = extra => checkFileTaskCompletion({ value: generated, args: completionArgs, scope: [], minutes: 10, reserve: async () => {}, ...extra });
-
-test('completeness review checks rendered materials, then repairs and reviews once', async () => {
-  const calls = []; let reserves = 0;
-  const returned = await completionCall({ reserve: async () => { reserves++; }, generate: async args => {
-    calls.push(args);
-    if (calls.length === 1) return { value: { complete: false, issues: ['The final discussion is missing.'] } };
-    if (args.name === 'editorial_repair') return { value: generated };
-    return { value: { complete: true, issues: [] } };
-  } });
-  assert.equal(returned, generated);
-  assert.deepEqual(calls.map(call => call.name), ['review', 'editorial_repair', 'review']);
-  assert.equal(reserves, 3);
-  assert.deepEqual(calls[0].input.draft, fileTaskDraftResult('next', generated, [], 10));
-  assert.equal(calls[0].input.teacherDirection, completionArgs.input.teacherDirection);
-  assert.match(calls[1].input.repair.issues[0], /missing/);
-  assert.ok(calls.every(call => call.timeoutMs > 0 && call.timeoutMs <= 180000));
-});
-
-test('an incomplete or contradictory review cannot be accepted after one repair', async () => {
-  let calls = 0;
-  await assert.rejects(completionCall({ generate: async args => {
-    calls++;
-    return { value: args.name === 'editorial_repair' ? generated : { complete: true, issues: ['Questions in the key are absent from the draft.'] } };
-  } }), error => error.reason === 'editorial');
-  assert.equal(calls, 3);
-});
-
-test('an explicitly requested passage-only draft is allowed when complete', async () => {
-  const reading = { ...generated, tasks: [{ ...activity, format: 'reading', questions: [] }] };
-  let calls = 0;
-  const returned = await completionCall({ value: reading, args: { ...completionArgs, input: { ...completionArgs.input, teacherDirection: 'Write a short reading passage only. No questions.' } }, generate: async args => {
-    calls++;
-    assert.match(args.input.teacherDirection, /No questions/);
-    return { value: { complete: true, issues: [] } };
-  } });
-  assert.equal(returned, reading);
-  assert.equal(calls, 1);
-});
-
-test('completion deadline and malformed reviews fail closed without an unbounded retry', async () => {
-  let calls = 0;
-  await assert.rejects(completionCall({ deadline: Date.now() + 1000, generate: async () => { calls++; } }), error => error.reason === 'editorial');
-  assert.equal(calls, 0);
-  await assert.rejects(completionCall({ generate: async () => ({ value: { complete: true } }) }), /number of entries/);
-});
-
 
 test('standalone failures show actionable safe reasons rather than hiding every error', () => {
   for (const reason of ['input_limit', 'credentials', 'billing', 'model_access', 'access', 'rate_limit', 'timeout', 'connection', 'output_limit', 'guidance_privacy', 'editorial']) {
@@ -172,61 +124,6 @@ test('a full standalone request reaches direct DeepSeek within its unchanged all
   assert.equal(calls, 1, 'oversized input must still fail before a provider call');
 }));
 
-test('existing lesson context and a complete candidate survive structural and editorial repairs within the direct reservation', async t => asProvenAll(async () => {
-  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
-  const { generate } = await import('../../functions/ai/provider.js');
-  const { modelInputLimit, usageCost, RESERVATION_PER_CALL } = await import('../../functions/ai/budget.js');
-  const { subTasks, ...part } = body;
-  const full = { ...generated, tasks: [{ ...activity, format: 'reading', minutes: 60, input: '', questions: [],
-    blocks: [{ kind: 'reading', title: 'Urban wildlife', text: 'A city habitat needs evidence and careful interpretation. '.repeat(200), items: [] }],
-    subTasks: Array.from({ length: 7 }, (_, i) => ({ ...part, input: '', instructions: `Part ${i + 1}: read and explain the evidence.`, inlineElements: [],
-      questions: i === 3 ? Array.from({ length: 12 }, (_, j) => ({ ...body.questions[0], prompt: `Claim ${j + 1}: the recorded city trial confirms this prediction.`, options: ['True', 'False', 'Not Given'], answer: 'True' })) : [body.questions[0]] })),
-    teacherNotes: 'Compare the precise claim with the supplied passage; explain the supporting or conflicting evidence. '.repeat(120).slice(0, 12000) }] };
-  const prior = { id: 'existing-task', ...fileTaskDraftResult('next', full, [], null), order: 0 };
-  const input = { lessonTitle: 'Existing IELTS lesson', sourceTasks: [prior], selectedTask: null,
-    teacherDirection: 'Create a complete sixty-minute IELTS reading task with lead-in, guided practice, twelve judgements and discussion. '.repeat(23).slice(0, 2500),
-    mode: 'next', minutes: null, isFirstActivity: false, editableFields: [], missingAnswers: [] };
-  assert.ok(Buffer.byteLength(JSON.stringify(input)) <= 48000, 'the original input fits the standalone context guard');
-  for (const model of ['deepseek-v4-pro', 'deepseek-flash']) {
-    const calls = [], usages = []; let reserves = 0, reviews = 0;
-    const args = { ...fileTaskCreationContract(), name: 'activities', input, timeoutMs: 600000,
-      routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: model, review: model, editorial_repair: model } }) }) }) },
-      deepseekSecretProvider: async () => 'synthetic-test-only',
-      fetchImpl: async (url, init) => {
-        assert.equal(url, 'https://api.deepseek.com/responses');
-        const request = JSON.parse(init.body), data = JSON.parse(request.input), name = request.text.format.name;
-        const bytes = Buffer.byteLength(init.body) + 1000;
-        calls.push({ name, bytes });
-        assert.ok(bytes <= modelInputLimit(model));
-        assert.equal(request.max_output_tokens, name === 'review' ? 8000 : 24000);
-        assert.equal(data.teacherDirection, input.teacherDirection);
-        if (name !== 'review') assert.deepEqual(data.sourceTasks, input.sourceTasks, 'all existing material, keys and notes remain intact');
-        if (data.repair) {
-          assert.deepEqual(data.repair.output.tasks, full.tasks, 'the complete candidate is not truncated or reduced');
-          assert.ok(bytes > 150000, 'this reproduces the old post-generation byte-limit failure');
-        }
-        const value = name === 'review' ? (++reviews === 1 ? { complete: false, issues: ['Clarify the final discussion instructions.'] } : { complete: true, issues: [] })
-          : calls.length === 1 ? { ...full, extraUnsupportedField: true } : full;
-        const outputTokens = name === 'review' ? 1000 : 18000;
-        return { ok: true, json: async () => ({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(value) }] }],
-          usage: { input_tokens: 40000, output_tokens: outputTokens, total_tokens: 40000 + outputTokens } }) };
-      },
-    };
-    const deadline = Date.now() + 900000;
-    const tracked = request => generateFileTaskWithinDeadline({ generate, args: request, deadline, usages });
-    const reserve = async () => { reserves++; };
-    const checked = await checkFileTaskStructure({ generate: tracked, args, mode: 'next', scope: [prior], minutes: null, reserve, deadline });
-    const final = await checkFileTaskCompletion({ value: checked.value, args, generate: tracked, reserve, scope: [prior], minutes: null, deadline });
-    assert.deepEqual(final, full);
-    assert.deepEqual(calls.map(call => call.name), ['activities', 'activities', 'review', 'editorial_repair', 'review']);
-    assert.equal(reserves, 4); assert.equal(usages.length, 5);
-    assert.ok(calls[0].bytes <= 150000, 'the original generation fitted the old input policy');
-    assert.ok(usages.reduce((sum, usage) => sum + usageCost(usage), 0) <= (reserves + 1) * RESERVATION_PER_CALL);
-    t.diagnostic(`${model}: initial ${calls[0].bytes} bytes; structural repair ${calls[1].bytes}; editorial repair ${calls[3].bytes}`);
-  }
-}));
-
-
 test('standalone calls respect remaining time and retain usage from replies too late to accept', async () => {
   let clock = 1000, calls = 0;
   const usages = [], usage = { inputTokens: 100, outputTokens: 200 };
@@ -239,35 +136,83 @@ test('standalone calls respect remaining time and retain usage from replies too 
   assert.equal(calls, 2, 'an expired call starts no new provider attempt');
 });
 
-test('completeness repair preserves two minutes for the final review', async t => {
-  let clock = 600000;
-  t.mock.method(Date, 'now', () => clock);
-  const calls = [];
-  const result = await completionCall({ deadline: 900000, generate: async args => {
-    calls.push(args);
-    if (calls.length === 1) { clock += 120000; return { value: { complete: false, issues: ['Discussion is missing.'] } }; }
-    if (args.name === 'editorial_repair') { clock += 59000; return { value: generated }; }
-    clock += 119000; return { value: { complete: true, issues: [] } };
-  } });
-  assert.equal(result, generated);
-  assert.deepEqual(calls.map(args => args.timeoutMs), [120000, 60000, 120000]);
-});
+// My Files and class lessons share one pass (one-pass.test.mjs). These are what a real request does on the way.
+async function onePass(input, minutes, replies, model = 'deepseek-v4-pro') {
+  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
+  const { writeInOnePass } = await import('../../functions/ai/one-pass.js');
+  const { generate } = await import('../../functions/ai/provider.js');
+  const { modelInputLimit } = await import('../../functions/ai/budget.js');
+  const calls = [], usages = [], diagnostics = [], deadline = Date.now() + 900000; let reserves = 0;
+  const args = { ...fileTaskCreationContract(minutes, { direction: input.teacherDirection }), name: 'activities', input, timeoutMs: 600000,
+    routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: model } }) }) }) },
+    deepseekSecretProvider: async () => 'synthetic-test-only', openaiSecretProvider: async () => 'synthetic-test-only', apiKey: 'synthetic-test-only', fetchImpl: async (url, init) => {
+      if (String(url).endsWith('/input_tokens')) return Response.json({ object: 'response.input_tokens', input_tokens: 2000 });
+      const request = JSON.parse(init.body), bytes = Buffer.byteLength(init.body);
+      calls.push({ name: request.text.format.name, bytes, request, input: JSON.parse(request.input) });
+      assert.ok(bytes + 1000 <= modelInputLimit(model)); const value = replies[calls.length - 1];
+      return Response.json({ status: 'completed', model: request.model, output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(typeof value === 'function' ? value(calls.at(-1)) : value) }] }], usage: { input_tokens: 10000, output_tokens: 2000, total_tokens: 12000 } });
+    } };
+  const done = await writeInOnePass({ generate: request => generateFileTaskWithinDeadline({ generate, args: request, deadline, usages, diagnostics }), args, reserve: async () => { reserves++; }, deadline, contract: { media: false, games: false, minutes } });
+  return { ...done, calls, usages, diagnostics, reserves };
+}
+const lead = 'Create a complete sixty-minute reading task with a lead-in, guided practice, twelve judgements and a discussion. ';
+const { subTasks: _none, ...partBody } = body;
+const long = { ...generated, tasks: [{ ...activity, format: 'reading', minutes: 60, input: '', questions: [],
+  blocks: [{ kind: 'reading', title: 'Urban wildlife', text: 'A city habitat needs evidence and careful interpretation. '.repeat(200), items: [] }],
+  subTasks: Array.from({ length: 7 }, (_, i) => ({ ...partBody, input: '', instructions: `Part ${i + 1}: read and explain the evidence.`, inlineElements: [],
+    questions: i === 3 ? Array.from({ length: 12 }, (_, j) => ({ ...body.questions[0], prompt: `Claim ${j + 1}: the recorded city trial confirms this prediction.`, options: ['True', 'False', 'Not Given'], answer: ['True', 'False', 'Not Given', 'False'][j % 4] })) : [body.questions[0]] })),
+  teacherNotes: 'Compare the claim with the passage. '.repeat(300) }] };
 
-test('an expired completeness check cannot accept a draft or begin another repair', async t => {
-  let clock = 1000;
-  t.mock.method(Date, 'now', () => clock);
-  let calls = 0;
-  await assert.rejects(completionCall({ deadline: 61000, generate: async () => {
-    calls++; clock = 61000; return { value: { complete: true, issues: [] } };
-  } }), error => error.reason === 'timeout');
-  assert.equal(calls, 1);
-  clock = 1000;
-  await assert.rejects(completionCall({ deadline: 61000, generate: async () => {
-    calls++; return { value: { complete: false, issues: ['Missing questions.'] } };
-  } }), error => error.reason === 'editorial');
-  assert.equal(calls, 2, 'insufficient repair plus final-review budget never starts a repair');
+test('a long task beside an existing lesson is one provider call, and a field nobody asked for doesn’t make it two', async t => asProvenAll(async () => {
+  const { usageCost, RESERVATION_PER_CALL } = await import('../../functions/ai/budget.js');
+  const prior = { id: 'existing-task', ...fileTaskDraftResult('next', long, [], null), order: 0 };
+  const input = { lessonTitle: 'Existing lesson', sourceTasks: [prior], selectedTask: null, teacherDirection: lead, mode: 'next', minutes: null, isFirstActivity: false, editableFields: [], missingAnswers: [] };
+  for (const model of ['deepseek-v4-pro', 'deepseek-flash']) {
+    const done = await onePass(input, null, [{ ...long, extraUnsupportedField: true }], model);
+    assert.deepEqual(done.calls.map(call => call.name), ['activities']); assert.equal(done.reserves, 0); assert.equal(done.usages.length, 1);
+    assert.deepEqual(done.calls[0].input.sourceTasks, input.sourceTasks, 'existing material, keys and notes are read in full');
+    assert.equal(done.value.tasks[0].subTasks.length, 7); assert.ok(done.usages.reduce((sum, usage) => sum + usageCost(usage), 0) <= RESERVATION_PER_CALL);
+    t.diagnostic(`${model}: ${done.calls[0].bytes} bytes`);
+  }
+}));
+test('one wrong question in a long task is asked for by itself', async () => asProvenAll(async () => {
+  const wrong = structuredClone(long); wrong.tasks[0].subTasks[3].questions[5].answer = 'Perhaps';
+  const done = await onePass({ sourceTasks: [], selectedTask: null, teacherDirection: lead, mode: 'next', minutes: null }, null, [wrong, ({ request }) => {
+    assert.deepEqual(request.text.format.schema.required, ['piece_1']); assert.equal(request.max_output_tokens, 9000);
+    return { piece_1: { ...wrong.tasks[0].subTasks[3].questions[5], answer: 'False' } };
+  }]);
+  assert.deepEqual(done.calls.map(call => call.name), ['activities', 'task_edit']); assert.equal(done.reserves, 1); assert.equal(done.usages.length, 2);
+  // The long passage is cut to its first 7,000 characters for this, and nothing else of the task goes along.
+  assert.ok(done.calls[1].bytes < 16000, String(done.calls[1].bytes)); assert.equal(done.value.tasks[0].subTasks[3].questions[5].answer, 'False');
+}));
+test('missing answers and explanations of open questions are filled in by code, without a second call', async () => asProvenAll(async () => {
+  for (const missing of ['', '   ']) {
+    const broken = { ...generated, tasks: [{ ...activity, questions: ['discussion', 'writing'].map(format => ({ format, acceptedAnswers: [], prompt: 'Which habitat would you protect, and why?', options: [], answer: missing, explanation: missing })) }] };
+    const done = await onePass({ sourceTasks: [], selectedTask: null, teacherDirection: 'Include discussion and writing.', mode: 'next', minutes: 10 }, 10, [broken]);
+    assert.equal(done.calls.length, 1); assert.ok(done.value.tasks[0].questions.every(question => question.answer.trim() && question.explanation.trim()));
+    assert.match(done.calls[0].request.instructions, /Every item in questions needs both answer and explanation, never empty/);
+    assert.deepEqual(done.diagnostics[0], { kind: 'schema', path: 'output.tasks[0].questions[0].answer', rule: 'text', expected: { type: 'string', minLength: 1, maxLength: 12000, minimumAfterTrim: true } });
+    assert.doesNotMatch(JSON.stringify(done.diagnostics), /habitat/);
+  }
+}));
+test('what the second reader used to look for is asked of the writer', async () => {
+  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
+  const { instructions } = fileTaskCreationContract(60);
+  for (const rule of [/mix the answers with no pattern and keep the statements in the order of the text/, /False means the text says otherwise; Not given means the text doesn't say/, /example true shows its answer at once/, /write no numbers before questions/,
+    /timer is seconds for each speaker, so two turns have to fit/, /pairs false: one countdown for all of it/, /The same fact in other words is not a new question/, /do every question yourself as a learner would/]) assert.match(instructions, rule);
 });
-
+test('several tasks are one draft: the first as it always was, the others after it', () => {
+  const two = fileTaskDraftResult('next', { ...generated, tasks: [activity, { ...activity, title: 'And today' }] }, [], null);
+  assert.equal(two.title, 'Past tense in the park'); assert.deepEqual(two.more.map(task => task.title), ['And today']); assert.equal(two.more[0].key.q0_0.correct, 0);
+  assert.throws(() => fileTaskDraftResult('next', { ...generated, tasks: Array(5).fill(activity) }, [], null), /smaller number/); assert.throws(() => fileTaskDraftResult('differentiate', { ...generated, tasks: [activity, activity] }, [source], null), /smaller number/);
+});
+test('a repair of a change that comes too late is not used', async t => {
+  let clock = 0, calls = 0; t.mock.method(Date, 'now', () => clock);
+  const usages = [], edit = { summary: 'Clearer.', changes: [{ path: 'title', before: source.title, after: 'A gap' }], answers: [] };
+  const provider = async () => { calls++; clock = calls === 1 ? 200000 : 481000; return { value: calls === 1 ? { ...edit, changes: [{ path: 'nowhere', before: '', after: 'x' }] } : edit, usage: { inputTokens: 100, outputTokens: 100 } }; };
+  await assert.rejects(checkFileTaskStructure({ generate: args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 480000, usages }), args: { name: 'task_edit', input: {}, instructions: '', timeoutMs: 180000 }, mode: 'edit', scope: [source], minutes: null, reserve: async () => {}, deadline: 480000 }), error => error.reason === 'timeout');
+  assert.equal(calls, 2); assert.equal(usages.length, 2, 'late replies keep their cost');
+});
 
 test('duplicate draft requests resume their own status but cannot change the operation', async () => {
   const request = { fileId: 'lesson1', mode: 'next', direction: 'Create a reading task.', minutes: 60 };
@@ -290,40 +235,6 @@ test('duplicate draft requests resume their own status but cannot change the ope
   for (const change of [{ taskId: 'task2' }, { variantLabel: 'Stretch' }]) assert.notEqual(fileTaskRequestFingerprint(version), fileTaskRequestFingerprint({ ...version, ...change }));
   assert.equal(fileTaskRequestFingerprint(request), fileTaskRequestFingerprint({ ...request, requestId: 'another-id', variantLabel: 'Stretch' }), 'irrelevant UI fields do not change a creation request');
 });
-
-test('standalone review checks the specific trial defects and carries concrete repairs forward', async () => {
-  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
-  const contract = fileTaskCreationContract(60);
-  const defects = ['The 12 judgement keys repeat an obvious three-answer cycle.', 'The claimed completed trial contradicts the proposed future trial.', 'Example answers are visible before the requested attempt.', 'Manual prompt numbers duplicate native numbering and misidentify the key.', 'A paired speaking timer gives each speaker ten minutes inside a ten-minute stage.', 'A guided example gives away an independent assessment answer by using the identical garden fact.'];
-  const calls = [];
-  await completionCall({ args: { ...completionArgs, ...contract }, generate: async args => {
-    calls.push(args);
-    if (args.name === 'editorial_repair') {
-      assert.deepEqual(args.input.repair.issues, defects);
-      assert.ok(args.instructions.startsWith(contract.instructions), 'repair preserves the standalone generation contract');
-      return { value: generated };
-    }
-    assert.match(args.instructions, /counterevidence from absence/);
-    assert.match(args.instructions, /predictable repeated answer cycles/);
-    assert.match(args.instructions, /example=true answers being visible immediately/);
-    assert.match(args.instructions, /manual numeric prefixes/);
-    assert.match(args.instructions, /seconds per speaker, not the duration of the whole stage/);
-    assert.match(args.instructions, /full-stage allowance assigned to each speaker as a timing defect/);
-    assert.match(args.instructions, /a single shared timer with pairs=false is valid/);
-    assert.match(args.instructions, /paraphrasing the identical answer-bearing fact is not a fresh assessment item/);
-    assert.match(args.instructions, /concrete blocking defects, not optional improvements/);
-    return { value: calls.length === 1 ? { complete: false, issues: defects } : { complete: true, issues: [] } };
-  } });
-  assert.match(contract.instructions, /redesign statements while keeping their order of evidence/);
-  assert.match(contract.instructions, /ordinary question when they must decide before feedback/);
-  assert.match(contract.instructions, /omit manual question-number prefixes/);
-  assert.match(contract.instructions, /For shared pair discussion or negotiation without separate timed turns, pairs=false provides one shared countdown/);
-  const speakingSchema = schema => schema.$defs.importElement.anyOf.find(branch => branch.properties.kind.enum[0] === 'pq-speaking').properties.data.properties.timer;
-  assert.match(speakingSchema(contract.schema).description, /seconds PER SPEAKER/i);
-  assert.equal(speakingSchema(taskCreationSchema(false)).description, undefined, 'standalone advice does not mutate the shared/manual speaking schema');
-  assert.deepEqual(calls.map(args => args.name), ['review', 'editorial_repair', 'review']);
-});
-
 
 test('rejected provider output retains verified usage once per call without exposing its candidate', async () => {
   const { OutputValidationError } = await import('../../functions/ai/errors.js');
@@ -364,96 +275,6 @@ test('generic errors and invalid usage cannot inject budget charges or private d
     if (diagnostics.length) assert.deepEqual(diagnostics[0], { kind: 'schema', path: 'output', rule: 'unknown_fields' });
   }
 });
-
-test('one structural repair fixes all required open-question answers and explanations using the actual schema bounds', async () => asProvenAll(async () => {
-  const { fileTaskCreationContract } = await import('../../functions/ai/file-task-tools.js');
-  const { generate } = await import('../../functions/ai/provider.js');
-  const { outputValidationDiagnostic } = await import('../../functions/ai/errors.js');
-  const { subTasks, ...part } = body;
-  const valid = { ...generated, tasks: [{ ...activity, questions: [], subTasks: [
-    { ...part, instructions: 'Discuss and justify your view.', inlineElements: [], questions: ['discussion', 'writing'].map(format => ({
-      format, acceptedAnswers: [], prompt: 'Which habitat would you prioritise and why?', options: [],
-      answer: 'Accept a clear choice supported by relevant reasons and consideration of another view.',
-      explanation: 'Assess the relevance of the reasons and the clarity of the justification; opinions may differ.',
-    })) },
-  ] }] };
-  for (const invalid of ['', '   ', null, [], 'x'.repeat(12001)]) {
-    for (const finish of invalid === '' ? ['all-fields', 'answer-only'] : ['all-fields']) {
-      const broken = structuredClone(valid);
-      for (const question of broken.tasks[0].subTasks[0].questions) { question.answer = invalid; question.explanation = invalid; }
-      const partial = structuredClone(valid);
-      for (const question of partial.tasks[0].subTasks[0].questions) question.explanation = '';
-      let calls = 0, reserves = 0;
-      const usages = [], diagnostics = [], deadline = Date.now() + 900000;
-      const args = { ...fileTaskCreationContract(10), name: 'activities', timeoutMs: 600000,
-        input: { mode: 'next', minutes: 10, teacherDirection: 'Include open discussion and writing tasks.', sourceTasks: [], selectedTask: null },
-        routingDb: { doc: () => ({ get: async () => ({ exists: true, data: () => ({ routes: { activities: 'deepseek-v4-pro' } }) }) }) },
-        deepseekSecretProvider: async () => 'synthetic-test-only', fetchImpl: async (_url, init) => {
-          calls++;
-          const request = JSON.parse(init.body), input = JSON.parse(request.input);
-          assert.match(request.instructions, /requires BOTH answer and explanation/);
-          assert.match(request.instructions, /sample response or assessment criteria/);
-          if (calls === 2) {
-            assert.match(input.repair.issue, /output\.tasks\[0\]\.subTasks\[0\]\.questions\[0\]\.answer/);
-            assert.match(input.repair.issue, /JSON string with at least 1 characters after trimming whitespace and at most 12000 characters in total/);
-            assert.match(request.instructions, /Check the whole candidate for other violations/);
-          }
-          const value = calls === 1 ? broken : finish === 'all-fields' ? valid : partial;
-          return { ok: true, json: async () => ({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(value) }] }],
-            usage: { input_tokens: 10000, output_tokens: 2000, total_tokens: 12000 } }) };
-        },
-      };
-      const run = () => checkFileTaskStructure({ generate: request => generateFileTaskWithinDeadline({ generate, args: request, deadline, usages, diagnostics }), args,
-        mode: 'next', scope: [], minutes: 10, reserve: async () => { reserves++; }, deadline });
-      if (finish === 'all-fields') assert.deepEqual((await run()).value, valid);
-      else await assert.rejects(run(), error => {
-        assert.deepEqual(outputValidationDiagnostic(error), { kind: 'schema', path: 'output.tasks[0].subTasks[0].questions[0].explanation', rule: 'text',
-          expected: { type: 'string', minLength: 1, maxLength: 12000, minimumAfterTrim: true } });
-        return error.reason === 'output_validation';
-      });
-      assert.equal(calls, 2); assert.equal(reserves, 1); assert.equal(usages.length, 2);
-      assert.deepEqual(diagnostics[0], { kind: 'schema', path: 'output.tasks[0].subTasks[0].questions[0].answer', rule: 'text',
-        expected: { type: 'string', minLength: 1, maxLength: 12000, minimumAfterTrim: true } });
-      assert.doesNotMatch(JSON.stringify(diagnostics), /habitat|prioritise/);
-    }
-  }
-}));
-
-
-test('a full structural repair can exceed ninety seconds and still leave its final two-minute review window', async t => {
-  let clock = 0;
-  t.mock.method(Date, 'now', () => clock);
-  const calls = [], usages = [];
-  const provider = async args => {
-    calls.push(args);
-    if (calls.length === 1) { clock = 600000; return { value: { ...generated, tasks: [] }, usage: { inputTokens: 100, outputTokens: 100 } }; }
-    if (args.name === 'activities') { clock += 110000; return { value: generated, usage: { inputTokens: 100, outputTokens: 100 } }; }
-    clock += 100000; return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
-  };
-  const tracked = args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 900000, usages });
-  const checked = await checkFileTaskStructure({ generate: tracked, args: { ...completionArgs, timeoutMs: 600000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 900000 });
-  const accepted = await completionCall({ value: checked.value, generate: tracked, deadline: 900000 });
-  assert.equal(accepted, generated);
-  assert.deepEqual(calls.map(args => args.timeoutMs), [600000, 180000, 120000]);
-  assert.equal(clock, 810000);
-  assert.equal(usages.length, 3);
-});
-
-test('a structural repair arriving in the reserved review window cannot be accepted', async t => {
-  let clock = 0, calls = 0;
-  t.mock.method(Date, 'now', () => clock);
-  const usages = [];
-  const provider = async () => {
-    calls++; clock = calls === 1 ? 600000 : 781000;
-    return { value: calls === 1 ? { ...generated, tasks: [] } : generated, usage: { inputTokens: 100, outputTokens: 100 } };
-  };
-  await assert.rejects(checkFileTaskStructure({
-    generate: args => generateFileTaskWithinDeadline({ generate: provider, args, deadline: 900000, usages }),
-    args: { ...completionArgs, timeoutMs: 600000 }, mode: 'next', scope: [], minutes: 10, reserve: async () => {}, deadline: 900000,
-  }), error => error.reason === 'timeout');
-  assert.equal(calls, 2); assert.equal(usages.length, 2, 'late responses retain their observed cost');
-});
-
 
 test('running-job expiry respects persisted deadlines, conservative legacy fallback and finished results', () => {
   const createdAt = { toMillis: () => 1000 };

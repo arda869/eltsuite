@@ -98,7 +98,7 @@ try{
   db.doc('users/file-editor').set({role:'teacher'}),db.doc('aiPilot/file-editor').set({enabled:true}),db.doc('aiAgreements/file-editor').set({answer:'yes'}),db.doc('sharedDocs/not-a-lesson').set({kind:'doc',owner:uid}),db.doc('sharedDocs/in-the-bin').set({kind:'lesson',owner:uid,deletedAt:5})]);
  const before=calls,fileImport={...base,requestId:'into_file',scope:'task',source:{...source,images:[jpeg]}};
  await assert.rejects(callFile(fileImport,'file-editor'),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'not-a-lesson'}),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'in-the-bin'}),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'missing'}),/own this lesson file/);await assert.rejects(callFile({...fileImport,fileId:'a/b'}));
- await assert.rejects(callFile({...fileImport,requestId:'whole_into_file',scope:'item'}),/one task at a time/);assert.equal(calls,before,'nothing is sent for a file the teacher may not use');
+ await assert.rejects(callFile({...fileImport,requestId:'whole_into_file',scope:'item'}),/up to 6 tasks at a time/);assert.equal(calls,before,'nothing is sent for a file the teacher may not use');
  const inFile=await callFile(fileImport);await assert.rejects(callFile({...fileImport,fileId:'other-file'}));
  const filePicture=await callFile({action:'rebuildPicture',requestId:'into_file',picture:importElements.picture.data});assert.equal(filePicture.status,'ready');
  inFile.rebuilt.tasks[0].inlineElements[0].data.asset=filePicture.pictureId;
@@ -113,6 +113,23 @@ try{
  modelOutput=importLesson(Object.entries(importElements).filter(([kind])=>kind.startsWith('ca-')).slice(0,1).map(([,element])=>element));
  const cards=await callFile({...base,requestId:'cards_into_file',scope:'task'}),cardsSaved=await callFile({action:'importCreate',requestId:'cards_into_file',scope:'task',reviewed:true,rebuilt:cards.rebuilt});
  const cardsNode=(await file.collection('tasks').doc(cardsSaved.taskId).get()).get('content').content.find(n=>n.type==='communicativeActivity');assert.ok(cardsNode?.content?.length,'an activity keeps its cards');
+ // A worksheet with several exercises: as many tasks, added in order in one go, and the teacher can join two or start a new
+ // one at a part first. Doing that again on the server gives the same tasks, so nothing is checked or paid for twice.
+ const three=importLesson([]),[one]=three.tasks,line=n=>({instructions:'Step '+n+'.',blocks:[],definitions:[],structures:[],visuals:[],input:'',questions:[],inlineElements:[{...importElements.gap}]});
+ modelOutput={...three,tasks:[{...one,stageId:'a',title:'Reading',instructions:'Read and answer.',subTasks:[line(1),line(2),line(3)]},{...one,stageId:'b',title:'Grammar',instructions:'Complete.',inlineElements:[{...importElements.gap}]},{...one,stageId:'c',title:'Speaking',instructions:'Finish.',inlineElements:[{...importElements.gap}]}]};
+ await db.doc('aiAllowances/'+uid).set({limits:{materialImport:40}},{merge:true});
+ const {splitInList,joinInList}=await import('../../functions/ai/task-scope.js');
+ for(const [where,send] of [['class',d=>call({itemId:'existing',...d})],['file',callFile]]){
+  const requestId='several_'+where,home=where==='class'?db.doc(`classes/${classId}/items/existing`):file,had=(await home.collection('tasks').get()).size,last=Math.max(...(await home.collection('tasks').get()).docs.map(t=>t.get('order')));
+  const got=await send({...base,requestId,scope:'task'});assert.deepEqual(got.rebuilt.tasks.map(t=>t.title),['Reading','Grammar','Speaking']);
+  const moves=[{split:[0,2]},{join:2}],moved={...got.rebuilt,tasks:joinInList(splitInList(got.rebuilt.tasks,0,2),2)},sentBefore=calls;
+  const put=await send({action:'importCreate',requestId,scope:'task',reviewed:true,rebuilt:moved,moves});assert.equal(put.needsReview,undefined);assert.equal(calls,sentBefore,'moving parts asks nobody');
+  assert.equal(put.taskIds.length,3);const rows=(await home.collection('tasks').orderBy('order').get()).docs;assert.equal(rows.length,had+3);assert.deepEqual(rows.slice(-3).map(t=>[t.id,t.get('order')]),put.taskIds.map((id,i)=>[id,last+1+i]));assert.equal(rows.at(-1).get('title'),'Speaking');
+  assert.deepEqual((await send({action:'importCreate',requestId,scope:'task',reviewed:true,rebuilt:moved,moves})).taskIds,put.taskIds);
+  // A word changed as well: that is checked against the source, as ever.
+  const again='edited_'+where,second=await send({...base,requestId:again,scope:'task'}),edited={...second.rebuilt,tasks:joinInList(second.rebuilt.tasks,1)};edited.tasks[0].title='My own title';
+  assert.equal((await send({action:'importCreate',requestId:again,scope:'task',reviewed:true,rebuilt:edited,moves:[{join:1}]})).needsReview,true);
+ }
  await db.doc(`aiPilot/${uid}`).update({enabled:false});await assert.rejects(call({action:'rebuildStatus',requestId:'task'}));await assert.rejects(callFile({action:'rebuildStatus',requestId:'into_file'}),/can’t use the lesson assistant/);
  console.log('PASS: lesson, homework and self-practice (a request for an exam makes self-practice), blank optional instructions, rights enforcement, access checks, reviewed native output, private keys, atomic/idempotent saves, append-only task import, recovery and revoked access. All native response types, private advanced keys, scoped shared-tool IDs and missing-picture/setup visibility verified. Source-image reference edits, bounded correction, cached recovery, comparison verdict, private class-media copy and survival after temporary-source cleanup verified. Model and image calls stubbed.');
 }finally{globalThis.fetch=oldFetch;await db.terminate();}

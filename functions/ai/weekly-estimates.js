@@ -20,7 +20,7 @@ export const AI_JOBS={
  lessonPlan:{feature:'lessonPlan',kind:'Lesson plans',label:'Lesson plan',sure:'fair',why:'The plan, a check of it, and corrections about half the time.',calls:[text(14000,7000),text(13000,1500),text(7000,2500)]},
  lessonPlanGaps:{feature:'lessonPlan',kind:'Lesson plans',label:'Filling in a lesson plan',sure:'fair',why:'One short call.',calls:[text(4500,2500)]},
  lessonTasks:{feature:'lessonActivities',kind:'Tasks',label:'All the tasks of a lesson',sure:'rough',why:'Every task in one long call, a check, and corrections about half the time.',calls:[text(26000,15000),text(26000,2000),text(14000,4000)]},
- taskMake:{feature:'lessonActivities',kind:'Tasks',label:'A task',sure:'fair',why:'The answer format for every kind of question is about 26,000 tokens by itself. One in three is put right once.',calls:[text(36000,4500),text(9000,1000)]},
+ taskMake:{feature:'lessonActivities',kind:'Tasks',label:'A task',sure:'fair',why:'One call. The instructions and the format of the likely kinds of question are about 20,000 tokens. The short call is for the odd question that code can’t put right. Each more task asked for adds what is written.',calls:[text(21500,4500),text(1500,500)],per:{unit:'more task',calls:[text(0,3500)]}},
  taskEdit:{feature:'lessonActivities',kind:'Tasks',label:'Changing a task',sure:'fair',why:'One short call.',calls:[text(5000,2000)]},
  taskAnswers:{feature:'lessonActivities',kind:'Tasks',label:'Finding answers',sure:'fair',why:'One short call.',calls:[text(6000,1800)]},
  taskIdeas:{feature:'lessonActivities',kind:'Tasks',label:'Two ideas for a task',sure:'fair',why:'The task writer’s instructions, and a short answer.',calls:[text(14000,900)]},

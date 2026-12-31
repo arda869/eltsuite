@@ -25,10 +25,8 @@ let generations = 0;
 const generateFn = async args => {
   generations++;
   let value;
-  if (args.name === 'review') {
-    assert.ok(args.input.draft.content, 'review sees the rendered native task');
-    value = { complete: true, issues: [] };
-  } else if (args.name === 'task_edit') value = { summary: 'Clearer title.', changes: [{ path: 'title', before: args.input.sourceTasks[0].title, after: 'A memorable day' }], answers: [] };
+  assert.ok(['activities', 'task_edit', 'task_keys'].includes(args.name), 'no second reader');
+  if (args.name === 'task_edit') value = { summary: 'Clearer title.', changes: [{ path: 'title', before: args.input.sourceTasks[0].title, after: 'A memorable day' }], answers: [] };
   else if (args.name === 'task_keys') value = { entries: [{ taskId: 'first', questionId: 'missing', answerJson: '{"answers":["went"]}', reason: 'Past time.' }], issues: [] };
   else value = { title: 'Yesterday', rationale: 'Past tense practice.', differentiation: 'No class data.', recycling: 'No class data.', tasks: [activity] };
   return { value, usage: { inputTokens: 100, outputTokens: 100 } };
@@ -76,7 +74,7 @@ await call({ action: 'fileTaskAiDraft', mode: 'edit', taskId: added.taskId, requ
 await file.collection('tasks').doc(added.taskId).update({ title: 'Manually changed' });
 await assert.rejects(call({ action: 'fileTaskAiApply', requestId: 'stale' }), /changed/);
 await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'intruder' }, 'someone-else'), /own this Lesson/);
-assert.equal(generations, 7, 'creation and differentiation each include one independent review');
+assert.equal(generations, 5, 'one call each: a new task, answers, an edit, a version and another edit');
 
 const old = await call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'legacy' });
 assert.equal(old.status, 'completed');
@@ -86,21 +84,21 @@ await assert.rejects(call({ action: 'fileTaskAiApply', requestId: 'legacy' }), /
 const budget = db.doc('aiBudgets/' + new Date().toISOString().slice(0, 7));
 const beforeBudget = (await budget.get()).get('committedMicroUsd');
 const beforeTasks = (await file.collection('tasks').get()).size;
-const incomplete = { ...activity, format: 'reading', questions: [], teacherNotes: 'The questions have not been supplied.' };
+const incomplete = { ...activity, format: 'reading', input: 'We went to the park and saw the old bridge.', questions: [], teacherNotes: 'The questions have not been supplied.' };
 const seen = [];
 const failed = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'incomplete', mode: 'next', direction: 'A reading task with questions.', minutes: 10 } }, {
   db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
   generateFn: async args => {
     seen.push(args.name);
-    return { value: args.name === 'review' ? { complete: false, issues: ['All requested questions are absent.'] } : { title: 'Reading', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [incomplete] }, usage: { inputTokens: 100, outputTokens: 100 } };
+    return { value: args.name === 'task_edit' ? { piece_1: { questions: [], inlineElements: [] } } : { title: 'Reading', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [incomplete] }, usage: { inputTokens: 100, outputTokens: 100 } };
   }
 });
 assert.equal(failed.status, 'failed');
-assert.match(failed.error, /wasn’t complete/);
-assert.deepEqual(seen, ['activities', 'review', 'editorial_repair', 'review']);
+assert.equal(failed.failureCode, 'content');
+assert.deepEqual(seen, ['activities', 'task_edit'], 'the missing questions are asked for once, by themselves');
 assert.equal((await file.collection('tasks').get()).size, beforeTasks);
 assert.equal((await call({ action: 'fileTaskAiApply', requestId: 'incomplete' })).status, 'failed');
-assert.equal((await budget.get()).get('committedMicroUsd') - beforeBudget, 4800, 'failed drafts still settle every completed provider call');
+assert.equal((await budget.get()).get('committedMicroUsd') - beforeBudget, 2400, 'failed drafts still settle every completed provider call');
 
 // Provider success does not make an application-level rejected draft successful.
 const { withCosts } = await import('../../functions/costs/callable.js');
@@ -148,10 +146,7 @@ const automatic = await fileTaskTools({ auth: { uid, token: {} }, data: { action
   db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
   generateFn: async args => {
     assert.equal(args.input.minutes, null, 'an omitted duration does not silently force ten minutes');
-    if (args.name === 'review') {
-      assert.ok(args.timeoutMs > 0 && args.timeoutMs <= 120000);
-      return { value: { complete: true, issues: [] }, usage: { inputTokens: 100, outputTokens: 100 } };
-    }
+    assert.equal(args.name, 'activities');
     assert.equal(args.timeoutMs, 600000, 'slow standalone creation has a bounded ten-minute initial allowance');
     assert.deepEqual(args.schema.properties.tasks.items.properties.minutes, { type: 'integer', minimum: 1, maximum: 60 });
     return { value: { title: 'Sixty minutes', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [{ ...activity, minutes: 60 }] }, usage: { inputTokens: 100, outputTokens: 100 } };
@@ -164,31 +159,31 @@ await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 
 // A schema-rejected complete response still costs money. Capture its verified
 // usage exactly once whether the one permitted repair succeeds or also fails.
 const { OutputValidationError } = await import('../../functions/ai/errors.js');
-const { usageCost } = await import('../../functions/ai/budget.js');
+const { usageCost, RESERVATION_PER_CALL } = await import('../../functions/ai/budget.js');
 const observedUsage = { inputTokens: 100, outputTokens: 200, model: 'deepseek-v4-pro' };
 const validationDiagnostic = { kind: 'schema', path: 'output.tasks', rule: 'array' };
 for (const outcome of ['schema', 'timeout', 'success']) {
   const before = (await budget.get()).get('committedMicroUsd');
   const requestId = 'schema-repair-' + outcome;
   let calls = 0;
+  const question = activity.questions[0], wrong = { ...question, answer: 'nowhere in the options' }, more = [1, 2, 3].map(n => ({ ...question, prompt: `On day ${n} we ___ home.` }));
   const response = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId, mode: 'next', direction: 'Create a task.' } }, {
     db, uid, apiKey: 'test-only', model: 'gpt-6.1-sol', enabled: 'true',
     generateFn: async args => {
       calls++;
-      if (calls === 1 || outcome === 'schema') throw new OutputValidationError({ usage: observedUsage, diagnostic: validationDiagnostic, candidate: { tasks: [], privateText: 'PRIVATE-CANARY' } });
-      if (calls === 2) {
-        assert.ok(args.timeoutMs > 90000 && args.timeoutMs <= 180000, 'full native structural repair may use up to three minutes');
-        assert.ok(args.input.repair.output, 'the existing one repair receives the internal candidate');
-      }
+      // A reply that breaks the format somewhere, and has one question only a writer can put right.
+      if (calls === 1) throw new OutputValidationError({ usage: observedUsage, diagnostic: validationDiagnostic, candidate: outcome === 'schema' ? { tasks: [], privateText: 'PRIVATE-CANARY' } : { title: 'Yesterday', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', privateText: 'PRIVATE-CANARY', tasks: [{ ...activity, questions: [...more, wrong] }] } });
+      assert.equal(args.name, 'task_edit'); assert.ok(args.timeoutMs >= 1000 && args.timeoutMs <= 90000, 'a short call');
+      assert.equal(args.input.pieces.length, 1, 'only the wrong question is asked for again');
       if (outcome === 'timeout') throw new GenerationError('timeout');
-      if (args.name === 'review') return { value: { complete: true, issues: [] }, usage: observedUsage };
-      return { value: { title: 'Yesterday', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [activity] }, usage: observedUsage };
+      return { value: { piece_1: question }, usage: observedUsage };
     },
   });
-  assert.equal(response.status, outcome === 'success' ? 'completed' : 'failed');
-  assert.equal(calls, outcome === 'success' ? 3 : 2, 'only one structural repair; complete drafts also receive one final review');
-  const paidCalls = outcome === 'success' ? 3 : outcome === 'schema' ? 2 : 1;
-  assert.equal((await budget.get()).get('committedMicroUsd') - before, usageCost(observedUsage) * paidCalls);
+  assert.equal(response.status, outcome === 'schema' ? 'failed' : 'completed', outcome);
+  assert.equal(calls, outcome === 'schema' ? 1 : 2, 'one writing call and one short one at most');
+  assert.equal(response.result?.leftOut, outcome === 'timeout' ? 1 : undefined, 'the teacher is told when a question was left out');
+  const paidCalls = outcome === 'success' ? 2 : 1, keptBack = outcome === 'timeout' ? RESERVATION_PER_CALL : 0;
+  assert.equal((await budget.get()).get('committedMicroUsd') - before, usageCost(observedUsage) * paidCalls + keptBack);
   const stored = (await db.doc(`aiPrivate/${uid}/jobs/${requestId}`).get()).data();
   assert.deepEqual(stored.validationDiagnostic, validationDiagnostic);
   assert.equal(stored.candidate, undefined);
@@ -222,7 +217,7 @@ assert.equal((await dailyUsage.get()).get('counts.lessonActivities'), countBefor
 releaseProvider();
 const firstResult = await firstDelivery;
 assert.equal(firstResult.status, 'completed');
-assert.equal(duplicateCalls, 2, 'one generation and one review run for both deliveries');
+assert.equal(duplicateCalls, 1, 'one call for both deliveries');
 const budgetAfterFirst = (await budget.get()).get('committedMicroUsd');
 assert.deepEqual(await fileTaskTools(duplicateRequest, { ...duplicateDeps, generateFn: async () => { throw Error('Cached result must not call provider'); } }), firstResult);
 assert.equal((await budget.get()).get('committedMicroUsd'), budgetAfterFirst);
@@ -252,9 +247,9 @@ const retried = await fileTaskTools({ ...duplicateRequest, data: { ...duplicateR
   ...duplicateDeps, db: retryDb, generateFn: async args => { retryCalls++; return generateFn(args); },
 });
 assert.equal(retried.status, 'completed');
-assert.equal(retryCalls, 2);
+assert.equal(retryCalls, 1);
 assert.equal((await dailyUsage.get()).get('counts.lessonActivities'), countBeforeRetry + 1);
-assert.equal((await budget.get()).get('committedMicroUsd') - budgetBeforeRetry, 2400);
+assert.equal((await budget.get()).get('committedMicroUsd') - budgetBeforeRetry, 1200);
 assert.equal((await db.doc(`aiPrivate/${uid}/jobs/lost-commit-ack`).get()).get('status'), 'completed');
 
 const savedEditWindow = (await db.doc(`aiPrivate/${uid}/jobs/edit`).get()).data();
@@ -262,7 +257,6 @@ assert.equal(savedEditWindow.executionExpiresAtMs - savedEditWindow.executionDea
 
 // Persisted and legacy execution expiry never erases an unknown reservation.
 const { Timestamp } = require('firebase-admin/firestore');
-const { RESERVATION_PER_CALL } = await import('../../functions/ai/budget.js');
 const legacyJob = db.doc(`aiPrivate/${uid}/jobs/expired-legacy`);
 await legacyJob.set({ action: 'fileTaskAiDraft', fileId, status: 'running', reserved: RESERVATION_PER_CALL, createdAt: Timestamp.fromMillis(Date.now() - 1020001) });
 await budget.update({ committedMicroUsd: (await budget.get()).get('committedMicroUsd') + RESERVATION_PER_CALL });
@@ -277,7 +271,7 @@ assert.equal((await call({ action: 'fileTaskAiStatus', requestId: 'undated-legac
 await db.doc(`aiPrivate/${uid}/jobs/duplicate-delivery`).update({ executionExpiresAtMs: 1 });
 assert.equal((await call({ action: 'fileTaskAiStatus', requestId: 'duplicate-delivery' })).status, 'completed', 'execution expiry never expires a completed draft');
 
-// A polling invocation expires a live worker during its review. A late successful
+// A polling invocation expires a live worker during its short second call. A late successful
 // reply cannot publish, and an unknown reply retains only that call's reserve.
 for (const lateOutcome of ['known', 'unknown']) {
   const before = (await budget.get()).get('committedMicroUsd');
@@ -288,11 +282,10 @@ for (const lateOutcome of ['known', 'unknown']) {
   const reviewing = new Promise(resolve => { started = resolve; });
   const request = { auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId, mode: 'next', direction: 'Create a task.' } };
   const worker = fileTaskTools(request, { ...duplicateDeps, generateFn: async args => {
-    if (args.name === 'review') {
-      started(); await pending;
-      if (lateOutcome === 'unknown') throw new GenerationError('timeout');
-    }
-    return generateFn(args);
+    if (args.name === 'activities') return { value: { title: 'Yesterday', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: [{ ...activity, questions: [{ ...activity.questions[0], answer: 'elsewhere' }] }] }, usage: { inputTokens: 100, outputTokens: 100 } };
+    started(); await pending;
+    if (lateOutcome === 'unknown') throw new GenerationError('timeout');
+    return { value: { piece_1: activity.questions[0] }, usage: { inputTokens: 100, outputTokens: 100 } };
   } });
   await reviewing;
   const running = (await jobRef.get()).data();
@@ -343,8 +336,28 @@ const ackResult = await withCosts({ db, uid, operationId: 'completed-lost-ack-co
 }));
 assert.equal(completionAckLost, true); assert.equal(ackResult.status, 'completed');
 assert.equal((await ackJob.get()).get('status'), 'completed');
-assert.equal((await budget.get()).get('committedMicroUsd') - beforeLostAck, 2400);
+assert.equal((await budget.get()).get('committedMicroUsd') - beforeLostAck, 1200);
 assert.equal((await db.doc('aiCostGenerations/' + ackAttempt.generationId).get()).get('status'), 'success');
 assert.doesNotMatch(JSON.stringify((await ackJob.get()).data()), /PRIVATE-CANARY/);
+
+// Several tasks from one request: one call, added in order in one step, and each with its own key and notes.
+const three = ['First', 'Second', 'Third'].map(title => ({ ...activity, title })), manyCalls = [];
+const several = await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'several', mode: 'next', direction: 'Reading, then grammar, then speaking.', howMany: 3, taskFor: 'grammar', level: 'B2' } }, { ...duplicateDeps, generateFn: async args => {
+  manyCalls.push(args.name); assert.deepEqual([args.schema.properties.tasks.minItems, args.schema.properties.tasks.maxItems, args.input.howMany, args.input.level, args.input.taskFor], [3, 3, 3, 'B2', 'grammar']);
+  return { value: { title: 'Three', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: three }, usage: { inputTokens: 100, outputTokens: 100 } };
+} });
+assert.deepEqual([several.result.title, ...several.result.more.map(task => task.title), manyCalls.length], ['First', 'Second', 'Third', 1]);
+const lastOrder = (await file.collection('tasks').orderBy('order').get()).docs.at(-1).get('order');
+const addedAll = await call({ action: 'fileTaskAiApply', requestId: 'several' });
+assert.equal(addedAll.taskIds.length, 3); assert.deepEqual((await call({ action: 'fileTaskAiApply', requestId: 'several' })).taskIds, addedAll.taskIds, 'adding again adds nothing');
+for (const [i, id] of addedAll.taskIds.entries()) {
+  const row = await file.collection('tasks').doc(id).get(); assert.deepEqual([row.get('title'), row.get('order')], [three[i].title, lastOrder + 1 + i]); assert.equal(splitKey(row.get('content')).key.q0_0.correct, 0);
+  assert.match((await file.collection('taskNotes').doc(id).get()).get('text'), /Check the past form/);
+}
+// Say what should change: the last draft goes along, from the job that made it.
+let changed; await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'several-again', mode: 'next', direction: 'Make the second one easier.', basedOn: 'several' } }, { ...duplicateDeps, generateFn: async args => { changed = args; return { value: { title: 'Three', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: three }, usage: { inputTokens: 100, outputTokens: 100 } }; } });
+assert.deepEqual(changed.input.previousDraft.map(task => task.title), ['First', 'Second', 'Third']); assert.match(changed.instructions, /previousDraft/);
+await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'lost-draft', basedOn: 'nothing-here' }), /find this draft/);
+for (const wrongRequest of [{ howMany: 5 }, { howMany: 0 }, { taskFor: 'anything' }, { level: 'D1' }]) await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'wrong', ...wrongRequest }));
 
 console.log('PASS standalone AI: owner gate, optional blank direction, review before apply, reloadable inline key, answers, edit, differentiation, stale draft and idempotency (fake provider).');

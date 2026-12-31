@@ -31,7 +31,8 @@ const was = globalThis.fetch;
 globalThis.fetch = async (url, options) => {
   if (String(url).endsWith('/responses/input_tokens')) return { ok: true, json: async () => ({ object: 'response.input_tokens', input_tokens: 100 }) };
   const req = JSON.parse(options.body); bodies.push(req);
-  const value = { title: 'Practice', rationale: 'Practice', differentiation: 'Choices', recycling: 'Past forms', tasks: [activity(prompts[Math.min(bodies.length, prompts.length) - 1])] };
+  const written = activity(prompts[Math.min(bodies.length, prompts.length) - 1]);
+  const value = req.text.format.name === 'task_edit' ? { piece_1: written.questions[0] } : { title: 'Practice', rationale: 'Practice', differentiation: 'Choices', recycling: 'Past forms', tasks: [written] };
   return { ok: true, json: async () => ({ status: 'completed', usage: { input_tokens: 100, output_tokens: 100 }, output: [{ content: [{ type: 'output_text', text: JSON.stringify(value) }] }] }) };
 };
 const tasksIn = async (item) => (await item.collection('tasks').orderBy('order').get()).docs;
@@ -73,9 +74,10 @@ try {
   const { itemId } = await call({ action: 'taskToolsApply', requestId: 'for-new', newLesson: true, afterTaskId: '' }), fresh = await cls.collection('items').doc(itemId).get();
   assert.deepEqual([fresh.get('hidden'), fresh.get('order'), fresh.get('type'), fresh.get('taskCount'), (await tasksIn(fresh.ref)).length], [true, 2, 'lesson', 1, 1]);
 
-  // A draft that only repeats the question is written again.
+  // Only the question that repeats one learners have had is written again, in a short call.
   bodies = []; prompts = ['Yesterday Alex ___ to the park.', 'Last weekend we ___ the train to the sea.'];
   const again = await call({ requestId: 'repeats', points: [{ question: 'Yesterday Alex ____ to the park.', answer: 'went', wrong: [] }] });
   assert.equal(again.status, 'completed', again.error); assert.equal(bodies.length, 2);
+  assert.deepEqual([bodies[1].text.format.name, JSON.parse(bodies[1].input).pieces.length], ['task_edit', 1]); assert.match(JSON.stringify(again.result.native.content), /Last weekend we/);
   console.log('Practice from mistakes: class access, AI permission, only the mistakes sent and no names, this lesson, another one or a new one, once each, and no repeated question passed (mock provider).');
 } finally { globalThis.fetch = was; }
