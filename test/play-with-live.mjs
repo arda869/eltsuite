@@ -129,10 +129,11 @@ export async function ships({ ctx, p: T, demo: d }, BASE, { shot } = {}) {
     const by = p.locator('.task-frame').getByRole('button', { name: 'Type instead' }); if (await by.isVisible().catch(() => false)) await by.click();
     await p.getByLabel('Type the sentence').fill(right); await p.locator('.gg-type').getByRole('button', { name: 'Send' }).click();
     await until(T, 'the shot is not told', async () => (await kept(T, d, 'pb')).room.state.grid.step === 'answer');
-    const o = p === T ? M : T; await o.bringToFront();
+    const o = p === T ? M : T, missed = []; await o.bringToFront();
     // The game says when an answer is wrong, so the right one is found by trying.
-    for (const name of ['Miss', 'Hit', 'You sank it', 'Miss', 'Hit', 'You sank it']) { /* twice: on a busy machine a press can come before the buttons are still */ if ((await kept(T, d, 'pb')).room.state.grid.step !== 'answer') break; await o.locator('.gg-answers').getByRole('button', { name }).click({ timeout: 3000 }).catch(() => {}); await o.waitForTimeout(1200); }
-    await until(T, 'the shot is not kept', async () => JSON.stringify((await kept(T, d, 'pb')).room.state.grid.ships.shots) !== before);
+    for (const name of ['Miss', 'Hit', 'You sank it', 'Miss', 'Hit', 'You sank it']) { /* twice: on a busy machine a press can come before the buttons are still */ if ((await kept(T, d, 'pb')).room.state.grid.step !== 'answer') break; await o.locator('.gg-answers').getByRole('button', { name }).click({ timeout: 3000 }).catch((e) => { missed.push(`${name}: ${String(e.message).split('\n').slice(0, 9).join(' | ')}`); }); await o.waitForTimeout(1200); }
+    await until(T, 'the shot is not kept', async () => JSON.stringify((await kept(T, d, 'pb')).room.state.grid.ships.shots) !== before)
+      .catch(async (e) => { const now = await kept(T, d, 'pb'); throw new Error(`${e.message}. Answering: ${o === T ? 'teacher' : 'learner'}. Kept: ${JSON.stringify({ step: now.room.state.grid.step, turn: now.room.state.grid.turn, pending: now.room.state.grid.ships.pending })}. On their screen: ${(await o.locator('.task-frame').innerText()).replace(/\s+/g, ' ').slice(0, 500)}. Presses that missed: ${missed.join(' ; ')}`); });
   }
   // Turned off, everything can be seen again, and the computer has the teacher's sea.
   const fleet = (await kept(T, d, 'pb')).room.state.grid.ships.fleet; await playSwitch(T).click(); await T.locator('.live-panel .gg-pane').waitFor();
