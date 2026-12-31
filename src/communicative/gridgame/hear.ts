@@ -1,6 +1,7 @@
 // What a learner said or typed, against the sentence of a square. Pure: the server's engine decides with it, and the
 // screen uses it for its hints. It is built on the parts every speaking game shares (src/lib/spokenMatch.ts): those
 // forgive a word the browser heard a little wrong; this keeps the grammar strict, because the sentence is the game.
+import { plainI } from '../../lib/plainI';
 import { alike, matchSpoken, spokenWords } from '../../lib/spokenMatch';
 import { cellId, goesTogether, otherWays, sentenceAt, twoThings, type GridWords } from './sentences';
 import { ingOf, OTHER_FORMS, pastOf, sOf, verbOf } from './verbs';
@@ -11,7 +12,7 @@ export type Judged = { ok: true } | ({ ok: false } & Slip);
 
 // “she’s” may be “she is” or “she has”, so what was heard is read both ways.
 const SHORT: [RegExp, string][] = [[/\bcan'?t\b|\bcannot\b/g, 'can not'], [/\bwon'?t\b/g, 'will not'], [/\bshan'?t\b/g, 'shall not'], [/n't\b/g, ' not'], [/\b(do|does|did|is|are|was|were|has|have|should|would|could)nt\b/g, '$1 not'], [/'re\b/g, ' are'], [/'ll\b/g, ' will'], [/'ve\b/g, ' have'], [/\bi'm\b|\bim\b/g, 'i am'], [/\bgonna\b/g, 'going to'], [/\bgotta\b/g, 'have to'], [/\blet'?s\b/g, 'let us']];
-const open = (t: string) => SHORT.reduce((s, [a, b]) => s.replace(a, b), t.toLocaleLowerCase().replace(/[’`]/g, "'"));
+const open = (t: string) => SHORT.reduce((s, [a, b]) => s.replace(a, b), plainI(t).toLocaleLowerCase().replace(/[’`]/g, "'"));
 const NUMBERS = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'x x twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 /** A number in words: 2,500 is “two thousand five hundred”. */
 export function inWords(n: number): string {

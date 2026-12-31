@@ -1,3 +1,4 @@
+import { plainI } from '../lib/plainI';
 import { keyed } from '../minigames/together';
 import { GapInput } from './GapInput';
 import { BrokenLine, Marked, TheAnswer } from './TheAnswer';
@@ -785,13 +786,13 @@ export function Crossword({ id, data, value, onChange, result, locked, num, hide
                     onClick={(e) => { e.currentTarget.select(); if (may && was.current && g.clues.length > 1) setActive(g.clues.find((x) => x !== active) ?? active); }}
                     onChange={(e) => {
                       // A letter typed beside the one that is there takes its place, whichever side the cursor was.
-                      const typed = e.target.value.toUpperCase(), old = cells[k] ?? '', ch = old && typed.length > 1 ? typed.replace(old, '').slice(-1) : typed.slice(-1);
+                      const typed = plainI(e.target.value).toUpperCase(), old = cells[k] ?? '', ch = old && typed.length > 1 ? typed.replace(old, '').slice(-1) : typed.slice(-1);
                       onChange?.({ ...cells, [k]: ch });
                       if (ch) move(r, c, dir, 1);
                     }}
                     onKeyDown={(e) => {
                       // The letter a crossing word already put there: on to the next square.
-                      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && cells[k] && e.key.toUpperCase() === cells[k]) { e.preventDefault(); move(r, c, dir, 1); }
+                      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && cells[k] && plainI(e.key).toUpperCase() === cells[k]) { e.preventDefault(); move(r, c, dir, 1); }
                       if (e.key === 'Backspace' && !cells[k]) move(r, c, dir, -1);
                       if (may && e.key === 'Enter') { e.preventDefault(); step(1); }
                       if (e.key === 'ArrowRight') move(r, c, 'across', 1);

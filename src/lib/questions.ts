@@ -1,3 +1,4 @@
+import { plainI } from './plainI';
 import { mergePack, sameWords, scorePack, splitPack, unheard, type PackKey, type PackKind } from './pack';
 // Question types: what is public, what goes into the answer key, and how answers are scored.
 import type { JSONContent } from '@tiptap/react';
@@ -357,8 +358,7 @@ export function questionIds(content: JSONContent | null, responses?: Responses):
 // Punctuation at the end doesn't count, unless the answer is only punctuation.
 const noEndStop = (s: string) => s.replace(/[.!?,;:]+$/, '').trim() || s;
 export function normalise(s: string) {
-  return noEndStop(s
-    .normalize('NFKC')
+  return noEndStop(plainI(s.normalize('NFKC'))
     .replace(/[‘’‚‛′`´ʼʹ＇]/g, "'")
     .replace(/[“”„‟″«»＂]/g, '"')
     .replace(/[‐-―]/g, '-')
@@ -369,8 +369,7 @@ export function normalise(s: string) {
 
 // Same as normalise, but capital letters still count.
 export function normaliseKeepCase(s: string) {
-  return noEndStop(s
-    .normalize('NFKC')
+  return noEndStop(plainI(s.normalize('NFKC'))
     .replace(/[‘’‚‛′`´ʼʹ＇]/g, "'")
     .replace(/[“”„‟″«»＂]/g, '"')
     .replace(/[‐-―]/g, '-')

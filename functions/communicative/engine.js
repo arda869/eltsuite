@@ -264,6 +264,9 @@ function layoutSnake(items, decoys, seed) {
   return { letters: letters2, placed };
 }
 
+// src/lib/plainI.ts
+var plainI = (s) => s.replace(/ı/g, "i").replace(/İ/g, "I").replace(/([iI])\u0307/g, "$1");
+
 // src/lib/pack.ts
 function shuffle(list2, seed) {
   let h = 2166136261;
@@ -284,7 +287,7 @@ function shuffle(list2, seed) {
   return a;
 }
 var norm2 = (s) => {
-  const t = String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
+  const t = plainI(String(s ?? "").normalize("NFKC")).replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
   return t.replace(/[.!?,;:]+$/, "").trim() || t;
 };
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
@@ -2768,7 +2771,7 @@ function splitKey(content, keepActivities = false, before, reworded = false) {
 }
 var noEndStop = (s) => s.replace(/[.!?,;:]+$/, "").trim() || s;
 function normalise(s) {
-  return noEndStop(s.normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim());
+  return noEndStop(plainI(s.normalize("NFKC")).replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim());
 }
 
 // src/communicative/teamGames.ts
@@ -2925,7 +2928,7 @@ function gameTransition(c2, state, s, a, actor) {
         const open2 = new Set(cellsToFill(cw, role)), cells = {};
         for (const [k, v] of Object.entries(act.cells)) {
           if (!open2.has(k)) continue;
-          const letter = typeof v === "string" ? v.normalize("NFC").toUpperCase().slice(0, 1) : "";
+          const letter = typeof v === "string" ? plainI(v.normalize("NFC")).toUpperCase().slice(0, 1) : "";
           if (/^[A-ZÀ-ÖØ-Þ]$/.test(letter)) cells[k] = letter;
         }
         s.answers[actor.id] = cells;
@@ -3386,7 +3389,7 @@ function unsealRoomState(c2, s, sealed) {
   return { ...s, auction: { ...s.auction, bids: structuredClone(bids) } };
 }
 var hasSealedPart = (c2) => c2.kind === "sealedBids";
-var wordKey = (word) => word.toLocaleLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, "");
+var wordKey = (word) => plainI(word).toLocaleLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}']+/gu, "");
 var bag = (text) => new Set(text.split(/\s+/).map(wordKey).filter(Boolean));
 function accountWords(text, others) {
   const sets = others.map(bag);
@@ -3439,7 +3442,7 @@ var lotText = (item) => item ? item.title || plainText(item.content) : "";
 // src/lib/spokenMatch.ts
 var NUMBERS = { "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten" };
 var SMALL = /* @__PURE__ */ new Set(["a", "an", "the", "some", "any", "of", "to"]);
-var spokenWords = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/[’'`]s\b/g, "").replace(/[’'`]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => NUMBERS[w] ?? w);
+var spokenWords = (text) => plainI(text).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/[’'`]s\b/g, "").replace(/[’'`]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => NUMBERS[w] ?? w);
 var stem = (w) => w.length > 3 ? w.replace(/(ies)$/, "y").replace(/(?<=(?:s|x|z|ch|sh))es$/, "").replace(/(?<!s)s$/, "") : w;
 function apart(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, n) => n);
@@ -3493,7 +3496,7 @@ var heardOf2 = (heard, wanted) => Math.max(0, ...(Array.isArray(heard) ? heard :
 
 // src/communicative/gridgame/hear.ts
 var SHORT2 = [[/\bcan'?t\b|\bcannot\b/g, "can not"], [/\bwon'?t\b/g, "will not"], [/\bshan'?t\b/g, "shall not"], [/n't\b/g, " not"], [/\b(do|does|did|is|are|was|were|has|have|should|would|could)nt\b/g, "$1 not"], [/'re\b/g, " are"], [/'ll\b/g, " will"], [/'ve\b/g, " have"], [/\bi'm\b|\bim\b/g, "i am"], [/\bgonna\b/g, "going to"], [/\bgotta\b/g, "have to"], [/\blet'?s\b/g, "let us"]];
-var open = (t) => SHORT2.reduce((s, [a, b]) => s.replace(a, b), t.toLocaleLowerCase().replace(/[’`]/g, "'"));
+var open = (t) => SHORT2.reduce((s, [a, b]) => s.replace(a, b), plainI(t).toLocaleLowerCase().replace(/[’`]/g, "'"));
 var NUMBERS2 = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
 var TENS = "x x twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
 function inWords(n) {

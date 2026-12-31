@@ -31,7 +31,7 @@ export async function collectEvidence(db, classId) {
     const questionEvidence=await Promise.all(tasks.docs.slice(0,4).map(async t=>{
       const key=(await t.ref.collection('private').doc('key').get()).data() ?? {};
       const submissions=answers.docs.map(x=>x.data()).filter(a=>a.checked && a.taskId===t.id);
-      const norm=v=>String(v??'').trim().toLowerCase().replace(/[.!?]+$/,'');
+      const norm=v=>String(v??'').replace(/ı/g,'i').replace(/İ/g,'I').trim().toLowerCase().replace(/[.!?]+$/,'');
       const questions=Object.entries(key).filter(([,k])=>k?.kind!=='brief').slice(0,12).map(([id,k])=>{
         // An option that has been taken out since is no answer (src/lib/keptPlaces.ts).
         const attempts=submissions.filter(a=>Object.hasOwn(a.responses??{},id)&&!(k.kind==='mcq'&&k.kept?.cols&&!k.kept.cols.at.includes(a.responses[id])));

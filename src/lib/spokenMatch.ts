@@ -3,6 +3,8 @@
 // heard a little wrong), and it never guesses: where two things are about as likely, it says so and the screen
 // shows both to tap.
 
+import { plainI } from './plainI';
+
 export type SpokenChoice = {
   id: string;
   /** What to listen for. Each part counts the same: “Omar” and “bike”, not every word of the sentence. A list is one thing with other fair names: [“sofa”, “couch”]. */
@@ -12,7 +14,7 @@ export type SpokenResult = { sure?: string; maybe: string[] };
 
 const NUMBERS: Record<string, string> = { '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten' };
 const SMALL = new Set(['a', 'an', 'the', 'some', 'any', 'of', 'to']);
-export const spokenWords = (text: string): string[] => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
+export const spokenWords = (text: string): string[] => plainI(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase()
   .replace(/[’'`]s\b/g, '').replace(/[’'`]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => NUMBERS[w] ?? w);
 // “bikes” and “bike”, “Omars” and “Omar”: the same word to somebody listening.
 const stem = (w: string) => (w.length > 3 ? w.replace(/(ies)$/, 'y').replace(/(?<=(?:s|x|z|ch|sh))es$/, '').replace(/(?<!s)s$/, '') : w);

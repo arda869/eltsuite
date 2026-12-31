@@ -1,3 +1,4 @@
+import { plainI } from '../lib/plainI';
 import type { Card, FlashConfig } from '../lib/flash';
 
 // How a typed answer is checked. Kept apart from the screens (and free of browser code) so the same
@@ -16,7 +17,7 @@ export type Verdict = 'right' | 'close' | 'wrong';
 export type Outcome = 'right' | 'wrong' | 'near' | 'skipped';
 export type AnswerRule = { alts?: string[]; split?: boolean; strict?: boolean };
 
-export const normalise = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, "'").replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+export const normalise = (s: string) => plainI(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, "'").replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 export function distance(a: string, b: string) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);

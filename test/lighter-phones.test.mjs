@@ -1,0 +1,31 @@
+// Learners with old phones, paid data and little English: what they type is read fairly, what they wrote is never lost
+// without a word, and their pages stay light.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import * as server from '../functions/learning/question-core.js';
+
+const load = async (contents) => import('data:text/javascript;base64,' + Buffer.from((await build({ stdin: { contents, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'neutral', format: 'esm', write: false, logLevel: 'error' })).outputFiles[0].text).toString('base64'));
+
+test('ı and İ are the i of an English answer, everywhere an answer is compared', async () => {
+  const m = await load(`export { scoreQuestion } from './src/lib/questions.ts'; export { check } from './src/flash/scoring.ts'; export { sameWords } from './src/minigames/classicRules.ts';
+    export { tileForKey } from './src/minigames/spell.ts'; export { spokenWords } from './src/lib/spokenMatch.ts'; export { sameAccount } from './src/communicative/pairActivities.ts';`);
+  const both = (entry, typed) => { const here = m.scoreQuestion(entry, typed); assert.deepEqual(server.scoreQuestion(entry, typed), here, 'the page and the server agree'); return here.got; };
+  const gap = (answer, cs = false) => ({ kind: 'gap', answers: [answer], cs });
+  for (const typed of ['kıtchen', 'KİTCHEN', 'Ki\u0307tchen', 'KITCHEN']) {
+    assert.equal(both(gap('kitchen'), typed), 1, typed);
+    assert.equal(m.check(typed, 'kitchen'), 'right', typed);
+    assert.ok(m.sameWords(typed, 'kitchen'), typed);
+  }
+  assert.equal(both(gap('Istanbul', true), 'İstanbul'), 1, 'capitals counted, the dot not');
+  assert.equal(both(gap('Istanbul', true), 'istanbul'), 0, 'a small letter is still a small letter');
+  assert.equal(both({ kind: 'pack', t: 'dictation', k: { sentence: 'It is his ship.' } }, 'İt ıs hıs shıp'), 4);
+  assert.equal(m.tileForKey(['i', 'p'], new Set(), 'i', 'ı'), 0);
+  assert.deepEqual(m.spokenWords('İt ıs'), ['it', 'is']);
+  assert.ok(m.sameAccount(['It is his', 'İt ıs hıs']));
+  // Other letters are still the letters they are.
+  for (const typed of ['kétchen', 'kltchen', 'ketchen']) assert.equal(both(gap('kitchen'), typed), 0, typed);
+  assert.equal(both(gap('café'), 'cafe'), 0);
+  assert.equal(both(gap('sugar'), 'şugar'), 0);
+  assert.equal(m.check('dessert', 'desert'), 'close');
+});

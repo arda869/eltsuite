@@ -1,4 +1,7 @@
 // Generated from src/lib/questions.ts and src/lib/pack.ts. Run node scripts/sync-import-question-core.mjs.
+// src/lib/plainI.ts
+var plainI = (s) => s.replace(/ı/g, "i").replace(/İ/g, "I").replace(/([iI])\u0307/g, "$1");
+
 // src/lib/snake.ts
 var clean = (w) => String(w ?? "").toUpperCase().replace(/[^A-ZÀ-ÖØ-Þ]/g, "");
 function seeded(seed) {
@@ -77,7 +80,7 @@ function shuffle(list, seed) {
   return a;
 }
 var norm = (s) => {
-  const t = String(s ?? "").normalize("NFKC").replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
+  const t = plainI(String(s ?? "").normalize("NFKC")).replace(/[‘’‚‛′`´ʼʹ＇]/g, "'").replace(/[“”„‟″«»＂]/g, '"').replace(/[‐-―]/g, "-").toLowerCase().replace(/\s+/g, " ").trim();
   return t.replace(/[.!?,;:]+$/, "").trim() || t;
 };
 var words = (s) => String(s ?? "").trim().split(/\s+/).filter(Boolean);
