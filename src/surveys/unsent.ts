@@ -13,7 +13,7 @@ export function unsentFor(place: string, look: Look | null, now = Date.now()): U
   if (!h) return null;
   if (!look.open || h.till < now || h.round !== look.about.round || h.anonymous !== look.about.anonymous) { if (look.open || look.why !== 'paused') dropUnsent(place); return null; }
   const answers = h.form === look.form ? h.answers : Object.fromEntries(questionsOf(look.survey).flatMap((q) => { const v = cleanAnswer(q, h.answers?.[q.id]), o = h.answers?.[otherKey(q.id)]; return v === undefined ? [] : [[q.id, v] as const, ...(q.other && typeof o === 'string' ? [[otherKey(q.id), o] as const] : [])]; }));
-  return Object.keys(answers ?? {}).length || h.name ? { answers: answers ?? {}, name: String(h.name ?? ''), at: String(h.at ?? '') } : null;
+  return Object.keys(answers ?? {}).length || h.name ? { answers: answers ?? {}, name: String(h.name ?? ''), at: String(h.at ?? ''), ...(typeof h.lang === 'string' ? { lang: h.lang } : {}) } : null;
 }
 /** Keeps them. False when only this page has them, so leaving it would lose them. */
 export function keepUnsent(place: string, look: Look & { open: true }, u: Unsent, now = Date.now()): boolean {

@@ -15,15 +15,17 @@ export type SurveyProfile = { id: string; from: number; to: number; name: string
 export type SurveyJump = { when: SurveyCond; to: string };
 export type SurveySection = { id: string; title: string; text: string; questions: SurveyQ[]; next?: SurveyJump[] };
 export type SurveyLayout = 'one' | 'section' | 'all';
+/** The survey in another language: each line by its place, with the mark of the original it was written for (translation.js). */
+export type SurveyLang = { code: string; /** Its maker has read it all. */ checked: boolean; words: Record<string, [string, string] | [string, string, 1]> };
 export type SurveyLook = 'professional' | 'paper' | 'bold' | 'letter';
 export type SurveyArt = 'mountain' | 'signpost' | 'boat' | 'houses' | 'birds' | 'tools' | 'hills';
-export type SurveyForm = { v?: 1; intro: string; layout: SurveyLayout; anonymous: boolean; colour?: string; look?: SurveyLook; art?: SurveyArt; sections: SurveySection[]; end: { title: string; text: string }; score?: { on: true; show: boolean; profiles: SurveyProfile[] } };
+export type SurveyForm = { v?: 1; /** The language it is written in; English when it says nothing. */ lang?: string; langs?: SurveyLang[]; /** What written answers are translated into: English when it says nothing. */ translate?: string; intro: string; layout: SurveyLayout; anonymous: boolean; colour?: string; look?: SurveyLook; art?: SurveyArt; sections: SurveySection[]; end: { title: string; text: string }; score?: { on: true; show: boolean; profiles: SurveyProfile[] } };
 /** One question's counts, from answers. */
-export type QResult = { n: number; counts?: number[]; avgRank?: number[]; texts?: string[]; mean?: number; min?: number; max?: number; bins?: { from: number; to: number; n: number }[]; months?: { m: string; n: number }[]; rows?: QResult[]; other?: string[] };
+export type QResult = { n: number; counts?: number[]; avgRank?: number[]; texts?: string[]; mean?: number; min?: number; max?: number; bins?: { from: number; to: number; n: number }[]; months?: { m: string; n: number }[]; rows?: QResult[]; other?: string[]; /** Beside each of `texts`: what was really written, or why it isn’t translated (said.js). */ from?: (string | number | null)[]; otherFrom?: (string | number | null)[] };
 /** The same as the server gives it: in an anonymous survey some of it stays out of sight (results.js). */
 export type ViewResult = Omit<QResult, 'n' | 'counts' | 'rows'> & {
   n?: number; /** How many were asked it, with names only: the others' answers led past it. */ asked?: number; counts?: (number | null)[]; rows?: ViewResult[]; /** Written answers after these. */ more?: number;
-  /** Fewer than five people answered it. */ few?: boolean; /** What the split is made from. */ self?: boolean; /** Only shown for everyone together. */ together?: boolean; hidden?: number[]; hiddenN?: number; /** Written answers in the themes the maker checked; `rest` are in none. */ themes?: { list: { id: string; name: string; n: number; texts?: string[] }[]; rest: number };
+  /** Fewer than five people answered it. */ few?: boolean; /** Written answers to an anonymous survey, until all of them are translated. */ wait?: boolean; /** What the split is made from. */ self?: boolean; /** Only shown for everyone together. */ together?: boolean; hidden?: number[]; hiddenN?: number; /** Written answers in the themes the maker checked; `rest` are in none. */ themes?: { list: { id: string; name: string; n: number; texts?: string[] }[]; rest: number };
 };
 export type Summary = Record<string, QResult>;
 

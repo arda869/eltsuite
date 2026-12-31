@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { aboutOf, type Block, type Board, type Reading } from '../../functions/surveys/board.js';
 import { answeredBy, Chart, nameOfBlock, starOf } from './charts';
+import { saidLines } from './Translated';
 import './charts.css';
 import './dash.css';
 
@@ -37,6 +38,7 @@ export function sayOf(reading: Reading | null, board: Pick<Board, 'compare' | 's
     board.compare === 'rounds' && board.same && !reading.anonymous && reading.compare === 'rounds' && (reading.all?.n ? `Only the ${reading.n === 1 ? 'one person' : `${reading.n} people`} who answered every round shown. Answers from the link are left out, because we can’t match them.` : 'Nobody has answered every round shown. Answers from the link are left out, because we can’t match them.'),
     reading.hidden ? 'Parts with fewer than five people are left out.' : leftOut(reading),
     reading.left && LEFT[reading.left],
+    ...saidLines(reading),
   ].filter(Boolean) as string[];
 }
 export function ReadBlocks({ board, reading, colour }: { board: Board; reading: Reading; colour: string }) {

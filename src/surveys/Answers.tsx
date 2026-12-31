@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { questionsOf, answered, isWritten, pathOf, type SurveyAnswers, type SurveyForm, type SurveyLook } from '../../functions/surveys/model.js';
+import { questionsOf, answered, isWritten, otherKey, pathOf, type SurveyAnswers, type SurveyForm, type SurveyLook, type SurveyQ } from '../../functions/surveys/model.js';
 import { looksFor, placeName, roundName, type Block } from '../../functions/surveys/board.js';
 import { inPlainWords, NOT_ASKED } from '../../functions/surveys/results.js';
 import { openMenuAt, type MenuItem } from '../components/ContextMenu';
@@ -17,7 +17,10 @@ import './charts.css';
 import './answers.css';
 import { surveyColour } from './colour';
 import { keepKnown, lastKnown } from '../lib/lastKnown';
+import { fromKey } from '../../functions/surveys/said.js';
+import { viewWords } from '../../functions/surveys/languages.js';
 import { ThemesBar } from './Themes';
+import { Quote, saidLines, spokenLine, Translating } from './Translated';
 import { closeWords, desk, newsOf, openNow, whyNot, type SurveyState } from './store';
 import { DashHead, WaitWords } from './DashHead';
 import { LEFT } from './Blocks';
@@ -26,7 +29,7 @@ import { useReading } from './useReading';
 // Everything people answered: question by question, one person at a time or as a table (with names only), and as a
 // spreadsheet. A new round, a reminder and the rounds before are here too.
 
-type Row = { id: string; name: string; from: string; at: number; answers: SurveyAnswers };
+type Row = { id: string; name: string; from: string; at: number; /** The language they answered in, when there were several. */ lang?: string; answers: SurveyAnswers };
 type Rows = { round: number; form: SurveyForm; n: number; rows: Row[] };
 type How = 'questions' | 'person' | 'table';
 const when = (t: number) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -41,7 +44,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
   if (round?.count) first.current ??= round.count < 5 ? 'person' : 'questions';
   // A few answers with names are read one person at a time; more of them, question by question. The last choice is kept.
   const named = !!state && !state.anonymous, how: How = !named ? 'questions' : chose ?? first.current ?? 'questions', show = (h: How) => { setHow(h); keepKnown('surveyAnswers', h); };
-  const need = named && how !== 'questions', mark = `${round?.n}.${round?.count}`;
+  const need = named && how !== 'questions', mark = `${round?.n}.${round?.count}.${state?.tv ?? 0}.${state?.into ?? ''}`;
   const load = async (from = 0) => { try { const t = await desk<Rows>(id, 'table', { round: round!.n, from }); setTable((was) => (from && was ? { ...t, rows: [...was.rows, ...t.rows] } : t)); setLost(''); } catch (e) { setLost(whyNot(e, 'We couldn’t get the answers. Check your connection and try again.')); } };
   useEffect(() => { if (!need || !round || rowsFor.current === mark) return; rowsFor.current = mark; void load(); }, [need, mark]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -90,7 +93,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
   const faceOf = (name: string, from: string) => { const same = asked.filter((x) => x.p.name === name && (x.classId ?? 'people') === from); return same.length === 1 ? same[0].p.key : undefined; };
   const face = (r: Row, size: number) => <PersonFace id={r.name ? faceOf(r.name, r.from in names ? r.from : 'people') : undefined} name={r.name || '?'} size={size} />;
   return (
-    <div className="sva"><div className="sva-page" style={{ ['--svd-own' as string]: ink }}>
+    <Translating id={id} state={state} reading={reading}><div className="sva"><div className="sva-page" style={{ ['--svd-own' as string]: ink }}>
       <DashHead small title={title} survey={{ look, art }} tone={ink} end={!open} part={latest && turnout?.of ? turnout.done / turnout.of : undefined} when={[open ? 'Open' : 'Closed', state.rounds.length > 1 ? `round ${round.n}` : '', state.anonymous ? 'anonymous' : ''].filter(Boolean).join(' · ')}
         {...(quiet ? {} : { n: round.count, of: answeredWords(round.count, latest ? turnout : null) })}
         below={latest && turnout && turnout.more > 0 ? <span>{turnoutLine(turnout)}.</span> : waits ? <WaitWords least={reading?.least} /> : undefined}
@@ -115,6 +118,7 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
         : !reading.all || !round.count ? <div className="sva-empty"><h2>No answers in this round yet</h2><p>Answers appear here as they come in.</p></div>
         : <div className="svd sva-list dsh-fine" style={{ ['--svd-own' as string]: ink }}>
           {reading.left && <p className="svd-note">{LEFT[reading.left]}</p>}
+          {[...saidLines(reading), spokenLine(reading)].filter(Boolean).map((l) => <p key={l} className="svd-note">{l}</p>)}
           {questionsOf(reading.form).map((q, i) => { const got = reading.all!.questions[q.id], themes = !flat[q.id] && !!got?.themes, b: Block & { kind: 'chart' } = { id: q.id, kind: 'chart', q: q.id, show: themes ? 'themes' : looksFor(q.type)[0], w: 4, h: 1 }; return (
             <section key={q.id} className="sva-q" data-is={q.type} aria-labelledby={`sva-${q.id}`}><header><span aria-hidden="true">{i + 1}</span><h2 id={`sva-${q.id}`}>{q.prompt}</h2><small>{answeredBy(reading, b)}</small></header>{isWritten(q) && got?.texts && <ThemesBar id={id} state={state} round={round} q={q.id} prompt={q.prompt} n={got.n ?? 0} rest={got.themes?.rest ?? 0} showing={themes} show={(on) => setFlat((f) => ({ ...f, [q.id]: !on }))} />}<Words id={id} round={round.n} q={q.id} total={got ? wordsOf(got).length + (got.more ?? 0) : 0}>{(most, more) => <Chart fine block={b} reading={reading} colour={ink} most={most} more={more} />}</Words></section>
           ); })}
@@ -126,19 +130,21 @@ export function Answers({ id, title, state, uid, colour, look, art, before, onSh
           <div className="sva-people" style={{ ['--svd-own' as string]: ink }}>
           {!phone && <nav aria-label="Who answered"><ul>{table.rows.map((r) => <li key={r.id}><button type="button" aria-current={r === person || undefined} onClick={() => setWho(r.id)}>{face(r, 36)}<span><b>{r.name || 'No name'}</b><small>{placeName(r.from, names)}</small></span></button></li>)}</ul>{table.rows.length < table.n && <button type="button" className="btn" onClick={() => void load(table.rows.length)}>Show more</button>}</nav>}
           <article className="sva-person">
-            <header>{face(person, 64)}<div><h2>{person.name || 'No name'}</h2><p>{placeName(person.from, names)}, {when(person.at)}</p></div>
+            <header>{face(person, 64)}<div><h2>{person.name || 'No name'}</h2><p>{placeName(person.from, names)}, {when(person.at)}{person.lang && `, in ${viewWords(person.lang)}`}</p></div>
               <div className="sva-step"><button type="button" className="btn" aria-label="The person before" disabled={at === 0} onClick={() => void step(at - 1)}><UiIcon name="prev" size={16} /></button><span>{at + 1} of {table.n}</span><button type="button" className="btn" aria-label="The next person" disabled={at + 1 >= table.n} onClick={() => void step(at + 1)}><UiIcon name="next" size={16} /></button></div></header>
-            <dl>{((was) => qs.map((q, i) => { const has = answered(person.answers[q.id]), v = person.answers[q.id]; return <div key={q.id}><dt><span aria-hidden="true">{i + 1}</span>{q.prompt}</dt><dd data-none={!has || undefined}>{!has ? was.has(q.id) ? 'No answer' : NOT_ASKED : q.type === 'grid' && Array.isArray(v) ? <ul>{(q.rows ?? []).map((r, k) => <li key={k}><span>{r}</span><b>{v[k] >= 0 ? q.options?.[v[k]] : 'No answer'}</b></li>)}</ul> : q.type === 'rank' && Array.isArray(v) ? <ol>{v.map((x) => <li key={x}>{q.options?.[x]}</li>)}</ol> : `${inPlainWords(q, person.answers)}${q.type === 'scale' ? ` out of ${q.max ?? 5}` : q.type === 'nps' ? ' out of 10' : q.type === 'number' && q.unit ? ` ${q.unit}` : ''}`}{has && (q.type === 'scale' || q.type === 'nps') && typeof v === 'number' && <Pips n={q.type === 'nps' ? v : v + 1} of={q.type === 'nps' ? 10 : q.max ?? 5} />}</dd></div>; }))(asks(person))}</dl>
+            <dl>{((was) => qs.map((q, i) => { const has = answered(person.answers[q.id]), v = person.answers[q.id]; return <div key={q.id}><dt><span aria-hidden="true">{i + 1}</span>{q.prompt}</dt><dd data-none={!has || undefined}>{!has ? was.has(q.id) ? 'No answer' : NOT_ASKED : q.type === 'grid' && Array.isArray(v) ? <ul>{(q.rows ?? []).map((r, k) => <li key={k}><span>{r}</span><b>{v[k] >= 0 ? q.options?.[v[k]] : 'No answer'}</b></li>)}</ul> : q.type === 'rank' && Array.isArray(v) ? <ol>{v.map((x) => <li key={x}>{q.options?.[x]}</li>)}</ol> : fromOf(q, person.answers) !== null ? <Quote key={person.id} t={inPlainWords(q, person.answers)} from={fromOf(q, person.answers)} /> : `${inPlainWords(q, person.answers)}${q.type === 'scale' ? ` out of ${q.max ?? 5}` : q.type === 'nps' ? ' out of 10' : q.type === 'number' && q.unit ? ` ${q.unit}` : ''}`}{has && (q.type === 'scale' || q.type === 'nps') && typeof v === 'number' && <Pips n={q.type === 'nps' ? v : v + 1} of={q.type === 'nps' ? 10 : q.max ?? 5} />}</dd></div>; }))(asks(person))}</dl>
             <button type="button" className="btn" disabled={busy} onClick={() => void drop(person)}>Delete these answers</button>
           </article></div>
         ) : (
           <><div className="sva-scroll" tabIndex={0} role="group" aria-label="Everybody’s answers"><table><thead><tr><th scope="col">Name</th><th scope="col">From</th><th scope="col">Answered</th>{qs.map((q) => <th key={q.id} scope="col">{q.prompt}</th>)}</tr></thead>
-            <tbody>{table.rows.map((r) => ((was) => <tr key={r.id}><th scope="row"><button type="button" onClick={() => { setWho(r.id); show('person'); }}>{r.name || 'No name'}</button></th><td>{placeName(r.from, names)}</td><td>{when(r.at)}</td>{qs.map((q) => <td key={q.id} data-none={!was.has(q.id) || undefined}><span>{answered(r.answers[q.id]) ? inPlainWords(q, r.answers) : was.has(q.id) ? '' : NOT_ASKED}</span></td>)}</tr>)(asks(r)))}</tbody></table></div>
+            <tbody>{table.rows.map((r) => ((was) => <tr key={r.id}><th scope="row"><button type="button" onClick={() => { setWho(r.id); show('person'); }}>{r.name || 'No name'}</button></th><td>{placeName(r.from, names)}</td><td>{when(r.at)}</td>{qs.map((q) => <td key={q.id} data-none={!was.has(q.id) || undefined}><span>{answered(r.answers[q.id]) ? <>{inPlainWords(q, r.answers)}{typeof fromOf(q, r.answers) === 'string' && <small> (translated by AI)</small>}</> : was.has(q.id) ? '' : NOT_ASKED}</span></td>)}</tr>)(asks(r)))}</tbody></table></div>
             {table.rows.length < table.n && <button type="button" className="btn" onClick={() => void load(table.rows.length)}>Show more</button>}</>
         ))}
-    </div></div>
+    </div></div></Translating>
   );
 }
+/** A written answer on one person's page and in the table: AI's translation, and what was written. */
+const fromOf = (q: SurveyQ, a: SurveyAnswers) => (a[fromKey(isWritten(q) ? q.id : otherKey(q.id))] ?? null) as string | number | null;
 
 /** A rating drawn: as many as they gave, out of as many as there are. */
 const Pips = ({ n, of }: { n: number; of: number }) => <span className="sva-pips" aria-hidden="true">{Array.from({ length: of }, (_, i) => <i key={i} data-on={i < n || undefined} />)}</span>;
@@ -146,13 +152,13 @@ const Pips = ({ n, of }: { n: number; of: number }) => <span className="sva-pips
 const latest0 = (s: SurveyState, r: SurveyState['rounds'][number]) => s.rounds.at(-1) !== r;
 /** Written answers, some at first; the rest are asked for when somebody wants them. */
 function Words({ id, round, q, total, children }: { id: string; round: number; q: string; total: number; children: (most: number, more: React.ReactNode) => React.ReactNode }) {
-  const [most, setMost] = useState(10), [rest, setRest] = useState<string[]>([]), [busy, setBusy] = useState(false);
+  const [most, setMost] = useState(10), [rest, setRest] = useState<{ t: string; from?: string | number | null }[]>([]), [busy, setBusy] = useState(false);
   const more = async () => {
     if (most < Math.min(200, total)) return setMost((n) => n + 50);
     setBusy(true);
-    try { const { texts } = await desk<{ texts: string[] }>(id, 'words', { round, q, from: 200 + rest.length }); setRest((l) => [...l, ...texts]); } catch { /* the button is still there to press again */ }
+    try { const { texts, from } = await desk<{ texts: string[]; from?: (string | number | null)[] }>(id, 'words', { round, q, from: 200 + rest.length }); setRest((l) => [...l, ...texts.map((t, i) => ({ t, from: from?.[i] }))]); } catch { /* the button is still there to press again */ }
     setBusy(false);
   };
   const shown = Math.min(most, 200, total) + rest.length;
-  return <>{children(most, <>{rest.length > 0 && <ul className="svd-words">{rest.map((t, i) => <li key={i}>{t}</li>)}</ul>}{shown < total && <button type="button" className="btn" disabled={busy} onClick={() => void more()}>Show more ({total - shown})</button>}</>)}</>;
+  return <>{children(most, <>{rest.length > 0 && <ul className="svd-words">{rest.map((x, i) => <li key={i}><Quote {...x} /></li>)}</ul>}{shown < total && <button type="button" className="btn" disabled={busy} onClick={() => void more()}>Show more ({total - shown})</button>}</>)}</>;
 }

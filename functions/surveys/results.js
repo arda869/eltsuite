@@ -37,14 +37,17 @@ const mark = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = M
 export const textKey = t => `${mark(t).toString(36)}.${mark('~' + t).toString(36)}`;
 /** Written answers in an order that says nothing about who wrote them or when, the same each time. */
 const mixed = (list, q) => [...list].sort((a, b) => mark(q + a) - mark(q + b) || (a < b ? -1 : 1));
+/** The same, with what stands beside each of them (said.js). */
+const mixedWith = (list, from, q) => { const at = list.map((t, i) => [t, from?.[i] ?? null]).sort(([a], [b]) => mark(q + a) - mark(q + b) || (a < b ? -1 : a > b ? 1 : 0)); return { list: at.map(x => x[0]), from: from ? at.map(x => x[1]) : null }; };
 
 // ------------------------------------------------------------------ groups
 
-/** by: 'from' (the class, colleagues or the link an answer came from), 'day', a question with one choice ('q:<id>'), a
+/** by: 'from' (the class, colleagues or the link an answer came from), 'day', 'lang' (the language it was answered in), a question with one choice ('q:<id>'), a
  *  statement of a grid ('q:<id>:<its place>') or a choice people tick ('q:<id>:<its place>': ticked is '1', not is '0').
  *  Gives each person's part, '' for no answer, or null when nothing can be split that way. */
 export function groupBy(def, by) {
   if (by === 'from') return r => r.f ?? '';
+  if (by === 'lang') return r => r.l ?? def.lang ?? 'en';
   if (by === 'day') return r => r.d ?? '';
   const [, id, at] = /^q:([\w-]+)(?::(\d+))?$/.exec(by ?? '') ?? [], q = questionsOf(def).find(x => x.id === id), i = Number(at);
   if (!q) return null;
@@ -112,10 +115,11 @@ export function wholeView(def, rows) {
     const r = sums[q.id];
     // A question only a few were asked says nothing until more have answered it.
     if (r.n > 0 && r.n < FEWEST) { questions[q.id] = FEW; continue; }
-    if (isWritten(q)) questions[q.id] = { ...r, texts: mixed(r.texts, q.id) };
+    if (isWritten(q)) { const { list, from } = mixedWith(r.texts, r.from, q.id); questions[q.id] = { n: r.n, texts: list, ...(from ? { from } : {}) }; }
     else if (q.type === 'number') { const { min: _a, max: _b, ...rest } = r; questions[q.id] = rest; }
     else if (q.type === 'grid') questions[q.id] = { ...r, rows: r.rows.map(x => (x.n > 0 && x.n < FEWEST ? FEW : x)) };
-    else questions[q.id] = r.other ? { ...r, other: mixed(r.other, q.id) } : r;
+    else if (r.other) { const { list, from } = mixedWith(r.other, r.otherFrom, q.id); questions[q.id] = { ...r, other: list, ...(from ? { otherFrom: from } : {}) }; }
+    else questions[q.id] = r;
   }
   const score = scoreOf(def, rows);
   return { n: rows.length, questions, ...(score ? { score: score.n > 0 && score.n < FEWEST ? FEW : score } : {}) };
@@ -183,11 +187,12 @@ export function groupedView(def, rows, by) {
 // ------------------------------------------------------------------ themes
 
 const THEME_TEXTS = 50; // answers that travel with one theme
-/** A question's answers in the themes its maker checked (`kept`: { themes, of }). `rest` are in none: not sure, or new. */
+/** A question's answers in the themes its maker checked (`kept`: { themes, of }). `rest` are in none: not sure, or new.
+ *  `texts`: the answers, or [what each is known by, the answer]. */
 export function themesIn(q, texts, kept, anonymous) {
   const at = new Map(kept.themes.map(t => [t.id, []]));
   let rest = 0;
-  for (const t of texts) { const l = at.get(kept.of[textKey(t)]); if (l) l.push(t); else rest++; }
+  for (const x of texts) { const [k, t] = Array.isArray(x) ? x : [textKey(x), x], l = at.get(kept.of[k]); if (l) l.push(t); else rest++; }
   const out = { list: kept.themes.map(t => ({ ...t, n: at.get(t.id).length, texts: mixed(at.get(t.id), q + t.id).slice(0, THEME_TEXTS) })).filter(t => t.n).sort((a, b) => b.n - a.n), rest };
   return anonymous ? foldThemes(out) : out;
 }
@@ -218,7 +223,7 @@ export const NOT_ASKED = 'Not asked';
 /** A survey with names as a spreadsheet: a line for each person, and a column for each thing they were asked: each statement,
  *  each choice people can tick and each item they put in order has its own. No answer is empty; a question their answers led
  *  past says so. `zone` is the maker's own, and the heading names it. */
-export function peopleTable(def, rows, { place, zone }) {
+export function peopleTable(def, rows, { place, zone, into = '', langs = null }) {
   let how = { timeZone: zone || 'UTC' };
   try { new Intl.DateTimeFormat('sv-SE', how); } catch { how = { timeZone: 'UTC' }; }
   const clock = new Intl.DateTimeFormat('sv-SE', { ...how, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }), city = how.timeZone === 'UTC' ? 'UTC' : `${how.timeZone.split('/').at(-1).replace(/_/g, ' ')} time`;
@@ -228,24 +233,30 @@ export function peopleTable(def, rows, { place, zone }) {
     if (q.type === 'multi') return names.map((c, i) => one(c, (v, a) => (!v.includes(i) ? 'No' : q.other && i === names.length - 1 ? a[otherKey(q.id)] || 'Yes' : 'Yes')));
     if (q.type === 'rank') return names.map((c, i) => one(c, v => v.indexOf(i) + 1));
     return [one('', (v, a) => (q.type === 'scale' ? v + 1 : ['nps', 'number'].includes(q.type) ? v : inPlainWords(q, a)))];
+  }).flatMap(c => {
+    // What AI translated stands in one column and what was written in the next.
+    const k = isWritten(c.q) ? c.q.id : c.q.other && !(c.q.type === 'multi' && !c.name.endsWith(': Other')) ? otherKey(c.q.id) : '', from = `${k}:from`;
+    if (!into || !k || !rows.some(x => typeof x.answers[from] === 'string')) return [c];
+    return [{ ...c, name: `${c.name} (in ${into}, translated by AI)` }, { ...c, name: `${c.name} (as written)`, get: (v, a) => (typeof a[from] === 'string' ? a[from] : c.get(v, a)) }];
   });
-  return [['Name', 'From', `Answered (${city})`, ...columns.map(c => c.name)], ...rows.map(x => {
+  return [['Name', 'From', `Answered (${city})`, ...(langs ? ['Language'] : []), ...columns.map(c => c.name)], ...rows.map(x => {
     const asked = new Set(pathOf(def, x.answers).questions.map(q => q.id));
-    return [x.n ?? '', place(x.f), clock.format(new Date(x.t)).replace(',', ''), ...columns.map(c => { const v = x.answers[c.q.id]; return answered(v) ? c.get(v, x.answers) : asked.has(c.q.id) ? '' : NOT_ASKED; })];
+    return [x.n ?? '', place(x.f), clock.format(new Date(x.t)).replace(',', ''), ...(langs ? [langs(x)] : []), ...columns.map(c => { const v = x.answers[c.q.id]; return answered(v) ? c.get(v, x.answers) : asked.has(c.q.id) ? '' : NOT_ASKED; })];
   })];
 }
 /** An anonymous round as a spreadsheet: totals, then what was written, never a line for a person. */
-export function totalsTable(def, view) {
-  const out = [['Question', 'Answer', 'How many', 'Of']], row = (q, a, n, of) => out.push([q, a, n ?? '', of ?? '']);
+export function totalsTable(def, view, into = '') {
+  const both = Object.values(view.questions).some(r => r.from || r.otherFrom), out = [['Question', into ? `Answer (what people wrote is in ${into}, some of it translated by AI)` : 'Answer', 'How many', 'Of', ...(both ? ['As written'] : [])]], row = (q, a, n, of, was) => out.push([q, a, n ?? '', of ?? '', ...(both ? [was ?? ''] : [])]);
   for (const q of questionsOf(def)) {
     const r = view.questions[q.id];
     if (!r || r.few) { row(q.prompt, 'Fewer than five people answered this', '', ''); continue; }
-    if (r.texts) r.texts.forEach(t => row(q.prompt, t, '', ''));
+    if (r.wait) { row(q.prompt, 'AI is still translating these answers'); continue; }
+    if (r.texts) r.texts.forEach((t, i) => row(q.prompt, t, '', '', r.from?.[i]));
     else if (r.rows) r.rows.forEach((x, i) => (x.few ? row(`${q.prompt} ${q.rows[i]}`, 'Fewer than five people answered this') : choicesOf(q).forEach((c, j) => row(`${q.prompt} ${q.rows[i]}`, c, x.counts[j], x.n))));
     else if (r.bins) { r.bins.forEach(b => row(q.prompt, b.from === b.to ? b.from : `${b.from} to ${b.to}`, b.n, r.n)); if (r.mean !== undefined) row(q.prompt, 'Average', Number(r.mean.toFixed(2)), r.n); }
     else if (r.months) r.months.forEach(m => row(q.prompt, m.m, m.n, r.n));
     else if (r.avgRank) choicesOf(q).forEach((c, i) => row(q.prompt, `${c} (average place)`, Number((r.avgRank[i] ?? 0).toFixed(2)), r.n));
-    else { choicesOf(q).forEach((c, i) => row(q.prompt, c, r.counts[i], r.n)); (r.other ?? []).forEach(t => row(q.prompt, `Other: ${t}`)); }
+    else { choicesOf(q).forEach((c, i) => row(q.prompt, c, r.counts[i], r.n)); (r.other ?? []).forEach((t, i) => row(q.prompt, `Other: ${t}`, '', '', r.otherFrom?.[i])); }
   }
   return out;
 }

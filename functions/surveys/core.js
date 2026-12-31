@@ -5,6 +5,8 @@
 //  surveys/{id}/forms/{round}   the questions as that round asks them, so a change in the file never moves an answer.
 //  surveys/{id}/packs/{…}       answers, many to a record.
 //  surveys/{id}/given/{…}       who has answered, apart from what they answered.
+//  surveys/{id}/said/{…}        written answers that AI translated for their maker (said.js), by the words and not by who wrote them.
+//  surveyDue/{id}               a survey with answers to translate, and when; server only. said-job.js does the work.
 //  surveys/{id}/themes/{…}      the themes of a question's written answers: AI's suggestion, and what the maker checked.
 //  surveys/{id}/views/{…}       results already worked out, until something new comes in.
 //  surveyLimits/{…}             how often one connection asks. Never with an answer; deleted within a day.
@@ -25,7 +27,10 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { cleanAnswers, dressed, forAnswerer, isWritten, questionsOf, readySurvey, refused, resultFor, sameAs, sameShape, surveyPolicy, themesAllowed } from './model.js';
 export { surveyPolicy };
 import { FEWEST, csv, fits, groupBy, groupedView, openView, peopleTable, textKey, themesIn, totalsTable, wholeView } from './results.js';
-import { keptThemes, LEAST } from './themes-core.js';
+import { keptThemes, LEAST, plainAnswers } from './themes-core.js';
+import { isLanguage, languageName, looksEnglish, pairOf, viewWords } from './languages.js';
+import { inWords, mainOf, MOST_BYTES, readyWords, sizeOf, wordsForPage } from './translation.js';
+import { fromKey, inTheirLanguage, waiting, withoutFewLanguages, writtenKeys } from './said.js';
 import { MOST_COMPARED, aboutOf, boardForm, boardOf, needsOf, readBoard, sharedView, themedIn } from './board.js';
 import { clearSurvey } from './clear.js';
 import { placeNow } from './place.js';
@@ -118,7 +123,7 @@ async function deskOf(db, caller, id) {
 const working = me => { if (!me.ok) fail('permission-denied', 'Your account is paused, so this can’t change just now.'); };
 const teachesIt = (c, uid) => hasTeacher(c) && teachesNow(c, uid);
 const fresh = (owner, id) => ({ owner, docId: id, anonymous: false, locked: false, rounds: [], to: { classes: {}, org: null, people: {} }, classIds: [], link: null, v: 0, seen: { n: 0, count: 0 } });
-const newRound = (n, now, ai) => ({ ai, n, at: now, open: true, closesAt: null, most: null, count: 0, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 0, link: 0 }, packs: 1, splits: [], final: false, form: 1, shape: 1, v: 0 });
+const newRound = (n, now, told) => ({ ...told, n, at: now, open: true, closesAt: null, most: null, count: 0, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 0, link: 0 }, packs: 1, splits: [], final: false, form: 1, shape: 1, v: 0 });
 
 /** The questions in the file, ready to be asked, or why they can't be yet. */
 function readyFor(file, anonymous) {
@@ -127,13 +132,17 @@ function readyFor(file, anonymous) {
   const no = refused(def, file.get('title') ?? '');
   if (no.some(x => x.why === 'secret')) fail('failed-precondition', 'A survey can’t ask for passwords, codes or bank details. Change that question first.', 'secret');
   if (no.length) fail('failed-precondition', 'This survey is anonymous, so it can’t ask for a name, an email address or a phone number.', 'who');
-  return def;
+  // The other languages go with it when their maker has checked them, and may ask for nothing the main one can't.
+  const { langs: _langs, translate: _into, ...form } = def, say = readyWords(def, file.get('title') ?? '');
+  for (const [code, words] of Object.entries(say)) if (refused(inWords(form, words), words.title ?? '').length) fail('failed-precondition', `The ${languageName(code)} version asks for something a survey can’t ask for. Change it in Languages first.`, 'secret');
+  if (sizeOf(form) + sizeOf(say) > MOST_BYTES) fail('failed-precondition', 'This survey is too long to send in so many languages. Take a language away, or make two surveys.', 'size');
+  return { form, kept: { def: JSON.stringify(form), ...(Object.keys(say).length ? { say: JSON.stringify(say) } : {}) } };
 }
 async function enoughIn(db, classId) {
   const people = (await db.collection(`classes/${classId}/members`).limit(FEWEST).get()).docs.length;
   if (people < FEWEST) fail('failed-precondition', 'This class has fewer than five learners, so an anonymous survey couldn’t keep them hidden. Ask with names instead.', 'small');
 }
-const forgetForms = id => { for (const k of forms.keys()) if (k.startsWith(id + '/')) forms.delete(k); };
+const forgetForms = id => { for (const m of [forms, says]) for (const k of m.keys()) if (k.startsWith(id + '/')) m.delete(k); };
 
 // ------------------------------------------------------------------ the maker's desk
 
@@ -144,10 +153,17 @@ const change = async (db, id, uid, fn, now = Date.now()) => db.runTransaction(as
   // Counts that were still in the survey itself are kept where nobody reads them.
   if (quiet && !tally.exists) tx.set(tally.ref, tallyOf(r));
   tx.set(at(db, id), { ...next, v: (was.v ?? 0) + 1 });
+  // An anonymous round's written answers are translated once it is closed, whatever language they are in.
+  if (next.rounds.some(x => x.done && x.tr && !was.rounds.find(y => y.n === x.n)?.done)) tx.set(dueAt(db, id), { at: now });
   return next;
 });
+const dueAt = (db, id) => db.doc(`surveyDue/${id}`);
 /** People are told before they start that AI may sort what they write. Only a round that says so can be sorted by it. */
 const tellsAi = (me, def) => themesAllowed(me.org) && questionsOf(def).some(isWritten);
+/** The language AI puts written answers into, or null: people are told before they start, and only a round that says so is
+ *  translated. Their maker has to have said yes to AI, and so do their organisation's admins. */
+const saysInto = async (db, me, uid, file, def) => { const into = readySurvey(file.get('survey')).translate ?? 'en'; return into !== 'off' && themesAllowed(me.org) && writtenKeys(def).length > 0 && (await db.doc(`aiAgreements/${uid}`).get()).get('answer') === 'yes' ? into : null; };
+const toldOf = async (db, me, uid, file, def) => { const tr = await saysInto(db, me, uid, file, def); return { ai: tellsAi(me, def), ...(tr ? { tr } : {}) }; };
 const withRound = (s, patch) => ({ ...s, rounds: [...s.rounds.slice(0, -1), { ...roundOf(s), ...patch }] });
 
 /** data: { do, id, … }. Every answer is the state of the survey, or what was asked for. */
@@ -160,7 +176,7 @@ export async function surveyDeskFor({ db, caller, data, now = Date.now() }) {
   if (todo === 'sheet') return sheet(db, id, state, data, file.get('title'));
   if (todo === 'themes') return themesOf(db, id, state, data);
   if (todo === 'answered') return whoAnswered(db, id, state, data);
-  if (todo === 'form') { const r = pickRound(state, data.round); return { form: await formOf(db, id, r) }; }
+  if (todo === 'form') { const r = pickRound(state, data.round); return { form: await formOf(db, id, r), say: await sayOf(db, id, r) }; }
   const told = async next => { await tellClasses(db, id, state, next, now); return next; };
   if (todo === 'stop') return told(await change(db, id, uid, s => (s.rounds.length && roundOf(s).open ? withRound(s, { open: false, closedAt: now }) : s), now));
   if (todo === 'link' && data.on === false) return change(db, id, uid, s => ({ ...s, link: null }));
@@ -186,37 +202,40 @@ export async function surveyDeskFor({ db, caller, data, now = Date.now() }) {
     if (!state?.rounds.length) fail('failed-precondition', 'Open the survey first.');
     return change(db, id, uid, s => ({ ...s, link: s.link ?? { token: newToken(), at: now, day: '', dayN: 0 } }));
   }
+  if (todo === 'langs') return langsFor(db, id, uid, data, now);
+  if (todo === 'into') return putInto(db, id, uid, state, data, now);
   if (todo === 'to') return told(await sendTo(db, id, uid, me, limit, data, now));
   return fail('invalid-argument', 'Choose what to do with this survey.');
 }
 
 /** Opens it. The questions are the ones in the file until somebody has answered; after that only their words can change. */
 async function start(db, id, uid, file, me, now) {
+  const told = await toldOf(db, me, uid, file, readyFor(file).form);
   const out = await change(db, id, uid, async (s, tx) => {
-    const r = roundOf(s), def = readyFor(file, s.locked ? s.anonymous : undefined);
+    const r = roundOf(s), { form: def, kept: keeps } = readyFor(file, s.locked ? s.anonymous : undefined);
     if (def.anonymous && !s.locked) for (const c of s.classIds) await enoughIn(db, c);
-    if (!r) { tx.set(at(db, id, 'forms', '1'), { def: JSON.stringify(def) }); return { ...s, anonymous: def.anonymous, rounds: [newRound(1, now, tellsAi(me, def))] }; }
+    if (!r) { tx.set(at(db, id, 'forms', '1'), keeps); return { ...s, anonymous: def.anonymous, rounds: [newRound(1, now, told)] }; }
     if (r.final && !isOpen(r, now)) fail('failed-precondition', 'This survey is anonymous and closed, so this round can’t open again. Choose Ask again to start a new round.', 'final');
     const ref = at(db, id, 'forms', String(r.n)), was = JSON.parse((await tx.get(ref)).get('def')), kept = sameShape(was, def), swaps = r.count === 0 || kept;
-    if (swaps) tx.set(ref, { def: JSON.stringify(def) });
-    const { few: _few, closedAt: _closedAt, ...rest } = r;
-    return { ...withRound({ ...s, rounds: [...s.rounds.slice(0, -1), rest] }, { open: true, ...(r.count === 0 ? { ai: tellsAi(me, def) } : {}), ...(r.closesAt && r.closesAt <= now ? { closesAt: null } : {}), ...(r.most && r.count >= r.most ? { most: null } : {}), ...(swaps ? { form: r.form + 1, ...(kept ? {} : { shape: r.form + 1 }) } : {}) }), anonymous: s.locked ? s.anonymous : def.anonymous };
+    if (swaps) tx.set(ref, keeps);
+    const { few: _few, closedAt: _closedAt, ...had } = r, { tr: _tr, ...untold } = had, rest = r.count === 0 ? untold : had;
+    return { ...withRound({ ...s, rounds: [...s.rounds.slice(0, -1), rest] }, { open: true, ...(r.count === 0 ? told : {}), ...(r.closesAt && r.closesAt <= now ? { closesAt: null } : {}), ...(r.most && r.count >= r.most ? { most: null } : {}), ...(swaps ? { form: r.form + 1, ...(kept ? {} : { shape: r.form + 1 }) } : {}) }), anonymous: s.locked ? s.anonymous : def.anonymous };
   }, now);
   forgetForms(id);
   return out;
 }
 /** The same survey again: a new round, with the questions as they are now. The one before it is over. */
 async function again(db, id, uid, file, me, now) {
+  const told = await toldOf(db, me, uid, file, readyFor(file).form);
   return change(db, id, uid, (s, tx) => {
     const r = roundOf(s);
     if (!r) fail('failed-precondition', 'Open the survey first.');
     if (r.count === 0 && !s.anonymous) fail('failed-precondition', 'Nobody has answered this round yet, so there is nothing to compare a new one with.');
     if (s.rounds.length >= MOST_ROUNDS) fail('resource-exhausted', `A survey can be asked ${MOST_ROUNDS} times. Make a copy of it to go on.`);
-    const def = readyFor(file, s.anonymous);
-    tx.set(at(db, id, 'forms', String(r.n + 1)), { def: JSON.stringify(def) });
+    tx.set(at(db, id, 'forms', String(r.n + 1)), readyFor(file, s.anonymous).kept);
     // A dashboard somebody was shown stays on the round it shows until its maker moves it: a new round starts empty.
     const share = boardShare(s), board = isShared(share) && !share.round ? { board: { ...share, round: file.get('dash')?.round ?? r.n } } : {};
-    return { ...s, ...board, rounds: [...s.rounds.slice(0, -1), ...closed({ ...s, rounds: [{ ...r, open: false, closedAt: r.closedAt ?? now }] }, now).rounds, newRound(r.n + 1, now, tellsAi(me, def))] };
+    return { ...s, ...board, rounds: [...s.rounds.slice(0, -1), ...closed({ ...s, rounds: [{ ...r, open: false, closedAt: r.closedAt ?? now }] }, now).rounds, newRound(r.n + 1, now, told)] };
   }, now);
 }
 /** Which open surveys ask a class, so its learners' Home knows when to look (surveysFor). Nothing else is here: not who, not how many. */
@@ -270,15 +289,35 @@ async function sendTo(db, id, uid, me, limit, data, now) {
 
 // ------------------------------------------------------------------ reading answers
 
-const forms = new Map(), packs = new Map();
+/** Which language people start in. data: { start: '' (they choose) or a language, or two together; of: { a class, or u:<somebody> } }. */
+const isView = v => { const [a, b, c] = String(v).split('+'); return typeof v === 'string' && isLanguage(a) && (b === undefined || (isLanguage(b) && b !== a)) && c === undefined; };
+async function langsFor(db, id, uid, data, now) {
+  const start = data.start ?? '', of = data.of && typeof data.of === 'object' ? Object.entries(data.of) : [];
+  if ((start !== '' && !isView(start)) || of.length > 400 || !of.every(([k, v]) => /^(u:)?[\w-]{1,150}$/.test(k) && isView(v))) fail('invalid-argument', 'Choose a language.');
+  return change(db, id, uid, s => ({ ...s, langs: { start, of: Object.fromEntries(of) } }), now);
+}
+/** What written answers with names are read in from now on: another language, or as they were written. An anonymous round keeps
+ *  the language it was closed with: two looks at one answer could say what it was written in. */
+async function putInto(db, id, uid, state, data, now) {
+  if (data.to !== 'off' && !isLanguage(data.to)) fail('invalid-argument', 'Choose a language.');
+  if (!state?.rounds.length || state.anonymous) return state;
+  const next = await change(db, id, uid, s => ({ ...s, into: data.to }), now);
+  if (data.to !== 'off' && next.rounds.some(r => r.tr && r.count)) await dueAt(db, id).set({ at: now });
+  return next;
+}
+
+const forms = new Map(), packs = new Map(), says = new Map(), saids = new Map();
 const keep = (map, key, value, most) => { if (map.size >= most) map.delete(map.keys().next().value); map.set(key, value); return value; };
 async function formOf(db, id, r) {
   const key = `${id}/${r.n}/${r.form}`;
   if (forms.has(key)) return forms.get(key);
   const got = await at(db, id, 'forms', String(r.n)).get();
   if (!got.exists) fail('not-found', 'We couldn’t find this round’s questions.');
+  keep(says, key, JSON.parse(got.get('say') ?? '{}'), 60);
   return keep(forms, key, JSON.parse(got.get('def')), 200);
 }
+/** The same questions in the round's other languages: { code: { line: its words } }. */
+async function sayOf(db, id, r) { const key = `${id}/${r.n}/${r.form}`; if (!says.has(key)) { forms.delete(key); await formOf(db, id, r); } return says.get(key) ?? {}; }
 const pickRound = (s, n) => { const r = n === undefined ? s?.rounds.at(-1) : s?.rounds.find(x => x.n === n); if (!r) fail('failed-precondition', 'Nobody has been asked yet.', 'none'); return r; };
 const batchOf = r => `b${r.batch.in}.${r.batch.link}`;
 /** Everybody's answers in a round that may be counted now: none of an anonymous one until it is closed. */
@@ -291,6 +330,37 @@ async function rowsOf(db, id, s, r) {
   keep(packs, key, { v, rows }, 12);
   return rows;
 }
+/** The language a round's written answers are read in, or null: as they were written. */
+const intoOf = (s, r) => (!r.tr ? null : s.anonymous ? r.tr : s.into === 'off' ? null : s.into ?? r.tr);
+/** What AI has translated of a survey into a language: { an answer's key: { l, t? } or { f: tries } }. */
+async function saidOf(db, id, s, to) {
+  const key = `${id}/${to}`, had = saids.get(key);
+  if (had?.v === (s.tv ?? 0)) return had.known;
+  const docs = (await db.collection(`surveys/${id}/said`).where('to', '==', to).get()).docs, known = new Map(docs.flatMap(d => Object.entries(JSON.parse(d.get('rows')))));
+  keep(saids, key, { v: s.tv ?? 0, known }, 12);
+  return known;
+}
+/** Whose words AI may read: nobody's who turned AI off for themselves. */
+async function mayRead(db, s, rows, has) {
+  const said = new Map();
+  if (!s.anonymous) { const uids = [...new Set(rows.flatMap(x => (x.u && has(x) ? [x.u] : [])))]; for (let i = 0; i < uids.length; i += 50) await Promise.all(uids.slice(i, i + 50).map(async u => said.set(u, (await db.doc(`aiAgreements/${u}`).get()).get('answer') === 'later'))); }
+  return x => !x.x && !(x.u && said.get(x.u));
+}
+/** A round's answers as their maker reads them (said.js): in one language, or as they were written. */
+async function readable(db, id, s, r, def) {
+  const rows = await rowsOf(db, id, s, r), to = intoOf(s, r);
+  if (!to) return { rows: s.anonymous && Object.keys(await sayOf(db, id, r)).length ? withoutFewLanguages(rows, def, x => x.l ?? mainOf(def)) : rows, held: [], waiting: 0, to: null };
+  const known = await saidOf(db, id, s, to), keys = writtenKeys(def), unsure = x => keys.some(k => typeof x.answers[k] === 'string' && !(to === 'en' && looksEnglish(x.answers[k])) && !known.has(textKey(x.answers[k].trim())));
+  return { ...inTheirLanguage(rows, def, { to, known, anonymous: s.anonymous, may: await mayRead(db, s, rows, unsure) }), to };
+}
+/** Beside the results: the language, how many answers wait for AI, and what stops it. */
+async function saidLine(db, id, r, read) {
+  if (!read.to) return {};
+  const why = read.waiting ? (await dueAt(db, id).get()).get('why') : '';
+  return { said: { to: read.to, waiting: read.waiting, ...(why ? { why } : {}) } };
+}
+const holdBack = (view, held) => { for (const k of held) { const [q, other] = k.split(':'), r = view?.questions?.[q]; if (r && other) { const { other: _o, otherFrom: _f, ...rest } = r; view.questions[q] = { ...rest, wait: true }; } else if (r && !r.few) view.questions[q] = { wait: true }; } return view; };
+const tallyBy = (rows, of) => rows.reduce((n, x) => ({ ...n, [of(x)]: (n[of(x)] ?? 0) + 1 }), {});
 const canSplit = (s, r) => !s.anonymous || (r.done === true && r.count >= 2 * FEWEST);
 
 /** The round as it can be read now. One that is over, by hand or by its date, is closed for good before anybody looks. */
@@ -300,14 +370,14 @@ async function ready(db, id, s, n, now = Date.now()) {
   return { s, r, def: await formOf(db, id, r) };
 }
 const cutWords = view => {
-  for (const q of Object.values(view?.questions ?? {})) for (const k of ['texts', 'other']) if (q[k]?.length > MOST_WORDS) { q.more = q[k].length - MOST_WORDS; q[k] = q[k].slice(0, MOST_WORDS); }
+  for (const q of Object.values(view?.questions ?? {})) for (const [k, from] of [['texts', 'from'], ['other', 'otherFrom']]) if (q[k]?.length > MOST_WORDS) { q.more = q[k].length - MOST_WORDS; q[k] = q[k].slice(0, MOST_WORDS); if (q[from]) q[from] = q[from].slice(0, MOST_WORDS); }
   return view;
 };
 /** What the maker sees of one round: everyone, or one way of splitting them. Worked out once, then kept until something changes. */
 async function results(db, id, state, data, now = Date.now()) {
   const by = typeof data.by === 'string' ? data.by.slice(0, 100) : '', where = Array.isArray(data.where) ? data.where.slice(0, 6) : [];
   const { s, r, def } = await ready(db, id, state, data.round, now);
-  const said = { round: r.n, anonymous: s.anonymous, count: isQuiet(s, r) ? 0 : r.count, ...(r.left ? { left: r.left } : {}), sigs: Object.fromEntries(questionsOf(def).map(q => [q.id, sameAs(q)])), form: def };
+  const said = { round: r.n, anonymous: s.anonymous, count: isQuiet(s, r) ? 0 : r.count, ...(r.left ? { left: r.left } : {}), sigs: Object.fromEntries(questionsOf(def).map(q => [q.id, sameAs(q)])), form: def, langs: [mainOf(def), ...Object.keys(await sayOf(db, id, r)).filter(c => c !== mainOf(def))] };
   // The same people in every round, by who signed in to answer: answers from a link are nobody's in particular.
   const same = where.find(w => w?.by === 'rounds'), over = !same ? [] : [...new Set(Array.isArray(same.keys) ? same.keys.slice(0, MOST_COMPARED).map(Number) : [])].map(n => pickRound(s, n));
   if (s.anonymous && where.length) fail('invalid-argument', 'An anonymous survey is compared one way at a time.');
@@ -328,9 +398,10 @@ async function results(db, id, state, data, now = Date.now()) {
       if (!ok) return { ...said, view: null, why: 'small' };
     }
   }
-  const key = await hash(JSON.stringify([r.n, by, where])), themed = by ? [] : Object.entries(s.themed?.[r.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q), v = `${r.form}/${s.anonymous ? batchOf(r) : r.v}${over.map(x => `+${x.n}.${x.v}`).join('')}${themed.length ? `/${s.themeV}` : ''}`, ref = at(db, id, 'views', key.slice(0, 40)), kept = await ref.get();
-  if (kept.exists && kept.get('v') === v) return { ...said, view: JSON.parse(kept.get('view')) };
-  const rows = await rowsOf(db, id, s, r);
+  const key = await hash(JSON.stringify([r.n, by, where])), themed = by ? [] : Object.entries(s.themed?.[r.n] ?? {}).filter(([, x]) => x === 'checked').map(([q]) => q), v = `${r.form}/${s.anonymous ? batchOf(r) : r.v}${over.map(x => `+${x.n}.${x.v}`).join('')}${themed.length ? `/${s.themeV}` : ''}${r.tr ? `/${intoOf(s, r)}.${s.tv ?? 0}` : ''}`, ref = at(db, id, 'views', key.slice(0, 40)), kept = await ref.get();
+  const read = await readable(db, id, s, r, def), line = { ...await saidLine(db, id, r, read), ...(!s.anonymous && said.langs.length > 1 ? { spoken: tallyBy(read.rows, x => x.l ?? mainOf(def)) } : {}) };
+  if (kept.exists && kept.get('v') === v) return { ...said, ...line, view: JSON.parse(kept.get('view')) };
+  const { rows } = read;
   let view, some = rows;
   if (s.anonymous) view = by ? groupedView(def, rows, by) : cutWords(wholeView(def, rows));
   else {
@@ -341,13 +412,14 @@ async function results(db, id, state, data, now = Date.now()) {
     if (by && !of) fail('invalid-argument', 'Choose what to compare.');
     view = of ? { groups: [...new Set(some.map(of))].filter(k => k !== '').sort().map(k => ({ key: k, ...cutWords(openView(def, some.filter(x => of(x) === k))) })) } : cutWords(openView(def, some));
   }
+  holdBack(view, read.held);
   if (view) for (const q of themed) {
     const about = view.questions[q], kept = about?.texts && (await themeRef(db, id, r.n, q).get()).get('checked');
-    if (kept) about.themes = themesIn(q, textsOf(some, q), kept, s.anonymous);
+    if (kept) about.themes = themesIn(q, textsOf(some, q, s.anonymous), kept, s.anonymous);
   }
   const text = JSON.stringify(view);
   if (size(text) < 900_000) await ref.set({ v, round: r.n, view: text });
-  return { ...said, view };
+  return { ...said, ...line, view };
 }
 /** One filter of a survey with names: { by, keys } or { by: 'day', from, to }. */
 function narrow(def, rows, w) {
@@ -373,41 +445,44 @@ async function whoAnswered(db, id, s, data) {
 const withNames = s => { if (!s || s.anonymous) fail('permission-denied', 'This survey is anonymous, so nobody’s answers can be shown on their own.', 'anonymous'); };
 async function table(db, id, s, data) {
   withNames(s);
-  const { r, def } = await ready(db, id, s, data.round), rows = [...await rowsOf(db, id, s, r)].sort((x, y) => y.t - x.t), from = Number.isInteger(data.from) && data.from > 0 ? data.from : 0;
-  return { round: r.n, form: def, n: rows.length, rows: rows.slice(from, from + 200).map(x => ({ id: x.i, name: x.n ?? '', from: x.f, at: x.t, answers: x.answers })) };
+  const { r, def } = await ready(db, id, s, data.round), { rows: read } = await readable(db, id, s, r, def), rows = [...read].sort((x, y) => y.t - x.t), several = Object.keys(await sayOf(db, id, r)).some(c => c !== mainOf(def)), from = Number.isInteger(data.from) && data.from > 0 ? data.from : 0;
+  return { round: r.n, form: def, n: rows.length, rows: rows.slice(from, from + 200).map(x => ({ id: x.i, name: x.n ?? '', from: x.f, at: x.t, answers: x.answers, ...(several ? { lang: x.l ?? mainOf(def) } : {}) })) };
 }
 /** Written answers after the first few hundred. */
 async function words(db, id, state, data) {
   const { s, r, def } = await ready(db, id, state, data.round), q = questionsOf(def).find(x => x.id === data.q), from = Number.isInteger(data.from) && data.from > 0 ? data.from : 0;
-  const rows = await rowsOf(db, id, s, r), got = q && (s.anonymous ? wholeView(def, rows) : openView(def, rows))?.questions[q.id], list = got?.texts ?? got?.other ?? [];
-  return { texts: list.slice(from, from + 500), n: list.length };
+  const { rows } = await readable(db, id, s, r, def), got = q && (s.anonymous ? wholeView(def, rows) : openView(def, rows))?.questions[q.id], list = got?.texts ?? got?.other ?? [], was = got?.from ?? got?.otherFrom;
+  return { texts: list.slice(from, from + 500), n: list.length, ...(was ? { from: was.slice(from, from + 500) } : {}) };
 }
 async function sheet(db, id, state, data, title) {
-  const { s, r, def } = await ready(db, id, state, data.round), rows = await rowsOf(db, id, s, r);
-  if (s.anonymous) { const v = wholeView(def, rows), all = v ? totalsTable(def, v) : []; return { title, rows: all, text: csv(all) }; }
+  const { s, r, def } = await ready(db, id, state, data.round), { rows, held, to } = await readable(db, id, s, r, def), into = to ? languageName(to) : '', several = Object.keys(await sayOf(db, id, r)).length > 0;
+  if (s.anonymous) { const v = holdBack(wholeView(def, rows), held), all = v ? totalsTable(def, v, into) : []; return { title, rows: all, text: csv(all) }; }
   const place = f => s.to.classes[f]?.name ?? (f === 'link' ? 'Link' : f === 'people' ? 'Colleague' : 'A class'), list = [...rows].sort((x, y) => x.t - y.t);
-  const all = peopleTable(def, list, { place, zone: typeof data.zone === 'string' ? data.zone.slice(0, 60) : '' });
+  const all = peopleTable(def, list, { place, zone: typeof data.zone === 'string' ? data.zone.slice(0, 60) : '', into, langs: several ? x => viewWords(x.l ?? mainOf(def)) : null });
   return { title, rows: all, text: csv(all) };
 }
 
 // ------------------------------------------------------------------ themes
 
-const themeRef = (db, id, n, q) => at(db, id, 'themes', `${n}_${q}`), textsOf = (rows, q) => rows.map(x => x.answers[q]).filter(t => typeof t === 'string' && t.trim()).map(t => t.trim());
+const themeRef = (db, id, n, q) => at(db, id, 'themes', `${n}_${q}`), // Each answer with what it is known by: the words as they were written, so a translation that comes later changes no theme. In
+// an anonymous survey, the words its maker reads.
+textsOf = (rows, q, anonymous) => rows.flatMap(x => { const t = x.answers[q], was = x.answers[fromKey(q)]; return typeof t === 'string' && t.trim() ? [[textKey(!anonymous && typeof was === 'string' ? was : t.trim()), t.trim()]] : []; });
 /** One written question of a round, with every different answer and how many people wrote it. */
 async function writtenIn(db, id, state, data) {
   const { s, r, def } = await ready(db, id, state, data.round), q = questionsOf(def).find(x => x.id === data.q && isWritten(x));
   if (isQuiet(s, r)) fail('failed-precondition', 'This survey is anonymous, so nobody can read the answers until it’s closed.', 'open');
   if (!q) fail('invalid-argument', 'Choose a question with written answers.');
-  const rows = await rowsOf(db, id, s, r), texts = textsOf(rows, q.id), known = new Map(), words = new Map();
+  const { rows, held, to } = await readable(db, id, s, r, def), texts = textsOf(rows, q.id, s.anonymous), known = new Map(), words = new Map();
+  if (held.includes(q.id)) fail('failed-precondition', 'AI is still translating these answers. You can sort them when they are ready.', 'wait');
   if (texts.length < FEWEST) fail('failed-precondition', 'Themes need at least five written answers.', 'few');
-  for (const t of texts) { const k = textKey(t); known.set(k, (known.get(k) ?? 0) + 1); words.set(k, t); }
+  for (const [k, t] of texts) { known.set(k, (known.get(k) ?? 0) + 1); words.set(k, t); }
   // In an order that says nothing about who wrote one or when.
-  return { id, s, r, q, rows, known, words: new Map([...words].sort(([a], [b]) => (a < b ? -1 : 1))), least: LEAST(s.anonymous) };
+  return { id, s, r, q, rows, to, known, words: new Map([...words].sort(([a], [b]) => (a < b ? -1 : 1))), least: LEAST(s.anonymous) };
 }
 /** For the window the maker checks them in. */
 async function themesOf(db, id, state, data) {
-  const { s, r, q, known, words } = await writtenIn(db, id, state, data), kept = (await themeRef(db, id, r.n, q.id).get()).data() ?? {};
-  return { round: r.n, q: q.id, anonymous: s.anonymous, draft: kept.draft ?? null, checked: kept.checked ?? null, answers: [...words].map(([k, t]) => ({ k, t, n: known.get(k) })) };
+  const { s, r, q, to, known, words } = await writtenIn(db, id, state, data), kept = (await themeRef(db, id, r.n, q.id).get()).data() ?? {};
+  return { round: r.n, q: q.id, anonymous: s.anonymous, ...(to ? { to } : {}), draft: kept.draft ?? null, checked: kept.checked ?? null, answers: [...words].map(([k, t]) => ({ k, t, n: known.get(k) })) };
 }
 /** The maker's own themes, checked. Without any, the question has none again. */
 async function sortThemes(db, id, uid, state, data, now) {
@@ -426,13 +501,81 @@ export async function forThemes({ db, caller, data }) {
   if (!themesAllowed(me.org)) fail('permission-denied', 'Your organisation hasn’t turned on AI for survey answers. You can sort them yourself.', 'policy');
   const got = await writtenIn(db, id, state, data), { s, r, q, rows, words } = got;
   if (r.ai !== true) fail('failed-precondition', 'People weren’t told that AI may read their answers in this round, so it can’t. Sort them yourself, or ask again to start a new round.', 'untold');
-  const said = new Map(), no = async uid => { if (!said.has(uid)) said.set(uid, (await db.doc(`aiAgreements/${uid}`).get()).get('answer') === 'later'); return said.get(uid); };
-  if (!s.anonymous) { const uids = [...new Set(rows.flatMap(x => (x.u && x.answers[q.id] ? [x.u] : [])))]; for (let i = 0; i < uids.length; i += 50) await Promise.all(uids.slice(i, i + 50).map(no)); }
-  const mayRead = new Set(textsOf(rows.filter(x => !x.x && !(x.u && said.get(x.u))), q.id).map(textKey)), texts = [...words].filter(([k]) => mayRead.has(k)).map(([, t]) => t);
+  const may = await mayRead(db, s, rows, x => !!x.answers[q.id]), theirs = new Set(textsOf(rows.filter(may), q.id, s.anonymous).map(([k]) => k)), keyed = [...words].filter(([k]) => theirs.has(k)), texts = keyed.map(([, t]) => t);
   if (texts.length < FEWEST) fail('failed-precondition', 'There aren’t enough answers that AI may read. You can sort them yourself.', 'few');
-  const members = (await Promise.all(Object.keys(s.to.classes).map(c => db.collection(`classes/${c}/members`).get()))).flatMap(x => x.docs.map(d => d.get('name')));
-  return { ...got, uid: caller.uid, question: q.prompt, texts, names: [...new Set([...members, ...Object.values(s.to.people), me.name, ...rows.flatMap(x => x.n ?? [])])].filter(n => typeof n === 'string' && n) };
+  return { ...got, uid: caller.uid, question: q.prompt, texts, keyed, names: await namesIn(db, s, me, rows) };
 }
+/** Everybody whose name is taken out before AI reads anything. */
+async function namesIn(db, s, me, rows) {
+  const members = (await Promise.all(Object.keys(s.to.classes).map(c => db.collection(`classes/${c}/members`).get()))).flatMap(x => x.docs.map(d => d.get('name')));
+  return [...new Set([...members, ...Object.values(s.to.people), me.name, ...rows.flatMap(x => x.n ?? [])])].filter(n => typeof n === 'string' && n);
+}
+
+// ------------------------------------------------------------------ written answers in one language (said-job.js)
+
+const LEASE = 4 * MINUTE, NEXT = [10 * MINUTE, 60 * MINUTE, 6 * 60 * MINUTE];
+/** The answers of one survey that AI should translate now, or null. One job works on a survey at a time. */
+export async function takeDue(db, id, now = Date.now()) {
+  const mine = await db.runTransaction(async tx => { const d = await tx.get(dueAt(db, id)); if (d.exists && d.get('until') > now) return false; tx.set(dueAt(db, id), { ...(d.exists ? d.data() : {}), at: d.exists ? d.get('at') : now, until: now + LEASE }); return true; });
+  if (!mine) return null;
+  const [state, file] = await Promise.all([at(db, id).get(), db.doc(`sharedDocs/${id}`).get()]), stop = async (why, later) => { if (why) await dueAt(db, id).set({ at: now + later, why }); else await dueAt(db, id).delete(); return null; };
+  if (!state.exists || goneFile(file)) return stop();
+  const s = await counted(db, id, state.data()), me = await makerOf(db, s.owner), rounds = s.rounds.filter(r => intoOf(s, r) && !isQuiet(s, r) && !r.few && r.count > 0);
+  if (!rounds.length) return stop();
+  if (!me.ok || !themesAllowed(me.org)) return stop('policy', DAY);
+  if (!s.anonymous) await tidySaid(db, id);
+  const texts = new Map(), everyone = []; let to = '', known = new Map();
+  for (const r of rounds) {
+    // One language at a time: the job asks again until nothing is left.
+    if (texts.size && intoOf(s, r) !== to) continue;
+    if (intoOf(s, r) !== to) { to = intoOf(s, r); known = await saidOf(db, id, s, to); }
+    const def = await formOf(db, id, r), rows = await rowsOf(db, id, s, r), has = x => writtenKeys(def).some(k => x.answers[k]);
+    everyone.push(...rows);
+    for (const [k, t] of waiting(rows, def, to, known, await mayRead(db, s, rows, has))) texts.set(k, t);
+  }
+  if (!texts.size) return stop();
+  return { id, owner: s.owner, to, texts, tries: Object.fromEntries([...texts.keys()].map(k => [k, known.get(k)?.f ?? 0])), clean: plainAnswers(await namesIn(db, s, me, everyone), 2000) };
+}
+/** Translations of words that nobody's answer has any more go too. */
+async function tidySaid(db, id) {
+  const docs = (await db.collection(`surveys/${id}/said`).get()).docs;
+  if (!docs.length) return;
+  const used = new Set((await db.collection(`surveys/${id}/packs`).get()).docs.flatMap(d => JSON.parse(d.get('rows')).flatMap(x => Object.values(x.a ?? {}).filter(t => typeof t === 'string').map(t => textKey(t.trim())))));
+  for (const d of docs) { const rows = Object.entries(JSON.parse(d.get('rows'))), stay = rows.filter(([k]) => used.has(k)); if (stay.length === rows.length) continue; if (stay.length) await d.ref.set({ to: d.get('to'), rows: JSON.stringify(Object.fromEntries(stay)) }); else await d.ref.delete(); }
+  for (const k of saids.keys()) if (k.startsWith(id + '/')) saids.delete(k);
+}
+const SAID = 400_000; // characters of translations in one record
+/** What AI gave back, kept by the words alone. `more`: { an answer's key: { l, t? } or { f: tries } }. */
+export async function keepSaid(db, id, to, more, now = Date.now()) {
+  const owner = (await at(db, id).get()).get('owner');
+  if (!owner || !Object.keys(more).length) return;
+  await db.runTransaction(async tx => {
+    const s = await tx.get(at(db, id)); if (!s.exists) return;
+    const docs = (await tx.get(db.collection(`surveys/${id}/said`).where('to', '==', to))).docs, had = docs.find(d => d.get('rows').length < SAID), rows = had ? JSON.parse(had.get('rows')) : {}, others = docs.filter(d => d !== had && Object.keys(more).some(k => d.get('rows').includes(`"${k}"`)));
+    for (const d of others) tx.set(d.ref, { to, rows: JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(d.get('rows'))).filter(([k]) => !(k in more)))) });
+    tx.set(had?.ref ?? at(db, id, 'said', `${to}_${hex(bytes(6))}`), { to, rows: JSON.stringify({ ...rows, ...more }) });
+    tx.set(at(db, id), { ...s.data(), tv: (s.get('tv') ?? 0) + 1 });
+  });
+  void now;
+}
+/** The work is over for now. `why`: what stopped it ('week' for the allowance, 'agree', 'failed'), and when it is tried again. */
+export async function dueAgain(db, id, { why = '', tries = 0, now = Date.now(), later } = {}) {
+  if (!why) return dueAt(db, id).delete();
+  return dueAt(db, id).set({ at: now + (later ?? NEXT[Math.min(tries, NEXT.length - 1)]), why, tries: tries + 1 });
+}
+export const dueNow = async (db, now = Date.now()) => (await db.collection('surveyDue').where('at', '<=', now).limit(40).get()).docs.map(d => ({ id: d.id, tries: d.get('tries') ?? 0 }));
+/** Its maker asks for the ones that couldn't be translated to be tried again. With names only: in an anonymous survey a new
+ *  answer that appeared later would say that it wasn't in English. */
+export async function tryAgain(db, caller, id) {
+  const { me, state } = await deskOf(db, caller, id);
+  working(me);
+  if (!state || state.anonymous) return;
+  const failed = [];
+  for (const to of new Set(state.rounds.flatMap(r => intoOf(state, r) ?? []))) for (const [k, x] of await saidOf(db, id, state, to)) if (x.f) failed.push([to, k]);
+  for (const to of new Set(failed.map(x => x[0]))) await keepSaid(db, id, to, Object.fromEntries(failed.filter(x => x[0] === to).map(([, k]) => [k, { f: 0 }])));
+}
+/** Whose survey it is, before the job is started from the page of its answers. */
+export async function mayStart(db, caller, id) { const { me, state } = await deskOf(db, caller, id); working(me); return !!state?.rounds.some(r => intoOf(state, r)); }
 /** AI's suggestion, for the maker to check. What they checked before stays as it is until they save again. */
 export async function keepSuggestion(db, { id, uid, r, q, known }, { keys, ...found }, now = Date.now()) {
   // In people, as everywhere: two who wrote the same words are two.
@@ -509,7 +652,7 @@ async function boardFor(db, uid, data) {
   const left = full.n - full.groups.reduce((n, g) => n + g.n, 0), small = full.compare === 'parts' && !s.anonymous && (full.groups.some(g => g.n < FEWEST) || (left > 0 && left < FEWEST)), groups = small ? [] : full.groups.flatMap(g => { const view = seen(g.view); return view ? [{ ...g, view }] : []; });
   // The same for one question that only a few in one part answered.
   if (full.compare === 'parts') for (const q of ids) if (groups.some(g => g.view.questions[q]?.few)) for (const g of groups) if (g.view.questions[q]) g.view.questions[q] = { few: true };
-  const read = { ...full, form: boardForm(def, ids), all, groups, ...(full.all && !all ? { why: 'few' } : {}), ...(small ? { compare: 'small' } : full.compare === 'rounds' && groups.length < 2 ? { compare: 'one' } : {}), changed: Object.fromEntries(Object.entries(full.changed).filter(([q]) => ids.has(q))) };
+  const read = { ...full, ...(full.said ? { said: { to: full.said.to, waiting: 0, shared: true } } : {}), form: boardForm(def, ids), all, groups, ...(full.all && !all ? { why: 'few' } : {}), ...(small ? { compare: 'small' } : full.compare === 'rounds' && groups.length < 2 ? { compare: 'one' } : {}), changed: Object.fromEntries(Object.entries(full.changed).filter(([q]) => ids.has(q))) };
   return { open: true, about: { title: line(file.get('title'), 200), by: me.name, org: line(me.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(me.org?.brand?.logo ?? '') ? me.org.brand.logo : '', colour: def.colour ?? '', anonymous: s.anonymous }, board: { ...board, blocks: drawn, where: [] }, filtered: needs.where.length > 0, reading: read, rounds: rounds.map(({ n, at: t }) => ({ n, at: t })), round: { n: shown.n, of: s.rounds.length, at: shown.at, till: isOpen(shown, Date.now()) ? null : shown.closedAt ?? shown.closesAt ?? null } };
 }
 
@@ -578,7 +721,7 @@ async function limitFor(db, what, ip, now) {
   const ref = db.doc(`surveyLimits/${(await hash(`${what}|${dayOf(now)}|${ip}`)).slice(0, 40)}_${below(SHARDS)}`);
   await db.runTransaction(async tx => {
     const s = await tx.get(ref), on = s.exists && s.get('from') > now - WINDOW, count = on ? s.get('count') + 1 : 1;
-    if (count > MOST_ASKED[what] / SHARDS) fail('resource-exhausted', 'Too many people are answering on this connection. Wait a few minutes, then try again.');
+    if (count > MOST_ASKED[what] / SHARDS) fail('resource-exhausted', 'Too many people are answering on this connection. Wait a few minutes, then try again.', 'busy');
     tx.set(ref, { from: on ? s.get('from') : now, count });
   });
 }
@@ -599,7 +742,9 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
       const got = (await db.doc(`sharedDocs/${door.id}/media/${data.media}`).get()).get('data');
       return { data: typeof got === 'string' && /^data:image\/(?!svg)/.test(got) ? got : null };
     }
-    const about = { title: line(file.get('title'), 200), by: maker.name, org: line(maker.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(maker.org?.brand?.logo ?? '') ? maker.org.brand.logo : '', colour: def.colour ?? door.look ?? '', young: !!door.young, anonymous: s.anonymous, round: r.n, ai: r.ai === true, inClass: !['link', 'people', 'maker'].includes(door.from) };
+    // Its other languages, the one this person starts in ('' when they choose), and whether AI translates what they write.
+    const say = await sayOf(db, door.id, r), langs = [mainOf(def), ...Object.keys(say).filter(c => c !== mainOf(def))], has = v => (v && pairOf(v).every(c => c === undefined || langs.includes(c)) ? v : ''), start = has(s.langs?.of?.[`u:${door.key}`]) || has(s.langs?.of?.[door.from]) || has(s.langs?.start);
+    const about = { langs, start, tr: !!r.tr, title: line(file.get('title'), 200), by: maker.name, org: line(maker.org?.name), logo: /^data:image\/(png|jpeg|webp);/.test(maker.org?.brand?.logo ?? '') ? maker.org.brand.logo : '', colour: def.colour ?? door.look ?? '', young: !!door.young, anonymous: s.anonymous, round: r.n, ai: r.ai === true, inClass: !['link', 'people', 'maker'].includes(door.from) };
     if (door.from === 'maker') return { ...shut('yours'), about };
     let mine = null;
     if (door.key) {
@@ -611,7 +756,7 @@ export async function surveyDoorFor({ db, uid = null, data, ip = '', now = Date.
     }
     if (!isOpen(r, now)) return { ...shut(shutWhy(r, now)), about };
     if (door.paused) return { ...shut('paused'), about };
-    return { open: true, about, form: r.form, survey: forAnswerer(def), asksName: door.from === 'link' && !s.anonymous, ...(mine ? { mine } : {}) };
+    return { open: true, about, form: r.form, survey: forAnswerer(def), ...(Object.keys(say).length ? { words: wordsForPage(say) } : {}), asksName: door.from === 'link' && !s.anonymous, ...(mine ? { mine } : {}) };
   }
   if (data?.do === 'board') {
     if (data.token) await limitFor(db, 'look', ip, now);
@@ -652,7 +797,9 @@ async function send(db, uid, data, ip, now) {
   if (data.anonymous !== door.s.anonymous) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
   // Only the words may have changed since they opened it: their answers still mean the same.
   if (data.round !== seen.n || !Number.isInteger(data.form) || data.form < (seen.shape ?? seen.form) || data.form > seen.form) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
-  const def = await formOf(db, id, seen), { answers, missing } = cleanAnswers(def, data.answers);
+  const def = await formOf(db, id, seen), say = await sayOf(db, id, seen), { answers, missing } = cleanAnswers(def, data.answers), several = Object.keys(say).some(c => c !== mainOf(def));
+  // The language they had it in, which is only ever one it was sent in.
+  const lang = isView(data.lang) && pairOf(data.lang).every(c => c === undefined || c === mainOf(def) || say[c]) ? data.lang : mainOf(def);
   if (missing.length) fail('invalid-argument', 'Some questions still need an answer.', 'missing');
   if (!Object.keys(answers).length) fail('invalid-argument', 'Answer at least one question. Then press Send.', 'empty');
   let name = '';
@@ -661,9 +808,9 @@ async function send(db, uid, data, ip, now) {
     if (!name) fail('invalid-argument', 'Type your name first.', 'name');
   }
   // Somebody who turned AI off for themselves: their words are never sent to it (forThemes). Nobody is shown this.
-  const noAi = door.s.anonymous && !!door.key && seen.ai === true && (await db.doc(`aiAgreements/${door.key}`).get()).get('answer') === 'later';
+  const noAi = door.s.anonymous && !!door.key && (seen.ai === true || !!seen.tr) && (await db.doc(`aiAgreements/${door.key}`).get()).get('answer') === 'later';
   // Somebody with a link is known only by a number their page made up for this one answer, so sending twice counts once.
-  const { code, ref } = await receipt(db, id, seen, door.key ?? `x:${data.once}`), result = resultFor(def, answers), day = dayOf(now);
+  const { code, ref } = await receipt(db, id, seen, door.key ?? `x:${data.once}`), result = resultFor(inWords(def, say[pairOf(lang)[0]]), answers), day = dayOf(now);
   return db.runTransaction(async tx => {
     const [live, given, tally] = await Promise.all([tx.get(at(db, id)), tx.get(ref), door.s.anonymous ? tx.get(tallyAt(db, id, seen.n)) : null]), had = live.data(), s = tally ? withCounts(had, tally.data()) : had, r = roundOf(s), place = given.get(code);
     if (r.n !== seen.n || r.form !== seen.form || s.anonymous !== door.s.anonymous) fail('failed-precondition', 'This survey has changed since you opened it. Reload the page before you send your answers.', 'changed');
@@ -673,12 +820,14 @@ async function send(db, uid, data, ip, now) {
     // An anonymous answer changes nothing its maker can read, so the page can't show that somebody has just answered.
     const t = s.anonymous ? tally.data() ?? tallyOf(r) : null, linked = door.from !== 'link' ? 0 : (t ? (t.linkDay === day ? t.linkN : 0) : s.link.day === day ? s.link.dayN : 0) + 1;
     if (linked > MOST_BY_LINK) fail('resource-exhausted', 'This survey has had as many answers as it can take today. Try again tomorrow.');
-    const row = s.anonymous ? { f: door.from, d: day, a: answers, ...(noAi ? { x: 1 } : {}) } : { i: hex(bytes(8)), f: door.from, d: day, t: now, n: name, ...(door.key ? { u: door.key } : {}), a: answers };
+    const l = several ? { l: lang } : {}, row = s.anonymous ? { f: door.from, d: day, a: answers, ...l, ...(noAi ? { x: 1 } : {}) } : { ...l, i: hex(bytes(8)), f: door.from, d: day, t: now, n: name, ...(door.key ? { u: door.key } : {}), a: answers };
+    // Named answers that aren't in English are translated a little later. This never waits for that, and never fails because of it.
+    const later = () => { if (!s.anonymous && intoOf(s, r) && (place || writtenKeys(def).some(k => answers[k] && !(intoOf(s, r) === 'en' && looksEnglish(answers[k]))))) tx.set(dueAt(db, id), { at: now }); };
     if (place) {
       const p = await tx.get(at(db, id, 'packs', place)), rows = JSON.parse(p.get('rows')), k = rows.findIndex(x => x.u === door.key);
       rows[k] = { ...row, i: rows[k]?.i ?? row.i };
       tx.set(at(db, id, 'packs', place), { ...p.data(), rows: JSON.stringify(rows) });
-      tx.set(at(db, id), withRound(s, { v: r.v + 1 }));
+      tx.set(at(db, id), withRound(s, { v: r.v + 1 })); later();
       return { saved: true, changed: true, result };
     }
     const side = sideOf(door.from), start = `${r.n}_${side}${r.batch[side]}_`;
@@ -689,7 +838,8 @@ async function send(db, uid, data, ip, now) {
     tx.set(at(db, id, 'packs', pack), { round: r.n, side, batch: r.batch[side], rows: JSON.stringify(rows), ...(s.anonymous ? {} : { uids: [...new Set([...(p?.exists ? p.get('uids') ?? [] : []), ...(door.key ? [door.key] : [])])] }) });
     tx.set(ref, { ...(given.exists ? given.data() : {}), [code]: s.anonymous ? '1' : pack });
     if (t) tx.set(tally.ref, { ...t, count: r.count + 1, packs: made, waiting: { ...r.waiting, [side]: r.waiting[side] + 1 }, said: saidNow(t, day), before: t.day === day ? t.before : t.count, day, ...(linked ? { linkDay: day, linkN: linked } : {}) });
-    else tx.set(at(db, id), { ...withRound(s, { count: r.count + 1, packs: made, by: { ...r.by, [door.from]: (r.by[door.from] ?? 0) + 1 }, v: r.v + 1 }), locked: true, ...(linked ? { link: { ...s.link, day, dayN: linked } } : {}) });
+    else later();
+    if (!t) tx.set(at(db, id), { ...withRound(s, { count: r.count + 1, packs: made, by: { ...r.by, [door.from]: (r.by[door.from] ?? 0) + 1 }, v: r.v + 1 }), locked: true, ...(linked ? { link: { ...s.link, day, dayN: linked } } : {}) });
     return { saved: true, result };
   });
 }
@@ -710,6 +860,7 @@ async function dropRows(db, id, which) {
   // Results worked out with them in are not kept either.
   for (const v of (await db.collection(`surveys/${id}/views`).get()).docs) await v.ref.delete();
   for (const k of packs.keys()) if (k.startsWith(id + '/')) packs.delete(k);
+  await tidySaid(db, id);
 }
 async function dropAnswer(db, id, uid, data) {
   const s = (await at(db, id).get()).data();

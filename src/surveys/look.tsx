@@ -50,6 +50,27 @@ export const sizeOf = (questions: SurveyForm['sections'][number]['questions'] = 
 /** How large a title can be written. */
 export const titleSize = (t: string) => (t.length > 90 ? 'most' : t.length > 44 ? 'long' : t.length > 22 || t.split(/\s+/).some((w) => w.length > 13) ? 'mid' : 'short');
 
+/** A title is as large as its look has it, or as its longest word can be on one line: no word is broken in two. */
+export function useWholeWords(page: RefObject<HTMLElement>, ...on: unknown[]) {
+  useLayoutEffect(() => {
+    const el = page.current; if (!el) return;
+    let wide = -1, off = false;
+    const fit = () => el.querySelectorAll<HTMLElement>('.svy-front h1, .svy-end h1, .svy-q h2').forEach((h) => {
+      const box = getComputedStyle(h.parentElement!), room = h.parentElement!.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      const over = () => Math.max(h.scrollWidth / Math.max(1, h.clientWidth), h.offsetWidth / Math.max(1, room));
+      h.style.fontSize = h.style.maxWidth = ''; h.style.overflowWrap = 'normal';
+      if (over() > 1.004) h.style.maxWidth = 'none';
+      for (let n = 0; n < 4 && over() > 1.004; n++) h.style.fontSize = `${Math.max(18, parseFloat(getComputedStyle(h).fontSize) / over() * .98)}px`;
+      // The last page thanks people and says what happens next, all in sight.
+      if (h.closest('.svy-end')) for (let n = 0; n < 8 && h.offsetHeight > Math.max(150, el.clientHeight * .42); n++) h.style.fontSize = `${Math.max(28, parseFloat(getComputedStyle(h).fontSize) * .88)}px`;
+      if (over() > 1.004) h.style.overflowWrap = '';
+    });
+    const o = new ResizeObserver(() => { if (el.clientWidth !== wide) { wide = el.clientWidth; fit(); } });
+    fit(); o.observe(el); void document.fonts?.ready.then(() => { if (!off) fit(); });
+    return () => { off = true; o.disconnect(); };
+  }, on); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 // ------------------------------------------------------------------ colours
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

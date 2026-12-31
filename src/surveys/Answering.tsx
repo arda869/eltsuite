@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { dirOf, firstOf, ownName, pairOf } from '../../functions/surveys/languages.js';
 import { answered, cleanAnswer, otherKey, pathOf, questionsOf, type SurveyAnswer, type SurveyAnswers, type SurveyForm, type SurveyQ, type SurveySection } from '../../functions/surveys/model.js';
+import { inWords, mainOf } from '../../functions/surveys/translation.js';
 import { Mark as SuiteMark } from '../components/Mark';
 import { useBackCloses } from '../lib/touch';
+import { Chevron } from '../components/Chevron';
 import { UiIcon } from '../components/UiIcon';
 import { surveyColour } from './colour';
 import { AnswerInput, type Load } from './AnswerInput';
 import { minutes } from './making';
+import { isTall, SayIn, sayIn, useSay, type More } from './pageWords';
 import type { About, Sent } from './store';
-import { lookOf, sizeOf, titleSize, useLook } from './look';
+import { lookOf, sizeOf, titleSize, useLook, useWholeWords } from './look';
 import { LINK_DAYS, type Unsent } from './unsentPlaces';
 import './survey.css';
 
@@ -24,21 +28,21 @@ export function stepsOf(s: SurveyForm, answers: SurveyAnswers): Step[] {
   if (s.layout === 'section') return path.map((x) => step(x.section.id, [{ ...x, head: true }]));
   return path.flatMap(({ section, questions }) => questions.map((q, i) => step(q.id, [{ section, head: i === 0, questions: [q] }])));
 }
-/** What is wrong with an answer, in words for the person answering, or ''. */
-export function problemOf(q: SurveyQ, answers: SurveyAnswers): string {
+/** What is wrong with an answer, as a line of the page's words (page-words.js), or null. */
+export function problemOf(q: SurveyQ, answers: SurveyAnswers): [string, More?] | null {
   const v = answers[q.id];
-  if (!answered(v)) return q.needed ? (q.type === 'multi' ? 'Choose at least one answer.' : 'You must answer this question.') : '';
-  if (q.type === 'grid' && q.needed && (q.rows ?? []).some((_, i) => !(((v as number[])[i] ?? -1) >= 0))) return 'Choose an answer in every row.';
-  if (cleanAnswer(q, v) !== undefined) return '';
-  if (q.type === 'rank') return 'Press all of them.';
-  if (q.type === 'number') return typeof v !== 'number' ? 'Write a number, for example 3.' : q.least !== undefined && q.most !== undefined ? `Write a number from ${q.least} to ${q.most}.` : q.least !== undefined ? `Write ${q.least} or more.` : `Write ${q.most} or less.`;
-  return q.type === 'date' ? 'Choose a day.' : 'Check this answer.';
+  if (!answered(v)) return q.needed ? [q.type === 'multi' ? 'chooseOne' : 'mustAnswer'] : null;
+  if (q.type === 'grid' && q.needed && (q.rows ?? []).some((_, i) => !(((v as number[])[i] ?? -1) >= 0))) return ['everyRow'];
+  if (cleanAnswer(q, v) !== undefined) return null;
+  if (q.type === 'rank') return ['pressAll'];
+  if (q.type === 'number') return typeof v !== 'number' ? ['writeNumber'] : [q.least !== undefined && q.most !== undefined ? 'fromTo' : q.least !== undefined ? 'orMore' : 'orLess', { a: q.least, b: q.most }];
+  return [q.type === 'date' ? 'chooseDay' : 'check'];
 }
 
 type Props = {
-  survey: SurveyForm; about: Omit<About, 'round' | 'young'> & { young?: boolean }; load: Load; onSend: (answers: SurveyAnswers, name: string) => Promise<Sent>; asksName?: boolean; mine?: SurveyAnswers;
+  survey: SurveyForm; about: Omit<About, 'round' | 'young'> & { young?: boolean }; load: Load; /** `lang`: the language it is answered in, or two together (“en+tr”). */ onSend: (answers: SurveyAnswers, name: string, lang: string) => Promise<Sent>; /** The survey in its other languages, a list of lines for each. */ words?: Record<string, Record<string, string>>; /** The language of a link made for one. */ lang?: string; asksName?: boolean; mine?: SurveyAnswers;
   /** The maker is trying it: a bar over it says so, and closes it. */ preview?: { onClose?: () => void };
-  /** Somebody signed in goes back to where they were. */ done?: { label: string; go: () => void };
+  /** Somebody signed in goes back to where they were. */ done?: { /** A line of the page’s words. */ label: 'done' | 'toLesson' | 'toClass'; go: () => void };
   /** Under a page anyone can open: who to tell. */ foot?: ReactNode;
   /** Opened over a lesson: back to it without sending. */ leave?: () => void;
   /** Answers they left here before they sent them (unsent.ts), and where the ones they write now are kept. */ unsent?: { had: Unsent | null; /** False: only this page has them. */ keep: (u: Unsent) => boolean; drop: () => void; /** Anyone can use this page, so they stay for a short time. */ short?: boolean };
@@ -46,14 +50,37 @@ type Props = {
 };
 const row = (q: SurveyQ, v: SurveyAnswer | undefined) => (q.type === 'grid' ? (q.rows ?? []).findIndex((_, i) => !(((v as number[] | undefined)?.[i] ?? -1) >= 0)) : -1);
 
-export function Answering({ survey, about, load, onSend, asksName, mine, preview, done, foot, leave, unsent, changeable }: Props) {
+/** Where the server's reasons are among the page's words (functions/surveys/core.js). */
+const WHY: Record<string, string> = { changed: 'changed', closed: 'shutNow', date: 'shutNow', full: 'shutNow', paused: 'shutNow', busy: 'busy', missing: 'mustAnswer', empty: 'answerOne', name: 'nameFirst' };
+/** The languages people can have it in, and the one they start in: a link's, their maker's choice, their browser's, the main one. */
+const langsOf = (survey: SurveyForm, about: Props['about']) => (about.langs?.length ? about.langs : [mainOf(survey)]);
+const fits = (view: string | undefined, langs: string[]) => (view && pairOf(view).every((c) => c === undefined || langs.includes(c)) ? view : '');
+export const startsIn = (langs: string[], ...views: (string | undefined)[]) => views.map((v) => fits(v?.replace('.', '+'), langs)).find(Boolean) || firstOf(langs, navigator.languages) || langs[0];
+
+/** It waits for the words of the first language, so nobody sees them change. */
+export function Answering(props: Props) {
+  const langs = langsOf(props.survey, props.about), [view, setView] = useState(() => startsIn(langs, props.unsent?.had?.lang, props.lang, props.about.start)), say = useSay(fits(view, langs) || langs[0], props.words), was = useRef(say);
+  if (say) was.current = say;
+  if (!was.current) return <p className="sr-only" role="status">One moment…</p>;
+  // Two languages together is offered to whoever was given it, and the link's or the class's own language is always one of these.
+  const views = langs.length > 1 ? [...new Set([props.lang?.replace('.', '+'), props.about.start].filter((v): v is string => !!v?.includes('+') && !!fits(v, langs)).concat(langs))] : [];
+  return <SayIn.Provider value={was.current}><Pages {...props} say={was.current} view={view} views={views} onView={setView} /></SayIn.Provider>;
+}
+const viewName = (v: string) => pairOf(v).filter(Boolean).map((c) => ownName(c!)).join(' + ');
+
+function Pages({ survey: main, about, load, onSend, asksName, mine, preview, done, foot, leave, unsent, changeable, words, say, view, views, onView }: Props & { say: ReturnType<typeof sayIn>; view: string; views: string[]; onView: (v: string) => void }) {
+  const [code, code2] = say.codes, { t, two, own } = say, survey = useMemo(() => inWords(main, words?.[code]), [main, words, code]), second = useMemo(() => (code2 ? inWords(main, words?.[code2]) : null), [main, words, code2]), q2 = useMemo(() => new Map(second ? questionsOf(second).map((q) => [q.id, q]) : []), [second]), s2 = (id: string) => second?.sections.find((x) => x.id === id);
   const [answers, setAnswers] = useState<SurveyAnswers>(unsent?.had?.answers ?? mine ?? {}), [at, setAt] = useState<'cover' | 'end' | string>('cover'), [way, setWay] = useState<1 | -1>(1);
-  const [name, setName] = useState(unsent?.had?.name ?? ''), [wrong, setWrong] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState(''), [sent, setSent] = useState<Sent | null>(null);
+  const [name, setName] = useState(unsent?.had?.name ?? ''), [wrong, setWrong] = useState<Record<string, [string, More?]>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState<ReactNode>(''), [sent, setSent] = useState<Sent | null>(null);
   const page = useRef<HTMLDivElement>(null);
   // Something is written that hasn't been sent, `last` is the page they were on, and `clearing` asks before it all goes.
   const [some, setSome] = useState(!!unsent?.had), [clearing, setClearing] = useState(false), [saved, setSaved] = useState(true), last = useRef(unsent?.had?.at ?? '');
   const steps = useMemo(() => stepsOf(survey, answers), [survey, answers]), i = steps.findIndex((s) => s.key === at), step = steps[i], all = questionsOf(survey);
+  // Nobody said which language it is in: each line goes the way its own letters do.
+  const auto = code === 'en' ? 'auto' as const : undefined, title = words?.[code]?.title ?? (about.title || 'Survey'), title2 = code2 && (words?.[code2]?.title ?? about.title);
   const look = lookOf(survey), worn = useLook(look), { Page, Strip, Cover } = worn?.parts ?? {}, colour = surveyColour(about.colour, survey.look), numbers = useMemo(() => new Map(steps.flatMap((s) => s.questions).map((q, n) => [q.id, n + 1])), [steps]), total = numbers.size;
+
+  useWholeWords(page, at, view, worn, survey);
 
   const go = (to: string, w: 1 | -1) => { setWay(w); setFailed(''); setWrong({}); setAt(to); };
   // Each page starts at its top, and a screen reader starts with its heading.
@@ -65,12 +92,12 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
   useBackCloses(at !== 'cover' && at !== 'end', back);
   // What is written stays on this device until it is sent. Where that can't be, leaving loses it, so the browser asks.
   if (at !== 'cover' && at !== 'end') last.current = at;
-  useEffect(() => { if (some && unsent && !preview && at !== 'end') setSaved(unsent.keep({ answers, name, at: last.current })); }, [answers, name, at, some]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (some && unsent && !preview && at !== 'end') setSaved(unsent.keep({ answers, name, at: last.current, ...(views.length ? { lang: view } : {}) })); }, [answers, name, at, some, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const started = some && !saved && at !== 'end' && !preview;
   useEffect(() => { if (!started) return; const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', stay); return () => window.removeEventListener('beforeunload', stay); }, [started]);
 
   const put = (id: string, v: SurveyAnswer | undefined) => { setAnswers((a) => { const { [id]: _was, ...rest } = a; return v === undefined ? rest : { ...rest, [id]: v }; }); setSome(true); setWrong((w) => { const { [id]: _w, ...rest } = w; return rest; }); setFailed(''); };
-  const start = () => { if (asksName && !name.trim()) { setWrong({ name: 'Write your name first.' }); page.current?.querySelector<HTMLElement>('.svy-name input')?.focus(); return; } const to = steps.find((s) => s.key === last.current) ?? steps[0]; if (to) go(to.key, 1); };
+  const start = () => { if (asksName && !name.trim()) { setWrong({ name: ['nameFirst'] }); page.current?.querySelector<HTMLElement>('.svy-name input')?.focus(); return; } const to = steps.find((s) => s.key === last.current) ?? steps[0]; if (to) go(to.key, 1); };
   const over = () => { unsent?.drop(); last.current = ''; setSome(false); setClearing(false); setAnswers(mine ?? {}); setName(''); setWrong({}); page.current?.querySelector<HTMLElement>('[data-start]')?.focus({ preventScroll: true }); };
   const next = async () => {
     const no = Object.fromEntries(step.questions.flatMap((q) => { const p = problemOf(q, answers); return p ? [[q.id, p]] : []; }));
@@ -83,78 +110,80 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
       return;
     }
     if (i < steps.length - 1) return go(steps[i + 1].key, 1);
-    if (!total || !steps.some((s) => s.questions.some((q) => answered(answers[q.id])))) return setFailed('Answer at least one question. Then press Send.');
+    if (!total || !steps.some((s) => s.questions.some((q) => answered(answers[q.id])))) return setFailed(two('answerOne'));
     setBusy(true); setFailed('');
-    try { setSent(await onSend(answers, name.trim())); unsent?.drop(); last.current = ''; setSome(false); go('end', 1); } catch (e) { setFailed((e as Error).message || 'We couldn’t send your answers. Check your connection and try again. Your answers are still here.'); }
+    try { setSent(await onSend(answers, name.trim(), view)); unsent?.drop(); last.current = ''; setSome(false); go('end', 1); } catch (e) { const why = WHY[String((e as Error).cause ?? '')]; setFailed(say.codes.join() === 'en' && (e as Error).message ? (e as Error).message : two(why ?? 'failed')); }
     setBusy(false);
   };
 
-  const teacher = about.inClass ? 'Your teacher' : about.by || 'The person who made it', they = about.inClass ? 'your teacher' : about.by || 'the person who made it';
+  const teacher = about.inClass ? 'Your teacher' : about.by || 'The person who made it', they = about.inClass ? 'your teacher' : about.by || 'the person who made it', maker = { Who: teacher, who: they };
   const who = [about.by, about.org].filter(Boolean).join(' · ');
   const field = (q: SurveyQ) => (
     <section key={q.id} className="svy-q" data-q={q.id} data-kind={q.type}>
-      <h2 dir="auto" id={`q-${q.id}`} tabIndex={-1} data-start={step?.questions[0] === q ? '' : undefined}>{survey.layout !== 'one' && <span className="svy-num">{numbers.get(q.id)}</span>}<span>{q.prompt}{q.needed && <span className="svy-needed">You must answer this.</span>}</span></h2>
-      <p id={`q-${q.id}-help`} dir="auto" className="svy-help" hidden={!q.help}>{q.help}</p>
-      <AnswerInput q={q} value={answers[q.id]} other={String(answers[otherKey(q.id)] ?? '')} onChange={(v) => put(q.id, v)} onOther={(t) => put(otherKey(q.id), t || undefined)} labelled={`q-${q.id}`} problem={wrong[q.id]} load={load} anonymous={about.anonymous} />
-      <p id={`q-${q.id}-problem`} className="svy-problem" role="alert">{wrong[q.id]}</p>
+      <h2 dir={auto} id={`q-${q.id}`} tabIndex={-1} data-start={step?.questions[0] === q ? '' : undefined}>{survey.layout !== 'one' && <span className="svy-num">{numbers.get(q.id)}</span>}<span>{own(q.prompt, q2.get(q.id)?.prompt)}{q.needed && <span className="svy-needed">{two('needed')}</span>}</span></h2>
+      <p dir={auto} id={`q-${q.id}-help`} className="svy-help" hidden={!q.help}>{own(q.help, q2.get(q.id)?.help)}</p>
+      <AnswerInput q={q} q2={q2.get(q.id)} value={answers[q.id]} other={String(answers[otherKey(q.id)] ?? '')} onChange={(v) => put(q.id, v)} onOther={(t) => put(otherKey(q.id), t || undefined)} labelled={`q-${q.id}`} problem={wrong[q.id]?.[0]} load={load} anonymous={about.anonymous} />
+      <p id={`q-${q.id}-problem`} className="svy-problem" role="alert">{wrong[q.id] && two(...wrong[q.id])}</p>
     </section>
   );
   const lk = { motif: survey.art ?? 'hills', tone: colour, at: at === 'cover' || at === 'end' ? at : 'step', i: Math.max(0, i), n: steps.length } as const;
   const lastOne = i === steps.length - 1, notShown = preview && at === 'end' ? all.filter((q) => !numbers.has(q.id)) : [];
 
   return (
-    <div className="svy-frame" data-sv-look={worn?.k ?? look} data-wait={worn ? undefined : ''}><div className="svy" data-light-ok="" data-at={at === 'cover' || at === 'end' ? at : 'step'} data-layout={survey.layout} data-words={sizeOf(step?.questions)} data-title={titleSize(about.title)} data-left={step ? Math.min(3, steps.length - 1 - i) : undefined} style={{ ['--svy' as string]: colour }}>
+    <div className="svy-frame" data-sv-look={worn?.k ?? look} data-wait={worn ? undefined : ''}><div className="svy" lang={code} dir={dirOf(code)} data-tall={isTall(code) || undefined} data-two={code2 ? '' : undefined} data-light-ok="" data-at={at === 'cover' || at === 'end' ? at : 'step'} data-layout={survey.layout} data-words={sizeOf(step?.questions.map((q) => ({ ...q, prompt: q.prompt + (q2.get(q.id)?.prompt ?? '') })))} data-title={titleSize([title, title2].filter(Boolean).join(' '))} data-left={step ? Math.min(3, steps.length - 1 - i) : undefined} style={{ ['--svy' as string]: colour }}>
       {Page && <Page {...lk} />}
-      {preview && <div className="svy-preview" role="region" aria-label="Preview"><span><b>Preview</b> Try it each way. Nothing is sent.</span>{preview.onClose && <button type="button" className="btn small-btn" onClick={preview.onClose}>Close</button>}</div>}
+      {preview && <div className="svy-preview" lang="en" dir="ltr" role="region" aria-label="Preview"><span><b>Preview</b> Try it each way. Nothing is sent.</span>{preview.onClose && <button type="button" className="btn small-btn" onClick={preview.onClose}>Close</button>}</div>}
       <div className="svy-page" ref={page}>
         {at === 'cover' ? (
           <div className="svy-cover">
             <div className="svy-front">
               {Cover && <Cover motif={lk.motif} tone={colour} mins={minutes(survey)} />}
               <span className="svy-logo">{about.logo ? <img src={about.logo} alt={about.org} /> : <><SuiteMark size={24} /><b>ELT Suite</b></>}</span>
-              <div><h1 dir="auto" tabIndex={-1} data-start="">{about.title || 'Survey'}</h1>{who && <p>{who}</p>}</div>
+              <div><h1 dir={auto} tabIndex={-1} data-start="">{own(title, title2)}</h1>{who && <p><bdi>{who}</bdi></p>}</div>
             </div>
             <form className="svy-open" onSubmit={(e) => { e.preventDefault(); start(); }} noValidate>
-              {survey.intro.trim() && <p dir="auto" className="svy-intro">{survey.intro}</p>}
+              {views.length > 1 && <fieldset className="svy-langs"><legend>{two('language')}</legend><div>{views.map((v) => { const [a, b] = pairOf(v); return <label key={v} data-on={v === view || undefined}><input type="radio" name="svy-lang" checked={v === view} onChange={() => onView(v)} /><span lang={a} dir={dirOf(a)}>{ownName(a)}</span>{b && <> + <span lang={b} dir={dirOf(b)}>{ownName(b)}</span></>}</label>; })}</div></fieldset>}
+              {survey.intro.trim() && <p dir={auto} className="svy-intro">{own(survey.intro, second?.intro)}</p>}
               <div className="svy-who" data-anon={about.anonymous || undefined}>
                 <UiIcon name={about.anonymous ? 'lock' : 'person'} size={22} />
                 {about.anonymous
-                  ? <div><p><b>Your answers are anonymous.</b> {teacher} can’t see who wrote them.</p><details className="svy-how"><summary>How this works</summary><ul><li>Nobody sees any answers until the survey closes. Then {they} sees all the answers together, without names.</li><li>If fewer than five people answer, nobody sees the answers.</li><li>{teacher} reads what you write word for word. Don’t write your name, or anything that shows who you are.</li><li>If everybody chooses the same answer, {they} knows that you chose it too.</li></ul></details></div>
-                  : <p><b>{teacher} can see your name and your answers.</b></p>}
+                  ? <div><p><b>{two('anon')}</b> {two('anonWho', maker)}</p><details className="svy-how"><summary>{two('how')}</summary><ul>{['how1', 'how2', 'how3', 'how4'].map((k) => <li key={k}>{two(k, maker)}</li>)}</ul></details></div>
+                  : <p><b>{two('named', maker)}</b></p>}
               </div>
-              {about.ai && <p className="svy-ai">AI may help to sort what people write. Names are taken out first.</p>}
-              {asksName && <label className="svy-name"><span>Your name</span><input className="svq-field" autoComplete="name" maxLength={60} value={name} aria-invalid={!!wrong.name || undefined} aria-describedby="svy-name-wrong" onChange={(e) => { setName(e.target.value); setSome(true); setWrong({}); }} /><small id="svy-name-wrong" className="svy-problem" role="alert">{wrong.name}</small></label>}
-              {mine && !some && <p>You’ve answered this survey. You can change your answers until it closes.</p>}
-              <button type="submit" className="svy-go" disabled={!steps.length}>{some ? 'Go on with the survey' : mine ? 'Change my answers' : 'Start'}</button>
+              {(about.ai || about.tr) && <p className="svy-ai">{two(about.ai && about.tr ? 'aiBoth' : about.tr ? 'aiSay' : 'aiSort')}</p>}
+              {asksName && <label className="svy-name"><span>{two('yourName')}</span><input className="svq-field" dir={name ? 'auto' : undefined} autoComplete="name" maxLength={60} value={name} aria-invalid={!!wrong.name || undefined} aria-describedby="svy-name-wrong" onChange={(e) => { setName(e.target.value); setSome(true); setWrong({}); }} /><small id="svy-name-wrong" className="svy-problem" role="alert">{wrong.name && two(...wrong.name)}</small></label>}
+              {mine && !some && <p>{two('already')}</p>}
+              <button type="submit" className="svy-go" disabled={!steps.length}><span>{two(some ? 'goOn' : mine ? 'changeMine' : 'start')}</span></button>
               {some && !preview && <div className="svy-kept">
-                {clearing ? <><p role="alert">Delete the answers you haven’t sent, and start again?</p><span><button type="button" className="svy-back" onClick={over}>Delete them</button><button type="button" className="svy-back" autoFocus onClick={() => setClearing(false)}>Keep them</button></span></>
-                  : <><p>{saved ? `The answers you haven’t sent are on this device only${unsent?.short ? `, for ${LINK_DAYS} days. If other people use this device, press Start again when you finish` : ''}.` : 'You haven’t sent your answers yet. They go if you close this page.'}</p><button type="button" className="svy-back" onClick={() => setClearing(true)}>Start again</button></>}
+                {clearing ? <><p role="alert">{two('againAsk')}</p><span><button type="button" className="svy-back" onClick={over}><span>{two('del')}</span></button><button type="button" className="svy-back" autoFocus onClick={() => setClearing(false)}><span>{two('keep')}</span></button></span></>
+                  : <><p>{two(!saved ? 'notKept' : unsent?.short ? 'onDeviceDays' : 'onDevice', { n: LINK_DAYS })}</p><button type="button" className="svy-back" onClick={() => setClearing(true)}><span>{two('again')}</span></button></>}
               </div>}
-              {leave && <button type="button" className="svy-back svy-leave" onClick={leave}>Not now</button>}
-              <p className="svy-long">{all.length === 1 ? '1 question' : `${all.length} questions`} · about {minutes(survey) === 1 ? '1 minute' : `${minutes(survey)} minutes`}</p>
+              {leave && <button type="button" className="svy-back svy-leave" onClick={leave}><span>{two('notNow')}</span></button>}
+              <p className="svy-long">{[code, ...(code2 ? [code2] : [])].map((c, k) => { const l = k ? sayIn(c, words) : say, line = `${l.t('questions', { n: all.length })} · ${l.t('minutes', { n: minutes(survey) })}`; return k ? <span key={c} className="svy-two" lang={c} dir={dirOf(c)}>{line}</span> : line; })}</p>
               {foot && <div className="svy-foot">{foot}</div>}
             </form>
           </div>
         ) : at === 'end' ? (
           <div className="svy-end">
             <span className="svy-done" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48"><path d="M13 25.2 20.6 32.6 35.5 16.6" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-            <h1 dir="auto" tabIndex={-1} data-start="">{survey.end.title.trim() || 'Thank you'}</h1>
-            {survey.end.text.trim() && <p dir="auto" className="svy-intro">{survey.end.text}</p>}
-            {sent?.result && <div className="svy-result"><small>Your score: {sent.result.score}</small>{sent.result.name && <b>{sent.result.name}</b>}{sent.result.text && <p>{sent.result.text}</p>}</div>}
-            {!preview && <p className="svy-sent">{about.anonymous ? `Your answers are sent. ${teacher} can’t see who wrote them, so you can’t change them now.` : `${teacher} has your answers.${changeable ? ' You can change them until the survey closes.' : ''}`}</p>}
+            <h1 dir={auto} tabIndex={-1} data-start="">{survey.end.title.trim() ? own(survey.end.title, second?.end.title) : two('thanks')}</h1>
+            {survey.end.text.trim() && <p dir={auto} className="svy-intro">{own(survey.end.text, second?.end.text)}</p>}
+            {sent?.result && <div className="svy-result"><small>{two('score', { n: sent.result.score })}</small>{sent.result.name && <b>{sent.result.name}</b>}{sent.result.text && <p>{sent.result.text}</p>}</div>}
+            {!preview && <p className="svy-sent">{about.anonymous ? two('sentAnon', maker) : <>{two('sentNamed', maker)}{changeable && <> {two('canChange')}</>}</>}</p>}
             {preview ? <>
-              {notShown.length > 0 && <div className="svy-ways"><b>Not shown this time</b><ul>{notShown.map((q) => <li key={q.id}>{q.prompt || 'A question with no words yet'}</li>)}</ul></div>}
-              <button type="button" className="svy-go" onClick={() => { setSent(null); go(steps[0].key, -1); }}>Try another way</button>
-            </> : done ? <button type="button" className="svy-go" onClick={done.go}>{done.label}</button> : <p className="svy-long">You can close this page now.</p>}
-            {!preview && changeable && !about.anonymous && <button type="button" className="svy-back svy-leave" onClick={() => { setSent(null); if (steps[0]) go(steps[0].key, -1); }}>Change my answers</button>}
+              {notShown.length > 0 && <div className="svy-ways" lang="en" dir="ltr"><b>Not shown this time</b><ul>{notShown.map((q) => <li key={q.id}>{q.prompt || 'A question with no words yet'}</li>)}</ul></div>}
+              <button type="button" className="svy-go" lang="en" onClick={() => { setSent(null); go(steps[0].key, -1); }}>Try another way</button>
+            </> : done ? <button type="button" className="svy-go" onClick={done.go}><span>{two(done.label)}</span></button> : <p className="svy-long">{two('closePage')}</p>}
+            {!preview && changeable && !about.anonymous && <button type="button" className="svy-back svy-leave" onClick={() => { setSent(null); if (steps[0]) go(steps[0].key, -1); }}><span>{two('changeMine')}</span></button>}
             {foot && <div className="svy-foot">{foot}</div>}
           </div>
         ) : step && (
           <form className="svy-step" onSubmit={(e) => { e.preventDefault(); void next(); }} noValidate>
+            {views.length > 1 && <span className="svy-lang"><select aria-label={t('language')} value={view} onChange={(e) => onView(e.target.value)}>{views.map((v) => <option key={v} value={v} lang={pairOf(v)[0]}>{viewName(v)}</option>)}</select><Chevron /></span>}
             <div className="svy-body" key={at} data-way={way}>
               {step.parts.map((x) => (
                 <div key={x.section.id} className="svy-part">
-                  {x.head && (x.section.title.trim() || x.section.text.trim()) && <header className="svy-section">{x.section.title.trim() && <h3 dir="auto">{x.section.title}</h3>}{x.section.text.trim() && <p dir="auto">{x.section.text}</p>}</header>}
+                  {x.head && (x.section.title.trim() || x.section.text.trim()) && <header className="svy-section">{x.section.title.trim() && <h3 dir={auto}>{own(x.section.title, s2(x.section.id)?.title)}</h3>}{x.section.text.trim() && <p dir={auto}>{own(x.section.text, s2(x.section.id)?.text)}</p>}</header>}
                   {x.questions.map(field)}
                 </div>
               ))}
@@ -167,9 +196,9 @@ export function Answering({ survey, about, load, onSend, asksName, mine, preview
       </div>
       {step && (
         <div className="svy-nav">
-          <button type="button" className="svy-back" onClick={back}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>Back</button>
-          {steps.length > 1 && <span className="svy-way" role="progressbar" aria-label="How far you are" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={i + 1} aria-valuetext={`${i + 1} of ${steps.length}`}><i style={{ width: `${((i + 1) / steps.length) * 100}%` }} /><b>{i + 1} of {steps.length}</b></span>}
-          <button type="button" className="svy-go" disabled={busy} onClick={() => void next()}>{busy ? 'Sending…' : lastOne ? 'Send' : 'Next'}</button>
+          <button type="button" className="svy-back" onClick={back}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{two('back')}</span></button>
+          {steps.length > 1 && <span className="svy-way" role="progressbar" aria-label={t('howFar')} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={i + 1} aria-valuetext={t('of', { a: i + 1, b: steps.length })}><i style={{ width: `${((i + 1) / steps.length) * 100}%` }} /><b>{t('of', { a: i + 1, b: steps.length })}</b></span>}
+          <button type="button" className="svy-go" disabled={busy} onClick={() => void next()}><span>{two(busy ? 'sending' : lastOne ? 'send' : 'next')}</span></button>
         </div>
       )}
     </div></div>

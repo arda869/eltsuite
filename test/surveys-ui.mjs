@@ -1,6 +1,7 @@
 // The Surveys app (src/surveys): making a survey, sending it, and answering it. Journeys of test/smoke.mjs; the server's own
 // code runs behind them (functions/surveys, through test/mock/functions.ts).
 import assert from 'node:assert/strict';
+import { surveyLanguageJourneys } from './surveys-languages-ui.mjs';
 import { surveyResultJourneys } from './surveys-results-ui.mjs';
 
 const pic = (p, name) => (process.env.SMOKE_SHOT ? p.screenshot({ path: `${process.env.SMOKE_SHOT}-${name}.png` }) : null);
@@ -317,4 +318,5 @@ export const surveyJourneys = {
   'Surveys: every ready-made survey opens with nothing to put right': readyMade,
   'Surveys: made on a phone': onAPhone,
   ...surveyResultJourneys,
+  ...surveyLanguageJourneys,
 };

@@ -263,4 +263,5 @@ html:root .svc-adds .btn.primary { background: var(--svy); border-color: var(--s
 @media (max-width: 820px) { .svl-row .btn { min-height: 44px; } }
 /* While the list of questions is open, its Add a question is enough; the one between two questions stays. */
 @media (min-width: 821px) { .lesson-editor-shell:not(.no-left) :is(.svc-adds.is-in, .svc-adds .btn.primary) { display: none; } }
+.svsh-langs .svsh-row { justify-content: space-between; } .svsh-inside { padding-inline-start: 24px; }
 @media (max-width: 359px) { .svs-looks { grid-template-columns: 1fr 1fr; } }

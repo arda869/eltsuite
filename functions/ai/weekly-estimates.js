@@ -38,6 +38,8 @@ export const AI_JOBS={
  typing:{feature:'typing',kind:'Predictive typing',label:'25 typing suggestions',sure:'fair',why:'A short prompt and a few words back, 25 times. They are held and settled together (typing.js).',calls:[text(25*600,25*30,LUNA)]},
  flashcards:{feature:'flashcards',kind:'Definitions and flashcards',label:'A set of flashcards',sure:'fair',why:'One call.',calls:[text(1600,2600)]},
  surveyThemes:{feature:'surveyThemes',kind:'Surveys',label:'Themes in the answers to a survey question',sure:'rough',why:'One call; it reads up to 400 answers.',calls:[text(9000,2200)]},
+ surveyLanguages:{feature:'surveyLanguages',kind:'Surveys',label:'Survey lines in another language',sure:'rough',why:'One call for each 60 lines or so; an ordinary survey is one or two.',calls:[text(3200,3600,TERRA)]},
+ surveyAnswers:{feature:'surveyAnswers',kind:'Surveys',label:'Survey answers translated',sure:'rough',why:'One call for up to 40 written answers. It starts by itself when people write in another language.',calls:[text(3200,3200,LUNA)]},
  linguistics:{feature:'linguistics',kind:'Language analysis',label:'A language analysis',sure:'rough',why:'One call; the examples can be long.',calls:[text(6000,2500)]},
  coach:{feature:'coach',kind:'Reports on learners',label:'A report on how learners did',sure:'rough',why:'Up to 300 answers are read.',calls:[text(12000,1800)]},
  writingFeedback:{feature:'writingFeedback',kind:'Feedback on writing',label:'Feedback on a piece of writing',sure:'fair',why:'One call; one in five is asked again.',calls:[text(3600,2500)]},

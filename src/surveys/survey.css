@@ -66,7 +66,7 @@ html:root .svy-preview .btn { flex: none; height: 30px; background: #fff; border
 .svy-failed { text-align: center; }
 .svy-nav { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--hair); background: #fff; }
 .svy-nav .svy-go { min-width: 116px; }
-.svy-back { display: inline-flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 16px 0 8px; border: 0; border-radius: 14px; background: transparent; font: 700 17px/1 var(--sans); cursor: pointer; }
+.svy-back { display: inline-flex; align-items: center; gap: 4px; min-height: 52px; padding-block: 0; padding-inline: 8px 16px; border: 0; border-radius: 14px; background: transparent; font: 700 17px/1 var(--sans); cursor: pointer; }
 /* In a language written from right to left the page turns round by itself, and so does the arrow. */
 .svy-back svg:dir(rtl) { transform: scaleX(-1); }
 .svy-back:hover { background: var(--surface); }
@@ -74,7 +74,7 @@ html:root .svy-preview .btn { flex: none; height: 30px; background: #fff; border
 .svy-way { position: relative; flex: 1; max-width: 240px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .svy-way::before { content: ''; order: -1; width: 100%; height: 4px; border-radius: 2px; background: var(--surface); }
 .svy-way i { position: absolute; inset-inline-start: 0; top: 0; height: 4px; border-radius: 2px; background: var(--svy); transition: width var(--t-move) var(--e-move); }
-.svy-way b { font-weight: 400; }
+.svy-way b { font-weight: 400; white-space: nowrap; }
 
 /* The end. */
 .svy-end { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: 100%; max-width: 560px; margin: 0 auto; padding: 32px 24px; box-sizing: border-box; text-align: center; }
@@ -86,6 +86,32 @@ html:root .svy-preview .btn { flex: none; height: 30px; background: #fff; border
 .svy-result b { display: block; margin: 4px 0; font: 600 24px/1.25 var(--serif); }
 .svy-ways ul { margin: 8px 0 0; padding-inline-start: 20px; }
 .svy-end .svy-foot { width: 100%; margin-top: 16px; }
+
+/* Languages: the ones people can choose, two together, and those that are written from the right. */
+.svy-two { display: block; margin-top: 2px; color: var(--muted); font-size: .8em; font-weight: 400; line-height: 1.35; letter-spacing: 0; text-align: -webkit-match-parent; text-align: match-parent; }
+:is(.svy-front, .svy-nav, .svy-go, .svq-opt[data-on], .svy-needed, .svy-problem) .svy-two { color: inherit; }
+.svy-front .svy-two { margin-top: 8px; font-size: .6em; }
+.svy.svy.svy .svy-needed:has(.svy-two) { display: block; width: fit-content; margin-inline: 0; margin-top: 8px; padding-block: 4px; white-space: normal; line-height: 1.25; }
+.svy-go:has(.svy-two), .svy-back:has(.svy-two) { padding-block: 8px; line-height: 1.2; }
+.svy-langs { min-width: 0; margin: 0; padding: 0; border: 0; }
+.svy-langs legend { padding: 0; color: var(--muted); font-size: 15px; }
+.svy-langs legend .svy-two, .svy-foot :is(a, button) .svy-two { display: inline; margin: 0 8px; }
+.svy-langs > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.svy-langs label { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 16px; box-sizing: border-box; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); font-size: 16px; line-height: 1.3; cursor: pointer; }
+.svy-langs label:hover { background: var(--surface); }
+.svy-langs label[data-on] { border-color: var(--svy); background: var(--tint); box-shadow: inset 0 0 0 1px var(--svy); font-weight: 700; }
+.svy-langs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.svy-langs label:has(input:focus-visible), .svy-lang select:focus-visible { outline: 3px solid var(--svy); outline-offset: 2px; }
+.svy-lang { position: relative; align-self: flex-end; display: inline-flex; align-items: center; max-width: 100%; margin: -16px 0 16px; }
+:root .svy-lang select:not([multiple]):not([size]) { appearance: none; max-width: 100%; min-height: 44px; padding-block: 0; padding-inline: 12px 36px; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper) none; color: var(--ink); font: 400 16px/1.2 var(--sans); text-overflow: ellipsis; cursor: pointer; }
+.svy-lang svg { position: absolute; inset-inline-end: 12px; pointer-events: none; }
+/* A very long word is divided where its language divides it. */
+.svy :is(.svq-opt, p) { hyphens: auto; hyphenate-limit-chars: 14 6 4; }
+.svy[dir='rtl'] .svy-body { --from: -16px; }
+.svy[dir='rtl'] .svy-body[data-way='-1'] { --from: 16px; }
+.svy.svy.svy.svy[data-tall] :is(h1, h2, h3) { line-height: 1.45; letter-spacing: 0; }
+.svy.svy.svy.svy[data-tall] :is(.svy-go, .svy-back, .svq-again) { line-height: 1.4; }
+.svy.svy.svy.svy[data-tall] .svq-opt { line-height: 1.5; }
 
 /* ------------------------------------------------------------------ the answers */
 .svq-list { display: flex; flex-direction: column; gap: 8px; }
@@ -114,6 +140,10 @@ textarea.svq-field { display: block; min-height: 128px !important; resize: none;
 .svq-faces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .svq-faces .svq-opt { overflow-wrap: normal; flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 104px; padding: 12px 4px 8px; font-size: 15px; line-height: 1.2; }
 .svq-faces i { display: block; line-height: 0; }
+/* One word that doesn’t fit under its face, and they stand one under another (Faces, in AnswerInput). */
+.svy.svy.svy .svq-faces[data-long] { grid-auto-flow: row; gap: 8px; }
+.svy.svy.svy .svq-faces[data-long] .svq-opt { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; text-align: start; font-size: 16px; }
+.svy.svy.svy .svq-faces[data-long] i svg { width: 28px; height: 28px; }
 .svq-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .svq-pics .svq-opt { flex-direction: column; align-items: stretch; gap: 0; padding: 8px; }
 .svq-pic { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; background: var(--surface); }
@@ -160,7 +190,8 @@ textarea.svq-field { display: block; min-height: 128px !important; resize: none;
   .svq-scale:is([data-n='10'], [data-n='11']) .svq-opt { min-height: 52px; }
   .svq-pics { grid-template-columns: 1fr 1fr; gap: 8px; }
   .svq-faces { gap: 4px; }
-  .svq-faces .svq-opt { padding: 12px 0 8px; font-size: 13px; }
+  .svq-faces .svq-opt { padding: 12px 4px 8px; font-size: 13px; }
+  /* Words too long to stand under a face stand beside it. */
   /* On two rows each end's words stand by its own number: over the first, and under the last. */
   .svq-scale:is([data-n='10'], [data-n='11']) { display: flex; flex-direction: column; }
   .svq-scale:is([data-n='10'], [data-n='11']) .svq-ends { display: contents; }
@@ -182,13 +213,17 @@ textarea.svq-field { display: block; min-height: 128px !important; resize: none;
   .svy-way { flex: 0 1 280px; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { .svy-body { animation: none; } .svy *, .svq * { transition: none !important; } }
-@container svy (max-width: 380px) { .svq-faces .svq-opt { font-size: 12px; } }
+@container svy (max-width: 480px) { .svy.svy.svy .svq-faces:not([data-long]) .svq-opt { padding: 12px 4px 8px; font-size: 14px; } }
+@container svy (max-width: 380px) { .svy.svy.svy .svq-faces:not([data-long]) .svq-opt { font-size: 12px; } }
+@container svy (max-width: 380px) { .svy.svy.svy .svy-nav { gap: 8px; } .svy.svy.svy .svy-nav .svy-go { min-width: 96px; padding-inline: 16px; } .svy.svy.svy .svy-nav .svy-back { padding-inline: 4px; } }
+/* Where the page scrolls beside a short cover, its title stays in sight. */
+@container svy (min-width: 900px) and (min-height: 520px) { :is([data-sv-look='professional'], [data-sv-look='letter']) .svy-front > div:last-child { position: sticky; bottom: 40px; } }
 .svy-main { display: contents; }
 
 /* How an anonymous survey works, for those who want to know. */
 .svy-how summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; list-style: none; text-decoration: underline; text-underline-offset: 3px; } .svy-how summary::-webkit-details-marker { display: none; }
 .svy-how summary::after { content: ''; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--chevron-mask) center/contain no-repeat; mask: var(--chevron-mask) center/contain no-repeat; } .svy-how[open] summary::after { transform: rotate(180deg); }
-.svy-how ul { margin: 0; padding: 0 0 0 16px; } .svy-how li + li { margin-top: 8px; }
+.svy-how ul { margin: 0; padding-inline: 16px 0; } .svy-how li + li { margin-top: 8px; }
 
 /* A person's reading settings (Settings, Reading) hold in every look. The pictures stay as they are. */
 .rd-clear .svy.svy, .rd-clear .svy.svy :not(svg, svg *) { --serif: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif; --sans: var(--serif); font-family: 'Atkinson Hyperlegible', Karla, system-ui, sans-serif !important; }

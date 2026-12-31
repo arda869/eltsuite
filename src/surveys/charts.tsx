@@ -1,3 +1,4 @@
+import { Quote } from './Translated';
 import type { ReactNode } from 'react';
 import { choicesOf, type SurveyForm, type SurveyQ, type ViewResult } from '../../functions/surveys/model.js';
 import { aboutOf, looksFor, type AboutType, type Block, type Look, type Reading, type View } from '../../functions/surveys/board.js';
@@ -34,6 +35,7 @@ const viewOf = (v: View | null, q: string): R | undefined => (q === 'score' ? v?
 /** What somebody is told in place of a chart. */
 function gap(r: R | undefined): string {
   if (!r) return 'No answers yet.';
+  if (r.wait && !r.counts) return 'AI is translating these answers. They show when all of them are ready.';
   if (r.few) return 'This is hidden, because it could show who said what.';
   if (r.self) return 'The answers are split by this question.';
   if (r.together) return 'This is only shown for everyone together.';
@@ -170,12 +172,13 @@ function leadOf(counts: (number | null)[]) {
 /** The first rating on a dashboard stands on the survey's colour. */
 export const starOf = (blocks: Block[], form: SurveyForm, reading: Reading | null) => (reading?.all && !reading.groups.length ? blocks.find((b) => b.kind === 'chart' && ['scale', 'nps', 'number', 'score'].includes(aboutOf(form, b)?.type ?? '') && ['columns', 'bars', 'number'].includes(b.show))?.id : undefined);
 
-/** What people wrote. The same words from several people are one line that says how many, once every answer is here to count. */
-export function wordsOf(r: { texts?: string[]; more?: number }) {
-  const all = r.texts ?? [];
-  if (r.more) return all.map((t) => ({ t, n: 1 }));
-  const out = new Map<string, { t: string; n: number }>();
-  for (const t of all) { const k = t.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, ''), was = out.get(k); if (was) was.n++; else out.set(k, { t, n: 1 }); }
+/** What people wrote. The same words from several people are one line that says how many, once every answer is here to count.
+ *  Answers AI translated are the same only when what was written is too, so “Show the original” is true for all of them. */
+export function wordsOf(r: { texts?: string[]; from?: (string | number | null)[] | null; more?: number }) {
+  const all = (r.texts ?? []).map((t, i) => ({ t, from: r.from?.[i] ?? null, n: 1 }));
+  if (r.more) return all;
+  const plain = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, ''), out = new Map<string, (typeof all)[number]>();
+  for (const x of all) { const k = JSON.stringify([plain(x.t), typeof x.from === 'string' ? plain(x.from) : x.from]), was = out.get(k); if (was) was.n++; else out.set(k, x); }
   // What most people wrote comes first; the rest stay in the order they had.
   return [...out.values()].sort((a, b) => b.n - a.n);
 }
@@ -197,10 +200,10 @@ export function Chart({ block, reading, colour, most = 6, more, fine }: { fine?:
   // The answer first, in words: the average, or what most people chose.
   const first = !fine || compared || !['columns', 'bars', 'whole'].includes(look) ? null : r.mean !== undefined ? <p className="svd-lead"><b>{r.mean.toFixed(1)}</b><span>{unit || 'on average'}</span></p>
     : lead && type !== 'date' && type !== 'grid' ? <p className="svd-lead is-words"><b>{lead.map((i) => labels[i]).join(' and ')}</b><span>{countsOf(r)[lead[0]]} of {people(r.n ?? reading.n)}{lead.length > 1 ? ' each' : ''}</span></p> : null;
-  const others = r.other?.length ? <div className="svd-other"><p>Other answers</p><ul>{r.other.slice(0, most).map((t, i) => <li key={i}>{t}</li>)}</ul></div> : null;
+  const others = r.other?.length ? <div className="svd-other"><p>Other answers</p><ul>{r.other.slice(0, most).map((t, i) => <li key={i}><Quote t={t} from={r.otherFrom?.[i]} /></li>)}</ul></div> : r.wait ? <p className="svd-note">AI is translating what people wrote for “Other”. It shows when all of it is ready.</p> : null;
   let body: ReactNode;
   if (inThemes) body = themes?.list.length ? <Themes t={themes} share={share} /> : <p className="svd-hush">{themes ? 'The themes are too small to show.' : 'No themes yet. They show here when they have been checked.'}</p>;
-  else if (type === 'short' || type === 'text') body = <><ul className="svd-words">{wordsOf(r).slice(0, most).map((t, i) => <li key={i}>{t.t}{t.n > 1 && <small>{people(t.n)}</small>}</li>)}</ul>{more}</>;
+  else if (type === 'short' || type === 'text') body = <><ul className="svd-words">{wordsOf(r).slice(0, most).map((t, i) => <li key={i}><Quote t={t.t} from={t.from} />{t.n > 1 && <small>{people(t.n)}</small>}</li>)}</ul>{more}</>;
   else if (type === 'grid') body = look === 'table' && !compared ? <GridTable q={q!} r={r} share={share} /> : <div className="svd-grid">{(q!.rows ?? []).map((name, i) => (compared
     ? <section key={i}><h4>{name}</h4><Whole labels={i ? choicesOf(q!) : choicesOf(q!)} colour={colour} lines={seen.map((p) => ({ key: p.key, name: p.name, r: p.r!.rows?.[i] }))} /></section>
     : null))}{!compared && <Whole labels={choicesOf(q!)} colour={colour} lines={(q!.rows ?? []).map((name, i) => ({ key: String(i), name, r: r.rows?.[i] }))} />}</div>;

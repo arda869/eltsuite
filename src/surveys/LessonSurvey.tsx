@@ -86,7 +86,7 @@ function Learner({ attrs, classId, itemId, uid, straight, onTold }: { attrs: Hel
   return <>
     <p className="svl-row">{look.mine && <span>Thank you. You’ve answered this survey.</span>}<button type="button" className={look.mine ? 'btn small-btn' : 'btn primary'} onClick={() => void start()}>{look.mine ? 'Change my answers' : had ? 'Go on with the survey' : 'Answer the survey'}</button></p>
     {open && <Over name={attrs.title || 'Survey'} onClose={() => setOpen(false)}>
-      <Answering survey={look.survey} about={look.about} load={load} mine={look.mine} unsent={{ had, keep: (u) => keepUnsent(place, look, u), drop: () => dropUnsent(place) }} changeable={!look.about.anonymous} onSend={sendTo(door, look, once)} leave={() => setOpen(false)} done={{ label: straight ? 'Back to the class' : 'Back to the lesson', go: done }} />
+      <Answering survey={look.survey} about={look.about} words={look.words} load={load} mine={look.mine} unsent={{ had, keep: (u) => keepUnsent(place, look, u), drop: () => dropUnsent(place) }} changeable={!look.about.anonymous} onSend={sendTo(door, look, once)} leave={() => setOpen(false)} done={{ label: straight ? 'toClass' : 'toLesson', go: done }} />
     </Over>}
   </>;
 }

@@ -8,6 +8,7 @@ import { answersOf, before, changeKind, KINDS, LAYOUT_NAMES, mapQuestion, mapSec
 import type { Sel } from './Canvas';
 import { KIND_GROUPS } from './AddQuestion';
 import { KindArt } from './KindArt';
+import { LanguageSettings, type LangTools } from './Languages';
 import { LookPicker, type PreviewAbout } from './LookPicker';
 
 // The right of a survey's page: the settings of the question or section that is chosen, and of the survey itself. Everything
@@ -109,7 +110,7 @@ function SectionSettings({ survey, change, id }: P & { id: string }) {
   );
 }
 
-export function SurveySettings({ survey, change, anonymous, locked, small, look }: P & { /** To draw each look small. */ look: { survey: SurveyForm; about: PreviewAbout }; anonymous: boolean; /** Somebody has answered. */ locked: boolean; /** The smallest class it is sent to, when that is under five. */ small?: string }) {
+export function SurveySettings({ survey, change, anonymous, locked, small, langs, look }: P & { langs: LangTools; /** To draw each look small. */ look: { survey: SurveyForm; about: PreviewAbout }; anonymous: boolean; /** Somebody has answered. */ locked: boolean; /** The smallest class it is sent to, when that is under five. */ small?: string }) {
   const problems = brokenRules(survey).length;
   return (
     <>
@@ -131,6 +132,7 @@ export function SurveySettings({ survey, change, anonymous, locked, small, look 
           </>
         )}
       </PSection>
+      <LanguageSettings survey={survey} change={change} anonymous={anonymous} tools={langs} />
       <PSection title="Questions on a page">
         <PSelect label="People see" value={survey.layout} options={(['one', 'section', 'all'] as SurveyLayout[]).map((k) => [k, LAYOUT_NAMES[k]] as const)} set={(layout) => change({ ...survey, layout })} />
       </PSection>

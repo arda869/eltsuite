@@ -85,6 +85,8 @@
 :root[data-theme='dark'] .dsh:not(.dshv .dsh) .dsh-block:is([data-is='text'], [data-is='short']) { background: color-mix(in srgb, var(--svd-own) 20%, var(--paper)); }
 :is(.dsh, .dsh-fine) .svd-words { gap: 0; } :is(.dsh, .dsh-fine) .svd-words li { padding: 12px 0; border: 0; border-top: 1px solid color-mix(in srgb, var(--svd) 24%, transparent); font-size: 17px; line-height: 1.45; } :is(.dsh, .dsh-fine) .svd-words li:first-child { padding: 0 0 20px; border: 0; font-size: 26px; line-height: 1.25; letter-spacing: -.01em; }
 :is(.dsh, .dsh-fine) .svd-words li:first-child::before { content: '“'; display: block; height: 32px; color: var(--svd); font: 600 72px/1 Fraunces, serif; }
+/* What was written, before it was translated: smaller than its translation, whichever stands first. */
+:is(.dsh, .dsh-fine) .svd-words .svd-was { margin-top: 8px; border-color: color-mix(in srgb, var(--svd) 40%, transparent); font-size: 17px; line-height: 1.45; letter-spacing: 0; } .svd-words .svd-by { color: var(--svd-soft, #66615b); letter-spacing: 0; } .svd-words .svd-by button { color: var(--svd-ink, #262420); }
 /* Parts being compared, on a dark page: lighter steps of the same colour. */
 :root[data-theme='dark'] :is(.dsh:not(.dshv .dsh) .dsh-grid, .sva .sva-list) { --part-0: color-mix(in srgb, var(--svd-own) 55%, #fff); --part-1: color-mix(in srgb, var(--svd-own) 12%, #fff); --part-2: color-mix(in srgb, var(--svd-own) 78%, #fff); --part-3: #c4bdb4; }
 /* An anonymous survey while it is open: under its band, nothing is drawn that isn't known. */

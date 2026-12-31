@@ -109,6 +109,8 @@ export const JOB_MODEL = {
   lesson_plan_draft: 'gpt-6.1-sol', // the default the other lesson tools run on; fills the empty places in a lesson plan, which the teacher checks
   flashcard_drafts: 'gpt-6.1-sol', // the default the other lesson tools run on; short chunks the teacher checks
   survey_themes: 'gpt-6.1-sol', // candidate: Terra; sorts a survey's written answers, which the teacher checks
+  survey_translate: 'gpt-6.1-terra', // candidate: Luna; a survey's lines in another language, which the teacher checks one by one
+  survey_answers: 'gpt-6-luna', // short written answers into the teacher's language, many at a time, so the smallest model does it
   typing_suggestion: 'gpt-6-luna', // the next few words as a teacher writes: it has to be quick, and it costs next to nothing
   task_interaction: 'gpt-6-luna', // chooses one of three ways to do a task and says why in a sentence, so the smallest model does it
   // Around the suite
@@ -162,6 +164,8 @@ const actions = [
   ['task_interaction', 'Interaction', 'Choose whether learners do a task on their own, in groups or as a class, when the teacher hasn’t.', 'tools'],
   ['lesson_plan_draft', 'Lesson plan suggestions', 'Suggest aims, times, problems and a language analysis for the empty places in a lesson plan.', 'tools'],
   ['survey_themes', 'Survey themes', 'Sort the written answers to a survey question into themes, for the teacher to check.', 'tools'],
+  ['survey_translate', 'Survey languages', 'Draft a survey in another language, for the teacher to check.', 'tools'],
+  ['survey_answers', 'Survey answers translated', 'Translate what people write in a survey into the teacher’s language.', 'tools'],
   ['flashcard_drafts', 'Flashcard drafts', 'Draft flashcards as chunks, with meanings, examples and picture searches, for the teacher to check.', 'tools'],
   ['teaching_definition', 'Teaching definitions', 'Explain teaching and language terminology.', 'suite'],
   ['classroom_game', 'Classroom games', 'Create content for classroom games.', 'suite'],

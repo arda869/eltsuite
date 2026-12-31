@@ -1,3 +1,4 @@
+import { languageName } from '../../functions/surveys/languages.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { themesAllowed } from '../../functions/surveys/model.js';
 import { AiLive } from '../ai/live/AiLive';
@@ -19,7 +20,7 @@ import './themes.css';
 
 type Said = { k: string; t: string; n: number };
 type Kept = { themes: { id: string; name: string }[]; of: Record<string, string>; read?: number; all?: number };
-type Got = { round: number; q: string; anonymous: boolean; draft: Kept | null; checked: Kept | null; answers: Said[] };
+type Got = { /** The language AI put the answers into, where they weren’t in it. */ to?: string; round: number; q: string; anonymous: boolean; draft: Kept | null; checked: Kept | null; answers: Said[] };
 const find = liveCallable<{ id: string; round: number; q: string }, { found: number }>('surveyThemes', { timeout: 180000 });
 const LOST = 'We couldn’t get the answers. Check your connection and try again.', FEW = 5, MOST = 12;
 const answers = (n: number) => (n === 1 ? '1 answer' : `${n} answers`);
@@ -91,6 +92,7 @@ function CheckThemes({ id, round, q, prompt, start, onClose, onSaved }: { id: st
         {!got && !wrong && <p className="hint" role="status">One moment…</p>}
         {got && <>
           <p className="thm-how" role="status">{note || (from && from === got.draft ? `AI read ${from.read === from.all ? `all ${answers(from.all ?? 0)}` : `${from.read} of ${answers(from.all ?? 0)}`}, without names, and suggests these themes. Check that each answer is in the right one. Nobody else sees them until you save.` : themes.length ? 'Change a name, move an answer or join two themes. Then save.' : 'Make a theme, then move the answers that belong in it.')}</p>
+          {got.to && <p className="hint">If an answer wasn’t in {languageName(got.to)}, you see AI’s translation of it.</p>}
           {themes.map((t, i) => { const l = at.m.get(t.id) ?? [], n = people(l); return (
             <section key={t.id} data-theme={t.id} className="thm-one" aria-label={nameOf(i)}>
               <header><input className="fs-in" aria-label={`Name of theme ${i + 1}`} placeholder="What do these answers say?" maxLength={80} value={t.name} aria-invalid={noName === t.id || undefined} onChange={(e) => { touch(); setNoName(''); setThemes((x) => x.map((y) => (y.id === t.id ? { ...y, name: e.target.value } : y))); }} />

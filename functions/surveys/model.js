@@ -5,6 +5,9 @@
 // An answer is the place of a choice in the list people see (optionsOf), a list of places, a number or words.
 // “Other…” is the place after the last choice, with its words beside it under `<question>:other`.
 
+import { isLanguage } from './languages.js';
+import { cleanLangs } from './translation.js';
+
 export const FACES = ['Very unhappy', 'Unhappy', 'OK', 'Happy', 'Very happy'];
 export const THUMBS = ['Not good', 'Not sure', 'Good'];
 export const YESNO = ['Yes', 'No'];
@@ -116,12 +119,17 @@ export function binsOf(values) {
   for (const v of values) bins[Math.min(n - 1, Math.max(0, Math.floor(v / step) - first))].n++;
   return bins;
 }
+/** Written answers, and beside each what said.js knows of it: what was really written, or why it isn't translated. */
+function writtenFrom(responses, key) {
+  const list = responses.flatMap(r => { const t = r.answers?.[key]; return typeof t === 'string' && t.trim() ? [[t.trim(), r.answers[`${key}:from`] ?? null]] : []; });
+  return { texts: list.map(x => x[0]), from: list.some(x => x[1] !== null) ? list.map(x => x[1]) : null };
+}
 /** Every question's counts, from answers. No names, and nobody's answers kept together. */
 export function summarise(questions, responses) {
   const out = {};
   for (const q of questions) {
     const vals = responses.map(r => r.answers?.[q.id]).filter(answered);
-    if (isWritten(q)) out[q.id] = { texts: vals.map(v => String(v).trim()).filter(Boolean), n: vals.length };
+    if (isWritten(q)) { const { texts, from } = writtenFrom(responses, q.id); out[q.id] = { texts, n: vals.length, ...(from ? { from } : {}) }; }
     else if (q.type === 'rank') {
       const sums = optionsOf(q).map(() => 0);
       vals.forEach(v => v.forEach((opt, pos) => (sums[opt] += pos + 1)));
@@ -144,8 +152,8 @@ export function summarise(questions, responses) {
       const counts = choicesOf(q).map(() => 0);
       vals.forEach(v => (Array.isArray(v) ? v : [v]).forEach(x => typeof x === 'number' && counts[x] !== undefined && counts[x]++));
       const mean = (q.type === 'scale' || q.type === 'nps') && vals.length ? vals.reduce((s, v) => s + v + (q.type === 'scale' ? 1 : 0), 0) / vals.length : undefined;
-      const other = q.other ? responses.map(r => r.answers?.[otherKey(q.id)]).filter(v => typeof v === 'string' && v.trim()).map(v => v.trim()) : null;
-      out[q.id] = { counts, n: vals.length, ...(mean !== undefined ? { mean } : {}), ...(other?.length ? { other } : {}) };
+      const other = q.other ? writtenFrom(responses, otherKey(q.id)) : null;
+      out[q.id] = { counts, n: vals.length, ...(mean !== undefined ? { mean } : {}), ...(other?.texts.length ? { other: other.texts, ...(other.from ? { otherFrom: other.from } : {}) } : {}) };
     }
   }
   return out;
@@ -211,6 +219,8 @@ export function cleanSurvey(raw) {
   return {
     v: 1, intro: text(raw?.intro, MOST.text), layout: LAYOUTS.includes(raw?.layout) ? raw.layout : 'one', anonymous: raw?.anonymous === true, sections, ...dressOf(raw),
     end: { title: text(raw?.end?.title, 200), text: text(raw?.end?.text, MOST.text) },
+    // The language it is written in, the others, and what written answers are translated into ('off': not at all).
+    ...(isLanguage(raw?.lang) ? { lang: raw.lang } : {}), ...(cleanLangs(raw?.langs).length ? { langs: cleanLangs(raw.langs) } : {}), ...(raw?.translate === 'off' || isLanguage(raw?.translate) ? { translate: raw.translate } : {}),
     ...(raw?.score?.on === true ? { score: { on: true, show: raw.score.show !== false, profiles: cleanProfiles(raw.score.profiles).map(p => ({ ...p, name: p.name.slice(0, 200), text: p.text.slice(0, 1000) })) } } : {}),
   };
 }
@@ -401,7 +411,7 @@ export const sameShape = (a, b) => {
 /** What somebody answering gets: the questions as they see them. No points, no ranges, nothing about the maker. */
 export function forAnswerer(survey) {
   return {
-    intro: survey.intro, layout: survey.layout, anonymous: survey.anonymous, end: survey.end, ...dressOf(survey),
+    intro: survey.intro, layout: survey.layout, anonymous: survey.anonymous, end: survey.end, ...dressOf(survey), ...(survey.lang ? { lang: survey.lang } : {}),
     sections: survey.sections.map(s => ({ ...s, questions: s.questions.map(({ points: _p, unscored: _u, ...q }) => q) })),
   };
 }

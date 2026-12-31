@@ -3,7 +3,7 @@
   .svy, .lkc-dash { --cream: #fdf2e1; --post: repeating-linear-gradient(135deg, var(--stripe, var(--svy)) 0 18px, var(--cream) 18px 30px, #3f93a0 30px 48px, var(--cream) 48px 60px); }
   .svy { background: color-mix(in srgb, var(--svy) 34%, #fce8d4); }
   .lkc-back { position: absolute; inset: 0; background: var(--desk); }
-  .lkc-stamp { position: relative; display: block; direction: ltr; } .lkc-stamp > svg:first-child { display: block; width: 100%; height: auto; overflow: visible; }
+  .lkc-stamp { position: relative; display: block; } .lkc-stamp > svg { direction: ltr; } .lkc-stamp > svg:first-child { display: block; width: 100%; height: auto; overflow: visible; }
   .lkc-mark { position: absolute; width: 210%; left: -128%; top: 22%; opacity: .86; animation: lkc-press 360ms var(--e-out) 420ms both; }
   .svy-page, .svy-nav { position: relative; background: none; }
 
@@ -58,7 +58,7 @@
   @container svy (min-width: 900px) and (min-height: 520px) and (max-height: 779px) { .svy-cover { min-height: 0; } .svy-open { padding-top: 0; } .svy-front .lkc-stamp { inset-inline-end: calc(44.500% + 24px); width: 112px; } }
 
   /* In a page written from right to left the postmark is on the stamp's other side, still on the envelope. */
-  .lkc-letter:dir(rtl) .lkc-mark { left: 26%; }
+  .lkc-letter:dir(rtl) .lkc-mark { left: 18%; scale: -1 1; } .lkc-letter:dir(rtl) .lkc-mark > :is(path, text) { transform-origin: 110px 110px; scale: -1 1; }
 
   /* Long names and long questions. The name goes under the stamp, never behind it. */
   .svy[data-title='mid'] .svy-front h1 { font-size: 36px; } .svy[data-title='long'] .svy-front h1 { font-size: 30px; line-height: 1.08; letter-spacing: -.02em; } .svy[data-title='most'] .svy-front h1 { font-size: 24px; line-height: 1.2; letter-spacing: -.01em; }

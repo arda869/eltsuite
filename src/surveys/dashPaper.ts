@@ -22,7 +22,7 @@ const css = (accent: string) => `
 .svd { --svd: ${accent}; --svd-high: 30mm; font-size: 8.6pt; } .svd-words li, .svd-said li { font-size: 9.6pt; } .svd-themes details { display: none; } .svd-themes .svd-row { font-size: 9.2pt; } .svd-rest { font-size: 7.4pt; } .svd-big b { font-size: 22pt; line-height: 26pt; } .svd-note, .svd-hush, .svd-key { font-size: 7.8pt; } .svd-foot, .svd-ends, .svd-col b, .svd-table thead th { font-size: 7.4pt; }
 .svd .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .svd-scroll { overflow: visible; } .svd-table { table-layout: fixed; } .svd-table :is(th, td) { padding: 1.4mm 1mm; overflow-wrap: anywhere; } .svd-table :is(th, td):first-child { width: 28%; padding-left: 0; }
 .svd li { break-inside: avoid; }
-.svd-words li small { font: 500 7.4pt/1.5 Karla, sans-serif; } .svd-words { display: block; } .svd-words li { margin-bottom: 2mm; } [style*='--w:4'] .svd-words { columns: 2; column-gap: 8mm; }
+.svd-by button { display: none; } .svd-words li small { font: 500 7.4pt/1.5 Karla, sans-serif; } .svd-words { display: block; } .svd-words li { margin-bottom: 2mm; } [style*='--w:4'] .svd-words { columns: 2; column-gap: 8mm; }
 `;
 const script = `(function () {
   var pages = document.getElementById('pages'), html = function (id) { return document.getElementById(id).innerHTML; }, done = false;

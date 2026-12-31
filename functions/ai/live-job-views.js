@@ -26,6 +26,9 @@ export const flashcardsView = value => page('', list(value.cards).filter(card =>
 /** The themes of a survey's answers as they are named, with how many answers each has. */
 export const surveyThemesView = value => page('', list(value.themes).filter(theme => text(theme.name)).map(theme => ({ title: text(theme.name, 80), content: lines(`${list(theme.answers).length} ${list(theme.answers).length === 1 ? 'answer' : 'answers'}`) })), 'cards');
 
+/** A survey's lines in another language, as they are written. */
+export const surveyLinesView = value => page('', list(value.lines).filter(line => text(line.text)).map(line => ({ content: text(line.text, 300) })), 'cards');
+
 /** The empty places of a lesson's plan as they are filled: only what was asked for, by the stages' own names. */
 export const lessonPlanView = input => {
   const named = new Map(input.stages.map(s => [s.id, s.name])), { want } = input;

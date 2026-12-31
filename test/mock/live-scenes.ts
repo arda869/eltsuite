@@ -86,6 +86,7 @@ const written = (job: string, view: (jobs: any, d: any) => any, notes: (d: any) 
   return reply;
 });
 written('surveyThemes', j => j.surveyThemesView, () => ['Reading the answers, without names.'], () => JSON.parse(localStorage.getItem('mockSurveyThemesSaid') ?? '{}'));
+written('surveyTranslate', j => j.surveyLinesView, () => ['Reading the survey’s words.'], () => JSON.parse(localStorage.getItem('mockSurveyLinesSaid') ?? '{"lines":[]}'));
 written('flashcardDrafts', j => j.flashcardsView, d => [`Writing for ${d.level} learners.`]);
 scene('classroomGameDraft', async (live, _d, signal) => {
   const { gameView } = await import('../../functions/ai/live-job-views.js');

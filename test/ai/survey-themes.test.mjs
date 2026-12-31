@@ -17,7 +17,7 @@ const form = JSON.stringify({ v: 1, anonymous: false, intro: '', layout: 'one', 
 function fakeDb({ texts = TEXTS, round = {}, docs = {}, anonymous = false, marks = {} } = {}) {
   const store = {
     'users/t1': { role: 'teacher', displayName: 'Pat Maker' }, 'accounts/t1': {}, 'aiAgreements/t1': { answer: 'yes' }, 'sharedDocs/sv': { owner: 't1', kind: 'survey', title: 'PRIVATE TITLE' },
-    'surveys/sv': { owner: 't1', anonymous, locked: true, to: { classes: { c1: { name: 'B1' } }, org: null, people: {} }, classIds: ['c1'], link: null, v: 1, rounds: [{ n: 1, at: 1, open: true, count: texts.length, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 1, link: 0 }, packs: 1, splits: [], form: 1 + Math.random(), v: Math.random(), ai: true, ...round }] },
+    'surveys/sv': { owner: 't1', anonymous, locked: true, to: { classes: { c1: { name: 'B1' } }, org: null, people: {} }, classIds: ['c1'], link: null, v: 1, rounds: [{ n: 1, at: 1, open: true, count: texts.length, by: {}, waiting: { in: 0, link: 0 }, batch: { in: 1, link: 0 }, packs: 1, splits: [], form: 1 + Math.random(), v: Math.random(), ai: true, ...(anonymous ? { open: false, done: true } : {}), ...round }] },
     'surveys/sv/forms/1': { def: form }, 'surveys/sv/packs/p': { round: 1, side: 'in', batch: 0, rows: JSON.stringify(texts.map((t, i) => ({ f: 'c1', d: '2026-12-01', ...(anonymous ? {} : { u: `u${i}`, n: `Learner ${i}`, t: 5 }), ...(marks[i] ?? {}), a: { q1: t } }))) },
     'classes/c1/members/u0': { name: 'Mia Ortiz' }, ...docs,
   };
