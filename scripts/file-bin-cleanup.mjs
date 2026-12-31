@@ -1,5 +1,6 @@
 // Shared by scheduled storage accounting and tests. Metadata remains until all payloads are gone.
 import { placesOf } from '../functions/media/places.js';
+import { purgeDeletedLessons } from '../functions/learning/lesson-bin.js';
 import { clearSurvey } from '../functions/surveys/clear.js';
 import { mayDelete, noteTracks } from './recording-tracks.mjs';
 import { ownsWords } from '../functions/collab/owner.js';
@@ -54,6 +55,7 @@ export async function purgeFileBin(db, rtdb, now = Date.now()) {
     for (const row of items.docs) if (dueForPurge(row.data(), now)) await attempt(row, user.id);
   }
   for (const c of (await db.collection('classes').select('status').get()).docs) if (c.data().status !== 'session') removed += await purgeNotebookBin(c.ref, rtdb, now, claim, failures);
+  removed += await purgeDeletedLessons(db, now, failures);
   if (failures.length) throw new Error(`Recycle bin cleanup left ${failures.length} files for retry: ${failures[0].message}`);
   return removed;
 }

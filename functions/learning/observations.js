@@ -7,6 +7,9 @@ export async function recordObservation(db,event) {
  if(!after?.exists)return;
  const a=after.data(),b=before?.exists?before.data():{};
  if(!a.learnerUid||!a.taskId||!a.itemId)return;
+ // Work that came back with a lesson restored from Recently deleted was counted when the learner did it.
+ const wrote=a.updatedAt?.toMillis?.();
+ if(!before?.exists&&wrote&&after.updateTime&&after.updateTime.toMillis()-wrote>10_000)return;
  const delta=observedRevision(b,a);
  if(!delta.changedIds.length&&!delta.submitted&&!delta.resubmitted.length)return;
  const cls=db.collection('classes').doc(event.params.classId);

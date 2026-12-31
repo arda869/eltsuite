@@ -806,6 +806,11 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     try { return { data: name === 'renameLearner' ? await renameLearnerIn(adminDb as never, auth as never, d as never) : await moveLearnerTo(adminDb as never, mockIdentities as never, auth as never, d as never) }; }
     catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
   }
+  if (name === 'deletedLesson') {
+    const [{ getAuth }, { deletedLesson }] = await Promise.all([import('./auth'), import('./beside')]);
+    try { return { data: await deletedLesson(getAuth().currentUser?.uid, d) }; }
+    catch (e) { throw Object.assign(new Error((e as Error).message), { code: 'functions/' + (e as { code?: string }).code }); }
+  }
   if(name==='deleteLearnerIdentity'){
     const {getAuth}=await import('./auth');
     const uid=getAuth().currentUser?.uid;

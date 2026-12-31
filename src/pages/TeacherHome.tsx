@@ -14,7 +14,7 @@ import { useAuth } from '../lib/auth';
 import { classDates, isDemo, updateClass, type ClassDoc, type Item } from '../lib/classes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { theme } from '../lib/themes';
-import { DELETE_AFTER_DAYS, purgeClass, restoreClass } from '../lib/deletion';
+import { daysLeft, DELETE_AFTER_DAYS, goesIn, purgeClass, restoreClass } from '../lib/deletion';
 import { useDemoClass } from '../lib/useDemoClass';
 import { CoverArt } from '../components/Covers';
 import { ClassInvite } from '../components/ClassInvite';
@@ -125,11 +125,11 @@ export function TeacherHome() {
   const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active').sort(byNewest), [classes]);
   const archived = useMemo(() => (classes ?? []).filter((c) => c.status === 'archived').sort(byNewest), [classes]);
   const deleted = useMemo(() => (classes ?? []).filter((c) => c.status === 'deleted'), [classes]);
-  const daysLeft = (c: ClassDoc) => Math.max(0, DELETE_AFTER_DAYS - Math.floor((Date.now() - (c.deletedAt?.toMillis?.() ?? Date.now())) / 86400000));
+  const deletedAt = (c: ClassDoc) => c.deletedAt?.toMillis?.() ?? Date.now();
   const [purging, setPurging] = useState('');
   // Classes deleted more than 30 days ago are removed for good.
   useEffect(() => {
-    const due = deleted.filter((c) => daysLeft(c) === 0 && c.deletedAt);
+    const due = deleted.filter((c) => daysLeft(deletedAt(c)) === 0 && c.deletedAt);
     if (!due.length || purging) return;
     (async () => {
       for (const c of due) {
@@ -373,7 +373,7 @@ export function TeacherHome() {
                 <span>
                   <b>{c.name}</b>
                   <span className="hint" role={purging === c.id ? 'status' : undefined}>
-                    {purging === c.id ? 'Deleting for good…' : daysLeft(c) ? `Deleted for good in ${daysLeft(c)} ${daysLeft(c) === 1 ? 'day' : 'days'}` : 'Deleted for good today'}
+                    {purging === c.id ? 'Deleting for good…' : goesIn(deletedAt(c))}
                   </span>
                 </span>
                 <button type="button" className="btn small-btn" aria-label={`Restore ${c.name}`} disabled={purging === c.id} onClick={() => void restoreClass(c).catch((e) => { console.error(e); setDeleteError(`We couldn’t restore ${c.name}. Check your connection and try again.`); })}>Restore</button>

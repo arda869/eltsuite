@@ -88,7 +88,8 @@ import { mainOf, placeFor, placesAfterMove, placesFor, tasksAhead, type Keep, ty
 import type { Editor, JSONContent } from '@tiptap/react';
 import { TextSelection } from '@tiptap/pm/state';
 import { db } from '../lib/firebase';
-import { deleteItem, updateItem, type ClassDoc, type Item } from '../lib/classes';
+import { deleteWithUndo } from '../lib/deletedLessons';
+import { updateItem, type ClassDoc, type Item } from '../lib/classes';
 import { useAccessibilityCheck } from '../collab/AccessibilityPanel';
 import { QuickNote, useQuickNotes } from '../editor/QuickNotes';
 import { useLessonTime } from '../editor/LessonTime';
@@ -2902,7 +2903,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     copyToClass={!isFile && !session ? () => void whenSaved(() => setCopyingLesson(true)) : undefined}
     share={!isFile && !session ? () => void whenSaved(() => setSharingLesson(true)) : undefined}
     versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
-    deleteLesson={!isFile && !session ? () => void askDelete(classId, item, user?.uid).then(ok => { if (ok) void deleteItem(classId, itemId).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); }) : undefined}
+    deleteLesson={!isFile && !session ? () => void askDelete(classId, item, user?.uid).then(ok => { if (ok) void deleteWithUndo(classId, item).then(() => navigate(`/class/${classId}`)).catch(() => tell('We couldn’t delete the lesson. Check your connection and try again.')); }) : undefined}
     taskUndo={taskUndo}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
     versions={task && task.kind !== 'section' ? halvesIn(task) ? (['A', 'B'] as const).map(l => ({ id: `${task.id}~half-${l}`, label: `Learner ${l}`, on: half === l })) : fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}

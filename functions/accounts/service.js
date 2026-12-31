@@ -4,6 +4,7 @@ import { ownsWords } from '../collab/owner.js';
 import { closeAllOf } from '../media/public-media.js';
 import { clearTeacherMinigames } from '../minigames/link.js';
 import { clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys } from '../surveys/core.js';
+import { clearKept } from '../learning/lesson-bin.js';
 import { clearLeftClasses } from '../learners/delete.js';
 import { clearBlocks } from '../safety/block.js';
 import { clearOwnChats } from '../messaging/later-clear.js';
@@ -75,6 +76,7 @@ export async function processDeletion(db, identities, realtime, uid) {
     for (const pending of (await job.collection('cleanupPaths').get()).docs) await purge(db.doc(pending.get('path')));
     const classes = await db.collection('classes').where('teacherId', '==', uid).get();
     for (const c of classes.docs) {
+      await c.ref.update({ erasing: true }); // its lessons don't wait in Recently deleted (learning/lesson-bin.js)
       for (const learner of (await c.ref.collection('learners').get()).docs) {
         const learnerUid = learner.get('authUid');
         if (learnerUid && learnerUid !== uid) {
@@ -124,6 +126,7 @@ export async function processDeletion(db, identities, realtime, uid) {
     for (const c of (await db.collection('classes').where('teacherIds', 'array-contains', uid).get()).docs) {
       // Their quick notes to themselves in a class that stays.
       for (const note of (await c.ref.collection('privateNotes').where('uid', '==', uid).get()).docs) await note.ref.delete();
+      await clearKept(db, c.id, uid, ['privateNotes']);
       await c.ref.update(new FieldPath('coTeachers', uid), FieldValue.delete(), 'teacherIds', FieldValue.arrayRemove(uid));
       await realtime.ref(`classTeachers/${c.id}/${uid}`).remove();
     }

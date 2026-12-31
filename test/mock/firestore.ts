@@ -239,7 +239,7 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
 function write(ops: ((s: Record<string, Data>) => void)[]) {
   const keys = (s: Record<string, Data>) => Object.keys(s).filter((k) => k.endsWith('/private/key'));
   const classesOf = (s: Record<string, Data>) => new Map(Object.keys(s).filter((k) => /^classes\/[^/]+$/.test(k)).map((k) => [k, { said: [s[k].status, s[k].name].join(), teachers: [String(s[k].teacherId ?? ''), ...Object.keys((s[k].coTeachers as Data) ?? {})] }]));
-  const asked = (s: Record<string, Data>) => Object.keys(s).filter((k) => /^classes\/[^/]+\/(surveyResponses|items)\/[^/]+$/.test(k) && (k.includes('/surveyResponses/') || s[k].ask || s[k].type === 'material' || s[k].tool === 'doc'));
+  const asked = (s: Record<string, Data>) => Object.keys(s).filter((k) => /^classes\/[^/]+\/(surveyResponses|items)\/[^/]+$/.test(k));
   let told: [string, Data, boolean][] = [];
   let changed: string[] = [], spoken: string[] = [], shut: [string, string[]][] = [];
   mutate(KEY, (s) => {
