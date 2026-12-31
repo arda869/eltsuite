@@ -714,7 +714,7 @@ export function LearnerLesson() {
     if (!wait || wait.task !== current) return;
     if (checked) { checkWaits.current = null; setCheckError(''); return; }
     // An answer changed since: they are still working, so they press the button again when they are ready.
-    if (!sameAnswer(wait.answers, responses)) { checkWaits.current = null; setCheckError(''); return; }
+    if (task?.locked || !sameAnswer(wait.answers, responses)) { checkWaits.current = null; setCheckError(''); return; }
     if (!navigator.onLine || !base || !answerReady || busy || checkingPart || saves.hasUnsaved(current)) return;
     checkWaits.current = null;
     void (wait.part ? checkPart(wait.part, true) : check(false, true));
@@ -732,8 +732,8 @@ export function LearnerLesson() {
       finally { setBusy(false); }
       return true;
     }
-    if (!(await saves.flush(base.taskId)) || !navigator.onLine) {
-      if (waitsForNet()) checkLater();
+    if (!(await saves.flush(base.taskId)) || (!navigator.onLine && released !== true)) {
+      if (waitsForNet() && released !== true) checkLater();
       else sayFor(base.taskId, task?.title ?? '', `Your answers are saved on this ${thisDevice()} only. Connect to the internet and try again before you hand them in.`);
       answerDue.current = '';
       setBusy(false);

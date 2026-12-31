@@ -74,7 +74,7 @@ async function lightHome(s, BASE, axe) {
     if (saves) await ctx.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true, addEventListener() {}, removeEventListener() {} } }));
     const f = await ctx.newPage(); f.setDefaultTimeout(Number(process.env.PHONE_WAIT) || 30000); const asked = []; f.on('request', (r) => { const m = HEAVY.exec(r.url()); if (m) asked.push(m[1]); });
     await f.goto(`${BASE}/dev.html?as=Mia`); await f.waitForFunction(() => window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')));
-    await f.goto('about:blank'); asked.length = 0; await f.goto(`${BASE}/`); const lesson = f.getByRole('link', { name: /By the sea/ }).first(); await lesson.waitFor();
+    await f.evaluate(() => sessionStorage.setItem('ll.pictureLater:' + sessionStorage.getItem('mockuid'), '1')); await f.goto('about:blank'); asked.length = 0; await f.goto(`${BASE}/`); const lesson = f.getByRole('link', { name: /By the sea/ }).first(); await lesson.waitFor();
     assert.deepEqual(asked, [], 'the home is there without them');
     if (saves) { await f.waitForTimeout(7000); assert.deepEqual(asked, [], 'nothing comes behind their back on a phone that saves data'); await pic(f, 'home'); await axe(f, 'A learner’s class home that loaded less'); }
     else await until(f, 'The lesson is fetched while the home is still', async () => asked.includes('pages/LearnerLesson') && asked.includes('components/TaskRenderer'));

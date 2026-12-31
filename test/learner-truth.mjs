@@ -157,7 +157,7 @@ async function around(s, BASE, axe) {
   }, s.demo);
   const x = await learner(s, BASE), { f } = x, top = async (l) => (await l.boundingBox()).y;
   // Begun work is first on Home, in the first half of the screen, and nobody is asked for a picture straight after finishing.
-  await x.open('gaps'); await f.locator('.gap-input').first().fill('went'); await f.locator('.frame-foot').getByRole('button', { name: 'Check' }).tap(); await f.locator('.frame-foot').getByRole('button', { name: 'Check anyway' }).tap(); await f.locator('.frame-foot .score').waitFor();
+  await x.open('gaps'); await f.locator('.gap-input').first().fill('went'); await f.locator('.frame-foot').getByRole('button', { name: 'Check' }).tap(); await f.locator('.frame-foot').getByRole('button', { name: 'Check now' }).tap(); await f.locator('.frame-foot .score').waitFor();
   await f.goto(`${BASE}/learn/phone-lesson?end=1`); await f.locator('.le-ring').waitFor();
   await f.goto(BASE); const carry = f.locator('.lh-carry'); await carry.waitFor(); await f.waitForTimeout(1200); assert.equal(await f.getByRole('dialog').count(), 0, 'no picture to choose now'); assert.ok(await top(carry) < 400, `Carry on is at ${await top(carry)}`); await axe(f, 'Home with work begun, on a phone'); await pic(f, 'around-home');
   // A live lesson: its name has a whole line, and the button is under it.
