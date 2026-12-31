@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { Learner } from '../lib/learners';
 import { tr } from '../lib/terms';
 import { dayAndTime, dayDiff } from '../lib/days';
+import { ENOUGH, fromPieces } from '../lib/reports';
 import type { Activity } from '../lib/activity';
 import { Avatar } from './avatars';
 import { UiIcon } from './UiIcon';
@@ -41,16 +42,16 @@ function Row({ onClick, to, state, under, children }: { under?: ReactNode; onCli
   return <li>{to ? <Link className="pc-row" to={to} state={state}>{children}<Go /></Link> : onClick ? <button type="button" className="pc-row" onClick={onClick}>{children}<Go /></button> : <span className="pc-row">{children}</span>}{under}</li>;
 }
 
-export type ResultRow = { learner: Learner; moved?: boolean; avg: number | null; last: string };
+export type ResultRow = { learner: Learner; moved?: boolean; avg: number | null; /** How many pieces of work the average is from. */ from: number; last: string };
 /** Everybody, with their average and the last thing they did. */
 export function PhoneResults({ rows, faces, onOpen }: { rows: ResultRow[]; faces: Record<string, string | undefined>; onOpen: (l: Learner) => void }) {
   return (
     <ul className="cw-topic pc-list" aria-label={tr('Learners')}>
-      {rows.map(({ learner: l, moved, avg, last }) => (
+      {rows.map(({ learner: l, moved, avg, from, last }) => (
         <Row key={l.id} onClick={() => onOpen(l)}>
           <span className="pc-face"><Avatar k={faces[l.id]} name={l.displayName} size={40} /></span>
-          <span className="pc-what"><span className="pc-name"><b>{l.displayName}</b>{avg !== null && avg < LOW && <Help />}</span><small>{moved ? 'Moved to another class' : last}</small></span>
-          <span className="pc-n">{avg === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">No average yet</span></> : <><b>{avg}%</b><small>average</small></>}</span>
+          <span className="pc-what"><span className="pc-name"><b>{l.displayName}</b>{avg !== null && avg < LOW && from >= ENOUGH && <Help />}</span><small>{moved ? 'Moved to another class' : last}</small></span>
+          <span className="pc-n">{avg === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">No average yet</span></> : <><b>{avg}%</b><small>average</small><small>{fromPieces(from)}</small></>}</span>
         </Row>
       ))}
     </ul>
@@ -114,7 +115,7 @@ export function PhoneLearner({ now, stats, work, activity: all, empty, lost, cla
       {work.length ? <ul className="cw-topic pc-list" aria-label="Lessons and self-practice">
         {rows.map((w) => (
           <Row key={w.id} onClick={w.onOpen} to={w.onOpen ? undefined : w.to}>
-            <span className="pc-what"><b>{w.title}</b><small>{w.type} · {w.tasks}</small>{w.pct !== null && w.pct < LOW && <Help />}</span>
+            <span className="pc-what"><b>{w.title}</b><small>{w.type} · {w.tasks}</small></span>
             {w.toMark ? <span className="pc-chip is-mark">{w.toMark} to mark</span> : <span className="pc-n">{w.pct === null ? <><b className="none" aria-hidden="true">–</b><span className="sr-only">{w.status}</span></> : <b>{w.pct}%</b>}</span>}
           </Row>
         ))}

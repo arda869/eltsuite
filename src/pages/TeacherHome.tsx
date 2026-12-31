@@ -39,7 +39,7 @@ import { NextBanner, NextComing } from '../components/NextBanner';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, type NeedsAnswer } from '../lib/needs';
 import { usePhone } from '../lib/useMedia';
-import { useOlderWaitingFlagged } from '../lib/waitingSync';
+import { useOlderWaitingFlagged, useSavedWorkFlagged } from '../lib/waitingSync';
 
 type ItemWithTime = Item & { createdAt?: { toMillis: () => number } };
 
@@ -150,6 +150,7 @@ export function TeacherHome() {
   };
   const { items, live } = useClassDetails(active.map((c) => c.id));
   const waiting = useClassWaiting(active.map((c) => c.id)), checks = useWaitingChecks(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id));
+  useSavedWorkFlagged(active.filter((c) => canEdit(c, user?.uid)).map((c) => c.id), items);
   // Work from before the counts began is flagged once, in the classes I can mark.
   useOlderWaitingFlagged(active.filter((c) => c.teacherId === user?.uid || c.coTeachers?.[user?.uid ?? '']?.role === 'co').map((c) => c.id), items);
 

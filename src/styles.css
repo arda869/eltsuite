@@ -2657,6 +2657,7 @@ button.pq-col-head { border: 0; background: none; padding: 0; line-height: 1.7; 
 .rp-type { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text, #b5683b); }
 .rp-name { border: 0; background: transparent; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: var(--hair-strong); padding: 0; }
 .rp-pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-from { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .rp-pct.good { color: var(--right); }
 .rp-pct.low { color: var(--wrong); }
 .rp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--hair-strong); }

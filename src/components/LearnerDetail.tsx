@@ -8,7 +8,7 @@ import { useAuth } from '../lib/auth';
 import { canEdit } from '../lib/coteach';
 import type { Learner } from '../lib/learners';
 import { isOnline, usePresence } from '../lib/presence';
-import { isIn, itemResult, timeInClass, statusText, useAttendance, useMyAnswers } from '../lib/reports';
+import { averageOf, fromPieces, isIn, itemResult, timeInClass, statusText, useAttendance, useMyAnswers } from '../lib/reports';
 import { useMistakes } from '../lib/mistakes';
 import { useLearnerAvatars } from '../lib/avatars';
 import { ago, useLearnerTimeline, type Activity } from '../lib/activity';
@@ -59,8 +59,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
   const sortedItems = useMemo(() => [...items].sort((a, b) => a.order - b.order), [items]);
   // A lesson with printouts has nothing to report, unless it was taught on screen before.
   const results = sortedItems.filter(isWork).map((i) => ({ i, r: itemResult(i, answers.filter((a) => a.itemId === i.id), learner.id) })).filter(({ i, r }) => hasReports(modeOfItem(i)) || r.tasksDone > 0);
-  const scored = results.filter((x) => x.r.pct !== null);
-  const avg = scored.length ? Math.round(scored.reduce((s, x) => s + (x.r.pct ?? 0), 0) / scored.length) : null;
+  const { pct: avg, n: scored } = averageOf(results.map((x) => x.r));
   const handedIn = results.filter((x) => x.r.status === 'submitted' || x.r.status === 'marked').length;
   const practice = results.filter((x) => x.i.type !== 'lesson'), assigned = practice.length, practised = practice.filter((x) => isIn(x.r.status)).length;
   const { minutes } = timeInClass(attendance, uid);
@@ -112,7 +111,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
     return <>
       <PhoneLearner classId={c.id} activity={timeline} lost={lost} empty={`${first} hasn’t done anything here yet.`}
         filters={FILTERS} kindOf={(a) => KIND[a.kind].label} now={movedTo !== undefined ? `Moved to ${movedTo}. This is their work in ${c.name}.` : online ? <><span className="online-dot" aria-hidden="true" /> Online now{nowItem ? ` · in ${nowItem.title}` : ''}</> : lastAt ? `Last active ${ago(lastAt)}` : 'Hasn’t signed in yet'}
-        stats={[[avg === null ? '–' : `${avg}%`, 'average'], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise'], [String(attendance.length), attendance.length === 1 ? 'live lesson' : 'live lessons'], [String(minutes), 'minutes live'], [!timeline ? '…' : missing.includes('discussion posts') ? '–' : String(posts), posts === 1 ? 'discussion post' : 'discussion posts']]}
+        stats={[[avg === null ? '–' : `${avg}%`, avg === null ? 'average' : `average ${fromPieces(scored)}`], [assigned ? `${practised} of ${assigned}` : '–', 'self-practice done'], [String(mistakes.length), mistakes.length === 1 ? 'mistake to practise' : 'mistakes to practise'], [String(attendance.length), attendance.length === 1 ? 'live lesson' : 'live lessons'], [String(minutes), 'minutes live'], [!timeline ? '…' : missing.includes('discussion posts') ? '–' : String(posts), posts === 1 ? 'discussion post' : 'discussion posts']]}
         work={results.map(({ i, r }) => ({ id: i.id, title: i.title, type: GROUP_ONE[groupOf(i.type)], pct: r.pct, toMark: r.toMark, started: r.status !== 'not-started', status: statusText(r, i), to: `/class/${c.id}/lesson/${i.id}`, onOpen: work?.(i),
           tasks: (r.status === 'not-started' ? 'Not started' : `${r.tasksDone} of ${r.tasksTotal} ${r.tasksTotal === 1 ? 'task' : 'tasks'}`) + (r.again ? ' · opened again' : '') + (r.late ? ' · late' : '') }))} />
       {sheet === 'more' && <PhoneSheet title={learner.displayName} onClose={close}>
@@ -170,7 +169,7 @@ export function LearnerDetail({ c, learner, items, pin, movedTo, portfolio = fal
       <div className="ld-stats">
         <span>
           <b>{avg === null ? '–' : `${avg}%`}</b>
-          <span>average score</span>
+          <span>average score{avg !== null && ` ${fromPieces(scored)}`}</span>
         </span>
         <span>
           <b>
