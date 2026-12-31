@@ -6,7 +6,7 @@
 //
 // A line is found by its place (`q1.o.2` is the third choice of q1), and by the mark of the words it was written for. So a
 // choice that is moved takes its translation with it, and one that is changed says that it has to be looked at again.
-import { hasPage, isLanguage, languageName, MOST_LANGUAGES } from './languages.js';
+import { hasPage, isLanguage, isOpen, languageName, MOST_LANGUAGES } from './languages.js';
 import { PAGE_KEYS, marksOf, PAGE_EN, pageLine } from './page-words.js';
 
 export const MAIN = 'en';
@@ -68,11 +68,11 @@ export function linedUp(survey, title, lang) {
     return { ...l, to: w[1], state: w[0] !== l.mark ? 'changed' : w[2] ? 'draft' : 'ok' };
   });
 }
-/** How far a language is. It is `ready` when its maker has said that it is checked, and nothing has changed since. */
+/** How far a language is. It is `ready` when its maker has said that it is checked, nothing has changed since, and surveys are offered in it. */
 export function howFar(survey, title, lang) {
   const n = { all: 0, missing: 0, changed: 0, draft: 0, ok: 0 };
   for (const l of linedUp(survey, title, lang)) { n.all++; n[l.state]++; }
-  return { ...n, ready: lang.checked && n.ok === n.all };
+  return { ...n, ready: isOpen(lang.code) && lang.checked && n.ok === n.all };
 }
 /** The survey with these lines in a language: { key: text } or { key: [text, 1] } for AI's. Empty text takes a line away.
  *  Everything else in it is written down again at the places the lines have now. */

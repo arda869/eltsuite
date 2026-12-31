@@ -1,6 +1,6 @@
 import { UiIcon } from '../components/UiIcon';
 import { useMemo, useRef, useState } from 'react';
-import { dirOf, hasPage, languageName, LANGUAGES, MOST_LANGUAGES, ownName } from '../../functions/surveys/languages.js';
+import { dirOf, hasPage, isOpen, languageName, LANGUAGES, MOST_LANGUAGES, ownName } from '../../functions/surveys/languages.js';
 import { isWritten, questionsOf, themesAllowed, type SurveyForm } from '../../functions/surveys/model.js';
 import { checkedNow, howFar, linedUp, mainOf, MOST_BYTES, sizeOf, withLines, type HowFar, type LinedUp } from '../../functions/surveys/translation.js';
 import { AiLive } from '../ai/live/AiLive';
@@ -44,12 +44,15 @@ export function LanguageSettings({ survey, change, anonymous, tools }: { survey:
   const own = !hasPage(main) && main !== 'en', row = (code: string, what: string) => { const h = far.get(code); return (
     <li key={code}><span><b>{what}</b><small>{h ? farWords(h) : 'Nothing here yet'}</small></span><button type="button" className="btn small-btn" aria-label={`${h?.ready ? 'Open' : 'Check'}: ${what}`} onClick={() => (h ? setOpen(code) : add(code))}>{h?.ready ? 'Open' : h ? 'Check' : 'Start'}</button></li>
   ); }, big = sizeOf(survey) > MOST_BYTES * 0.9, written = questionsOf(survey).some((q) => isWritten(q) || q.other);
+  // Only languages whose page words a native speaker has checked. With English alone there is nothing to choose.
+  const offered = names.filter(([c]) => isOpen(c)), several = offered.length > 1 || langs.length > 0 || main !== 'en';
+  if (!several && !written) return null;
   return (
     <PSection title="Languages">
-      <PSelect label="Written in" value={main} options={names} set={(c) => void setMain(c)} />
+      {several && <PSelect label="Written in" value={main} options={names.filter(([c]) => isOpen(c) || c === main)} set={(c) => void setMain(c)} />}
       {(others.length > 0 || own) && <ul className="svl-langs">{own && row(main, `Buttons and messages in ${languageName(main)}`)}{others.map((l) => row(l.code, l.code === 'en' ? 'English' : `${languageName(l.code)} · ${ownName(l.code)}`))}</ul>}
-      {big ? <PHint>This survey is as long as it can be, so you can’t add a language. Take a question or a language away first.</PHint> : others.length < MOST_LANGUAGES ? <PSelect label="Add a language" value="" options={[['', 'Choose a language'] as const, ...names.filter(([c]) => c !== main && !langs.some((l) => l.code === c))]} set={(c) => c && add(c)} /> : <PHint>A survey can have {MOST_LANGUAGES} other languages.</PHint>}
-      {!others.length && <PHint>Ask people in more than one language. All the answers come together in one result.</PHint>}
+      {offered.length < 2 ? null : big ? <PHint>This survey is as long as it can be, so you can’t add a language. Take a question or a language away first.</PHint> : others.length < MOST_LANGUAGES ? <PSelect label="Add a language" value="" options={[['', 'Choose a language'] as const, ...offered.filter(([c]) => c !== main && !langs.some((l) => l.code === c))]} set={(c) => c && add(c)} /> : <PHint>A survey can have {MOST_LANGUAGES} other languages.</PHint>}
+      {offered.length > 1 && !others.length && <PHint>Ask people in more than one language. All the answers come together in one result.</PHint>}
       {written && themesAllowed(org) && <><PSelect label="You read written answers in" value={survey.translate ?? 'en'} options={[...names, ['off', 'The language they are written in'] as const]} set={(to) => { const { translate: _was, ...rest } = survey; change({ ...rest, ...(to === 'en' ? {} : { translate: to }) }); tools.onInto(to); }} />
         <PHint>{survey.translate === 'off' ? 'AI translates nothing.' : `AI translates answers in other languages, without names. It uses a little of your weekly AI. People are told before they start.${anonymous ? ' Because the survey is anonymous, this happens when it has closed.' : ''}`}</PHint></>}
       {written && !themesAllowed(org) && <PHint>Your organisation hasn’t turned on AI for survey answers, so written answers aren’t translated.</PHint>}

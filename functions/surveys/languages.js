@@ -21,6 +21,11 @@ export const LANGUAGES = [
 ];
 const BY = new Map(LANGUAGES.map(l => [l.code, l]));
 export const MOST_LANGUAGES = 12;
+/** The languages a survey can be offered in now. A code joins English here only when a native speaker has read that language's words in
+ *  src/surveys/words, above all the lines about names and anonymity (the owner's rule). Until then nothing offers it, and a survey
+ *  that has it isn't sent in it. Tests open them all. When the first one opens, update Schwa's answer 'survey-languages'. */
+export const openLanguages = new Set(['en']);
+export const isOpen = code => openLanguages.has(code);
 export const isLanguage = code => BY.has(code);
 export const languageName = code => BY.get(code)?.name ?? '';
 export const ownName = code => BY.get(code)?.own ?? '';

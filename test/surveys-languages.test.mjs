@@ -5,12 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { cleanSurvey, questionsOf } from '../functions/surveys/model.js';
-import { firstOf, hasPage, isLanguage, LANGUAGES, looksEnglish, pairOf } from '../functions/surveys/languages.js';
+import { firstOf, hasPage, isLanguage, LANGUAGES, looksEnglish, openLanguages, pairOf } from '../functions/surveys/languages.js';
 import { fill, KEPT_ENGLISH, marksOf, PAGE_EN, PAGE_KEYS } from '../functions/surveys/page-words.js';
 import { checkDraft, checkedNow, cleanLangs, draftInput, draftParts, howFar, inWords, linedUp, readyCodes, readyWords, withLines, wordsForPage } from '../functions/surveys/translation.js';
 import { BATCH, checkSaid, FAILED, fromKey, inTheirLanguage, saidInput, saidParts, UNREAD, WAITS, withoutFewLanguages } from '../functions/surveys/said.js';
 import { peopleTable, textKey, totalsTable, wholeView } from '../functions/surveys/results.js';
 
+// The app offers only the languages in this list. The tests below try them all.
+const OFFERED = [...openLanguages]; for (const l of LANGUAGES) openLanguages.add(l.code);
 const DIR = new URL('../src/surveys/words/', import.meta.url), files = readdirSync(DIR).filter(f => f.endsWith('.json'));
 
 test('every language with a page of its own has every word, with its numbers, and nothing left in English', () => {
@@ -28,6 +30,13 @@ test('every language with a page of its own has every word, with its numbers, an
   for (const k of KEPT_ENGLISH) assert.ok(PAGE_EN[k], k);
   assert.equal(new Set(LANGUAGES.map(l => l.code)).size, LANGUAGES.length); assert.equal(new Set(LANGUAGES.map(l => l.own)).size, LANGUAGES.length);
   assert.match(fill(PAGE_EN.named, { Who: 'Pat' }), /^Pat can see/);
+});
+
+test('a language that no native speaker has checked is never sent, however ready its maker says it is', () => {
+  assert.deepEqual(OFFERED, ['en']);
+  const s = checkedNow(all(S(), 'tr'), 'Name', 'tr'); assert.deepEqual(readyCodes(s, 'Name'), ['en', 'tr']);
+  openLanguages.delete('tr');
+  try { assert.equal(howFar(s, 'Name', s.langs[0]).ready, false); assert.deepEqual(readyCodes(s, 'Name'), ['en']); assert.deepEqual(readyWords(s, 'Name'), {}); } finally { openLanguages.add('tr'); }
 });
 
 test('the first page starts in a language the browser asks for', () => {

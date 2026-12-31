@@ -10,7 +10,10 @@ import { MOST_ASKED, clearClassSurveys, clearPersonsAnswers, clearTeacherSurveys
 import { translateSaid } from '../functions/surveys/said-job.js';
 import { checkedNow, linedUp, withLines } from '../functions/surveys/translation.js';
 import { cleanSurvey } from '../functions/surveys/model.js';
+import { LANGUAGES, openLanguages } from '../functions/surveys/languages.js';
 import { purgeFileBin } from '../scripts/file-bin-cleanup.mjs';
+// The app offers only the languages a native speaker has checked; the rules are tried with them all.
+for (const l of LANGUAGES) openLanguages.add(l.code);
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore emulator is required.');
 const projectId = process.env.GCLOUD_PROJECT || 'demo-ai-access';

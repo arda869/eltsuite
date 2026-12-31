@@ -6,3 +6,4 @@ export const pairOf: (view: string | undefined) => [string, string | undefined];
 export const viewWords: (view: string, name?: (code: string) => string) => string;
 export function firstOf(codes: string[], asked: readonly string[] | undefined): string;
 export function looksEnglish(text: string): boolean;
+export const openLanguages: Set<string>; export const isOpen: (code: string) => boolean;

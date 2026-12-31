@@ -165,7 +165,22 @@ async function elsewhere(s, BASE, axe) {
   assert.equal(errors.length, 0, errors.join('; '));
 }
 
+/** What teachers have now: languages nobody has checked aren't offered, and one that is in a survey already isn't sent. */
+async function unchecked(s, BASE, axe) {
+  const { p, errors } = s, id = 'onlyenglish'; await p.goto(`${BASE}/surveys`); await made(p, BASE, id); await speaks(p, id, ['tr']);
+  await p.evaluate(() => localStorage.setItem('surveyLanguages', 'checked')); await p.goto(`${BASE}/doc/${id}`); await p.locator('.svc-card').first().waitFor();
+  await p.getByRole('tab', { name: 'Survey', exact: true }).click(); await p.locator('.svl-langs li').filter({ hasText: 'Not checked yet' }).waitFor(); assert.equal(await p.getByLabel('Add a language', { exact: true }).count(), 0);
+  await p.getByRole('button', { name: 'Preview' }).click(); await p.locator('.svy').first().waitFor(); assert.equal(await p.locator('.svy-langs, .svy-lang').count(), 0);
+  // An ordinary survey: what its written answers are read in is still there, and nothing about other languages.
+  await p.goto(`${BASE}/surveys`); await made(p, BASE, 'plainone'); await p.getByRole('tab', { name: 'Survey', exact: true }).click(); await p.getByLabel('You read written answers in', { exact: true }).first().waitFor();
+  for (const l of ['Written in', 'Add a language']) assert.equal(await p.getByLabel(l, { exact: true }).count(), 0, l);
+  assert.equal(await p.getByText('Ask people in more than one language', { exact: false }).count(), 0); await axe(p, 'A survey’s settings with English alone');
+  await p.getByRole('button', { name: 'Send', exact: true }).first().click(); await p.getByRole('dialog').waitFor(); assert.equal(await p.getByLabel('The language people see it in', { exact: true }).count(), 0);
+  await p.evaluate(() => localStorage.removeItem('surveyLanguages')); assert.equal(errors.length, 0, errors.join('; '));
+}
+
 export const surveyLanguageJourneys = {
+  'Surveys: a language nobody has checked is not offered and not sent': unchecked,
   'Surveys: other languages in every look, on phones and a computer': everyLook,
   'Surveys: a translated survey in a lesson, on paper, copied and from a ready-made one': elsewhere,
   'Surveys: in several languages, checked by the teacher, and answered in one of them': several,
