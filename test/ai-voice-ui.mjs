@@ -74,7 +74,7 @@ try {
   await t.evaluate(() => localStorage.removeItem('mockSpoken')); await t.close();
   const w = await page(`/class/${d.classId}/lesson/${d.itemId}?as=teacher`);
   await w.getByRole('button', { name: /Listen closely/ }).first().click(); await w.getByRole('button', { name: 'Edit task', exact: true }).click();
-  await w.locator('.ProseMirror .ipa').first().click(); const ai = w.getByText('AI voice', { exact: true }).first(); await ai.waitFor(); await shot(w, 'ipa-setting');
+  await w.locator('.ProseMirror .ipa').first().click({ position: { x: 18, y: 10 } }); /* the middle of the word: its handle stands at the start */ const ai = w.getByText('AI voice', { exact: true }).first(); await ai.waitFor(); await shot(w, 'ipa-setting');
   assert.equal(await w.getByText('Computer voice').count(), 0);
   await w.getByRole('button', { name: 'Try it' }).first().click(); await until(async () => (await said(w)).at(-1)?.[0] === 'read', 'the teacher to hear it');
   assert.deepEqual(errors, []);

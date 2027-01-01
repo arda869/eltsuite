@@ -10262,7 +10262,8 @@ const J = {
     await s.p.getByText(/Harbour School has 2 teachers and its limit is 2\. Raise the limit in Plan and limits\./).waitFor();
     await s.p.getByRole('radio', { name: 'From a list' }).click();
     await s.p.getByLabel('Teachers to invite, one on each line').fill('Ayşe Kaya <ayse@school.example>\nTom Reed tom@school.example');
-    await s.p.getByText('2 teachers ready').waitFor();
+    await s.p.getByText('There’s no room for more teachers').waitFor();
+    await s.p.getByRole('button', { name: 'Invite 2 teachers', exact: true }).waitFor();
     await s.p.keyboard.press('Escape');
     await s.p.getByText('Close without inviting them?').waitFor();
     await s.p.getByRole('button', { name: 'Keep writing' }).click();
