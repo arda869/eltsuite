@@ -58,6 +58,7 @@ import { LettersFirst } from './components/LettersFirst';
 import { WaitingHost } from './components/Waiting';
 import { Opening } from './components/Opening';
 import { looksOf } from './lib/looks';
+import { isOwnerEmail } from './lib/admin';
 import { isLearnerEmail } from './lib/learners';
 import { onDevice } from './devices/base/where';
 import { goTo, isLearnerPath, isSharedPath, learnOrigin, learnReady, live, mainOrigin, onLearnSite, probeLearn } from './lib/site';
@@ -115,6 +116,7 @@ const UsageWatch = lazy(() => import('./lib/usage').then((m) => ({ default: m.Us
 const ColleagueJoin = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.ColleagueJoin })));
 const SharedPage = lazy(() => import('./pages/SharedPage').then((m) => ({ default: m.SharedPage })));
 const OldPeopleAddress = lazy(() => import('./pages/people/PeoplePage').then((m) => ({ default: m.OldPeopleAddress })));
+const CantonesePage = lazy(() => import('./cantonese/CantonesePage').then((m) => ({ default: m.CantonesePage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const VideoEditor = lazy(() => import('./video/VideoEditor').then(m => ({ default: m.VideoEditor })));
 const RecordingPlace = lazy(() => import('./media/phone/RecordingPlace'));
@@ -372,6 +374,13 @@ function TeacherOnly({ children }: { children: JSX.Element }) {
   return user && profile?.role === 'teacher' && !isLearnerEmail(user.email) ? children : user && profile?.role === 'learner' ? <ForTeachers /> : !user && leftHere(pathname) ? <ToStart /> : <PublicError restricted />;
 }
 
+/** An app for the one owner's account: for anybody else, its address is a place that isn't there. */
+function OwnerOnly({ children }: { children: JSX.Element }) {
+  const { user, profile, ready } = useAuth();
+  if (!ready) return <Boot />;
+  return user && profile?.role === 'teacher' && isOwnerEmail(user.email) ? children : <NotFound />;
+}
+
 /** In the apps: a learner in the teachers' app, or a teacher in the learners', is told which app they need. */
 function RightApp({ children }: { children: JSX.Element }) {
   const { user, profile } = useAuth(), { pathname } = useLocation(), app = whichApp();
@@ -518,6 +527,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/chart-maker" element={<Gone to="/my-files" says="You make charts in a lesson now. Choose Add to task, then Chart. Charts you’ve already made are here." />} />
           <Route path="/language-feedback/conversations/:classId/:activityId" element={<TeacherOnly><CheckTalk /></TeacherOnly>} />
           <Route path="/minigames" element={<TeacherOnly><AppGate app="minigames"><AppFiles app="minigames" /></AppGate></TeacherOnly>} />
+          <Route path="/cantonese" element={<OwnerOnly><CantonesePage /></OwnerOnly>} />
           <Route path="/surveys" element={<TeacherOnly><AppGate app="surveys"><AppFiles app="surveys" /></AppGate></TeacherOnly>} />
           <Route path="/surveys/:id/dashboard" element={<TeacherOnly><SharedDashboard /></TeacherOnly>} />
           <Route path="/surveys/:id/answer" element={<SignedIn><AskedSurvey /></SignedIn>} />

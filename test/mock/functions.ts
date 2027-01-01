@@ -977,6 +977,8 @@ const callable = (_app: unknown, name: string) => async (d: any): Promise<{ data
     const current=(await getDoc(ref)).data()??{};
     return {data:{features:AI_FEATURES,limits:current.limits??{},testingAccess:current.testingAccess??[],version:current.version??0,counts:{song:2,lyrics:4},day:new Date().toISOString().slice(0,10),isAdmin:d.uid==='teacher1',week:{worth,on:week.on,plan:'teacher',planMicroUsd:week.plans.teacher,ownMicroUsd:current.weeklyMicroUsd??null,amountMicroUsd:current.weeklyMicroUsd??week.plans.teacher,usedMicroUsd:week.on?460000:0,heldMicroUsd:0,kinds:week.on?[{kind:'Lesson plans',microUsd:300000},{kind:'Pictures',microUsd:160000}]:[],startsAgainAt:Date.now()+3*864e5}}};
   }
+  // The owner's Cantonese app: a made-up voice and a small list of phrases (mock/cantonese.ts).
+  if (name.startsWith('cantonese')) return { data: await (await import('./cantonese')).answer(name, d) };
   // The AI voice (functions/speech/spoken-words.js): a short tone for everything, already made unless a test says so.
   // `mockSpoken` in localStorage: 'down' never answers with a sound, 'new' has nothing ready, a number is how long a new
   // sound takes. window.__spokenWords lists what was asked for.
