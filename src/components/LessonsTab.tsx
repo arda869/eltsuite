@@ -455,7 +455,7 @@ function NeedsLine({ classId, answers, items, onMark }: { classId: string; answe
   const exams = !all.mark && !all.corrections;
   const words = exams ? <>
     <b>{held}</b>{' '}
-    <span>{heldWord(all)} handed in {where}. {held === 1 ? 'Its' : 'Their'} results aren’t released yet</span>
+    <span>{waiting.length === 1 ? `${tr(held === 1 ? 'learner has' : 'learners have')} handed in “${first.i.title}”` : `${heldWord(all)} handed in ${where}`}. The results aren’t released yet.</span>
     <span className="cw-needs-go">Open the {examWord(first.i)}</span>
   </> : <>
     <b>{all.mark || all.corrections}</b>{' '}

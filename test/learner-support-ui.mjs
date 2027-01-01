@@ -62,7 +62,7 @@ async function computer(s, BASE, axe) {
   assert.deepEqual(await note.locator('li').allInnerTexts(), ['Clearer font', 'Extra large text', 'The script, with sound and video', 'Minigames with a simple look', '50% more time in tests and in games you play alone']); await axe(m, 'What a teacher turned on, in Settings'); await pic(m, '3-learner-settings');
   // Not in a test, unless it is allowed there.
   const start = async () => { await m.goto(`${BASE}/learn/exam`); await m.getByRole('button', { name: 'Start the exam' }).click(); await m.getByRole('button', { name: /^Play/ }).first().waitFor(); };
-  await m.goto(`${BASE}/learn/exam`); await m.getByRole('button', { name: 'Start the exam' }).waitFor(); assert.match(await m.locator('body').innerText(), /20 minutes, and 10 more for you/); await pic(m, '8-test-extra-time');
+  await m.goto(`${BASE}/learn/exam`); await m.getByRole('button', { name: 'Start the exam' }).waitFor(); assert.match(await m.locator('body').innerText(), /You have 30 minutes, from when you start/); await pic(m, '8-test-extra-time');
   await start(); assert.equal(Object.entries(await db(m)).find(([k]) => k.includes('/extraTime/i_exam_'))?.[1].percent, 50); await m.waitForTimeout(1500); assert.equal(await script.count(), 0, 'a listening test gave the script');
   await m.evaluate(async (c) => { const { doc, updateDoc } = await import('/test/mock/firestore.ts'); await updateDoc(doc({}, `classes/${c}/items/exam`), { exam: { minutes: 20, scripts: true } }); }, d.c);
   await m.goto(`${BASE}/learn/exam`); await script.first().waitFor();

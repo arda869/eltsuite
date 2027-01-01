@@ -432,7 +432,7 @@ export function TaskPane({ parts, live, file, liveGrouping, classId, itemId, tas
                 <span className="tp-tile" aria-hidden="true"><span className="tp-tile-text">4/5</span></span>
                 <span className="tp-main">
                   <span className="tp-label">Show the score</span>
-                  <span className="tp-sub">{tr('Learners see how many they got right.')}</span>
+                  <span className="tp-sub">{tr(isTest ? 'Learners see how many they got right, after you release the results.' : 'Learners see how many they got right.')}</span>
                 </span>
                 <input type="checkbox" className="switch" checked={task.showScore !== false} onChange={() => void setTaskFlags(classId, itemId, task.id, { showScore: task.showScore === false }).catch(failed)} />
               </label>

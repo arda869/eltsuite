@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { answerNeeds, classNeeds, filesWaiting, itemNeeds, onlySay, sayPage, needsLabels, waitingChange, waitingFlag } from '../src/lib/needs.ts';
-import { cutBy, cutQuestion, joinGiven, nextSettling, withExamMarks } from '../src/lib/examResults.ts';
+import { cutBy, cutQuestion, joinGiven, nextSettling, releaseQuestion, withExamMarks } from '../src/lib/examResults.ts';
 import { questionIds, toMarkIds } from '../functions/learning/question-core.js';
 import { joinGiven as onServer } from '../functions/learning/exam-given.js';
 import { resultOf, waitingFor } from '../functions/learning/assessment.js';
@@ -103,6 +103,19 @@ test('the scores of a handed-in exam are put on the answers, empty parts too', (
   assert.equal(out[1].score, 4, 'an answer already checked keeps its own score');
   assert.deepEqual([out[2].taskId, out[2].learnerId, out[2].score, out[2].total, out[2].checked], ['t2', 'l', 0, 3, true]);
   assert.equal(withExamMarks(answers, []), answers);
+  // Released, taken back, and the key put right since: the score on the answer is an old one.
+  const back = withExamMarks([{ ...answers[1], blank: { w: 5 } }], [{ ...marks[1], released: false }]);
+  assert.deepEqual([back[0].score, back[0].blank, back[0].examHeld, back[0].checked], [1, undefined, true, true], 'the marks beside the exam are the ones that count');
+  assert.equal(withExamMarks([answers[1]], [{ ...marks[1], released: true }])[0].score, 4);
+});
+
+test('releasing the results says who is still in the test and what is not marked', () => {
+  const q = (over) => releaseQuestion({ title: 'Unit 4 test', word: 'test', handedIn: 2, writing: [], unmarked: 0, ...over });
+  assert.equal(q({}), 'Release the results of “Unit 4 test”? 2 learners have handed in. They can see their marks, your comments and the right answers at once. You can hide the results again, but learners may have seen them by then.');
+  assert.match(q({ writing: ['Ana'], unmarked: 2 }), /Ana is still taking the test, and will see the right answers as soon as they hand in\. 2 pieces of work aren’t marked yet\./);
+  assert.match(q({ writing: ['Ana', 'Leo'] }), /Ana and Leo are still taking the test/); assert.match(q({ writing: ['', 'Leo'] }), /2 learners are still/);
+  assert.match(q({ handedIn: 0 }), /\? Nobody has handed in yet\. Learners will see the right answers as soon as they hand in\. You can/);
+  assert.match(q({ handedIn: 1, unmarked: 1 }), /1 learner has handed in\. .* 1 piece of work isn’t marked yet\./);
 });
 
 test('an exam needs the server when it is handed in and not marked, or its time ran out', () => {
@@ -116,6 +129,7 @@ test('an exam needs the server when it is handed in and not marked, or its time 
   assert.equal(nextSettling(e, [run()], [], 100), 661000, 'after the end and the allowance for the last words');
   assert.equal(nextSettling(e, [run()], [], 900000), 900000);
   assert.equal(nextSettling({ ...e, minutes: null }, [run()], [], 900000), null);
+  assert.equal(nextSettling(e, [run({ waits: 5 })], [], 900000), null, 'opened again, and not started yet');
 });
 
 test('what a teacher gives by hand on an exam is read from beside it and from the answer', () => {

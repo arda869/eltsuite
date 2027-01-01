@@ -96,6 +96,8 @@ const says = async (p, where = 'main') => quietly(await p.locator(where).first()
 const said = async (p, words, name) => { const box = p.locator('.ask'); await until(p, `it doesn’t say “${words}”`, async () => quietly(await box.innerText()).startsWith(words)); if (name) await shot(p, name); await box.getByRole('button', { name: 'Got it' }).click(); };
 const open = async (p, d, id) => { await p.goto(`${base}/class/${d.classId}/lesson/${id}`); await p.locator('.tp-label', { hasText: /^Test$/ }).waitFor({ timeout: 60000 }); };
 const testRow = (p) => p.locator('label.tp-switch').filter({ hasText: 'For all the tasks in this self-practice' }).locator('input');
+/** Releasing is asked about first. */
+const release = async (p) => { await p.getByRole('button', { name: 'Release the results' }).click(); await p.locator('.ask').getByRole('button', { name: 'Release the results' }).click(); };
 const asTest = (minutes = 45, more = {}) => ({ type: 'exam', exam: { minutes, test: true }, examReleased: false, ...more });
 
 const journeys = {
@@ -123,11 +125,11 @@ const journeys = {
     const M = await learner(s); await M.goto(base); await M.getByText('Unit 4 test').first().waitFor();
     await until(M, 'Home doesn’t call it a test', async () => /Test/.test(await says(M)) && /Open the test|Tests/.test(await says(M))); assert.doesNotMatch(await says(M), /\bexam/i);
     await M.goto(`${base}/learn/unit`); const start = M.getByRole('button', { name: 'Start the test' }); await start.waitFor({ timeout: 60000 });
-    await until(M, 'the extra time is not on the Start screen', async () => /45 minutes, and 12 more for you, from when you start/.test(await says(M, '.exam-start')));
+    await until(M, 'the extra time is not on the Start screen', async () => /You have 57 minutes, from when you start/.test(await says(M, '.exam-start')));
     assert.match(await says(M, '.exam-start'), /^TEST Unit 4 test Time .* Parts 2 parts Results Your teacher will share the answers\. You won’t see them before then\. You have one try\. When you hand in the test or the time is up, you can’t change your answers any more\. Start the test$/i);
     assert.equal(await M.locator('.gap-input').count(), 0, 'the questions show before Start'); await shot(M, '4-start');
     const O = await learner(s, other.name.split(' ')[0]); await O.goto(`${base}/learn/unit`); await O.locator('.exam-start').waitFor(); await O.waitForTimeout(1500);
-    assert.match(await says(O, '.exam-start'), /Time 45 minutes, from when you start/, 'a classmate sees someone else’s extra time'); await O.close();
+    assert.match(await says(O, '.exam-start'), /Time You have 45 minutes, from when you start/, 'a classmate sees someone else’s extra time'); await O.close();
     await start.click(); const gaps = M.locator('.gap-input'); await gaps.first().waitFor(); const clock = M.locator('.exam-clock');
     await until(M, 'the clock leaves out the extra time', async () => /5[67]:\d\d left/.test(await clock.innerText()));
     await gaps.nth(0).fill('went'); await gaps.nth(1).fill('seen'); await gaps.nth(1).blur();
@@ -159,7 +161,7 @@ const journeys = {
     await until(p, 'the teacher doesn’t see 9 of 12', async () => /handed in the test[^]*9 \/ 12/.test(await says(p))); await shot(p, '10-teacher-results');
     assert.doesNotMatch(await says(p), /\bexam/i);
     await M.waitForTimeout(500); assert.ok(!(await store(p, `classes/${d.classId}/answers/unit-0_${mia.uid}`)).checked);
-    await open(p, d, 'unit'); await p.getByRole('button', { name: 'Release the results' }).click(); await p.getByRole('button', { name: 'Results released · hide again' }).waitFor();
+    await open(p, d, 'unit'); await release(p); await p.getByRole('button', { name: 'Results released · hide again' }).waitFor();
     await M.goto(`${base}/learn/unit`); await M.getByText(/^Your results, /).waitFor({ timeout: 60000 }); await shot(M, '11-after-release'); assert.match(await says(M), /Last weekend/);
     await M.goto(`${base}/learn/unit?task=unit-0`); await until(M, 'the right answer doesn’t show after the release', async () => /saw/.test(await says(M, '.task-frame'))); await shot(M, '12-task-after-release');
 
@@ -168,6 +170,7 @@ const journeys = {
     await p.getByRole('button', { name: new RegExp(`^Open ${mia.name.split(' ')[0]}’s test again`) }).click(); await p.getByText('Open the test again', { exact: true }).waitFor(); await shot(p, '13-open-again');
     await p.getByLabel(/^Minutes to finish/).fill('5'); await p.getByRole('button', { name: 'Open the test again' }).click();
     await M.goto(`${base}/learn/unit`); await M.getByText('Your teacher opened this test again').waitFor({ timeout: 60000 });
+    assert.match(await says(M, '.exam-start'), /You have 5 minutes, from when you start/); await M.waitForTimeout(3000); await M.getByRole('button', { name: 'Start the test' }).click(); await clock.waitFor();
     await until(M, 'five minutes are not five', async () => /(5:00|4:\d\d) left/.test(await clock.innerText())); assert.equal(await M.locator('.task-frame .the-answer').count(), 0);
   },
 
@@ -184,7 +187,7 @@ const journeys = {
     await open(p, d, 'hear'); const pane = p.locator('[data-setting="check"]');
     await until(p, 'what Mia always has is not listed', async () => (await says(p, '.extra-time')).includes(`${mia.name} 50% more, as in every test, 30 minutes in all`));
     const M = await learner(s), begin = async (L) => { await L.goto(`${base}/learn/hear`); const go = L.getByRole('button', { name: 'Start the test' }); await go.waitFor({ timeout: 60000 }); return go; }, script = M.getByRole('button', { name: 'Show the script' });
-    const go = await begin(M); await until(M, 'her time is not on the Start screen', async () => /20 minutes, and 10 more for you/.test(await says(M, '.exam-start'))); await go.click();
+    const go = await begin(M); await until(M, 'her time is not on the Start screen', async () => /You have 30 minutes, from when you start/.test(await says(M, '.exam-start'))); await go.click();
     await until(M, 'the clock leaves out her time', async () => /(30:00|29:\d\d) left/.test(await M.locator('.exam-clock').innerText())); await M.waitForTimeout(1500);
     assert.equal(await script.count(), 0, 'a test of listening gave the script');
     assert.equal((await runOf(p, d, 'hear', mia)).extra, undefined, 'her time is on the run, which a teacher who can only look reads');
@@ -193,7 +196,7 @@ const journeys = {
     const allow = pane.getByRole('checkbox', { name: /^Allow scripts as support/ }); assert.equal(await allow.isChecked(), false); await allow.check(); await allow.scrollIntoViewIfNeeded(); await shot(p, '14-with-support');
     await until(p, 'the test changed with it', async () => JSON.stringify(Object.entries((await store(p, item(d, 'hear'))).exam).sort()) === JSON.stringify([['minutes', 20], ['scripts', true], ['test', true]]));
     await M.reload(); await script.first().click(); await M.getByText('We walked by the river.').waitFor(); await M.waitForTimeout(500); await shot(M, '15-script-in-a-test');
-    const O = await learner(s, other.name.split(' ')[0]), start = await begin(O); assert.doesNotMatch(await says(O, '.exam-start'), /more for you/); await start.click(); await O.locator('.gap-input').first().waitFor(); await O.waitForTimeout(1500);
+    const O = await learner(s, other.name.split(' ')[0]), start = await begin(O); assert.match(await says(O, '.exam-start'), /You have 20 minutes/); await start.click(); await O.locator('.gap-input').first().waitFor(); await O.waitForTimeout(1500);
     assert.equal(await O.getByRole('button', { name: 'Show the script' }).count(), 0, 'a classmate got the script'); assert.match(await O.locator('.exam-clock').innerText(), /(20:00|19:\d\d) left/); await O.close();
     await allow.uncheck(); await until(p, 'it stays allowed', async () => (await store(p, item(d, 'hear'))).exam.scripts === false); await M.reload(); await M.locator('.gap-input').first().waitFor(); await M.waitForTimeout(1500); assert.equal(await script.count(), 0, 'the script stayed after it was turned off');
     // Her time in this test alone is changed while she writes. Every other test keeps it.
@@ -245,7 +248,7 @@ const journeys = {
     await M.getByRole('button', { name: 'Start the test' }).click(); await M.locator('.gap-input').first().fill('went'); await M.locator('.gap-input').nth(1).fill('seen'); await M.locator('.gap-input').nth(1).blur(); await shot(M, '43-phone-writing');
     await M.getByRole('button', { name: 'Hand in the test' }).click(); await M.getByText(/^Hand in the whole test\?/).waitFor(); await shot(M, '44-phone-hand-in'); await M.getByRole('button', { name: 'Hand in', exact: true }).last().click();
     await M.getByText(/^Your test is handed in, /).waitFor(); await shot(M, '45-phone-before-release'); await fits(M, 'the end');
-    await open(p, d, 'pocket'); await p.getByRole('button', { name: 'Release the results' }).click(); await M.getByText(/^Your results, /).waitFor({ timeout: 60000 }); await until(M, 'the score is not there', async () => /1\/2/.test(await says(M))); await shot(M, '46-phone-after-release');
+    await open(p, d, 'pocket'); await release(p); await M.getByText(/^Your results, /).waitFor({ timeout: 60000 }); await until(M, 'the score is not there', async () => /1\/2/.test(await says(M))); await shot(M, '46-phone-after-release');
     void mia;
   },
 

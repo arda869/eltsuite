@@ -134,7 +134,7 @@ async function examOpen(root, uid, now) {
     if (!item?.exists) continue;
     const minutes = (whole ? item : task).get('exam')?.minutes;
     const extra = minutes && validId(run.learnerId) ? (await root.collection('extraTime').doc(`${run.scope}_${run.learnerId}`).get()).data() : null;
-    if (minutes && now >= run.startMs + minutesFor(minutes, extra) * 60_000) continue; // over: it hands itself in, wherever they are
+    if (minutes && !run.waits && now >= run.startMs + minutesFor(minutes, extra) * 60_000) continue; // over: it hands itself in, wherever they are
     if (await lessonTakes(root, item, task, now)) return { word: item.get('exam')?.test ? 'test' : 'exam', title: String((task ?? item).get('title') || item.get('title') || 'an exam') };
   }
   return null;

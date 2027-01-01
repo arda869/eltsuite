@@ -431,6 +431,7 @@ export async function settleExam(db, auth, data, now = Date.now()) {
   let closed = 0;
   for (const doc of runs.docs) {
     const run = doc.data(), end = endOf(run, exam.settings.minutes, extraOf.get(run.learnerId));
+    if (run.waits && !run.submittedMs) continue; // opened again, and not started yet
     if (!run.submittedMs) {
       if (!end || now <= end + EXAM_GRACE_MS) continue;
       const at = await db.runTransaction(async tx => {
@@ -462,8 +463,9 @@ export async function settleExam(db, auth, data, now = Date.now()) {
 }
 
 // For the class's teachers: opens one learner's handed-in exam again, however it was handed in. Their answers can be
-// changed, and they have `minutes` from now by the server's clock: the start is moved, so everything that counts the time
-// goes on as before. What teachers gave by hand stays beside the exam. If the results were released, this learner's
+// changed, and they have `minutes` from when they press Start by the server's clock: until then `waits` holds the minutes and
+// the start is 0, so nothing can be written. Start moves it, and everything that counts the time goes on as before. Without a
+// time limit there is nothing to start. What teachers gave by hand stays beside the exam. If the results were released, this learner's
 // wait until they are released once more. `submittedMs` is the hand-in the teacher saw: two teachers open it once.
 const MAX_MINUTES = 600;
 export async function reopenExam(db, auth, data, now = Date.now()) {
@@ -481,7 +483,7 @@ export async function reopenExam(db, auth, data, now = Date.now()) {
     if (!run.exists) throw denied();
     if (!run.get('submittedMs')) return { alreadyOpen: true };
     if (run.get('submittedMs') !== submittedMs) throw new HttpsError('failed-precondition', 'This exam was handed in again since you looked.');
-    const old = await tx.get(record), answers = await Promise.all(taskIds.map(id => tx.get(at(id)))), extra = await extraHere(tx, root, scope, run.get('learnerId'));
+    const old = await tx.get(record), answers = await Promise.all(taskIds.map(id => tx.get(at(id))));
     const given = { ...(old.get('given') ?? {}) };
     for (const [n, answer] of answers.entries()) {
       if (!answer.exists || answer.get('itemId') !== exam.item.id) continue;
@@ -498,7 +500,7 @@ export async function reopenExam(db, auth, data, now = Date.now()) {
     if (exam.whole) tx.set(at(`__exam_${exam.item.id}`), { learnerUid, learnerId: who.learnerId, itemId: exam.item.id, taskId: '__exam__', responses: {}, checked: false, waiting: false, examOpenAgain: now, updatedAt: FieldValue.serverTimestamp() });
     tx.update(runRef, {
       submittedMs: null, submittedAt: FieldValue.delete(), held: exam.released || !!run.get('held'), reopened: [...(run.get('reopened') ?? []), opened],
-      firstStartMs: run.get('firstStartMs') ?? run.get('startMs'), ...(limit ? { startMs: now + (minutes - minutesFor(limit, extra)) * 60_000 } : {}),
+      firstStartMs: run.get('firstStartMs') ?? run.get('startMs'), ...(limit ? { startMs: 0, waits: minutes } : {}),
     });
     return { opened: true };
   });
@@ -545,11 +547,19 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
   const exam = await readExam(root, scope, data.itemId);
   if (!exam.settings) throw denied();
   // A closed exam can't be started. One that has started can still be handed in, so a lock never costs a learner their paper.
-  if (action === 'start' && !await lessonTakes(root, exam.item, exam.whole ? null : exam.task, now)) throw denied();
   const runRef = root.collection('examRuns').doc(`${scope}_${uid}`);
+  // One a teacher opened again for this learner can be started while it is closed for the others.
+  if (action === 'start' && !(await runRef.get()).get('waits') && !await lessonTakes(root, exam.item, exam.whole ? null : exam.task, now)) throw denied();
   const result = await db.runTransaction(async tx => {
     const existing = await tx.get(runRef);
     if (action === 'start') {
+      if (existing.get('waits') && !existing.get('submittedMs')) {
+        const limit = exam.settings.minutes || null, extra = await extraHere(tx, root, scope, existing.get('learnerId'));
+        const startMs = limit ? now + (existing.get('waits') - minutesFor(limit, extra)) * 60_000 : now;
+        tx.update(runRef, { startMs, waits: FieldValue.delete() });
+        const { waits: _, ...run } = existing.data();
+        return { ...run, startMs };
+      }
       if (existing.exists) return { ...existing.data(), alreadyStarted: true };
       const learnerId = member.get('learnerId'), always = await extraHere(tx, root, scope, learnerId) ? null : await extraAlways(tx, root, learnerId);
       const run = { scope, uid, learnerId, name: member.get('displayName') ?? '', startMs: now, startedAt: FieldValue.serverTimestamp(), submittedMs: null };
@@ -559,6 +569,7 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
     }
     if (!existing.exists) throw denied();
     if (existing.get('submittedMs')) return { submittedMs: existing.get('submittedMs'), alreadySubmitted: true };
+    if (existing.get('waits')) return { submittedMs: null, now };
     const run = existing.data(), end = endOf(run, exam.settings.minutes, await extraHere(tx, root, scope, run.learnerId));
     if (ifOver && (!end || now < end)) return { submittedMs: null, now };
     closeRun(tx, root, exam, run, now);

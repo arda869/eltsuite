@@ -909,7 +909,7 @@ export function LearnerLesson() {
   }, [run?.startMs, run?.submittedMs, minutesMine]); // eslint-disable-line react-hooks/exhaustive-deps
   // Opened again after the results, this learner's wait until they are released once more.
   const examShared = !!scope && sharedWith(scope.released, run);
-  const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
+  const examState = !scope ? 'none' : run === undefined ? 'loading' : run === null || (run.waits && scope.minutes && !run.submittedMs) ? 'before' : run.submittedMs ? (examShared ? 'released' : 'submitted') : 'running';
   const lessonChat = useLearnerLessonChat(classId, live, liveHere && !session && examState !== 'running');
   examStateNow.current = examState;
   // The clock doesn't wait, so one press of a phone's Back is never enough to leave (as while teaching live).
@@ -1442,10 +1442,10 @@ export function LearnerLesson() {
                   </div>
                 )}
                 {!(phone && hasFoot) && teacherOn}
-                {scope && examState === 'running' && run?.reopened?.length ? (
+                {scope && (examState === 'running' || (notBegun && run?.waits)) && run?.reopened?.length ? (
                   <div className="exam-again" role="status">
                     <b>{tr(`Your teacher opened this ${sitting} again`)}</b>
-                    <span>{run.reopened.at(-1)!.why ? `“${run.reopened.at(-1)!.why}” ` : ''}Your answers are here and you can change them.{scope.minutes ? ' The time is running.' : ''} Hand it in when you finish.</span>
+                    <span>{run.reopened.at(-1)!.why ? `“${run.reopened.at(-1)!.why}” ` : ''}Your answers are here and you can change them.{scope.minutes ? (run.waits ? ` Your time starts when you press Start.` : ' The time is running.') : ''} Hand it in when you finish.</span>
                   </div>
                 ) : null}
                 {scope && notBegun ? (
@@ -1454,13 +1454,13 @@ export function LearnerLesson() {
                     <h1>{scope.title}</h1>
                     <dl className="exam-facts">
                       <dt>Time</dt>
-                      <dd>{scope.minutes ? `${scope.minutes} minutes${minutesMine! > scope.minutes ? `, and ${minutesMine! - scope.minutes} more for you` : ''}, from when you start` : 'No time limit'}</dd>
+                      <dd>{scope.minutes ? ((n) => `You have ${n} ${n === 1 ? 'minute' : 'minutes'}, from when you start`)(run?.waits ?? minutesMine!) : 'No time limit'}</dd>
                       <dt>Parts</dt>
                       <dd>{(() => { const parts = scope.kind === 'item' ? tasks.filter((t) => t.kind !== 'section').length : 1; return parts === 1 ? '1 part' : `${parts} parts`; })()}</dd>
                       <dt>Results</dt>
-                      <dd>{tr('Your teacher will share the answers. You won’t see them before then.')}</dd>
+                      <dd>{tr(scope.released && !run?.held ? 'You’ll see them when you hand in.' : 'Your teacher will share the answers. You won’t see them before then.')}</dd>
                     </dl>
-                    <p className="exam-note">You have one try. When you hand in the {sitting}{scope.minutes ? ' or the time is up' : ''}, you can’t change your answers any more.</p>
+                    <p className="exam-note">{run?.waits ? '' : 'You have one try. '}When you hand in the {sitting}{scope.minutes ? ' or the time is up' : ''}, you can’t change your answers any more.</p>
                     {!phone && startIt}
                   </div>
                 ) : task.needsLevel && task.levels ? (

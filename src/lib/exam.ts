@@ -15,6 +15,7 @@ import { heardServerTime, serverNow, watchServerTime } from './serverTime';
 export type ExamSettings = { minutes: number | null; single?: boolean; /** Learners who always have the script (support.ts) have it in this test too. Off unless a teacher turns it on: it may be a test of what they hear. */ scripts?: boolean };
 export type ExamRun = { scope: string; uid: string; learnerId: string; name?: string; startedAt?: Timestamp; startMs: number; submittedMs?: number | null; /** Extra time this learner has (functions/learning/extra-time.js). Never on the saved run: put here by withExtra. */ extra?: ExtraTime;
   /** Opened again after the results were released: this learner's wait until they are released once more. */ held?: boolean;
+  /** Opened again with a time limit, and not started yet: the minutes they have from when they press Start. Until then `startMs` is 0. */ waits?: number;
   /** Each time a teacher opened it again. The learner reads the last one. */ reopened?: { at: number; handedInMs: number; minutes: number | null; by: string; name: string; why: string }[] };
 export type ExamScope = { id: string; kind: 'item' | 'task'; minutes: number | null; released: boolean; title: string; /** What people read. */ word: 'test' | 'exam' };
 

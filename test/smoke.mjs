@@ -25,6 +25,7 @@ import { liveNotesJourneys } from './live-notes-journeys.mjs';
 import { oneToOneJourneys } from './one-to-one-journeys.mjs';
 import { secondDayJourneys } from './second-day-journeys.mjs';
 import { collabMendedJourneys } from './collab-mended-journeys.mjs';
+import { resultsJourneys } from './results-journeys.mjs';
 import { playerJourneys } from './player-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import { practiseJourneys } from './practise-again-journeys.mjs';
@@ -11670,7 +11671,7 @@ const J = {
     await mia(); await p.goto(BASE + '/'); await p.getByText('Older exam').first().waitFor({ timeout: 30000 });
     if (await p.getByText(/still being marked|Results ready/).count()) throw Error('Before the results the learner only knows it is handed in.');
     // Released with one letter still to mark.
-    const release = async () => { await back(); await p.goto(`${BASE}/class/${classId}/lesson/kept`); await p.locator('.exam-set').getByRole('button', { name: /^Release the results$|hide again$/ }).click({ timeout: 30000 }); };
+    const release = async () => { await back(); await p.goto(`${BASE}/class/${classId}/lesson/kept`); const go = p.locator('.exam-set').getByRole('button', { name: /^Release the results$|hide again$/ }); await go.waitFor({ timeout: 30000 }); const asks = (await go.innerText()) === 'Release the results'; await go.click(); if (asks) { await p.locator('.ask', { hasText: '1 learner has handed in.' }).filter({ hasText: '1 piece of work isn’t marked yet.' }).getByRole('button', { name: 'Release the results' }).click(); } };
     await release();
     await until(async () => (await answer('a')).marks?.wa?.score === 8, 'the mark on the learner’s answer');
     if ((await answer('a')).marks.wa.comment !== 'From before.' || (await record()).given?.['kept-a']) throw Error('The comment comes with the mark, and once.');
@@ -11714,7 +11715,7 @@ const J = {
     const box = p.locator('.exam-reopen'), minutes = box.getByLabel(/^Minutes to finish/);
     await box.waitFor();
     const text = await box.innerText();
-    for (const said of ['Mia can see and change their answers.', 'Mia had 23 minutes left.', 'result is hidden until you release it again', 'You can’t undo this.']) if (!text.includes(said)) throw Error(`It should say “${said}”: ` + text);
+    for (const said of ['Mia can see and change their answers.', 'Mia had 23 minutes left. The time starts when Mia presses Start.', 'result is hidden until you release it again', 'You can’t undo this.']) if (!text.includes(said)) throw Error(`It should say “${said}”: ` + text);
     if (await minutes.inputValue() !== '23') throw Error('What the learner had left is offered.');
     await axe(p, 'Open an exam again', A11Y_FOUND);
     await minutes.fill('0'); await box.getByRole('button', { name: 'Open the exam again' }).click(); await box.getByRole('alert').waitFor();
@@ -11727,6 +11728,10 @@ const J = {
     // The learner: why it is open, the time, and the answers to go on with.
     await mia(); await p.goto(BASE + '/'); await p.getByText('Open again').first().waitFor({ timeout: 30000 });
     await p.goto(`${BASE}/learn/open`); await p.locator('.exam-again', { hasText: 'The internet went down.' }).waitFor({ timeout: 30000 });
+    // Nothing runs until she starts.
+    await p.locator('.exam-start', { hasText: 'You have 30 minutes, from when you start' }).waitFor(); await axe(p, 'An exam to start again', A11Y_FOUND); await p.waitForTimeout(2500);
+    if ((await run()).startMs !== 0 || (await run()).submittedMs !== null) throw Error('The time should wait for her.');
+    await p.getByRole('button', { name: 'Start the exam' }).click();
     await p.locator('.exam-clock').filter({ hasText: /^(30:00|29:\d\d) left/ }).waitFor({ timeout: 15000 });
     await axe(p, 'An exam open again', A11Y_FOUND);
     if (await p.getByText('Clear.').count()) throw Error('The teacher’s comment waits for the results.');
@@ -11738,7 +11743,7 @@ const J = {
     await p.getByRole('heading', { level: 1, name: /^Your exam is handed in, / }).waitFor({ timeout: 15000 }); await p.getByRole('button', { name: 'Look at the tasks again' }).click();
     await p.getByText('Handed in. Your teacher will share the results soon.').waitFor({ timeout: 15000 });
     // Released once more, with the mark given before.
-    await back(); await p.goto(`${BASE}/class/${classId}/lesson/open`); await p.getByRole('button', { name: 'Release 1 more result' }).click({ timeout: 30000 });
+    await back(); await p.goto(`${BASE}/class/${classId}/lesson/open`); await p.getByRole('button', { name: 'Release 1 more result' }).click({ timeout: 30000 }); await p.locator('.ask').getByRole('button', { name: 'Release the results' }).click();
     await until(async () => (await answer()).checked && (await answer()).score === 1 && (await answer()).marks?.w?.score === 7, 'her new result');
     // And from where the paper is open.
     await p.goto(`${BASE}/class/${classId}?tab=reports`); await p.locator('.rp-th', { hasText: 'Older exam' }).click({ timeout: 30000 });
@@ -11774,7 +11779,7 @@ const J = {
     const cell = p.getByRole('button', { name: /answers in “Game day”/ }); await p.locator('.rp-results .rp-cell', { hasText: '20 points · 1 of 3' }).waitFor({ timeout: 30000 });
     if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/reports-game.png` });
     await cell.click(); const box = p.locator('.detail-dialog');
-    await box.getByText('1 of 2 tasks with answers').waitFor(); await box.locator('.mini-kept', { hasText: 'cat' }).waitFor({ timeout: 15000 });
+    await box.getByText('Task 1 of 2').waitFor(); await box.locator('.mini-kept', { hasText: 'cat' }).waitFor({ timeout: 15000 });
     await box.getByRole('button', { name: 'Next', exact: true }).click(); await box.locator('.mini-kept', { hasText: 'My name’s Rosa' }).waitFor({ timeout: 15000 });
     const rows = await box.locator('.mini-kept li').evaluateAll((l) => l.map((x) => [x.querySelector('.mini-asked')?.textContent, x.querySelector('.mini-word')?.textContent ?? '', [...x.querySelectorAll('.mini-tried s')].map((e) => e.textContent).join()].join(' / ')));
     if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/reports-quiz.png` });
@@ -12717,6 +12722,7 @@ const J = {
   ...oneToOneJourneys({ session, BASE }),
   ...secondDayJourneys({ session, BASE }),
   ...collabMendedJourneys({ session, BASE }),
+  ...resultsJourneys({ session, BASE, axe, A11Y_FOUND }),
   ...playerJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...practiseJourneys({ session, axe, BASE, out: A11Y_FOUND }),
