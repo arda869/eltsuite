@@ -40,12 +40,14 @@ export function refText(t: Target | undefined, show: Show, page: (id: string) =>
 }
 // Words crossed out by a suggestion are not part of a name.
 export const plain = (n: JSONContent): string => (n.type === 'text' ? (n.marks?.some((m) => m.type === 'suggestDel') ? '' : n.text ?? '') : n.type === 'ipa' || n.type === 'sym' ? String(n.attrs?.text ?? '') : n.type === 'hardBreak' ? ' ' : (n.content ?? []).map(plain).join(''));
+// A heading somebody has only suggested taking out is still a heading, by its own words, until the change is accepted.
+const headWords = (n: JSONContent): string => plain(n).trim() || JSON.stringify(n).includes('"suggestDel"') && plain(JSON.parse(JSON.stringify(n, (k, v) => (k === 'marks' ? undefined : v))) as JSONContent).trim() || '';
 
 export function refData(doc: RefNode, head: string | null | undefined): Refs {
   const nums = numberJson(doc, head), all: Target[] = [], caps = new Map<RefNode, string>(), foot: Note[] = [], end: Note[] = [], notes = new Map<RefNode, Note>(), entries: Entry[] = [], count: Record<string, number> = {};
   const walk = (n: RefNode, item: { ref: string } | null) => {
     const a = n.attrs ?? {}, id = String(a.anchor ?? '');
-    if (n.type === 'heading') { const text = plain(n).trim(); if (text && !a.tabTitle) all.push({ id, kind: 'heading', num: (nums.heads.get(n)?.label ?? '').replace(/\.$/, ''), text, node: n }); }
+    if (n.type === 'heading') { const text = headWords(n); if (text && !a.tabTitle) all.push({ id, kind: 'heading', num: (nums.heads.get(n)?.label ?? '').replace(/\.$/, ''), text, node: n }); }
     else if (n.type === 'paragraph') {
       if (isCap(a.cap)) { const i = (count[a.cap] = (count[a.cap] ?? 0) + 1), num = `${a.cap} ${i}`; caps.set(n, num); all.push({ id, kind: 'caption', cap: a.cap, num, text: plain(n).trim(), node: n }); }
       else if (item) all.push({ id, kind: 'item', num: item.ref, text: plain(n).trim(), node: n });

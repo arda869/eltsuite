@@ -214,7 +214,12 @@ const menuList = (menus: DocumentMenus) => menus;
 type Heading = { level: number; text: string; pos: number; num?: string };
 const headingsOf = (d: PMNode, numbers: string | null | undefined) => {
   const out: Heading[] = [], nums = numbersOf(d, numbers).heads;
-  d.forEach((n, off) => n.type.name === 'heading' && n.textContent.trim() && out.push({ level: Number(n.attrs.level) || 1, text: n.textContent.trim(), pos: off, num: nums.get(off)?.label }));
+  const walk = (within: PMNode, from: number) => within.forEach((n, o) => {
+    const off = from + o;
+    if (n.type.name === 'docSection') walk(n, off + 1);
+    else if (n.type.name === 'heading' && n.textContent.trim()) out.push({ level: Number(n.attrs.level) || 1, text: n.textContent.trim(), pos: off, num: nums.get(off)?.label });
+  });
+  walk(d, 0);
   return out;
 };
 
@@ -849,6 +854,12 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setActiveComment(null); // words written for a comment that was never sent stay in the box
   };
   commentNow.current = startComment;
+  // A section starts at the cursor. Turned pages are seen only on pages, so a pageless document gets them, with Undo beside it.
+  const pagesTurned = currentSectionOrientation(editor) ?? layout.orientation;
+  const newSection = (turn?: 'landscape' | 'portrait') => {
+    if (!insertDocumentSection(editor, turn ? 1 : layout.columns, turn ?? (pagesTurned === layout.orientation ? null : layout.orientation))) return void tell('A new section can’t start inside a list, a table or a box. Put the cursor in a line of ordinary text or a heading, then try again.');
+    if (turn) hf.needPages('Pages are on now, so you can see which ones are landscape.');
+  };
   // The press itself can let go of the words chosen: a comment is about those there were as the finger went down.
   const near = useRef<{ from: number; to: number } | null>(null);
   // The Add window's Go to rows in a document: what the Insert menu does, found by search.
@@ -857,7 +868,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const tool = (label: string) => go(() => handheld ? setToolOpen(label as ToolName) : document.querySelector<HTMLButtonElement>(`.cd-bar button[aria-label="${label}"], .pb-g button[aria-label="${label}"]`)?.click());
     const rows: { id: string; run: () => void }[] = [
       { id: 'page-break', run: go(() => { insertPageBreak(editor); }) },
-      { id: 'section-break', run: go(() => { if (!insertDocumentSection(editor, layout.columns)) void tell('Put the cursor in a paragraph outside any list, table or box to start a new section.'); }) },
+      { id: 'section-break', run: go(() => newSection()) },
       { id: 'footnote', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
       { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); }) },
       { id: 'link', run: go(() => { if (editor.state.selection.empty) void tell('Select the words you want to link first.'); else setLinkOpen(true); }) },
@@ -1338,8 +1349,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           'sep',
           { label: 'Break', icon: 'breaks', disabled: inRunning, items: [
             command('pageBreak', () => { insertPageBreak(editor); }),
-            { label: 'Section break', icon: 'section', run: () => { if (!insertDocumentSection(editor, layout.columns)) void tell('Put the cursor in a paragraph outside any list, table or box to start a new section.'); } },
-            { label: 'Landscape section from here', icon: 'landscape', run: () => { if (insertDocumentSection(editor, 1)) sectionOrientation(editor, 'landscape'); else void tell('Put the cursor in a paragraph outside any list, table or box to start a landscape section.'); } },
+            { label: 'Section break', icon: 'section', run: () => newSection() },
+            pagesTurned === 'landscape'
+              ? { label: 'Upright pages from here', icon: 'page', keys: ['portrait', 'end landscape', 'vertical'], run: () => newSection('portrait') }
+              : { label: 'Landscape section from here', icon: 'landscape', keys: ['landscape page', 'horizontal', 'sideways'], run: () => newSection('landscape') },
           ] },
           { label: 'Header and footer', icon: 'headerFooter', disabled: viewing || locked || !page, items: [
             { label: 'Header', icon: 'headerFooter', keys: ['running head', 'top of every page'], run: () => void hf.write('header') },

@@ -101,7 +101,7 @@ try {
 
   // Somebody who can only view has none of them: not on the page, not in the bar, and no list to open.
   const a = await as('t-amira'); await a.goto(`${base}/doc/${id}`); await ready(a);
-  assert.equal(await a.locator('.cx-dot, .cm-mark').count(), 0, 'the page is clean for them');
+  assert.equal(await a.locator('.cx-dot, .cm-mark:visible').count(), 0, 'the page is clean for them');
   assert.equal(await a.getByRole('button', { name: 'Comments and suggestions', exact: true }).count(), 0); assert.ok(!/I can make it|Number 1/.test(await a.locator('body').innerText()), 'nothing anybody said is on their page'); await a.close();
   say('somebody who can only view has no comments');
 

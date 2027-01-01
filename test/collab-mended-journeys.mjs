@@ -70,4 +70,29 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     await p.getByRole('button', { name: 'Restore this version' }).click(); await p.getByRole('button', { name: 'Restore', exact: true }).click(); await p.locator('.cd-host .ProseMirror').getByText('Yesterday we planned four weeks.').waitFor();
     return s;
   },
+  'Collab: a landscape page in the middle, and every heading stays in both lists': async (b) => {
+    const s = await session(b), { p } = s; await newDoc(p, BASE, 'Course plan');
+    const h = (t) => ({ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: t }] }), para = (t) => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });
+    await editor(p, (e, c) => e.commands.setContent(c), { type: 'doc', content: [{ type: 'toc', attrs: {} }, h('Aims'), para('Say what you did.'), h('Weeks'), para('A wide table.'), h('Materials'), para('Books.')] });
+    const start = (words) => editor(p, (e, words) => { let at = 0; e.state.doc.descendants((n, pos) => { if (n.type.name === 'heading' && n.textContent === words) at = pos + 1; }); e.chain().focus().setTextSelection(at).run(); }, words);
+    const shape = () => editor(p, (e) => e.getJSON().content.map((n) => n.type === 'docSection' ? [n.attrs.orientation, ...n.content.map((x) => x.content?.[0]?.text ?? '')] : n.content?.[0]?.text ?? n.type));
+    await start('Weeks'); await menu(p, 'Insert', 'Break', 'Landscape section from here');
+    // Pages come on by themselves, with Undo in the message; nothing is asked first.
+    await p.locator('.undo-toast').getByText('Pages are on now').waitFor(); need(!(await p.getByRole('alertdialog').count()), 'Something was asked first');
+    await start('Materials'); await menu(p, 'Insert', 'Break', 'Upright pages from here');
+    need(JSON.stringify(await shape()) === JSON.stringify(['toc', 'Aims', 'Say what you did.', ['landscape', 'Weeks', 'A wide table.'], ['portrait', 'Materials', 'Books.']]), 'The sections are ' + JSON.stringify(await shape()));
+    need(JSON.stringify(await p.locator('.dn-outline .dn-h').allInnerTexts()) === JSON.stringify(['Aims', 'Weeks', 'Materials']), 'The list at the left has ' + await p.locator('.dn-outline .dn-h').allInnerTexts());
+    await picture(p, 'landscape-in-the-middle');
+    for (let i = 0; i < 4; i++) await p.keyboard.press('Control+z');
+    // In a table it says where the cursor can go.
+    await editor(p, (e) => { e.chain().focus('end').insertTable({ rows: 2, cols: 2 }).run(); }); await menu(p, 'Insert', 'Break', 'Section break'); await p.getByText('A new section can’t start inside a list, a table or a box.').waitFor();
+    return s;
+  },
+  'Collab: a heading somebody suggests taking out stays in the contents list': async (b) => {
+    const s = await session(b), { p } = s; await newDoc(p, BASE, 'Course plan');
+    await editor(p, (e, c) => e.commands.setContent(c), { type: 'doc', content: [{ type: 'toc', attrs: {} }, ...['Aims', 'Assessment'].map((t) => ({ type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: t, ...(t === 'Aims' ? {} : { marks: [{ type: 'suggestDel', attrs: { id: 's1', uid: 't2', name: 'Tomas', at: 1 } }] }) }] }))] });
+    const list = p.locator('.cd-host .ProseMirror .toc, .cd-host .ProseMirror [data-toc], .cd-host .ProseMirror .doc-toc').first(); await list.getByText('Aims').waitFor();
+    await list.getByText('Assessment').waitFor({ timeout: 4000 });
+    return s;
+  },
 });

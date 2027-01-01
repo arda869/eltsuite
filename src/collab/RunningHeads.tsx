@@ -15,7 +15,8 @@ import { elementTab, frontElementTab, useElementTab } from '../editor/elementTab
 import { TableHandles } from '../editor/TableHandles';
 import { TableInsert } from '../editor/TableInsert';
 import { newId } from '../lib/tasks';
-import { ask, tell } from '../lib/ask';
+import { tell } from '../lib/ask';
+import { showUndo } from '../components/UndoToast';
 import { DOC_NODES, addPictures } from './docKit';
 import { KeepRedo } from './keepRedo';
 import { DocTab, DocumentIndent, DocumentSection, PageBreak, sectionRunning } from './DocumentStructure';
@@ -87,13 +88,12 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
     setAt(next);
   };
   const close = (focus = true) => { setAt(null); setPane(false); setEditor(null); if (focus) body?.view.focus(); };
+  // What only pages can show turns them on by itself, and says so, with Undo.
+  const needPages = (why: string) => { if (layout.paged) return; setLayout({ paged: true }); showUndo(why, () => setLayout({ paged: false }), true); };
   // Insert → Header, Footer or Page numbers, and Page setup: on the page you are looking at.
-  const write = async (part: Part, number = false) => {
+  const write = (part: Part, number = false) => {
     if (!canEdit) return void (denied && tell(denied));
-    if (!layout.paged) {
-      if (!(await ask('Headers and footers need pages, and this document is pageless. Turn pages on? Your text stays the same.', { ok: 'Switch to pages' }))) return;
-      setLayout({ paged: true });
-    }
+    needPages('Pages are on now, because headers and footers need them.');
     if (phone) { if (number) setNumbered(true); return start({ page: layout.firstDifferent ? 0 : 2, part }); } // in a sheet (PhoneDoc.tsx)
     setRequest({ part, n: Date.now(), number });
   };
@@ -148,7 +148,7 @@ export function useRunningHeads({ session, layout, setLayout, body, canEdit, den
     setLayout({ ...rest, hfRich: true, headerDistance: headerDistance(l), footerDistance: footerDistance(l), pageNumberStart: startOf(l), numberFormat: l.numberFormat ?? 'n', firstDifferent: !!l.firstDifferent, evenDifferent: !!l.evenDifferent });
     replaceRunning(doc, next);
   };
-  return { doc, session, layout, setLayout, running, ctx, canEdit, denied, at, setAt, start, close, write, request, pane, setPane, showOptions, optionsAsked, editor, setEditor, held, setHeight, pages, setPages, pageRun, count, keyAt, box, shape, setNumbered, setSame, restore, numbered: isNumbered(running), me, color, space, point, distance: { header: headerDistance(layout), footer: footerDistance(layout) } };
+  return { doc, session, layout, setLayout, running, ctx, canEdit, denied, at, setAt, start, close, write, needPages, request, pane, setPane, showOptions, optionsAsked, editor, setEditor, held, setHeight, pages, setPages, pageRun, count, keyAt, box, shape, setNumbered, setSame, restore, numbered: isNumbered(running), me, color, space, point, distance: { header: headerDistance(layout), footer: footerDistance(layout) } };
 }
 
 // ------------------------------------------------------------------ a header or footer to read
