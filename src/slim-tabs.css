@@ -1,0 +1,15 @@
+/* Tabs and choices side by side on a phone are drawn slim, one way in every app: a row of choices is 36 px, a round tab 32,
+   a tab with a line 36. The finger still has 44: the rest of it is around the button, above and below, and is never drawn.
+   What is in a task, and a minigame's own controls, keep theirs. */
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body .seg:not(.task-body *, .dp-bar *, .af-view, .rhe-paper-seg, .em-view, .mini *) { box-sizing: border-box; height: auto; min-height: 0; padding: 3px; overflow: visible; }
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body .seg:not(.task-body *, .dp-bar *, .af-view, .rhe-paper-seg, .em-view, .mini *) > button { position: relative; height: 30px; min-height: 30px; }
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body :is(.af-tabs, .pp-chips) { margin-block: -6px; padding-block: 6px; }
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body :is(.af-tabs, .pp-chips) > button { position: relative; height: 32px; min-height: 32px; padding: 0 12px; border-radius: 16px; }
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body .hb-phone > div { margin-block: -6px; padding-block: 6px; }
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body .hb-phone button:not(.ma-pop *) { position: relative; height: 32px; min-height: 32px; border-radius: 16px; }
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body :is(.cw-tabs, .pp-tabs) { overflow: visible; }
+html:root[data-phone][data-phone][data-phone][data-phone][data-phone] body :is(.cw-tabs, .pp-tabs) > button { position: relative; height: 36px; min-height: 36px; }
+html[data-phone] body .seg:not(.task-body *, .dp-bar *, .mini *) > button::before { content: ''; position: absolute; inset: -7px 0; }
+html[data-phone] body :is(.af-tabs, .pp-chips) > button::before, html[data-phone] body .hb-phone button:not(.ma-pop *)::before { content: ''; position: absolute; inset: -6px 0; }
+html[data-phone] body :is(.cw-tabs, .pp-tabs) > button::before { content: ''; position: absolute; inset: -6px 0 -2px; }
+html[data-phone] body .hb-phone [role='group'] button:not(.ma-pop *)::before { inset: -7px 0; }

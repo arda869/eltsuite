@@ -17,7 +17,7 @@ const fits = async (p, what) => assert.deepEqual(await p.evaluate(() => {
 const room = async (p, box, what) => assert.deepEqual(await p.locator(box).first().evaluate((root) => [...root.querySelectorAll('button, a[href], input, select, textarea, [role=switch], [role=tab]')].flatMap((e) => {
   const lab = /checkbox|radio/.test(e.type ?? '') ? e.closest('label') : null, r = (lab ?? e).getBoundingClientRect();
   if (r.width < 2 || r.height < 2 || e.disabled || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || (e.tagName === 'A' && e.closest('p'))) return [];
-  return r.height >= 43.5 && r.width >= 43.5 ? [] : [`${(e.getAttribute('aria-label') || e.innerText || e.className).trim().slice(0, 40)} ${Math.round(r.width)}×${Math.round(r.height)}`];
+  return Math.max(r.height, parseFloat(getComputedStyle(e, '::before').height) || 0) >= 43.5 && r.width >= 43.5 ? [] : [`${(e.getAttribute('aria-label') || e.innerText || e.className).trim().slice(0, 40)} ${Math.round(r.width)}×${Math.round(r.height)}`];
 })), [], `${what}: too small for a finger`);
 const visitor = async (s, w = 390, h = 844) => { const p = await device(s, w, h); await p.addInitScript(() => sessionStorage.setItem('mockuid', '')); return p; };
 

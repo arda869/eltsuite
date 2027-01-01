@@ -73,6 +73,7 @@ import './identity.css';
 import './motion.css';
 import './dark.css';
 import './phone-type.css';
+import './slim-tabs.css';
 import './direction.css';
 import { AiActivityDock } from './components/AiActivity';
 import { MakeHost } from './media/make/MakeHost';
