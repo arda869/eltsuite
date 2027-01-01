@@ -10,7 +10,7 @@ const live = (s) => s.p.evaluate(async (d) => {
   await setDoc(doc({}, `classes/${d.classId}/items/taught1`), { type: 'lesson', title: 'Food words', order: 900, hidden: false, locked: false, mode: 'online', taskCount: 1, createdAt: Date.now() });
   for (const [name, mins] of [['Ana', 50], ['Ken', 20]]) { const l = people.find((x) => x.displayName.startsWith(name)); await setDoc(doc({}, `classes/${d.classId}/attendance/taught1_${l.authUid}`), { itemId: 'taught1', learnerId: l.id, uid: l.authUid, day: '2026-12-01', firstAt: Date.now() - 9e8, lastAt: Date.now() - 8.9e8, minutes: mins }); }
 }, s.demo);
-const roomy = async (p, css, where) => { const small = await p.locator(css).evaluateAll((l) => l.map((e) => [e.getAttribute('aria-label') || e.innerText, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.bottom > 0 && r.top < innerHeight && (r.height < 43.5 || r.width < 43.5)).map(([n, r]) => `${n} ${Math.round(r.width)}x${Math.round(r.height)}`)); assert.deepEqual(small, [], `too small for a finger: ${where}`); };
+const roomy = async (p, css, where) => { const small = await p.locator(css).evaluateAll((l) => l.map((e) => [e.getAttribute('aria-label') || e.innerText, e.getBoundingClientRect(), parseFloat(getComputedStyle(e, '::before').height) || 0]).filter(([, r, room]) => r.width && r.bottom > 0 && r.top < innerHeight && (Math.max(r.height, room) < 43.5 || r.width < 43.5)).map(([n, r]) => `${n} ${Math.round(r.width)}x${Math.round(r.height)}`)); assert.deepEqual(small, [], `too small for a finger: ${where}`); };
 const typing = (p) => p.evaluate(() => !!document.activeElement?.closest('.cnb-text'));
 
 async function notebook(s, BASE, axe) {

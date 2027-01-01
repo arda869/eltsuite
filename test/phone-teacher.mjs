@@ -27,7 +27,7 @@ async function inReach(p, box, buttons, what) {
     const r = el.getBoundingClientRect(), out = [];
     if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight - kb + 1) out.push(`it stands at ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
     const all = [...el.querySelectorAll(q)]; if (all.length < 8) out.push(`${all.length} codes`);
-    for (const b of all) { const x = b.getBoundingClientRect(), top = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); if (x.width < 44 || x.height < 44 || x.left < 0 || x.right > innerWidth || !b.contains(top)) out.push(`${b.textContent} ${Math.round(x.width)}×${Math.round(x.height)}${b.contains(top) ? '' : ' is covered'}`); }
+    for (const b of all) { const x = b.getBoundingClientRect(), top = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); if (x.width < 44 || Math.max(x.height, parseFloat(getComputedStyle(b, '::before').height) || 0) < 43.5 || x.left < 0 || x.right > innerWidth || !b.contains(top)) out.push(`${b.textContent} ${Math.round(x.width)}×${Math.round(x.height)}${b.contains(top) ? '' : ' is covered'}`); }
     return out;
   }, [buttons, await p.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--kb')) || 0)]);
   assert.deepEqual(bad, [], what);

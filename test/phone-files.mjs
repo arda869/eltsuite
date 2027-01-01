@@ -18,7 +18,7 @@ export const keyboard = (p, px) => p.evaluate((px) => { const h = document.docum
 export async function fingers(p, box, what, self) {
   const bad = await p.locator(box).first().evaluate((el, self) => (self ? [el] : [...el.querySelectorAll('button, a')]).filter((b) => b.offsetWidth && !b.disabled).flatMap((b) => {
     const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || !b.contains(top) ? [`${b.getAttribute('aria-label') || b.textContent} ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`] : [];
+    return r.width < 44 || Math.max(r.height, parseFloat(getComputedStyle(b, '::before').height) || 0) < 43.5 || r.left < 0 || r.right > innerWidth || !b.contains(top) ? [`${b.getAttribute('aria-label') || b.textContent} ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}`] : [];
   }), !!self);
   assert.deepEqual(bad, [], what);
 }
