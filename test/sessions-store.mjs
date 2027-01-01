@@ -17,7 +17,7 @@ export const writeBatch = () => { const ops = []; return {
   update: (r, d) => ops.push(() => { if (!S[r.path]) throw Error('no ' + r.path); for (const [k, v] of Object.entries(d)) if (v === GONE) delete S[r.path][k]; else S[r.path][k] = structuredClone(v); }),
   delete: (r) => ops.push(() => { delete S[r.path]; }),
   commit: async () => { if (globalThis.__refuse?.()) throw Object.assign(Error('refused'), { code: 'unavailable' }); ops.forEach((f) => f()); } }; };
-export const onSnapshot = () => () => {}, query = () => ({}), where = () => ({}), setDoc = async () => {}, updateDoc = async () => {};`;
+export const onSnapshot = () => () => {}, query = () => ({}), where = () => ({}), limit = () => ({}), setDoc = async () => {}, updateDoc = async () => {};`;
 export const S = (globalThis.__store = {});
 const { outputFiles } = await build({
   stdin: { contents: "export * from './src/lib/sessions'; export * from './src/lib/series'; export * from './src/lib/repeat'; export { eventFor } from './src/lib/gcal'; export { shownItems } from './src/lib/lessonOpen';", resolveDir: process.cwd(), loader: 'ts' },
