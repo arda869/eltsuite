@@ -6989,6 +6989,7 @@ html[data-phone] .inv-card h1 { font-size: 24px; }
 .sx .suggest-list .sel-o { color: var(--studio-ink); }
 .sel-o { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; padding: 7px 12px 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: 14px/18px var(--sans); text-align: left; cursor: pointer; }
 .sel-o.on { font-weight: 600; }
+.sel-o[aria-disabled='true'] { color: var(--muted); cursor: default; }
 .sel-tick { flex: none; display: grid; place-items: center; width: 16px; height: 18px; color: var(--app-deep, var(--accent-text)); }
 .sel-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
 .sel-t .hint { font-weight: 400; font-size: 12.5px; }

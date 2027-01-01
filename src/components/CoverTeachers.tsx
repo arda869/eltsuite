@@ -60,7 +60,9 @@ function CoverWindow({ c, org, uid, was, byName, onClose }: { c: Covered; org: O
     void coverNote(c.id, uid).then((n) => { if (live) setNote(n); }, () => { if (live) setError('We couldn’t load the note. Close this window and try again.'); });
     return () => { live = false; };
   }, [c.id, uid]);
-  const teachers = Object.entries(org.teachers).filter(([k]) => k !== c.teacherId && !c.coTeachers?.[k] && !c.coverTeachers?.[k]).map(([v, t]) => ({ v, label: t.name || t.email, hint: t.title })).sort((a, b) => a.label.localeCompare(b.label));
+  // Those already in the class are listed too, or a name looked for would seem to be missing. They come last.
+  const inClass = (k: string) => (k === c.teacherId || c.coTeachers?.[k]?.role === 'co' ? 'Already teaches this class' : c.coTeachers?.[k] ? 'Already in this class as a viewer' : c.coverTeachers?.[k] ? 'Already a cover teacher of this class' : '');
+  const teachers = Object.entries(org.teachers).map(([v, t]) => ({ v, label: t.name || t.email, hint: inClass(v) || t.title, off: !!inClass(v) })).sort((a, b) => Number(a.off) - Number(b.off) || a.label.localeCompare(b.label));
   const wrong = !!first && !!last && last < first, name = was?.name ?? '';
   const save = async () => {
     if (busy || !who || !first || !last || wrong || note === null) return;
@@ -81,7 +83,7 @@ function CoverWindow({ c, org, uid, was, byName, onClose }: { c: Covered; org: O
       </>}>
       <div className="cvr-form">
         <p className="hint">A cover teacher teaches the class on the days you choose: its lessons, its learners’ work and its chats. They can’t change its settings, see PINs or delete anything. When the last day ends, they can’t open the class.</p>
-        {!was && (teachers.length ? (
+        {!was && (teachers.some((t) => !t.off) ? (
           <div className="field"><span>Teacher</span><Select value={who} search options={teachers} onChange={setWho} label="Teacher" placeholder="Choose a teacher" /></div>
         ) : <p>Everyone in {org.name} teaches this class already. Invite another teacher first.</p>)}
         <div className="cvr-days">

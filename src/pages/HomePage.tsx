@@ -1,3 +1,4 @@
+import { CoversOnHome } from '../components/CoverCard';
 import { coverUntil } from '../lib/cover';
 import { lineOf } from '../lib/chatLast';
 import { isLate } from '../../functions/learning/late.js';
@@ -308,6 +309,7 @@ export function HomePage() {
           {phone ? <PhoneMain label="Make" onClick={making} /> : <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={making}><UiIcon name="plus" size={16} /> Make</button>}
         </div>
 
+        {withClasses && uid && <CoversOnHome classes={active} uid={uid} />}
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>
           {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk && !(classesError && classes === null) ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
             {onDesk ? <>{onDesk.text}{onDesk.pic}</> : <p className="hm-said" role="status">One moment…</p>}

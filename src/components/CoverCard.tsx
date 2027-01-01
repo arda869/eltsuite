@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ClassDoc, Item } from '../lib/classes';
 import { roleIn } from '../lib/coteach';
-import { coverNote, coverUntil } from '../lib/cover';
+import { useMyOrg } from '../lib/admin';
+import { coverNote, coverUntil, dayWords } from '../lib/cover';
 import { dayName } from '../lib/days';
 import { serverNow } from '../lib/serverTime';
 import { ItemTile } from './LessonModeSwitch';
 import './last-time.css';
 
-/** For a cover teacher, at the top of the class: until when, and what its teacher wants them to know. */
-export function CoverCard({ c, uid }: { c: ClassDoc; uid: string }) {
+function useCoverNote(c: ClassDoc, uid: string) {
   const on = roleIn(c, uid) === 'cover', [note, setNote] = useState('');
   const { first = '', last = '' } = c.coverTeachers?.[uid] ?? {};
   useEffect(() => {
@@ -18,12 +18,33 @@ export function CoverCard({ c, uid }: { c: ClassDoc; uid: string }) {
     void coverNote(c.id, uid).then((n) => { if (live) setNote(n); }, () => {});
     return () => { live = false; };
   }, [on, c.id, uid, first, last]);
+  return note;
+}
+/** For a cover teacher, at the top of the class: until when, and what its teacher wants them to know. */
+export function CoverCard({ c, uid }: { c: ClassDoc; uid: string }) {
+  const on = roleIn(c, uid) === 'cover', note = useCoverNote(c, uid);
   if (!on) return null;
   return (
     <section className="cw-last cw-cover-card" aria-label="Your cover">
       <h2>{coverUntil(c, uid)}</h2>
       {note && <p><b>What you should know</b>{note}</p>}
     </section>
+  );
+}
+
+/** On a cover teacher's Home: whose class it is, until when, and what its teacher wants them to know. */
+export function CoversOnHome({ classes, uid }: { classes: ClassDoc[]; uid: string }) {
+  const org = useMyOrg(), on = classes.filter((c) => roleIn(c, uid) === 'cover');
+  if (!on.length) return null;
+  return <section className="cvh" aria-label="Classes you cover">{on.map((c) => <CoverOnHome key={c.id} c={c} uid={uid} of={org?.teachers[c.teacherId]?.name || (c as { teacherName?: string }).teacherName || ''} />)}</section>;
+}
+function CoverOnHome({ c, uid, of }: { c: ClassDoc; uid: string; of: string }) {
+  const note = useCoverNote(c, uid);
+  return (
+    <div className="cw-last cw-cover-card">
+      <h2><Link to={`/class/${c.id}`}>You’re covering {c.name}{of ? ` for ${of}` : ''} until {dayWords(c.coverTeachers![uid].last)}</Link></h2>
+      {note && <p><b>What you should know</b>{note}</p>}
+    </div>
   );
 }
 
