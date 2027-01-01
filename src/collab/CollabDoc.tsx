@@ -59,7 +59,7 @@ import { openChat } from '../lib/chat';
 import { createPortal, flushSync } from 'react-dom';
 import { AnswerKey } from './AnswerKey';
 import { shownThreads, type Thread } from './Comments';
-import { colorOf } from './people';
+import { coloursOf, colorOf } from './people';
 import { PersonFace } from '../components/avatars';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -291,7 +291,9 @@ export function CollabDoc({ docKey, title, template, modes, teacher, me, classId
 function CollabInner({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author: author0, fileRows, session, suggests, notSaved, quiet, known, onNamed }: CollabProps & { session: CollabSession; suggests: boolean; notSaved: boolean }) {
   const saveStatus = useCollabSaveStatus(session.provider);
   const offline = useOffline();
-  const author: Author = { by: me.uid, name: me.name || 'Someone', color: colorOf(me.uid) };
+  // Everybody who has been in the document, each in a colour of their own: on their cursor, in their circle and in Who wrote what.
+  const [who, setWho] = useState<Record<string, { name: string; color: string }> | null>(null), colours = useMemo(() => coloursOf({ [me.uid]: undefined, ...who }), [who, me.uid]);
+  const author: Author = { by: me.uid, name: me.name || 'Someone', color: colours[me.uid] };
   const allowed = modeChoices(modes, teacher);
   const [mode, setMode] = useState<CollabMode>(allowed[0] ?? 'view');
   const [viewResp, setViewResp] = useState<Responses>({});
@@ -349,12 +351,11 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const citeStyle = useCiteStyle();
   const profileTeacher = useAuth().profile?.role === 'teacher';
   const [side, setSide] = useState<'none' | 'notes' | 'people'>('none');
-  const [people, setPeople] = useState<{ name: string; color: string; uid?: string }[]>([]);
+  const [here, setHere] = useState<{ name: string; color: string; uid?: string }[]>([]), people = useMemo(() => here.map((p) => ({ ...p, color: colours[p.uid ?? ''] ?? p.color })), [here, colours]);
   const [everyThread, setThreads] = useState<Record<string, Thread>>({}), deleted = useDeleted();
   // Without the ones this person has just deleted.
   const mayRead = seesComments(docKey, modes, teacher), threads = useMemo(() => (mayRead ? shownThreads(everyThread, deleted) : {}), [mayRead, everyThread, deleted]);
   const threadsIn = useRef(false); // the comments have been read
-  const [who, setWho] = useState<Record<string, { name: string; color: string }>>({});
   const [draft, setDraft] = useState<{ /** a new one each time */ n: number; quote: string; /** where the words are, should the comment be sent from another tab */ tab?: string; spot?: Spot | null; from: number; to: number; about?: 'picture' | 'table' } | null>(null);
   const [pageEl, setPageEl] = useState<HTMLDivElement | null>(null);
   const [draftText, setDraftText] = useState('');
@@ -662,11 +663,10 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     const f = () => {
       const all = [...aw.getStates().values()].map((s) => (s as { user?: { name: string; color: string; uid?: string } }).user).filter((u): u is { name: string; color: string; uid?: string } => !!u?.name);
       // One circle a person, however many tabs they have open.
-      setPeople(all.filter((u, i) => all.findIndex((v) => (v.uid ?? v.name) === (u.uid ?? u.name)) === i));
+      setHere(all.filter((u, i) => all.findIndex((v) => (v.uid ?? v.name) === (u.uid ?? u.name)) === i));
     };
     aw.on('change', f);
     f();
-    set(collabRef(docKey, `who/${me.uid}`), { name: author.name, color: author.color }).catch(() => {});
     return () => aw.off('change', f);
   }, [editor, session, docKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Somebody who can only view has no comments: they aren’t asked for, and the marks of them stay out (commentReaders.ts).
@@ -680,13 +680,22 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   useEffect(() => {
     if (!editor || !session || wroteNow === null) return;
     let soon = 0;
-    const mark = () => markWords(editor, session.pud, wroteNow, who[wroteNow]?.color), later = () => { window.clearTimeout(soon); soon = window.setTimeout(mark, 400); };
+    const mark = () => markWords(editor, session.pud, wroteNow, colours[wroteNow]), later = () => { window.clearTimeout(soon); soon = window.setTimeout(mark, 400); };
     const at = mark();
     if (at !== null) { const el = editor.view.domAtPos(at + 1).node; (el instanceof Element ? el : el.parentElement)?.scrollIntoView({ block: 'nearest' }); }
     editor.on('update', later);
     return () => { window.clearTimeout(soon); editor.off('update', later); if (!editor.isDestroyed) markWords(editor, session.pud, null); };
-  }, [editor, session, wroteNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editor, session, wroteNow, colours[wroteNow ?? '']]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => listen(docKey, 'who', (v) => setWho((v as Record<string, { name: string; color: string }>) ?? {})), [docKey]);
+  const mine = who?.[me.uid], noted = mine?.name === author.name && mine.color === author.color, told = useRef(''); // once: a refused one isn’t sent again
+  useEffect(() => {
+    if (!editor || !who) return;
+    editor.commands.updateUser({ name: author.name, color: author.color, uid: me.uid, build: BUILD });
+    const now = [docKey, author.name, author.color].join();
+    if (noted || told.current === now) return;
+    told.current = now;
+    set(collabRef(docKey, `who/${me.uid}`), { name: author.name, color: author.color }).catch(() => {});
+  }, [editor, !who, noted, author.color, author.name, docKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!wcOpen) return;
     const f = () => tick((n) => n + 1);
@@ -818,7 +827,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const canResolve = !!teacher || (allowed.includes('edit') && !locked);
   const canComment = eff !== 'view';
   const notes = docNotes({ threads, spots, sugg, me: me.uid, canComment, tabOf: (id) => tabs.find((t) => t.id === tabOfComment(session.doc, id, threads[id]?.spot) && t.id !== tabId)?.title ?? null });
-  const everyone = mergePeople(known ?? [], Object.entries(who).map(([id, w]) => ({ id, name: w.name })), people.filter((x) => x.uid).map((x) => ({ id: x.uid!, name: x.name })));
+  const everyone = mergePeople(known ?? [], Object.entries(who ?? {}).map(([id, w]) => ({ id, name: w.name })), people.filter((x) => x.uid).map((x) => ({ id: x.uid!, name: x.name })));
   const acceptChange = !past && writes && canResolve ? (id: string, yes: boolean) => { const c = changesOf(listSuggestions(editor.state.doc)).find((x) => x.id === id); setActiveComment(null); if (c) [...c.parts].reverse().forEach((x) => editor.view.dispatch(resolveSuggestion(editor.state, x, yes))); } : undefined;
   const sel = editor.state.selection;
   const quote = sel.empty ? '' : editor.state.doc.textBetween(sel.from, sel.to, ' ').slice(0, 160);
@@ -1188,8 +1197,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 .sort((a, b) => b[1] - a[1])
                 .map(([uid, n]) => (
                   <button type="button" key={uid} className="cd-who-row" aria-pressed={wrote === uid} data-tip={wrote === uid ? 'Stop marking these words' : 'Mark these words in the text'} onClick={() => setWrote(wrote === uid ? null : uid)}>
-                    <span className="cd-dot" style={{ background: who[uid]?.color ?? '#999' }} />
-                    {who[uid]?.name ?? 'Someone'}
+                    <span className="cd-dot" style={{ background: colours[uid] ?? '#999' }} />
+                    {who?.[uid]?.name ?? 'Someone'}
                     <b>about {n} {n === 1 ? 'word' : 'words'}</b>
                   </button>
                 ))}
@@ -1500,7 +1509,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       />}
       {copyToast && <Toast message={copyToast} onDismiss={() => setCopyToast('')} />}
       {refOpen && writing && <CrossRefDialog editor={editor} onClose={() => setRefOpen(false)} />}
-        {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
+        {personOpen && <PersonPicker anchor={personAnchor} people={Object.entries({ ...who, ...Object.fromEntries(people.filter(person => person.uid).map(person => [person.uid!, person])) }).map(([uid, person]) => ({ uid, name: person.name, color: colours[uid] ?? person.color, online: people.some(current => current.uid === uid) }))} onPick={(person) => { setPersonOpen(false); const at = personTrigger.current; const insert = [{ type: 'personChip', attrs: { uid: person.uid, name: person.name, color: person.color } }, { type: 'text', text: ' ' }]; if (at !== null && at < editor.state.doc.content.size && editor.state.doc.textBetween(at, at + 1) === '@') editor.chain().focus().insertContentAt({ from: at, to: at + 1 }, insert).run(); else editor.chain().focus().insertContent(insert).run(); personTrigger.current = null; }} onClose={() => { setPersonOpen(false); personTrigger.current = null; editor.commands.focus(); }} />}
       {page && documentTools.panel}
       {page && !docked && a11y.panel}
       {(!page || !docked) && synonyms.panel}

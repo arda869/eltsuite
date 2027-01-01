@@ -58,6 +58,9 @@ export async function mayRead(l: Look, path: string, row: Row | null): Promise<b
   if (root === 'users') return classId === who.uid;
   if (root !== 'classes') {
     const top = p.length > 2 ? await l.load(`${root}/${classId}`) : row;
+    // A file's comments are for the people who can comment in it, and its notes and plan for teachers.
+    if (root === 'sharedDocs' && top && ['taskNotes', 'deletedTasks', 'private'].includes(kind)) return false;
+    if (root === 'sharedDocs' && top && kind === 'comments') return top.owner === who.uid || ['edit', 'comment', 'suggest'].includes((top.members as Record<string, { role?: string }> | undefined)?.[who.uid]?.role ?? '');
     return SHARED.test(path) || !top || [top.owner, top.uid, top.to].includes(who.uid) || JSON.stringify(top.memberIds ?? '').includes(who.uid);
   }
   if (!kind) return true;

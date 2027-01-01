@@ -17,6 +17,10 @@ test('a task with nothing to answer is not waited for', () => {
   assert.deepEqual([r.status, r.tasksDone, r.tasksTotal], ['submitted', 1, 1]);
   assert.equal(itemResult(lesson({ id: 'b', content: gap('g') }, { id: 'c', content: gap('h') }), [mia('b')], 'M').status, 'in-progress', 'a real one is');
 });
+test('work sent in before its questions were taken out is never 1 of 0 tasks', () => {
+  const r = itemResult(lesson({ id: 'b', content: read }), [mia('b')], 'M');
+  assert.deepEqual([r.status, r.tasksDone, r.tasksTotal], ['submitted', 1, 1]);
+});
 test('a task for other learners is not waited for', () => {
   const item = lesson({ id: 'a', content: gap('g') }, { id: 'b', content: gap('h'), restricted: true, allowed: ['L'] });
   assert.deepEqual([itemResult(item, [mia('a')], 'M').status, itemResult(item, [mia('a')], 'M').tasksTotal], ['submitted', 1]);

@@ -7,8 +7,9 @@ import { deleteComment, useDeleted } from './deleting';
 import { commentLink, namedIn, paperOf, type Note, type Place, type Who } from './model';
 
 // The comments of a file that is not a Collab document (sharedDocs/{id}/comments): a PDF, a lesson, flashcards, a
-// minigame, a Reading Journal. A reply is a comment with a `parent`. Everyone the file is shared with reads them,
-// people who can comment or edit write them, and people who can edit mark one as done.
+// minigame, a Reading Journal. A reply is a comment with a `parent`. Its owner and the people who can comment,
+// suggest or edit read and write them (firestore.rules), and people who can edit mark one as done. Somebody who can only
+// view has none: they aren’t asked for, and the page has no place for them.
 
 export type Spot = { page: number; x: number; y: number; /** The chosen words, line by line, in parts of the page. */ lines?: { x: number; y: number; w: number; h: number }[] };
 export type FileComment = {
@@ -18,9 +19,14 @@ export type FileComment = {
 };
 export const roomFor = (t: string) => t.slice(0, 2000);
 
-export function useFileComments(fileId: string) {
+/** `reads`: this person can read them (`mayIn`). If not, there are none. */
+export function useFileComments(fileId: string, reads: boolean) {
   const [list, setList] = useState<FileComment[]>([]), gone = useDeleted();
-  useEffect(() => onSnapshot(query(collection(db, 'sharedDocs', fileId, 'comments'), orderBy('at', 'asc')), (s) => setList(s.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<FileComment, 'id'>) }))), () => setList([])), [fileId]);
+  useEffect(() => {
+    setList([]);
+    if (!reads) return;
+    return onSnapshot(query(collection(db, 'sharedDocs', fileId, 'comments'), orderBy('at', 'asc')), (s) => setList(s.docs.map((x) => ({ id: x.id, ...(x.data() as Omit<FileComment, 'id'>) }))), () => setList([]));
+  }, [fileId, reads]);
   return useMemo(() => (list.some((c) => gone.has(c.id)) ? list.filter((c) => !gone.has(c.id)) : list), [list, gone]);
 }
 
