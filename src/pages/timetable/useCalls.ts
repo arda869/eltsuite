@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { copyText } from '../../lib/copyText';
 import { useAuth } from '../../lib/auth';
-import { chatError, chatTitle, openChat, useChats, type Chat, type Person } from '../../lib/chat';
-import { callLinkUrl, callOn, callStartError, makeCallLink, openCall, startChatCall, takeRoom, type CallKind } from '../../lib/calls';
+import { chatTitle, openChat, useChats, type Chat, type Person } from '../../lib/chat';
+import { callLinkUrl, callOn, makeCallLink, openCall, startChatCall, takeRoom, type CallKind } from '../../lib/calls';
 import { useDirectory } from '../../lib/directory';
-import { tell } from '../../lib/ask';
+import { callFailed } from '../../lib/callFailed';
 
 // Calling from the timetable: a colleague, a learner or a group, and a call anyone can join with
 // its link. The side panel, the “Call a person” card and the call history share this.
@@ -37,7 +37,7 @@ export function useCalls() {
       if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {});
       return true;
     } catch (e) {
-      void tell(chatError(e, callStartError(e, 'We couldn’t start the call. Try again.')));
+      void callFailed(e, () => call(key, kind, c, p));
     } finally {
       setCalling('');
     }
@@ -59,7 +59,7 @@ export function useCalls() {
       openCall({ url: r.url, title, kind: 'video', sub: 'Anyone with the link can join', code });
       return true;
     } catch (e) {
-      void tell(callStartError(e, 'We couldn’t start the call. Try again.'));
+      void callFailed(e, () => makeLink());
     } finally {
       setMaking(false);
     }

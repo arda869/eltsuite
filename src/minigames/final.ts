@@ -35,11 +35,14 @@ export function finalLines(game: MiniGame, all: FinalEntry[]): Played[] {
   }).sort((a, b) => (a.line.still ?? 0) - (b.line.still ?? 0) || b.line.s - a.line.s || a.line.n.localeCompare(b.line.n, undefined, { numeric: true }));
 }
 
+/** Final scores compare learners or groups. With one line there is nobody to compare with, and a teacher who played along is not in
+ * them: one learner would come first after losing the game. The game's own result says who won. */
+export const compares = (lines: unknown[]) => lines.length > 1;
 /** Whether the screen comes by itself now: everyone who is here has finished, since it was last taken away.
  * waiting: learners in this lesson who are not in a copy of the task yet. */
 export function allDone(all: FinalEntry[], lines: Played[], waiting: number, last?: MiniFinal | null): boolean {
   const by = new Map(lines.map((l) => [l.copy, l])), here = all.filter((e) => e.here);
-  return !waiting && here.length > 0 && here.every((e) => { const l = by.get(e.copy); return !!l && !l.line.still && l.go > (last?.r ?? 0); });
+  return !waiting && compares(lines) && here.length > 0 && here.every((e) => { const l = by.get(e.copy); return !!l && !l.line.still && l.go > (last?.r ?? 0); });
 }
 /** The latest play anyone has finished. */
 export const latestPlay = (lines: Played[]) => Math.max(0, ...lines.map((l) => l.go));

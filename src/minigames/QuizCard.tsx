@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { askedOf } from './dress';
 import type { Ctx } from './kinds';
-import { mateOf } from './classicRules';
+import { mateOf, watched } from './classicRules';
 import { noteOf } from './prizeKinds';
 import { AGAIN, breathOf, choicesNow, climbOf, coinsNow, full, handsOf, helpsFor, helpUsed, linesOf, prizesFor, quizNow, safeFor, stepOf, teacherClimb, teacherRight, teachersOwn, type Help } from './prizeRules';
 import type { PrizeShape } from './prizePlan';
@@ -25,7 +25,7 @@ const gaps = (t: string) => t.split(/_{2,}|…(?=$|[\s.,?!;:’”)])|\.{3,}/).f
 export function QuizCard({ ctx: c, shape, running, plain, aloud, reply, sound, note: ring, say, onLook }: Props) {
   const q = quizNow(c), closet = useContext(MiniCloset), p = shape, sp = p.spots, note = noteOf(c), bits = q.k.s ?? 0, wide = p.how === 'wide', votes = choicesNow(c), hands = handsOf(q.k, q.options.length), counted = hands.some(Boolean);
   const [counting, setCounting] = useState(false), root = useRef<HTMLDivElement>(null), panel = useRef<HTMLDivElement>(null);
-  const held = c.held, own = teachersOwn(c), out = own && c.game.game === 'ladder' && teacherClimb(c.game, c.play).out, on = running && !c.ended && held === undefined && !out;
+  const held = c.held, own = teachersOwn(c), out = own && c.game.game === 'ladder' && teacherClimb(c.game, c.play).out, on = running && !c.ended && held === undefined && !out && !watched(c.people, c.me);
   const first = () => root.current?.querySelector<HTMLElement>('.mini-quiz-answers button')?.focus({ preventScroll: true });
 
   // Its sounds, and what is read out once: what a help says. The question and what came of an answer are read out by the player.

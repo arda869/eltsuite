@@ -40,7 +40,7 @@ export function RivalCard({ r, coins = false, strip = false, still, style }: { r
   </div>;
 }
 /** Both scores with the result: the learner's first, and whoever has won stands higher. */
-export function VersusEnd({ v, mate, coins, still }: { v: Versus; /** Who it was, where it wasn't the computer. */ mate?: string; coins: boolean; still: boolean }) {
+export function VersusEnd({ v, you = 'You', mate, coins, still }: { v: Versus; /** The learner's name, for a teacher who watches. */ you?: string; /** Who it was, where it wasn't the computer. */ mate?: string; coins: boolean; still: boolean }) {
   const side = (who: 'you' | 'computer', name: string, n: number) => <div className={'riv-side is-' + who + (v.won === who ? ' has-won' : '')}>{who === 'computer' ? mate ? <MateFace name={mate} /> : <RivalFace mood={v.won === 'computer' ? 'right' : v.won === 'draw' ? 'ready' : 'missed'} /> : <span className="riv-face"><svg viewBox="0 0 24 24"><path className="riv-star" d={STAR} /></svg></span>}<span>{name}</span><b>{coins && <Coin />}<Rolling value={n} start={0} long={700} still={still} by={full} /></b></div>;
-  return <div className="riv-end" data-long={Math.max(v.you, v.it) > 99999 || undefined} role="img" aria-label={bothSaid(v, coins, mate)}>{side('you', 'You', v.you)}{side('computer', mate ?? 'Computer', v.it)}</div>;
+  return <div className="riv-end" data-long={Math.max(v.you, v.it) > 99999 || undefined} role="img" aria-label={bothSaid(v, coins, mate, you)}>{side('you', you, v.you)}{side('computer', mate ?? 'Computer', v.it)}</div>;
 }

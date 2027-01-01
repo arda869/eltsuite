@@ -261,7 +261,6 @@
 .ttb-weeks input { width: 58px; height: 30px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 
 /* Tell the class: room for the whole message as it opens */
-.tell-class .an-card textarea { min-height: 136px; } .tell-class .an-card { margin-bottom: 12px; }
 
 /* A short note, with Undo */
 .ttb-toast { position: fixed; left: 50%; bottom: 22px; z-index: 74; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 32px); padding: 6px 6px 6px 18px; transform: translateX(-50%); border-radius: 14px; background: #2f2c29; color: #f4f1ec; font: 500 13.5px var(--sans); box-shadow: 0 16px 36px -10px rgba(0, 0, 0, .4); animation: ttb-toast var(--t-move) var(--e-out); }

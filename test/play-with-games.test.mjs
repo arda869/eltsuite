@@ -7,7 +7,7 @@ const b = await build({ stdin: { contents: `
   export * as r from './src/minigames/rules.ts'; export * as c from './src/minigames/classicRules.ts'; export * as mate from './src/minigames/mate.ts'; export * as prize from './src/minigames/prizeRules.ts';
   export * as rival from './src/minigames/rival.ts'; export { MINI_GAMES, newMini } from './src/minigames/model.ts'; export { kindOf } from './src/minigames/kinds.ts'; export { noteOf } from './src/minigames/prizeKinds.ts';
   export { MINI_SETS, setGame } from './src/minigames/sets.ts'; export { sampleSet } from './src/startPages/wordSets.ts'; export { hasPlayed } from './src/minigames/saved.ts';
-  export { gameReport, gameScore, miniProgress } from './src/minigames/report.ts'; export { finalLines } from './src/minigames/final.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
+  export { gameReport, gameScore, miniProgress } from './src/minigames/report.ts'; export { allDone, compares, finalLines } from './src/minigames/final.ts';`, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent' });
 const m = await import('data:text/javascript;base64,' + Buffer.from(b.outputFiles[0].text).toString('base64')), { r, c, mate, prize } = m;
 const mia = { id: 'mia', name: 'Mia' }, leo = { id: 'leo', name: 'Leo' }, ann = { id: 't', name: 'Ann', teacher: true }, plays = { ...ann, plays: 5 }, two = [mia, plays];
 const gameOf = (k, settings = {}) => { const s = m.MINI_SETS.find((x) => x.game === k), g = s ? m.setGame(s) : { ...m.newMini(k), items: m.sampleSet(k).items }; return { ...g, settings: { ...g.settings, time: 0, ...settings } }; };
@@ -100,4 +100,22 @@ test('in Double up the teacher has coins of their own', () => {
 test('a teacher who only looks on changes nothing, and neither does one who plays beside two learners', () => {
   for (const k of all) for (const people of [[mia, ann], [mia, leo, ann]]) { const g = gameOf(k), p = r.newPlay('s', 0, null, g), i = r.currentWord(g, p); assert.equal(r.turnOf(g, p, i, people), null, k); assert.equal(mate.mateNow(g, p, r.momentOf(g, p, 1), people, 'mia'), null, k); }
   for (const k of all) { const g = gameOf(k), p = r.newPlay('s', 0, null, g); assert.deepEqual(r.tidy(g, p, 1, 'mia', [mia, leo, plays]), r.tidy(g, p, 1, 'mia', [mia, leo, ann]), k); }
+});
+test('a teacher in a learner’s own copy who doesn’t play only watches: no go is theirs, and the words say whose it is', () => {
+  const people = c.withWatcher([mia, ann], 't', true), g = gameOf('noughts', { size: 3 }); g.items = Array.from({ length: 9 }, (_, i) => ({ w: `q${i}`, c: 'yes' }));
+  const play = r.newPlay('s', 0, null, g), see = (who) => ({ game: g, play, words: g.items, g: 5, me: who, people: who === 't' ? people : [mia, ann], i: 0, from: 0, ended: false }), kind = m.kindOf('noughts');
+  assert.ok(c.mayAnswer(play, [mia, ann], 'mia', 0)); assert.ok(!c.mayAnswer(play, people, 't', 0), 'the teacher answers for the learner');
+  assert.equal(kind.reply(see('t'), 'q:4'), play); assert.notEqual(kind.reply(see('mia'), 'q:4'), play);
+  assert.equal(kind.plate(see('t')), 'Mia is choosing a square.'); assert.equal(kind.plate(see('mia')), 'Your turn. Choose a square.');
+  assert.deepEqual(kind.facts(see('t')).map((f) => f.text.replace(/ \d$/, '')), ['Mia', 'Computer']);
+  // One game on the board, a group, a teacher who plays, and a copy with no learner in it: as before.
+  for (const [all, own] of [[[mia, ann], false], [two, true], [[ann], true]]) assert.equal(c.watched(c.withWatcher(all, 't', own), 't'), null);
+  assert.ok(c.mayAnswer(play, c.withWatcher([mia, ann], 't', false), 't', 0));
+  assert.equal(m.rival.seenBy({ won: 'you', title: 'You win', line: 'x', you: 2, it: 1 }, 'Mia').title, 'Mia wins');
+});
+test('one learner has no final scores: nobody to compare with, and a teacher who played is not in them', () => {
+  const g = gameOf('noughts'), p = { ...r.newPlay('s', 0, null, g), d: 9, a: { 0: { q: 1, r: 1 } } }, entry = (copy) => ({ copy, name: copy, here: true, answer: { mini: p } });
+  const one = m.finalLines(g, [entry('a')]), both = m.finalLines(g, [entry('a'), entry('b')]);
+  assert.equal(one.length, 1); assert.equal(m.allDone([entry('a')], one, 0), false); assert.equal(m.allDone([entry('a'), entry('b')], both, 0), true);
+  assert.equal(m.compares(one), false); assert.equal(m.compares(both), true);
 });

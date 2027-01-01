@@ -5,6 +5,7 @@ import { serverNow, watchServerTime } from '../lib/serverTime';
 import { ordinal } from './final';
 import { MiniAnswers } from './MiniAnswers';
 import { lookOf, MINI_SETTINGS, miniName, newMini, wholeItems, type MiniGame, type MiniLook } from './model';
+import { withWatcher } from './classicRules';
 import { asAnswer, hasPlayed, playFrom, type MiniPlay } from './rules';
 import type { Whole } from './FinalScores';
 import type { Sound } from './sound';
@@ -21,6 +22,7 @@ export const miniOf = (attrs: JSONContent['attrs']): MiniGame => { const m = (at
 
 export function MiniTask({ attrs, value, onChange, locked, still, space }: { attrs: JSONContent['attrs']; value: unknown; /** Where the recordings of its words are kept (media.ts). */ space?: string; onChange?: (v: unknown) => void; /** Its answers can't be changed: they are shown. */ locked?: boolean; /** In the editor, or while the answers load: to look at only. */ still?: boolean }) {
   const together = useContext(MiniTogether), look = useContext(MiniStyle), simply = !!useMySupport()?.simple, face = useContext(MiniFace), id = String(attrs?.id ?? ''), json = JSON.stringify(attrs?.mini ?? null);
+  const people = useMemo(() => together && withWatcher(together.people, together.me, !together.shared), [together]);
   const game = useMemo(() => miniOf({ mini: JSON.parse(json) }), [json]);
   const saved = useMemo(() => playFrom(value), [value]);
   useEffect(() => { if (together) watchServerTime(); }, [together]);
@@ -38,7 +40,7 @@ export function MiniTask({ attrs, value, onChange, locked, still, space }: { att
   return (
     <Suspense fallback={<div className="mini-soon" />}>
       <Player key={id + (byItself ? ' asked' : flow?.open && flow.open !== id ? ' waits' : '')} {...(byItself ? { opened: { grown: true, leave: flow.left } } : {})} next={alone ? flow?.next(id) : null} game={game} look={look} space={space || undefined} still={still} learner={!still} saved={saved} onPlay={onChange && !still ? (p: MiniPlay) => onChange(asAnswer(p)) : undefined}
-        seed={together?.shared ? id : undefined} me={together?.me ?? ''} people={together?.people} face={face} clock={together ? serverNow : undefined} missedToo={!together || !!together.people.find((p) => p.id === together.me)?.teacher}
+        seed={together?.shared ? id : undefined} me={together?.me ?? ''} people={people ?? undefined} face={face} clock={together ? serverNow : undefined} missedToo={!together || !!together.people.find((p) => p.id === together.me)?.teacher}
         place={place ? ordinal(place) : ''} aside={board?.length || again ? <>{!!board?.length && <MiniBoard list={board} />}{again}</> : undefined} finals={screen} />
     </Suspense>
   );

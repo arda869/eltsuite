@@ -17,6 +17,6 @@ function Place({ fresh }: { fresh?: boolean }) {
   const [phone] = useState(() => window.matchMedia(PHONE).matches), [query] = useSearchParams(), { user } = useAuth(), { pathname } = useLocation();
   // Speech and songs are made in their own windows, which open over the editor.
   if (!phone || query.get('start')) return fresh ? <SoundUploadStudio /> : <SoundStudio />;
-  if (!user) return <Loader label="One moment…" />;
+  if (!user) return <Loader label="One moment" />;
   return fresh ? <PhoneRecorder uid={user.uid} /> : <PhoneListen key={pathname} uid={user.uid} />;
 }

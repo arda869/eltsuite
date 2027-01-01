@@ -46,10 +46,20 @@ export async function noughts({ ctx, p: T, demo: d }, BASE) {
   await M.locator('.mini-ask input').fill(`right ${(await plate(M)).trim()}`); await M.locator('.mini-ask').getByRole('button', { name: 'Check' }).click(); await says(T, 'Your turn'); await go(T, 8); await says(M, 'Your turn'); assert.equal(await grid(M, '.is-o').count(), 1);
   await until(T, 'the teacher’s goes are counted for the learner', async () => /2 of 2 right/.test(await pane(T)));
   // Turned off: the computer has the other side, and nothing on the board has gone.
-  await playSwitch(T).click(); await go(M, 3); await says(M, 'The computer'); assert.ok(await grid(M, '.is-x').count() >= 3 && await grid(M, '.is-o').count() >= 1);
+  await playSwitch(T).click();
+  // The teacher only watches now: it says whose go it is, and a press on the board is nobody's answer.
+  await says(M, 'Your turn'); await says(T, 'Mia is choosing a square.'); assert.match(await T.locator('.mini-facts').innerText(), /Mia[\s\S]*Computer/);
+  await free(T).first().click({ force: true, timeout: 2000 }).catch(() => {}); await T.waitForTimeout(400);
+  assert.equal(await T.locator('.mini-ask').count(), 0, 'the teacher who only watches plays the learner’s turn'); await says(M, 'Your turn');
+  if (process.env.PICTURES) { await T.mouse.move(4, 700); await T.waitForTimeout(500); await T.screenshot({ path: process.env.PICTURES + 'watching.png' }); }
+  await go(M, 3); await says(M, 'The computer'); assert.ok(await grid(M, '.is-x').count() >= 3 && await grid(M, '.is-o').count() >= 1);
   await says(M, 'Your turn'); await playSwitch(T).click();
   await go(M, await grid(M, '[data-point="q2"].is-o').count() ? 6 : 2);
   await M.locator('.mini-card.is-end').waitFor(); assert.match(await M.locator('.mini-card.is-end').innerText(), /You win/); assert.match(await T.locator('.mini-card.is-end').innerText(), /Mia wins/);
+  // With one learner there are no final scores: nobody to compare with, and the teacher isn't in them.
+  await T.waitForTimeout(4500); for (const p of [T, M]) assert.equal(await p.locator('.mf, .mf-line, .mf-place, .mf-name').count(), 0, 'one learner gets final scores');
+  assert.doesNotMatch(await pane(T), /Final scores/);
+  if (process.env.PICTURES) { await T.mouse.move(4, 700); await T.screenshot({ path: process.env.PICTURES + 'won-no-final-scores.png' }); }
   await until(T, 'the teacher’s goes are in the learner’s answers', async () => T.evaluate((d) => { const a = Object.entries(JSON.parse(localStorage.mockfs)).find(([k]) => k.startsWith(`classes/${d.classId}/answers/pw`))?.[1]; const m = a && Object.values(a.responses)[0].mini; return !!m?.d && Object.values(m.a).filter((x) => x.r && !x.c).length === 4; }, d));
 }
 /** Any other minigame: a question each in one game. Only the learner's own are theirs, and a page that closes leaves the game to them. */

@@ -392,10 +392,10 @@ export function Reports({ c, items: given, learners, moved = [], topics = [], in
                   average
                 </span>
                 <span>
-                  <strong>{inClass(learnerId).lessons}</strong> lessons attended · <strong>{inClass(learnerId).minutes}</strong> min
+                  <strong>{inClass(learnerId).lessons}</strong> {inClass(learnerId).lessons === 1 ? 'lesson' : 'lessons'} attended · <strong>{inClass(learnerId).minutes}</strong> min
                 </span>
                 <span>
-                  <strong>{mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length}</strong> mistakes to practise again
+                  <strong>{mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length}</strong> {mistakes.filter((m) => m.learnerUid === learnerId && !m.done).length === 1 ? 'mistake' : 'mistakes'} to practise again
                 </span>
               </span>
               <table className="rp-table">

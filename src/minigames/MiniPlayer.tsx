@@ -27,9 +27,9 @@ import { pictureOf } from './worlds';
 import type { Engine } from './three/engine';
 import { Feel, landsIn, LANDS_AT, streakOf, struckIn, whatOf } from './feel';
 import { arrivals, blows } from './impact';
-import { alone, answersBy, mateOf, pairOf } from './classicRules';
+import { alone, answersBy, mateOf, pairOf, watched } from './classicRules';
 import { mateNow, matesEnd, matesSay, matesScore, ownScore } from './mate';
-import { bothSaid, rivalNow, rivalPlays, versusOf } from './rival';
+import { bothSaid, rivalNow, rivalPlays, seenBy, versusOf } from './rival';
 import { MateCard, RivalCard, RivalFace, VersusEnd } from './RivalCard';
 import { ResultStars, Rolling, Score, STAMPS, Tries } from './Tally';
 import { buzz, type Buzz } from '../lib/buzz';
@@ -51,7 +51,7 @@ import { PausedOnPhone } from './phone/PausedOnPhone';
 import { Guide } from './guide/Guide';
 import './phone/phone.css';
 
-export type MiniPerson = { id: string; name: string; /** Helps, and is on no side. */ teacher?: boolean; /** Unless they play with one learner: since when (classicRules.ts, pairOf). */ plays?: number; /** Their profile picture. */ avatar?: string };
+export type MiniPerson = { id: string; name: string; /** Helps, and is on no side. */ teacher?: boolean; /** Unless they play with one learner: since when (classicRules.ts, pairOf). */ plays?: number; /** In a learner's own copy and not playing (classicRules.ts, watched). */ watches?: true; /** Their profile picture. */ avatar?: string };
 export type MiniPlayerProps = {
   game: MiniGame;
   /** Each word answered, right or wrong, by the person at this screen. */
@@ -219,7 +219,7 @@ export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, st
   useEffect(() => { if (held) { now.current.play = saved ?? null; follow(); } }, [held, saved, follow]);
 
   const act = useMemo(() => {
-    const turn = () => { const { play: p, people: all, game: q } = now.current, m = p && pairOf(all) ? momentOf(q, p, g()) : null; return m ? turnOf(q, p!, m.i, all) : null; };
+    const turn = () => { const seen = watched(now.current.people, now.current.me); if (seen) return seen.id; const { play: p, people: all, game: q } = now.current, m = p && pairOf(all) ? momentOf(q, p, g()) : null; return m ? turnOf(q, p!, m.i, all) : null; };
     const word = () => {
       const p = now.current.play, whose = turn(); if (!p || p.z || p.d || (whose !== null && whose !== now.current.me)) return null;
       const m = momentOf(now.current.game, p, g()); return m && !m.ended ? { p: ownedNow(now.current.game, p, m.i, now.current.people), i: m.i, it: wordsOf(now.current.game, p)[baseOf(m.i)] } : null;
@@ -645,13 +645,13 @@ export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, st
   const frame: CSSProperties = { left: shape.frame.x, top: shape.frame.y, width: shape.frame.w, height: shape.frame.h };
   // On a tall screen the answers stand under the picture as far as there is room, not over it.
   const answers: CSSProperties = set?.panel ? put(set.panel) : shape.how === 'tall' ? { ...frame, height: Math.max(shape.frame.h, shape.h - shape.frame.y - (flat ? 8 : 60)) } : frame;
-  const mated = over ? matesEnd(game, play, people, me) : null, versus = over ? mated ?? versusOf(game, play, people) : null, foe = playing && play ? rivalNow(game, play, moment, at, people) : null, other = playing && play ? mateNow(game, play, moment, people, me) : null;
+  const mated = over ? matesEnd(game, play, people, me) : null, versus = over ? mated ?? seenBy(versusOf(game, play, people), watched(people, me)?.name) : null, foe = playing && play ? rivalNow(game, play, moment, at, people) : null, other = playing && play ? mateNow(game, play, moment, people, me) : null;
   /** Whoever they play against: a strip on a phone held upright, else a card beside the score. */
   const apart = set?.versus ?? spots?.versus, strip = !!apart && apart.w > 160, rival = other ? <MateCard r={other} coins={!!kind.card} strip={strip} still={calmNow()} /> : foe && <RivalCard r={foe} coins={!!kind.card} strip={strip} still={calmNow()} />;
   const result = play && resultOf(game, play), redo = play ? missedWords(game, play).filter((w, i, all) => all.findIndex((x) => x.w === w.w) === i) : [], ending = play && over ? kind.result?.({ game, play, words: list, i: -1, from: 0, g: at, ended: true, me, people }) ?? null : null, stars = ending?.stars === null ? 0 : ending?.stars ?? (result ? starsOf(result) : 0), most = shape.how === 'tall' ? 6 : shape.low ? 2 : 4;
   const title = game.title.trim() || miniName(game.game), begun = !!play && !play.d && Object.keys(play.a).length > 0;
   const sound = <button type="button" className="mini-pill mini-round" aria-label={loud ? 'Turn sound off' : 'Turn sound on'} title={loud ? 'Turn sound off' : 'Turn sound on'} onClick={hear}><Icon d={loud ? LOUD : MUTE} /></button>;
-  const whose = act.turn(), yours = whose === null || whose === me, turnName = whose === null ? '' : whose === me ? 'Your turn' : `${people.find((p) => p.id === whose)?.name ?? ''}’s turn`;
+  const watching = watched(people, me), whose = act.turn(), yours = whose === null || whose === me, turnName = whose === null || (watching && game.game === 'noughts') ? '' : watching ? `${watching.name} is playing` : whose === me ? 'Your turn' : `${people.find((p) => p.id === whose)?.name ?? ''}’s turn`;
   const has = playing && play && moment && !moment.ended && people.length > 1 ? kind.with?.(seedOf(play), moment.i, { ...play, m: play.m && play.m.t >= moment.from ? play.m : undefined }, people.map((p) => p.id)) : undefined;
   const hasIt = !has ? '' : has === me ? 'You have it' : `${people.find((p) => p.id === has)?.name || 'Somebody'} has it`;
   // Who it is about: their place in the class, whose turn it is, or who has it.
@@ -713,7 +713,7 @@ export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, st
               {who}
             </div>
             <div className={'pp-right' + (set.two ? ' is-left' : '')} style={put(set.right)}>{clockFace}{!signs && !kind.talk && <Score value={play ? ownScore(game, play, people, me) + (yours ? extra : 0) : 0} feel={feel.current} still={calmNow()} />}{!apart && rival}</div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
-          {kind.talk && set?.panel && running && !moment?.ended && (hits.some((h) => h.id === 'potato') ? <button type="button" className="pp-go" style={put(set.panel)} onClick={() => world.current?.press('potato')}>Pass the potato</button> : <p className="pp-wait" style={put(set.panel)}>Wait for your turn</p>)}
+          {kind.talk && set?.panel && running && !moment?.ended && (yours && hits.some((h) => h.id === 'potato') ? <button type="button" className="pp-go" style={put(set.panel)} onClick={() => world.current?.press('potato')}>Pass the potato</button> : <p className="pp-wait" style={put(set.panel)}>{watching ? `${watching.name} is playing` : 'Wait for your turn'}</p>)}
           {spots && <div className="mini-facts"><div className="pp-right" style={put(spots.time)}>{who}{clockFace}{!apart && rival}<PurseBox game={game} play={play} g={at} own={helping} /><b className="mini-said">Question {count} of {among}</b></div>{apart && rival && <div className="riv-at" style={put(apart)}>{rival}</div>}</div>}
           {!planned && left !== null && <div className="mini-time" role="timer" aria-label={`${clockWords(Math.ceil(left * pace))} left`}><i style={{ width: `${(left / game.settings.time) * 100}%` }} /></div>}
           {!planned && <div className="mini-facts">
@@ -739,7 +739,7 @@ export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, st
           <div ref={playFoot} className="mini-foot">
             {!still && <div className="mini-row">{kind.listen && !loud ? <button type="button" className="mini-other" onClick={hear}>Turn sound on</button> : <i className="mini-even" />}<button type="button" className="mini-go" onClick={() => begin()}><Icon d={PLAY} fill />{begun ? 'Carry on' : 'Play'}</button>{sound}</div>}
             <div className="mini-tells">
-              {mate ? <p className="mini-how riv-first">{matesSay(game, mate.name)}</p> : rivals && <p className="mini-how riv-first"><RivalFace />You play against the computer.</p>}
+              {mate ? <p className="mini-how riv-first">{matesSay(game, mate.name)}</p> : rivals && <p className="mini-how riv-first"><RivalFace />{watched(people, me) ? `${watched(people, me)!.name} plays` : 'You play'} against the computer.</p>}
               {guide}
               {kind.listen && !still && !loud && <p className="mini-ears">This game needs sound. Turn your sound on.</p>}
               {thanks && <p className="mini-thanks">Pictures: {thanks}</p>}
@@ -759,7 +759,7 @@ export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, st
           {ending?.stars !== null && !helping && <ResultStars n={stars} />}
           {app && !versus && !helping && (!ending || (!!kind.card && result.score > 0)) && <p className={'mini-total' + (String(unitOf(game).show(result.score)).length > 6 ? ' is-long' : '')}><span>{kind.card ? 'Coins' : 'Score'}</span> <b><Rolling value={result.score} start={0} long={900} by={unitOf(game).show} still={calmNow()} /></b></p>}
           <h3>{versus ? versus.title : ending ? ending.title : `${result.right} of ${result.total} right`}</h3>
-          {versus && <VersusEnd v={versus} mate={mated?.mate.name} coins={!!kind.card} still={calmNow()} />}
+          {versus && <VersusEnd v={versus} you={watching?.name} mate={mated?.mate.name} coins={!!kind.card} still={calmNow()} />}
           {versus?.line && <p className="riv-kind">{versus.line}</p>}
           <p>{helping && `${mate!.name}: `}{versus ? `${result.right} of ${result.total} right` : ending ? [app && kind.card ? '' : ending.line, `${result.right} of ${result.total} right`].filter(Boolean).join(' · ') : app ? null : <>Score <Rolling value={result.score} start={0} long={700} still={calmNow()} /></>}{versus || ending || !app ? ' · ' : 'Time '}{clockWords(result.seconds)}</p>
           {helping ? null : app && ending?.stars !== null && !IN_FILE && Math.max(result.score, best ?? 0) > 0 ? <p className="mini-bests">{result.score > (best ?? 0) && best !== undefined ? 'Your best score on this phone' : `Best score on this phone: ${unitOf(game).show(Math.max(result.score, best ?? 0))}`}</p> : play.bs !== undefined && ending?.stars !== null && !IN_FILE && result.score > 0 && <p className="mini-bests">{result.score > play.bs ? 'Your best score yet' : `Best score ${play.bs}`}</p>}
@@ -770,7 +770,7 @@ export function MiniPlayer({ game: given0, onAnswer, onDone, learner = false, st
         </div></div>}
         {large && playing && <button type="button" className="mini-large" autoFocus aria-label={`${large.alt || 'The picture'}. Close it`} title="Close" onClick={() => setLarge(null)}><img src={large.url} alt="" /></button>}
         <p className="mini-said" role="status" aria-live="polite">{said}</p>
-        {foe && <p className="mini-said" role="status" aria-live="polite">{foe.lead > 0 ? 'The computer is in front.' : foe.lead < 0 ? 'You are in front.' : foe.score ? 'You and the computer have the same.' : ''}</p>}
+        {foe && <p className="mini-said" role="status" aria-live="polite">{foe.lead > 0 ? 'The computer is in front.' : foe.lead < 0 ? (watching ? `${watching.name} is in front.` : 'You are in front.') : foe.score ? `${watching?.name ?? 'You'} and the computer have the same.` : ''}</p>}
         {finals?.((n) => { if (navigator.userActivation?.hasBeenActive !== false) sounds.current!.play(n); }, { on: full, set: (on) => { lent.current = on; setWhole(on); } })}
       </div>
     </div></MiniCloset.Provider>

@@ -76,7 +76,7 @@ test('a file sent in a chat never changes what someone could already do with it'
   const gone = Symbol('gone');
   const fs = { collection: () => ({}), doc: () => ({}), serverTimestamp: () => 0, deleteField: () => gone, getDoc: async () => ({ data: () => stored }), updateDoc: async (_r, p) => { wrote = p; } };
   const mod = { exports: {} };
-  const need = (n) => (n === 'firebase/firestore' ? fs : n === 'firebase/functions' ? { getFunctions: () => ({}), httpsCallable: () => () => {} } : n === './shareIdentity' ? { permissionUid: async (_db, p) => p.authUid ?? p.key }  : n === './folderAccess' ? folderAccess : {});
+  const need = (n) => (n === 'firebase/firestore' ? fs : n === 'firebase/functions' ? { getFunctions: () => ({}), httpsCallable: () => () => {} } : n === './shareIdentity' ? { permissionUid: async (_db, p) => { if (p.new) throw new Error('not yet', { cause: 'not-joined' }); return p.authUid ?? p.key; } }  : n === './folderAccess' ? folderAccess : {});
   new Function('exports', 'require', src)(mod.exports, need);
   // The list on the screen is older: it does not know Ben can edit.
   await mod.exports.shareToRead({ id: 'd', owner: 'ana', members: {}, memberIds: [] }, [T('ana'), T('ben'), T('cem'), T('eva'), T('fay'), { ...L('mia', 'a'), authUid: 'uid-mia' }]);
@@ -89,6 +89,10 @@ test('a file sent in a chat never changes what someone could already do with it'
   assert.deepEqual({ ...wrote['members.fay'], name: 0, kind: 0 }, { role: 'edit', viaFolder: 'f', byName: 'view', name: 0, kind: 0 });
   assert.equal('members.ana' in wrote, false);
   assert.deepEqual([...wrote.memberIds].sort(), ['ben', 'cem', 'eva', 'fay', 'uid-mia']);
+  // A class chat has learners who have never joined: the others still get the file, and the teacher hears how many don't.
+  assert.equal(await mod.exports.shareToRead({ id: 'd', owner: 'ana', members: {}, memberIds: [] }, [{ ...L('leo', 'a'), new: true }, { ...L('mia', 'a'), authUid: 'uid-mia' }]), 1);
+  assert.equal('members.uid-mia' in wrote && !('members.leo' in wrote), true);
+  await assert.rejects(mod.exports.shareToRead({ id: 'd', owner: 'ana', members: {}, memberIds: [] }, [{ ...L('leo', 'a'), new: true }]), /not yet/, 'on their own, they can’t be sent it');
 });
 
 test('what a deleted message said is kept only where a teacher and a learner are in the chat, with everything it had', async () => {
