@@ -13,7 +13,7 @@ export const liveNotesJourneys = ({ session, BASE }) => ({
     await p.keyboard.type(NOTE, { delay: 15 });
     need(!(await p.evaluate(() => !!document.fullscreenElement)) && !(await p.locator('.presenting').count()), 'The letter f opened the full screen');
     need((await p.locator('.pn .ProseMirror').innerText()).trim() === NOTE, 'The note has: ' + await p.locator('.pn .ProseMirror').innerText().catch(() => 'nothing'));
-    if (process.env.PICTURES) await p.screenshot({ path: process.env.PICTURES + 'notes-while-live.png' });
+    if (process.env.PICTURES) { await p.mouse.move(4, 700); await p.waitForTimeout(500); await p.screenshot({ path: process.env.PICTURES + 'notes-while-live.png' }); }
     // The next task and back, and after a reload.
     await p.locator('.task-frame .nav-arrow').last().click(); await p.locator('.task-title').filter({ hasText: 'Complete the email' }).first().waitFor();
     await open('Practice'); await show(); await p.locator('.pn-read').getByText(NOTE).waitFor();

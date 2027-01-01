@@ -29,7 +29,7 @@ export function GetStarted({ auto, classAt }: { auto: Partial<Record<StepId, boo
     setBusy(true);
     try { await setStartHidden(true); } finally { setBusy(false); }
   };
-  // One line at the foot of Home until the teacher asks for the steps: it never stands before their own work.
+  // One line at the top of Home, until it is finished or closed. All the steps come when the teacher asks for them.
   if (!steps) return (
     <section className="gs-line" aria-label="Get started">
       <span><b>New here?</b> {n} of {STEPS.length} steps done. Next: {next.title[0].toLowerCase() + next.title.slice(1)}.</span>

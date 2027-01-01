@@ -8,13 +8,13 @@ import { isTrainerIn, useAppOn, useMyOrg } from '../lib/admin';
 import { ask } from '../lib/ask';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { collection, doc, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { canTeachLive, modeOfItem } from '../lib/lessonMode';
 import { db } from '../lib/firebase';
 import { allKnown, keepKnown } from '../lib/lastKnown';
 import { useAuth } from '../lib/auth';
 import { classDates, isDemo, updateClass, type ClassDoc, type Item } from '../lib/classes';
-import { isLive, liveRef, type LiveState } from '../lib/live';
+import { isLive, liveRef, taughtInEach, type LiveState } from '../lib/live';
 import { theme } from '../lib/themes';
 import { daysLeft, DELETE_AFTER_DAYS, goesIn, purgeClass, restoreClass } from '../lib/deletion';
 import { useDemoClass } from '../lib/useDemoClass';
@@ -164,8 +164,8 @@ export function TeacherHome() {
     if (!active.every((c) => items[c.id]) || (withCalendar && !loaded)) return null;
     return comingUp(withCalendar ? sessions.filter((s) => s.kind === 'class') : [], Object.fromEntries(active.map((c) => [c.id, items[c.id]]))).filter((x) => active.some((c) => c.id === x.classId));
   }, [active, items, sessions, loaded, withCalendar]);
-  const fromList = useSuggested(active.filter((c) => { const x = coming?.find((k) => k.classId === c.id); return !!x && !x.item; }).map((c) => c.id), items);
-  const teach = useNextToTeach(active, items, coming?.[0], coming !== null);
+  const fromList = useSuggested(active.filter((c) => { const x = coming?.find((k) => k.classId === c.id); return !!x && !x.item; }).map((c) => c.id), items, taughtInEach(live));
+  const teach = useNextToTeach(active, items, coming?.[0], taughtInEach(live), coming !== null);
   // The lesson to show at the top: one being taught now, or the next.
   const liveClass = active.find((c) => isLive(live[c.id]));
   const featured = useMemo((): { c: ClassDoc; item?: ItemWithTime; next?: Coming<ItemWithTime>; isLive: boolean } | null => {

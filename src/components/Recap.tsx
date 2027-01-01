@@ -24,7 +24,7 @@ const dateText = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { week
 
 // The recap itself, as the learner or a parent sees it. While the teacher writes, their words are typed
 // on the page itself (`comment`).
-export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' | 'learnerId' | 'token'>; learnerLinks?: boolean; comment?: ReactNode }) {
+export function RecapView({ r, learnerLinks, tasksAt, comment }: { r: Omit<Recap, 'uid' | 'learnerId' | 'token'>; learnerLinks?: boolean; /** The lesson’s address, where its tasks can be opened. */ tasksAt?: string; comment?: ReactNode }) {
   const scored = r.tasks.filter((t) => t.total);
   const score = scored.reduce((s, t) => s + (t.score ?? 0), 0);
   const total = scored.reduce((s, t) => s + (t.total ?? 0), 0);
@@ -45,7 +45,7 @@ export function RecapView({ r, learnerLinks, comment }: { r: Omit<Recap, 'uid' |
           {r.tasks.map((t) => (
             <li key={t.id} className={t.done ? 'done' : ''}>
               <i aria-hidden="true">{t.done && <UiIcon name="check" size={14} />}</i>
-              <span>{t.title || 'Task'}{t.done && !t.total && <span className="sr-only"> (done)</span>}</span>
+              <span>{tasksAt ? <Link to={`${tasksAt}?task=${encodeURIComponent(t.id)}`}>{t.title || 'Task'}</Link> : t.title || 'Task'}{t.done && !t.total && <span className="sr-only"> (done)</span>}</span>
               {t.total ? <b>{t.score} / {t.total}</b> : !t.done && t.talk && <span className="recap-talk">in class</span>}
             </li>
           ))}

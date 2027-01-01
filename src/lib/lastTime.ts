@@ -3,17 +3,24 @@ import type { Item } from './classes';
 import type { LiveState } from './live';
 
 // The last lesson taught in a class, from the record of the live lesson. Only types here, so it is tested in Node.
-type Taught = Pick<LiveState, 'itemId' | 'taskId' | 'teacherUid' | 'teacherName' | 'startedAt' | 'updatedAt'>;
+type Time = Pick<LiveState, 'itemId' | 'taskId' | 'teacherUid' | 'teacherName' | 'startedAt' | 'updatedAt'>;
+type Taught = Time & Pick<LiveState, 'before'>;
 export type LastTime = { item: Item; taskId: string; /** When it started. */ at: number; by: string };
 
 const ms = (t?: Pick<Timestamp, 'toMillis'> | null) => t?.toMillis?.() ?? 0;
-/** `on`: a lesson is being taught now. One opened for less than a minute wasn't taught. `me`: the teacher reading this. */
+/** One opened for less than a minute wasn't taught. */
+const wasTaught = (x: Time) => { const from = ms(x.startedAt), to = ms(x.updatedAt); return !!(from || to) && !(from && to && to - from < 60_000); };
+/** What a lesson that starts keeps of the one before it, so that one started by mistake never takes its place. */
+export function keptBefore(live: Taught | null | undefined): LiveState['before'] {
+  if (!live?.itemId || !wasTaught(live)) return live?.before ?? null;
+  const { itemId, taskId = '', teacherUid = '', teacherName = '', startedAt = null, updatedAt = null } = live;
+  return { itemId, taskId, teacherUid, teacherName, startedAt, updatedAt };
+}
+/** `on`: a lesson is being taught now. `me`: the teacher reading this. */
 export function lastTime(live: Taught | null | undefined, on: boolean, items: Item[], me = ''): LastTime | null {
-  const item = live && !on ? items.find((i) => i.id === live.itemId) : undefined;
-  if (!live || !item) return null;
-  const from = ms(live.startedAt), to = ms(live.updatedAt);
-  if (!(from || to) || (from && to && to - from < 60_000)) return null;
-  return { item, taskId: live.taskId ?? '', at: from || to, by: live.teacherUid && live.teacherUid !== me ? live.teacherName ?? '' : '' };
+  const last = on ? null : keptBefore(live), item = last && items.find((i) => i.id === last.itemId);
+  if (!last || !item) return null;
+  return { item, taskId: last.taskId, at: ms(last.startedAt) || ms(last.updatedAt), by: last.teacherUid && last.teacherUid !== me ? last.teacherName : '' };
 }
 
 export type QuickNote = { id: string; itemId?: string; text?: string; at?: number | Pick<Timestamp, 'toMillis'> | null };

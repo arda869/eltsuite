@@ -174,6 +174,7 @@ export function MenuHost() {
           'sep',
           { label: 'Copy the link to this page', icon: 'link', onClick: () => copy(window.location.href) },
         );
+      while (items[0] === 'sep') items.shift();
       e.preventDefault();
       buzz('tick');
       setOpen({ x: e.clientX, y: e.clientY, items, spelling, sheet: phoneSheet(), of: nameOf(row?.button ?? t) });

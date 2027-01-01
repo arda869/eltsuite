@@ -20,7 +20,7 @@ import { NextBanner } from './NextBanner';
 import { ask, askText, tell } from '../lib/ask';
 import { askDelete } from '../lib/askDelete';
 import { mayClose } from '../lib/closingExam';
-import { isLive, liveRef, type LiveState } from '../lib/live';
+import { isLive, liveRef, taughtIn, type LiveState } from '../lib/live';
 import { onSnapshot } from 'firebase/firestore';
 import { copyLesson } from '../lib/copy';
 import { copying, NOT_COPIED } from '../lib/fileJobs';
@@ -258,6 +258,7 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
   const navigate = useNavigate();
   const sortedTopics = [...topics].sort((a, b) => a.order - b.order);
   const folds = useFolds(c.id), phone = usePhone();
+  const [recapOf, setRecapOf] = useState<Item | null>(null);
   const [adding, setAdding] = useState<Adding | null>(null);
   // The class's times: none, for a teacher without Calendar.
   const times = useClassSessionsState(c.id), withCalendar = useAppOn()('timetable');
@@ -347,7 +348,8 @@ export function LessonsTab({ c, topics, items, learners, onTab, onResults }: { c
       {keeps && (ready || !learners?.length) && <FirstSteps c={c} learners={learners?.length ?? 0} ready={ready} topicNow={topicNow} onLearners={() => onTab?.('learners', true)} onAdd={(b) => add(b)} />}
       {user && <CoverCard c={c} uid={user.uid} />}
       <NextLesson c={c} live={live} items={items} topics={topics} sessions={sessions} edits={teaches} />
-      {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last}>{needs}</LastTime> : needs}
+      {teaches && user && last ? <LastTime classId={c.id} uid={user.uid} last={last} onRecap={hasReports(modeOfItem(last.item)) ? () => setRecapOf(last.item) : undefined}>{needs}</LastTime> : needs}
+      {recapOf && <RecapDialog c={c} item={recapOf} items={items} onClose={() => setRecapOf(null)} />}
       {user && <TaughtBefore c={c} uid={user.uid} items={items} last={last?.item.id} />}
       {!!talks?.length && <TalksLine talks={talks} />}
       {marking && <Suspense fallback={null}><MarkWork c={c} pieces={pieces} answers={answers} start={marking} onClose={() => setMarking(null)} /></Suspense>}
@@ -405,7 +407,7 @@ function FirstSteps({ c, learners, ready, topicNow, onLearners, onAdd }: { c: Cl
 // dates, offers the next one in the list. While a lesson is being taught, the way back to that one.
 function NextLesson({ c, live, items, topics, sessions, edits }: { live: LiveState | null; c: ClassDoc; items: Item[]; topics: Topic[]; sessions: Session[] | null; edits: boolean }) {
   const [printing, setPrinting] = useState(false), phone = usePhone();
-  const coming = sessions ? comingUp(sessions, { [c.id]: items })[0] : undefined, next = coming?.item ?? suggested(items, topics), blank = useNotWritten(c.id, next);
+  const coming = sessions ? comingUp(sessions, { [c.id]: items })[0] : undefined, next = coming?.item ?? suggested(items, topics, undefined, taughtIn(live)), blank = useNotWritten(c.id, next);
   const now = isLive(live) ? items.find((i) => i.id === live!.itemId) : undefined;
   if (now) return <NextBanner c={c} live when="Teaching now" title={now.title} what={<><ItemTile item={now} size="sm" /><span>{kindLabel(now)}</span></>}
     acts={<Link className="btn primary" to={`/class/${c.id}/lesson/${now.id}${edits ? '?teach=1' : ''}`}>{edits ? 'Back to the lesson' : 'Open the lesson'}</Link>} />;

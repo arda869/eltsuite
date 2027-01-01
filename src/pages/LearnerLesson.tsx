@@ -28,7 +28,7 @@ import { useLessonScreen } from '../lib/roomsSwitch';
 import { tr, useClassTerms } from '../lib/terms';
 import { ExamEnd } from '../lessons/ExamEnd';
 import { LessonOver } from '../lessons/LessonOver';
-import { useLessonOver } from '../lessons/useLessonOver';
+import { useLessonMoves, useLessonOver } from '../lessons/useLessonOver';
 import { ask, askChoice, tell } from '../lib/ask';
 import { InstrView } from '../editor/InstrEditor';
 import { IdentityMark, RefsContext, VersionName } from '../components/Identity';
@@ -111,7 +111,8 @@ import { PhoneSheet, SheetRow, usePhone } from '../components/phone';
 import './learner-lesson-phone.css';
 import { theme } from '../lib/themes';
 import { useLiveAudioSetup } from '../lib/liveAudio';
-import { isLive, isSynced, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
+import { changedAnswers } from '../lib/copies';
+import { isLive, isSynced, joinTo, liveRef, revealedCount, revealedSingles, revealedSubset, type LiveState } from '../lib/live';
 import { keepOwnPlace, keepPlace, keptPlace } from '../lib/livePlace';
 import { LearnerBar } from '../components/LearnerBar';
 import { NotHere } from '../components/NotHere';
@@ -415,11 +416,18 @@ export function LearnerLesson() {
   const flow = useLessonGames(itemId, playable, miniLookOf(c), !!item && item.type !== 'exam' && !liveHere && !synced, go, toolOf(item) === 'minigame' && !item?.locked);
   // The end of the lesson has its own address, so Back returns to the last task. A teacher who
   // starts leading takes the learner back into the lesson. An exam has its own hand-in instead.
-  const ended = params.get('end') === '1' && !synced && !!item && item.type !== 'exam' && !item.locked && tasks.some((t) => !t.locked && t.kind !== 'section');
+  const ended = params.has('end') && !synced && !!item && item.type !== 'exam' && !item.locked && tasks.some((t) => !t.locked && t.kind !== 'section');
   useEffect(() => { if (synced) leaveEnd(); }, [synced]); // eslint-disable-line react-hooks/exhaustive-deps
   // The teacher ends the live lesson: the same page says so, once this learner has stopped writing.
-  const over = useLessonOver({ live, itemId, here: liveHere, on: !!item && !selfPaced && item.type !== 'exam' && !session && !ended, within: () => bodyRef.current, show: () => setParams({ end: '1' }), leave: leaveEnd });
-  useEffect(() => { if (!ended) over.clear(); }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
+  const moving = useLessonMoves({ live, itemId, here: liveHere, stays: () => selfPaced || !!session || examStateNow.current === 'running', go: async (to) => {
+    await Promise.race([saves.flushAll(), new Promise((go) => window.setTimeout(go, 3000))]);
+    const next = (await getDoc(doc(db, 'classes', classId, 'items', to.itemId))).data() as Item | undefined;
+    if (!next || next.hidden || next.locked) return false;
+    leave(joinTo(to), { replace: true });
+    showToast(tr(`Your teacher has started another lesson: “${next.title}”.`), true);
+    return true;
+  } });
+  const over = useLessonOver({ live, itemId, here: liveHere, moving, shown: params.get('end') === 'over', on: !!item && !selfPaced && item.type !== 'exam' && !session && !ended, within: () => bodyRef.current, show: () => setParams({ end: 'over' }), leave: leaveEnd });
   // Arriving from a notification or link: open that task, unless the teacher is moving the class.
   // Once for each link: a list of tasks that comes while the link is being cleared never takes a learner back.
   const linkTaken = useRef<URLSearchParams | null>(null);
@@ -522,6 +530,9 @@ export function LearnerLesson() {
   const ownReady = readyAnswer === `${classId}:${current}:${user?.uid ?? ''}`;
   const copies = useLearnCopies({ classId, itemId, task, me, on: liveHere && !selfPaced && !!task && !task.needsLevel && !examScope(item, task), ready: ownReady, own: ownResponses, checked: ownChecked, change: (id, v) => change(id, v) });
   const responses = copies.shared ? copies.responses : ownResponses;
+  // For a learner whose own words made room for a shared copy.
+  const others = copies.group ? Object.entries(copies.people).filter(([id, p]) => id !== user?.uid && !p.teacher).map(([, p]) => p.n) : [], names = others.map((n) => calledName(n, others));
+  const withWhom = !copies.group ? 'the whole class' : names.length ? [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' and ') : 'your group';
   // Who plays a minigame with them. Alone, a teacher who looks in is not a player.
   // One who plays with them (lib/playWith.tsx) is, in their own copy too.
   const teacherPlays = Object.values(copies.people).some((p) => p.teacher && p.plays);
@@ -770,6 +781,8 @@ export function LearnerLesson() {
   async function checkPart(partId: string, waited = false) {
     if (!base || !answerReady || checked || busy || checkingPart) return;
     if (!waited && !(await handInShort(subTasksOf(task?.content).find((p, i) => String(p.attrs?.id || `st${i}`) === partId)))) return;
+    const empty = waited ? 0 : qs.filter((q) => partQuestionIds[partIds.indexOf(partId)]?.includes(q.id) && !isAnswered(responses[q.id])).length;
+    if (empty && !(await ask(`${empty === 1 ? '1 question has' : `${empty} questions have`} no answer. Check now?`, { ok: 'Check now', cancel: 'Go back', danger: false, stay: true }))) return;
     setCheckingPart(partId);
     setCheckError('');
     checkWaits.current = null;
@@ -1026,10 +1039,10 @@ export function LearnerLesson() {
   // Under the words on a computer, and where every phone screen has its main button on a phone.
   const startIt = scope && <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError(`We couldn’t start your ${sitting}. Check your connection and try again.`)); }}>Start the {sitting}</button>;
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
-  // A phone: Check says first what has no answer. Those questions are marked until they have one.
+  // Check says first what has no answer, as nobody can go on after it. Those questions are marked until they have one.
   const [asked, setAsked] = useState<{ task: string; answered: number; open: boolean; finish?: boolean } | null>(null), justChecked = useRef(0);
   const looking = !!asked && asked.task === current && !checked, askingNow = looking && asked!.open && asked!.answered === answered && answered < numbered;
-  const checkFirst = () => { if (phone && counted && answered < numbered) setAsked({ task: current, answered, open: true, finish: false }); else void check(); };
+  const checkFirst = () => { if (counted && answered < numbered) setAsked({ task: current, answered, open: true, finish: false }); else void check(); };
   const answerThem = () => { setAsked({ ...asked!, open: false }); toMissing(); };
   const [sides, setSides] = useState<Sides | null>(null);
   // A tab that has just opened needs a moment before anything in it can be found, longer on a slow phone.
@@ -1317,7 +1330,7 @@ export function LearnerLesson() {
           {sessionOver ? (
             <div className="frame-inner"><LessonOver young={lessonStyleOf(c) === 'young'} onBack={() => setSessionSeen(true)} /></div>
           ) : ended && user && item ? (
-            <LessonEnd classId={classId} uid={user.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} item={item} tasks={tasks} closed={closedTasks} saves={saves} young={lessonStyleOf(c) === 'young'} over={over.shown} onBack={leaveEnd} />
+            <LessonEnd classId={classId} uid={user.uid} learnerId={learnerId} name={profile?.role === 'learner' ? profile.displayName : ''} item={item} tasks={tasks} closed={closedTasks} saves={saves} young={lessonStyleOf(c) === 'young'} over={params.get('end') === 'over'} onBack={leaveEnd} />
           ) : examEnd && user && item ? (
             <ExamEnd classId={classId} uid={user.uid} name={profile?.role === 'learner' ? profile.displayName : ''} item={item} tasks={tasks} shared={examState === 'released'} young={lessonStyleOf(c) === 'young'}
               late={examCut ? 'cut' : timeRanOut ? 'over' : ''} onBack={() => setExamSeen(examState)} />
@@ -1395,10 +1408,13 @@ export function LearnerLesson() {
                     You’re following {live?.teacherName ?? tr('your teacher')}. Your screen changes with the class.</>}
                   </div>
                 )}
+                {copies.shared && ownReady && !copies.done && changedAnswers(copies.responses, ownResponses).some((q) => isAnswered(ownResponses[q])) && (
+                  <div className="sync-banner own-kept" role="status">{tr(`You’re working with ${withWhom} now. What you wrote before is saved. You’ll see it here again after the lesson.`)}</div>
+                )}
                 {over.waiting && (
                   <div className="sync-banner over-banner" role="status">
                     <span>{tr('The lesson is over. You can finish what you are doing.')}</span>
-                    <button type="button" className="btn small-btn" onClick={over.now}>I’m finished</button>
+                    <button type="button" className="btn small-btn" onClick={over.now}>Leave the lesson</button>
                   </div>
                 )}
                 {!(phone && hasFoot) && teacherOn}

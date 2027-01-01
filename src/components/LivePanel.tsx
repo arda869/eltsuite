@@ -425,7 +425,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
                   {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
-                  {!g && (qs.some((q) => isMarkedByHand(q) && (nodes[q.id]?.attrs?.getsBack || !ungradedQuestion(q.id, answerKey, nodes)) && isAnswered(a?.responses?.[q.id]) && !isMarked(a?.marks?.[q.id])) || (a?.checked && forms.some((id) => !isMarked(a.marks?.[id])))) && <span className="lg-tomark">To mark</span>}
+                  {!g && (qs.some((q) => isMarkedByHand(q) && (nodes[q.id]?.attrs?.getsBack || !ungradedQuestion(q.id, answerKey, nodes)) && isAnswered(a?.responses?.[q.id]) && !isMarked(a?.marks?.[q.id])) || (a?.checked && forms.some((id) => !isMarked(a.marks?.[id])))) && <span className="lg-tomark">{a?.checked || a?.handedIn || exam?.handedIn.includes(l.id) ? 'To mark' : 'Writing'}</span>}
                   {(a?.checked || exam?.handedIn.includes(l.id)) && <span className="lg-done" title="Handed in"><Tick /></span>}
                 </span>
                 {qs.map((q) => {

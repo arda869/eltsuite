@@ -33,7 +33,7 @@ export function usePresenterNotes(key = KEY, defaultHeight = 150, startOpen = tr
 }
 
 /** While teaching, notes with nothing in them are folded to their bar, so the task has the room. Opening them is for
- * this `task` only. `empty` is null while they load: until then the bar stays as it was for the task before. */
+ * this `task` (or lesson) only. `empty` is null while they load: until then the bar stays as it was for the task before. */
 export function useFoldEmpty(pane: ReturnType<typeof usePresenterNotes>, empty: boolean | null, task: string) {
   const [opened, setOpened] = useState('');
   const last = useRef(false);

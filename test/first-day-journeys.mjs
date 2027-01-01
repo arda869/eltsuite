@@ -102,7 +102,7 @@ export const firstDayJourneys = ({ session, BASE }) => {
       // In the middle of a sentence when the teacher ends the lesson: nothing stops them, and the last words go too.
       await at('Your experiences'); const text = m.locator('textarea').first(); await text.fill('I have climbed'); await end(p);
       await text.click(); await m.keyboard.press('End'); await m.keyboard.type(' a mountain.');
-      await m.getByRole('button', { name: 'I’m finished' }).or(m.locator('.over-banner button').first()).first().click();
+      await m.locator('.over-banner').getByRole('button', { name: 'Leave the lesson' }).click();
       await m.getByRole('heading', { name: 'The lesson is over, Mia' }).waitFor();
       const say = await m.locator('.le-say').innerText(); need(/2 of \d tasks are done\.\s+Your answers were sent to your teacher\./.test(say), 'The end of the lesson says: ' + say);
       need(await m.locator('.le-todo').getByText('Sent to your teacher').count() === 2, 'The two tasks don’t say that they were sent');
@@ -116,7 +116,7 @@ export const firstDayJourneys = ({ session, BASE }) => {
       // Mia finishes the gaps and checks them herself: her newest answers count, as a first try.
       await m.goto(`${BASE}/learn/${s.demo.itemId}`); await m.locator('.task-list').getByText('Notice the rule').first().click(); await m.locator('.task-title').filter({ hasText: 'Notice the rule' }).waitFor();
       need(await m.locator('.gap-input').first().inputValue() === 'have been', 'Her answer isn’t there to go on with');
-      await m.locator('.gap-input').nth(1).fill('has never seen'); await m.getByRole('button', { name: 'Check answers' }).click(); await m.locator('.gap-result, .result-ok, .is-right').first().waitFor({ timeout: 15000 }).catch(() => {});
+      await m.locator('.gap-input').nth(1).fill('has never seen'); await m.getByRole('button', { name: 'Check answers' }).click(); await m.getByRole('button', { name: 'Check now' }).click(); await m.locator('.gap-result, .result-ok, .is-right').first().waitFor({ timeout: 15000 }).catch(() => {});
       await m.waitForFunction((C) => Object.entries(JSON.parse(localStorage.mockfs)).some(([k, a]) => k.startsWith(C + '/answers/') && a.checked && a.attempts === 1 && !a.takenIn && !a.handedIn), C, { timeout: 15000 });
       await m.close(); return s;
     },

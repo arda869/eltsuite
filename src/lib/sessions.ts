@@ -408,13 +408,14 @@ export function comingUp<T extends Dated>(sessions: Session[], items: Record<str
 /** “Next · Today, 18:00”, or “Now · 18:00” while it is on: the same words everywhere. */
 export const whenNext = (x: Pick<Coming, 'at' | 'o'>, next = 'Next') => ((x.o ? isNow(x.o) : x.at <= Date.now()) ? `Now · ${time(x.at)}` : `${next} · ${dayAndTime(x.at)}`);
 export const FROM_LIST = 'the next lesson in your list';
-/** Only a suggestion, for a time without a lesson: the next one in the list that has no date yet, after the last one taught. */
-export function suggested<T extends Dated & Pick<Item, 'topicId'>>(items: T[] | undefined, topics: Pick<Topic, 'id' | 'order'>[], now = Date.now()): T | undefined {
+/** Only a suggestion, for a time without a lesson: the next one in the list that has no date yet, after the last one taught.
+ *  taught: the lesson last taught live (taughtIn in live.ts), which has no date to say so. */
+export function suggested<T extends Dated & Pick<Item, 'topicId'>>(items: T[] | undefined, topics: Pick<Topic, 'id' | 'order'>[], now = Date.now(), taught?: string): T | undefined {
   const place = new Map([...topics].sort((a, b) => a.order - b.order).map((t, i) => [t.id, i]));
   const of = (i: T) => (i.topicId ? place.get(i.topicId) : undefined) ?? place.size;
   const list = (items ?? []).filter((i) => isLesson(i)).sort((a, b) => of(a) - of(b) || inOrder(a, b));
-  const last = list.map((i) => !!i.schedule?.at && i.schedule.at < now).lastIndexOf(true);
-  return list.slice(last + 1).find((i) => !i.schedule?.at) ?? list.find((i) => !i.schedule?.at);
+  const last = list.map((i) => i.id === taught || (!!i.schedule?.at && i.schedule.at < now)).lastIndexOf(true), free = (i: T) => !i.schedule?.at && i.id !== taught;
+  return list.slice(last + 1).find(free) ?? list.find(free);
 }
 const untouched = new Map<string, boolean>();
 /** Whether a class's lesson has nothing in it yet: then it is offered to write (WRITE_IT), not to teach. Its count of tasks leaves
@@ -440,12 +441,12 @@ export const classWithNext = <C extends { id: string }, T extends Dated>(classes
 };
 /** The one lesson to teach next, the same on Home, in Classes and on the class's page: the lesson at the next time, or the
  *  next one in the class's list (`fromList`). `loaded`: false while that list's topics come in. */
-export function useNextToTeach<C extends { id: string }, T extends Dated & Pick<Item, 'topicId'>>(classes: C[], items: Record<string, T[] | undefined>, next: Coming<T> | undefined, on = true): { c?: C; item?: T; fromList: boolean; loaded: boolean } {
+export function useNextToTeach<C extends { id: string }, T extends Dated & Pick<Item, 'topicId'>>(classes: C[], items: Record<string, T[] | undefined>, next: Coming<T> | undefined, taught: Record<string, string | undefined>, on = true): { c?: C; item?: T; fromList: boolean; loaded: boolean } {
   const c = !on ? undefined : next ? classes.find((x) => x.id === next.classId) : classWithNext(classes, items), fromList = !!c && !next?.item, topics = useClassTopics(fromList ? c.id : undefined);
-  return { c, item: next?.item ?? (c && topics ? suggested(items[c.id], topics) : undefined), fromList, loaded: !fromList || !!topics };
+  return { c, item: next?.item ?? (c && topics ? suggested(items[c.id], topics, undefined, taught[c.id]) : undefined), fromList, loaded: !fromList || !!topics };
 }
 /** The same suggestion for each class that has a time without a lesson. A class is left out while its topics come in. */
-export function useSuggested<T extends Dated & Pick<Item, 'topicId'>>(classIds: string[], items: Record<string, T[] | undefined>): Record<string, T | undefined> {
+export function useSuggested<T extends Dated & Pick<Item, 'topicId'>>(classIds: string[], items: Record<string, T[] | undefined>, taught: Record<string, string | undefined>): Record<string, T | undefined> {
   const [topics, setTopics] = useState<Record<string, Topic[]>>({});
   // Only a class whose lessons are in topics has to say in which order they come.
   const key = classIds.filter((id) => items[id]?.some((i) => i.topicId)).sort().join(',');
@@ -454,7 +455,7 @@ export function useSuggested<T extends Dated & Pick<Item, 'topicId'>>(classIds: 
       (s) => { const list = s.docs.map((d) => ({ ...(d.data() as Topic), id: d.id })); setTopics((m) => ({ ...m, [id]: list })); }, () => setTopics((m) => ({ ...m, [id]: [] }))));
     return () => offs.forEach((o) => o());
   }, [key]);
-  return Object.fromEntries(classIds.map((id) => [id, items[id]?.some((i) => i.topicId) && !topics[id] ? undefined : suggested(items[id], topics[id] ?? [])]));
+  return Object.fromEntries(classIds.map((id) => [id, items[id]?.some((i) => i.topicId) && !topics[id] ? undefined : suggested(items[id], topics[id] ?? [], undefined, taught[id])]));
 }
 // On now, or starting within the next minutes: the time to start or join.
 export const isNow = (o: Occurrence, early = 10) => Date.now() >= o.start - early * 60000 && Date.now() <= o.end;

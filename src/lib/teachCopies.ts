@@ -8,7 +8,8 @@ import { addGroupSet, autoGroups, familyOf, hereOr, pairsForNow, saveGroupSet, i
 import type { MyRoom } from './groupRooms';
 import { communicativeIn, interactionPatch, type Interaction } from './interaction';
 import type { InteractionNote } from './interactionChoice';
-import { isPairs } from './taskPane';
+import { groupingPatch, isPairs } from './taskPane';
+import { definedFields } from './definedFields';
 import { aloneNow, givenBy, withCompany } from './liveGroups';
 import { questionIds } from './questions';
 import { learnersCol, type Learner } from './learners';
@@ -124,6 +125,16 @@ export type TeachCopies = ReturnType<typeof useTeachCopies>;
 export const answersNow = (data: TeachCopies['data'], person: CopyPerson, version: string, saved: AnswerDoc | undefined) => {
   const c = data[`l-${person.uid}`];
   return c?.p?.[person.uid] && c.r?.[version] && !saved?.checked ? readAnswers(c.r[version]) : saved?.responses ?? {};
+};
+
+/** The task is done in these groups from now on, in every version. Chosen by the teacher, who sees the task and its
+ *  versions moves to the same groups (groupingPatch). What a group wrote before is kept as each one's own (above). */
+export const setTaskGroups = (classId: string, itemId: string, fam: Task[], id: string, setIds: string[], byTeacher = true) => {
+  const patch = groupingPatch({ audience: fam[0].audience, dist: fam[0].dist }, id, byTeacher, setIds);
+  return Promise.all([
+    ...fam.slice(1).map((f) => setTaskFlags(classId, itemId, f.id, { grouping: id })),
+    setTaskFlags(classId, itemId, fam[0].id, definedFields({ grouping: id, audience: patch.audience ? definedFields(patch.audience) : undefined, dist: patch.dist ? definedFields(patch.dist) : undefined })),
+  ]);
 };
 
 /** Changes how a task is done. Groups need pairs or groups to work in, so a class with none gets pairs,
