@@ -24,7 +24,7 @@ export const secondDayJourneys = ({ session, BASE }) => {
     'Second day: Teach live on Home starts the lesson, and a lesson just taught is no longer the next one': async (b) => {
       const s = await session(b), { p, demo: d } = s, two = await second(p, d, 'Past plans');
       // The class’s times come in after the lesson, as on a slow connection.
-      await p.goto(BASE); const card = p.locator('.hm-said'); await card.getByText('Present perfect: experiences').waitFor({ timeout: 60000 });
+      await p.goto(BASE); const card = p.locator('.hm-said'); await card.getByText('Present perfect: experiences').waitFor({ timeout: 60000 }); await p.locator('.hm-cardin em').getByText('Present perfect: experiences').waitFor();
       await p.evaluate(() => sessionStorage.setItem('mockfs-faults', JSON.stringify([{ op: 'listen', path: 'sessions', count: 3, delay: 4000 }])));
       await card.getByRole('button', { name: 'Teach live' }).click(); await sync(p).waitFor({ timeout: 20000 });
       need((await live(p, d.classId)).itemId === d.itemId, 'Another lesson started'); await shot(p, 'b-home-teach-live');

@@ -292,8 +292,8 @@ export function HomePage() {
 
   const cards = active.map((c) => ({ c, session: coming.find((x) => x.c?.id === c.id), last: lastTime(c) }))
     .sort((a, b) => (a.session?.at ?? Infinity) - (b.session?.at ?? Infinity));
-  // A time without a lesson has the next one in the class's list here too, as the large card does.
-  const fromList = useSuggested(cards.slice(0, 8).filter((x) => x.session && !x.session.item).map((x) => x.c.id), items, taughtInEach(live));
+  // A time without a lesson, and a class with no times, have the next one in the class's list here too, as the large card does.
+  const fromList = useSuggested(cards.slice(0, 8).filter((x) => (x.session ? !x.session.item : !x.last)).map((x) => x.c.id), items, taughtInEach(live));
   const pill = (c: ClassDoc) => {
     if (isLive(live[c.id] ?? null)) return <span className="hm-pill live">Live now</span>;
     const waits = needsLabels(classNeeds(waiting[c.id] ?? [], items[c.id] ?? []));
@@ -379,7 +379,7 @@ export function HomePage() {
                     <span className="hm-cardin">
                       <span className="hm-cn"><b>{c.name}</b><small>{c.level}</small></span>
                       {coverUntil(c, uid) && <small>{coverUntil(c, uid)}</small>}
-                      <em>{soon?.title ?? last?.title ?? 'Nothing planned yet'}</em>
+                      <em>{soon?.title ?? last?.title ?? fromList[c.id]?.title ?? 'Nothing planned yet'}</em>
                       <small>{soon ? dayAndTime(soon.at) : last ? 'Last time' : classPhase(c) === 'soon' ? `Starts soon · ${classDates(c)}` : `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`}</small>
                     </span>
                   </Link>
