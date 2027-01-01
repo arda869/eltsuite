@@ -171,7 +171,7 @@ export function DocPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d?.id, uid]);
   useEffect(() => {
-    if (d && role && role !== 'view' && role !== 'comment') {
+    if (d && d.kind !== 'doc' && role && role !== 'view' && role !== 'comment') { // a Collab document says so itself (collab/changedAt.ts)
       const t = window.setInterval(() => touchDoc(d.id), 5 * 60 * 1000);
       return () => window.clearInterval(t);
     }

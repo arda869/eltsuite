@@ -47,4 +47,27 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     need(!(await m.locator('body').innerText()).includes('Ken may need'), 'The comment stays on the page after they may only view');
     return s;
   },
+  'Collab: the document as it was last left is in Version history, and “Changed” is the day of the last change': async (b) => {
+    const s = await session(b), { p } = s, id = await newDoc(p, BASE, 'Course notes');
+    const versions = () => p.evaluate(() => Object.values(JSON.parse(localStorage.mockrtdb).collab).flatMap((d) => Object.values(d.versions ?? {})).sort((a, b) => a.at - b.at).map((v) => [v.name, v.content]));
+    const changed = () => p.evaluate((id) => { const t = JSON.parse(localStorage.mockfs)['sharedDocs/' + id].updatedAt; return typeof t === 'number' ? t : t?.ms ?? t?.__ts ?? t?.seconds * 1000; }, id);
+    const write = async (words) => { await p.locator('.cd-host .ProseMirror').click(); await p.keyboard.type(words, { delay: 5 }); await saved(p); };
+    const leave = async () => { await p.locator('.app-mark a, .am-icon, .dp-bar a').first().click(); await p.waitForURL('**/collab'); await p.waitForTimeout(500); };
+    // A minute's writing, and away: kept.
+    await write('Yesterday we planned four weeks.'); await leave();
+    let all = await versions(); need(all.length === 1 && all[0][1].includes('four weeks'), 'Leaving kept: ' + JSON.stringify(all));
+    // Opened and read only: nothing is added, and the file isn't newer.
+    const old = await changed(); await p.waitForTimeout(50);
+    await p.goto(`${BASE}/doc/${id}`); await ready(p); await p.locator('.cd-host .ProseMirror').click(); await p.keyboard.press('End'); await p.waitForTimeout(2500); await leave();
+    need((await versions()).length === 1, 'Reading the document added a version'); need(await changed() === old, 'Reading the document made the file newer');
+    // The window went without a goodbye, and the next day everything is written over and the page opened again.
+    await p.evaluate(() => { const t = JSON.parse(localStorage.mockrtdb); for (const d of Object.values(t.collab)) delete d.versions; localStorage.mockrtdb = JSON.stringify(t); });
+    await p.goto(`${BASE}/doc/${id}`); await ready(p); await p.locator('.cd-host .ProseMirror').click(); await p.keyboard.press('Control+a'); await p.keyboard.type('Something else', { delay: 5 }); await saved(p); await p.waitForTimeout(2000);
+    need(await changed() > old, 'The file doesn’t say it was changed');
+    all = await versions(); need(all[0]?.[0] === 'Before new changes' && all[0][1].includes('four weeks'), 'The first change lost the text before it: ' + JSON.stringify(all));
+    await p.reload(); await ready(p); await menu(p, 'File', 'Version history…');
+    const row = p.locator('.dh-pick', { hasText: 'Before new changes' }); await row.click(); await p.locator('.cd-view').getByText('four weeks').first().waitFor(); await picture(p, 'version-before-new-changes');
+    await p.getByRole('button', { name: 'Restore this version' }).click(); await p.getByRole('button', { name: 'Restore', exact: true }).click(); await p.locator('.cd-host .ProseMirror').getByText('Yesterday we planned four weeks.').waitFor();
+    return s;
+  },
 });

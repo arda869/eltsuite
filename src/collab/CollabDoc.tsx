@@ -117,6 +117,7 @@ import { deleteComment, useDeleted } from '../comments/deleting';
 import { changesOf, DocComments, docNotes, useWriting, wholeChosen, wholeName } from '../comments/DocComments';
 import { CommentList } from '../comments/List';
 import { seesComments } from './commentReaders';
+import { useChangedAt } from './changedAt';
 import { askedComment, mergePeople, namedIn, scrollerOf, type Who } from '../comments/model';
 import { CommentPlaces, placesOf, spotAt, tabOfComment, unmarkComment, type Spot } from './commentPlaces';
 import { COMMENT_HOLD, heldRange, holdSelection } from '../editor/holdSelection';
@@ -702,7 +703,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   });
   const fullLayout = useMemo(() => ({ ...layout, running: hf.running }), [layout, hf.running]);
   const documentTools = useDocumentTools(editor, eff === 'edit' || eff === 'suggest', eff === 'edit', !!page && eff !== 'view', layout.font);
-  const history = useDocumentHistory(editor, docKey, me.uid, author.name, fullLayout, hf.restore, !!page, eff === 'edit', synced, session.doc, tabId, tabs, openTab);
+  const history = useDocumentHistory(editor, docKey, me.uid, author.name, fullLayout, hf.restore, !!page, eff === 'edit', synced, session.doc, tabId, tabs, openTab, () => people.some((x) => (x.uid ?? '') !== me.uid));
+  useChangedAt(session, mediaSpace?.startsWith('doc:') && eff !== 'view' && eff !== 'comment' ? mediaSpace.slice(4) : '');
   // A tab goes at once, with Undo, and what it said is kept in the version history. Only when that can't be done does it ask first.
   const deleteTab = async (t: OneTab) => {
     const i = tabs.findIndex((x) => x.id === t.id), beside = tabs[i === 0 ? 1 : i - 1];
