@@ -46,7 +46,7 @@ export function MiniTools({ content, way, finals, playing = false, one = false, 
               {!one && <><label className="switch-row"><span>Class leaderboard</span><input type="checkbox" role="switch" checked={!!n.attrs?.board} onChange={(e) => onChange(withMini(content, id, { board: e.target.checked }))} /></label>
               <p className="hint">While they play, learners see the best scores so far.</p></>}
             </>}
-            {finals && <>
+            {finals && !one && <>
               <label className="switch-row"><span>Final scores</span><input type="checkbox" role="switch" checked={final} onChange={(e) => onChange(withMini(content, id, { final: e.target.checked }))} /></label>
               <p className="hint">When everyone has finished, the whole class sees every {way === 'groups' ? 'group' : 'name'} and score.</p>
               {final && <button type="button" className="btn small-btn mf-show" disabled={!up && !finals.ready[id]} onClick={() => (up ? finals.hide(id) : finals.show(id))}>{up ? 'Hide the final scores' : 'Show the final scores'}</button>}

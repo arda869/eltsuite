@@ -111,7 +111,7 @@ export function computerGo(b: Board, side: Side, size: number, row: number, leve
 }
 
 /** Somebody at the game. teacher: helps, and is on no side. */
-export type Here = { id: string; name: string; teacher?: boolean; /** A teacher who plays with one learner: since when. */ plays?: number; /** Their profile picture. */ avatar?: string };
+export type Here = { id: string; name: string; teacher?: boolean; /** A teacher who plays with one learner: since when. */ plays?: number; /** A teacher who looks at the game in a learner’s own copy, and doesn’t play (MiniTask.tsx). */ watches?: true; /** Their profile picture. */ avatar?: string };
 /** The learner and the teacher who play together: only while one learner is there, and the teacher has said so (“Play with …”).
  * With a second learner the teacher helps again. Of two teachers the one who said it first plays. */
 export function pairOf(people: Here[]): { learner: Here; teacher: Here } | null {
@@ -119,6 +119,12 @@ export function pairOf(people: Here[]): { learner: Here; teacher: Here } | null 
   const teacher = people.filter((p) => p.teacher && p.plays && p.id).sort((a, b) => a.plays! - b.plays! || (a.id < b.id ? -1 : 1))[0];
   return teacher ? { learner: learners[0], teacher } : null;
 }
+/** The learner whose game this screen only watches: a teacher in a learner's own copy who doesn't play. Nothing they press is an
+ * answer, because every answer there is the learner's. null: this screen plays or helps. */
+export const watched = (people: Here[], me: string): Here | null => (people.some((p) => p.id === me && p.watches) ? people.find((p) => !p.teacher && p.id) ?? null : null);
+/** The people in a copy, as this screen has them: in a learner's own copy a teacher without “Play with …” watches. */
+export const withWatcher = <T extends Here>(people: T[], me: string, own: boolean): T[] =>
+  own && !pairOf(people) && people.some((p) => p.id === me && p.teacher) && people.some((p) => !p.teacher && p.id) ? people.map((p) => (p.id === me ? { ...p, watches: true as const } : p)) : people;
 /** Everybody who plays. A teacher who looks in only counts when nobody else is there. */
 export const players = (people: Here[]) => { const two = pairOf(people), all = two ? [two.learner, two.teacher] : people.filter((p) => !p.teacher && p.id); return all.length ? all : people.filter((p) => p.id); };
 /** Whom this person plays with, where a teacher and one learner play. */
@@ -139,7 +145,7 @@ export function joined(play: MiniPlay, people: Here[]): MiniPlay {
 /** Who plays a side now. Nobody left on it: anyone there plays for it, so a game never stops. */
 export const teamOf = (play: MiniPlay, people: Here[], side: Side): Here[] => { const all = players(people), team = all.filter((p) => sideOf(play, p.id) === side); return team.length ? team : all; };
 export const computersTurn = (play: MiniPlay, people: Here[], side: Side) => alone(people) && side !== sideOf(play, players(people)[0]?.id ?? '');
-export const mayAnswer = (play: MiniPlay, people: Here[], me: string, side: Side) => (alone(people) ? !computersTurn(play, people, side) : teamOf(play, people, side).some((p) => p.id === me) || (!pairOf(people) && !!people.find((p) => p.id === me)?.teacher));
+export const mayAnswer = (play: MiniPlay, people: Here[], me: string, side: Side) => !watched(people, me) && (alone(people) ? !computersTurn(play, people, side) : teamOf(play, people, side).some((p) => p.id === me) || (!pairOf(people) && !!people.find((p) => p.id === me)?.teacher));
 
 // Odd one out ----------------------------------------------------------------------------------
 

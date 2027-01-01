@@ -1,3 +1,4 @@
+import { changeSays, textChanged, type Taught } from '../lib/teacherChanged';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Chevron } from './Chevron';
 import { Avatar } from './avatars';
@@ -170,6 +171,22 @@ export function CopyCursors({ body, people, self, version, onMove, sig, point, p
       ))}
     </div>
   </>);
+}
+
+/** What the teacher has just changed in the learner's own answer, beside it, for a moment. Nothing on the page moves. */
+export function TaughtNote({ body, people, taught }: { body: RefObject<HTMLElement>; people: Record<string, Here>; taught: Taught | null }) {
+  const layer = useRef<HTMLDivElement>(null), [at, setAt] = useState<{ x: number; y: number; says: string } | null>(null);
+  useLayoutEffect(() => {
+    const el = body.current, l = layer.current, id = taught && CSS.escape(taught.q), c = taught && textChanged(taught.from, taught.now);
+    const q = id && el?.querySelector(`[data-qid="${id}"], [data-writes="${id}"]`), box = q && boxesIn(q)[people[taught!.by]?.i ?? 0] || q && boxesIn(q)[0];
+    if (!el || !l || !c || !box) return setAt(null);
+    // Under the box. Under what is in view of it, when the text is longer than the screen.
+    const r = box.getBoundingClientRect(), o = l.getBoundingClientRect(), z = zoomOf(l), low = Math.min(r.bottom, innerHeight - 150);
+    setAt({ x: Math.max(0, Math.min((r.left - o.left) / z, o.width / z - 320)), y: (low - o.top) / z + 6, says: changeSays(people[taught!.by]?.n.split(' ')[0] || 'Your teacher', c) });
+    const t = window.setTimeout(() => setAt(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [taught]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={layer} className="cp-cursors">{at && <p className="cp-taught" role="status" style={{ left: Math.round(at.x), top: Math.round(at.y) }}>{at.says}</p>}</div>;
 }
 
 /** Up to this many copies are listed under their task. A bigger class has one row that opens them, so the rest of the lesson stays in view. */

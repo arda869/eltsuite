@@ -1,10 +1,11 @@
 import { standing } from './keptPlaces';
 import { useEffect, useRef, useState } from 'react';
 import { getDoc } from 'firebase/firestore';
-import { changedAnswers, isLearnerCopy, learnerCopy, mergeAnswer, readAnswers } from './copies';
+import { answerKeyOf, changedAnswers, isLearnerCopy, learnerCopy, mergeAnswer, readAnswers } from './copies';
 import { sharedAnswers, useBeHere, useCopy, useCopyAnswers, useMyPlace, type Me } from './copyStore';
 import { assessCopy } from './assessment';
 import type { ResponseSaveQueue } from './responseSaveQueue';
+import { taughtNext, type Taught } from './teacherChanged';
 import { answerRef, isAnswered, type AnswerDoc, type AnswerKey, type Response, type Responses, type Task } from './tasks';
 
 // The learner's side of the copies. In a shared copy (the whole class, or their group) everything they
@@ -28,6 +29,7 @@ export function useLearnCopies(o: Input) {
 
   // On their own: what they write goes to the copy, and what the teacher writes there comes to them.
   // `agreed` is the last answer both sides had, so two changes at once are put together.
+  const [taught, setTaught] = useState<Taught | null>(null);
   const agreed = useRef<{ of: string; r: Responses }>({ of: '', r: {} });
   const of = `${main}:${version}:${copyId}`;
   const change = useRef(o.change);
@@ -41,7 +43,11 @@ export function useLearnCopies(o: Input) {
     if (typing.settled && !o.checked) for (const q of changedAnswers(there, a)) {
       const next = mergeAnswer(a[q], o.own[q], there[q]) as Response;
       a[q] = there[q];
-      if (changedAnswers({ [q]: o.own[q] }, { [q]: next }).length) { taken = true; change.current(q, next); }
+      if (changedAnswers({ [q]: o.own[q] }, { [q]: next }).length) {
+        taken = true; change.current(q, next);
+        const by = data?.r?.[version]?.[answerKeyOf(q)]?.b;
+        if (by && by !== uid) setTaught((t) => taughtNext(t, q, by, o.own, next));
+      }
     }
     if (taken) return; // this runs again with the new answers
     for (const q of changedAnswers(a, o.own)) { a[q] = o.own[q]; typing.write(q, o.own[q] ?? null); }
@@ -62,6 +68,7 @@ export function useLearnCopies(o: Input) {
   return {
     shared, group: shared && !!place && place.startsWith('g-'), ready: !o.on || (place !== undefined && (!shared || ready)),
     responses: typing.responses, write: typing.write, settled: typing.settled, done, key: done && key?.of === of ? key.key : null,
+    /** What the teacher has just changed in this learner's own copy. */ taught: shared ? null : taught,
     people: data?.p ?? {}, boards: data?.board, finals: data?.final, move, point, pointers, visiting: !shared && isLearnerCopy(copyId) && Object.values(data?.p ?? {}).some((p) => p.teacher),
   };
 }

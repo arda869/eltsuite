@@ -365,7 +365,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
               <span className="hint">{nextWhy}</span>
               <span className="lh-carry-go">{nextUp.i.type === 'exam' ? `Open the ${examWord(nextUp.i)}` : nextUp.status === 'in-progress' ? 'Carry on' : 'Start'}</span>
             </Link>
-          ) : allDone && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
+          ) : allDone && !fresh.length && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
   const freshCard = fresh.length > 0 && (
     <Link className="lh-carry is-read" to={`/learn/${fresh[0].itemId}?task=${encodeURIComponent(fresh[0].taskId)}&see=${encodeURIComponent(fresh[0].qid)}`}>
       <span className="lh-carry-title">{tr(`${fresh[0].by ?? 'Your teacher'} has looked at your ${fresh[0].is}`)}</span>

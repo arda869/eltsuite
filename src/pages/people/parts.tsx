@@ -6,7 +6,8 @@ import { CallButtons } from '../../components/Rooms';
 import { FileIcon, FolderIcon } from '../../components/FileIcon';
 import { UiIcon } from '../../components/UiIcon';
 import { ask, tell } from '../../lib/ask';
-import { chatError, chatTitle, isSelf, openChat, type Chat, type Person } from '../../lib/chat';
+import { chatTitle, isSelf, openChat, type Chat, type Person } from '../../lib/chat';
+import { callFailed } from '../../lib/callFailed';
 import type { ClassDoc } from '../../lib/classes';
 import { useFace } from '../../lib/faces';
 import { strongAccent } from '../../lib/lessonStyle';
@@ -51,7 +52,7 @@ export function Reach({ them, me, chat, onMessage }: { them: Person; me: Person;
       await openChat(me, [them]);
     } catch (e) {
       setPending(null);
-      void tell(chatError(e, 'We couldn’t start the call. Try again.'));
+      void callFailed(e, () => call(kind));
     }
   };
   useEffect(() => {

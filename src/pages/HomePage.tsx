@@ -25,6 +25,7 @@ import { PhoneMain, RowSwipe, usePhone } from '../components/phone';
 import { MoreButton } from '../components/MoreButton';
 import { useHomeRows } from './HomeRows';
 import { UiIcon } from '../components/UiIcon';
+import { AppLogo } from '../components/AppGrid';
 import { openMenuAt } from '../components/ContextMenu';
 import { CoverArt } from '../components/Covers';
 import { useClassCardMenu } from '../components/ClassCardMenu';
@@ -301,7 +302,7 @@ export function HomePage() {
     return waits.length ? <span className="hm-pill">{waits[0].text}</span> : toCheck ? <span className="hm-pill">{waitingWords(toCheck)}</span> : null;
   };
 
-  const making = (e: MouseEvent<HTMLButtonElement>) => openMenuAt(e.currentTarget, newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } }));
+  const making = (e: MouseEvent<HTMLButtonElement>) => openMenuAt(e.currentTarget, [...(withClasses ? [{ label: 'Class', drawn: <AppLogo k="classes" size={22} />, onClick: () => setNewClass(true) }, 'sep' as const] : []), ...newFileRows((k, mode) => void make(k, mode), { on: appOn, own: { recording: () => navigate('/media/recording/new'), video: () => navigate('/media/video/new'), pdf: () => navigate('/pdf') } })]);
   return (
     <div className="shell hm-shell">
       <TopBar>

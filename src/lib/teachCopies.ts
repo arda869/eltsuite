@@ -11,6 +11,7 @@ import type { InteractionNote } from './interactionChoice';
 import { groupingPatch, isPairs } from './taskPane';
 import { definedFields } from './definedFields';
 import { aloneNow, givenBy, withCompany } from './liveGroups';
+import { handsIn } from './lessonEnd';
 import { questionIds } from './questions';
 import { learnersCol, type Learner } from './learners';
 import { answerRef, setTaskFlags, type AnswerDoc, type Task } from './tasks';
@@ -105,6 +106,7 @@ export function useTeachCopies(o: Input) {
   const onlyActivity = !!o.task?.content && holdsActivity(o.task.content) && !questionIds(o.task.content).length;
   const says = !active ? '' : active.id === CLASS_COPY ? tr(onlyActivity ? 'The whole class is on this task.' : 'Everyone shares this copy. Learners see you typing.')
     : exam ? `This is a test, so you can see ${name}’s answers but not type.`
+    : done && handsIn(o.task?.content, questionIds(o.task?.content ?? null)) ? `${name} ${own ? 'has' : 'have'} handed this in, so you can read it but not type.`
     : done ? `${name} ${own ? 'has' : 'have'} checked this task, so you can see the answers but not type.`
     : own && !there ? `${name} isn’t on this task now. You can still see their answers.`
     : `You’re in ${name}’s copy. ${own ? `${name} can` : 'They can'} see you here.`;

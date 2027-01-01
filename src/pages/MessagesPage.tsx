@@ -284,7 +284,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
   const [editing, setEditing] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false), [onWay, setOnWay] = useState(0); // busy: an edit or a file. Messages never wait for each other.
   const [addingTo, setAddingTo] = useState(false);
-  const [sharing, setSharing] = useState(false), [gaming, setGaming] = useState(false);
+  const [sharing, setSharing] = useState<boolean | File[]>(false), [gaming, setGaming] = useState(false);
   const [copying, setCopying] = useState<Msg | null>(null);
   const end = useRef<HTMLDivElement>(null), moves = useMoves(() => end.current);
   const historyRestore = useRef<{ height: number; top: number; count: number } | null>(null);
@@ -606,7 +606,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       teacher ? { label: 'More pictures…', icon: 'search', onClick: () => inBox() } : { label: 'Picture from My Files…', icon: 'folder', onClick: () => inBox() },
     ]) as MenuItem[],
     ...(camera && (teacher || talk.can('gifs')) ? [{ label: 'GIF…', icon: 'play', onClick: () => (setEmojiOpen(false), setGifOpen(true)) } as MenuItem] : []),
-    ...(!teacher && talk.can('files') ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
+    ...((teacher ? !isSelf(c) : talk.can('files')) ? [{ label: 'File from this device…', icon: 'folder', onClick: () => filePick.current?.click() } as MenuItem] : []),
     ...(teacher && !isSelf(c) ? [{ label: 'File from My Files…', icon: 'folder', onClick: () => (plus(), setSharing(true)) } as MenuItem] : []),
     ...(elementsOk ? [{ label: 'Question to answer…', icon: 'task', onClick: () => (plus(), setAsking(true)) } as MenuItem] : []),
     ...(teacher && games ? [{ label: 'Minigame…', icon: 'minigames', onClick: () => (plus(), setGaming(true)) } as MenuItem] : []),
@@ -755,7 +755,9 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {(busy || onWay > 0) && <span className="hint chat-sending" role="status">Sending your message…</span>}
         <VoiceAbove v={voice} />
         {phone && photos.fields}
-        {!teacher && <input ref={filePick} type="file" accept={FILE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendOne(f); }} />}
+        {/* A teacher’s goes to My Files and is shared from there, so it opens here and stays theirs. */}
+        {teacher ? <input ref={filePick} type="file" multiple hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) setSharing(l); }} />
+          : <input ref={filePick} type="file" accept={FILE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendOne(f); }} />}
         {/* The writing box starts as one line, with its buttons at the right. When the words reach
             them, the box grows and the buttons move under the words, as in Teams. */}
         {gifOpen && <GifPicker space={'chat:' + c.id} onClose={() => setGifOpen(false)} onPick={(src, alt, shape) => (setGifOpen(false), (nearBottom.current = true), chime('out'), void sendMsg(c, me, { text: 'GIF', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'picture', attrs: { src, alt, size: 'm', mark: '', ...shape } }] }] }, blocks: 0, mentions: [] }).catch(() => setErr('We couldn’t send the GIF. Try again.')))} />}
@@ -800,7 +802,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       )}
       {putOff && <LaterWindow words={putOff === true && !isEmptyContent(content) ? content : null} was={putOff === true ? undefined : putOff} people={people} space={'chat:' + c.id} onKeep={keepLater} onClose={() => setPutOff(null)} />}
       {addingTo && <AddToGroup c={c} dir={dir} onClose={() => setAddingTo(false)} />}
-      {sharing && <ShareFiles c={c} me={me} onClose={() => setSharing(false)} />}
+      {sharing && <ShareFiles c={c} me={me} from={Array.isArray(sharing) ? sharing : undefined} onClose={() => setSharing(false)} />}
       {gaming && <GamePicker uid={me.key} space={'chat:' + c.id} onClose={() => setGaming(false)} onPick={addGame} />}
       {forwarding && <ForwardDialog m={forwarding} from={c} me={me} onClose={() => setForwarding(null)} />}
       {info && <MsgInfo m={info} c={c} me={me} receipts={receipts} onClose={() => setInfo(null)} />}

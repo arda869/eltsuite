@@ -1,6 +1,7 @@
 import { joinClassVideo } from '../components/VideoCall';
 import { tell } from './ask';
-import { callStartError, openCallNow, openCall, pointGuestLink, takeRoom } from './calls';
+import { callFailed } from './callFailed';
+import { openCallNow, openCall, pointGuestLink, takeRoom } from './calls';
 import type { ClassDoc, Item } from './classes';
 import { canTeachLive, hasVideoRoom, modeOfItem } from './lessonMode';
 import { external, joinUrl } from './meetings';
@@ -56,6 +57,6 @@ export async function startSession(o: Occurrence, item: Item | undefined, c: Cla
     if (s.guest) void pointGuestLink(s.guest, r.url);
     openCall({ url: r.url, title: s.title, kind: 'video', sessionId: s.id, sub: 'Meeting' });
   } catch (e) {
-    void tell(callStartError(e, 'We couldn’t start the meeting. Try again.'));
+    void callFailed(e, () => startSession(o, item, c, me, go, inPerson), 'meeting');
   }
 }

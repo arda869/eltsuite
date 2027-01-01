@@ -1052,7 +1052,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
             {fixing && <span className="hint">Correct your writing in the box below. Then press “Send my corrections” at the bottom.</span>}
           </div>
         )}
-        <div className={'wr-now' + (showLast ? ' has-last' : '')}>
+        <div className={'wr-now' + (showLast ? ' has-last' : '')} data-writes={id}>
         {rich ? (
           <RichAnswer
             value={raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as JSONContent) : null}

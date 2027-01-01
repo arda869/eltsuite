@@ -26,7 +26,7 @@ const beside = <K extends 'DocToClass' | 'PdfToClass' | 'LinkToClass' | 'MediaTo
 const BESIDE = { doc: beside('DocToClass'), pdf: beside('PdfToClass'), link: beside('LinkToClass'), media: beside('MediaToClass'), file: beside('FileOfMineToClass'), folder: beside('FolderToClass'), ask: beside('AskToClass'), survey: beside('SurveyToClass') };
 const FeedbackToClass = later(() => import('../tools/FeedbackToClass').then((m) => m.FeedbackToClass), true);
 
-export type Adding = { what: LessonMode | 'self' | 'flash' | 'minigame' | 'feedback' | 'topic' | 'note' | keyof typeof BESIDE; topicId: string | null };
+export type Adding = { what: LessonMode | 'self' | 'flash' | 'minigame' | 'feedback' | 'topic' | 'note' | keyof typeof BESIDE; topicId: string | null; /** From the calendar: the day it is for. The calendar gives it its time. */ day?: string };
 
 // + Add, in groups: the three lesson types and self-practice; activities, which learners do (Flashcards, Minigame, AI Language
 // Feedback, Quick question, Survey); materials, which they read, watch or open; then a topic, a note between the rest, or a lesson from
@@ -110,7 +110,7 @@ function AddWindow({ c, adding, topics, items, onClose, onAdded }: AddProps) {
     <Window
       size={cards ? 'md' : 'sm'}
       steady={cards}
-      kicker={`Add to ${c.name}`}
+      kicker={`Add to ${c.name}${adding.day ? ` · ${adding.day}` : ''}`}
       title={topic ? 'New topic' : cards ? 'Flashcards' : self ? SELF_PRACTICE : MODE_LABEL[what as LessonMode]}
       sub={topic ? 'Use topics to group your lessons, like the units of a coursebook.' : cards ? GETS_COPY : self ? `Learners work in their own time and can try again. ${SELF_STAYS_HIDDEN}` : `${MODE_ABOUT[what as LessonMode]}. ${STAYS_HIDDEN}`}
       onClose={onClose}
@@ -130,7 +130,7 @@ function AddWindow({ c, adding, topics, items, onClose, onAdded }: AddProps) {
       {!topic && (
         <div className="atc-two">
           <TopicChoice topics={topics} value={topicId} onChange={setTopicId} />
-          <DateTimeField label={self ? 'Due (optional)' : 'Date (optional)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} next={next} />
+          {!adding.day && <DateTimeField label={self ? 'Due (optional)' : 'Date (optional)'} time={self ? '23:59' : undefined} value={at} onChange={setAt} next={next} />}
         </div>
       )}
     </Window>

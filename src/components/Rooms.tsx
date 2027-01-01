@@ -6,10 +6,10 @@ import { useMayCall } from '../messages/classChat/useTalk';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../lib/auth';
-import { chatError, chatTitle, useChats, type Chat, type Person } from '../lib/chat';
+import { chatTitle, useChats, type Chat, type Person } from '../lib/chat';
 import { openReport } from './ReportWindow';
 import { showDone } from './UndoToast';
-import { callElsewhere, callOn, clearRing, leaveCall, declineCall, callStartError, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind, type CallRing, type ChatCall } from '../lib/calls';
+import { callElsewhere, callOn, clearRing, leaveCall, declineCall, openCall, RING_MS, ringing, startChatCall, useCallElsewhere, useDocked, useMyRing, useOpenCall, type CallKind, type CallRing, type ChatCall } from '../lib/calls';
 import { setCallMe } from '../lib/callEngine';
 import { CallScreen } from './CallScreen';
 import { Doorkeeper } from './DoorList';
@@ -22,7 +22,7 @@ import { OwnBackground } from './Backgrounds';
 import { JoinVideo } from './JoinPreview';
 import { askToJoin, joinLiveLesson, previewClassVideo, useJoinAsk } from './VideoCall';
 import { quietNow } from '../lib/status';
-import { tell } from '../lib/ask';
+import { callFailed } from '../lib/callFailed';
 import { isSupportTab } from '../lib/proxy';
 import { useTeacherSessions } from '../lib/sessions';
 import { UiIcon } from './UiIcon';
@@ -230,7 +230,7 @@ async function callChat(c: Chat, me: Person, kind: CallKind) {
     openCall({ url: k.url, title: chatTitle(c, me.key), kind: k.kind, chatId: c.id, code: k.code });
     if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {});
   } catch (e) {
-    void tell(callStartError(e, 'We couldn’t start the call. Try again.'));
+    void callFailed(e, () => callChat(c, me, kind));
   }
 }
 const joinCall = (c: Chat, me: Person) => { const on = callOn(c); if (on) openCall({ url: on.url, title: chatTitle(c, me.key), kind: on.kind, chatId: c.id, code: on.code }); };
@@ -238,7 +238,7 @@ const joinCall = (c: Chat, me: Person) => { const on = callOn(c); if (on) openCa
 /** The same calls as rows of a person's or a chat's menu. chat: the chat with them, made if there isn't one yet. */
 export function callRows(c: Chat | undefined, me: Person, open: string | undefined, chat: () => Promise<Chat>): MenuItem[] {
   if (callOn(c)) return open === c!.id ? [] : [{ label: 'Join the call', icon: 'phone', onClick: () => joinCall(c!, me) }];
-  const go = (kind: CallKind) => () => void chat().then((x) => callChat(x, me, kind), (e) => tell(chatError(e, 'We couldn’t start the call. Try again.')));
+  const go = (kind: CallKind) => (): void => void chat().then((x) => callChat(x, me, kind), (e) => callFailed(e, go(kind)));
   return [{ label: 'Audio call', icon: 'phone', onClick: go('audio') }, { label: 'Video call', icon: 'video', onClick: go('video') }];
 }
 

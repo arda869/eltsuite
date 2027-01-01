@@ -3,7 +3,7 @@ import type { Ctx, KindRules, Panel } from './kinds';
 import { playable, type MiniGame, type MiniItem } from './model';
 import {
   agreed, alone, answerOf, asksFrom, besideOf, bonusFor, boardOf, BY, COMPUTER, computerGo, computersTurn, joined, matchOf, mateOf, mayAnswer, namesThing, promptAt, pairOf, QUESTION, reasonsFor, roundsIn,
-  sameWords, sentenceFor, setOf, setTime, shownSet, sideOf, SIDES, streakOf, trayAt, trayChoices, votesOf, whyOf, winnerOf, type Here, type Side, type Tray,
+  sameWords, sentenceFor, setOf, setTime, shownSet, sideOf, SIDES, streakOf, trayAt, trayChoices, votesOf, watched, whyOf, winnerOf, type Here, type Side, type Tray,
 } from './classicRules';
 import { chance } from './soundRules';
 import { answerRight, answerWrong, baseOf, lostTurn, markOf, noted, rightCount, seedOf, type MiniPlay } from './rules';
@@ -19,7 +19,7 @@ const crowd = (people: Here[]) => { const all = people.filter((p) => !p.teacher)
 const matchNow = (g: MiniGame, play: MiniPlay | null) => matchOf(g, play, things(g).length);
 /** A side with one player has a name: “You”, “The computer”, or who it is where a teacher and one learner play. */
 const sideName = (c: Ctx, side: Side) => {
-  if (alone(c.people)) return computersTurn(c.play, c.people, side) ? 'The computer' : 'You';
+  if (alone(c.people)) return computersTurn(c.play, c.people, side) ? 'The computer' : watched(c.people, c.me)?.name ?? 'You';
   const two = pairOf(c.people); if (!two) return SIDES[side];
   const who = sideOf(c.play, two.learner.id) === side ? two.learner : two.teacher; return who.id === c.me ? 'You' : who.name;
 };
@@ -63,7 +63,7 @@ export const NOUGHTS: Partial<KindRules> = {
     if (a.how === 'choose') return { id, how: 'choose', can, note: can ? '' : them, options: [...a.options].sort((x, y) => chance(`${seedOf(c.play)}:${c.i}:${x}`) - chance(`${seedOf(c.play)}:${c.i}:${y}`)).map((o) => ({ v: 'a:' + o, label: o })) };
     if (a.how === 'type') return { id, how: 'type', can, note: can ? '' : them };
     // Said aloud: the other side says whether it was good. Alone, the learner does, honestly.
-    const one = alone(c.people), judge = one || mayAnswer(c.play, c.people, c.me, (1 - m.side) as Side);
+    const one = alone(c.people) && !watched(c.people, c.me), judge = one || mayAnswer(c.play, c.people, c.me, (1 - m.side) as Side);
     return { id, how: 'say', can: judge, note: one ? 'Say your answer aloud. Was it a good one?' : can && !judge ? `Say your answer aloud. ${mateOf(c.people, c.me)?.name ?? 'The other side'} decides.` : judge ? 'Listen to their answer. Do you accept it?' : them, yes: one ? 'Yes, take the square' : 'Accept it', no: one ? 'Not this time' : 'Don’t accept it' };
   },
   reply: (c, v) => {
@@ -74,7 +74,7 @@ export const NOUGHTS: Partial<KindRules> = {
     if (k.q === undefined) return c.play;
     const all = things(c.game), a = answerOf(all[promptAt(all.length, seedOf(c.play), m.board.length, m.game, k.q)].c);
     if (v === 'ok' || v === 'no') {
-      if (a.how !== 'say' || !(alone(c.people) || mayAnswer(c.play, c.people, c.me, (1 - m.side) as Side))) return c.play;
+      if (a.how !== 'say' || watched(c.people, c.me) || !(alone(c.people) || mayAnswer(c.play, c.people, c.me, (1 - m.side) as Side))) return c.play;
       return v === 'ok' ? answerRight(c.game, c.play, c.i, c.g, c.me) : lostTurn(c.game, c.play, c.i, 'not accepted', c.g, c.me);
     }
     if (!can || a.how === 'say' || !what.trim()) return c.play;
