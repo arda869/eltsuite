@@ -5,6 +5,7 @@ import { copyText } from '../../lib/copyText';
 import { copyLink } from '../../lib/shareLink';
 import { usePhone } from '../../lib/useMedia';
 import { ShareOut } from '../../components/ShareOut';
+import { ON_COMPUTER, VIDEO_EARLY, videoWay } from '../../lib/startSession';
 import { isNow, useZones, zoneOf, type Occurrence, type Session } from '../../lib/sessions';
 import { localZone } from '../../lib/tz';
 import { isSeries, repeatOf, repeatText } from '../../lib/repeat';
@@ -102,7 +103,12 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
   const title = isClass ? c?.name ?? 'Class' : s.title || 'Meeting';
   const own = isClass && name && name !== c?.name && name !== item?.title ? name : '';
   const link = joinUrl(s), phone = usePhone();
-  const go = sessionGo(s, item, online);
+  // While the class is on, its video has a button here. Then the lesson opens from its own line; otherwise from the button. A class
+  // with no lesson has nothing else to start.
+  const video = videoWay(o, item, c), opens = !!item && !canTeachLive(modeOfItem(item)) || (!!item && phone);
+  const go = video && (opens || !item) ? null : sessionGo(s, item, online);
+  // One learner makes no groups.
+  const alone = (c?.learnerCount ?? learners.length) === 1;
   return (
     <div className="ttb-card">
       <div className="ttb-card-top" data-swiped="">
@@ -121,9 +127,9 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
         </div>}
       </div>
       <ul className="ttb-lines">
-        {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act="Open" actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
+        {isClass && item && <Line icon="task" title={item.title} sub={[mode ? MODE_LABEL[mode] : null, tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'}` : 'No tasks yet'].filter(Boolean).join(' · ')} act={go && opens ? undefined : 'Open'} actLabel={`Open ${item.title}`} onAct={onOpenLesson} />}
         {isClass && !item && <Line icon="task" title="No lesson chosen" sub="Choose one and it opens when you start" act={mine ? 'Choose' : undefined} actLabel="Choose a lesson" onAct={onLesson} />}
-        {isClass && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
+        {isClass && !alone && <Line icon="groups" title={set ? (inUse ? `${set.name}, from last lesson` : set.name) : 'No groups yet'} sub={set ? groupsText(set, learners.length) : 'Make pairs or groups before you start'} act={mine ? (set ? 'Change' : 'Make') : undefined} actLabel={set ? 'Change the groups' : 'Make groups'} onAct={onGroups} />}
         {isClass && online && !external(s) && <Line icon="video" title={waiting.length ? `${waiting.length} ${waiting.length === 1 ? 'learner is' : 'learners are'} waiting in the room` : noVideo ? VIDEO_USED : c?.video?.paused ? 'The video room is paused' : c?.video?.url ? 'No one is waiting yet' : 'The video room will be ready soon'} sub={waiting.length ? names(waiting) : noVideo ? `${startsAgain(noVideo)}. You can teach this lesson without video.` : c?.video?.paused ? 'Your organisation has used all its call minutes for this month' : c?.video?.url ? 'Learners can join 15 minutes before' : 'It’s ready within a few minutes'} />}
         {!online && <Line icon="classes" title={s.place?.trim() || 'In person'} sub={isClass ? 'Face to face, so there’s no video' : 'In person'} />}
         {online && external(s) && (
@@ -154,11 +160,17 @@ export function SessionPop({ o, c, uid, name, item, online, waiting, groupSetId,
         {isClass && online && mine && !lone && <Visitors s={s} />}
         {s.notes && <li className="ttb-notes"><NotesView doc={s.notesDoc} text={s.notes} /></li>}
       </ul>
-      {(go || mine) && (
+      {phone && item && isNow(o, VIDEO_EARLY) && canTeachLive(modeOfItem(item)) && <p className="hint">{ON_COMPUTER}</p>}
+      {(go || video || mine) && (
         <div className="ttb-card-go">
           {go && (
             <button type="button" className={'btn ttb-go' + (isClass || isNow(o) || s.live ? ' primary' : '')} onClick={onStart} data-autofocus>
               {go.label}
+            </button>
+          )}
+          {video && (
+            <button type="button" className={'btn ttb-go' + (go ? '' : ' primary')} onClick={() => (onClose(), video())} data-autofocus={!go || undefined}>
+              Open the video
             </button>
           )}
           {mine && (

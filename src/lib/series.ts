@@ -1,4 +1,4 @@
-import { eachTime, nthDay, nthOf, repeatOf, timeAt, type Repeat } from './repeat';
+import { eachTime, MAX_TIMES, nthDay, nthOf, repeatOf, timeAt, type Repeat } from './repeat';
 import { fromWall, localZone, validZone, wallOf } from './tz';
 
 // Changing every time of a repeating session: where it starts afterwards, on which days it repeats, and
@@ -21,6 +21,16 @@ export function firstTime(s: Series): number | null {
   let out: number | null = null;
   eachTime(s, zone(s), (i, t) => (s.skip?.includes(i) ? undefined : ((out = t), false)));
   return out;
+}
+
+/** A series in two at its time number `week`: what was before it, and the same times from it on, numbered from 0 again. */
+export function cutSeries(s: Series, week: number): { before: Pick<Moved, 'repeat' | 'skip'>; after: Moved } {
+  const { until: _u, count, ...rule } = repeatOf(s)!, skip = s.skip ?? [];
+  const left = rule.end === 'count' ? { count: Math.max(1, Math.min(MAX_TIMES, count ?? 1) - week) } : rule.end === 'until' ? { until: _u } : {};
+  return {
+    before: { repeat: { ...rule, end: 'count', count: week }, skip: skip.filter((i) => i < week) },
+    after: { start: timeAt(s, zone(s), week) ?? s.start, repeat: { ...rule, ...left }, skip: skip.filter((i) => i >= week).map((i) => i - week) },
+  };
 }
 
 // by: how many days a weekly time moved; only: just the times on this weekday did.

@@ -32,7 +32,7 @@ html:root .hm-desk h2 { font: 600 36px/44px var(--serif); letter-spacing: -.015e
 .hm-kick { display: flex; align-items: center; gap: 8px; font: 700 13px/16px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--cc) 45%, var(--ink)); }
 .hm-dot { width: 10px; height: 10px; border-radius: 50%; background: #2f8a57; }
 .hm-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.hm-acts .btn:not(.primary) { background: var(--paper); }
+.hm-acts .btn:not(.primary) { background: var(--paper); } .hm-acts .hint { flex: 1 0 100%; margin: 0; }
 .hm .hm-later { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 16px; }
 .hm-later a { font: 400 14px/20px var(--sans); color: var(--ink); }
 .hm-later a:hover { text-decoration: underline; }

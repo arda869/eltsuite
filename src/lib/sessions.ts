@@ -5,8 +5,8 @@ import { isSupportTab } from './proxy';
 import type { JSONContent } from '@tiptap/react';
 import { useEffect, useMemo, useState } from 'react';
 import { dayAndTime, time } from './days';
-import { db } from './firebase';
-import { firstTime } from './series';
+import { auth, db } from './firebase';
+import { cutSeries, firstTime } from './series';
 import { localZone, validZone } from './tz';
 import { eachTime, isSeries, repeatOf, type Repeat } from './repeat';
 import type { Item, Topic } from './classes';
@@ -192,12 +192,49 @@ export function skipWeek(s: Session, week: number): Promise<Undo> {
   const { start } = timeNo(s, week), to = without(s, week), next = [...timesOf(to).values()].find((t) => t > start) ?? null;
   return change([{ id: s.id, from: s, to }], { moves: moves(s, new Map([[minute(start), null]])), own: s.itemId ? { id: s.itemId, next } : undefined });
 }
+// A session made from another is its maker's own, also when a colleague made the first: the rules allow nothing else.
+const byMe = (s: New): New => (auth.currentUser && auth.currentUser.uid !== s.owner ? { ...s, owner: auth.currentUser.uid, ownerName: auth.currentUser.displayName || s.ownerName } : s);
+/** A series in two at one of its times: `before` keeps its id, its invitations and its place in other calendars, and ends
+ *  there; `after` is the rest as a session of its own. */
+export type Cut = { before: Session; after: New };
+/** own, className: the lesson the series names, and its class. That lesson is for one time only, and goes with it. */
+export function cutAt(s: Session, week: number, own?: Pick<Item, 'title' | 'schedule'>, className?: string): Cut {
+  const { before, after } = cutSeries(s, week), { id, at: _a, gcal: _g, cancelled: _c, ...rest } = s;
+  const when = own?.schedule?.at, far = (t: number) => Math.abs(t - when!);
+  const later = when != null && ([...timesOf({ ...s, skip: [] })].sort((a, b) => far(a[1]) - far(b[1]))[0]?.[0] ?? 0) >= week;
+  // The part without the lesson isn't named after it either (titleOf).
+  const without = { itemId: null, title: own && className && own.title === s.title ? className : s.title };
+  return {
+    before: { ...s, ...before, ...(later ? without : {}) },
+    after: { ...rest, ...after, ...(later ? {} : without), tz: zoneOf(s), weeks: 1, live: null, gone: [], ...(s.guests ? { guests: s.guests.map(({ email, name }) => ({ email, ...(name ? { name } : {}) })) } : {}), from: id },
+  };
+}
+/** This time and the ones after: the series ends before it, and what comes instead (none: it was taken out) starts in the
+ *  same write, with the later lessons. */
+export async function changeFrom(s: Session, cut: Cut, to: New | null): Promise<{ id: string; undo: Undo }> {
+  const ref = doc(col);
+  const undo = await change([
+    { id: s.id, from: s, to: cut.before },
+    ...(to ? [{ id: ref.id, from: null, to: { ...byMe(to), from: s.id, at: Date.now(), id: ref.id } }] : []),
+  ], { set: 'new', moves: moves(s, movedTimes(cut.after, to)) });
+  return { id: ref.id, undo };
+}
+/** How many of its times are over already, from its time number `from` on. */
+export const timesOver = (s: Session, from = 0, now = Date.now()) => [...timesOf(s)].filter(([i, t]) => i >= from && t + s.mins * 60000 <= now).length;
+/** Whether this is the first, or the last, of the times it happens. */
+export const placeIn = (o: Occurrence) => { const all = [...timesOf(o.s).keys()]; return { first: all[0] === o.week, last: all[all.length - 1] === o.week }; };
+/** The first thing already in the calendar while a session happens: now, or in the next eight weeks it repeats. */
+export function clashOf(s: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, others: Session[], now = Date.now()): { o: Occurrence; start: number } | undefined {
+  const end = s.start + 56 * DAY;
+  const theirs = occurrences(others, s.start, end);
+  for (const a of occurrences([{ ...s, id: '' } as Session], Math.max(s.start, now), end)) for (const o of theirs) if (o.start < a.end && a.start < o.end) return { o, start: a.start };
+}
 // One occurrence moves atomically with its replacement. If the new event cannot be saved,
 // the old week is still present in the original series. The replacement says which lesson it has now.
 export async function replaceOccurrence(series: Session, week: number, replacement: New) {
   const ref = doc(col), o = timeNo(series, week), stays = replacement.kind === 'class' && replacement.classId === series.classId;
   const undo = await change([
-    { id: ref.id, from: null, to: { tz: localZone(), ...replacement, from: series.id, at: Date.now(), id: ref.id } },
+    { id: ref.id, from: null, to: { tz: localZone(), ...byMe(replacement), from: series.id, at: Date.now(), id: ref.id } },
     { id: series.id, from: series, to: without(series, week) },
   ], {
     set: 'new',

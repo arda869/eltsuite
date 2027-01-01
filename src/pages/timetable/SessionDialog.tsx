@@ -5,7 +5,7 @@ import { ClassSelect } from '../../components/ClassPick';
 import { notice } from '../../schwa/store';
 import { Window } from '../../components/Window';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addSession, replaceOccurrence, saveSession, useZones, zoneOf, type Guest, type Session, type Undo } from '../../lib/sessions';
+import { addSession, changeFrom, replaceOccurrence, saveSession, useZones, zoneOf, type Cut, type Guest, type Session, type Undo } from '../../lib/sessions';
 import { editSeries, followDay } from '../../lib/series';
 import { nthOf, repeatOf, repeatText, timeAt, type Freq, type Repeat } from '../../lib/repeat';
 import { callLinkUrl, guestLink } from '../../lib/calls';
@@ -23,7 +23,7 @@ import type { ClassDoc, Item } from '../../lib/classes';
 import { clock, lengthText, MINS, niceStart, shortDay } from './dates';
 import { cleanUrl, defaultVideo, looksZoom, makeTeamsMeeting, prepareMicrosoft, saveVideoPrefs, useVideoPrefs, VIDEO_KINDS, warmTeams, type VideoKind } from '../../lib/meetings';
 import { useGcalSetting } from '../../lib/gcal';
-import { useMove } from './Pop';
+import { useMove, type Scope } from './Pop';
 
 // The full form, for everything: a class or a meeting, the lesson, when and in which time zone,
 // how often, where. The day and time are on the session's own clock.
@@ -33,9 +33,12 @@ const wallText = (hm: string) => {
   return new Date(Date.UTC(2020, 0, 1, h || 0, m || 0)).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 };
 
-// of: a repeating session being changed, opened on one of its times: that one on its own, or all of them.
+// A repeating session being changed, opened on one of its times: that one on its own, that one and the ones after (cut), or all.
+export type Changing = { s: Session; week: number; start: number; which: Scope; cut?: Cut };
+// onlineFor: for a new one, whether a class meets online. It follows the class until the teacher chooses.
+// clash: what else is in the calendar at that time, in words.
 // startFor: for a new one with no time chosen, the time to offer for a class. It follows the class until the teacher sets one.
-export function SessionDialog({ init, of, startFor, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: { s: Session; week: number; start: number; which: 'one' | 'all' }; startFor?: (classId: string) => number; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
+export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -57,8 +60,11 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
   // On a phone: what is asked for most first, the rest a tap away.
   const phone = usePhone(), [rest, setRest] = useState(!!init.notes || (!!init.tz && !sameClock(init.tz, localZone(), init.start ?? Date.now())));
   const [timed, setTimed] = useState(false); // the day or time was set by the teacher
+  const [placed, setPlaced] = useState(!onlineFor || (init.kind === 'class' && !!init.classId && init.online !== onlineFor(init.classId))); // where was chosen by the teacher
+  const pickWhere = (online: boolean) => (setPlaced(true), set({ online }));
+  const whereFor = (id?: string | null) => (!placed && id ? { online: onlineFor!(id) } : {});
   const pickClass = (v: string) => {
-    set({ classId: v, itemId: null });
+    set({ classId: v, itemId: null, ...whereFor(v) });
     if (timed || !startFor) return;
     const now = toFields(startFor(v), tz);
     pickDate(now.date);
@@ -75,7 +81,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
     if (!saved || read) return;
     setRead(true);
     setOpen(saved.open);
-    if (of?.which !== 'one') setCode(saved.code);
+    if (!of || of.which === 'all') setCode(saved.code);
     if (saved.guests.length) setGuests(saved.guests);
   }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
   const org = currentOrg(), shut = org?.outside === 'org' ? org.name || 'Your organisation' : '';
@@ -129,6 +135,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
   const changing = !!s.id || !!of;
   const lengths = [...new Set([...MINS, mins])].sort((a, b) => a - b);
   const at = date && time ? fromFields(date, time, tz) : NaN;
+  const clashes = clash && Number.isFinite(at) ? clash({ start: at, mins, repeat: rep, tz }) : undefined;
   const here = localZone();
   const away = !sameClock(tz, here, at || Date.now());
   const theirs = Number.isFinite(at)
@@ -141,7 +148,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
     const teams = s.online && vk === 'teams' && !(init.video?.kind === 'teams' && init.video.url) ? warmTeams() : null;
     setBusy(true);
     const picked0 = fromFields(date, time, tz);
-    const all = of?.which === 'all' ? editSeries(of.s, of.start, picked0, rep, tz) : null;
+    const all = of && of.which !== 'one' ? editSeries(of.cut?.after ?? of.s, of.start, picked0, rep, tz) : null;
     // The first time by its rule. For a series already going, where it is now is the time that was opened.
     const start = all?.start ?? (rep ? timeAt({ start: picked0, repeat: rep }, tz, 0) ?? picked0 : picked0);
     let video: Session['video'] = null;
@@ -161,12 +168,14 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
     }
     const meet = s.kind === 'meeting';
     const kept = meet ? guests : [];
-    const gone = [...(init.gone ?? []), ...(init.guests ?? []).filter((g) => g.sent && !kept.some((k) => k.email === g.email))];
+    // A session of its own: whoever isn't invited to it was never told about it.
+    const gone = of && of.which !== 'all' ? [] : [...(init.gone ?? []), ...(init.guests ?? []).filter((g) => g.sent && !kept.some((k) => k.email === g.email))];
     const base = { ...s, showNotes: outside && showNotes, video, tz, title, start, weeks: 1, repeat: rep, skip: all?.skip ?? [], guests: kept, gone, hasGuests: kept.length > 0 || gone.length > 0, classId: s.kind === 'class' ? s.classId : null, itemId: s.kind === 'class' ? s.itemId ?? null : null, attendees: s.kind === 'meeting' ? s.attendees ?? [] : [], names: Object.fromEntries((s.attendees ?? []).flatMap((a) => { const name = colleagues.find((p) => p.key === a)?.name ?? s.names?.[a]; return name ? [[a, name]] : []; })) };
     try {
       let id = s.id;
       let undo: Undo | undefined;
       if (of?.which === 'one') ({ id, undo } = await replaceOccurrence(of.s, of.week, { ...base, live: null } as Omit<Session, 'id'>));
+      else if (of?.cut) ({ id, undo } = await changeFrom(of.s, of.cut, { ...base, live: null } as Omit<Session, 'id'>));
       else if (id) undo = await saveSession(base as Session, true);
       else id = await addSession({ ...base, owner: me.uid, ownerName: me.name, live: null } as Omit<Session, 'id'>);
       // Guests join an ELT Suite room with the meeting's guest link, made once.
@@ -204,7 +213,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               ['meeting', 'A meeting'],
             ] as const
           ).map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={s.kind === k} className={s.kind === k ? 'on' : ''} onClick={() => set({ kind: k, online: k === 'meeting' ? true : s.online })}>
+            <button key={k} type="button" role="radio" aria-checked={s.kind === k} className={s.kind === k ? 'on' : ''} onClick={() => set({ kind: k, online: k === 'meeting' ? true : s.online, ...(k === 'class' ? whereFor(s.classId) : {}) })}>
               {l}
             </button>
           ))}
@@ -219,7 +228,7 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
               <span>Lesson to teach</span>
               <Select label="Lesson" value={s.itemId ?? ''} options={[{ v: '', label: 'Choose later' }, ...lessons.map((l) => ({ v: l.id, label: l.title }))]} onChange={(v) => set({ itemId: v || null })} />
             </div>
-            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : `If you choose a lesson, learners see the time${phone ? '.' : ' and Start teaching opens the lesson live.'}`}</span>
+            <span className="hint ttb-span">{rep ? 'This lesson is for the first time only. Choose the others in the calendar as you plan them.' : `Learners see when the class is. If you choose a lesson, they see its name too, unless the lesson is hidden.${phone ? '' : ' Start teaching then opens the lesson live.'}`}</span>
           </div>
         ) : (
           <div className="field">
@@ -247,6 +256,8 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
             <Select label="How long" value={String(mins)} options={lengths.map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => set({ mins: Number(v) })} />
           </div>
         </div>
+        {clashes && <span className="hint" role="status">{clashes}</span>}
+        {of?.cut && <span className="hint">The sessions before {shortDay(of.start)} stay as they are.</span>}
         {of?.which === 'one' ? <span className="hint">Only this session changes.</span> : <RepeatField rep={rep} onChange={setRep} date={date} time={time} tz={tz} />}
         {(!phone || rest) && <div className="field ttb-tzf">
           <span>Time zone</span>
@@ -261,10 +272,10 @@ export function SessionDialog({ init, of, startFor, classes, items, me, onClose,
         <div className="field">
           <span>Where</span>
           <span className="seg small-seg" role="radiogroup" aria-label="Where">
-            <button type="button" role="radio" aria-checked={!!s.online} className={s.online ? 'on' : ''} onClick={() => set({ online: true })}>
+            <button type="button" role="radio" aria-checked={!!s.online} className={s.online ? 'on' : ''} onClick={() => pickWhere(true)}>
               Online
             </button>
-            <button type="button" role="radio" aria-checked={!s.online} className={!s.online ? 'on' : ''} onClick={() => set({ online: false })}>
+            <button type="button" role="radio" aria-checked={!s.online} className={!s.online ? 'on' : ''} onClick={() => pickWhere(false)}>
               In person
             </button>
           </span>

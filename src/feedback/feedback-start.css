@@ -41,7 +41,7 @@
   .fbs-due p { flex: 1 0 calc(100% + 14px); order: 1; margin-right: -14px; font-size: 14px; }
   .fbs-due h2 { flex: 1; }
 }
-html[data-phone] .fbs .btn, html[data-phone] .fbs-due .btn, html[data-phone] .fbs-show .btn, html[data-phone] .fbs-due h2 { min-height: 44px; }
+html[data-phone] .fbs .btn, html[data-phone] .fbs-show, html[data-phone] .fbs-due .btn, html[data-phone] .fbs-show .btn, html[data-phone] .fbs-due h2 { min-height: 44px; }
 html:root[data-phone] .af .fbs-show .af-show { width: fit-content; } html:root[data-phone] .af .fbs-show .af-show > button { flex: none; }
 html[data-phone] .af-table.is-tasks { --af-cols: minmax(0, 1fr) auto; }
 html[data-phone] .is-tasks .af-open { height: 84px; }

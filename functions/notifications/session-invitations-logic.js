@@ -40,6 +40,8 @@ export function nextTime(s, now, late = 0) {
   });
   return found;
 }
+/** The last time it really happens: the last that isn’t taken out. */
+function lastTime(s) { let last = null; eachTime(s, zoneOf(s), (i, t) => { if (!s.skip?.includes(i)) last = t; }); return last; }
 /** Whether a class's session has a video room a visitor could join: online, in our own room, and not a face-to-face lesson. */
 export async function hasClassRoom(db, s) {
   if (s?.kind !== 'class' || !s.classId || !s.online || isExternal(s)) return false;
@@ -81,7 +83,7 @@ const olderPrint = (s, f) => hash([s.title, s.start, s.mins, f.tz, s.repeat ?? n
 
 /** kind: 'new', 'changed', 'cancelled' (the session is gone) or 'removed' (this person isn't invited any more). */
 export function sessionEmail({ f, kind, by, id, seq, to, address, now }, own = null) {
-  const { tz } = f, first = by.split(' ')[0], at = kind === 'cancelled' || kind === 'removed' ? f.start : nextTime(f, now) ?? f.start, over = kind === 'cancelled' || kind === 'removed';
+  const { tz } = f, first = by.split(' ')[0], over = kind === 'cancelled' || kind === 'removed', next = nextTime(f, now), ended = !over && next === null && isSeries(f), at = over ? f.start : next ?? (ended ? lastTime(f) : null) ?? f.start;
   const long = (t) => new Date(t).toLocaleString('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' at ', ', ');
   const clock = (t) => new Date(t).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
   const zone = new Intl.DateTimeFormat('en-GB', { timeZone: tz, timeZoneName: 'long' }).formatToParts(new Date(at)).find((x) => x.type === 'timeZoneName')?.value ?? tz;
@@ -89,7 +91,7 @@ export function sessionEmail({ f, kind, by, id, seq, to, address, now }, own = n
   const inSuite = f.url.startsWith(`${SITE}/call/`), where = !f.online ? f.place || 'In person' : inSuite ? 'Online, in ELT Suite. You don’t need an account.' : 'Online';
   const said = {
     new: `${by} has invited you to ${f.lesson ? 'an online lesson' : 'a meeting'}.`,
-    changed: `${by} has changed this ${what}. The new details are below. Open the attachment to update your calendar.`,
+    changed: ended ? `${by} has ended this ${what}. The time below was the last one. Open the attachment to update your calendar.` : `${by} has changed this ${what}. The new details are below. Open the attachment to update your calendar.`,
     cancelled: `${by} has cancelled this ${what}${repeats ? ', including every repeat' : ''}. Open the attachment to remove it from your calendar.`,
     removed: `${by} has taken back your invitation to this ${what}, so you can’t join it now. Open the attachment to remove it from your calendar.`,
   }[kind];
@@ -97,7 +99,7 @@ export function sessionEmail({ f, kind, by, id, seq, to, address, now }, own = n
   const day = new Date(at).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
   const subject = inWords(`${{ new: 'Invitation', changed: 'Changed', cancelled: 'Cancelled', removed: 'Invitation taken back' }[kind]}: ${f.title}, ${day}`);
   const facts = [['When', when], ...(repeats ? [['Repeats', repeats]] : []), ['Where', where], ['With', by]];
-  const joining = over || !f.online || !f.url ? '' : f.lesson && !f.outside ? `Open the link a few minutes early to check your camera and microphone. Type your name, and you’ll join when ${first} lets you in.` : '';
+  const shut = over || ended, joining = shut || !f.online || !f.url ? '' : f.lesson && !f.outside ? `Open the link a few minutes early to check your camera and microphone. Type your name, and you’ll join when ${first} lets you in.` : '';
   const foot = `You get this because ${by} added ${to} to a ${what} in ELT Suite. If you don’t know ${by}, you can ignore this email.`;
   const last = over ? 'There’s nothing else you need to do.' : 'The calendar invitation is attached. If it doesn’t appear in your calendar, open the attachment to add it.';
   const notes = !over && f.notes ? f.notes : null, note = notes ? notesText(notes) : '';
@@ -105,13 +107,13 @@ export function sessionEmail({ f, kind, by, id, seq, to, address, now }, own = n
   const details = callout(facts.map(([a, b]) => `<b>${a}:</b> ${esc(b)}`).join('<br>'));
   const ctx = {
     values: { email: to, title: f.title, teacher: by, teacherFirst: first, thing: what, aThing: f.lesson ? 'an online lesson' : 'a meeting', when, day, repeats, everyRepeat: repeats ? 'including every repeat' : '', where },
-    facts: { online: !!f.online, waits: !!joining }, links: { join: over || !f.online ? '' : f.url },
+    facts: { online: !!f.online, waits: !!joining }, links: { join: shut || !f.online ? '' : f.url },
     parts: { details: { html: details, text: facts.map(([a, b]) => `${a}: ${b}`).join('\n') }, notes: { html: notes ? block(notes) : '', text: note } },
   };
   return fromTemplate(EMAIL[`session-${kind}`], own, ctx, {
     subject,
-    html: frame({ title: subject, preview: over ? said : `${by} · ${when}`, body: pad(kicker(top) + h1(f.title) + p(esc(said)) + details + (!over && f.online && f.url ? button(f.url, `Join the ${what}`) + small(`Or open this link: ${esc(f.url)}`) + (joining ? small(esc(joining)) : '') : '') + (notes ? block(notes) : '') + small(esc(last))), footer: esc(foot) }),
-    text: [`${top}: ${f.title}`, said, facts.map(([a, b]) => `${a}: ${b}`).join('\n'), ...(!over && f.online && f.url ? [`Join the ${what}: ${f.url}`, ...(joining ? [joining] : [])] : []), ...(note ? [note] : []), last, foot].map(inWords).join('\n\n'),
+    html: frame({ title: subject, preview: over ? said : `${by} · ${when}`, body: pad(kicker(top) + h1(f.title) + p(esc(said)) + details + (!shut && f.online && f.url ? button(f.url, `Join the ${what}`) + small(`Or open this link: ${esc(f.url)}`) + (joining ? small(esc(joining)) : '') : '') + (notes ? block(notes) : '') + small(esc(last))), footer: esc(foot) }),
+    text: [`${top}: ${f.title}`, said, facts.map(([a, b]) => `${a}: ${b}`).join('\n'), ...(!shut && f.online && f.url ? [`Join the ${what}: ${f.url}`, ...(joining ? [joining] : [])] : []), ...(note ? [note] : []), last, foot].map(inWords).join('\n\n'),
     icalEvent: {
       method: over ? 'CANCEL' : 'REQUEST',
       filename: over ? 'cancel.ics' : 'invite.ics',
@@ -237,9 +239,11 @@ export async function deliverSession({ db, auth, send, from, id, now = Date.now(
   // A meeting cancelled before this server knew it: what its guests were told is on the session.
   const f = shown ?? (s ? { title: line(s.title, 120) || 'Meeting', start: s.start, mins: s.mins, tz: zoneOf(s), repeat: s.repeat ?? null, weeks: s.weeks ?? 1, skip: s.skip ?? [], online: !!s.online, place: s.place ?? '', url: '', notes: null } : null);
   const fp = facts ? await print(facts) : '', older = facts && s.kind === 'meeting' && !inv?.told ? await olderPrint(s, facts) : null;
-  const by = inv?.by ?? s?.owner ?? inv?.owner, me = await maySend(db, auth, by), ends = f ? endOf(f) : 0, over = ends !== null && ends < now;
-  const want = facts && !over ? guestsOf(s, inv) : [];
+  const by = inv?.by ?? s?.owner ?? inv?.owner, me = await maySend(db, auth, by), ends = f ? endOf(f) : 0, past = ends !== null && ends < now;
   const known = new Set((inv?.told ?? s?.guests ?? []).filter((t) => t.h).map((t) => t.email));
+  // A series ended after its last lesson: the times still to come are gone. Everyone who was told of them hears it, once.
+  const before = inv?.facts ? endOf(inv.facts) : 0, cut = past && !!facts && isSeries(s) && known.size > 0 && (before === null || before >= now || !!inv.due), over = past && !cut;
+  const want = facts && !over ? guestsOf(s, inv).filter((a) => !cut || known.has(a)) : [];
   const refused = me.why ? new Set() : await blocked(db, by, me.email, want.filter((a) => !known.has(a)));
 
   let jobs = [], seq = 0, why = me.why ?? '';
@@ -326,7 +330,9 @@ export async function deliverSession({ db, auth, send, from, id, now = Date.now(
 async function forgetSession(db, id, code, s) {
   if (code) await db.doc(`visitorLinks/${code}`).delete();
   await db.doc(`sessionInvites/${id}`).delete();
-  if (s?.cancelled) { if (s.guest) await db.doc(`callLinks/${s.guest}`).delete(); await db.doc(`sessions/${id}`).delete(); }
+  // A meeting made from this one has the same link for its guests.
+  const shared = s?.guest ? (await db.collection('sessions').where('guest', '==', s.guest).get()).size > 1 : false;
+  if (s?.cancelled) { if (s.guest && !shared) await db.doc(`callLinks/${s.guest}`).delete(); await db.doc(`sessions/${id}`).delete(); }
 }
 
 /** Everything still to send, for the job that runs beside the server's own sending. */
