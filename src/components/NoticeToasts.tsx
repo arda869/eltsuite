@@ -3,9 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { tell } from '../lib/ask';
 import type { ClassDoc } from '../lib/classes';
+import { COVER_ENDED } from '../lib/cover';
 import { roleIn, useTeacherClasses } from '../lib/coteach';
 import { keepKnown } from '../lib/lastKnown';
 import { didWhat, useTags, type Tag } from '../lib/notices';
+import { newsLine } from '../lib/newsLine';
+import { newsRead, useReportNews } from '../lib/safety';
 import { useMessagesHidden } from './messagesList';
 import { UiIcon } from './UiIcon';
 
@@ -67,10 +70,20 @@ function useCoverEnds(classes: ClassDoc[] | null, uid?: string) {
       keepKnown(`class ${id}`, undefined);
       if (at !== `/class/${id}` && !at.startsWith(`/class/${id}/`)) continue;
       navigate('/classes', { replace: true });
-      void tell(`Your days as cover teacher of ${name} have ended. What you marked and wrote stays with the class.`);
+      void tell(COVER_ENDED(name));
     }
     had.current = new Map(classes.filter((c) => roleIn(c, uid) === 'cover').map((c) => [c.id, c.name]));
   }, [classes, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** An admin took this teacher out of the organisation: said once, on their next visit, wherever they are. */
+function useLeftNews(uid: string | undefined, quiet: boolean) {
+  const left = useReportNews(uid).find((n) => n.kind === 'left'), said = useRef('');
+  useEffect(() => {
+    if (!left || quiet || said.current === left.id) return;
+    said.current = left.id;
+    void tell(newsLine(left)).then(() => newsRead(left.id)).catch(() => {});
+  }, [left?.id, quiet]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** A teacher's, on every page and for all their classes. Not while teaching live: they wait until the lesson ends. */
@@ -80,6 +93,7 @@ export function TeacherTags() {
   const { classes } = useTeacherClasses(teacher ? user?.uid : undefined);
   const live = useMessagesHidden();
   useCoverEnds(classes, user?.uid);
+  useLeftNews(teacher ? user?.uid : undefined, live);
   if (!teacher || live || !classes?.length) return null;
   return <TagCards classIds={classes.filter((c) => c.status === 'active').map((c) => c.id)} to="teacher" link={(n) => (n.itemId === 'check' ? n.link || `/class/${n.classId}` : n.itemId === 'disc' ? `/class/${n.classId}?tab=discussion&thread=${n.taskId}` : `/class/${n.classId}/lesson/${n.itemId}?task=${n.taskId}`)} />;
 }

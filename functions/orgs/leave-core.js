@@ -117,6 +117,8 @@ async function leave(db, me, data, now) {
     // Out of an organisation, its plan and space stay with it. A plan the teacher pays for themselves is theirs.
     tx.set(db.doc(`accounts/${uid}`), next ? { org: to, ...(invite ? { invite } : { plan: next.plan ?? 'school', limitGb: next.limitGb ?? 50 }) } : { org: null, ...ownPlan(account), limitGb: FieldValue.delete() }, { merge: true });
     if (invite) tx.update(db.doc(`orgInvites/${invite}`), { status: 'accepted', uid, answeredAt: now });
+    // Said to them once, on their next visit (src/components/NoticeToasts.tsx). A teacher who moved, or chose to go, knows.
+    if (!self && !to) tx.set(db.doc(`reportNews/left_${orgId}_${uid}`), { to: uid, kind: 'left', school: String(org.name ?? '').slice(0, 120), at: now });
     tx.set(ref, { org: orgId, uid, name, email, to, self, by: me.uid, byName: by, at: now, run: now, also, give, classes: note?.state === 'going' ? note.classes : {}, state: 'going' });
     tx.set(db.doc(`orgs/${orgId}/log/leaver_${uid}_${now}`), { by: me.uid, byName: by, at: now, what: self ? 'Left the organisation' : to ? 'Moved a teacher to another organisation' : 'Removed a teacher', detail: name });
   });
