@@ -332,6 +332,7 @@ export async function runTransaction<T>(_db: unknown, fn: (t: unknown) => Promis
     const stale = () => [...read].some(([path, was]) => JSON.stringify(all()[path] ?? null) !== was);
     if (paths.length && turn < 5 && stale()) continue;
     write(ops);
+    if (paths.length) await beforeOperation('answer', paths[0], false); // done, and the connection went before it was said
     return out;
   }
 }

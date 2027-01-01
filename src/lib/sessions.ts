@@ -190,6 +190,8 @@ export async function addSession(s: New) {
   await change([{ id: ref.id, from: null, to: { tz: localZone(), ...s, at: Date.now(), id: ref.id } }], { set: true });
   return ref.id;
 }
+/** Several new ones in one write, with their ids: the times of a class. Doing it again with the same ones makes nothing twice. */
+export const addSessions = (list: Session[]): Promise<Undo> => change(list.map((to) => ({ id: to.id, from: null, to })));
 /** chose: the teacher saw this time's lesson and said which it is now, also none (the form, the card's Choose). */
 export async function saveSession(s: Session, chose = false): Promise<Undo> {
   const now = await getDoc(doc(col, s.id)), from = now.exists() ? ({ ...(now.data() as New), id: s.id } as Session) : s;

@@ -573,6 +573,7 @@ export const DATA = {
   ],
   classSettings: [
     ["About",[],"About the class In a language class, lessons don’t show the teacher training tools: language analysis cards, lesson plans, observation forms, video comments and loop input notes. To get them back, change this setting again. Course"],
+    ["Class times",[],""],
     ["Looks",[],"Style"],
     ["Meeting link",[],"Your own meeting link Meeting link Zoom, Google Meet, Microsoft Teams or any other link. Learners get a Join call button. Meeting ID (optional) Passcode (optional) When learners see the link Only during a live lesson From 15 minutes before the lesson Always"],
     ["Live",["Show learners where I am","Show me where learners are"],"Live lessons While teaching Show learners where I am Learners see which task you’re teaching Show me where learners are See which task each learner is doing Sounds and videos in live lessons Outside live lessons, learners always play sounds themselves."],

@@ -381,9 +381,6 @@ html:root .wn .ttb-rep-row input[type='number'] { width: 64px; height: 36px; }
 html:root .wn .ttb-rep-row .df input { width: 168px; height: 36px; }
 .ttb-rep-row input[type='number'] { padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
 .ttb-rep-row .df input { padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
-.ttb-days { display: flex; gap: 6px; }
-.ttb-days button { width: 34px; height: 34px; border: 1px solid var(--hair-strong); border-radius: 50%; background: var(--paper); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
-.ttb-days button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
 .ttb-rep-box .seg { flex-wrap: wrap; }
 /* Guests from outside, by email. */
 .ttb-guests { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
@@ -433,7 +430,7 @@ html:root[data-phone] .ttb-quick-times :is(input, .sel) { box-sizing: border-box
 .ttb-rest { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 4px; border: 0; border-block: 1px solid var(--hair); background: none; color: var(--ink); font: 500 16px/1.35 var(--sans); text-align: left; }
 html[data-phone] .ttb-dialog .ttb-two { grid-template-columns: minmax(0, 1fr); }
 html[data-phone] .ttb-dialog .ttb-when { grid-template-columns: repeat(2, minmax(0, 1fr)); } html[data-phone] .ttb-dialog .ttb-when > :first-child { grid-column: 1 / -1; }
-html[data-phone] .ttb-days button { width: 44px; height: 44px; } html[data-phone] .ttb-chip button[aria-label^='Remove'] { width: 44px; height: 44px; }
+html[data-phone] .ttb-chip button[aria-label^='Remove'] { width: 44px; height: 44px; }
 html[data-phone] .ttb-tick { min-height: 44px; }
 html[data-phone] :is(.ttb-toast button, .ttb-toast .ttb-toast-x) { min-width: 44px; height: 44px; }
 

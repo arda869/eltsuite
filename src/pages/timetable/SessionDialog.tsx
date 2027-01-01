@@ -20,7 +20,8 @@ import { Select, MultiSelect } from '../../components/Select';
 import { useDirectory } from '../../lib/directory';
 import { closeUnlessTyped, tell } from '../../lib/ask';
 import type { ClassDoc, Item } from '../../lib/classes';
-import { clock, lengthText, MINS, niceStart, shortDay } from './dates';
+import { clock, niceStart, shortDay } from './dates';
+import { DAY_NAMES, DayPicks, LengthSelect, PLACE, WherePick } from './FormParts';
 import { cleanUrl, defaultVideo, looksZoom, makeTeamsMeeting, prepareMicrosoft, saveVideoPrefs, useVideoPrefs, VIDEO_KINDS, warmTeams, type VideoKind } from '../../lib/meetings';
 import { useGcalSetting } from '../../lib/gcal';
 import { useMove, type Scope } from './Pop';
@@ -133,7 +134,6 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
   const invites = s.kind === 'meeting' || (!shut && (byLink || (!!s.online && vk !== 'eltsuite')));
   const outside = byLink || (invites && guests.length > 0);
   const changing = !!s.id || !!of;
-  const lengths = [...new Set([...MINS, mins])].sort((a, b) => a - b);
   const at = date && time ? fromFields(date, time, tz) : NaN;
   const clashes = clash && Number.isFinite(at) ? clash({ start: at, mins, repeat: rep, tz }) : undefined;
   const here = localZone();
@@ -253,7 +253,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
           </label>
           <div className="field">
             <span>How long</span>
-            <Select label="How long" value={String(mins)} options={lengths.map((m) => ({ v: String(m), label: lengthText(m) }))} onChange={(v) => set({ mins: Number(v) })} />
+            <LengthSelect mins={mins} onChange={(m) => set({ mins: m })} />
           </div>
         </div>
         {clashes && <span className="hint" role="status">{clashes}</span>}
@@ -271,14 +271,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
         </div>}
         <div className="field">
           <span>Where</span>
-          <span className="seg small-seg" role="radiogroup" aria-label="Where">
-            <button type="button" role="radio" aria-checked={!!s.online} className={s.online ? 'on' : ''} onClick={() => pickWhere(true)}>
-              Online
-            </button>
-            <button type="button" role="radio" aria-checked={!s.online} className={!s.online ? 'on' : ''} onClick={() => pickWhere(false)}>
-              In person
-            </button>
-          </span>
+          <WherePick online={!!s.online} onChange={pickWhere} />
           {s.online ? (
             <div className="ttb-video">
               <Select label="Video" value={vk} options={VIDEO_KINDS.map((v) => ({ v: v.k, label: v.label }))} onChange={pickVideo} />
@@ -311,7 +304,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
               )}
             </div>
           ) : (
-            <input value={s.place ?? ''} onChange={(e) => set({ place: e.target.value })} placeholder="Room 4, or the address" aria-label="Where" />
+            <input value={s.place ?? ''} onChange={(e) => set({ place: e.target.value })} placeholder={PLACE} aria-label="Where" />
           )}
         </div>
         {phone && !rest && <button type="button" className="ttb-rest" onClick={() => setRest(true)}><span>Time zone and notes</span><Chevron side size={16} /></button>}
@@ -325,8 +318,6 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
 }
 
 // How it repeats, as in a calendar: the kind, how often, on which days, and until when.
-const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const NTH = ['first', 'second', 'third', 'fourth', 'fifth'];
 const UNIT: Record<Freq, [string, string]> = { day: ['day', 'days'], week: ['week', 'weeks'], month: ['month', 'months'], year: ['year', 'years'] };
 function RepeatField({ rep, onChange, date, time, tz }: { rep: Repeat | null; onChange: (r: Repeat | null) => void; date: string; time: string; tz: string }) {
@@ -372,16 +363,7 @@ function RepeatField({ rep, onChange, date, time, tz }: { rep: Repeat | null; on
             </label>
           )}
           {rep.freq === 'week' && (
-            <span className="ttb-days" role="group" aria-label="On these days">
-              {DAYS.map((l, i) => {
-                const on = days.includes(i);
-                return (
-                  <button key={i} type="button" className={on ? 'on' : ''} aria-pressed={on} aria-label={DAY_NAMES[i]} onClick={() => set({ days: on ? (days.length > 1 ? days.filter((x) => x !== i) : days) : [...days, i].sort((a, b) => a - b) })}>
-                    {l}
-                  </button>
-                );
-              })}
-            </span>
+            <DayPicks label="On these days" days={days} onToggle={(i) => set({ days: days.includes(i) ? (days.length > 1 ? days.filter((x) => x !== i) : days) : [...days, i].sort((a, b) => a - b) })} />
           )}
           {(rep.freq === 'month' || rep.freq === 'year') && (
             <span className="seg small-seg" role="radiogroup" aria-label="On which day">

@@ -13,13 +13,18 @@ import './class-windows.css';
 import { type LessonStyle } from '../lib/lessonStyle';
 import { TrainingProfileFields, courseForProfile, defaultTrainingProfile, NO_COURSE, profileForCourse } from '../training/TrainingProfileFields';
 import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
-import { classDefaults, currentOrg, isTrainerIn, useAccount, type Account } from '../lib/admin';
+import { classDefaults, currentOrg, isTrainerIn, useAccount, useAppOn, type Account } from '../lib/admin';
 import { LimitError } from '../lib/limitError';
 import { LevelPicker } from './LevelPicker';
 import { SuggestionInput } from './SuggestionInput';
-import { useState } from 'react';
-import { createClass, TRAINING_ADDS, type ClassKind } from '../lib/classes';
+import { useRef, useState } from 'react';
+import { classIsMade, createClass, newClassId, TRAINING_ADDS, type ClassKind } from '../lib/classes';
 import { theme, THEMES, type ThemeKey } from '../lib/themes';
+import { hasTimes, keepTimes, seriesOf, sessionsFor, startTimes } from '../lib/classTimes';
+import { useVideoPrefs } from '../lib/meetings';
+import { localZone } from '../lib/tz';
+import { notice } from '../schwa/store';
+import { ClassTimesFields, timesFault, videosFor } from '../pages/timetable/ClassTimes';
 import { AGE_GROUP } from '../../functions/messaging/class-rules.js';
 
 const COURSES = ['CELTA', 'CertTESOL', 'Delta Module 1', 'Delta Module 2', 'Delta Module 3', 'DipTESOL', 'TKT', 'In-service training', 'MA TESOL'];
@@ -43,19 +48,32 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
   const [end, setEnd] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
+  // Its times go in the teacher's own calendar: not with Calendar off, nor from somebody else's account.
+  const appOn = useAppOn(), calendar = appOn('timetable') && user?.uid === teacherId, [times, setTimes] = useState(startTimes), meets = calendar && times.days.length > 0, prefs = useVideoPrefs(calendar ? teacherId : undefined);
+  // One id for as long as the window is open: pressed again after the connection went, it is never made twice.
+  const made = useRef({ id: '', tried: false });
 
   async function submit() {
-    if (!name.trim() || !(ages || kind === 'training')) return;
+    if (busy || missing.length) return;
     if (start && end && end < start) {setMore(true);setError('The finish date must be on or after the start date.');return;}
     if (kind === 'training' && trainingBlock(teacherId, account)) { setError(trainingBlock(teacherId, account)); return; }
+    const fault = meets ? timesFault(times, start, end) : '';
+    if (fault) { setError(fault); return; }
     setBusy(true);
     setError('');
     try {
       const org = currentOrg();
       const pol = org?.policy;
       let opened = false;
-      await makeThing({ kind: 'class', line: 'Making your class…', thing: 'class', where: 'Classes', opens: fetchClassPage, failed: (e) => { throw e; } }, async () => `/class/${await createClass(teacherId, { teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), ages: kind === 'training' ? 'adults' : ages!, policy: pol, level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile:{...learningProfile,ageGroup:AGE_GROUP[ages!]}}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } })}`, (to) => { opened = true; onCreated(to.slice('/class/'.length)); });
+      await makeThing({ kind: 'class', line: 'Making your class…', thing: 'class', where: 'Classes', opens: fetchClassPage, failed: (e) => { throw e; } }, async () => {
+        const id = (made.current.id ||= newClassId()), again = made.current.tried;
+        if (again && await classIsMade(id)) return `/class/${id}`;
+        const series = meets ? seriesOf(times, { from: start, until: end, tz: localZone() }) : [], videos = meets && times.online ? await videosFor(series, prefs, teacherId, name.trim()) : [];
+        made.current.tried = true;
+        await createClass(teacherId, { id, sessions: sessionsFor(series, { id, name: name.trim() }, { uid: teacherId, name: user?.displayName || 'Teacher' }, times, videos), teacherName: user?.uid === teacherId ? user.displayName : null, name: name.trim(), ages: kind === 'training' ? 'adults' : ages!, policy: pol, level: kind === 'training' ? course.trim() || NO_COURSE : level, themeColor, lessonStyle, kind, org: org?.id, extra: { ...classDefaults(pol), ...(kind==='language'?{learningProfile:{...learningProfile,ageGroup:AGE_GROUP[ages!]}}:{trainingProfile}), ...(start || end ? { dates: { start: start || null, end: end || null } } : {}) } });
+        if (meets) { keepTimes(times); notice(['session-made', { cls: id, start: series[0].start, repeats: true }], { item: `${id}-0` }); }
+        return `/class/${id}`;
+      }, (to) => { opened = true; onCreated(to.slice('/class/'.length)); });
       if (!opened) onClose(); // left before it was made
     } catch (err) {
       console.error(err);
@@ -65,15 +83,15 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
   }
 
   // Closing by mistake never throws away what was filled in.
-  const filled = JSON.stringify([name.trim(), ages, start, end, course, trainingProfile, learningProfile]);
+  const filled = JSON.stringify([name.trim(), ages, start, end, course, trainingProfile, learningProfile, times.days]);
   const [opened] = useState(filled);
   const close = () => void closeUnlessTyped(filled !== opened, onClose);
-  const missing = [!name.trim() && 'a class name', kind !== 'training' && !ages && 'how old your learners are'].filter(Boolean);
+  const missing = [!name.trim() && 'a class name', kind !== 'training' && !ages && 'how old your learners are', meets && !hasTimes(times) && 'a start time'].filter(Boolean);
   const training = kind === 'training', trainer = !trainingBlock(teacherId, account), colour = theme(themeColor);
   const pick = <ClassKindPicker kind={kind} onChange={setKind} uid={teacherId} />;
   return (
     <Window title="Make a class" size="md" steady className="new-class" onClose={close} closeDisabled={busy} onSubmit={() => void submit()}
-      note={error ? <span className="error" role="alert">{error}</span> : missing.length ? `Still needed: ${missing.join(' and ')}` : undefined}
+      note={error ? <span className="error" role="alert">{error}</span> : missing.length ? `Still needed: ${[missing.slice(0, -1).join(', '), missing.at(-1)].filter(Boolean).join(' and ')}` : undefined}
       actions={<>
         <button type="button" className="btn" onClick={close} disabled={busy}>Cancel</button>
         <button type="submit" className="btn primary" disabled={busy || !!missing.length}>{busy ? 'Making the class…' : 'Make the class'}</button>
@@ -93,6 +111,7 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
         </label>
       )}
       {!training && <AgesField value={ages} org={currentOrg()} onChange={setAges} />}
+      {calendar && <ClassTimesFields title="Days and times (optional)" hint="Choose the days it meets, and the lessons appear in your calendar. You can add them later." value={times} onChange={setTimes} uid={teacherId} from={start} until={end} setFrom={setStart} setUntil={setEnd} />}
       <div className="field"><span>Colour</span>
         <div className="nc-colours" role="radiogroup" aria-label="Colour">
           {THEMES.map((c) => <button type="button" key={c.key} role="radio" aria-checked={themeColor === c.key} aria-label={c.name} title={c.name} style={{ background: c.accent }} onClick={() => setThemeColor(c.key)} />)}
@@ -100,10 +119,10 @@ export function NewClassDialog({ teacherId, onClose, onCreated }: { teacherId: s
       </div>
       <button type="button" className="nc-more" aria-expanded={more} onClick={(e) => { const b = e.currentTarget; setMore(!more); if (!more) requestAnimationFrame(() => b.scrollIntoView({ block: 'start', behavior: 'smooth' })); }}>
         <UiIcon name="next" size={16} />
-        <span><b>More details</b><small>Dates, details about your learners and how lessons look. You can add them later.</small></span>
+        <span><b>More details</b><small>{meets ? 'Details' : 'Dates, details'} about your learners and how lessons look. You can add them later.</small></span>
       </button>
       {more && <div className="nc-extra">
-        <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />
+        {!meets && <ClassDatesFields start={start} end={end} setStart={setStart} setEnd={setEnd} />}
         <LessonStylePicker value={lessonStyle} onChange={setLessonStyle} colour={themeColor} />
         {training ? <TrainingProfileFields value={trainingProfile} onChange={(v) => { setTrainingProfile(v); setCourse(courseForProfile(course, trainingProfile, v)); }} /> : <ClassProfileFields value={learningProfile} onChange={setLearningProfile} />}
         {!onlyTraining && !trainer && pick}

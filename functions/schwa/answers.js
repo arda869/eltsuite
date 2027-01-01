@@ -28,7 +28,7 @@ const A = [
   ['schwa', 'How do I turn Schwa off?', 'hide put away stop tips assistant helper schwa speak first quiet', 'Open Settings, then Notifications and tips. You can put me away there, or only stop me speaking first.', ['@settings', 'button:Notifications and tips']],
 
   // Classes
-  ['class-make', 'How do I make a class?', 'new class add create group set up course', 'Open Classes and press Make a class. Give the class a name and a level, and say how old your learners are.', ['@classes', 'button:Make a class']],
+  ['class-make', 'How do I make a class?', 'new class add create group set up course', 'Open Classes and press Make a class. Give the class a name and a level, and say how old your learners are. You can choose the days and times too.', ['@classes', 'button:Make a class']],
   ['learners-add', 'How do I add learners?', 'students pupils names list new learner put in class enrol', 'Open the class, then Learners, and press Add learners. Write one name on each line. Each learner gets a PIN.', ['@class', 'button:Learners*', 'button:Add learners']],
   ['learners-join', 'How do learners join my class?', 'students sign in code log in get in enter access class code register', 'Each learner needs the class code and their own PIN. The class code is at the top of the class.', ['@class', 'button:Class code*']],
   ['learner-sees', 'How do I get my learners to see this?', 'students find open lesson home page not there share give send', 'Learners sign in with the class code, their name and their PIN. The lesson is on their home page. If the lesson is hidden, choose Show to learners in the menu beside the lesson.', ['@class', 'button:Lessons*', 'lesson:More', 'item:Show to learners|Hide from learners']],
