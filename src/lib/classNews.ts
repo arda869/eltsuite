@@ -56,7 +56,7 @@ function dates(l: ClassTime[], tz: string, clocks = true) {
 }
 
 /** The message, in few words that a B1 learner knows. `again`: they have had one that isn't right any more. */
-export function newsText({ gone, came, other, was, now, until }: ClassNews, again = false, /** The first name, in a class of one. */ only = ''): string {
+export function newsText({ gone, came, other, was, now, until }: ClassNews, again = false): string {
   const tz = (came[0] ?? other[0] ?? gone[0]).tz, { clock, date, day } = words(tz), out: string[] = [];
   const on = new Map(now.map((t) => [minute(t), t])), changed = new Set([...came, ...other].map(minute)), many = (l: ClassTime[]) => l.length > 1;
   const sameDay = (a: ClassTime, b: ClassTime) => day(a.start) === day(b.start);
@@ -114,7 +114,7 @@ export function newsText({ gone, came, other, was, now, until }: ClassNews, agai
   for (const e of new Set(other.filter((t) => how(t).end).map(ending))) out.push(is(other.filter((t) => how(t).end && ending(t) === e), ['now finishes', 'now finish'], `at ${e}`));
   // Learners who join from anywhere, or a teacher who is somewhere else: whose clock it is.
   if ([...came, ...other, ...gone].some((t) => t.online) || !sameClock(tz, localZone())) out.push(/^(UTC|GMT|Etc\b|[A-Z]{3,4}$)/.test(tz) ? 'This is your teacher’s time.' : `This is ${cityOf(tz)} time.`);
-  return [`Hello ${only || 'everyone'}.${again ? ' Please don’t use the times in my last message.' : ''}`, ...out].join('\n');
+  return [`Hello everyone.${again ? ' Please don’t use the times in my last message.' : ''}`, ...out].join('\n');
 }
 
 // What each class's learners know, until they are told: kept on this device for a day, apart for each person who signs in.
