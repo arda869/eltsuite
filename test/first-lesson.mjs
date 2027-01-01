@@ -56,7 +56,7 @@ export const firstLessonJourneys = {
     await p.locator('.cw-ready-list li').nth(1).getByRole('button').click();
     await p.waitForURL(/\/class\/new\/lesson\//, { timeout: 60000 }); await p.locator('.task-frame .task-title').first().waitFor();
     const items = Object.entries(await read(p)).filter(([k]) => /^classes\/new\/items\/[^/]+$/.test(k)); assert.equal(items.length, 1);
-    assert.equal(items[0][1].title, three[1]); assert.equal(items[0][1].hidden, false); assert.ok(items[0][1].taskCount > 0);
+    assert.equal(items[0][1].title, three[1]); assert.equal(items[0][1].hidden, true, "a ready lesson waits for its teacher"); assert.ok(items[0][1].taskCount > 0);
 
     // The class has a lesson: no offer, and the whole menu.
     await p.goto(home); await p.locator('.cw-row').first().waitFor(); assert.equal(await p.locator('.cw-ready').count(), 0);
