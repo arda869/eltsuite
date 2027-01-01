@@ -80,7 +80,10 @@ async function writes(s, BASE, axe) {
     assert.ok(list.y >= 0 && list.y + list.height <= line.y + line.height, `the names for a tag are under the keyboard ${at}: ${JSON.stringify([list, line])}`); await p.keyboard.press('Escape'); await p.keyboard.press('Backspace'); await keyboard(p, 0);
     // Further up: a button goes back to the newest message, with how many came since.
     await p.goto(`${BASE}/people?c=${lenaChat}`); await p.locator('.bub').first().waitFor({ timeout: 60000 }); await p.addStyleTag({ content: '.chat-day { padding-bottom: 700px }' });
-    for (const y of [9999, 0]) { await p.locator('.chat-body').evaluate((e, y) => { e.scrollTop = y; }, y); await p.waitForTimeout(150); } const down = p.getByRole('button', { name: /^Go to the newest message/ }); await down.waitFor(); await fingers(p, '.chat-down', `the way down ${at}`);
+    const down = p.getByRole('button', { name: /^Go to the newest message/ });
+    // A chat that is still opening goes to its end by itself, so a busy computer may need to scroll up again.
+    for (let n = 0; n < 20 && !(await down.isVisible()); n++) for (const y of [9999, 0]) { await p.locator('.chat-body').evaluate((e, y) => { e.scrollTop = y; }, y); await p.waitForTimeout(150); }
+    await down.waitFor(); await fingers(p, '.chat-down', `the way down ${at}`);
     await p.evaluate(async (id) => { const { doc, getDoc } = await import('/test/mock/firestore.ts'), { db } = await import('/src/lib/firebase.ts'), { sendMsg } = await import('/src/lib/chat.ts'); await sendMsg({ id, ...(await getDoc(doc(db, 'chats', id))).data() }, { key: 't-lena', name: 'Lena Park', role: 'teacher' }, { text: 'One more thing.' }); }, lenaChat);
     await p.getByRole('button', { name: 'Go to the newest message. 1 new' }).tap(); await down.waitFor({ state: 'detached' });
     // Choosing people: the list is there first, not the keyboard.
