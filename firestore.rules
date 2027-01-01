@@ -1790,9 +1790,15 @@ service cloud.firestore {
       allow delete: if active() && resource.data.owner == request.auth.uid;
       // Flashcards and reading notes inside a file: everyone it is shared with reads; editors write.
       function fileData() { return get(/databases/$(database)/documents/sharedDocs/$(id)).data; }
-      // Comments on a file: everyone it is shared with reads; commenters and editors write their own.
+      // Comments on a file: the owner, and everyone who can comment, suggest or edit, reads them and writes their own.
+      // Somebody who can only view reads the file, and not what is said about it (the same as in a Collab document).
+      function readsComments() {
+        let file = fileData();
+        return file.owner == request.auth.uid
+          || (request.auth.uid in file.memberIds && file.members.get(request.auth.uid, {}).get('role', '') in ['edit', 'comment', 'suggest']);
+      }
       match /comments/{cid} {
-        allow read: if signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow read: if signedIn() && readsComments();
         allow create: if working() && request.resource.data.by == request.auth.uid
           && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role in ['edit', 'comment', 'suggest']);
         // People who can edit mark one done. Its writer changes its words, and everyone who can comment has one reaction of their own.
@@ -1824,7 +1830,7 @@ service cloud.firestore {
         allow write: if working() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
       }
       match /{part}/{rowId} {
-        allow read: if part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow read: if part != 'comments' && part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow write: if part != 'comments' && part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // A lesson file's task history, as in a class lesson (Version history in the task settings).

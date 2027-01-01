@@ -230,6 +230,9 @@ export function onSnapshot(target: DocRef | Q | CollRef, ...args: unknown[]) {
     .then(() => {
       // The rules let a learner look only at an exam of their own that has started, and a refused listener never tells again.
       if (target.type === 'document' && /\/examRuns\//.test(target.path) && !all()[target.path]) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+      // Nor does somebody who can only view a file read its comments.
+      const file = target.type !== 'document' && /^(sharedDocs\/[^/]+)\/comments$/.exec(target.path)?.[1], f = file ? (all()[file] as { owner?: string; members?: Record<string, { role: string }> } | undefined) : undefined, me = sessionStorage.getItem('mockuid') ?? '';
+      if (f && f.owner !== me && f.members?.[me]?.role === 'view') throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
       ready = true; fire();
     })
     .catch((error) => { if (active) onError?.(error); }); }, 0);

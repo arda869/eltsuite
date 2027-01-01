@@ -132,9 +132,10 @@ export function itemResult(item: Item, answers: AnswerDoc[], learnerId?: string)
   // What a lesson took in at its end. Teachers have it as handed in; on the learner's own pages it is sent, with no score.
   const sent = mine.filter((a) => a.takenIn && !a.checked);
   const { score, total, blank } = pointsOf(checked);
-  const tasksTotal = work ? work.of : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const started = mine.some((a) => a.checked || a.survey || a.spoken || Object.keys(a.responses ?? {}).length > 0);
   const ended = item.type === 'practice' ? mine.filter((a) => a.checked || a.attempts).length : checked.length + sent.length;
+  // Work sent in before its questions were taken out of the task still counts: never “1 of 0 tasks”.
+  const tasksTotal = work ? work.of || Math.max(ended, 1) : item.taskCount ?? Math.max(mine.filter((a) => a.taskId !== '__exam__').length, 1);
   const allIn = work?.of ? work.done >= work.of : ended > 0 && ended >= tasksTotal;
   const toMark = examSubmittedAt ? checked.filter((a) => answerNeeds(a, item).mark).length : 0;
   const marked = !toMark && allIn && checked.some((a) => Object.entries(a.marks ?? {}).filter(([id]) => !a.ungradedIds?.includes(id)).map(([, mark]) => mark).some((m) => m.score !== null) || Object.values(a.marks ?? {}).some((m) => m.given && m.fields));

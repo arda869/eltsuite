@@ -27,17 +27,17 @@ function KeySwitch(p: { hint: string; on: boolean; set: (on: boolean) => void })
 // The panel on the right. At rest it shows the pages and the comments; a tool puts its choices here.
 export type PagesProps = { src: string; rev: number; first: number; pages: PageSize[]; units: Unit[]; cur: number; go: (i: number) => void; menu?: (i: number) => MenuItem[]; busy: string };
 export type SideTab = 'pages' | 'learners' | 'comments';
-export function Resting({ tab, setTab, pages, comments, learners, onClose }: { tab: SideTab; setTab: (t: SideTab) => void; pages: PagesProps; comments: CommentsProps; /** Once it is given to a class. */ learners?: ReactNode; onClose?: () => void }) {
-  const open = comments.talk.list.filter((c) => !c.done && !c.parent).length;
+export function Resting({ tab, setTab, pages, comments, learners, onClose }: { tab: SideTab; setTab: (t: SideTab) => void; pages: PagesProps; /** For the people who can read them. */ comments?: CommentsProps; /** Once it is given to a class. */ learners?: ReactNode; onClose?: () => void }) {
+  const open = comments?.talk.list.filter((c) => !c.done && !c.parent).length ?? 0, holds = comments ? 'Pages and comments' : 'Pages';
   return (
-    <section className="pds-panel rest" aria-label="Pages and comments">
-      <header role="tablist" aria-label="Pages and comments">
+    <section className="pds-panel rest" aria-label={holds}>
+      <header role="tablist" aria-label={holds}>
         <button type="button" role="tab" id="pds-tp" aria-controls="pds-tabp" aria-selected={tab === 'pages'} className={tab === 'pages' ? 'on' : ''} onClick={() => setTab('pages')}>Pages</button>
         {learners && <button type="button" role="tab" id="pds-tl" aria-controls="pds-tabp" aria-selected={tab === 'learners'} className={tab === 'learners' ? 'on' : ''} onClick={() => setTab('learners')}>Learners</button>}
-        <button type="button" role="tab" id="pds-tc" aria-controls="pds-tabp" aria-selected={tab === 'comments'} className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments{open > 0 && <i>{open}</i>}</button>
+        {comments && <button type="button" role="tab" id="pds-tc" aria-controls="pds-tabp" aria-selected={tab === 'comments'} className={tab === 'comments' ? 'on' : ''} onClick={() => setTab('comments')}>Comments{open > 0 && <i>{open}</i>}</button>}
         {onClose && <><span className="qb-grow" /><button type="button" className="pds-ib" aria-label="Close the panel" onClick={onClose}><Ic n="close" size={16} /></button></>}
       </header>
-      <div className="pds-panel-b" role="tabpanel" id="pds-tabp" aria-labelledby={tab === 'comments' ? 'pds-tc' : tab === 'learners' && learners ? 'pds-tl' : 'pds-tp'} tabIndex={0}>{tab === 'learners' && learners ? learners : tab !== 'comments' ? <PagesTab {...pages} /> : <CommentsTab {...comments} />}</div>
+      <div className="pds-panel-b" role="tabpanel" id="pds-tabp" aria-labelledby={tab === 'comments' ? 'pds-tc' : tab === 'learners' && learners ? 'pds-tl' : 'pds-tp'} tabIndex={0}>{tab === 'learners' && learners ? learners : tab !== 'comments' || !comments ? <PagesTab {...pages} /> : <CommentsTab {...comments} />}</div>
     </section>
   );
 }
@@ -66,8 +66,8 @@ export function CommentsTab({ placing, talk, trail, rev, open, setOpen }: Commen
   return (
     <div className="pds-coms">
       {placing && <p className="pds-lead" role="status">{tapWords('Click the page to place the comment. Comment stays on until you choose Select.')}</p>}
-      <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={talk.canWrite ? tapWords('No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.') : 'No comments yet.'} />
-      {talk.canWrite ? <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" /> : <p className="hint">You can only view this PDF. To comment, ask the owner.</p>}
+      <CommentList notes={notes} open={open} onOpen={setOpen} placeKey={key} empty={tapWords('No comments yet. Choose some words on a page, or choose Comment in the bar and click on the page.')} />
+      <WholeComment talk={talk} onSend={(t) => post(t)} label="Write a comment about the whole PDF" />
     </div>
   );
 }
