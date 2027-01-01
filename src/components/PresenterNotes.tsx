@@ -43,7 +43,9 @@ export function useFoldEmpty(pane: ReturnType<typeof usePresenterNotes>, empty: 
   return { ...pane, open, show, toggle: () => (open ? setOpened('') : show()) };
 }
 
-export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<typeof usePresenterNotes>; hasNotes: boolean; children: ReactNode }) {
+/** Who reads teacher's notes: everyone who teaches the class (a co-teacher, a cover teacher), and never a learner. */
+export const notesSeenBy = (inClass: boolean) => (inClass ? 'Only teachers of this class see these' : 'Only teachers who can open this lesson see these');
+export function PresenterNotes({ pane, hasNotes, inClass, children }: { pane: ReturnType<typeof usePresenterNotes>; hasNotes: boolean; inClass: boolean; children: ReactNode }) {
   const [drag, setDrag] = useState(false);
   if (!pane.open)
     return (
@@ -73,7 +75,7 @@ export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<
       <div className="pn-grip" role="separator" aria-orientation="horizontal" aria-label="Resize the notes" aria-valuenow={Math.round(pane.h)} aria-valuemin={0} aria-valuemax={2000} tabIndex={0} onPointerDown={start} onKeyDown={(e) => (e.key === 'ArrowUp' ? pane.setH(pane.h + 20) : e.key === 'ArrowDown' ? pane.setH(pane.h - 20) : null)} data-tip="Drag to resize" />
       <div className="pn-head">
         <span className="pn-label">Teacher’s notes</span>
-        <span className="hint">Only you see these</span>
+        <span className="hint">{notesSeenBy(inClass)}</span>
         <button type="button" className="pn-fold" onClick={pane.toggle} aria-label="Hide the notes" data-tip="Hide the notes">
           <Chevron />
         </button>

@@ -806,7 +806,7 @@ export const DATA = {
     "Young learner",
   ],
   goto: [
-    ["teacher-s-notes","lesson","Teacher’s notes","Only you see teacher’s notes. They open in the Notes pane under the task.","note, notes, teacher notes, procedure, answers, answer key, instructions for me"],
+    ["teacher-s-notes","lesson","Teacher’s notes","Only teachers see teacher’s notes. They open in the Notes pane under the task.","note, notes, teacher notes, procedure, answers, answer key, instructions for me"],
     ["a-new-task","lesson","A new task","Opens Add a task: blank, with AI, imported, or from another lesson.","task, new task, exercise, activity, section, stage"],
     ["make-a-task-with-ai","lesson","Make a task with AI","Opens AI tools in the top bar.","AI, generate, make with AI, write it for me"],
     ["symbols-and-grammar-labels","lesson","Symbols and grammar labels","Opens the symbols on the toolbar.","symbol, symbols, arrow, grammar label, noun, verb, phonetic"],

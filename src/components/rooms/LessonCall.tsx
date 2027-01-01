@@ -693,7 +693,7 @@ export function LessonCall(p: Props) {
         const x = states.find((y) => y.g.id === visited.id);
         const theirs = answerOf(visited);
         return right || x?.right !== null ? (
-          <div className="rm-card rm-only"><span className="g"><b>Only you see this.</b> {theirs ? <span className={x?.right === false ? 'rm-bad' : ''}>Their answer is {dot(theirs)}</span> : 'They have no answer yet.'} {right && <span className="rm-good">The right answer is {dot(right)}</span>}</span>
+          <div className="rm-card rm-only"><span className="g"><b>Learners don’t see this.</b> {theirs ? <span className={x?.right === false ? 'rm-bad' : ''}>Their answer is {dot(theirs)}</span> : 'They have no answer yet.'} {right && <span className="rm-good">The right answer is {dot(right)}</span>}</span>
             {x?.right === false && <Btn size="bar" disabled={sent === visited.id + theirs} onClick={() => void askAgain(visited, theirs)}>{sent === visited.id + theirs ? 'We’ve asked them' : 'Ask them to check again'}</Btn>}</div>
         ) : null;
       })()}
