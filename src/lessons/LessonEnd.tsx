@@ -62,6 +62,8 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
   const all = !todo.length;
   const first = name.trim().split(' ')[0];
   const alone = toolOf(item), noun = alone ? kindNoun(item) : isSelfPractice(item.type) ? 'self-practice' : 'lesson';
+  // Someone who only spoke in a live lesson has nothing to count: they are thanked.
+  const thanks = over && !answered && !done;
   const view = ready ? 'ready' : saved === 'no' || error ? 'stuck' : 'wait';
   const todoFirst = view === 'ready' && !over ? todo[0]?.t : undefined;
   const row = (t: Task, says: string) => ({ id: t.id, says, label: t.title.trim() || `Task ${tasks.filter((x) => x.kind !== 'section').indexOf(t) + 1}`, to: `/learn/${item.id}?task=${encodeURIComponent(t.id)}` });
@@ -69,7 +71,7 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
     <div className="frame-inner">
       <div className="frame-body">
         <EndPage young={young} now={view} cheer={all}
-          ring={view !== 'ready' ? undefined : all ? 'tick' : { done, of, says: `${done}/${of}` }}
+          ring={view !== 'ready' ? undefined : all ? 'tick' : thanks ? undefined : { done, of, says: `${done}/${of}` }}
           title={view === 'wait' ? 'One moment…' : view === 'stuck' ? (saved === 'no' ? 'Your last answers aren’t saved yet' : 'We couldn’t load your answers')
             : over ? `The lesson is over, ${first}` : all ? `Well done, ${first}` : `You’ve reached the end, ${first}`}
           say={<>
@@ -77,9 +79,9 @@ export function LessonEnd({ classId, uid, learnerId, name, item, tasks, closed, 
               : view === 'stuck' ? <p>{saved === 'no' ? 'Your answers are saved on this device. Check your internet, then try again.' : 'Your work is safe. Check your internet, then try again.'}</p>
                 : <p>
                     {all && !over ? `You’ve finished this ${noun}.` : ''}
-                    {of > 0 && !alone && ` ${tasksSay(count)}.`}
+                    {of > 0 && !alone && !thanks && ` ${tasksSay(count)}.`}
                     {answered && ' Your answers are saved.'}
-                    {over && !of && 'Thank you for coming.'}
+                    {thanks && 'Thank you for coming.'}
                   </p>}
             {view === 'ready' && closed > 0 && <p className="hint">{tr(closed === 1 ? '1 task is still closed. Your teacher will open it later.' : `${closed} tasks are still closed. Your teacher will open them later.`)}</p>}
           </>}

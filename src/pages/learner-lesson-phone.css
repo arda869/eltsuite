@@ -30,6 +30,9 @@ html[data-phone] .lesson-layout.learner .q-num.flag-btn { cursor: default; }
 }
 .foot-acts > .foot-on { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 html[data-phone] .foot-acts.is-asking { display: flex; gap: 8px; }
+/* Where the teacher is: a line of its own at the top of the row at the foot, so nothing to answer is under it. */
+html[data-phone] .lesson-layout.learner .frame-foot > .teacher-banner { flex: 1 0 100%; justify-content: center; min-height: 44px; margin: -8px 0 0; }
+html[data-phone] .lesson-layout.learner .frame-foot:has(> .teacher-banner) { flex-wrap: wrap; }
 /* While the keyboard is open the row waits at the end of the task: only what is being written, and its keys. */
 html[data-phone][data-keyboard] .lesson-layout.learner .frame-foot { display: none; }
 

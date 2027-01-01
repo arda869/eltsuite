@@ -1206,6 +1206,13 @@ export function LearnerLesson() {
       );
     }
   }
+  // Where the teacher is. On a phone it is just above the row at the foot, so it is in sight wherever the learner has scrolled to.
+  const teacherOn = !synced && task && teacherAt && teacherAt !== task.id && (
+    <button type="button" className="teacher-banner" onClick={() => go(teacherAt)}>
+      <span className="live-dot" aria-hidden="true" />
+      <span>{live?.teacherName ?? tr('Your teacher')} is on {nameOf(teacherAt)}. Go there</span>
+    </button>
+  );
   // Beside the button that was pressed, or at the top where a task has no row at its foot.
   const hasFoot = !!task && !allNotBegun && !endsItself;
   const checkSaid = !sessionOver && !ended && !examEnd && answerReady && checkError && <div role="alert" className="check-error"><p>{checkError}</p>{checked && <button className="btn" disabled={busy} onClick={() => void retryFeedback()}>Load feedback again</button>}</div>;
@@ -1376,12 +1383,7 @@ export function LearnerLesson() {
                     <button type="button" className="btn small-btn" onClick={over.now}>I’m finished</button>
                   </div>
                 )}
-                {!synced && teacherAt && teacherAt !== task.id && (
-                  <button type="button" className="teacher-banner" onClick={() => go(teacherAt)}>
-                    <span className="live-dot" aria-hidden="true" />
-                    {live?.teacherName ?? tr('Your teacher')} is on {nameOf(teacherAt)}. Go there
-                  </button>
-                )}
+                {!(phone && hasFoot) && teacherOn}
                 {scope && examState === 'running' && run?.reopened?.length ? (
                   <div className="exam-again" role="status">
                     <b>{tr(`Your teacher opened this ${sitting} again`)}</b>
@@ -1464,6 +1466,7 @@ export function LearnerLesson() {
                 )}
               </div>
               {allNotBegun && phone ? <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && !endsItself && <div className="frame-foot">
+                {phone && teacherOn}
                 {checkSaid}
                 <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
                 <span className="sr-only" role="status" data-heard="">{heard}</span>
