@@ -20,6 +20,7 @@ import {roomsJourneys} from './rooms-journeys.mjs';
 import { visitorJourneys } from './visitor-journeys.mjs';
 import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {firstDayJourneys} from './first-day-journeys.mjs';
+import { liveNotesJourneys } from './live-notes-journeys.mjs';
 import { playerJourneys } from './player-journeys.mjs';
 import {writingJourneys} from './writing-journeys.mjs';
 import { practiseJourneys } from './practise-again-journeys.mjs';
@@ -12699,6 +12700,7 @@ const J = {
   ...visitorJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...lessonLiveJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...firstDayJourneys({ session, BASE }),
+  ...liveNotesJourneys({ session, BASE }),
   ...playerJourneys({ session, axe, BASE, out: A11Y_FOUND }),
   ...writingJourneys({ session, see, slash, BASE }),
   ...practiseJourneys({ session, axe, BASE, out: A11Y_FOUND }),

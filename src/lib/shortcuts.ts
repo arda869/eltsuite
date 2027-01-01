@@ -27,7 +27,9 @@ export function covered(within?: Element | null): boolean {
 }
 const inList = (t: EventTarget | null) => !!(t as Element | null)?.closest?.('[role="menu"], [role="listbox"], [role="combobox"], [role="menubar"]');
 /** Letters, numbers and signs pressed alone: only where nobody writes, chooses in a list or has a window open, and not when switched off. */
-export const letterFree = (e: KeyboardEvent, within?: Element | null) => lettersOn && !typingIn(e.target) && !typingIn(document.activeElement) && !inList(e.target) && !covered(within);
+/** Something is open to write in (data-writing) and the cursor isn't in another place: a letter is a word that missed it. */
+const writingOpen = () => { const at = document.activeElement; return at && at !== document.body ? !!at.closest('[data-writing]') : !!document.querySelector('[data-writing]'); };
+export const letterFree = (e: KeyboardEvent, within?: Element | null) => lettersOn && !writingOpen() && !typingIn(e.target) && !typingIn(document.activeElement) && !inList(e.target) && !covered(within);
 /** Is this key press the shortcut? Everything the rules ask for is checked here, so no page has to. */
 export function pressed(e: KeyboardEvent, id: ShortcutId, within?: Element | null): boolean {
   const s: Shortcut = SHORTCUTS[id], combo = comboOf(e);
