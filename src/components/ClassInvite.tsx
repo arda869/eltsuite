@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { teacherSaid } from '../lib/teacherName';
 import { useAuth } from '../lib/auth';
 import { acceptInvite, declineInvite, emailKey } from '../lib/coteach';
 import type { ClassDoc } from '../lib/classes';
@@ -15,7 +16,7 @@ export function ClassInvite({ c, onDecline }: { c: ClassDoc; onDecline?: () => v
     setBusy(true);
     setError('');
     try {
-      if (yes) await acceptInvite(c, { uid: user.uid, email, name: user.displayName || email.split('@')[0] || 'Teacher' });
+      if (yes) await acceptInvite(c, { uid: user.uid, email, name: teacherSaid(user) });
       else { await declineInvite(c, email); onDecline?.(); }
     } catch (e) {
       console.error('class invitation', e);

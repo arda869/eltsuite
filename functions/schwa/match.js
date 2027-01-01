@@ -8,6 +8,8 @@ import { SHORT } from './short.js';
 const STOP = new Set('a an the is are was be been am i you he she it we they me my your our their her his him this that these those do does did can could will would should may might must to of in on at for from with by as if and or but yes so what where when why how which there here have has had get got put please pls help want need like some any all just about into out up down over then than us its ive im id tell show know way thing things something someone one use using used make makes making made go going possible anyone hi hello thanks thank mr ms suite elt s t u ur give gives giving set sets setting see let whats wheres hows theres'.split(' '));
 // Said as two or more words, meant as one.
 const JOINED = [
+  // The teacher’s own name, never a learner’s, a class’s or a file’s: “my name”, “the name my learners see”.
+  [/\bmy\s+((own|display|full|real|first|last|profile|teacher)\s+)*name\b|\b(the\s+)?name\s+((that|which|do)\s+)?((my|the|our)\s+)?(learner|student|pupil|kid|child)(s|ren)?\s+(can\s+)?(see|call\s+me)(\s+(me\s+as|for\s+me))?\b|\bmy\s+picture\s+or\s+name\b/g, (m) => (/picture/.test(m) ? ' picture myname ' : ' myname ')],
   // The order of these words matters: “what learners see” is As a learner, “get learners to see this” isn’t, and “see an answer” isn’t showing one.
   [/\b(get|let|have|help|make|how\s+(do|can|will))\s+((my|the|a|all|our)\s+)*(learner|student|pupil|kid|child)(s|ren)?\s+(to\s+)?(see|find|open|get|have)\s+(this|it|that|((the|my|a|this)\s+)?lesson)\b/g, ' forlearners '],
   [/^\W*((how|where)\s+(do|can)\s+i\s+|can\s+i\s+|i\s+want\s+to\s+)?(see|find|read|look\s+at)\s+((an?|the|my|their|all)\s+)*((learner|student|pupil)s?\s+)?answers?\W*$/g, ' theiranswers '],

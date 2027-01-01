@@ -1,4 +1,5 @@
 import { useStaysAwake } from '../lib/stayAwake';
+import { teacherSaid } from '../lib/teacherName';
 import { usePhone } from '../lib/useMedia';
 import { useBlocked } from '../lib/safety';
 import { useMayCall } from '../messages/classChat/useTalk';
@@ -42,7 +43,7 @@ function Calls() {
   // In a call, everyone shows by their name and picture as they are in ELT Suite.
   useEffect(() => {
     if (!user) return;
-    setCallMe({ name: (learner ? profile?.displayName : user.displayName) || user.email?.split('@')[0] || 'Guest', key: me, role: learner ? 'learner' : 'teacher', avatar: profile?.avatar, photo: user.photoURL ?? undefined });
+    setCallMe({ name: learner ? profile?.displayName || 'Learner' : profile ? teacherSaid(user, profile) : user.displayName || 'Guest', key: me, role: learner ? 'learner' : 'teacher', avatar: profile?.avatar, photo: user.photoURL ?? undefined });
   }, [user, profile, me]);
   const chats = useChats(me);
   const open = useOpenCall();

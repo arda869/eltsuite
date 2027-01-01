@@ -1,7 +1,14 @@
-/* Get started on Home, and its guide in the corner (GetStarted.tsx). */
+/* Get started on Home, and its guide under the bar of the page it opened (GetStarted.tsx). */
 .gs { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 1px var(--hair); }
 .gs-line { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--surface); font: 400 14px/20px var(--sans); }
 .gs-line > span { flex: 1; min-width: 0; }
+/* A teacher with no name writes it here: the question, the box with its buttons, and who sees it. */
+.hm-noname.is-open { width: min(100%, 464px); box-sizing: border-box; padding: 16px; }
+.hm-noname .set-name-form :is(input, .btn) { height: 36px; min-height: 36px; margin: 0; }
+.hm-noname .set-name-form { flex: 1; min-width: 0; }
+.hm-noname .set-name-form input { flex: 1 1 140px; min-width: 0; }
+html[data-phone] .hm-noname .set-name-form :is(input, .btn) { height: 44px; }
+.hm-noname .set-name-form .hint { margin: 0; }
 .gs-line .quiet, .gs-line .gs-line-x { border-color: transparent; background: none; }
 .gs-line .btn.gs-line-x { width: 36px; padding: 0; justify-content: center; }
 @media (max-width: 560px) { .gs-line { flex-wrap: wrap; padding: 12px 8px 8px 16px; } .gs-line > span { flex-basis: 100%; } }
@@ -30,16 +37,15 @@
 .gs-text span { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .gs-go { color: var(--muted); font-size: 18px; }
 
-.gs-guide { position: fixed; left: 16px; bottom: 16px; z-index: 900; width: min(320px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 12px; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--hair), 0 18px 40px -16px rgba(0, 0, 0, .35); font-family: var(--sans); animation: gs-in var(--t-move) var(--e-out); }
-@keyframes gs-in { from { opacity: 0; transform: translateY(8px); } }
-.gs-guide header { display: flex; align-items: center; gap: 4px; }
-.gs-k { flex: 1; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
-.gs-guide.ok .gs-k { color: #3f8a5c; }
-.gs-x { width: 26px; height: 26px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.gs-guide { box-sizing: border-box; margin: 16px var(--frame-out, 0px) 0; display: flex; align-items: flex-start; gap: 16px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--hair); font: 400 14px/20px var(--sans); animation: gs-in var(--t-move) var(--e-out); }
+@keyframes gs-in { from { opacity: 0; } }
+.gs-k { flex: none; display: flex; align-items: center; gap: 4px; min-height: 28px; font: 700 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text); }
+.gs-guide.ok .gs-k { color: #2f7049; }
+.gs-gt { flex: 1; min-width: 0; padding: 4px 0; }
+.gs-gt b { margin-right: 8px; font-weight: 700; }
+.gs-acts { flex: none; display: flex; align-items: center; gap: 4px; min-height: 28px; }
+.gs-x { width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
 .gs-x:hover { background: var(--surface); color: var(--ink); }
-.gs-gt { font: 600 14.5px/1.35 var(--sans); }
-.gs-guide ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
-.gs-guide footer { display: flex; justify-content: flex-end; }
-.gs-link { border: 0; background: none; padding: 2px 0; color: var(--accent-text); font: 600 13px var(--sans); cursor: pointer; }
-.gs-guide.small { width: auto; max-width: min(320px, calc(100vw - 32px)); }
+.gs-link { border: 0; background: none; padding: 4px 8px; color: var(--accent-text); font: 600 14px var(--sans); cursor: pointer; }
+@media (max-width: 640px) { .gs-guide { flex-wrap: wrap; gap: 0 8px; } .gs-k { flex: 1; } .gs-gt { order: 3; flex-basis: 100%; } }
 @media print { .gs-guide { display: none; } }

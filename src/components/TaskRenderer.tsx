@@ -1030,7 +1030,7 @@ export function TaskRenderer({ content: contentSaved, responses: responsesSaved,
     const olds = versions?.[id] ?? [], beside = again && !wLocked, lastId = `last-${id}`, showLast = beside && lastOpen.includes(id);
     return (
       <div key={key} className="writing-q">
-        {num(id)}
+        {!leads.following.has(id) && num(id)}
         {(node.attrs?.genre || criteriaOf(node.attrs)) && (
           <span className="writing-meta">
             {node.attrs?.genre && <span className="writing-genre">{genreLabel(node.attrs.genre)}</span>}

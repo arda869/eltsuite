@@ -12,7 +12,7 @@ html[data-phone][data-phone-main] .lib-shell.lib-shell { padding-bottom: 88px; }
 /* What floats at the foot of a page is above the bar, and above the main button where there is one. */
 html[data-phone] { --pho-foot: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 16px); }
 html[data-phone][data-phone-main]:not([data-keyboard]) { --pho-foot: calc(max(var(--phone-bar), env(safe-area-inset-bottom)) + 88px); }
-html:root:is([data-phone-bar], [data-phone-main])[data-phone] :is(.undo-toast-wrap, .wn-toast-wrap, .conn-banner, .update-banner, .toasts, .fj, .ma-toast, .hq-toast, .spelling-toast, .paste-notes-wrap, .gs-guide, .ttb-toast) { bottom: var(--pho-foot); }
+html:root:is([data-phone-bar], [data-phone-main])[data-phone] :is(.undo-toast-wrap, .wn-toast-wrap, .conn-banner, .update-banner, .toasts, .fj, .ma-toast, .hq-toast, .spelling-toast, .paste-notes-wrap, .ttb-toast) { bottom: var(--pho-foot); }
 /* A lesson being made has a bar of its own under the task. */
 html[data-phone-foot]:not([data-messages]) :is(.wn-toast-wrap, .undo-toast-wrap) { bottom: calc(env(safe-area-inset-bottom) + 88px); width: max-content; max-width: calc(100vw - 32px); }
 

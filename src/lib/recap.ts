@@ -8,8 +8,8 @@ import type { AnswerDoc, Task } from './tasks';
 import type { Entry } from './notebook';
 import type { SurveyResponse } from './survey';
 import { isSelfPractice } from './itemKind';
-import { isAnswered, questionIds, type Responses } from './questions';
-import { standing } from './keptPlaces';
+import { questionIds } from './questions';
+import { lessonWork, stillDone, unitDone } from './lessonWork';
 import { minutesOf, type Attendance } from './reports';
 
 // After class, one recap per learner: tasks covered with scores, new vocabulary from the class
@@ -67,9 +67,6 @@ function namedSurveys(content: JSONContent | null | undefined): string[] {
   return [...own, ...(content.content ?? []).flatMap(namedSurveys)];
 }
 
-// Something is there, and not only answers to options that have been taken out since.
-const wrote = (r: Responses, content: JSONContent | null | undefined) => Object.keys(r).length > 0 && (!Object.values(r).some(isAnswered) || Object.values(standing(content, r)).some(isAnswered));
-
 // Builds a draft for each learner. Existing comments and sharing state are kept.
 export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap[] {
   const visibleTasks = inp.tasks.filter((t) => t.kind !== 'section' && !t.hidden && (t as { print?: { show?: string } | null }).print?.show !== 'paper' && !(t.family && t.family !== t.id));
@@ -87,15 +84,20 @@ export function buildRecaps(inp: Inputs, existing: Record<string, Recap>): Recap
     .map((i) => ({ id: i.id, title: i.title, due: i.due ?? null }));
   // Learners read a recap, so an exam's scores wait for its results.
   const shutAll = inp.item.type === 'exam' && !inp.item.examReleased;
+  // A task is done here when Results and the learner's Home say so: one rule, in lessonWork.ts.
+  const unitOf = new Map(visibleTasks.map((t) => {
+    const versions = inp.tasks.filter((x) => x.id === t.id || x.family === t.id);
+    return [t.id, lessonWork(inp.item.id, 0, versions)?.units[0] ?? { t: versions.map((x) => x.id) }] as const;
+  }));
   return inp.roster.map((l) => {
     const prev = existing[recapId(inp.item.id, l.uid)];
-    const mine = inp.answers.filter((a) => a.itemId === inp.item.id && a.learnerUid === l.uid);
+    const mine = inp.answers.filter((a) => a.itemId === inp.item.id && a.learnerUid === l.uid), now = stillDone(inp.item, mine), handed = mine.some((a) => a.taskId === '__exam__' && !!a.examSubmittedMs && !a.examOpenAgain);
     const tasks: RecapTask[] = visibleTasks.map((t) => {
-      const a = mine.find((x) => x.taskId === t.id), shut = shutAll || (!!t.exam && !t.examReleased) || mine.some((x) => (x === a || x.taskId === '__exam__') && (x.examHeld || x.examOpenAgain));
+      const unit = unitOf.get(t.id)!, theirs = mine.filter((x) => unit.t.includes(x.taskId)), a = theirs.find((x) => x.checked) ?? theirs[0], shut = shutAll || (!!t.exam && !t.examReleased) || mine.some((x) => (x === a || x.taskId === '__exam__') && (x.examHeld || x.examOpenAgain));
       const marks = Object.entries(a?.marks ?? {}).filter(([id]) => !a?.ungradedIds?.includes(id)).map(([, mark]) => mark);
       const extra = marks.reduce((s, m) => s + (m.score ?? 0), 0);
       const named = t.restricted ? [] : namedSurveys(t.content);
-      const done = (!!a && (a.checked || wrote(a.responses ?? {}, t.restricted ? null : t.content))) || (inp.surveys ?? []).some((r) => r.uid === l.uid && named.includes(r.surveyId));
+      const done = unitDone(unit, now) || (handed && theirs.length > 0) || (!questionIds(t.content).length && (inp.surveys ?? []).some((r) => r.uid === l.uid && named.includes(r.surveyId)));
       return { id: t.id, title: t.title, done, ...(!done && t.content && !t.restricted && !questionIds(t.content).length && !named.length ? { talk: true } : {}), score: a?.checked && !shut ? (a.score ?? 0) + extra : null, total: a?.checked && !shut ? (a.total ?? 0) + marks.reduce((sum, m) => sum + (m.score === null ? 0 : m.max ?? Math.max(5, m.score ?? 0)), 0) : null };
     });
     const att = inp.attendance.find((a) => a.itemId === inp.item.id && a.uid === l.uid);

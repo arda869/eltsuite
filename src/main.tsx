@@ -150,7 +150,6 @@ const AppliedLinguistics = lazy(() => import('./linguistics/AppliedLinguistics')
 const ShortcutRunner = lazy(() => import('./components/ShortcutRunner').then(m => ({ default: m.ShortcutRunner })));
 const ReadWriting = lazy(() => import('./pages/ReadWriting'));
 const CheckTalk = lazy(() => import('./pages/CheckTalk'));
-const StartGuide = lazy(() => import('./start/GetStarted').then(m => ({ default: m.StartGuide })));
 
 // My Files used to live at /archive. Old links, bookmarks and emails still open it, with their options.
 function OldFilesAddress() {
@@ -562,7 +561,7 @@ createRoot(document.getElementById('root')!).render(
         </Suspense>
         </RouteErrorBoundary>
         {/* Each on its own: one that can't be loaded (offline) takes neither the page nor the others with it. */}
-        {(onDevice ? [LiveStartWatch] : [ChatDock, TeacherTags, UsageWatch, StartGuide, ShortcutRunner, CallHost, LiveStartWatch, SchwaHost]).map((Part, i) => (
+        {(onDevice ? [LiveStartWatch] : [ChatDock, TeacherTags, UsageWatch, ShortcutRunner, CallHost, LiveStartWatch, SchwaHost]).map((Part, i) => (
           <OverPage key={i}><Suspense fallback={null}><Part /></Suspense></OverPage>
         ))}
         <SearchHost />

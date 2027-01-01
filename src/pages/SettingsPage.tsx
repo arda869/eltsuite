@@ -203,7 +203,7 @@ export function SettingsPage() {
     }
   };
   const learnerAcct = isLearnerEmail(user?.email);
-  const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : user?.email?.split('@')[0]) || '';
+  const name = (learnerAcct ? (profile as { displayName?: string } | null)?.displayName : '') || user?.displayName || (learnerAcct ? 'Learner' : '');
   // Searching: only the parts and rows that mention the words stay in view.
   const [q, setSearch] = useState('');
   // The open place comes from the address (#set-group-look, or one part of it: #set-messages). With none, it is
@@ -256,8 +256,8 @@ export function SettingsPage() {
       <div className={'stg' + (asked || q.trim() ? ' is-open' : '') + (q ? ' is-finding' : '')}>
       <SettingsNav group={group} setGroup={setGroup} q={q} setSearch={setSearch} me={
         <>
-          <span className="stg-me-av">{profile?.avatar ? <Avatar k={profile.avatar} size={44} /> : <span className="set-av-i">{name.slice(0, 1).toUpperCase()}</span>}</span>
-          <span className="stg-me-t"><b>{name}</b><span>{learnerAcct ? 'Learner' : user?.email || 'Learner'}</span></span>
+          <span className="stg-me-av">{profile?.avatar ? <Avatar k={profile.avatar} size={44} /> : <span className="set-av-i">{(name || user?.email || '').slice(0, 1).toUpperCase()}</span>}</span>
+          <span className="stg-me-t"><b>{name || 'Add your name'}</b><span>{learnerAcct ? 'Learner' : user?.email || 'Learner'}</span></span>
         </>
       } />
       <GroupCtx.Provider value={group}>
@@ -270,14 +270,14 @@ export function SettingsPage() {
 
         <Section icon="person" title="Profile">
           <div className="set-me">
-            <span className="set-av">{profile?.avatar ? <Avatar k={profile.avatar} size={56} /> : <span className="set-av-i">{name.slice(0, 1).toUpperCase()}</span>}</span>
+            <span className="set-av">{profile?.avatar ? <Avatar k={profile.avatar} size={56} /> : <span className="set-av-i">{(name || user?.email || '').slice(0, 1).toUpperCase()}</span>}</span>
             <span className="set-row-t">
-              {naming ? <ChangeName name={name} onClose={(said) => { setNaming(false); setNameSaid(said ?? ''); }} /> : <b className="set-name">{name}</b>}
+              {naming ? <ChangeName name={name} onClose={(said) => { setNaming(false); setNameSaid(said ?? ''); }} /> : <b className="set-name">{name || 'You haven’t added your name yet'}</b>}
               {nameSaid && <span className="hint" role="status">{nameSaid}</span>}
               <span className="hint">{learnerAcct ? 'Learner' : user?.email || (teacher ? '' : 'Learner')}</span>
             </span>
             <span className="set-me-acts">
-              {teacher && !naming && <button type="button" className="btn small-btn" onClick={() => { setNameSaid(''); setNaming(true); }}>Change name</button>}
+              {teacher && !naming && <button type="button" className="btn small-btn" onClick={() => { setNameSaid(''); setNaming(true); }}>{name ? 'Change name' : 'Add your name'}</button>}
               <button type="button" className="btn small-btn" onClick={() => setPicking(true)}>
                 Change picture
               </button>

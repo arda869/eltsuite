@@ -1,4 +1,6 @@
 import { coverUntil } from '../lib/cover';
+import { AddYourName } from '../components/AddYourName';
+import { useMyNameOnClasses } from '../lib/myNameOnClasses';
 import { lineOf } from '../lib/chatLast';
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
@@ -8,7 +10,7 @@ import { openDocPicture } from '../lib/pictures';
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
-import { comingUp, FROM_LIST, isNow, NO_DATE, saveMyZone, titleOf, useNextToTeach, useNotWritten, useTeacherSessionsState, whenNext, WRITE_IT, type Coming as Next, type Occurrence } from '../lib/sessions';
+import { comingUp, FROM_LIST, isNow, NO_DATE, saveMyZone, titleOf, useNextToTeach, useSuggested, useNotWritten, useTeacherSessionsState, whenNext, WRITE_IT, type Coming as Next, type Occurrence } from '../lib/sessions';
 import { ON_COMPUTER, startSession, VIDEO_EARLY, videoWay } from '../lib/startSession';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
@@ -106,6 +108,7 @@ export function HomePage() {
   const { items, live } = useClassDetails(ids);
   // With Classes off, only a class being taught right now is left, with the way back into its lesson.
   const active = useMemo(() => (withClasses ? every : every.filter((c) => isLive(live[c.id] ?? null))), [every, withClasses, live]);
+  useMyNameOnClasses(classes);
   const cardMenu = useClassCardMenu(active);
   // Their own class before one a colleague shares with them.
   const mine = active.filter((c) => c.teacherId === uid);
@@ -286,6 +289,8 @@ export function HomePage() {
 
   const cards = active.map((c) => ({ c, session: coming.find((x) => x.c?.id === c.id), last: lastTime(c) }))
     .sort((a, b) => (a.session?.at ?? Infinity) - (b.session?.at ?? Infinity));
+  // A time without a lesson has the next one in the class's list here too, as the large card does.
+  const fromList = useSuggested(cards.slice(0, 8).filter((x) => x.session && !x.session.item).map((x) => x.c.id), items);
   const pill = (c: ClassDoc) => {
     if (isLive(live[c.id] ?? null)) return <span className="hm-pill live">Live now</span>;
     const waits = needsLabels(classNeeds(waiting[c.id] ?? [], items[c.id] ?? []));
@@ -307,6 +312,8 @@ export function HomePage() {
           </div>
           {phone ? <PhoneMain label="Make" onClick={making} /> : <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={making}><UiIcon name="plus" size={16} /> Make</button>}
         </div>
+
+        {profile?.role === 'teacher' && !name && <AddYourName />}
 
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>
           {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk && !(classesError && classes === null) ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
@@ -347,7 +354,7 @@ export function HomePage() {
           <section aria-labelledby="hm-classes">
             {head('hm-classes', 'Your classes', '/classes', active.length > 8 ? `All ${active.length} classes` : 'All classes')}
             <ul className="hm-cards">{cards.slice(0, 8).map(({ c, session, last }) => {
-              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : 'No lesson yet' } : undefined;
+              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : fromList[c.id]?.title ?? 'No lesson yet' } : undefined;
               return (
                 <li key={c.id} {...cardMenu.card(c)} style={colours(c)}>
                   <Link to={`/class/${c.id}`}>

@@ -1,4 +1,5 @@
 import { Window } from './Window';
+import { teacherSaid } from '../lib/teacherName';
 import { usePhotos } from './phone/Photos';
 import { whyNotPicture } from '../lib/picturePrepare';
 import { useEffect, useMemo, useState } from 'react';
@@ -20,7 +21,7 @@ export function AvatarPicker({ classIds, onClose }: { classIds: string[]; onClos
     for (const c of Object.values(claims)) for (const cl of c) if (cl.uid !== user?.uid) m[cl.key] = cl.name;
     return m;
   }, [claims, user?.uid]);
-  const name = profile?.role === 'learner' ? profile.displayName : user?.displayName || user?.email?.split('@')[0] || 'Teacher';
+  const name = profile?.role === 'learner' ? profile.displayName : teacherSaid(user);
   // Teachers can always use a photo; learners when their class allows it.
   const [photosOk, setPhotosOk] = useState(profile?.role !== 'learner');
   useEffect(() => {

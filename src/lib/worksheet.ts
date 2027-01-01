@@ -34,7 +34,7 @@ import { lessonSurveyForm, scoredForm, scorePaperLines, type FormScore } from '.
 import { listLabel } from './listLabel';
 import { cellWideGaps, GAP_BLANK, gapLength } from './gapLength';
 import { dropSourceNumbers } from './olNumbers';
-import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions } from './questionNumbers';
+import { isTickBox, NUMBERED_TYPES, numberedExamples, numberQuestions, questionLeads } from './questionNumbers';
 import type { JSONContent } from '@tiptap/react';
 import { boxPhoto, boxWords, emptyWordBox, isBlank, isReading, lineOff, moreOf, plainWords, pricePrefix } from '../editor/readingLooks';
 import { resolveTable, type TableLike } from './tableModel';
@@ -223,6 +223,7 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
   let n = 0;
   let onPaper = 0; // numbers a printed game took, which the screen doesn't count
   const numbered = (a: Record<string, any>) => { const own = numbering.lines[a.id] ? numbering.numbers[a.id] : (numbering.numbers[a.id] ?? n - onPaper + 1) + onPaper; n = own; };
+  const leads = questionLeads(t.content);
   /** The number before a question; none in a line that has its own, or for the only question of a task. */
   const numOf = (a: Record<string, any>): Run[] => (numbering.listed.has(a.id) ? [] : [{ num: n }]);
   // In the answer key, a question in a numbered line is under the line's number, and all of a line's answers are one.
@@ -671,6 +672,9 @@ export function flattenTask(t: ExportTask, lessonStyle: import('./lessonStyle').
       }
       case 'writing': {
         numbered(a);
+        // Its number is in front of the question before it, as on screen.
+        const asked = leads.following.has(a.id) ? cur[cur.length - 1] : undefined;
+        if (asked?.kind === 'p' && asked.runs.some((run) => run.t?.trim()) && !asked.runs.some((run) => run.num !== undefined)) asked.runs.unshift(...numOf(a));
         marks += !a.getsBack ? Number(a.points) || 5 : a.getsBack.kind === 'mark' ? outOf(a) : 0;
         answer(a, a.model ? 'Model: ' + a.model : '(marked by the teacher)');
         const min = Number(a.minWords) || 0;

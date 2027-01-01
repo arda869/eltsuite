@@ -1,4 +1,5 @@
 import { canEdit } from '../lib/coteach';
+import { firstSaid } from '../lib/teacherName';
 import { lessonLink } from '../lib/site';
 import { NSelect } from './Select';
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -474,7 +475,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
                 </>
               );
             })()}
-          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} answers={kept} me={{ uid: user.uid, name: (user.displayName || user.email?.split('@')[0] || 'Teacher').split(' ')[0] }} /></Suspense>}
+          {oneItem && canMark && user && <Suspense fallback={null}><LearnersShared c={c} item={oneItem} learners={roster} answers={kept} me={{ uid: user.uid, name: firstSaid(user.displayName) }} /></Suspense>}
         </>
       )}
 

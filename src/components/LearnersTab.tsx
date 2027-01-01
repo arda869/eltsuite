@@ -2,7 +2,7 @@ import { notice } from '../schwa/store';
 import { rowsWillMove } from '../lib/rowMotion';
 import { classJoinLink } from '../lib/site';
 import { copyText } from '../lib/copyText';
-import { sentLink } from '../start/steps';
+import { markStep, sentLink } from '../start/steps';
 import { readNames } from '../lib/nameList';
 import { HOW_LEARNERS_JOIN, LEARNER_NAME_MAX } from '../lib/joining';
 import { tr } from '../lib/terms';
@@ -13,11 +13,11 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { useClassAnswers } from '../lib/reports';
 import { useWaitingInStep } from '../lib/waitingSync';
 import { answersToRead, piecesToMark, type Piece } from '../lib/markWork';
-import { looseName } from '../../functions/learning/learner-name.js';
+import { sameNames } from '../lib/sameNames';
 import { addLearners, removeLearner, resetPin, type Learner, type MovedLearner } from '../lib/learners';
 import { MoveLearner, RenameLearner } from './LearnerChange';
 import { LANGUAGES, saveLearnerLangs } from '../lib/langs';
-import { type ClassDoc } from '../lib/classes';
+import { isDemo, type ClassDoc } from '../lib/classes';
 import { canEdit, keepsClass } from '../lib/coteach';
 import { useNavigate } from 'react-router-dom';
 import { Avatar } from './avatars';
@@ -137,14 +137,8 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
       setNames(asked.current);
     }
     const list = [...typed, ...Object.keys(from)];
-    const existing = new Set(learners.map((l) => looseName(l.displayName)));
-    const dupes = list.filter((n) => {
-      const key = looseName(n);
-      if (existing.has(key)) return true;
-      existing.add(key);
-      return false;
-    });
-    if (dupes.length) return setError(`These names are already in the class or are in your list twice: ${[...new Set(dupes)].join(', ')}. Add the first letter of the surname to tell them apart.`);
+    const same = sameNames(list, learners.map((l) => l.displayName));
+    if (same) return setError(same);
     if (!list.length) return;
     if (list.length > 40) return setError(tr('Add up to 40 learners at a time.'));
     setBusy('add');
@@ -152,6 +146,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
     const added: { name: string; pin: string; id: string }[] = [];
     try {
       await addLearners(c, list, from, added);
+      if (!isDemo(c)) markStep('learners');
       notice(['learners-added', { cls: c.id, n: list.length, had: learners.length }], { cls: c.id });
       // Each teacher added from the organisation gets their sign-in in Messages.
       if (user && chosen.length) {
@@ -379,7 +374,7 @@ export function LearnersTab({ c, learners, moved = [], pins, own = {}, items = [
 }
 
 // What to send one learner so they can get in.
-const howToJoin = (c: ClassDoc, name: string, pin: string) => `Hello ${name}. This is how you get into ${c.name}:\n1. Open ${classJoinLink(c.classCode)}\n2. Choose your name: ${name}\n3. Type your PIN: ${pin}`;
+const howToJoin = (c: ClassDoc, name: string, pin: string) => `Hello ${name}. This is how you get into ${c.name}:\n1. Open ${classJoinLink(c.classCode)}\n2. Type your name: ${name}\n3. Type your PIN: ${pin}`;
 
 // On a phone they are ticked in a sheet, the class's own languages first.
 function Languages({ classId, learner, all, onClose }: { classId: string; learner: Learner; all: Learner[]; onClose: () => void }) {

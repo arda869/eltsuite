@@ -1,4 +1,5 @@
 import { useSpokenChat } from '../messages/spoken';
+import { firstSaid } from '../lib/teacherName';
 import { onPhone } from '../lib/useMedia';
 import { endsFromRight } from '../lib/direction';
 import { said } from '../lib/said';
@@ -731,7 +732,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
         {(replyTo || editing) && (
           <span className="chat-replying is-now">
             <span>
-              <b><UiIcon name={editing ? 'edit' : 'reply'} size={13} /> {editing ? 'Editing your message' : `Replying to ${replyTo!.name.split(' ')[0]}`}</b>
+              <b><UiIcon name={editing ? 'edit' : 'reply'} size={13} /> {editing ? 'Editing your message' : `Replying to ${firstSaid(replyTo!.name)}`}</b>
               {editing && !phone && <span className="hint"> {editing.text.slice(0, 90)}</span>}
               {replyTo && <span className="hint"> {replyTo.text.slice(0, 90) || (replyTo.blocks ? 'A task element' : '')}</span>}
             </span>
@@ -790,7 +791,7 @@ export function ChatView({ c, me, dir, teacher, onBack, page, lesson }: { c: Cha
       </div>}
       </>}
       {asking && (
-        <AskQuestion teacher={teacher} fromClass={c.classId ?? ''} draft={asked} onDraft={keepAsked} space={'chat:' + c.id} people={people} from={me.name.split(' ')[0]} onSend={sendAsked} onClose={() => setAsking(false)}
+        <AskQuestion teacher={teacher} fromClass={c.classId ?? ''} draft={asked} onDraft={keepAsked} space={'chat:' + c.id} people={people} from={firstSaid(me.name)} onSend={sendAsked} onClose={() => setAsking(false)}
           sendLabel={isSelf(c) ? 'Add to your notes' : c.kind === 'group' ? 'Send to the group' : `Send to ${title === 'Your teacher' ? 'your teacher' : title.split(' ')[0]}`}
           group={c.members.length < 3 ? null : c.members.some((k) => k !== me.key && c.roles[k] === 'learner') ? 'learners' : 'people'} />
       )}
@@ -952,7 +953,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
         <div className={'bub-box' + (m.fwd ? ' fwd' : '') + (gifAlone ? ' is-gif' : '') + (faces ? ` is-emoji of-${faces}` : '') + (m.edited && !m.deleted ? ' is-edited' : '') + (!m.deleted && !m.blocks && endsFromRight(m.text ?? '') ? ' is-from-right' : '')} onClick={(e) => (!gone || (phone && reportGone)) && !(e.target as HTMLElement).closest('button, a, input, textarea, select, label, .ProseMirror [contenteditable], [role=button]') && (phone ? !document.documentElement.hasAttribute('data-keyboard') && act() : setSel((v) => !v))}>
           {m.replyTo && !m.deleted && (
             <button type="button" className="bub-quote" onClick={(e) => e.currentTarget.closest('.chat')?.querySelector(`[data-mid="${CSS.escape(m.replyTo!.id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-              <b>{m.replyTo.name.split(' ')[0]}</b> {m.replyTo.text}
+              <b>{firstSaid(m.replyTo.name)}</b> {m.replyTo.text}
             </button>
           )}
           {m.deleted ? (
@@ -963,7 +964,7 @@ const Bubble = memo(function Bubble({ m, c, me, first, last, teacher, folded, ow
             <>
               {m.fwd && (
                 <span className="bub-fwd-h">
-                  <ForwardIcon /> Forwarded · {m.fwd.name.split(' ')[0]}, {dayText(m.fwd.at)} {clock(m.fwd.at)}
+                  <ForwardIcon /> Forwarded · {firstSaid(m.fwd.name)}, {dayText(m.fwd.at)} {clock(m.fwd.at)}
                 </span>
               )}
               {m.att && <ChatFileCard att={m.att} chatId={c.id} />}
