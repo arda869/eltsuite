@@ -1,4 +1,6 @@
 // Collab as the people in it see it: who reads the comments, earlier versions, sections, writing together, handing in.
+import { seedPdf } from './pdf-edit-journey.mjs';
+
 const need = (ok, what) => { if (!ok) throw new Error(what); };
 
 const ready = async (p) => { await p.waitForFunction(() => document.querySelector('.cd-host .ProseMirror')?.editor && document.querySelector('.save-state, .cd-view, .cd-bar'), null, { timeout: 60000 }); await p.waitForTimeout(700); };
@@ -47,6 +49,27 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     await look('comment'); await m.locator('.cd-host .cm-mark').first().waitFor(); await m.locator('.cm-mark').first().click(); await m.locator('.cx-pop').getByText(SECRET).waitFor();
     await share(p, id, { [uid]: { role: 'view', name: 'Mia', kind: 'learner' } }); await m.locator('.cd-view').waitFor(); await m.waitForTimeout(500);
     need(!(await m.locator('body').innerText()).includes('Ken may need'), 'The comment stays on the page after they may only view');
+    return s;
+  },
+  'Files: somebody who can only view a PDF, a lesson or flashcards opens it with none of its comments': async (b) => {
+    const s = await session(b), { p } = s, m = await learner(s, BASE), uid = await m.evaluate(() => sessionStorage.getItem('mockuid'));
+    await p.evaluate(async (u) => { const f = await import('/test/mock/firestore.ts'); await f.updateDoc(f.doc({}, 'users', u), { role: 'teacher' }); }, uid); // a colleague, for files only teachers have
+    const make = (kind, title) => p.evaluate(async ([kind, title]) => (await import('/src/lib/sharedDocs.ts')).newSharedDoc({ uid: 'teacher1', name: 'Demo Teacher' }, kind, title), [kind, title]);
+    for (const kind of ['pdf', 'lesson', 'flash']) {
+      const id = kind === 'pdf' ? await seedPdf(p, 'coursebook', 'Market day') : await make(kind, 'Market day');
+      await p.evaluate(async ([id, text]) => { const f = await import('/test/mock/firestore.ts'); await f.setDoc(f.doc({}, 'sharedDocs', id, 'comments', 'one'), { by: 'teacher1', name: 'Demo Teacher', text, at: 1 }); }, [id, SECRET]);
+      const list = (pg) => (kind === 'pdf' ? pg.getByRole('tab', { name: /^Comments/ }).or(pg.getByRole('button', { name: /^Comments/ })) : pg.locator('.fcm-toggle'));
+      const give = (role) => share(p, id, { [uid]: { role, name: 'Mia', kind: 'teacher' } }), shown = (pg) => pg.locator(kind === 'pdf' ? '.pdf-page[data-drawn="1"]' : kind === 'lesson' ? '.frame-inner' : '.fl').first().waitFor({ timeout: 60000 });
+      // The owner, and somebody who can comment, read it.
+      await give('view'); await p.goto(`${BASE}/doc/${id}`); await shown(p); await list(p).first().click(); await p.getByText(SECRET).first().waitFor();
+      // Only viewing: the file is there, and its comments are not asked for, listed or offered.
+      await m.goto(`${BASE}/doc/${id}`); await shown(m); await m.waitForTimeout(1200);
+      need(await list(m).count() === 0, `${kind}: somebody who can only view is offered the comments`); need(!(await m.locator('body').innerText()).includes('Ken may need'), `${kind}: they read a comment`);
+      need(!(await m.evaluate((id) => (globalThis.__listens ?? []).includes(`sharedDocs/${id}/comments`), id)), `${kind}: the page asks for comments it can’t have`); await picture(m, 'view-only-' + kind);
+      // The page follows at once when that changes, both ways.
+      await give('comment'); await list(m).first().click(); await m.getByText(SECRET).first().waitFor();
+      await give('view'); await m.getByText(SECRET).first().waitFor({ state: 'detached' }); await m.waitForTimeout(300); need(await list(m).count() === 0, `${kind}: the comments stay after they may only view`);
+    }
     return s;
   },
   'Collab: the document as it was last left is in Version history, and “Changed” is the day of the last change': async (b) => {
@@ -136,6 +159,7 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     // Marking: one card, and it opens what they wrote.
     await p.goto(`${BASE}/class/${demo.classId}`); await p.getByText('Mark the answer', { exact: true }).click();
     const w = p.getByRole('dialog', { name: /Mia/ }); await w.waitFor(); await p.waitForTimeout(800); await picture(p, 'marking-one-card');
+    const line = (await w.locator('.win-sub').first().innerText()).trim(); need(line === 'Group writing', 'The lesson and its document have one name, and the line says: ' + line);
     need(await w.getByRole('button', { name: 'Open the document', exact: false }).count() === 1, 'There is more than one card for the document');
     const [theirs] = await Promise.all([s.ctx.waitForEvent('page'), w.getByRole('button', { name: 'Open the document' }).click()]); await theirs.getByText('Last summer our class went to a festival.').first().waitFor({ timeout: 60000 }); await theirs.close();
     // A document of their own inside a task, with nothing handed in from it: the card opens the learner’s copy, never a practice one.
@@ -171,9 +195,17 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     // One left by a window that closed long ago is nobody.
     await p.evaluate((id) => { const all = JSON.parse(localStorage.mockrtdb), find = (o) => { for (const [k, v] of Object.entries(o ?? {})) { if (k === 'aw' && Object.keys(v).length > 1) return v; if (v && typeof v === 'object') { const f = find(v); if (f) return f; } } return null; }, aw = find(all.collab); const [k, v] = Object.entries(aw).find(([, x]) => atob(x.a).includes('Mia')); window.__gone = k; v.at -= 600000; localStorage.mockrtdb = JSON.stringify(all); }, id);
     await c.goto('about:blank'); await p.reload(); await p.getByText('Then it rained').waitFor(); await p.waitForTimeout(2000); need(!(await p.locator('.collaboration-cursor__label').allInnerTexts()).some((t) => /Mia/.test(t)), 'Somebody who left is still there');
+    // Two people whose colour was the same when they wrote.
+    await p.evaluate(() => { const t = JSON.parse(localStorage.mockrtdb); for (const d of Object.values(t.collab)) if (Object.keys(d.who ?? {}).length > 1) for (const w of Object.values(d.who)) w.color = '#9a5b2e'; localStorage.mockrtdb = JSON.stringify(t); }); await p.waitForTimeout(700);
     await p.getByRole('button', { name: /^Comments and suggestions/ }).first().click(); await p.getByRole('button', { name: 'Who wrote what', exact: true }).click();
     await p.locator('.cd-who').getByRole('button', { name: /Mia/ }).click(); await p.locator('.cd-wrote').first().waitFor();
-    need((await p.locator('.cd-wrote').allInnerTexts()).join('').trim() === 'Then it rained all day.', 'Other words are marked: ' + await p.locator('.cd-wrote').allInnerTexts()); await picture(p, 'who-wrote-what');
+    // Everybody has a colour of their own, in the list, on their words and on their cursor, and on both pages.
+    const dots = async (pg) => Object.fromEntries(await pg.locator('.cd-who-row').evaluateAll((l) => l.map((r) => [/Mia/.test(r.textContent) ? 'mia' : 'teacher', getComputedStyle(r.querySelector('.cd-dot')).backgroundColor])));
+    const inList = await dots(p); need(inList.mia && inList.teacher && inList.mia !== inList.teacher, 'Two people have one colour: ' + JSON.stringify(inList));
+    await c.goto(`${BASE}/doc/${id}`); await c.getByText('Then it rained').click(); const flag = p.locator('.collaboration-cursor__label', { hasText: 'Mia' }); await flag.waitFor();
+    need(await flag.evaluate((e) => getComputedStyle(e).backgroundColor) === inList.mia, 'Her cursor is another colour than her words'); need(await p.locator('.cd-avatar[aria-label^="Mia"]').first().evaluate((e) => getComputedStyle(e).backgroundColor) === inList.mia, 'Her circle is another colour');
+    await p.getByText('The start of the story.').click(); const other = c.locator('.collaboration-cursor__label').first(); await other.waitFor(); need(await other.evaluate((e) => getComputedStyle(e).backgroundColor) === inList.teacher, 'The teacher’s cursor is another colour on her page');
+    need((await p.locator('.cd-wrote').allInnerTexts()).join('').trim() === 'Then it rained all day.', 'Other words are marked: ' + await p.locator('.cd-wrote').allInnerTexts()); await picture(p, 'who-wrote-what'); await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark')); await picture(p, 'who-wrote-what-dark'); await p.evaluate(() => document.documentElement.removeAttribute('data-theme'));
     await p.locator('.cd-who').getByRole('button', { name: /Mia/ }).click(); need(await p.locator('.cd-wrote').count() === 0, 'They stay marked');
     return s;
   },
