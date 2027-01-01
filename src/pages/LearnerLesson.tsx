@@ -161,7 +161,7 @@ import { Chevron } from '../components/Chevron';
 import { liveLearner, useOfflineWords } from '../lib/offlineWords';
 import { useOffline } from '../lib/useOffline';
 import { useCloseGuard } from '../components/SaveState';
-import { CopyCursors, Faces, facesIn } from '../components/Copies';
+import { CopyCursors, TaughtNote, Faces, facesIn } from '../components/Copies';
 import { useKeepShared, useLearnCopies } from '../lib/learnCopies';
 import { MiniFlow, useLessonGames } from '../minigames/phone/flow';
 import { MiniFace, MiniFinals, type MiniFinalsNow, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
@@ -1425,6 +1425,7 @@ export function LearnerLesson() {
                 {NOTEBOOK && nbMe && <SelectionNote container={bodyRef} c={c} me={nbMe} onAdd={toNotebook} />}
                 <AnnotationLayer itemId={itemId} container={bodyRef} annotations={anns} classId={classId} taskId={task.id} canAnnotate={false} me={{ uid: user?.uid ?? '', name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} />
                 {(copies.shared || copies.visiting) && <CopyCursors body={bodyRef} people={copies.people} self={user?.uid ?? ''} version={task.id} onMove={copies.move} sig={responses} point={copies.point} pointers={copies.pointers} />}
+                {copies.visiting && <TaughtNote body={bodyRef} people={copies.people} taught={copies.taught} />}
                 {synced && (
                   <div className="sync-banner" role="status">
                     {offline ? 'Your screen will change with the class again when you’re back online.' : <><span className="live-dot" aria-hidden="true" />

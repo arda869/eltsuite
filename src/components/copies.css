@@ -63,3 +63,5 @@ html[data-phone] .lesson-layout.learner .frame-foot > .check-error { flex: none;
 .task-more .cw-more { width: 44px; height: 44px; }
 .frame-head:has(> .task-more) > :is(.aid-row, .ver-badge, .task-title) { padding-right: 40px; }
 .frame-head:has(> .task-more small) > :is(.aid-row, .ver-badge, .task-title) { padding-right: 92px; }
+/* What the teacher has just changed in a learner's own answer (TaughtNote). */
+.cp-taught { position: absolute; max-width: 320px; margin: 0; padding: 8px 12px; border-radius: 10px; background: #262420; color: #fff; font: 600 14px/1.4 var(--sans); overflow-wrap: anywhere; box-shadow: 0 4px 14px -6px rgba(0, 0, 0, .4); }
