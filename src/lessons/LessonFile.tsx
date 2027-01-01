@@ -39,7 +39,8 @@ export type { LessonRow } from '../lib/lessonFiles';
 const rowsCol = (id: string) => collection(db, 'sharedDocs', id, 'tasks');
 const notesCol = (id: string) => collection(db, 'sharedDocs', id, 'taskNotes');
 
-export function useRows(id?: string) {
+/** `notes`: with the teacher's notes, which a learner may not read. */
+export function useRows(id?: string, withNotes = true) {
   const [rows, setRows] = useState<LessonRow[] | null>(null);
   useEffect(() => {
     if (!id) return;
@@ -50,13 +51,13 @@ export function useRows(id?: string) {
       (s) => { taskRows = s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LessonRow, 'id'>) })); publish(); },
       () => setRows([]),
     );
-    const stopNotes = onSnapshot(notesCol(id), snapshot => {
+    const stopNotes = !withNotes ? () => {} : onSnapshot(notesCol(id), snapshot => {
       notes = Object.fromEntries(snapshot.docs.map(entry => [entry.id, String(entry.get('text') ?? '')]));
       noteDocs = Object.fromEntries(snapshot.docs.map(entry => [entry.id, (entry.get('doc') as JSONContent | undefined) ?? null]));
       publish();
     }, () => { notes = {}; publish(); });
     return () => { stopRows(); stopNotes(); };
-  }, [id]);
+  }, [id, withNotes]);
   return rows;
 }
 

@@ -1286,8 +1286,8 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const planOver = phone && planShown;
   useBackCloses(planOver, () => showPlan(false));
   useBackCloses(phone && !teachingHere && nb.open, () => nb.close());
-  // Face-to-face lessons have no As a learner view: switching mode leaves it.
-  useEffect(() => { if (preview && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Face-to-face lessons have no As a learner view: switching mode leaves it. Someone who can only look has no other view.
+  useEffect(() => { if (preview && !viewer && !canTryAsLearner(lessonMode)) setPreview(false); }, [preview, lessonMode, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
   // Chats stay out of the way while you teach or present.
   useHideMessages(mode === 'teach' || mode === 'present');
   // A recording goes on while the teacher moves to another task, where there is a foot to stop it from.
@@ -1395,6 +1395,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     if (ok) run(); else notSavedYet();
   };
   async function changeMode(m: Mode) {
+    if (viewer && m === 'edit') return; // they look at the lesson as learners see it
     // Full screen while teaching fills the whole screen, like F11. It must be asked for straight away, inside the click.
     if (m === 'present' && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     // Learners read what is saved, so teaching waits for it. As a learner and Edit show what is on this screen.
@@ -3162,7 +3163,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       {isFile && file && addSlot && profile?.role === 'teacher' && withClasses && createPortal(<AddToClassButton mine={mineFile} onAdd={() => void whenSaved(() => setAddingFile(true))} />, addSlot)}
       {file && phone && mineFile && !writing && <InClasses line fileId={file.id} />}
       {isFile && file && viewSlot && createPortal(<>
-        {!phone && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" onPointerEnter={deskSoon} onFocus={deskSoon} active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
+        {!phone && !viewer && canTryAsLearner(lessonMode) && <IconBtn icon="revealAll" label={tr('As a learner')} className="as-learner-btn" onPointerEnter={deskSoon} onFocus={deskSoon} active={mode === 'preview'} onClick={() => void changeMode(mode === 'preview' ? 'edit' : 'preview')} />}
         
       </>, viewSlot)}
       {!isFile && <TopBar file heading={mode === 'edit' && !boardView} short={phone} noApps={teachingHere && !viewer} app={session ? 'lessons' : undefined} end={(teachingHere || session) && !viewer ? phoneTeach ? <button type="button" className="pt-end" aria-label="End the lesson" onClick={() => void askEnd()}>End</button> : <EndLesson onEnd={() => void askEnd()} /> : undefined} title={phoneTask ?? titleField} kicker={phoneTask && <span className="pt-now">{!offline && <span className="live-dot" aria-hidden="true" />}{offline ? 'No connection' : live?.sync ? <><UiIcon name="followMe" size={15} />{`Following you${inLesson.length > 0 ? ` · ${inLesson.length} here` : ''}`}</> : `Live${inLesson.length > 0 ? ` · ${inLesson.length} here` : ''}`}</span>} onUp={planOver ? () => showPlan(false) : undefined} path={planOver ? [{ label: 'Lesson', to: '' }] : session ? [{ label: 'Lessons', to: '/lessons' }] : [{ label: 'Classes', to: '/classes' }, { label: c?.name ?? cameTo?.of ?? 'Class', to: `/class/${classId}` }]} menus={menuBar ?? undefined} beside={menuBar ? besideName : undefined}>
@@ -3418,7 +3419,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
 {task && draft && viewer && (
             <aside className="task-side" aria-label="Viewing">
               <span className="eyebrow">Viewing</span>
-              <span className="hint">{tr('You have view-only access to this class, so you see the lesson as learners do. Nothing you do here is saved.')}</span>
+              <span className="hint">{isFile ? 'You can look at this lesson, as learners see it. Nothing you do here is saved. To change it, make a copy.' : tr('You have view-only access to this class, so you see the lesson as learners do. Nothing you do here is saved.')}</span>
             </aside>
           )}
 {task && draft && settingsOpen && (
