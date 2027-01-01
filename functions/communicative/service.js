@@ -30,6 +30,8 @@ async function access(db, auth, data) {
   if (!teacher && (!member.exists || item.get('hidden') || item.get('locked') || task.get('hidden') || task.get('locked') || (!canOpenTask && data.op !== 'picture'))) throw deny();
   if (!teacher && !await topicLetsIn(root, item)) throw deny();
   if (!teacher && (item.get('type') === 'exam' || task.get('exam'))) throw deny();
+  // An archived class is over: its learners look at an activity and don't play on.
+  if (!teacher && !['picture', 'open'].includes(data.op) && !['active', 'session'].includes(classSnap.get('status') ?? 'active')) throw deny();
   return { root, taskRef, teacher, canOpenTask, restricted: task.get('restricted') === true, itemType: item.get('type'), context:{classId,itemId,taskId,activityId}, run: root.collection('activities').doc(`${taskId}_${activityId}`), uid: auth.uid };
 }
 

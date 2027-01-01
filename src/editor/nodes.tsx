@@ -240,10 +240,10 @@ function GapView(p: NodeViewProps) {
       updateKeep(p, { answers: list, ...(pattern !== undefined ? { pattern } : {}) });
     }
   };
-  const leave = () => {
+  const leave = (back = false) => {
     const pos = p.getPos();
     if (typeof pos !== 'number') return;
-    p.editor.commands.setTextSelection(pos + node.nodeSize); p.editor.view.focus(); // at once: a focus in the next frame lost the first letters typed
+    p.editor.commands.setTextSelection(back ? pos : pos + node.nodeSize); p.editor.view.focus(); // at once: a focus in the next frame lost the first letters typed
   };
   const preview = node.attrs.letters && node.attrs.pattern ? <span className="lg-preview">{Array.from(String(node.attrs.pattern)).map((c, i) => (c === '_' ? <i key={i} /> : <b key={i}>{c === ' ' ? '\u00a0' : c}</b>))}</span> : answers.length ? answers.join(' / ') : node.attrs.letters ? 'word or sentence' : 'answer';
   return (
@@ -266,11 +266,14 @@ function GapView(p: NodeViewProps) {
             onBlur={() => { commit(value); setFocused(false); setFresh(false); }}
             onChange={(e) => { setValue(e.target.value); commit(e.target.value); }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              // Past either end of the answer, an arrow key goes on into the sentence, as in any text.
+              const at = e.currentTarget.selectionStart, one = at === e.currentTarget.selectionEnd && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+              const back = e.key === 'ArrowLeft' && one && at === 0;
+              if (e.key === 'Enter' || back || (e.key === 'ArrowRight' && one && at === value.length)) {
                 e.preventDefault();
                 commit(value);
                 setFresh(false);
-                leave();
+                leave(back);
               }
               if (e.key !== 'Escape') e.stopPropagation();
             }}
@@ -281,7 +284,7 @@ function GapView(p: NodeViewProps) {
           {preview}
         </span>
       )}
-      {(node.attrs.stem || node.attrs.stem === null) && <StemWord p={p} leave={leave} />}
+      {(node.attrs.stem || node.attrs.stem === null) && <StemWord p={p} leave={() => leave()} />}
     </NodeViewWrapper>
   );
 }

@@ -68,5 +68,43 @@ export const resultsJourneys = ({ session, BASE, axe = async () => {}, A11Y_FOUN
       await p.reload(); await p.getByRole('tab', { name: /^To mark/ }).waitFor({ timeout: 60000 }); await until(p, 'the row has the old total', async () => /100%/.test(await says(p, '.rp-results')) && !/50%/.test(await says(p, '.rp-results')));
       return s;
     },
+    'Writing a task: the arrow keys go out of a gap and on into the sentence': async (b) => {
+      const s = await session(b), { p, demo: d } = s; await clear(p, d, [{ id: 'typed', title: 'Typed', tasks: [{ title: 'A gap', content: [para(text('Have you '))] }] }]);
+      await p.goto(`${BASE}/class/${d.classId}/lesson/typed`); const body = p.locator('.frame-body .task-editor .ProseMirror').first(); await body.waitFor({ timeout: 60000 }); await body.click(); await p.keyboard.press('End');
+      await p.keyboard.type('/gap', { delay: 30 }); await p.locator('.slash-float').first().waitFor(); await p.waitForTimeout(600); await p.keyboard.press('Enter'); await p.locator('.gap-node input.gap-in').waitFor(); await p.waitForTimeout(300);
+      // Inside the answer the arrows move in it. At its end they go out, either way, and the answer stays as it is.
+      await p.keyboard.type('visitd'); await p.keyboard.press('ArrowLeft'); await p.keyboard.type('e'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.type(' Rome?');
+      const line = async () => ((await store(p, `classes/${d.classId}/items/typed/tasks/typed-0`)).content.content.flatMap((x) => x.content ?? [])).map((n) => (n.type === 'gap' ? '[gap]' : n.text)).join(''), key = async () => Object.values(await store(p, `classes/${d.classId}/items/typed/tasks/typed-0/private/key`))[0]?.answers;
+      await until(p, 'the sentence doesn’t go on after the gap', async () => /^Have you \[gap\] +Rome\?$/.test(await line()) && (await key())?.join() === 'visited');
+      await p.locator('.gap-node .gap-chip').click(); await p.locator('.gap-node input.gap-in').waitFor(); await p.waitForTimeout(200); await p.keyboard.press('Home'); await p.keyboard.press('ArrowLeft'); await p.keyboard.type('ever ');
+      await until(p, 'the left arrow doesn’t go out before the gap', async () => /^Have you +ever +\[gap\] +Rome\?$/.test(await line()) && (await key())?.join() === 'visited');
+      return s;
+    },
+    'The end of a class: its learners are told, have nothing to do and can still read their work': async (b) => {
+      const s = await session(b), { p, demo: d } = s, C = `classes/${d.classId}`, NOTE = { type: 'writing', attrs: { id: 'w1', points: 10, rubric: 'none', criteria: [], prompt: '' } }, LONG = 'Unit 12 The places we visited and the people we met there';
+      const [mia] = await clear(p, d, [{ id: 'old', title: LONG, tasks: [GAPS, { title: 'Your message', content: [NOTE], key: LETTER.key }] }, { id: 'part', title: 'Half done', tasks: [GAPS, GAPS] }, { id: 'new', title: 'Not begun', tasks: [GAPS] }, { id: 'unit', title: 'Unit 4 test', tasks: [GAPS], ...asTest(45) }]);
+      const base = (itemId, taskId) => ({ learnerUid: mia.uid, learnerId: mia.id, itemId, taskId, updatedAt: { __ts: Date.now() } });
+      await put(p, { [`${C}/answers/old-0_${mia.uid}`]: { ...base('old', 'old-0'), responses: { g0: 'went', g1: 'watched' }, checked: true, score: 1, total: 2 },
+        [`${C}/answers/old-1_${mia.uid}`]: { ...base('old', 'old-1'), responses: { w1: 'Dear Anna, we went to the sea.' }, checked: true, score: 0, total: 0, marks: { w1: { score: 8, comment: 'Lovely message.', by: 'Kate' } } },
+        [`${C}/answers/part-0_${mia.uid}`]: { ...base('part', 'part-0'), responses: { g0: 'went' }, checked: false },
+        [`${C}/extraTime/i_unit_${mia.id}`]: { scope: 'i_unit', itemId: 'unit', learnerId: mia.id, percent: 50, minutes: 0 } });
+      await put(p, { [`users/${mia.uid}`]: { textSize: 'XL', avatar: 'cat' } });
+      const M = await learner(s, 'Mia', { width: 390, height: 844 }), home = async () => { await M.goto(BASE + '/'); await M.getByRole('heading', { name: /^Hello/ }).waitFor({ timeout: 60000 }); };
+      // While the class goes on: a test says the learner's own time, and the largest text keeps the page as wide as the phone.
+      await home(); await until(M, 'the test doesn’t say the learner’s own time', async () => { const t = await says(M); return t.includes('68 min') && !t.includes('45 min'); });
+      await M.locator('.lh-past').scrollIntoViewIfNeeded(); assert.ok(await M.evaluate(() => [...document.querySelectorAll('.lh-card, .todo')].every((x) => x.getBoundingClientRect().right <= innerWidth)), 'the page is wider than the phone'); await shot(M, 'home-phone-long-title');
+      // The teacher ends the class, and is told what that does.
+      await p.goto(`${BASE}/class/${d.classId}`); await p.getByRole('button', { name: 'Class actions' }).click(); await p.getByRole('menuitem', { name: /^Archive/ }).click();
+      await until(p, 'the question doesn’t say what learners can do', async () => /can read their lessons, work and feedback, but they can’t answer/.test(await says(p, '.ask'))); await shot(p, 'archive-question'); await p.locator('.ask').getByRole('button', { name: /Archive|Yes/ }).click();
+      await until(p, 'not archived', async () => (await store(p, C)).status === 'archived');
+      await home(); await M.locator('.lh-over', { hasText: 'This class has ended' }).waitFor(); await M.waitForTimeout(800); await axe(M, 'Home of a class that has ended', A11Y_FOUND); await shot(M, 'home-class-has-ended');
+      const t = await says(M); for (const no of ['What’s next', 'To do', 'My words', 'Carry on']) assert.ok(!t.includes(no), no + ' is offered'); assert.ok(t.includes(LONG), 'the work they did is gone');
+      // Their work, its marks and its comment; no box to write in, and no Check.
+      await M.goto(`${BASE}/learn/old?task=old-1`); await M.getByText('Lovely message.').first().waitFor({ timeout: 60000 }); await M.getByText('This class has ended.').waitFor();
+      await M.goto(`${BASE}/learn/part?task=part-0`); await M.getByText('This class has ended.').waitFor({ timeout: 60000 }); await M.locator('.task-frame .gap-input').first().waitFor();
+      assert.ok(await M.locator('.task-frame .gap-input').first().isDisabled(), 'an answer can be written'); assert.equal(await M.getByRole('button', { name: /^(Check|Finish anyway|Hand in)/ }).count(), 0); await axe(M, 'A lesson of a class that has ended', A11Y_FOUND); await shot(M, 'lesson-class-has-ended');
+      await M.goto(`${BASE}/learn/unit`); await M.getByText('You can’t start this test any more.').waitFor({ timeout: 60000 }); assert.equal(await M.getByRole('button', { name: 'Start the test' }).count(), 0);
+      return s;
+    },
   };
 };

@@ -30,11 +30,13 @@ export async function topicLetsIn(root, item, now = Date.now()) {
   return live.get('itemId') === item.id && (live.get('updatedAt')?.toMillis?.() ?? 0) > now - 3 * 3600_000;
 }
 
-/** Whether a learner's lesson takes answers now: it isn't hidden or locked, and its topic lets it in. `task` too, when there is one. */
+/** Whether a class takes answers: an archived class is over, and its learners only read (classTakes in firestore.rules). */
+export const classTakes = async root => ['active', 'session'].includes((await root.get()).get('status') ?? 'active');
+/** Whether a learner's lesson takes answers now: its class is not archived, it isn't hidden or locked, and its topic lets it in. `task` too, when there is one. */
 export async function lessonTakes(root, item, task = null, now = Date.now()) {
   if (!item.exists || item.get('hidden') || item.get('locked')) return false;
   if (task && (!task.exists || task.get('hidden') || task.get('locked'))) return false;
-  return topicLetsIn(root, item, now);
+  return await classTakes(root) && await topicLetsIn(root, item, now);
 }
 
 // A task's content, key and class picks: what is needed to score it for anybody.
@@ -154,6 +156,8 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
   }
   const { content, key, sharedPicks, forms } = await readTask(root, taskRef, t);
   const agreed = await agreedPairResponses(root, taskId, uid, key);
+  // In an archived class checked work can still be read, and nothing more is checked or done again. An exam's shared results come as always.
+  const takes = !!scope || await classTakes(root);
   const parts = [];
   const collectParts = node => { if (node?.type === 'subTask') parts.push(node); node?.content?.forEach(collectParts); };
   collectParts(content);
@@ -172,6 +176,7 @@ export async function assessTaskForLearner(db, auth, data, now = Date.now()) {
     }
     if (!answer.exists || answer.get('learnerUid') !== uid || answer.get('itemId') !== itemId
         || answer.get('learnerId') !== member.get('learnerId')) throw denied();
+    if (!takes && (action === 'reset' || !answer.get('checked'))) throw denied();
     const responses = answer.get('responses') ?? {};
     const questionResponses = { ...responses, ...sharedPicks };
     const scored = { ...responses, ...agreed };
@@ -252,6 +257,7 @@ export async function assessCopyForLearner(db, realtime, auth, data, now = Date.
   if (typeof place !== 'string' || !place.startsWith('g-')) throw denied();
   const copy = at.child(`c/${place}`);
   const done = (await copy.child(`done/${taskId}`).get()).val();
+  if ((action === 'reset' || (action === 'check' && !done)) && !await classTakes(root)) throw denied();
   if (action === 'check' && !done) await copy.child(`done/${taskId}`).set({ by: uid, at: now });
   if (action === 'read' && !done) return { key: null, checked: false };
   const key = (await taskRef.collection('private').doc('key').get()).data() ?? {};
@@ -549,7 +555,7 @@ export async function runExamForLearner(db, auth, data, now = Date.now()) {
   // A closed exam can't be started. One that has started can still be handed in, so a lock never costs a learner their paper.
   const runRef = root.collection('examRuns').doc(`${scope}_${uid}`);
   // One a teacher opened again for this learner can be started while it is closed for the others.
-  if (action === 'start' && !(await runRef.get()).get('waits') && !await lessonTakes(root, exam.item, exam.whole ? null : exam.task, now)) throw denied();
+  if (action === 'start' && !((await runRef.get()).get('waits') ? await classTakes(root) : await lessonTakes(root, exam.item, exam.whole ? null : exam.task, now))) throw denied();
   const result = await db.runTransaction(async tx => {
     const existing = await tx.get(runRef);
     if (action === 'start') {

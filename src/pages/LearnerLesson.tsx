@@ -5,6 +5,7 @@ import { usePagePrint } from '../components/ContextMenu';
 import { isBlankTask } from '../editor/LessonStart';
 import type { JSONContent } from '@tiptap/react';
 import { FlashItemLearner } from '../flash/FlashItem';
+import { ClassOver } from '../flash/DeckPlayer';
 import { GivenPdfLearner } from '../pdf/given/LearnerPdf';
 import { LearnerVersionComparison } from '../communicative/VersionComparison';
 import { useLearningTime } from '../lib/learningTime';
@@ -91,7 +92,7 @@ import { lessonWork, stillDone, tasksSay, unitDone } from '../lib/lessonWork';
 import type { ExportTask } from '../lib/textformat';
 import { db } from '../lib/firebase';
 import { useAuth } from '../lib/auth';
-import type { ClassDoc, Item } from '../lib/classes';
+import { CLASS_OVER, classIsOver, type ClassDoc, type Item } from '../lib/classes';
 import {
   answerRef,
   isAnswered,
@@ -186,7 +187,7 @@ export function LearnerLesson() {
   const classId = profile?.role === 'learner' ? profile.classId : '';
   useClassTerms(classId);
   const learnerId = profile?.role === 'learner' ? profile.learnerId : '';
-  const [c, setC] = useState<ClassDoc | null>(null);
+  const [c, setC] = useState<ClassDoc | null>(null), classOver = classIsOver(c); // everything can be read, and nothing is sent any more
   const [savedItem, setItem] = useState<Item | null>(null);
   const [savedLoadState, setItemLoadState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [rawTasks, setTasks] = useState<Task[]>([]);
@@ -587,7 +588,7 @@ export function LearnerLesson() {
     const targets = refTargets(mains.filter((m) => m.kind === 'section' || seen.has(m.id))).map((rt) => ({ ...rt, id: tasks.find((x) => x.id === rt.id || x.family === rt.id)?.id ?? rt.id }));
     return { targets, versions: [] };
   }, [withBodies, tasks]);
-  useLearningTime(classId,itemId,current,user?.uid??'',learnerId,!!task&&!task.locked&&!checked&&!ended,!!examScope(item,task));
+  useLearningTime(classId,itemId,current,user?.uid??'',learnerId,!!task&&!task.locked&&!classOver&&!checked&&!ended,!!examScope(item,task));
   const index = tasks.findIndex((t) => t.id === current);
   const shared = useSharedPicks(classId, current);
   const classmates = useClassmates(c?.classCode);
@@ -650,7 +651,7 @@ export function LearnerLesson() {
     setSending(false);
   };
   // On a phone the whole task is marked to look at again, in the list of tasks, where its row says so.
-  const [again, setAgain] = useState<Record<string, boolean>>({}), canLookAgain = phone && !!base && !!task && !task.locked && !checked && answerReady;
+  const [again, setAgain] = useState<Record<string, boolean>>({}), canLookAgain = phone && !!base && !!task && !task.locked && !classOver && !checked && answerReady;
   useEffect(() => { if (answerReady && current) setAgain((was) => (!!was[current] === flags.length > 0 && current in was ? was : { ...was, [current]: flags.length > 0 })); }, [answerReady, current, flags]);
   useEffect(() => {
     if (!phone || !taskListOpen || !user) return;
@@ -668,12 +669,12 @@ export function LearnerLesson() {
   const examLockedRef = useRef(false);
   function change(id: string, v: Responses[string]) {
     if (copies.shared) {
-      if (!answerReady || task?.locked || checked) return;
+      if (!answerReady || task?.locked || classOver || checked) return;
       copies.write(id, v);
       sendPeerFeedback(id, v);
       return;
     }
-    if (!base || !answerReady || task?.locked || checkingPart || examLockedRef.current || (checkedQuestionIds?.includes(id) && corrections[id]?.status !== 'open') || (checked && corrections[id]?.status !== 'open')) return;
+    if (!base || !answerReady || task?.locked || classOver || checkingPart || examLockedRef.current || (checkedQuestionIds?.includes(id) && corrections[id]?.status !== 'open') || (checked && corrections[id]?.status !== 'open')) return;
     const next = { ...(saves.hasUnsaved(base.taskId) ? saves.latest(base.taskId) ?? responses : responses), [id]: v };
     setResponses(next);
     saves.update(base, next, [id]);
@@ -935,8 +936,8 @@ export function LearnerLesson() {
   useLessonSounds(itemId, soundTasks);
   const closedEmpty = !scope && !copies.shared && ownReady && ownChecked && !!ownKey && qs.length > 0 && qs.every((q) => isHandedIn(q) && !isAnswered(withShared[q.id]));
   useEffect(() => {
-    if (closedEmpty && base) void assessTask(classId, itemId, base.taskId, 'reset').catch((e) => console.error(e));
-  }, [closedEmpty, classId, itemId, current]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (closedEmpty && base && !classOver) void assessTask(classId, itemId, base.taskId, 'reset').catch((e) => console.error(e));
+  }, [closedEmpty, classOver, classId, itemId, current]); // eslint-disable-line react-hooks/exhaustive-deps
   // The teacher's marks and comments in an exam wait for its results.
   const sealed = !!scope && !examShared;
   const formsHere = c?.kind === 'training' ? trainerForms(task?.content) : [];
@@ -1021,10 +1022,10 @@ export function LearnerLesson() {
       setSubmittingExam(false);
     }
   }
-  // A closed lesson takes no answers. What was written in that moment, or without a connection, is kept on this device
+  // A closed lesson takes no answers, and neither does an archived class. What was written in that moment, or without a connection, is kept on this device
   // and goes in when the lesson is open again: here at once, or the next time it is opened. An exam's own rules decide
   // for its answers, so only one that is running sends them.
-  const closedNow = !!item?.locked, takes = !!item && !closedNow && !tasksLoading && !!user && (item.type === 'exam' ? examState === 'running' : true);
+  const closedNow = !!item?.locked || classOver, takes = !!item && !closedNow && !tasksLoading && !!user && (item.type === 'exam' ? examState === 'running' : true);
   const examTaskIds = rawTasks.filter((t) => t.exam).map((t) => t.id).join();
   useEffect(() => {
     if (!takes || !user) return;
@@ -1032,7 +1033,7 @@ export function LearnerLesson() {
     saves.reconnect();
   }, [takes, saves, examTaskIds, rawTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const keptHere = (closedNow || itemUnavailable) && saves.waiting().length > 0;
-  const savesRefused = examState === 'running' && saves.refused();
+  const savesRefused = examState === 'running' && !classOver && saves.refused();
   useEffect(() => {
     if (examState === 'running' && (left === 0 || savesRefused)) void submitNow(true);
   }, [examState, left === 0, savesRefused, reconnectTick, examTry]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1047,7 +1048,7 @@ export function LearnerLesson() {
   }, [examState, answerReady, checked, current]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Under the words on a computer, and where every phone screen has its main button on a phone.
-  const startIt = scope && <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError(`We couldn’t start your ${sitting}. Check your connection and try again.`)); }}>Start the {sitting}</button>;
+  const startIt = scope && !classOver && <button type="button" className="btn primary tall" disabled={examState === 'loading'} onClick={() => { setCheckError(''); if (user) startExam(classId, scope.id, user.uid, learnerId, profile?.role === 'learner' ? profile.displayName : '', itemId).then(lookAtRun, () => setCheckError(`We couldn’t start your ${sitting}. Check your connection and try again.`)); }}>Start the {sitting}</button>;
   // On the last task Next is Finish, unless the teacher is leading or an exam is being written.
   // Check says first what has no answer, as nobody can go on after it. Those questions are marked until they have one.
   const [asked, setAsked] = useState<{ task: string; answered: number; open: boolean; finish?: boolean } | null>(null), justChecked = useRef(0);
@@ -1127,7 +1128,7 @@ export function LearnerLesson() {
   useEffect(() => { if (user && !session && !wasLive.current && (ended || examEnd)) try { sessionStorage.setItem(`ll.pictureLater:${user.uid}`, '1'); } catch { /* it asks today */ } }, [user, session, ended, examEnd]);
   const canFinish = !!task && !nextOpen && !synced && scope?.kind !== 'item' && (!scope || examState !== 'running' && examState !== 'loading');
   // Writing the teacher asked them to correct: until the corrections are sent, sending them is the one main button, and the lesson isn't finished.
-  const toSend = sealed || copies.shared || !answerReady ? [] : toCorrect({ checked, corrections });
+  const toSend = classOver || sealed || copies.shared || !answerReady ? [] : toCorrect({ checked, corrections });
   const corrected = toSend.some((q) => textOf(responses[q] ?? '').replace(/\s+/g, ' ').trim() !== (corrections[q].before ?? '').replace(/\s+/g, ' ').trim());
   // Leaving the lesson by a link at the top with corrections written and not sent: they are told first.
   const tellBeforeLeaving = (e: React.MouseEvent) => {
@@ -1144,10 +1145,10 @@ export function LearnerLesson() {
   const sayAlone = !scope && !copies.shared && !checked && task?.afterCheck !== 'none' && qs.length === 1 && qs[0].type === 'pronunciation';
   const sayLesson = { exam: !!scope && examState !== 'released', ...(sayAlone ? { handIn: () => void check() } : {}) };
   // Self-practice can always be done again: the wrong answers first, and the whole task once there are none.
-  const practising = item?.type === 'practice' && !copies.shared, someWrong = checked && (practising || retryMode) && score < result.total;
+  const practising = item?.type === 'practice' && !copies.shared, someWrong = checked && !classOver && (practising || retryMode) && score < result.total;
   // A phone, when nothing else is left to press here: the way on is the wide button. So it is after self-practice that is all right.
   // Finish checks this task too, when it has a Check and some answers. What has no answer is asked about first.
-  const finishChecks = !checked && qs.length > 0 && !savesItself && !scope && !copies.shared && !groupedChecking && !task?.needsLevel && !task?.locked && answered > 0;
+  const finishChecks = !classOver && !checked && qs.length > 0 && !savesItself && !scope && !copies.shared && !groupedChecking && !task?.needsLevel && !task?.locked && answered > 0;
   const toEnd = () => setParams({ end: '1' });
   const checkAndFinish = async () => {
     if (await check()) toEnd();
@@ -1347,8 +1348,15 @@ export function LearnerLesson() {
             </>}
           </div>
         )}
+        {classOver && item && !item.locked && (
+          <div className="locked-lesson" role="status">
+            <strong>{CLASS_OVER}.</strong>{' '}
+            {item.type === 'exam' && notBegun ? `You can’t start this ${sitting} any more.` : tr('You can read your work and what your teacher wrote, but you can’t answer any more.')}
+            {keptHere && ' Your last answers are saved on this device only.'}
+          </div>
+        )}
         {nb.open && user && item && <LessonNotebook classId={classId} me={{ uid: user.uid, name: profile?.role === 'learner' ? profile.displayName : '', teacher: false }} item={item} archived={c?.status !== 'active' || isProxyTab()} follow={nb.follow} onBack={synced ? undefined : nb.back} />}
-        <main ref={frame} data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={taskNo || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
+        <main ref={frame} data-over={classOver || undefined} data-lesson-style={lessonStyleOf(c)} data-density={densityOf(item)} data-activity-number={taskNo || undefined} className="task-frame" style={{ ['--ts' as string]: TEXT_SCALE[profile?.textSize ?? 'M'] }}>
           {!hasFoot && checkSaid}
           {sessionOver ? (
             <div className="frame-inner"><LessonOver young={lessonStyleOf(c) === 'young'} onBack={() => setSessionSeen(true)} /></div>
@@ -1482,7 +1490,7 @@ export function LearnerLesson() {
                   </div>
                 ) : (
                 <>{(task.family || task.variants?.length) && <LearnerVersionComparison classId={classId} itemId={itemId} taskId={task.family ?? task.id} />}
-                <MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><HandInHere.Provider value={wholeDoc === true && task ? { off: !answerReady || !!task.locked || answered === 0 || !!task.needsLevel, busy, run: checkFirst } : null}><TaskRenderer
+                <ClassOver.Provider value={classOver}><MiniStyle.Provider value={miniLookOf(c)}><MiniFace.Provider value={profile?.avatar}><TeacherPlays.Provider value={liveHere && teacherPlays}><MiniTogether.Provider value={together}><MiniFinals.Provider value={finals}><SayLesson.Provider value={sayLesson}><NoGestures.Provider value={!!scope}><HearAlike.Provider value={!!scope && examState !== 'released'}><KeepPlays.Provider value={user?.uid ?? ''}><AnswersIn.Provider value={!scope && (checked || !qs.length)}><MiniFlow.Provider value={flow}><OpensWhole.Provider value={wholeDoc}><HandInHere.Provider value={wholeDoc === true && task ? { off: !answerReady || !!task.locked || answered === 0 || !!task.needsLevel, busy, run: checkFirst } : null}><TaskRenderer
                   content={task.content}
                   responses={responses}
                   onChange={change}
@@ -1491,8 +1499,8 @@ export function LearnerLesson() {
                   checkedQuestionIds={!scope && groupedChecking && !checked ? checkedQuestionIds : undefined}
                   checkedSubTasks={!scope && groupedChecking ? (checked ? partIds : checkedParts) : undefined}
                   checkingSubTask={checkingPart}
-                  onCheckSubTask={!scope && groupedChecking && !checked && task.afterCheck !== 'none' ? checkPart : undefined}
-                  disabled={task.locked || examLocked || !!checkingPart || !answerReady}
+                  onCheckSubTask={!classOver && !scope && groupedChecking && !checked && task.afterCheck !== 'none' ? checkPart : undefined}
+                  disabled={task.locked || classOver || examLocked || !!checkingPart || !answerReady}
                   hideAnswers={task.afterCheck === 'retry' && sitting !== 'test'}
                   layout={task.layout ?? 'single'}
                   colScroll={task.colScroll ?? 'separate'}
@@ -1517,13 +1525,13 @@ export function LearnerLesson() {
                   onSharedDraw={(pickId, next, seq) => drawShared(classId, itemId, current, pickId, next.h, next.b, seq, (profile?.role === 'learner' ? profile.displayName : '').split(' ')[0] || tr('A learner')).catch((e) => console.error(e))}
                   notSentUntil={checked || (copies.shared && !copies.group) ? undefined : groupedChecking ? 'parts' : scope?.kind === 'item' ? `Hand in the ${sitting}` : scope || handsIn(task.content, qs) ? 'Hand in' : 'Check'}
                   liveHere={liveHere}
-                  onToggleFlag={task.locked ? undefined : toggleFlag} fingers={phone}
+                  onToggleFlag={task.locked || classOver ? undefined : toggleFlag} fingers={phone}
                   onSides={setSides}
-                /></HandInHere.Provider></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></TeacherPlays.Provider></MiniFace.Provider></MiniStyle.Provider>
+                /></HandInHere.Provider></OpensWhole.Provider></MiniFlow.Provider></AnswersIn.Provider></KeepPlays.Provider></HearAlike.Provider></NoGestures.Provider></SayLesson.Provider></MiniFinals.Provider></MiniTogether.Provider></TeacherPlays.Provider></MiniFace.Provider></MiniStyle.Provider></ClassOver.Provider>
                 {!nextOpen && <PictureCredits contents={creditedIn(tasks)} />}</>
                 )}
               </div>
-              {allNotBegun && phone ? <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && !endsItself && <div className="frame-foot">
+              {allNotBegun && phone ? startIt && <div className="frame-foot"><span className="foot-acts">{startIt}</span></div> : !allNotBegun && !endsItself && <div className="frame-foot">
                 {phone && teacherOn}
                 {checkSaid}
                 <SoundFoot itemId={itemId} onOpen={(id) => id !== current && go(id)} />
@@ -1567,7 +1575,7 @@ export function LearnerLesson() {
                     <button type="button" className="btn primary foot-send" disabled={sending} onClick={() => void sendCorrections()}>{sending ? 'Sending…' : 'Send my corrections'}</button>
                   ) : scope ? (
                     examState === 'running' ? (
-                      nextPart ? null : <button className="btn primary" disabled={submittingExam} onClick={() => submitNow()}>
+                      nextPart || classOver ? null : <button className="btn primary" disabled={submittingExam} onClick={() => submitNow()}>
                         {submittingExam ? 'One moment…' : scope.kind === 'item' ? `Hand in the ${sitting}` : 'Hand in'}
                       </button>
                     ) : notBegun && phone ? startIt : null
@@ -1581,12 +1589,12 @@ export function LearnerLesson() {
                         <button className="btn primary" onClick={() => tryWrongAgain()}>
                           Try the wrong ones again
                         </button>
-                      ) : practising && (
+                      ) : practising && !classOver && (
                         <button className="btn" onClick={() => tryWrongAgain(true)}>
                           Do it again
                         </button>
                       )
-                    ) : groupedChecking ? null : copies.shared && !copies.group ? (
+                    ) : groupedChecking || classOver ? null : copies.shared && !copies.group ? (
                       <span className="hint">{tr('Your teacher will show the answers.')}</span>
                     ) : (
                       <button className="btn primary" disabled={busy || !answerReady || task.locked || answered === 0 || !!task.needsLevel} onClick={checkFirst}>

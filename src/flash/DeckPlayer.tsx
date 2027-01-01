@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { addRows, type Card, type FlashConfig } from '../lib/flash';
 import { newSharedDoc } from '../lib/sharedDocs';
@@ -165,7 +165,10 @@ export function DeckSetup({ deck, use: useIn, onDeck, onUse, onDraft }: { deck: 
 // lesson file) is kept only while it is open.
 // title is the name learners know the cards by in the class (the item's title; the set's name in a
 // lesson). closed says why learners can't open the cards now (hidden or locked), so no reminder is sent.
+/** In an archived class cards in a lesson can be practised, and nothing is saved. */
+export const ClassOver = createContext(false);
 export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher, preview, title, closed, view }: { deck: Deck | null; use: Partial<DeckUse> | null; deckKey: string; classId?: string; /** The lesson the set is in, unless it is an item of its own. */ itemId?: string; teacher?: boolean; preview?: boolean; title?: string; closed?: string; view?: 'progress' | 'learner' }) {
+  const over = useContext(ClassOver);
   const { user, profile } = useAuth();
   const use = useOf(useIn);
   const [own, setTab] = useState<'progress' | 'learner'>('progress');
@@ -182,11 +185,11 @@ export function DeckPlayer({ deck, use: useIn, deckKey, classId, itemId, teacher
     : `${away === 1 ? '1 card has' : `${away} cards have`} nothing to show here, so ${away === 1 ? 'it’s' : 'they’re'} left out.`}</p>;
   if (!cards.length) return <div className="ma-empty"><strong>No cards to show here</strong>{gone}</div>;
   const uid = user?.uid;
-  const learner = profile?.role === 'learner' && !teacher && !preview;
+  const learner = profile?.role === 'learner' && !teacher && !preview && !over;
   const learnerId = learner ? profile.learnerId : '';
   const at = classId && uid && learner && use.who === 'individual' ? { path: ['classes', classId, 'deckProgress', deckDocId(deckKey, uid)], extra: { uid, learnerId, deckKey, ...(itemId ? { itemId } : {}) } } : null;
-  const scope = teacher || preview ? 'preview' : use.who === 'groups' ? 'group' : 'own';
-  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={learner || view ? undefined : deck.title} name={title || deck.title} done={use.who === 'individual' ? use.done : undefined} />;
+  const scope = teacher || preview || over ? 'preview' : use.who === 'groups' ? 'group' : 'own';
+  const hub = (key: string) => <StudyHub key={key} set={`deck.${deckKey}`} cfg={deck.cfg} cards={cards} owner={false} modes={use.ways} at={key === 'learner' ? at : null} scope={key === 'learner' ? scope : 'preview'} ask={use.ask} title={learner || over || view ? undefined : deck.title} name={title || deck.title} done={use.who === 'individual' ? use.done : undefined} />;
   const badge = <span className="deck-badge"><UiIcon name="groups" size={13} /> {whoLabel(use.who)}</span>;
   // The teacher's one sentence about what the set is for, above the cards.
   const goal = use.goal ? <p className="deck-goal">{use.goal}</p> : null;

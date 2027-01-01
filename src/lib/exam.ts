@@ -61,7 +61,7 @@ export function useExtraTimes(classId: string, scope: string | undefined) {
   return list;
 }
 /** The learner's own, before they start or while they write. Undefined until it is known. */
-function useMyExtraTime(classId: string, scope: string | undefined, learnerId: string) {
+export function useMyExtraTime(classId: string, scope: string | undefined, learnerId: string) {
   const [extra, setExtra] = useState<ExtraTime | null | undefined>(undefined);
   useEffect(() => {
     setExtra(learnerId ? undefined : null);

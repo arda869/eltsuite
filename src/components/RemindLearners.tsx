@@ -71,7 +71,7 @@ function RemindWindow({ classId, about, people, text, link, today, onClose }: Pr
       </div>
       {again > 0 && <p className="hint">{again === 1 ? 'One of them was' : `${again} of them were`} reminded today, so we left {again === 1 ? 'that learner' : 'them'} out. Choose a name to remind them again.</p>}
       <div className="remind-says"><span className="wn-field-label">What they’ll read</span><p>{text}</p></div>
-      <p className="hint" role="status">{over ? 'This class is archived, so its learners can’t open it.' : waits ? `Your class’s messages are closed now. The reminder goes ${whenReaches(waits, now)}.` : 'Each learner sees only their own reminder. It doesn’t say who else got one.'}</p>
+      <p className="hint" role="status">{over ? 'This class is archived, so its learners can’t answer any more.' : waits ? `Your class’s messages are closed now. The reminder goes ${whenReaches(waits, now)}.` : 'Each learner sees only their own reminder. It doesn’t say who else got one.'}</p>
     </Window>
   );
 }

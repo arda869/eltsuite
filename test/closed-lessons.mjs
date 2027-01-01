@@ -10,7 +10,7 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) throw Error('A disposable Firestore em
 const need = createRequire(new URL('../functions/index.js', import.meta.url));
 const { initializeApp, deleteApp } = need('firebase-admin/app');
 const { getFirestore } = need('firebase-admin/firestore');
-const { runExamForLearner, resubmitCorrectionForLearner } = await import('../functions/learning/assessment.js');
+const { assessTaskForLearner, runExamForLearner, resubmitCorrectionForLearner } = await import('../functions/learning/assessment.js');
 const { saveAnonymousSurvey } = await import('../functions/learning/survey.js');
 const { markClosedLesson } = await import('../functions/learning/lesson-closed.js');
 
@@ -98,6 +98,23 @@ try {
       await db.doc(`${C}/${where}`).update(open);
     }
   }
+
+  // An archived class is over: nothing is taken, not in a test that has started either. What was checked is still read, and so are
+  // shared results; a test that has started can be handed in with what it holds. Restored, the class goes on.
+  const clear = async () => { for (const k of ['answers/a_learner', 'answers/xa_learner', 'answers/xt_learner', 'examRuns/i_x1_learner', 'examRuns/t_xt_learner']) await db.doc(`${C}/${k}`).delete(); };
+  const gap = (id) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'gap', attrs: { id } }] }] }), look = (taskId, action = 'check', itemId = 'i1') => assessTaskForLearner(db, auth, { classId: 'c1', itemId, taskId, action });
+  for (const [i, k] of [['i1', 'a'], ['i1', 'done'], ['x1', 'xa']]) { await put(`${C}/items/${i}/tasks/${k}`, { ...open, content: gap('q'), afterCheck: 'retry' }); await put(`${C}/items/${i}/tasks/${k}/private/key`, { q: { kind: 'gap', answers: ['went'] } }); }
+  await clear(); await put(`${C}/answers/done_learner`, answer('i1', 'done')); assert.equal((await look('done')).checked, true);
+  await assertSucceeds(write['an answer']());
+  const exam = (action) => runExamForLearner(db, auth, { classId: 'c1', scope: 'i_x1', itemId: 'x1', action }), inExam = () => setDoc(at('answers/xa_learner'), answer('x1', 'xa'));
+  await refused(db.doc(C).update({ status: 'archived' }).then(() => exam('start')), 'permission-denied'); await db.doc(C).update({ status: 'active' });
+  await exam('start'); await assertSucceeds(inExam());
+  await db.doc(C).update({ status: 'archived' });
+  await all(assertFails, 'archived'); await assertFails(inExam()); await refused(survey(), 'failed-precondition');
+  await refused(look('a'), 'permission-denied'); await refused(look('done', 'reset'), 'permission-denied'); assert.equal((await look('done')).key.q.answers[0], 'went', 'checked work is still read');
+  await db.doc(`${C}/answers/a_learner`).update({ corrections: { q: { status: 'open' } } }); await refused(resubmitCorrectionForLearner(db, auth, { classId: 'c1', taskId: 'a', questionId: 'q' }), 'failed-precondition');
+  assert.ok((await exam('submit')).submittedMs); await db.doc(`${C}/items/x1`).update({ examReleased: true }); assert.equal((await look('xa', 'check', 'x1')).checked, true, 'shared results are still read');
+  await db.doc(C).update({ status: 'active' }); await db.doc(`${C}/answers/a_learner`).delete(); await assertSucceeds(write['an answer']()); assert.equal((await look('a')).checked, true); await db.doc(`${C}/items/i1/tasks/done`).delete();
 
   // The copies learners share hear about it, for every task of the lesson, with its versions as one.
   await put(`${C}/items/i1/tasks/b`, { hidden: false, locked: false, family: 'a' });

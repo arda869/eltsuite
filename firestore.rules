@@ -85,13 +85,15 @@ service cloud.firestore {
     // What a learner adds inside a lesson (cards studied, a file, a survey, a post) names its lesson, and is taken while
     // that lesson is open to them. A page opened before this was asked doesn't name it yet: it may until the date here.
     function lessonTakes(classId, itemId) {
-      return itemId is string && itemId != '' ? learnerMayOpenItem(classId, itemId) : olderPage();
+      return classTakes(classId) && (itemId is string && itemId != '' ? learnerMayOpenItem(classId, itemId) : olderPage());
     }
+    // An archived class is over: its learners still read their lessons and work, and send no more answers.
+    function classTakes(classId) { return classData(classId).get('status', 'active') in ['active', 'session']; }
     // A quick question the teacher has closed takes no more answers, and none are changed. In an archived class it is closed.
     function askOpen(classId, itemId) {
       return !(itemId is string) || itemId == '' || !(get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.get('ask', null) is map)
         || get(/databases/$(database)/documents/classes/$(classId)/items/$(itemId)).data.ask.get('closed', false) != true
-          && classData(classId).get('status', 'active') in ['active', 'session'];
+          && classTakes(classId);
     }
     function olderPage() { return request.time < timestamp.date(2027, 1, 15); }
     // A super admin: runs accounts, organisations, switches and support (see lib/admin.ts). The
@@ -685,7 +687,7 @@ service cloud.firestore {
         function stillOpen(d) {
           let item = get(/databases/$(database)/documents/classes/$(classId)/items/$(d.itemId)).data;
           let task = get(/databases/$(database)/documents/classes/$(classId)/items/$(d.itemId)/tasks/$(d.taskId)).data;
-          return examStillOpen(d) && (item.get('type', 'lesson') == 'exam' || task.get('exam', null) != null
+          return classTakes(classId) && examStillOpen(d) && (item.get('type', 'lesson') == 'exam' || task.get('exam', null) != null
             || (task.get('hidden', false) != true && task.get('locked', false) != true && learnerMayOpenItem(classId, d.itemId)));
         }
         // The time limit with this learner's extra time: minutesFor in functions/learning/extra-time.js.
