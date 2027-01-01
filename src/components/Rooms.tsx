@@ -1,7 +1,7 @@
 import { useStaysAwake } from '../lib/stayAwake';
 import { teacherSaid } from '../lib/teacherName';
 import { usePhone } from '../lib/useMedia';
-import { useBlocked } from '../lib/safety';
+import { useBlocked, useMyStop } from '../lib/safety';
 import { useMayCall } from '../messages/classChat/useTalk';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -246,7 +246,7 @@ export function callRows(c: Chat | undefined, me: Person, open: string | undefin
 export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?: boolean }) {
   const [busy, setBusy] = useState(false);
   const open = useOpenCall(), blocked = useBlocked(me.key);
-  const on = callOn(c), may = useMayCall(c);
+  const on = callOn(c), may = useMayCall(c), stopped = useMyStop(me.key);
   const go = async (kind: CallKind) => {
     if (busy) return;
     setBusy(true);
@@ -264,7 +264,7 @@ export function CallButtons({ c, me, compact }: { c: Chat; me: Person; compact?:
         <span className="vc-live" aria-hidden="true" /> Join
       </button>
     );
-  if (on || !may) return null;
+  if (on || !may || stopped) return null;
   const cls = compact ? 'icon-btn dock-ic' : 'icon-btn call-ic';
   return (
     <>

@@ -210,8 +210,8 @@ try {
   await chat.getByRole('combobox', { name: 'Search names' }).waitFor();
   await chat.getByRole('button', { name: /Notes to self/ }).waitFor();
   await chat.locator('.wpp-opt').first().waitFor();
-  // Pressing a person opens the chat with them, so choosing and counting are in Make a group.
-  await chat.getByRole('button', { name: /Make a group/ }).click();
+  // Pressing a person opens the chat with them, so choosing and counting are in New group.
+  await chat.getByRole('button', { name: /^New group/ }).click();
   const group = p.getByRole('dialog', { name: 'New group' });
   await group.getByText('Choose at least two people').waitFor();
   for (let i = 0; i < 2; i++) await group.locator('.wpp-opt').nth(i).click();

@@ -23,6 +23,7 @@ import {lessonLiveJourneys} from './lesson-live-journeys.mjs';
 import {firstDayJourneys} from './first-day-journeys.mjs';
 import { liveNotesJourneys } from './live-notes-journeys.mjs';
 import { oneToOneJourneys } from './one-to-one-journeys.mjs';
+import { chatAgainJourneys } from './chat-again-journeys.mjs';
 import { secondDayJourneys } from './second-day-journeys.mjs';
 import { collabMendedJourneys } from './collab-mended-journeys.mjs';
 import { playerJourneys } from './player-journeys.mjs';
@@ -12714,6 +12715,7 @@ const J = {
   ...firstDayJourneys({ session, BASE }),
   ...liveNotesJourneys({ session, BASE }),
   ...oneToOneJourneys({ session, BASE }),
+  ...chatAgainJourneys({ session, BASE }),
   ...secondDayJourneys({ session, BASE }),
   ...collabMendedJourneys({ session, BASE }),
   ...playerJourneys({ session, axe, BASE, out: A11Y_FOUND }),

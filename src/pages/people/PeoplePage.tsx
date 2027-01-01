@@ -1,6 +1,7 @@
 import { listLine } from '../../lib/chatLine';
 import { teacherSaid } from '../../lib/teacherName';
 import { ReportNews } from '../../components/ReportNews';
+import { useOpenReports } from '../admin/openReports';
 import { pinItem, usePins } from '../../messages/pins';
 import { LaterLeft } from '../../messages/later/Waiting';
 import { safetyRows } from '../../components/ReportWindow';
@@ -44,7 +45,7 @@ import { useKeptVoices } from '../../messages/voice/keptVoices';
 import { MsgSettings, PrivateMessages } from './MsgSettings';
 import '../../components/message-windows.css';
 import './chat.css';
-import { answersOf, between, firstOf, isAround, lately, matchOf, shortStatus, since, useBook, useOrgProfiles, AROUND_ORDER, type Mate, type Sources } from './book';
+import { answersOf, between, firstOf, isOnline, lately, matchOf, shortStatus, since, useBook, useOrgProfiles, AROUND_ORDER, type Mate, type Sources } from './book';
 import { InvitePane } from './Invite';
 import { around as aroundWords, rowTime, useMessagesFound, useNewCounts } from './lists';
 import { ShareFiles } from './ShareFiles';
@@ -346,7 +347,7 @@ function People() {
     open: () => (setQ(''), openC(c.id)),
     menu: () => rowMenu(c),
   });
-  const pastRow = (c: Chat): Row => ({ key: c.id, name: chatTitle(c, me!.key), sub: isClassChat(c) ? 'Class chat' : c.shut!.name || classOf(c.classId)?.name || 'Class', time: c.last ? rowTime(c.lastAt) : undefined, face: faceOf(c), on: c.id === cur?.id, open: () => (setQ(''), openC(c.id)), menu: () => rowMenu(c) });
+  const pastRow = (c: Chat): Row => ({ key: c.id, name: chatTitle(c, me!.key), sub: isClassChat(c) ? 'Class chat' : c.shut!.why === 'removed' ? `Has left ${c.shut!.name || 'the class'}` : c.shut!.name || classOf(c.classId)?.name || 'Class', time: c.last ? rowTime(c.lastAt) : undefined, face: faceOf(c), on: c.id === cur?.id, open: () => (setQ(''), openC(c.id)), menu: () => rowMenu(c) });
   const mateRow = (m: Mate, note?: { label: string; text: string }): Row => {
     const s = shortStatus(st[m.id]);
     const what = m.title || (m.inOrg || !m.since ? 'Teacher' : `Colleague since ${since(m.since)}`);
@@ -378,7 +379,7 @@ function People() {
     add('messages', 'Messages', found.map(({ c, r }) => ({ key: 'm' + r.id, tag: c.shut ? 'Past class' : undefined, name: [r.name && r.name === c.names[me.key] ? 'You' : c.kind === 'group' ? r.name : '', chatTitle(c, me.key)].filter(Boolean).join(' · '), sub: aroundWords(r.text, q), time: rowTime(r.at), face: faceOf(c), open: () => goto({ c: c.id, m: r.id }) })));
   } else if (me && chats) {
     if (show === 'colleagues') {
-      const near = (book ?? []).filter((m) => isAround(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
+      const near = (book ?? []).filter((m) => isOnline(st[m.id])).sort((a, b) => AROUND_ORDER.indexOf(statusOf(st[a.id]).dot) - AROUND_ORDER.indexOf(statusOf(st[b.id]).dot) || a.name.localeCompare(b.name));
       const rest = (book ?? []).filter((m) => !near.includes(m));
       const count = (inOrg: boolean) => (book ?? []).filter((m) => m.inOrg === inOrg).length;
       add('around', 'Online now', near.map((m) => mateRow(m)));
@@ -399,13 +400,14 @@ function People() {
   const pastRows = me && !looking && show !== 'colleagues' ? past.filter((c) => show === 'all' || (show === 'groups') === (c.kind === 'group')).map(pastRow) : [];
   const folded = pastRows.length ? { label: 'Past classes', rows: pastRows, open: pastOpen, toggle: () => setPastOpen((o) => !o) } : undefined;
   const nobody = !me || chats === null ? 'Opening your chats…'
-    : looking ? (dir?.loading || stillLooking ? 'Looking…' : 'Nothing found. Try part of a name.')
+    : looking ? (dir?.loading || stillLooking ? 'Looking…' : 'Nothing found. Try part of a name or one word from the message.')
       : show === 'colleagues' ? (book === null ? 'One moment…' : canInvite ? 'No colleagues yet. Send a teacher your link to add one.' : 'No colleagues yet. Teachers your organisation adds will be here.')
         : show === 'learners' ? (dir?.loading ? 'One moment…' : 'No learners yet. Add learners to a class to see them here.')
           : show === 'groups' ? `No groups yet. Start one with ${phone ? 'New' : '+'}.`
             : teacher ? `No chats yet. Start one with ${phone ? 'New' : '+'}.`
               : dir?.mode === 'off' ? 'You can’t write to anyone now.' : dir?.mode === 'teacher' ? 'No messages yet. Write to your teacher.' : 'No messages yet. Write to a classmate or your teacher.';
 
+  const first1 = (l: MenuItem[]) => (l[0] as Exclude<MenuItem, 'sep'>).onClick;
   const plusRef = useRef<HTMLButtonElement>(null); // a window opened from the menu gives the focus back here
   const plus: MenuItem[] = [
     ...(withChats && (teacher || dir?.mode !== 'off') ? [{ label: 'New chat', icon: 'message', onClick: () => (plusRef.current?.focus(), setCreating('chat')) }, ...(teacher ? [{ label: 'New group', icon: 'groups', onClick: () => (plusRef.current?.focus(), setCreating('group')) }] : [])] : []),
@@ -417,7 +419,7 @@ function People() {
   const theirTime = zone && zone !== localZone() ? new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone }) : '';
   const sameTime = theirTime === new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const cls = person?.role === 'learner' && !cur?.shut ? classOf(person.classId ?? cur?.classId) : undefined;
-  const about = !person ? '' : person.role === 'learner' ? (cls ? `Learner in ${cls.name}` : cur?.shut?.name ? `Learner in ${cur.shut.name}` : 'Learner')
+  const about = !person ? '' : person.role === 'learner' ? (cls ? `Learner in ${cls.name}` : cur?.shut?.why === 'removed' ? `Has left ${cur.shut.name || 'the class'}` : cur?.shut?.name ? `Learner in ${cur.shut.name}` : 'Learner')
     : !teacher ? 'Teacher'
       : [byId.has(person.key) ? statusOf(st[person.key]).label : 'Teacher', theirTime && !sameTime ? `${theirTime} where they are` : ''].filter(Boolean).join(' · ');
   const hasPane = teacher && !cur?.shut && ((!!person && (person.role === 'teacher' || !!cls)) || cur?.kind === 'group');
@@ -444,7 +446,7 @@ function People() {
 
   const name = teacherSaid(user, profile);
   const mid = cur || starting ? 'chat' : inviting ? 'invite' : 'home';
-  const waiting = (chats ?? []).filter(isNew).length;
+  const waiting = (chats ?? []).filter(isNew).length, reports = useOpenReports(undefined, teacher && uid ? uid : null);
   const colleaguesNow = withColleagues ? book : NONE;
   // On a phone the list goes out of sight behind a chat, and Back finds it where it was.
   const side = useRef<HTMLElement>(null), stood = useRef(0), listing = phone && mid === 'home' && !home;
@@ -482,7 +484,7 @@ function People() {
                 }} />
               </label>
               {!teacher && <MsgSettings uid="" />}
-              {!phone && plus.length > 0 && <button ref={plusRef} type="button" className="pp-plus" aria-label="New" data-tip={!withChats ? 'Invite a colleague' : canInvite ? 'New chat, group or colleague' : 'New chat or group'} aria-haspopup="menu" onClick={(e) => openMenuAt(e.currentTarget, plus)}><UiIcon name="plus" size={18} /></button>}
+              {!phone && plus.length > 0 && <button ref={plusRef} type="button" className="pp-plus" aria-label={plus.length > 1 ? 'New' : withChats ? 'New chat' : 'Invite a colleague'} data-tip={!withChats ? 'Invite a colleague' : canInvite ? 'New chat, group or colleague' : teacher ? 'New chat or group' : 'New chat'} aria-haspopup={plus.length > 1 ? 'menu' : undefined} onClick={(e) => (plus.length > 1 ? openMenuAt(e.currentTarget, plus) : first1(plus)())}><UiIcon name="plus" size={18} /></button>}
             </div>
             {teacher && (
               <div className="pp-bar">
@@ -501,7 +503,7 @@ function People() {
             {me && <LaterLeft me={me.key} chats={every} />}
             {sections.length || folded ? <PeopleList sections={sections} q={looking} label={teacher ? 'People and chats' : 'Chats and people'} folded={folded} empty={<p className="pp-none" role="status">{nobody}</p>} /> : <p className="pp-none" role="status">{nobody}</p>}
             {error && <p className="error pp-none" role="alert">{error}</p>}
-            {listing && plus.length > 0 && <PhoneMain label={plus.length > 1 ? 'New' : withChats ? 'New chat' : 'Invite'} onClick={(e) => (plus.length > 1 ? openMenuAt(e.currentTarget, plus) : (plus[0] as Exclude<MenuItem, 'sep'>).onClick())} />}
+            {listing && plus.length > 0 && <PhoneMain label={plus.length > 1 ? 'New' : withChats ? 'New chat' : 'Invite'} onClick={(e) => (plus.length > 1 ? openMenuAt(e.currentTarget, plus) : first1(plus)())} />}
           </Side>
 
           {!onePane && panels.left && <PaneResizer side="left" label="Resize the list" width={width('left')} onWidth={(w) => panes.set('left', Math.max(LEAST.left, w))} onReset={() => panes.reset('left')} />}
@@ -511,7 +513,7 @@ function People() {
               {wide && aside && <PanelToggle side="right" open={panels.right} onClick={panels.toggleRight} label="the details" />}
             </div>
           )}
-          <main className={'msg-main pp-main is-' + mid} ref={mainRef} aria-label={cur ? `Chat: ${chatTitle(cur, me.key)}` : undefined}>
+          <main className={'msg-main pp-main is-' + mid} ref={mainRef} data-own-keys={withChats ? '' : undefined /* a letter here is a message that missed its box */} aria-label={cur ? `Chat: ${chatTitle(cur, me.key)}` : undefined}>
             {chats === null && cid ? <Loader label="Opening your chats" /> : cur ? (
               <ChatView key={cur.id + (params.get('m') ?? '')} c={cur} me={me} dir={dir!} teacher={teacher} onBack={back} page={{ face: faceOf(cur), sub: person && teacher ? about : undefined, more: more(cur), about: paneButton, pane: !!hasPane, tabs, instead: shared }} />
             ) : starting ? (
@@ -535,7 +537,7 @@ function People() {
             ) : inviting ? (
               <InvitePane uid={user.uid} me={{ name, email: user.email ?? '' }} org={org} links={links} admin={admin} onBack={back} />
             ) : teacher ? (
-              <PeopleHome first={firstOf(name)} waiting={waiting} mates={colleaguesNow} st={st} me={me} chatOf={(id) => dms.get(id)} lately={withColleagues ? lately(src, uid!, byId) : []} groups={(chats ?? []).filter((c) => c.kind === 'group').slice(0, 8)} classOf={classOf} org={org} nudge={nudge && withColleagues} canInvite={canInvite} onOpen={openP} onWrite={withChats ? (p) => void write(p) : undefined} onChat={openC} onInvite={() => goto({ invite: '' })} onBack={back} />
+              <PeopleHome reports={reports} first={firstOf(name)} waiting={waiting} mates={colleaguesNow} st={st} me={me} chatOf={(id) => dms.get(id)} lately={withColleagues ? lately(src, uid!, byId) : []} groups={(chats ?? []).filter((c) => c.kind === 'group').slice(0, 8)} classOf={classOf} org={org} nudge={nudge && withColleagues} canInvite={canInvite} onOpen={openP} onWrite={withChats ? (p) => void write(p) : undefined} onChat={openC} onInvite={() => goto({ invite: '' })} onBack={back} />
             ) : (
               <div className="msg-empty">
                 <UiIcon name="message" size={30} />
