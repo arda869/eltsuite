@@ -127,5 +127,7 @@ export function versusOf(game: MiniGame, play: MiniPlay | null, people: Here[]):
   const went = game.game === 'ladder' && rivalClimb(game, play).done > roundsOver(play) ? 'The computer went on climbing.' : '';
   return { won, you, it, title: won === 'you' ? 'You win' : won === 'draw' ? 'A draw' : 'The computer wins', line: [went, kind].filter(Boolean).join(' ') };
 }
+/** The same for a teacher who only watches: by the learner's name, without what is said to them. */
+export const seenBy = (v: Versus | null, name?: string): Versus | null => (v && name ? { ...v, title: v.won === 'you' ? `${name} wins` : v.title, line: '' } : v);
 /** Both scores, in one sentence. */
-export const bothSaid = (v: Pick<Versus, 'you' | 'it'>, coins = false, who = 'the computer') => `You ${full(v.you)}, ${who} ${full(v.it)}${coins ? ' coins' : ''}.`;
+export const bothSaid = (v: Pick<Versus, 'you' | 'it'>, coins = false, who = 'the computer', you = 'You') => `${you} ${full(v.you)}, ${who} ${full(v.it)}${coins ? ' coins' : ''}.`;

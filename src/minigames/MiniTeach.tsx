@@ -5,7 +5,7 @@ import { CLASS_COPY, isLearnerCopy, readAnswers } from '../lib/copies';
 import type { Interaction } from '../lib/interaction';
 import type { TeachCopies } from '../lib/teachCopies';
 import { serverNow } from '../lib/serverTime';
-import { allDone, finalLines, latestPlay, type FinalEntry, type MiniFinal } from './final';
+import { allDone, compares, finalLines, latestPlay, type FinalEntry, type MiniFinal } from './final';
 import { kindOf } from './kinds';
 import { MINI_SETTINGS, miniName, newMini, wholeItems, type MiniGame } from './model';
 import { hasPlayed, playFrom, scoreOf } from './rules';
@@ -46,11 +46,11 @@ export function MiniTools({ content, way, finals, playing = false, one = false, 
               {!one && <><label className="switch-row"><span>Class leaderboard</span><input type="checkbox" role="switch" checked={!!n.attrs?.board} onChange={(e) => onChange(withMini(content, id, { board: e.target.checked }))} /></label>
               <p className="hint">While they play, learners see the best scores so far.</p></>}
             </>}
-            {finals && <>
+            {finals && !one && <>
               <label className="switch-row"><span>Final scores</span><input type="checkbox" role="switch" checked={final} onChange={(e) => onChange(withMini(content, id, { final: e.target.checked }))} /></label>
               <p className="hint">When everyone has finished, the whole class sees every {way === 'groups' ? 'group' : 'name'} and score.</p>
               {final && <button type="button" className="btn small-btn mf-show" disabled={!up && !finals.ready[id]} onClick={() => (up ? finals.hide(id) : finals.show(id))}>{up ? 'Hide the final scores' : 'Show the final scores'}</button>}
-              {final && !up && !finals.ready[id] && <p className="hint">Nobody has played yet.</p>}
+              {final && !up && !finals.ready[id] && <p className="hint">You can show these when two {way === 'groups' ? 'groups' : 'learners'} have played.</p>}
             </>}
             <p className="hint">These scores don’t count as marks.</p>
           </section>
@@ -98,7 +98,7 @@ export function useMiniFinals({ classId, content, copies, on, lead, inLesson }: 
           answer: c.versions.map((v) => readAnswers(data.r?.[v])[g.id]).find((r) => playFrom(r)) };
       });
       const lines = finalLines(g.game, all), kept = there.map((c) => copies.data[c.id].final?.[g.id]).filter((f): f is MiniFinal => !!f).sort((a, b) => b.t - a.t)[0] as MiniFinal | undefined;
-      return [g.id, { on: g.final, lines, kept, due: g.final && !kept?.up && allDone(all, lines, waiting, kept) }];
+      return [g.id, { on: g.final && compares(lines), lines, kept, due: g.final && !kept?.up && allDone(all, lines, waiting, kept) }];
     })) };
   }, [apart, plan, copies.data, games, inLesson.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = useRef(now); latest.current = now;
@@ -125,7 +125,7 @@ export function useMiniFinals({ classId, content, copies, on, lead, inLesson }: 
     const t = window.setTimeout(() => { for (const id of due.split(',')) if (latest.current?.games[id]?.due) say(id, 1); }, AFTER);
     return () => window.clearTimeout(t);
   }, [due, say]);
-  const seen = now ? JSON.stringify(Object.entries(now.games).map(([id, g]) => [id, g.on && g.kept?.up ? { up: 1, t: g.kept.t, r: g.kept.r, l: g.lines.map((l) => l.line) } : null, g.lines.length])) : '';
+  const seen = now ? JSON.stringify(Object.entries(now.games).map(([id, g]) => [id, g.on && g.kept?.up ? { up: 1, t: g.kept.t, r: g.kept.r, l: g.lines.map((l) => l.line) } : null, compares(g.lines) ? g.lines.length : 0])) : '';
   return useMemo(() => {
     if (!seen) return null;
     const all = JSON.parse(seen) as [string, MiniFinal | null, number][];
