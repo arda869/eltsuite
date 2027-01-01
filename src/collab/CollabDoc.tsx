@@ -166,7 +166,7 @@ import { stylesCss } from './documentLayout';
 import { textColor } from '../editor/TextColor';
 import { CITE_STYLES } from '../lib/cite';
 import { changeCase, downloadText, stepTextSize } from './wordFeatures';
-import { BUILDING_BLOCKS, bookmarksOf, PersonPicker, SpecialChars, currentSpacing, insertBlock, newBookmarkId, setSpacing, today } from './docExtras';
+import { BUILDING_BLOCKS, ListRoom, bookmarksOf, PersonPicker, SpecialChars, currentSpacing, insertBlock, newBookmarkId, setSpacing, today } from './docExtras';
 import { placeNow, relOf, underBar, writesIn } from './heldPlace';
 import { placeOf, takeUpAgain, type TabPlace } from './tabPlaces';
 import { addTab, allTabsJSON, fieldOf, removeTab, tabFragments, unnamedTab, useDocTabs, type DocTab as OneTab } from './tabs';
@@ -474,6 +474,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         CaretKept.configure({ awareness: session.provider.awareness }),
         Cursors.configure({ provider: session.provider, user: { name: author.name, color: author.color, uid: me.uid, build: BUILD } }),
         NewerGuard,
+        ListRoom.configure({ on: () => live.current.mode === 'edit' }),
         ShowMarks,
         FontStyle,
         PageBreak, DocumentSection, DocumentIndent, DocTab,
@@ -665,6 +666,8 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         .command(({ tr }) => (tr.setMeta('collab-ok', true), true))
         .setContent(word?.html ?? template, false, word?.start ? { preserveWhitespace: 'full' } : undefined)
         .run();
+      // Undo goes back to the document as it was opened, never to the empty page before it.
+      (undoOf(editor) as unknown as Y.UndoManager | undefined)?.clear();
       if (word?.start) { await applyStart(session.doc, docKey, word.start, me.uid); forget(); }
     });
     const aw = session.provider.awareness;

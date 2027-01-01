@@ -95,4 +95,24 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     await list.getByText('Assessment').waitFor({ timeout: 4000 });
     return s;
   },
+  'Collab: Undo after opening a Word file stops at the file, and its list goes on evenly': async (b) => {
+    const s = await session(b), { p } = s;
+    const file = await p.evaluate(async () => {
+      const [{ docxBlob, EXPORT_DEFAULT }, { LAYOUT_DEFAULT }] = await Promise.all(['/src/collab/export.ts', '/src/collab/documentLayout.ts'].map((f) => import(f))), t = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+      const blob = await docxBlob({ type: 'doc', content: [t('At the market'), { type: 'orderedList', attrs: { listType: '1', start: 1 }, content: ['Who buys fruit?', 'What does it cost?'].map((x, i) => ({ type: 'listItem', content: [{ ...t(x), attrs: { spaceAfter: i ? 10 : 0 } }] })) }] }, 'Lesson', { ...EXPORT_DEFAULT, layout: LAYOUT_DEFAULT });
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    });
+    // Straight from Collab’s own start page.
+    await p.goto(BASE + '/collab'); const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Open a Word file' }).click()]);
+    await chooser.setFiles({ name: 'Lesson.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(file) });
+    await p.getByRole('dialog', { name: 'A Word file' }).getByRole('button', { name: 'Make a Collab document' }).click(); await p.waitForURL('**/doc/**'); await ready(p);
+    const text = p.locator('.cd-host .ProseMirror'); await text.getByText('At the market').waitFor();
+    await p.keyboard.press('Control+z'); await at(p, 'cost?'); await p.keyboard.press('End');
+    await p.keyboard.press('Enter'); await p.keyboard.type('Where is the map?'); await p.keyboard.press('Enter'); await p.keyboard.type('When does it close?'); await p.waitForTimeout(800);
+    const gaps = await text.locator('ol > li').evaluateAll((l) => l.slice(1).map((x, i) => Math.round(x.getBoundingClientRect().top - l[i].getBoundingClientRect().bottom + parseFloat(getComputedStyle(x.firstElementChild).marginTop) + parseFloat(getComputedStyle(x).marginTop))));
+    need(gaps.length === 3 && new Set(gaps).size === 1, 'The lines of the list are not evenly apart: ' + gaps); await picture(p, 'word-list-goes-on');
+    for (let i = 0; i < 12; i++) await p.keyboard.press('Control+z');
+    need((await text.innerText()).includes('At the market'), 'Undo emptied the document'); need(!(await text.innerText()).includes('Where is'), 'Undo did nothing');
+    return s;
+  },
 });

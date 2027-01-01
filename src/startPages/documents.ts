@@ -30,7 +30,7 @@ const scheme = () => [
 const week = () => [
   lab('Week starting'), lab('Classes'),
   h(2, 'This week'),
-  table(['Day', 'Lesson', 'Things to prepare', 'Practice at home'], ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((d) => [d, '', '', ''])),
+  table(['Day', 'Lesson', 'Things to prepare', 'Self-practice'], ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map((d) => [d, '', '', ''])),
   h(2, 'To do'), checks(['Copy worksheets', 'Give back marked work', 'Answer messages']),
   h(2, 'Learners to talk to'), p(),
   h(2, 'For next week'), p(),

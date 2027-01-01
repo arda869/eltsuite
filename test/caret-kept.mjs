@@ -17,5 +17,10 @@ try {
     else { assert.equal(got.said, got.shared); assert.match(got.said, /XGrammar: /, 'the cursor stays after a letter just typed'); assert.match(got.said, /and are not now\.$/); }
     console.log(`PASS ${what === 'words' ? 'their words' : what === 'cursor' ? 'their cursor' : 'their words, as I type a letter'}: mine go where I put the cursor`);
   }
+  for (const start of ['We need to plan.', '']) {
+    const { said, one, two } = await p.evaluate(async ([kept, start]) => (await import('/test/caret-page.ts')).together(kept, start), [!process.env.CARET_WITHOUT, start]);
+    assert.equal(said[0], said[1]); assert.ok([start + one + two, start + two + one].includes(said[0]), 'two whole sentences, not ' + said[0]);
+    console.log(`PASS two people write at the same spot${start ? '' : ', in an empty line'}: two whole sentences`);
+  }
   if (process.env.CARET_WITHOUT) for (const what of ['words', 'cursor', 'typing']) console.log('without it', what, JSON.stringify(await run(false, what)));
 } finally { await browser.close(); await server.close(); }

@@ -80,7 +80,7 @@ export function useDocumentHistory(editor: Editor | null, docKey: string, uid: s
   useEffect(() => {
     if (!editor || !enabled) return;
     const first = ({ transaction: t }: { transaction: Transaction }) => {
-      if (!t.docChanged || wrote.current.has(tab) || !live.current.synced || !live.current.canEdit || (t.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin) return;
+      if (!t.docChanged || t.getMeta('collab-ok') || wrote.current.has(tab) || !live.current.synced || !live.current.canEdit || (t.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin) return;
       wrote.current.add(tab);
       const was = JSON.stringify(t.before.toJSON()), look = () => { if (keepFirst(was, latest(tab), live.current.others())) void save('Before new changes', tab, was).catch(() => {}); };
       if (known.current) look(); else waiting.current.push(look);

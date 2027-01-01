@@ -33,3 +33,20 @@ export async function run(kept: boolean, what: 'words' | 'cursor' | 'typing') {
   mine.destroy(); theirs.destroy(); host.remove();
   return { said, shared };
 }
+
+/** Two people with their cursors at the same spot write a sentence each at the same time, a letter in turn. */
+export async function together(kept: boolean, start: string) {
+  const a = new Y.Doc(), b = new Y.Doc(), dom = () => document.body.appendChild(document.createElement('div')), els = [dom(), dom()];
+  const make = (doc: Y.Doc, element: HTMLElement) => new Editor({ element, extensions: [Document, Paragraph, Text, Collaboration.configure({ document: doc }), ...(kept ? [CaretKept.configure({ awareness: new Awareness(doc) })] : [])] });
+  const mine = make(a, els[0]);
+  mine.commands.setContent(`<p>${start}</p><p>After</p>`);
+  Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
+  const theirs = make(b, els[1]), one = 'Ada brings the cards.', two = 'Mia books the big room.', end = 1 + start.length;
+  for (const e of [mine, theirs]) e.commands.setTextSelection(end);
+  const swap = () => { Y.applyUpdate(a, Y.encodeStateAsUpdate(b), 'other'); Y.applyUpdate(b, Y.encodeStateAsUpdate(a), 'other'); };
+  const type = (e: Editor, t: string) => { if (t) e.view.dispatch(e.state.tr.insertText(t)); };
+  for (let i = 0; i < two.length; i++) { type(mine, one[i] ?? ''); if (i % 3 || !start) swap(); type(theirs, two[i]); swap(); await later(0); }
+  const said = [mine, theirs].map((e) => e.state.doc.firstChild!.textContent);
+  mine.destroy(); theirs.destroy(); els.forEach((x) => x.remove());
+  return { said, one, two };
+}
