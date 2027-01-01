@@ -12501,13 +12501,13 @@ const J = {
     // Nothing asks what to print. The pages on the right are the ones that print, and going through them works.
     const ticks = await ws.locator('.ws-set input[type=checkbox]').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label') ?? x.parentElement.querySelector('span').firstChild.textContent));
     if (ticks.join('|') !== 'Version A|Version B|Clearer font|Name box in the header|Answer key on a separate page|Teacher’s notes|QR code for sound, video and games') throw Error('The print window asks other things: ' + ticks.join('|'));
-    await ws.getByText('Page 1 of 8', { exact: true }).waitFor({ timeout: 40000 });
+    await ws.getByText('Page 1 of 7', { exact: true }).waitFor({ timeout: 40000 });
     await ws.getByRole('button', { name: 'Next page', exact: true }).click();
-    await ws.getByText('Page 2 of 8', { exact: true }).waitFor();
+    await ws.getByText('Page 2 of 7', { exact: true }).waitFor();
     // Two quick presses are two pages, there and back.
-    for (const [way, at] of [['Next page', 4], ['Previous page', 2]]) { await ws.getByRole('button', { name: way, exact: true }).evaluate((x) => { x.click(); x.click(); }); await ws.getByText(`Page ${at} of 8`, { exact: true }).waitFor(); await p.waitForTimeout(700); await ws.getByText(`Page ${at} of 8`, { exact: true }).waitFor(); }
+    for (const [way, at] of [['Next page', 4], ['Previous page', 2]]) { await ws.getByRole('button', { name: way, exact: true }).evaluate((x) => { x.click(); x.click(); }); await ws.getByText(`Page ${at} of 7`, { exact: true }).waitFor(); await p.waitForTimeout(700); await ws.getByText(`Page ${at} of 7`, { exact: true }).waitFor(); }
     await ws.getByRole('button', { name: 'Zoom in', exact: true }).click();
-    await ws.getByText('Page 2 of 8', { exact: true }).waitFor();
+    await ws.getByText('Page 2 of 7', { exact: true }).waitFor();
     await ws.getByRole('button', { name: 'Whole page', exact: true }).click();
     if (await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mockfs'))).some((k) => k.startsWith('lessonCodes/')))) throw Error('Only looking at the pages made a public code');
     await axe(p, 'Print window', A11Y_FOUND);
@@ -12549,8 +12549,8 @@ const J = {
     if (half.order !== 'lesson,landscape,halves,cards,teacher') throw Error('One lesson with its versions together prints in another order: ' + half.order);
     const out = await print();
     const saw = await look(out);
-    // A whole lesson for Version A, then one for Version B, each with its own words.
-    if (saw.order !== 'lesson,landscape,cards,teacher,lesson,landscape,cards,teacher') throw Error('The pages come in another order: ' + saw.order);
+    // A whole lesson for Version A, then one for Version B, each with its own words. The strips to cut out are the same in both, so they print once.
+    if (saw.order !== 'lesson,landscape,cards,teacher,lesson,landscape,teacher') throw Error('The pages come in another order: ' + saw.order);
     if (!/from platform 4/.test(saw.fours[0]) || /7\.20/.test(saw.fours[0]) || !/7\.20/.test(saw.fours[4]) || /from platform 4/.test(saw.fours[4])) throw Error('Each version should print its own words: ' + saw.fours[0] + ' | ' + saw.fours[4]);
     if (half.middle > 1 || half.edge < 0.99) throw Error('The cut line is not across the exact middle of the page: ' + JSON.stringify(half));
     if (!/Learner A/.test(half.a) || !/from platform 4/.test(half.a) || /Learner B|7\.20|Garden Street/.test(half.a)) throw Error('Learner A’s half shows the wrong words: ' + half.a);
@@ -12572,7 +12572,7 @@ const J = {
     // A real print mixes the directions: only the board's page is landscape.
     const sizes = async (bytes) => p.evaluate(async (d) => { const pdf = await (await import('/src/pdf/pdfData.ts')).openPdf(new Uint8Array(d)); const all = []; for (let n = 1; n <= pdf.numPages; n++) { const v = (await pdf.getPage(n)).getViewport({ scale: 1 }); all.push(v.width > v.height ? 'L' : 'P'); } return all.join(''); }, [...bytes]);
     const printed = await sizes(await out.pdf({ preferCSSPageSize: true, printBackground: true }));
-    if (printed !== 'PLPPPLPP') throw Error('The browser’s own print has other page directions: ' + printed);
+    if (printed !== 'PLPPPLP') throw Error('The browser’s own print has other page directions: ' + printed);
     await out.close();
     // The app's PDF has the same pages.
     await ws.getByRole('button', { name: 'PDF', exact: true }).click();
@@ -12580,7 +12580,7 @@ const J = {
     await pv.waitFor({ timeout: 90000 });
     const [dl] = await Promise.all([p.waitForEvent('download'), pv.getByRole('button', { name: 'Download', exact: true }).click()]);
     const file = await sizes(readFileSync(await dl.path()));
-    if (file !== 'PLPPPLPP') throw Error('The PDF has other page directions: ' + file);
+    if (file !== 'PLPPPLP') throw Error('The PDF has other page directions: ' + file);
     await pv.getByRole('button', { name: 'Close', exact: true }).click();
     await pv.waitFor({ state: 'hidden' });
     // Only Version A, for learners: no answer key and no notes.

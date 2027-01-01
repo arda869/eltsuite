@@ -79,7 +79,7 @@ export const AiOffLine = () => <p className="lesson-start__ai"><AiMark size={16}
 
 type Card = { key: string; title: string; detail: string; icon: ReactNode; run?: () => void };
 
-export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOff, ideas, onAi, onImport, onOwnAi, onLesson, onHub }: {
+export function LessonStart({ lesson, task, blank, hasItem = !blank, draft, aiOff, ideas, inClass = false, onAi, onImport, onOwnAi, onLesson, onHub }: {
   /** Where this lesson (or a later task of it) lives, so “started” is remembered for it alone. */
   lesson: string;
   /** A later task of the lesson, not its first. */

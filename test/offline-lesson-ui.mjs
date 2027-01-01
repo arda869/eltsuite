@@ -42,7 +42,7 @@ try{
   return {...made,credit:JSON.parse(/<script id="offline-data" type="application\/json">(.*?)<\/script>/s.exec(made.html)[1]).credit,words:creditWords({name:'Elif Kaya'})};
  });
  assert.deepEqual(full.credit,full.words,'the note has the words of the printed worksheet');
- assert.deepEqual(full.warnings,['Your ideas · Message board: What would you buy?']);
+ assert.deepEqual(full.warnings,['Message board: What would you buy? in “Your ideas”']);
  assert.ok(full.html.includes(`<meta name="author" content="Elif Kaya">`),'the file’s head says whose work it is');
  // Cut before its first script, the file already shows the whole cover.
  const cut=full.html.slice(0,full.html.indexOf('<script')),still=resolve('outputs/friday/offline-cover.html');assert.ok(cut.length<700000,'little stands before the cover');writeFileSync(still,cut);

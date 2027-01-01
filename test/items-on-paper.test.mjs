@@ -12,7 +12,7 @@ import JSZip from 'jszip';
 // Two files may differ only in the case of their first letter (PageExtras.tsx, pageExtras.ts): each import gets its own.
 const exact = { name: 'exact', setup(b) { b.onResolve({ filter: /^\.\.?\// }, (a) => { const at = resolve(a.resolveDir, a.path); const path = ['.ts', '.tsx'].map((x) => at + x).find(existsSync); return path && { path }; }); } };
 
-const built = await build({ stdin: { contents: "export { flattenTask, lessonDocx } from './src/lib/worksheet.ts'; export { lessonSurveyForm } from './src/lib/surveyPaper.ts'; export { inlineWorksheetHtml, worksheetHtml } from './src/lib/worksheetHtml.ts'; export { undoesItself, undoKeyOf } from './src/editor/undoKey.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [withoutDesk(), exact], logLevel: 'error' });
+const built = await build({ stdin: { contents: "export { flattenTask, lessonDocx } from './src/lib/worksheet.ts'; export { lessonSurveyForm } from './src/lib/surveyPaper.ts'; export { inlineWorksheetHtml, worksheetHtml, allVersionsHtml } from './src/lib/worksheetHtml.ts'; export { undoesItself, undoKeyOf } from './src/editor/undoKey.ts';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', packages: 'external', write: false, jsx: 'automatic', loader: { '.css': 'text', '.svg': 'text', '.png': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl' }, define: { 'import.meta.env': '{}' }, plugins: [withoutDesk(), exact], logLevel: 'error' });
 const target = new URL('./.items-on-paper.mjs', import.meta.url);
 await writeFile(target, built.outputFiles[0].text);
 const M = await import(target.href).finally(() => unlink(target));
@@ -206,4 +206,13 @@ test('what a lesson keeps of a survey has no points, and names questions by thei
   // The three statements are 1 to 3 on paper, so the next question is 4, and the last section starts at 6.
   assert.match(kept.when.a, /^If question 4 is “No”, go to question 6\.$/); assert.match(kept.when.b, /^Only if question 4 is “Yes”\.$/);
   const items = M.lessonSurveyForm(kept); assert.equal(items[3].prompt.startsWith('About a?'), true); assert.equal(items[5].prompt, 'About c?');
+});
+
+test('cards to cut out that are the same in every version print once, and both versions say which worksheet they are', () => {
+  const bingo = { id: 'same', title: 'Food bingo', content: { type: 'doc', content: [{ type: 'communicativeActivity', attrs: { id: 'b', kind: 'bingo', instruction: '', settings: { printCards: 2, gridSize: 3 } }, content: Array.from({ length: 12 }, (_, i) => ({ type: 'activityItem', attrs: { id: 'w' + i, title: 'word' + i }, content: [{ type: 'paragraph' }] })) }] } };
+  const own = (letter) => ({ id: 'read' + letter, family: 'read', variant: letter, title: 'Read', content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Text ' + letter }] }] } });
+  const version = (letter) => ({ letter, items: [own(letter), bingo].map((t) => ({ kind: 'task', task: M.flattenTask(t) })) });
+  const sheets = (html) => (html.match(/class="ws-src"[^>]*data-form="cards"/g) ?? []).length, o = { header: true, key: false };
+  assert.equal(sheets(M.worksheetHtml('Lesson', version('B').items, o)), 1, 'one version on its own has them');
+  assert.equal(sheets(M.allVersionsHtml('Lesson', [version('A'), version('B')], o)), 1);
 });
