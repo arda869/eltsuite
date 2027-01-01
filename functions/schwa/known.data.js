@@ -252,7 +252,7 @@ export const DATA = {
     ["lesson",["File"],"Copy to another class…","move to another class"],
     ["lesson",["File"],"Lesson recap…","one page per learner"],
     ["lesson",["File"],"Print…","worksheet, answer key, paper, download, pdf, word"],
-    ["lesson",["File"],"Lesson plan…","observation, procedure, aims, download, pdf, word"],
+    ["lesson",["File"],"Print the lesson plan…","observation, procedure, aims, download, pdf, word"],
     ["lesson",["File"],"PowerPoint…","download, slides, pptx, presentation, projector"],
     ["lesson",["File"],"Download offline lesson","html, without internet"],
     ["lesson",["File"],"Delete",""],

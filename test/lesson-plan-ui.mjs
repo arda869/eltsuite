@@ -118,13 +118,13 @@ say('the list and the plan lead to each other');
 await p.locator('.task-row .task-pick').first().click(); await p.locator('.pn .ProseMirror').waitFor(); await p.waitForTimeout(700); await shot('same-notes-under-the-task');
 
 // Print, PDF and Word.
-await menu('File', 'Lesson plan…');
+await menu('File', 'Print the lesson plan…');
 const win = p.locator('.ws-dialog');
 await win.getByRole('button', { name: 'Print', exact: true }).waitFor();
 await p.waitForTimeout(2500); await shot('print-window');
 // Something missing is seen here first: the way to the plan itself, and back to the same window.
 await win.getByRole('button', { name: 'Edit the plan' }).click(); await plan.waitFor(); assert.equal(await win.count(), 0, 'the window closes as the plan opens');
-await menu('File', 'Lesson plan…'); await win.getByRole('button', { name: 'Print', exact: true }).waitFor();
+await menu('File', 'Print the lesson plan…'); await win.getByRole('button', { name: 'Print', exact: true }).waitFor();
 assert.equal(await win.getByRole('button', { name: 'Edit the plan' }).count(), 0, 'not offered while the plan is open');
 const [paper] = await Promise.all([ctx.waitForEvent('page'), win.getByRole('button', { name: 'Print', exact: true }).click()]);
 await paper.waitForFunction(() => window.__laidOut, null, { timeout: 20000 });

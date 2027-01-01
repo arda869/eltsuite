@@ -150,7 +150,7 @@ async function printing(s, BASE) {
   let large; await until(T, 'the cards’ words did not grow with Extra large', async () => { large = await sheet('no cards', cards); return large.title > small.title * 1.3; }, 30000); assert.ok(small.whole && large.whole, 'a card is cut or runs off its page');
   await key.uncheck(); await win.getByText('Your notes, and how to play each activity.').waitFor(); assert.equal(await win.getByText('With the answers').count(), 0);
   await key.check(); await T.keyboard.press('Escape');
-  await open('Lesson plan…');
+  await open('Print the lesson plan…');
   const planned = await sheet('the lesson plan is not shown', () => { const m = document.body.innerText.match(/Worksheet \d+[^\n]*/g); return m && [...new Set(m)]; });
   assert.deepEqual([...new Set(planned.map((x) => /^Worksheet \d+/.exec(x)[0]))], printed, `the plan lists ${planned.join('; ')}`);
   calm(s);

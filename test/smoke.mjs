@@ -6719,11 +6719,11 @@ const J = {
     const third = await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(); await p.keyboard.press('Escape'); await p.getByRole('menu').first().waitFor({ state: 'detached' });
     await p.mouse.move(third.x + 40, third.y + 12); await menu(); await p.waitForTimeout(300);
     const focused = () => p.evaluate(() => document.activeElement?.textContent ?? '');
-    if (!/^Set a date/.test(await focused())) throw Error('A still mouse took the focus from the keyboard: ' + (await focused()));
+    if (!/^Hide from learners/.test(await focused())) throw Error('A still mouse took the focus from the keyboard: ' + (await focused()));
     await p.mouse.move(third.x + 44, third.y + 14); await p.waitForTimeout(100);
-    if (!/^Lock/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
+    if (!/^Set a date/.test(await focused())) throw Error('A menu opened from the keyboard should follow the mouse once it moves: ' + (await focused()) + JSON.stringify([third, await p.locator('[role="menu"] [role="menuitem"]').nth(2).boundingBox(), await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 200), [third.x + 44, third.y + 14])]));
     const has = await names();
-    const want = ['Set a date', 'Hide from learners', 'Lock', 'Move to topic…', 'Move up', 'Move down', 'Change type…', 'Results', 'Lesson recap…', 'Print…', 'Copy…', 'Share…', 'Copy link for learners', 'Delete'];
+    const want = ['Hide from learners', 'Lock', 'Set a date', 'Share…', 'Copy link for learners', 'Rename', 'Change type…', 'Make a copy', 'Copy as another type…', 'Copy to another class…', 'Move to topic…', 'Move up', 'Move down', 'Results', 'Lesson recap…', 'Print…', 'Delete'];
     if (has.join('|') !== want.join('|')) throw Error('A lesson’s ⋯ has ' + has.join(', '));
     await axe(p, 'Class page with a lesson’s menu', A11Y_FOUND);
     await choose('Hide from learners');
@@ -6753,18 +6753,18 @@ const J = {
     await until('items/cw-second', (i) => i.topicId === 'tp-empty', 'The lesson should move to Unit three');
     // The row is drawn again in its new topic, and the menu goes with the old one: wait for both.
     await p.locator('section[aria-label="Unit three"] #item-cw-second').waitFor(); await p.getByRole('menu').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Copy…'); await choose('In this class');
+    await menu(); await choose('Make a copy');
     await p.locator('.cw-row', { hasText: 'Second lesson (copy)' }).waitFor({ timeout: 30000 });
     // A second list has the keyboard as soon as it is there: a key pressed at once chooses the row it is on.
     await menu();
     const second = await p.evaluate(async () => {
       const item = (name) => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].find((x) => x.textContent.trim().startsWith(name));
-      item('Copy…').click(); for (let i = 0; i < 20 && !item('To another class…'); i++) await Promise.resolve();
-      item('To another class…').focus(); await new Promise((r) => setTimeout(r, 100)); return document.activeElement?.textContent ?? '';
+      item('Copy as another type…').click(); for (let i = 0; i < 20 && !item('Self-practice'); i++) await Promise.resolve();
+      item('Self-practice').focus(); await new Promise((r) => setTimeout(r, 100)); return document.activeElement?.textContent ?? '';
     });
-    if (!/^To another class/.test(second)) throw Error('The second list gave the keyboard to another row: ' + second);
+    if (!/^Self-practice/.test(second)) throw Error('The second list gave the keyboard to another row: ' + second);
     await p.keyboard.press('Escape'); await p.getByRole('menu').first().waitFor({ state: 'detached' });
-    await menu(); await choose('Copy…'); await choose('To another class…');
+    await menu(); await choose('Copy to another class…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     await menu(); await choose('Share…');
     await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
@@ -10444,6 +10444,8 @@ const J = {
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').waitFor();
     await t.locator('.task-insert summary[aria-label="Add a task at the end"]').click();
     await t.getByRole('dialog', { name: 'Add a task' }).getByRole('button', { name: 'New task', exact: true }).click();
+    // An empty lesson isn't added to a class, so this one has a task with a name.
+    await t.getByRole('textbox', { name: 'Task title', exact: true }).fill('Talk about your town'); await t.keyboard.press('Tab');
     await t.waitForTimeout(800);
     await t.setViewportSize({ width: 1280, height: 800 });
     const lessonWidth = await t.locator('.lesson-file-shell').evaluate(el => ({ width: el.getBoundingClientRect().width, viewport: innerWidth }));
@@ -10459,11 +10461,10 @@ const J = {
     await s.p.getByRole('menuitem', { name: 'Add to a class…' }).click();
     // Choose the class, then the window's button adds the lesson to it.
     const addWin = s.p.getByRole('dialog', { name: /to a class/ });
-    await addWin.getByRole('button', { name: /^Demo/ }).click();
+    await addWin.getByRole('checkbox', { name: /^Demo/, checked: true }).waitFor();
     await addWin.getByRole('button', { name: /^Add to Demo/ }).click();
-    // The library stays where it was: a notice says where the lesson went and opens it.
-    await s.p.getByText('Added to Demo class.').waitFor({ timeout: 15000 });
-    const [c] = await Promise.all([s.ctx.waitForEvent('page', { timeout: 15000 }), s.p.getByRole('button', { name: 'Open it', exact: true }).click()]);
+    // One class: its own lesson opens, and says so.
+    const c = s.p; await c.waitForURL(/\/class\/[^/]+\/lesson\//, { timeout: 15000 }); await c.getByText('You’re now in Demo class’s lesson.').waitFor({ timeout: 15000 });
     await c.locator('.wysiwyg, .ProseMirror').first().waitFor();
     if (!c.url().includes('/class/')) throw Error('The copy did not open in the class: ' + c.url());
     if (await lessonTypeNow(c) !== 'Self-practice') throw Error('The copy in the class is not self-practice.');

@@ -75,7 +75,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { draftsFromLesson, draftsFromSelection, type CardDraft } from '../flash/drafts';
 import { doc, getDoc, getDocs, writeBatch, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
-import type { SharedDoc } from '../lib/sharedDocs';
+import { renameDoc, type SharedDoc } from '../lib/sharedDocs';
 import { LESSON_VIEW_EVENT, type LessonView } from '../lessons/lessonView';
 import { AddToClassButton, CopyToClass, FileLessonMenu, InClasses } from '../lessons/LessonFile';
 import { FileLessonAi, FILE_AI_NEXT, type AiDraft } from '../lessons/FileLessonAi';
@@ -2666,9 +2666,10 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   ];
   // The AI jobs of a computer's Tools menu. A lesson file has its own (FileLessonAi).
   const phoneAi = phone && !isFile && canEdit && !viewer && !session && !teachScreen ? aiJobs : [];
+  const mineFile = !!file && file.owner === user?.uid;
   const renameLesson = async () => {
     const title = (await askText('Name the lesson', item!.title, { ok: 'Save' }))?.trim();
-    if (title && title !== item!.title) await updateItem(classId, itemId, { title }).catch(() => tell('We couldn’t rename the lesson. Check your connection and try again. Its old name is still here.'));
+    if (title && title !== item!.title) await (file ? renameDoc(file.id, title) : updateItem(classId, itemId, { title })).catch(() => tell('We couldn’t rename the lesson. Check your connection and try again. Its old name is still here.'));
   };
   // The ways to begin that need no writing, in an empty lesson or an empty task on a phone. What they make takes its place.
   const inBlank = (kind: InsertKind) => () => { if (task && isBlankContent) replaceBlank.current = task.id; void insertAt(task && isBlankContent ? task.id : null, kind, kind === 'import'); };
@@ -2693,7 +2694,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       [dateRow(item)]: own && !isMaterial(item) && (() => setDating(true)),
       share: isFile ? onShare && (() => void whenSaved(onShare)) : inClassHere && keeps && (() => void whenSaved(() => setSharingLesson(true))),
       learnersLink: asHow(learnersLink), fileLink: file && asHow(fileLinkRows(file)[0]),
-      rename: canEdit && (phone ? own && (() => void renameLesson()) : () => document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input')?.focus()),
+      rename: canEdit && (phone ? (own || mineFile) && (() => void renameLesson()) : () => document.querySelector<HTMLInputElement>('.suite-topbar .suite-title input')?.focus()),
       // On a phone the lesson types are a list of their own. On a computer they open beside their row (LessonMenus).
       type: canEdit && !isAlone(item) && !session && (() => openMenuAt(exportRef.current?.querySelector('button') ?? document.body, kindChoices(kindOfItem(item), pickType, !isFile))),
       copy: canEdit && !session && copyHere, toClass: isFile && profile?.role === 'teacher' && withClasses && (() => void whenSaved(() => setAddingFile(true))), toOtherClass: inClassHere && (() => void whenSaved(() => setCopyingLesson(true))),
@@ -3097,7 +3098,6 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const saveProblem = status === 'error' || status === 'waiting';
   const saveState = <SaveState className={status === 'saved' ? '' : status} status={status === 'saved' ? 'saved' : saveProblem ? 'problem' : 'pending'}>{status === 'waiting' ? 'No connection' : 'Not saved'}<button type="button" className="btn small-btn" onClick={() => void flush()}>Try again</button></SaveState>;
   // Who can see it, and the switch for it. Live, learners are in it.
-  const mineFile = !!file && file.owner === user?.uid;
   const seenHere = !isFile && !session && !viewer && canEdit && !teachingHere && !!c && !!item;
   const besideName = <>{saveState}{seenHere && !phone && <LessonSeen c={c} item={item} topics={nbTopics} />}{file && !phone && mineFile && <InClasses fileId={file.id} />}<EditingNow others={editingNow.others} /></>;
   const notebookBtn = canNotebook && <IconBtn icon="notebook" label="Notebook" className="cnb-open" active={nb.open} aria-pressed={nb.open} onClick={() => void whenSaved(() => { nb.toggle(); })} />;

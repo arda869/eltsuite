@@ -13,7 +13,7 @@ const ROWS = {
   // A file goes into a class; a class's lesson goes into another one.
   toMine: ['Copy to My Files', 'copyall'], toClass: ['Add to a class…', 'classes'], toOtherClass: ['Copy to another class…', 'classes'],
   topic: ['Move to topic…', 'folder'], folder: ['Move to…', 'folder'], inFiles: ['Show in My Files', 'folder'], up: ['Move up', 'moveUp'], down: ['Move down', 'moveDown'],
-  results: ['Results', 'answers'], recap: ['Lesson recap…', 'notebook'], print: ['Print…', 'print'], plan: ['Lesson plan…', 'board'], slides: ['PowerPoint…', 'present'], offline: ['Download offline lesson', 'import'],
+  results: ['Results', 'answers'], recap: ['Lesson recap…', 'notebook'], print: ['Print…', 'print'], plan: ['Print the lesson plan…', 'board'], slides: ['PowerPoint…', 'present'], offline: ['Download offline lesson', 'import'],
   remove: ['Delete', 'trash'],
 } as const;
 export type LessonDo = keyof typeof ROWS;
