@@ -182,6 +182,7 @@ import { fullScreenJourneys } from './full-screen-live.mjs';
 import { markingCodeJourneys } from './marking-codes.mjs';
 import { classLiveJourneys } from './class-live-fixes.mjs';
 import { activityJourneys } from './activity-journeys.mjs';
+import { cantoneseJourneys } from './cantonese-journeys.mjs';
 import { examTeacherJourneys } from './exam-teacher-ui.mjs';
 import { smallThings } from './small-things.mjs';
 import { betterRecordings } from './better-recordings.mjs';
