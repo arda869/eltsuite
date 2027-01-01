@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { meaningsOf, syllablesOf, toneOf } from '../../functions/cantonese/jyutping.js';
+import { meaningsOf } from '../../functions/cantonese/jyutping.js';
 import { levelOf, sayLevel, type Did } from '../../functions/cantonese/levels.js';
 import { UiIcon } from '../components/UiIcon';
 import { sessionId, type Attempt } from '../flash/evidence';
@@ -9,13 +9,12 @@ import type { Book, Hard, Phrase } from './data';
 import { listenNext } from './figures';
 import { NoteText } from './Notes';
 import { knownOf, useStudies, type Doing } from './log';
-import { LevelMark, Meaning, useBar } from './parts';
+import { LevelMark, Marked, Meaning, useBar } from './parts';
 import { askAgain, cardOf, cardsIn, othersFor, planOf, readyIn, type Item, type Kind, type Way } from './plan';
 import { useRowSounds } from './rowSounds';
 import { SayIt } from './SayIt';
 import { Matching } from './Matching';
 import { after, type SayProgress, type Side } from './spacing';
-import { isShort, ToneMark } from './ToneMark';
 import './cantonese.css';
 
 // Practice: what is due first, in several short ways. Saying a phrase, following it by ear and reading its characters each
@@ -158,7 +157,7 @@ function Over({ book, from, did, many, hard, seconds, kind, onDone, onMore }: { 
       <p>{many === 1 ? '1 done' : `All ${many} done`} in {m < 1 ? 'less than a minute' : m === 1 ? 'a minute' : `${m} minutes`}. {more ? 'There is more if you want it.' : ready.next ? `More comes back ${whenLabel(ready.next)}.` : ''}</p>
       {next && <p className="cy-nexttime">{next}</p>}
       <div className="cy-overdo"><button type="button" className="btn primary" onClick={onDone}>Back to your phrases</button>{(more || kind === 'match') && <button type="button" className="btn" onClick={onMore}>Practise more</button>}</div>
-      <ul className="cy-overlist">{did.map(({ id, side }) => { const p = book.phrases.find((x) => x.id === id); return p && <li key={id + side}><span className="cy-imarks" aria-hidden="true">{syllablesOf(p.jyutping).slice(0, 10).map((s, i) => <ToneMark key={i} tone={toneOf(s)} size={18} short={isShort(s)} />)}</span><b lang={side === 'read' ? 'yue-Hant-HK' : undefined}>{side === 'read' ? p.text : p.jyutping}</b><span>{meaningsOf(p.english).first}</span><span className="cy-overlevel"><small>{WHAT[side]}</small><LevelMark of={studies[side].progress[id]} say={side === 'say'} when /></span></li>; })}</ul>
+      <ul className="cy-overlist">{did.map(({ id, side }) => { const p = book.phrases.find((x) => x.id === id); return p && <li key={id + side}><Marked jyutping={p.jyutping} text={side === 'read' ? p.text : undefined} /><span>{meaningsOf(p.english).first}</span><span className="cy-overlevel"><small>{WHAT[side]}</small><LevelMark of={studies[side].progress[id]} say={side === 'say'} when /></span></li>; })}</ul>
     </div>
   );
 }

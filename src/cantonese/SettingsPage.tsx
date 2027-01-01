@@ -107,9 +107,9 @@ function SheetShows() {
     <details className="cy-shows">
       <summary>What we write in the sheet</summary>
       <p className="cy-note">In your list, after your own columns. An example:</p>
-      <div className="cy-sheet"><table><thead><tr><th>Cantonese</th><th>Jyutping</th><th>English</th><th className="is-ours">How well I know it</th><th className="is-ours">Trouble with</th></tr></thead>
-        <tbody><tr><td lang="yue-Hant-HK">唔該</td><td>m4 goi1</td><td>Thank you</td><td className="is-ours">Known</td><td className="is-ours" /></tr><tr><td lang="yue-Hant-HK">幾多錢呀？</td><td>gei2 do1 cin2 aa3</td><td>How much is it?</td><td className="is-ours">Learning</td><td className="is-ours">cin2 tone 2 isn’t clear (2 of 5)</td></tr></tbody></table></div>
-      <p className="cy-note">In a tab of its own, a line for each thing you do. In another, a page an AI partner can read: what you know, what is hard, and what to talk about.</p>
+      <div className="cy-sheet"><table><thead><tr><th>Cantonese</th><th>Jyutping</th><th>English</th><th className="is-ours">Saying it</th><th className="is-ours">Following it by ear</th><th className="is-ours">Trouble with</th></tr></thead>
+        <tbody><tr><td lang="yue-Hant-HK">唔該</td><td>m4 goi1</td><td>Thank you</td><td className="is-ours">Known</td><td className="is-ours">Well known</td><td className="is-ours" /></tr><tr><td lang="yue-Hant-HK">幾多錢呀？</td><td>gei2 do1 cin2 aa3</td><td>How much is it?</td><td className="is-ours">Learning</td><td className="is-ours">Known</td><td className="is-ours">cin2 tone 2 isn’t clear (2 of 5)</td></tr></tbody></table></div>
+      <p className="cy-note">In a tab of its own, a line for each thing you do. In another, a page an AI partner can read: what you can say, what you can follow, what is hard, and how to practise with you.</p>
     </details>
   );
 }

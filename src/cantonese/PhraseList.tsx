@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { bareText, meaningsOf, syllablesOf, toneOf } from '../../functions/cantonese/jyutping.js';
+import { bareText, meaningsOf } from '../../functions/cantonese/jyutping.js';
 import { UiIcon } from '../components/UiIcon';
 import { onPhone } from '../lib/useMedia';
 import { ask } from '../lib/ask';
 import { whenLabel } from '../flash/review';
 import { changeAll, remove, type Book, type Phrase } from './data';
 import { knownOf, useStudies } from './log';
-import { Choice, Meaning, PhraseMark, Tags } from './parts';
+import { Choice, Marked, Meaning, PhraseMark, Tags } from './parts';
 import { readyIn, type Kind } from './plan';
 import { useRowSounds } from './rowSounds';
-import { isShort, ToneMark } from './ToneMark';
 import './cantonese.css';
 
 /** anyway: one that seems to be there already is added all the same. */
@@ -95,12 +94,11 @@ export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPracti
               <button type="button" className="cy-item" aria-current={(open === p.id && !chosen) || undefined} aria-pressed={chosen ? picked : undefined} onClick={() => (chosen ? flip(p.id) : onOpen(p.id))}>
                 {!p.jyutping ? <><span className="cy-itext"><b>{p.text || p.typed}</b></span><span className="cy-quiet">{p.state === 'failed' ? 'We couldn’t fill this in. Open it to try again.' : 'Filling in the rest…'}</span></>
                   : <>
-                    <span className="cy-imarks" aria-hidden="true">{syllablesOf(p.jyutping).slice(0, 14).map((s, i) => <ToneMark key={i} tone={toneOf(s)} size={18} short={isShort(s)} ghost />)}</span>
-                    <span className="cy-itext">{p.learn ? <b lang="yue-Hant-HK">{p.text}</b> : <b>{p.jyutping}</b>}{p.learn ? <small>{p.jyutping}</small> : <small lang="yue-Hant-HK">{p.text}</small>}</span>
+                    <span className="cy-itext"><Marked jyutping={p.jyutping} text={p.learn ? p.text : undefined} ghost />{p.learn ? <small>{p.jyutping}</small> : <small lang="yue-Hant-HK">{p.text}</small>}</span>
                     <Meaning as="span" english={p.english} />
                   </>}
               </button>
-              {p.jyutping && <PhraseMark say={say.progress[p.id]} hear={hear.progress[p.id]} />}
+              {p.jyutping && <PhraseMark tried={!!p.tries?.length} say={say.progress[p.id]} hear={hear.progress[p.id]} />}
             </li>
           );
         })}
@@ -113,8 +111,6 @@ export function PhraseList({ uid, book, tags, tag, onTag, open, onOpen, onPracti
 /** What can be done to several phrases at once. */
 function Together({ uid, phrases, all, tags, onAll, onDone }: { uid: string; phrases: Phrase[]; all: Phrase[]; tags: string[]; onAll: (ids: string[]) => void; onDone: () => void }) {
   const [problem, setProblem] = useState(''), [tagging, setTagging] = useState(false), n = phrases.length, ids = phrases.map((p) => p.id), shared = tags.filter((t) => n > 0 && phrases.every((p) => p.tags.includes(t)));
-  // The app's own bar makes room, as it does wherever things are picked (file-tile.css).
-  useEffect(() => { document.documentElement.setAttribute('data-phone-picks', ''); return () => document.documentElement.removeAttribute('data-phone-picks'); }, []);
   const run = (work: Promise<unknown>, then?: () => void) => { setProblem(''); work.then(then, (e) => { console.error(e); setProblem('We couldn’t save that just now. Check your connection and try again.'); }); };
   const retag = (to: string[]) => { const gone = shared.filter((t) => !to.includes(t)), fresh = to.filter((t) => !shared.includes(t)); run(changeAll(uid, ids, (id) => ({ tags: [...new Set([...phrases.find((p) => p.id === id)!.tags.filter((t) => !gone.includes(t)), ...fresh])] }))); };
   const gone = async () => { if (!(await ask(n === 1 ? 'Delete this phrase? Its sound and your recordings of it go too. You can’t undo this.' : `Delete these ${n} phrases? Their sounds and your recordings of them go too. You can’t undo this.`, { ok: n === 1 ? 'Delete phrase' : 'Delete phrases' }))) return; run(remove(uid, phrases), onDone); };

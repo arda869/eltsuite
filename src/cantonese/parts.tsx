@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { bothLevel, LEVELS, levelOf, sayLevel } from '../../functions/cantonese/levels.js';
-import { meaningsOf } from '../../functions/cantonese/jyutping.js';
+import { meaningsOf, pairUp, syllablesOf, toneOf } from '../../functions/cantonese/jyutping.js';
 import type { CardProgress } from '../flash/evidence';
 import type { SayProgress } from './spacing';
+import { isShort, ToneMark } from './ToneMark';
 import { whenLabel } from '../flash/review';
 import { UiIcon } from '../components/UiIcon';
 
@@ -10,13 +11,13 @@ import { UiIcon } from '../components/UiIcon';
 
 const Bars = ({ n }: { n: number }) => <i aria-hidden="true">{[1, 2, 3].map((k) => <b key={k} className={k <= n ? 'on' : ''} />)}</i>;
 /** How well one side of a phrase is known: three little bars, the word, and when it comes back. */
-export function LevelMark({ of, say = false, when = false }: { of: SayProgress | undefined; /** Saying has a rule of its own (levels.js). */ say?: boolean; when?: boolean }) {
-  const n = say ? sayLevel(of) : levelOf(of);
+export function LevelMark({ of, say = false, tried = false, when = false }: { of: SayProgress | undefined; /** It was recorded already, so it isn't new. */ tried?: boolean; /** Saying has a rule of its own (levels.js). */ say?: boolean; when?: boolean }) {
+  const n = Math.max(tried ? 1 : 0, say ? sayLevel(of) : levelOf(of));
   return <span className={'cy-level is-' + n}><Bars n={n} /><span>{LEVELS[n]}{when && of?.seen ? <small>{of.due <= Date.now() ? 'Ready to practise' : `Comes back ${whenLabel(of.due)}`}</small> : null}</span></span>;
 }
 /** A whole phrase in the list: the lower of saying and hearing, and both in words for whoever points at it. */
-export function PhraseMark({ say, hear }: { say: SayProgress | undefined; hear: CardProgress | undefined }) {
-  const n = bothLevel(say, hear), words = `Say it: ${LEVELS[sayLevel(say)]}. Follow it: ${LEVELS[levelOf(hear)]}.`;
+export function PhraseMark({ say, hear, tried }: { tried: boolean; say: SayProgress | undefined; hear: CardProgress | undefined }) {
+  const least = tried ? 1 : 0, n = Math.max(least, bothLevel(say, hear)), words = `Say it: ${LEVELS[Math.max(least, sayLevel(say))]}. Follow it: ${LEVELS[levelOf(hear)]}.`;
   return <span className={'cy-level is-' + n} title={words}><Bars n={n} /><span className="sr-only">{words}</span></span>;
 }
 /** The bar with what is pressed. On a phone it lies over the page, which leaves as much room at its end as the bar is high. */
@@ -29,6 +30,11 @@ export function useBar() {
     return () => { eye.disconnect(); top.style.removeProperty('--cy-bar'); };
   }, [bar]);
   return [bar, setBar] as const;
+}
+/** A phrase with each tone's mark above its own syllable: over the Jyutping, or over the characters. */
+export function Marked({ jyutping, text, ghost }: { jyutping: string; /** Show these characters, and not the Jyutping. */ text?: string; ghost?: boolean }) {
+  const pieces = text === undefined ? syllablesOf(jyutping).map((s) => ({ text: s, syllable: s })) : pairUp(text, jyutping).pieces;
+  return <b className={'cy-marked' + (text === undefined ? '' : ' is-han')} lang={text === undefined ? undefined : 'yue-Hant-HK'}>{pieces.map((x, i) => <Fragment key={i}>{i > 0 && text === undefined && ' '}{x.syllable ? <span><ToneMark tone={toneOf(x.syllable)} size={18} short={isShort(x.syllable)} ghost={ghost} />{x.text}</span> : x.text}</Fragment>)}</b>;
 }
 /** What a phrase means: the first meaning large, the others quiet. */
 export function Meaning({ english, as: As = 'p', className = '' }: { english: string; as?: 'p' | 'h1' | 'h2' | 'span'; className?: string }) {

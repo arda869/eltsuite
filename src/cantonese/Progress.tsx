@@ -36,7 +36,7 @@ export function Progress({ uid, book, onOpen }: { uid: string; book: Book; onOpe
     <div className="cy-figures">
       <section>
         <h2>How well you know them</h2>
-        <LevelBar phrases={phrases} known={known.say} level={sayLevel} label="Saying them" />
+        <LevelBar phrases={phrases} known={known.say} level={(x, p) => Math.max(p.tries?.length ? 1 : 0, sayLevel(x))} label="Saying them" />
         <LevelBar phrases={phrases} known={known.hear} label="Following them by ear" />
         {learn.length > 0 && <LevelBar phrases={learn} known={known.read} label="Reading the characters" />}
         <p className="cy-note">Saying one is known after good recordings on two different days.</p>
@@ -81,8 +81,8 @@ export function Progress({ uid, book, onOpen }: { uid: string; book: Book; onOpe
   );
 }
 
-function LevelBar({ phrases, known, label, level = levelOf }: { phrases: Phrase[]; known: Cards; label: string; level?: (p: CardProgress | undefined) => number }) {
-  const count = LEVELS.map((_, n) => phrases.filter((p) => level(known[p.id]) === n).length);
+function LevelBar({ phrases, known, label, level = levelOf }: { phrases: Phrase[]; known: Cards; label: string; level?: (x: CardProgress | undefined, p: Phrase) => number }) {
+  const count = LEVELS.map((_, n) => phrases.filter((p) => level(known[p.id], p) === n).length);
   return (
     <div className="cy-levelbar">
       {label && <p>{label}</p>}
