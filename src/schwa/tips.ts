@@ -17,10 +17,10 @@ export const TIPS: Record<TipId, Tip> = {
   ask: { kind: 'stuck', say: 'Tell me what you need to find.', show: [], where: 'any' },
   'copy-look': { kind: 'stuck', say: 'You can copy formatting to other text.', show: ['menu:Format', 'item:Copy text formatting'] },
   viewing: { kind: 'stuck', say: 'This document is set to Viewing.', show: ['css:.cd-mode button | Open this.', 'option:Editing'] },
-  pdf: { kind: 'stuck', say: 'This lesson makes a PDF to send.', show: ['@lesson', 'menu:File', 'item:Print', 'item:Worksheet…'] },
+  pdf: { kind: 'stuck', say: 'This lesson makes a PDF to send.', show: ['@lesson', 'menu:File', 'item:Print…'] },
   'lesson-cards': { kind: 'new', say: 'This lesson’s words can become flashcards.', show: ['@lesson', 'menu:Language', 'item:Make flashcards from this lesson…'], where: 'any' },
   'cards-class': { kind: 'new', say: 'These cards can fill the class screen.', show: ['button:Show in class'] },
-  dense: { kind: 'new', say: 'Dense fits more on each page.', show: ['@lesson', 'menu:File', 'item:Print', 'item:Worksheet…', 'button:Dense'] },
+  dense: { kind: 'new', say: 'Dense fits more on each page.', show: ['@lesson', 'menu:File', 'item:Print…', 'button:Dense'] },
   recap: { kind: 'new', say: 'You can send each learner a recap.', show: ['@class', 'button:Lessons*', 'lesson:More', 'item:Lesson recap…'], where: 'class' },
 };
 export const TIP_IDS = Object.keys(TIPS) as TipId[];

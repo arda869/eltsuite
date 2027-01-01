@@ -14,7 +14,7 @@ import { storedModeOf, type LessonMode } from './lessonMode';
 // be shared with a colleague, who then edits the class's lesson itself.
 
 export type LessonType = 'lesson' | 'homework' | 'exam' | 'practice';
-export type ClassLesson = { mode?: LessonMode; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string; themeColor?: string; schedule?: number; due?: number };
+export type ClassLesson = { mode?: LessonMode; type?: LessonType; classId: string; className: string; itemId: string; title: string; topic: string; at: number; editors: Record<string, string>; shared?: boolean; owner?: string; themeColor?: string; schedule?: number; due?: number; /** The lesson file it was made from. */ fromFile?: string };
 // schedule: when the lesson is planned to be taught (items' schedule.at); due: self-practice's due date. My Files' Home uses both.
 
 /** `again`: a number that goes up to read the classes once more, after a lesson was copied into one. */
@@ -34,7 +34,7 @@ export function useClassLessons(uid?: string, again = 0) {
           for (const d of is?.docs ?? []) {
             const v = d.data();
             if (v.type === 'material') continue; // a file, a link or a note: nothing of its own to open here
-            out.push({ ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string>, themeColor: c.themeColor, ...(typeof v.schedule?.at === 'number' ? { schedule: v.schedule.at as number } : {}), ...(typeof v.due === 'number' ? { due: v.due as number } : {}) });
+            out.push({ ...(storedModeOf(v) ? { mode: storedModeOf(v) } : {}), type: (v.type ?? 'lesson') as LessonType, classId: c.id, className: c.name, itemId: d.id, title: String(v.title ?? 'Lesson'), topic: v.topicId ? topics.get(v.topicId) ?? '' : '', at: v.createdAt?.toMillis?.() ?? 0, editors: (v.editors ?? {}) as Record<string, string>, themeColor: c.themeColor, ...(v.fromFile ? { fromFile: String(v.fromFile) } : {}), ...(typeof v.schedule?.at === 'number' ? { schedule: v.schedule.at as number } : {}), ...(typeof v.due === 'number' ? { due: v.due as number } : {}) });
           }
         }),
       );

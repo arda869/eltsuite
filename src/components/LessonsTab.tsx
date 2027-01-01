@@ -1,4 +1,6 @@
 import { CoverCard, TaughtBefore } from './CoverCard';
+import { asHow, dateRow, lessonRows } from '../lib/lessonMenu';
+import { setSeen } from '../lib/lessonSeen';
 import { learnersLinkRow } from '../lib/shareLink';
 import { rowsWillMove } from '../lib/rowMotion';
 import { byTouch, mayCarry } from '../lib/touch';
@@ -50,7 +52,6 @@ import { ShareDialog } from './ShareDialog';
 import { VideoButton } from './VideoCall';
 import { MoreButton } from './MoreButton';
 import { UiIcon } from './UiIcon';
-import { onPhone } from '../lib/useMedia';
 import { PhoneMain, RowSwipe, usePhone } from './phone';
 import { carryRow, ordersAt } from './phone/carryRow';
 import './class-page.css';
@@ -91,16 +92,7 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
   const say = (text: string) => { setMsg(text); };
   useEffect(() => { if (!msg) return; const t = window.setTimeout(() => setMsg(''), 8000); return () => window.clearTimeout(t); }, [msg]);
   // Closing a lesson while learners are writing an exam in it says so first.
-  const close = async (patch: { hidden?: boolean; locked?: boolean }) => {
-    if ((patch.hidden || patch.locked) && !(await mayClose(c.id, [item], patch.locked ? 'Lock' : 'Hide'))) return;
-    save(patch, 'change it');
-  };
-  // With a finger there is a way back: a row is easily touched.
-  const hideOrShow = async () => {
-    const hidden = !item.hidden;
-    if (hidden && !(await mayClose(c.id, [item], 'Hide'))) return;
-    await updateItem(c.id, item.id, { hidden }).then(() => showUndo(`“${item.title}” is ${hidden ? 'hidden from learners' : 'shown to learners'}`, () => updateItem(c.id, item.id, { hidden: !hidden })), () => failed('change it'));
-  };
+  const lock = async () => { if (item.locked || (await mayClose(c.id, [item], 'Lock'))) save({ locked: !item.locked }, 'change it'); };
   const save = (patch: Partial<Omit<Item, 'id'>>, what: string) => void updateItem(c.id, item.id, patch).catch(() => failed(what));
 
   // Move up or down within its topic by swapping order with the neighbour.
@@ -140,41 +132,34 @@ function ItemRow({ c, item, list, items, topics, onResults, data }: { c: ClassDo
     .then((ok) => { if (ok) rowsWillMove(LIST), void deleteWithUndo(c.id, item).catch(() => failed('delete it')); });
 
   // A colleague who can only look at the class: its results, paper, and a copy for a class or colleague of their own.
-  const lookMenu = (): MenuItem[] => [
-    ...(results ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
-    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
-    { label: 'Copy to another class…', icon: 'copyall', onClick: () => setWin('copy') },
-  ];
-  const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lookMenu() : [
+  const recap = item.type === 'lesson' && hasReports(mode) && (() => setWin('recap')), print = item.type === 'lesson' && canPrint(mode) && (() => setWin('print')), goResults = results && (() => onResults?.(item)), toOtherClass = () => setWin('copy');
+  const named = !['note', 'ask'].includes(tool ?? '');
+  // What this kind of thing has of its own, then the rows every lesson menu has (lib/lessonMenu.ts).
+  const ownRows: MenuItem[] = [
     ...(tool === 'note' ? [{ label: 'Change the note', icon: 'edit', onClick: () => setWin('note') }] : []),
     ...(away ? [{ label: 'Change the link…', icon: 'link', onClick: () => setWin('link') }] : []),
     ...(item.ask ? [{ label: 'Change the question…', icon: 'edit', onClick: () => setWin('ask') }, { label: item.ask.closed ? 'Open the question again' : 'Close the question', icon: item.ask.closed ? 'unlock' : 'done', hint: item.ask.closed ? undefined : 'No more answers, and none can change', onClick: () => save({ ask: { ...item.ask!, closed: !item.ask!.closed } }, 'change it') }] : []),
-    ...(given ? [] : [{ label: item.type === 'lesson' ? (item.schedule?.at ? 'Change the date' : 'Set a date') : item.due ? 'Change the due date' : 'Set a due date', icon: 'calendar', onClick: () => setWin('date') }]),
-    // An exam is shown from the ••• only: nobody is shown one by a slip.
-    { label: item.hidden ? 'Show to learners' : 'Hide from learners', icon: item.hidden ? 'eye' : 'hide', swipe: item.type === 'exam' ? undefined : item.hidden ? 'Show' : 'Hide', onClick: () => void (byTouch() ? hideOrShow() : close({ hidden: !item.hidden })) },
-    ...(tool === 'note' ? [] : [{ label: item.locked ? 'Unlock' : 'Lock', icon: item.locked ? 'unlock' : 'lock', hint: item.locked ? undefined : 'It can’t be opened', onClick: () => void close({ locked: !item.locked }) }]),
-    'sep',
-    ...(topics.length ? [{ label: 'Move to topic…', icon: 'folder', onClick: further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]) }] : []),
-    { label: 'Move up', icon: 'moveUp', disabled: at <= 0, onClick: () => move(-1) },
-    { label: 'Move down', icon: 'moveDown', disabled: at < 0 || at >= list.length - 1, onClick: () => move(1) },
-    'sep',
-    // What an app made has no lesson type.
-    ...(!alone ? [{ label: 'Change type…', icon: 'sync', onClick: further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)) }] : []),
-    ...(results ? [{ label: 'Results', icon: 'answers', onClick: () => onResults?.(item) }] : []),
-    ...(item.type === 'lesson' && hasReports(mode) ? [{ label: 'Lesson recap…', icon: 'notebook', onClick: () => setWin('recap') }] : []),
-    ...(item.type === 'lesson' && canPrint(mode) ? [{ label: 'Print…', icon: 'print', onClick: () => setWin('print') }] : []),
-    'sep',
-    // On a computer the name is changed in the open lesson, in its bar.
-    ...(onPhone() && !['note', 'ask'].includes(tool ?? '') || (given && !['note', 'ask', 'link'].includes(tool ?? '')) ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); }) }] : []),
-    { label: 'Copy…', icon: 'copyall', onClick: further(b, [
-      { label: 'In this class', icon: 'duplicate', onClick: () => void copyAs(kind === 'exam' ? 'exam' : 'same', `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied') },
-      { label: 'To another class…', icon: 'classes', onClick: () => setWin('copy') },
-      ...(!alone ? kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).flatMap((x) => (x === 'sep' || x.tone === kind ? [] : [x])).map((x, i) => (i ? x : { ...x, group: 'As another type' })) : []),
-    ]) },
-    // A material is a file of the teacher’s: it is shared from there. A cover teacher shares and deletes nothing.
-    ...(given || tool === 'doc' || !data.keeps ? [] : [{ label: 'Share…', icon: 'person', swipe: 'Share', onClick: () => setWin('share') }]),
-    ...(tool === 'note' ? [] : [learnersLinkRow(item, topics, () => sentLink(c))]),
-    ...(data.keeps ? ['sep' as const, { label: 'Delete', icon: 'trash', danger: true, onClick: remove }] : []),
+  ];
+  const menu = (b: HTMLElement): MenuItem[] => !data.edits ? lessonRows({ results: goResults, print, toOtherClass }) : [
+    ...ownRows, ...(ownRows.length ? ['sep' as const] : []),
+    ...lessonRows({
+      // An exam is shown from the ••• only: nobody is shown one by a slip.
+      [item.hidden ? 'show' : 'hide']: { run: () => void setSeen(c, item, !item.hidden), swipe: item.type === 'exam' ? undefined : item.hidden ? 'Show' : 'Hide' },
+      [item.locked ? 'unlock' : 'lock']: tool !== 'note' && { run: () => void lock(), hint: item.locked ? undefined : 'It can’t be opened' },
+      [dateRow(item)]: !given && (() => setWin('date')),
+      // A material is a file of the teacher’s: it is shared from there. A cover teacher shares and deletes nothing.
+      share: !given && tool !== 'doc' && data.keeps && { run: () => setWin('share'), swipe: 'Share' },
+      learnersLink: tool !== 'note' && asHow(learnersLinkRow(item, topics, () => sentLink(c))),
+      rename: named && !(given && tool === 'link') && (() => void askText(item.type === 'lesson' ? 'Name the lesson' : 'New name', item.title, { ok: 'Save' }).then((v) => { const title = v?.trim(); if (title && title !== item.title) save({ title }, 'rename it'); })),
+      // What an app made has no lesson type.
+      type: !alone && further(b, kindChoices(kind, (to) => void changeKind(c.id, item, to).catch(() => failed('change it')), true)),
+      copy: () => void copyAs(kind === 'exam' ? 'exam' : 'same', `${item.title} (copy)`, kind === 'exam' ? 'Copied as self-practice' : 'Copied'),
+      copyAs: !alone && further(b, kindChoices(null, (to) => void copyAs(to, item.title, `Copied as ${KIND_LABEL[to].toLowerCase()}`), true).filter((x) => x === 'sep' || x.tone !== kind)),
+      toOtherClass,
+      topic: topics.length > 0 && further(b, [...topics.map((t) => ({ label: t.name, checked: item.topicId === t.id, onClick: () => item.topicId !== t.id && toTopic(t.id) })), { label: 'Not in a topic', checked: !topics.some((t) => t.id === item.topicId), onClick: () => item.topicId && toTopic(null) }]),
+      up: { run: () => move(-1), disabled: at <= 0 }, down: { run: () => move(1), disabled: at < 0 || at >= list.length - 1 },
+      results: goResults, recap, print, remove: data.keeps && remove,
+    }),
   ];
 
   // One short note, and only when it matters: who is in it now, what waits for you, then how

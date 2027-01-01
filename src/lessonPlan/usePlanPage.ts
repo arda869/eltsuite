@@ -36,7 +36,7 @@ function useSheets(tasks: Task[], style: LessonStyle): PlanSheet[] {
   useEffect(() => {
     let off = false;
     const t = window.setTimeout(() => void import('../lib/worksheetHtml').then(({ worksheetsOf }) => {
-      // The same worksheets as in Print › Worksheet: each version is a lesson of its own there. One that every version has is
+      // The same worksheets as in Print: each version is a lesson of its own there. One that every version has is
       // said once; one that only a later version has says whose it is.
       const all = tasks.filter((x) => x.kind === 'section' || x.content) as unknown as ExportTask[], seen = new Set<string>();
       const list = printedVersions(all).flatMap(({ letter, ids }) => worksheetsOf(flattenWithSections(all, ids, style)).flatMap(({ no, key, taskId, title, each }) => {

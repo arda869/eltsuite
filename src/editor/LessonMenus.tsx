@@ -18,6 +18,8 @@ import { boxStylesFor, type BoxStyle } from './TextBox';
 import { setBoxStyle } from './ReadingPart';
 import { askForMedia } from './MediaNode';
 import { canDefine } from './fromWords';
+import { lessonRows, type LessonCan, type LessonDo, type LessonRow } from '../lib/lessonMenu';
+import { UiIcon } from '../components/UiIcon';
 
 // The lesson editor's menus, under the top bar as in Collab: the same menu bar (DocumentMenuBar),
 // and for the text the same commands, names, icons and shortcuts (lib/editorCommands). Every row
@@ -36,17 +38,15 @@ export type LessonMenuContext = {
   // noSettings: there is no task pane here (a section heading, the lesson plan).
   view: { editing: boolean; learner: boolean; paper: boolean; taskList: boolean; settings: boolean; noSettings?: boolean; notes: boolean; plan?: boolean };
   // The lesson plan (src/lessonPlan): a view of a lesson, and its own print and download window.
-  plan?: { show: (on: boolean) => void; print: () => void };
+  plan?: { show: (on: boolean) => void };
   // How closely the lesson sits, on screen and on paper (lib/density).
   density?: { value: Density; set: (d: Density) => void };
   hasTask: boolean;
   newTask: () => void;
   // What it is: one of the three lesson types or, in a class, self-practice.
   type?: { value: KindKey; inClass: boolean; set: (to: LessonMode | 'self') => void };
-  worksheet?: () => void;
-  slides?: () => void;
-  offline?: () => void;
-  recap?: () => void;
+  /** What can be done with the lesson as a whole: the rows of every lesson menu (lib/lessonMenu.ts). */
+  lesson: LessonCan;
   duplicateTask: () => void;
   /** Copies the lesson, or its open task, as text an AI chat can read and that pastes back. */
   copyAsText: (what: 'lesson' | 'task') => void;
@@ -67,15 +67,7 @@ export type LessonMenuContext = {
   groups?: () => void;
   insights?: () => void;
   lessonWords: () => number;
-  // The lesson as a whole, where it lives in a class: the same actions as its ••• menu in the class.
-  rename?: () => void;
-  copyLesson?: () => void;
-  /** The address learners open the lesson at (lib/shareLink.ts). */
-  learnersLink?: { label: string; icon: string; hint?: string; disabled?: boolean; onClick: () => void };
-  copyToClass?: () => void;
-  share?: () => void;
   versionHistory?: () => void;
-  deleteLesson?: () => void;
   deleteTask?: () => void;
   /** The last task deleted or moved, while Undo can take it back. */
   taskUndo?: { label: string; back: () => Promise<void> } | null;
@@ -102,7 +94,20 @@ const fullScreen = () => {
   else void document.documentElement.requestFullscreen?.().catch(() => tell('Your browser didn’t allow full screen. Try F11.'));
 };
 
+// Other words a teacher may look for, in the menus' own search.
+const WORDS: Partial<Record<LessonDo, string[]>> = {
+  show: ['publish', 'visible'], hide: ['unpublish'], setDate: ['calendar', 'schedule'], changeDate: ['calendar', 'schedule'], share: ['share with a colleague', 'send'], learnersLink: ['address'], rename: ['title', 'lesson details'],
+  type: ['lesson type', 'lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], copy: ['duplicate'], toOtherClass: ['move to another class'], toClass: ['copy to a class'], recap: ['one page per learner'],
+  print: ['worksheet', 'answer key', 'paper', 'download', 'pdf', 'word'], plan: ['observation', 'procedure', 'aims', 'download', 'pdf', 'word'], slides: ['download', 'slides', 'pptx', 'presentation', 'projector'], offline: ['html', 'without internet'],
+};
+
 export function LessonMenus(c: LessonMenuContext) {
+  // The lesson's own rows, with the icons they have everywhere else. The lesson types open beside theirs.
+  const asCommand = (r: LessonRow | 'sep'): DocumentMenuItem => r === 'sep' ? r : {
+    label: r.label, icon: r.icon, drawn: <UiIcon name={r.icon!} size={18} />, keys: WORDS[r.do], disabled: r.disabled,
+    ...(r.do === 'type' && c.type ? { items: [...MODES, ...(c.type.inClass ? ['self' as const] : [])].map((k) => ({ label: KIND_LABEL[k], icon: KIND_ICON[k], tone: k, checked: c.type!.value === k, run: () => { if (c.type!.value !== k) c.type!.set(k); } })) }
+      : { hint: r.hint, danger: r.danger, run: r.onClick }),
+  } as DocumentMenuItem;
   const ed = c.api?.editor ?? null;
   // On a phone the rows are made before the menu opens, so they follow what is chosen in the text.
   const [, follow] = useState(0);
@@ -139,26 +144,9 @@ export function LessonMenus(c: LessonMenuContext) {
   const menus: { label: string; items: DocumentMenuItem[] }[] = [
     { label: 'File', items: [
       { label: 'New task', icon: 'add', disabled: !c.canEdit, run: c.newTask },
-      ...(c.copyLesson ? [{ label: 'Make a copy of this lesson', icon: 'copy', keys: ['duplicate'], disabled: !c.canEdit, run: c.copyLesson }] : []),
+      ...(c.versionHistory ? [{ label: 'Earlier versions of this task…', icon: 'history', keys: ['version history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
       'sep',
-      ...(c.rename ? [{ label: 'Rename lesson', icon: 'info', keys: ['title', 'lesson details'], disabled: !c.canEdit, run: c.rename }] : []),
-      ...(c.type ? [{ label: 'Lesson type', icon: KIND_ICON[c.type.value], keys: ['lesson mode', 'kind', 'online', 'face-to-face', 'homework', 'self-practice'], disabled: !c.canEdit, items: [...MODES, ...(c.type.inClass ? ['self' as const] : [])].map((k) => ({ label: KIND_LABEL[k], icon: KIND_ICON[k], tone: k, checked: c.type!.value === k, run: () => { if (c.type!.value !== k) c.type!.set(k); } })) }] : []),
-      ...(c.copyToClass ? [{ label: 'Copy to another class…', icon: 'copy', keys: ['move to another class'], run: c.copyToClass }] : []),
-      ...(c.share ? [{ label: 'Share…', icon: 'person', keys: ['share with a colleague', 'send'], run: c.share }] : []),
-      ...(c.learnersLink ? [{ label: c.learnersLink.label, icon: c.learnersLink.icon, hint: c.learnersLink.hint, keys: ['address'], disabled: c.learnersLink.disabled, run: c.learnersLink.onClick }] : []),
-      'sep',
-      // One row for each thing: the worksheet's and the plan's windows print them and make a PDF or a Word file.
-      ...(c.slides || c.offline ? [{ label: 'Download', icon: 'download', items: [
-        ...(c.slides ? [{ label: 'PowerPoint…', icon: 'present', keys: ['slides', 'pptx', 'presentation', 'projector'], run: c.slides }] : []),
-        ...(c.offline ? [{ label: 'Offline lesson', icon: 'download', keys: ['html', 'without internet'], run: c.offline }] : []),
-      ] }] : []),
-      ...(c.worksheet || c.plan || c.recap ? [{ label: 'Print', icon: 'print', items: [
-        ...(c.worksheet ? [{ label: 'Worksheet…', icon: 'print', note: 'Print, PDF or Word', keys: ['answer key', 'paper', 'download', 'pdf', 'word'], run: c.worksheet }] : []),
-        ...(c.plan ? [{ label: 'Lesson plan…', icon: 'print', note: 'Print, PDF or Word', keys: ['observation', 'procedure', 'aims', 'download', 'pdf', 'word'], run: c.plan.print }] : []),
-        ...(c.recap ? [{ label: 'Lesson recap…', icon: 'print', keys: ['one page per learner'], run: c.recap }] : []),
-      ] }] : []),
-      ...(c.versionHistory ? ['sep' as const, { label: 'Earlier versions of this task…', icon: 'history', keys: ['version history', 'restore'], disabled: !c.hasTask, run: c.versionHistory }] : []),
-      ...(c.deleteLesson ? ['sep' as const, { label: 'Delete lesson', icon: 'trash', danger: true, disabled: !c.canEdit, run: c.deleteLesson }] : []),
+      ...lessonRows(c.lesson).map(asCommand),
     ] },
     { label: 'Edit', items: [
       command('undo', () => { chain().undo().run(); }, { disabled: noText || !ed!.can().undo() }),
@@ -190,7 +178,7 @@ export function LessonMenus(c: LessonMenuContext) {
       ...(c.oneButton && c.view.editing ? [] : [{ label: 'Editing', checked: c.view.editing && !c.view.learner, run: c.edit }]),
       ...(c.canTryAsLearner ? [{ label: tr('As a learner'), checked: c.view.learner, keys: ['preview'], run: c.asLearner }] : []),
       // Any lesson can be looked at on paper, online or face-to-face: it only changes what you see.
-      ...(c.worksheet ? [{ label: 'Paper view', checked: c.view.paper, keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) }] : []),
+      ...(c.lesson.print ? [{ label: 'Paper view', checked: c.view.paper, keys: ['on paper', 'worksheet', 'print preview', 'pages'], run: () => c.paper(!c.view.paper) }] : []),
       ...(c.plan ? [{ label: 'Lesson plan', checked: !!c.view.plan, keys: ['aims', 'stages', 'procedure', 'observation', 'language analysis', 'timing'], run: () => c.plan!.show(!c.view.plan) }] : []),
       ...(c.density ? ['sep' as const, { label: 'Density', icon: 'lineSpacing', items: DENSITY.map(({ v, label, what }) => ({ label, note: what, checked: c.density!.value === v, keys: ['density', 'spacing', 'closer together', 'compact'], disabled: !c.canEdit, run: () => { if (c.density!.value !== v) c.density!.set(v); } })) }] : []),
       ...(c.versions && c.versions.length > 1 && c.openVersion ? ['sep' as const, { label: 'Learner versions', icon: 'group', items: c.versions.map((v) => ({ label: v.label, checked: v.on, run: () => c.openVersion!(v.id) })) }] : []),
