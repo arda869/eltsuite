@@ -7,17 +7,19 @@ import { localDay } from '../../lib/days';
 import { defaultVideo, makeTeamsMeeting, useVideoPrefs, videoLabel, warmTeams, type VideoPrefs } from '../../lib/meetings';
 import { useTeacherSessions, type Session } from '../../lib/sessions';
 import { localZone } from '../../lib/tz';
+import { inHolidays, useHolidays } from '../../lib/holidays';
 import { clashLine } from './clash';
 import { longDay, sameDay } from './dates';
 import { DAY_NAMES, DayPicks, LengthSelect, PLACE, WherePick } from './FormParts';
 
 /** When a class meets: the same part in the window that makes a class and in its settings. Only the days show until one is
  *  chosen. `from` and `until` are the first and last day; no first day is from now on. */
-export function ClassTimesFields({ value: t, onChange, uid, from, until, setFrom, setUntil, title, hint }: { value: ClassTimes; onChange: (t: ClassTimes) => void; uid: string; from: string; until: string; setFrom: (v: string) => void; setUntil: (v: string) => void; title: ReactNode; hint: string }) {
+export function ClassTimesFields({ value: t, onChange, uid, from, until, setFrom, setUntil, title, hint, classId = 'new' }: { /** The class, once it is made: some days without lessons are for some classes only. */ classId?: string; value: ClassTimes; onChange: (t: ClassTimes) => void; uid: string; from: string; until: string; setFrom: (v: string) => void; setUntil: (v: string) => void; title: ReactNode; hint: string }) {
   const on = t.days.length > 0, { classes } = useTeacherClasses(on ? uid : undefined), prefs = useVideoPrefs(on ? uid : undefined);
   const active = useMemo(() => (classes ?? []).filter((c) => c.status === 'active'), [classes]), sessions = useTeacherSessions(on ? uid : undefined, active.map((c) => c.id));
+  const holidays = useHolidays(on ? uid : undefined);
   const tz = localZone(), series = on ? seriesOf(t, { from, until, tz }) : [];
-  const clashes = [...new Set(series.flatMap((s) => clashLine(s, sessions, classes ?? []) ?? []))];
+  const clashes = [...new Set(series.flatMap((s) => [clashLine(s, sessions, classes ?? []), inHolidays(holidays, classId, s)].flatMap((l) => l ?? [])))];
   const set = (p: Partial<ClassTimes>) => onChange({ ...t, ...p });
   const setSlot = (day: number, p: Partial<Slot>) => set({ each: { ...t.each, [day]: { ...slotOf(t, day), ...p } } });
   const video = t.online ? defaultVideo(prefs, uid) : undefined;

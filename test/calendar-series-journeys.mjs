@@ -60,14 +60,14 @@ export const calendarSeriesJourneys = {
 
     await clock('17:40'); await open(); await card.getByText('Old photographs').waitFor(); assert.equal(await video.count(), 0, 'too early');
     await clock('17:46'); await open(); await video.waitFor(); await card.getByText('Old photographs').waitFor(); // The lesson can come a moment after the video.
-    assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Start teaching', 'Open the video', 'Edit']);
+    assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Start teaching', 'Open the video', 'Edit', 'Cancel this lesson']);
     assert.deepEqual(await go.locator('.primary').allInnerTexts(), ['Start teaching']);
     await p.goto(BASE + '/'); await p.locator('.hm-acts').getByRole('button', { name: 'Open the video' }).waitFor(); await p.locator('.hm-acts').getByRole('button', { name: 'Teach live' }).waitFor();
     assert.deepEqual((await p.locator('.hm-acts .primary').allInnerTexts()).map((t) => t.trim()), ['Teach live']);
 
     // A phone: the video, the lesson once, and where teaching live is.
     await phone(p); await open(); await video.waitFor();
-    assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Open the video', 'Edit', 'Remove']);
+    assert.deepEqual(await go.getByRole('button').allInnerTexts(), ['Open the video', 'Edit', 'Cancel this lesson', 'Remove']);
     assert.equal(await p.getByRole('button', { name: /^Open (the lesson|Old photographs)$/ }).count(), 1, 'the lesson opens from one place');
     await card.getByText('To teach live, open the lesson on a computer.').waitFor();
     assert.ok(await go.evaluate((e) => [...e.children].every((x) => x.scrollWidth <= x.clientWidth + 1) && e.scrollWidth <= e.clientWidth + 1), 'the buttons fit');

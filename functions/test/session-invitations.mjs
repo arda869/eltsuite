@@ -256,6 +256,26 @@ await db.doc('sessions/g1').update({ cancelled: now }); await deliver('g1'); ass
 emptied(); now = then;
 pass('A series that ends early tells everyone once, and the rest of it is a new invitation');
 
+{
+// Cancelled in the calendar, and put back (src/lib/sessions.ts, cancelTimes): the times are in `skip`, and `off` says why.
+await put('sessions/x1', { ...weekly, start: start + 7 * DAY }); await save({ id: 'x1', guests: ['sam@example.org'] }); emptied();
+await db.doc('sessions/x1').update({ skip: [1, 2], off: [{ weeks: [1, 2], name: 'Spring holiday' }] }); await deliver('x1'); mails = emptied();
+assert.equal(mails.length, 1); assert.match(mails[0].subject, /^Changed/); assert.match(mails[0].text, /Cancelled: Mon,? 25 January \(Spring holiday\), Mon,? 1 February \(Spring holiday\)/); assert.match(mails[0].icalEvent.content, /EXDATE/);
+// From the third on: the series they see ends there.
+await db.doc('sessions/x1').update({ skip: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], off: [{ weeks: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }] }); await deliver('x1'); mails = emptied();
+assert.match(mails[0].icalEvent.content, /COUNT=2/); assert.ok(!/EXDATE/.test(mails[0].icalEvent.content));
+// One lesson alone: it is cancelled for them, its link opens nothing, and it is a new invitation when it is on again.
+await put('sessions/x2', { ...base, start: start + 7 * DAY }); await save({ id: 'x2', open: true, guests: ['sam@example.org'] }); const asked = emptied()[0], orderOf = (x) => Number(/SEQUENCE:(\d+)/.exec(x.icalEvent.content)[1]), link = (await get('sessionInvites/x2')).code;
+await db.doc('sessions/x2').update({ skip: [0], off: [{ weeks: [0] }] }); await deliver('x2'); mails = emptied();
+assert.deepEqual(mails.map((x) => [to(x), x.icalEvent.method]), [['sam@example.org', 'CANCEL']]); assert.match(mails[0].subject, /^Cancelled/); assert.match(mails[0].text, /has cancelled this lesson/);
+await deliver('x2'); assert.equal(emptied().length, 0); assert.ok(await get('sessionInvites/x2')); assert.ok(await get('sessions/x2'), 'it can be put back');
+assert.deepEqual(await V.visitorDoorFor({ db, now, data: { do: 'look', code: link } }), { open: false, over: true });
+await db.doc('sessions/x2').update({ skip: [], off: [] }); await deliver('x2'); const anew = emptied();
+assert.deepEqual(anew.map((x) => x.icalEvent.method), ['REQUEST']); assert.ok(orderOf(anew[0]) > orderOf(mails[0]) && orderOf(mails[0]) > orderOf(asked)); assert.ok((await V.visitorDoorFor({ db, now, data: { do: 'look', code: link } })).open);
+for (const k of ['x1', 'x2']) { await db.doc(`sessions/${k}`).delete(); await deliver(k); } emptied();
+}
+pass('Cancelled lessons: the people invited are told which, and again when one is put back');
+
 now = start + HOUR + (L.KEEP_DAYS - 1) * DAY; await L.tidySessionInvitations({ db, now }); assert.ok(await get('sessionInvites/s1'));
 now += 2 * DAY; await L.tidySessionInvitations({ db, now }); await V.tidyVisitors({ db, now });
 assert.equal(await get('sessionInvites/s1'), undefined); assert.equal(await get(`visitorLinks/${next.code}`), undefined); assert.deepEqual((await get('sessions/m1')).guests, []);

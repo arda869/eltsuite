@@ -90,7 +90,7 @@ function AddTimes({ c, me, onClose }: { c: ClassDoc; me: { uid: string; name: st
     <Window title="Add class times" size="sm" steady className="clt-window" onClose={onClose} closeDisabled={busy} onSubmit={() => ready && void add()}
       note={error ? <span className="error" role="alert">{error}</span> : times.days.length && !ready ? 'Still needed: a start time' : undefined}
       actions={<><button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button><button type="submit" className="btn primary" disabled={busy || !ready}>{busy ? 'Adding…' : 'Add'}</button></>}>
-      <ClassTimesFields title="Days" hint="Choose the days this class meets." value={times} onChange={setTimes} uid={me.uid} from={from} until={until} setFrom={setFrom} setUntil={setUntil} />
+      <ClassTimesFields classId={c.id} title="Days" hint="Choose the days this class meets." value={times} onChange={setTimes} uid={me.uid} from={from} until={until} setFrom={setFrom} setUntil={setUntil} />
     </Window>
   );
 }

@@ -111,6 +111,8 @@ import { sharedRecordingJourneys } from './shared-recording.mjs';
 import { emptyFileJourneys } from './empty-files.mjs';
 import { nextLessonJourneys } from './next-lesson-journeys.mjs';
 import { calendarSeriesJourneys } from './calendar-series-journeys.mjs';
+import { tellClassJourneys } from './tell-class-journeys.mjs';
+import { offDaysJourneys } from './off-days-journeys.mjs';
 import { stockJourneys } from './stock-pictures.mjs';
 import { clipRowJourneys } from './clip-row-ui.mjs';
 import { pasteThingsJourneys } from './paste-things-ui.mjs';
@@ -1722,7 +1724,7 @@ const J = {
     return s;
   },
   ...Object.fromEntries(Object.entries({ ...classTimesJourneys, ...miniJourneys, ...keysJourneys, ...keysTableJourneys, ...classicJourneys, ...prizeJourneys, ...dressJourneys, ...moreJourneys, ...finalJourneys, ...playWithJourneys, ...sharedWorkJourneys, ...interactionJourneys, ...closedJourneys, ...uxFaultJourneys, ...smallFaultJourneys, ...againJourneys, ...smoothTypingJourneys, ...readyJourneys, ...afterLessonJourneys, ...fingerDragJourneys, ...trainerJourneys, ...phoneTeacherJourneys, ...phoneTeacherTouchJourneys, ...phoneBackJourneys, ...phoneTeacherScreenJourneys, ...oneLookJourneys, ...languageFeedbackJourneys, ...surveyJourneys, ...aloneInClassJourneys, ...besideClassJourneys, ...phoneLearnerJourneys, ...phoneGamesJourneys, ...phoneBuzzJourneys, ...phoneFilesJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordingEditJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneVideoJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneMakingJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phonePdfJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneParityJourneys(), ...phoneStartJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneRecordJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...endingJourneys, ...learnerTruthJourneys, ...fullScreenJourneys, ...markingCodeJourneys, ...fixWordsJourneys, ...classLiveJourneys, ...activityJourneys, ...examTeacherJourneys, ...schwaJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...phoneStillJourneys, ...phoneFeelJourneys, ...calendarStripJourneys, ...phoneThumbJourneys, ...phoneSheetsJourneys, ...phoneAdminJourneys, ...phonePeopleJourneys, ...phonePhotoJourneys, ...phoneHomeJourneys, ...phoneLessonEditorJourneys, ...phoneDocsJourneys((p, name) => axe(p, name, A11Y_FOUND)), ...lighterPhoneJourneys, ...coverTeacherJourneys, ...taskLineJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, name) => axe(p, name, A11Y_FOUND)); return s; }])),
-  ...Object.fromEntries(Object.entries({ ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
+  ...Object.fromEntries(Object.entries({ ...offDaysJourneys, ...tellClassJourneys, ...firstHomeJourneys, ...emptyFileJourneys, ...oneLessonJourneys, ...nextLessonJourneys, ...calendarSeriesJourneys, ...lessonCardJourneys, ...sharedRecordingJourneys, ...supportJourneys, ...firstLessonJourneys, ...deletedLessonJourneys, ...problemJourneys, ...emailJourneys }).map(([name, run]) => [name, async b => { const s = await session(b); await run(s, BASE, (p, n) => axe(p, n, A11Y_FOUND)); await axe(s.p, name, A11Y_FOUND); return s; }])),
   'A lesson file taught live: the class screens, with a lesson code, guests, copies, a game, checking, the end and its history': async b => { const s = await session(b); await teachFile(s, BASE, { axe: (p, name) => axe(p, name, A11Y_FOUND) }); return s; },
   'A Resource Hub activity taught live: copied to My Files, then the same class screens': async b => { const s = await session(b); await teachFromHub(s, BASE); return s; },
   'A lesson file taught live is in no list of classes, search or admin page': async b => { const s = await session(b, { owner: true }); await sessionInNoList(s, BASE); return s; },
@@ -3145,7 +3147,7 @@ const J = {
     await close();
     // The Timetable: a session, and an empty time.
     await p.goto(`${BASE}/timetable`); const ev = p.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await ev.waitFor(); await ev.scrollIntoViewIfNeeded();
-    same(await open(ev, { position: { x: 20, y: 12 } }), ['Start teaching', 'Edit', 'Remove'], 'A session');
+    same(await open(ev, { position: { x: 20, y: 12 } }), ['Start teaching', 'Edit', 'Cancel this lesson', 'Remove'], 'A session');
     if (await p.locator('.ttb-pop').count()) throw Error('A right-click opened the session’s card as well.');
     await choose(/^Edit/); await p.getByRole('dialog').first().waitFor(); await p.keyboard.press('Escape'); await p.getByRole('dialog').first().waitFor({ state: 'detached' });
     const box = await ev.boundingBox();
@@ -3186,7 +3188,7 @@ const J = {
     // A phone starts on the schedule: the hours are one press away.
     await f.goto(`${BASE}/timetable`); await calendarView(f, 'Day'); const block = f.locator('.ttb-ev', { hasText: 'Menu lesson' }).first(); await block.waitFor(); await block.scrollIntoViewIfNeeded(); await f.waitForTimeout(500);
     const r = await block.boundingBox();
-    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'How long…', 'Remove'], 'A long press on a session');
+    same(await hold(r.x + 40, r.y + 16), ['Open the lesson', 'Edit', 'How long…', 'Cancel this lesson', 'Remove'], 'A long press on a session');
     await sheet.getByRole('button', { name: 'Close', exact: true }).tap(); await sheet.waitFor({ state: 'detached' });
     same(await hold(r.x + 40, r.y + r.height + 40), ['New session here'], 'A long press on an empty time');
     if (await f.locator('.ttb-pop').count()) throw Error('Lifting the finger opened something behind the menu.');

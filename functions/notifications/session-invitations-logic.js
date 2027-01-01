@@ -3,7 +3,7 @@ import { mayReach } from '../messaging/start.js';
 import { ics } from './ics.js';
 import { fromOf, isAddress, line, madeUp, notTaken } from './material-email-logic.js';
 import { block, notesDoc, notesText } from './rich-text.js';
-import { eachTime, isSeries, lastStart, repeatText, rrule, timeAt } from './repeat.js';
+import { asItHappens, eachTime, isSeries, lastStart, repeatText, rrule, timeAt } from './repeat.js';
 import { frame, pad, kicker, h1, p, small, button, callout, esc, SITE } from './email-layout.js';
 import { inWords } from '../emoji/teaching.js';
 import { fromTemplate } from '../emails/render.js';
@@ -59,10 +59,19 @@ export const teachesIt = (c, uid) => teachesNow(c, uid);
 
 const hash = async (x) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(JSON.stringify(x))))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
 
+/** Every time of it is cancelled, or the only one (`off` in src/lib/sessions.ts). It may be put back. */
+const allOff = (s) => !!s && !s.cancelled && !asItHappens(s, zoneOf(s));
+/** Which times still to come are cancelled, for the email: with the name of the days off, if they have one. */
+function cancelledTimes(s, now) {
+  const names = new Map((s.off ?? []).flatMap((o) => (o.weeks ?? []).map((w) => [w, line(o.name, 80)]))), out = [];
+  if (names.size) eachTime(s, zoneOf(s), (i, at) => { if (names.has(i) && at > now) out.push({ at, name: names.get(i) }); return out.length < 7; });
+  return out;
+}
 /** What an invitation to this session says now, or null when nobody from outside can come to it. */
-async function factsOf(db, s, inv, now) {
-  if (!s || s.cancelled) return null;
-  const tz = zoneOf(s), common = { start: s.start, mins: s.mins, tz, repeat: s.repeat ?? null, weeks: s.weeks ?? 1, skip: s.skip ?? [], online: !!s.online, place: s.online ? '' : s.place ?? '' };
+async function factsOf(db, all, inv, now) {
+  const s = all && !all.cancelled ? asItHappens(all, zoneOf(all)) : null;
+  if (!s) return null;
+  const tz = zoneOf(s), off = cancelledTimes(s, now), common = { start: s.start, mins: s.mins, tz, repeat: s.repeat ?? null, weeks: s.weeks ?? 1, skip: s.skip ?? [], online: !!s.online, place: s.online ? '' : s.place ?? '', ...(off.length ? { off } : {}) };
   if (s.kind === 'meeting') {
     const url = !s.online ? '' : s.video?.url ? s.video.url : s.guest ? `${SITE}/call/${s.guest}` : '';
     // Older meetings always sent their notes to guests; now only when the teacher says so.
@@ -81,6 +90,10 @@ const olderPrint = (s, f) => hash([s.title, s.start, s.mins, f.tz, s.repeat ?? n
 
 // ------------------------------------------------------------------ the email
 
+function cancelledText(off, tz) {
+  const some = off.slice(0, 6).map((o) => new Date(o.at).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'long' }) + (o.name ? ` (${o.name})` : ''));
+  return some.join(', ') + (off.length > 6 ? ', and more' : '');
+}
 /** kind: 'new', 'changed', 'cancelled' (the session is gone) or 'removed' (this person isn't invited any more). */
 export function sessionEmail({ f, kind, by, id, seq, to, address, now }, own = null) {
   const { tz } = f, first = by.split(' ')[0], over = kind === 'cancelled' || kind === 'removed', next = nextTime(f, now), ended = !over && next === null && isSeries(f), at = over ? f.start : next ?? (ended ? lastTime(f) : null) ?? f.start;
@@ -98,7 +111,7 @@ export function sessionEmail({ f, kind, by, id, seq, to, address, now }, own = n
   const top = { new: 'You’re invited', changed: 'Changed', cancelled: 'Cancelled', removed: 'Invitation taken back' }[kind];
   const day = new Date(at).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
   const subject = inWords(`${{ new: 'Invitation', changed: 'Changed', cancelled: 'Cancelled', removed: 'Invitation taken back' }[kind]}: ${f.title}, ${day}`);
-  const facts = [['When', when], ...(repeats ? [['Repeats', repeats]] : []), ['Where', where], ['With', by]];
+  const facts = [['When', when], ...(repeats ? [['Repeats', repeats]] : []), ...(!over && f.off?.length ? [['Cancelled', cancelledText(f.off, tz)]] : []), ['Where', where], ['With', by]];
   const shut = over || ended, joining = shut || !f.online || !f.url ? '' : f.lesson && !f.outside ? `Open the link a few minutes early to check your camera and microphone. Type your name, and you’ll join when ${first} lets you in.` : '';
   const foot = `You get this because ${by} added ${to} to a ${what} in ELT Suite. If you don’t know ${by}, you can ignore this email.`;
   const last = over ? 'There’s nothing else you need to do.' : 'The calendar invitation is attached. If it doesn’t appear in your calendar, open the attachment to add it.';
@@ -234,7 +247,7 @@ export async function deliverSession({ db, auth, send, from, id, now = Date.now(
   const [sdoc, idoc] = await Promise.all([sref.get(), ref.get()]);
   const s = sdoc.exists ? sdoc.data() : null, inv = idoc.exists ? idoc.data() : null;
   if (!inv && (s?.kind !== 'meeting' || !(s.guests?.length || s.gone?.length))) return { sent: 0, waiting: 0 };
-  const facts = await factsOf(db, s, inv, now), shown = facts ?? inv?.facts ?? null, gone = !s || !!s.cancelled;
+  const facts = await factsOf(db, s, inv, now), shown = facts ?? inv?.facts ?? null, gone = !s || !!s.cancelled, isOff = allOff(s);
   if (facts?.wait) { await ref.set({ sessionId: id, kind: s.kind, classId: s.classId ?? null, owner: s.owner, due: now }, { merge: true }); return { sent: 0, waiting: 0, why: 'link' }; } // its link is still being made
   // A meeting cancelled before this server knew it: what its guests were told is on the session.
   const f = shown ?? (s ? { title: line(s.title, 120) || 'Meeting', start: s.start, mins: s.mins, tz: zoneOf(s), repeat: s.repeat ?? null, weeks: s.weeks ?? 1, skip: s.skip ?? [], online: !!s.online, place: s.place ?? '', url: '', notes: null } : null);
@@ -275,13 +288,14 @@ export async function deliverSession({ db, auth, send, from, id, now = Date.now(
       for (const t of told.filter((x) => !want.includes(x.email) && x.claim !== 'cancel')) {
         if (count.changes >= MOST_CHANGES) { why ||= 'limit'; continue; }
         count.changes += 1;
-        jobs.push({ email: t.email, kind: gone ? 'cancelled' : 'removed', claim: 'cancel' });
+        jobs.push({ email: t.email, kind: gone || isOff ? 'cancelled' : 'removed', claim: 'cancel' });
         Object.assign(t, { claim: 'cancel', claimAt: now });
       }
     }
     if (jobs.length) tx.set(dayRef, { by, ...count, expiresAt: new Date(now + 2 * DAY) });
+    // A cancelled session put back is a newer invitation than its cancellation: its print is another one until then.
     // `due`: something is left to send. The other sender (scripts/mail.mjs) looks for it.
-    tx.set(ref, { sessionId: id, kind: s?.kind ?? d.kind ?? 'class', classId: s?.classId ?? d.classId ?? null, owner: s?.owner ?? d.owner ?? by, told, seq, fp: fp || d.fp || '', facts: f, ends, due: jobs.length || (why && why !== 'person') ? now : null, why: why || null }, { merge: true });
+    tx.set(ref, { sessionId: id, kind: s?.kind ?? d.kind ?? 'class', classId: s?.classId ?? d.classId ?? null, owner: s?.owner ?? d.owner ?? by, told, seq, fp: fp || (isOff ? 'off' : d.fp) || '', facts: f, ends, due: jobs.length || (why && why !== 'person') ? now : null, why: why || null }, { merge: true });
   });
 
   const done = new Map(), queue = [...jobs];

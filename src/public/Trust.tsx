@@ -12,7 +12,7 @@ import './trust.css';
 // Each page starts with a short version in plain words, then the detail. Keep them true to the
 // code: when a service, a stored item or a retention period changes, change it here too.
 
-export const TRUST_UPDATED = '31 December 2026';
+export const TRUST_UPDATED = '1 January 2027';
 const MAIL = 'arda@eltsuite.com';
 const Mail = ({ subject }: { subject?: string }) => <a href={`mailto:${MAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`}>{MAIL}</a>;
 
@@ -290,6 +290,7 @@ export const TRUST: TrustDoc[] = [
         <tr><td>Music in minigames</td><td>That you turned the music off. Kept on this device only.</td><td>Until you turn it on again or clear site data</td></tr>
         <tr><td>Search</td><td>Words from your messages, documents and class notebooks, for quicker search. Kept on this device only.</td><td>Updated as you work</td></tr>
         <tr><td>Predictive typing</td><td>For teachers: sentences you’ve written in your tasks and Collab documents, and from your own recent lessons, so we can suggest the rest as you type. Also which suggestions you used or turned down, and whether it and AI suggestions are on, which is kept with your account too. We leave out names we recognise, numbers, email addresses and links. If AI suggestions are on, the names of your learners and colleagues are kept too, so we can leave them out. All of this is kept on this device only, apart for each person who signs in.</td><td>The latest 1,500 sentences or so, until you clear them in Settings or clear site data</td></tr>
+        <tr><td>Classes you haven’t told</td><td>When you change a class’s sessions in Calendar: the times and places your learners know, so we can write the message for “Tell the class”. Kept on this device only, apart for each person who signs in.</td><td>One day after your last change</td></tr>
         <tr><td>What waits to be checked</td><td>Whether something waited for you when you last opened AI Language Feedback, so the page doesn’t move as it opens. Kept on this device only, apart for each person who signs in.</td><td>Until nothing waits for you there, or you clear site data</td></tr>
         <tr><td>Your saved comments</td><td>Short comments you’ve written, so we can offer the ones you write again. Kept on this device only, apart for each person who signs in.</td><td>Until you clear your browser’s data</td></tr>
         <tr><td>Words we leave alone</td><td>Words you put back after we fixed a typo, words you told the spelling check to ignore and ones you added in Settings, so we never change them again. Kept on this device only, apart for each person who signs in.</td><td>The latest 500, until you remove them in Settings or clear site data</td></tr>

@@ -20,7 +20,7 @@ export const writeBatch = () => { const ops = []; return {
 export const onSnapshot = () => () => {}, query = () => ({}), where = () => ({}), limit = () => ({}), setDoc = async () => {}, updateDoc = async () => {};`;
 export const S = (globalThis.__store = {});
 const { outputFiles } = await build({
-  stdin: { contents: "export * from './src/lib/sessions'; export * from './src/lib/series'; export * from './src/lib/repeat'; export { eventFor } from './src/lib/gcal'; export { shownItems } from './src/lib/lessonOpen';", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/sessions'; export * from './src/lib/series'; export * from './src/lib/repeat'; export { eventFor } from './src/lib/gcal'; export * from './src/lib/holidays'; export { shownItems } from './src/lib/lessonOpen';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['react'],
   plugins: [{ name: 'fakes', setup(b) {
     b.onResolve({ filter: /^firebase\/firestore$|\/firebase$|discovery\/store$|\/proxy$/ }, (a) => ({ path: a.path, namespace: 'fake' }));

@@ -721,6 +721,11 @@ try {
   await updateDoc(doc(co, 'sessions/s1'), { title: 'Lesson two' });
   await denied('a co-teacher cannot put a session into a class they do not teach', () => updateDoc(doc(co, 'sessions/s1'), { classId: 'c2' }));
   await denied('a session keeps its owner', () => updateDoc(doc(co, 'sessions/s1'), { owner: 'co' }));
+  // “Tell the class” without a class chat: an announcement by any of the class's teachers, never by a learner or a teacher of another class.
+  const news = (by, id) => setDoc(doc(by, `classes/c1/announcements/${id}`), { text: 'There is no class on Wednesday.', to: 'all', chime: true, byName: 'T', sendAt: Date.now() - 240000, acks: {}, at: serverTimestamp() });
+  await news(teacher, 'n1'); await news(co, 'n2'); await getDoc(doc(learner, 'classes/c1/announcements/n2'));
+  await denied('a learner cannot announce anything to the class', () => news(learner, 'n3'));
+  await denied('nor can a teacher of another class', () => news(outsider, 'n3'));
   // “This one and the ones after”: the series ends and the rest starts as a session of whoever did it, in one write.
   const weekly = { freq: 'week', every: 1, days: [1], end: 'count' };
   const cut = (by, owner, id, more = {}) => { const b = writeBatch(by); b.update(doc(by, 'sessions/s1'), { repeat: { ...weekly, count: 3 }, skip: [] }); b.set(doc(by, `sessions/${id}`), { owner, ownerName: owner, kind: 'class', title: 'Lesson two', classId: 'c1', from: 's1', start: 2, mins: 60, weeks: 1, repeat: { ...weekly, count: 9 }, skip: [], ...more }); return b.commit(); };
@@ -729,6 +734,20 @@ try {
   await denied('the rest of a series cannot go into a class they do not teach', () => cut(co, 'co', 's1d', { classId: 'c2' }));
   await denied('a learner cannot cut a series in two', () => cut(learner, 'learner', 's1d'));
   await deleteDoc(doc(teacher, 'sessions/s1c'));
+  // A cancelled lesson is a change like any other: for the class's teachers, never its learners.
+  await updateDoc(doc(co, 'sessions/s1'), { skip: [1], off: [{ weeks: [1], name: 'Spring holiday' }] });
+  await denied('a learner cannot cancel a lesson', () => updateDoc(doc(learner, 'sessions/s1'), { skip: [0], off: [{ weeks: [0] }] }));
+  {
+    // Days without lessons: the teacher's own list, saved in one write with the sessions they cancel.
+    const spring = { name: 'Spring holiday', from: '2027-03-22', to: '2027-04-02', classes: 'all', at: 1 }, days = (who, id = 'h1') => doc(who, `users/teacher/holidays/${id}`);
+    const both = writeBatch(teacher); both.set(days(teacher), spring); both.update(doc(teacher, 'sessions/s1'), { skip: [1, 2], off: [{ weeks: [1, 2], name: 'Spring holiday', holiday: 'h1' }] }); await both.commit();
+    assert.equal((await getDoc(days(teacher))).data().name, 'Spring holiday');
+    await denied('a co-teacher cannot read another teacher’s days off', () => getDoc(days(co)));
+    await denied('nobody saves days off for another teacher', () => setDoc(days(co, 'h2'), spring));
+    await denied('a learner keeps no days off', () => setDoc(doc(learner, 'users/learner/holidays/h1'), spring));
+    for (const [why, more] of [['end before they start', { to: '2027-03-21' }], ['have no name', { name: '' }], ['have no real date', { from: 'soon' }], ['are for no class', { classes: [] }], ['hold anything else', { extra: 1 }]]) await denied(`days off cannot ${why}`, () => setDoc(days(teacher, 'h3'), { ...spring, ...more }));
+    await deleteDoc(days(teacher));
+  }
   await updateDoc(doc(teacher, 'sessions/s1'), { classId: 'c2' });
   await updateDoc(doc(teacher, 'sessions/s1'), { classId: null });
 

@@ -3,7 +3,7 @@ import { doc, getDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { zoneOf, type Session } from './sessions';
 import { toFields } from './tz';
-import { rrule, timeAt } from './repeat';
+import { asItHappens, rrule, timeAt } from './repeat';
 
 // Google Calendar, from the browser alone (there is no server): Google Identity Services gives an
 // access token for calendar.events, kept in memory only, and the Calendar API v3 is called
@@ -154,9 +154,10 @@ const stamp = (t: number, tz: string) => {
 };
 
 export type EventExtras = { video?: { url: string; label: string } | null; conference?: Record<string, unknown> | null; className?: string; lessonTitle?: string };
-// What a session looks like in Google Calendar.
-export function eventFor(s: Session, x: EventExtras = {}) {
-  const tz = zoneOf(s);
+// What a session looks like in Google Calendar; null when it is cancelled.
+export function eventFor(all: Session, x: EventExtras = {}) {
+  const tz = zoneOf(all), s = asItHappens(all, tz);
+  if (!s) return null;
   const start = toFields(s.start, tz);
   const end = toFields(s.start + s.mins * 60000, tz);
   const rule = rrule(s, tz);
@@ -186,7 +187,7 @@ export function eventFor(s: Session, x: EventExtras = {}) {
 export const fingerprint = (body: unknown, epoch = 0) => hash(JSON.stringify(body) + ':' + epoch);
 
 // Put one session in the calendar, or bring it up to date. Returns the event, as Google has it.
-export async function putEvent(s: Session, uid: string, body: ReturnType<typeof eventFor>, mark?: GcalMark | null) {
+export async function putEvent(s: Session, uid: string, body: NonNullable<ReturnType<typeof eventFor>>, mark?: GcalMark | null) {
   const id = mark?.id || (await eventId(s.id, uid));
   const q = body.conferenceData ? '?conferenceDataVersion=1' : '';
   // New: add it (with its own id; if it is there already, from another device, change it).
@@ -247,7 +248,7 @@ export function useGcalSync(uid: string, items: Item[], setting: GcalSetting | n
     latest.current
       .map((it) => ({ ...it, body: eventFor(it.s, it.extras) }))
       .map((it) => ({ ...it, h: fingerprint(it.body, epoch), mark: it.s.gcal?.[uid] ?? null }))
-      .filter((it) => !it.mark || it.mark.h !== it.h)
+      .filter((it) => (it.body ? !it.mark || it.mark.h !== it.h : !!it.mark?.id))
       // Another device may be sending it right now.
       .filter((it) => !(it.mark && !it.mark.id && (it.mark.at ?? 0) > Date.now() - 60_000));
   const run = async () => {
@@ -260,6 +261,7 @@ export function useGcalSync(uid: string, items: Item[], setting: GcalSetting | n
     let error = '';
     try {
       for (const it of list) {
+        if (!it.body) { if (await deleteEvent(it.mark!.id)) await mark(it.s.id, uid, null).catch(() => {}); continue; } // put back, it goes in again
         await mark(it.s.id, uid, { id: it.mark?.id ?? '', h: it.mark?.h ?? '', at: Date.now() }).catch(() => {});
         try {
           const r = await putEvent(it.s, uid, it.body, it.mark);

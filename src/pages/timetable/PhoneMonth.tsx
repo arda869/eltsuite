@@ -1,10 +1,11 @@
 import { said } from '../../lib/said';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
+import { memo, useContext, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
 import { SessionRow } from './Schedule';
 import { byTouch, carry, mayCarry } from '../../lib/touch';
 import { T } from '../../lib/motion';
+import { OffDay, OffName } from './OffDays';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { addMonths, atMinutes, clock, isToday, longDay, minutesOf, monthDiff, monthStart, sameDay, span, startOfDay } from './dates';
 import { useStrip, type StripHandle } from './strip';
@@ -12,7 +13,7 @@ import { Hills, many, Strips } from './marks';
 
 /** One month: a dot for each session of a day. */
 const Month = memo(function Month({ month, evsIn, day, out, place, choose }: { month: number; evsIn: (from: number, to: number) => GridEv[]; /** The chosen day, when it is in these weeks. */ day: number | null; out: boolean; place?: string; choose: MutableRefObject<(d: number) => void>; /** Drawn again when the day changes. */ today: number }) {
-  const { from, to, days } = span('month', month), m = new Date(month).getMonth();
+  const { from, to, days } = span('month', month), off = useContext(OffDay), m = new Date(month).getMonth();
   const byDay = new Map<number, GridEv[]>();
   for (const e of evsIn(from, to)) { const d = startOfDay(e.o.start); byDay.set(d, [...(byDay.get(d) ?? []), e]); }
   return (
@@ -20,8 +21,8 @@ const Month = memo(function Month({ month, evsIn, day, out, place, choose }: { m
       {days.map((d) => {
         const its = (byDay.get(d) ?? []).sort((a, b) => a.o.start - b.o.start), n = its.length;
         return (
-          <button key={d} type="button" data-day={d} aria-pressed={day !== null && sameDay(d, day)} aria-current={isToday(d) ? 'date' : undefined} className={(new Date(d).getMonth() !== m ? 'out' : '') + (isToday(d) ? ' today' : '')} onClick={() => choose.current(d)}
-            aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${many(n)}`}>
+          <button key={d} type="button" data-day={d} aria-pressed={day !== null && sameDay(d, day)} aria-current={isToday(d) ? 'date' : undefined} className={(new Date(d).getMonth() !== m ? 'out' : '') + (isToday(d) ? ' today' : '') + (off(d) ? ' is-off' : '')} onClick={() => choose.current(d)}
+            aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${off(d) ? `${off(d)}, ` : ''}${many(n)}`}>
             <span className="ttb-num">{new Date(d).getDate()}</span>
             <Strips of={its} />
           </button>
@@ -94,7 +95,7 @@ export function PhoneMonth({ day, evsIn, picked, handle, frame, starts, passes, 
         </div>
       </div>
       <section ref={list} className="ttb-pm-list" data-swiped="" aria-label={longDay(day)}>
-        <h3>{longDay(day)}</h3>
+        <h3>{longDay(day)}<OffName day={day} /></h3>
         {its.length ? its.map((ev) => <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} onDown={(e) => lift(e, ev)} />) : <p className="ttb-none"><b>Nothing on this day</b><span>Add a class or a meeting with + Add.</span><Hills /></p>}
       </section>
     </div>

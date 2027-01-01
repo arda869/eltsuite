@@ -39,7 +39,7 @@ export type Changing = { s: Session; week: number; start: number; which: Scope; 
 // onlineFor: for a new one, whether a class meets online. It follows the class until the teacher chooses.
 // clash: what else is in the calendar at that time, in words.
 // startFor: for a new one with no time chosen, the time to offer for a class. It follows the class until the teacher sets one.
-export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode' | 'hidden'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
+export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, items, me, onClose, onSaved }: { init: Partial<Session>; of?: Changing; startFor?: (classId: string) => number; onlineFor?: (classId: string) => boolean; clash?: (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, classId?: string | null) => string | undefined; classes: ClassDoc[]; items: Record<string, Pick<Item, 'id' | 'title' | 'type' | 'mode' | 'hidden'>[]>; me: { uid: string; name: string }; onClose: () => void; onSaved?: (title: string, start: number, session: Session, undo?: Undo) => void }) {
   const mv = useMove();
   const dir = useDirectory();
   const colleagues = dir?.groups.find((g) => g.id === 'colleagues')?.people ?? [];
@@ -135,7 +135,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
   const outside = byLink || (invites && guests.length > 0);
   const changing = !!s.id || !!of;
   const at = date && time ? fromFields(date, time, tz) : NaN;
-  const clashes = clash && Number.isFinite(at) ? clash({ start: at, mins, repeat: rep, tz }) : undefined;
+  const clashes = clash && Number.isFinite(at) ? clash({ start: at, mins, repeat: rep, tz }, s.kind === 'class' ? s.classId : null) : undefined;
   const here = localZone();
   const away = !sameClock(tz, here, at || Date.now());
   const theirs = Number.isFinite(at)
@@ -170,7 +170,7 @@ export function SessionDialog({ init, of, startFor, onlineFor, clash, classes, i
     const kept = meet ? guests : [];
     // A session of its own: whoever isn't invited to it was never told about it.
     const gone = of && of.which !== 'all' ? [] : [...(init.gone ?? []), ...(init.guests ?? []).filter((g) => g.sent && !kept.some((k) => k.email === g.email))];
-    const base = { ...s, showNotes: outside && showNotes, video, tz, title, start, weeks: 1, repeat: rep, skip: all?.skip ?? [], guests: kept, gone, hasGuests: kept.length > 0 || gone.length > 0, classId: s.kind === 'class' ? s.classId : null, itemId: s.kind === 'class' ? s.itemId ?? null : null, attendees: s.kind === 'meeting' ? s.attendees ?? [] : [], names: Object.fromEntries((s.attendees ?? []).flatMap((a) => { const name = colleagues.find((p) => p.key === a)?.name ?? s.names?.[a]; return name ? [[a, name]] : []; })) };
+    const base = { ...s, showNotes: outside && showNotes, video, tz, title, start, weeks: 1, repeat: rep, skip: all?.skip ?? [], off: all?.off, guests: kept, gone, hasGuests: kept.length > 0 || gone.length > 0, classId: s.kind === 'class' ? s.classId : null, itemId: s.kind === 'class' ? s.itemId ?? null : null, attendees: s.kind === 'meeting' ? s.attendees ?? [] : [], names: Object.fromEntries((s.attendees ?? []).flatMap((a) => { const name = colleagues.find((p) => p.key === a)?.name ?? s.names?.[a]; return name ? [[a, name]] : []; })) };
     try {
       let id = s.id;
       let undo: Undo | undefined;
