@@ -1,0 +1,20 @@
+/* The days of the week in a form (FormParts.tsx), and a class's days and times (ClassTimes.tsx). */
+.ttb-days { display: flex; gap: 6px; }
+.ttb-days button { flex: 0 1 36px; min-width: 0; height: auto; aspect-ratio: 1; padding: 0; border: 1px solid var(--hair-strong); border-radius: 50%; background: var(--paper); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
+.ttb-days button:hover { background: var(--menu-hover); }
+.ttb-days button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 72%, #000); color: #fff; }
+.ttb-days button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-phone] .ttb-days button { flex-basis: 44px; font-size: 14px; }
+
+.clt { display: flex; flex-direction: column; gap: 16px; }
+.clt-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field.clt-each { display: grid; grid-template-columns: 88px repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px 12px; }
+html[data-phone] .field.clt-each { grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1.12fr); gap: 8px; }
+.clt-each > b { font: 600 14px/1.4 var(--sans); }
+.clt-split { align-self: flex-start; margin: -8px 0; }
+.clt-list { list-style: none; margin: 0; padding: 0; }
+.clt-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--hair); }
+.clt-list li > span { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.clt-list b { font: 600 14.5px/1.4 var(--sans); }
+html[data-phone] .clt-list li > span { flex-basis: 100%; }
+.clt-add { align-self: flex-start; }

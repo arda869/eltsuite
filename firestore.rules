@@ -1469,7 +1469,9 @@ service cloud.firestore {
     match /sessions/{id} {
       allow read: if sessionReader(resource.data);
       allow create: if isTeacher() && request.resource.data.owner == request.auth.uid
-        && (request.resource.data.get('classId', null) == null || teachesClass(request.resource.data.classId))
+        // A class of their own may be made in the same write, with its times.
+        && (request.resource.data.get('classId', null) == null || teachesClass(request.resource.data.classId)
+          || getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.teacherId == request.auth.uid)
         && request.resource.data.get('gcal', {}).keys().hasOnly([request.auth.uid]);
       // A session keeps its owner, and moves only to a class this teacher teaches.
       allow update: if active() && gcalOwnOnly() && request.resource.data.owner == resource.data.owner

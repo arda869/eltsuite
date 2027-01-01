@@ -16,7 +16,7 @@ import { TrainingProfileFields, courseForProfile, courseName, NO_COURSE, profile
 import { ClassProfileFields, defaultProfile } from '../ai/ClassProfileFields';
 import { NSelect } from './Select';
 import { UiIcon } from './UiIcon';
-import { emailChoicesOf, nameChoicesOf, useMyOrg } from '../lib/admin';
+import { emailChoicesOf, nameChoicesOf, useAppOn, useMyOrg } from '../lib/admin';
 import { tr } from '../lib/terms';
 import { useEffect, useRef, useState } from 'react';
 import { LevelPicker } from './LevelPicker';
@@ -24,6 +24,7 @@ import { DEFAULT_CODES } from '../lib/annotations';
 import { updateClass, type ClassDoc, type Meeting, type NameShow } from '../lib/classes';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { useClassTimes } from './ClassTimesPanel';
 import { THEMES, type ThemeKey } from '../lib/themes';
 import { TeachersPanel } from './TeachersPanel';
 import { CoverPicker } from './Covers';
@@ -43,7 +44,9 @@ export function meetingProvider(url: string) {
 }
 
 export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () => void }) {
-  const sections = [{id:'about',label:'About',holds:'Name, level and dates',icon:'info'},{id:'looks',label:'Looks',holds:'Colour, cover and lesson style',icon:'design'},{id:'meeting',label:'Meeting link',holds:'Your own link for calls',icon:'video'},{id:'live',label:'Live',holds:'Lessons you teach live',icon:'present'},{id:'messages',label:'Messages',holds:'Who can write to whom',icon:'message'},{id:'discussion',label:'Discussion',holds:'Who can post and reply',icon:'discuss'},{id:'people',label:'People',holds:'Names, pictures and teachers',icon:'groups'},{id:'writing',label:'Writing',holds:'Correction codes and spelling',icon:'pen'},{id:'printing',label:'Printing',holds:'What learners can print',icon:'print'}];
+  const calendar = useAppOn()('timetable'), times = useClassTimes(c);
+  const sections = [{id:'about',label:'About',holds:'Name, level and dates',icon:'info'},{id:'times',label:'Class times',holds:'Days, times and place',icon:'calendar'},{id:'looks',label:'Looks',holds:'Colour, cover and lesson style',icon:'design'},{id:'meeting',label:'Meeting link',holds:'Your own link for calls',icon:'video'},{id:'live',label:'Live',holds:'Lessons you teach live',icon:'present'},{id:'messages',label:'Messages',holds:'Who can write to whom',icon:'message'},{id:'discussion',label:'Discussion',holds:'Who can post and reply',icon:'discuss'},{id:'people',label:'People',holds:'Names, pictures and teachers',icon:'groups'},{id:'writing',label:'Writing',holds:'Correction codes and spelling',icon:'pen'},{id:'printing',label:'Printing',holds:'What learners can print',icon:'print'}];
+  const offered = sections.filter(x => x.id !== 'times' || calendar); // a part that only the calendar fills
   const [section,setSection] = useState('about');
   // On a phone the parts are a list, and one opens at a time.
   const phone = usePhone(), [inPart,setInPart] = useState(false), part = phone && inPart ? sections.find(x => x.id === section) : undefined;
@@ -160,7 +163,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
     }
   }
 
-  return (
+  return (<>
     <Window
       kicker={part ? 'Class settings' : c.name} title={part ? part.label : 'Class settings'} label="Class settings" up={part && (() => setInPart(false))} size="lg" steady className="cs-dialog" bodyClassName="wn-split"
       onClose={() => (leaving ? setLeaving(false) : tryClose())} closeDisabled={busy} onSubmit={() => void submit()}
@@ -187,7 +190,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </>
       )}>
         {/* The sections down the left (the shared rail), one at a time on the right. */}
-        <div className="cs-layout">{phone ? !part && <ul className="cs-list">{sections.map(x => <li key={x.id}><SheetRow icon={x.icon} label={x.label} hint={x.holds} end={<Chevron side size={16}/>} onClick={() => {setSection(x.id);setInPart(true);}}/></li>)}</ul> : <WinRail label="Class settings sections" items={sections.map(item => ({ k: item.id, label: item.label, icon: item.icon }))} value={section} onChange={setSection} idFor={id => `cs-panel-${id}`} tabIdFor={id => `cs-nav-${id}`}/>}<div className="cs-panels" hidden={phone && !part} ref={panels}>
+        <div className="cs-layout">{phone ? !part && <ul className="cs-list">{offered.map(x => <li key={x.id}><SheetRow icon={x.icon} label={x.label} hint={x.holds} end={<Chevron side size={16}/>} onClick={() => {setSection(x.id);setInPart(true);}}/></li>)}</ul> : <WinRail label="Class settings sections" items={offered.map(item => ({ k: item.id, label: item.label, icon: item.icon }))} value={section} onChange={setSection} idFor={id => `cs-panel-${id}`} tabIdFor={id => `cs-nav-${id}`}/>}<div className="cs-panels" hidden={phone && !part} ref={panels}>
         <section className="cs-panel" {...there('about')}>
         <h3 className="cs-sec">About the class</h3>
 
@@ -212,6 +215,7 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         {kind === 'training' && <TrainingProfileFields value={trainingProfile} onChange={v=>{setTrainingProfile(v);setCourse(courseForProfile(course,trainingProfile,v));}}/>}
 
         </section>
+        {calendar && <section className="cs-panel" {...there('times')}>{times.panel}</section>}
         <section className="cs-panel" {...there('looks')}>
         <h3 className="cs-sec">Style</h3>
         <ClassAppearanceFields style={lessonStyle} onStyle={setLessonStyle} theme={themeColor} onTheme={setThemeColor}/>
@@ -440,7 +444,8 @@ export function ClassSettingsDialog({ c, onClose }: { c: ClassDoc; onClose: () =
         </div>
         </section></div></div>
     </Window>
-  );
+    {times.windows}
+  </>);
 }
 
 function TermRow({ label, words, one, many, onChange }: { label: string; words: [string, string][]; one: string; many: string; onChange: (one: string, many: string) => void }) {

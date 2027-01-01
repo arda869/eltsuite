@@ -39,9 +39,9 @@ async function windows(s, BASE) {
     await w.locator('.win-x, [aria-label^="Close"]').first().tap(); await w.waitFor({ state: 'detached' });
   };
   await f.goto(`${BASE}/classes`); await f.getByRole('button', { name: 'Make a class' }).first().tap();
-  // Colour comes after the ages, with no hole between them, and choosing an age moves nothing.
-  const under = () => w.evaluate((e) => { const says = e.querySelector('.ages-says'), t = says.querySelector('#ages-says'), c = e.querySelector('.nc-colours').parentElement, R = (x) => x.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(t); return { hole: Math.round(R(c).top - r.getBoundingClientRect().bottom), at: Math.round(R(c).top - R(says).top), size: [e.offsetWidth, e.offsetHeight] }; });
-  await w.locator('.ages-says').waitFor(); await f.waitForTimeout(450); const before = await under(); assert.ok(before.hole <= 24 + 20, `an empty space of ${before.hole} px before Colour`);
+  // The days and times come after the ages, with no hole between them, and choosing an age moves nothing.
+  const under = () => w.evaluate((e) => { const says = e.querySelector('.ages-says'), t = says.querySelector('#ages-says'), c = e.querySelector('.clt'), R = (x) => x.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(t); return { hole: Math.round(R(c).top - r.getBoundingClientRect().bottom), at: Math.round(R(c).top - R(says).top), size: [e.offsetWidth, e.offsetHeight] }; });
+  await w.locator('.ages-says').waitFor(); await f.waitForTimeout(450); const before = await under(); assert.ok(before.hole <= 24 + 20, `an empty space of ${before.hole} px before Days and times`);
   for (const age of ['Under 13', '13 to 17', 'Adults']) { await w.getByRole('radio', { name: age }).tap(); const now = await under(); assert.deepEqual([now.at, now.size], [before.at, before.size], `${age} moves what is under it`); await pic(f, `ages-${age.replace(/ /g, '-')}`); }
   await f.goto(`${BASE}/classes`); await f.getByRole('button', { name: 'Make a class' }).first().tap(); await look('Make a class');
   await f.goto(`${BASE}/timetable`); await f.locator('.pho-main').tap(); await look('Add to Calendar');

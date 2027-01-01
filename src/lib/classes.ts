@@ -3,6 +3,7 @@ import { startFor, type Ages, type Limits } from '../../functions/messaging/clas
 import { localDay } from './days';
 import { markStep } from '../start/steps';
 import {
+  getDocFromServer,
   collection,
   deleteDoc,
   doc,
@@ -108,9 +109,13 @@ export function makeClassCode(name: string) {
 
 // Creates the class and reserves a unique class code in one transaction.
 export type ClassKind = 'language' | 'training';
+export const newClassId = () => doc(collection(db, 'classes')).id;
+/** Whether a class we tried to make is there after all: the connection went before its answer came. Asked of the
+ *  server: the rules refuse a class that isn't there, and any other error says nothing, so it is passed on and nothing is made. */
+export const classIsMade = (id: string) => getDocFromServer(doc(db, 'classes', id)).then((d) => d.exists(), (e) => { if (e?.code === 'permission-denied') return false; throw e; });
 // teacherName: learners see it in Messages.
-export async function createClass(teacherId: string, input: { teacherName?: string | null; name: string; level: string; ages: Ages; /** What the organisation allows. */ policy?: Limits | null; themeColor: ThemeKey; lessonStyle?: LessonStyle; kind?: ClassKind; org?: string; extra?: Record<string, unknown> }) {
-  const classRef = doc(collection(db, 'classes'));
+export async function createClass(teacherId: string, input: { teacherName?: string | null; name: string; level: string; ages: Ages; /** What the organisation allows. */ policy?: Limits | null; themeColor: ThemeKey; lessonStyle?: LessonStyle; kind?: ClassKind; org?: string; extra?: Record<string, unknown>; /** Its id, for a window that may have to try again: it is never made twice. */ id?: string; /** Its times in the calendar, made in the same write. */ sessions?: Record<string, unknown>[] }) {
+  const classRef = input.id ? doc(db, 'classes', input.id) : doc(collection(db, 'classes'));
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = makeClassCode(input.name);
     const codeRef = doc(db, 'classCodes', code);
@@ -127,6 +132,8 @@ export async function createClass(teacherId: string, input: { teacherName?: stri
       // An organisation with a limit of classes counts this one in the same write (see firestore.rules).
       const orgRef = input.org ? doc(db, 'orgs', input.org) : null;
       const count = orgRef ? countOne((await tx.get(orgRef)).data(), 'classes') : null;
+      // Made already, and only the answer was lost on the way.
+      if (existing.exists() && existing.data().classId === classRef.id) return true;
       if (existing.exists()) return false;
       if (orgRef && count !== null) tx.update(orgRef, { 'usage.classes': count });
       tx.set(classRef, {
@@ -148,6 +155,7 @@ export async function createClass(teacherId: string, input: { teacherName?: stri
         createdAt: serverTimestamp(),
       });
       tx.set(codeRef, { classId: classRef.id, teacherId, className: input.name, roster: [], ...(input.org ? { org: input.org } : {}), createdAt: serverTimestamp() });
+      input.sessions?.forEach((s, i) => tx.set(doc(db, 'sessions', `${classRef.id}-${i}`), s));
       return true;
     });
     if (ok) {

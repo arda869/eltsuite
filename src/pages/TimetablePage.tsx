@@ -10,7 +10,7 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, changeFrom, clashOf, cutAt, giveLesson as giveTime, isNow, lessonOf, loneLessons, occurrences, placeIn, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, timesOver, titleOf, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { addSession, changeFrom, cutAt, giveLesson as giveTime, isNow, lessonOf, loneLessons, occurrences, placeIn, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, timesOver, titleOf, useTeacherSessions, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
 import { dragSeries } from '../lib/series';
@@ -50,6 +50,7 @@ import { liveRef } from '../lib/live';
 import { useGroupSets } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { strongAccent } from '../lib/lessonStyle';
+import { clashLine } from './timetable/clash';
 import { SessionDialog, type Changing } from './timetable/SessionDialog';
 import { Pop, ScopeAsk, ToastBar, type Anchor, type Scope, type ScopeReq, type Toast } from './timetable/Pop';
 import './timetable.css';
@@ -226,8 +227,7 @@ function Week() {
   // What else is in the calendar at that time, in words for the forms. What is being changed doesn't count.
   const clash = (at: Pick<Session, 'start' | 'mins' | 'repeat' | 'tz'>, changed?: Partial<Session>, of?: Changing | null) => {
     const own = of?.s.id ?? changed?.id, others = sessions.flatMap((s) => (s.id !== own ? [s] : of?.which === 'one' ? [{ ...s, skip: [...(s.skip ?? []), of.week] }] : of?.cut ? [of.cut.before] : []));
-    const hit = clashOf(at, others);
-    return hit && `You have ${cls(hit.o.s.classId)?.name ?? (hit.o.s.title || 'a meeting')} at that time${hit.start === at.start ? '' : ` on ${shortDay(hit.start)}`}.`;
+    return clashLine(at, others, classes ?? []);
   };
   const start = (o: Occurrence) => void startSession(o, itemOf(o), cls(o.s.classId), me, navigate, !teachesOnline(o));
   const rooms = useRooms({ classes: active, coming, waiting: inVideo, calls, teachesOnline, onStart: start });
