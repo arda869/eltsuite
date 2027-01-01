@@ -1,4 +1,4 @@
-// File › Download › PowerPoint…: the window shows the slides, its choices change them, and the file it makes holds
+// File › PowerPoint…: the window shows the slides, its choices change them, and the file it makes holds
 // what the window shows. For a class lesson, an online lesson and a lesson file of the teacher's own.
 // Start test/vite.config.ts (npm run smoke:server) and set BASE_URL. SHOTS=<folder> also saves pictures.
 import { chromium } from 'playwright';
@@ -20,7 +20,6 @@ const shot = async (name) => { if (shots) await page.screenshot({ path: `${shots
 async function openWindow(address) {
   await page.goto(base + address);
   await page.getByRole('menuitem', { name: 'File', exact: true }).click();
-  await page.locator('.document-menu-popup').getByRole('menuitem', { name: 'Download' }).first().click();
   await page.getByRole('menuitem', { name: 'PowerPoint…' }).click();
   await page.locator('.sld').first().waitFor({ timeout: 60000 });
 }
@@ -98,7 +97,6 @@ try {
   await page.evaluate(async (c) => { const { doc, setDoc } = await import('/test/mock/firestore.ts'); await setDoc(doc({}, 'classes', c, 'items', 'emptyone'), { type: 'lesson', title: 'Nothing yet', order: 520, hidden: false, locked: false, mode: 'f2f', createdAt: Date.now() }); }, classId);
   await page.goto(`${base}/class/${classId}/lesson/emptyone?as=teacher`);
   await page.getByRole('menuitem', { name: 'File', exact: true }).click();
-  await page.locator('.document-menu-popup').getByRole('menuitem', { name: 'Download' }).first().click();
   await page.getByRole('menuitem', { name: 'PowerPoint…' }).click();
   await page.getByText('This lesson has no tasks yet.').waitFor();
   say('an empty lesson says what to do');

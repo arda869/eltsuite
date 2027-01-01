@@ -691,7 +691,7 @@ const J = {
       const top = document.querySelector('.suite-topbar');
       const shown = [...top.querySelectorAll('button, summary, .sp-launch')].filter(e => e.getBoundingClientRect().width > 0 && !e.closest('.menu, [role="menu"], .lesson-support-actions, [role="radiogroup"]'));
       // A lesson's or document's menus have their own row under the title row, 24 px triggers, so they sit right under the name (as in Docs).
-      const size = e => e.closest('.suite-menu-row') ? 24 : 36;
+      const size = e => e.closest('.suite-menu-row, .lesson-seen') ? 24 : 36; // Who sees the lesson stands beside its name, as small as the menus.
       const off = shown.filter(e => Math.round(e.getBoundingClientRect().height) !== size(e)).map(e => `${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`);
       const right = [...top.querySelector('.right').children].filter(e => e.getBoundingClientRect().width > 0).map(e => e.className.split(' ')[0]);
       const spill = [...top.querySelectorAll('*')].some(e => e.getBoundingClientRect().width && e.getBoundingClientRect().right > innerWidth + 1);
@@ -6151,7 +6151,7 @@ const J = {
     await row.click({ button: 'right' });
     await p.getByRole('menuitem', { name: 'Add to a class…' }).click(); await p.getByRole('radio', { name: 'In a lesson' }).click();
     await p.locator('.xt-lessons [role="radio"]').nth(1).click();
-    await see(p, 'text=The lesson gets a copy of the cards.', 'what goes in the lesson');
+    await see(p, 'text=Learners get a copy.', 'what goes in the lesson');
     await shot('4-add');
     await p.getByRole('button', { name: 'Add to lesson', exact: true }).click();
     await p.getByRole('button', { name: 'Open the lesson' }).click();

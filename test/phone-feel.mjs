@@ -40,10 +40,10 @@ export async function finger(p) {
 const slow = (p, by) => p.evaluate((n) => { window.slow = n; window.glides.length = 0; }, by), glides = (p) => p.evaluate(() => window.glides);
 const top = (l) => l.evaluate((e) => e.getBoundingClientRect().top), left = (l) => l.evaluate((e) => e.getBoundingClientRect().left);
 
-export async function teacher(s) {
+export async function teacher(s, height = 932) {
   const kept = await s.p.evaluate(() => [{ ...localStorage }, { ...sessionStorage }]);
-  // As tall as a large phone: the longest menu fits without scrolling.
-  const ctx = await s.ctx.browser().newContext({ viewport: { width: 390, height: 932 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+  // Tall enough for a lesson’s whole menu: where a menu scrolls, a pull scrolls it first.
+  const ctx = await s.ctx.browser().newContext({ viewport: { width: 390, height }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
   await ctx.addInitScript(([l, x]) => { if (sessionStorage.copied) return; sessionStorage.copied = '1'; for (const k in l) localStorage.setItem(k, l[k]); for (const k in x) sessionStorage.setItem(k, x[k]); }, kept);
   await ctx.addInitScript(watch);
   const p = await ctx.newPage(); p.on('pageerror', (e) => s.errors.push(`Crash: ${e.message}`)); p.setDefaultTimeout(30000);
@@ -51,7 +51,7 @@ export async function teacher(s) {
 }
 
 async function sheets(s, BASE) {
-  const p = await teacher(s), f = await finger(p), cls = `/class/${s.demo.classId}`, sheet = p.locator('.ctx-sheet'), steps = () => p.evaluate(() => [history.length, history.state?.win ?? 0]);
+  const p = await teacher(s, 1100), f = await finger(p), cls = `/class/${s.demo.classId}`, sheet = p.locator('.ctx-sheet'), steps = () => p.evaluate(() => [history.length, history.state?.win ?? 0]);
   const row = p.locator('.cw-row').filter({ has: p.getByRole('button', { name: /^More for (?!the topic)/ }) }).first(), more = row.getByRole('button', { name: /^More for/ });
   await p.goto(`${BASE}/classes`); await p.locator(`a[href="${cls}"]`).first().tap(); await row.waitFor(); await p.waitForTimeout(600);
 

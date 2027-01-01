@@ -103,7 +103,7 @@ export function openers({ p, B, demo, menu }) {
     'Import a task': async () => { await aiOn(); await editor(); await p.locator('.task-insert').last().locator('summary').click(); await wn().getByRole('tab', { name: 'Import a task' }).click(); await rest(p, 500); return wn(); },
     'Keyboard shortcuts': async () => { await editor(); await menu('Tools', /shortcuts/i); await wn().waitFor(); return wn(); },
     'Worksheet': async () => {
-      const print = async () => { await editor(); await menu('File', /^Print/); await p.getByRole('menuitem', { name: /^Worksheet/ }).last().click(); await wn().waitFor(); };
+      const print = async () => { await editor(); await menu('File', /^Print…/); await wn().waitFor(); };
       await print();
       return p.locator('.ws-dialog');
     },
@@ -118,7 +118,7 @@ export function openers({ p, B, demo, menu }) {
     'Search the menus': async () => { await doc(); await menu('Tools', /Search the menus/i); const d = p.locator('.ms-dialog'); await d.waitFor(); return d; },
     'Class settings': () => classMenu('Class settings'),
     'Invite learners': async () => { await go(cls); await p.locator('.cw-code').click(); await wn().waitFor(); return wn(); },
-    'Copy to another class': () => lessonMenu(/^Copy…/, /^To another class/),
+    'Copy to another class': () => lessonMenu(/^Copy to another class/),
     'Lesson recap': () => lessonMenu(/^Lesson recap/),
     'Set a date': () => lessonMenu(/^Set a date/),
     'Share with colleagues (lesson)': () => lessonMenu(/^Share…/),
