@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { PCheck, PField, PHint, PSeg, PSelect } from '../editor/ElementPanel';
 import { useLessonMode } from '../lib/lessonModeContext';
 import { playsOnScreen } from '../lib/lessonMode';
+import { pagesKey } from '../lib/shortcuts';
 import { COUNTER_ACCEPT, COUNTER_LINKS, COUNTER_OCCUPIED, COUNTER_WIN, counterAccept, counterCols, counterCount, counterLinks, counterOccupied, counterTarget, counterWin, touchingLines } from './counters';
 import { LineDrawer } from './CounterLines';
 import { ACTIVITY_COLOURS, type ActivityConfig, type ActivityKind, type ActivitySettings } from './model';
@@ -36,7 +37,7 @@ export function PNumber({ label, value, min, max, set, unit, aria }: { label?: s
   const box = <span className="ca-num"><input type="number" min={min} max={max} aria-label={aria ?? label} value={v} onFocus={() => setTyping(true)}
     onChange={e => { setV(e.target.value); const n = Number(e.target.value); if (e.target.value && Number.isInteger(n) && n >= min && n <= max) take(n); }}
     onBlur={() => { setTyping(false); const n = v.trim() && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : value; setV(String(n)); take(n); }}
-    onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />{unit && <span>{unit}</span>}</span>;
+    onKeyDown={e => { if (!pagesKey(e)) e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }} />{unit && <span>{unit}</span>}</span>;
   return label ? <label className="el-field"><span className="el-label">{label}</span>{box}</label> : box;
 }
 
@@ -49,7 +50,9 @@ const MORE: Partial<Record<ActivityKind, string>> = {
   bingo: 'Colours, printed cards', memory: 'Colours, turns', taboo: 'Colours, turns', ranking: 'Colours, useful language', cue: 'Colours, useful language', findSomeone: 'Colours, useful language',
   opinion: 'Colours, pins, names', sealedBids: 'Colours, teams, printing', backToBoard: 'Colours, teams', counters: 'Colours, lines, rules',
 };
-export const moreLine = (kind: ActivityKind) => MORE[kind] ?? 'Colours';
+export const moreLine = (kind: ActivityKind, online = true) => (kind === 'bingo' && !online ? 'Colours' : MORE[kind] ?? 'Colours');
+/** In a lesson on paper the number of cards is the first thing a bingo needs; on a screen it is seldom changed. */
+const bingoCards = (s: ActivityConfig['settings'], set: Props['set']) => <PNumber label="Number of printed cards" value={s.printCards ?? 12} min={1} max={100} set={printCards => set({ printCards })} />;
 
 export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: Props): ReactNode {
   const s = c.settings, online = playsOnScreen(useLessonMode() ?? 'online');
@@ -61,6 +64,7 @@ export function ActivitySettingsMain({ c, way, saved, set, updateAttributes }: P
       <PSelect label="How to play" value={play} options={DOMINO_PLAYS[way].map(p => [p, DOMINO_PLAY_NAME[who][p]] as const)} set={dominoPlay => set({ dominoPlay })} />
       <PHint>{DOMINO_PLAY_WHAT[who][play]}</PHint></>; }
     case 'bingo': return <>
+      {!online && bingoCards(s, set)}
       <PSelect label="Card size" value={s.gridSize ?? 4} options={([3, 4, 5] as const).map(n => [n, `${n} × ${n}`] as const)} set={gridSize => set({ gridSize, freeCentre: false })} />
       <PSelect label="Win rule" value={s.winRule ?? 'line'} options={[['line', 'One line'], ['twoLines', 'Two lines'], ['full', 'Full card']] as const} set={winRule => set({ winRule })} />
       <PSelect label="Calls visible to learners" value={s.learnerCalls ?? (s.showCalls ? 'current' : 'none')} options={[['none', 'Hide calls'], ['current', 'Current call only'], ['list', 'Calls so far only']] as const} set={learnerCalls => set({ learnerCalls })} />
@@ -137,7 +141,7 @@ function CounterRules({ c, set }: Pick<Props, 'c' | 'set'>) {
 }
 
 export function ActivitySettingsMore({ c, way, set }: Props): ReactNode {
-  const s = c.settings;
+  const s = c.settings, online = playsOnScreen(useLessonMode() ?? 'online');
   return <>
     {c.kind === 'opinion' && <>
       <PSelect label="Learners see other pins" value={s.pinsVisible ?? 'reveal'} options={[['reveal', 'When you reveal them'], ['after', 'After they save their own pin'], ['always', 'All the time']] as const} set={pinsVisible => set({ pinsVisible })} />
@@ -147,7 +151,7 @@ export function ActivitySettingsMore({ c, way, set }: Props): ReactNode {
     {(['memory', 'taboo'].includes(c.kind) && way === 'class' || ['sealedBids', 'backToBoard'].includes(c.kind)) && <PCheck on={!!s.teamScoring} set={teamScoring => set({ teamScoring })}>{TEAMS_LABEL}</PCheck>}
     {c.kind === 'sealedBids' && <><PNumber label="Budget sheets to print" value={s.printCards ?? 4} min={1} max={40} set={printCards => set({ printCards })} /><PHint>One for each team.</PHint></>}
     {c.kind === 'counters' && <CounterRules c={c} set={set} />}
-    {c.kind === 'bingo' && <><PNumber label="Number of printed cards" value={s.printCards ?? 12} min={1} max={100} set={printCards => set({ printCards })} />
+    {c.kind === 'bingo' && <>{online && bingoCards(s, set)}
       <PCheck on={!!s.randomColours} set={randomColours => set({ randomColours })}>Each card in its own colour</PCheck></>}
     {['ranking', 'cue', 'findSomeone'].includes(c.kind) && <PField label="Useful language (optional)" area value={s.useful ?? ''} set={useful => set({ useful })} />}
     <Colours c={c} set={set} />

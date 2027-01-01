@@ -81,7 +81,9 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
   const empty = rows.every((row) => row.kind === 'section' || isBlankTask(row));
   useEffect(() => void (user && allTeacherClasses(user.uid).then((l) => setClasses(l.filter((c) => c.status === 'active' && mayEdit(c, user.uid))))), [user]);
   const [targets, setTargets] = useState<string[]>([]), picked = (classes ?? []).filter((c) => targets.includes(c.id));
-  useEffect(() => { if (classes?.length) setTargets((t) => (t.length ? t : [classes[0].id])); }, [classes]);
+  // The first class is ticked to begin with, never one that has this lesson already: adding it again makes a second one.
+  const touched = useRef(false), has = made.map((m) => m.classId).join();
+  useEffect(() => { if (classes?.length && !touched.current) setTargets(classes.filter((c) => !has.split(',').includes(c.id)).slice(0, 1).map((c) => c.id)); }, [classes, has]);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [put, setPut] = useState<Put[] | null>(null);
   // One class: its own lesson opens. Several: this window stays, and says where each one is.
   const one = async (c: ClassDoc) => {
@@ -125,7 +127,7 @@ function AddToClass({ fileId, rows, title, type, mode, onClose }: { fileId: stri
         <div className="lf-add__head"><h3 id="lf-add-class">Class</h3></div>
         <div className="lf-classes">
           {classes === null ? <span className="hint">Opening your classes…</span>
-            : classes.length ? <ClassRows many label="Class" classes={classes} picked={targets} disabled={busy} line={(id) => (made.some((m) => m.classId === id) ? 'Has a lesson from this file already' : undefined)} onPick={(id) => setTargets((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]))} />
+            : classes.length ? <ClassRows many label="Class" classes={classes} picked={targets} disabled={busy} line={(id) => (made.some((m) => m.classId === id) ? 'Has a lesson from this file already' : undefined)} onPick={(id) => (touched.current = true, setTargets((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id])))} />
             : <span className="hint">No classes yet. Make a class in Classes, then add the lesson to it.</span>}
         </div>
       </section>

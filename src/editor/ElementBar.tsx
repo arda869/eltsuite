@@ -19,6 +19,7 @@ import { chooseElement, elementTab, frontElementTab, setElementForm, useElementT
 export { openElementSettings } from './elementKinds';
 import { presetName, presetsHere, untouchedPreset } from './startAs';
 import './element-bar.css';
+import { pagesKey } from '../lib/shortcuts';
 import { drawOnLook } from '../typing/later';
 
 // The name inside a sentence: “Move gap”, but “Move IPA”.
@@ -721,7 +722,7 @@ export function ElementBar({ editor, host, space, skip = [], still = false, hold
   };
   // A row taken out of a list in the settings offers Undo in the lesson's own editor (src/editor/rowKeys.tsx).
   if (panelRef.current) (panelRef.current as HTMLDivElement & { editor?: Editor }).editor = editor;
-  const holds = { ref: panelRef, onMouseDown: keep, onKeyDown: (e: React.KeyboardEvent) => { if (e.key !== 'Escape' && (e.target as HTMLElement).closest('.el-panel')) e.stopPropagation(); } };
+  const holds = { ref: panelRef, onMouseDown: keep, onKeyDown: (e: React.KeyboardEvent) => { if (e.key !== 'Escape' && !pagesKey(e) && (e.target as HTMLElement).closest('.el-panel')) e.stopPropagation(); } };
   const settings = (inTab || sheet) && (
       <div className="el-win-body">
         {/* A question's own form (its pairs, options, columns) is drawn here by the question itself (AtRest.tsx). */}

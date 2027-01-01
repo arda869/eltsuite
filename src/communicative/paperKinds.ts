@@ -98,7 +98,7 @@ export function placeChoice(content?: JSONContent | null, place?: string | null)
   const on = free.every(c => paperKind(c, place).form === 'inline') ? 'lesson' : 'sheet';
   return { on, cut: false, tight: on === 'lesson' && free.some(c => (c.kind === 'board' || c.kind === 'counters') && c.items.length > 16) };
 }
-export const placeLabel = (on: PlaceChoice['on']) => on === 'sheet' ? 'Move back to the lesson' : 'Move to a worksheet';
+export const placeLabel = (on: PlaceChoice['on']) => on === 'sheet' ? 'Print it inside the lesson' : 'Move to a worksheet';
 
 /** Kinds that need the page's whole width in Dense, when they print in the lesson. */
 export const WIDE_KINDS: ActivityKind[] = ['board', 'opinion', 'findSomeone', 'passWrite', 'counters', 'languageMaze', 'guessChart', 'sealedBids', 'hangman', 'survey', 'caseConference', 'formFill', 'logicGrid', 'pairedCrossword'];

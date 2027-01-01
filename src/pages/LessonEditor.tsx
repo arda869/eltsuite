@@ -91,7 +91,7 @@ import { TaskIdeas } from '../lessons/TaskIdeas';
 import { checkWork, finishWork, keyWork, suggestedWork, versionWork, type Place as HelpPlace } from '../lessons/taskHelp';
 import type { FileMenuRows } from '../lessons/LessonFile';
 import { RowUndo } from '../editor/RowUndo';
-import { changedWithUndo, deleteSeveralWithUndo, deleteTaskWithUndo, deleteVersionsWithUndo, madeWithUndo, settingsWritten, severalWithUndo, useLastTaskUndo } from '../lib/lessonUndo';
+import { changedWithUndo, deleteSeveralWithUndo, deleteTaskWithUndo, deleteVersionsWithUndo, madeWithUndo, settingsWritten, severalWithUndo, useLastTaskRedo, useLastTaskUndo } from '../lib/lessonUndo';
 import { carry, usePicks } from '../lib/filePicks';
 import { BarButton, canHover, PickBox, PickHow, SelectionBar } from '../components/FileTile';
 import { useAhead } from '../lib/ahead';
@@ -273,6 +273,7 @@ import { CLASS_COPY, groupsFor, isLearnerCopy } from '../lib/copies';
 import { clearCopy } from '../lib/copyStore';
 import { setTaskWay, useTeachCopies, VisitedRoom } from '../lib/teachCopies';
 import { PlayWith, PlayWithSwitch, usePlayWith } from '../lib/playWith';
+import { cardsForLearners } from '../communicative/newActivity';
 import { playsForTwo } from '../communicative/partnerKinds';
 import { MiniTools, useMiniBoards, useMiniFinals } from '../minigames/MiniTeach';
 import { MiniFace, MiniFinals, MiniStyle, MiniTogether, type MiniTogetherNow } from '../minigames/together';
@@ -380,6 +381,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const [classDoc, setC] = useState<ClassDoc | null>(null);
   const fileClass = useMemo(() => (file ? ({ id: classId, name: '', lessonStyle: lessonStyleOf(file) } as unknown as ClassDoc) : null), [file?.id, file?.lessonStyle]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = file ? fileClass : classDoc;
+  useEffect(() => { cardsForLearners(c?.learnerCount ?? 0); return () => cardsForLearners(0); }, [c?.learnerCount]);
   const [classItem, setItem] = useState<Item | null | undefined>(undefined);
   const fileItem = useMemo(() => (file ? ({ id: file.id, title: file.title, type: 'lesson', order: 0 } as unknown as Item) : undefined), [file?.id, file?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   const item = file ? fileItem : classItem;
@@ -964,7 +966,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     return () => (window.removeEventListener('top-menu', other), document.removeEventListener('mousedown', close), document.removeEventListener('keydown', esc));
   }, [exportOpen]);
   const [copyTask, setCopyTask] = useState<Task | null>(null);
-  const taskUndo = useLastTaskUndo(classId, itemId);
+  const taskUndo = useLastTaskUndo(classId, itemId), taskRedo = useLastTaskRedo(classId, itemId);
   const [copyMsg, setCopyMsg] = useState('');
   const [importing, setImporting] = useState(false);
   const aiGrant=useAiGrant(),aiPilot=aiGrant===true;
@@ -2245,7 +2247,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
       ...(!isFile ? [{ label: 'Who sees this…', icon: 'person', onClick: onIt('who') }, 'sep' as const,
         { label: t.hidden ? tr('Show to learners') : tr('Hide from learners'), icon: t.hidden ? 'eye' : 'hide', swipe: t.hidden ? 'Show' : 'Hide', onClick: () => void closeTask(t, { hidden: !t.hidden }) },
         { label: t.locked ? 'Unlock' : 'Lock', icon: t.locked ? 'unlock' : 'lock', onClick: () => void closeTask(t, { locked: !t.locked }) }] : []),
-      ...(!teachingHere && !isVariant(t) ? [...(!isFile ? [] : ['sep' as const]), ...moveRows([t]), ...(phone ? [{ label: 'Add a task after this…', icon: 'plus', onClick: () => addNear(t) }] : [])] : []),
+      ...(!teachingHere && !isVariant(t) ? [...(!isFile ? [] : ['sep' as const]), ...moveRows([t]), ...(lessonMode === 'printouts' && !viewer ? [{ label: 'Start on a new page', icon: t.print?.breakBefore === 'page' ? 'check' : 'pageBreak', onClick: () => setPaperBreak(t.id, t.print?.breakBefore === 'page' ? null : 'page') }] : []), ...(phone ? [{ label: 'Add a task after this…', icon: 'plus', onClick: () => addNear(t) }] : [])] : []),
       ...(!teachingHere ? ['sep' as const, ...(!isVariant(t) ? copyRows(t) : []), { label: 'Delete', icon: 'trash', swipe: 'Delete', danger: true, onClick: () => void remove(t) }] : []),
     ];
   }
@@ -2429,7 +2431,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     };
     const saved = put(kind);
     // At once, not when the save has come back: Ctrl+Z straight after is about this.
-    const forget = changedWithUndo(classId, itemId, kind ? 'Remove the break' : 'Restore the break', !kind ? 'Break removed.' : kind === 'page' ? 'Starts on a new page.' : 'Starts in the next column.', () => put(was));
+    const forget = changedWithUndo(classId, itemId, kind ? 'Remove the break' : 'Restore the break', !kind ? 'Break removed.' : kind === 'page' ? 'Starts on a new page.' : 'Starts in the next column.', () => put(was), () => put(kind));
     void saved.catch(() => (forget(), setCopyMsg('We couldn’t save the break. Check your connection and try again.')));
   };
   // Where a task's activity prints. Moving it is one step, and Undo (or Ctrl+Z) puts it back.
@@ -2438,7 +2440,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   const setPaperPlace = (id: string, place: PlaceChoice['on']) => {
     const was = tasksToday.current.find((x) => x.id === id)?.print?.place ?? null;
     const put = (to: PlaceChoice['on'] | null) => setTaskFlags(classId, itemId, id, { print: { ...tasksToday.current.find((x) => x.id === id)?.print, place: to } });
-    const saved = put(place), forget = changedWithUndo(classId, itemId, 'Move the activity back', place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was));
+    const saved = put(place), forget = changedWithUndo(classId, itemId, 'Move the activity back', place === 'sheet' ? 'Moved to a worksheet.' : 'Moved back to the lesson.', () => put(was), () => put(place));
     void saved.catch(() => (forget(), setCopyMsg('We couldn’t save your changes. Check your connection and try again.')));
   };
   const sheetData = useSheet(item?.title ?? '', sheetTasks, { classId: media, itemId, accent: th.accent, className: c?.name, level: c?.level, cover: c?.cover, lessonStyle: lessonStyleOf(c), density, letter: lessonVersions.length > 1 ? lessonLetter : undefined }, sheet && mode === 'edit', () => { setSheetState(false); void tell('We couldn’t open the Paper view. Check your connection and try again. Your lesson is still here.'); });
@@ -2572,6 +2574,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
                     ideas={lineHere && taskAsk && !draftInTask ? <TaskIdeas ask={taskAsk} onPick={(s) => inPlace.start(task.id, pageNow(), suggestedWork(helpAt(task.id), s, putInPlace(task.id)))} /> : undefined}
                     onOwnAi={canPutText() ? () => setOwnAi('answer') : undefined}
                     onLesson={isFile ? undefined : () => { replaceBlank.current = task.id; void insertAt(task.id, 'lesson'); }}
+                    inClass={!isFile}
                     onHub={() => { replaceBlank.current = task.id; void insertAt(task.id, 'hub'); }}
                   />}><TaskEditor
                     row
@@ -3019,6 +3022,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
     insights={!isFile && hasReports(lessonMode) ? () => setInsightsOpen(true) : undefined}
     versionHistory={task && draft ? () => void whenSaved(() => { setVersionsOpen(true); }) : undefined}
     taskUndo={taskUndo}
+    taskRedo={taskRedo}
     deleteTask={task && task.kind !== 'section' ? () => void remove(task) : undefined}
     versions={task && task.kind !== 'section' ? halvesIn(task) ? (['A', 'B'] as const).map(l => ({ id: `${task.id}~half-${l}`, label: `Learner ${l}`, on: half === l })) : fam.map(t => ({ id: t.id, label: vLabel(t), on: t.id === task.id })) : undefined}
     openVersion={(id) => { const h = HALF_ID.exec(id); if (h) setLessonLetter(h[1]); else void select(id); }}
@@ -3039,7 +3043,7 @@ export function LessonEditor({ file, canEdit = true, headerSlot, viewSlot, menuS
   // With no task being edited it shows the same tools, disabled. The lesson plan has none: a stage's notes bring their own.
   const toolRow = menuBar && mode === 'edit' && !planShown ? (
     <div className="lesson-tools-row">
-      <RowUndo editor={taskApi?.editor ?? null} task={taskUndo} />
+      <RowUndo editor={taskApi?.editor ?? null} task={taskUndo} again={taskRedo} />
       <div className="lesson-tools-row__host" ref={setRowHost} />
       <IdleToolRow />
       <FoldTop />

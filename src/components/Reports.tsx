@@ -106,6 +106,8 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
   // A lesson with printouts has nothing to report, unless it was taught on screen before. Who was there is under Attendance.
   const items = useMemo(() => all.filter((i) => isWork(i) && (hasReports(modeOfItem(i)) || answers.some((a) => a.itemId === i.id) || attendance.some((a) => a.itemId === i.id && a.minutes > 0))), [all, answers, attendance]);
   const list = useMemo(() => items.filter((i) => !type || groupOf(i) === type).sort((a, b) => a.order - b.order), [items, type]);
+  // Taught on paper, so there is nothing to put in the table: said, or the lesson looks lost.
+  const onPaper = all.filter((i) => isWork(i) && !i.hidden && !items.includes(i) && !hasReports(modeOfItem(i))).length, paper_ = onPaper ? ` ${onPaper === 1 ? '1 lesson on paper isn’t' : `${onPaper} lessons on paper aren’t`} in this table.` : '';
   const roster = [...learners].sort((a, b) => a.displayName.localeCompare(b.displayName));
   const everyone = useMemo(() => [...learners, ...moved], [learners, moved]);
   const byLearner = (uid: string) => answers.filter((a) => a.learnerUid === uid);
@@ -299,7 +301,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
 
       {phone && view === 'class' && roster.length > 0 && list.length > 0 && (
         <>
-          <p className="rp-sum">{classLine}{month_}</p>
+          <p className="rp-sum">{classLine}{month_}{paper_}</p>
           <div className="pc-line"><span className="seg pc-by" role="radiogroup" aria-label="Show">{([['learners', tr('Learners')], ['lessons', 'Lessons']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={by === k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{l}</button>)}</span>{types}</div>
           {by === 'lessons' ? <PhoneLessons onOpen={openItem} rows={list.map((i) => { const rs = roster.map((l) => itemResult(i, byLearner(l.authUid), l.id)), n = rs.filter((r) => isIn(r.status)).length, on = rs.filter((r) => r.status !== 'not-started').length;
             return { id: i.id, title: i.title, type: typeName(i), line: on ? `${n} of ${roster.length} ${toolOf(i) === 'minigame' ? 'played' : 'handed in'}` : 'Nobody has started yet', avg: itemAverage(rs), toMark: pieces.filter((p) => p.item.id === i.id).length }; })} />
@@ -309,7 +311,7 @@ export function Reports({ c, items: all, learners, moved = [], topics = [], init
       )}
       {!(phone && roster.length && list.length) && view === 'class' && (roster.length && list.length ? (
         <>
-          <p className="rp-sum">{classLine}{month_}</p>
+          <p className="rp-sum">{classLine}{month_}{paper_}</p>
           <div className="cw-topic rp-card">
             <div className="rp-scroll">
               <table className="rp-table rp-results">
