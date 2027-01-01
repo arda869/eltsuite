@@ -33,7 +33,7 @@ export function usePresenterNotes(key = KEY, defaultHeight = 150, startOpen = tr
 }
 
 /** While teaching, notes with nothing in them are folded to their bar, so the task has the room. Opening them is for
- * this `task` only. `empty` is null while they load: until then the bar stays as it was for the task before. */
+ * this `task` (or lesson) only. `empty` is null while they load: until then the bar stays as it was for the task before. */
 export function useFoldEmpty(pane: ReturnType<typeof usePresenterNotes>, empty: boolean | null, task: string) {
   const [opened, setOpened] = useState('');
   const last = useRef(false);
@@ -43,7 +43,7 @@ export function useFoldEmpty(pane: ReturnType<typeof usePresenterNotes>, empty: 
   return { ...pane, open, show, toggle: () => (open ? setOpened('') : show()) };
 }
 
-export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<typeof usePresenterNotes>; hasNotes: boolean; children: ReactNode }) {
+export function PresenterNotes({ pane, hasNotes, done, children }: { pane: ReturnType<typeof usePresenterNotes>; hasNotes: boolean; /** They are being written while teaching. */ done?: () => void; children: ReactNode }) {
   const [drag, setDrag] = useState(false);
   if (!pane.open)
     return (
@@ -69,11 +69,12 @@ export function PresenterNotes({ pane, hasNotes, children }: { pane: ReturnType<
     window.addEventListener('pointerup', up);
   };
   return (
-    <section className={'pn' + (drag ? ' dragging' : '')} style={{ height: pane.h }} aria-label="Teacher’s notes">
+    <section className={'pn' + (drag ? ' dragging' : '')} style={{ height: pane.h }} aria-label="Teacher’s notes" data-writing={done ? '' : undefined}>
       <div className="pn-grip" role="separator" aria-orientation="horizontal" aria-label="Resize the notes" aria-valuenow={Math.round(pane.h)} aria-valuemin={0} aria-valuemax={2000} tabIndex={0} onPointerDown={start} onKeyDown={(e) => (e.key === 'ArrowUp' ? pane.setH(pane.h + 20) : e.key === 'ArrowDown' ? pane.setH(pane.h - 20) : null)} data-tip="Drag to resize" />
       <div className="pn-head">
         <span className="pn-label">Teacher’s notes</span>
         <span className="hint">Only you see these</span>
+        {done && <button type="button" className="btn small-btn pn-done" onClick={done}>Done</button>}
         <button type="button" className="pn-fold" onClick={pane.toggle} aria-label="Hide the notes" data-tip="Hide the notes">
           <Chevron />
         </button>

@@ -78,7 +78,7 @@ export const openSharedDocumentLink = onCall({ region: 'us-central1', maxInstanc
     if (data.owner === uid || data.members?.[uid]) return;
     const profile = await tx.get(db.doc(`users/${uid}`));
     if (!profile.exists || !['teacher', 'learner'].includes(profile.get('role'))) throw new HttpsError('permission-denied', 'Finish signing in to ELT Suite before opening this link.');
-    const name = String(profile.get('displayName') || req.auth.token.name || req.auth.token.email || 'Link visitor').slice(0, 100);
+    const name = String(profile.get('displayName') || req.auth.token.name || 'Link visitor').slice(0, 100);
     tx.update(ref, new FieldPath('members', uid), { role: documentLinkRole(link), name, kind: profile.get('role'), linkOnly: true }, 'memberIds', FieldValue.arrayUnion(uid));
   });
   await sync(db, id);

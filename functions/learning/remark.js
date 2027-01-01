@@ -6,18 +6,18 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { agreedPairResponses } from './calendar-pair-answers.js';
 import { firstAgain } from './first-try.js';
-import { readTask, resultOf, resultChange } from './assessment.js';
+import { readTask, resultOf, resultChange, scoreOf } from './assessment.js';
 
 /** How long the key has to stay as it is first. The editor saves while a teacher types. */
 export const SETTLED_MS = 8000;
 const TOO_OLD_MS = 3600_000, AT_ONCE = 20;
 
-// A task checked part by part is scored on what each part held when it was checked (check-subtask.js).
-function scoreOf(paper, answer, agreed, exam) {
-  const responses = answer?.responses ?? {};
-  if (!answer?.checkedParts?.length) return resultOf(paper, responses, agreed, exam);
-  const { toMark } = resultOf(paper, responses, agreed, exam);
-  return { ...resultOf(paper, { ...responses, ...(answer.checkedResponses ?? {}) }, agreed, exam), toMark };
+/** What the teacher has of work that is open (versions.js, taken-in.js), marked again, or null when its score stays. */
+function keptAgain(answer, mark) {
+  const kept = answer.checked ? null : answer.handedIn;
+  if (!kept) return null;
+  const { score, total } = mark(kept.responses ?? {});
+  return score === (kept.score ?? 0) && total === (kept.total ?? 0) ? null : { ...kept, score, total };
 }
 const points = r => `${r?.score ?? 0}/${r?.total ?? 0}`;
 
@@ -27,8 +27,8 @@ export async function remarkTask(db, { classId, itemId, taskId }) {
   const answers = root.collection('answers');
   const [item, task, there] = await Promise.all([itemRef.get(), taskRef.get(), answers.where('taskId', '==', taskId).get()]);
   if (!item.exists || !task.exists || task.get('kind') === 'section') return { changed: 0, exam: null };
-  // One that is being done again has no score, but its first try has (first-try.js).
-  const checked = there.docs.filter(d => d.get('checked') === true || d.get('first'));
+  // One that is being done again has no score, but its first try has (first-try.js), and what the teacher has of it.
+  const checked = there.docs.filter(d => d.get('checked') === true || d.get('first') || d.get('handedIn'));
   const whole = item.get('type') === 'exam', scope = whole ? `i_${itemId}` : task.get('exam') ? `t_${taskId}` : null;
   // An exam's scores are kept beside it (examMarks). They are on the learners' answers too once the results are released.
   const released = !!scope && !!(whole ? item : task).get('examReleased');
@@ -42,7 +42,8 @@ export async function remarkTask(db, { classId, itemId, taskId }) {
     const agreed = await agreedPairResponses(root, taskId, uid, paper.key), markRef = markOf.get(uid), mine = answerOf.get(uid);
     // Nothing to read again, and nothing to write, for a learner whose score stays: most of a large class.
     const firstOf = answer => firstAgain(answer.first, responses => resultOf(paper, responses, agreed));
-    if (!markRef && !firstOf(mine.data()) && !(mine.get('checked') && resultChange(mine.data(), scoreOf(paper, mine.data(), agreed, false)))) return;
+    const keptOf = answer => keptAgain(answer, responses => resultOf(paper, responses, agreed));
+    if (!markRef && !firstOf(mine.data()) && !keptOf(mine.data()) && !(mine.get('checked') && resultChange(mine.data(), scoreOf(paper, mine.data(), agreed, false)))) return;
     const ref = answers.doc(`${taskId}_${uid}`);
     const different = await db.runTransaction(async tx => {
       const snap = await tx.get(ref), marks = markRef ? await tx.get(markRef) : null;
@@ -54,8 +55,8 @@ export async function remarkTask(db, { classId, itemId, taskId }) {
         other ||= points(kept) !== points(result);
       }
       if (mine && now) {
-        const fields = now.checked ? resultChange(now, result) : null, first = scope ? null : firstOf(now);
-        if (fields || first) { tx.update(ref, { ...fields, ...(first ? { first } : {}) }); other ||= !!first || points(now) !== points(result); }
+        const fields = now.checked ? resultChange(now, result) : null, first = scope ? null : firstOf(now), held = scope ? null : keptOf(now);
+        if (fields || first || held) { tx.update(ref, { ...fields, ...(first ? { first } : {}), ...(held ? { handedIn: held } : {}) }); other ||= !!first || !!held || points(now) !== points(result); }
       }
       return other;
     });

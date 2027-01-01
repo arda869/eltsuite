@@ -3210,6 +3210,8 @@ body.resizing iframe { pointer-events: none; }
 .tb-menu button { display: flex; align-items: center; gap: 10px; }
 .tb-signals { display: inline-flex; gap: 6px; margin-left: auto; }
 .menu-sep { display: block; height: 1px; margin: 4px 0; background: var(--hair); }
+/* What stood between two of them isn't there now: one line is enough. */
+:is(.menu-sep:first-child, .menu-sep:last-child, .menu-sep + .menu-sep):not(#_) { display: none; }
 .menu-label { display: block; padding: 4px 12px 2px; font: 600 11px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); }
 .lp-people { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--hair); }
 .lp-people .session-people { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -3455,6 +3457,7 @@ textarea.lesson-title { display: block; width: 100%; resize: none; overflow: hid
 .pn-label { font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
 .pn-head .hint { font-size: 12px; }
 .pn-fold { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--soft); cursor: pointer; }
+.pn-done { margin: -3px 0 -3px auto; } .pn-done + .pn-fold { margin-left: 0; }
 .pn-fold:hover { background: var(--tint); color: var(--ink); }
 .pn-body { flex: 1; min-height: 0; overflow: auto; padding: 0 14px 24px; font: 14px/1.55 var(--sans); color: var(--ink); }
 .pn-body .notes-rich { border: 0; box-shadow: none; background: transparent; padding: 0; }
@@ -3471,7 +3474,6 @@ body.resizing-v, body.resizing-v * { cursor: row-resize !important; user-select:
 @media (max-width: 900px) { .pn { height: auto !important; max-height: 50vh; } .pn-grip { display: none; } }
 
 .lb-page-input { height: 28px; width: 140px; padding: 0 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--paper); font: 500 12.5px var(--sans); color: var(--ink); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-.pn-editing { display: flex; flex-direction: column; gap: 6px; } .pn-editing > .btn { align-self: flex-end; }
 
 /* Only content can be selected (the task, its instruction, notes, notebook entries, posts, recaps,
    announcements). Menus, buttons, labels and panels can't, so a click never highlights them. */
@@ -3939,10 +3941,6 @@ button.up-name:hover { color: var(--accent-text); text-decoration: underline; }
 .ma.dropping { position: relative; }
 .ma-drop { position: fixed; inset: 12px; z-index: 40; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 24px; background: color-mix(in srgb, var(--tint) 88%, transparent); font: 500 22px var(--serif); color: var(--accent-text); pointer-events: none; }
 /* notes being edited while teaching: the editor fills the pane, Done stays at the lower right */
-.pn-body:has(> .pn-editing) { display: flex; flex-direction: column; }
-.pn-editing { flex: 1; min-height: 100%; display: flex !important; flex-direction: column; gap: 8px; }
-.pn-editing > :first-child { flex: 1; }
-.pn-editing > .btn { align-self: flex-end; margin-top: auto; position: sticky; bottom: 0; box-shadow: 0 0 0 4px var(--card, var(--paper)); }
 .mode-row { display: flex; align-items: center; gap: 6px; border-radius: 8px; padding-right: 8px; }
 .mode-row:is(.on, :hover, :focus-within) { background: var(--menu-hover); }
 .mode-list .mode-row > .mode-main { flex: 1; min-width: 0; background: none !important; }

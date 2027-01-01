@@ -1,4 +1,5 @@
 import { coveringNow } from './cover';
+import { teacherSaid } from './teacherName';
 import { serverNow } from './serverTime';
 import { keepKnown, lastKnown } from './lastKnown';
 import { hasTeacher } from '../../functions/orgs/no-teacher.js';
@@ -71,7 +72,7 @@ export function useDirectory(): Directory | null {
           });
         return;
       }
-      const me: Person = { key: user.uid, name: user.displayName || user.email?.split('@')[0] || 'Teacher', role: 'teacher' };
+      const me: Person = { key: user.uid, name: teacherSaid(user), role: 'teacher' };
       // Existing chats can open as soon as we know who the teacher is. The contact list
       // takes longer because it includes every class roster.
       const cached = teacherDirectoryCache.get(user.uid);

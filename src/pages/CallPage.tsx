@@ -65,7 +65,7 @@ export function CallPage() {
       <main className="kp-main">{body}</main>
     </div>
   );
-  const known = user ? (profile?.role === 'learner' ? profile.displayName : user.displayName) || user.email?.split('@')[0] || '' : '';
+  const known = user ? (profile?.role === 'learner' ? profile.displayName : user.displayName) || '' : '';
   if (isVisitorCode(code)) return ready ? <VisitorCall key={code} code={code} known={known} shell={shell} /> : shell(<div className="kp-card"><p className="hint">One moment…</p></div>);
   if (left)
     return shell(

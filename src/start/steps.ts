@@ -4,7 +4,7 @@ import { auth, db } from '../lib/firebase';
 import { isDemo } from '../lib/classes';
 
 // Get started: the five steps from a new account to a learner's first answer, on the home screen. Each opens the place
-// where it is done with a short guide in the corner. A step ticks itself when it is done (some from what is already
+// where it is done with a short guide at the top of the page. A step ticks itself when it is done (some from what is already
 // there, like a class; others when they happen, like a link that is copied) and stays ticked. The list goes for good
 // when it is finished or closed; one that was closed can be brought back in Settings.
 // Kept on the teacher's own profile: users/{uid}.start = { done: { [step]: time }, hidden }. Older profiles may also

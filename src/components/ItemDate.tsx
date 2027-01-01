@@ -10,8 +10,8 @@ import { Window } from './Window';
 export const toLocal = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 // The class's next times that no other lesson has: up to three.
-const freeTimes = (sessions: Session[], items: Item[], item: Item, now = Date.now()) =>
-  occurrences(sessions, now, now + 60 * 864e5).filter((o) => { const has = lessonOf(o, items); return o.s.kind === 'class' && o.start > now - 3600e3 && (!has || has.id === item.id); })
+export const freeTimes = (sessions: Session[], items: Item[], item?: Item, now = Date.now()) =>
+  occurrences(sessions, now, now + 60 * 864e5).filter((o) => { const has = lessonOf(o, items); return o.s.kind === 'class' && o.start > now - 3600e3 && (!has || has.id === item?.id); })
     .map((o) => o.start).filter((t, i, all) => all.indexOf(t) === i).slice(0, 3);
 const theirs = (name: string) => `${name}${/s$/i.test(name) ? '’' : '’s'}`;
 

@@ -526,6 +526,9 @@ delete account | account-delete; set:Delete my account
 log out | sign-out; set:Sign out
 add to home screen iphone | home-screen
 change my photo | profile-picture; set:Change your picture
+how do i change the name my learners see | profile-picture
+how do i change my own name | profile-picture
+what name do my learners see | profile-picture
 no notifications | notify-none
 turn off emails | notifications; set:Email me about unread messages
 dark mode | dark

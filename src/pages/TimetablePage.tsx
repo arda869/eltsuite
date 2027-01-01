@@ -10,7 +10,7 @@ import { MainNav } from './ColleaguesPage';
 import { useTeacherClasses } from '../lib/coteach';
 import { useClassDetails } from './TeacherHome';
 import { theme } from '../lib/themes';
-import { addSession, cancelledIn, cancelTimes, changeFrom, dragFrom, endSessions, cutAt, forgetOff, giveLesson as giveTime, isNow, lessonHad, lessonOf, loneLessons, occurrences, partsOf, placeIn, putBack, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, titleOf, useTeacherSessions, weeksFrom, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
+import { addSession, comingUp, useSuggested, cancelledIn, cancelTimes, changeFrom, dragFrom, endSessions, cutAt, forgetOff, giveLesson as giveTime, isNow, lessonHad, lessonOf, loneLessons, occurrences, partsOf, placeIn, putBack, removeSession, replaceOccurrence, saveMyZone, saveSession, setSessionZone, skipWeek, titleOf, useTeacherSessions, weeksFrom, whenText, type Occurrence, type Session, type SessionKind } from '../lib/sessions';
 import { fromFields, localZone } from '../lib/tz';
 import { isSeries } from '../lib/repeat';
 import { datedText, scopeWords } from '../lib/scopeWords';
@@ -50,7 +50,7 @@ import { CallHistoryPage } from './timetable/CallHistory';
 import { useCalls } from './timetable/useCalls';
 import { OnNow, useRooms, VideoRooms } from './timetable/VideoRooms';
 import { useInVideo } from '../lib/presence';
-import { liveRef } from '../lib/live';
+import { liveRef, taughtInEach } from '../lib/live';
 import { useGroupSets } from '../lib/groups';
 import { GroupsDialog } from '../components/GroupsDialog';
 import { strongAccent } from '../lib/lessonStyle';
@@ -240,7 +240,11 @@ function Week() {
     const own = of?.s.id ?? changed?.id, others = sessions.flatMap((s) => (s.id !== own ? [s] : of?.which === 'one' ? [{ ...s, skip: [...(s.skip ?? []), of.week] }] : of?.cut ? [of.cut.before] : []));
     return clashLine(at, others, classes ?? []);
   };
-  const start = (o: Occurrence) => void startSession(o, itemOf(o), cls(o.s.classId), me, navigate, !teachesOnline(o));
+  // The next time of a class, when no lesson was chosen for it: the next lesson in its list, as on Home and the class's own page.
+  const firsts = useMemo(() => new Map(comingUp(sessions.filter((s) => s.kind === 'class'), Object.fromEntries(active.map((c) => [c.id, items[c.id] ?? []]))).reverse().map((x) => [x.classId!, x])), [sessions, items, active, Math.floor(Date.now() / 60000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nextInList = useSuggested([...firsts].filter(([, x]) => !x.item).map(([id]) => id), items, taughtInEach(live));
+  const fromList = (o: Occurrence) => { const id = o.s.classId ?? '', x = firsts.get(id); return !itemOf(o) && !o.off && x?.o?.s.id === o.s.id && x.at === o.start ? nextInList[id] : undefined; };
+  const start = (o: Occurrence) => void startSession(o, itemOf(o) ?? fromList(o), cls(o.s.classId), me, navigate, !teachesOnline(o));
   const rooms = useRooms({ classes: active, coming, waiting: inVideo, calls, teachesOnline, onStart: start });
   // The time and place under a session's name: online, the room it is in, or who is waiting.
   // On a phone only what is on now, or comes next, stands out, and says when.
@@ -254,6 +258,7 @@ function Week() {
     return { o, title: nameOf(o) || 'Untitled', lesson: !waits && itemOf(o)?.title !== nameOf(o) ? itemOf(o)?.title : undefined, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), soon: next ? soonIn(o) : undefined, bare: phone && !meeting && o.end > Date.now() && !itemOf(o), deep: phone ? (next ? (meeting ? '#4f4a43' : theme(cls(o.s.classId)?.themeColor).text) : undefined) : (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
   };
   const evs: GridEv[] = all.map(draw);
+  const after = Math.max(to, Date.now()), nextAfter = everything.length ? undefined : [...occurrences(sessions, after, after + 180 * 864e5), ...loneIn(after, after + 180 * 864e5)].filter((o) => o.start >= after).sort((a, b) => a.start - b.start)[0];
   // Their lessons as a learner, marked “Learning”. A click opens the class as its learner.
   const learningIn = (a: number, b: number): GridEv[] => learning.filter((c) => !hidden.includes(c.id)).flatMap((c) => {
     const its = c.items as unknown as Item[], lone = loneLessons(c.sessions, its, c.id, a, b)
@@ -577,10 +582,10 @@ function Week() {
       'sep',
       { label: 'Remove', icon: 'trash', hint: hintOf('remove'), danger: true, onClick: () => void back(ev.o, 'remove') },
     ];
-    const go = sessionGo(ev.o.s, itemOf(ev.o)), video = videoWay(ev.o, itemOf(ev.o), cls(ev.o.s.classId));
+    const go = sessionGo(ev.o.s, itemOf(ev.o) ?? fromList(ev.o)), video = videoWay(ev.o, itemOf(ev.o), cls(ev.o.s.classId));
     return [
       ...(video ? [{ label: 'Open the video', icon: 'video', onClick: () => (closeAll(), video()) }] : []),
-      ...(go && !(video && !itemOf(ev.o)) ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
+      ...(go && !(video && go.icon === 'classes') ? [{ ...go, onClick: () => (closeAll(), start(ev.o)) }] : []),
       ...(ev.edit ? [{ label: 'Edit', icon: 'edit', onClick: () => edit(ev) }] : []),
       ...(phone && ev.edit ? [{ label: 'How long…', icon: 'timer', onClick: () => { closeAll(); setLong(ev); } }] : []),
       'sep',
@@ -719,7 +724,7 @@ function Week() {
           </header>}
           {phone && !endless && view !== 'month' && blank && <p className="ttb-none is-first"><b>Nothing here yet</b><span>Choose a time to add a class or a meeting.</span><Hills /></p>}
           <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
-            {classes && !phone && !pending && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
+            {classes && !phone && !pending && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">{nextAfter ? `No lessons ${view === 'day' ? 'on this day' : view === 'three-days' ? 'on these days' : view === 'month' ? 'this month' : 'this week'}. The next one is on ${longDay(nextAfter.start)}.` : 'Nothing here yet.'} Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
               <TimeGrid strip={strips ? { evsIn, handle: strip, frame: page, starts: grab, passes: head.set, rests: restsAt, look: phone, nowSeen: (y) => nowSeen.set(y ? 1 : 0) } : undefined} days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending?.at2 ? { ...pending, ...pending.at2 } : pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' && phone ? (
@@ -778,7 +783,8 @@ function Week() {
             c={cls(ps.classId)}
             uid={uid}
             name={nameOf(picked.ev.o)}
-            item={itemOf(picked.ev.o)}
+            item={itemOf(picked.ev.o) ?? fromList(picked.ev.o)}
+            fromList={!!fromList(picked.ev.o)}
             online={teachesOnline(picked.ev.o)}
             waiting={isNow(picked.ev.o, 30) ? inVideo[ps.classId ?? ''] ?? [] : []}
             groupSetId={live[ps.classId ?? '']?.groupSetId ?? null}
@@ -786,7 +792,7 @@ function Week() {
             mine={picked.ev.edit}
             onClose={() => setPicked(null)}
             onStart={() => (setPicked(null), start(picked.ev.o))}
-            onOpenLesson={() => navigate(`/class/${ps.classId}/lesson/${itemOf(picked.ev.o)?.id}`)}
+            onOpenLesson={() => navigate(`/class/${ps.classId}/lesson/${(itemOf(picked.ev.o) ?? fromList(picked.ev.o))?.id}`)}
             onGroups={() => (setPicked(null), setGrouping({ classId: ps.classId!, back: picked }))}
             onLesson={(el) => chooseLesson(el, picked.ev, picked.at)}
             onEdit={() => edit(picked.ev)}

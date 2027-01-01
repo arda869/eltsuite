@@ -5,7 +5,7 @@ import { ask } from '../lib/ask';
 import { byTouch } from '../lib/touch';
 import { tr } from '../lib/terms';
 import { useEffect, useState } from 'react';
-import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, hereOr, newGroup, saveGroupSet, ROLE_NAMES, type Group, type GroupSet } from '../lib/groups';
+import { addGroupSet, autoGroups, averageScores, deleteGroupSet, groupsByScore, hereOr, newGroup, saveGroupSet, sizedName, ROLE_NAMES, type Group, type GroupSet } from '../lib/groups';
 
 type Person = { id: string; name: string };
 
@@ -13,10 +13,12 @@ type Person = { id: string; name: string };
 // Inside a room, the order gives each learner's role (A, B, C…) for role cards.
 // `here`: the learners in the lesson being taught now. New groups are made from them, unless the teacher includes everyone.
 // `start`: the set to open first, or 'new' to start making one (from a task's Who works together).
-export function GroupsDialog({ classId, roster, here, sets, activeId, onActivate, onClose, start }: { classId: string; roster: Person[]; here?: string[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; onClose: () => void; start?: string }) {
+export function GroupsDialog({ classId, roster, here, sets, activeId, onActivate, steady, onClose, start }: { classId: string; roster: Person[]; here?: string[]; sets: GroupSet[]; activeId?: string | null; onActivate?: (id: string | null) => void; /** The task on screen is done in groups: some are always in use. */ steady?: boolean; onClose: () => void; start?: string }) {
   const [sel, setSel] = useState<string | null>((start && start !== 'new' ? start : null) ?? activeId ?? sets[0]?.id ?? null);
   const [making, setMaking] = useState(!sets.length || start === 'new');
   const set = sets.find((s) => s.id === sel);
+  // Made by itself for one lesson (lib/teachCopies.ts): in the list only while it is the one in use.
+  const shown = sets.filter((s) => !s.auto || !s.name.endsWith('(this lesson)') || s.id === activeId || s.id === sel);
   useEffect(() => {
     if (!sel && sets.length) setSel(sets[0].id);
   }, [sets, sel]);
@@ -25,7 +27,7 @@ export function GroupsDialog({ classId, roster, here, sets, activeId, onActivate
     <Window steady title="Groups" label="Groups" sub="Save different ways to split the class. An online lesson starts with the groups you’re using." size="lg" className="groups-dialog" onClose={onClose} contained>
       <div className="gd-body">
           <nav className="gd-sets" aria-label="Saved groups">
-            {sets.map((s) => (
+            {shown.map((s) => (
               <button key={s.id} type="button" className={'gd-set' + (s.id === sel && !making ? ' on' : '')} onClick={() => (setSel(s.id), setMaking(false))}>
                 <span>{s.name}</span>
                 <span className="hint gd-who">{s.groups.filter((g) => g.members.length).map((g) => g.members.map((m) => roster.find((r) => r.id === m)?.name.split(' ')[0] ?? 'Learner').join(', ')).join(' · ')}</span>
@@ -52,7 +54,7 @@ export function GroupsDialog({ classId, roster, here, sets, activeId, onActivate
                 }}
               />
             ) : set ? (
-              <SetEditor key={set.id} classId={classId} set={set} roster={roster} active={set.id === activeId} onActivate={onActivate} onDeleted={() => setSel(null)} />
+              <SetEditor key={set.id} classId={classId} set={set} roster={roster} active={set.id === activeId} steady={steady} onActivate={onActivate} onDeleted={() => setSel(null)} />
             ) : (
               <p className="hint">No groups yet. Press Make groups to split the class.</p>
             )}
@@ -142,7 +144,7 @@ function NewSet({ classId, roster, here, count, onMade }: { classId: string; ros
   );
 }
 
-function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { classId: string; set: GroupSet; roster: Person[]; active: boolean; onActivate?: (id: string | null) => void; onDeleted: () => void }) {
+function SetEditor({ classId, set, roster, active, steady, onActivate, onDeleted }: { classId: string; set: GroupSet; roster: Person[]; active: boolean; steady?: boolean; onActivate?: (id: string | null) => void; onDeleted: () => void }) {
   const [groups, setGroups] = useState<Group[]>(set.groups);
   const [drag, setDrag] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -222,8 +224,8 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
       <div className="gd-edit-head">
         <input className="gd-name" defaultValue={set.name} aria-label="Name of these groups" onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== set.name && saveGroupSet(classId, set.id, { name: e.target.value.trim() })} />
         {onActivate && (
-          <button type="button" className={'btn small-btn' + (active ? ' on-accent' : '')} onClick={() => onActivate(active ? null : set.id)}>
-            {active ? 'In use · stop' : 'Use in this lesson'}
+          <button type="button" className={'btn small-btn' + (active ? ' on-accent' : '')} disabled={active && steady} onClick={() => onActivate(active ? null : set.id)}>
+            {active ? (steady ? 'In use' : 'In use · stop') : 'Use in this lesson'}
           </button>
         )}
         <button type="button" className="btn small-btn" title="Mix the learners into new random groups of the same sizes" onClick={() => {
@@ -246,10 +248,11 @@ function SetEditor({ classId, set, roster, active, onActivate, onDeleted }: { cl
               <span className="gd-group-head">
                 <input
                   className="gd-group-name"
-                  defaultValue={g.name}
+                  key={sizedName(g.name, g.members.length)}
+                  defaultValue={sizedName(g.name, g.members.length)}
                   aria-label="Group name"
                   onClick={(e) => e.stopPropagation()}
-                  onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== g.name && save(groups.map((x) => (x.id === g.id ? { ...x, name: e.target.value.trim() } : x)))}
+                  onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== sizedName(g.name, g.members.length) && save(groups.map((x) => (x.id === g.id ? { ...x, name: e.target.value.trim() } : x)))}
                 />
                 <span className="hint">{g.members.length}</span>
                 <button type="button" className="icon-btn" aria-label="Remove group" onClick={(e) => (e.stopPropagation(), save(groups.filter((x) => x.id !== g.id)))}>

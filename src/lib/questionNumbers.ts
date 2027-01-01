@@ -199,7 +199,8 @@ export const saidNumber = (q: QuestionNumbers, id: string) => {
 export const questionLabel = (q: QuestionNumbers, id: string) => (q.listed.has(id) ? '' : String(q.numbers[id] ?? ''));
 
 // A question whose options are listed under it (true or false, circles) has its number at the start of
-// its sentence. A paragraph may hold only those options: then the number goes on the sentence before.
+// its sentence. A paragraph may hold only those options: then the number goes on the sentence before. So does
+// the number of a place to write, unless the teacher typed a number there.
 export type Leads = { byParagraph: WeakMap<JSONContent, string>; following: Set<string> };
 export function questionLeads(content: JSONContent | null | undefined): Leads {
   const byParagraph = new WeakMap<JSONContent, string>();
@@ -214,11 +215,12 @@ export function questionLeads(content: JSONContent | null | undefined): Leads {
       && meaningful[0].attrs?.display === 'radio' && !meaningful[0].attrs?.example
       ? String(meaningful[0].attrs?.id ?? '') : null;
   };
+  const writes = (node: JSONContent, before?: JSONContent) => (node.type === 'writing' && node.attrs?.id && !node.attrs.example && !/^\s*[([]?(\d{1,3}|[a-z])[).\]:]/.test(plain(before)) ? String(node.attrs.id) : null);
   const pair = (node: JSONContent) => {
     const children = node.content ?? [];
     children.forEach((child, index) => {
-      const id = loneStackedChoice(child);
       const previous = children[index - 1];
+      const id = loneStackedChoice(child) ?? writes(child, previous);
       if (id && previous && hasPrompt(previous)) {
         byParagraph.set(previous, id);
         following.add(id);

@@ -1,4 +1,5 @@
 import { useLeaving } from '../lib/leaving';
+import { firstSaid } from '../lib/teacherName';
 import { useBackCloses } from '../lib/touch';
 import { useEffect, useRef, useState } from 'react';
 import { LearnerNews } from './LearnerNews';
@@ -164,7 +165,7 @@ export function LiveStartWatch() {
         joinLiveLesson(c, live!, !!item.video, navigate);
       }}>Join</button>
     </>}>
-      <b>{(live?.teacherName || 'Your teacher').split(' ')[0]} started “{item.title}”</b>
+      <b>{firstSaid(live?.teacherName)} started “{item.title}”</b>
     </LearnerNews>
   );
 }

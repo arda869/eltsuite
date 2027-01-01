@@ -1,4 +1,5 @@
 import { useAuth } from '../lib/auth';
+import { firstSaid } from '../lib/teacherName';
 import './msg-cards.css';
 import { useLocation } from 'react-router-dom';
 import { FileLink } from '../lib/openFile';
@@ -39,7 +40,7 @@ export function CallCard({ m, c, me, mine }: { m: Msg; c: Chat; me: Person; mine
     const id = window.setInterval(() => tick((n) => n + 1), 30000);
     return () => window.clearInterval(id);
   }, [on]);
-  const who = mine ? 'You' : (c.names[m.by] ?? m.name).split(' ')[0];
+  const who = mine ? 'You' : firstSaid(c.names[m.by] ?? m.name);
   const ended = same && call?.ended ? call.ended : null;
   const missed = same && !on && !mine && (call?.declined ?? []).includes(me.key);
   const status = on ? `On now · ${mins(Date.now() - k.at)}` : ended ? mins(ended - k.at) : missed ? 'You didn’t answer' : 'Ended';

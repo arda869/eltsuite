@@ -5,7 +5,8 @@ import { useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { addItem, addTopic, type ClassDoc, type Item, type Topic } from '../lib/classes';
 import { NEW_SELF_PRACTICE, SELF_PRACTICE } from '../lib/itemKind';
-import { useNextLesson } from '../lib/sessions';
+import { nextLessonAt, useClassSessionsState } from '../lib/sessions';
+import { freeTimes } from './ItemDate';
 import { GETS_COPY } from '../lib/giveWords';
 import { STAYS_HIDDEN } from '../lib/lessonOpen';
 import { MODE_ABOUT, MODE_LABEL, type LessonMode } from '../lib/lessonMode';
@@ -69,7 +70,8 @@ function AddWindow({ c, adding, topics, items, onClose, onAdded }: AddProps) {
   const { what } = adding;
   const [name, setName] = useState('');
   const [topicId, setTopicId] = useState(adding.topicId ?? '');
-  const [at, setAt] = useState(''), next = useNextLesson(adding.what === 'topic' ? undefined : c.id);
+  // A lesson is offered the class's next time that has none; self-practice the next lesson.
+  const [at, setAt] = useState(''), times = useClassSessionsState(what === 'topic' ? undefined : c.id) ?? [], next = what === 'self' || what === 'flash' ? nextLessonAt(times) : freeTimes(times, items)[0] ?? nextLessonAt(times);
   const [deck, setDeck] = useState<Deck | null>(null);
   const [deckUse, setDeckUse] = useState<DeckUse>(NEW_USE);
   const [busy, setBusy] = useState(false);

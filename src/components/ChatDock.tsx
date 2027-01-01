@@ -1,5 +1,5 @@
 import { plural } from '../lib/count';
-import { listLine } from '../lib/chatLast';
+import { listLine } from '../lib/chatLine';
 import { pinItem, usePins } from '../messages/pins';
 import { lineOf } from '../lib/chatLast';
 import { leaveHere, useLeaving } from '../lib/leaving';

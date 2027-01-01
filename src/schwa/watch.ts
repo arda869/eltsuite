@@ -70,8 +70,8 @@ export function arrived(path: string) {
   }, () => {});
 }
 
-// Something open, or about to go: a menu, a window, a message, the Get started guide, something being dragged.
-const OPEN = '.ctx-menu, .menu, .wn-back, .sp-back, .sel-list, .pick-over, .slash, .block-menu, .ttb-pop, [role=dialog], [role=menu], .gs-guide, .undo-toast, .toast, .wn-toast, .undo-toast-wrap > *, .dragging, .lifted, [data-still], .mk-stage';
+// Something open, or about to go: a menu, a window, a message, something being dragged.
+const OPEN = '.ctx-menu, .menu, .wn-back, .sp-back, .sel-list, .pick-over, .slash, .block-menu, .ttb-pop, [role=dialog], [role=menu], .undo-toast, .toast, .wn-toast, .undo-toast-wrap > *, .dragging, .lifted, [data-still], .mk-stage';
 const AWAY = /^\/(media\/.+|game|quiz|join|call|learn|language-feedback\/.+|resource-hub\/lesson\/live|admin|org-admin)/;
 export function quiet(): boolean {
   if (!ready || busyElsewhere || document.hidden || !document.hasFocus() || document.fullscreenElement || openCallNow() || callElsewhere()) return true;

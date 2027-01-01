@@ -88,7 +88,9 @@ try {
   await t.bringToFront();
   await t.getByRole('button', { name: 'Teach live', exact: true }).first().click();
   const sync = t.locator('.tb-sync');
-  await sync.waitFor();
+  // Follow me is on at the start of a lesson.
+  await t.locator('.tb-sync[aria-pressed="true"]').click();
+  await t.locator('.tb-sync[aria-pressed="false"]').waitFor();
   await notebookTool();
   await t.locator('.cnb-lesson .cnb-sheet').waitFor();
   await m.getByRole('button', { name: 'Notebook. Your teacher has it open' }).waitFor();

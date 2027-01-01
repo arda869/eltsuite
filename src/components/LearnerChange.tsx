@@ -20,7 +20,7 @@ export function RenameLearner({ c, learner, learners, onClose }: { c: ClassDoc; 
     e.preventDefault();
     if (busy || !next) return;
     if (next === learner.displayName) return onClose();
-    if (learners.some((l) => l.id !== learner.id && looseName(l.displayName) === looseName(next))) return setError(tr(`There is already a learner called ${next} in this class. Use a surname initial to tell them apart.`));
+    if (learners.some((l) => l.id !== learner.id && looseName(l.displayName) === looseName(next))) return setError(tr(`There is already a learner called ${next} in this class. Add something to tell them apart, such as a surname initial or a middle name.`));
     setBusy(true);
     setError('');
     try {

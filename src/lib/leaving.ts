@@ -14,15 +14,23 @@ if (typeof window !== 'undefined') for (const type of ['keydown', 'pointerdown',
 // A phone's sheet went under a finger. The second of two quick taps on it would land on what it covered (the bar at the bottom,
 // a button of the page), so for the time of a double tap nothing there takes one. Only a tap in the same place: a tap
 // somewhere else, a swipe or a scroll goes on as ever, and so does a sheet that is still on its way down, which can be caught as before.
-const TWICE = 700, LEAST = 350;
+const TWICE = 600;
 const SAME = 48; // px: as far apart as two taps of one finger land
-let lifted = 0, at = [0, 0], until = 0, second = false, on: Element | null = null; // `on`: the sheet this press began on
-const over = (e: Event) => { const top = (e.target as Element).closest?.('.pho-over, .wn-back, .ctx-sheet, .ctx-scrim'); return !!top && !under.has(top); };
+const SHEETS = '.pho-over, .wn-back, .ctx-sheet, .ctx-scrim';
+const sheetAt = (e: Event) => (e.target as Element).closest?.(SHEETS) ?? null;
+let first: { x: number; y: number } | null = null; // the last press, when it was on a sheet
+let gone: number | undefined, second = false;
 /** What was open when the sheet closed. Anything newer takes taps at once. */
 const under = new WeakSet<Element>();
+const over = (e: Event) => { const top = sheetAt(e); return !!top && !under.has(top); };
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => { const same = Math.hypot(e.clientX - at[0], e.clientY - at[1]) < SAME; second = same && Date.now() < until; on = !same ? null : (e.target as Element).closest?.('.pho-over, .wn-back, .ctx-sheet') ?? null; }, true);
-  window.addEventListener('pointerup', (e) => { lifted = Date.now(); at = [e.clientX, e.clientY]; }, true);
+  // The press itself can come just before the sheet is gone, and its click after.
+  let on: Element | null = null;
+  window.addEventListener('pointerdown', (e) => {
+    const sheet = sheetAt(e), same = !!first && Math.hypot(e.clientX - first.x, e.clientY - first.y) < SAME;
+    second = same && gone !== undefined; on = same ? sheet : null;
+    first = sheet && { x: e.clientX, y: e.clientY };
+  }, true);
   for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, (e) => {
     if (!(second || (on && !on.isConnected && onPhone())) || !e.isTrusted || over(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -32,7 +40,7 @@ if (typeof window !== 'undefined') {
 export const sheetsOpen = () => [...document.querySelectorAll('.pho-over, .wn-back')];
 export function noTapThrough(below = sheetsOpen()) {
   for (const el of below) under.add(el);
-  until = Math.max(Date.now() + LEAST, lifted + TWICE);
+  window.clearTimeout(gone); gone = window.setTimeout(() => { gone = undefined; }, TWICE);
 }
 
 // `data-at-once` on something: it goes without a fade. The rest load or play again when copied, or are too long to copy for a fade.

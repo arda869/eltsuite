@@ -425,7 +425,7 @@ export function LivePanel({ show, onShown, classId, taskId, content: saved, answ
                   {!g && tagOf?.(l.id) && <span className="lg-tag">{tagOf(l.id)}</span>}
                   {signals[l.authUid]?.hand && <span className="lg-sig" title="Hand up"><Icon name="wave" size="13" /></span>}
                   {signals[l.authUid]?.stuck && <span className="lg-sig stuck" title="Stuck"><UiIcon name="stuck" size={13} /></span>}
-                  {!g && (qs.some((q) => isMarkedByHand(q) && (nodes[q.id]?.attrs?.getsBack || !ungradedQuestion(q.id, answerKey, nodes)) && isAnswered(a?.responses?.[q.id]) && !isMarked(a?.marks?.[q.id])) || (a?.checked && forms.some((id) => !isMarked(a.marks?.[id])))) && <span className="lg-tomark">To mark</span>}
+                  {!g && (qs.some((q) => isMarkedByHand(q) && (nodes[q.id]?.attrs?.getsBack || !ungradedQuestion(q.id, answerKey, nodes)) && isAnswered(a?.responses?.[q.id]) && !isMarked(a?.marks?.[q.id])) || (a?.checked && forms.some((id) => !isMarked(a.marks?.[id])))) && <span className="lg-tomark">{a?.checked || a?.handedIn || exam?.handedIn.includes(l.id) ? 'To mark' : 'Writing'}</span>}
                   {(a?.checked || exam?.handedIn.includes(l.id)) && <span className="lg-done" title="Handed in"><Tick /></span>}
                 </span>
                 {qs.map((q) => {
@@ -532,7 +532,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   const content = useMemo(() => shownContent(saved, { surveys: false }), [saved]), answerKey = useMemo(() => shownKey(keyWithSame(saved, savedKey)), [saved, savedKey]);
   const answer = useMemo(() => savedAnswer && { ...savedAnswer, responses: shownAnswers(saved, savedAnswer.responses ?? {}) }, [savedAnswer, saved]);
   // While a learner changes writing or files, what they handed in is the version to mark.
-  const changing = !!answer && !answer.checked && !!answer.handedIn, handedIn = (qid: string) => (changing ? answer.handedIn!.responses : answer?.responses)?.[qid];
+  const changing = !!answer && !answer.checked && !!answer.handedIn && !answer.takenIn, handedIn = (qid: string) => (changing ? answer.handedIn!.responses : answer?.responses)?.[qid];
   const questions = questionIds(content);
   const writing = questions.filter(isMarkedByHand);
   // Training forms this teacher fills in too. What they write is kept, sent and changed as a mark is.
@@ -632,7 +632,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
   const unmarked = !!answer && toMark.length > 0 && !hasNotes(notes.current) && !toMark.some((id) => { const m = draft[id] ?? answer.marks?.[id]; return isMarked(m) || !!m?.comment.trim(); }) && !annotations.some((n) => n.target === 'answer' && uids.includes(n.learnerUid ?? '') && toMark.includes(n.qid ?? ''));
   return (
     <Window steady title={group?.name ?? learner.displayName} label={group?.name ?? learner.displayName} size="lg" className="detail-dialog" initial={startAt && answer ? '[data-mark-first]' : byTouch() ? 'window' : undefined} onClose={onClose} contained note={note?.(unmarked)} actions={actions?.(send, unmarked)}
-      sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? ' · checked' : ' · not checked yet'}`}</>}>
+      sub={about && !result.max ? (group ? `${who} · ${about}` : about) : <>{group && `${who} · `}{about && `${about} · `}{!answer ? 'No answers yet' : allOpen ? `No correct answer · ${answer.checked ? 'submitted' : 'in progress'}` : `${result.max ? `${result.got} of ${result.max} correct` : 'No automatic score'}${answer.checked ? answer.takenIn ? ' · sent when the lesson ended' : ' · checked' : ' · not checked yet'}`}</>}>
       {/* Away from a live lesson the writing shows once, in the box to mark, under what the task asked for. */}
       {pages && <PageSwipe within=".wn-body" id="" {...pages} />}
       {!group && <PlaysGiven classId={classId} taskId={taskId} uid={learner.authUid ?? answer?.learnerUid ?? ''} content={saved} />}
@@ -671,7 +671,7 @@ export function AnswerWindow({ classId, taskId, learner, group, answer: savedAns
                 <div className="mark-paper" {...(q.id === startAt ? { 'data-mark-first': '', tabIndex: -1, role: 'group', 'aria-label': `${who}’s ${files ? 'files' : 'writing'}` } : {})}>
                   {typeof nodes[q.id]?.attrs?.prompt === 'string' && nodes[q.id].attrs!.prompt !== task && <p className="mk-asks">{writing.length > 1 && <b>{names[q.id].short}</b>}{nodes[q.id].attrs!.prompt as string}</p>}
                   {files ? <UploadBox classId={classId} a={nodes[q.id].attrs as UploadAttrs} value={handedIn(q.id) as unknown as UploadAnswer | undefined} disabled /> : open || nodes[q.id]?.attrs?.getsBack ? <div className="wr-teacher"><div className="am-text">{textOf(handedIn(q.id))}</div></div> : <WritingReview who={who} classId={classId} taskId={taskId} learnerUid={answer.learnerUid} uids={uids} qid={q.id} text={textOf(handedIn(q.id))} corr={answer.corrections?.[q.id]} codes={codes} all={notesNow(annotations, answer, q.id)} drafts={notIn(notes.current.notes, annotations).filter((n) => n.qid === q.id)} asked={notes.current.asks[q.id]} noted={noted} version={versionOf(answer, q.id)} />}
-                  {(changing || answer.changing) && <p className="hint">{who} is changing their answers. You can see the version they handed in.</p>}
+                  {(changing || answer.changing) && <p className="hint">{answer.takenIn ? `${who} has changed this since the lesson. You can see what was there when the lesson ended.` : `${who} is changing their answers. You can see the version they handed in.`}</p>}
                   {!files && <div className="mk-foot">
                     <span className="hint">{count} {count === 1 ? 'word' : 'words'}{min && max ? ` · the task asks for ${min}–${max}` : min ? ` · the task asks for ${min} or more` : max ? ` · the task asks for up to ${max}` : ''}</span>
                     {onSpotlight && isAnswered(handedIn(q.id)) && !open && <button type="button" className="btn small-btn" data-tip="Without the name" onClick={() => (onSpotlight(q.id, `${names[q.id].short}. ${textOf(handedIn(q.id))}`), onClose())}>Show to the class</button>}

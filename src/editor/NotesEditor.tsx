@@ -21,10 +21,11 @@ import { useEditorKeys } from './editorKeys';
 // Older notes saved as plain text open as paragraphs.
 export const textToDoc = (text: string): JSONContent => ({ type: 'doc', content: (text || '').split('\n').map((l) => (l ? { type: 'paragraph', content: [{ type: 'text', text: l }] } : { type: 'paragraph' })) });
 
-export function NotesEditor({ doc, text, onChange, placeholder, className = '', label = 'Notes' }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string; label?: string }) {
+export function NotesEditor({ doc, text, onChange, placeholder, className = '', label = 'Notes', writeNow }: { doc?: JSONContent | null; text: string; onChange: (doc: JSONContent, text: string) => void; placeholder: string; className?: string; label?: string; /** It opens because they pressed on the notes to write: the cursor is in it at once. */ writeNow?: boolean }) {
   const editor = useEditor({
     extensions: [StarterKit.configure({ heading: { levels: [3, 4] }, codeBlock: false, code: false }), Underline, Highlight, TextColor, HeadingSigns, EmojiText, Link.configure({ openOnClick: true, autolink: true }), Placeholder.configure({ placeholder })],
     content: doc ?? textToDoc(text),
+    autofocus: writeNow ? 'end' : false,
     editorProps: { attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': label } },
     onUpdate: ({ editor }) => onChange(editor.getJSON(), editor.getText({ blockSeparator: '\n' })),
   });

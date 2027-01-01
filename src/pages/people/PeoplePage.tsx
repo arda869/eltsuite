@@ -1,4 +1,5 @@
-import { listLine } from '../../lib/chatLast';
+import { listLine } from '../../lib/chatLine';
+import { teacherSaid } from '../../lib/teacherName';
 import { ReportNews } from '../../components/ReportNews';
 import { pinItem, usePins } from '../../messages/pins';
 import { LaterLeft } from '../../messages/later/Waiting';
@@ -441,7 +442,7 @@ function People() {
   ] as MenuItem[]).filter((x, i) => i || x !== 'sep');
   const paneButton = hasPane && !wide ? { label: paneName, open: pane, toggle: () => setPane((x) => !x) } : undefined;
 
-  const name = user?.displayName || profile?.displayName || user?.email?.split('@')[0] || 'Teacher';
+  const name = teacherSaid(user, profile);
   const mid = cur || starting ? 'chat' : inviting ? 'invite' : 'home';
   const waiting = (chats ?? []).filter(isNew).length;
   const colleaguesNow = withColleagues ? book : NONE;

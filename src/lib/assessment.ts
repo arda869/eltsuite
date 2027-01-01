@@ -6,6 +6,9 @@ export function assessTask(classId: string, itemId: string, taskId: string, acti
   const call = httpsCallable<{ classId: string; itemId: string; taskId: string; action: 'check' | 'reset'; all: boolean }, { key: AnswerKey | null; checked: boolean; responses?: Responses; /** A PDF given to a class: which answers are right, and never the answers. */ right?: Record<string, boolean | boolean[]> }>(getFunctions(app, 'us-central1'), 'assessTask');
   return call({ classId, itemId, taskId, action, all }).then(result => result.data);
 }
+/** The lesson is over: what this learner answered in it goes to the teacher (functions/learning/taken-in.js). */
+export const sendAtEnd = (classId: string, itemId: string) =>
+  httpsCallable<Record<string, unknown>, { taken: number }>(getFunctions(app, 'us-central1'), 'assessTask')({ classId, itemId, action: 'end' }).then((r) => r.data.taken);
 export function resubmitCorrection(classId: string, taskId: string, questionId: string) {
   return httpsCallable<{ classId: string; taskId: string; questionId: string }, { saved: boolean }>(getFunctions(app, 'us-central1'), 'resubmitCorrection')({ classId, taskId, questionId });
 }

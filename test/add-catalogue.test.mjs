@@ -244,3 +244,8 @@ test('the teacher’s own minigames are found by their names, among what can be 
   const bare = searchAdds('gap', { has: () => true });
   assert.equal(cat.withOwnGames(bare, [], 'gap'), bare);
 });
+
+test('Writing is found by “short answer”, “open” and “question”', () => {
+  for (const q of ['short answer', 'open', 'open question', 'question']) assert.ok(hitsFor(q).some((h) => h.type === 'card' && h.card.id === 'writing'), q);
+  assert.equal(hitsFor('short answer')[0].card?.id, 'writing');
+});

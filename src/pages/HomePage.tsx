@@ -1,4 +1,6 @@
 import { coverUntil } from '../lib/cover';
+import { AddYourName } from '../components/AddYourName';
+import { useMyNameOnClasses } from '../lib/myNameOnClasses';
 import { lineOf } from '../lib/chatLast';
 import { isLate } from '../../functions/learning/late.js';
 import { dayAndTime, dayDiff, dayName, daysAgo, time } from '../lib/days';
@@ -8,7 +10,7 @@ import { openDocPicture } from '../lib/pictures';
 import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { NewClassDialog } from '../components/NewClassDialog';
-import { comingUp, FROM_LIST, isNow, NO_DATE, saveMyZone, titleOf, useNextToTeach, useNotWritten, useTeacherSessionsState, whenNext, WRITE_IT, type Coming as Next, type Occurrence } from '../lib/sessions';
+import { comingUp, FROM_LIST, isNow, NO_DATE, saveMyZone, titleOf, useNextToTeach, useSuggested, useNotWritten, useTeacherSessionsState, whenNext, WRITE_IT, type Coming as Next, type Occurrence } from '../lib/sessions';
 import { ON_COMPUTER, startSession, VIDEO_EARLY, videoWay } from '../lib/startSession';
 import { kindLabel } from '../lib/itemKind';
 import { doc, getDoc } from 'firebase/firestore';
@@ -37,7 +39,8 @@ import { canPrint, canTeachLive, modeOfItem, type LessonMode } from '../lib/less
 import { newFileRows } from '../lib/newFileMenu';
 import { useWaitingChecks, waitingWords } from '../feedback/checks';
 import { classNeeds, needsLabels, answerNeeds, filesWaiting, groupKey, sayPage } from '../lib/needs';
-import { isLive } from '../lib/live';
+import { isLive, taughtInEach } from '../lib/live';
+import { teacherSaid } from '../lib/teacherName';
 import { makingFile, useMakeFile } from '../lib/useMaking';
 import { readNamesAhead } from '../lib/fileNames';
 import { fetchClassPage, fetchFilePage, fetchNextPage } from '../lib/fetchAhead';
@@ -106,6 +109,7 @@ export function HomePage() {
   const { items, live } = useClassDetails(ids);
   // With Classes off, only a class being taught right now is left, with the way back into its lesson.
   const active = useMemo(() => (withClasses ? every : every.filter((c) => isLive(live[c.id] ?? null))), [every, withClasses, live]);
+  useMyNameOnClasses(classes);
   const cardMenu = useClassCardMenu(active);
   // Their own class before one a colleague shares with them.
   const mine = active.filter((c) => c.teacherId === uid);
@@ -134,7 +138,7 @@ export function HomePage() {
   }, [active, items, sessions]);
   const next = coming[0] as Coming | undefined;
   // A time without a lesson, or no time at all, offers the next one in the class's list. It is only offered: nothing is saved.
-  const { c: teachIn, item: offered, loaded: offeredIn } = useNextToTeach(active, items, next);
+  const { c: teachIn, item: offered, loaded: offeredIn } = useNextToTeach(active, items, next, taughtInEach(live));
   const onDeskNow = next ? next.item ?? offered : offered, blank = useNotWritten(next?.c?.id ?? teachIn?.id, onDeskNow);
   const later = coming.slice(1).filter((x) => dayOf(x.at) === 0).slice(0, 4);
   // Nothing here is a teacher's own yet: not one class, and nothing in the calendar. Never before their classes are in,
@@ -170,7 +174,7 @@ export function HomePage() {
   const onward = recent.map((d) => ({ d, own: inClassOf(d) })).filter((x, k, all) => !x.own || all.findIndex((y) => y.own?.i.id === x.own!.i.id) === k);
   // A teacher with no files of their own carries on with the lessons in their classes, newest first.
   const lessons = useMemo(() => active.flatMap((c) => (items[c.id] ?? []).filter((i) => i.type === 'lesson').map((i) => ({ c, i, at: madeAt(i) }))).sort((a, b) => b.at - a.at).slice(0, 4), [active, items]);
-  const rows = useHomeRows(uid, user?.displayName || 'Teacher');
+  const rows = useHomeRows(uid, teacherSaid(user));
   const makeFile = useMakeFile(), nearMake = () => { if (uid) { readNamesAhead({ owner: uid }); fetchFilePage(); } };
   const make = (k: DocKind, mode?: LessonMode) => {
     if (!user) return;
@@ -230,7 +234,7 @@ export function HomePage() {
     const mode = modeOfItem(i), empty = blank && i.id === onDeskNow?.id, teach = canTeachLive(mode) && !phone && !empty, o = at?.o;
     const on = at && { start: at.at, end: at.end, s: o?.s ?? { kind: 'class' as const, online: true } }, video = on && videoWay(on, i, c);
     return <>
-      {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: user?.displayName || 'Teacher' }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
+      {teach && <button type="button" className="btn primary" onClick={() => (o ? void startSession(o, i, c, { uid, name: teacherSaid(user) }, navigate) : navigate(lessonAt(c, i) + '?teach=1'))}><UiIcon name="present" size={16} /> Teach live</button>}
       {video && <button type="button" className={'btn' + (teach ? '' : ' primary')} onClick={video}><UiIcon name="video" size={16} /> Open the video</button>}
       <Link className={'btn' + (teach || video ? '' : ' primary')} to={lessonAt(c, i)}>{empty ? WRITE_IT : 'Open the lesson'}</Link>
       {canPrint(mode) && !phone && !empty && <Link className="btn" to={lessonAt(c, i) + '?print=1'}><UiIcon name="print" size={16} /> Print</Link>}
@@ -271,12 +275,12 @@ export function HomePage() {
       const kick = whenNext(next);
       if (next.c && next.item) return { c: next.c, text: said(kick, next.title, `${next.c.name}${last && last.id !== next.item.id ? ` · Last time: ${last.title}` : ''}`, lessonActs(next.c, next.item, next)), pic: beside(next.c, next.item) };
       if (next.c && offered) return { c: next.c, text: said(kick, offered.title, `${next.c.name} · ${FROM_LIST}`, lessonActs(next.c, offered, next)), pic: beside(next.c, offered) };
-      const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, undefined, next.c, { uid, name: user?.displayName || 'Teacher' }, navigate)}>{now ? 'Start' : 'Open'}</button>;
+      const start = next.o && <button type="button" className={'btn' + (now ? ' primary' : '')} onClick={() => void startSession(next.o!, undefined, next.c, { uid, name: teacherSaid(user) }, navigate)}>{now ? 'Start' : 'Open'}</button>;
       if (next.c) return { c: next.c, text: said(kick, next.title, [next.title !== next.c.name && next.c.name, next.o?.s.online && 'Online', last && `Last time: ${last.title}`].filter(Boolean).join(' · '), <>{now && next.o?.s.online && start}<Link className={'btn' + (now && next.o?.s.online ? '' : ' primary')} to={`/class/${next.c.id}`}>Open the class</Link></>), pic: beside(next.c) };
       return { text: said(kick, next.title, 'Meeting', <>{next.o?.s.online && start}<Link className="btn" to="/timetable">Calendar</Link></>) };
     }
     if (teachIn && offered) return { c: teachIn, text: said(NO_DATE, offered.title, `${teachIn.name} · ${FROM_LIST}`, lessonActs(teachIn, offered)), pic: beside(teachIn, offered) };
-    if (active.length) return { c: active[0], text: said('No lessons yet', 'Plan your next lesson', 'Make the lesson in a class and set a time, and it’ll be ready for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
+    if (active.length) return { c: active[0], text: said((items[active[0].id] ?? []).some((i) => i.type === 'lesson') ? 'No lesson planned' : 'No lessons yet', 'Plan your next lesson', 'Make the lesson in a class and set a time, and it’ll be ready for you here.', <Link className="btn primary" to={`/class/${active[0].id}`}>Open {active[0].name}</Link>), pic: beside(active[0]) };
     if (!withClasses) return null; // nothing to put on the desk: their files take the row
     return start();
   };
@@ -286,6 +290,8 @@ export function HomePage() {
 
   const cards = active.map((c) => ({ c, session: coming.find((x) => x.c?.id === c.id), last: lastTime(c) }))
     .sort((a, b) => (a.session?.at ?? Infinity) - (b.session?.at ?? Infinity));
+  // A time without a lesson, and a class with no times, have the next one in the class's list here too, as the large card does.
+  const fromList = useSuggested(cards.slice(0, 8).filter((x) => (x.session ? !x.session.item : !x.last)).map((x) => x.c.id), items, taughtInEach(live));
   const pill = (c: ClassDoc) => {
     if (isLive(live[c.id] ?? null)) return <span className="hm-pill live">Live now</span>;
     const waits = needsLabels(classNeeds(waiting[c.id] ?? [], items[c.id] ?? []));
@@ -307,6 +313,15 @@ export function HomePage() {
           </div>
           {phone ? <PhoneMain label="Make" onClick={making} /> : <button type="button" className="btn hm-make" aria-haspopup="menu" onPointerEnter={nearMake} onFocus={nearMake} onClick={making}><UiIcon name="plus" size={16} /> Make</button>}
         </div>
+
+        {profile?.role === 'teacher' && !name && <AddYourName />}
+
+        {/* The first Home already says the first step: the rest of them follow the first class. The demo class ticks nothing. */}
+        {ready && !first && withClasses && <GetStarted classAt={addTo && `/class/${addTo.id}`} auto={{
+          class: !!classes?.some((c) => !isDemo(c)),
+          learners: active.some((c) => !isDemo(c) && (c.learnerCount ?? 0) > 0),
+          lesson: active.some((c) => !isDemo(c) && !!items[c.id]?.some((i) => i.type === 'lesson')),
+        }} />}
 
         <div className={'hm-cols' + (ready && !onDesk ? ' is-one' : '') + (first ? ' is-first' : '')}>
           {!(ready && !onDesk) && <section className={'hm-desk' + (onDesk && !(classesError && classes === null) ? '' : ' plain')} style={colours(onDesk?.c)} aria-labelledby={onDesk ? 'hm-next' : undefined} aria-busy={!onDesk || undefined}>
@@ -347,7 +362,7 @@ export function HomePage() {
           <section aria-labelledby="hm-classes">
             {head('hm-classes', 'Your classes', '/classes', active.length > 8 ? `All ${active.length} classes` : 'All classes')}
             <ul className="hm-cards">{cards.slice(0, 8).map(({ c, session, last }) => {
-              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : 'No lesson yet' } : undefined;
+              const soon = session ? { at: session.at, title: session.item || session.title !== c.name ? session.title : fromList[c.id]?.title ?? 'No lesson yet' } : undefined;
               return (
                 <li key={c.id} {...cardMenu.card(c)} style={colours(c)}>
                   <Link to={`/class/${c.id}`}>
@@ -356,7 +371,7 @@ export function HomePage() {
                     <span className="hm-cardin">
                       <span className="hm-cn"><b>{c.name}</b><small>{c.level}</small></span>
                       {coverUntil(c, uid) && <small>{coverUntil(c, uid)}</small>}
-                      <em>{soon?.title ?? last?.title ?? 'Nothing planned yet'}</em>
+                      <em>{soon?.title ?? last?.title ?? fromList[c.id]?.title ?? 'Nothing planned yet'}</em>
                       <small>{soon ? dayAndTime(soon.at) : last ? 'Last time' : classPhase(c) === 'soon' ? `Starts soon · ${classDates(c)}` : `${c.learnerCount ?? 0} ${(c.learnerCount ?? 0) === 1 ? 'learner' : 'learners'}`}</small>
                     </span>
                   </Link>
@@ -370,13 +385,6 @@ export function HomePage() {
         {drawn && !first && untaught && starters}
 
         {drawn && withClasses && uid && <OverPage><Suspense fallback={null}><LearningOnHome uid={uid} /></Suspense></OverPage>}
-
-        {/* The first Home already says the first step: the rest of them follow the first class. The demo class ticks nothing. */}
-        {ready && !first && withClasses && <GetStarted classAt={addTo && `/class/${addTo.id}`} auto={{
-          class: !!classes?.some((c) => !isDemo(c)),
-          learners: active.some((c) => !isDemo(c) && (c.learnerCount ?? 0) > 0),
-          lesson: active.some((c) => !isDemo(c) && !!items[c.id]?.some((i) => i.type === 'lesson')),
-        }} />}
       </PageFrame>
       {newClass && uid && <NewClassDialog teacherId={uid} onClose={() => setNewClass(false)} onCreated={(id) => navigate(`/class/${id}`)} />}
     </div>

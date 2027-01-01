@@ -58,3 +58,21 @@ test('a survey that hides names, and a task with nothing to answer, stay “in c
   for (const t of [task('warm', survey('s1', true)), task('talk', { type: 'paragraph' })])
     for (const x of recaps([t], { surveys: [{ id: 'r', surveyId: 's1', answers: {} }] })) { assert.equal(x.done, false); assert.equal(x.talk, true); }
 });
+
+const allTasks = (tasks, more) => buildRecaps({ classId: 'c', className: 'C', item: { id: 'i', title: 'L', type: 'lesson' }, tasks, roster: [{ id: 'mia', uid: 'u1', name: 'Mia' }], entries: [], attendance: [], items: [], teacherName: 'Arda', ...more }, {})[0].tasks;
+const choice = (id) => ({ type: 'choice', attrs: { id, options: ['a', 'b'] } });
+const wrote = (taskId, more = {}) => ({ itemId: 'i', taskId, learnerUid: 'u1', learnerId: 'mia', responses: { ['q' + taskId]: 1 }, checked: false, ...more });
+
+test('the recap counts a task as done only when Results does: answers that were never checked don’t count', async () => {
+  const { itemResult } = await load('src/lib/reports.ts'), { lessonWork } = await load('src/lib/lessonWork.ts');
+  const tasks = [task('1', choice('q1')), task('2', choice('q2'))], answers = [wrote('1', { checked: true, score: 1, total: 1 }), wrote('2')];
+  const mia = allTasks(tasks, { answers }), item = { id: 'i', title: 'L', type: 'lesson', taskCount: 2, work: lessonWork('i', 2, tasks) };
+  assert.deepEqual(mia.map((t) => t.done), [true, false]);
+  assert.equal(mia.filter((t) => t.done).length, itemResult(item, answers, 'mia').tasksDone);
+});
+
+test('a learner’s own version of a task is the one the recap counts and scores', () => {
+  const tasks = [{ ...task('1', choice('q1')), family: '1' }, { ...task('1b', choice('q1b')), family: '1' }];
+  const mia = allTasks(tasks, { answers: [wrote('1b', { checked: true, score: 1, total: 1 })] });
+  assert.equal(mia.length, 1); assert.equal(mia[0].done, true); assert.equal(mia[0].score, 1);
+});

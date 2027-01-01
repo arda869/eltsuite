@@ -7,7 +7,7 @@ import type { ClassDoc } from '../lib/classes';
 import { openCall, openCallNow, useOpenCall, wasInVideo, type OpenCall } from '../lib/calls';
 import { tell } from '../lib/ask';
 import { noVideoUntil, NO_VIDEO_LEARNER, startsAgain, videoUsedText } from '../lib/videoStop';
-import { isLive, liveRef, micsStartOff, type LiveState } from '../lib/live';
+import { isLive, joinTo, liveRef, micsStartOff, type LiveState } from '../lib/live';
 
 // Where the class meets now: our own tool while a super admin has chosen it for this class, and its Daily room
 // otherwise. The server sets it (functions/calls/classCall.js), so everyone is in the same one.
@@ -48,7 +48,7 @@ export const previewTeaching = (c: Pick<ClassDoc, 'id' | 'name' | 'video' | 'the
   classCall(c, true).then((call) => new Promise<JoinHow>((done) => askToJoin({ call, title: 'Start teaching', go: 'Start teaching', without: 'Start without video', done })));
 // A learner, from anywhere: the lesson, and its video with it while the teacher is in it. `online`: the lesson can have video.
 export function joinLiveLesson(c: ClassDoc | null | undefined, live: LiveState, online: boolean, go: (to: string) => void) {
-  const to = `/learn/${live.itemId}`;
+  const to = joinTo(live);
   if (!c?.video?.url || c.video.paused || !online || !live.video || openCallNow()?.classId === c.id) return go(to);
   void previewClassVideo(c, undefined, { quiet: micsStartOff(live, c.learnerCount) }, { title: 'Join the lesson', without: 'Join without video', done: (how) => how && go(to) });
 }

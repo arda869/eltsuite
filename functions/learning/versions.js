@@ -25,6 +25,8 @@ export function versionsAfter(answer, questions, responses, at, emptied = false,
     const was = first?.responses?.[q.id], mark = marks[q.id], correction = corrections[q.id];
     const form = forms.includes(q.id);
     if ((!form && !isMarkedByHand(q)) || (first && same(was, responses[q.id])) || (!isAnswered(was) && !mark && !correction)) continue;
+    // The end of a lesson took it in (taken-in.js). With nothing from the teacher on it, it was only on its way to this.
+    if (answer.takenIn && !mark && !correction) continue;
     // Every recording stays in its answer, with its own feedback. A new one is listened to like one the teacher asked for.
     if (q.type === 'pronunciation') {
       if (mark) corrections[q.id] = { ...correction, status: 'resubmitted', at };
