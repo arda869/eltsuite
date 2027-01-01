@@ -138,6 +138,10 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     const w = p.getByRole('dialog', { name: /Mia/ }); await w.waitFor(); await p.waitForTimeout(800); await picture(p, 'marking-one-card');
     need(await w.getByRole('button', { name: 'Open the document', exact: false }).count() === 1, 'There is more than one card for the document');
     const [theirs] = await Promise.all([s.ctx.waitForEvent('page'), w.getByRole('button', { name: 'Open the document' }).click()]); await theirs.getByText('Last summer our class went to a festival.').first().waitFor({ timeout: 60000 }); await theirs.close();
+    // A document of their own inside a task, with nothing handed in from it: the card opens the learner’s copy, never a practice one.
+    await p.evaluate(async ([c, item]) => { const f = await import('/test/mock/firestore.ts'), list = await f.getDocs(f.collection({}, 'classes', c, 'items', item, 'tasks')), t = list.docs[0], content = t.data().content; for (const n of content.content) { if (n.type === 'collab') n.attrs = { ...n.attrs, scope: 'solo', docKey: 'own-copy' }; if (n.type === 'upload') n.attrs = { ...n.attrs, doc: false }; } await f.updateDoc(f.doc({}, 'classes', c, 'items', item, 'tasks', t.id), { content }); }, [demo.classId, item]);
+    await p.reload(); await p.getByText('Mark the answer', { exact: true }).click(); await w.waitFor(); await p.waitForTimeout(800);
+    const [own] = await Promise.all([s.ctx.waitForEvent('page'), w.getByRole('button', { name: 'Open the document' }).first().click()]); await own.waitForTimeout(500); need(/own-copy(~|%7E)l/.test(own.url()), 'It opens something else: ' + own.url()); await own.close();
     return s;
   },
   'Collab: somebody who suggests has the comments and no settings, and stays in the cell they were in': async (b) => {
