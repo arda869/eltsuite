@@ -99,8 +99,8 @@ export function UndoHost() {
   return (
     <div className="undo-toast-wrap" role="status" aria-live="polite">
       {u && (
-        <div ref={box} className="undo-toast" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
-          <span>{failed || u.message}</span>
+        <div ref={box} className={'undo-toast' + (u.also ? ' has-two' : '')} onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+          <span className="undo-toast-says">{failed || u.message}</span>
           {u.also && <button type="button" className="undo-toast-btn" onClick={() => { const { run } = u.also!; setU(null); run(); }} disabled={busy}>{u.also.act}</button>}
           {(
             <button type="button" className="undo-toast-btn" onClick={() => void run()} disabled={busy} aria-keyshortcuts={u.act ? undefined : 'Control+Z Meta+Z'}>
