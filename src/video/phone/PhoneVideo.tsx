@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { PhoneSheet, SheetRow } from '../../components/phone';
+import { PhoneSheet, SheetRow, usePhotos } from '../../components/phone';
 import { Loader } from '../../components/Loader';
 import { UiIcon } from '../../components/UiIcon';
 import { isProxyTab } from '../../lib/proxy';
@@ -42,6 +42,7 @@ const glass = (d: string) => <svg width="22" height="22" viewBox="0 0 24 24" fil
 export function PhoneVideo({ v, children }: { v: VideoDesk; children: ReactNode }) {
   const stock = useStockOn(!isProxyTab()), file = useRef<HTMLInputElement>(null), pick = (accept: string) => { file.current!.accept = accept; file.current!.click(); };
   const input = <input ref={file} type="file" multiple hidden onChange={(e) => { const list = Array.from(e.target.files ?? []); e.target.value = ''; if (list.length) v.upload(list); }} />;
+  const photos = usePhotos(v.upload, { title: 'Add a photo' });
   if (!v.ready || !v.begun) return (
     <div className="pm"><PhoneMediaBar title={v.ready ? 'New video' : v.project.title} label={v.back} onBack={v.leave} />
       {v.taken}
@@ -53,19 +54,20 @@ export function PhoneVideo({ v, children }: { v: VideoDesk; children: ReactNode 
           {v.message && <p className="pm-err" role="alert">{v.message}</p>}
           <button type="button" className="btn primary" onClick={() => pick(MEDIA)}>Choose from this phone</button>
           <div>
+            <SheetRow icon="camera" label="Take a photo" onClick={photos.take} />
             <SheetRow icon="folder" label="Choose from My Files" onClick={() => v.add('files')} />
             {stock && <SheetRow icon="search" label="Stock videos and pictures" onClick={() => v.add('stock')} />}
             <SheetRow icon="mic" label="Record your voice first" onClick={v.voice} />
           </div>
         </main>
       )}
-      {input}{children}
+      {input}{photos.fields}{children}
     </div>
   );
-  return <Desk v={v} stock={stock} pick={pick}>{input}{children}</Desk>;
+  return <Desk v={v} stock={stock} pick={pick} snap={photos.take}>{input}{photos.fields}{children}</Desk>;
 }
 
-function Desk({ v, stock, pick, children }: { v: VideoDesk; stock: boolean; pick: (accept: string) => void; children: ReactNode }) {
+function Desk({ v, stock, pick, snap, children }: { v: VideoDesk; stock: boolean; pick: (accept: string) => void; /** The camera. */ snap: () => void; children: ReactNode }) {
   const { project: p, head, playing } = v, total = Math.max(v.long, 0.1), row = rowOf(p);
   const box = useRef<HTMLDivElement>(null), screen = useRef<HTMLDivElement>(null), [view, setView] = useState(360), [pps, setPps] = useState(() => Math.max(4, Math.min(40, 320 / total)));
   const [sheet, setSheet] = useState<Sheet | null>(null), [gap, setGap] = useState<number | null>(null), [low, setLow] = useState(0);
@@ -176,6 +178,7 @@ function Desk({ v, stock, pick, children }: { v: VideoDesk; stock: boolean; pick
 
       {sheet?.k === 'add' && <PhoneSheet title="Add to the video" onClose={close}>
         <SheetRow icon="video" label="Videos and pictures" hint="From this phone, after the last clip" onClick={() => { close(); pick(MEDIA); }} />
+        <SheetRow icon="camera" label="Take a photo" hint="After the last clip" onClick={() => { close(); snap(); }} />
         <SheetRow icon="music" label="Music or another sound" hint={`From this phone, at ${tenths(at)}`} onClick={() => { close(); pick('audio/*'); }} />
         <SheetRow icon="folder" label="From My Files" onClick={() => { close(); v.add('files'); }} />
         {v.others && <SheetRow icon="duplicate" label="From your other videos" onClick={() => { close(); v.add('videos'); }} />}

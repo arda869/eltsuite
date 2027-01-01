@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DateTimeField } from '../components/DateTimeField';
 import { TopicChoice } from '../components/TopicChoice';
+import { usePhotos } from '../components/phone/Photos';
 import { UiIcon } from '../components/UiIcon';
 import { Window } from '../components/Window';
 import { useAuth } from '../lib/auth';
@@ -20,7 +21,7 @@ import './tools.css';
 export type ToClass = { c: ClassDoc; topicId: string | null; topics: Topic[]; onClose: () => void; onAdded: (id: string, topicId: string | null, opens: boolean) => void };
 /** Another way to have one: uploading it, or making it in a window of its own. It gives the new one's id, which is then chosen
  *  in the list, or nothing when there is none. */
-export type Start = { name: string; about: string; icon?: string } & ({ /** Files to choose from the device. */ accept: string; file: (f: File) => Promise<string | void> } | { open: () => void });
+export type Start = { name: string; about: string; icon?: string } & ({ /** Files to choose from the device. */ accept: string; /** A photo will do. */ photos?: boolean; file: (f: File) => Promise<string | void> } | { open: () => void });
 type What<T extends { id: string; title: string }> = {
   /** The app, as the menu says it. */ title: string;
   /** What one is called in a sentence: “writing task”. */ thing: string; kind?: DocKind;
@@ -53,6 +54,9 @@ export function FileToClass<T extends { id: string; title: string } = SharedDoc>
     if (left) return setError(left.why.charAt(0).toUpperCase() + left.why.slice(1));
     if (id) setTo(id);
   };
+  const upload = (s: Extract<Start, { accept: string }>) => { taking.current = s.file; picker.current!.accept = s.accept; picker.current!.click(); };
+  const snap = starts?.find((s): s is Extract<Start, { accept: string }> => 'file' in s && !!s.photos);
+  const photos = usePhotos(([f]) => { taking.current = snap!.file; void take(f); }, { title: snap?.name ?? '', also: { label: 'Another file from this phone', icon: 'folder', onClick: () => upload(snap!) } });
   const go = async () => {
     if (!user || busy || (!file && starts)) return;
     setBusy(true); setError('');
@@ -84,8 +88,9 @@ export function FileToClass<T extends { id: string; title: string } = SharedDoc>
       </>}>
       {what.first?.(busy)}
       {starts && <div className="xt-adds">
-        {starts.map((s) => <button key={s.name} type="button" className="btn" disabled={busy || !!wait} data-tip={s.about} onClick={() => { if ('open' in s) return s.open(); taking.current = s.file; picker.current!.accept = s.accept; picker.current!.click(); }}><UiIcon name={s.icon ?? 'upload'} size={16} /> {s.name}</button>)}
+        {starts.map((s) => <button key={s.name} type="button" className="btn" disabled={busy || !!wait} data-tip={s.about} onClick={() => { if ('open' in s) return s.open(); if (s === snap && photos.phone) photos.open(); else upload(s); }}><UiIcon name={s.icon ?? 'upload'} size={16} /> {s.name}</button>)}
         {what.starts?.some((s) => 'file' in s) && <input ref={picker} type="file" hidden aria-label={`Upload a ${thing}`} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void take(f); }} />}
+        {snap && photos.phone && photos.fields}
       </div>}
       <div className="xt-lessons" role="radiogroup" aria-label={`Which ${thing}`} tabIndex={-1}>
         {!starts && <button type="button" role="radio" aria-checked={!file} disabled={busy} onClick={() => setTo('new')}><span><b>New {thing}</b><small>{`Make the ${thing}, then add it here`}</small></span><UiIcon name={file ? 'plus' : 'check'} size={18} /></button>}

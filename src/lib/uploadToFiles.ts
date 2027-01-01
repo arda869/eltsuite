@@ -1,5 +1,5 @@
 import { uploadPicture } from './uploadPicture';
-import type { PicQuality } from './picturePrepare';
+import { openPicture, type PicQuality } from './picturePrepare';
 import { archiveAdd, saveSound } from './archive';
 import { encodeSound, keepAsIs, type SoundQuality } from './audioEncode';
 import { MAX_FILE, saveAnyFile, type InLine } from './fileStore';
@@ -17,7 +17,7 @@ export async function saveUpload(f: File, kind: UploadKind, o: SaveOptions): Pro
   const space = 'user:' + o.me.uid;
   try {
     if (kind === 'picture') {
-      await createImageBitmap(f).then((b) => b.close()).catch(() => { throw new CantAdd('we couldn’t open it as a picture. Save it as a JPG or PNG, then add it again.'); });
+      (await openPicture(f)).close();
       await uploadPicture(space, f, o.picture, undefined, o.folder, true, '', o.turn);
       return;
     }

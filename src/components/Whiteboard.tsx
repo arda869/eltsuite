@@ -7,6 +7,8 @@ import { getStroke } from 'perfect-freehand';
 import { onDisconnect, onValue, ref, remove, set, update } from 'firebase/database';
 import { rtdb } from '../lib/firebase';
 import { audioUrl as mediaUrl, saveImage } from '../lib/media';
+import { openPicture, whyNotPicture } from '../lib/picturePrepare';
+import { usePhotos } from './phone/Photos';
 
 // A shared 16:9 board. Strokes are stored in a 1600 × 900 space, so the board looks the same
 // scaled to any screen. Everything syncs live through the Realtime Database and stays saved, so
@@ -120,7 +122,7 @@ const nearStroke = (s: Stroke, x: number, y: number) =>
 
 // Shrinks a picture to at most 1400 × 1000 px and saves it with the class media.
 async function imageFromFile(classId: string, file: Blob) {
-  const bmp = await createImageBitmap(file);
+  const bmp = await openPicture(file);
   const scale = Math.min(1, 1400 / bmp.width, 1000 / bmp.height);
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * scale);
@@ -159,7 +161,7 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
   const curOn = useRef(false);
   const svg = useRef<SVGSVGElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const fileIn = useRef<HTMLInputElement>(null);
+  const photos = usePhotos(([f]) => void addImage(f), { title: 'Add a picture' });
   const lastSend = useRef(0);
   const drag = useRef<{ id: string; from: number[]; orig: number[][]; resize: boolean } | null>(null);
 
@@ -206,8 +208,8 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
       setBusy('');
     } catch (e) {
       console.error(e);
-      setBusy('We couldn’t add the picture. Try a smaller one.');
-      window.setTimeout(() => setBusy(''), 3000);
+      setBusy(whyNotPicture(e, 'We couldn’t add the picture. Try a smaller one.'));
+      window.setTimeout(() => setBusy(''), 6000);
     }
   }
 
@@ -367,13 +369,13 @@ export function Whiteboard({ classId, boardId, uid, teacher, people = [], compac
               </button>
             ))}
             {teacher && (
-              <button type="button" className="wb-tool" title="Add a picture (you can also paste one)" aria-label="Add a picture" onClick={() => fileIn.current?.click()}>
+              <button type="button" className="wb-tool" title="Add a picture (you can also paste one)" aria-label="Add a picture" onClick={photos.open}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d={IMAGE_ICON} />
                 </svg>
               </button>
             )}
-            <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => (addImage(e.target.files?.[0]), (e.target.value = ''))} />
+            {photos.fields}
             <span className="wb-sep" />
             {COLORS.map((c) => (
               <button key={c} type="button" className={'wb-color' + (color === c ? ' on' : '')} style={{ background: c }} aria-label="Colour" onClick={() => setColor(c)} />

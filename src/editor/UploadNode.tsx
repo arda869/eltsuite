@@ -7,6 +7,7 @@ import { newId } from '../lib/tasks';
 import { auth } from '../lib/firebase';
 import { formatBytes } from '../lib/archive';
 import { acceptFor, allowed, canPreview, FILE_KINDS, fileUrl, kindOf, removeFile, sendFile, shrinkPhoto, SIZES, type FileKind, type SentFile } from '../lib/uploads';
+import { photoNamed, withoutPlace } from '../lib/picturePrepare';
 import { UiIcon } from '../components/UiIcon';
 import { useCloseGuard } from '../components/SaveState';
 import { registerElement, type ElementProps } from './elementKinds';
@@ -120,7 +121,7 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
         say(`${f0.name} isn’t a kind of file this task takes.`);
         continue;
       }
-      const f = a.shrink ? await shrinkPhoto(f0) : f0;
+      const f = a.shrink ? await shrinkPhoto(f0) : await withoutPlace(f0);
       if (f.size > maxB) {
         say(`${f.name} is ${formatBytes(f.size)}. Files can be up to ${a.maxMB} MB.`);
         continue;
@@ -169,11 +170,11 @@ export function UploadBox({ classId, itemId, a, value, onChange, disabled, sampl
           </span>
           {pics && (
             <button type="button" className="btn small-btn up-camera" onClick={(e) => (e.stopPropagation(), can && camera.current?.click())}>
-              <UiIcon name="picture" size={14} /> Take a photo
+              <UiIcon name="camera" size={14} /> Take a photo
             </button>
           )}
           <input ref={pick} type="file" hidden multiple={max > 1} accept={acceptFor(kinds)} onChange={(e) => (e.target.files && add(e.target.files), (e.target.value = ''))} />
-          <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { if (e.target.files?.length) { buzz('done'); add(e.target.files); } e.target.value = ''; }} />
+          <input ref={camera} type="file" hidden accept="image/*" capture="environment" onChange={(e) => { if (e.target.files?.length) { buzz('done'); add([...e.target.files].map(photoNamed)); } e.target.value = ''; }} />
         </div>
       )}
       {(files.length > 0 || busy.length > 0) && (

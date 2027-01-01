@@ -4,6 +4,7 @@ import { initialActivity } from './state';
 import { LOOK_PEOPLE } from './activityParts';
 import { plainText, type ActivityConfig, type ActivityItem } from './model';
 import { uploadActivityPicture } from '../lib/uploadPicture';
+import { whyNotPicture } from '../lib/picturePrepare';
 import { SquarePart } from './boardSquarePart';
 import { LEAST_FONT } from './boardFit';
 import { hasEditPoint, peekEditPoint, takeEditPoint } from './editPoint';
@@ -152,7 +153,7 @@ export function BoardTyping({ c, people, classId, active, wake, select, onText, 
     if (!classId) { setNote('Save the lesson in a class before adding a picture.'); return; }
     setNote('Uploading…');
     try { onPicture(editing, { src: await uploadActivityPicture(classId, f), alt: '', fit: 'cover' }); setNote(''); }
-    catch { setNote('We couldn’t add that picture. Try again. Your square is still here.'); }
+    catch (e) { setNote(whyNotPicture(e, 'We couldn’t add that picture. Try again. Your square is still here.')); }
   };
 
   if (!look) return null;

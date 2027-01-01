@@ -1,4 +1,5 @@
 import { useSoundTurn } from '../lib/useSoundTurn';
+import { withoutPlace } from "../lib/picturePrepare";
 import { hintOf, pressed, tipOf, useShortcutPlace, type ShortcutId } from "../lib/shortcuts";
 import { FileName } from "../components/FileName";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type WheelEvent } from "react";
@@ -343,7 +344,8 @@ function Editor({ initialFile, classId, onSaved, onBack, routeId, becomes, reope
     say("");
     try {
       const list: VideoAsset[] = [];
-      for (const f of files) {
+      for (const given of files) {
+        const f = await withoutPlace(given, 2560);
         const info = await mediaInfo(f);
         const id = await saveAsset(f, { ...fileMeta, name: f.name, kind: info.kind, duration: info.duration }, (n) => setBusy(`Uploading ${f.name} · ${Math.round(n * 100)}%`));
         if (!alive.current) return false;

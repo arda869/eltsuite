@@ -111,7 +111,7 @@ export function FileOfMineToClass(p: ToClass) {
   useEffect(() => { const it = wanted !== null && archive?.find((x) => !wanted.includes(x.id)); if (it) { setWanted(null); setMade('a-' + it.id); } }, [archive, wanted]);
   return <FileToClass<AnyFile> {...p} what={{
     title: 'File', thing: 'file', files, line: (f) => f.line, due: false, made, none: 'No files yet. Upload one, and it’s kept in My Files too.',
-    starts: [{ name: 'Upload a file', about: 'From your computer or phone', accept: '', file: async (f) => {
+    starts: [{ name: 'Upload a file', about: 'From your computer or phone', accept: '', photos: true, file: async (f) => {
       const { uploadKind } = await import('../lib/uploadPlan'), kind = uploadKind(f), was = (archive ?? []).map((x) => x.id).join(' '), id = await upload(me)(f);
       if (kind === 'pdf' && id) { p.onClose(); navigate(addAddress(id, { classId: c.id, topicId: p.topicId }), { state: { from: here } }); return; }
       if (!id) return setWanted(was);

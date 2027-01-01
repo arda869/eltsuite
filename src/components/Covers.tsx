@@ -1,8 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { audioUrl } from '../lib/media';
 import { useImageSrc } from '../lib/imageSrc';
 import { saveImage } from '../lib/media';
+import { openPicture, whyNotPicture } from '../lib/picturePrepare';
+import { usePhotos } from './phone/Photos';
 
 // Class covers: ready-made illustrations in greys with the class colour, or an uploaded picture.
 // Stored on the class as cover: "preset:<key>" or "media:<id>".
@@ -244,7 +246,7 @@ export function CoverArt({ cover, classId, className = '' }: { cover?: string | 
 
 // Shrink an uploaded picture to a wide cover (about 1200 × 400) so it stays small.
 async function coverFromFile(file: File) {
-  const img = await createImageBitmap(file);
+  const img = await openPicture(file);
   const W = 1200;
   const H = 400;
   const c = document.createElement('canvas');
@@ -265,7 +267,6 @@ async function coverFromFile(file: File) {
 }
 
 export function CoverPicker({ classId, value, onChange }: { classId: string; value?: string | null; onChange: (v: string) => void }) {
-  const file = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState('');
   const upload = async (f: File) => {
     setBusy('Uploading…');
@@ -273,20 +274,21 @@ export function CoverPicker({ classId, value, onChange }: { classId: string; val
       const id = await saveImage(classId, await coverFromFile(f));
       onChange('media:' + id);
       setBusy('');
-    } catch {
-      setBusy('We couldn’t use that picture. Try a JPG or PNG.');
+    } catch (e) {
+      setBusy(whyNotPicture(e, 'We couldn’t use that picture. Try a JPG or PNG.'));
     }
   };
+  const photos = usePhotos(([f]) => void upload(f), { title: 'A picture for the cover' });
   const current = value ?? 'preset:waves';
   return (
     <div className="field">
       <span className="row-between">
         Cover
-        <button type="button" className="btn small-btn" onClick={() => file.current?.click()}>
+        <button type="button" className="btn small-btn" onClick={photos.open}>
           Upload a picture…
         </button>
       </span>
-      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      {photos.fields}
       {busy && <span className="hint">{busy}</span>}
       <div className="cover-grid" role="radiogroup" aria-label="Cover">
         {current.startsWith('media:') && (

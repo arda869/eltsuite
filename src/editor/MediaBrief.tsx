@@ -14,6 +14,8 @@ import { aiCallable } from '../lib/aiYes';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { archiveAdd, resourceFolderForClass, saveSound, type ScriptLine } from '../lib/archive';
+import { usePhotos } from '../components/phone/Photos';
+import { whyNotPicture } from '../lib/picturePrepare';
 import { uploadPicture } from '../lib/uploadPicture';
 import { encodeMp3 } from '../lib/audioEncode';
 import { createSpeech, recordingVoiceOptions, type SpeechVoiceOptions } from '../lib/speech';
@@ -254,10 +256,11 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
       setMade({ kind: 'audio', blob: f, url, title: briefLabel(b), script: [], duration, ai: false });
     }
   };
+  const photos = usePhotos(([f]) => void upload(f), { title: 'Use your own picture' });
   const use = async () => {
     if (!made) return;
     setBusy('Saving to My Files…'); setError('');
-    try { await onUse(made); } catch { setError('We couldn’t save the file. Check your connection and try again. What you made is still here.'); setBusy(''); }
+    try { await onUse(made); } catch (e) { setError(whyNotPicture(e, 'We couldn’t save the file. Check your connection and try again. What you made is still here.')); setBusy(''); }
   };
   return (
     <Window title={`${KIND_NAME[b.kind as BriefKind]} to make`} sub={b.kind === 'image' && b.variant ? `Teachers only · ${b.variant}` : 'Teachers only'} steady className="mb-dialog" contained="keys" outsideCloses={false} onClose={onClose} closeDisabled={!!busy}
@@ -265,11 +268,11 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
       actions={<>
         {made ? <>
           <button type="button" className="btn" disabled={!!busy} onClick={() => setMade(null)}>Edit the brief</button>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => (b.kind === 'image' ? photos.open() : file.current?.click())}>Upload instead</button>
           {made.ai && <button type="button" className="btn" disabled={!!busy} onClick={() => void generate()}>Try again</button>}
           <button type="button" className="btn primary" disabled={!!busy} onClick={() => void use()}>Use this</button>
         </> : <>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => file.current?.click()}>Upload instead</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => (b.kind === 'image' ? photos.open() : file.current?.click())}>Upload instead</button>
           <button type="button" className="btn primary" disabled={!!busy || missing.length > 0 || b.kind === 'recording' && !voices || !!stopFor(week, briefUses(b))} onClick={() => void generate()}>Generate</button>
         </>}
       </>}>
@@ -284,7 +287,7 @@ export function BriefDialog({ brief, onBrief, onUse, onClose }: { brief: MediaBr
         {!made && missing.length > 0 && <p className="mb-missing">Add {missing.join(', ')} first.</p>}
         {busy && <div className="mb-busy"><AiLiveLine>{busy}</AiLiveLine>{progress > 0 && <progress aria-label="Progress" value={progress} max={1} />}</div>}
         {error && <p className="error" role="alert">{error}</p>}
-        <input ref={file} type="file" hidden accept={b.kind === 'image' ? 'image/*' : 'audio/*'} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
+        {b.kind === 'image' ? photos.fields : <input ref={file} type="file" hidden accept="audio/*" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />}
     </Window>
   );
 }

@@ -3,6 +3,7 @@ import { useFace } from '../lib/faces';
 import { useEffect, useState, type ReactNode } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { openPicture } from '../lib/picturePrepare';
 
 // A photo as a profile picture: its key is "photo:<uid>", the picture itself in photos/<uid>.
 const photoCache = new Map<string, Promise<string>>();
@@ -12,7 +13,7 @@ export const loadPhoto = (uid: string) => {
   return photoCache.get(uid)!;
 };
 export async function savePhoto(uid: string, file: Blob) {
-  const bmp = await createImageBitmap(file);
+  const bmp = await openPicture(file);
   const side = Math.min(bmp.width, bmp.height);
   const c = document.createElement('canvas');
   c.width = c.height = 256;

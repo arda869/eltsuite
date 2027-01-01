@@ -6,6 +6,7 @@ import { tell } from '../lib/ask';
 import { usePictureUrl, keepPicture } from './media';
 import { downloadFile, FILE_MAX, fileIcon, keepFile } from './files';
 import { fileKindName, sizeText } from '../lib/fileStore';
+import { withoutPlace } from '../lib/picturePrepare';
 import { UiIcon } from '../components/UiIcon';
 import { XmlElement } from 'yjs';
 import type { Picked } from '../media/MediaDialog';
@@ -195,7 +196,7 @@ export const PageCanvas = forwardRef<CanvasHandle, {
     const spot = to ?? nextSpot(320, 56);
     onUploading(1);
     try {
-      const kept = await keepFile(classId, me.uid, page.pid, f);
+      const kept = await keepFile(classId, me.uid, page.pid, await withoutPlace(f));
       onTool({ k: 'type' }); setSel([page.add({ k: 'file', ...kept, x: Math.round(spot.x), y: Math.round(spot.y), w: 320, h: 56 })]);
     } catch (e) { console.error('notebook file', e); void tell(`We couldn’t add “${f.name}”. Check your connection and your storage, then try again.`); }
     finally { onUploading(-1); }
