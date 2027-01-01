@@ -61,7 +61,7 @@ const bare = (x: string) => x.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '');
 /** One quiet line under the words about the word pressed. The word plays as well. */
 function About({ now, first, maybe, back }: { now: string; first?: string; maybe?: string; back?: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState(false), was = bare(first ?? '');
-  if (first === undefined) return <span className="vn-off" role="status">Perhaps: <b className="vn-b">{bare(maybe ?? '')}</b></span>;
+  if (first === undefined) return <span className="vn-off" role="status"><span>Perhaps: <b className="vn-b">{bare(maybe ?? '')}</b></span></span>;
   const put = async () => { setErr(false); setBusy(true); try { await back!(); } catch (e) { console.error(e); setErr(true); setBusy(false); } };
   return (
     <span className="vn-off" role="status">
