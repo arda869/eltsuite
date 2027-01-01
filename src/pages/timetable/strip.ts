@@ -10,7 +10,7 @@ import { useSwipe } from '../../lib/touch';
 // so the days that come into sight are drawn meanwhile.
 
 /** What buttons and dates do with a strip. */
-export type StripHandle = { /** To this time's place. */ to: (t: number) => void; /** So many places on, from where it is going. */ step: (n: number) => void };
+export type StripHandle = { /** To this time's place. */ to: (t: number) => void; /** So many places on, from where it is going. */ step: (n: number) => void; /** To the present hour. */ start?: () => void };
 type Opts = {
   /** What the finger is on. */ el: RefObject<HTMLElement>;
   /** What moves, and its translate when `at` is at the left edge. No layout is read here. */ draw: (at: number) => [HTMLElement | null, string][];

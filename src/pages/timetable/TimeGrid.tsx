@@ -8,7 +8,8 @@ import { addDays, atMinutes, clock, clockRange, dayDiff, hourLabel, isToday, len
 import { buzz, within } from '../../lib/buzz';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { useStrip, type StripHandle } from './strip';
-import { T } from '../../lib/motion';
+import { lessMotion, T } from '../../lib/motion';
+import { Hills, NoLesson, paperOf } from './marks';
 
 // The Day and Week views: hours down the side, a column a day. Drag across empty time to add a
 // session over it; drag a session to move it, or its lower edge to make it longer or shorter.
@@ -19,20 +20,20 @@ import { T } from '../../lib/motion';
 export const HOUR = 48; // px an hour is tall, until two fingers make it taller or shorter
 export const HOURS_FROM = 32, HOURS_TO = 112;
 export const hourFits = (px: number) => Math.max(HOURS_FROM, Math.min(HOURS_TO, px));
-const LEAST = 20; // px: the shortest a session is drawn, so its name can be read and clicked
+const LEAST = 20, LEAST_PHONE = 28; // px: the shortest a session is drawn, so its name can be read and clicked
 /** Days drawn ready on each side, and how a flick goes: one day at a time in Day, several where several are seen. */
 const READY: Record<number, number> = { 1: 2, 3: 3, 7: 4 };
 const EDGE_OF = 30, EDGE_WAIT = 600; // px from the side where what is carried waits, and for how many ms, before the days move on
 const LEAN = 4; // px a pointer moves before a press becomes a drag
 
-export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; edit: boolean; key: string };
+export type GridEv = { o: Occurrence; title: string; lesson?: string; color: string; sub: string; where: string; online: boolean; deep?: string; /** What is on now, or comes next, and when: “In 40 minutes” (a phone). */ soon?: string; /** No lesson chosen for it yet (a phone). */ bare?: boolean; edit: boolean; key: string };
 type Drag =
   | { kind: 'create'; day: number; a: number; b: number; moved: boolean }
   | { kind: 'move'; ev: GridEv; dd: number; dm: number; moved: boolean; finger?: boolean }
   | { kind: 'resize'; ev: GridEv; mins: number; moved: boolean };
 
 /** What a touch screen needs for days without an end. */
-export type DayStrip = { /** The sessions of any days. */ evsIn: (from: number, to: number) => GridEv[]; handle: MutableRefObject<StripHandle | null>; frame: RefObject<HTMLElement>; starts: () => void; /** It passes this day, at the left. */ passes: (day: number) => void; rests: (day: number) => void };
+export type DayStrip = { /** The sessions of any days. */ evsIn: (from: number, to: number) => GridEv[]; handle: MutableRefObject<StripHandle | null>; frame: RefObject<HTMLElement>; starts: () => void; /** It passes this day, at the left. */ passes: (day: number) => void; rests: (day: number) => void; /** The look on a phone; and it is told whether the present hour can be seen. */ look: boolean; nowSeen: (seen: boolean) => void };
 export function TimeGrid({
   days,
   evs,
@@ -83,12 +84,35 @@ export function TimeGrid({
     throws: see === 1 ? 180 : 320, most: see === 1 ? 3 : 2 * see + 1, longest: see === 1 ? T.pane * 2 : T.pane * 3.5, near: Math.max(3, 2 * see),
     need: (first, last) => setDrawn((d) => (first - 1 >= d.a && last + see <= d.b ? d : { ...d, a: first - ready, b: last + see - 1 + ready })),
     starts: () => { strip!.frame.current?.setAttribute('data-moving', ''); strip!.starts(); },
-    passes: (at) => strip!.passes(dayAt(Math.round(at))),
-    rests: (at) => { if (at === drawn.at) strip!.frame.current?.removeAttribute('data-moving'); setDrawn((d) => (d.at === at && d.a === at - ready && d.b === at + see - 1 + ready ? d : { at, a: at - ready, b: at + see - 1 + ready })); strip!.rests(dayAt(at)); },
+    passes: (at) => { strip!.passes(dayAt(Math.round(at))); label(Math.round(at)); },
+    rests: (at) => { arrives(at); if (at === drawn.at) strip!.frame.current?.removeAttribute('data-moving'); setDrawn((d) => (d.at === at && d.a === at - ready && d.b === at + see - 1 + ready ? d : { at, a: at - ready, b: at + see - 1 + ready })); strip!.rests(dayAt(at)); },
   });
-  useLayoutEffect(() => { if (strip) strip.handle.current = { to: (t) => moves.to(dayDiff(origin, t)), step: (n) => moves.to(moves.goal() + n) }; return () => { if (strip) strip.handle.current = null; }; });
+  useLayoutEffect(() => { if (strip) strip.handle.current = { to: (t) => moves.to(dayDiff(origin, t)), step: (n) => moves.to(moves.goal() + n), start: () => rollTo(nowTop()) }; return () => { if (strip) strip.handle.current = null; }; });
   // What was said about the days that were left is gone once the page has the new ones.
   useEffect(() => { strip?.frame.current?.removeAttribute('data-moving'); }, [drawn.at, days[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A phone. Days that aren't today start at their first session, or at the usual time; today is at the present hour. So nothing
+  // of a morning is out of sight above without a sign, and coming back to today is coming back to now.
+  const look = !!strip?.look, nowMark = useRef<HTMLSpanElement>(null);
+  const has = (at: number) => { const n = dayDiff(dayAt(at), startOfDay(Date.now())); return n >= 0 && n < see; };
+  const nowTop = () => Math.max(0, (minutesOf(Date.now()) / 60) * hour - (scroll.current?.clientHeight ?? 0) * 0.3);
+  const firstTop = (at: number) => { const d = dayAt(at), its = strip!.evsIn(d, addDays(d, see)).filter((e) => e.o.start >= d); return Math.max(0, (Math.min(...its.map((e) => minutesOf(e.o.start) / 60), its.length ? 24 : 8) - 0.5) * hour); };
+  const rollTo = (top: number) => scroll.current?.scrollTo({ top, behavior: lessMotion(scroll.current) ? 'auto' : 'smooth' });
+  const arrives = (at: number) => {
+    label(at);
+    if (!look || at === drawn.at || carried.current !== null || !scroll.current) return;
+    if (has(at)) { if (!has(drawn.at)) rollTo(nowTop()); } else if (firstTop(at) < scroll.current.scrollTop) rollTo(firstTop(at));
+  };
+  /** The present time is beside the hours while today is in sight. */
+  const label = (at: number) => { if (nowMark.current) nowMark.current.hidden = !has(at); };
+  useEffect(() => {
+    const el = scroll.current;
+    if (!look || !el) return;
+    let frame = 0;
+    const seen = () => { frame = 0; const y = (minutesOf(Date.now()) / 60) * hour; strip!.nowSeen(y > el.scrollTop && y < el.scrollTop + el.clientHeight); };
+    const moved = () => { frame ||= requestAnimationFrame(seen); };
+    seen(); el.addEventListener('scroll', moved, { passive: true });
+    return () => { cancelAnimationFrame(frame); el.removeEventListener('scroll', moved); };
+  }, [look, hour]); // eslint-disable-line react-hooks/exhaustive-deps
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const eat = useRef(false); // the click after a drag is not a click
@@ -111,6 +135,7 @@ export function TimeGrid({
   useLayoutEffect(() => {
     const el = scroll.current;
     if (!el) return;
+    if (look) { el.scrollTop = has(0) ? nowTop() : firstTop(0); return; }
     const first = Math.min(...evs.map((e) => minutesOf(e.o.start) / 60), 8);
     const now = days.some(isToday) ? new Date().getHours() : 0;
     const view = el.clientHeight / hour;
@@ -314,7 +339,7 @@ export function TimeGrid({
   const columns = shown.map((d) => {
     const list = byDay.get(d)!, g = ghost?.day === d ? ghost : wait?.day === d ? wait : null, has = (key?: string | null) => (key && list.some((e) => e.key === key) ? key : null);
     return <DayCol key={d} d={d} list={list} hour={hour} minute={minute} today={isToday(d)} dir={strip ? undefined : dir} left={put(d)?.left} width={put(d)?.width} out={out(d)} acts={acts}
-      cols={cols} picked={has(picked)} lifted={has(moving?.ev.key)} landing={landsOn === d ? moving : null} sizing={sizing && has(sizing.ev.key) ? sizing : null} a={g?.a} b={g?.b} title={(!ghost && pending?.title) || ''} over={over?.day === d && !drag && !pending && !picked ? over.a : null} />;
+      cols={cols} see={look ? see : 0} picked={has(picked)} lifted={has(moving?.ev.key)} landing={landsOn === d ? moving : null} sizing={sizing && has(sizing.ev.key) ? sizing : null} a={g?.a} b={g?.b} title={(!ghost && pending?.title) || ''} over={over?.day === d && !drag && !pending && !picked ? over.a : null} />;
   });
   return (
     <div ref={grid} className={'ttb-grid' + (drag?.moved ? ' dragging' : '')} data-cols={days.length} data-strip={strip ? '' : undefined} data-swiped={strip ? '' : undefined}>
@@ -326,10 +351,11 @@ export function TimeGrid({
         <div className="ttb-body" style={{ ...cs, height: 24 * hour, ['--hour' as string]: `${hour}px` }}>
           <div className="ttb-hours" aria-hidden="true">
             {Array.from({ length: 23 }, (_, i) => (
-              <span key={i} style={{ top: (i + 1) * hour }}>
+              <span key={i} className={look && has(drawn.at) && Math.abs((i + 1) * hour - (minutesOf(now) / 60) * hour) < 18 ? 'is-near' : undefined} style={{ top: (i + 1) * hour }}>
                 {hourLabel(i + 1)}
               </span>
             ))}
+            {look && <span ref={nowMark} className="ttb-now-at" hidden={!has(drawn.at)} style={{ top: (minutesOf(now) / 60) * hour }}>{clock(now)}</span>}
           </div>
           {strip ? <div className="ttb-win" ref={win}><div className="ttb-rail" data-swiped="" ref={(el) => (rails.current[0] = el)}>{columns}</div></div> : columns}
         </div>
@@ -366,13 +392,14 @@ const DayHead = memo(function DayHead({ past, ...o }: OfDay & { past: boolean })
 });
 
 /** A day, with its sessions. */
-const DayCol = memo(function DayCol({ list, hour, minute, cols, picked, lifted, landing, sizing, a, b, title, over, ...o }: OfDay & {
-  list: GridEv[]; hour: number; /** Now: what is over, and the line. */ minute: number; cols: MutableRefObject<Map<number, HTMLDivElement>>; picked: string | null; lifted: string | null;
+const DayCol = memo(function DayCol({ see, list, hour, minute, cols, picked, lifted, landing, sizing, a, b, title, over, ...o }: OfDay & {
+  /** A phone: how many days are side by side. */ see: number; list: GridEv[]; hour: number; /** Now: what is over, and the line. */ minute: number; cols: MutableRefObject<Map<number, HTMLDivElement>>; picked: string | null; lifted: string | null;
   landing: Extract<Drag, { kind: 'move' }> | null; sizing: Extract<Drag, { kind: 'resize' }> | null; /** From and to, in minutes: what is being added. */ a?: number; b?: number; title: string; /** The empty time under the mouse. */ over: number | null;
 }) {
-  const { d, today, dir, out, acts } = o, PX = hour / 60, now = minute * 60000;
+  const { d, today, dir, out, acts } = o, PX = hour / 60, now = minute * 60000, least = see ? LEAST_PHONE : LEAST, [l, w] = see === 7 ? [1, 3] : see === 3 ? [2, 4] : [4, 16];
   return (
     <div
+      data-day={d}
       ref={(el) => void (el ? cols.current.set(d, el) : cols.current.delete(d))}
       data-dir={dir}
       data-swiped=""
@@ -394,21 +421,21 @@ const DayCol = memo(function DayCol({ list, hour, minute, cols, picked, lifted, 
         acts.current.begin(e, { kind: 'create', day: d, a: m, b: m, moved: false }, d);
       }}
     >
-      {lanes(list, PX).map(({ ev, lane, of }) => {
+      {lanes(list, PX, least).map(({ ev, lane, of }) => {
         const o = ev.o;
         const resizing = sizing?.ev.key === ev.key ? sizing : null;
         const on = o.start < d; // the rest of one that began the day before
         const mins = on ? (o.end >= addDays(d, 1) ? 1440 : minutesOf(o.end)) : resizing ? resizing.mins : (Math.min(o.end, addDays(d, 1)) - o.start) / 60000;
         const st = on ? 0 : minutesOf(o.start);
-        const style = { top: st * PX, height: Math.max(LEAST, mins * PX - 2), left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color } as CSSProperties;
-        return <Block key={ev.key} ev={ev} on={on} style={style} mins={mins} start={o.start} cls={(lifted === ev.key ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && (e.pointerType === 'touch' ? acts.current.lift(e, ev, d) : acts.current.begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, d))} onClick={(el) => acts.current.pick(ev, el)} />;
+        const style = { top: st * PX, height: Math.max(least, mins * PX - 2), ...(see ? { left: `calc((100% - ${w}px) * ${lane / of} + ${l}px)`, width: `calc((100% - ${w}px) / ${of} - ${lane < of - 1 ? (see === 1 ? 4 : 2) : 0}px)`, ...paperOf(ev) } : { left: `calc(${(lane / of) * 100}% + 2px)`, width: `calc(${100 / of}% - ${of > 1 ? 3 : 8}px)`, ['--ev' as string]: ev.color }) } as CSSProperties;
+        return <Block key={ev.key} ev={ev} tall={see ? Math.max(least, mins * PX - 2) : 0} narrow={see === 7} half={of > 1} on={on} style={style} mins={mins} start={o.start} cls={(lifted === ev.key ? ' lifted' : '') + (resizing ? ' sizing' : '') + (picked === ev.key ? ' picked' : '') + (o.end < now ? ' past' : '')} onDown={(e, kind) => ev.edit && (e.pointerType === 'touch' ? acts.current.lift(e, ev, d) : acts.current.begin(e, kind === 'resize' ? { kind, ev, mins: Math.round((o.end - o.start) / 60000), moved: false } : { kind: 'move', ev, dd: 0, dm: 0, moved: false }, d))} onClick={(el) => acts.current.pick(ev, el)} />;
       })}
       {landing && (() => {
         const o = landing.ev.o;
         const mins = (o.end - o.start) / 60000;
         const st = Math.max(0, Math.min(1440 - SNAP, minutesOf(o.start) + landing.dm));
         const start = atMinutes(d, st);
-        return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(LEAST, Math.min(mins, 1440 - st) * PX - 2), left: '2px', width: 'calc(100% - 8px)', ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls={' landing' + (landing.finger ? ' by-finger' : '')} />;
+        return <Block ev={landing.ev} preview style={{ top: st * PX, height: Math.max(least, Math.min(mins, 1440 - st) * PX - 2), left: see ? l : '2px', width: `calc(100% - ${see ? w : 8}px)`, ['--ev' as string]: landing.ev.color } as CSSProperties} mins={mins} start={start} cls={' landing' + (landing.finger ? ' by-finger' : '')} />;
       })()}
       {over !== null && (
         <div className="ttb-slot" style={{ top: over * PX, height: Math.min(60, 1440 - over) * PX - 2 }} aria-hidden="true">
@@ -416,7 +443,7 @@ const DayCol = memo(function DayCol({ list, hour, minute, cols, picked, lifted, 
         </div>
       )}
       {a !== undefined && b !== undefined && (
-        <div className="ttb-ghost" style={{ top: a * PX, height: Math.max(LEAST, (b - a) * PX - 2) }}>
+        <div className="ttb-ghost" style={{ top: a * PX, height: Math.max(least, (b - a) * PX - 2) }}>
           <b>{title || '(No title)'}</b>
           <span>{clockRange(atMinutes(d, a), atMinutes(d, b))}</span>
         </div>
@@ -426,14 +453,26 @@ const DayCol = memo(function DayCol({ list, hour, minute, cols, picked, lifted, 
   );
 });
 
-function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { ev: GridEv; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; on?: boolean; onDown?: (e: React.PointerEvent<HTMLElement>, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
+function Block({ ev, tall = 0, narrow = false, half = false, style, mins, start, cls, preview, on, onDown, onClick }: { ev: GridEv; /** A phone: how high it is drawn, in px. What fits is shown. */ tall?: number; /** In a week: the name and the time. */ narrow?: boolean; /** Beside another one. */ half?: boolean; style: CSSProperties; mins: number; start: number; cls: string; preview?: boolean; on?: boolean; onDown?: (e: React.PointerEvent<HTMLElement>, kind: 'move' | 'resize') => void; onClick?: (at: Anchor) => void }) {
   const o = ev.o;
-  const short = mins <= 35, tight = mins <= 20 ? ' tight' : '';
+  const short = tall ? tall < 36 : mins <= 35, tight = tall ? (tall < 36 ? ' tight' : tall < 50 ? ' snug' : '') : mins <= 20 ? ' tight' : '';
   const end = start + mins * 60000;
   const when = clockRange(start, preview || cls.includes('sizing') ? end : o.end);
   const time = on ? `Until ${clock(o.end)}` : clock(start);
-  const label = `${ev.title}, ${said(start, { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}`;
-  const body = (
+  const label = `${ev.soon && !preview ? `${ev.soon}: ` : ''}${ev.title}, ${said(start, { weekday: 'long', day: 'numeric', month: 'long' })}, ${when}, ${ev.where}${ev.sub ? ', ' + ev.sub : ''}${ev.bare && ev.sub !== 'No lesson yet' ? ', no lesson yet' : ''}`;
+  const body = tall ? (
+    <>
+      {ev.deep && <Hills />}
+      {short ? <span className="ttb-ev-line"><b>{ev.title}</b>{narrow ? '' : `, ${time}`}</span> : (
+        <>
+          <b>{ev.title}</b>
+          {narrow ? <span className="ttb-ev-wk">{time}</span> : <span>{[time, ev.soon ?? ev.lesson ?? ev.where].join(' · ')}</span>}
+          {tall >= 68 && !narrow && <span>{ev.soon ? (ev.online && ev.sub) || ev.where : ev.lesson ? ev.where : ev.sub}</span>}
+        </>
+      )}
+      {(ev.bare || (ev.online && !short)) && !(narrow && half) && <span className="ttb-ev-i">{ev.bare && <NoLesson />}{ev.online && !short && <UiIcon name="video" size={16} />}</span>}
+    </>
+  ) : (
     <>
       {short ? (
         <span className="ttb-ev-line">
@@ -485,8 +524,8 @@ function Block({ ev, style, mins, start, cls, preview, on, onDown, onClick }: { 
 }
 
 // Sessions at the same time sit side by side. A very short one ends where it is drawn to end.
-function lanes(list: GridEv[], px: number) {
-  const drawnEnd = (o: Occurrence) => Math.max(o.end, o.start + ((LEAST + 2) / px) * 60000);
+function lanes(list: GridEv[], px: number, least: number) {
+  const drawnEnd = (o: Occurrence) => Math.max(o.end, o.start + ((least + 2) / px) * 60000);
   const sorted = [...list].sort((a, b) => a.o.start - b.o.start || drawnEnd(b.o) - drawnEnd(a.o));
   const out: { ev: GridEv; lane: number; of: number }[] = [];
   let cluster: { ev: GridEv; lane: number; of: number }[] = [];

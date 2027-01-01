@@ -1,6 +1,7 @@
 import { said } from '../../lib/said';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { usePhone } from '../../lib/useMedia';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { onPhone, usePhone } from '../../lib/useMedia';
+import { Hills, NoLesson, paperOf } from './marks';
 import { UiIcon } from '../../components/UiIcon';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
@@ -8,6 +9,20 @@ import { addDays, addMonths, clock, clockRange, isToday, monthStart, sameDay, st
 
 /** One session in a list: its time, its name and where it is. */
 export function SessionRow({ ev, picked, onPick, onDown }: { ev: GridEv; picked: boolean; onPick: (ev: GridEv, at: Anchor) => void; onDown?: (e: React.PointerEvent<HTMLElement>) => void }) {
+  if (onPhone()) {
+    const past = ev.o.end < Date.now();
+    return (
+      <button type="button" data-occ={ev.key} data-called={`${ev.title}, ${clock(ev.o.start)}`} className={'ttb-srow' + (picked ? ' picked' : '') + (past ? ' past' : '') + (ev.deep ? ' next' : '')} style={paperOf(ev)} onPointerDown={onDown} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
+        {ev.deep && <Hills />}
+        <span className="ttb-srow-t"><b>{clock(ev.o.start)}</b><span>{clock(ev.o.end)}</span></span>
+        <span className="ttb-srow-n">
+          <b>{ev.title}</b>
+          <span className="hint">{[ev.soon, ev.sub === 'No lesson yet' || ev.sub === 'Meeting' ? '' : ev.sub, ev.where].filter(Boolean).join(' · ')}</span>
+        </span>
+        <span className="ttb-srow-i">{ev.bare && <><NoLesson /><span className="ttb-sr">No lesson yet</span></>}{ev.online && <UiIcon name="video" size={18} />}</span>
+      </button>
+    );
+  }
   return (
   <button type="button" data-occ={ev.key} data-called={`${ev.title}, ${clock(ev.o.start)}`} className={'ttb-srow' + (picked ? ' picked' : '') + (ev.o.end < Date.now() ? ' past' : '')} style={{ ['--ev' as string]: ev.color } as CSSProperties} onPointerDown={onDown} onClick={(e) => onPick(ev, e.currentTarget.getBoundingClientRect())}>
     <i aria-hidden="true" />
@@ -57,7 +72,7 @@ function ScheduleDay({ d, list, month, today, picked, onPick, onDay }: { d: numb
           </span>
         </button>
         <div className="ttb-sday-l">
-          {!list.length && <span className="ttb-sday-none">Nothing today</span>}
+          {!list.length && <span className="ttb-sday-none">{today ? 'Nothing today' : 'Nothing on this day'}</span>}
           {list.map((ev) => (
             <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} />
           ))}
@@ -73,15 +88,16 @@ const KeptDay = memo(ScheduleDay, (a, b) => a.d === b.d && a.month === b.month &
 const PART = 28, YEAR = 13; // days added at a time; and how many such parts are looked through for one with something in it
 /** The Schedule on a touch screen: it goes on as far as there are sessions, down and up. Earlier days are put in above only
     while nothing moves, so what is being read stays where it is. */
-export function EndlessSchedule({ from, evsIn, picked, onPick, onDay, passes }: { from: number; evsIn: (from: number, to: number) => GridEv[]; picked: string | null; onPick: (ev: GridEv, at: Anchor) => void; onDay: (d: number) => void; /** This day is at the top. */ passes: (day: number) => void }) {
+export function EndlessSchedule({ empty, from, evsIn, picked, onPick, onDay, passes }: { /** What is there when nothing is on at all. */ empty?: ReactNode; from: number; evsIn: (from: number, to: number) => GridEv[]; picked: string | null; onPick: (ev: GridEv, at: Anchor) => void; onDay: (d: number) => void; /** This day is at the top. */ passes: (day: number) => void }) {
   const [parts, setParts] = useState({ a: -1, b: 1 }); // from `from`, in parts
-  const box = useRef<HTMLDivElement>(null), later = useRef<HTMLDivElement>(null), tall = useRef<{ a: number; height: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null), later = useRef<HTMLDivElement>(null), tall = useRef<{ a: number; height: number } | null>(null), stands = useRef(0);
   const at = (n: number) => addDays(from, n * PART), part = (n: number) => evsIn(at(n), at(n + 1)).filter((e) => e.o.start >= at(n) && e.o.start < at(n + 1));
   const byDay = new Map<number, GridEv[]>();
   for (let n = parts.a; n < parts.b; n++) for (const e of part(n)) { const d = startOfDay(e.o.start), l = byDay.get(d); if (l) l.push(e); else byDay.set(d, [e]); }
   for (const l of byDay.values()) l.sort((a, b) => a.o.start - b.o.start);
   const none = !byDay.size, today = startOfDay(Date.now());
-  if (today >= at(parts.a) && today < at(parts.b) && !byDay.has(today)) byDay.set(today, []);
+  if (!(none && empty) && today >= at(parts.a) && today < at(parts.b) && !byDay.has(today)) byDay.set(today, []);
+  if (!none && !byDay.has(from)) byDay.set(from, []); // it begins at the day that was asked for
   const days = [...byDay.keys()].sort((a, b) => a - b);
   const now = useRef({ onPick, onDay, more: (_: 1 | -1) => {}, passes });
   const more = (way: 1 | -1) => {
@@ -92,8 +108,17 @@ export function EndlessSchedule({ from, evsIn, picked, onPick, onDay, passes }: 
 
   useLayoutEffect(() => {
     const el = box.current!, was = tall.current;
-    later.current!.style.minHeight = `${el.clientHeight}px`; // the day it opens at can be at the top, however little comes after it
-    if (!was) el.scrollTop = later.current!.offsetTop - el.offsetTop; else if (was.a !== parts.a) el.scrollTop += el.scrollHeight - was.height;
+    later.current!.style.minHeight = none ? '' : `${el.clientHeight}px`; // the day it opens at can be at the top, however little comes after it
+    // Until somebody has moved it, it stays where it opens, whatever comes in meanwhile.
+    if (!was || Math.abs(el.scrollTop - stands.current) < 2) {
+      el.scrollTop += later.current!.getBoundingClientRect().top - el.getBoundingClientRect().top - (onPhone() ? 16 : 0);
+      // Today opens at what is on or next, with the one before it, faded, over it.
+      const day = onPhone() && from === today ? el.querySelector(`[data-sday="${today}"]`) : null, row = day?.querySelector<HTMLElement>('.ttb-srow:not(.past)') ?? [...(day?.querySelectorAll<HTMLElement>('.ttb-srow') ?? [])].pop();
+      const over = row?.previousElementSibling;
+      if (over?.classList.contains('ttb-srow')) el.scrollTop += over.getBoundingClientRect().top - el.getBoundingClientRect().top - 16;
+      stands.current = el.scrollTop;
+    }
+    else if (was.a !== parts.a) el.scrollTop += el.scrollHeight - was.height;
     tall.current = { a: parts.a, height: el.scrollHeight };
   });
   useEffect(() => {
@@ -120,13 +145,13 @@ export function EndlessSchedule({ from, evsIn, picked, onPick, onDay, passes }: 
     <div className="ttb-sched is-endless" ref={box}>
       <div className="ttb-sched-in">{days.slice(0, cut).map((d, i) => row(d, i))}</div>
       <div className="ttb-sched-in" ref={later}>
-        {none && (
+        {none && (empty ?? (
           <div className="ttb-empty">
             <UiIcon name="calendar" size={28} />
             <b>Nothing in the calendar yet</b>
             <span className="hint">Add a class or a meeting with + Add.</span>
           </div>
-        )}
+        ))}
         {days.slice(cut).map((d, i) => row(d, cut + i))}
       </div>
     </div>

@@ -2,7 +2,7 @@ import { setDoc } from 'firebase/firestore';
 import { ShareOut } from '../components/ShareOut';
 import { useBackCloses, usePageSwipe, byTouch } from '../lib/touch';
 import { hasVideoRoom, modeOfItem } from '../lib/lessonMode';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { TopBar } from '../components/TopBar';
@@ -22,14 +22,18 @@ import { typingIn } from '../lib/keys';
 import { covered, hintOf, pressed, tipOf, useNewHere, useShortcutPlace } from '../lib/shortcuts';
 import { openShortcuts } from '../components/Shortcuts';
 import { IconBtn, UiIcon } from '../components/UiIcon';
-import { PhoneMain, PhoneSheet, usePhone } from '../components/phone';
+import { PhoneMain, usePhone } from '../components/phone';
+import { onPhone } from '../lib/useMedia';
 import { openMenu, openMenuAt, type MenuItem } from '../components/ContextMenu';
 import { updateItem, type Item } from '../lib/classes';
 import { nextLesson } from '../lib/classList';
 import { PickSheet } from '../components/phone/PickSheet';
 import { PhoneMonth } from './timetable/PhoneMonth';
 import type { StripHandle } from './timetable/strip';
-import { addDays, addMonths, clockRange, lengthText, longDay, MINS, mondayOf, monthDiff, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
+import { makePassing, usePassing, type Passing } from './timetable/passing';
+import { GoSheet, PhoneTop, ViewSheet } from './timetable/PhoneTop';
+import { Hills } from './timetable/marks';
+import { addDays, addMonths, clockRange, isToday, lengthText, longDay, MINS, mondayOf, monthDiff, monthStart, niceStart, shortDay, span, spanTitle, startOfDay, step, usualMinutes, VIEWS, type View } from './timetable/dates';
 import { HOUR, hourFits, HOURS_FROM, HOURS_TO, TimeGrid, type GridEv } from './timetable/TimeGrid';
 import { MonthGrid } from './timetable/MonthGrid';
 import { EndlessSchedule, MiniMonth, Schedule } from './timetable/Schedule';
@@ -49,6 +53,7 @@ import { strongAccent } from '../lib/lessonStyle';
 import { SessionDialog } from './timetable/SessionDialog';
 import { Pop, ScopeAsk, ToastBar, type Anchor, type ScopeReq, type Toast } from './timetable/Pop';
 import './timetable.css';
+import './timetable/phone-look.css';
 
 // Timetable: classes and meetings by day, week, month or as a list. Class sessions open the
 // lesson and the class's video room; meetings get a call room when they start, and everyone
@@ -71,7 +76,7 @@ const store = {
     }
   },
 };
-const HOUR_MS = 3600e3;
+const HOUR_MS = 3600e3, HOUR_PHONE = 56;
 const NARROW = '(max-width: 700px), (max-width: 950px) and (max-height: 500px) and (pointer: coarse)'; // a phone on its side too
 const narrowNow = () => window.matchMedia(NARROW).matches;
 function useNarrow() {
@@ -126,7 +131,8 @@ function Week() {
   // left edge, when that isn't where the view itself would start. The heading goes along with it, without drawing the page again.
   const touch = byTouch(), strip = useRef<StripHandle | null>(null), head = useRef(makePassing()).current;
   const [left, setLeft] = useState<number | null>(null);
-  const [hour, setHourNow] = useState(() => hourFits(Number(store.get('hour')) || HOUR));
+  const nowSeen = useRef(makePassing()).current, [dating, setDating] = useState(false), [again, setAgain] = useState(0); // a phone: the sheet of months; and the Schedule from its start again
+  const [hour, setHourNow] = useState(() => hourFits(Number(store.get('hour')) || (onPhone() ? HOUR_PHONE : HOUR)));
   const setHour = (px: number) => (setHourNow(px), store.set('hour', String(px)));
   const [side, setSide] = useState(() => store.get('side') !== '0');
   const [drawer, setDrawer] = useState(false);
@@ -220,10 +226,14 @@ function Week() {
   const start = (o: Occurrence) => void startSession(o, itemOf(o), cls(o.s.classId), me, navigate, !teachesOnline(o));
   const rooms = useRooms({ classes: active, coming, waiting: inVideo, calls, teachesOnline, onStart: start });
   // The time and place under a session's name: online, the room it is in, or who is waiting.
+  // On a phone only what is on now, or comes next, stands out, and says when.
+  const nextUp = phone ? [...coming, ...loneIn(startOfDay(Date.now()), Date.now() + 14 * 864e5)].filter((o) => o.end > Date.now() && shown(o)).sort((a, b) => a.start - b.start)[0] : undefined;
+  const soonIn = (o: Occurrence) => { const m = Math.ceil((o.start - Date.now()) / 60000); return m <= 0 ? 'On now' : m < 60 ? `In ${m} ${m === 1 ? 'minute' : 'minutes'}` : 'Next'; };
   const draw = (o: Occurrence): GridEv => {
+    const next = !!nextUp && nextUp.s.id === o.s.id && nextUp.week === o.week, meeting = o.s.kind === 'meeting';
     const color = colorOf(o);
     const waits = ownRoom(o) && isNow(o, 60) ? (inVideo[o.s.classId!] ?? []).length : 0;
-    return { o, title: nameOf(o) || 'Untitled', lesson: !waits && itemOf(o)?.title !== nameOf(o) ? itemOf(o)?.title : undefined, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), deep: (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
+    return { o, title: nameOf(o) || 'Untitled', lesson: !waits && itemOf(o)?.title !== nameOf(o) ? itemOf(o)?.title : undefined, color, sub: subOf(o), where: waits ? `${waits} waiting` : teachesOnline(o) ? 'Online' : o.s.place?.trim() || 'In person', online: teachesOnline(o), soon: next ? soonIn(o) : undefined, bare: phone && !meeting && o.end > Date.now() && !itemOf(o), deep: phone ? (next ? (meeting ? '#4f4a43' : theme(cls(o.s.classId)?.themeColor).text) : undefined) : (waits > 0 || isNow(o)) && o.s.kind === 'class' ? strongAccent(theme(cls(o.s.classId)?.themeColor).accent) : undefined, edit: mine(o), key: o.s.id + ':' + o.week };
   };
   const evs: GridEv[] = all.map(draw);
   // Their lessons as a learner, marked “Learning”. A click opens the class as its learner.
@@ -248,7 +258,7 @@ function Week() {
       had.set(key, list);
       return list;
     };
-  }, [sessions, items, active, learning, hidden, waiting, minute]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sessions, items, active, learning, hidden, waiting, minute, phone]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickedKey = picked?.ev.key ?? null;
   // Dots in the small month: which days have something on.
   const busyDays = useMemo(() => {
@@ -261,14 +271,15 @@ function Week() {
   const go = (d: number) => {
     closeAll();
     if (strips && strip.current) return strip.current.step(view === 'week' ? 7 * d : view === 'three-days' ? 3 * d : d);
+    if (endless && phone) return jump(addDays(mondayOf(head.now() ?? anchor), 7 * d)); // a week begins on its Monday
     setDir(d); setAnchor((a) => step(view, endless ? head.now() ?? a : a, d)); head.set(null);
   };
   const page = useRef<HTMLDivElement>(null);
   usePageSwipe(page, !strips, { can: () => true, go, arrives: true }, `${view} ${strips}`);
   const jump = (d: number) => {
-    closeAll(); setDir(d === anchor ? 0 : d > anchor ? 1 : -1); setAnchor(startOfDay(d)); setLeft(null); head.set(null);
+    closeAll(); setDir(d === anchor ? 0 : d > anchor ? 1 : -1); setAnchor(startOfDay(d)); setLeft(null); head.set(endless ? startOfDay(d) : null); setAgain((n) => n + 1);
     if (narrowNow()) setDrawer(false);
-    if (strips) strip.current?.to(view === 'week' ? mondayOf(d) : startOfDay(d));
+    if (strips) { strip.current?.to(view === 'week' ? mondayOf(d) : startOfDay(d)); if (isToday(d)) strip.current?.start?.(); } // today is now
   };
   const setView = (v: View) => (closeAll(), setDir(0), setLeft(null), head.set(null), setViewNow(v), store.set('view', v));
   const restsAt = (day: number) => {
@@ -292,9 +303,10 @@ function Week() {
     return niceStart(day, (d) => usualMinutes(starts, d));
   };
   const newFor = () => (lastClass && cls(lastClass) ? lastClass : active[0]?.id) ?? null;
+  const lookedAt = () => (endless ? head.now() ?? anchor : anchor); // the day a new one is for
   const fresh = (): Partial<Session> => {
     const classId = newFor();
-    return { kind: active.length ? 'class' : 'meeting', start: offered(anchor, classId), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
+    return { kind: active.length ? 'class' : 'meeting', start: offered(lookedAt(), classId), mins: 60, weeks: 1, online: !classId || meetsOnline(classId), classId };
   };
   const addNew = () => (closeAll(), setIsNew(true), setEditing(fresh()));
   // Just added: Undo takes it out again. A lesson it was made for goes back to the date it had.
@@ -459,11 +471,12 @@ function Week() {
   const place = (id: string) => { const i = rooms.findIndex((r) => r.key === 'c:' + id); return i < 0 ? rooms.length : i; };
   const inShow = [...active].sort((a, b) => place(a.id) - place(b.id));
   const today = startOfDay(Date.now());
+  const blank = phone && !!classes && !sessions.length && !loneIn(today - 365 * 864e5, today + 365 * 864e5).length && !learning.some((c) => c.sessions.length); // a first look: nothing was ever put in
   const ps = picked?.ev.o.s;
   // What is at the side on a computer, and in a sheet on a phone.
   const sideParts = (
     <>
-      <MiniMonth anchor={anchor} from={view === "day" || view === "three-days" || view === "week" ? from : 0} to={view === "day" || view === "three-days" || view === "week" ? to : 0} busy={(d) => busyDays.has(d)} onPick={(d) => jump(d)} />
+      {!phone && <MiniMonth anchor={anchor} from={view === "day" || view === "three-days" || view === "week" ? from : 0} to={view === "day" || view === "three-days" || view === "week" ? to : 0} busy={(d) => busyDays.has(d)} onPick={(d) => jump(d)} />}
       <VideoRooms rooms={rooms} hasClasses={!classes || active.length > 0} />
       <section className="ttb-sec" aria-labelledby="ttb-call-h">
         <h2 className="ttb-side-h" id="ttb-call-h">
@@ -530,7 +543,7 @@ function Week() {
         <MainNav on="home" />
       </TopBar>
       <h1 className="ttb-sr">Calendar</h1>
-      <main className={'ttb' + (drawer ? ' drawer' : '')}>
+      <main className={'ttb' + (drawer ? ' drawer' : '') + (phone ? ' is-phone' : '')}>
         {!phone && <aside className="ttb-side" aria-label="Days and calendars">
           <button type="button" className="ttb-new" onClick={() => (setDrawer(false), addNew())}>
             <UiIcon name="plus" size={20} />
@@ -538,11 +551,12 @@ function Week() {
           </button>
           {sideParts}
         </aside>}
-        {drawer && phone && <PhoneSheet title="Days and calendars" className="ttb-sheet" onClose={() => setDrawer(false)}>{sideParts}</PhoneSheet>}
+        {drawer && phone && <ViewSheet view={view} onView={(v) => { setDrawer(false); if (v !== view) setView(v); }} onClose={() => setDrawer(false)}>{sideParts}</ViewSheet>}
+        {dating && phone && <GoSheet day={lookedAt()} evsIn={evsIn} onDay={(d) => { setDating(false); jump(d); }} onClose={() => setDating(false)} />}
         {drawer && !phone && <div className="ttb-drawer-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />}
         <section className="ttb-main" aria-label="Calendar">
           {narrow && rooms.find((r) => r.hot) && <OnNow room={rooms.find((r) => r.hot)!} />}
-          <header className="ttb-bar">
+          {phone ? <><Heading view={view} day={left ?? anchor} passing={head} narrow={narrow} free={strips} month={endless} /><PhoneTop view={view} day={left ?? anchor} passing={head} nowSeen={nowSeen} evsIn={evsIn} open={dating ? 'month' : drawer ? 'views' : null} onMonth={() => (closeAll(), setDating(true))} onViews={() => (closeAll(), setDrawer(true))} onToday={() => jump(today)} onDay={jump} /></> : <header className="ttb-bar">
             <IconBtn icon="calendar" label={narrow ? 'Days and calendars' : side ? 'Hide the side panel' : 'Show the side panel'} onClick={toggleSide} className="ttb-sidebtn" aria-expanded={narrow ? drawer : side} />
             <button type="button" className={'btn small-btn ttb-today' + (anchor === today && view !== 'month' ? ' on' : '')} onClick={() => jump(today)} data-tip={`${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} (t)`}>
               Today
@@ -566,17 +580,18 @@ function Week() {
               </span>
               <IconBtn icon="keyboard" label={tipOf('Keyboard shortcuts', 'shortcuts')} onClick={() => openShortcuts()} className="ttb-keysbtn" />
             </span>
-          </header>
+          </header>}
+          {phone && !endless && view !== 'month' && blank && <p className="ttb-none is-first"><b>Nothing here yet</b><span>Choose a time to add a class or a meeting.</span><Hills /></p>}
           <div ref={page} className="ttb-view" data-hold data-swiped="" key={view}>
-            {classes && !everything.length && !evs.length && view !== 'schedule' && !(phone && view === 'month') && <p className="ttb-nothing">Nothing here yet. Choose a time{phone ? '' : ', or drag across the hours,'} to add a class or a meeting.</p>}
+            {classes && !phone && !everything.length && !evs.length && view !== 'schedule' && <p className="ttb-nothing">Nothing here yet. Choose a time, or drag across the hours, to add a class or a meeting.</p>}
             {view === 'day' || view === 'three-days' || view === 'week' ? (
-              <TimeGrid strip={strips ? { evsIn, handle: strip, frame: page, starts: grab, passes: head.set, rests: restsAt } : undefined} days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
+              <TimeGrid strip={strips ? { evsIn, handle: strip, frame: page, starts: grab, passes: head.set, rests: restsAt, look: phone, nowSeen: (y) => nowSeen.set(y ? 1 : 0) } : undefined} days={days} evs={evs} reveal={reveal} hour={hour} onHour={setHour} pending={pending} hold={hold} picked={pickedKey} dir={dir} onCreate={onCreate} onEmptyMenu={onEmptyMenu} onPick={onPick} onChange={(ev, s, m) => void change(ev, s, m)} onDay={(d) => (jump(d), setView('day'))} />
             ) : view === 'month' && phone ? (
               <PhoneMonth day={anchor} evsIn={evsIn} picked={pickedKey} handle={strip} frame={page} starts={grab} passes={head.set} rests={restsAtMonth} onSelect={(d) => (closeAll(), setAnchor(d))} onPick={onPick} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : view === 'month' ? (
               <MonthGrid days={days} month={monthStart(anchor)} evs={evs} hold={hold} picked={pickedKey} dir={dir} onDay={(d) => (jump(d), setView('day'))} onCreate={(d, at) => { const st = offered(d, newFor()); onCreate(st, st + 3600e3, at); }} onEmptyMenu={(e, d, at) => { const st = offered(d, newFor()); onEmptyMenu(e, st, st + 3600e3, at); }} onPick={onPick} onMore={(day, list, at) => (setPicked(null), setPending(null), setMore({ day, list, at }))} onMove={(ev, st) => void change(ev, st, Math.round((ev.o.end - ev.o.start) / 60000))} />
             ) : endless ? (
-              <EndlessSchedule key={from} from={from} evsIn={evsIn} picked={pickedKey} passes={head.set} onPick={onPick} onDay={(d) => (jump(d), setView('day'))} />
+              <EndlessSchedule key={`${from} ${phone ? again : 0}`} empty={phone ? <p className="ttb-none"><b>Nothing in the calendar yet</b><span>Add a class or a meeting with + Add.</span><Hills /></p> : undefined} from={from} evsIn={evsIn} picked={pickedKey} passes={head.set} onPick={onPick} onDay={(d) => (jump(d), setView('day'))} />
             ) : (
               <Schedule from={from} to={to} evs={evs} picked={pickedKey} dir={dir} onPick={onPick} onDay={(d) => (jump(d), setView('day'))} />
             )}
@@ -654,7 +669,7 @@ function Week() {
           items={items}
           me={me}
           of={of ?? undefined}
-          startFor={isNew ? (classId) => offered(anchor, classId) : undefined}
+          startFor={isNew ? (classId) => offered(lookedAt(), classId) : undefined}
           onClose={() => (setEditing(null), setOf(null), setIsNew(false))}
           onSaved={(t, st, s, undo) => {
             sync.wake();
@@ -673,14 +688,8 @@ function Week() {
   );
 }
 
-/** The day that passes at the left edge, or nothing: then it is the page's own. Only the heading listens. */
-function makePassing() {
-  let day: number | null = null;
-  const heard = new Set<() => void>();
-  return { now: () => day, set: (d: number | null) => { if (d === day) return; day = d; heard.forEach((f) => f()); }, on: (f: () => void) => (heard.add(f), () => void heard.delete(f)) };
-}
-function Heading({ view, day, passing, narrow, free, month }: { view: View; day: number; passing: ReturnType<typeof makePassing>; narrow: boolean; free: boolean; month: boolean }) {
-  const passes = useSyncExternalStore(passing.on, passing.now);
+function Heading({ view, day, passing, narrow, free, month }: { view: View; day: number; passing: Passing; narrow: boolean; free: boolean; month: boolean }) {
+  const passes = usePassing(passing);
   return <h2 className="ttb-title" aria-live="polite">{spanTitle(month ? 'month' : view, passes ?? day, narrow, free && passes !== null)}</h2>;
 }
 

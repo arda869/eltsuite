@@ -1,5 +1,6 @@
 // A phone's Back, and what a small screen has room for: an exam, a discussion, words not saved yet, menus and tabs. Real touches and
 // the phone's own Back. Journeys of test/smoke.mjs. PHONE_SHOTS=<folder> keeps pictures.
+import { calendarView } from './calendar-view.mjs';
 import assert from 'node:assert/strict';
 import { calendarDates, device, onCalendarDays, teachOnPhone } from './phone-teacher.mjs';
 import { learner } from './phone-learner.mjs';
@@ -119,10 +120,10 @@ async function narrow(s, BASE) {
   await who.tap(); await pane.waitFor(); await back(f); assert.equal(await pane.count(), 0); await f.getByRole('button', { name: 'More', exact: true }).tap(); assert.equal(await f.getByRole('menuitem', { name: 'About this group' }).count(), 1); await f.getByRole('menuitem', { name: 'About this group' }).tap(); await pane.waitFor();
   // The calendar's dates, in every view, into next year.
   await f.goto(`${BASE}/timetable`); const title = f.locator('.ttb-title'); await title.waitFor();
-  for (const view of ['Schedule', '3 days', 'Day']) { await f.getByRole('radio', { name: view, exact: true }).tap(); for (let i = 0; i < 5; i++) { const over = await title.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const w = r.getBoundingClientRect(), b = e.getBoundingClientRect(), bar = e.closest('.ttb-bar').getBoundingClientRect(); return w.right > bar.right + 0.5 || w.left < b.left - 0.5 ? e.innerText : ''; }); assert.equal(over, '', `${view}: the date has no room`); await f.locator('.ttb-arrow').last().tap(); await f.waitForTimeout(150); } }
-  // Whatever today is: over two months and over two years. On the smallest phone the second date goes under the first, whole.
-  await f.getByRole('radio', { name: 'Schedule', exact: true }).tap();
-  for (const w of [360, 320]) { await f.setViewportSize({ width: w, height: w === 320 ? 568 : 740 }); await onCalendarDays(f, async (day) => { const t = await calendarDates(f); assert.ok(!t.out && t.lines <= (w === 320 ? 2 : 1), `Schedule at ${w} on ${day}: the date has no room: ${JSON.stringify(t)}`); if (day === '2026-12-29') await pic(f, `calendar-dates-${w}`); }); }
+  for (const view of ['Schedule', '3 days', 'Day']) { await calendarView(f, view); for (let i = 0; i < 5; i++) { const t = await calendarDates(f); assert.ok(!t.out && t.lines === 1, `${view}: the month has no room: ${JSON.stringify(t)}`); await f.keyboard.press('ArrowRight'); await f.waitForTimeout(500); } }
+  // Whatever today is: over two months and over two years. The month, Today and the view are on one line.
+  await calendarView(f, 'Schedule');
+  for (const w of [360, 320]) { await f.setViewportSize({ width: w, height: w === 320 ? 568 : 740 }); await onCalendarDays(f, async (day) => { const t = await calendarDates(f); assert.ok(!t.out && t.lines === 1, `Schedule at ${w} on ${day}: the date has no room: ${JSON.stringify(t)}`); if (day === '2026-12-29') await pic(f, `calendar-dates-${w}`); }); }
   await f.setViewportSize({ width: 360, height: 740 });
   // What can be done with a chosen file, all in sight.
   await f.goto(`${BASE}/my-files?show=files`); const file = f.locator('[data-sel]').filter({ hasText: 'Plan one' }).first(); await file.waitFor();await hold(f, file); await f.getByRole('menuitem', { name: 'Choose several' }).tap();
@@ -154,9 +155,9 @@ async function notSent(s, BASE) {
   await f.waitForTimeout(100); await back(f); await until(f, 'the list doesn’t say what was not sent', async () => /Not sent: ?Bring your book/.test(await row.innerText()), 5000); await pic(f, 'not-sent');
   await row.tap(); await box.waitFor(); await until(f, 'the words have gone', async () => /Bring your book/.test(await box.innerText())); await box.fill(''); await f.waitForTimeout(400); await back(f); await until(f, 'it still says Not sent', async () => !/Not sent/.test(await row.innerText()) && /Is the lesson/.test(await row.innerText()), 5000);
   // A session's card.
-  await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.tap(); const card = f.locator('.ttb-pop-sheet'), open = async () => { await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); await card.waitFor(); await f.waitForTimeout(400); };
-  await open(); await pic(f, 'session-card'); const r = await card.boundingBox(), day = await f.getByRole('radio', { name: 'Day', exact: true }).boundingBox();
-  await f.touchscreen.tap(day.x + day.width / 2, day.y + day.height / 2); await card.waitFor({ state: 'detached' }); assert.equal(await view.getAttribute('aria-checked'), 'true', 'a tap beside the card pressed what was under it');
+  await f.goto(`${BASE}/timetable`); const view = f.locator('.ttb-top-view'); await calendarView(f, 'Schedule'); const card = f.locator('.ttb-pop-sheet'), open = async () => { await f.locator('.ttb-view .ttb-srow').filter({ hasText: '18:00' }).first().tap(); await card.waitFor(); await f.waitForTimeout(400); };
+  await open(); await pic(f, 'session-card'); const r = await card.boundingBox(), day = await view.boundingBox();
+  await f.touchscreen.tap(day.x + day.width / 2, day.y + day.height / 2); await card.waitFor({ state: 'detached' }); assert.equal(await f.locator('.ttb-views-sheet').count(), 0, 'a tap beside the card pressed what was under it');
   await open(); const t = await card.locator('header').boundingBox(), c = await f.context().newCDPSession(f); const send = (type, touchPoints) => c.send('Input.dispatchTouchEvent', { type, touchPoints });
   await send('touchStart', [{ x: 120, y: t.y + t.height - 8 }]); for (let i = 1; i <= 12; i++) { await send('touchMove', [{ x: 120, y: t.y + t.height - 8 + i * 18 }]); await f.waitForTimeout(20); } await send('touchEnd', []);
   await card.waitFor({ state: 'detached', timeout: 3000 }); assert.ok(r.height > 0);

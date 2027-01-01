@@ -152,6 +152,7 @@ import { phoneBuzzJourneys } from './phone-buzz.mjs';
 import { phoneStillJourneys } from './phone-still.mjs';
 import { phoneFeelJourneys } from './phone-feel.mjs';
 import { calendarStripJourneys } from './calendar-strip.mjs';
+import { calendarView } from './calendar-view.mjs';
 import { phoneThumbJourneys } from './phone-thumb.mjs';
 import { phoneAdminJourneys } from './phone-admin.mjs';
 import { phoneSheetsJourneys } from './phone-sheets.mjs';
@@ -7383,10 +7384,10 @@ const J = {
       for (const theme of ['light', 'dark']) {
         await s.p.evaluate(t => localStorage.setItem('ll.theme', t), theme);
         await s.p.goto(BASE + '/timetable?day=2026-12-31');
-        await s.p.getByRole('radio', { name: '3 days', exact: true }).click();
+        await calendarView(s.p, '3 days');
         await see(s.p, '.ttb-grid[data-cols="3"]', 'three calendar columns');
         if (await s.p.locator('.ttb-head-day').count() !== 3) throw new Error('Wrong number of days');
-        await s.p.getByRole('button', { name: 'The 3 days after', exact: true }).click();
+        if (width < 600) await s.p.keyboard.press('ArrowRight'); else await s.p.getByRole('button', { name: 'The 3 days after', exact: true }).click(); // a phone has no arrows: it is swiped
         await s.p.getByRole('button', { name: /3 January, open the day/ }).waitFor();
         const overflow = await s.p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
         if (overflow) throw new Error('Calendar overflows at ' + width + ' in ' + theme);

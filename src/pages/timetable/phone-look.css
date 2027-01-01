@@ -1,0 +1,155 @@
+/* The Calendar on a phone: the days on coloured paper, the sessions on a white sheet over it, from edge to edge. What both
+   sizes share is in timetable.css; nothing here is ever seen on a computer. */
+html[data-phone] { --cal-ground: color-mix(in srgb, var(--app-c, #b98a24) 13%, var(--paper)); --cal-soft: color-mix(in srgb, var(--ink) 72%, var(--cal-ground)); }
+html[data-phone][data-theme='dark'] { --cal-ground: color-mix(in srgb, var(--app-c, #b98a24) 11%, var(--paper)); }
+html:root[data-phone][data-phone][data-phone] .ttb-shell { gap: 0; padding-bottom: 0; background: var(--cal-ground); }
+html:root[data-phone][data-phone][data-phone] .shell.ttb-shell > .ttb.is-phone { display: flex; flex-direction: column; width: auto; max-width: none; margin: 0 calc(50% - 50vw); padding: 0; gap: 0; }
+html:root[data-phone][data-phone][data-phone] .ttb.is-phone > .ttb-main { flex: 1; border-radius: 0; background: var(--cal-ground); box-shadow: none; }
+html:root[data-phone][data-phone][data-phone] .ttb.is-phone .ttb-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html:root[data-phone][data-phone][data-phone] .ttb.is-phone .ttb-onnow { margin: 8px 8px 0; padding: 4px 8px; border: 0; border-radius: 16px; background: var(--paper); }
+
+/* One line: the month, Today when it is out of sight, the view. */
+.ttb-top { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
+.ttb-top-month, .ttb-top-view, .ttb-top-today { flex: none; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 44px; border: 0; background: none; color: var(--ink); cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+.ttb-top-month { margin-right: auto; padding: 0 8px; border-radius: 12px; font: 600 26px/1 var(--serif); letter-spacing: -.01em; }
+.ttb-top-view { position: relative; z-index: 0; padding: 0 12px 0 16px; font: 600 15px/1 var(--sans); }
+/* Slim to look at, 44 px to a finger. */
+.ttb-top-view::before, .ttb-top-today::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 18px; background: color-mix(in srgb, var(--paper) 72%, transparent); }
+.ttb-top-today { position: relative; z-index: 0; padding: 0 12px; color: var(--pho-on-text); font: 600 15px/1 var(--sans); }
+.ttb-top-today::before { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--app-c, #b98a24) 55%, transparent); }
+.ttb-top .ui-chevron { color: var(--pho-on-text); }
+.ttb-top button:focus-visible, .ttb-week-d:focus-visible, .ttb-go-m:focus-visible, .ttb-vs-v:focus-visible { outline: 2px solid var(--pho-on-text); outline-offset: -2px; }
+@media (max-width: 379px) { .ttb-top { gap: 0 4px; } .ttb-top-month { padding: 0 4px; font-size: 22px; } .ttb-top-view { padding: 0 8px 0 12px; } .ttb-top-today { padding: 0 10px; } }
+
+/* The days, the same in the strip, the month and the sheet it opens from. */
+.ttb-week { flex: 0 0 100%; order: 9; min-width: 0; clip-path: inset(0); }
+.ttb-week-days { position: relative; grid-area: 1 / 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); contain: layout style; }
+.ttb-week-d { display: flex; flex-direction: column; align-items: center; min-width: 0; height: 72px; padding: 4px 0 0; border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ttb-week-w { color: var(--cal-soft); font: 600 12px/16px var(--sans); text-align: center; }
+html:root[data-phone][data-phone][data-phone] .ttb-num { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font: 600 17px/1 var(--sans); font-variant-numeric: tabular-nums; }
+html:root[data-phone][data-phone][data-phone] .ttb-week-d.past .ttb-num, html:root[data-phone][data-phone][data-phone] .ttb-week-d.out .ttb-num { color: var(--cal-soft); }
+html:root[data-phone][data-phone][data-phone] .ttb-week-d.today .ttb-num, html:root[data-phone][data-phone][data-phone] .ttb-pm-days .today > .ttb-num { box-shadow: inset 0 0 0 1.5px var(--app-c, #b98a24); color: var(--pho-on-text); font-weight: 700; }
+html:root[data-phone][data-phone][data-phone] .ttb-week-d[aria-pressed='true'] .ttb-num, html:root[data-phone][data-phone][data-phone] .ttb-pm-days [aria-pressed='true'] > .ttb-num { background: var(--pho-main); box-shadow: none; color: #fff; font-weight: 700; }
+html:root[data-phone][data-phone][data-phone] .ttb-strips { display: flex; justify-content: center; gap: 2px; width: auto; height: 5px; margin-top: 4px; }
+html:root[data-phone][data-phone][data-phone] .ttb-strips > .ttb-strip-b { width: 9px; height: 5px; border-radius: 2px; background: var(--evs); }
+
+/* The white sheet */
+html:root[data-phone][data-phone][data-phone] .ttb.is-phone .ttb-view { background: var(--cal-ground); }
+html:root[data-phone][data-phone][data-phone] .ttb-view .ttb-scroll, html:root[data-phone][data-phone][data-phone] .ttb-view .ttb-sched, html:root[data-phone][data-phone][data-phone] .ttb-pm[data-strip] .ttb-pm-list { box-sizing: border-box; border: 0; border-radius: 24px 24px 0 0; background: var(--paper); box-shadow: 0 -1px 0 color-mix(in srgb, var(--app-c, #b98a24) 18%, transparent), 0 -8px 24px -16px var(--shadow); }
+/* 3 days and Week: their own days stand on the coloured paper, over their columns. In Day the strip says it. */
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-heads { border: 0; box-shadow: none; background: none; z-index: auto; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='1'] .ttb-heads { display: none; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-head-day { gap: 0; padding: 0 0 8px; min-height: 60px; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-head-day b { color: var(--cal-soft); font: 600 12px/16px var(--sans); letter-spacing: 0; text-transform: none; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-head-day i { width: 36px; height: 36px; color: var(--ink); font: 600 17px/1 var(--sans); font-variant-numeric: tabular-nums; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-head-day.past i { color: var(--cal-soft); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-head-day.today i { background: var(--pho-main); color: #fff; }
+
+/* Here the line for now has no dot over the edge. */
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-win { clip-path: inset(0); }
+/* The hours: quiet lines on the hour, and the time it is beside them. */
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-body { margin-top: 12px; }
+html:root[data-phone][data-phone][data-phone] .ttb-hours span { right: 10px; font: 500 13px/1 var(--sans); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+html:root[data-phone][data-phone][data-phone] .ttb-hours .is-near { visibility: hidden; }
+html:root[data-phone][data-phone][data-phone] .ttb-hours .ttb-now-at { z-index: 4; right: auto; left: 4px; display: grid; place-items: center; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--pho-main); color: #fff; font-weight: 700; }
+html:root[data-phone][data-phone][data-phone] .ttb-hours .ttb-now-at[hidden] { display: none; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-hours span { right: 5px; } html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-hours .ttb-now-at { right: auto; left: 2px; padding: 0 3px; font-size: 12px; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-col, html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-col.today { border: 0; background-color: transparent; background-image: linear-gradient(to bottom, transparent calc(var(--hour) - 1px), var(--hair) calc(var(--hour) - 1px)); background-size: 100% var(--hour); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid:not([data-cols='1']) .ttb-col { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--hair) 60%, transparent); }
+html:root[data-phone][data-phone][data-phone] .ttb-col .ttb-now { left: 0; background: var(--pho-main); } html:root[data-phone][data-phone][data-phone] .ttb-col .ttb-now::before { display: none; }
+html[data-phone][data-theme='dark'] { --cal-now: color-mix(in srgb, var(--app-c, #b98a24) 70%, #fff); } html[data-phone][data-theme='dark'] .ttb-col .ttb-now.ttb-now { background: var(--cal-now); }
+
+/* A session is a piece of its class's paper, the same on the hours and in a list. Only what is on now, or next, is strong. */
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev { gap: 0; padding: 5px 12px; border-radius: 12px; background: color-mix(in srgb, var(--evs) 30%, var(--paper)); box-shadow: 0 0 0 2px var(--paper); font: 13.5px/17px var(--sans); }
+html:root[data-phone][data-phone][data-phone][data-theme='dark'] .ttb-grid .ttb-ev { background: color-mix(in srgb, var(--evs) 38%, var(--paper)); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev b { flex: none; font-weight: 700; font-size: 15px; line-height: 20px; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev > span:not(.ttb-ev-grip, .ttb-ev-len, .ttb-ev-i) { color: color-mix(in srgb, var(--ink) 86%, var(--paper)); }
+/* With larger text a line may have no room: then it is left out whole, over the side, never cut through its middle. */
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev:not(.tight) { flex-wrap: wrap; align-content: flex-start; column-gap: 64px; } html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev:not(.tight) > b, html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev:not(.tight) > span:not(.ttb-ev-grip, .ttb-ev-len, .ttb-ev-i) { width: 100%; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.snug { padding-block: 1px; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.tight { z-index: 0; justify-content: center; padding-block: 0; border-radius: 9px; overflow: visible; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.tight::after { content: ''; position: absolute; inset: -8px 0; } /* room for a finger; what comes after it is over this */
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev-line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.past, html:root[data-phone][data-phone][data-phone][data-theme='dark'] .ttb-grid .ttb-ev.past { background: color-mix(in srgb, var(--evs) 13%, var(--paper)); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.past b { font-weight: 600; color: var(--muted); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.lone:not(.deep) { background: color-mix(in srgb, var(--evs) 12%, var(--paper)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--evs) 55%, transparent); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.deep.deep { background: var(--evd); color: #fff; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.deep > span:not(.ttb-ev-grip, .ttb-ev-len, .ttb-ev-i) { position: relative; color: #fff; } html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.deep > b { position: relative; } html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.deep > .ttb-ev-i { color: #fff; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.picked { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--evs); }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev > .ttb-ev-i.ttb-ev-i { position: absolute; right: 9px; top: 7px; display: flex; align-items: center; gap: 6px; overflow: visible; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.tight > .ttb-ev-i.ttb-ev-i { top: 50%; translate: 0 -50%; } html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev:has(.ttb-bare) > b, html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.ic > b { max-width: calc(100% - 20px); } html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-ev.ic:has(.ttb-bare) > b { max-width: calc(100% - 42px); }
+.ttb-bare { flex: none; }
+html:root[data-phone][data-phone][data-phone] .ttb-hills.ttb-hills.ttb-hills { position: absolute; inset: auto 0 0; grid-area: auto; display: block; width: 100%; height: 24px; pointer-events: none; }
+.ttb-hills path { fill: rgba(255, 255, 255, .12); }
+/* Several days: names on one line, cut where they end, never broken into letters. */
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev { padding-inline: 8px 4px; } html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev.tight > .ttb-ev-line { line-height: 20px; max-height: 1lh; } html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev.ttb-ev > b, html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev-line.ttb-ev-line, html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev-line > b { display: block; overflow: hidden; text-overflow: clip; white-space: nowrap; } html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev-i .ui-icon { display: none; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev > .ttb-ev-i.ttb-ev-i { top: auto; bottom: 6px; right: 6px; } html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev.tight > .ttb-ev-i.ttb-ev-i, html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev.snug > .ttb-ev-i.ttb-ev-i { display: none; } html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='3'] .ttb-ev.ttb-ev > b { max-width: 100%; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-ev { padding: 4px 0 4px 5px; border-radius: 8px; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-ev.ttb-ev > :is(b, .ttb-ev-line), html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-ev-line b { display: block; max-width: 100%; overflow: hidden; font-size: 13px; line-height: 17px; text-overflow: clip; white-space: nowrap; overflow-wrap: normal; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-ev > .ttb-ev-wk { display: block; font-size: 12px; line-height: 15px; }
+html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-ev > .ttb-ev-i.ttb-ev-i { display: flex; top: auto; bottom: 4px; right: 4px; } html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-ev:is(.tight, .snug) > .ttb-ev-i.ttb-ev-i, html:root[data-phone][data-phone][data-phone] .ttb-grid[data-cols='7'] .ttb-ev-i .ui-icon { display: none; }
+
+/* A name that is cut fades out at the edge. */
+html:root[data-phone][data-phone][data-phone] .ttb-grid:not([data-cols='1']) .ttb-ev.ttb-ev > :is(b, .ttb-ev-line) { width: 100%; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent); }
+
+/* In a list: its time first, in a column of its own. */
+html:root[data-phone][data-phone][data-phone] .ttb-srow { position: relative; display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; min-height: 64px; margin: 0 0 8px; padding: 8px 16px; border-radius: 16px; background: color-mix(in srgb, var(--evs) 24%, var(--paper)); overflow: hidden; }
+html:root[data-phone][data-phone][data-phone][data-theme='dark'] .ttb-srow { background: color-mix(in srgb, var(--evs) 32%, var(--paper)); }
+html:root[data-phone][data-phone][data-phone] .ttb-srow .ttb-srow-t { grid-area: auto; display: flex; flex-direction: column; color: color-mix(in srgb, var(--ink) 80%, var(--paper)); font-size: 14px; line-height: 20px; }
+html:root[data-phone][data-phone][data-phone] .ttb-srow .ttb-srow-t b { color: var(--ink); font-size: 16px; font-weight: 700; }
+html:root[data-phone][data-phone][data-phone] .ttb-srow .ttb-srow-n { grid-area: auto; } html:root[data-phone][data-phone][data-phone] .ttb-srow .ttb-srow-n b { font-size: 16px; font-weight: 700; line-height: 21px; }
+html:root[data-phone][data-phone][data-phone] .ttb-srow .hint { color: color-mix(in srgb, var(--ink) 80%, var(--paper)); font-size: 14px; line-height: 20px; }
+.ttb-srow-i { display: inline-flex; align-items: center; gap: 8px; }
+html:root[data-phone][data-phone][data-phone] .ttb-srow.past, html:root[data-phone][data-phone][data-phone][data-theme='dark'] .ttb-srow.past { background: color-mix(in srgb, var(--evs) 12%, var(--paper)); }
+html:root[data-phone][data-phone][data-phone] .ttb-srow.past :is(.ttb-srow-t, .ttb-srow-n) b { color: var(--muted); font-weight: 600; }
+html:root[data-phone][data-phone][data-phone][data-phone] .ttb-srow.next.next { min-height: 84px; padding-bottom: 24px; background: var(--evd); color: #fff; }
+html:root[data-phone][data-phone][data-phone][data-phone] .ttb-srow.next :is(.ttb-srow-t, .hint), html:root[data-phone][data-phone][data-phone][data-phone] .ttb-srow.next b { color: #fff; }
+html:root[data-phone][data-phone][data-phone] .ttb-srow.picked { box-shadow: inset 0 0 0 2px var(--evs); }
+
+/* Schedule: the day at the left stays while its sessions go by. */
+html:root[data-phone][data-phone][data-phone] .ttb-view .ttb-sched { padding: 16px 16px 96px 8px; }
+html:root[data-phone][data-phone][data-phone] .ttb-sched .ttb-sday { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; padding: 0 0 16px; border: 0; }
+html:root[data-phone][data-phone][data-phone] .ttb-sday .ttb-sday-d { position: sticky; top: 0; flex-direction: column; gap: 0; width: 48px; min-height: 60px; padding: 4px 0 0; }
+html:root[data-phone][data-phone][data-phone] .ttb-sday-d > span { order: -1; font: 600 12px/16px var(--sans); letter-spacing: 0; text-transform: none; }
+html:root[data-phone][data-phone][data-phone] .ttb-sday .ttb-sday-d i { width: 36px; height: 36px; font: 600 20px/1 var(--serif); } html:root[data-phone][data-phone][data-phone] .ttb-sday.today .ttb-sday-d i { background: var(--pho-main); color: #fff; }
+html:root[data-phone][data-phone][data-phone] .ttb-sday .ttb-sday-l { gap: 0; padding: 0; } html:root[data-phone][data-phone][data-phone] .ttb-sday .ttb-sday-none { padding: 21px 8px; font-size: 15px; }
+html:root[data-phone][data-phone][data-phone] .ttb-sched .ttb-sched-m { margin: 8px 0 12px 8px; color: var(--ink); font: 600 18px/1.3 var(--serif); }
+html:root[data-phone][data-phone][data-phone] .ttb-sched .ttb-sched-in > div:first-child > .ttb-sched-m { display: none; }
+
+/* Month: the strip, opened. */
+html:root[data-phone][data-phone][data-phone] .ttb-pm .ttb-pm-month { padding: 0 8px 12px; border: 0; }
+html:root[data-phone][data-phone][data-phone] .ttb-pm-wk > span { padding: 4px 0; color: var(--cal-soft); font: 600 12px/16px var(--sans); }
+html:root[data-phone][data-phone][data-phone] .ttb-pm-days > button { justify-content: flex-start; gap: 0; height: 50px; padding-top: 2px; } html:root[data-phone][data-phone][data-phone] .ttb-pm-days > .out { color: var(--cal-soft); }
+html:root[data-phone][data-phone][data-phone] .ttb-pm .ttb-pm-list { padding: 20px 16px 96px; } html:root[data-phone][data-phone][data-phone] .ttb-pm-list > h3 { margin: 0 0 12px; font: 600 20px/1.3 var(--serif); }
+
+/* Nothing on: the class covers' hills, in the Calendar's colour, and one line. */
+html:root[data-phone][data-phone][data-phone] .ttb-none { position: relative; margin: 0; padding: 20px 20px 72px; border-radius: 20px; overflow: hidden; background: color-mix(in srgb, var(--app-c, #b98a24) 14%, var(--paper)); color: var(--ink); text-align: left; }
+.ttb-none > b { display: block; font: 600 18px/1.3 var(--serif); } .ttb-none > span { display: block; margin-top: 4px; color: color-mix(in srgb, var(--ink) 80%, var(--paper)); font: 15px/1.45 var(--sans); }
+html:root[data-phone][data-phone][data-phone] .ttb-none > .ttb-hills.ttb-hills.ttb-hills { height: 52px; color: color-mix(in srgb, var(--app-c, #b98a24) 75%, var(--paper)); }
+.ttb-none > .ttb-hills path { fill: currentColor; opacity: .45; }
+html:root[data-phone][data-phone][data-phone] .ttb-none.is-first { flex: none; margin: 0 16px 12px; background: color-mix(in srgb, var(--paper) 62%, transparent); }
+html:root[data-phone][data-phone][data-phone] .ttb-sched .ttb-none { margin: 0 0 16px 8px; }
+
+/* The sheets */
+.ttb-go-months { display: flex; gap: 0; margin: 0 -16px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .ttb-go-months::-webkit-scrollbar { display: none; }
+.ttb-go-m { flex: none; display: grid; place-items: center; min-width: 54px; height: 44px; padding: 0 3px; border: 0; background: none; color: var(--ink); font: 600 15px/1 var(--sans); white-space: nowrap; cursor: pointer; }
+.ttb-go-m > span { display: grid; place-items: center; box-sizing: border-box; width: 100%; height: 34px; padding: 0 9px; border-radius: 17px; }
+.ttb-go-m[aria-pressed='true'] > span { background: color-mix(in srgb, var(--app-c, #b98a24) 18%, var(--paper)); color: var(--pho-on-text); }
+html:root .ttb-sheet > .ttb-go-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 8px; }
+.ttb-go-g .ttb-week-w { padding: 4px 0; color: var(--muted); } html:root[data-phone][data-phone][data-phone] .ttb-go-g .ttb-week-d { height: 50px; padding-top: 2px; } html:root[data-phone][data-phone][data-phone] .ttb-go-g .ttb-week-d.out .ttb-num { color: var(--muted); }
+.ttb-vs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ttb-vs-v { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 60px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--ink); font: 500 14px/1.2 var(--sans); cursor: pointer; }
+.ttb-vs-v > svg { color: var(--muted); }
+.ttb-vs-v[aria-checked='true'] { background: color-mix(in srgb, var(--app-c, #b98a24) 16%, var(--paper)); color: var(--pho-on-text); font-weight: 600; } .ttb-vs-v[aria-checked='true'] > svg { color: inherit; }
+
+/* A phone on its side: the days share the line with the month and the view, so the hours have the room. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ttb-top { flex-wrap: nowrap; padding-top: 0; } .ttb-top-month { margin-right: 0; font-size: 22px; } .ttb-top:not(:has(.ttb-week)) .ttb-top-month { margin-right: auto; }
+  .ttb-week { flex: 1 1 0; order: 0; } .ttb-top-today, .ttb-top-view { order: 1; }
+  html:root[data-phone][data-phone][data-phone] .ttb-week .ttb-week-d { display: grid; grid-template-columns: auto 30px; grid-template-rows: 30px 5px; place-content: center; align-items: center; column-gap: 4px; height: 48px; padding: 0; }
+  html:root[data-phone][data-phone][data-phone] .ttb-week .ttb-num { width: 30px; height: 30px; font-size: 16px; } html:root[data-phone][data-phone][data-phone] .ttb-week .ttb-strips { grid-area: 2 / 2; margin: 2px 0 0; }
+  html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-head-day { flex-direction: row; justify-content: center; gap: 6px; min-height: 44px; margin-top: -4px; padding: 0; } html:root[data-phone][data-phone][data-phone] .ttb-grid .ttb-head-day i { width: 30px; height: 30px; font-size: 16px; }
+  html:root[data-phone][data-phone][data-phone] .ttb-pm .ttb-pm-month { padding-bottom: 0; } html:root[data-phone][data-phone][data-phone] .ttb-pm-days > button { height: 44px; padding-top: 0; } html:root[data-phone][data-phone][data-phone] .ttb-pm-days .ttb-num { width: 32px; height: 32px; } html:root[data-phone][data-phone][data-phone] .ttb-pm .ttb-strips { margin-top: 1px; }
+  html:root[data-phone][data-phone][data-phone] .ttb-pm[data-strip] .ttb-pm-list { border-radius: 24px 0 0; }
+  html:root[data-phone][data-phone][data-phone] .ttb-none.is-first { padding: 12px 16px 28px; } html:root[data-phone][data-phone][data-phone] .ttb-none.is-first > .ttb-hills.ttb-hills.ttb-hills { height: 20px; }
+}

@@ -1,4 +1,5 @@
 // A teacher's phone, worked with fingers: real touches (swipe, hold, two fingers) and the phone's own Back. Journeys of test/smoke.mjs.
+import { calendarView } from './calendar-view.mjs';
 import assert from 'node:assert/strict';
 import { device, teachOnPhone } from './phone-teacher.mjs';
 
@@ -102,9 +103,9 @@ async function lists(s, BASE) {
 async function calendar(s, BASE) {
   const soon = new Date(); soon.setDate(soon.getDate() + 1); soon.setHours(18, 0, 0, 0);
   await put(s.p, { [`classes/${s.demo.classId}/items/${s.demo.itemId}`]: { schedule: { at: +soon } } });
-  const f = await device(s, 390, 844); await f.goto(`${BASE}/timetable`); const view = f.getByRole('radio', { name: 'Schedule' }); await view.waitFor();
-  assert.equal(await view.getAttribute('aria-checked'), 'true', 'a phone starts with what is coming up');
-  await f.getByRole('radio', { name: 'Day', exact: true }).tap(); const title = f.locator('.ttb-title'), first = await title.innerText();
+  const f = await device(s, 390, 844); await f.goto(`${BASE}/timetable`); const view = f.locator('.ttb-top-view'); await view.waitFor();
+  assert.equal(await view.innerText(), 'Schedule', 'a phone starts with what is coming up');
+  await calendarView(f, 'Day'); const title = f.locator('.ttb-title'), first = await title.innerText();
   await swipe(f, 300, 500, -200, 0, { last: () => pic(f, 'day-swiped') }); const next = await title.innerText(); assert.notEqual(next, first); assert.equal(await f.locator('.ttb-pop-sheet').count(), 0, 'a swipe adds nothing');
   await swipe(f, 90, 500, 200, 0); assert.equal(await title.innerText(), first);
   // Up and down is still the hours.
@@ -112,12 +113,12 @@ async function calendar(s, BASE) {
   const tall = () => f.locator('.ttb-body').evaluate((e) => e.offsetHeight), was = await tall();
   await spread(f, 200, 500, 40, 80); const more = await tall(); assert.ok(more > was * 1.4, `two fingers apart: ${was} to ${more}`); await pic(f, 'hours-taller');
   await spread(f, 200, 500, 100, 40); assert.ok((await tall()) < more * 0.7);
-  await f.getByRole('button', { name: 'Days and calendars' }).tap(); const now = await tall(); await f.getByRole('button', { name: 'Taller hours' }).tap(); await until(f, 'the button does nothing', async () => (await tall()) > now);
-  await back(f); assert.equal(await f.locator('.ttb-drawer-scrim').count(), 0, 'Back closes the side'); assert.equal(await where(f), '/timetable');
+  await view.tap(); const now = await tall(); await f.getByRole('button', { name: 'Taller hours' }).tap(); await until(f, 'the button does nothing', async () => (await tall()) > now);
+  await back(f); assert.equal(await f.locator('.ttb-views-sheet').count(), 0, 'Back closes the sheet'); assert.equal(await where(f), '/timetable');
   // The view chosen last is there next time.
-  await f.reload(); await view.waitFor(); assert.equal(await f.getByRole('radio', { name: 'Day', exact: true }).getAttribute('aria-checked'), 'true');
+  await f.reload(); await view.waitFor(); assert.equal(await view.innerText(), 'Day');
   // A session's card goes down with the finger.
-  await view.tap(); await f.locator('.ttb-view button').filter({ hasText: '18:00' }).first().tap(); const card = f.locator('.ttb-pop-sheet'); await card.waitFor(); await f.waitForTimeout(300); const r = await card.boundingBox();
+  await calendarView(f, 'Schedule'); await f.locator('.ttb-view .ttb-srow').filter({ hasText: '18:00' }).first().tap(); const card = f.locator('.ttb-pop-sheet'); await card.waitFor(); await f.waitForTimeout(300); const r = await card.boundingBox();
   await swipe(f, 195, r.y + 12, 0, 220); assert.equal(await card.count(), 0, 'pulled down, the card stays');
   await f.context().close();
 }

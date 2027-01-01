@@ -44,12 +44,12 @@ async function places(s, BASE, axe) {
   await place('Apps').tap(); await sheet.getByRole('link', { name: 'My Files', exact: true }).tap(); await until(f, 'My Files doesn’t open', async () => at(f) === '/my-files'); await on('Apps'); assert.equal(await sheet.count(), 0);
   // An open chat has the whole screen.
   await place('People').tap(); await f.locator('.pp-row').first().tap(); await f.locator('.chat-compose').waitFor(); assert.equal(await bar.count(), 0); await back(f); await bar.waitFor();
-  // The calendar: its dates on one line, on the smallest phone too.
+  // The calendar: the month, Today and the view on one line, on the smallest phone too.
   await place('Calendar').tap(); await f.locator('.ttb-title').waitFor(); await pic(f, 'calendar'); await axe(f, 'Calendar on a teacher’s phone');
   for (const [w, h] of [[390, 844], [360, 640]]) {
-    await f.setViewportSize({ width: w, height: h }); await f.waitForTimeout(300); await roomy(f, `Calendar at ${w}`, '.ttb-bar button, .pho-bar > *, .pho-main');
-    const said = []; await onCalendarDays(f, async (day) => { const t = await calendarDates(f); said.push(t.say.replace(/\s/g, ' ')); assert.deepEqual([t.high < 30, t.lines, t.out], [true, 1, false], `the dates at ${w} on ${day}: ${t.say}`); });
-    for (const range of ['28 Sept – 25 Oct', '29 Dec – 25 Jan']) assert.ok(said.includes(range), `${range} wasn’t looked at: ${said}`);
+    await f.setViewportSize({ width: w, height: h }); await f.waitForTimeout(300); await roomy(f, `Calendar at ${w}`, '.ttb-top button, .pho-bar > *, .pho-main');
+    const said = []; await onCalendarDays(f, async (day) => { const t = await calendarDates(f); said.push(t.say.replace(/\s/g, ' ')); assert.deepEqual([t.lines, t.out], [1, false], `the dates at ${w} on ${day}: ${t.say}`); });
+    for (const month of ['September', 'December']) assert.ok(said.some((t) => t.startsWith(month)), `${month} wasn’t looked at: ${said}`);
   }
   await f.getByRole('button', { name: 'Add', exact: true }).tap(); await f.getByRole('dialog').first().waitFor(); await back(f);
   // On its side: the bar is lower, and everything still has room.

@@ -1,5 +1,5 @@
 import { said } from '../../lib/said';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react';
 import type { Anchor } from './Pop';
 import type { GridEv } from './TimeGrid';
 import { SessionRow } from './Schedule';
@@ -8,6 +8,7 @@ import { T } from '../../lib/motion';
 import { heldMenu, LIFT, liftCard } from './liftCard';
 import { addMonths, atMinutes, clock, isToday, longDay, minutesOf, monthDiff, monthStart, sameDay, span, startOfDay } from './dates';
 import { useStrip, type StripHandle } from './strip';
+import { Hills, many, Strips } from './marks';
 
 /** One month: a dot for each session of a day. */
 const Month = memo(function Month({ month, evsIn, day, out, place, choose }: { month: number; evsIn: (from: number, to: number) => GridEv[]; /** The chosen day, when it is in these weeks. */ day: number | null; out: boolean; place?: string; choose: MutableRefObject<(d: number) => void>; /** Drawn again when the day changes. */ today: number }) {
@@ -20,9 +21,9 @@ const Month = memo(function Month({ month, evsIn, day, out, place, choose }: { m
         const its = (byDay.get(d) ?? []).sort((a, b) => a.o.start - b.o.start), n = its.length;
         return (
           <button key={d} type="button" data-day={d} aria-pressed={day !== null && sameDay(d, day)} aria-current={isToday(d) ? 'date' : undefined} className={(new Date(d).getMonth() !== m ? 'out' : '') + (isToday(d) ? ' today' : '')} onClick={() => choose.current(d)}
-            aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${n ? `${n} ${n === 1 ? 'session' : 'sessions'}` : 'nothing on'}`}>
-            <span>{new Date(d).getDate()}</span>
-            <i aria-hidden="true">{its.slice(0, 3).map((e) => <b key={e.key} style={{ ['--ev' as string]: e.color } as CSSProperties} />)}{n > 3 && <em>+</em>}</i>
+            aria-label={`${said(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${many(n)}`}>
+            <span className="ttb-num">{new Date(d).getDate()}</span>
+            <Strips of={its} />
           </button>
         );
       })}
@@ -31,7 +32,7 @@ const Month = memo(function Month({ month, evsIn, day, out, place, choose }: { m
 });
 
 const rowsOf = (month: number) => span('month', month).days.length / 7;
-const CELL = 48; // px a row is tall (--cell)
+const CELL = 50; // px a row is tall (--cell)
 /** The months on a phone, side by side, and what the chosen day has under them. A session held for a moment is lifted out of
     that list and put on another day, at the same time. */
 export function PhoneMonth({ day, evsIn, picked, handle, frame, starts, passes, rests, onSelect, onPick, onMove }: {
@@ -94,7 +95,7 @@ export function PhoneMonth({ day, evsIn, picked, handle, frame, starts, passes, 
       </div>
       <section ref={list} className="ttb-pm-list" data-swiped="" aria-label={longDay(day)}>
         <h3>{longDay(day)}</h3>
-        {its.length ? its.map((ev) => <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} onDown={(e) => lift(e, ev)} />) : <p>Nothing on this day. Add a class or a meeting with + Add.</p>}
+        {its.length ? its.map((ev) => <SessionRow key={ev.key} ev={ev} picked={picked === ev.key} onPick={onPick} onDown={(e) => lift(e, ev)} />) : <p className="ttb-none"><b>Nothing on this day</b><span>Add a class or a meeting with + Add.</span><Hills /></p>}
       </section>
     </div>
   );

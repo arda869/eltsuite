@@ -404,20 +404,14 @@ html:root .wn .ttb-rep-row .df input { width: 168px; height: 36px; }
 
 /* A phone: the places are along the bottom and Add floats above them (src/components/phone). */
 html[data-phone] .ttb-shell { height: calc(100dvh - var(--proxy-h, 0px) - var(--phone-bar)); padding-bottom: 0; }
-html[data-phone] .ttb-shell .ttb-main { border-radius: 16px 16px 0 0; }
 html[data-phone] :is(.ttb-new, .ttb-sday-mo) { display: none; }
 html[data-phone] .ttb-sched, html[data-phone] .ttb-scroll { padding-bottom: 88px; }
-html[data-phone] .ttb-bar .ttb-today { height: 44px; padding: 0 12px; font-size: 14px; }
-html[data-phone] .ttb-bar :is(.ttb-arrow, .ttb-sidebtn.icon-tool) { width: 44px; height: 44px; }
-html[data-phone] .ttb-bar .ttb-title { overflow: visible; font-size: clamp(14.5px, 4.1vw, 17px); white-space: pre; text-align: right; padding-right: 4px; }
-html[data-phone] .ttb-views button { height: 44px; min-height: 44px; }
 /* The days, the rooms and what is shown, in a sheet: room for a finger. */
 .ttb-sheet > :not(header) { margin-inline: -8px; } .ttb-sheet > :not(header) + * { margin-top: 24px; }
 html:root .ttb-sheet .ttb-side-h { padding-bottom: 8px; font: 600 14px/1.4 var(--sans); letter-spacing: 0; text-transform: none; }
 .ttb-sheet .ttb-mini-h b { font-size: 16px; } .ttb-sheet .ttb-mini-a { width: 44px; height: 44px; } .ttb-sheet .ttb-mini-w { font-size: 12px; } .ttb-sheet .ttb-mini-d { height: 44px; font-size: 14px; } .ttb-sheet .ttb-mini-d > span { width: 36px; height: 36px; } .ttb-sheet .ttb-mini-d.in-a { border-radius: 22px 0 0 22px; } .ttb-sheet .ttb-mini-d.in-b { border-radius: 0 22px 22px 0; } .ttb-sheet .ttb-mini-d.in-a.in-b { border-radius: 22px; }
 .ttb-sheet .ttb-room { min-height: 56px; } .ttb-sheet .ttb-room-t { font-size: 14px; } .ttb-sheet .ttb-room-t b { font-size: 16px; } .ttb-sheet .ttb-rooms-none { font-size: 14px; } .ttb-sheet .ttb-side-more { height: 44px; font-size: 14px; } .ttb-sheet .btn.small-btn { min-height: 44px; font-size: 14px; }
 .ttb-sheet .ttb-callbox { height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal { min-height: 48px; font-size: 16px; } .ttb-sheet .ttb-cal i { width: 20px; height: 20px; } .ttb-sheet .ttb-cal input:checked + i::after { left: 7px; top: 3px; height: 10px; }
-html[data-phone] .ttb-nothing { bottom: 88px; }
 html[data-phone] :is(.ttb-side-h, .ttb-sday-d span) { font-size: 12px; }
 /* What opens beside a session on a computer is in a sheet here: no frame of its own, and room for a finger. */
 .ttb-pop-sheet { --accent: var(--app-c, #b98a24); --accent-text: var(--app-deep, #7d5c12); }
@@ -430,17 +424,7 @@ html:root .ttb-pop-sheet .ttb-quick-foot .btn { min-height: 48px; font-size: 16p
 html:root .ttb-pop-sheet .ttb-quick-row .sel { height: 44px; min-height: 44px; font-size: 16px; }
 .ttb-pop-sheet .ttb-quick-when { font-size: 15px; }
 .ttb-pop-sheet .ttb-chip { min-height: 48px; font-size: 15px; }
-@media (max-width: 400px) { html[data-phone] .ttb-bar { column-gap: 0; } html[data-phone] .ttb-bar .ttb-title { margin-left: 0; padding-right: 2px; } }
-@media (max-width: 380px) { html[data-phone] .ttb-bar .ttb-today { padding: 0 8px; } }
-/* No room for “28 Sept – 25 Oct” on one line: the second date goes under the first, beside buttons of the same height. */
-@media (max-width: 358px) { html[data-phone] .ttb-bar .ttb-title { line-height: 1.25; white-space: pre-line; } }
 html[data-phone]:has(.ttb-shell) { --pho-main: color-mix(in srgb, var(--app-deep, #7d5c12) 86%, #000); }
-@media (orientation: landscape) and (max-height: 500px) {
-  html[data-phone] .ttb-bar { flex-wrap: nowrap; padding: 4px 8px; }
-  html[data-phone] .ttb-bar .ttb-bar-r { order: 0; width: auto; margin: 0; }
-  html[data-phone] .ttb-bar .ttb-title { text-align: left; }
-  html[data-phone] .ttb-bar .ttb-views button { padding: 0 12px; }
-}
 
 /* The windows a session is made in, on a phone. */
 .ttb-quick-times { display: flex; gap: 8px; margin-top: 8px; } .ttb-quick-times > * { flex: 1; min-width: 0; }
@@ -463,11 +447,10 @@ html[data-phone] :is(.ttb-toast button, .ttb-toast .ttb-toast-x) { min-width: 44
 .ttb-pm-days i { display: flex; align-items: center; justify-content: center; gap: 3px; height: 6px; } .ttb-pm-days i > b { width: 6px; height: 6px; border-radius: 50%; background: var(--ev); } .ttb-pm-days em { color: var(--muted); font: 700 13px/6px var(--sans); }
 .ttb-pm-days button[data-over] { background: var(--tint); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .ttb-pm-list { flex: 1; min-height: 0; padding: 16px 16px 96px; overflow-y: auto; overscroll-behavior: contain; } .ttb-pm-list h3 { margin: 0 0 8px; font: 600 16px/1.4 var(--sans); } .ttb-pm-list p { margin: 0; color: var(--muted); font: 15px/1.45 var(--sans); } .ttb-pm-list .ttb-srow { width: 100%; }
-html[data-phone] .ttb-views button { padding: 0 2px; font-size: clamp(13px, 3.7vw, 15px); }
 html[data-phone] .ttb-grid[data-cols='7'] :is(.ttb-heads, .ttb-body) { grid-template-columns: 40px repeat(7, minmax(0, 1fr)) !important; } html[data-phone] .ttb-grid[data-cols='7'] .ttb-ev :is(b, .ttb-ev-line) { font-size: 13px; } html[data-phone] .ttb-grid[data-cols='7'] .ttb-head-day b { font-size: 13px; letter-spacing: 0; }
 html[data-phone] .ttb-grid[data-strip][data-cols='7'] :is(.ttb-heads, .ttb-body) { grid-template-columns: 40px minmax(0, 1fr) !important; }
 /* Months side by side: the one beside it may be a row longer, and the list under them goes down with it. */
-.ttb-pm-win { --cell: 48px; height: calc(var(--rows) * var(--cell)); clip-path: inset(0 -8px -96px); } .ttb-rail > .ttb-pm-days { position: relative; grid-area: 1 / 1; align-content: start; contain: layout style; }
+.ttb-pm-win { --cell: 50px; height: calc(var(--rows) * var(--cell)); clip-path: inset(0 -8px -96px); } .ttb-rail > .ttb-pm-days { position: relative; grid-area: 1 / 1; align-content: start; contain: layout style; }
 .ttb-pm[data-strip] .ttb-pm-month { border-bottom: 0; } .ttb-pm[data-strip] .ttb-pm-list { position: relative; z-index: 1; border-top: 1px solid var(--hair); background: var(--paper); will-change: translate; }
 @media (orientation: landscape) and (max-height: 500px) { .ttb-pm-win { --cell: 44px; } .ttb-pm[data-strip] .ttb-pm-list { border-top: 0; } }
 @media (orientation: landscape) and (max-height: 500px) { .ttb-pm { flex-direction: row; } .ttb-pm-month { width: 48%; overflow-y: auto; border: 0; border-right: 1px solid var(--hair); } .ttb-pm-days button { height: 44px; } }

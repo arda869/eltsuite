@@ -1,5 +1,6 @@
 // Dragging with a finger: matching and the other answers that are moved, and sessions in the calendar. Real touches, by CDP.
 // Journeys of test/smoke.mjs. FINGER_SHOTS=<folder> keeps pictures.
+import { calendarView } from './calendar-view.mjs';
 import assert from 'node:assert/strict';
 import { learner } from './phone-learner.mjs';
 import { device } from './phone-teacher.mjs';
@@ -165,7 +166,7 @@ async function calendarDay(s, BASE, axe) {
 
 async function calendarMonth(s, BASE) {
   const { at, iso } = await sessions(s), f = await shown(await (async () => { const d = await device(s, 820, 1180); await d.goto(`${BASE}/timetable`); return d; })(), SHOTS), toast = f.locator('.ttb-toast');
-  await f.goto(`${BASE}/timetable?day=${iso}`); await f.getByRole('radio', { name: 'Month', exact: true }).tap(); const chip = f.locator('.ttb-chip:not(.landing)', { hasText: 'Speaking club' }).first(); await chip.waitFor(); await f.waitForTimeout(500);
+  await f.goto(`${BASE}/timetable?day=${iso}`); await calendarView(f, 'Month'); const chip = f.locator('.ttb-chip:not(.landing)', { hasText: 'Speaking club' }).first(); await chip.waitFor(); await f.waitForTimeout(500);
   // To another day in the same month's page, a week on or back: whichever is on it.
   const place = await f.evaluate((at) => { const days = [...document.querySelectorAll('[data-day]')], i = days.findIndex((d) => Number(d.dataset.day) === at), to = days[i + 8] ?? days[i - 6], r = to.getBoundingClientRect(); return { day: Number(to.dataset.day), x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, at);
   const from = await middle(chip);
@@ -178,7 +179,7 @@ async function calendarMonth(s, BASE) {
   await finger(f, [from, [place.x, place.y]], { rest: 520, up: 'touchCancel' }); assert.equal(await saved(f, 'once'), at + 10 * HOUR); assert.equal(await f.locator('.ttb-lift, .ttb-mday.drop').count(), 0);
   await finger(f, [from], { rest: 650 }); await f.locator('.ctx-menu').waitFor(); assert.ok((await f.locator('.ctx-menu .ctx-l').allInnerTexts()).includes('Edit')); await f.keyboard.press('Escape');
   // The week: another day and another time at once.
-  await f.getByRole('radio', { name: 'Week', exact: true }).tap(); const ev = f.locator('.ttb-ev:not(.landing)', { hasText: 'Speaking club' }); await ev.waitFor(); await f.locator('.ttb-scroll').evaluate((e) => { e.scrollTop = 7 * 48; }); await f.waitForTimeout(500);
+  await calendarView(f, 'Week'); const ev = f.locator('.ttb-ev:not(.landing)', { hasText: 'Speaking club' }); await ev.waitFor(); await f.locator('.ttb-scroll').evaluate((e) => { e.scrollTop = 7 * 48; }); await f.waitForTimeout(500);
   const r = await box(ev), cols = await f.locator('.ttb-col').evaluateAll((l) => l.map((c) => c.getBoundingClientRect().x)), i = cols.findLastIndex((x) => x <= r.mid[0]), by = i < 6 ? 1 : -1, wide = cols[1] - cols[0];
   await finger(f, [r.mid, [r.mid[0] + by * wide, r.mid[1] - 48]], { rest: 520, mid: () => pic(f, 'calendar-week-drag') });
   const next = await f.evaluate(([at, by]) => { const d = new Date(at); d.setDate(d.getDate() + by); return d.setHours(9); }, [at, by]); await until(f, 'Another day and time', async () => (await saved(f, 'once')) === next || (await saved(f, 'once')));
