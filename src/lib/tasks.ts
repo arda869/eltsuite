@@ -21,7 +21,7 @@ import {
 } from 'firebase/firestore';
 import type { JSONContent } from '@tiptap/react';
 import { waitingFlag } from './needs';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 import { hasUnresolvedActivities, splitKey, type AnswerKey, type Responses } from './questions';
 import { turner } from './keptPlaces';
 import type { ExamRun } from './exam';
@@ -259,8 +259,10 @@ export async function prefetchKeys(classId: string, itemId: string, taskIds: str
 
 // Learner answers --------------------------------------------------------------
 
-export type Mark = { score: number | null; max?: number; comment: string; crit?: Record<string, number | null>; given?: true; /** What came back for each recording (src/pronunciation/model.ts). */ say?: import('../pronunciation/model').SayBack[]; /** The trainer's answers on a training form (src/training/whoFills.ts). */ fields?: Record<string, string> }; // crit: score per rubric criterion; given: feedback without a mark has gone to the learner
-export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number };
+export type Mark = { /** The name of the teacher who marked it. Older marks have none. */ by?: string; score: number | null; max?: number; comment: string; crit?: Record<string, number | null>; given?: true; /** What came back for each recording (src/pronunciation/model.ts). */ say?: import('../pronunciation/model').SayBack[]; /** The trainer's answers on a training form (src/training/whoFills.ts). */ fields?: Record<string, string> }; // crit: score per rubric criterion; given: feedback without a mark has gone to the learner
+export type Correction = { status: 'open' | 'resubmitted' | 'approved'; before?: string; at: number; /** The teacher who asked for it. */ by?: string };
+/** The teacher giving a mark, by name: a class can have a co-teacher and a cover teacher, and learners are told who marked. */
+const byMe = (): { by?: string } => { const by = auth.currentUser?.displayName?.trim(); return by ? { by } : {}; };
 export type AnswerDoc = { /** The teacher's screens only: marked, though it was never handed in (No checking; src/lib/reports.ts). Never saved. */ kept?: true; /** It came from a copy done together in a live lesson (functions/learning/shared-copy.js): which, and when the group checked it. */ shared?: { copy: string; print: string; done?: number; name?: string }; /** A survey with names was sent in this task (src/lib/surveyWork.ts). Never saved. */ survey?: boolean; /** They took part in a speaking activity in this task (src/lib/spokenWork.ts). Never saved. */ spoken?: boolean; ungradedIds?: string[]; /** In a handed-in exam: long answers left empty, and what each is out of. */ blank?: Record<string, number>; learnerUid: string; learnerId: string; itemId: string; taskId: string; responses: Responses; checked: boolean; checkedParts?: string[]; score?: number; total?: number; marks?: Record<string, Mark>; corrections?: Record<string, Correction>; submittedAt?: number; examSubmittedMs?: number; /** On an exam's hand-in: opened again by a teacher, or handed in again and not released yet. */ examOpenAgain?: number; examHeld?: boolean; late?: boolean; attempts?: number; /** The first try at work done again: its score, and the answers it is from (functions/learning/first-try.js). Older work has none. */ first?: { score: number; total: number; responses?: Responses }; updatedAt?: { toMillis: () => number }; toMark?: string[]; waiting?: boolean } & Versioned;
 
 // The answer's "waiting" flag follows each mark and correction, so the Classes list counts
@@ -308,7 +310,8 @@ export async function examAt(classId: string, itemId: string, taskId: string, ui
   const run = exam ? (await getDoc(doc(db, 'classes', classId, 'examRuns', `${whole ? 'i_' + itemId : 't_' + taskId}_${uid}`))).data() as ExamRun | undefined : undefined;
   return { exam, held: exam && !sharedWith(!!(whole ? item : task).data()?.examReleased, run) };
 }
-export async function setCorrection(classId: string, taskId: string, learnerUid: string, qid: string, c: Correction) {
+export async function setCorrection(classId: string, taskId: string, learnerUid: string, qid: string, given: Correction) {
+  const c = { ...given, ...byMe() };
   const a = (await getDoc(answerRef(classId, taskId, learnerUid)).catch(() => null))?.data() as AnswerDoc | undefined;
   if (a?.itemId && (await examAt(classId, a.itemId, taskId, learnerUid)).exam) return giveHand(classId, taskId, learnerUid, a.itemId, (now) => ({ ...now, corrections: { ...now.corrections, [qid]: c } }));
   await updateDoc(answerRef(classId, taskId, learnerUid), { [`corrections.${qid}`]: c, ...waitingPatch(a, { corrections: { ...(a?.corrections ?? {}), [qid]: c } }) });
@@ -323,7 +326,8 @@ export async function saveMark(classId: string, taskId: string, learnerUid: stri
   await giveHand(classId, taskId, learnerUid, itemId, (now, ungraded, answer) => {
     theirs = null;
     if (version !== undefined && versionOf(answer, qid) !== version) throw Object.assign(new Error('A newer version was handed in.'), { code: NEWER_VERSION });
-    const mine: Mark = ungraded(qid) ? { score: null, comment: mark.comment, ...(mark.given && (mark.comment.trim() || mark.fields) ? { given: true as const } : {}), ...(mark.fields ? { fields: mark.fields } : {}) } : mark, there = now.marks[qid] ?? null;
+    const mine: Mark = ungraded(qid) ? { score: null, comment: mark.comment, ...(mark.given && (mark.comment.trim() || mark.fields) ? { given: true as const } : {}), ...(mark.fields ? { fields: mark.fields } : {}) } : { ...mark }, there = now.marks[qid] ?? null;
+    Object.assign(mine, byMe());
     const both = was === undefined ? { mark: mine, clash: false } : mergeMark(was, mine, there);
     if (both.clash) { theirs = there; return null; }
     return { ...now, marks: { ...now.marks, [qid]: both.mark } };

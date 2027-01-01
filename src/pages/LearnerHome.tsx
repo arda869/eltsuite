@@ -39,7 +39,7 @@ import { theme } from '../lib/themes';
 import { isLive, liveRef, type LiveState } from '../lib/live';
 import { useMyNotes, useNotebook, type Entry } from '../lib/notebook';
 import { Practise, dueWordCount, useFlash } from '../components/Practise';
-import { teacherOf, useNewFeedback } from '../lib/newFeedback';
+import { useNewFeedback } from '../lib/newFeedback';
 import { mistakesDue, useMistakes } from '../lib/mistakes';
 import { usePresenceBeat } from '../lib/presenceBeat';
 import { NoticeToasts } from '../components/NoticeToasts';
@@ -344,7 +344,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
           ) : allDone && <p className="lh-alldone"><UiIcon name="check" size={20} />You’ve done everything for now. Well done.</p>;
   const freshCard = fresh.length > 0 && (
     <Link className="lh-carry is-read" to={`/learn/${fresh[0].itemId}?task=${encodeURIComponent(fresh[0].taskId)}&see=${encodeURIComponent(fresh[0].qid)}`}>
-      <span className="lh-carry-title">{tr(`${teacherOf(c)} has looked at your ${fresh[0].is}`)}</span>
+      <span className="lh-carry-title">{tr(`${fresh[0].by ?? 'Your teacher'} has looked at your ${fresh[0].is}`)}</span>
       <span className="hint">{items.find((i) => i.id === fresh[0].itemId)?.title}{fresh.length > 1 ? ` · ${fresh.length - 1} more to read after this` : ''}</span>
       <span className="lh-carry-go">Read the feedback</span>
     </Link>
