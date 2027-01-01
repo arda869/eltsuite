@@ -31,8 +31,10 @@ async function whichClass({ p, demo }, BASE, axe) {
   const copy = p.locator('.wn:visible').last(), marta = copy.getByRole('button', { name: /^Marta/ }); await marta.waitFor();
   await row(marta, 'Copy a lesson'); await marta.click(); assert.equal(await marta.getAttribute('aria-pressed'), 'true'); await copy.getByText('Copy to Marta', { exact: true }).waitFor(); await axe(p, 'Which class: copy a lesson'); await pic(p, 'class-copy');
   // Where there is less room: the same rows in a drop-down, and the keys work.
+  // The game comes after Add to a class was pressed, as on a slow connection: it asks about the sample words once.
+  let come; const pressed = new Promise((ok) => { come = ok; }), game = '**/src/minigames/MiniFile.tsx*'; await p.route(game, async (r) => { await pressed; await r.continue(); });
   await p.goto(`${BASE}/minigames`); await p.locator('.mk-cards button').nth(1).click(); await p.waitForURL(/\/doc\//);
-  await p.locator('.dp-add').click(); const yes = p.getByRole('button', { name: 'Add it', exact: true }); await yes.or(p.getByRole('dialog', { name: 'Add to a class' })).first().waitFor(); if (await yes.isVisible()) await yes.click();
+  await p.locator('.dp-add').click(); come(); const yes = p.getByRole('button', { name: 'Add it', exact: true }); await yes.or(p.getByRole('dialog', { name: 'Add to a class' })).first().waitFor(); if (await yes.isVisible()) await yes.click(); await p.unroute(game);
   const add = p.getByRole('dialog', { name: 'Add to a class' }); await add.getByRole('radio', { name: 'In a lesson' }).click(); const box = add.getByRole('button', { name: 'Class', exact: true }); await box.click();
   const options = p.getByRole('option'); await options.first().waitFor(); await row(options.filter({ hasText: 'Marta' }), 'Add to a lesson');
   await p.waitForTimeout(300); await axe(p, 'Which class: the drop-down'); await pic(p, 'class-list');
