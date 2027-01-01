@@ -156,15 +156,15 @@ export async function filesTold(s, base, sound) {
 
   // What uses space: every file under what it is, and what is deleted for good no longer counted.
   const legend = async () => { await p.goto(base + '/settings#set-what-uses-space'); await p.locator('.st-uses .ma-legend').waitFor(); await p.locator('.st-uses .ma-legend', { hasText: '31 KB' }).waitFor(); return Object.fromEntries((await p.locator('.st-uses .ma-legend > span').allInnerTexts()).map((t) => t.split('\n').map((x) => x.trim()).filter(Boolean))); };
-  let l = await legend(); const bin = parseInt(l['Recycle bin']);
+  let l = await legend(); const bin = parseInt(l['Recently deleted']);
   assert.equal(l.PDFs, '31 KB'); assert.equal(l['Collab documents'], '2 KB'); assert.notEqual(l['Other files'], '0'); assert.match(l.Lessons, /KB/);
   if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/space.png' });
   // The recycle bin says where each file was.
   await p.goto(base + '/my-files?show=bin'); await p.locator('.file-bin-list li', { hasText: 'Old notes' }).getByText(/From My Files › Unit 3 ·/).waitFor();
   if (process.env.FILES_SHOTS) await p.screenshot({ path: process.env.FILES_SHOTS + '/bin.png' });
-  await p.getByRole('button', { name: 'Permanently delete Old handout' }).click(); await p.getByRole('button', { name: 'Delete permanently', exact: true }).last().click();
+  await p.getByRole('button', { name: 'Delete Old handout for good' }).click(); await p.getByRole('button', { name: 'Delete for good', exact: true }).last().click();
   await p.locator('.file-bin-list li', { hasText: 'Old handout' }).waitFor({ state: 'detached' });
-  l = await legend(); assert.equal(bin - parseInt(l['Recycle bin']), 48, 'the file deleted for good is off the recycle bin’s figure');
+  l = await legend(); assert.equal(bin - parseInt(l['Recently deleted']), 48, 'the file deleted for good is off the recycle bin’s figure');
 
   // A lesson can't take the name of another in its folder, and says so.
   await p.goto(base + '/doc/' + ids['Second lesson']); const name = p.getByRole('textbox', { name: 'Title', exact: true }); await name.click(); await name.fill('First lesson'); await p.keyboard.press('Enter');

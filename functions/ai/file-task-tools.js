@@ -66,6 +66,8 @@ export function fileTaskDraftResult(mode, value, scope, minutes, helping = null)
 }
 /** Every task of a draft. The first is the draft itself, which is all there was when a draft was always one task. */
 const draftTasks = ({ more, ...first }) => [first, ...(more ?? [])];
+// The ones that go in the lesson: all, but for those the teacher left out (their places in the draft).
+const keptTasks = (result, leaveOut) => draftTasks(result).filter((_, i) => !Array.isArray(leaveOut) || !leaveOut.includes(i));
 
 const FILE_LESSON = '\nLESSON FILE: This lesson is a file of the teacher’s own, with no class, learners or results. Never claim to know any. Everything in it is text and questions the teacher can edit.';
 // The same contract as a class lesson, without pictures and recordings, and without the kinds that need a class.
@@ -195,6 +197,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
     if (record.appliedTaskId) return { applied: true, taskId: record.appliedTaskId, taskIds: record.appliedTaskIds ?? [record.appliedTaskId] };
     if (['next', 'differentiate'].includes(record.mode) && record.completionChecked !== true)
       fail('We couldn’t check that this older draft is complete. Make a new draft before you add it to your lesson.');
+    if (record.mode === 'next' && !keptTasks(result, d.leaveOut).length) fail('Keep at least one task.');
     const target = file.collection('tasks').doc('ai_' + d.requestId);
     let appliedId = '', appliedIds = null;
     await db.runTransaction(async tx => {
@@ -217,7 +220,7 @@ export async function fileTaskTools(req, { db, uid, apiKey, model, enabled, gene
         appliedId = row.id;
       } else {
         // Several tasks go in together, one after the other.
-        const drafts = draftTasks(result), first = (query.docs.at(-1)?.get('order') ?? -1) + 1, made = drafts.map((_, i) => i ? file.collection('tasks').doc(`${target.id}_${i}`) : target);
+        const drafts = keptTasks(result, d.leaveOut), first = (query.docs.at(-1)?.get('order') ?? -1) + 1, made = drafts.map((_, i) => i ? file.collection('tasks').doc(`${target.id}_${i}`) : target);
         drafts.forEach((draft, i) => {
           tx.create(made[i], { kind: 'task', order: first + i, title: record.mode === 'differentiate' ? `${record.variantLabel} · ${current[0].title}` : draft.title, instructions: draft.instructions, content: mergeKey(draft.content, draft.key), interactionBy: 'open', createdAt: Timestamp.now() });
           tx.set(file.collection('taskNotes').doc(made[i].id), { text: draft.notes });

@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
+import { eraseDeletedTask } from './task-bin.js';
 import { clearDeletedLesson, eachPart, takeDocBack } from './lesson-deleted.js';
 
 // A lesson a teacher deletes, or anything else beside the lessons of a class, waits in the class's Recently deleted for 30
@@ -109,11 +110,12 @@ export async function deletedLessonFor(db, auth, data, { now = Date.now, wait = 
   if (!auth) no('Sign in first.', 'unauthenticated');
   if (auth.token?.proxyBy) no('You can’t change lessons in this view.', 'permission-denied');
   const { classId, itemId, action } = data ?? {};
-  if (!validId(classId) || !validId(itemId) || !['restore', 'erase'].includes(action)) no('Choose a lesson.', 'invalid-argument');
+  if (!validId(classId) || !validId(itemId) || !['restore', 'erase', 'eraseTask'].includes(action)) no('Choose a lesson.', 'invalid-argument');
   const root = db.doc(`classes/${classId}`), item = root.collection('items').doc(itemId), bin = binOf(db, classId).doc(itemId);
   const mayTeach = cls => cls.exists && (cls.get('teacherId') === auth.uid || cls.get('coTeachers')?.[auth.uid]?.role === 'co');
   if (!mayTeach(await root.get())) no('Only the class’s teachers can do this.', 'permission-denied');
   if ((await db.doc(`accounts/${auth.uid}`).get()).get('suspended') === true) no('This account is suspended.', 'permission-denied');
+  if (action === 'eraseTask') { await eraseDeletedTask(db, root.collection('deletedTasks').doc(itemId)); return { erased: true }; }
   // Undo comes seconds after the lesson went: what goes with it may still be on its way.
   for (let k = 0; ; k++) {
     const kept = await bin.get();

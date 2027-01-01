@@ -85,6 +85,10 @@ export async function givenToClass(s, base, axe, found) {
   if (axe) await axe(mia, 'Learner: Home with a PDF', found);
   await card.click(); const f = mia.locator('.pdf-ans-in'); await f.nth(6).waitFor({ timeout: 60000 });
   await mia.getByText('0 of 7 answered').waitFor();
+  // On a computer the wheel and the keys move the page to its end, and Hand in stays in sight.
+  const last = () => mia.evaluate(() => { const r = [...document.querySelectorAll('.gv-page .pdf-page')].at(-1).getBoundingClientRect(), b = [...document.querySelectorAll('.gv-in')].at(-1).getBoundingClientRect(); return { end: Math.round(r.bottom), high: innerHeight, send: b.top >= 0 && b.bottom <= innerHeight && document.elementFromPoint(b.x + 8, b.y + b.height / 2)?.closest('.gv-in') != null }; });
+  const before = await last(); assert.ok(before.end > before.high, 'the PDF is longer than the window'); await mia.mouse.move(600, 600); await mia.mouse.wheel(0, 300); await until(async () => (await last()).end <= before.end - 200, 'the wheel moves the PDF');
+  await mia.keyboard.press('End'); await until(async () => { const x = await last(); return x.end <= x.high; }, 'End shows the end of the PDF'); await shot(mia, 'F2-learner-computer-end'); assert.ok((await last()).send, 'Hand in is in sight at the end of the PDF'); await mia.keyboard.press('Home'); await mia.waitForTimeout(300);
   for (const [i, v] of ['have', 'ate', 'sushi', 'has been', 'have finished', 'have seen', 'I have been to Istanbul with my sister.'].entries()) await f.nth(i).fill(v);
   await mia.getByText('7 of 7 answered').waitFor();
   // Her pen and highlighter.
@@ -100,6 +104,8 @@ export async function givenToClass(s, base, axe, found) {
   await onPhone(mia, 'c1-phone', { writes: true });
   if (axe) await axe(mia, 'Learner: a PDF on a phone', found);
   await mia.setViewportSize({ width: 1180, height: 820 });
+  // Every box has an answer, but she has not handed the PDF in: Home says so, and so does the teacher's count.
+  await mia.goto(`${base}/`); const waits = mia.locator('.gv-from').getByRole('link', { name: /Things I have done/ }); await waits.waitFor({ timeout: 60000 }); assert.doesNotMatch(await mia.locator('main').innerText(), /handed in(?! yet)/i, 'every box is filled in, but the PDF isn’t handed in'); await shot(mia, 'F3-home-not-handed-in'); await mia.goBack(); await f.nth(6).waitFor({ timeout: 60000 });
   // Leo opens his and writes one answer.
   const leo = await learner('Leo'); await leo.locator('.gv-from a').first().click(); await leo.locator('.pdf-ans-in').first().waitFor({ timeout: 60000 }); assert.doesNotMatch(await seen(leo), /Istanbul/); await leo.locator('.pdf-ans-in').first().fill('has'); await leo.waitForTimeout(2500);
   await mia.bringToFront(); await mia.getByRole('button', { name: 'Hand in', exact: true }).click(); await mia.getByRole('dialog').getByRole('button', { name: 'Hand in' }).click();

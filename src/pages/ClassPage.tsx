@@ -297,7 +297,7 @@ export function ClassPage() {
           )}
 
           {inviting && <InviteLearnersWindow c={c} learners={learners.length} onClose={() => setInviting(false)} onAdd={keeps ? () => (setInviting(false), goLearners(true)) : undefined} onQr={() => (setInviting(false), setProjectQr(true))} />}
-          {showDeleted && <DeletedLessons classId={c.id} onClose={() => setShowDeleted(false)} />}
+          {showDeleted && <DeletedLessons classId={c.id} items={items} onClose={() => setShowDeleted(false)} />}
           {announcing && <AnnounceDialog classId={c.id} roster={roster} onClose={() => setAnnouncing(false)} />}
           {deleting && <DeleteClassDialog c={c} onClose={() => setDeleting(false)} onDeleted={() => navigate('/classes')} />}
 

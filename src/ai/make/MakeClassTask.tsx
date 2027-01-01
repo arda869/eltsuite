@@ -44,16 +44,16 @@ export function MakeClassTask({ classId, itemId, lesson, after = '', placed = fa
     if (on) setEvidence(`${rows.length} learners in the latest report. ${rows.reduce((n, r) => n + (r.summary?.checkedTasks ?? 0), 0)} tasks checked. ${rows.slice(0, 3).map((r) => r.observation || '').filter(Boolean).join(' ')}`.slice(0, 1400));
   }).catch(() => {}); return () => { on = false; }; }, [classId, itemId]);
   const activity = useAiActivity({ inWindow: true, active: job.busy || job.preparing, title: 'Make a task with AI', detail: job.preparing ? 'Preparing sound and pictures…' : 'Preparing your draft…', error: job.error });
-  const add = async () => {
+  const add = async (leaveOut: number[]) => {
     if (adding) return;
     setAdding(true); job.setError('');
     try {
-      const r = (await call({ action: 'taskToolsApply', ...base, requestId: job.id, afterTaskId: placed ? '' : tasks.some((t) => t.id === where_) ? where_ : '' })).data;
+      const r = (await call({ action: 'taskToolsApply', ...base, requestId: job.id, ...(leaveOut.length ? { leaveOut } : {}), afterTaskId: placed ? '' : tasks.some((t) => t.id === where_) ? where_ : '' })).data;
       if (!r.applied) throw new Error('We couldn’t add the draft. Your lesson hasn’t changed. Try again.');
       job.clear(); onApplied(r.taskIds ?? [r.taskId!]); onClose();
     } catch (e) { job.setError((e as Error).message || 'We couldn’t add the draft. Your lesson hasn’t changed. Try again.'); } finally { setAdding(false); }
   };
-  return <LocalActivityMode.Provider value={true}><MakeTaskWindow job={job} lesson={lesson} near={tasks} classId={classId} adding={adding} onAdd={() => void add()}
+  return <LocalActivityMode.Provider value={true}><MakeTaskWindow job={job} lesson={lesson} near={tasks} classId={classId} adding={adding} onAdd={(leaveOut) => void add(leaveOut)}
     sound={{ onRetry: (a, listeningWay) => void call({ action: 'taskToolsRetryMedia', ...base, requestId: job.id, assetId: a.id, ...(listeningWay ? { listeningWay } : {}) }).then(job.look).catch((e) => job.setError((e as Error).message || 'We couldn’t try the picture or recording again. Try once more.')) }}
     place={placed ? undefined : { value: tasks.some((t) => t.id === where_) ? where_ : '', onChange: setWhere, tasks: tasks.map((t) => ({ id: t.id, title: t.title ?? '' })) }}
     onClose={() => { if (job.busy) activity.minimise(); else onClose(); }} onMinimise={activity.minimise} minimised={activity.minimised} detail="You can minimise this window and carry on." /></LocalActivityMode.Provider>;

@@ -67,7 +67,7 @@ test('a complete reading sequence preserves a substantial passage, 12 questions 
   assert.ok(JSON.stringify(result.content).includes(passage));
   assert.equal(result.content.content.filter(node => node.type === 'subTask').length, 7);
   assert.equal(Object.keys(result.key).length, 18);
-  assert.match(result.notes, /Stage tool · 60 minutes/);
+  assert.match(result.notes, /About 60 minutes/);
   assert.throws(() => fileTaskDraftResult('next', full, [], 10), /timings|minutes/i);
   const schema = taskCreationSchema(false);
   assert.equal(schema.properties.tasks.items.properties.subTasks.maxItems, 12);

@@ -15,6 +15,9 @@
 /* On a phone every notice has one look and one width, and the page has room to show the row it is about above it. */
 html:root[data-phone]:not([data-messages]) :is(.undo-toast-wrap, .wn-toast-wrap) { left: 16px; right: 16px; width: auto; max-width: none; transform: none; }
 html[data-phone]:not([data-messages]) :is(.undo-toast, .wn-toast) { box-sizing: border-box; width: 100%; max-width: none; min-height: 52px; }
+/* Two things to press: the words have a line of their own over them. */
+html[data-phone] .undo-toast.has-two { flex-wrap: wrap; justify-content: flex-end; gap: 0 4px; padding-top: 8px; }
+html[data-phone] .undo-toast.has-two .undo-toast-says { flex: 1 0 100%; padding-right: 12px; }
 html[data-phone][data-theme='light'] .wn-toast, html[data-phone]:not([data-theme='dark']) .wn-toast { background: #262420; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); font-weight: 400; }
 html[data-phone][data-theme='dark'] .wn-toast { background: #f3f1ec; color: #262420; font-weight: 400; }
 html:root[data-phone][data-said][data-said] :is(.shell.shell > .page-frame, .lib-shell.lib-shell) { padding-bottom: 152px; }

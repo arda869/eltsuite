@@ -638,6 +638,20 @@ service cloud.firestore {
       // Recently deleted: what waits 30 days to be restored or deleted for good. The server puts it here and takes it out
       // (functions/learning/lesson-bin.js). What learners did with it is under each one, and nobody reads that here.
       match /deletedItems/{id} { allow read: if keepsClass(classId); }
+      // A deleted task waits there too (src/lib/taskBin.ts). Who deletes the task puts it there in the same write, and
+      // Undo takes it out again. It holds answers and notes, so no learner reads it. functions/learning/task-bin.js clears it.
+      match /deletedTasks/{id} {
+        function edits(d) { return teachesClass(classId) || (active() && editsItem(classId, d.itemId)); }
+        allow read: if keepsClass(classId);
+        allow create: if edits(request.resource.data);
+        allow delete: if edits(resource.data);
+        match /kept/{part} {
+          // Each part says its lesson itself: many tasks go in one write, and one write may look at twenty documents.
+          allow read: if keepsClass(classId);
+          allow create: if edits(request.resource.data);
+          allow delete: if edits(resource.data);
+        }
+      }
 
       // Feedback AI wrote waits here until the class's teacher has checked it. A learner never reads it: what the teacher
       // sends goes to the learner's own record. The server writes each one; the teacher's changes stay beside the draft.
@@ -1793,6 +1807,12 @@ service cloud.firestore {
         allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
         allow write: if isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
+      // Tasks deleted from a lesson file, with their notes (src/lib/taskBin.ts).
+      match /deletedTasks/{id} {
+        function edits() { return isTeacher() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit'); }
+        allow read, write: if edits();
+        match /kept/{part} { allow read, write: if edits(); }
+      }
       // A lesson file's plan, as private as its notes.
       match /private/{rowId} {
         allow read: if isTeacher() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
@@ -1804,8 +1824,8 @@ service cloud.firestore {
         allow write: if working() && uid == request.auth.uid && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
       }
       match /{part}/{rowId} {
-        allow read: if part != 'taskNotes' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
-        allow write: if part != 'comments' && part != 'taskNotes' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
+        allow read: if part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study' && signedIn() && (fileData().owner == request.auth.uid || request.auth.uid in fileData().memberIds);
+        allow write: if part != 'comments' && part != 'taskNotes' && part != 'deletedTasks' && part != 'private' && part != 'study' && working() && (fileData().owner == request.auth.uid || fileData().members[request.auth.uid].role == 'edit');
       }
       // A lesson file's task history, as in a class lesson (Version history in the task settings).
       match /tasks/{rowId}/versions/{v} {

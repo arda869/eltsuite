@@ -42,9 +42,9 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
   const bin = () => work(async () => {
     const gone = removeSharedDoc(d.id);
     go(leaveTo);
-    showUndo(`Moved “${d.title}” to the recycle bin.`, () => gone.then(() => restoreSharedDoc(d)));
+    showUndo(`Moved “${d.title}” to Recently deleted.`, () => gone.then(() => restoreSharedDoc(d)));
     await gone.catch((e) => { dismissUndo(); throw e; });
-  }, `We couldn’t move “${d.title}” to the recycle bin. Check your connection and try again.`);
+  }, `We couldn’t move “${d.title}” to Recently deleted. Check your connection and try again.`);
   const move = (to: string) => {
     setMoving(false);
     const from = d.path ?? '';
@@ -67,7 +67,7 @@ export function useFileRows({ d, me, teacher, owner, canRename, share, take, lea
     // A file in the organisation library is moved there, not in My Files.
     ...(owner && !d.folder ? [{ label: 'Move to…', icon: 'folder', keys: ['folder'], disabled: busy, run: () => setMoving(true) }] : []),
   ];
-  const last: DocumentMenuItem[] = owner ? [{ label: 'Move to the recycle bin', icon: 'trash', danger: true, keys: ['delete', 'remove'], disabled: busy, run: bin }] : [];
+  const last: DocumentMenuItem[] = owner ? [{ label: 'Move to Recently deleted', icon: 'trash', danger: true, keys: ['delete', 'remove'], disabled: busy, run: bin }] : [];
   return { rows: first.length > 1 || last.length ? { first, last } : undefined, windows: moving ? <MoveFile d={d} uid={me.uid} onClose={() => setMoving(false)} onMove={move} /> : null };
 }
 

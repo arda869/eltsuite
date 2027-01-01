@@ -51,6 +51,8 @@ function retainedMedia(content) {
 function previewNative(result) {const native=nativeTask(result.activity,0);if(result.retainedMedia?.length)native.content.content.unshift(...result.retainedMedia);return native;}
 /** Every task of a draft. The first is the draft itself, which is all there was when a draft was always one task. */
 const draftTasks=result=>[result,...(result.more??[])];
+// The tasks of a draft that go in: all of them, but for the ones the teacher left out (their places in the draft).
+const keptTasks=(result,leaveOut)=>draftTasks(result).filter((_,i)=>!Array.isArray(leaveOut)||!leaveOut.includes(i));
 // Each picture and recording goes to the task that asked for it.
 function withMedia(result,assets) {
  draftTasks(result).forEach((one,i)=>{one.activity.preparedMedia=assets.filter(a=>a.status==='ready'&&(a.taskIndex??0)===i).map(a=>({kind:a.kind,title:a.title,alt:a.alt??'',credit:a.credit??'',existing:a.existing===true,mediaId:a.mediaId}));one.native=previewNative(one);});
@@ -143,6 +145,7 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
   if(old.inPlace)fail('Keep this change from the task it was made for.');
   if(old.appliedTaskId)return {applied:true,taskId:old.appliedTaskId,taskIds:old.appliedTaskIds??[old.appliedTaskId],...(old.appliedItemId?{itemId:old.appliedItemId}:{})};
   if(assets.some(a=>a.status!=='ready'))fail('Wait for the activity images and recordings to finish before adding it.');
+  if(old.mode==='next'&&!keptTasks(result,d.leaveOut).length)fail('Keep at least one task.');
   const current=await sources(item);
   const currentScope=old.mode==='next'?current.filter(t=>!t.family||t.family===t.id):old.mode==='answers'&&old.scope==='lesson'?current:current.filter(t=>old.sourceIds.includes(t.id));
   if(hash(currentScope)!==old.sourceHash)fail('The lesson changed while we were making this draft. Make a new draft to keep your latest changes.');
@@ -190,20 +193,20 @@ export async function taskTools(req,{db,uid,cls,apiKey,model}) {
    const from=currentScope[0];let main=null;
    if(old.mode==='differentiate'){const mainRef=item.collection('tasks').doc(from.family??from.id);main=await tx.get(mainRef);}
    // A draft of several tasks goes in as one step, in its order and between the same two neighbours.
-   const drafts=draftTasks(result),after=sequence.docs.map(task=>task.get('order')).filter(order=>order>insertionOrder).sort((a,b)=>a-b)[0],step=after===undefined?1:(after-insertionOrder)/drafts.length;
+   const drafts=keptTasks(result,d.leaveOut),after=sequence.docs.map(task=>task.get('order')).filter(order=>order>insertionOrder).sort((a,b)=>a-b)[0],step=after===undefined?1:(after-insertionOrder)/drafts.length;
    const made=drafts.map((_,i)=>i?home.collection('tasks').doc(target.id+'_'+i):target);
    for(const [i,{native,activity}] of drafts.entries()){const target=made[i];
    tx.create(target,{kind:'task',title:old.mode==='differentiate'?main.get('title'):activity.title,instructions:activityMainInstruction(activity),content:old.mode==='differentiate'?null:native.content,restricted:old.mode==='differentiate',...(old.mode==='differentiate'?{family:main.id,variant:old.variantLabel,allowed:[]}:{interactionBy:'open'}),order:old.mode==='differentiate'?main.get('order'):insertionOrder+i*step,hidden:false,locked:false,layout:activity.layout==='columns'?'two':'single',createdAt:Timestamp.now()});
    if(old.mode==='differentiate') {tx.create(target.collection('private').doc('body'),{content:native.content});tx.update(main.ref,{family:main.id,variant:main.get('variant')??'Standard',variants:[...(main.get('variants')??[]),target.id]});}
    tx.create(target.collection('private').doc('key'),native.key);tx.create(target.collection('private').doc('activities'),{nodes:native.activities??{}});tx.create(target.collection('private').doc('notes'),{text:native.notes,updatedAt:Timestamp.now()});
    }
-   const {activity}=result;
+   const {activity}=drafts[0];
    // A new lesson starts hidden, as every new lesson does.
    if(newLesson)tx.create(home,{topicId:null,type:'lesson',title:activity.title||'Practice',order:(lastLesson.docs[0]?.get('order')??-1)+1,hidden:true,locked:false,taskCount:drafts.length,createdAt:Timestamp.now()});
    else tx.update(home,{taskCount:(itemNow.get('taskCount')??(elsewhere?sequence.docs.filter(t=>t.get('kind')!=='section').length:current.length))+drafts.length});
    tx.update(job,{appliedTaskId:target.id,appliedTaskIds:made.map(ref=>ref.id),...(elsewhere?{appliedItemId:home.id}:{}),appliedAt:Timestamp.now()});
   });
-  return {applied:true,taskId:['answers','edit'].includes(old.mode)?(old.sourceIds[0]??''):target.id,...(['answers','edit'].includes(old.mode)?{}:{taskIds:draftTasks(result).map((_,i)=>i?target.id+'_'+i:target.id)}),...(elsewhere?{itemId:home.id}:{})};
+  return {applied:true,taskId:['answers','edit'].includes(old.mode)?(old.sourceIds[0]??''):target.id,...(['answers','edit'].includes(old.mode)?{}:{taskIds:keptTasks(result,d.leaveOut).map((_,i)=>i?target.id+'_'+i:target.id)}),...(elsewhere?{itemId:home.id}:{})};
  }
  if(old)return {status:old.status};
  const help=HELP_MODES.includes(d.mode);

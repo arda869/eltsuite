@@ -38,8 +38,9 @@ const noSave = async (p) => assert.doesNotMatch(await p.locator('.ed-bar, .sx-ba
 async function tidy(s, base, axe) {
   const { p } = s; await p.setViewportSize({ width: 1300, height: 900 }); await clean(p); const id = await open(p, base);
   await tab(p, 'Sound').click(); await p.getByText('Tidy up cuts 5 seconds of silence and makes the volume even.').waitFor(); const was = await starts(p);
+  const head = async () => { const [, m, s] = /(\d+):([\d.]+)\s*\/ \d/.exec(await p.locator('.sx').innerText()); return m * 60 + +s; }; await p.keyboard.press('End'); await until(p, 'the playhead isn’t at the end', async () => (await head()) === 15);
   await button(p, 'Tidy up').click(); await note(p, 'Cut 5 seconds of silence. The volume is even now.').waitFor(); await p.getByText('The recording has no silence at the ends, and the volume is even.').waitFor();
-  assert.ok(await button(p, 'Tidy up').isDisabled()); assert.ok(await p.getByRole('switch', { name: 'Even out voices' }).isChecked()); const len = await long(p); assert.ok(len > 9.9 && len < 10.8, `it is ${len} s long`);
+  assert.ok(await button(p, 'Tidy up').isDisabled()); assert.ok(await p.getByRole('switch', { name: 'Even out voices' }).isChecked()); const len = await long(p); assert.ok(len > 9.9 && len < 10.8, `it is ${len} s long`); assert.ok((await head()) <= len, 'the playhead stands after the end');
   const now = await starts(p); assert.equal(now.length, 3); assert.ok(Math.abs(was[1] - now[1] - 2.25) < 0.12, `the script moved: ${was} ${now}`); await noSave(p); await axe(p, 'Recording editor: tidied up'); await pic(p, 'tidy');
   // My Files has the shorter one, and the raw sound is still whole.
   await until(p, 'the tidied sound isn’t in My Files', async () => Math.abs((await row(p, id)).duration - len) < 0.1, 60000);

@@ -37,7 +37,7 @@ export function OrgDrives({ d }: { d: OrgData }) {
   };
   // Only the admin who made a folder can put its files in the bin: they are in that admin's space.
   const others = (list: DriveFolder[]) => [...new Set(list.filter((f) => f.owner !== me.uid).map((f) => org.teachers[f.owner ?? '']?.name || org.teachers[f.owner ?? '']?.email || 'Another admin'))];
-  const binned = (n: number) => (n ? ` ${n === 1 ? 'Its file goes' : `Its ${n} files go`} to the recycle bin in your My Files for 30 days. Any lessons teachers have copied stay with them.` : ' There are no files inside.');
+  const binned = (n: number) => (n ? ` ${n === 1 ? 'Its file goes' : `Its ${n} files go`} to Recently deleted in your My Files for 30 days. Any lessons teachers have copied stay with them.` : ' There are no files inside.');
   const removeFolder = async (f: DriveFolder) => {
     const [who] = others([f]);
     if (who) return void tell(`${who} made “${f.name}”, so only they can delete it. To hide it from teachers, open Who can see it and choose Hidden.`);

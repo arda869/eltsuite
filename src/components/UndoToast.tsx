@@ -14,8 +14,8 @@ let clear: ((undo: Undo['undo']) => void) | null = null;
 let leave: (() => void) | null = null;
 let way: (() => void) | null = null;
 let next = 1;
-export function showUndo(message: string, undo: Undo['undo'], text = false) {
-  push?.({ id: next++, message, undo, text });
+export function showUndo(message: string, undo: Undo['undo'], text = false, also?: Also) {
+  push?.({ id: next++, message, undo, text, also });
 }
 /** Something was done, with one thing to do next: “Added to B1 Evening.” and “Open it”. */
 export function showDone(message: string, act: string, run: () => void, also?: Also) {
@@ -99,8 +99,8 @@ export function UndoHost() {
   return (
     <div className="undo-toast-wrap" role="status" aria-live="polite">
       {u && (
-        <div ref={box} className="undo-toast" onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
-          <span>{failed || u.message}</span>
+        <div ref={box} className={'undo-toast' + (u.also ? ' has-two' : '')} onPointerEnter={() => setHold(true)} onPointerLeave={() => setHold(false)} onFocus={() => setHold(true)} onBlur={() => setHold(false)}>
+          <span className="undo-toast-says">{failed || u.message}</span>
           {u.also && <button type="button" className="undo-toast-btn" onClick={() => { const { run } = u.also!; setU(null); run(); }} disabled={busy}>{u.also.act}</button>}
           {(
             <button type="button" className="undo-toast-btn" onClick={() => void run()} disabled={busy} aria-keyshortcuts={u.act ? undefined : 'Control+Z Meta+Z'}>

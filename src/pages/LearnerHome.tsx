@@ -512,7 +512,7 @@ export function LearnerHome({ classId, name }: { classId: string; name: string }
                 {fromTeacher.map(({ i, r, done }) => (
                   <li key={i.id}><Link to={`/learn/${i.id}`}>
                     <PdfTile />
-                    <span><b>{i.title}</b><small className={!done && isLate(serverNow(), i.due) ? 'late' : ''}>{done ? `Handed in${r.total && !r.toMark ? ` · ${r.score} of ${r.total} right` : ''}` : i.due ? (isLate(serverNow(), i.due) ? dueText(i.due, serverNow()) : `Hand in by ${shortDay(i.due)}`) : r.status === 'not-started' ? 'Not started' : 'Started'}</small></span>
+                    <span><b>{i.title}</b><small className={!done && isLate(serverNow(), i.due) ? 'late' : ''}>{done ? `Handed in${r.total && !r.toMark ? ` · ${r.score} of ${r.total} right` : ''}` : i.due ? (isLate(serverNow(), i.due) ? dueText(i.due, serverNow()) : `Hand in by ${shortDay(i.due)}`) : r.status === 'not-started' ? 'Not started' : 'Not handed in yet'}</small></span>
                   </Link></li>
                 ))}
               </ul>

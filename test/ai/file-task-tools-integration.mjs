@@ -357,6 +357,10 @@ for (const [i, id] of addedAll.taskIds.entries()) {
 // Say what should change: the last draft goes along, from the job that made it.
 let changed; await fileTaskTools({ auth: { uid, token: {} }, data: { action: 'fileTaskAiDraft', fileId, requestId: 'several-again', mode: 'next', direction: 'Make the second one easier.', basedOn: 'several' } }, { ...duplicateDeps, generateFn: async args => { changed = args; return { value: { title: 'Three', rationale: 'Practice.', differentiation: 'None.', recycling: 'None.', tasks: three }, usage: { inputTokens: 100, outputTokens: 100 } }; } });
 assert.deepEqual(changed.input.previousDraft.map(task => task.title), ['First', 'Second', 'Third']); assert.match(changed.instructions, /previousDraft/);
+// A task the teacher left out stays out.
+await assert.rejects(call({ action: 'fileTaskAiApply', requestId: 'several-again', leaveOut: [0, 1, 2] }), /at least one/);
+const some = await call({ action: 'fileTaskAiApply', requestId: 'several-again', leaveOut: [1] });
+assert.deepEqual(await Promise.all(some.taskIds.map(async id => (await file.collection('tasks').doc(id).get()).get('title'))), ['First', 'Third']);
 await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'lost-draft', basedOn: 'nothing-here' }), /find this draft/);
 for (const wrongRequest of [{ howMany: 5 }, { howMany: 0 }, { taskFor: 'anything' }, { level: 'D1' }]) await assert.rejects(call({ action: 'fileTaskAiDraft', mode: 'next', requestId: 'wrong', ...wrongRequest }));
 

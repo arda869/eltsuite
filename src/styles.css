@@ -647,6 +647,7 @@ a.btn.primary { color: #ffffff; }
 .choice-node.d-radio { display: block; margin: calc(4px * var(--dn-space, 1)) 0 2px 18px; }
 .choice-node.d-radio .choice-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .choice-node.d-radio::before { display: none; }
+.ProseMirror[contenteditable="true"] p.ask-here::before { content: 'Type the question here'; color: var(--muted); font-style: italic; pointer-events: none; }
 .inline-choice.d-radio { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; margin-left: 0; }
 .inline-choice.d-radio > .q-num { display: inline; grid-row: 1 / span 12; top: 0.1em; }
 .inline-choice.d-radio .opt { grid-column: 2; }
@@ -734,7 +735,7 @@ a.btn.primary { color: #ffffff; }
 .tbox.s-browser .tbox-title { padding: calc(14px * var(--dn-space, 1)) calc(20px * var(--dn-side, 1)) 0; font-family: var(--serif); font-size: 18px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); margin: 0; }
 .tbox.s-browser .tbox-body { padding: calc(10px * var(--dn-space, 1)) calc(20px * var(--dn-side, 1)) calc(16px * var(--dn-space, 1)); }
 .tbox.s-email { border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--paper); overflow: hidden; }
-.tbox-mailhead { display: grid; grid-template-columns: auto 1fr; gap: calc(4px * var(--dn-space, 1)) 12px; padding: calc(10px * var(--dn-space, 1)) calc(18px * var(--dn-side, 1)); border-bottom: 1px solid var(--hair); font-family: var(--sans); font-size: 13px; }
+.tbox-mailhead { display: grid; align-items: baseline; grid-template-columns: auto 1fr; gap: calc(4px * var(--dn-space, 1)) 12px; padding: calc(10px * var(--dn-space, 1)) calc(18px * var(--dn-side, 1)); border-bottom: 1px solid var(--hair); font-family: var(--sans); font-size: 13px; }
 .tbox-mailhead .k { color: var(--soft); }
 .tbox-mailhead .v { font-weight: 600; }
 .tbox.s-email .tbox-body { padding: calc(12px * var(--dn-space, 1)) calc(18px * var(--dn-side, 1)) calc(14px * var(--dn-space, 1)); }
@@ -9171,6 +9172,8 @@ details[open] > summary.chevron-after::after { transform: rotate(180deg); }
 /* An empty name, title or time field in a text box is only there while you work in the box: clicking
    out leaves the box as learners see it. */
 .tbox-node:not(.is-selected):not(:focus-within) .box-input:placeholder-shown { display: none; }
+/* An email's From and Subject go with their words: a label left alone would stand over the other one's. */
+.tbox-node:not(.is-selected):not(:focus-within) .tbox-mailhead:not(:has(.box-input:not(:placeholder-shown))), .tbox-node:not(.is-selected):not(:focus-within) .tbox-mailhead .k:has(+ .box-input:placeholder-shown) { display: none; }
 /* Mind maps and trees with branches on branches (src/editor/diagramTree.ts). */
 .dg.is-deep.k-tree .dg-cells { grid-template-columns: repeat(var(--dg-cols), minmax(0, 1fr)); row-gap: calc(48px * var(--dn-space, 1)); column-gap: 12px; }
 .dg.is-deep.k-mind .dg-cells { grid-template-columns: repeat(var(--dg-cols), minmax(0, auto)); grid-auto-rows: minmax(48px, auto); justify-content: center; gap: calc(12px * var(--dn-space, 1)) 48px; }

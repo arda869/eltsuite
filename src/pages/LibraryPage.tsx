@@ -67,7 +67,7 @@ export function FolderPane({ f, uid, me }: { f: DriveFolder; uid: string; me: { 
     { label: 'Open', icon: 'fullscreen', onClick: () => openDoc(d) },
     ...libraryCopyRows(d, () => void toMine([d]), withClasses ? () => setToClass(d) : undefined),
     ...(canAdd ? [{ label: 'Rename', icon: 'rename', onClick: () => void askText('New name', d.title, { ok: 'Rename' }).then((v) => typeof v === 'string' && v.trim() && void renameDoc(d.id, v).catch((e) => void tell(nameFailed(e)))) } as MenuItem] : []),
-    ...(d.owner === uid ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Move “${d.title}” to the recycle bin? You can restore it for 30 days.`, { ok: 'Delete' }).then((ok) => ok && void removeSharedDoc(d.id)) } as MenuItem] : []),
+    ...(d.owner === uid ? [{ label: 'Delete', icon: 'trash', danger: true, onClick: () => void ask(`Move “${d.title}” to Recently deleted? You can restore it for 30 days.`, { ok: 'Delete' }).then((ok) => ok && void removeSharedDoc(d.id)) } as MenuItem] : []),
   ];
   const phone = usePhone();
   const picks = usePicks(shown.map((d) => d.id), (k, e) => { const d = shown.find((x) => x.id === k); if (d) openDoc(d, e); });

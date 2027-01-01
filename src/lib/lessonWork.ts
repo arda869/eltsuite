@@ -50,10 +50,11 @@ export const tasksSay = ({ done, of, all = 0 }: { done: number; of: number; /** 
 /** The lesson says what there is to do in it as it is now. */
 export const says = (item: { id: string; taskCount?: number; work?: LessonWork | null }) => !!item.work && item.work.of === item.id && item.work.n === item.taskCount;
 /** The tasks this learner has to do and how many of them are done; null when the lesson doesn't say. */
-export function workDone(item: { id: string; type?: string; taskCount?: number; work?: LessonWork | null }, answers: AnswerDoc[], learnerId?: string): { done: number; of: number } | null {
+export function workDone(item: { id: string; type?: string; taskCount?: number; work?: LessonWork | null; givenPdf?: unknown }, answers: AnswerDoc[], learnerId?: string): { done: number; of: number } | null {
   const w = item.work;
   if (!w || !says(item)) return null;
-  return tasksDone(w.units, stillDone(item, answers), learnerId);
+  // A PDF each learner writes on has Hand in: it isn't done because every box has an answer.
+  return tasksDone(item.givenPdf ? w.units.map(({ own: _, ...u }) => u) : w.units, stillDone(item, answers), learnerId);
 }
 
 const plain = (w?: LessonWork | null) => JSON.stringify(w ? [w.of, w.n, w.units.map((u) => [u.t, u.to ?? null, u.own ?? 0])] : null);

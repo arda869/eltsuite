@@ -171,7 +171,7 @@ export const phoneCameraJourneys = ({ session, BASE, axe }) => {
       assert.equal(await d.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), true, 'nothing runs off the side');
       await d.getByRole('button', { name: /Add to the lesson/ }).click();
       // The second check changed nothing, so the task goes straight in.
-      const said = p.getByText('The task is in your lesson.'); await said.waitFor({ timeout: 30000 });
+      const said = p.getByText(/^The task is in your lesson/); await said.waitFor({ timeout: 30000 });
       await p.waitForTimeout(400);
       // It comes with Undo, which takes the task out again.
       const clear = await said.evaluate((e) => { const t = e.closest('.undo-toast').getBoundingClientRect(), f = document.querySelector('.frame-foot').getBoundingClientRect(); return [t.bottom, f.top, t.left, innerWidth - t.right].map(Math.round); });

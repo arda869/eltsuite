@@ -312,6 +312,9 @@ function Editor({ source, classId, onSaved, onBack, backLabel, folder = '', repl
     return heardNow.current;
   };
   const total = Math.max(projectLen(p), 0.2);
+  // Something was cut from the end: the playhead comes back to where the recording now ends.
+  const longWas = useRef(total);
+  useEffect(() => { if (total < longWas.current && !recOn.current) setHead((h) => (h <= longWas.current + 0.05 ? Math.min(h, total) : h)); longWas.current = total; }, [total]);
 
   // ------------------------------------------------------------ playing
   const recOn = useRef(false);

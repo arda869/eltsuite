@@ -12,6 +12,8 @@ import '../figures/figures.css';
 import './figure-nodes.css';
 import { elementAct, registerElement, useElementAct } from './elementKinds';
 import { RichAttrField } from './RichAttrField';
+import { chartSays, keepChartAnswers } from '../figures/chartAnswers';
+import { showDone } from '../components/UndoToast';
 import { figureQuestions, writingNode } from '../tools/nodes';
 import { AttrWords } from '../communicative/richText';
 
@@ -47,6 +49,12 @@ export function FigureBlock({ figure, caption, attrs }: { figure?: Figure; capti
   );
 }
 
+/** A chart changed: its questions change with it, and a line says so. */
+function sayChart(editor: NodeViewProps['editor'], pos: number, was: Figure, now?: Figure) {
+  const said = now ? chartSays(keepChartAnswers(editor, pos, was, now)) : '';
+  if (said) showDone(said, 'Got it', () => {});
+}
+
 function FigureView({ node, updateAttributes, deleteNode, editor, getPos, selected }: NodeViewProps) {
   const kind = node.type.name as 'chart' | 'map';
   const figure = node.attrs.figure as Figure | undefined;
@@ -57,9 +65,12 @@ function FigureView({ node, updateAttributes, deleteNode, editor, getPos, select
   const made = useRef(!added);
   const [choosing, setChoosing] = useState(false);
   useElementAct(getPos, { edit: () => setEditing(true), mine: () => setChoosing(true) });
+  // The questions made from a chart keep to its figures: looked at once, when its window closes.
+  const opened = useRef<Figure | null>(null);
+  useEffect(() => { opened.current = editing ? cloneFigure(fig) : null; }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (next: Figure) => { made.current = true; updateAttributes({ figure: cloneFigure(next) }); };
   // `kept`: the teacher pressed Done, so a chart left as it came stays too.
-  const close = (kept?: boolean) => { setEditing(false); if (kept) made.current = true; if (!made.current) deleteNode(); };
+  const close = (kept?: boolean) => { const was = opened.current, at = getPos(); if (was && at !== undefined) sayChart(editor, at, was, editor.state.doc.nodeAt(at)?.attrs.figure as Figure | undefined); setEditing(false); if (kept) made.current = true; if (!made.current) deleteNode(); };
   return (
     <NodeViewWrapper className={'block-node fig-node' + (selected ? ' is-selected' : '')} contentEditable={false}>
       <button type="button" className="fig-preview" onClick={() => editor.isEditable && setEditing(true)} aria-label={`Edit this ${kind}`}>
@@ -111,7 +122,7 @@ for (const kind of ['chart', 'map'] as const)
           : []),
         { type: 'button' as const, first: true, label: kind === 'chart' ? 'Edit chart' : 'Edit map', run: () => elementAct(pos, 'edit') },
         { type: 'button' as const, label: `Use one of my ${kind}s…`, run: () => elementAct(pos, 'mine') },
-        { type: 'select' as const, label: `Start from a ready-made ${kind}`, value: '', options: [{ value: '', label: `Start from a ready-made ${kind}…` }, ...presets.map((p) => ({ value: p.id, label: p.name }))], set: (v: string) => { const p = presets.find((x) => x.id === v); if (p) update({ figure: cloneFigure(p.figure) }); } },
+        { type: 'select' as const, label: `Start from a ready-made ${kind}`, value: '', options: [{ value: '', label: `Start from a ready-made ${kind}…` }, ...presets.map((p) => ({ value: p.id, label: p.name }))], set: (v: string) => { const p = presets.find((x) => x.id === v); if (!p) return; update({ figure: cloneFigure(p.figure) }); sayChart(editor, pos, fig, p.figure); } },
         // What learners do with it goes under it, ready to change: only where a task can hold it.
         ...(editor.schema.nodes.gap && editor.schema.nodes.mcq ? [{ type: 'button' as const, label: 'Add questions', disabled: !asks.length, tip: asks.length ? undefined : kind === 'chart' ? 'Type two or more figures first' : 'Put letters on the map first', run: () => under(asks) }] : []),
         ...(editor.schema.nodes.writing ? [{ type: 'button' as const, label: 'Add a writing task', run: () => under([writingNode({ minWords: 150 })]) }] : []),
