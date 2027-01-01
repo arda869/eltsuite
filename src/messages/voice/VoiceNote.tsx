@@ -5,7 +5,7 @@ import { Wave } from '../../media/Player';
 import type { Msg } from '../../lib/chat';
 import { fmtTime } from '../../lib/sound';
 import { lessMotion } from '../../lib/motion';
-import { begunAt, betweenWords, wordAt } from '../../../functions/messaging/voice-words.js';
+import { begunAt, betweenWords, eachWord, wordAt } from '../../../functions/messaging/voice-words.js';
 import { isOn, listen, nextRate, pause, play, seek, timeOf, usePlaying, useRate } from './player';
 import { askAgain, heardIt, TRIES, useSaid, type Said } from './voice';
 
@@ -56,8 +56,21 @@ function Words({ said, chatId, m }: { said: Said | null; chatId: string; m: Msg 
   );
 }
 
+/** The word nearest to a point: the one under it, or the closest on that line. */
+function nearest(box: HTMLElement, x: number, y: number) {
+  let best = -1, near = Infinity;
+  [...box.children].forEach((el, i) => {
+    for (const r of el.getClientRects()) {
+      const far = Math.max(r.left - x, 0, x - r.right) + 20 * Math.max(r.top - y, 0, y - r.bottom);
+      if (far < near) { near = far; best = i; }
+    }
+  });
+  return best;
+}
+
 const LINE = 24, LINES = 4; // px a line, and lines when folded (voice.css)
-function Lit({ w, t, u, lang, chatId, m }: { w: string[]; t: number[]; u?: number[]; lang?: string; chatId: string; m: Msg }) {
+function Lit({ w, t: kept, u, lang, chatId, m }: { w: string[]; t: number[]; u?: number[]; lang?: string; chatId: string; m: Msg }) {
+  const t = useMemo(() => eachWord(w, kept), [w, kept]);
   const box = useRef<HTMLParagraphElement>(null), key = chatId + '/' + m.id, [all, setAll] = useState(false), [long, setLong] = useState(false), folded = long && !all;
   // Folding to save one line isn’t worth a press.
   useLayoutEffect(() => { const b = box.current!; const look = () => setLong(b.scrollHeight > LINE * (LINES + 1) + 4); look(); const ro = new ResizeObserver(look); ro.observe(b); return () => ro.disconnect(); }, [w]);
@@ -65,22 +78,18 @@ function Lit({ w, t, u, lang, chatId, m }: { w: string[]; t: number[]; u?: numbe
   const unsure = u?.length ?? 0, many = unsure > 2 && unsure * 3 > w.length, marked = useMemo(() => new Set(many ? [] : u), [u, many]);
   // Shown straight on the page: the words are not drawn again sixty times a second.
   useEffect(() => {
-    const b = box.current!, els = b.children, n = w.length;
-    // Some services only time a sentence: its words share one time, and it fills in as a whole.
-    const lastOf = (i: number) => { while (i >= 0 && i + 1 < n && t[i * 2 + 2] === t[i * 2] && t[i * 2 + 3] === t[i * 2 + 1]) i++; return i; };
-    const firstOf = (i: number) => { while (i > 0 && t[i * 2 - 2] === t[i * 2] && t[i * 2 - 1] === t[i * 2 + 1]) i--; return i; };
-    const alone = (i: number) => lastOf(i) === i && firstOf(i) === i;
+    const b = box.current!, els = b.children;
     let said = -1, lit = -1, row = -1;
     const show = () => {
-      const time = timeOf(key), going = isOn(key) || time > 0, upTo = going ? lastOf(begunAt(t, time)) : -1, now = going ? wordAt(t, time) : -1;
+      const time = timeOf(key), going = isOn(key) || time > 0, upTo = going ? begunAt(t, time) : -1, now = going ? wordAt(t, time) : -1;
       b.classList.toggle('vn-going', going);
       for (let i = said + 1; i <= upTo; i++) els[i].classList.add('vn-said');
       for (let i = upTo + 1; i <= said; i++) els[i].classList.remove('vn-said');
-      if (now !== lit) { els[lit]?.classList.remove('on'); if (now >= 0 && alone(now)) els[now].classList.add('on'); lit = now; }
+      if (now !== lit) { els[lit]?.classList.remove('on'); if (now >= 0) els[now].classList.add('on'); lit = now; }
       if (upTo === said && row >= 0) return;
       said = upTo;
       // Folded, the lines move up one at a time, ahead of the voice, so the word being said stays on the second line.
-      const el = els[Math.max(0, firstOf(upTo))] as HTMLElement, next = Math.round(el.offsetTop / LINE);
+      const el = els[Math.max(0, upTo)] as HTMLElement, next = Math.round(el.offsetTop / LINE);
       if (next === row) return;
       const far = Math.abs(next - row) > 2; row = next;
       const top = folded ? Math.min((next - 1) * LINE, b.scrollHeight - b.clientHeight) : 0;
@@ -95,9 +104,10 @@ function Lit({ w, t, u, lang, chatId, m }: { w: string[]; t: number[]; u?: numbe
   return (
     <>
       <p ref={box} className={'vn-words' + (folded ? ' folded' : '')} lang={lang ?? 'en'} dir="auto" onClick={(e) => {
-        const i = [...box.current!.children].indexOf(e.target as Element);
+        // Between two words, or just above a line, is the word nearest the finger. It is never the message's own tap (its menu).
+        e.stopPropagation();
+        const i = nearest(box.current!, e.clientX, e.clientY);
         if (i < 0 || window.getSelection()?.toString()) return;
-        e.stopPropagation(); // not the message's own tap
         void play({ chatId, m }, t[i * 2] / 100);
       }}>{w.map((x, i) => [<span key={i} {...(marked.has(i) ? { className: 'vn-unsure', 'data-tip': 'We’re not sure we heard this word right' } : {})}>{x}</span>, gap])}</p>
       {many ? <span className="vn-off">Some of these words may be wrong.</span> : marked.size > 0 && <span className="vn-sr">We’re not sure we heard these words right: {[...marked].slice(0, 12).map((i) => w[i]).join(', ')}</span>}

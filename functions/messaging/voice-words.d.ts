@@ -9,6 +9,8 @@ export function textOf(w: string[], lang?: string): string;
 export function withoutThinking(words: Word[]): Word[];
 export function fromWords(words: Word[], secs: number, how?: { english?: boolean }): Timed;
 export function fromSegments(segments: { text: string; start: number; end: number }[], secs: number, how?: { english?: boolean }): Timed;
+export function eachWord(w: string[], t: number[]): number[];
+export function scriptOf(w: string[], t: number[], lang?: string): { t: number; e: number; text: string }[];
 export function begunAt(t: number[], time: number): number;
 export function wordAt(t: number[], time: number): number;
 export function mp3Seconds(bytes: Uint8Array): number;

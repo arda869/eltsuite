@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { begunAt, fromSegments, fromWords, langOf, mp3Seconds, textOf, VOICE_LONGEST, wordAt } from '../../functions/messaging/voice-words.js';
+import { begunAt, eachWord, fromSegments, fromWords, langOf, mp3Seconds, scriptOf, textOf, VOICE_LONGEST, wordAt } from '../../functions/messaging/voice-words.js';
 import { transcribeAudio } from '../../functions/speech/transcribe.js';
 import { writeWords } from '../../functions/messaging/voice-notes.js';
 import { saidIn, voiceLine } from '../../functions/messaging/preview.js';
@@ -20,6 +20,20 @@ test('with only lines, no time is made up for a word: a sentence has one time, a
   for (let i = 0; i < 4; i++) assert.deepEqual([t[i * 2], t[i * 2 + 1]], [t[0], t[1]], 'the words of a sentence have its time');
   assert.equal(t[0], 100); assert.equal(t.at(-1), 450); assert.equal(t[8], t[1], 'one sentence follows the other'); assert.deepEqual(t.slice(8, 10), t.slice(10, 12));
   assert.ok(t[1] - t[0] > (t[9] - t[8]) * 2, 'a long sentence is lit for longer');
+});
+test('words are always lit one by one: a sentence’s time is divided by the length of its words, and real times stay', () => {
+  const { w, t } = fromSegments([{ text: 'I am extraordinarily happy. Are you?', start: 1, end: 4.5 }], 10), each = eachWord(w, t);
+  for (let i = 0; i < w.length; i++) { assert.ok(each[i * 2 + 1] > each[i * 2], w[i]); if (i) assert.ok(each[i * 2] >= each[i * 2 - 1], 'in order'); }
+  assert.equal(each[0], 100); assert.equal(each.at(-1), 450); assert.equal(each[7], t[1], 'the sentence ends when it did');
+  assert.ok(each[5] - each[4] > (each[1] - each[0]) * 3, 'a long word is lit for longer');
+  assert.deepEqual(w.map((_, i) => wordAt(each, (each[i * 2] + each[i * 2 + 1]) / 200)), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(eachWord(['Hello', 'there.'], [10, 40, 90, 120]), [10, 40, 90, 120]);
+  assert.deepEqual(eachWord([], []), []);
+});
+test('saved to My Files, the words are a script with a line for each sentence', () => {
+  assert.deepEqual(scriptOf(['Hello', 'there.', 'See', 'you'], [10, 40, 90, 120, 200, 220, 230, 260]), [{ t: 0.1, e: 1.2, text: 'Hello there.' }, { t: 2, e: 2.6, text: 'See you' }]);
+  assert.deepEqual(scriptOf(['你', '好。'], [0, 10, 10, 20], 'zh'), [{ t: 0, e: 0.2, text: '你好。' }]);
+  assert.deepEqual(scriptOf([], []), []);
 });
 const said = (...list) => list.map((x, i) => (typeof x === 'string' ? { type: 'word', text: x, start: i, end: i + 0.5, logprob: 0 } : { type: 'word', start: i, end: i + 0.5, ...x }));
 test('um and er are left out, and nothing a learner says is put right', () => {
