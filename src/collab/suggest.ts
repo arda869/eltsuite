@@ -1,5 +1,5 @@
 import { Extension, Mark } from '@tiptap/core';
-import { Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
+import { Plugin, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { ReplaceStep, Transform } from '@tiptap/pm/transform';
 import type { MarkType, Node as PMNode } from '@tiptap/pm/model';
 import { ySyncPluginKey } from 'y-prosemirror';
@@ -132,6 +132,8 @@ export function suggestionsPlugin(get: Get, denied: () => void = () => {}) {
       if (kept.refused && !trs.some((t) => t.getMeta('appendedTransaction'))) denied();
       const tr = become(state.tr, kept.doc);
       if (!tr) return null;
+      // Nothing of it could stay: they are where they were, in the same cell or with the same words chosen.
+      if (kept.doc.eq(was) && was.eq(old.doc)) return tr.setSelection(Selection.fromJSON(tr.doc, old.selection.toJSON())).setMeta('collab-ok', true);
       const [x, y] = kept.at.map((c) => placeOf(kept.doc, c));
       if (words && x != null && y != null && (tr.selection.anchor !== x || tr.selection.head !== y)) tr.setSelection(TextSelection.create(tr.doc, x, y));
       return tr.setMeta('collab-ok', true);

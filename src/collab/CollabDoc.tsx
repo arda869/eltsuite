@@ -49,6 +49,7 @@ import { download } from '../lib/fileJobs';
 import { OverflowToolbar } from '../components/OverflowToolbar';
 import { NSelect, Select } from '../components/Select';
 import { BUILD, NewerGuard, OlderCopyBanner } from './guard';
+import { contributions, markWords, WhoWrote } from './whoWrote';
 import { HandInHere, OpensWhole } from '../beside/opens';
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../lib/auth';
@@ -252,25 +253,8 @@ export type CollabProps = {
   onNamed?: (people: Who[], text: string, comment: string, tab?: string) => void;
 };
 
-// Characters each person has written that are still in the document.
-function contributions(doc: Y.Doc, pud: Y.PermanentUserData): Map<string, number> {
-  const out = new Map<string, number>();
-  const walk = (t: Y.XmlFragment | Y.XmlElement | Y.XmlText) => {
-    if (t instanceof Y.XmlText) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let item = (t as any)._start;
-      while (item) {
-        if (!item.deleted && item.content?.str) {
-          const who = pud.getUserByClientId(item.id.client) ?? '';
-          out.set(who, (out.get(who) ?? 0) + String(item.content.str).split(/\s+/).filter(Boolean).length);
-        }
-        item = item.right;
-      }
-    } else t.toArray().forEach((c) => walk(c as Y.XmlElement | Y.XmlText));
-  };
-  for (const { fragment } of tabFragments(doc)) walk(fragment);
-  return out;
-}
+/** The list of the headings: from the Insert menu, the Add window and “/contents”. */
+const addContents = (e: Editor) => void e.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run();
 
 export function CollabDoc({ docKey, title, template, modes, teacher, me, classId, mediaSpace, display = 'inline', canDownload, head, page, textSize, citation, toolSlot, menuSlot, besideSlot, author, fileRows, quiet, onlyShown, known, onNamed }: CollabProps) {
   // Somebody who can only suggest (not somebody who can edit and has chosen Suggesting): the server saves what they write.
@@ -403,6 +387,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     setTabWanted(id);
     if (page) try { const u = new URL(location.href); if (id === 'default') u.searchParams.delete('tab'); else u.searchParams.set('tab', id); window.history.replaceState(window.history.state, '', u); } catch { /* address is a convenience */ }
   };
+  // A new tab: its name is ready to type over, and Enter goes on to its text.
+  const [nameTab, setNameTab] = useState('');
+  const newTab = () => { const id = addTab(session.doc, undefined, tabId), list = !!page && !narrow; openTab(id, !list); if (list) { setNavCollapsed(false); setNameTab(id); } else setNavOver(false); };
   const lastTab = useRef(tabId);
   useLayoutEffect(() => {
     if (lastTab.current === tabId) return;
@@ -473,6 +460,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
         KeepRedo,
         CaretKept.configure({ awareness: session.provider.awareness }),
         Cursors.configure({ provider: session.provider, user: { name: author.name, color: author.color, uid: me.uid, build: BUILD } }),
+        WhoWrote,
         NewerGuard,
         ListRoom.configure({ on: () => live.current.mode === 'edit' }),
         ShowMarks,
@@ -620,7 +608,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, tabKey]);
   // The "/" menu: the lesson editor's elements, without learner tasks.
-  const docCmds = useMemo(() => [...docCommands(), ...BUILDING_BLOCKS.map((b) => ({ key: 'block-' + b.key, label: b.label, hint: b.about, group: 'Training' as const, run: (e: Editor) => insertBlock(e, b.key) }))].filter((c) => profileTeacher || !c.key.startsWith('block-')).filter((c) => (profileTeacher || (!c.key.startsWith('tt-')&&!c.key.startsWith('studio-'))) && (gate('pron') !== 'hide' || !PRON_KEYS.includes(c.key)) && (profileTeacher || c.key !== 'cite')), [profileTeacher, gate]);
+  const docCmds = useMemo(() => [...docCommands(), { key: 'toc', label: 'Table of contents', hint: 'A list of the headings, with links', group: 'Writing' as const, run: addContents }, ...BUILDING_BLOCKS.map((b) => ({ key: 'block-' + b.key, label: b.label, hint: b.about, group: 'Training' as const, run: (e: Editor) => insertBlock(e, b.key) }))].filter((c) => profileTeacher || !c.key.startsWith('block-')).filter((c) => (profileTeacher || (!c.key.startsWith('tt-')&&!c.key.startsWith('studio-'))) && (gate('pron') !== 'hide' || !PRON_KEYS.includes(c.key)) && (profileTeacher || c.key !== 'cite')), [profileTeacher, gate]);
   const written = !!editor;
   useEffect(() => (written ? fetchNextPage(fetchDocumentWindows) : undefined), [written]);
   const slash = useSlash(editor, docCmds, false, true, () => true, (query) => setGallery({ query }), 'document');
@@ -687,6 +675,17 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     return listen(docKey, 'c', (v) => { threadsIn.current = true; setThreads((v as Record<string, Thread>) ?? {}); });
   }, [docKey, mayRead]);
   useEffect(() => { (editor as unknown as { emit: (e: string) => void } | null)?.emit('commentThreads'); }, [editor, threads]);
+  // A name pressed in Who wrote what: that person’s words are marked while the list is open, and stay right as people write.
+  const [wrote, setWrote] = useState<string | null>(null), wroteNow = side === 'people' ? wrote : null;
+  useEffect(() => {
+    if (!editor || !session || wroteNow === null) return;
+    let soon = 0;
+    const mark = () => markWords(editor, session.pud, wroteNow, who[wroteNow]?.color), later = () => { window.clearTimeout(soon); soon = window.setTimeout(mark, 400); };
+    const at = mark();
+    if (at !== null) { const el = editor.view.domAtPos(at + 1).node; (el instanceof Element ? el : el.parentElement)?.scrollIntoView({ block: 'nearest' }); }
+    editor.on('update', later);
+    return () => { window.clearTimeout(soon); editor.off('update', later); if (!editor.isDestroyed) markWords(editor, session.pud, null); };
+  }, [editor, session, wroteNow]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => listen(docKey, 'who', (v) => setWho((v as Record<string, { name: string; color: string }>) ?? {})), [docKey]);
   useEffect(() => {
     if (!wcOpen) return;
@@ -873,7 +872,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       { id: 'page-break', run: go(() => { insertPageBreak(editor); }) },
       { id: 'section-break', run: go(() => newSection()) },
       { id: 'footnote', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); }) },
-      { id: 'table-of-contents', run: go(() => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); }) },
+      { id: 'table-of-contents', run: go(() => addContents(editor)) },
       { id: 'link', run: go(() => { if (editor.state.selection.empty) void tell('Select the words you want to link first.'); else setLinkOpen(true); }) },
       { id: 'bookmark', run: go(() => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'bookmark', attrs: { id: newBookmarkId(), label: editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to).slice(0, 80) } }).run(); }) },
       { id: 'date', run: go(() => { editor.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); }) },
@@ -883,7 +882,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       { id: 'emoji', run: tool('Emoji') },
     ];
     if (page && eff === 'edit' && !locked) rows.push({ id: 'header-and-footer', run: go(() => void hf.write('header')) }, { id: 'page-numbers', run: go(() => void hf.write('footer', true)) });
-    if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { openTab(addTab(session.doc, undefined, tabId), true); setNavCollapsed(false); }) });
+    if (eff === 'edit' && !locked) rows.push({ id: 'tab', run: go(() => { newTab(); }) });
     if (canComment) rows.push({ id: 'comment', run: go(() => { if (quote) startComment(); else void tell('Select some text first, then add your comment.'); }) });
     return rows;
   })();
@@ -1001,7 +1000,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   // The pane at the right: how the text looks, the settings of what was clicked, and the comments, as tabs. The version
   // history and the accessibility check take it until they are closed.
   const docked = !!page && !tight, paneFront = docked ? history.panel || a11y.panel || synonyms.panel || merge.panel || null : null;
-  const paneOpen = docked && (!!paneFront || side !== 'none' || ((eff === 'edit' || eff === 'suggest') && panels.right));
+  // Settings are for somebody who can change them: while suggesting only words change, so the pane has just the comments.
+  const settles = writing && eff === 'edit';
+  const paneOpen = docked && (!!paneFront || side !== 'none' || (eff === 'edit' && panels.right));
   const paneWidth = Math.max(PANE_WIDTHS.right, panes.widths.right);
   const closeFront = () => { history.close(); a11y.close(); synonyms.close(); merge.close(); };
   const openPane = () => { closeFront(); if (!panels.right) panels.toggleRight(); };
@@ -1009,6 +1010,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const showText = () => { setSide('none'); if (docked && !panels.right) panels.toggleRight(); };
   // Format → Paragraph…: the settings are in the pane, so it comes to them; a window without the pane has a small window.
   const showParagraph = () => {
+    if (eff !== 'edit') return notWords.current();
     if (handheld) return setAllText('Paragraph');
     if (!docked) return setParagraphOpen('indents');
     closeFront(); frontElementTab(false); showText();
@@ -1032,9 +1034,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
     editor.view.dom.focus({ preventScroll: true });
   };
   const togglePane = () => {
-    if (!paneOpen) return writing ? panels.toggleRight() : showNotes();
+    if (!paneOpen) return settles ? panels.toggleRight() : showNotes();
     closeFront(); setSide('none');
-    if (writing && panels.right) panels.toggleRight(); else panels.move();
+    if (settles && panels.right) panels.toggleRight(); else panels.move();
   };
   const notesShown = docked ? side !== 'none' && !paneFront && !(elTab.front && elTab.name !== null) : showSide;
   const toggleNotes = () => { if (!notesShown) return showNotes(); if (docked && !panels.right) panels.move(); setSide('none'); };
@@ -1171,29 +1173,27 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   );
   // The comments and suggestions: a tab of the pane at the right, or a side of their own where there is none.
   const commentsBody = () => <>
-          <span className="seg small-seg cd-tabs">
+          {teacher && <span className="seg small-seg cd-tabs">
             <button type="button" className={side !== 'people' ? 'on' : ''} onClick={() => setSide('notes')}>
-              {docked && writing ? 'Suggestions · Comments' : <>Suggestions {sugg.length ? `(${sugg.length})` : ''} · Comments {open.length ? `(${open.length})` : ''}</>}
+              {docked && settles ? 'Suggestions · Comments' : <>Suggestions {sugg.length ? `(${sugg.length})` : ''} · Comments {open.length ? `(${open.length})` : ''}</>}
             </button>
-            {teacher && (
-              <button type="button" className={side === 'people' ? 'on' : ''} onClick={() => setSide('people')}>
-                Who wrote what
-              </button>
-            )}
-          </span>
+            <button type="button" className={side === 'people' ? 'on' : ''} onClick={() => setSide('people')}>
+              Who wrote what
+            </button>
+          </span>}
           {side === 'people' && counts ? (
             <div className="cd-who">
               {[...counts.entries()]
                 .filter(([, n]) => n > 0)
                 .sort((a, b) => b[1] - a[1])
                 .map(([uid, n]) => (
-                  <span key={uid} className="cd-who-row">
+                  <button type="button" key={uid} className="cd-who-row" aria-pressed={wrote === uid} data-tip={wrote === uid ? 'Stop marking these words' : 'Mark these words in the text'} onClick={() => setWrote(wrote === uid ? null : uid)}>
                     <span className="cd-dot" style={{ background: who[uid]?.color ?? '#999' }} />
                     {who[uid]?.name ?? 'Someone'}
-                    <b>about {n} words</b>
-                  </span>
+                    <b>about {n} {n === 1 ? 'word' : 'words'}</b>
+                  </button>
                 ))}
-              {!counts.size && <span className="hint">Nothing written yet.</span>}
+              <span className="hint">{counts.size ? `Press a name to mark that person’s words in the text${tabs.length > 1 ? ' of this tab' : ''}.` : 'Nothing written yet.'}</span>
             </div>
           ) : (
             <>
@@ -1216,9 +1216,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
   const inPanes = (main: ReactNode) => !page ? main : (
     <div className={'cd-panes lesson-layout' + (paneOpen ? '' : ' no-right') + (panels.moving ? ' panels-moving' : '')}>
       {main}
-      {docked && (writing || paneOpen) && <div className="panel-toggles"><PanelToggle side="right" open={paneOpen} onClick={togglePane} label="the side panel" /></div>}
+      {docked && (settles || paneOpen) && <div className="panel-toggles"><PanelToggle side="right" open={paneOpen} onClick={togglePane} label="the side panel" /></div>}
       {paneOpen && <PaneResizer side="right" width={paneWidth} onWidth={(w) => panes.set('right', Math.max(PANE_WIDTHS.right, w))} onReset={() => panes.reset('right')} />}
-      {docked && (writing
+      {docked && (settles
         ? <SettingsPane label="Side panel" first="Text" leave={() => writingIn?.view.focus()} off={!paneOpen} front={paneFront} also={{ name: `Comments${nSugg + open.length ? ` (${nSugg + open.length})` : ''}`, on: side !== 'none', pick: (on) => (on ? showNotes() : showText()), children: <div className="cd-side">{commentsBody()}</div> }}>
             {(paneOpen || panels.moving) && side === 'none' && !(elTab.front && elTab.name !== null) && <TextPane editor={writingIn} layout={layout} setLayout={stepLayout} canEdit={eff === 'edit'} running={inRunning} paged={paged} styles={styles} onPickRef={() => setRefOpen(true)} />}
           </SettingsPane>
@@ -1367,7 +1367,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           ] },
           { ...command('footnote', () => {}), disabled: inRunning, run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '' } }).run(); } },
           { label: 'Endnote', icon: 'footnote', disabled: inRunning, keys: ['note at the end', 'sources'], run: () => { editor.chain().focus().setTextSelection(editor.state.selection.to).insertContent({ type: 'footnote', attrs: { text: '', kind: 'end' } }).run(); } },
-          { label: 'Table of contents', icon: 'toc', disabled: inRunning, run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { pages: true } }).run(); } },
+          { label: 'Table of contents', icon: 'toc', disabled: inRunning, run: () => addContents(editor) },
           { label: 'References', icon: 'bookmark', disabled: inRunning, items: [
             { label: 'Caption', icon: 'labels', keys: ['table 1', 'figure 1', 'label'], run: () => { if (!addCaption(editor)) void tell('Place the cursor next to the table or picture, then choose Caption again.'); } },
             { label: 'Cross-reference…', icon: 'link', keys: ['see table', 'see page', 'refer to'], run: () => setRefOpen(true) },
@@ -1377,7 +1377,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
             { label: 'Index entry', icon: 'bookmark', keys: ['mark a word for the index'], run: () => markEntry(editor) },
             { label: 'Index', icon: 'toc', keys: ['words and page numbers'], run: () => { editor.chain().focus().insertContent({ type: 'toc', attrs: { of: 'index', pages: true } }).run(); } },
           ] },
-          { label: 'Document tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { openTab(addTab(session.doc, undefined, tabId), true); setNavCollapsed(false); } },
+          { label: 'Document tab', icon: 'tab', disabled: eff !== 'edit' || locked, run: () => { newTab(); } },
           'sep',
           { label: 'Date', icon: 'date', disabled: !writing, run: () => { writingIn.chain().focus().insertContent({ type: 'dateChip', attrs: { date: today() } }).run(); } },
           { label: 'Person…', icon: 'person', disabled: inRunning, run: () => { personTrigger.current = null; const at = editor.view.coordsAtPos(editor.state.selection.from); setPersonAnchor({ left: at.left, top: at.top, bottom: at.bottom }); setPersonOpen(true); } },
@@ -1468,9 +1468,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
           { label: 'Check accessibility…', icon: 'accessibility', keys: ['alternative text', 'alt text', 'contrast', 'headings', 'screen reader'], run: a11y.open },
         ] },
         ...((editor: Editor): DocumentMenus => [{ label: 'Table', items: [
-          insertTableItem(editor, 'Insert table', !writing),
+          insertTableItem(editor, 'Insert table', !settles),
           'sep',
-          ...tableItems(editor, writing),
+          ...tableItems(editor, settles),
         ] },
         ])(writingIn),
         ])),
@@ -1583,7 +1583,7 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
       {leftOut > 0 && <div className="cd-save-status left-out" role="status">You’re suggesting, so you can only change the words. {allowed.includes('edit') ? 'To change the page, tables or styles, switch to Editing.' : 'Only people who can edit can change the page, tables and styles.'}</div>}
       {inPanes(<div className={'cd-main' + ((page && docked) || (page ? !showSide : !mayRead) ? ' no-side' : '') + (page ? ' has-nav' + (navCollapsed || narrow ? ' nav-collapsed' : '') : '')}>
         {narrow && navOver && <div className="cd-scrim" onClick={() => setNavOver(false)} />}
-        {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id, true), setNavOver(false))} onDelete={(t) => void deleteTab(t)} onWrite={() => edRef.current?.view.focus()} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
+        {page && (!narrow || navOver) && <DocNav doc={session.doc} tabs={tabs} current={tabId} onTab={(id) => (openTab(id, true), setNavOver(false))} onNew={newTab} naming={nameTab} onNamed={() => setNameTab('')} onDelete={(t) => void deleteTab(t)} onWrite={() => edRef.current?.view.focus()} heads={heads} onHeading={(i) => (goHeading(heads[i], i), setNavOver(false))} bookmarks={bookmarksOf(editor.state.doc)} onBookmark={(id) => (goBookmark(id), setNavOver(false))} canEdit={eff === 'edit' && !locked} collapsed={!narrow && navCollapsed} onCollapse={(v) => (narrow ? setNavOver(!v) : setNavCollapsed(v))} />}
         <div ref={setPageEl} className={'cd-page' + (paged ? ' pg-on' : '') + (profileTeacher ? ' cd-teaching' : '')} onMouseDown={writing && !viewing && !inRunning ? (e) => clickOnPage(editor, e) : undefined}>
           {!page && <DocTabStrip tabs={tabs} current={tabId} onTab={openTab} />}
           {!page && heads.length > 0 && (
@@ -1611,9 +1611,9 @@ function CollabInner({ docKey, title, template, modes, teacher, me, classId, med
                 <div className={'editor-host' + (page ? ' cd-host' : '') + (paged ? ' pg-host' : '')} ref={setHost} hidden={viewing} data-doc-styles={styleScope} data-reading={writing ? undefined : ''}>
                   <EditorContent editor={editor} className="doc cd-doc" />
                   {writing && !inRunning && <BlockHandles editor={editor} host={host} space={classId} elements={(type) => hasElementBar(type, DOC_OWN_TOOLS)} />}
-                  {writing && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
-                  {writing && !inRunning && <TableHandles editor={editor} host={host} />}
-                  {writing && !inRunning && <TableInsert editor={editor} host={host} />}
+                  {settles && !inRunning && <ElementBar editor={editor} host={host} space={classId} skip={DOC_OWN_TOOLS} />}
+                  {settles && !inRunning && <TableHandles editor={editor} host={host} />}
+                  {settles && !inRunning && <TableInsert editor={editor} host={host} />}
                 </div>
               );
               const contents = <>

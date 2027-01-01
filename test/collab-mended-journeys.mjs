@@ -17,6 +17,8 @@ const share = (p, id, members) => p.evaluate(async ([id, members]) => { const f 
 const picture = async (p, name) => { if (process.env.PICTURES) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.PICTURES}${name}.png` }); } };
 /** A learner of the demo class, in a tab of their own. */
 const learner = async (s, BASE, who = 'Mia') => { const m = await s.ctx.newPage(); await m.goto(`${BASE}/dev.html?as=${who}`); await m.waitForFunction(() => !!window.__mockDone && !['teacher1', null, ''].includes(sessionStorage.getItem('mockuid')), null, { timeout: 60000 }); return m; };
+/** Mia in a document on its own, as somebody it is shared with. */
+const mate = async (s, BASE, id, role) => { const m = await learner(s, BASE), uid = await m.evaluate(() => sessionStorage.getItem('mockuid')); await share(s.p, id, { [uid]: { role, name: 'Mia', kind: 'learner' } }); await m.goto(`${BASE}/doc/${id}`); await ready(m); return m; };
 const SECRET = 'Ken may need more time. Ask Lena first.', OLDER = 'Settled last week';
 const comment = async (p, words, text) => { await at(p, words, words.length); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Add a comment', exact: true }).click(); await p.locator('.cx-pop textarea').fill(text); await p.keyboard.press('Enter'); await p.waitForTimeout(500); await p.keyboard.press('Escape'); };
 
@@ -136,6 +138,39 @@ export const collabMendedJourneys = ({ session, BASE }) => ({
     const w = p.getByRole('dialog', { name: /Mia/ }); await w.waitFor(); await p.waitForTimeout(800); await picture(p, 'marking-one-card');
     need(await w.getByRole('button', { name: 'Open the document', exact: false }).count() === 1, 'There is more than one card for the document');
     const [theirs] = await Promise.all([s.ctx.waitForEvent('page'), w.getByRole('button', { name: 'Open the document' }).click()]); await theirs.getByText('Last summer our class went to a festival.').first().waitFor({ timeout: 60000 }); await theirs.close();
+    return s;
+  },
+  'Collab: somebody who suggests has the comments and no settings, and stays in the cell they were in': async (b) => {
+    const s = await session(b), { p } = s, id = await newDoc(p, BASE, 'Plan');
+    await put(p, [H('Weeks', 2), { type: 'table', content: [['Week', 'Topic'], ['One', 'Travel']].map((r) => ({ type: 'tableRow', content: r.map((t) => ({ type: 'tableCell', content: [P(t)] })) })) }, H('Assessment', 2), P('Two tests.')]); await saved(p);
+    // “/contents” and “/toc” find the contents list.
+    await p.locator('.cd-doc .ProseMirror p', { hasText: 'Two tests.' }).click(); await p.keyboard.press('End'); await p.keyboard.press('Enter');
+    for (const word of ['toc', 'contents']) { await p.keyboard.type('/' + word); await p.getByText('Table of contents', { exact: true }).first().waitFor(); if (word === 'toc') for (let i = 0; i < 4; i++) await p.keyboard.press('Backspace'); }
+    await picture(p, 'slash-contents'); await p.keyboard.press('Enter'); await p.locator('.cd-doc .ProseMirror').getByText('Contents', { exact: true }).first().waitFor(); await saved(p);
+    // A new tab has its name ready; Enter goes to its text.
+    await p.getByRole('button', { name: 'Add a tab', exact: true }).click(); const name = p.getByRole('textbox', { name: 'Tab name' }); await name.waitFor(); await p.waitForTimeout(700); await p.keyboard.type('Week 2'); await picture(p, 'new-tab-name'); await p.keyboard.press('Enter'); await p.keyboard.type('Plans.');
+    await p.locator('.dn-tab.on', { hasText: 'Week 2' }).waitFor(); need(/Plans\./.test(await p.locator('.cd-doc .ProseMirror').first().innerText()), 'The words went somewhere else');
+    await saved(p); const c = await mate(s, BASE, id, 'suggest'); await c.locator('.cd-doc .ProseMirror').getByText('Travel').click();
+    need(await c.locator('.text-pane').count() === 0, 'Somebody who suggests has the text settings'); need(await c.getByRole('button', { name: 'Add a row' }).count() === 0, 'They have the buttons of the table');
+    await picture(c, 'suggesting-in-a-table');
+    // A change that isn't of words is left out, and the cursor stays where it was.
+    const where = () => c.evaluate(() => { const n = getSelection().anchorNode; return (n.nodeType === 1 ? n : n.parentElement).closest('td, h2')?.textContent; });
+    need(await where() === 'Travel', 'It starts in the cell: ' + await where());
+    await c.evaluate(async () => { const t = await import('/src/editor/tableOps.ts'), e = document.querySelector('.cd-host .ProseMirror').editor; t.addLines(e, 'row', true); t.setTable(e, { striped: true }); }); await c.getByText(/you can only change the words/).waitFor(); await c.waitForTimeout(300);
+    need(await where() === 'Travel', 'The cursor left the cell: ' + await where()); await c.keyboard.type('!'); need(/!/.test(await c.locator('.ProseMirror td').last().innerText()), 'The next letter went somewhere else'); need(await c.locator('.ProseMirror tr').count() === 2, 'A row came');
+    return s;
+  },
+  'Collab: a name in Who wrote what marks their words, and nobody meets themselves after a reload': async (b) => {
+    const s = await session(b), { p } = s, id = await newDoc(p, BASE, 'Together');
+    await put(p, [P('The start of the story.')]); await saved(p); const c = await mate(s, BASE, id, 'edit'); await c.locator('.cd-doc .ProseMirror').getByText('The start of the story.').click(); await c.keyboard.press('End'); await c.keyboard.type(' Then it rained all day.'); await c.waitForTimeout(1500);
+    await c.reload(); await c.getByText('Then it rained').waitFor(); await c.waitForTimeout(2500); need(!(await c.locator('.collaboration-cursor__label').allInnerTexts()).some((t) => /Mia/.test(t)), 'They see a flag of their own');
+    // One left by a window that closed long ago is nobody.
+    await p.evaluate((id) => { const all = JSON.parse(localStorage.mockrtdb), find = (o) => { for (const [k, v] of Object.entries(o ?? {})) { if (k === 'aw' && Object.keys(v).length > 1) return v; if (v && typeof v === 'object') { const f = find(v); if (f) return f; } } return null; }, aw = find(all.collab); const [k, v] = Object.entries(aw).find(([, x]) => atob(x.a).includes('Mia')); window.__gone = k; v.at -= 600000; localStorage.mockrtdb = JSON.stringify(all); }, id);
+    await c.goto('about:blank'); await p.reload(); await p.getByText('Then it rained').waitFor(); await p.waitForTimeout(2000); need(!(await p.locator('.collaboration-cursor__label').allInnerTexts()).some((t) => /Mia/.test(t)), 'Somebody who left is still there');
+    await p.getByRole('button', { name: /^Comments and suggestions/ }).first().click(); await p.getByRole('button', { name: 'Who wrote what', exact: true }).click();
+    await p.locator('.cd-who').getByRole('button', { name: /Mia/ }).click(); await p.locator('.cd-wrote').first().waitFor();
+    need((await p.locator('.cd-wrote').allInnerTexts()).join('').trim() === 'Then it rained all day.', 'Other words are marked: ' + await p.locator('.cd-wrote').allInnerTexts()); await picture(p, 'who-wrote-what');
+    await p.locator('.cd-who').getByRole('button', { name: /Mia/ }).click(); need(await p.locator('.cd-wrote').count() === 0, 'They stay marked');
     return s;
   },
 });

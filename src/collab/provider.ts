@@ -1,8 +1,9 @@
 import * as Y from 'yjs';
-import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
+import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, modifyAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import { get, onChildAdded, onChildChanged, onChildRemoved, onDisconnect, onValue, push, ref, remove, runTransaction, serverTimestamp, set, update, type DatabaseReference } from 'firebase/database';
 import { rtdb } from '../lib/firebase';
 import { collabRef } from './place';
+import { serverNow, watchServerTime } from '../lib/serverTime';
 import { draftPlace, draftsOf, keepRefused, keptChanged, notIn, wordsIn } from './refused';
 import { saveSuggestions } from './saveSuggestions';
 
@@ -35,6 +36,15 @@ export function listen(key: string, sub: string, f: (v: unknown) => void) {
 // Changes this page has sent and not heard about. The database shows them to the page at once, before it has taken them, and
 // takes them away again when it refuses: somebody who may only look by then would see words that are nowhere else.
 const sending = new Map<string, Promise<boolean>>();
+
+/** How long somebody who has stopped saying they are here still counts: a window in the background says so once a minute. */
+const GONE_MS = 90_000;
+/** Who a cursor belongs to. */
+function whose(update: Uint8Array) {
+  let uid = '';
+  modifyAwarenessUpdate(update, (s: { user?: { uid?: string } } | null) => { uid ||= s?.user?.uid ?? ''; return s; });
+  return uid;
+}
 
 export class RtdbProvider {
   doc: Y.Doc;
@@ -90,6 +100,8 @@ export class RtdbProvider {
       window.addEventListener('online', this.flush);
     }
     this.awareness.on('update', this.onAwareness);
+    window.addEventListener('pagehide', this.leave);
+    window.addEventListener('pageshow', this.comeBack);
     this.connect();
   }
 
@@ -189,14 +201,20 @@ export class RtdbProvider {
     // Fold a long list into one snapshot, keeping only what was read.
     if (this.writable && this.folds && this.seen.size > 250) void this.compact();
     // Who is here.
+    watchServerTime();
     const aw = collabRef(this.key, 'aw');
     const apply = (c: { key: string | null; val: () => unknown }) => {
-      const v = c.val() as { a?: string } | null;
-      if (c.key && Number(c.key) !== this.doc.clientID && v?.a) applyAwarenessUpdate(this.awareness, unb64(v.a), this);
+      const v = c.val() as { a?: string; at?: number } | null;
+      if (!c.key || Number(c.key) === this.doc.clientID || !v?.a) return;
+      // Somebody who is here says so every fifteen seconds. What a closed window left behind is nobody.
+      if (typeof v.at === 'number' && serverNow() - v.at > GONE_MS) return;
+      const a = unb64(v.a);
+      // This person's own other window, or the page before it was loaded again: they never see themselves as somebody else.
+      if (whose(a) !== this.uid) applyAwarenessUpdate(this.awareness, a, this);
     };
     this.offs.push(onChildAdded(aw, apply), onChildChanged(aw, apply), onChildRemoved(aw, (c) => c.key && removeAwarenessStates(this.awareness, [Number(c.key)], this)));
-    onDisconnect(this.awRef).remove().catch(() => {});
-    this.onAwareness({ added: [], updated: [this.doc.clientID], removed: [] }, 'local');
+    // Each time there is a connection, or the next time it is lost they would stay here for good.
+    this.offs.push(onValue(ref(rtdb, '.info/connected'), (s) => { if (s.val()) { onDisconnect(this.awRef).remove().catch(() => {}); this.sayHere(); } }));
   }
 
   /** A change from the list goes into the text; one still on its way from this page, once the database has taken it. */
@@ -311,8 +329,17 @@ export class RtdbProvider {
   private onAwareness = ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
     if (origin === this || this.dead) return;
     if (![...added, ...updated, ...removed].includes(this.doc.clientID)) return;
+    this.sayHere();
+  };
+  private sayHere = () => {
+    if (this.dead || this.away) return;
     set(this.awRef, { a: b64(encodeAwarenessUpdate(this.awareness, [this.doc.clientID])), at: serverTimestamp() }).catch(() => {});
   };
+
+  // The window closes or is loaded again: they have left the document, and come back if the browser brings the page back.
+  private away = false;
+  private leave = () => { this.away = true; remove(this.awRef).catch(() => {}); };
+  private comeBack = () => { if (!this.away) return; this.away = false; if (this.synced) this.sayHere(); };
 
   async compact() {
     if (!this.writable || !this.folds) return;
@@ -330,6 +357,8 @@ export class RtdbProvider {
     if (this.writable) this.flush();
     window.removeEventListener('pagehide', this.flush);
     window.removeEventListener('online', this.flush);
+    window.removeEventListener('pagehide', this.leave);
+    window.removeEventListener('pageshow', this.comeBack);
     this.dead = true;
     window.clearTimeout(this.timer);
     window.clearTimeout(this.startTimer);
